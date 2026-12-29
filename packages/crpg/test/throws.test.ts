@@ -1,7 +1,7 @@
 import { facesOf, type CountedPart, type GameEvent } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
-import { begin, coats, playOut, prepare, SceneSchema, throwsOf } from '../src/index.ts'
+import { begin, coats, decides, playOut, prepare, SceneSchema, throwsOf } from '../src/index.ts'
 
 const content = loadRules()
 const played = (seed: number, foes: string[], level = 4) => {
@@ -34,15 +34,45 @@ test('the paint never lies: the face that fell means what then happened', () => 
   expect(threats).toBeGreaterThan(2)
   expect(others).toBeGreaterThan(5)
 })
+test('every throw says what it is for, and its parts come to its total', () => {
+  const seen = new Set<string>()
+  for (const [seed, foes] of [['wolf', 'giant-spider'], ['giant-spider', 'giant-spider'], ['ghoul', 'troll'], ['imp', 'lantern-archon'], ['ogre', 'shadow'], ['orc', 'orc', 'orc']].map((f, i) => [i, f] as const)) {
+    const { events, state } = played(seed, foes)
+    for (const event of events) for (const it of throwsOf(event, state, content)) {
+      seen.add(it.kind)
+      const parts = it.parts.reduce((sum, p) => sum + p.value, 0)
+      expect([it.what, it.title, it.word].every((text) => text.length > 0), JSON.stringify(it)).toBe(true)
+      expect(it.goal === null ? parts : it.natural + parts, JSON.stringify(it)).toBe(it.total)
+      // A part without a name of its own means that a rule has forgotten to say what it adds.
+      expect(it.parts.map((p) => p.label), JSON.stringify(event)).not.toContain('this roll')
+    }
+  }
+  const dose = { seq: 1, type: 'roll', roller: 'm0', purpose: 'Spider Poison', die: 'd2', results: [2], bonus: 0, total: 2, parts: [], use: 'ability-damage', ability: 'str' } satisfies GameEvent
+  expect(throwsOf(dose, played(1, ['wolf'], 1).state, content)).toMatchObject([{ what: 'Ability damage', title: 'Spider Poison', total: 2, word: '2 Strength lost' }])
+  expect([...seen].sort()).toEqual(expect.arrayContaining(['attack', 'confirm', 'damage', 'roll', 'save']))
+})
+test('a save against poison that is in the blood already says so', () => {
+  const save = { seq: 1, type: 'save', saver: 'fighter', source: 'm0', save: 'fort', natural: 11, bonus: 2, total: 13, dc: 14, success: false, against: 'Spider Poison', parts: [{ label: 'Constitution', value: 2, type: 'ability', source: 'con', counts: true }], faces: facesOf({ goal: 14, bonus: 2 }) } satisfies GameEvent
+  const { state } = played(1, ['wolf'], 1)
+  expect(throwsOf(save, state, content)).toMatchObject([{ what: 'Fortitude save', title: 'against Spider Poison', parts: [{ label: 'Constitution', value: 2 }], total: 13, word: 'Failed' }])
+  expect(throwsOf(save, state, content)[0]!.note).toBeUndefined()
+  expect(throwsOf({ ...save, ends: true }, state, content)[0]!.note).toBe('It is still at work. A success ends it.')
+})
+test('a target that is hard to see takes a die of its own', () => {
+  const { state } = played(1, ['wolf'], 1)
+  const event = { seq: 1, type: 'attack', attacker: 'a', target: 'b', weapon: 'w', label: 'Bow', ranged: true, touch: false, opportunity: false, natural: 15, bonus: 5, total: 20, ac: 14, outcome: 'concealed', veil: { chance: 20, rolled: 13 }, confirm: null, parts: [], acParts: [], faces: facesOf({ goal: 14, bonus: 5 }) } satisfies GameEvent
+  expect(throwsOf(event, state, content).map((t) => [t.kind, t.good, t.word])).toEqual([['attack', false, 'Hit, if it is there'], ['veil', false, 'Hits only shadow']])
+  expect(throwsOf({ ...event, outcome: 'hit', veil: { chance: 20, rolled: 21 } }, state, content)[1]).toMatchObject({ natural: 21, goal: 21, good: true, word: 'Found' })
+})
 test('a threat is two throws, and the second one decides', () => {
-  const event = { seq: 1, type: 'attack', attacker: 'a', target: 'b', weapon: 'w', label: 'Greatsword', ranged: false, touch: false, opportunity: false, natural: 19, bonus: 9, total: 28, ac: 20, outcome: 'critical', confirm: { natural: 12, total: 21 }, parts: [], acParts: [], faces: facesOf({ goal: 20, bonus: 9, threat: 19 }) } satisfies GameEvent
+  const event = { seq: 1, type: 'attack', attacker: 'a', target: 'b', weapon: 'w', label: 'Greatsword', ranged: false, touch: false, opportunity: false, natural: 19, bonus: 9, total: 28, ac: 20, outcome: 'critical', confirm: { natural: 12, bonus: 9, total: 21, parts: [] }, parts: [], acParts: [], faces: facesOf({ goal: 20, bonus: 9, threat: 19 }) } satisfies GameEvent
   const state = played(1, ['wolf'], 1).state
   expect(throwsOf(event, state, content)).toMatchObject([
     { kind: 'attack', natural: 19, goal: 20, word: 'Critical?' },
     // +9 against 20: an 11 or better makes it critical.
     { kind: 'confirm', natural: 12, bonus: 9, faces: 'm'.repeat(10) + 'c'.repeat(10), good: true, word: 'Critical hit' },
   ])
-  expect(throwsOf({ ...event, outcome: 'hit', confirm: { natural: 3, total: 12 } }, state, content)[1]).toMatchObject({ good: false, word: 'Only a hit' })
+  expect(throwsOf({ ...event, outcome: 'hit', confirm: { natural: 3, bonus: 9, total: 12, parts: [] } }, state, content)[1]).toMatchObject({ good: false, word: 'Only a hit' })
 })
 test('what nobody rolled is no throw', () => {
   const { state } = played(1, ['wolf'], 1)
@@ -54,4 +84,11 @@ test('every bonus paints its own faces', () => {
   // The bare die needs a 20, with +4 a 16, with +8 a 12, with +9 an 11.
   expect(list.map((c) => [c.label, c.faces.indexOf('h') < 0 ? 20 : c.faces.indexOf('h') + 1])).toEqual([['the bare die', 20], ['base attack', 16], ['strength', 12], ['bless', 11]])
   expect(list.at(-1)!.faces).toBe(facesOf({ goal: 20, bonus: 9, threat: 19 }))
+})
+test('a trap throws its own dice, and nobody of the party has done well or badly with them', () => {
+  const { state } = played(1, ['wolf'], 1)
+  const event = { seq: 1, type: 'trap-attack', zone: 'z', name: 'Dart trap', target: 'fighter', natural: 12, bonus: 10, total: 22, ac: 17, acParts: [], outcome: 'hit', confirm: null } satisfies GameEvent
+  const [it] = throwsOf(event, state, content)
+  expect(it).toMatchObject({ by: 'Dart trap', target: 'fighter', what: 'Attack roll', parts: [{ value: 10 }], total: 22, goal: 17, word: 'Hit' })
+  expect(decides(it!)).toBe(false)
 })

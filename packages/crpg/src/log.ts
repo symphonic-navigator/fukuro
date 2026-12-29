@@ -1,5 +1,5 @@
 // The combat log in words. Every line can carry the numbers behind it.
-import { leaningShown, ALL_KNOWN, checkKind, type Content, type CountedPart, type GameEvent, type GameState } from '@fukuro/rules'
+import { leaningShown, ALL_KNOWN, checkKind, type Content, type CountedPart, type DamageWork, type GameEvent, type GameState, type RollUse } from '@fukuro/rules'
 
 export interface LogLine {
   seq: number
@@ -27,10 +27,31 @@ const capital = (text: string): string => text.charAt(0).toUpperCase() + text.sl
 export const sideName = (side: string): string => `the ${side.slice(side.indexOf('.') + 1).replaceAll('-', ' ')}`
 const REASONS: Record<string, string> = { attack: 'attack', confirm: 'to confirm', stabilize: 'to stabilize' }
 export const SAVE_NAMES: Record<string, string> = { fort: 'Fortitude', ref: 'Reflex', will: 'Will' }
+/** Checks that are no skills: what they are called, and what they are for. */
+export const CHECKS: Record<string, { name: string; what: string; why?: string }> = {
+  'caster-level': { name: 'Caster level', what: 'Caster level check', why: 'to make it work' },
+  'spell-resistance': { name: 'Caster level', what: 'Caster level check', why: 'to get through spell resistance' },
+  concentration: { name: 'concentration', what: 'Concentration check', why: 'to keep the spell' },
+  stabilize: { name: 'stabilize', what: 'Constitution check', why: 'to stop bleeding' },
+  escape: { name: 'escape', what: 'Combat maneuver or Escape Artist', why: 'to break free' },
+  trip: { name: 'trip', what: 'Combat maneuver', why: 'to trip' },
+  disarm: { name: 'disarm', what: 'Combat maneuver', why: 'to disarm' },
+  'bull-rush': { name: 'bull-rush', what: 'Combat maneuver', why: 'to push back' },
+  parry: { name: 'parry', what: 'Attack roll', why: 'to turn the blow aside' },
+  counterspell: { name: 'counterspell', what: 'Caster level check', why: 'to break the spell' },
+}
+/** What dice other than a d20 are for. */
+export const ROLL_USES: Record<RollUse, string> = { damage: 'Damage roll', healing: 'Healing roll', 'ability-damage': 'Ability damage', duration: 'Rounds it lasts', chance: 'Chance', other: 'Roll' }
+/** The parts that count and are worth something, and whatever is missing to come to the bonus. */
+export function wholeParts(parts: readonly CountedPart[], bonus: number): CountedPart[] {
+  const counted = parts.filter((p) => p.counts && p.value !== 0)
+  const rest = bonus - counted.reduce((sum, p) => sum + p.value, 0)
+  return rest === 0 ? counted : [...counted, { value: rest, type: 'untyped', label: 'this roll', source: 'roll', counts: true }]
+}
 
 export function describe(event: GameEvent, state: GameState, content: Content): LogLine | null {
   const name = (id: string): string => state.creatures[id]?.name ?? id
-  const what = (id: string): string => (content.has(id) ? content.all().find((d) => d.id === id)!.name : checkKind(content, id)?.name ?? (id === 'caster-level' ? 'Caster level' : id))
+  const what = (id: string): string => (content.has(id) ? content.all().find((d) => d.id === id)!.name : checkKind(content, id)?.name ?? CHECKS[id]?.name ?? id)
   const itemName = (id: string): string => state.items[id] ? (state.items[id].name ?? content.item(state.items[id].base).name) : 'an item'
   /** What hurts a hero is bad news, what hurts a monster is good news. */
   const hurts = (id: string): LogLine['tone'] => (state.creatures[id]?.side === 'heroes' ? 'bad' : 'good')
@@ -51,8 +72,9 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
       ]
       if (event.confirm) {
         details[0]!.note += ` Confirmation: rolled ${event.confirm.natural}, total ${event.confirm.total}.`
-        details.push({ title: event.outcome === 'critical' ? 'Confirmed: a critical hit' : 'Not confirmed: no critical hit', parts: [], die: event.confirm.natural, total: event.confirm.total })
+        details.push({ title: event.outcome === 'critical' ? 'Confirmed: a critical hit' : 'Not confirmed: no critical hit', parts: event.confirm.parts, die: event.confirm.natural, total: event.confirm.total })
       }
+      if (event.veil) details.splice(1, 0, { title: `Miss chance ${event.veil.chance}%`, parts: [], note: `The d100 shows ${event.veil.rolled}. It has to be more than ${event.veil.chance}.` })
       const confirm = event.confirm ? `, ${event.outcome === 'critical' ? 'confirmed' : 'not confirmed'} with ${event.confirm.total}` : ''
       return line(event.outcome === 'miss' || event.outcome === 'concealed' ? 'plain' : hurts(event.target),
         `${name(event.attacker)} ${how}${verb} ${name(event.target)} (${event.label}: ${event.natural} ${signed(event.bonus)} = ${event.total} vs ${event.touch ? 'touch ' : ''}AC ${event.ac}${confirm})`, details,
@@ -65,9 +87,9 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
       return line(event.amount === 0 ? 'plain' : hurts(event.target), event.amount === 0 ? `${name(event.target)} takes no damage${why ? ` (${why})` : ''}.` : `${name(event.target)} takes ${event.amount} damage${event.taken < event.amount ? `, ${event.amount - event.taken} of it from temporary hit points` : ''}. ${event.hp} HP left.`, [{ title: `Damage ${event.amount}`, parts: rows, total: event.amount, ...(event.eased ? { note: `${event.eased.from} by the rulebook, ${event.eased.to} by the difficulty.` } : {}) }])
     }
     case 'heal': return event.amount === 0 ? null : line(helps(event.target), `${name(event.target)} regains ${event.amount} hit points. ${event.hp} HP now.`)
-    case 'save': return line(event.success ? helps(event.saver) : hurts(event.saver), `${name(event.saver)} ${event.success ? 'makes' : 'fails'} the ${SAVE_NAMES[event.save] ?? event.save} save against ${event.against} (${event.natural ? `${event.natural} ${signed(event.bonus)} = ${event.total}` : 'automatic'} vs DC ${event.dc}).`,
+    case 'save': return line(event.success ? helps(event.saver) : hurts(event.saver), `${name(event.saver)} ${event.success ? 'makes' : 'fails'} the ${SAVE_NAMES[event.save] ?? event.save} save against ${event.against}${event.ends ? ', which is still at work' : ''} (${event.natural ? `${event.natural} ${signed(event.bonus)} = ${event.total}` : 'automatic'} vs DC ${event.dc}).`,
       [{ title: `${SAVE_NAMES[event.save] ?? event.save} ${signed(event.bonus)}`, parts: event.parts, ...(event.natural ? { die: event.natural, total: event.total } : {}) }],
-      event.natural ? rolled(event, event.dc, 'DC', event.success, `${name(event.saver)} ${event.success ? 'makes' : 'fails'} the ${SAVE_NAMES[event.save] ?? event.save} save against ${event.against}`, ofTheMoment(event.parts)) : {})
+      event.natural ? rolled(event, event.dc, 'DC', event.success, `${name(event.saver)} ${event.success ? 'makes' : 'fails'} the ${SAVE_NAMES[event.save] ?? event.save} save against ${event.against}${event.ends ? ', which is still at work' : ''}`, ofTheMoment(event.parts)) : {})
     case 'check': return line('plain', `${name(event.actor)}: ${what(event.check)}${event.target ? ` ${state.creatures[event.target]?.side === state.creatures[event.actor]?.side ? 'for' : 'against'} ${name(event.target)}` : ''} ${event.success ? 'succeeds' : 'fails'} (${event.natural} ${signed(event.bonus)} = ${event.total} vs ${event.dc}).`, event.parts.length > 0 ? [{ title: `${what(event.check)} ${signed(event.bonus)}`, parts: event.parts, die: event.natural, total: event.total }] : [],
       rolled(event, event.dc, 'DC', event.success, `${name(event.actor)}: ${what(event.check)}${event.target ? ` ${state.creatures[event.target]?.side === state.creatures[event.actor]?.side ? 'for' : 'against'} ${name(event.target)}` : ''} ${event.success ? 'succeeds' : 'fails'}`, ofTheMoment(event.parts)))
     case 'found': {
@@ -86,7 +108,7 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
       return line('good', `${best ? `${name(best.who)} knows ${event.name}` : `The party learns about ${event.name}`}: ${said}${best ? ` (${what(best.skill)}: ${best.natural} ${signed(best.bonus)} = ${best.total} vs ${best.dc})` : ''}.`, details)
     }
     case 'searched': return line('quiet', `${name(event.who)} searches the surroundings${event.found.length > 0 ? '' : ' and finds nothing'}.`)
-    case 'roll': return event.purpose in REASONS ? null : line('quiet', `${name(event.roller)} rolls ${event.results.length}${event.die} for ${event.purpose}: ${event.results.join(', ')}${event.bonus ? ` ${signed(event.bonus)}` : ''}${event.note ? ` (${event.note})` : ''}`)
+    case 'roll': return event.purpose in REASONS ? null : line('quiet', `${name(event.roller)} rolls ${event.results.length}${event.die} for ${event.purpose}: ${event.results.join(', ')}${event.bonus ? ` ${signed(event.bonus)}` : ''}${event.note ? ` (${event.note})` : ''}`, [{ title: `${ROLL_USES[event.use]}: ${event.purpose}`, parts: rollRows(event), total: event.total, ...(event.note ? { note: event.note } : {}) }])
     case 'cast': return line('plain', `${name(event.caster)} casts ${what(event.spell)}${event.targets.length > 0 && !(event.targets.length === 1 && event.targets[0] === event.caster) ? ` on ${event.targets.map(name).join(', ')}` : ''}.`)
     case 'used': return line('plain', `${name(event.actor)} uses ${what(event.action)}${event.targets.length > 0 && event.targets[0] !== event.actor ? ` on ${event.targets.map(name).join(', ')}` : ''}.`)
     case 'applied': return line('plain', `${name(event.target)}: ${what(event.feature)}.`)
@@ -101,7 +123,7 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
       return line('quiet', `${name(event.who)} ${{ pushed: 'makes room', placed: 'is somewhere else', step: 'takes a 5-foot step', move: `moves ${feet} feet`, charge: `charges ${feet} feet`, withdraw: `withdraws ${feet} feet`, jumps: 'jumps aside', falls: `falls into a pit, ${event.to.down?.feet ?? 0} feet deep`, climbs: event.to.down ? `climbs, ${event.to.down.feet} feet to go` : 'climbs out of the pit', slips: 'slips from the wall', lifted: 'is back on level ground' }[event.kind]}.`)
     }
     case 'operated': return line('plain', `${name(event.who)} uses the ${event.name.toLowerCase()}${event.from === event.to ? '' : ` (${event.to})`}.`)
-    case 'smashed': return line('plain', `${name(event.who)} ${event.hit ? 'strikes' : 'misses'} the ${event.name.toLowerCase()} (${event.label}: ${event.natural} ${signed(event.bonus)} = ${event.total} vs AC ${event.ac})${event.hit ? event.amount > 0 ? `, ${event.amount} damage` : ', and does not scratch it' : ''}.`, [{ title: `Attack ${signed(event.bonus)}`, parts: event.parts, die: event.natural, total: event.total }],
+    case 'smashed': return line('plain', `${name(event.who)} ${event.hit ? 'strikes' : 'misses'} the ${event.name.toLowerCase()} (${event.label}: ${event.natural} ${signed(event.bonus)} = ${event.total} vs AC ${event.ac})${event.hit ? event.amount > 0 ? `, ${event.amount} damage` : ', and does not scratch it' : ''}.`, [{ title: `Attack ${signed(event.bonus)}`, parts: event.parts, die: event.natural, total: event.total }, ...(event.work ? [{ title: 'Damage before its hardness', parts: workRows(event.label, event.work, 0) }] : [])],
       rolled(event, event.ac, 'AC', event.hit, `${name(event.who)} ${event.hit ? 'strikes' : 'misses'} the ${event.name.toLowerCase()}: ${event.label}${event.hit ? event.amount > 0 ? `, ${event.amount} damage` : ', and does not scratch it' : ''}`, ofTheMoment(event.parts)))
     case 'broken': return line('turn', `The ${event.name.toLowerCase()} breaks.`)
     case 'work': {
@@ -124,7 +146,7 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
       const [a, b] = event.sides.map(sideName) as [string, string]
       return line('turn', { made: `${capital(a)} and ${b} stop fighting each other: there is a worse enemy.`, ending: `Their common enemy has fallen. After this round ${a} and ${b} are enemies again.`, over: `${capital(a)} and ${b} are enemies again.`, broken: event.by === null ? '' : `${name(event.by)} turns against ${sideName(state.creatures[event.by]?.side === event.sides[0] ? event.sides[1] : event.sides[0])}.` }[event.change])
     }
-    case 'initiative': return line('quiet', `Initiative: ${event.order.map((e) => `${name(e.creature)} ${e.initiative}`).join(', ')}.`)
+    case 'initiative': return line('quiet', `Initiative: ${event.order.map((e) => `${name(e.creature)} ${e.initiative}`).join(', ')}.`, event.rolls.map((r) => ({ title: `${name(r.who)} ${signed(r.bonus)}`, parts: r.parts, die: r.natural, total: r.total })))
     case 'combat-ended': return line('turn', event.outcome === 'fled' ? 'The party has got away.' : event.outcome === 'parted' ? 'The fight is over. They have lost sight of each other.' : `The fight is over. ${event.winner === 'nobody' ? 'Nobody is left standing.' : `${capital(sideName(event.winner))} win.`}`)
     case 'prepared': return line('quiet', `${name(event.who)} prepares other spells${event.waits > 0 ? `. ${event.waits === 1 ? 'One slot waits' : `${event.waits} slots wait`} for the next night` : ''}.`)
     case 'copied': return line('good', `${name(event.who)} copies ${what(event.spell)} into the spellbook.`)
@@ -148,18 +170,25 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
   }
 }
 
+/** The dice of a roll in one row, and what is added to them. */
+export const rollRows = ({ die, results, bonus, parts = [] }: Extract<GameEvent, { type: 'roll' }>): CountedPart[] => [
+  { value: results.reduce((sum, n) => sum + n, 0), type: 'untyped', label: `${results.length}${die}: ${results.join(', ')}`, source: 'dice', counts: true }, ...wholeParts(parts, bonus),
+]
 type DamageRow = Extract<GameEvent, { type: 'damage' }>['parts'][number]
+/** The dice of a weapon and what is added to them. A critical hit counts them several times. */
+export const workRows = (label: string, { dice, times, results, parts }: DamageWork, index: number): CountedPart[] => {
+  const text = `${label}, ${dice}${times > 1 ? ` ×${times}` : ''}: ${results.join(', ')}`
+  return [{ value: results.reduce((sum, n) => sum + n, 0), type: 'untyped', label: text, source: `${index} ${text}`, counts: true }, ...parts.map((p) => (times > 1 && p.counts ? { ...p, label: `${p.label} ×${times}`, value: p.value * times } : p))]
+}
 /** Dice, bonuses and what the target shrugged off, one row each. They add up to what was taken. */
-function damageRows({ label, type, rolled, taken, note, work }: DamageRow, index: number): CountedPart[] {
+export function damageRows({ label, type, rolled, taken, note, work, plus = [] }: DamageRow, index: number): CountedPart[] {
   const row = (text: string, value: number): CountedPart => ({ value, type: 'untyped', label: text, source: `${index} ${text}`, counts: true })
   const rows: CountedPart[] = []
   if (work) {
-    const dice = work.results.reduce((sum, n) => sum + n, 0)
-    rows.push(row(`${label}, ${work.dice}${work.times > 1 ? ` ×${work.times}` : ''}: ${work.results.join(', ')}`, dice))
-    rows.push(...work.parts.map((p) => (work.times > 1 && p.counts ? { ...p, label: `${p.label} ×${work.times}`, value: p.value * work.times } : p)))
+    rows.push(...workRows(label, work, index))
     const rest = rolled - rows.reduce((sum, p) => sum + (p.counts ? p.value : 0), 0)
     if (rest !== 0) rows.push(row('other changes', rest))
-  } else rows.push(row(`${label}, ${type}`, rolled))
+  } else rows.push(row(`${label}, ${type}`, rolled - plus.reduce((sum, p) => sum + (p.counts ? p.value : 0), 0)), ...plus)
   if (taken !== rolled) rows.push(row(note ?? 'reduced', taken - rolled))
   return rows
 }

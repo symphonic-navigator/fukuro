@@ -53,7 +53,7 @@ export function dealDamage(w: World, options: { target: string; source: string; 
     const types = [part.type, ...(part.alsoTypes ?? [])]
     let taken = part.amount
     let note: string | undefined
-    if (options.half) taken = Math.floor(taken / 2)
+    if (options.half) (taken = Math.floor(taken / 2), note = 'half of it')
     const { fate, per } = damageFate(w, target, types, query, ignoresImmunity)
     if (fate === 'heals') {
       healing += Math.floor(taken / per)
@@ -117,7 +117,7 @@ export function dealDamage(w: World, options: { target: string; source: string; 
   if (healing > 0) w.heal(target, healing, source)
   w.log({
     type: 'damage', target, source, amount, taken: amount - fromTemporary, hp: w.hp(target), critical,
-    parts: rows.map(({ part, taken, note }) => ({ label: part.label, type: part.type, rolled: part.amount, taken, ...(note ? { note } : {}), ...(part.work ? { work: part.work } : {}) })),
+    parts: rows.map(({ part, taken, note }) => ({ label: part.label, type: part.type, rolled: part.amount, taken, ...(note ? { note } : {}), ...(part.work ? { work: part.work } : {}), ...(part.plus ? { plus: part.plus } : {}) })),
     ...(amount === written ? {} : { eased: { from: written, to: amount } }),
   })
   if (amount > 0) {

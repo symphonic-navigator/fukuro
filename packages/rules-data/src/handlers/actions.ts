@@ -1,12 +1,17 @@
 // Handlers for actions and spells.
-import { canReach, climb, defineActionHandler, facesOf, mainWeapon, profile, provoke, resolveAttack, space, type ActionHandler } from '@fukuro/rules'
+import { canReach, climb, defineActionHandler, facesOf, mainWeapon, profile, provoke, resolveAttack, sees, space, type ActionContext, type ActionHandler } from '@fukuro/rules'
 import { z } from 'zod'
 import { escapes } from './general.ts'
 import { Amount, FeatureId, Lasting } from './params.ts'
 
+/** Whom a blow that has hit `first` can go on to. `beside`: where they stood, as they may have fallen since. */
+const besides = (ctx: ActionContext, first: string, beside = space.squaresOf(ctx, first)): string[] =>
+  ctx.present().filter((id) => id !== first && !ctx.isAlly(id, ctx.self) && ctx.isUp(id) && space.isAdjacent(space.map(ctx), beside, space.squaresOf(ctx, id)) && !canReach(ctx, ctx.self, id, mainWeapon(ctx, ctx.self)))
+
 export const ACTIONS: ActionHandler<any>[] = [
   defineActionHandler({
     name: 'cleave', doc: 'An attack that goes on to a neighbouring enemy if it hits.',
+    lacks: (ctx, first) => (besides(ctx, first).some((id) => sees(ctx, ctx.self, id)) ? null : 'nobody beside them to go on to'),
     run(ctx) {
       const [first] = ctx.targets
       const weapon = mainWeapon(ctx, ctx.self)
@@ -16,7 +21,7 @@ export const ACTIONS: ActionHandler<any>[] = [
       const beside = space.squaresOf(ctx, first)
       const outcome = resolveAttack(ctx, { attacker: ctx.self, target: first, slot })
       if (outcome !== 'hit' && outcome !== 'critical') return
-      const next = ctx.present().filter((id) => id !== first && !ctx.isAlly(id, ctx.self) && ctx.isUp(id) && space.isAdjacent(space.map(ctx), beside, space.squaresOf(ctx, id)) && !canReach(ctx, ctx.self, id, weapon))
+      const next = besides(ctx, first, beside)
       if (next.length === 0) return
       const target = next.length === 1 ? next[0]! : ctx.ask({ kind: 'cleave', decider: ctx.self, prompt: 'Cleave: whom to strike next?', options: next.map((id) => ({ id, label: ctx.name(id) })) })
       resolveAttack(ctx, { attacker: ctx.self, target, slot })
@@ -86,7 +91,7 @@ export const ACTIONS: ActionHandler<any>[] = [
       for (const instance of spells) {
         const dc = 11 + Number(instance.state['casterLevel'])
         const success = roll.natural + bonus >= dc
-        ctx.log({ type: 'check', actor: ctx.self, target, check: `dispel ${ctx.content.feature(instance.feature).name}`, natural: roll.natural, bonus, total: roll.natural + bonus, dc, success, parts: [], faces: facesOf({ goal: dc, bonus, one: false, twenty: false }) })
+        ctx.log({ type: 'check', actor: ctx.self, target, check: `dispel ${ctx.content.feature(instance.feature).name}`, natural: roll.natural, bonus, total: roll.natural + bonus, dc, success, parts: [{ value: bonus - roll.bonus, type: 'untyped', label: 'caster level', source: 'level', counts: true }], faces: facesOf({ goal: dc, bonus, one: false, twenty: false }) })
         if (success) return ctx.removeInstance(instance.id, 'dispelled')
       }
     },

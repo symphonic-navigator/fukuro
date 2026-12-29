@@ -1,7 +1,7 @@
 // What is always on the screen: our pieces, or those of the game in their place. Where they stand can be said in interface/layout.yaml.
 import type { BarPlace } from '@fukuro/crpg'
 import type { Part } from '@fukuro/game'
-import { useState, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import BANNER from '../parts/banner.tsx'
 import BAR from '../parts/bar.tsx'
 import LOG from '../parts/log.tsx'
@@ -32,10 +32,12 @@ const placeIn = (key: string): BarPlace => { const [slot, i] = key.split(':').ma
 export function ActionBar({ studio }: { studio: Studio }) {
   const desk = studio.desk!
   const commander = studio.commander!
-  const [pointed, setPointed] = useState<BarPlace | null>(null)
+  // The place under the mouse is known to the desk: the ground shows whom a charge could reach.
+  const setPointed = (at: BarPlace | null) => desk.lookAt(at)
+  useEffect(() => () => desk.lookAt(null), [desk])
   const id = desk.selected!
   const mine = desk.onTheRoad || commander.actor === id
-  const at = studio.pad.active ? desk.light : pointed
+  const at = studio.pad.active ? desk.light : desk.over
   const about = at && desk.page === null ? desk.abilityAt(at) : null
   const cell = at && about ? desk.cells(id)[at.slot] : null
   const group = cell?.group && at!.i === undefined && desk.opened === null ? cell.all.length : 0

@@ -2,6 +2,10 @@ id: character.brana
 summary: Goes first, and does not stay at a fire while there are wolves.
 name: Brana
 ---
+id: character.pell
+summary: Comes along, and has never slept outside before.
+name: Pell
+---
 id: character.iselin
 summary: Waits at the fire with her books.
 name: Iselin

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkBuild, currentActor, defineHandler, equip, fullAttack, giveItem, optionsFor, outcomeFor, space, spellbooks, takeImmediate, together, whyNot } from '../src/index.ts'
+import { checkBuild, currentActor, defineActionHandler, defineHandler, equip, fullAttack, giveItem, optionsFor, outcomeFor, space, spellbooks, takeImmediate, together, whyNot } from '../src/index.ts'
 import { contentOf, openField, pack, Table } from '../src/testing.ts'
 import { definitions, handlers, soldier, table } from './fixtures.ts'
 
@@ -319,6 +319,17 @@ describe('features', () => {
 })
 
 describe('options', () => {
+  it('ask the script behind a skill whom it refuses, and so do the rules when it is done', () => {
+    const grip = defineActionHandler({ name: 'grip', doc: 'x', refuses: (ctx, target) => (ctx.stat(target, 'level').total > 2 ? 'too strong for this' : null), run: (ctx) => ctx.note('grips') })
+    const t = new Table(contentOf(pack('test', [...definitions, { id: 'action.grip', name: 'Grip', target: { kind: 'creature', who: 'enemies', range: 10 }, handler: 'grip' }, { id: 'feature.gripping', name: 'Gripping', kind: 'class-feature', actions: ['action.grip'] }], [...handlers, grip])))
+    const mira = t.hero(soldier('Mira'))
+    const [brute, giant] = [t.monster('creature.brute'), t.monster('creature.giant')]
+    t.edit((w) => w.applyFeature(mira, 'feature.gripping', { source: mira }))
+    t.fight({ [mira]: [5, 5], [brute]: [6, 5], [giant]: [3, 5] }).turnOf(mira)
+    const { targets } = t.look((w) => optionsFor(w, mira)).actions.find((a) => a.id === 'action.grip')!
+    expect(targets.filter((it) => it.target !== mira)).toMatchObject([{ target: brute, problem: null }, { target: giant, problem: 'too strong for this' }])
+    expect(t.refused({ type: 'use', actor: mira, action: 'action.grip', targets: [giant] })).toMatch(/too strong for this/)
+  })
   it('say what is possible without changing anything', () => {
     const t = table()
     const mira = t.hero(soldier('Mira'))

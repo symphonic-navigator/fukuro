@@ -1,6 +1,7 @@
 // Names, health bars and floating words, as HTML above the canvas: sharp at every size.
 import { Vector3, type PerspectiveCamera } from 'three/webgpu'
 import type { Actor } from './actors.ts'
+import type { Overlays } from './view.ts'
 
 const STYLE = `
 .fk-labels{position:absolute;inset:0;overflow:hidden;pointer-events:none;font:600 12px/1.2 system-ui,sans-serif;user-select:none}
@@ -11,6 +12,9 @@ const STYLE = `
 .fk-bar{width:44px;height:5px;border-radius:3px;background:#0b0d12cc;box-shadow:0 0 0 1px #000a;overflow:hidden}
 .fk-bar>i{display:block;height:100%;border-radius:3px;transition:width .3s,background .3s}
 .fk-signs{font-size:19px;font-weight:800;line-height:.8;color:#ffd75e;letter-spacing:1px;text-shadow:0 1px 2px #000,0 0 5px #000;min-height:0}
+.fk-note{font-size:17px;font-weight:800;color:#8df59d;text-shadow:0 1px 2px #000,0 0 6px #000;white-space:nowrap}
+.fk-note.is-off{font-size:13px;font-weight:700;color:#e8d9c8}
+.fk-note:empty{display:none}
 .fk-word{position:absolute;left:0;top:0;font-weight:800;font-size:calc(19px*var(--ui-scale,1));white-space:nowrap;text-shadow:0 2px 3px #000,0 0 8px #000b}
 .fk-harm{color:#ff6b57}.fk-critical{color:#ffb02e;font-size:calc(27px*var(--ui-scale,1))}.fk-heal{color:#7fe08a}.fk-miss{color:#c9ced8}.fk-good{color:#ffe08a}.fk-info{color:#a9d4ff}.fk-miss,.fk-good,.fk-info{font-size:calc(15px*var(--ui-scale,1))}
 `
@@ -18,7 +22,7 @@ export type Tone = 'harm' | 'heal' | 'miss' | 'good' | 'info' | 'critical'
 
 export class Labels {
   readonly element = document.createElement('div')
-  #labels = new Map<string, { root: HTMLElement; name: HTMLElement; bar: HTMLElement; fill: HTMLElement; signs: HTMLElement }>()
+  #labels = new Map<string, { root: HTMLElement; name: HTMLElement; bar: HTMLElement; fill: HTMLElement; signs: HTMLElement; note: HTMLElement }>()
   #words: { node: HTMLElement; at: Vector3; age: number; life: number; lane: number }[] = []
   #point = new Vector3()
 
@@ -36,7 +40,7 @@ export class Labels {
     const lane = this.#words.filter((word) => word.at.distanceTo(at) < 0.5 && word.age < 0.5).length
     this.#words.push({ node, at: at.clone(), age: 0, life: 1.5 / Math.max(0.6, speed), lane })
   }
-  update(dt: number, actors: Iterable<Actor>, camera: PerspectiveCamera, width: number, height: number, named: ReadonlySet<string>): void {
+  update(dt: number, actors: Iterable<Actor>, camera: PerspectiveCamera, width: number, height: number, named: ReadonlySet<string>, notes: NonNullable<Overlays['notes']> = {}): void {
     const seen = new Set<string>()
     for (const actor of actors) {
       const { view } = actor
@@ -53,6 +57,9 @@ export class Labels {
       const health = Math.max(0, Math.min(1, view.health ?? 0))
       label.fill.style.width = `${health * 100}%`
       label.fill.style.background = health > 0.6 ? '#6cc77a' : health > 0.3 ? '#e6b84a' : '#e0563f'
+      const { text, works } = notes[view.id] ?? { text: '', works: true }
+      if (label.note.textContent !== text) label.note.textContent = text
+      label.note.classList.toggle('is-off', !works)
       const signs = (view.signs ?? []).join(' ')
       if (label.signs.textContent !== signs) label.signs.textContent = signs
     }
@@ -79,11 +86,11 @@ export class Labels {
   }
   #create(id: string) {
     const make = (name: string, tag = 'div') => Object.assign(document.createElement(tag), { className: name })
-    const [root, name, bar, signs, fill] = [make('fk-label'), make('fk-name'), make('fk-bar'), make('fk-signs'), document.createElement('i')]
+    const [root, name, bar, signs, note, fill] = [make('fk-label'), make('fk-name'), make('fk-bar'), make('fk-signs'), make('fk-note'), document.createElement('i')]
     bar.append(fill)
-    root.append(signs, name, bar)
+    root.append(note, signs, name, bar)
     this.element.append(root)
-    const label = { root, name, bar, fill, signs }
+    const label = { root, name, bar, fill, signs, note }
     this.#labels.set(id, label)
     return label
   }

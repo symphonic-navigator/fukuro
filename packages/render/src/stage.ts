@@ -1307,8 +1307,8 @@ export class Stage {
     const before = this.#renderer.info.render.calls
     this.#pipeline?.render()
     this.#passes = this.#renderer.info.render.calls - before
-    const { active, marked } = this.#overlays
-    this.#labels.update(dt, this.#actors.values(), this.camera.camera, this.#size.x, this.#size.y, new Set([this.#hovered, active, ...(marked ?? [])].filter((id) => id != null)))
+    const { active, marked, notes } = this.#overlays
+    this.#labels.update(dt, this.#actors.values(), this.camera.camera, this.#size.x, this.#size.y, new Set([this.#hovered, active, ...(marked ?? [])].filter((id) => id != null)), notes)
   }
 }
 

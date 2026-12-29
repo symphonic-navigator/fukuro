@@ -1,6 +1,6 @@
 // The first classes, monsters and spells against the numbers in the rulebook.
 import { describe, expect, it } from 'vitest'
-import { checkBuild, spellbooks, type AnyCommand } from '@fukuro/rules'
+import { checkBuild, shortfall, spellbooks, type AnyCommand } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { hero, heroNames, loadRules } from '../src/node.ts'
 
@@ -102,6 +102,16 @@ describe('fighter', () => {
     expect(t.stat(brana, 'ac')).toBe(15)
     t.turnOf(brana).dice(2).do({ type: 'use', actor: brana, action: 'action.cleave', targets: [b] })
     expect(t.happened('attack')).toHaveLength(1)
+  })
+  it('cleave says beforehand against whom it would go on, and still strikes the others', () => {
+    const t = table()
+    const brana = t.hero(hero('fighter', 1))
+    const [a, b, alone] = [t.monster('creature.goblin'), t.monster('creature.goblin'), t.monster('creature.goblin')]
+    t.fight({ [brana]: [5, 5], [a]: [6, 5], [b]: [6, 6], [alone]: [4, 4] }).turnOf(brana)
+    const short = (id: string) => t.look((w) => shortfall(w, { actor: brana, action: w.content.action('action.cleave'), casterLevel: 1 }, id))
+    expect([a, b, alone].map(short)).toEqual([null, null, 'nobody beside them to go on to'])
+    t.dice(15, 1, 1).do({ type: 'use', actor: brana, action: 'action.cleave', targets: [alone] })
+    expect(t.happened('attack').map((e) => e.target)).toEqual([alone])
   })
   it('at 0 hit points the blow falls first, then the exertion takes its toll', () => {
     const t = table()

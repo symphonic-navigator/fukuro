@@ -13,6 +13,7 @@ import { mayWrite, runHook } from './run-hook.ts'
 import { doersOf, saidBy, type ContributionDef, type DialogueDef, type HookUse, type Line, type OptionDef } from './schema.ts'
 import { foreseenOf, type Foreseen } from './shown.ts'
 import type { Game } from './state.ts'
+import { wantingOf } from './wanting.ts'
 
 export interface CheckView {
   skill: string
@@ -128,15 +129,28 @@ export class Conversations<W> {
     const draft = new Draft(this.engine, game)
     const verdict = decide(draft, { on: 'talk', ...it })
     if (verdict.verdict === 'forbid') return { status: 'rejected', reason: verdict.reason, because: verdict.because }
-    const id = verdict.verdict === 'redirect' ? verdict.dialogue : kindOf(it.with) === 'dialogue' ? it.with : this.content.find('character', it.with)?.dialogue
+    // Whoever has something on their mind says that first.
+    const own = () => wantingOf(draft.reader()).find((w) => w.who === it.with && !w.onlyAtRest && this.mayBegin(game, { ...it, with: w.dialogue }))?.dialogue
+    const id = verdict.verdict === 'redirect' ? verdict.dialogue : kindOf(it.with) === 'dialogue' ? it.with : own() ?? this.content.find('character', it.with)?.dialogue
     const dialogue = id === undefined ? undefined : this.content.find('dialogue', id)
     if (!dialogue) return rejected('nothing-to-say', `${this.content.nameOf(it.with)} has nothing to say.`)
     const speaker = it.by ?? this.engine.host.party(game.world).main
     const thread: Thread = { dialogue, speaker, player: it.player ?? 'player', picked: [], roller: null }
-    const start = dialogue.start.find((s) => !s.when || evaluate(s.when, draft.reader(this.#asker(thread))).met)
+    const start = this.#startOf(draft, thread)
     if (!start) return rejected('nothing-to-say', `${this.content.nameOf(it.with)} has nothing to say right now.`)
     draft.log('talk', { dialogue: dialogue.id, who: speaker, player: thread.player })
     return this.#enter(draft, thread, start.to, null)
+  }
+  #startOf(draft: Draft<W>, thread: Thread): DialogueDef['start'][number] | undefined {
+    return thread.dialogue.start.find((s) => !s.when || evaluate(s.when, draft.reader(this.#asker(thread))).met)
+  }
+  /** Whether a dialogue could begin right now, without beginning it. */
+  mayBegin(game: Game<W>, it: { with: string; by?: string; player?: string }): boolean {
+    const dialogue = this.content.find('dialogue', it.with)
+    if (!dialogue || game.story.open) return false
+    const draft = new Draft(this.engine, game)
+    if (decide(draft, { on: 'talk', ...it }).verdict !== 'allow') return false
+    return this.#startOf(draft, { dialogue, speaker: it.by ?? this.engine.host.party(game.world).main, player: it.player ?? 'player', picked: [], roller: null }) !== undefined
   }
   /** Goes on after a fight, or after loading. Null if there is nothing to go on with. */
   resume(game: Game<W>): Step<W> | null {

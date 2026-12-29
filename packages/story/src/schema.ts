@@ -304,6 +304,17 @@ export const DialogueSchema = z.strictObject({
   thing: z.boolean().default(false),
   /** Who hears what is done here, characters or groups. Without it, everybody on the spot. */
   hears: z.array(idOf('character', 'group')).optional(),
+  /**
+   * Somebody comes up with it by themselves, once. From the moment `when` is met the voice of the dialogue wants to talk, and that is not forgotten
+   * if `when` is not met any more. It waits until the player has listened, or until `until` is met: then the story has overtaken it. When the party
+   * rests, one such dialogue begins by itself, `at` the evening before the sleep or the morning after it. Of several, the one with the highest
+   * `urgent` comes first, then whoever has waited longest. The others show a sign, and begin when the player talks to them. `with`: who has to be
+   * there as well. `only-at-rest`: nobody hears of it on the road, only on the page Camp and at a rest.
+   */
+  'wants-to-talk': z.strictObject({
+    when: ConditionSchema, until: ConditionSchema.optional(), at: z.enum(['evening', 'morning']).default('evening'),
+    urgent: z.number().default(0), with: z.array(idOf('character')).default([]), 'only-at-rest': z.boolean().default(false),
+  }).optional(),
   /** The nodes it can begin with. The first whose condition is met. */
   start: z.array(z.strictObject({ to: z.string(), when: ConditionSchema.optional() })).min(1),
   /** What else happens when somebody walks away early. */
@@ -550,6 +561,8 @@ export const SettingsSchema = z.strictObject({
   /** For the game: where the party can rest, and where the player chooses who comes along. A scene can say otherwise. */
   rest: z.enum(['anywhere', 'camps', 'nowhere']).default('anywhere'),
   swap: z.enum(['anywhere', 'camps', 'nowhere']).default('camps'),
+  /** For the game: how many of those who want to talk ("wants-to-talk" of a dialogue) begin by themselves during one rest. The others show a sign. 0: all of them wait until the player talks to them. */
+  'scenes-at-rest': z.number().int().min(0).default(1),
   /** For the game: how many come along at once, or "any" for as many as there are. Pets do not count. */
   'party-size': z.union([z.number().int().min(1), z.literal('any')]).default(6),
   /** For the game: how many sets of weapons and shields every hero can have ready and change as a whole. 1: none, only what they hold. */

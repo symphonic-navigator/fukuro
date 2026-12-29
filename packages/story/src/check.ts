@@ -258,6 +258,9 @@ export function checkContent(content: StoryContent): Problem[] {
   const seenTags = new Set(content.all('dialogue').flatMap((d) => [...d.tags, ...d.nodes.flatMap((n) => n.tags)]))
   const checkDialogue = (d: DialogueDef) => {
     if (d.thing && d.voice !== undefined) say(d, ['thing'], 'error', 'thing-with-voice', `${d.id} is about a thing, but has the voice of a character.`, 'Leave out "thing:", or "voice:". Single lines can have voices.')
+    const wish = d['wants-to-talk']
+    if (wish && d.voice === undefined) say(d, ['wants-to-talk'], 'error', 'nobody-wants', `${d.id} has no voice, so nobody can want to talk.`, 'Add "voice: character.…".')
+    wish?.with.forEach((id, i) => checkRef(d, { kind: 'character', id, path: ['wants-to-talk', 'with', i], writes: false }, []))
     d.hears?.forEach((id, i) => checkRef(d, { kind: kindOf(id) as Ref['kind'], id, path: ['hears', i], writes: false }, []))
     if (d.voice !== undefined) checkRef(d, { kind: 'character', id: d.voice, path: ['voice'], writes: false }, [])
     d.start.forEach((s, i) => checkTarget(d, s.to, ['start', i, 'to'], { dialogue: d, contribution: null }))

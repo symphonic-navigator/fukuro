@@ -3,7 +3,7 @@ import { facesOf } from '@fukuro/rules'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { Tray, type DiceShown } from '../src/game/tray.ts'
 
-const one = (who: string, natural = 12): Throw => ({ who, target: null, kind: 'attack', title: 'Sword', natural, bonus: 5, goal: 15, against: 'AC', faces: facesOf({ goal: 15, bonus: 5 }), good: true, word: 'Hit' })
+const one = (who: string, natural = 12): Throw => ({ who, target: null, kind: 'attack', what: 'Attack roll', title: 'Sword', natural, bonus: 5, parts: [], total: natural + 5, goal: 15, against: 'AC', faces: facesOf({ goal: 15, bonus: 5 }), good: true, word: 'Hit' })
 const made = (shown: DiceShown = 'mine') => {
   const seen: string[] = []
   const tray: Tray = new Tray({ shown: () => shown, speed: () => 1, isMine: (id) => id === 'me', changed: () => { const c = tray.current; seen.push(c ? `${c.who} ${c.lies ? c.natural : '…'}` : 'empty') } })
@@ -19,10 +19,10 @@ test('a die falls, lies, and is cleared away while the fight goes on', async () 
   expect(seen).toEqual(['me …'])
   await vi.advanceTimersByTimeAsync(1100)
   expect(seen).toEqual(['me …', 'me 12'])
-  await vi.advanceTimersByTimeAsync(400)
+  await vi.advanceTimersByTimeAsync(500)
   expect(done).toBe(true)
   expect(tray.current).not.toBeNull()
-  await vi.advanceTimersByTimeAsync(3000)
+  await vi.advanceTimersByTimeAsync(5000)
   expect(tray.current).toBeNull()
 })
 test('only the dice one wants to see', async () => {
@@ -50,6 +50,33 @@ test('deeds of one beat throw together, and the tray waits for the last die', as
   expect(done).toBe(false)
   await vi.advanceTimersByTimeAsync(2000)
   expect(done).toBe(true)
-  await vi.advanceTimersByTimeAsync(3000)
+  await vi.advanceTimersByTimeAsync(5000)
   expect(tray.dice).toEqual([])
+})
+const harm = (who: string, target: string | null = null): Throw => ({ ...one(who, 8), target, kind: 'damage', what: 'Damage roll', bonus: 0, total: 8, goal: null, against: '', faces: '', word: '8 damage' })
+test('what a blow does is laid beside its die, and holds nothing up', async () => {
+  const { tray } = made('all')
+  const rolling = tray.roll([one('me')])
+  await vi.advanceTimersByTimeAsync(2000)
+  await rolling
+  tray.tell([harm('me')])
+  expect(tray.lanes.map((lane) => lane.map((t) => [t.kind, t.lies]))).toEqual([[['attack', true], ['damage', true]]])
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(tray.lanes).toEqual([])
+})
+test('the last three throws can be read, and no more', async () => {
+  const { tray } = made('all')
+  for (const n of [2, 3, 4, 5]) {
+    const rolling = tray.roll([one('me', n)])
+    await vi.advanceTimersByTimeAsync(2000)
+    await rolling
+  }
+  expect(tray.lanes.map((lane) => lane.map((t) => t.natural))).toEqual([[3, 4, 5]])
+})
+test('whoever only wants their own rolls still sees what hurts them', () => {
+  const { tray } = made('mine')
+  tray.tell([harm('orc', 'goblin')])
+  expect(tray.lanes).toEqual([])
+  tray.tell([harm('orc', 'me')])
+  expect(tray.lanes).toHaveLength(1)
 })

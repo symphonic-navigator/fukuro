@@ -2,7 +2,7 @@
 // It looks ahead with the real rules and dice that show what one hopes for. Nothing here changes the game.
 import { answer, currentActor, execute, goodFaces, hopedDice, look, movesOf, together, whyNot, type AnyCommand, type Content, type GameEvent, type GameState } from '@fukuro/rules'
 import { decide } from './ai.ts'
-import { throwsOf, type Throw } from './throws.ts'
+import { decides, throwsOf, type Throw } from './throws.ts'
 
 export interface Note { id: number; command: AnyCommand & { actor: string }; /** Not before this beat, if somebody wants it to wait. */ wish?: number; /** So many times everybody who acts together has finished their turns before it. Left out: not at all. */ bar?: number }
 /** What a deed is worth at one moment, in numbers that can be compared. */
@@ -76,7 +76,7 @@ export function refit(command: Note['command'], state: GameState, content: Conte
 }
 /** Did everything that was thrown go our way? */
 export const wentWell = (events: GameEvent[], state: GameState, content: Content, side: string): boolean =>
-  events.flatMap((e) => throwsOf(e, state, content)).filter((t) => t.kind !== 'confirm').every((t) => t.good === (state.creatures[t.who]?.side === side))
+  events.flatMap((e) => throwsOf(e, state, content)).filter(decides).every((t) => t.good === (state.creatures[t.who]?.side === side))
 
 /** From an ordinary number to the highest one: the first that is enough. */
 const HOPES = [11, 14, 17, 19, 20]
@@ -99,7 +99,8 @@ function attempt(before: GameState, { command }: Note, content: Content): Tried 
     while (result.status === 'question') result = answer(result.state, decide(result.question, result.preview, content), content)
     if (result.status === 'rejected') return no(result.reason)
     const { state, events } = result
-    const throws = events.flatMap((e) => throwsOf(e, state, content))
+    // Getting through spell resistance comes before the die of the deed itself.
+    const throws = events.filter((e) => e.type !== 'check' || e.check !== 'spell-resistance').flatMap((e) => throwsOf(e, state, content)).filter(decides)
     const die = throws.find((t) => t.who === actor) ?? throws.find((t) => t.kind === 'save' && state.creatures[t.who]?.side !== side) ?? null
     const own = die?.who === actor
     const sum = (type: 'damage' | 'heal') => events.reduce((total, e) => total + (e.type === type && (state.creatures[e.target]?.side === side) === (type === 'heal') ? e.amount : 0), 0)

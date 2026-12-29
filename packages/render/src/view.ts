@@ -60,7 +60,8 @@ export interface ActorView {
 }
 /** A place to sit: its middle, its height above the ground in feet, and which way one looks, in degrees. */
 export interface Seat { at: readonly [number, number]; height: number; facing: number }
-export type SquareKind = 'place' | 'reach' | 'far' | 'through' | 'area' | 'danger' | 'zone' | 'target' | 'hover' | 'blocked' | 'found' | 'watched' | 'glimpsed'
+/** `works`: under somebody on whom the skill in hand does all that it is made for. */
+export type SquareKind = 'works' | 'place' | 'reach' | 'far' | 'through' | 'area' | 'danger' | 'zone' | 'target' | 'hover' | 'blocked' | 'found' | 'watched' | 'glimpsed'
 /** What lies on the ground, such as water or fire. `look` is the name of a paint, `sign` another one over it. */
 export interface GroundView { look: string; /** Without it: that of the paint. */ color?: string | undefined; sign?: { look: string; color?: string | undefined } | undefined; /** As "x,y" or "x,y,layer". */ squares: readonly string[]; /** Of a hole: how deep it is, in feet. */ feet?: number | undefined }
 export interface Overlays {
@@ -82,6 +83,10 @@ export interface Overlays {
   helps?: { at: Point2; kind: 'flanking' | 'team' }[]
   /** Who works together with whom right now, or would. With `head` it points at an enemy. `free`: so much is left out before `to`, in squares. */
   pairs?: { from: Point2; to: Point2; free?: number; head?: boolean; faint?: boolean }[]
+  /** Straight runs, such as those of a charge. `faint`: not the one that is meant right now. `risky`: somebody may strike on the way. `shut`: it is not possible. */
+  runs?: { from: Point2; to: Point2; risky?: boolean; faint?: boolean; shut?: boolean }[]
+  /** A few letters over the heads of creatures, such as a chance to hit, or why not. */
+  notes?: Readonly<Record<string, { text: string; works: boolean }>>
   grid?: boolean
 }
 

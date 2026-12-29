@@ -27,7 +27,7 @@ export function sitesOf(def: Definition): Site[] {
     case 'item': return (def as { sources: { when?: Condition }[] }).sources.flatMap((s, i) => condition(s.when, ['sources', i, 'when'], 'world'))
     case 'dialogue': {
       const d = def as DialogueDef
-      return [...d.start.flatMap((s, i) => condition(s.when, ['start', i, 'when'], 'talk')), ...effects(d.early.effects, ['early', 'effects'], 'talk'), ...d.nodes.flatMap((n, i) => nodeSites(n, ['nodes', i]))]
+      return [...condition(d['wants-to-talk']?.when, ['wants-to-talk', 'when'], 'world'), ...condition(d['wants-to-talk']?.until, ['wants-to-talk', 'until'], 'world'), ...d.start.flatMap((s, i) => condition(s.when, ['start', i, 'when'], 'talk')), ...effects(d.early.effects, ['early', 'effects'], 'talk'), ...d.nodes.flatMap((n, i) => nodeSites(n, ['nodes', i]))]
     }
     case 'quest': {
       const q = def as QuestDef

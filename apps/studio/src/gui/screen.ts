@@ -61,11 +61,12 @@ export function facesOf(studio: Studio, heroes: readonly Hero[]): Pages['party']
     const ready = !road && group.includes(id) && id !== actor
     const waits = road !== null && (road.isAlone(id) || road.isAway(id))
     const leading = road?.leader === id
+    const wants = road !== null && road.wishOf(id) !== null
     const turn = state.encounter?.turns[id]
     const begun = id === actor || (state.encounter?.waiting.includes(id) ?? false)
     return {
-      ...hero, aimed, ready, waits, leads: leading, selected: id === desk.selected, acting: !road && busy && id === current,
-      note: road ? (aimed ? `${road.deed!.ability.name} for ${hero.name}` : road.isAway(id) ? 'Waits somewhere else' : waits ? 'Waits here' : leading ? 'Goes first, and does the talking' : null) : aimed ? 'Aim at them' : ready ? 'Can act now' : null,
+      ...hero, wants, aimed, ready, waits, leads: leading, selected: id === desk.selected, acting: !road && busy && id === current,
+      note: road ? (aimed ? `${road.deed!.ability.name} for ${hero.name}` : road.isAway(id) ? 'Waits somewhere else' : wants ? 'Wants to talk to you' : waits ? 'Waits here' : leading ? 'Goes first, and does the talking' : null) : aimed ? 'Aim at them' : ready ? 'Can act now' : null,
       left: road || !group.includes(id) ? null : ACTIONS.map(([cost, name]) => ({ cost, name, spent: begun && turn !== undefined && turn[cost] < 1 })),
       plight, growth,
     }
@@ -184,7 +185,7 @@ export function barOf(studio: Studio, hero: Hero): Pages['bar'] {
   const mine = desk.onTheRoad || commander.actor === id
   const thing = (ability: Ability, key: string): BarThing => {
     const { slot, i } = placeOf(key)
-    return { id: key, name: ability.name, ...symbolOf(ability, state, content), left: ability.left, problem: ability.problem, on: ability.on === true, aimed: mine && desk.isAimed(ability), lit: desk.light?.slot === slot && desk.light.i === i }
+    return { id: key, name: ability.name, ...symbolOf(ability, state, content), left: ability.left, problem: ability.problem, nobody: ability.nobody, on: ability.on === true, aimed: mine && desk.isAimed(ability), lit: desk.light?.slot === slot && desk.light.i === i }
   }
   const places = desk.cells(id).map((cell, slot): BarPart | null => (cell ? { ...thing(cell.front, `${slot}`), group: cell.group ? cell.all.map((it, i) => thing(it, `${slot}:${i}`)) : null, open: cell.group && desk.opened === slot } : null))
   const current = shown.encounter ? currentActor(shown.encounter) : null

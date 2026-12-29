@@ -148,6 +148,8 @@ export interface PartyFace extends Hero {
   ready: boolean
   /** A press aims at them. */
   aimed: boolean
+  /** Has something to say and waits for the player to listen. In a fight never. */
+  wants: boolean
   /** What a press does or where they are, or null. */
   note: string | null
   /** What is left of their turn, or null. */
@@ -209,6 +211,8 @@ export interface BarThing {
   left: number | null
   /** Why not now, or null. */
   problem: string | null
+  /** It can be chosen, but there is nobody for it from here, and why. Or null. */
+  nobody: string | null
   /** A stance that is on. */
   on: boolean
   /** It is being aimed. */
@@ -1204,6 +1208,11 @@ export interface Pages {
     data: {
       /** Those along first. `because`: why they cannot change places, or null. */
       people: readonly (Hero & { because: string | null })[]
+      /**
+       * Who has something to say, one entry for each person, the most urgent first. `key`: for the order `talk`. `near`: false if they
+       * wait somewhere else and the player cannot talk to them now. `plays`: they speak up by themselves at the next rest, before the sleep or after it. Null: they wait.
+       */
+      wanting: readonly { key: string; id: string; name: string; near: boolean; plays: 'evening' | 'morning' | null }[]
       /** Why nobody can change places here and now, or null. */
       noSwap: string | null
       /** Why nobody can sleep here and now, or null. */
@@ -1217,6 +1226,8 @@ export interface Pages {
       /** Brings somebody along, or sends them home. */
       swap(id: string): void
       rest(): void
+      /** Closes the book and listens to somebody of `wanting`. */
+      talk(key: string): void
       /** To the camp, or back from it. */
       visit(on: boolean): void
     }
