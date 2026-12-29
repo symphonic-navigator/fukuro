@@ -122,6 +122,7 @@ export function dealDamage(w: World, options: { target: string; source: string; 
   })
   if (amount > 0) {
     creature.stable = false
+    delete creature.tended
     w.emit('damage.dealt', { target, source, amount, types: typesTaken, tags, weapon })
   }
   w.checkDown(target, source, weapon)

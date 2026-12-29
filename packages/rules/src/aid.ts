@@ -18,9 +18,10 @@ export function setAid(w: World, action: string | null): void {
   w.touch()
 }
 /** Why there is nothing to do for this one, or null. */
-export function aidNeed(w: World, { ends }: Aid, id: string): string | null {
+export function aidNeed(w: World, { ends, spares }: Aid, id: string): string | null {
   if (!w.has(id, 'feature.dying')) return 'is not dying'
-  return w.creature(id).stable && worsening(w, ends, id).length === 0 ? 'is stable already' : null
+  const { stable, tended } = w.creature(id)
+  return stable && (tended || !spares) && worsening(w, ends, id).length === 0 ? 'is stable already' : null
 }
 const worsening = (w: World, ends: readonly string[], id: string): string[] => [...new Set(w.actives(id).filter((it) => it.feature.tags.some((tag) => ends.includes(tag))).map((it) => it.feature.id))]
 /** The action, if somebody lies there whom it could help. Animals and mindless creatures do not know how. */
@@ -55,7 +56,10 @@ export function giveAid(w: World, actor: string, action: Action, target: string)
   if (tool && aid.tools?.spent) spendCharge(w, actor, tool.id)
   if (!success) return
   for (const feature of worsening(w, aid.ends, target)) w.removeFeature(target, feature, 'treated')
-  w.creature(target).stable = true
+  const creature = w.creature(target)
+  const bled = !creature.stable
+  creature.stable = true
+  if (aid.spares) creature.tended = true
   w.touch()
-  w.log({ type: 'note', who: target, feature: action.id, text: 'works, the bleeding stops', data: {} })
+  w.log({ type: 'note', who: target, feature: action.id, text: bled ? 'works, the bleeding stops' : 'works, the wound is dressed', data: {} })
 }

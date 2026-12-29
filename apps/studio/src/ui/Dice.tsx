@@ -77,17 +77,17 @@ function Lane({ studio, throws, die, lane }: { studio: Studio; throws: readonly 
     <div className="pointer-events-none absolute z-20" data-die={throws.at(-1)!.lies ? 'lies' : 'falls'} style={{ left: x, top: y }}>
       {die && <div className="absolute -translate-x-1/2 -translate-y-1/2"><Die faces={die.faces} value={die.natural} size={size} fall={{ from, seconds: die.seconds }} label={`${names[die.who]?.name ?? ''}: ${die.what}, ${die.title}`} /></div>}
       {/* Little room: only the newest, and none over the log, where it stands anyway. */}
-      {!(narrow && studio.side !== null) && <div className="slips" style={{ ...at, width: SLIP.width }}>{(narrow ? throws.slice(-1) : throws).map((t) => <Slip key={t.id} of={t} nameOf={(id) => names[id]?.name ?? ''} />)}</div>}
+      {!(narrow && studio.side !== null) && <div className="slips" style={{ ...at, width: SLIP.width }}>{(narrow ? throws.slice(-1) : throws).map((t) => <Slip key={t.id} of={t} helps={t.kind === 'check' && t.target !== null && names[t.target]?.side === names[t.who]?.side} nameOf={(id) => names[id]?.name ?? ''} />)}</div>}
     </div>
   )
 }
 /** One roll in full: what it is for, everything that is added to it, and what it comes to. The result stays blank until the die lies. */
-export function Slip({ of: it, nameOf }: { of: Falling; nameOf: (id: string) => string }) {
+export function Slip({ of: it, nameOf, helps = false }: { of: Falling; /** A check on a friend. */ helps?: boolean; nameOf: (id: string) => string }) {
   const told = it.goal === null
   const tone = told ? 'plain' : it.word.startsWith('Critical') ? 'great' : it.good ? 'good' : 'bad'
   return (
     <section className="slip" data-kind={it.kind} data-lies={it.lies || undefined}>
-      <header><b>{it.what}</b><span>{it.by ?? nameOf(it.who)}{it.target !== null && (it.by !== undefined || it.target !== it.who) && ` against ${nameOf(it.target)}`}</span></header>
+      <header><b>{it.what}</b><span>{it.by ?? nameOf(it.who)}{it.target !== null && (it.by !== undefined || it.target !== it.who) && ` ${helps ? 'for' : 'against'} ${nameOf(it.target)}`}</span></header>
       <p className="slip-why">{it.title}{it.note && <small>{it.note}</small>}</p>
       <p className="slip-sum">
         {!told && <span className="slip-die">{it.lies ? it.natural : '?'}</span>}

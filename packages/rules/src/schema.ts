@@ -267,6 +267,8 @@ export const ActionSchema = z.strictObject({
     ends: z.array(z.string()).default([]),
     /** An item with this tag helps. "spent": each try uses up one charge. */
     tools: z.strictObject({ tag: z.string(), bonus: ExprSchema, spent: z.boolean().default(false) }).optional(),
+    /** A rule of the house: whoever got it gets up after the fight without the injury. It can then also be given to somebody who lies there and bleeds no more. New wounds undo it. */
+    spares: z.boolean().default(false),
   }).optional(),
   apply: z.array(ApplySchema).default([]),
   /** Creates an area that stays on the map and carries a feature. */

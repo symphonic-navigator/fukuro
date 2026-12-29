@@ -1,5 +1,5 @@
 // What the settings of a game make easier or harder: who falls, how strong and how clever enemies are, and who is there at all.
-import { change, look, type GameState } from '@fukuro/rules'
+import { change, look, type GameState, type World } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { withGameSettings, type GameSettings } from '@fukuro/story'
 import { describe, expect, it } from 'vitest'
@@ -75,14 +75,15 @@ describe('the settings of a game', () => {
 })
 
 describe('whoever falls', () => {
-  const fallen = (said: GameSettings, injured = false) => {
+  const fallen = (said: GameSettings, injured = false, after: (w: World, id: string) => void = () => {}) => {
     const t = play(said)
     const mira = t.ids['mira']!
     if (injured) t.world.game = change(t.world.game, content, (w) => { w.applyFeature(mira, 'feature.injured', { source: mira, ends: [{ on: 'rest' }] }) }).state
     const begun = beginFight(t.world, [t.ids['orc']!], t.deps)
     if (!begun.ok) throw new Error(begun.reason)
-    const { state } = change(begun.state, content, (w) => { w.damage({ target: mira, source: t.ids['orc']!, parts: [{ amount: 500, type: 'slashing', label: 'test' }] }); w.state.encounter!.winner = 'heroes'; w.state.encounter!.outcome = 'victory' })
+    const { state } = change(begun.state, content, (w) => { w.damage({ target: mira, source: t.ids['orc']!, parts: [{ amount: 500, type: 'slashing', label: 'test' }] }); after(w, mira); w.state.encounter!.winner = 'heroes'; w.state.encounter!.outcome = 'victory' })
     const { game } = endFight(begun.world, state, t.deps)
+    expect(game.creatures[mira]!.tended).toBeUndefined()
     return look(game, content, (w) => ({ dead: w.creature(mira).dead, hurt: w.has(mira, 'feature.injured') }))
   }
   it('gets up unhurt, injured, dies the second time, or right away', () => {
@@ -94,6 +95,12 @@ describe('whoever falls', () => {
   it('with an injury from before: only "second-time" is the end of them', () => {
     expect(fallen({ falling: 'injured' }, true)).toEqual({ dead: false, hurt: true })
     expect(fallen({ falling: 'second-time' }, true).dead).toBe(true)
+  })
+  it('is spared the injury by first aid that says so', () => {
+    const tend = (w: World, id: string) => { w.creature(id).tended = true }
+    expect(fallen({ falling: 'injured' }, false, tend)).toEqual({ dead: false, hurt: false })
+    // The old injury is still there.
+    expect(fallen({ falling: 'second-time' }, true, tend)).toEqual({ dead: false, hurt: true })
   })
 })
 
