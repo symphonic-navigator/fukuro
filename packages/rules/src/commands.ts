@@ -20,7 +20,7 @@ import { disarmProblem, disarmTrap, setTrap, springTrap, trapAt } from './traps.
 import { breakPeace } from './sides.ts'
 import { arrange, arrangeProblem, changesHands, handsOf, missingPieces, rememberSets, setsOf, undoesHands } from './sets.ts'
 import * as space from './space.ts'
-import { TRAP_STATES, BattleMapSchema, copyState, EnmitySchema, FixtureSchema, HandSetSchema, OUTCOMES, PointSchema, type Answer, type Command, type GameState, type Turn } from './state.ts'
+import { TRAP_STATES, BattleMapSchema, copyState, EnmitySchema, FixtureSchema, HandSetSchema, OUTCOMES, PointSchema, type Answer, type Command, type GameState, type Point, type Turn } from './state.ts'
 import { QuestionSignal, Refusal, RuleError, World, type Question } from './world.ts'
 
 export type Result =
@@ -178,21 +178,33 @@ export function rushProblem(w: World, id: string, target: string): string | null
   if (space.sideOf(w, target) > space.sideOf(w, id) + 1) return 'too big'
   return combat.canReach(w, id, target, combat.mainWeapon(w, id))
 }
+/** Would leaving the square they stand on give somebody a chance to strike? */
+const provokesFrom = (w: World, id: string): boolean => {
+  if (!w.rule(id, 'provokes-by-moving')) return false
+  const threatened = combat.threatenedSquares(w, id)
+  return space.squaresOf(w, id).some((p) => threatened.has(space.keyOf(p)))
+}
 const leaving = (w: World, c: { actor: string; all: boolean }): string[] =>
   (c.all ? combat.fight(w).order.map((e) => e.creature).filter((id) => w.isUp(id) && w.isOwn(id, c.actor)) : [c.actor])
 
+/** A walk right after a 5-foot step begins with the 5 feet of the step. */
+export const begunWalk = (turn: Turn): space.Begun | undefined => (turn.onward === undefined ? undefined : { feet: 5, odd: turn.onward })
+/** One square and nothing else is a 5-foot step, wherever one is possible. */
+const isStep = (w: World, c: { actor: string; path: Point[] }): boolean => c.path.length === 1 && COMMANDS.step.problem(w, { type: 'step', actor: c.actor, to: c.path[0]! }) === null
+
 export const COMMANDS = {
   move: command({
-    doc: 'Walk along a path of neighbouring squares. Uses one or two move actions.',
+    doc: 'Walk along a path of neighbouring squares. Uses one or two move actions. A single square is a 5-foot step, if one is possible: see `step`.',
     schema: z.strictObject({ type: z.literal('move'), actor, path: z.array(PointSchema).min(1) }),
     turn: true,
     problem(w, c) {
+      if (isStep(w, c)) return null
       const turn = turnOf(w, c.actor)
-      const cost = space.pathCost(w, c.actor, c.path)
+      const cost = space.pathCost(w, c.actor, c.path, begunWalk(turn))
       const speed = moveSpeed(w, c.actor)
       return firstProblem(
         free(w, c.actor, 'can-move'),
-        turn.stepped ? 'has already taken a 5-foot step' : null,
+        turn.stepped && turn.onward === undefined ? 'has already taken a 5-foot step' : null,
         cost === null ? 'the path is blocked' : null,
         speed <= 0 ? 'cannot move' : null,
         () => (Math.ceil(cost! / speed) > turn.move + turn.standard ? 'too far' : null),
@@ -200,15 +212,18 @@ export const COMMANDS = {
       )
     },
     run(w, c) {
+      if (isStep(w, c)) return COMMANDS.step.run(w, { type: 'step', actor: c.actor, to: c.path[0]! })
+      const turn = turnOf(w, c.actor)
       const speed = moveSpeed(w, c.actor)
-      const actions = Math.ceil(space.pathCost(w, c.actor, c.path)! / speed)
+      const actions = Math.ceil(space.pathCost(w, c.actor, c.path, begunWalk(turn))! / speed)
       for (let i = 0; i < actions; i++) pay(w, c.actor, 'move')
-      turnOf(w, c.actor).moved = true
+      delete turn.onward
+      Object.assign(turn, { moved: true, stepped: false })
       if (!combat.walk(w, c.actor, c.path, 'move')) settle(w, c.actor)
     },
   }),
   step: command({
-    doc: 'A 5-foot step: one square without provoking, if nothing else moves you this turn.',
+    doc: 'A 5-foot step: one square without provoking, if nothing else moves you this turn. If nobody could have struck anyway, the walk can go on right after it, and the step was its first 5 feet.',
     schema: z.strictObject({ type: z.literal('step'), actor, to: PointSchema }),
     turn: true,
     problem(w, c) {
@@ -224,8 +239,11 @@ export const COMMANDS = {
       )
     },
     run(w, c) {
-      turnOf(w, c.actor).stepped = true
-      combat.walk(w, c.actor, [c.to], 'step')
+      const turn = turnOf(w, c.actor)
+      const from = combat.fight(w).positions[c.actor]!
+      turn.stepped = true
+      if (!provokesFrom(w, c.actor)) turn.onward = from.x !== c.to.x && from.y !== c.to.y ? 1 : 0
+      if (!combat.walk(w, c.actor, [c.to], 'step')) delete turn.onward
     },
   }),
   'stand-up': command({
@@ -900,6 +918,8 @@ function runCommand(state: GameState, raw: Command, answers: Answer[], content: 
   if (begun) useSettings(w.state, begun)
   // Once anything else happens, what has been changed in the hands is settled.
   if (parsed.name !== 'arrange') for (const turn of Object.values(w.state.encounter?.turns ?? {})) delete turn.arranged
+  // A walk goes on only right after its first step.
+  if (!['move', 'switch'].includes(parsed.name)) delete w.state.encounter?.turns[parsed.command.actor]?.onward
   try {
     ;(COMMANDS[parsed.name] as CommandType<any>).run(w, parsed.command)
     strain(w)

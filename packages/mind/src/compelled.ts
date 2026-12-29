@@ -51,10 +51,10 @@ export function compelled(j: Judge, o: Options, grip: Grip): AnyCommand | null {
   const here = far(start)
   const best = o.moves.map((move) => ({ move, far: far(move.at) })).sort((a, b) => b.far - a.far || Number(a.move.provokes) - Number(b.move.provokes) || a.move.cost - b.move.cost)[0]
   if (best && best.far >= here + 5) {
-    const whole = o.turn.standard >= 1 && o.turn.move >= 1 && !o.turn.moved && best.move.provokes
+    const whole = o.turn.standard >= 1 && o.turn.move >= 1 && !o.turn.moved && !o.turn.stepped && best.move.provokes
     return { type: whole ? 'withdraw' : 'move', actor: me, path: best.move.path }
   }
-  if (o.turn.moved || o.turn.standard < 1) return done
+  if (o.turn.moved || o.turn.stepped || o.turn.standard < 1) return done
   // No way out. Whoever still can fights; whoever cannot covers their head.
   return w.rule(me, 'can-attack') ? null : { type: 'total-defense', actor: me }
 }

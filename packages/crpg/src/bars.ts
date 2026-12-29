@@ -79,7 +79,7 @@ export function lower(kit: readonly Ability[], content: Content, { turns, slow }
   const rest = small.filter((a) => ![...zaps, ...buffs, ...aids].includes(a))
   const places: Ability[][] = [
     attacks.slice(0, 1), casts ? zaps : charge, [...attacks.slice(1), ...feats, ...(casts ? charge : zaps), ...mine.filter((a) => ['trip', 'disarm', 'bull-rush'].includes(a.shortcut.kind))], aids,
-    ...own, [...all, ...buffs, ...rest], [...urgent, ...mine.filter((a) => a.group === 'tactic' || a.shortcut.kind === 'step' || a.shortcut.kind === 'withdraw')],
+    ...own, [...all, ...buffs, ...rest], [...urgent, ...mine.filter((a) => a.group === 'tactic' || a.shortcut.kind === 'withdraw')],
     flips('guard'), flips('press'), flips('mode'), flips('lasting'),
   ]
   return places.map((it) => it.map((a) => a.shortcut))

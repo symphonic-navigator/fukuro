@@ -33,7 +33,7 @@ test('the same thing lies at the same place for everybody', () => {
     expect(row, id).toHaveLength(12)
     expect(row[0]![0], id).toMatchObject({ kind: 'attack', hand: 'main-hand' })
     expect(names(row[2]!), id).toEqual(expect.arrayContaining(['trip', 'disarm', 'bull-rush']))
-    expect(names(row[7]!), id).toEqual(expect.arrayContaining(['total-defense', 'step', 'withdraw', 'delay', 'search']))
+    expect(names(row[7]!), id).toEqual(expect.arrayContaining(['total-defense', 'withdraw', 'delay', 'search']))
     expect(names(row[8]!), id).toContain('action.fight-defensively')
     const keys = row.flat().map(keyOf)
     expect(new Set(keys).size, id).toBe(keys.length)

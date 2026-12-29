@@ -197,6 +197,8 @@ export const TurnSchema = z.strictObject({
   /** Feet already covered this round, and whether the 5-foot step is used. */
   moved: z.boolean(),
   stepped: z.boolean(),
+  /** Right after a 5-foot step out of a square where nobody could have struck: the walk can go on, with the step as its first 5 feet. It says how many diagonals that were. */
+  onward: z.union([z.literal(0), z.literal(1)]).optional(),
   /** What is left of a full attack. */
   attacks: z.array(AttackSlotSchema),
   /** Hits so far in the running full attack, for abilities like "both claws hit". */

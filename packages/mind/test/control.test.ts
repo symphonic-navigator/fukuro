@@ -33,6 +33,15 @@ describe('fear', () => {
     expect(act('frightened').intention?.what.key).toMatch(/^strike/)
     expect(act('panicked').command.type).toBe('total-defense')
   })
+  it('one square is all the way there is: a 5-foot step, and then it does not turn around to fight', () => {
+    // A corridor of three squares, and the hero reaches into two of them.
+    const g = arena({ hero: { is: 'fighter:3', at: [0, 0] }, o: orc([1, 0], { like: { values: { flees: false } } }) }, { map: { width: 3, height: 1, walls: [], obstacles: [], difficult: [] } })
+    put(g, 'o', 'frightened', 'hero')
+    g.turnOf('o')
+    expect(g.next().thought.command).toMatchObject({ type: 'move', path: [{ x: 2, y: 0 }] })
+    expect(g.state.encounter!.turns[g.ids['o']!]).toMatchObject({ stepped: true, move: 1 })
+    expect(g.ask('o').command.type).toBe('end-turn')
+  })
   it('whoever runs gives no orders', () => {
     const g = arena({ a: { is: 'fighter:3', at: [3, 10] }, b: { is: 'wizard:3', at: [3, 12] }, chief: orc([10, 10], { group: 'gang', leads: true }), o: orc([10, 12], { group: 'gang' }) })
     expect(g.said.filter((s) => s.what === 'target').map((s) => s.who)).toContain(g.ids['chief'])

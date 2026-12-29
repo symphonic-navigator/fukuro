@@ -49,7 +49,7 @@ test('bandits run or beg when it goes badly, wolves and walkers never do', () =>
   expect(brave).toBe(0)
 }, 60_000)
 test('the Reader throws fire until it sees that a cloak eats it', () => {
-  const { ids, begun, table } = fight('grey', 4, (world, ids) => {
+  const { ids, begun, table } = fight('grey', 6, (world, ids) => {
     // Only Brana, with the cloak around her.
     for (const key of ['pell', 'dagna', 'iselin']) delete world.places[ids[key]!]
     const cloak = Object.values(world.game.items).find((i) => i.base === 'item.salamander-cloak')!

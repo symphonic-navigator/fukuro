@@ -134,8 +134,8 @@ test('on the same beat the second blow is spared as well, and whoever has walked
   expect(beside.score.notes.map((n) => n.fate)).toEqual(['well', 'spared'])
   expect(turn(beside.session, 'pell')).toBeUndefined()
 
-  // The ogre strikes at Pell on the way, and misses.
-  const away = await weak([2, 15, 6, 6])
+  // One square is enough for Pell: a 5-foot step, so the ogre cannot strike and no action is gone.
+  const away = await weak([15, 6, 6])
   away.score.onBreak = 'play'
   away.score.begin()
   away.commander.clickOn('ogre')
@@ -147,7 +147,7 @@ test('on the same beat the second blow is spared as well, and whoever has walked
   away.score.move(away.score.notes.find((n) => n.title === 'Short Sword')!.note.id, 2)
   await away.score.play()
   expect(away.score.notes.map((n) => [n.title, n.fate])).toEqual([['Walk', 'well'], ['Greatsword', 'well'], ['Short Sword', 'spared']])
-  expect(turn(away.session, 'pell')).toMatchObject({ standard: 1, move: 0 })
+  expect(turn(away.session, 'pell')).toMatchObject({ standard: 1, move: 1, stepped: true })
   expect(away.score.open).toBe(true)
   expect(away.score.close()).toBe(true)
 })
@@ -246,7 +246,7 @@ test('at the end of the round the first ones of the next can be written in, and 
   expect(session.real.state.encounter!.round).toBe(round)
 })
 test('the score plays on into the new round', async () => {
-  const { session, commander, score, films } = await late([2, 15, 4, 15, 4, 4])
+  const { session, commander, score, films } = await late([15, 4, 15, 4, 4])
   const { round } = session.real.state.encounter!
   score.begin()
   commander.clickOn('ogre')
