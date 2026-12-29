@@ -253,6 +253,30 @@ test('a dry run tells how a skill would do against whoever one has in mind, and 
   commander.use(blow.shortcut)
   expect(commander.aimsFirst()).toEqual(commander.middleOf('orc-2'))
 })
+test('pointing at somebody is harmless while nobody has an order to give, and an enemy is kept in mind', async () => {
+  const cast: Omit<SceneCreature, 'key'>[] = [{ hero: hero('fighter', 3), at: [3, 3] }, { hero: hero('rogue', 3), at: [3, 6] }, { monster: 'creature.orc', at: [8, 3] }]
+  // While a walk plays.
+  const { session, commander } = await table('brana', cast)
+  const walk = session.order({ type: 'move', actor: 'brana', path: [{ x: 3, y: 4, layer: 0 }] })
+  expect(commander.actor).toBeNull()
+  for (const own of ['brana', 'pell']) commander.pointAt(own)
+  expect(commander.eyed).toBeNull()
+  commander.pointAt('orc')
+  expect(commander.eyed).toBe('orc')
+  // The picture lags behind the rules: whoever is still seen may be gone already.
+  commander.point(at(9.5, 9.5, 'gone'))
+  expect(commander.eyed).toBe('orc')
+  await walk
+  // While an enemy has the turn.
+  const theirs = await table('orc', cast)
+  theirs.session.put(change(theirs.session.snapshot.state, content, (w) => { w.creature('orc').controller = 'ai' }).state)
+  expect(theirs.commander.actor).toBeNull()
+  theirs.commander.pointAt('pell')
+  expect(theirs.commander.eyed).toBeNull()
+  theirs.commander.pointAt('orc')
+  expect(theirs.commander.eyed).toBe('orc')
+  theirs.session.close()
+})
 test('a charge knows its chance: two better than the blow', async () => {
   const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [8, 3] }])
   commander.arm({ kind: 'charge' })
