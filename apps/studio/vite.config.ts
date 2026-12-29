@@ -32,7 +32,7 @@ export default defineConfig(({ command, isPreview }) => {
   // The game that was chosen in the Studio, unless somebody names one. Never in a build: that may be put online.
   const open = gameFolder(process.env['FUKURO_GAME'] ?? (command === 'serve' && !isPreview ? chosenGame() : null) ?? undefined)
   return {
-    define: { __ENGINE__: JSON.stringify(commit()) },
+    define: { __ENGINE__: JSON.stringify(commit()), __PLAY_LOG__: String(process.env.FUKURO_PLAY_LOG === '1') },
     base: './',
     // Each game has its own, so that two of them can be open at once.
     cacheDir: `node_modules/.vite/${open.id}`,

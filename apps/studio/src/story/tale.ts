@@ -93,6 +93,21 @@ export type Aim =
   /** Somebody of the party a deed is meant for. */
   | { do: 'aid'; id: string }
   | { do: 'nothing'; id: string; because: string }
+/** For whoever reads what has happened. */
+export function wordsOfAim(aim: Aim): string {
+  switch (aim.do) {
+    case 'use': case 'smash': return `${aim.do} ${aim.object.key}`
+    case 'open': return `open ${aim.spot.key}`
+    case 'leave': return `leave by ${aim.passage.key}`
+    case 'search': return `search ${aim.pile}`
+    case 'trap': return `disarm ${aim.key}`
+    case 'company': return `camp ${aim.name}`
+    case 'walk': return `walk to ${aim.to.x.toFixed(1)}, ${aim.to.y.toFixed(1)}`
+    case 'cast': return aim.because === null ? 'cast' : `cast, but ${aim.because}`
+    case 'nothing': return `nothing with ${aim.id}: ${aim.because}`
+    default: return `${aim.do} ${aim.id}`
+  }
+}
 type World = StoryWorld
 /** Seconds a question has to be there before a press counts as its answer. */
 const READING = 0.4
@@ -731,6 +746,8 @@ export class Tale {
   /** Is this what waits for a click? */
   isReady(ability: Ability): boolean { return this.strike ? this.strike.ability.key === ability.key : this.deed ? this.deed.ability.key === ability.key : this.armed && ability.shortcut.kind === 'attack' && ability.shortcut.hand === 'main-hand' && !ability.shortcut.thrown }
   get aims(): boolean { return this.strike !== null || this.deed !== null || this.armed }
+  /** Hears what the party turns to, before it does. */
+  turns: ((aim: Aim) => void) | null = null
   /** Hears what a hero has done from their bar. */
   did: ((who: string, what: Ability['shortcut']) => void) | null = null
   /** Another hero is meant from now on. */
@@ -833,6 +850,7 @@ export class Tale {
   }
   async turnTo(aim: Aim): Promise<void> {
     if (!this.roaming) return
+    this.turns?.(aim)
     if (aim.do === 'nothing') return this.#complain(aim.because)
     if (aim.do === 'cast') return aim.because === null ? this.strike?.commander.click(aim.hit) : this.#complain(aim.because)
     if (aim.do === 'aid') {

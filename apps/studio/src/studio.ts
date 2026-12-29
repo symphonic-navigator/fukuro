@@ -9,7 +9,7 @@ import ownMusic from 'virtual:music'
 import steps from 'virtual:saves'
 import ownScenes from 'virtual:scenes'
 import stories from 'virtual:stories'
-import { pageStore, PictureGuard, Recorder, type Report, type Store as Notes } from '@fukuro/blackbox'
+import { pageStore, PictureGuard, Recorder, type PlayLog, type Report, type Store as Notes } from '@fukuro/blackbox'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
 import type { Library as Movements, Uses } from '@fukuro/movement'
@@ -60,7 +60,7 @@ import { withScripts } from './code.ts'
 import { Closeup } from './story/closeup.ts'
 import { readRepertoire, setUses, unknownMovement } from './movements.ts'
 import { itemsOfStories, Library } from './story/library.ts'
-import { readSavedTale, Tale, type SavedTale, type TaleOptions } from './story/tale.ts'
+import { readSavedTale, Tale, wordsOfAim, type SavedTale, type TaleOptions } from './story/tale.ts'
 import { currentActor, lay, look, looksOf, modOf, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import type { Dressing } from './dressing.ts'
 import type { LevelDesk } from './level-desk.ts'
@@ -225,6 +225,10 @@ export class Studio {
   #broken = new Set<string>()
   /** Notes errors and hangs. The reports stay in this browser until somebody copies them. */
   readonly recorder: Recorder
+  /** What reports and the play log say about the program. */
+  readonly about: () => Record<string, unknown>
+  /** What happens in this visit, written down for whoever makes the game. Null: nobody asked for it. */
+  log: PlayLog | null = null
   /** A report nobody has seen yet. */
   news: Report | null = null
   /** Counts the pictures: another number, and the table is made anew. */
@@ -301,7 +305,7 @@ export class Studio {
   /** Somebody else has written the file since it was opened, and now it would be overwritten. */
   conflict: string | null = null
   constructor({ notes = pageStore, about }: { notes?: Notes; about?(): Record<string, unknown> } = {}) {
-    this.recorder = new Recorder({ store: notes, id: PAGE, now: () => performance.now(), date: () => new Date(), about: () => ({ ...this.#about(), ...about?.() }), game: () => this.#opened()?.text ?? null })
+    this.recorder = new Recorder({ store: notes, id: PAGE, now: () => performance.now(), date: () => new Date(), about: this.about = () => ({ ...this.#about(), ...about?.() }), game: () => this.#opened()?.text ?? null })
     this.backstage = new Backstage(this, content, code, Object.assign({}, ...gameCode.map((it) => it.files)), scripts.combat)
     addChapters(this.parts, (id) => this.backstage.mayOpen(id))
     this.editor.whole = this.#whole
@@ -803,7 +807,10 @@ export class Studio {
       setActors: (views) => this.stage?.setActors([...views, ...(this.tale?.watchers() ?? [])]), play: (steps) => this.#film(steps), skip: () => { this.tray.skip(); this.stage?.skip() }, roll: (...lanes) => this.#dice(() => this.tray.roll(...lanes)), tell: (...lanes) => this.tray.tell(...lanes),
     }, { brain: brainOf(helping(), content), ...beginning })
     session.watch = (command, work) => {
-      if (command.type !== 'think') this.recorder.crumb(JSON.stringify(command).slice(0, 200))
+      if (command.type !== 'think') {
+        const words = JSON.stringify(command)
+        this.recorder.crumb(words.slice(0, 200), words)
+      }
       return this.recorder.during(`rules: ${command.type}`, work)
     }
     this.recorder.crumb(`Play: ${beginning.scene.name}`)
@@ -837,6 +844,7 @@ export class Studio {
       })
       desk.road = this.tale
       this.tale.did = (who, what) => desk.did(who, what)
+      this.tale.turns = (aim) => this.recorder.crumb(`Road: ${wordsOfAim(aim)}`)
       this.tale.casts = (who, what, atOnce) => this.commander?.expect(who, what, atOnce)
       this.#fighting = this.tale.fighting
       this.#changed()

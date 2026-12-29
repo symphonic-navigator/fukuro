@@ -21,7 +21,7 @@ Use this when new code runs in every picture, does work that may hang, or draws 
 
 2. Work whose errors somebody else handles, or whose result you need, goes through `during`. It only says where the program is, so that the next start can name an endless loop.
 3. The code of a game needs none of this. Its mistakes go through `Calls` in `packages/game`, and each gets a report with the name of the show, panel or screen.
-4. Something that explains what comes later leaves a line: `recorder.crumb('Open: The Dry Cellar')`. A report carries the last 30.
+4. Something that explains what comes later leaves a line: `recorder.crumb('Open: The Dry Cellar')`. A report carries the last 30, and the [play log](read-what-was-played.md) all of them. Is it long? `recorder.crumb(short, whole)`: the log takes the whole.
 5. A program of your own makes a recorder and tells it where to keep its notes. `store` may throw, as in a sandboxed frame; then the notes stay in memory. `about` is asked for each report:
 
    ```ts

@@ -140,6 +140,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Connect a story to the heroes, items and skills of the rules | [connect-a-story-to-real-heroes.md](connect-a-story-to-real-heroes.md) |
 | Find a quest, dialogue, person or thing by what it is about | [search-the-story.md](search-the-story.md) |
 | Let new code show up in error reports, and survive a lost graphics chip | [note-what-goes-wrong.md](note-what-goes-wrong.md) |
+| Write down what is played on a page of your own, and read it afterwards or while it goes on | [read-what-was-played.md](read-what-was-played.md) |
 | Find out why a scene stutters, loads slowly or fills the memory | [find-out-what-is-slow.md](find-out-what-is-slow.md) |
 | Lead the party to another scene and back, through a gate or down a hole | [lead-to-another-scene.md](lead-to-another-scene.md) |
 | Join two scenes into one, so that the party walks across without a break | [join-scenes-without-a-seam.md](join-scenes-without-a-seam.md) |

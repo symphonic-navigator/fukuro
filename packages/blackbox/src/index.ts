@@ -1,4 +1,7 @@
+export { artifactKeeper, type Host } from './artifact.ts'
 export { PictureGuard, type GuardState } from './guard.ts'
+export { packedText, unpackedText } from './packed.ts'
 export { pageStore, watchPage } from './page.ts'
+export { PlayLog, type Keeper, type LogEntry, type LogLines, type LogState, type LogTable } from './play-log.ts'
 export { Recorder, type Report, type Store } from './recorder.ts'
 export { reportText } from './text.ts'

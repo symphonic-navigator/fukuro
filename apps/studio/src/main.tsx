@@ -2,7 +2,7 @@ import game from 'virtual:game'
 import written from 'virtual:rules-data'
 import { DifficultySchema, lay } from '@fukuro/rules'
 import { setUiScale, skinOf } from '@fukuro/ui'
-import { watchPage } from '@fukuro/blackbox'
+import { artifactKeeper, PlayLog, watchPage } from '@fukuro/blackbox'
 import { lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Dressing } from './dressing.ts'
@@ -11,6 +11,7 @@ import { OpenFiles, readKept } from './open-files.ts'
 import { HAS_PROJECTS, projectsWereOpen, takeAim } from './project-ways.ts'
 import { LevelDesk, plainLevel } from './level-desk.ts'
 import { followLook } from './gui/look.ts'
+import { followPlay } from './play-log.ts'
 import { ownPlaces } from './own-looks.ts'
 import { keep, listMovements, recall, storeMovement } from './storage.ts'
 import { content, library, PAGE, rules, scripts, Studio } from './studio.ts'
@@ -44,6 +45,8 @@ const Interface = lazy(() => import('./ui/Dressing.tsx'))
 const Levels = lazy(() => import('./ui/Levels.tsx'))
 const Movements = lazy(() => import('./ui/Movements.tsx'))
 const Projects = HAS_PROJECTS ? lazy(() => import('./ui/Projects.tsx')) : undefined
+// Before anything is noted, so that the log begins with what went wrong the last time.
+if (__PLAY_LOG__) followPlay(studio, studio.log = new PlayLog({ id: PAGE, now: () => performance.now(), date: () => new Date(), about: () => studio.about(), keep: artifactKeeper() }), content)
 await watchPage(studio.recorder, PAGE)
 try {
   await studio.start()

@@ -1,7 +1,7 @@
 {
   "name": "@fukuro/blackbox",
   "version": "0.1.0",
-  "description": "Notes what goes wrong, and brings the picture back after the graphics chip was lost. Knows no game and no interface.",
+  "description": "Notes what goes wrong, writes a play log for whoever makes the game, and brings the picture back after the graphics chip was lost. Knows no game and no interface.",
   "license": "MPL-2.0",
   "type": "module",
   "exports": { ".": "./src/index.ts" },

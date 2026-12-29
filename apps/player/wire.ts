@@ -35,6 +35,8 @@ export const AskSchema = z.discriminatedUnion('do', [
   /** Whether a game is being played. Then "back" on a phone leads into the menu, and not out of the page. */
   z.strictObject({ do: z.literal('playing'), on: z.boolean() }),
   z.strictObject({ do: z.literal('facts') }),
+  /** A sheet of the play log. The shell has nobody who keeps it, unless the game was packed for that. */
+  z.strictObject({ do: z.literal('log'), table: z.enum(['playlogs', 'playgames']), id: z.string().regex(/^[a-z0-9-]{1,80}$/i), sheet: z.record(z.string(), z.unknown()) }),
   /** The game is on the screen: the picture before it can go. */
   z.strictObject({ do: z.literal('drawn') }),
 ])
