@@ -10,7 +10,7 @@ export default definePart({
     const face = (p: TurnFace) => (
       <button key={p.id} type="button" data-plight={p.plight ? '' : undefined} data-theirs={!p.mine || undefined} aria-current={p.current} data-target={p.aimed || undefined} data-out={!p.up || undefined}
         title={`${p.name}, ${p.dead ? 'dead' : `${p.hp} of ${p.maxHp} hit points`}${p.plight ? `. ${p.plight.words}` : ''}`} aria-label={p.plight ? `${p.name}. ${p.plight.words}` : p.name}
-        onPointerEnter={(e) => { if (e.pointerType !== 'touch') orders.point(p.id) }} onPointerLeave={() => orders.point(null)} onContextMenu={(e) => { e.preventDefault(); orders.look(p.id) }} onClick={() => orders.press(p.id)}>
+        data-holds="" onPointerEnter={(e) => { if (e.pointerType !== 'touch') orders.point(p.id) }} onPointerLeave={() => orders.point(null)} onContextMenu={(e) => { e.preventDefault(); orders.look(p.id) }} onClick={() => orders.press(p.id)}>
         <Face id={p.id} />
         {p.plight && <span className="g-order-plight"><Glyph name={p.plight.glyph as GlyphName} color={p.plight.color} size="100%" /></span>}
         <Bar value={p.health} color={p.health > 0.5 ? p.color : healthColor(p.health)} />

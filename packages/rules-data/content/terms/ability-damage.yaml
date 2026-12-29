@@ -1,0 +1,4 @@
+id: term.ability-damage
+name: Ability damage
+text: "Lowers a score such as Strength for now, and everything that depends on it. A point of it heals with every night of rest."
+also: [ability damage, Strength damage, Dexterity damage, Constitution damage]

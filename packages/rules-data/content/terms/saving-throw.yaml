@@ -1,0 +1,4 @@
+id: term.saving-throw
+name: Saving throw
+text: "A roll against something that happens to somebody: a die with twenty sides, and Fortitude, Reflex or Will on top. Whoever reaches the DC has less of it, or none at all."
+also: [saving throw, saving throws, saves, save]

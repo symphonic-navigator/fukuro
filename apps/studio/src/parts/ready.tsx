@@ -1,7 +1,7 @@
 /** @jsxImportSource @fukuro/game */
 // The card that gets the party ready: for the day, before a fight, for the worst. One press does all that is missing.
 import { definePart } from '@fukuro/game'
-import { Face, Glyph, Page, Row, useHand, type GlyphName } from '@fukuro/game/ui'
+import { Face, Glyph, Page, Row, useHand, type GlyphName, Key } from '@fukuro/game/ui'
 
 export default definePart({
   id: 'ready',
@@ -24,7 +24,7 @@ export default definePart({
             {canTakeBack && <button type="button" className="btn" tabIndex={-1} {...taking} data-ui-key="back" data-ui-words={hand === 'pad' ? 'Take it back' : ''} onClick={() => orders.takeBack()}>Take it back</button>}
             <button type="button" className="btn" tabIndex={-1} {...taking} data-ui-key="b" data-ui-words="Back" onClick={() => orders.close()}>Back</button>
           </div>
-          {hand === 'keys' && canTakeBack && <p className="g-soft"><kbd className="ui-key">Z</kbd> Take it back</p>}
+          {hand === 'keys' && canTakeBack && <p className="g-soft"><Key>Z</Key> Take it back</p>}
         </section>
         <section className="g-ready-then" data-ui-scroll>
           <ul className="g-ready-people" aria-label="Armor class">{people.map(({ id, name, from, to }) => <li key={id}><Face id={id} /><b data-up={to > from || undefined}><Glyph name="ward" size={14} />{to}</b><small>{to > from ? `was ${from}` : name}</small></li>)}</ul>

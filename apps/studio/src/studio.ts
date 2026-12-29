@@ -1,5 +1,5 @@
 // The whole application without its looks: the scene being edited, the fight being played, settings, files.
-import { setUiScale, uiHeight, uiScale, uiWidth, type Control, type Deeds } from '@fukuro/ui'
+import { setKeySwaps, setUiScale, translateKeys, uiHeight, uiScale, uiWidth, type Control, type Deeds } from '@fukuro/ui'
 import game from 'virtual:game'
 import gameCode from 'virtual:game-code'
 import gameScripts from 'virtual:game-scripts'
@@ -51,6 +51,7 @@ import { Tray } from './game/tray.ts'
 import { IDLE_PAD, looksSame, type PadView } from './pad/view.ts'
 import { hasTrack } from './recordings.ts'
 import { sheetsOf, type Sheet } from './maps.ts'
+import { glossaryOf } from './gui/glossary.ts'
 import { DEFAULTS, paceOf, settingsFrom, type Settings } from './settings.ts'
 import { forgetMusic, playDie, playFile, playMusic, playScore, restSound, volumeOfShows } from './sound.ts'
 import { scenesIn } from './scene-check.ts'
@@ -73,6 +74,8 @@ export const rules: GameRules = { definitions: written, items: itemsOfStories(st
 /** What a game decides by code. */
 export const scripts = scriptsOf(gameScripts)
 export const content = contentOf(rules, scripts)
+/** The words of the rules that this game explains. */
+export const glossary = glossaryOf(content)
 let worker: Helper | null = null
 /** A worker thinks and looks for long ways, so that the picture never waits for either. Without one, all of that happens here. */
 const helping = (): Helper => (worker ??= helper(() => new MindWorker() as Line, rules, { gone: (why) => console.warn(`Thinking happens on the main thread: ${why}.`) }))
@@ -311,6 +314,8 @@ export class Studio {
   constructor({ notes = pageStore, about }: { notes?: Notes; about?(): Record<string, unknown> } = {}) {
     this.recorder = new Recorder({ store: notes, id: PAGE, now: () => performance.now(), date: () => new Date(), about: this.about = () => ({ ...this.#about(), ...about?.() }), game: () => this.#opened()?.text ?? null })
     this.backstage = new Backstage(this, content, code, Object.assign({}, ...gameCode.map((it) => it.files)), scripts.combat)
+    setKeySwaps(this.settings.keys)
+    translateKeys(() => this.mode === 'play' || this.leave !== null)
     addChapters(this.parts, (id) => this.backstage.mayOpen(id))
     this.editor.whole = this.#whole
     this.editor.subscribe(() => {
@@ -715,6 +720,7 @@ export class Studio {
       this.quality = this.stage.quality
     }
     if (part.size !== undefined) setUiScale(part.size)
+    if (part.keys !== undefined) setKeySwaps(part.keys)
     if (part.limit !== undefined && this.stage) this.stage.limit = part.limit
     if (part.upscale !== undefined) this.stage?.setUpscale(part.upscale)
     if (part.follow !== undefined && this.stage) this.stage.follow = part.follow

@@ -1,0 +1,4 @@
+id: term.stunned
+name: Stunned
+of: feature.stunned
+also: [stunned]

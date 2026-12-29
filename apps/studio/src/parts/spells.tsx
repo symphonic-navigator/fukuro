@@ -2,7 +2,7 @@
 // Preparing spells: on the left the slots of the day, in the middle what can go into them, on the right what the light is on.
 import { definePart, type Pages, type PartProps, type Spell } from '@fukuro/game'
 import { useLayoutEffect, useRef } from '@fukuro/game/react'
-import { Facts, Glyph, hears, lightUp, NameIt, Page, Question, Row, useHand, Who, type GlyphName } from '@fukuro/game/ui'
+import { Facts, Glyph, hears, lightUp, NameIt, Page, Question, Row, useHand, Who, type GlyphName, Key } from '@fukuro/game/ui'
 
 type Data = Pages['spells']['data']
 type Orders = Pages['spells']['orders']
@@ -55,7 +55,7 @@ function Spells({ data, orders, party, selected, chosen, choose }: PartProps<'sp
         {books.length > 1 && <div className="g-spells-books">{books.map((it) => <button key={it.id} type="button" className="btn" aria-pressed={it.id === book.id} data-deed="Open this book" onClick={() => orders.openBook(it.id)}>{it.name}</button>)}</div>}
         <p className="g-spells-day" data-fresh={(fresh && !problem) || undefined}>{problem ?? (fresh ? 'No spell cast today: every change is ready at once.' : <><Moon />Already cast today: what you swap waits for the next night.</>)}</p>
         <span className="g-spells-acts" data-ui-skip>
-          {canUndo && <button type="button" tabIndex={-1} className="btn" title="Takes the last change back (Z)" onClick={() => orders.undo()}>{hand !== 'pad' && <kbd className="ui-key">Z</kbd>} Undo</button>}
+          {canUndo && <button type="button" tabIndex={-1} className="btn" title="Takes the last change back (Z)" onClick={() => orders.undo()}>{hand !== 'pad' && <Key>Z</Key>} Undo</button>}
           <button type="button" tabIndex={-1} className="btn" title="What everybody prepares, under a name" onClick={() => orders.openPlans(true)}>Lists</button>
         </span>
       </header>

@@ -1,0 +1,4 @@
+id: term.move-action
+name: Move action
+text: "The smaller half of a turn: walk as far as your speed goes, stand up, draw a weapon."
+also: [move action, move actions]

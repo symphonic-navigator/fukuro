@@ -1,0 +1,4 @@
+id: term.temporary-hit-points
+name: Temporary hit points
+text: "Are lost before the real ones, and cannot be healed. Those of two sources are not added up: the higher number counts."
+also: [temporary hit points]

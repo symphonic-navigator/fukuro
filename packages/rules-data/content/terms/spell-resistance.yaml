@@ -1,0 +1,4 @@
+id: term.spell-resistance
+name: Spell resistance
+text: "Whoever casts at such a creature has to reach this number with a roll and their caster level, or the spell does nothing."
+also: [spell resistance]

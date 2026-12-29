@@ -1,0 +1,4 @@
+id: term.frightened
+name: Frightened
+of: feature.frightened
+also: [frightened]

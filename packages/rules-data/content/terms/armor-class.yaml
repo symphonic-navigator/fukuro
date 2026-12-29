@@ -1,0 +1,4 @@
+id: term.armor-class
+name: Armor class
+text: "An attack has to roll at least this much to hit. 10, and armor, shield, Dexterity and magic on top."
+also: [armor class, AC]

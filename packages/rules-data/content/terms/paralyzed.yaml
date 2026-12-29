@@ -1,0 +1,4 @@
+id: term.paralyzed
+name: Paralyzed
+of: feature.paralyzed
+also: [paralyzed]

@@ -1,0 +1,4 @@
+id: term.full-attack
+name: Full attack
+text: "All attacks somebody has in one turn. It takes the whole turn: only a 5-foot step is left."
+also: [full attack, full attacks]

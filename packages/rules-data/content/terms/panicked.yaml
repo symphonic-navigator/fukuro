@@ -1,0 +1,4 @@
+id: term.panicked
+name: Panicked
+of: feature.panicked
+also: [panicked]

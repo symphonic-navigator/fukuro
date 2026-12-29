@@ -75,6 +75,13 @@ export function keyLines(game: boolean): KeyLine[] {
   const pages = chapters().filter((it) => it.key !== '').map((it): KeyLine => ({ key: it.key, place: 'menu', what: `${it.name}, or back to the world` }))
   return [...KEYS.filter((it) => game || !it.game), ...pages]
 }
+const CAMERA: Readonly<Record<string, string>> = { w: 'Camera up', a: 'Camera to the left', s: 'Camera down', d: 'Camera to the right', q: 'Turn the camera one way. In a window: the page before', e: 'Turn the camera the other way. In a window: the next page' }
+/** The letters that do something in a finished game, each with the first thing it is for. The player can move them. */
+export function movable(): { letter: string; what: string }[] {
+  const lines = keyLines(true)
+  const letters = [...new Set(lines.flatMap(codesOf))].filter((it) => /^[a-z]$/.test(it)).sort()
+  return letters.map((letter) => ({ letter, what: CAMERA[letter] ?? [...new Set(lines.filter((it) => codesOf(it).includes(letter)).sort((a, b) => Number(b.place === 'menu') - Number(a.place === 'menu')).map((it) => it.what.split(/[.,]/)[0]!))].slice(0, 3).join('. ') }))
+}
 export const codesOf = ({ key, codes }: KeyLine): readonly string[] => codes ?? [key.toLowerCase()]
 
 const isThere = ({ desk }: Studio): boolean => desk?.preparing.isThere === true

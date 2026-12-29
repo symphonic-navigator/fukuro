@@ -2,7 +2,7 @@
 // Which kinds of ground the party has met, what they do, and what becomes of them. Every word comes from the definitions.
 import { definePart, type GroundEntry } from '@fukuro/game'
 import { useRef, type CSSProperties } from '@fukuro/game/react'
-import { Frame, Glyph, lightUp, Page, Row, useHand, type GlyphName } from '@fukuro/game/ui'
+import { Frame, Glyph, lightUp, Page, Row, useHand, type GlyphName, Told } from '@fukuro/game/ui'
 
 /** A drop of it: its color, and a ring if there is a sign over it. */
 const Swatch = ({ of: { glyph, color, sign } }: { of: GroundEntry }) => (
@@ -32,7 +32,7 @@ export default definePart({
         {read && (
           <aside className="g-about g-ground" data-ui-scroll aria-label={read.name}>
             <header><Swatch of={read} /><h3>{read.name}</h3></header>
-            {read.text && <p>{read.text}</p>}
+            {read.text && <p><Told>{read.text}</Told></p>}
             <dl>{read.facts.map((it) => <div key={it.name}><dt>{it.name}</dt><dd>{it.words}</dd></div>)}</dl>
             {read.changes.length > 0 && <section><h4>What touches it</h4><dl>{read.changes.map((it) => <div key={it.by}><dt>{it.by}</dt><dd>{it.words}</dd></div>)}</dl></section>}
             {to.length > 0 && <nav aria-label="Read on">{to.map((id) => link(id, `Read about ${grounds.find((it) => it.id === id)!.name}`))}</nav>}

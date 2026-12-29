@@ -1,6 +1,7 @@
 // What every button of a controller does, and every key. The table the buttons really follow is in pad/pilot.ts: whoever changes one changes the other. The keys: game/key-table.ts.
-import { Cap, type Control } from '@fukuro/ui'
-import { keyLines, PLACES_OF_KEYS, type KeyPlace } from '../game/key-table.ts'
+import { Cap, catchKey, canMove, Key, keysIn, keyWords, moveKey, Row, useKeySwaps, type Control } from '@fukuro/ui'
+import { useEffect, useState } from 'react'
+import { keyLines, movable, PLACES_OF_KEYS, type KeyPlace } from '../game/key-table.ts'
 import type { Studio } from '../studio.ts'
 
 export const BUTTONS: { on: Control[]; what: string }[] = [
@@ -27,6 +28,35 @@ export const BUTTONS: { on: Control[]; what: string }[] = [
   { on: ['rs'], what: 'Back to the party. In the bag: for sale' },
 ]
 const SPOTS = Object.keys(PLACES_OF_KEYS) as KeyPlace[]
+/** Every letter that does something, and another place for it. Two letters change places, so nothing can get lost. */
+export function MoveKeys({ studio }: { studio: Studio }) {
+  const swaps = useKeySwaps()
+  const [moving, setMoving] = useState<string | null>(null)
+  const [refused, setRefused] = useState(false)
+  useEffect(() => {
+    if (moving === null) return
+    return catchKey((key) => {
+      if (key !== 'Escape' && !canMove(key)) return setRefused(true)
+      if (key !== 'Escape') studio.set({ keys: moveKey(swaps, moving, key) })
+      setMoving(null)
+    })
+  }, [moving, swaps, studio])
+  const ask = (letter: string) => { setRefused(false); setMoving(moving === letter ? null : letter) }
+  const moved = Object.keys(swaps).length > 0
+  return (
+    <details className="g-moving"><summary className="ui-row"><span className="words"><b>Move a key</b><small>Any letter can lie where your hand wants it</small></span></summary>
+      <p className="g-soft">Pick one and press the letter it shall have. The two change places, everywhere in the game. Numbers, Space, Enter, Esc and the arrows stay.</p>
+      <div className="g-move-keys">
+        {movable().map(({ letter, what }) => (
+          <Row key={letter} on={moving === letter} data-moved={keyWords(letter.toUpperCase(), swaps) !== letter.toUpperCase() || undefined} onClick={() => ask(letter)}>
+            <Key>{letter.toUpperCase()}</Key><span className="words" role={moving === letter ? 'status' : undefined}>{moving === letter ? (refused ? 'Only a letter. Esc: leave it as it is' : 'Press a letter. Esc: leave it as it is') : what}</span>
+          </Row>
+        ))}
+        {moved && <Row onClick={() => studio.set({ keys: {} })}><span className="words"><b>All keys as they were</b></span></Row>}
+      </div>
+    </details>
+  )
+}
 export function Controls({ studio }: { studio: Studio }) {
   const lines = keyLines(true)
   const keyboard = (
@@ -35,7 +65,7 @@ export function Controls({ studio }: { studio: Studio }) {
       {SPOTS.map((place) => (
         <div key={place} className="g-keys">
           <h4>{PLACES_OF_KEYS[place]}</h4>
-          <dl>{lines.filter((it) => it.place === place).map(({ key, what, held }) => <div key={key + what}><dt>{held && <i>Hold </i>}<kbd className="ui-key">{key}</kbd></dt><dd>{what}</dd></div>)}</dl>
+          <dl>{lines.filter((it) => it.place === place).map(({ key, what, held }) => <div key={key + what}><dt>{held && <i>Hold </i>}<Key>{key}</Key></dt><dd>{keysIn(what)}</dd></div>)}</dl>
         </div>
       ))}
     </section>
@@ -48,9 +78,10 @@ export function Controls({ studio }: { studio: Studio }) {
   )
   return (
     <>
+      <MoveKeys studio={studio} />
       {studio.pad.active ? [pad, keyboard] : [keyboard, pad]}
       <h3>On a touch screen</h3>
-      <p className="g-soft">Tap to see what would happen, tap again to do it. Hold to look closely at somebody. Drag to move the camera, two fingers to turn it and to come closer.</p>
+      <p className="g-soft">Tap to see what would happen, tap again to do it. Hold to look closely at somebody, or to read what a button is for. Drag to move the camera, two fingers to turn it and to come closer.</p>
     </>
   )
 }

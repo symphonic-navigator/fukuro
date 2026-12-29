@@ -2,7 +2,7 @@
 // The plan for what the party casts on itself: a line for each spell, a column for each hero, and beside it what the light is on.
 import { definePart, type Pages, type PartProps, type PrepRow, type PrepSupply } from '@fukuro/game'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from '@fukuro/game/react'
-import { Cap, Face, Glyph, hears, lightUp, Page, useHand, type GlyphName } from '@fukuro/game/ui'
+import { Cap, Face, Glyph, hears, lightUp, Page, useHand, type GlyphName, Key, Told } from '@fukuro/game/ui'
 
 type Data = Pages['preparations']['data']
 type Orders = Pages['preparations']['orders']
@@ -78,7 +78,7 @@ function About({ data: { about, part, parts, nights, now }, orders, supply }: { 
       {about.problem && <p className="g-bad">{about.problem}</p>}
       <p className="g-soft g-prep-spells">{about.spells}</p>
       {about.who !== null && <div className="g-prep-sums"><h4>{about.whose}, {parts.find((it) => it.id === part)?.name.toLowerCase()}</h4>{about.sums.map((it) => <p key={it.name}><span>{it.name}</span><b data-up={it.to > it.from || undefined}>{it.to !== it.from ? `${it.from} → ${it.to}` : it.from}</b></p>)}</div>}
-      <p className="g-prep-text">{about.text}</p>
+      <p className="g-prep-text"><Told>{about.text}</Told></p>
     </aside>
   )
 }
@@ -110,7 +110,7 @@ function Preparations({ data, orders, choose }: PartProps<'preparations'>) {
     <Page name="preparations" style={{ '--people': people.length } as CSSProperties}>
       <header className="g-prep-head">
         <div><h2>Preparations</h2><p>Who gets what, and when</p></div>
-        <span data-ui-skip>{suggest}<button type="button" tabIndex={-1} className="btn" disabled={!canUndo} title="Takes the last change back (Z)" onClick={() => orders.undo()}>{hand === 'keys' && <kbd className="ui-key">Z</kbd>} Undo</button></span>
+        <span data-ui-skip>{suggest}<button type="button" tabIndex={-1} className="btn" disabled={!canUndo} title="Takes the last change back (Z)" onClick={() => orders.undo()}>{hand === 'keys' && <Key>Z</Key>} Undo</button></span>
       </header>
       <section className="g-prep-sheet" ref={(it) => { sheet.current = it; return hears({ 'ui-turn': turnPart })(it) }} data-ui-stick data-ui-group="plan">
         <div className="g-prep-faces"><span />{people.map((p) => <span key={p.id} data-here={now?.endsWith(` ${p.id}`) || undefined}><Face id={p.id} /><small>{p.name}</small><b title="Armor class" data-up={p.to > p.from || undefined}>{p.to}</b></span>)}</div>

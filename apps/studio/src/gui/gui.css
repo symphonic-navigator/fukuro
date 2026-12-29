@@ -372,3 +372,8 @@
 .g-ask .g-acts { display: flex; flex-wrap: wrap; gap: calc(.6 * var(--u)) }
 /* The interface is out of the way (F8). What asks or tells something is there all the same. */
 .gui[data-bare]:not(:has([data-ui-window], [role=dialog], [role=alertdialog], .g-talk, .g-curtain, .g-hurdle)) * { visibility: hidden !important } .corner[data-bare] { visibility: hidden }
+/* Explanations, and words of the rules that have one. */
+.ui-term { color: var(--lamp, #ffcf7a); text-decoration: underline dotted; text-decoration-thickness: from-font; text-underline-offset: .18em; cursor: help }
+.g-note { position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: max-content; max-width: min(calc(30 * var(--u, 10px)), calc(100vw - 16px)); padding: calc(.7 * var(--u, 10px)) calc(1 * var(--u, 10px)); border: 1px solid var(--line, #ffffff40); border-radius: calc(.5 * var(--u, 10px)); background: #0d1719f5; color: #f3e9d8; box-shadow: 0 calc(.4 * var(--u, 10px)) calc(1.4 * var(--u, 10px)) #000b; font: 500 calc(1.15 * var(--u, 10px)) / 1.35 var(--ui-text, inherit); pointer-events: none; overflow: visible } .g-note[data-by=press] { pointer-events: auto }
+.g-note > * + * { margin-top: calc(.5 * var(--u, 10px)) } .g-note :is(p, h4) { margin: 0 } .g-note h4 { font: 700 calc(1.3 * var(--u, 10px)) / 1.15 var(--title, inherit); color: var(--lamp, #ffcf7a) } .g-note button { justify-self: start; display: block; padding: calc(.3 * var(--u, 10px)) 0; border: 0; background: none; color: inherit; font: inherit; opacity: .8; cursor: pointer }
+.g-move-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(20 * var(--u)), 1fr)); gap: calc(.2 * var(--u)) calc(1 * var(--u)) } .g-move-keys [data-moved] .ui-key { background: var(--lamp) }

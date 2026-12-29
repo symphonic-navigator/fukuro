@@ -1,7 +1,7 @@
 /** @jsxImportSource @fukuro/game */
 // How much the heroes ask before they react: never, ask or always, for everybody and for each of them. It lies behind the page of the hero.
 import { definePart, type ReactionRow } from '@fukuro/game'
-import { Cap, Face, Glyph, hears, Page, Plank, type GlyphName } from '@fukuro/game/ui'
+import { Cap, Face, Glyph, hears, Page, Plank, type GlyphName, Told } from '@fukuro/game/ui'
 
 const MODES = [['never', 'Never'], ['ask', 'Ask'], ['always', 'Always']] as const
 const THEN = { never: 'You are not asked, and nothing happens.', ask: 'The fight waits and shows you what is coming, the chance and the price.', always: 'It happens by itself, in the surest way there is.' }
@@ -40,7 +40,7 @@ export default definePart({
           {reactions.length === 0 ? <p className="g-none">There is nothing to react with.</p> : <div className="g-reaction-list">{reactions.map(row)}</div>}
         </section>
         <aside className="g-about" data-ui-scroll>{now && <>
-          <h3>{now.name}</h3><p>{now.text}</p>
+          <h3>{now.name}</h3><p><Told>{now.text}</Told></p>
           <dl><div><dt>When</dt><dd>{now.when}</dd></div><div><dt>Costs</dt><dd>{now.costs}</dd></div></dl>
           <p>{THEN[now.mode]}</p>
           {now.own && <><p className="g-soft">Everybody else: <b>{now.usual}</b></p><Plank data-ui-key="x" data-ui-words="Like everybody" onClick={() => orders.reset(now.id)}><Cap name="x" />Like everybody</Plank></>}

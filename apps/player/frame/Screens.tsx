@@ -1,14 +1,15 @@
 // Everything on the screen of a finished game: the table, the panels of the play, and the menus around them.
-import { Plank, Row } from '@fukuro/ui'
+import { Glossaries, Plank, Row } from '@fukuro/ui'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { GameStyles, ScreenView } from '@fukuro/game/view'
 import { Hud, Pace } from '../../studio/src/ui/App.tsx'
 import { LevelsWindow } from '../../studio/src/gui/LevelsWindow.tsx'
 import { Editor } from '../../studio/src/gui/Editor.tsx'
+import { Notes } from '../../studio/src/gui/Notes.tsx'
 import { Playing } from '../../studio/src/gui/Playing.tsx'
 import { LostPicture, News, Reports } from '../../studio/src/ui/Reports.tsx'
 import { Table } from '../../studio/src/ui/Table.tsx'
-import { code, type Studio } from '../../studio/src/studio.ts'
+import { code, glossary, type Studio } from '../../studio/src/studio.ts'
 import type { GameInfo, SaveInfo } from '../wire.ts'
 import type { Around } from './main.tsx'
 import { Options } from './Options.tsx'
@@ -39,6 +40,7 @@ export function Screens(all: Shown) {
   // Behind the title nothing covers the table but the menu below its middle.
   useEffect(() => { if (mode === 'edit' && !making) studio.cover(0, 0, 0, 0) }, [mode, studio, making])
   return (
+    <Glossaries value={glossary}>
     <div className="game" data-playing={player.playing || undefined}>
       <GameStyles css={code.css} />
       <Table key={studio.picture} studio={studio} />
@@ -72,9 +74,11 @@ export function Screens(all: Shown) {
       {/* Nobody could press it below a page of the menus. The title has a line of its own for it. */}
       {!page || (page === 'title' && screens.now) ? <News studio={studio} onShow={showReports} /> : null}
       {!studio.guard.ok && <LostPicture studio={studio} />}
+      <Notes />
       {/* A window of the browser lies above everything, so the words have to be inside of one too. */}
       {notice && <Words key={page ?? 'play'} text={notice.text} bad={notice.bad} onClose={() => studio.say(null)} />}
     </div>
+    </Glossaries>
   )
 }
 function Words({ text, bad, onClose }: { text: string; bad: boolean; onClose: () => void }) {
