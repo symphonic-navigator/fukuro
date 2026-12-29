@@ -37,6 +37,7 @@ Use this when a button should do something new, or when a new page or dialog nee
    | `data-ui-turn` | Left and right change a value. `Choice` from `@fukuro/ui` does all of it |
    | `data-ui-back="To the list"` | B does this first while the light is on it. The element hears `ui-back` |
    | `data-ui-skip` | The light passes by. For what has a button of its own already |
+   | `data-ui-calm` | The light gets here only when somebody walks here. For what must not be pressed by accident, and should not shine all the time: **Play** beside the score |
    | `data-ui-window="…"` | On the outermost element: this window is open, and only its buttons count |
    | `data-ui-sure` | On a question that shows plainly what a press does: the first press counts, also for whoever just had a mouse in the hand |
    | `data-ui-beside` | On something outside of it that may be reached as well |

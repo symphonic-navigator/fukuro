@@ -22,11 +22,11 @@ Use this when every game should be able to choose frames, buttons and wheels mad
    ```
 
    One side fills the screen. With two, a seam runs through every frame: the left side belongs to those who lean to the high end of the [leaning](add-a-leaning.md) with `seam: true`, the right one to the others, and the seam moves with the hero who is selected.
-2. Give it colors, if the usual ones do not fit. `lamp` is the light around what is chosen, `night` the ground, `soft` the quieter text, `board` the hub of a wheel, `flag` the pennant of the open page.
+2. Give it colors, if the usual ones do not fit. `lamp` is the light around what is chosen, `night` the ground, `soft` the quieter text, `board` the hub of a wheel, `flag` the pennant of the open page, `paper` the light sheet of the score, with dark ink on it.
 
    <!-- from: packages/ui/src/skin/skins.ts -->
    ```ts
-   colors: { lamp: '#fff1cf', night: '#120d12', soft: '#c5bcc0', board: '#3a3036', flag: 'linear-gradient(90deg, #a98a45, #8c2a16)' },
+   colors: { lamp: '#fff1cf', night: '#120d12', soft: '#c5bcc0', board: '#3a3036', flag: 'linear-gradient(90deg, #a98a45, #8c2a16)', paper: '#d8ccc0' },
    ```
 3. Make the pictures: `<part>-<side>-dim.webp` as it lies there in the dark, and `<part>-<side>-lit.webp` where the lamp falls on it. The parts are `big`, `small`, `plank`, `slot`, `wheel` and `rule`. Add `cloth-<side>.webp`, 512 by 512, which repeats and lies behind the text.
 

@@ -37,6 +37,7 @@ import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
 import { Leveling } from './game/leveling.ts'
 import { chosenIn, Making } from './game/making.ts'
 import { missingMods, missingWords } from './game/save-steps.ts'
+import { ON_BREAK, type OnBreak } from './game/score.ts'
 import { readSave, Session, withPictures, type Beginning } from './game/session.ts'
 import { helper, type Helper, type Line } from './game/helper.ts'
 import MindWorker from './game/mind-worker.ts?worker&inline'
@@ -109,8 +110,8 @@ const FREE: Limits = { near: 2, far: 120, pitch: [(5 * Math.PI) / 180, (89 * Mat
 
 /** The controller, as far as the screen shows it. */
 export type Side = 'log' | 'numbers' | null
-export interface Settings { quality: QualityChoice; /** Pictures a second at most. 0: as many as the screen shows. */ limit: number; speed: number; /** How much faster than usual the party walks outside of fights. */ haste: number; showBlocked: boolean; /** While building a region: what lies beside it. */ showAround: boolean; showGrid: boolean; /** Signs in a fight where friends help: flanking, skills of a team. */ showTeam: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string; /** How large the interface is. 1: as it was drawn. */ size: number }
-export const DEFAULTS: Settings = { quality: 'auto', limit: 0, speed: 1, haste: 2, showBlocked: false, showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', look: '', size: 1 }
+export interface Settings { quality: QualityChoice; /** Pictures a second at most. 0: as many as the screen shows. */ limit: number; speed: number; /** How much faster than usual the party walks outside of fights. */ haste: number; showBlocked: boolean; /** While building a region: what lies beside it. */ showAround: boolean; showGrid: boolean; /** Signs in a fight where friends help: flanking, skills of a team. */ showTeam: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string; /** How large the interface is. 1: as it was drawn. */ size: number; /** What the score does when a rope breaks. */ onBreak: OnBreak }
+export const DEFAULTS: Settings = { quality: 'auto', limit: 0, speed: 1, haste: 2, showBlocked: false, showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', look: '', size: 1, onBreak: 'ask' }
 
 /** Those a save needs and this game lacks. A text that cannot be read has none. */
 const modsMissingIn = (text: string) => { try { return missingMods(JSON.parse(text), PLAYED) } catch { return [] } }
@@ -167,6 +168,8 @@ export class Studio {
   press: ((control: Control, hold: boolean) => void) | null = null
   /** Into the action bar with the keyboard or a controller. The pilot sets it. */
   enterBar: () => void = () => this.desk?.enterBar()
+  /** Onto the score with the keys. The controller fills it in. */
+  readSheet: () => void = () => {}
   /** The look of the interface until a story changes it. Null: the usual one. */
   readonly interface: string | null = game.interface ?? null
   /** The panel beside the fight. */
@@ -687,6 +690,7 @@ export class Studio {
     if (part.upscale !== undefined) this.stage?.setUpscale(part.upscale)
     if (part.speed !== undefined && this.stage && !this.paused) this.stage.speed = part.speed
     if (part.follow !== undefined && this.stage) this.stage.follow = part.follow
+    if (part.onBreak !== undefined && this.session) this.session.score.onBreak = part.onBreak
     this.#changed()
   }
   say(text: string | null, bad = false): void {
@@ -814,6 +818,7 @@ export class Studio {
     this.commander = new Commander(session)
     session.difficulty = this.difficulty()
     session.score.linger = 900
+    session.score.onBreak = ON_BREAK.includes(this.settings.onBreak) ? this.settings.onBreak : 'ask'
     session.score.heard = (what) => { if (this.settings.volume > 0) playScore(what, this.settings.volume) }
     const desk = new Desk(this.commander, () => this.#changed(), (bars) => keep('bars', { ...this.#oldBars(), ...bars, ...Object.fromEntries(desk.party.filter((id) => !bars[id]).map((id) => [id, undefined])) }))
     this.desk = desk

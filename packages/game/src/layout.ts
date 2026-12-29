@@ -29,6 +29,7 @@ export const PIECES = pieces({
   orders: { doc: 'What the whole party can do. In a fight and in rounds with the button that ends the turn, which always stays', css: ['.g-deck > .g-ends'], places: PIECE_PLACES, hides: ['.g-ends > .g-orders'] },
   ready: { doc: 'The small sign that says whether the party is ready, if the game has preparations. What went wrong is said all the same', css: ['.g-ready-side'], places: [], hides: ['.g-ready-chip'] },
   turns: { doc: 'The order of turns in a fight', css: ['.g-order'], places: PIECE_PLACES, flows: true, more: 'align-items: center;' },
+  score: { doc: 'The score, while a turn is written down. It lies in the place of the order of turns', css: ['.g-written'], places: ['top', 'bottom'], hides: null },
   quest: { doc: 'The quest the player follows', css: ['.g-quest'], places: PIECE_PLACES },
   pointer: { doc: 'The needle on the ground and the float above the place where the quest goes on', css: ['.g-pointer'], places: [] },
   news: { doc: 'What has just happened: found, learned, a new quest', css: ['.news'], places: PIECE_PLACES },
@@ -60,7 +61,7 @@ const pieceSchema = ({ places, flows, hides }: About) => Placed.superRefine((it,
   if (it.by && it.at === undefined) no('by', 'it counts from a place: say one with "at"')
   if (it.flow && !flows) no('flow', 'it is one thing, there is nothing to line up')
   else if (it.flow && it.at === undefined) no('flow', 'it needs a place: say one with "at"')
-  if (it.hide && hides === null) no('hide', 'nobody could answer a question then')
+  if (it.hide && hides === null) no('hide', 'the player could not go on without it')
 }) as unknown as z.ZodType<PieceLayout>
 export const LayoutSchema = z.strictObject(Object.fromEntries(PIECE_IDS.map((id) => [id, pieceSchema(PIECES[id]).optional()])) as Record<PieceId, z.ZodOptional<z.ZodType<PieceLayout>>>) as unknown as z.ZodType<Layout>
 

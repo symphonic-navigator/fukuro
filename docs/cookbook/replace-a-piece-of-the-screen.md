@@ -11,7 +11,7 @@ Use this when the party, the order of turns, the action bar or the quest in the 
 
 ## Steps
 
-1. Copy ours: `pnpm new part party`. The others are `turns`, `quest`, `bar`, `log`, `news` and `banner`. It works like [a page](replace-a-page.md): the copy is yours, the program tells you when ours has changed, and if yours breaks, ours shows in its place.
+1. Copy ours: `pnpm new part party`. The others are `turns`, `quest`, `bar`, `log`, `news`, `banner` and `score`. It works like [a page](replace-a-page.md): the copy is yours, the program tells you when ours has changed, and if yours breaks, ours shows in its place.
 2. Change it. Each piece gets everything ready-made:
 
    | Piece | `data` | `orders` |
@@ -23,6 +23,7 @@ Use this when the party, the order of turns, the action bar or the quest in the 
    | `log` | `lines`, the newest last: each with `text`, `tone`, `kind` (`round`, `message`), `short`, `roll` (`natural`, `total`, `goal`, `against`, `good`), `because` ("flanking +2") and `details`, every number taken apart | `close()` |
    | `news` | `messages`, the newest last: each with `kind` (`quest`, `item`, `said`, `bad` and so on), `title`, `text`, `going` | `dismiss(id)`, `hold(true)` as long as somebody reads |
    | `banner` | `banner`, or null: `id`, `kind` (`begin`, `won`, `fled`, `parted`, `show`), `title`, `sub`, `seconds` | |
+   | `score` | `voices` (who has a line, `writes`), `notes` (each with `who`, `title`, `beat`, `good`, `problem`, `fate`), `ropes` (`from`, `to`, `worth`, `helps`, `state`), `lines` (where a new turn begins, with its `round`), `next` (whose turn could be written as well), `chance`, `picked`, `offers`, `broken`, `onBreak`, `message` | `pick(id)`, `move(id, beat)`, `remove(id)`, `ask(id)` who can help, `accept(index)`, `forget()`, `turnTo(who)`, `goOn()` writes beyond the line, `play()`, `change()`, `setOnBreak(way)`, `close()` |
 
    Each field is explained in `packages/game/src/pages.ts`, in `Pages`.
 3. Or write it from scratch. This is all of a quest on a scroll in the middle of the top:
@@ -63,6 +64,7 @@ In the engine: `npx vitest run apps/studio/test/screen.test.ts`.
 - A `bar` without `Belt` shows `lit`, or nobody with a controller sees where they are. The controller and the number keys work on the twelve places whatever they look like. The place of `lit` and the facts beside it: `chosen`, and `choose(id)` when the mouse comes to a place.
 - In a `log`, put `data-newest` on the line where a controller begins, and `data-ui-scroll` on what scrolls. The panel around it, with its tabs, belongs to the program.
 - In `news`, the program counts how long each message takes to read. `going` is the moment for your farewell: ours bursts, and after almost a second the message is gone. Draw it for those with `prefers-reduced-motion`, too, only quieter.
+- In a `score`, put `data-pad="score"` on the outermost element and `data-note={id}` on the button of each note: with them the controller finds the sheet, walks over the notes and does its deeds there. Who can help and the broken rope are questions, so they need `role="alertdialog"` and a button with `data-first`. Ours has them in `g-helpers` and `g-written-ask`, and the light goes back to the sheet after these two.
 - `problem` is a sentence that says why something does not work. Show it as dim, and let `press` be: the program then says why.
 - They are drawn whenever something happens. Nothing slow in `show`.
 - Use `var(--u)` for every size, and look at it in a narrow window.

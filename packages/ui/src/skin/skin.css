@@ -3,7 +3,7 @@
 :root { --u: 16px; }
 .gui {
   --u: var(--unit, 16px);
-  --text: var(--skin-text, #f3ead8); --soft: var(--skin-soft, #b9c4bd); --lamp: var(--skin-lamp, #ffcf7a); --float: #d9503a; --line: #ffffff1f; --night: var(--skin-night, #0b1719); --good: var(--skin-good, #7fdcb4); --bad: var(--skin-bad, #ff8f78); --board: var(--skin-board, #24474a);
+  --text: var(--skin-text, #f3ead8); --soft: var(--skin-soft, #b9c4bd); --lamp: var(--skin-lamp, #ffcf7a); --float: #d9503a; --line: #ffffff1f; --night: var(--skin-night, #0b1719); --good: var(--skin-good, #7fdcb4); --bad: var(--skin-bad, #ff8f78); --board: var(--skin-board, #24474a); --paper: var(--skin-paper, #dccba3);
   --glow: var(--skin-glow, #ffcf7a); --halo: var(--skin-glow, #ffbe5a);
   --ui-title: var(--skin-font-title, var(--usual-font-title)); --ui-text: var(--skin-font-text, var(--usual-font-text)); --title: var(--ui-title); --shade: color-mix(in srgb, var(--night) 88%, transparent);
   /* The names that the older parts and the styles of the Studio know. */

@@ -1,7 +1,7 @@
 import { change, currentActor, execute, type GameState } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
-import { begin, handOver, prepare, Rehearser, SceneSchema, type Note, type Outlook } from '../src/index.ts'
+import { begin, handOver, nextBar, offersOf, prepare, Rehearser, SceneSchema, seats, type Note, type Outlook } from '../src/index.ts'
 
 const content = loadRules()
 /** Four heroes in reach of an ogre, all of them acting together. */
@@ -72,4 +72,86 @@ test('eight deeds are looked through in a blink', () => {
   const begun = performance.now()
   rehearse(...list, ...list)
   expect(performance.now() - begun).toBeLessThan(1500)
+})
+
+/** Two before the ogres, two ogres, one after them, and it is the turn of the last one. */
+const late = (() => {
+  const scene = SceneSchema.parse({
+    name: 'L', size: [14, 10],
+    creatures: [{ key: 'f', hero: hero('fighter', 3), at: [5, 4] }, { key: 'r', hero: hero('rogue', 3), at: [8, 6] }, { key: 'c', hero: hero('cleric', 3), at: [5, 5] }, { key: 'm', monster: 'creature.ogre', at: [6, 4] }, { key: 'n', monster: 'creature.goblin', at: [12, 8] }].map((c) => ({ ...c, controller: c.key === 'm' || c.key === 'n' ? 'ai' : 'player' })),
+  })
+  const begun = begin(scene, prepare(scene, content, { seed: 2 }), content, () => ({ blocks: 'none', x: 0, y: 0 }))
+  if (!begun.ok) throw new Error(begun.reason)
+  const places = ['brana', 'pell', 'ogre', 'goblin', 'dagna']
+  let s = change(begun.state, content, (w) => {
+    const e = w.state.encounter!
+    e.surprise = false
+    e.acted = Object.keys(w.state.creatures)
+    e.order.sort((a, b) => places.indexOf(a.creature) - places.indexOf(b.creature))
+    e.order.forEach((o, i) => { o.initiative = 20 - i })
+    e.current = 0
+  }).state
+  while (currentActor(s.encounter!) !== 'dagna') s = (execute(s, { type: 'end-turn', actor: currentActor(s.encounter!)! }, content) as { state: GameState }).state
+  return s
+})()
+const blow = (actor: string) => ({ type: 'attack', actor, target: 'ogre', weapon: Object.values(late.items).find((i) => i.where.at === 'worn' && i.where.creature === actor && i.where.slot === 'main-hand')!.id, thrown: false })
+const inBar = (bar: number, id: number, command: object): Note => ({ id, bar, command: command as Note['command'] })
+
+test('whoever follows without an enemy in between can be written in, beyond the end of the round', () => {
+  expect(seats(late, content)).toEqual([{ who: 'dagna', bar: 0 }])
+  const next = nextBar(late, content)
+  expect(next.who).toBeNull()
+  expect(seats(next.state!, content, 1)).toEqual([{ who: 'brana', bar: 1 }, { who: 'pell', bar: 1 }])
+  expect(next.state!.encounter!.round).toBe(late.encounter!.round + 1)
+  // After them it is the turn of the ogre, and it says so.
+  expect(nextBar(next.state!, content)).toMatchObject({ state: null, who: 'ogre' })
+})
+test('a trip at the end of the round helps the first one of the next', () => {
+  const found = new Rehearser(content).rehearse(late, [inBar(0, 0, { type: 'trip', actor: 'dagna', target: 'ogre' }), inBar(1, 1, blow('brana'))])
+  expect(found.notes.map((o) => [o.problem, o.beat])).toEqual([[null, 0], [null, 1]])
+  expect(found.notes[1]!.links).toEqual([expect.objectContaining({ from: 0, sides: 4, helps: true })])
+  expect(found.state.encounter!.round).toBe(late.encounter!.round + 1)
+})
+test('the new round comes after everything of the old one, whatever was written first', () => {
+  const found = new Rehearser(content).rehearse(late, [inBar(1, 1, blow('brana')), inBar(0, 0, { type: 'total-defense', actor: 'dagna' })])
+  expect(found.notes.map((o) => [o.note.id, o.beat, o.problem])).toEqual([[0, 0, null], [1, 1, null]])
+})
+test('the new round brings new actions and ends what lasts until then', () => {
+  const guard = { type: 'total-defense', actor: 'dagna' }
+  const twice = new Rehearser(content).rehearse(late, [inBar(0, 0, guard), inBar(0, 1, guard)])
+  expect(twice.notes[1]!.problem).not.toBeNull()
+  // Brana has struck in this round already. Her next turn has a standard action again.
+  expect(late.encounter!.turns['brana']).toBeDefined()
+  const { state } = nextBar(late, content)
+  expect(state!.encounter!.turns['brana']).toMatchObject({ standard: 1, move: 1 })
+})
+test('nobody is written in where an enemy acts first', () => {
+  const found = new Rehearser(content).rehearse(late, [inBar(1, 0, blow('brana')), inBar(2, 1, blow('dagna'))])
+  expect(found.notes.map((o) => o.problem)).toEqual([null, 'Ogre acts first'])
+})
+test('help finds its place in front of the one it helps', () => {
+  const r = new Rehearser(content)
+  const [strikeOf, tripOf] = notes(strike('pell'), trip)
+  const put = r.place(ready, [strikeOf!], tripOf!)
+  expect(put.notes.map((n) => n.id)).toEqual([1, 0])
+  expect(put.before).toBe(0)
+  // What helps nobody stays where it was written.
+  const other = notes(strike('pell'), { type: 'total-defense', actor: 'iselin' })
+  expect(r.place(ready, [other[0]!], other[1]!)).toMatchObject({ before: null })
+})
+test('the others say what they could do for a deed, the best first', () => {
+  const offers = [trip, { type: 'total-defense', actor: 'iselin' }].map((command) => command as Note['command'])
+  const found = new Rehearser(content).helpers(ready, notes(strike('pell')), 0, offers)
+  expect(found).toEqual([expect.objectContaining({ command: trip, sides: 4, opens: false, at: 0 })])
+  expect(found[0]!.good).toBeGreaterThan(0)
+})
+
+test('the game finds by itself what the others could do: what trips, hinders or stands behind', () => {
+  const goal = strike('pell') as Note['command']
+  const offers = ['brana', 'dagna', 'iselin'].flatMap((id) => offersOf(handOver(ready, id, content)!, content, id, goal))
+  expect(offers).toContainEqual(trip)
+  expect(offers.some((c) => c.type === 'cast')).toBe(true)
+  const found = new Rehearser(content).helpers(ready, notes(goal), 0, offers)
+  expect(found.map((f) => f.command)).toContainEqual(trip)
+  expect(found.every((f) => f.opens || f.sides > 0 || f.harm > 0)).toBe(true)
 })

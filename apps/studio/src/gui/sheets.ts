@@ -16,6 +16,7 @@ import { levelsSheet } from './levels.ts'
 import { reactionsSheet } from './reactions.ts'
 import { heroPageOf } from './hero.ts'
 import { bannerOf, barOf, facesOf, logOf, newsOf, questOf, turnsOf } from './screen.ts'
+import { scoreOf } from './score.ts'
 import { skillsOf } from './skills.ts'
 import { spellsOf } from './spells.ts'
 import { talkOf } from './talk.ts'
@@ -83,6 +84,7 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
   party: (studio, party) => facesOf(studio, studio.desk!.party.map((id) => oneOf(studio, party, id))),
   bar: (studio, party) => barOf(studio, oneOf(studio, party, studio.desk!.selected!)),
   turns: turnsOf,
+  score: scoreOf,
   quest: questOf,
   log: logOf,
   news: newsOf,

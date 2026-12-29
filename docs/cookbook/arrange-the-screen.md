@@ -32,6 +32,7 @@ Use this when the party should stand at the side, the quest in another corner, o
    | `orders` | What the whole party can do. The button that ends the turn belongs to it and always stays | moved, hidden |
    | `ready` | The small sign beside the orders that says whether the party is ready, if the game has [preparations](let-the-party-prepare.md) | hidden |
    | `turns` | The order of turns in a fight | moved, lined up, hidden |
+   | `score` | The sheet on which a turn is written down before it is played. While it is open, the order of turns makes room | moved to the top or the bottom |
    | `quest` | The quest the player follows | moved, hidden |
    | `pointer` | The needle on the ground and the float where the quest goes on | hidden |
    | `banner` | The large words when a fight begins and ends | moved, hidden |

@@ -35,6 +35,9 @@ const BAR = '[data-pad=bar]'
 /** Whom these are for has to be a creature: the pointer rests on nothing else. */
 const AT_SOMEBODY = ['trip', 'disarm', 'charge', 'bull-rush', 'delay']
 const WINDOW = '[data-ui-window]'
+const SHEET = '[data-pad=score]'
+/** How long the stick goes on pushing at the edge of the scene until it leads onto the sheet. */
+const CLIMB = 0.25
 const ENDING = '[data-pad=ending]'
 const WAYS = ['up', 'down', 'left', 'right'] as const
 /** What opens a wheel also closes it, by letting go. */
@@ -75,6 +78,11 @@ export class Pilot {
   #slot = 0
   /** X is held: what the light passes is marked, or unmarked. */
   #sweep: boolean | null = null
+  /** The push that has led onto the sheet, or off it, does not go on walking there. */
+  #pushed = false
+  #climbing = 0
+  /** The light was led onto the sheet. A deed it was on may have been taken off. */
+  #reading = false
   /** Until the right stick turns something again. */
   #turned = 0
   #before = { turn: '', armed: 'null', page: null as string | null, popped: null as Element | null, mode: '', lit: false }
@@ -84,6 +92,7 @@ export class Pilot {
     this.#stage = stage
     this.#at = this.#middle()
     studio.enterBar = () => this.#enterBar()
+    studio.readSheet = () => this.readSheet()
     // A press on the line of hints does what the button would do.
     studio.press = (control, hold) => {
       const deed = resolve(this.#layers())[control]
@@ -93,7 +102,7 @@ export class Pilot {
     }
   }
   /** Something lies above the table, or one is in the bar, and the keys are for that. */
-  get opens(): boolean { const { desk } = this.#studio; return Boolean(desk?.wheel || desk?.light || desk?.opened != null) || PadFocus.asked !== null || document.querySelector(`${WINDOW}, ${ENDING}`) !== null }
+  get opens(): boolean { const { desk } = this.#studio; return this.#onSheet || Boolean(desk?.wheel || desk?.light || desk?.opened != null) || PadFocus.asked !== null || document.querySelector(`${WINDOW}, ${ENDING}`) !== null }
   /** A key was pressed. Says whether it is meant for what is open. */
   type(event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'repeat' | 'target'>): boolean {
     const taken = this.opens && this.keys.press(event, isField(event.target as Element | null))
@@ -104,6 +113,42 @@ export class Pilot {
   wheel(kind: WheelKind, key: string): void {
     this.keys.hold(key, HOLDS[kind])
     this.#studio.desk?.setWheel({ kind, picked: null })
+  }
+  get #score() { return this.#studio.session?.score ?? null }
+  /** The light is on the score. */
+  get #onSheet(): boolean { const on = this.#focus.element; return Boolean(this.#score?.open && this.#studio.pad.hud && on && (on.closest(SHEET) || (this.#reading && !on.isConnected))) && !PadFocus.asked }
+  /** Onto the sheet with a key. */
+  readSheet(): void {
+    this.#byKeys = true
+    this.#studio.setPad({ active: true, keys: true })
+    // What has changed since the last look must not take the light away again.
+    this.#notice()
+    this.#climb()
+  }
+  /** Onto the sheet: to the note that is looked at, the last one that was written, or whatever is there. */
+  #climb(): void {
+    const score = this.#score
+    if (!score?.open || score.playing || !document.querySelector(SHEET)) return
+    this.#studio.desk?.leaveBar()
+    this.#pushed = true
+    this.#climbing = 0
+    const open = score.notes.filter((n) => n.fate === 'open')
+    const id = open.some((n) => n.note.id === score.selected) ? score.selected : open.at(-1)?.note.id
+    this.#reading = true
+    this.#enter(id == null ? SHEET : `[data-note="${id}"]`, SHEET)
+    this.#regard()
+  }
+  /** Back to the people. */
+  #down(): void {
+    this.#pushed = true
+    this.#leave()
+    this.#score?.select(null)
+  }
+  /** Whatever note the light is on is looked at. */
+  #regard(): void {
+    const score = this.#score
+    const id = this.#focus.element?.dataset['note']
+    if (score?.open && !score.playing && id !== undefined && !(score.looking && score.selected === Number(id))) score.select(Number(id))
   }
   /** Into the bar with a key: from now on the keys walk through it. */
   #enterBar(): void {
@@ -132,6 +177,8 @@ export class Pilot {
       if (!pad.active && desk?.opened != null && !desk.light) desk.openGroup(desk.opened)
       this.#studio.setPad({ active: true, keys: byKeys, type: own.used ? own.type : pad.type })
     } else if (pad.keys && !byKeys) this.#studio.setPad({ active: false, keys: false })
+    if (this.#pushed && !now.left.x && !now.left.y && !WAYS.some((it) => now.held.has(it))) this.#pushed = false
+    if (this.#pushed) Object.assign(now, { nav: null, left: { x: 0, y: 0 } })
     const wheel = this.#studio.desk?.wheel
     this.#spun = wheel ? this.#spun + dt : 0
     if (!this.#studio.pad.active) {
@@ -245,7 +292,7 @@ export class Pilot {
     if (commander?.actor && turn !== before.turn) {
       before.turn = turn
       // Whoever chose another hero from the bar wants to go on in the bar.
-      if (!popped && !desk?.page && !this.#inBar()) this.#leave()
+      if (!popped && !desk?.page && !this.#inBar() && !this.#onSheet) this.#leave()
       this.#jump(commander.middleOf(commander.actor) ?? this.#at)
     }
     if (roaming?.roaming && before.turn !== `roaming ${roaming.leader}`) {
@@ -263,11 +310,14 @@ export class Pilot {
       else if (roaming.deed) this.#choose(roaming.targets()[0] ?? null)
     }
     if (popped !== before.popped) {
+      const asked = before.popped
       before.popped = popped
       this.#calm = popped && popped === this.#idle ? 0 : STARTLED
       this.#idle = null
       if (popped?.matches(ENDING)) desk?.leaveBar()
       if (popped) this.#enter('[data-first]', ENDING)
+      // The score has asked something: afterwards the light is on it again.
+      else if (asked?.matches('.g-helpers, .g-written-ask') && this.#score?.open && !this.#score.playing) this.#climb()
       else if (!openChapter(this.#studio) && !tale?.goods && !desk?.bestiary.looking) this.#leave()
     }
     const chapter = openChapter(this.#studio)
@@ -368,6 +418,7 @@ export class Pilot {
     if (chapter) return [...table, this.#page(chapter)]
     if (desk.bestiary.looking) return [...table, this.#closely(desk.bestiary.looking)]
     if (!this.#studio.pad.hud) return table
+    if (this.#onSheet) return [...table, this.#sheet()]
     return this.#inBar() ? [...table, this.#bar()] : [...table, this.#buttons()]
   }
   /** Between the fights: walk, talk, open. */
@@ -552,6 +603,8 @@ export class Pilot {
       const spots = commander!.targets().flatMap((id) => { const at = commander!.middleOf(id); return at ? [{ ...seen(at), at }] : [] })
       const next = towards(seen(this.#at), spots, way)
       if (next) this.#jump(next.at)
+      // Above the topmost one lies the sheet.
+      else if (way === 'up') this.#climb()
     } }])) as Deeds
     const end = { words: 'End turn', run: () => commander!.order({ type: 'end-turn', actor }) }
     return { name: 'table', deeds: {
@@ -561,10 +614,10 @@ export class Pilot {
         if (this.#hit?.actor) this.#studio.inspect(this.#hit.actor)
         commander!.click(this.#hit)
       } },
-      b: { words: armed ? 'Back' : session.score.open ? 'Never mind' : '', run: () => void (desk!.unaim(true) || session.score.undo()) },
+      b: { words: armed ? 'Back' : session.score.open ? session.score.notes.some((n) => n.fate === 'open') ? 'Take back' : 'Put it away' : '', run: () => { if (!desk!.unaim(true) && !session.score.undo()) session.score.close() } },
       ...(armed ? { x: { words: '', run: () => desk!.backToBar() } } : {}),
       y: session.score.open
-        ? { words: chosen.length > 0 ? 'Do it' : 'Play', run: () => { if (chosen.length > 0) commander!.confirm(); else void session.score.play() } }
+        ? { words: chosen.length > 0 ? 'Do it' : 'Sheet', run: () => { if (chosen.length > 0) commander!.confirm(); else this.#climb() }, ...this.#plays() }
         : { ...(chosen.length > 0 ? { words: 'Do it', run: () => { commander!.confirm() } } : closely), hold: end },
       lb: target(-1), rb: target(1),
       rs: { words: '5-foot step', quiet: true, run: () => commander!.arm({ kind: 'step' }) },
@@ -586,6 +639,29 @@ export class Pilot {
       ...nothing, 'left-stick': { words: '', quiet: true }, 'right-stick': { words: 'Read' }, dpad: { words: '' }, a: { words: 'Press', run: () => { if (this.#calm === 0) this.#focus.press() } }, x: { words: '' }, ls: { words: '' }, rs: { words: '' }, back: { words: '' },
       lb: next(-1), rb: next(1), lt: hero(-1), rt: hero(1), y: { words: '', run: close }, b: { words: 'Back', run: close }, ...this.#own(document.querySelector(WINDOW)),
     } }
+  }
+  /** The score: walking among the notes, and what can be done with the one that is looked at. */
+  #sheet(): Layer {
+    const { desk } = this.#studio
+    const score = this.#score!
+    const { element: on } = this.#focus
+    const note = score.notes.find((n) => String(n.note.id) === on?.dataset['note'])
+    const open = note?.fate === 'open'
+    const move = (by: 1 | -1) => ({ words: open ? 'Earlier, later' : '', run: () => { if (open) score.move(note.note.id, note.beat + by) } })
+    const hero = (by: 1 | -1) => ({ words: 'Other hero', quiet: true, run: () => desk!.next(by) })
+    const down = () => this.#down()
+    return { name: 'score', stops: true, deeds: {
+      ...nothing, 'left-stick': { words: '', quiet: true }, dpad: { words: 'Walk' },
+      a: { words: note ? open ? 'Who can help?' : '' : 'Press', run: () => { if (this.#calm > 0) return; if (!note) this.#focus.press(); else if (open) score.ask(note.note.id) } },
+      x: { words: open ? 'Off the sheet' : '', run: () => { if (!open) return; score.remove(note.note.id); if (!score.notes.length) down() } },
+      lb: move(-1), rb: move(1), lt: hero(-1), rt: hero(1),
+      y: { words: 'People', run: down, ...this.#plays() }, b: { words: '', run: down },
+    } }
+  }
+  /** Held, so that nobody plays by accident. */
+  #plays(): Pick<Deed, 'hold'> {
+    const score = this.#score!
+    return score.ready ? { hold: { words: 'Play', keys: 'Space', run: () => { this.#leave(); void score.play() } } } : {}
   }
   #inBar(): boolean { return this.#studio.desk?.light != null }
   /** The action bar. */
@@ -676,6 +752,7 @@ export class Pilot {
     this.#write()
   }
   #leave(): void {
+    this.#reading = false
     this.#focus.mark(null)
     this.#studio.setPad({ hud: false, words: null })
   }
@@ -689,8 +766,9 @@ export class Pilot {
       desk.leaveBar()
       this.#focus.mark(beside)
     } else if (!went && way === 'up' && desk.page && !desk.carried) desk.setLight(null)
-    // The log and the score stand above the bar.
-    else if (!went && way === 'up' && document.querySelector('aside, .score')) { desk.leaveBar(); this.#enter('aside', '.score') }
+    // The score and the log stand above the bar.
+    else if (!went && way === 'up' && this.#score?.open) this.#climb()
+    else if (!went && way === 'up' && document.querySelector('aside')) { desk.leaveBar(); this.#enter('aside') }
   }
   #walk(now: PadState): void {
     const { desk } = this.#studio
@@ -700,14 +778,23 @@ export class Pilot {
       if (now.nav) this.#stepBar(now.nav)
       return this.#light()
     }
+    const sheet = this.#onSheet
     this.#focus.keep('[data-first]', '[data-ui-start]', ENDING, BAR)
+    if (!this.#focus.element || (sheet && !this.#onSheet && !PadFocus.asked)) return this.#leave()
+    if (sheet) this.#regard()
     if (!now.held.has('x')) this.#sweep = null
     if (now.nav) {
       const { element: from } = this.#focus
       const mark = this.#sweep ?? (this.#byKeys && this.keys.shift ? true : null)
       if (mark !== null) markPlace(from, mark)
-      this.#focus.move(now.nav)
+      this.#focus.move(now.nav, sheet ? SHEET : null)
       const { element: to } = this.#focus
+      if (sheet) {
+        // Down from the lowest line leads to the people. To the sides one stays among the deeds.
+        if (to === from && now.nav === 'down') return this.#down()
+        if (from?.dataset['note'] && !to?.dataset['note'] && now.nav !== 'up') this.#focus.mark(from)
+        return this.#regard()
+      }
       const place = placeNamed(to?.closest<HTMLElement>('[data-place]')?.dataset['place'])
       if (place) return void (desk?.setLight(place), this.#light())
       if (mark !== null && to !== from && to?.closest('[data-ui-group]') === from?.closest('[data-ui-group]')) markPlace(to, mark)
@@ -740,7 +827,12 @@ export class Pilot {
       const middle = this.#middle()
       if (Math.hypot(middle.x - this.#at.x, middle.y - this.#at.y) > camera.distance * 0.4) this.#at = middle
       const size = (this.#studio.session?.scene ?? editor.scene).size
+      const before = this.#at
       this.#at = glide(this.#at, now.left, camera.yaw, dt * camera.distance * GLIDE * (this.#hit?.actor ? 0.6 : 1), size)
+      // At the far edge of the scene there is nobody left to point at: the sheet lies above it.
+      const stuck = now.left.y < -0.6 && Math.hypot(this.#at.x - before.x, this.#at.y - before.y) < dt * camera.distance * GLIDE * 0.2
+      this.#climbing = stuck && this.#score?.open ? this.#climbing + dt : 0
+      if (this.#climbing > CLIMB) return this.#climb()
       this.#pull()
     } else if (roaming && !strike) {
       const thing = drawn(this.#at, roaming.marks().map(({ point }) => ({ ...point!, reach: 0.8 })))

@@ -101,6 +101,46 @@ export interface PartyFace extends Hero {
   /** "a level is ready", or null. */
   growth: string | null
 }
+/** What one deed on the score does for another. */
+export interface ScoreRope {
+  /** The notes at its ends: who helps, and who has something from it. */
+  from: number; to: number
+  /** "+20%", "+3", "possible", "in the way". */
+  worth: string
+  /** Sides of the twenty-sided die that it adds or takes. 5 percent each. */
+  sides: number
+  /** More or less damage. */
+  harm: number
+  helps: boolean
+  /** Not known yet, it holds, or the deed it begins at has failed. */
+  state: 'open' | 'holds' | 'broken'
+}
+/** A deed on the score. */
+export interface ScoreNote {
+  id: number
+  /** The hero it belongs to. */
+  who: string
+  title: string
+  glyph: string
+  color: string
+  /** Whom it is meant for, by name. Null: nobody else. */
+  target: string | null
+  /** Deeds on the same beat happen together. Counts from 0. */
+  beat: number
+  /** Whose die decides it: that of the hero, or that of whoever resists. Null: it always works. */
+  die: 'own' | 'theirs' | null
+  /** Sides of that die that are good. */
+  good: number
+  harm: number
+  heal: number
+  /** Why it is not possible as it is written. */
+  problem: string | null
+  /** It would win the fight. */
+  wins: boolean
+  fate: 'open' | 'now' | 'well' | 'badly'
+}
+/** Somebody who could help with a deed. */
+export interface ScoreOffer { who: string; name: string; title: string; glyph: string; color: string; /** "works 65% of the time" */ works: string; /** What it adds, as on a rope. */ worth: string; /** "+3 damage", if it adds both. */ more: string | null }
 /** Somebody in the order of turns. */
 export interface TurnFace { id: string; name: string; hp: number; maxHp: number; /** 0 to 1. */ health: number; up: boolean; dead: boolean; /** One of the heroes' side. */ mine: boolean; color: string; /** It is their turn. */ current: boolean; /** A press aims at them. */ aimed: boolean; plight: PersonPlight | null }
 /** A skill in the action bar. */
@@ -1009,6 +1049,63 @@ export interface Pages {
       point(id: string | null): void
       /** Everything the party knows about them. */
       look(id: string): void
+    }
+  }
+  /** The score, in the place of the order of turns: a turn that is written down before it is played. */
+  score: {
+    data: {
+      /** Everybody who has a line, in the order of their turns. `writes`: orders are written for them now. */
+      voices: readonly { id: string; name: string; writes: boolean }[]
+      notes: readonly ScoreNote[]
+      ropes: readonly ScoreRope[]
+      /** Where a new turn begins, in front of a beat. `round` is null if it is still the same one. `idle`: names of those who end their turn before it without a deed. */
+      lines: readonly { beat: number; round: number | null; idle: readonly string[] }[]
+      /** The round in which the paper begins. */
+      round: number
+      /** Orders are written behind the last line. */
+      later: boolean
+      /** One can go on writing there, because no enemy acts before it. Null: not possible, or it is open already. */
+      next: { who: string; name: string; round: number | null } | null
+      /** So many beats are written. */
+      beats: number
+      /** How often everything that is left works, in percent. Null: nothing is left to chance. */
+      chance: number | null
+      playing: boolean
+      /** The note that is looked at, or null. */
+      picked: number | null
+      /** The note that was written last. */
+      fresh: number | null
+      /** What the program has to say about the last order. */
+      message: string | null
+      /** Who could help with the note that is picked. Null: nobody has asked. */
+      offers: readonly ScoreOffer[] | null
+      /** A rope has broken, and somebody has to decide. */
+      broken: string | null
+      /** What happens when a rope breaks. */
+      onBreak: 'ask' | 'play' | 'change'
+    }
+    orders: {
+      pick(note: number | null): void
+      /** Not across a line. */
+      move(note: number, beat: number): void
+      remove(note: number): void
+      /** Asks who could help with this note. */
+      ask(note: number): void
+      /** Takes one of the offers, by its place in the list. It is written in front of the note. */
+      accept(offer: number): void
+      /** Puts the offers away. */
+      forget(): void
+      /** Orders are written for this hero from now on. Once more: for their next turn, if they have one. */
+      turnTo(who: string): void
+      /** Goes on writing behind the next line. */
+      goOn(): void
+      /** Also: goes on although a rope has broken. */
+      play(): void
+      /** Changes the rest, after a rope has broken. */
+      change(): void
+      /** From now on: ask, play on, or change the rest. The player's choice is kept. */
+      setOnBreak(to: 'ask' | 'play' | 'change'): void
+      close(): void
     }
   }
   /** Everything that has happened, with every roll and what it is made of. Beside the fight, and on the road. */
