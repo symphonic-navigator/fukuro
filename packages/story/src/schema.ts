@@ -534,6 +534,8 @@ export const SettingsSchema = z.strictObject({
   'npcs-killable': z.boolean().default(true),
   /** For the game: what becomes of those of the party who fall in a fight. "dies": as in the rulebook, below zero. "second-time": they get up after it with an injury, and falling again before the next rest is the end. "injured": they always get up again, and only the story lets them die. "unhurt": without an injury. Whoever only fell and lives gets up injured with "dies" too. */
   falling: z.enum(['unhurt', 'injured', 'second-time', 'dies']).default('dies'),
+  /** For the game: what becomes of enemies at 0 hit points. "rulebook": they are disabled, then lie there bleeding, and die at minus their Constitution. "dies": they are dead at once. Whoever fights on below zero, or cannot die, still does so. */
+  'enemies-falling': z.enum(['rulebook', 'dies']).default('rulebook'),
   /** For the game: how everybody can keep a dying friend from bleeding to death in a fight, without magic. "rulebook": a check with Heal against 15. "none": only magic helps. Or an action of the game with `aid`, such as action.field-surgery. */
   'first-aid': z.union([z.enum(['rulebook', 'none']), z.string().regex(/^action\./)]).default('rulebook'),
   /** For the game: how clever enemies are, as a factor on what is clever in them. 0.35 is dull, 1 as they are made, 2.6 nearly perfect. What they want stays the same. */

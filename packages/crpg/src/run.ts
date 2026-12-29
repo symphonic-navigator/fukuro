@@ -179,6 +179,8 @@ export interface RunSettings {
   leftBehind: 'carried' | 'captured' | 'dead'
   /** What becomes of those of the party who fall: up again after the fight, unhurt or injured, dead if they were injured already, or dead as in the rulebook. */
   falling: 'unhurt' | 'injured' | 'second-time' | 'dies'
+  /** Enemies are dead at 0 hit points. False: they bleed to death, as in the rulebook. */
+  foesDie: boolean
   /** The action with which everybody can help the dying in a fight. Null: there is none. */
   aid: string | null
   /** Factor on what is clever in enemies. */
@@ -215,7 +217,7 @@ export interface RunSettings {
   /** Casting the lasting spells of the party with one press. `open`: the player has it from the beginning. `time`: the rounds it takes go by. `nights`: it may be done by itself after a night. `long`: what somebody casts on the road and lasts for minutes a level holds until the next night. */
   prepare: { open: boolean; time: boolean; nights: boolean; long: boolean }
 }
-export const SETTINGS: RunSettings = { sets: SETS, sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', falling: 'dies', aid: 'action.first-aid', cleverness: 1, tricks: true, odds: { rolls: 0, toughness: 1, damage: 1, criticals: 'full' }, reinforcements: false, karmic: false, held: 'run-on', careful: true, rest: 'anywhere', swap: 'camps', calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6, prepare: { open: false, time: true, nights: true, long: false } }
+export const SETTINGS: RunSettings = { sets: SETS, sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', falling: 'dies', foesDie: false, aid: 'action.first-aid', cleverness: 1, tricks: true, odds: { rolls: 0, toughness: 1, damage: 1, criticals: 'full' }, reinforcements: false, karmic: false, held: 'run-on', careful: true, rest: 'anywhere', swap: 'camps', calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6, prepare: { open: false, time: true, nights: true, long: false } }
 export interface RunDeps { /** Scripts of the game that have a say in what enemies do. */ scripts?: readonly FightScript[]; scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings>; /** Items the story cannot do without. Whoever flees leaves them behind. */ matters?: (item: string) => boolean }
 export type Order =
   /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. `haste`: how much faster than usual the party walks, 1 to 3. On tiptoe and round by round it does not count. */

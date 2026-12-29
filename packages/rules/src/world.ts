@@ -1,7 +1,7 @@
 // One command's view of the game: reads state, asks features for their say, and records what happens.
 // Handlers receive it as `ctx`, with a few extra fields that say whose feature is running.
 import { CONTROLS, type Control, type ControlKind } from './control.ts'
-import { atPeace } from './sides.ts'
+import { atPeace, diesAtOnce } from './sides.ts'
 import { partnersIn } from './combat.ts'
 import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
 import { asList, type Content } from './content.ts'
@@ -792,7 +792,7 @@ export class World {
     const hp = this.hp(who)
     if (hp > 0) return
     const con = creature.scores.con === null ? 0 : this.stat(who, 'score.con').total
-    if (this.rule(who, 'dies-at-zero') || (hp <= -Math.max(1, con) && this.rule(who, 'death-threshold'))) {
+    if (this.rule(who, 'dies-at-zero') || (diesAtOnce(this, who) && !this.rule(who, 'fights-below-zero')) || (hp <= -Math.max(1, con) && this.rule(who, 'death-threshold'))) {
       this.kill(who, by, weapon)
       // If something has kept it alive, it may still go down.
       if (creature.dead || this.hp(who) > 0 || this.has(who, 'feature.dying')) return

@@ -6,7 +6,7 @@ Use this to change what becomes of heroes who fall in a fight, or to let one die
 
 | File | What you do there |
 |---|---|
-| `game.yaml`, under `settings`, or `stories/<name>/settings.yaml` | `falling`: what becomes of those who fall |
+| `game.yaml`, under `settings`, or `stories/<name>/settings.yaml` | `falling`: what becomes of heroes who fall. `enemies-falling`: the same for enemies |
 | `stories/<name>/*.yaml` | The effect `fate`, for a death that belongs to the story |
 | `packages/rules-data/content/conditions/injured.yaml` | What an injury costs, for all games |
 
@@ -54,6 +54,14 @@ Use this to change what becomes of heroes who fall in a fight, or to let one die
        helpUp(w, [...party], options.settings?.falling)
    ```
 
+6. Enemies go by the rulebook too: at 0 they are disabled, below it they lie there bleeding, and die at minus their Constitution. For a simpler game, where a beaten enemy is a dead one:
+
+   ```yaml
+   enemies-falling: dies
+   ```
+
+   It is for everybody the party fights against. Heroes, their pets and friends of the party keep their rules. Whoever fights on below zero does so until minus their Constitution, and a troll still needs fire. In code of your own call `setFoesDie(w, 'heroes')`.
+
 How the others keep somebody from bleeding to death: [help-the-dying.md](help-the-dying.md).
 
 ## Check
@@ -68,5 +76,6 @@ How the others keep somebody from bleeding to death: [help-the-dying.md](help-th
 - Whoever is healed during the fight and stands at its end has no injury. That is what a healer is for.
 - First aid does not spare them the injury, unless the game says so: `spares` in [help-the-dying.md](help-the-dying.md).
 - Two injuries are not worse than one.
+- With `enemies-falling: dies` a story hardly ever finds an enemy unconscious after a fight. Somebody who has to live gets `killable: false`.
 - After a lost fight the story goes on from, the heroes get up with 1 hit point too. If their enemies still stand there, the next fight begins at once. Let the story move the party or the enemies.
 - `start-combat` on its own goes by the rulebook, and so do `pnpm sim` without a scene and `pnpm balance`.

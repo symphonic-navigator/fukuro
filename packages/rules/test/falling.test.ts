@@ -1,10 +1,10 @@
 // What the rules do with a party that cannot die: they fall, and lie there until somebody helps them or the fight is over.
 import { describe, expect, it } from 'vitest'
-import { loadGame, saveGame } from '../src/index.ts'
+import { loadGame, saveGame, setFoesDie } from '../src/index.ts'
 import { contentOf, pack, Table } from '../src/testing.ts'
 import { definitions, handlers, soldier } from './fixtures.ts'
 
-const content = contentOf(pack('falling', definitions, handlers))
+const content = contentOf(pack('falling', [...definitions, { id: 'feature.stubborn', name: 'Stubborn', kind: 'monster-ability', rules: [{ rule: 'fights-below-zero', set: true }] }], handlers))
 const fight = (partyCanDie = false) => {
   const t = new Table(content)
   const mira = t.hero(soldier('Mira'))
@@ -70,5 +70,38 @@ describe('a party that cannot die', () => {
     delete file.state.encounter['partyCanDie']
     const loaded = loadGame(JSON.stringify(file), content)
     expect(loaded.ok && loaded.state.encounter!.partyCanDie).toBe(true)
+  })
+})
+
+describe('a game where enemies are dead at once', () => {
+  const at = (id: 'mira' | 'brute', left: number, more: string[] = [], foesDie = true) => {
+    const f = fight(true)
+    f.t.edit((w) => {
+      for (const feature of more) w.applyFeature(f[id], feature, { source: f[id] })
+      setFoesDie(w, foesDie ? 'heroes' : null)
+    })
+    f.hit(f[id], f.t.look((w) => w.hp(f[id])) - left)
+    return { ...f, now: () => f.now(f[id]) }
+  }
+  it('they die with their last hit point, and the fight is won', () => {
+    for (const left of [0, -1]) {
+      const { t, now } = at('brute', left)
+      expect(now(), String(left)).toMatchObject({ dead: true, up: false })
+      expect(t.events.map((e) => e.type)).toContain('died')
+    }
+    expect(at('brute', 1).now()).toMatchObject({ dead: false, up: true })
+  })
+  it('the party goes by the rulebook, and so do enemies without the switch', () => {
+    expect(at('mira', -1).now()).toMatchObject({ dead: false, up: false })
+    expect(at('brute', -1, [], false).now()).toMatchObject({ dead: false, up: false })
+  })
+  it('friends of the party who are not in it are no enemies', () => {
+    const { t, brute, hit, now } = fight(true)
+    t.edit((w) => { w.creature(brute).side = 'village'; setFoesDie(w, 'heroes'); w.state.encounter!.enmity = [{ sides: ['heroes', 'village'], level: 0 }] })
+    hit(brute, t.look((w) => w.hp(brute)) + 1)
+    expect(now(brute)).toMatchObject({ dead: false, up: false })
+  })
+  it('whoever fights on below zero still does', () => {
+    expect(at('brute', -1, ['feature.stubborn']).now()).toMatchObject({ dead: false, up: true })
   })
 })

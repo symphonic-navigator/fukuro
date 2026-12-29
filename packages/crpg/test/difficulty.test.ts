@@ -45,6 +45,14 @@ describe('the settings of a game', () => {
     expect([begun.state.aid, under('action.field-surgery').aid, under('none').aid]).toEqual(['action.first-aid', 'action.field-surgery', undefined])
     expect([isUnder(begun.state, settingsWith({})), isUnder(begun.state, settingsWith({ 'first-aid': 'none' })), isUnder(under('none'), settingsWith({ 'first-aid': 'none' }))]).toEqual([true, false, true])
   })
+  it('say whether enemies are dead at once, also in the middle of a fight', () => {
+    const t = play({ 'enemies-falling': 'dies' })
+    const begun = beginFight(t.world, [t.ids['orc']!], t.deps)
+    if (!begun.ok) throw new Error(begun.reason)
+    const [dies, rulebook] = [settingsWith({ 'enemies-falling': 'dies' }), settingsWith({})]
+    expect([play().prepared.state.foesDie, begun.state.foesDie, underSettings(begun.state, rulebook, content).foesDie]).toEqual([undefined, 'heroes', undefined])
+    expect([isUnder(begun.state, dies), isUnder(begun.state, rulebook), isUnder(underSettings(begun.state, rulebook, content), rulebook)]).toEqual([true, false, true])
+  })
   it('can be changed in the middle of a fight', () => {
     const t = play()
     const begun = beginFight(t.world, [t.ids['orc']!], t.deps)
