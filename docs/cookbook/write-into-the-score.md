@@ -39,6 +39,7 @@ Use this when you have added a command, and heroes should be able to write it in
 
 ## Pitfalls
 
+- **Gather** on the sheet lets everybody wait for the last hero of the round, with `delay`. A deed that takes a standard or a move action of a turn, or walks, ends that chance by itself: `packages/crpg/src/gather.ts` reads what is left of the turn, never the name of a deed.
 - Don't declare links. If no rope appears, the deed has changed nothing the rules can count: look at its effect, not at the score.
 - Looking ahead runs a command many times. A handler that keeps something outside of the state breaks it.
 - The rehearsal hopes with an 11 first, then 14, 17, 19 and 20, until everything has worked. It never shows a critical hit that was not needed.

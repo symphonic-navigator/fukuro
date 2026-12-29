@@ -213,7 +213,7 @@ export function Table({ studio }: { studio: Studio }) {
         if (studio.tale && taleKey(studio, studio.tale, event)) return event.preventDefault()
         if (key === 'escape') {
           if (!commander) editor.tool.type === 'patrol' ? editor.use(editor.tool) : editor.select(null)
-          else if (!(desk!.drop() || desk!.close() || desk!.leaveBar() || desk!.unaim(true) || commander.session.score.undo() || commander.session.score.close()) && !event.repeat && studio.menu) {
+          else if (!(desk!.drop() || desk!.close() || desk!.leaveBar() || desk!.unaim(true) || (commander.session.score.meeting && (commander.session.score.meet(false), true)) || commander.session.score.undo() || commander.session.score.close()) && !event.repeat && studio.menu) {
             // Otherwise the same press would close the window of the menu again.
             event.preventDefault()
             studio.menu.toggle()
