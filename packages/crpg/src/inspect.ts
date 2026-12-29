@@ -1,7 +1,7 @@
 // What does not work in a scene that can be read: rooms nobody gets to, places nobody can use, plans that speak of nobody.
 // Faults are mistakes. Hints can be meant that way.
 import { canBeJudged, dialProblem } from '@fukuro/mind'
-import { bareId, look } from '@fukuro/rules'
+import { bareId, look, TRAP_STATES } from '@fukuro/rules'
 import { CELLS, findWay, netOf, type Location } from '@fukuro/world'
 import type { Atlas } from './atlas.ts'
 import { meaningId, squaresOfPlace, squaresWith, whoIs } from './fixtures.ts'
@@ -28,6 +28,8 @@ export function inspectScene(atlas: Atlas, more: { scripts?: readonly FightScrip
   const people = scene.creatures.map((c) => c.key)
   const groups = scene.groups.map((g) => g.key)
   const objects = new Map(scene.objects.map((o) => [o.key, o]))
+  // What levers, items and fights can set: objects and traps.
+  const settable = new Map<string, { kind: string; states: readonly string[] }>([...scene.objects.map((o) => [o.key, { kind: o.kind, states: STATES[o.kind] }] as const), ...scene.traps.map((t) => [t.key, { kind: 'trap', states: TRAP_STATES }] as const)])
   const places = new Map(scene.places.map((p) => [p.key, p]))
   const secrets = scene.secrets.map((s) => s.key)
   const known = [...people, ...groups]
@@ -129,11 +131,11 @@ export function inspectScene(atlas: Atlas, more: { scripts?: readonly FightScrip
       if (fits === 'one' && scene.objects.slice(0, scene.objects.indexOf(object)).some((o) => o['key-item'] === item || o['with-item']?.item === item)) say('hint', 'key-for-two', where, `${item} is used up by the first thing it is used on, but ${what} is not the only one that waits for it. Give it "fits: many", or let the party find as many of them.`)
     }
     for (const { set, to } of put?.does ?? []) {
-      const other = objects.get(set)
-      if (!other) say('fault', 'unknown-object', where, `${what} sets "${set}", which is not among the objects.${among([...objects.keys()])}`)
-      else if (!STATES[other.kind].includes(to)) say('fault', 'no-such-state', where, `${what} sets ${set} to "${to}". A ${other.kind} is ${STATES[other.kind].join(' or ')}.`)
+      const other = settable.get(set)
+      if (!other) say('fault', 'unknown-object', where, `${what} sets "${set}", which is not among the objects.${among([...settable.keys()])}`)
+      else if (!other.states.includes(to)) say('fault', 'no-such-state', where, `${what} sets ${set} to "${to}". A ${other.kind} is ${other.states.join(' or ')}.`)
     }
-    if (object.kind === 'lever') for (const { set, to } of object.does) { const other = objects.get(set); if (other && !STATES[other.kind].includes(to)) say('fault', 'no-such-state', where, `${what} sets ${set} to "${to}". A ${other.kind} is ${STATES[other.kind].join(' or ')}.`) }
+    if (object.kind === 'lever') for (const { set, to } of object.does) { const other = settable.get(set); if (other && !other.states.includes(to)) say('fault', 'no-such-state', where, `${what} sets ${set} to "${to}". A ${other.kind} is ${other.states.join(' or ')}.`) }
     if (object.kind !== 'lever' && object.kind !== 'device') continue
     if (object.kind === 'device' && object.action === undefined && object.breaks === undefined && put === undefined) say('hint', 'does-nothing', where, `${nameOfObject(object)} ${what} does nothing. Give it an "action", or make it a prop.`)
     if (action(where, what, object.action) && object.worth === undefined && !canBeJudged(content.action(object.action!), { content })) say('hint', 'cannot-be-judged', where, `No mind can tell what ${what} is good for. Give it a "worth", in hit points.`)
@@ -170,7 +172,7 @@ export function inspectScene(atlas: Atlas, more: { scripts?: readonly FightScrip
           for (const key of deed.enter.flatMap((name) => scene.groups.find((g) => g.key === name)?.members ?? [name])) { const c = scene.creatures.find((it) => it.key === key); if (c && !c.away && !c.reserve) say('hint', 'already-here', where, `"${key}" comes into the fight later, but stands in the scene from the beginning. "away: true" keeps them out until then.`) }
         }
         if ('say' in deed && deed.who !== undefined) names(where, [deed.who], '"say"')
-        if ('set' in deed) { const o = objects.get(deed.set); if (!o) say('fault', 'unknown-object', where, `It sets "${deed.set}", which is not among the objects.${among([...objects.keys()])}`); else if (!STATES[o.kind].includes(deed.to)) say('fault', 'no-such-state', where, `${deed.set} cannot be "${deed.to}". A ${o.kind} is ${STATES[o.kind].join(' or ')}.`) }
+        if ('set' in deed) { const o = settable.get(deed.set); if (!o) say('fault', 'unknown-object', where, `It sets "${deed.set}", which is not among the objects.${among([...settable.keys()])}`); else if (!o.states.includes(deed.to)) say('fault', 'no-such-state', where, `${deed.set} cannot be "${deed.to}". A ${o.kind} is ${o.states.join(' or ')}.`) }
       }
     })
     for (const phase of fight.phases) {

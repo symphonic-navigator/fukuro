@@ -86,7 +86,7 @@ type World = StoryWorld
 /** Seconds a question has to be there before a press counts as its answer. */
 const READING = 0.4
 /** Is it the same goal once more? On the ground nobody hits the same spot twice. */
-const sameAim = (a: Aim, b: Aim) => (a.do === 'walk' && b.do === 'walk' ? a.to.layer === b.to.layer && Math.hypot(a.to.x - b.to.x, a.to.y - b.to.y) < 1 : JSON.stringify(a) === JSON.stringify(b))
+const sameAim = (a: Aim, b: Aim) => (a.do === 'walk' && b.do === 'walk' ? a.to.layer === b.to.layer && Math.hypot(a.to.x - b.to.x, a.to.y - b.to.y) < 1 : a.do === 'trap' && b.do === 'trap' ? a.key === b.key : JSON.stringify(a) === JSON.stringify(b))
 /** What a natural 1 and a natural 20 mean for the die: only where the author gave them an outcome of their own they are more than numbers. */
 const extremes = (check: CheckDef | undefined): Pick<Roll, 'one' | 'twenty' | 'threat'> => {
   const twenty = check?.['critical-success'] !== undefined
@@ -894,6 +894,8 @@ export class Tale {
     if (!by) return this.#complain('Nobody here can disarm it')
     const spot = trapSpot(this.game.world, this.deps, by.who, key)
     if (!spot) return this.#complain(`${this.nameOf(by.who)} does not get there`)
+    // Whatever stops them on the way, this is what they go on with.
+    this.#turned = { do: 'trap', key, by, to: spot }
     const at = this.places[by.who]!
     if (Math.hypot(at.x - spot.x, at.y - spot.y) > 0.05 && !(await this.#walk(spot, false, by.who))) return
     const zone = this.game.world.game.zones[key]

@@ -1,6 +1,6 @@
 // The traps of a scene while nobody fights: who notices them, who sets them off, who disarms them, and what stops the party. docs/cookbook/add-a-trap.md
 import { change, disarmOdds, disarmProblem, disarmTrap, knowsTrap, layTrap, look, perilsFor, setTrap, space, springTrap, TRAP_STATES, type GameEvent, type GameState, type Peril, type Zone } from '@fukuro/rules'
-import { placeNear, type CellEffect, type Location } from '@fukuro/world'
+import { findWay, placeNear, type CellEffect, type Location } from '@fukuro/world'
 import { squaresWith } from './fixtures.ts'
 import { inReach, marching, middleOf, nowOf, strideOf, walkerOf, worldsTurn, type Draft, type RunDeps, type RunEvent } from './run.ts'
 import type { ObjectState, Scene, SceneObject, SceneTrap } from './scene.ts'
@@ -165,11 +165,16 @@ export function trapSpot(world: StoryWorld, deps: RunDeps, who: string, key: str
   const fits = (at: Location) => beside(zone.squares, at, map, squareOf)
   if (fits(from)) return from
   const near = zone.squares.flatMap((k) => spots.get(k) ?? []).sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))
-  for (const spot of near) {
-    const found = placeNear(ground, spot, now, walker, { from, toward: from, within: 2, suits: fits })
-    if (found) return found
+  // On this side of it, or wherever one gets to without walking through it. Only if there is no such place, anywhere beside it.
+  const far = (a: Location) => Math.hypot(a.x - from.x, a.y - from.y)
+  let through: Location | null = null
+  for (const spot of near.slice(0, 12)) for (const suits of [(at: Location) => fits(at) && far(at) < far(spot), fits]) {
+    const found = placeNear(ground, spot, now, walker, { from, toward: from, within: 2, suits })
+    if (!found) continue
+    if (!findWay(ground, from, found, now, walker)?.through) return found
+    through ??= found
   }
-  return null
+  return through
 }
 /** Somebody beside it tries to disarm it. Says why not, or null. */
 export function disarm(draft: Draft, who: string, key: string): string | null {

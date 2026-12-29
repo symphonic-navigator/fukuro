@@ -1,4 +1,5 @@
 // Traps in the Studio: nothing is seen before somebody has noticed it, then they stop and are asked, and the best of them disarms it.
+import { readFileSync } from 'node:fs'
 import { change, currentActor, execute, scriptedDice } from '@fukuro/rules'
 import { begin, groundOf, openStory, prepare, SceneSchema, SceneTrapSchema } from '@fukuro/crpg'
 import { BASE_ASSETS } from '@fukuro/assets-base'
@@ -8,7 +9,7 @@ import { hero, loadDefinitions } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
 import { groundsOf } from '../src/game/grounds.ts'
 import { Editor } from '../src/editor.ts'
-import { readScene, writeScene } from '../src/scene-file.ts'
+import { readScene, writeScene, type ReadScene } from '../src/scene-file.ts'
 import { thingsToPlace } from '../src/things.ts'
 import { Commander } from '../src/game/commander.ts'
 import { Session } from '../src/game/session.ts'
@@ -54,6 +55,28 @@ describe('on the road', () => {
     void tale.goThrough()
     await wait(tale, 3)
     expect(is()).toBe('sprung')
+  })
+  it('noticing another on the way to the first stops them as well, and going on is still disarming the first', async () => {
+    const { traps, ...hall } = (readScene(readFileSync(new URL('../../../scenes/hall-of-old-tricks.yaml', import.meta.url), 'utf8'), content) as Extract<ReadScene, { ok: true }>).scene
+    const { tale, dice } = open({ ...hall, traps: traps.map((t) => ({ ...t, notice: t.key === 'pit' ? -20 : 90 })) })
+    const armed = (key: string) => tale.game.world.game.zones[key]!.trap!.is
+    await tale.start()
+    click(tale, 11, 6)
+    await wait(tale, 2)
+    expect(tale.hurdle).toMatchObject({ found: true, perils: [{ zone: 'pit' }] })
+    // The next one is easy to see from here.
+    tale.game.world.game.secrets['blade']!.dc = -20
+    void tale.disarm('pit')
+    await wait(tale, 4)
+    expect([tale.hurdle?.found, tale.hurdle?.perils[0]?.zone, tale.hurdle?.aim?.do]).toEqual([true, 'blade', 'trap'])
+    dice(20, 20, 20)
+    void tale.goThrough()
+    await wait(tale, 6)
+    expect([armed('pit'), tale.hurdle]).toEqual(['disarmed', null])
+    dice(20, 20, 20)
+    void tale.disarm('blade')
+    await wait(tale, 9)
+    expect([armed('blade'), tale.hurdle]).toEqual(['disarmed', null])
   })
   it('the best of them goes there and disarms it, by the button, the key or a click on it', async () => {
     for (const how of ['button', 'key', 'click']) {

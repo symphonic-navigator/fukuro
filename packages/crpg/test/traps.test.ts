@@ -63,6 +63,15 @@ describe('a trap in a scene', () => {
     const scene = SceneSchema.parse({ name: 'test', size: [30, 11], creatures: heroes, traps: [{ key: 'a', trap: 'trap.pti', at: [4, 4], size: [1, 1] }, { key: 'b', trap: 'trap.pit' }, { key: 'c', trap: 'trap.arrow', guards: 'chest' }] })
     expect(inspectScene(new Atlas(scene, groundOf(scene, footprint), content, footprint)).filter((f) => f.where.startsWith('traps')).map((f) => f.code)).toEqual(['unknown-trap', 'no-squares', 'unknown-object'])
   })
+  it('is set by levers, items and fights, to what a trap can be', () => {
+    const faults = (to: string, trap = 'trap') => {
+      const deed = { set: trap, to }
+      const scene = SceneSchema.parse({ name: 'test', size: [30, 11], creatures: heroes, ...pit(), objects: [{ key: 'lever', kind: 'lever', at: [5.5, 2.5], does: [deed] }, { key: 'box', kind: 'chest', at: [7.5, 2.5], 'with-item': { item: 'item.dagger', does: [deed] } }], fights: [{ key: 'f', events: [{ when: { round: 1 }, do: [deed] }] }] })
+      return inspectScene(new Atlas(scene, groundOf(scene, footprint), content, footprint)).filter((f) => f.severity === 'fault').map((f) => f.code)
+    }
+    expect(faults('disarmed')).toEqual([])
+    expect(faults('open')).toEqual(['no-such-state', 'no-such-state', 'no-such-state'])
+  })
 })
 
 describe('walking', () => {
