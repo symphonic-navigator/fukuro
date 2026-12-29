@@ -27,7 +27,14 @@ export function game(open: GameFolder) {
       const file = join(open.dir, 'game.yaml')
       // While it has mistakes, the last one that could be read counts.
       watchFile(server, 'virtual:game', file, () => {
-        try { texts = textsOf({ ...open, interface: undefined, experience: undefined, start: undefined, settings: undefined, difficulty: undefined, ...readGameInfo(readFileSync(file, 'utf8'), lookNames(open.looks)) }) } catch { return false }
+        try {
+          const info = readGameInfo(readFileSync(file, 'utf8'), lookNames(open.looks))
+          texts = textsOf({ ...open, interface: undefined, experience: undefined, start: undefined, settings: undefined, difficulty: undefined, ...info })
+          // What the game goes without is part of its content.
+          open.layers[0]!.without = info.without
+          const content = server.moduleGraph.getModuleById('\0virtual:rules-data')
+          if (content) server.moduleGraph.invalidateModule(content)
+        } catch { return false }
         return true
       })
     },

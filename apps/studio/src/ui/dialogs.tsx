@@ -49,7 +49,7 @@ export function Settings({ studio, onClose, onHelp, onReports }: { studio: Studi
         <p className="text-dim">How fast the party walks outside of fights. With an enemy in sight, and on tiptoe, everybody walks at the usual pace.</p>
         <Field label="Speed"><Pick label="Speed of everything" value={String(settings.speed)} onPick={(v) => studio.set({ speed: Number(v) })} options={[{ value: '0.6', label: 'Slow' }, { value: '1', label: 'Normal' }, { value: '2', label: 'Fast' }, { value: '4', label: 'Very fast' }]} /></Field>
         <Field label="Dice"><Pick label="Dice on the table" value={settings.dice} onPick={(v) => studio.set({ dice: v as typeof settings.dice })} options={[{ value: 'mine', label: 'Show the rolls of my creatures' }, { value: 'all', label: 'Show all rolls' }, { value: 'off', label: 'Show none' }]} /></Field>
-        {studio.hasLevels && <LevelPick studio={studio} />}
+        {studio.hasLevels && <LevelPick studio={studio} onDone={onClose} />}
         <label className="flex items-start gap-3"><input id="grid" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.showGrid} onChange={(e) => studio.set({ showGrid: e.target.checked })} /><span>Show the grid<br /><span className="text-dim">In a fight it shows while you plan. Squares you can walk to or aim at light up either way.</span></span></label>
         <label className="flex items-start gap-3"><input id="team" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.showTeam} onChange={(e) => studio.set({ showTeam: e.target.checked })} /><span>Show where friends help<br /><span className="text-dim">While you plan a move: two points mark places from which you or a friend would flank, a ring those where another skill of the team works. The card beside the pointer says it either way.</span></span></label>
         <label className="flex items-start gap-3"><input id="blocked" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.showBlocked} onChange={(e) => studio.set({ showBlocked: e.target.checked })} /><span>Show closed squares while editing<br /><span className="text-dim">Where walls and furniture leave no room to stand.</span></span></label>
@@ -92,7 +92,7 @@ export function Help({ studio, onClose }: { studio: Studio; onClose: () => void 
   )
 }
 /** How hard the game is. Counts at once, also in the middle of a game. */
-function LevelPick({ studio }: { studio: Studio }) {
+function LevelPick({ studio, onDone }: { studio: Studio; onDone: () => void }) {
   const { level, levels } = studio
   const options = [...levels.map((it) => ({ value: it.id, label: it.name })), ...(level?.own ? [{ value: 'own', label: studio.levelName }] : [])]
   const pick = (id: string) => { const problem = id === 'own' ? null : studio.setLevel({ level: id }); if (problem) studio.say(problem, true) }
@@ -101,6 +101,7 @@ function LevelPick({ studio }: { studio: Studio }) {
     <>
       <Field label="Level"><Pick label="Level of difficulty" value={level?.own ? 'own' : level!.level} onPick={pick} options={options} /></Field>
       <button className="btn" onClick={() => void studio.chooseLevel()}>Look at the levels</button>
+      {studio.levelDesk && <button className="btn" onClick={() => { studio.levelDesk!.show(); onDone() }}>Change the levels</button>}
       <p className="text-dim">{levelSummary(rows, levelValues(rows, content, level!))}</p>
     </>
   )

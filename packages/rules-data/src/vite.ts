@@ -1,6 +1,6 @@
 // Serves the YAML definitions to a Vite app as "virtual:rules-data", and the license as "virtual:rules-license".
-import { readFileSync } from 'node:fs'
-import { sep } from 'node:path'
+import { existsSync, readFileSync, watch } from 'node:fs'
+import { dirname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CONTENT_DIR, writtenIn, type GameContent } from './node.ts'
 
@@ -26,12 +26,25 @@ export function rulesData(game: GameContent = { layers: [] }) {
       return undefined
     },
     configureServer(server: Server) {
-      for (const dir of dirs) server.watcher.add(dir)
-      for (const event of ['add', 'change', 'unlink']) server.watcher.on(event, (path) => {
-        if (!path.endsWith('.yaml') || !dirs.some((dir) => path.startsWith(dir.endsWith(sep) ? dir : dir + sep))) return
+      const renew = () => {
         const module = server.moduleGraph.getModuleById(`\0${DATA}`)
         if (module) server.moduleGraph.invalidateModule(module)
         server.ws.send({ type: 'full-reload' })
+      }
+      for (const dir of dirs) {
+        if (existsSync(dir) || !existsSync(dirname(dir))) { server.watcher.add(dir); continue }
+        // A game that begins small has no such folder yet. The watcher of Vite does not notice when it comes.
+        const waiting = watch(dirname(dir), { persistent: false }, () => {
+          if (!existsSync(dir)) return
+          waiting.close()
+          server.watcher.add(dir)
+          // Whatever came along with it was there before anybody looked.
+          setTimeout(renew, 300)
+        })
+      }
+      for (const event of ['add', 'change', 'unlink']) server.watcher.on(event, (path) => {
+        if (!path.endsWith('.yaml') || !dirs.some((dir) => path.startsWith(dir.endsWith(sep) ? dir : dir + sep))) return
+        renew()
       })
     },
   }

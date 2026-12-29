@@ -11,8 +11,11 @@ The engine brings five: Tale, Gentle, As written, Cunning and Merciless. The two
 | `content/difficulties/<name>.yaml` | A level (`difficulty.<name>`), or a line of the page (`difficulty-row.<name>`) |
 | `game.yaml` | `difficulty:`, the first level and what players may do. A mod says the same in `mod.yaml` |
 | `packages/rules-data/content/difficulties/` | What the engine brings |
+| `apps/studio/src/level-desk.ts` | In the engine: what the window of the Studio can do |
 
 ## Steps
+
+In the Studio, **Difficulty** does steps 1 to 3 without a file: `Settings`, `Change the levels`, or look for it with `Find`. The levels stand side by side, a colour says what is easier, cleverer, stricter or bigger, and **See it as a player** shows the page before anything is saved. **Save** writes the same files that you would write by hand: for a level of the engine only the lines that differ. Both ways mix.
 
 1. `pnpm new difficulty "Iron Age"` writes a level. `order` is its place between the others: ours are 10, 20, 30, 40 and 50.
 
@@ -67,11 +70,13 @@ The engine brings five: Tale, Gentle, As written, Cunning and Merciless. The two
 ## Check
 
 - `pnpm validate` says which level, line or option does not fit.
-- `npx vitest run packages/crpg/test/levels.test.ts apps/studio/test/switch-level.test.ts apps/studio/test/leveling.test.ts` passes.
+- `npx vitest run packages/crpg/test/levels.test.ts apps/studio/test/switch-level.test.ts apps/studio/test/leveling.test.ts apps/studio/test/level-desk.test.ts` passes.
 - Play, open the options, take another level. In a fight, the parts of an enemy's attack show "difficulty".
 
 ## Pitfalls
 
+- A new level gets its id from its name when it is saved for the first time. Saved games know the id, so it stays when you change the name.
+- The Studio leaves the lines of the page alone, those of `difficulty-row`. They are written by hand.
 - "As written" has no settings. It is your game. What you want on every level belongs into `settings` in `game.yaml`, not into a level.
 - A level that says a setting has the last word, also over a story that needs it otherwise. Leave out what stories decide.
 - "Easier" compares the lines of the page. A setting without a line is not compared.

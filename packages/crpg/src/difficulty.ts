@@ -18,9 +18,9 @@ export const LevelRulesSchema = z.strictObject({
   'own-level': z.boolean().default(true),
   /** After the game has begun: any level, only easier ones, or never. */
   'change-while-playing': z.enum(['any', 'easier', 'never']).default('any'),
-  /** Setting → the values that a player may choose for a level of their own. Without a line: everything but bigger numbers. */
   /** The creature that shows what a level does. Without it: one that suits the party. */
   example: z.string().optional(),
+  /** Setting → the values that a player may choose for a level of their own. Without a line: everything but bigger numbers. */
   'players-may-choose': z.record(z.string(), z.array(ValueSchema)).default({}),
 })
 export type LevelRules = z.infer<typeof LevelRulesSchema>
