@@ -356,7 +356,7 @@ test('the tree has the scenes of every game, and leaves out what is no game', as
     ['beside/broken', '', 'broken', false, []],
     ['beside/pilot', 'p', 'Pilot', false, ['gate']],
   ])
-  expect((await tree()).at(-1)!.scenes).toEqual([{ file: 'gate', name: 'The Gate', story: 'harvest', first: true }])
+  expect((await tree()).at(-1)!.scenes).toEqual([{ file: 'gate', name: 'The Gate', story: 'harvest', fight: false, first: true }])
   expect((await tree())[2]!.problem).toContain('game.yaml')
   await ask({ do: 'open', id })
   expect((await tree()).filter((it) => it.open).map((it) => it.id)).toEqual([id])

@@ -6,7 +6,7 @@ Use this when somebody wants to fetch a game, change over to another one, get it
 
 - **Connect another one** takes the address of a repository, or just `somebody/a-game`. It is cloned into `games/` in the engine, which Git ignores, and its packages are installed.
 - Games in `games/` and games in folders beside the engine are in the list. **Open this game** changes over. The next `pnpm dev` or `pnpm studio` in the engine opens the same one; started in the folder of a game, they open that game.
-- The button with the name of the scene shows **all scenes as a tree**: every game is a branch, its scenes hang on it. A scene of another game opens that game along with it. Changes that are not saved wait in the game that was left. A Studio that was put online has only its own game there.
+- The button with the name of the scene shows **all scenes as a tree**: every game is a branch, and its scenes hang on it by the story they tell. Those without a story hang under fights or places, as their `begins:` says. Nothing has to be kept for that. A scene of another game opens that game along with it. Changes that are not saved wait in the game that was left. A Studio that was put online has only its own game there.
 - **Get the newest version** fetches and joins. The engine is in the list too, and gets its new packages along with it.
 - **Send my changes** shows the files, gives new texts their permanent IDs, brings the vectors of [Shiori](search-the-story.md) up to date, makes a commit, joins what is new, and pushes to the branch of the same name. The engine only sends to a branch of its own.
 - If the IDs or the search cannot be done, for example because Shiori or its key is missing, the changes are sent all the same, and the window says what was skipped.
@@ -21,7 +21,7 @@ Use this when somebody wants to fetch a game, change over to another one, get it
 | `apps/studio/projects-git.ts` | `Repository`: the calls of Git. `explained`: what Git says, as a sentence |
 | `apps/studio/projects-tidy.ts` | `tidy`: what is done to a game before it is sent. Add another such step here, and let it fail with a sentence, not with an error |
 | `apps/studio/src/ui/Projects.tsx` | The window |
-| `apps/studio/src/scene-tree.ts`, `apps/studio/src/ui/SceneTree.tsx` | The tree of scenes: `leavesOf` says what a scene shows in it, `searchTree` what a search looks at. `scenes()` in `projects-folder.ts` reads the games for it |
+| `apps/studio/src/scene-tree.ts`, `apps/studio/src/ui/SceneTree.tsx` | The tree of scenes: `leavesOf` says what a scene shows in it, `twigsOf` what hangs together inside a game, `searchTree` what a search looks at. `scenes()` in `projects-folder.ts` reads the games for it |
 | `apps/studio/test/projects.test.ts` | Real repositories in a temporary folder |
 
 ## Steps

@@ -53,7 +53,7 @@ export async function openElsewhere({ id, game }: Pick<SceneBranch, 'id' | 'game
   return last.text
 }
 
-/** Which branches of the tree of scenes are unfolded, for all games together. */
+/** Which branches and twigs of the tree of scenes are unfolded, for all games together. */
 const UNFOLDED = 'fukuro.scenes.unfolded'
 export const readUnfolded = (): string[] => { try { const it: unknown = JSON.parse(localStorage.getItem(UNFOLDED) ?? '[]'); return Array.isArray(it) ? it.filter((id) => typeof id === 'string') : [] } catch { return [] } }
 export const keepUnfolded = (ids: readonly string[]): void => { try { localStorage.setItem(UNFOLDED, JSON.stringify(ids)) } catch { /* then they are folded next time */ } }
