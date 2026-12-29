@@ -39,6 +39,11 @@ export function explore<W>(content: StoryContent, host: Host<W>, world: W, token
     if (result) return result
   }
 }
+/** Where a search begins, for telling parties apart that make no difference to it. Null: they may make one, by what they are or can do. */
+export function outsetOf<W>(content: StoryContent, host: Host<W>, world: W, tokens: readonly string[], asked: Questions, budget: Budget): string | null {
+  const slice = sliceOf(content, tokens, asked)
+  return slice.rolls || slice.hooks.size > 0 ? null : new Search(content, host, slice, budget, asked, false).outset(world)
+}
 const ROUNDS = 20
 
 class Search<W> {
@@ -124,6 +129,13 @@ class Search<W> {
     this.#sold = content.all('merchant').flatMap((m) => [...m.stock.map((s) => s.item), ...m.hooks.flatMap((u) => content.hooks.get(u.hook)?.writes ?? []).flatMap((id) => content.members(id))])
     this.#waits = [...waits].sort((a, b) => a - b)
     this.#reports = [...reports.values()]
+  }
+
+  /** The main character goes by the same name in all of them. */
+  outset(world: W): string | null {
+    if (this.#facts.length > 0) return null
+    const { game } = this.story.start(simOf(world), { seed: 1 })
+    return this.#key(game).replaceAll(JSON.stringify(this.story.host.party(game.world).main), '"main"')
   }
 
   /** The steps of the random game that runs just now. */

@@ -10,7 +10,7 @@ Use this when a big quest has parts that are open at the same time, one after th
 
 ## Steps
 
-1. Write each part as a quest: [add-a-quest.md](add-a-quest.md). `part-of` names the main quest. A part begins when its `start` is met, and never before the main quest has begun.
+1. Write each part as a quest: [add-a-quest.md](add-a-quest.md). `part-of` names the main quest. A part begins when its `start` is met, and never before the main quest has begun. The journal lists the parts in the order in which you write them in one file, and the first open goal is the one the player is led to. Several files come in the order of their names.
 
    <!-- story: tavern -->
    ```yaml

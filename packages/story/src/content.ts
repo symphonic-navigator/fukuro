@@ -34,6 +34,7 @@ export class StoryContent {
   readonly #nodes = new Map<string, NodeHome>()
   readonly #objectives = new Map<string, ObjectiveHome>()
   readonly #members = new Map<string, string[]>()
+  readonly #written = new Map<string, number>()
 
   constructor(definitions: Definition[], settings: Settings, vocabulary: Vocabulary, hooks: AnyHook[], sources: ReadonlyMap<string, RawDefinition> = new Map()) {
     this.ownSettings = this.#settings = settings
@@ -42,6 +43,7 @@ export class StoryContent {
     this.sources = sources
     const renamed = new Map<string, string>()
     for (const kind of KINDS) this.#kinds.set(kind, [])
+    definitions.forEach((def, i) => this.#written.set(def.id, i))
     for (const def of [...definitions].sort((a, b) => (a.id < b.id ? -1 : 1))) {
       this.#defs.set(def.id, def)
       this.#kinds.get(kindOf(def.id)!)!.push(def)
@@ -69,6 +71,10 @@ export class StoryContent {
   }
   all<K extends Kind>(kind: K): ByKind[K][] {
     return this.#kinds.get(kind) as ByKind[K][]
+  }
+  /** The same in the order in which the author has written them. For what the player reads, never for what happens. */
+  asWritten<K extends Kind>(kind: K): ByKind[K][] {
+    return [...this.all(kind)].sort((a, b) => this.#written.get(a.id)! - this.#written.get(b.id)!)
   }
   find<K extends Kind>(kind: K, id: string): ByKind[K] | undefined {
     return kindOf(id) === kind ? (this.#defs.get(id) as ByKind[K] | undefined) : undefined

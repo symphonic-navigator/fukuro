@@ -8,6 +8,8 @@ import { sitesOf } from './sites.ts'
 import { askedOf, mindedBy } from './steps.ts'
 
 export interface Slice {
+  /** A roll has a say in it, so it depends on who is there and what they can do. */
+  rolls: boolean
   /** Definitions by ID, "option:" and "event:" with a key, and "world" and "company" for what only the game knows. */
   tokens: Set<string>
   conditions: Condition[]
@@ -38,7 +40,7 @@ export class Questions {
   }
 }
 
-interface Unit { conditions: Condition[]; writes: Set<string>; reads: string[]; /** Their questions count, too. */ hooks?: readonly HookUse[]; /** The node of a dialogue it stands in. */ at?: { dialogue: DialogueDef; node: string }; contribution?: ContributionDef; once?: string; option?: string }
+interface Unit { rolls?: boolean; conditions: Condition[]; writes: Set<string>; reads: string[]; /** Their questions count, too. */ hooks?: readonly HookUse[]; /** The node of a dialogue it stands in. */ at?: { dialogue: DialogueDef; node: string }; contribution?: ContributionDef; once?: string; option?: string }
 
 /** What only the game knows: about people, and which people there are. The main character stays the same whoever joins. */
 const WORLD = ['world', 'company']
@@ -83,7 +85,7 @@ export function sliceOf(content: StoryContent, wanted: readonly string[], asked 
       seen.add(option.id)
       const once = option.once ?? (option.check ? 'ever' : 'no')
       units.push({
-        option: keyOf(option.id), conditions: option.when ? [option.when] : [], at, hooks: option.hooks, reads: option.check ? WORLD : [], ...(contribution ? { contribution } : {}), ...(once === 'ever' ? { once: keyOf(option.id) } : {}),
+        option: keyOf(option.id), conditions: option.when ? [option.when] : [], at, hooks: option.hooks, reads: option.check ? WORLD : [], rolls: option.check !== undefined, ...(contribution ? { contribution } : {}), ...(once === 'ever' ? { once: keyOf(option.id) } : {}),
         writes: new Set([`option:${keyOf(option.id)}`, ...(option.check ? ['event:check'] : []), ...written(content, [...option.effects, ...(option.deeds ?? []).map((deed) => ({ deed }))]), ...hookTokens(option.hooks, true)]),
       })
     }
@@ -116,7 +118,7 @@ export function sliceOf(content: StoryContent, wanted: readonly string[], asked 
   }
 }
 function cut(content: StoryContent, wanted: readonly string[], asked: Questions, units: readonly Unit[], graphs: ReadonlyMap<string, readonly Edge[]>, hookTokens: (uses: readonly HookUse[], write: boolean) => string[], given: ReadonlySet<string>): Slice {
-  const slice: Slice = { tokens: new Set(), conditions: [], spent: new Set(), hooks: new Set(), given: new Set() }
+  const slice: Slice = { tokens: new Set(), conditions: [], spent: new Set(), hooks: new Set(), given: new Set(), rolls: false }
   const { tokens } = slice
   const known = new Set<Condition>()
   const add = (id: string) => void tokens.add(id)
@@ -173,6 +175,7 @@ function cut(content: StoryContent, wanted: readonly string[], asked: Questions,
       enterNode({ dialogue, node: keyOf(other.id) })
     }
     for (const edge of ways) {
+      if (edge.option?.check) slice.rolls = true
       if (edge.option) onTrack.add(keyOf(edge.option.id))
       if (edge.option?.when) ask(edge.option.when)
       if (edge.option && (edge.option.once === 'ever' || (edge.option.check && edge.option.once === undefined))) slice.spent.add(keyOf(edge.option.id))
@@ -193,6 +196,7 @@ function cut(content: StoryContent, wanted: readonly string[], asked: Questions,
       used.add(unit)
       unit.conditions.forEach(ask)
       unit.reads.forEach(add)
+      if (unit.rolls) slice.rolls = true
       if (unit.hooks) heed(unit.hooks)
       if (unit.at) enterNode(unit.at)
       if (unit.contribution?.when) ask(unit.contribution.when)

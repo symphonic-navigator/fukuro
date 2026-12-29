@@ -1,7 +1,7 @@
 // The whole validator: reads, plays through, and runs the playthroughs.
 import { checkContent } from './check.ts'
 import { StoryContent } from './content.ts'
-import { explore, wayText, type Budget, type Explored, type Wanted } from './explore.ts'
+import { explore, outsetOf, wayText, type Budget, type Explored, type Wanted } from './explore.ts'
 import type { Host } from './host.ts'
 import { keyOf, kindOf } from './names.ts'
 import { runPlaythrough, type PlaythroughReport } from './play.ts'
@@ -22,6 +22,9 @@ export interface QuestReport {
 export interface StoryReport { problems: Problem[]; quests: QuestReport[]; playthroughs: PlaythroughReport[] }
 export interface CheckOptions<W> { host: Host<W>; /** The parties it is played with. */ casts: Record<string, W>; budget?: Budget | undefined }
 export const DEFAULT_BUDGET: Budget = { situations: 20_000, steps: 400_000 }
+
+/** So many situations of a quest that is not built yet. */
+const PLANNED = 60
 
 export function checkStory<W>(content: StoryContent, { host, casts, budget = DEFAULT_BUDGET }: CheckOptions<W>): StoryReport {
   const problems = checkContent(content)
@@ -45,14 +48,21 @@ export function checkStory<W>(content: StoryContent, { host, casts, budget = DEF
   /** What hooks have asked. Whoever comes later knows it from the beginning. */
   const asked = new Questions()
   const needs = (quest: string) => [...sliceOf(playable, [quest], asked).tokens].filter((t) => t !== quest && ['quest', 'state', 'item', 'character'].includes(kindOf(t) ?? '')).sort()
-  const play = (cast: string, world: W, tokens: readonly string[], goal?: string, wanted?: Wanted): Explored => {
-    const result = explore(playable, host, world, tokens, asked, budget, goal, wanted)
+  const play = (cast: string, world: W, tokens: readonly string[], goal?: string, wanted?: Wanted, limit = budget): Explored => {
+    const result = explore(playable, host, world, tokens, asked, limit, goal, wanted)
     for (const [mine, theirs] of [[nodes, result.nodes], [options, result.options], [reactions, result.reactions]] as const) theirs.forEach((x) => mine.add(x))
     for (const p of result.problems) add({ ...p, message: `${p.message}\n    (cast: ${cast})` })
     return result
   }
+  /** What was found out for one party holds for every other one that makes no difference to the quest. */
+  const alike = new Map<string, QuestReport>()
   for (const quest of playable.all('quest')) for (const [cast, world] of Object.entries(casts)) {
-    const result = play(cast, world, [quest.id], quest.id)
+    const before = outsetOf(playable, host, world, [quest.id], asked, budget)
+    const same = before === null ? undefined : alike.get(`${quest.id} ${before}`)
+    if (same) { report.quests.push({ ...same, cast }); continue }
+    // One that nobody can end yet would lead through the whole story, and everything found is only a note.
+    const planned = later.has(quest.id)
+    const result = play(cast, world, [quest.id], quest.id, undefined, planned ? { situations: Math.min(budget.situations, PLANNED), steps: budget.steps } : budget)
     const stuck = result.stuck(quest.id)
     for (const { situation, status, waits } of stuck) {
       const way = `${wayText(result.way(situation))}\n    (cast: ${cast})`
@@ -61,8 +71,12 @@ export function checkStory<W>(content: StoryContent, { host, casts, budget = DEF
       else add({ code: 'silently-lost', severity: 'error', id: quest.id, message: `The quest can no longer be completed or even begun, and nobody says so.${way}`, fix: 'Say with "needs" or "lock-outs" when it is too late.' })
     }
     if (result.restless) add({ code: 'not-proven', severity: 'warning', id: quest.id, message: `The hook "${result.restless}" asks something new every time, so nothing is proven.\n    (cast: ${cast})`, fix: 'Ask with fixed numbers, such as "at least 3", and not with ones that are worked out from the game.' })
-    else if (!result.complete) add({ code: 'not-proven', severity: 'warning', id: quest.id, message: `There are too many situations to try them all: more than ${result.situations}. The quest depends on ${needs(quest.id).join(', ')}.\n    (cast: ${cast})`, fix: 'Look for what need not be there. A condition on a quest, state or item that has nothing to do with this one multiplies the situations. See close-a-quest.md.' })
-    report.quests.push({ quest: quest.id, cast, verdict: result.complete ? 'proven' : 'sampled', situations: result.situations, samples: result.samples, problems: stuck.length })
+    else if (!result.complete && !planned) add({ code: 'not-proven', severity: 'warning', id: quest.id, message: `There are too many situations to try them all: more than ${result.situations}. The quest depends on ${needs(quest.id).join(', ')}.\n    (cast: ${cast})`, fix: 'Look for what need not be there. A condition on a quest, state or item that has nothing to do with this one multiplies the situations. See close-a-quest.md.' })
+    const found: QuestReport = { quest: quest.id, cast, verdict: result.complete ? 'proven' : 'sampled', situations: result.situations, samples: result.samples, problems: stuck.length }
+    report.quests.push(found)
+    // A hook shows what it asks only on the way.
+    const outset = outsetOf(playable, host, world, [quest.id], asked, budget)
+    if (outset !== null) alike.set(`${quest.id} ${outset}`, found)
   }
   // The rest of the story, as far as no quest has led there.
   for (const [cast, world] of Object.entries(casts)) {

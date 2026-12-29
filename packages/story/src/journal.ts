@@ -21,7 +21,7 @@ export interface JournalEntry {
 /** What the player knows of quests: a view, which holds nothing. */
 export function journal<W>(r: Reader<W>): JournalEntry[] {
   const told = filler(r.host, r.content, r.world)
-  const entries = r.content.all('quest').flatMap((def): JournalEntry[] => {
+  const entries = r.content.asWritten('quest').flatMap((def): JournalEntry[] => {
     const quest = r.story.quests[def.id]
     if (!quest || quest.status === 'unknown') return []
     const missed = def.missed ?? r.content.settings['missed-quests']

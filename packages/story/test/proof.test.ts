@@ -232,6 +232,16 @@ describe('read', () => {
     expect(mine(planned)).toEqual(['note'])
     expect(mine(planned.replace('not-built-yet: true\n', ''))).toEqual(['error'])
   })
+  it('proves a quest once for all parties that make no difference to it, and again for one that does', () => {
+    const casts = { one: newWorld({ main: 'hero', party: ['hero'], here: ['character.ann'] }), two: newWorld({ main: 'other', party: ['other'], here: ['character.ann'], facts: { other: { level: 5 } } }) }
+    const all = (yaml: string) => checkStory(contentOf(yaml), { host, casts }).quests.map(({ quest: _, cast, ...found }) => found)
+    const plain = `${PEOPLE.replace('name: Key,', 'name: Key, story: true,')}${talk(`${START}\n${GIVE}`)}${quest(FETCH)}`
+    const [one, two] = all(plain)
+    expect(two).toEqual(one)
+    // Only the second one is good enough.
+    const [low, high] = all(plain.replace('stages:', 'start: { fact: level, of: main, at-least: 5 }\nstages:'))
+    expect(high!.situations).not.toBe(low!.situations)
+  })
 })
 
 describe('playthroughs', () => {
