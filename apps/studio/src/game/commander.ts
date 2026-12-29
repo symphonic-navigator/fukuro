@@ -63,7 +63,10 @@ export class Commander<B extends Board = Session> {
   /** Targets picked so far, for spells with several. */
   chosen: string[] = []
   #careful = new Set<string>()
-  hit: Hit | null = null
+  /** What lies under the pointer, as it was found. */
+  #found: Pointed | null = null
+  /** Whom or what one points at. Two on one square: whoever the armed thing is for. */
+  get hit(): Hit | null { return this.#meant(this.#found) }
   /** An order that leads through something bad and has been given once. The same one once more is a yes. */
   #asked: { order: string; at: number } | null = null
   #listeners = new Set<() => void>()
@@ -245,15 +248,16 @@ export class Commander<B extends Board = Session> {
   }
   /** A dry run: what this would do to whoever one has in mind, without arming it. Null: it needs nobody. */
   tryOut(ability: Ability): Hint | null {
-    const { eyed, armed, chosen, hit } = this
+    const { eyed, armed, chosen } = this
+    const found = this.#found
     const would = eyed === null || !this.actor || eyed === this.actor ? null : this.#armedFor(ability)
     if (!would || ['withdraw', 'delay'].includes(would.kind) || (would.kind === 'action' && this.session.content.action(would.action).target.kind === 'self')) return null
-    ;[this.armed, this.chosen, this.hit] = [would, [], this.#on(eyed!)]
+    ;[this.armed, this.chosen, this.#found] = [would, [], this.#on(eyed!)]
     try {
       const hint = this.hint()
       // Too far away, or no time left: what it would do from here is worth knowing all the same.
       return hint?.problem && !POINTLESS.test(hint.problem) ? { ...this.#regardless(would, eyed!), problem: hint.problem } : hint
-    } finally { [this.armed, this.chosen, this.hit] = [armed, chosen, hit] }
+    } finally { [this.armed, this.chosen, this.#found] = [armed, chosen, found] }
   }
   #regardless(would: Armed, target: string): Hint {
     const { actor, options } = this
@@ -300,9 +304,32 @@ export class Commander<B extends Board = Session> {
   }
   clickOn(id: string): void { this.click(this.#on(id)) }
   pointAt(id: string): void { this.point(this.#on(id)) }
-  #on(id: string): Hit {
+  #on(id: string): Pointed {
     const at = this.middleOf(id)
-    return { point: at, square: at && { x: Math.floor(at.x), y: Math.floor(at.y) }, actor: id, thing: null }
+    return { point: at, square: at && { x: Math.floor(at.x), y: Math.floor(at.y) }, actor: id, thing: null, named: true }
+  }
+  /** Somebody can stand over a friend on the ground. What is aimed goes to the one of them it is for, whichever of the two the pointer finds. A name that was pressed means nobody else. */
+  #meant(hit: Pointed | null): Hit | null {
+    const { actor } = hit ?? {}
+    const positions = this.session.snapshot.state.encounter?.positions
+    if (!hit || !actor || hit.named || !positions?.[actor]) return hit
+    const aim = this.aiming()
+    if (aim?.option.kind !== 'creatures') return hit
+    const { targets } = aim.option
+    const here = this.#read((w) => {
+      const squares = new Set(space.squaresOf(w, actor).map(space.keyOf))
+      return w.present().filter((id) => id !== actor && space.squaresOf(w, id).some((s) => squares.has(space.keyOf(s))))
+    })
+    if (here.length === 0) return hit
+    // First whoever it works on, then whoever it would be for if something were not in the way.
+    const suits = (id: string) => {
+      const target = targets.find((t) => t.target === id)
+      return !target || POINTLESS.test(target.problem ?? '') || !this.#means(aim.id, id) ? 0 : target.problem === null ? 2 : 1
+    }
+    const { square } = hit
+    const on = (id: string) => Number(square !== null && this.#read((w) => space.squaresOf(w, id).some((s) => s.x === square.x && s.y === square.y)))
+    const [best] = here.sort((a, b) => suits(b) - suits(a) || on(b) - on(a) || a.localeCompare(b))
+    return suits(best!) > suits(actor) ? { ...hit, actor: best! } : hit
   }
   /** Whether whoever acts casts defensively. */
   get defensive(): boolean { return this.actor !== null && this.isCareful(this.actor) }
@@ -323,11 +350,9 @@ export class Commander<B extends Board = Session> {
     void this.session.order(command)
   }
   point(hit: Hit | null): void {
-    if (JSON.stringify(hit && [hit.actor, hit.square, corner(hit)]) === JSON.stringify(this.hit && [this.hit.actor, this.hit.square, corner(this.hit)])) {
-      this.hit = hit
-      return
-    }
-    this.hit = hit
+    const before = this.#found
+    this.#found = hit
+    if (JSON.stringify(hit && [hit.actor, hit.square, corner(hit)]) === JSON.stringify(before && [before.actor, before.square, corner(before)])) return
     // The way from an enemy down to the bar leads across the others: with the mouse only enemies are kept in mind.
     if (hit?.actor && this.#isEnemy(hit.actor)) this.#eyed = hit.actor
     this.#changed()
@@ -417,7 +442,7 @@ export class Commander<B extends Board = Session> {
     const [width, height] = this.session.scene.size
     const inside = x >= 0 && y >= 0 && x < width && y < height
     const there = this.#read((w) => w.present().filter((id) => space.squaresOf(w, id).some((s) => s.x === x && s.y === y && Math.abs(space.heightOf(space.map(w), space.surface(s)) - (point.height ?? 0)) < 4)).sort((a, b) => Number(w.isUp(b)) - Number(w.isUp(a))))
-    return { point, square: inside ? { x, y } : null, actor: there[0] ?? null, thing: null }
+    return this.#meant({ point, square: inside ? { x, y } : null, actor: there[0] ?? null, thing: null })!
   }
   middleOf(id: string): Point2 | null {
     const { encounter } = this.session.snapshot.state
@@ -581,8 +606,9 @@ export class Commander<B extends Board = Session> {
   }
   /** Is this what the next press says yes to? */
   isAsked(intent: Intent | null): boolean { return intent !== null && 'command' in intent && this.#asked?.order === JSON.stringify([intent.command, intent.then]) }
-  #intent(hit: Hit | null): Intent | null {
+  #intent(pointed: Hit | null): Intent | null {
     const { options, actor, armed } = this
+    const hit = this.#meant(pointed)
     if (!options || !actor || !hit) return null
     const aim = this.aiming()
     if (aim) {
@@ -717,7 +743,8 @@ export class Commander<B extends Board = Session> {
     if (!intent) return null
     return 'command' in intent ? intent.command : 'choose' in intent ? this.#commandFor([...this.chosen, intent.choose], null) : null
   }
-  click(hit: Hit | null): void {
+  click(pointed: Hit | null): void {
+    const hit = this.#meant(pointed)
     const intent = this.intent(hit)
     if (!intent) return
     if ('choose' in intent) {
@@ -924,7 +951,8 @@ export class Commander<B extends Board = Session> {
   /** On whom the skill that is armed, or looked at in the bar, does all that it is made for: whoever a press now would do it to. Null: it is not aimed at anybody. */
   #field(): Field | null {
     const { state } = this.session.snapshot
-    const { armed, chosen, hit } = this
+    const { armed, chosen } = this
+    const found = this.#found
     const looked = armed ? null : this.looksAt()
     const would = armed ?? (looked && looked.problem === null ? this.#armedFor(looked) : null)
     if (!would) return null
@@ -932,7 +960,7 @@ export class Commander<B extends Board = Session> {
     // Asked for every picture, and only another state has another answer.
     if (this.#seen?.state === state && this.#seen.key === key) return this.#seen.field
     this.armed = would
-    try { this.#seen = { state, key, field: this.#lookAround(would) } } finally { [this.armed, this.hit] = [armed, hit] }
+    try { this.#seen = { state, key, field: this.#lookAround(would) } } finally { [this.armed, this.#found] = [armed, found] }
     return this.#seen.field
   }
   #lookAround(would: Armed): Field | null {
@@ -945,8 +973,8 @@ export class Commander<B extends Board = Session> {
     const [notes, off, runs, good]: [Record<string, { text: string; works: boolean }>, Record<string, { text: string; works: boolean }>, NonNullable<Field['runs']>, string[]] = [{}, {}, [], []]
     for (const id of up.length > 0 ? up : meant) {
       if (this.chosen.includes(id) && !(aim && this.session.content.action(aim.id).shots !== undefined)) continue
-      this.hit = this.#on(id)
-      const intent = this.intent(this.hit)
+      this.#found = this.#on(id)
+      const intent = this.intent(this.#found)
       if (!intent || 'arm' in intent) continue
       const end = this.#endOf(intent)
       const why = 'problem' in intent ? intent.problem : aim ? this.#lacks(aim, id, end ?? undefined) : null
@@ -1233,6 +1261,8 @@ export class Commander<B extends Board = Session> {
     })
   }
 }
+/** `named`: not found by a pointer, somebody pressed their face or name. */
+type Pointed = Hit & { named?: boolean }
 /** Whom something is not for at all. Any other problem, such as the distance, may be gone a moment later. */
 const POINTLESS = /^(only|does not|is not|cannot be|already dead)/
 /** The grid intersection closest to the pointer. */

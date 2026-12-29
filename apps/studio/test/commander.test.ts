@@ -1,8 +1,8 @@
 import { begin, prepare, SceneSchema, type SceneCreature } from '@fukuro/crpg'
 import type { Hit } from '@fukuro/render'
 import { hero, loadRules } from '@fukuro/rules-data/node'
-import { change, currentActor, hide, look, reveal } from '@fukuro/rules'
-import { expect, test } from 'vitest'
+import { change, currentActor, hide, look, reveal, setAid } from '@fukuro/rules'
+import { describe, expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
@@ -555,4 +555,57 @@ test('who goes away reads what a friend loses, and whoever stands well sees it w
   commander.point(at(8, 6, 'ogre'))
   expect(commander.hint()!.team).toEqual([{ kind: 'flanking', text: 'Flanks Ogre with Brana: +2 to hit, Sneak Attack +2d6' }])
   expect(actorsOf(session.snapshot.state, content).filter((a) => a.signs).map((a) => a.id)).toEqual(['ogre'])
+})
+describe('somebody stands over a fallen friend', () => {
+  const HELP = 'action.first-aid'
+  /** Pell lies there, and the orc stands on the same square. */
+  async function under(over: string, pell: [number, number] = [4, 3]) {
+    const it = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { hero: hero('rogue', 3), at: pell }, { monster: 'creature.orc', at: [9, 9] }])
+    it.session.put(change(it.session.snapshot.state, content, (w) => {
+      setAid(w, HELP)
+      w.damage({ target: 'pell', source: 'orc', parts: [{ amount: w.hp('pell') + 1, type: 'slashing', label: 'test' }] })
+      w.state.encounter!.positions[over] = { ...w.state.encounter!.positions['pell']! }
+      w.touch()
+    }).state)
+    return it
+  }
+  test('first aid means the one on the ground, with the mouse and with the controller', async () => {
+    const { session, commander } = await under('orc')
+    const [x, y] = [4.5, 3.5]
+    // The mouse finds whoever stands. What is armed after that says who is meant.
+    commander.point(at(x, y, 'orc'))
+    expect(commander.hit!.actor).toBe('orc')
+    commander.arm({ kind: 'action', action: HELP })
+    expect(commander.hint()).toMatchObject({ title: 'First Aid: Pell', chance: expect.any(Number) })
+    expect(commander.overlays().marked).toEqual(['pell'])
+    expect(commander.hitAt({ x, y }).actor).toBe('pell')
+    expect(commander.targets()).toEqual(['pell'])
+    commander.arm(null)
+    expect([commander.hit!.actor, commander.hitAt({ x, y }).actor]).toEqual(['orc', 'orc'])
+    commander.arm({ kind: 'action', action: HELP })
+    commander.click(at(x, y, 'orc'))
+    await settled()
+    // The orc beside her may strike first.
+    if (session.snapshot.question) await session.reply('no')
+    expect(session.snapshot.log.some((l) => l.text.includes('First Aid on Pell'))).toBe(true)
+  })
+  test('also when the helper is the one who stands there', async () => {
+    const { commander } = await under('brana')
+    commander.arm({ kind: 'action', action: HELP })
+    expect(commander.intent(at(4.5, 3.5, 'brana'))).toMatchObject({ command: { type: 'use', targets: ['pell'] } })
+  })
+  test('too far away, it says so of the friend', async () => {
+    const { commander } = await under('orc', [8, 8])
+    commander.arm({ kind: 'action', action: HELP })
+    commander.point(at(8.5, 8.5, 'orc'))
+    expect(commander.hint()).toMatchObject({ title: 'Pell', problem: 'out of range' })
+  })
+  test('a name that is pressed means nobody else, and what harms goes to the enemy', async () => {
+    const { commander } = await under('orc')
+    commander.arm({ kind: 'action', action: HELP })
+    commander.pointAt('orc')
+    expect(commander.hit!.actor).toBe('orc')
+    commander.arm({ kind: 'action', action: 'action.cleave' })
+    if (commander.aiming()) expect(commander.intent(at(4.5, 3.5, 'pell'))).not.toHaveProperty('problem')
+  })
 })
