@@ -476,6 +476,17 @@ export interface LogEntry {
   /** Every number, taken apart. `die` lies before the parts, `total` is what they come to. A part that does not count has lost to a better one of its type. */
   details: readonly { title: string; parts: readonly { label: string; type: string; value: number; counts: boolean }[]; note?: string; die?: number; total?: number }[]
 }
+/** Something the player is told in passing. */
+export interface Notice {
+  id: number
+  /** "note" is a plain word, "bad" says why something does not work, "said" was called out in a fight. */
+  kind: 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'said' | 'note' | 'bad'
+  /** Empty for a plain word. */
+  title: string
+  text: string
+  /** It has been read. It is still here for almost a second, time enough to burst or fade. */
+  going: boolean
+}
 export interface Pages {
   /** What one knows of quests. `chosen` is the quest that is read. */
   journal: {
@@ -951,6 +962,19 @@ export interface Pages {
       lines: readonly LogEntry[]
     }
     orders: { close(): void }
+  }
+  /** What has just happened. The program knows how long it takes to read a message. */
+  news: {
+    data: {
+      /** The oldest first, five at most that are not going. */
+      messages: readonly Notice[]
+    }
+    orders: {
+      /** Lets one go before its time. */
+      dismiss(id: number): void
+      /** As long as somebody reads, nothing goes. */
+      hold(on: boolean): void
+    }
   }
   /** Always on the screen while the party walks around: the quest the player follows, or the most important one. */
   quest: {

@@ -12,6 +12,7 @@ import { ScorePaper } from '../ui/ScorePaper.tsx'
 import { content } from '../studio.ts'
 import { LookClosely } from './LookClosely.tsx'
 import { Book } from './Book.tsx'
+import { Asking } from './News.tsx'
 import { AimCard, PointerHint } from './Hint.tsx'
 import { leanIn } from './look.ts'
 import { FaceOf, Foot } from './parts.tsx'
@@ -19,12 +20,12 @@ import { ActionBar, Piece } from './Pieces.tsx'
 import { Reacting } from './Reacting.tsx'
 import { Side } from './Side.tsx'
 import { Wheels } from './Wheels.tsx'
-import { NewsList, TaleEnding } from './World.tsx'
+import { TaleEnding } from './World.tsx'
 
 export function Fight({ studio }: { studio: Studio }) {
   const commander = studio.commander!
   const { session } = commander
-  const { shown, question, busy, notice } = session.snapshot
+  const { shown, question, busy } = session.snapshot
   const { side } = studio
   const desk = studio.desk!
   const encounter = shown.encounter!
@@ -69,12 +70,10 @@ export function Fight({ studio }: { studio: Studio }) {
       {!over && <Book studio={studio} />}
       {!over && !open && <LookClosely studio={studio} />}
       <PointerHint studio={studio} hint={(card && side === null) || open || desk.bestiary.looking ? null : hint} />
-      {studio.tale && <NewsList tale={studio.tale} />}
       <DiceTray studio={studio} />
       <Wheels studio={studio} />
       {reacting && <Reacting key={question!.id} studio={studio} question={question!} />}
-      <div className="g-messages">
-        {(complaint ?? notice) && <button type="button" role="status" tabIndex={-1} data-ui-skip className="g-said" data-bad onClick={() => { desk.complaint = null; session.dismiss() }}>{complaint ?? notice}</button>}
+      <Asking>
         {question && !question.offers && (
           <Frame kind="small" role="alertdialog" aria-label="Question" className="g-ask">
             <div className="die">{typeof question.about['natural'] === 'number' && <Die value={question.about['natural']} size={Math.round(5 * unitSize())} />}<p className="words"><b>{question.prompt}</b>{typeof question.about['chance'] === 'number' && <><br />{question.about['chance']}% to hit</>}</p></div>
@@ -85,7 +84,7 @@ export function Fight({ studio }: { studio: Studio }) {
           </Frame>
         )}
         {over && (studio.tale ? <TaleEnding tale={studio.tale} /> : <Ending studio={studio} />)}
-      </div>
+      </Asking>
     </div>
   )
 }

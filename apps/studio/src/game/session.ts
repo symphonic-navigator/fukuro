@@ -10,6 +10,7 @@ import type { ActorView, Cue } from '@fukuro/render'
 import { z } from 'zod'
 import { cuesFor } from './cues.ts'
 import { actorsOf } from './looks.ts'
+import { Messages, type MessageKind } from './messages.ts'
 import { lift, NO_GAME, stamp, type PlayedGame } from './save-steps.ts'
 import { Score } from './score.ts'
 
@@ -38,6 +39,7 @@ export interface Snapshot {
   notice: string | null
 }
 const LONGEST = 5000
+const TONES: Partial<Record<MessageKind, LogLine['tone']>> = { quest: 'turn', done: 'good', level: 'good', injury: 'bad', bad: 'bad' }
 interface Film { events: GameEvent[]; after: GameState }
 
 export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, Bar>; spellLists?: SpellList[]; loreRead?: Record<string, number>; portraits?: Record<string, Likeness>; /** What those think whom nobody leads, from a saved fight. */ minds?: Minds | null; /** Where they think: in a worker, or here. */ brain?: Brain }
@@ -77,6 +79,8 @@ export class Session {
   #table: SceneTable
   /** What somebody had in mind before they thought better of it, until they act. */
   dropped: Record<string, Intention> = {}
+  /** What the player is told on the screen, whoever says it. */
+  readonly messages = new Messages(() => this.#tell())
   readonly #brain: Brain
   /** They are making up their minds right now, about this state. */
   #making: { state: GameState; minds: Promise<Minds | null> } | null = null
@@ -164,6 +168,10 @@ export class Session {
   write(...lines: Omit<LogLine, 'seq'>[]): void {
     if (lines.length > 0) this.#set({ log: [...this.#now.log, ...lines.map((line) => ({ ...line, seq: this.#lineId++ }))].slice(-LONGEST) })
   }
+  /** Something has happened: the player sees it, and finds it in the log later. */
+  announce(kind: MessageKind, title: string, text: string): void {
+    if (this.messages.add(kind, title, text)) this.write({ tone: TONES[kind] ?? 'plain', kind: 'message', text: title ? `${title}: ${text}` : text, details: [] })
+  }
   /** Words that nobody in the rules has said. */
   narrate(lines: { who: string | null; text: string }[]): void {
     const { state } = this.#now
@@ -231,7 +239,6 @@ export class Session {
   #skipped = false
   /** The player leads the heroes who are far away, or lets them run. */
   setRuns(on: boolean): void { this.runs = on; this.#set({}); void this.#go() }
-  dismiss(): void { this.#set({ notice: null }) }
 
   #say(events: GameEvent[], state: GameState): void {
     const lines = describeAll(events, state, this.content).map((line) => ({ ...line, seq: this.#lineId++ }))
@@ -346,6 +353,7 @@ export class Session {
   async #take(result: Result): Promise<void> {
     if (result.status === 'rejected') {
       this.#finished?.([])
+      this.messages.add('bad', '', `Not possible: ${result.reason}.`)
       return this.#set({ notice: `Not possible: ${result.reason}.`, busy: false })
     }
     const after = result.status === 'question' ? result.preview : result.state

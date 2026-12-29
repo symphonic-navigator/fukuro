@@ -7,6 +7,7 @@ import {
   runSettingsOf, standsInHarm, type LogLine, type Peril,
 } from '@fukuro/crpg'
 import type { Line } from '../game/teller.ts'
+import type { Message, MessageKind } from '../game/messages.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
 import { BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type AnyCommand, type Content, type GameEvent, type GameState, type Point, type Roll, leanOf, type Lean } from '@fukuro/rules'
@@ -51,7 +52,8 @@ export function turnsOf(lines: readonly Said[]): [Said, ...Said[]][] {
   }
   return turns
 }
-export interface News { id: number; kind: 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'said'; title: string; text: string }
+/** What has happened, without plain words and refusals. */
+export type News = Message
 export type Aim =
   | { do: 'talk'; id: string; character: string }
   /** Without a character: somebody who is against the party anyway. */
@@ -173,7 +175,7 @@ export class Tale {
   lines: Said[] = []
   /** What somebody has said in passing. It waits until nobody talks any more. */
   #remarks: Line[] = []
-  news: News[] = []
+  get news(): News[] { return this.session.messages.all.filter((it) => !it.going && it.kind !== 'note' && it.kind !== 'bad') }
   hit: Hit | null = null
   /** The next click attacks. */
   armed = false
@@ -1166,8 +1168,8 @@ export class Tale {
     if (changed.length > 0 || rules.some((e) => e.type === 'found')) screen.setStates(statesShown(world, this.scene))
     if (events.some((e) => e.type === 'fell')) { this.#before = world.places; screen.setActors(this.#views(this.people)) }
     for (const e of events) {
-      if (e.type === 'suspects') this.#complain(`${this.nameOf(e.by)} has heard something`)
-      if (e.type === 'spotted') { this.#complain(`${this.nameOf(e.by)} notices ${this.nameOf(e.who)} lying in wait`); this.#show() }
+      if (e.type === 'suspects') this.#warn(`${this.nameOf(e.by)} has heard something`)
+      if (e.type === 'spotted') { this.#warn(`${this.nameOf(e.by)} notices ${this.nameOf(e.who)} lying in wait`); this.#show() }
     }
     const smashed = events.find((e) => e.type === 'smashed')
     let note: string | undefined
@@ -1180,7 +1182,7 @@ export class Tale {
     }
     const noticed = events.find((e) => e.type === 'noticed')
     if (noticed && this.roaming) {
-      this.#complain(noticed.ambush ? 'An ambush!' : `${this.nameOf(noticed.by)} has noticed ${this.nameOf(noticed.who)}`)
+      this.#warn(noticed.ambush ? 'An ambush!' : `${this.nameOf(noticed.by)} has noticed ${this.nameOf(noticed.who)}`)
       this.#calm = this.game
       return void this.#fight([noticed.by], noticed.ambush ? { first: noticed.by, unaware: this.#active() } : {})
     }
@@ -1653,7 +1655,7 @@ export class Tale {
   }
   /** Words that are not only for the log. */
   #proclaim(said: readonly { who: string | null; text: string }[]): void {
-    for (const { who, text } of said) this.#add('said', who === null ? '' : this.nameOf(who), text)
+    for (const { who, text } of said) this.session.messages.add('said', who === null ? '' : this.nameOf(who), text)
   }
   /** The story changes something while the fight goes on. The state of the fight is the one that counts. */
   #meanwhile(state: GameState, effects: Effect[]): void {
@@ -1879,7 +1881,7 @@ export class Tale {
     const from = this.#between(leader!)
     return { goal: guide.goal, who: leader!, from, ...onward(guide.way, from) }
   }
-  #add(kind: News['kind'], title: string, text: string): void { this.news = [...this.news, { id: ++this.#count, kind, title, text }].slice(-6) }
+  #add(kind: MessageKind, title: string, text: string): void { this.session.announce(kind, title, text) }
   /** What the party has learned since the last time, and who can go up a level now. */
   #counted(): void {
     const { game: state } = this.game.world
@@ -1915,18 +1917,24 @@ export class Tale {
       if (event.type === 'gained' || event.type === 'lost') add('item', event.type === 'gained' ? 'You have now' : 'Gone', `${content.nameOf(String(event['item']))}${Number(event['count']) > 1 ? ` × ${event['count']}` : ''}`)
     }
   }
-  forget(id: number): void {
-    this.news = this.news.filter((n) => n.id !== id)
-    this.#o.changed()
-  }
   #mention(text: string): void {
     this.said = text
     this.complaint = null
+    this.#add('note', '', text)
     this.#o.changed()
   }
+  /** Why something does not work. It is not worth a line in the log. */
   #complain(text: string): void {
     this.said = null
     this.complaint = text.charAt(0).toUpperCase() + text.slice(1)
+    this.session.messages.add('bad', '', this.complaint)
+    this.#o.changed()
+  }
+  /** Something bad has happened, and the log remembers it. */
+  #warn(text: string): void {
+    this.said = null
+    this.complaint = text
+    this.#add('bad', '', text)
     this.#o.changed()
   }
   calm(): void {
