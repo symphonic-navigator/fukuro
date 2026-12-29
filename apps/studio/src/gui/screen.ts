@@ -12,8 +12,15 @@ import type { Studio } from '../studio.ts'
 
 export const ACTIONS = [['standard', 'Standard'], ['move', 'Move'], ['swift', 'Swift']] as const
 
-/** What there is to choose for a hero, or null. */
+const grown = new WeakMap<GameState, Map<string, string | null>>()
+/** What there is to choose for a hero, or null. Faces, sheets and the bar all ask, so it is worked out once for each state. */
 export function growthOf(w: World, id: string): string | null {
+  let all = grown.get(w.state)
+  if (!all) grown.set(w.state, (all = new Map()))
+  if (!all.has(id)) all.set(id, growth(w, id))
+  return all.get(id)!
+}
+function growth(w: World, id: string): string | null {
   const creature = w.state.creatures[id]!
   if (creature.dead || creature.progressions.length === 0 || !w.state.party.some((m) => m.creature === id)) return null
   return progressOf(w, id).ready > 0 ? 'a level is ready' : isOpen(openPicks(w, id)) ? 'something is still to be chosen' : null

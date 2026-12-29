@@ -92,7 +92,7 @@ describe('learning', () => {
       const g = arena({ hero: { is: 'fighter:5', at: [3, 10] }, a: { is, at: [9, 10], like }, b: { is, at: [9, 12], like } })
       // The second one is somewhere else and has not seen it.
       const mind = g.minds.by[g.ids['b']!]!
-      g.board.edit((w) => { w.state.encounter!.map.walls = Array.from({ length: 20 }, (_, y) => `10,${y}`); w.state.encounter!.positions[g.ids['b']!] = { x: 12, y: 12, layer: 0 } })
+      g.board.edit((w) => { Object.assign(w.state.encounter!, { map: { ...w.state.encounter!.map, walls: Array.from({ length: 20 }, (_, y) => `10,${y}`) } }); w.state.encounter!.positions[g.ids['b']!] = { x: 12, y: 12, layer: 0 } })
       expect(mind.learned).toEqual({})
       const said = g.happens(useless(g, 'hero', 'a'))
       return { said, b: g.minds.by[g.ids['b']!]!.learned[g.ids['hero']!] ?? [] }
@@ -154,7 +154,7 @@ describe('no cheating', () => {
   it('somebody unseen is where they were last', () => {
     const g = scene().turnOf('orc')
     const wall = Array.from({ length: 20 }, (_, y) => `8,${y}`)
-    g.board.edit((w) => { w.state.encounter!.map.walls = wall; w.touch() })
+    g.board.edit((w) => { Object.assign(w.state.encounter!, { map: { ...w.state.encounter!.map, walls: wall } }); w.touch() })
     const before = g.ask('orc').command
     const hidden = structuredClone(g.state)
     hidden.encounter!.positions[g.ids['mage']!] = { x: 0, y: 0, layer: 0 }

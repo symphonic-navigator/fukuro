@@ -39,7 +39,12 @@ interface Board {
   higher: Map<string, number[]>
   /** Nothing lies above anything, and nothing is thin. */
   flat: boolean
+  /** The net of ways for each size, as far as somebody has asked for it. */
+  nets: Map<number, Map<string, Node>>
 }
+/** A place where something of a certain size can be. It is worked out once for each map. */
+interface Node { at: Point; key: string; squares: readonly Point[]; keys: readonly string[]; tight: boolean; /** Null: nobody has asked yet. */ exits: readonly Exit[] | null }
+interface Exit { to: Node; diagonal: boolean; /** What it costs on easy ground, for a ladder or a jump. */ cost: number | null; /** Up a steep slope. */ up: boolean }
 // A map never changes; whoever opens a door puts a new one into the state.
 const boards = new WeakMap<BattleMap, Board>()
 function boardOf(m: BattleMap): Board {
@@ -49,7 +54,7 @@ function boardOf(m: BattleMap): Board {
   const board: Board = {
     walls: new Set(m.walls), obstacles: new Set(m.obstacles), holes: new Set(m.holes), solid: new Set(m.solid), steep: new Set(m.steep), tight: new Set(m.tight),
     borders: both([...(m.edges ?? []), ...(m.ledges ?? [])]), thin: both(m.edges ?? []), dim: new Set(m.dim), dark: new Set(m.dark), links: new Map(), higher: new Map(),
-    flat: !m.heights && !m.holes && !m.edges && !m.ledges && !m.links,
+    flat: !m.heights && !m.holes && !m.edges && !m.ledges && !m.links, nets: new Map(),
   }
   const add = (from: string, to: string, cost: number, kind: string) => board.links.set(from, [...(board.links.get(from) ?? []), { to: fromKey(to), cost, kind }])
   for (const { from, to, cost, kind, oneWay } of m.links ?? []) {
@@ -88,9 +93,14 @@ export function floorsAt(m: BattleMap, x: number, y: number): Point[] {
   return [0, ...(higher ?? [])].map((layer) => ({ x, y, layer })).filter((p) => isFloor(m, p))
 }
 /** Every floor of the map, column by column. */
-export function* allFloors(m: BattleMap): Generator<Point> {
-  const [x0, y0] = m.origin ?? [0, 0]
-  for (let x = x0; x < x0 + m.width; x++) for (let y = y0; y < y0 + m.height; y++) yield* floorsAt(m, x, y)
+export const allFloors = (m: BattleMap): Generator<Point> => floorsNear(m, [], Infinity)
+/** Those of them that are at most so many feet away from one of these squares, on the map, and a few more. In the same order. */
+export function* floorsNear(m: BattleMap, around: readonly Point[], feet: number): Generator<Point> {
+  const [[x0, y0], far] = [m.origin ?? [0, 0], Math.ceil(feet / FEET)]
+  const [xs, ys] = [around.map((p) => p.x), around.map((p) => p.y)]
+  const [left, right] = around.length === 0 ? [-Infinity, Infinity] : [Math.min(...xs) - far, Math.max(...xs) + far]
+  const [top, bottom] = around.length === 0 ? [-Infinity, Infinity] : [Math.min(...ys) - far, Math.max(...ys) + far]
+  for (let x = Math.max(x0, left); x <= Math.min(x0 + m.width - 1, right); x++) for (let y = Math.max(y0, top); y <= Math.min(y0 + m.height - 1, bottom); y++) yield* floorsAt(m, x, y)
 }
 /** The square one step further, on whatever floor the step leads to, or null. Nobody cuts a corner. */
 export function stepFrom(m: BattleMap, at: Point, dx: number, dy: number, open: (m: BattleMap, p: Point) => boolean = isOpen): Point | null {
@@ -407,7 +417,7 @@ function freeSquares(w: World, id: string): Set<string> {
 export interface Reached { at: Point; cost: number; path: Point[]; threats: number; /** Steps onto something bad. */ harm: number; canStop: boolean }
 
 /** Every way to leave a square on foot, by a ladder or by a jump: where it leads and what it costs on easy ground. */
-function* exits(m: BattleMap, at: Point, side: number): Generator<{ at: Point; squares: Point[]; diagonal: boolean; cost: number | null }> {
+function* waysOut(m: BattleMap, at: Point, side: number): Generator<{ at: Point; squares: Point[]; diagonal: boolean; cost: number | null }> {
   const board = boardOf(m)
   const near = NEIGHBOURS.slice(0, 4).map(([dx, dy]) => { const to = board.flat ? { x: at.x + dx, y: at.y + dy, layer: at.layer } : stepFrom(m, at, dx, dy); return to && room(m, to, side) })
   const beside = (dx: number, dy: number) => near[dx === 1 ? 0 : dx === -1 ? 1 : dy === 1 ? 2 : 3]
@@ -424,6 +434,27 @@ function* exits(m: BattleMap, at: Point, side: number): Generator<{ at: Point; s
     const squares = room(m, link.to, side)
     if (squares) yield { at: { ...link.to }, squares, diagonal: false, cost: link.cost }
   }
+}
+/** Its points are shared by all who ask, so they cannot be changed. */
+function nodeAt(m: BattleMap, at: Point, side: number): Node {
+  const { nets } = boardOf(m)
+  let net = nets.get(side)
+  if (!net) nets.set(side, (net = new Map()))
+  const k = keyOf(at)
+  let node = net.get(k)
+  if (!node) {
+    const squares = (room(m, at, side) ?? squaresAt(m, at, side)).map(({ x, y, layer }) => Object.freeze({ x, y, layer }))
+    net.set(k, (node = { at: squares[0]!, key: k, squares, keys: squares.map(keyOf), tight: squares.some((p) => isTight(m, p)), exits: null }))
+  }
+  return node
+}
+function exitsOf(m: BattleMap, node: Node, side: number): readonly Exit[] {
+  if (node.exits) return node.exits
+  const { steep } = boardOf(m)
+  return (node.exits = [...waysOut(m, node.at, side)].map(({ at, diagonal, cost }) => {
+    const to = nodeAt(m, at, side)
+    return { to, diagonal, cost, up: steep.size > 0 && (steep.has(node.key) || steep.has(to.key)) && heightOf(m, at) > heightOf(m, node.at) }
+  }))
 }
 /**
  * All squares within `feet`, with the cheapest path to each; of equally short paths the one that leaves the
@@ -457,49 +488,61 @@ function search(w: World, id: string, feet: number, threatened: ReadonlySet<stri
       if (!w.isAlly(other, id) && !w.rule(other, 'helpless')) enemies.add(keyOf(p))
     }
   }
-  interface Step { at: Point; squares: Point[]; cost: number; odd: 0 | 1; threats: number; harm: number; from: Step | null; order: number }
-  const best = new Map<string, Step>()
-  const first: Step = { at: start, squares: squaresAt(m, start, side), cost: 0, odd: 0, threats: 0, harm: 0, from: null, order: 0 }
-  const queue = new Heap<Step>((a, b) => (careful ? a.harm - b.harm : 0) || a.cost - b.cost || a.harm - b.harm || a.threats - b.threats || a.order - b.order)
-  const worse = (a: { cost: number; harm: number; threats: number }, b: { cost: number; harm: number; threats: number }) => ((careful ? a.harm - b.harm : 0) || a.cost - b.cost || a.harm - b.harm || a.threats - b.threats) >= 0
+  interface Step { node: Node; cost: number; odd: 0 | 1; threats: number; harm: number; from: Step | null; order: number }
+  /** The best way to each place, once for each side of the count of diagonals, in the order in which the places were found. */
+  const best = new Map<Node, [Step | null, Step | null]>()
+  const found: [Step | null, Step | null][] = []
+  const sides: (0 | 1)[] = []
+  const known = (node: Node): [Step | null, Step | null] => {
+    let both = best.get(node)
+    if (!both) best.set(node, (both = [null, null]))
+    return both
+  }
+  const first: Step = { node: nodeAt(m, start, side), cost: 0, odd: 0, threats: 0, harm: 0, from: null, order: 0 }
+  const compare = (a: Step, b: Step): number => (careful ? a.harm - b.harm : 0) || a.cost - b.cost || a.harm - b.harm || a.threats - b.threats
+  const queue = new Heap<Step>((a, b) => compare(a, b) || a.order - b.order)
   let order = 0
-  queue.push(first)
-  best.set(`${keyOf(start)}/0`, first)
+  const put = (step: Step, both: [Step | null, Step | null]): void => {
+    if (!both[step.odd]) (found.push(both), sides.push(step.odd))
+    both[step.odd] = step
+    queue.push(step)
+  }
+  put(first, known(first.node))
   for (let step = queue.pop(); step; step = queue.pop()) {
-    if (best.get(`${keyOf(step.at)}/${step.odd}`) !== step) continue
-    for (const exit of exits(m, step.at, side)) {
-      if (enemies.size > 0 && exit.squares.some((p) => enemies.has(keyOf(p)))) continue
-      const cost = step.cost + (exit.cost ?? stepCost(m, step.at, exit, difficult, exit.diagonal && step.odd === 1, free))
+    if (known(step.node)[step.odd] !== step) continue
+    const threats = step.threats + (threatened.has(step.node.key) ? 1 : 0)
+    for (const { to, diagonal, cost: own, up } of exitsOf(m, step.node, side)) {
+      if (enemies.size > 0 && to.keys.some((k) => enemies.has(k))) continue
+      const cost = step.cost + (own ?? stepCost(to, up, difficult, diagonal && step.odd === 1, free))
       if (cost > feet) continue
-      const threats = step.threats + (threatened.has(keyOf(step.at)) ? 1 : 0)
-      const odd = exit.diagonal ? ((1 - step.odd) as 0 | 1) : step.odd
-      const k = `${keyOf(exit.at)}/${odd}`
-      const known = best.get(k)
-      const harm = step.harm + (shut.size > 0 && exit.squares.some((p) => shut.has(keyOf(p))) ? 1 : 0)
-      if (known && worse({ cost, harm, threats }, known)) continue
-      const next: Step = { at: exit.at, squares: exit.squares, cost, odd, from: step, threats, harm, order: ++order }
-      best.set(k, next)
-      queue.push(next)
+      const odd = diagonal ? ((1 - step.odd) as 0 | 1) : step.odd
+      const harm = step.harm + (shut.size > 0 && to.keys.some((k) => shut.has(k)) ? 1 : 0)
+      const next: Step = { node: to, cost, odd, from: step, threats, harm, order: 0 }
+      const both = known(to)
+      const old = both[odd]
+      if (old && compare(next, old) >= 0) continue
+      next.order = ++order
+      put(next, both)
     }
   }
+  const ends = new Map<Node, Step>()
+  found.forEach((both, i) => {
+    const step = both[sides[i]!]!
+    const old = ends.get(step.node)
+    if (!old || compare(step, old) < 0) ends.set(step.node, step)
+  })
   const result = new Map<string, Reached>()
-  for (const step of best.values()) {
-    const k = keyOf(step.at)
-    const known = result.get(k)
-    if (known && worse(step, known)) continue
+  for (const [{ at, key, keys }, step] of ends) {
     const path: Point[] = []
-    for (let s: Step | null = step; s?.from; s = s.from) path.unshift(s.at)
-    result.set(k, { at: step.at, cost: step.cost, path, threats: step.threats, harm: step.harm, canStop: step.from === null || !step.squares.some((p) => taken.has(keyOf(p))) })
+    for (let s: Step | null = step; s?.from; s = s.from) path.push(s.node.at)
+    result.set(key, { at, cost: step.cost, path: path.reverse(), threats: step.threats, harm: step.harm, canStop: step.from === null || !keys.some((k) => taken.has(k)) })
   }
   return result
 }
 /** Feet for one step. Difficult ground counts double, squeezing too, going up a steep slope, and every second diagonal. */
-function stepCost(m: BattleMap, from: Point, { at, squares }: { at: Point; squares: Point[] }, difficult: Set<string>, second: boolean, free: Set<string>): number {
-  if (free.size > 0 && squares.every((p) => free.has(keyOf(p)))) return 0
-  const rough = squares.some((p) => difficult.has(keyOf(p)))
-  const tight = squares.some((p) => isTight(m, p))
-  const { steep } = boardOf(m)
-  const up = steep.size > 0 && (steep.has(keyOf(from)) || steep.has(keyOf(at))) && heightOf(m, at) > heightOf(m, from)
+function stepCost({ keys, tight }: Node, up: boolean, difficult: ReadonlySet<string>, second: boolean, free: ReadonlySet<string>): number {
+  if (free.size > 0 && keys.every((k) => free.has(k))) return 0
+  const rough = difficult.size > 0 && keys.some((k) => difficult.has(k))
   return (second ? 2 : 1) * (rough ? 2 : 1) * (tight ? 2 : 1) * (up ? 2 : 1) * FEET
 }
 class Heap<T> {
@@ -541,14 +584,14 @@ export function pathCost(w: World, id: string, path: Point[]): number | null {
   const side = sideOf(w, id)
   const difficult = w.rule(id, 'ignores-difficult-terrain') ? new Set<string>() : difficultSquares(w)
   const free = freeSquares(w, id)
-  let at = w.state.encounter!.positions[id]!
+  let at = nodeAt(m, w.state.encounter!.positions[id]!, side)
   let cost = 0
   let diagonals = 0
   for (const next of path) {
-    const exit = [...exits(m, at, side)].find((e) => keyOf(e.at) === keyOf(next))
-    if (!exit || !exit.squares.every((p) => occupants(w, p, id).every((o) => w.isAlly(o, id) || w.rule(o, 'helpless')))) return null
-    cost += exit.cost ?? stepCost(m, at, exit, difficult, exit.diagonal && diagonals++ % 2 === 1, free)
-    at = next
+    const exit = exitsOf(m, at, side).find((e) => e.to.key === keyOf(next))
+    if (!exit || !exit.to.squares.every((p) => occupants(w, p, id).every((o) => w.isAlly(o, id) || w.rule(o, 'helpless')))) return null
+    cost += exit.cost ?? stepCost(exit.to, exit.up, difficult, exit.diagonal && diagonals++ % 2 === 1, free)
+    at = exit.to
   }
   return cost
 }
@@ -616,7 +659,7 @@ function openFrom(m: BattleMap, corner: Point, height: number, to: Point): boole
 /** A burst around a creature reaches as far beyond its own squares as the radius says. */
 export const burstAround = (w: World, id: string, radius: number): Point[] => burstFrom(map(w), squaresOf(w, id), radius)
 export function burstFrom(m: BattleMap, own: Point[], radius: number): Point[] {
-  return [...allFloors(m)].filter((p) => distanceOf(m, own, [p]) <= radius && hasLine(m, own, [p]))
+  return [...floorsNear(m, own, radius)].filter((p) => distanceOf(m, own, [p]) <= radius && hasLine(m, own, [p]))
 }
 /** A quarter circle from the edge of the caster's space towards `at`, in one of eight directions. */
 export function cone(w: World, id: string, at: Point, length: number): Point[] {
@@ -629,7 +672,7 @@ export function cone(w: World, id: string, at: Point, length: number): Point[] {
   const dx = Math.round(Math.cos(turn * Math.PI / 4))
   const dy = Math.round(Math.sin(turn * Math.PI / 4))
   const squares: Point[] = []
-  for (const p of allFloors(m)) {
+  for (const p of floorsNear(m, own, length)) {
     const { x, y } = p
     if (own.some((o) => o.x === x && o.y === y) || distanceOf(m, own, [p]) > length) continue
     // Position relative to the nearest edge of the caster's space.

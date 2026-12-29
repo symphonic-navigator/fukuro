@@ -363,9 +363,17 @@ export type GameState = z.infer<typeof GameStateSchema> & { readonly [OUTSIDE]?:
  * The rules hand it on from state to state and never look into it. Handlers may. */
 export const withOutside = (state: GameState, outside: unknown): GameState => ({ ...state, [OUTSIDE]: outside })
 export const outsideOf = (state: GameState): unknown => state[OUTSIDE]
-/** A copy that can be changed. What lies outside goes along. */
+/** Whoever changes a map in place hears of it at once, instead of finding ways through a wall that was there before. */
+function still(map: BattleMap): BattleMap {
+  if (!Object.isFrozen(map)) for (const part of [...Object.values(map), map]) Object.freeze(part)
+  return map
+}
+/** A copy that can be changed. What lies outside goes along. So does the map of a fight: nobody changes one, whoever opens
+ * a door puts a new one there. It is by far the largest part, and what space.ts has worked out about it stays good. */
 export function copyState(state: GameState): GameState {
-  const copy: GameState = structuredClone(state)
+  const { encounter } = state
+  const copy: GameState = structuredClone(encounter ? { ...state, encounter: { ...encounter, map: null as never } } : state)
+  if (encounter) copy.encounter!.map = still(encounter.map)
   return OUTSIDE in state ? Object.assign(copy, { [OUTSIDE]: state[OUTSIDE] }) : copy
 }
 
