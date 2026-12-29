@@ -518,6 +518,56 @@ describe('from a conversation into a fight', () => {
     expect(later.tale.spots.map((s) => s.key)).toContain('cellar-door')
     expect(later.tale.people.map((id) => later.tale.nameOf(id))).not.toContain('Fat rat')
   })
+  describe('fight again', () => {
+    /** Two rounds later all heroes lie there, and the enemies have moved. */
+    async function lose(game: Game) {
+      const { session, tale } = game
+      for (let i = 0; i < 400 && session.snapshot.state.encounter!.round < 3 && !tale.outcome; i++) {
+        const { state, question } = session.snapshot
+        if (question) { await session.reply(question.options[0]!.id); continue }
+        await session.order({ type: 'end-turn', actor: currentActor(state.encounter!)! })
+      }
+      const { state } = session.real
+      const beaten = change(state, content, (w) => { for (const { creature } of w.state.party) Object.assign(w.creature(creature), { damage: 200, dead: true }) }).state
+      session.put({ ...beaten, encounter: { ...beaten.encounter!, winner: 'monsters' } })
+      session.redraw()
+      expect(tale.outcome).toBe('lost')
+      expect(game.seen.actors.filter((a) => a.ours).every((a) => a.posture === 'dead')).toBe(true)
+    }
+    /** What there is before anybody has acted. The dice are new, and with them who comes first. */
+    const beginning = ({ tale, session }: Game) => {
+      const { creatures, items, instances, zones, encounter } = session.real.state
+      const { game: _, ...world } = tale.game.world
+      return structuredClone({ creatures, items, instances, zones, at: encounter!.positions, round: encounter!.round, things: encounter!.fixtures, world })
+    }
+    it('everybody is on their feet, on the screen and in the rules, and nothing is left of the fight before', async () => {
+      const game = open()
+      await toTheRats(game)
+      await say(game, 'fight-rats')
+      const before = beginning(game)
+      await lose(game)
+      void game.tale.again()
+      // At once, and not only after somebody has acted.
+      expect(game.seen.actors.map((a) => [a.label, a.posture])).toEqual(game.seen.actors.map((a) => [a.label, 'standing']))
+      expect(game.seen.actors.filter((a) => a.ours)).toHaveLength(4)
+      expect(beginning(game)).toEqual(before)
+      expect([game.tale.fighting, game.tale.outcome]).toEqual([true, null])
+    })
+    it('after a save in the middle of the fight, too', async () => {
+      const game = open()
+      await toTheRats(game)
+      await say(game, 'fight-rats')
+      const before = beginning(game)
+      await lose(game)
+      const saved = readSave(game.session.save(undefined, { tale: game.tale.save() }), content)
+      if (!saved.ok) throw new Error(saved.problems[0])
+      const later = open({ saved: readSavedTale(saved.tale)!, state: saved.state })
+      await later.tale.start()
+      expect(later.tale.outcome).toBe('lost')
+      void later.tale.again()
+      expect(beginning(later)).toEqual(before)
+    })
+  })
   it('what a score hopes for decides nothing, and a fight can end in the middle of one', async () => {
     const game = open()
     const { tale, session } = game

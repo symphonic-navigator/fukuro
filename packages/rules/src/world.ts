@@ -796,13 +796,27 @@ export class World {
     if (this.stat(target, 'level').total <= 0) this.kill(target, source)
     this.checkDown(target, source, null)
   }
+  /**
+   * What the damage is about to do to somebody: at `damage.dealt` it counts already, but they still stand. Null: they stay up, or lie there anyway.
+   * Whatever rolls after a blow asks this first, or a die falls for somebody who is dead.
+   */
+  aboutTo(who: string): 'die' | 'drop' | null {
+    const hp = this.hp(who)
+    if (hp > 0 || !this.isUp(who)) return null
+    if (this.deadly(who, hp) && this.mayDie(who)) return 'die'
+    return this.deadly(who, hp) || (hp < 0 && !this.rule(who, 'fights-below-zero')) ? 'drop' : null
+  }
+  /** Are so few hit points the end of them? */
+  private deadly(who: string, hp: number): boolean {
+    return Boolean(this.rule(who, 'dies-at-zero')) || (diesAtOnce(this, who) && !this.rule(who, 'fights-below-zero')) || (hp <= -this.stat(who, 'death-point').total && Boolean(this.rule(who, 'death-threshold')))
+  }
   /** Falls, dies or stays up, depending on the current hit points. */
   checkDown(who: string, by: string, weapon: string | null): void {
     const creature = this.creature(who)
     if (creature.dead) return
     const hp = this.hp(who)
     if (hp > 0) return
-    if (this.rule(who, 'dies-at-zero') || (diesAtOnce(this, who) && !this.rule(who, 'fights-below-zero')) || (hp <= -this.stat(who, 'death-point').total && this.rule(who, 'death-threshold'))) {
+    if (this.deadly(who, hp)) {
       this.kill(who, by, weapon)
       // If something has kept it alive, it may still go down.
       if (creature.dead || this.hp(who) > 0 || this.has(who, 'feature.dying')) return

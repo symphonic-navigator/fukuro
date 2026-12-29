@@ -52,9 +52,9 @@ export function lift(raw: Record<string, any>, game: PlayedGame, envelope: reado
   return { ok: true, save: { ...save, ...stamp(game) }, notes: game.steps.length > from.game ? ['The save was brought up to date for this version of the game.'] : [] }
 }
 
-/** The story of the game, and the one from before the fight that is going on. */
+/** The story of the game, the one from before the fight that is going on, and the one that fight began with. */
 function eachStory(save: Record<string, any>, change: (story: unknown) => unknown): void {
-  for (const holder of [save['tale'], save['tale']?.calm]) if (holder && holder.story !== undefined) holder.story = change(holder.story)
+  for (const holder of [save['tale'], save['tale']?.calm, save['tale']?.entry]) if (holder && holder.story !== undefined) holder.story = change(holder.story)
 }
 function rename(holder: Record<string, any>, old: string, now: string): void {
   for (const [key, value] of Object.entries(holder)) {

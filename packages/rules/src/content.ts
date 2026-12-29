@@ -45,6 +45,8 @@ export interface ActionHandler<P extends z.ZodType = z.ZodType> {
   refuses?(ctx: ActionContext<z.infer<P>>, target: string): string | null
   /** What it would fall short of against them, though it can be done, or null: they are what it is made for. Such as a blow that goes on, with nobody to go on to. Only reads. */
   lacks?(ctx: ActionContext<z.infer<P>>, target: string): string | null
+  /** `run` leaves nothing to a die or to somebody else: it always works on whoever it reaches. The interface shows 100% then. */
+  certain?: true
   text?: string
 }
 /** The code behind a reaction, in halves: what it could do, and doing it. */

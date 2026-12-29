@@ -48,7 +48,7 @@ function Card({ n, box, beat, small, lit, fresh, still, point, pick, move, remov
       onContextMenu={(e) => { e.preventDefault(); if (!still) remove() }}>
       <Frame kind="slot" as="span"><Glyph name={n.glyph as GlyphName} size="64%" color={n.color} /></Frame>
       {!small && <span className="g-slip"><b>{n.title}</b>{n.target && <span>{n.target}</span>}</span>}
-      {(mark || n.die || n.problem) && <em data-is={n.fate}>{mark ?? (n.problem ? 'no' : percent(n.good))}</em>}
+      {(mark || n.die || n.sure || n.problem) && <em data-is={n.fate}>{mark ?? (n.problem ? 'no' : percent(n.good))}</em>}
     </button>
   )
 }
@@ -165,7 +165,7 @@ export default definePart({
       const open = it.fate === 'open'
       return (
         <Frame kind="small" className="g-written-about" data-side={boxOf(it).left > size.w * 0.42 ? 'left' : undefined}>
-          <header><Glyph name={it.glyph as GlyphName} size="2.3em" color={it.color} /><div><b>{it.title}</b><span>{voices.find((v) => v.id === it.who)?.name}{it.target && `, ${it.target}`}</span></div>{it.die && !it.problem && it.fate !== 'spared' && <strong>{percent(it.good)}</strong>}</header>
+          <header><Glyph name={it.glyph as GlyphName} size="2.3em" color={it.color} /><div><b>{it.title}</b><span>{voices.find((v) => v.id === it.who)?.name}{it.target && `, ${it.target}`}</span></div>{(it.die || it.sure) && !it.problem && it.fate !== 'spared' && <strong>{percent(it.good)}</strong>}</header>
           {it.fate === 'spared' ? <p className="g-soft">Not needed any more, so it was not played. Nothing is spent for it.</p> : it.problem ? <p className="g-bad">Not possible: {it.problem}.</p> : it.die && <Sides it={it} helps={helps} />}
           {!it.problem && helps.length + gives.length > 0 && <ul>
             {helps.length > 0 && it.die && <li><Face id={it.who} size={1.9} /><span>{it.die === 'theirs' ? 'By itself' : 'Alone'}</span><b>{percent(alone)}</b></li>}

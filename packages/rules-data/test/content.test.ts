@@ -260,6 +260,27 @@ describe('monsters', () => {
     t.turnOf(b).dice(20).do({ type: 'end-turn', actor: b })
     expect(t.has(a, 'feature.spider-poison')).toBe(false)
   })
+  it('nobody saves against the poison of a bite that has killed them, but the dying still do', () => {
+    // 1 hit point left, and a bite of 6 or more. Dead is who has lost as many below zero as the Constitution.
+    for (const [con, saves] of [[14, 1], [3, 0]] as const) {
+      const { t, a, b } = duel(hero('fighter', 1), 'creature.giant-spider')
+      t.edit((w) => {
+        w.creature(a).scores.con = con
+        w.creature(a).damage = w.stat(a, 'hp').total - 1
+      })
+      t.turnOf(b).dice(19, 6).do({ type: 'attack', actor: b, target: a })
+      expect(t.state.creatures[a]!.dead).toBe(saves === 0)
+      expect(t.happened('save')).toHaveLength(saves)
+    }
+  })
+  it('a wolf trips nobody who falls from its bite anyway', () => {
+    for (const [left, trips] of [[20, 1], [1, 0]] as const) {
+      const { t, a, b } = duel(hero('fighter', 3), 'creature.wolf')
+      t.edit((w) => { w.creature(a).damage = w.stat(a, 'hp').total - left })
+      t.turnOf(b).dice(19, 6).do({ type: 'attack', actor: b, target: a })
+      expect(t.happened('check')).toHaveLength(trips)
+    }
+  })
   it('ghouls paralyze, but not elves', () => {
     for (const [ancestry, stuck] of [['ancestry.human', true], ['ancestry.elf', false]] as const) {
       const { t, a, b } = duel({ ...hero('fighter', 3), ancestry }, 'creature.ghoul')

@@ -27,6 +27,12 @@ it('Outflank: a critical hit gives the friend an attack of opportunity', () => {
   const without = flank([])
   without.t.dice(20, 19).do({ type: 'attack', actor: without.a, target: without.ogre }, 'yes')
   expect(without.t.happened('attack')).toHaveLength(1)
+  // Nobody strikes at somebody who falls from that very blow.
+  const last = flank(['outflank'])
+  last.t.edit((w) => { w.creature(last.ogre).damage = w.stat(last.ogre, 'hp').total - 1 })
+  last.t.dice(20, 19).do({ type: 'attack', actor: last.a, target: last.ogre })
+  expect(last.t.happened('attack')).toHaveLength(1)
+  expect(last.t.state.pending).toBe(null)
 })
 it('Precise Strike: 1d6 more, and the place says so beforehand', () => {
   const { t, a, b, ogre } = flank(['precise-strike'])

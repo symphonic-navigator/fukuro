@@ -35,6 +35,9 @@ export function CoatedDie({ coats, chance, certain = false }: { coats: Coat[]; /
   )
 }
 
+/** The same place for what needs no die to strike. Less than 100 is what stops it on the way, and the lines beside it say what. */
+export const SureChance = ({ chance }: { chance: number }) => <div className="g-odds"><p><b>{chance}%</b><span>{chance === 100 ? 'Always works' : 'Works if it gets through'}</span></p></div>
+
 /** How wide a slip is, and about how high. */
 const SLIP = { width: 330, height: 74 }
 /** Below this height of the window two slips are all there is room for. */

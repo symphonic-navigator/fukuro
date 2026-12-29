@@ -10,8 +10,8 @@ import { Session } from '../src/game/session.ts'
 
 const content = loadRules()
 /** Brana beside an ogre, Pell on the other side of the room. Both act together; `dice` are what really falls. */
-async function table(dice: number[], foe = 'creature.ogre', { more = [], left, pell = [9, 7], frail = false }: { more?: object[]; left?: number; pell?: [number, number]; frail?: boolean } = {}) {
-  const scene = SceneSchema.parse({ name: 'T', size: [14, 10], creatures: [{ key: 'f', hero: hero('fighter', 3), at: [5, 4], controller: 'player' }, { key: 'r', hero: hero('rogue', 3), at: pell, controller: 'player' }, { key: 'm', monster: foe, at: [6, 4] }, ...more] })
+async function table(dice: number[], foe = 'creature.ogre', { more = [], left, pell = [9, 7], brana = [5, 4], frail = false }: { more?: object[]; left?: number; pell?: [number, number]; brana?: [number, number]; frail?: boolean } = {}) {
+  const scene = SceneSchema.parse({ name: 'T', size: [14, 10], creatures: [{ key: 'f', hero: hero('fighter', 3), at: brana, controller: 'player' }, { key: 'r', hero: hero('rogue', 3), at: pell, controller: 'player' }, { key: 'm', monster: foe, at: [6, 4] }, ...more] })
   const begun = begin(scene, prepare(scene, content, { seed: 2 }), content, () => ({ blocks: 'none', x: 0, y: 0 }))
   if (!begun.ok) throw new Error(begun.reason)
   const them = foe.split('.')[1]!
@@ -369,4 +369,33 @@ test('gathering: whoever comes first waits, the enemy acts, and then the sheet o
   expect(score.notes.map((n) => [n.note.command.actor, n.beat, n.problem])).toEqual([['pell', 0, null], ['brana', 0, null]])
   // What is written is not thrown away for it.
   expect(score.gathering).toBeNull()
+})
+
+test('the blow that ends the fight is seen last, even if a longer film runs beside it', async () => {
+  // Brana charges past the ogre's club and misses: her run is seen before the dice. Pell stands there already and fells it on the same beat.
+  const { session, rolls, films } = await table([2, 3, 19, 19, 4, 4], 'creature.ogre', { left: 8, frail: true, brana: [1, 4], pell: [8, 4] })
+  const seen: string[] = []
+  const [roll, play] = [rolls.push.bind(rolls), films.push.bind(films)]
+  rolls.push = (lanes) => { seen.push(...lanes.map(([one]) => `${one!.who} rolls`)); return roll(lanes) }
+  films.push = (steps) => { if (steps.flat().some((c) => c.type === 'posture' && c.posture === 'dead')) seen.push('the ogre falls'); return play(steps) }
+  const results = await session.perform([
+    { type: 'charge', actor: 'brana', target: 'ogre' },
+    { type: 'attack', actor: 'pell', target: 'ogre', weapon: Object.values(session.real.state.items).find((i) => i.base === 'item.short-sword' && 'creature' in i.where && i.where.creature === 'pell')!.id },
+  ])
+  expect(results.map((r) => r.problem)).toEqual([null, null])
+  expect(session.real.state.encounter!.winner).toBe('heroes')
+  expect(seen).toEqual(['ogre rolls', 'brana rolls', 'pell rolls', 'the ogre falls'])
+  expect(films.length).toBeGreaterThan(0)
+  expect(session.snapshot.log.at(-1)!.text).toMatch(/fight is over/)
+})
+test('whoever falls in a later deed is not rolled for afterwards, while the fight goes on', async () => {
+  const { session, rolls } = await table([2, 3, 19, 19, 4, 4], 'creature.ogre', { left: 8, frail: true, brana: [1, 4], pell: [8, 4], more: [{ key: 'n', monster: 'creature.wolf', at: [12, 1] }] })
+  await session.perform([
+    { type: 'charge', actor: 'brana', target: 'ogre' },
+    { type: 'attack', actor: 'pell', target: 'ogre', weapon: Object.values(session.real.state.items).find((i) => i.base === 'item.short-sword' && 'creature' in i.where && i.where.creature === 'pell')!.id },
+  ])
+  expect(session.real.state.encounter!.winner).toBe(null)
+  expect(session.real.state.creatures['ogre']!.dead).toBe(true)
+  // The last two fall together: she strikes at it while it still stands.
+  expect(rolls.map((lanes) => lanes.map(([one]) => one!.who))).toEqual([['ogre'], ['brana', 'pell']])
 })

@@ -264,12 +264,13 @@ export class Session {
   }
   /** Shows what happened. Several films run together: their dice fall at the same time, and so do their blows. */
   async #show(films: Film[]): Promise<void> {
-    const reels = films.map(({ events, after }) => {
+    const cut = films.map(({ events, after }) => {
       const scenes = this.#scenes(events, after).map((scene) => ({ ...scene, after }))
       // Dice of deeds that happen together fall together. Only a walk that leads up to a die is seen before it.
       if (films.length > 1 && scenes.length > 1 && !scenes[0]!.events.some((e) => e.type === 'moved')) scenes.splice(0, 2, { ...scenes[1]!, told: [...scenes[0]!.told, ...scenes[1]!.told], events: [...scenes[0]!.events, ...scenes[1]!.events] })
       return scenes
     })
+    const reels = fallsLast(cut)
     for (let i = 0; i < Math.max(...reels.map((r) => r.length)); i++) {
       const now = reels.flatMap((r) => (r[i] ? [r[i]!] : []))
       // Neither the log nor a figure may give a result away before its die lies.
@@ -513,6 +514,25 @@ export class Session {
   }
 }
 
+/**
+ * Films that run together are of different lengths, but the rules did one deed after the other. Whoever falls in a later deed has
+ * still been part of the earlier ones, so that film begins later: no die may fall for or against the dead, and none after the fight is over.
+ */
+function fallsLast<T extends Take>(films: T[][]): (T | undefined)[][] {
+  const reels: (T | undefined)[][] = []
+  for (const film of films) {
+    let wait = 0
+    for (const [at, { events }] of film.entries()) {
+      const over = events.some((e) => e.type === 'combat-ended')
+      const down = new Set(events.flatMap((e) => (e.type === 'died' || e.type === 'dropped' ? [e.who] : [])))
+      if (!over && down.size === 0) continue
+      const last = Math.max(-1, ...reels.map((reel) => reel.findLastIndex((take) => take?.throws.some((t) => over || down.has(t.who) || (t.target !== null && down.has(t.target))) ?? false)))
+      wait = Math.max(wait, last - at)
+    }
+    reels.push([...Array.from({ length: wait }, () => undefined), ...film])
+  }
+  return reels
+}
 /** The minds have dice of their own. Where they begin says nothing about those of the fight. */
 const seedOf = (state: GameState): number => [...JSON.stringify([state.clock, state.encounter?.positions])].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 0x01000193), 0x811c9dc5)
 

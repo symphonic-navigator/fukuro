@@ -167,3 +167,11 @@ test('nobody needs a deed against an enemy who has fallen, except those that are
   // Whoever strikes at somebody who lay there before means it.
   expect(needless(list, after, content, fallen(after, content))).toEqual(new Set())
 })
+test('what needs no die is sure, until spell resistance has a say', () => {
+  const missile = { type: 'cast', actor: 'iselin', book: 'class.wizard', spell: 'action.magic-missile', level: 1, targets: ['ogre'] }
+  const outlook = (state: GameState) => new Rehearser(content).rehearse(state, notes(missile)).notes[0]!
+  expect(outlook(ready)).toMatchObject({ problem: null, die: null, sure: true })
+  const guarded = change(ready, content, (w) => { w.applyFeature('ogre', 'feature.spell-resistance-15', { source: 'ogre' }) }).state
+  expect(outlook(guarded)).toMatchObject({ problem: null, die: null, sure: false })
+  expect(by(rehearse(strike('brana')).notes, 0).sure).toBe(false)
+})
