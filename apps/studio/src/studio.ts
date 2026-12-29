@@ -575,6 +575,7 @@ export class Studio {
     if (!this.settings.showTeam) Object.assign(overlays, { helps: [], pairs: [] })
     stage.setOverlays({ ...overlays, grid: this.settings.showGrid && (commander ? commander.actor !== null : !this.leave) })
     stage.hover((table ?? editor).hit?.actor ?? null)
+    stage.others = this.#othersSeen()
     this.#closeup.follow(this.tale, stage, () => this.#limit())
     const showing = this.tale?.showing ?? false
     const over = this.#showing && !showing
@@ -655,6 +656,13 @@ export class Studio {
   }
   /** Takes back the last thing that was said to be done. */
   takeBack(): boolean { return this.desk ? this.desk.leaveBar() || this.desk.unaim(true) : false }
+  /** Hints the player has read. They belong to the player, not to a saved game. */
+  hintsRead: readonly string[] = recall<string[]>('hints', [])
+  setHintsRead(ids: readonly string[]): void {
+    this.hintsRead = [...new Set(ids)]
+    keep('hints', this.hintsRead)
+    this.#changed()
+  }
   /** Somebody holds the key that shows what can be used. With the setting on, it hides them. */
   glancing = false
   glance(on: boolean): void {
@@ -867,6 +875,15 @@ export class Studio {
     this.#lookAtTurn()
     this.#someone(session, 'start')
     void session.start()
+  }
+  /** Whom nothing may hide besides the party: everybody who fights, and whoever is talked to. */
+  #othersSeen(): ReadonlySet<string> {
+    const { tale, session } = this
+    const { encounter } = session?.snapshot.shown ?? {}
+    if (encounter && (!tale || tale.fighting)) return new Set(encounter.order.map((it) => it.creature))
+    const voice = tale?.talk?.view.voice
+    const who = voice ? tale!.creatureOf(voice) : null
+    return new Set(who ? [who] : [])
   }
   /** A story has come to blows: the camera and the heroes take note. */
   #beginFight(session: Session): void {

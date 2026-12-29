@@ -160,6 +160,11 @@ export class TableCamera {
     this.#shifted.copy(this.shift)
     this.#apply()
   }
+  /** Still on its way to where it was sent: what lies under a pointer that does not move changes by itself. */
+  get moving(): boolean {
+    const now = this.#now
+    return now.target.distanceToSquared(this.target) > 0.0025 || Math.abs(now.yaw - this.yaw) > 0.01 || Math.abs(now.pitch - this.pitch) > 0.01 || Math.abs(now.distance - this.distance) > 0.05
+  }
   update(dt: number): void {
     const f = 1 - Math.exp(-dt * 9)
     const now = this.#now

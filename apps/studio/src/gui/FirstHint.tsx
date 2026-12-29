@@ -2,7 +2,7 @@
 import { hintText, type FirstHint as Hint } from '@fukuro/game'
 import { Glyph } from '@fukuro/ui'
 import { useEffect, useRef, useState } from 'react'
-import { dueHint, hintsOfGame, markHint, momentsNow } from '../game/first-hints.ts'
+import { dueHint, hintsOfGame, momentsNow } from '../game/first-hints.ts'
 import type { Studio } from '../studio.ts'
 
 /** Milliseconds between two looks, how long a hint stays at least, and how long nothing comes after one. */
@@ -23,7 +23,7 @@ export function FirstHint({ studio }: { studio: Studio }) {
     }, LOOK)
     return () => clearInterval(look)
   })
-  const done = () => { if (hint) markHint(hint.id); since.current = performance.now(); setHint(null) }
+  const done = () => { if (hint) studio.setHintsRead([...studio.hintsRead, hint.id]); since.current = performance.now(); setHint(null) }
   if (!hint || studio.tale?.showing) return null
   return (
     <aside className="g-first" role="status" data-ui-skip>

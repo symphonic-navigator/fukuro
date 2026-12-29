@@ -23,6 +23,8 @@ function pads(): readonly (RawPad | null)[] {
     return []
   }
 }
+/** So long a click still counts for whoever the camera has just moved away from under the mouse, in milliseconds. */
+const SLIP = 400
 export function Table({ studio }: { studio: Studio }) {
   const ref = useRef<HTMLDivElement>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -63,6 +65,20 @@ export function Table({ studio }: { studio: Studio }) {
         setFrame({ left: left - box.left, top: top - box.top, width: right - left, height: bottom - top })
         studio.editor.frame((x, y, height) => { const at = stage.toScreen({ x, y, height }); return at.x >= left && at.x <= right && at.y >= top && at.y <= bottom }, framing!)
       }
+      /** What the mouse points at while it lies still. The camera may move under it, and then it has to be asked again. */
+      const still = { at: null as PointerEvent | null, hit: null as Hit | null, asked: 0, /** Who was under it a moment ago. A click that comes now was meant for them. */ slipped: null as { hit: Hit; until: number } | null }
+      const pointing = (event: PointerEvent): Hit => { const hit = pick(event); Object.assign(still, { at: event, hit, slipped: null }); return hit }
+      const askAgain = (now: number) => {
+        if (!still.at || !still.hit || fingers.size > 0 || studio.mode !== 'play' || closed() || studio.pad.active || now - still.asked < 100) return
+        if (camera.moving) still.asked = now
+        else if (still.asked === 0) return
+        else still.asked = 0
+        const hit = pick(still.at)
+        if (same(hit) === same(still.hit)) return
+        if (still.hit.actor) still.slipped = { hit: still.hit, until: now + SLIP }
+        still.hit = hit
+        studio.point(hit)
+      }
       const down = (event: PointerEvent) => {
         if (closed()) return
         canvas.setPointerCapture(event.pointerId)
@@ -75,7 +91,8 @@ export function Table({ studio }: { studio: Studio }) {
           pinch = null
           return
         }
-        const hit = pick(event)
+        const meant = event.pointerType === 'mouse' && still.at && still.slipped && performance.now() < still.slipped.until && Math.hypot(event.clientX - still.at.clientX, event.clientY - still.at.clientY) < 4 ? still.slipped.hit : null
+        const hit = meant ?? pick(event)
         start = { x: event.clientX, y: event.clientY, button: event.button === 0 && event.ctrlKey ? 1 : event.button, hit }
         dragging = null
         // A finger that stays opens the numbers, as pointing with a mouse shows them.
@@ -108,7 +125,7 @@ export function Table({ studio }: { studio: Studio }) {
           return
         }
         if (!last || !start) {
-          if (event.pointerType !== 'touch') studio.point(pick(event))
+          if (event.pointerType !== 'touch') studio.point(pointing(event))
           return
         }
         const [dx, dy] = [event.clientX - last.x, event.clientY - last.y]
@@ -155,7 +172,7 @@ export function Table({ studio }: { studio: Studio }) {
         studio.click(hit)
       }
       // Lifting a finger is not leaving: what it pointed at stays.
-      const leave = (event: PointerEvent) => { if (event.pointerType !== 'touch' && fingers.size === 0) studio.point(null) }
+      const leave = (event: PointerEvent) => { if (event.pointerType !== 'touch' && fingers.size === 0) { still.at = null; studio.point(null) } }
       const lost = (event: PointerEvent) => {
         fingers.delete(event.pointerId)
         if (dragging === 'thing') studio.editor.release()
@@ -311,6 +328,7 @@ export function Table({ studio }: { studio: Studio }) {
         const axis = (plus: string[], minus: string[]) => Number(plus.some((k) => held.has(k))) - Number(minus.some((k) => held.has(k)))
         const [x, y, turn] = [axis(['d', 'arrowright'], ['a', 'arrowleft']), axis(['w', 'arrowup'], ['s', 'arrowdown']), axis(['q'], ['e'])]
         if (closed()) held.clear()
+        askAgain(now)
         // On the map the keys move its pointer, which is up to the pilot.
         if (!studio.tale?.map) {
           if (x || y) camera.pan(x * dt * camera.distance * 0.45, y * dt * camera.distance * 0.45)

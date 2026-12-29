@@ -2,7 +2,6 @@
 import { Cap, Choice, Row } from '@fukuro/ui'
 import { useState, type ReactNode } from 'react'
 import { Controls } from '../../studio/src/gui/Controls.tsx'
-import { forgetHints } from '../../studio/src/game/first-hints.ts'
 import { AllHints } from '../../studio/src/gui/FirstHint.tsx'
 import { restart } from '../../studio/src/storage.ts'
 import { DEFAULTS, type Settings } from '../../studio/src/studio.ts'
@@ -60,7 +59,7 @@ export function Options(all: Shown & { onReports: () => void }) {
             {flag('follow', 'The camera follows', 'In a fight it goes along with whoever acts.')}
             {flag('showUses', 'Always show what can be used', 'On the road, with its name. Otherwise hold Alt, or the right stick.')}
             {flag('hints', 'Hints', 'A small card the first time something comes up. All of them stand under "Controls".')}
-            {settings.hints && <Row onClick={forgetHints}><span className="words"><b>Show the hints again</b><small>Each of them comes once more</small></span></Row>}
+            {settings.hints && <Row onClick={() => studio.setHintsRead([])}><span className="words"><b>Show the hints again</b><small>Each of them comes once more</small></span></Row>}
             {flag('showGrid', 'Show the grid', 'In a fight, while you plan a move.')}
           </>
         )}

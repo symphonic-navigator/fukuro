@@ -50,7 +50,7 @@ Use this when a button should do something new, or when a new page or dialog nee
 
    <!-- from: apps/studio/src/pad/pilot.ts -->
    ```ts
-   rs: { words: 'Back to the party', quiet: true, run: () => this.#home(tale) },
+   rs: { words: 'Back to the party', quiet: true, run: () => this.#home(tale), hold: { words: '', keys: 'Alt', run: () => this.#studio.set({ showUses: !this.#studio.settings.showUses }) } },
    ```
 4. For something on a long press, add `hold`. Then `run` waits until the button is let go early. With empty `words` only the long press is shown. `keys: 'N'` in `hold` says which key does it on a keyboard, if it is not the button's own key held:
 
