@@ -8,7 +8,7 @@ Use this when a scene stutters, takes long to open, or when you have built somet
 |---|---|
 | `scripts/measure.ts` | Counts draws, triangles, uploads and memory for each scene, and finds what is never thrown away |
 | `packages/render/src/stage.ts` | `LEVELS`: what each level of quality spends. `#shadows`: which shadows are drawn anew |
-| `packages/render/src/nearby.ts` | What a large scene does only near the camera: the round piece of ground on which the sun throws shadows, and which lamps shine |
+| `packages/render/src/nearby.ts` | What a large scene does only near the camera: the round piece of ground on which the sun throws shadows, which lamps shine, and whose turn it is to draw shadows (`lampTurns`) |
 | `packages/render/src/pace.ts` | `RUNGS`: the steps of the automatic quality |
 | `packages/render/src/calm.ts` | How many pictures the scene gets while a window or a conversation is open: half as many as in the last minute at full speed, at least `LEAST` |
 | `packages/render/src/slices.ts` | From when on a picture is drawn in slices, and how long one may take: `BEHIND` a window, and `FREE` |

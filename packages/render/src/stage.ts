@@ -8,7 +8,7 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Actor, FOOT } from './actors.ts'
 import { TableCamera, type Cover } from './camera.ts'
-import { groundSeen, nearestLamps, sunRound, type Ray, type Round } from './nearby.ts'
+import { groundSeen, lampTurns, nearestLamps, sunRound, type LampTurns, type Ray, type Round } from './nearby.ts'
 import type { Catalog, LampInfo, LandAsset, LandScape, PoseName } from './catalog.ts'
 import { beam, burst, disposeAll, motes, projectile } from './effects.ts'
 import { GroundSheets, type GroundPaint } from './grounds.ts'
@@ -148,7 +148,7 @@ export class Stage {
   /** The small picture that FSR enlarges, while there is one. */
   #small: Small | null = null
   /** Pictures since the shadows were drawn, and whose lamp is next. */
-  #shade = { age: 0, lamp: 0, all: true }
+  #shade: { age: number; lamps: LampTurns; all: boolean } = { age: 0, lamps: { inside: [], last: -1 }, all: true }
   #guests = new Set<Guest>()
   /** Lights of guests that are in the scene. */
   #guestLights = 0
@@ -1387,21 +1387,25 @@ export class Stage {
     }
   }
   /** Which shadows are drawn anew. Those of the sun whenever somebody moves; figures that only breathe need no new one every time.
-   *  A lamp throws hers in six directions, so the lamps take turns, and no single picture has to pay for all of them. */
+   *  A lamp throws hers in six directions, so the lamps take turns, and no single picture has to pay for all of them.
+   *  Those whose light is out of the picture get none. */
   #shadows(): void {
     const shade = this.#shade
     const lights = this.#lamps.filter(({ light }) => light.castShadow).map(({ light }) => light)
     // Whoever walks out of sight throws no shadow into the picture.
     const moving = this.#tweens.size > 0 || [...this.#actors.values()].some((actor) => actor.moving && seen.intersectsSphere(room.set(actor.object.position, 4)))
     const every = LEVELS[this.#quality].every[moving ? 0 : 1]
+    const inside = lights.map((light) => light.distance === 0 || seen.intersectsSphere(room.set(light.position, light.distance)))
     if (shade.all) {
       for (const light of [this.#sun, ...lights]) light.shadow.needsUpdate = true
-      this.#shade = { age: 0, lamp: 0, all: false }
+      this.#shade = { age: 0, lamps: { inside, last: -1 }, all: false }
       return
     }
     shade.age++
     if (shade.age % every === 0) this.#sun.shadow.needsUpdate = true
-    if (lights.length > 0 && shade.age % every === 1 % every) lights[shade.lamp++ % lights.length]!.shadow.needsUpdate = true
+    const turns = lampTurns(inside, shade.lamps, shade.age % every === 1 % every)
+    shade.lamps = turns
+    for (const i of turns.draw) lights[i]!.shadow.needsUpdate = true
   }
   /** What is done to the picture of the scene, and what brings it onto the screen. */
   #finishPicture(dt: number): void {
