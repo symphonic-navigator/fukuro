@@ -20,6 +20,7 @@ nodes:
       - id: give-beer~x1iqvs
         text: This was meant for a funeral.
         summary: The player gives Odo the last beer.
+        deeds: [generosity]
         when: { held: item.beer }
         effects: [{ take: item.beer }, { do: lean, with: { good-and-evil: 10 } }]
         to: tells-all
@@ -30,6 +31,7 @@ nodes:
       - id: press-odo~gwp0e1
         text: Your throat can get worse.
         summary: The player threatens Odo.
+        deeds: [threatening]
         effects: [{ do: lean, with: { good-and-evil: -10 } }]
         check: { skill: intimidate, dc: 13, success: tells-all, failure: laughs }
       - { id: no-beer~p9472c, text: "Then stay dry.", leave: true }

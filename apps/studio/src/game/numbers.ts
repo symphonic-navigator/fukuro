@@ -1,5 +1,5 @@
 // The numbers of a creature, each with the parts it is made of. The hero's page in the book and the panels beside a fight show the same ones.
-import { alignmentWord, currentActor, leanOf, look, mainWeapon, profile, skillRanks, type Content, type CountedPart, type GameState } from '@fukuro/rules'
+import { alignmentWord, currentActor, leaningShown, leanOf, look, mainWeapon, profile, skillRanks, type Content, type CountedPart, type GameState } from '@fukuro/rules'
 import type { HeroLeaning } from '@fukuro/game'
 import { signed } from '@fukuro/ui'
 
@@ -36,7 +36,7 @@ export function numbersOf(state: GameState, id: string, content: Content): Numbe
       skills: content.ofKind('skill').map((s): Figure => { const untrained = s.untrained === false && skillRanks(w, id, s.id) === 0; const sum = w.stat(id, s.id); return { key: s.id, name: s.name, text: untrained ? 'Only for those who have learned it.' : s.text ?? '', value: untrained ? '–' : signed(sum.total), parts: untrained ? [] : sum.parts, dim: untrained } }).sort((a, b) => (a.name < b.name ? -1 : 1)),
       effects: Object.values(state.instances).filter((i) => i.bearer.kind === 'creature' && i.bearer.id === id && i.source !== 'build').map((i) => content.feature(i.feature)).map(({ name, text }) => ({ name, text: text ?? '' })),
       traits: [...new Map(w.actives(id).filter((a) => a.owner === id && a.instance.source === 'build' && a.feature.text).map((a) => [a.feature.id, { id: a.feature.id, name: a.feature.name, text: a.feature.text! }])).values()],
-      leanings: content.leanings.filter((l) => l.shown).map((l): HeroLeaning => {
+      leanings: content.leanings.filter((l) => leaningShown(l, 'sheet')).map((l): HeroLeaning => {
         const { value, steps } = leanOf(creature, l)
         return {
           id: l.id, name: l.name, text: l.text ?? null, value, min: l.min, max: l.max, low: { name: l.low.name, color: l.low.color ?? null }, high: { name: l.high.name, color: l.high.color ?? null },

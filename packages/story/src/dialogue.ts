@@ -1,9 +1,9 @@
 // Conversations. They run on a working copy; only their end, or a boundary, makes anything real.
 import { commit, type Commit } from './commit.ts'
-import { evaluate, refusal, say, type Asker, type Explanation } from './conditions.ts'
+import { evaluate, ownersOf, refusal, say, type Asker, type Explanation } from './conditions.ts'
 import { pick, type NodeHome, type StoryContent } from './content.ts'
 import { Draft, type Engine } from './draft.ts'
-import { applyEffect, type EffectContext } from './effects.ts'
+import { applyEffect, doDeed, mindersOf, type EffectContext } from './effects.ts'
 import type { CheckOutcome, CheckRequest, Help, Outlook, Question } from './host.ts'
 import { filler } from './fill.ts'
 import { hash, keyOf, kindOf, nameOf, sameId } from './names.ts'
@@ -11,6 +11,7 @@ import { decide } from './preflight.ts'
 import type { Problem } from './problems.ts'
 import { mayWrite, runHook } from './run-hook.ts'
 import { doersOf, saidBy, type ContributionDef, type DialogueDef, type HookUse, type Line, type OptionDef } from './schema.ts'
+import { foreseenOf, type Foreseen } from './shown.ts'
 import type { Game } from './state.ts'
 
 export interface CheckView {
@@ -360,6 +361,28 @@ export class Conversations<W> {
       again: check.again ? host.again?.(draft.world, roller) ?? null : null,
     }
   }
+  /** Option → who would mind it, as far as the player can know. Only where the game shows it. */
+  foreseen(talk: Talk<W>): Record<string, Foreseen[]> {
+    if (!this.content.all('state').some((s) => s.show.some((it) => it.at === 'beside-answers'))) return {}
+    const thread = this.#thread(talk)
+    const draft = new Draft(this.engine, talk.draft)
+    const reader = draft.reader(this.#asker(thread))
+    const { main } = this.engine.host.party(draft.world)
+    const home = this.#find(thread.dialogue, null, talk.at.node)
+    const options = [...(home?.node.options ?? []), ...talk.extra.map((e) => e.option)]
+    return Object.fromEntries(talk.view.options.flatMap((seen) => {
+      const option = seen.state === 'open' ? options.find((o) => o.id === seen.id) : undefined
+      if (!option) return []
+      const owners = (state: string, of: string, toward?: string) => { const def = this.content.find('state', state); return def ? ownersOf(reader, def, of, toward) : [] }
+      const deeds = [...option.effects.flatMap((e) => ('deed' in e ? [e.deed] : [])), ...(option.deeds ?? [])]
+      const whole = [
+        ...deeds.flatMap((deed) => mindersOf(draft, deed, thread.speaker, thread.dialogue.hears).flatMap(({ character, state, by }) => owners(state, character, this.content.settings.blame === 'doer' ? thread.speaker : main).map((owner) => ({ state, owner, by, deed })))),
+        ...option.effects.flatMap((e) => ('change' in e && e.of !== undefined ? owners(e.change, e.of, e.toward).map((owner) => ({ state: e.change, owner, by: e.by })) : [])),
+      ]
+      const all = foreseenOf(reader, whole)
+      return all.length > 0 ? [[option.id, all]] : []
+    }))
+  }
   answer(talk: Talk<W>, answer: string): Step<W> {
     if (!talk.pending) return rejected('no-question', 'Nobody asked anything.')
     const { option, roller, answers, ...roll } = talk.pending
@@ -384,6 +407,7 @@ export class Conversations<W> {
 
     const counter = draft.story.counter
     for (const effect of option.effects) applyEffect(draft, effect, this.#context(thread, option.id))
+    for (const deed of option.deeds ?? []) doDeed(draft, deed, this.#context(thread, option.id))
     const uses = [...option.hooks, ...home.node.hooks, ...this.#touching(thread.dialogue, home).filter((c) => !c.when || evaluate(c.when, new Draft(this.engine, talk.draft).reader(this.#asker(thread))).met).flatMap((c) => c.hooks)]
     for (const use of uses) this.#hear(draft, thread, use, option.id)
 
@@ -489,6 +513,6 @@ export class Conversations<W> {
     return { speaker: thread.speaker, roller: thread.roller, player: thread.player }
   }
   #context(thread: Thread, source: string): EffectContext {
-    return { source, asker: this.#asker(thread), by: thread.speaker }
+    return { source, asker: this.#asker(thread), by: thread.speaker, hears: thread.dialogue.hears }
   }
 }

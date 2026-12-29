@@ -3,6 +3,7 @@ import type { Hero, Pages } from '@fukuro/game'
 import { look, progressOf, type Content, type GameState } from '@fukuro/rules'
 import { numbersOf, signed, type Figure, type Numbers } from '../game/numbers.ts'
 import type { Studio } from '../studio.ts'
+import { regardsAt } from './regards.ts'
 
 const count = (n: number): string => n.toLocaleString('en')
 /** How far it is to the next level. Null: goes up no levels. */
@@ -23,7 +24,7 @@ function numbersFor(state: GameState, id: string, content: Content): Numbers {
 const figureOf = ({ key, name, value, text, parts, note, dim }: Figure): Pages['hero']['data']['main'][number] => ({
   id: key, name, value, text, note: note ?? null, dim: dim ?? false, parts: parts.filter((it) => it.value !== 0).map((it) => ({ name: it.label, kind: it.type === 'untyped' ? null : it.type, value: signed(it.value), counts: it.counts })),
 })
-export function heroPageOf({ desk: open, session: running }: Studio, hero: Hero): Pages['hero'] {
+export function heroPageOf({ desk: open, session: running, tale }: Studio, hero: Hero): Pages['hero'] {
   const [desk, session] = [open!, running!]
   const { content, snapshot: { shown } } = session
   const { id } = hero
@@ -34,7 +35,7 @@ export function heroPageOf({ desk: open, session: running }: Studio, hero: Hero)
     data: {
       hero, acting: n.acting, main, scores, skills, about: [...main, ...scores, ...skills].find((it) => it.id === desk.chosen) ?? main[0]!, progress: progressFor(shown, content, id),
       effects: hero.effects.map((it) => ({ ...it, text: n.effects.find((e) => e.name === it.name)?.text ?? null })), abilities: n.traits,
-      leanings: n.leanings,
+      leanings: n.leanings, regards: tale ? regardsAt(tale, 'sheet', id) : [],
       computer: creature.controller === 'ai',
     },
     orders: {

@@ -1,6 +1,7 @@
 // Effects change the working copy and nothing else.
 import { sayBark } from './bark.ts'
 import { ownersOf, startOf, stepsOf, subjects, totals, valueOf, type Asker } from './conditions.ts'
+import type { StoryContent } from './content.ts'
 import type { Draft } from './draft.ts'
 import { canonical, kindOf, type Json } from './names.ts'
 import { completeObjective, doQuest } from './quests.ts'
@@ -8,6 +9,10 @@ import type { Effect, FateName, StateDef } from './schema.ts'
 import { partsOf, stepsAt, type Whose } from './steps.ts'
 
 export interface EffectContext {
+  /** The deed that somebody minds. */
+  deed?: string
+  /** Who can hear it: characters and groups. Without it, everybody on the spot. */
+  hears?: readonly string[] | undefined
   /** What to blame if something is wrong. */
   source: string
   asker: Asker
@@ -34,9 +39,12 @@ function write<W>(draft: Draft<W>, id: string, { of, toward }: Whose, ctx: Effec
       return draft.problem('no-such-value', `${id} cannot be ${JSON.stringify(value)}.${def.values ? ` Possible: ${def.values.join(', ')}.` : ''}`, ctx.source)
     }
     const before = stepsOf(reader, def, owner)
+    const was = valueOf(reader, def, owner)
     keep(draft.story.values, owner, id, canonical(value) === canonical(startOf(reader, def, owner)) ? undefined : value)
-    if (def.steps.length === 0) continue
     const after = stepsAt(def, value, before)
+    // Only what somebody shows needs a memory: why it has moved.
+    if (def.show.length > 0 && def.kind === 'number' && value !== was) draft.log('moved', { state: id, owner, by: (value as number) - (was as number), value, source: ctx.source, ...(ctx.deed === undefined ? {} : { deed: ctx.deed }), ...(after.join() === before.join() ? {} : { crossed: true }) })
+    if (def.steps.length === 0) continue
     keep(draft.story.steps, owner, id, canonical(after) === canonical(stepsAt(def, value)) ? undefined : after)
     const tell = (step: string, is: string) => draft.log('step', { state: id, ...partsOf(owner), step, is })
     for (const { id: step } of def.steps) if (before.includes(step) && !after.includes(step)) tell(step, 'left')
@@ -97,8 +105,25 @@ export function stage<W>(draft: Draft<W>, start: string, params: Record<string, 
   return id
 }
 
+/** Whom a deed would move right now, and by how much. */
+export function mindersOf<W>(draft: Pick<Draft<W>, 'content' | 'host' | 'world' | 'story'>, deed: string, who: string, hears?: readonly string[]): { character: string; state: string; by: number }[] {
+  const near = new Set([who, ...draft.host.party(draft.world).present, ...draft.host.witnesses(draft.world, who)])
+  const named = hears && new Set(hears.flatMap((id) => draft.content.members(id)))
+  return draft.content.all('character').filter((c) => near.has(c.id) && (!named || named.has(c.id)) && (draft.story.fates[c.id]?.is ?? 'alive') === 'alive')
+    .flatMap((c) => Object.entries(c.minds).flatMap(([state, deeds]) => (deeds[deed] ? [{ character: c.id, state, by: deeds[deed] }] : [])))
+}
+export function doDeed<W>(draft: Draft<W>, deed: string, ctx: EffectContext): void {
+  const { main } = draft.host.party(draft.world)
+  const who = ctx.asker.speaker ?? main
+  const moved = mindersOf(draft, deed, who, ctx.hears)
+  draft.log('deed', { deed, who, heard: [...new Set(moved.map((m) => m.character))] })
+  for (const { character, state, by } of moved) applyEffect(draft, mindEffect(draft.content, state, character, draft.content.settings.blame === 'doer' ? who : main, by), { ...ctx, deed })
+}
+export const mindEffect = (content: StoryContent, state: string, of: string, toward: string, by: number): Effect => ({ change: state, of, ...(content.find('state', state)?.owner === 'pair' ? { toward } : {}), by })
+
 export function applyEffect<W>(draft: Draft<W>, e: Effect, ctx: EffectContext): void {
-  if ('set' in e) {
+  if ('deed' in e) doDeed(draft, e.deed, ctx)
+  else if ('set' in e) {
     write(draft, e.set, e, ctx, () => e.to)
     if (!draft.writes) return
     const key = `${e.set} ${ownersOf(draft.reader(ctx.asker), draft.content.get('state', e.set), e.of, e.toward).join()}`

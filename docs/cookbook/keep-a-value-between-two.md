@@ -158,3 +158,4 @@ In the Studio: **Story** (F2) shows the value of everybody who comes along, with
 - The IDs of the state and of its steps are written into saves. Do not rename them. The state can be renamed with `was:`.
 - `pnpm story check` lets steps change between conversations. In the middle of one, only what its own deeds do is followed.
 - Older games may have kept this with `owner: character`. How to bring their saves along: [bring-old-saves-up-to-date.md](bring-old-saves-up-to-date.md).
+- Players see nothing of it until the state says so: [show-a-value.md](show-a-value.md).

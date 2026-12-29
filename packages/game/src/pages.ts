@@ -76,6 +76,41 @@ export interface HeroLeaning {
   /** The word for it in the alignment, or null. */
   alignment: string | null
 }
+/** Good or bad for the player. Null: neither. */
+export type Good = boolean | null
+/** A number of the story, such as how much somebody likes somebody, as far as the game shows it. For <Scale>. */
+export interface Regard {
+  /** The ID of the state. */
+  id: string
+  name: string
+  /** Null: players only read the step. */
+  value: number | null
+  min: number
+  max: number
+  /** The step it stands on, or what lies between them. Null: it has no name. */
+  step: string | null
+  good: Good
+  /** From the lowest up. Empty if players do not see the number. */
+  steps: readonly { name: string; at: number; good: Good; on: boolean }[]
+}
+/** What an answer has done to somebody. */
+export interface Reaction {
+  /** For <Face>. Null: it is about nobody, or nobody has seen them yet. */
+  id: string | null
+  name: string
+  lines: readonly {
+    /** What moved, such as "Liking" or "Liking for Odo", or a whole phrase such as "likes that". */
+    text: string
+    /** "+6". Null: the game shows no number. */
+    by: string | null
+    good: Good
+    /** Where it stands now, and where it was. Null: the game does not say. */
+    now: Regard | null
+    was: number | null
+  }[]
+  /** For what, in the words of the game. */
+  deeds: readonly { name: string; good: Good }[]
+}
 /** Something has taken hold of somebody: they do not do what the player wants. */
 export interface PersonPlight { kind: 'flees' | 'comes' | 'berserk' | 'serves' | 'befriended' | 'confused'; name: string; text: string; /** How long still. */ left: string; /** All of it in one line. */ words: string; glyph: string; color: string }
 /** One action of a turn. */
@@ -518,6 +553,8 @@ export interface Answer {
   /** "80%", with everything that can help and is worth it. Null: nothing helps, or the game has no help with rolls. */
   best: string | null
   odds: Odds | null
+  /** Who would mind it, as far as the player can know. Empty unless the game shows it. */
+  minded: readonly { id: string; name: string; what: string; good: Good }[]
   /** Everybody who could roll, the best first. Empty: there is nothing to choose. `who`: for <Face>. */
   rollers: readonly { id: string; who: string; name: string; chance: string | null; because: string | null; chosen: boolean }[]
 }
@@ -705,6 +742,8 @@ export interface Pages {
       /** What the hero can do that is no number. */
       abilities: readonly { id: string; name: string; text: string }[]
       leanings: readonly HeroLeaning[]
+      /** Numbers of the story that the game shows here. */
+      regards: readonly Regard[]
       /** The computer decides what this hero does in a fight. */
       computer: boolean
     }
@@ -858,7 +897,9 @@ export interface Pages {
       /** Another one as soon as something else can be answered. For the `key` of <Answers>. */
       moment: string
       /** Who is in the picture, for <Face>. `speaks`: the last word was theirs. */
-      speaker: { id: string; name: string; speaks: boolean } | null
+      speaker: { id: string; name: string; speaks: boolean; /** What the game shows about them here. */ regards: readonly Regard[] } | null
+      /** What the last answer has done to people, if the game shows it. */
+      reactions: readonly Reaction[]
       /** What was said, one entry for each time somebody takes the word. Nobody says an "aside", so it has no name. `good`: how a roll went. */
       turns: readonly { id: number; name: string | null; kind: 'said' | 'mine' | 'roll' | 'aside'; good: boolean | null; lines: readonly { id: number; text: string }[] }[]
       /** So many lines were said, for <Reading>. */

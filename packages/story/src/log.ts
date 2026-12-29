@@ -19,7 +19,9 @@ export const EVENTS: Record<string, { params: ParamsOf; doc: string }> = {
   action: { params: { action: 'text', outcome: 'text' }, doc: 'A fight, a trade or the like is over.' },
   quest: { params: { quest: 'text', is: 'text', outcome: 'text' }, doc: 'A quest changed its status.' },
   objective: { params: { objective: 'text', quest: 'text', is: 'text' }, doc: 'An objective was done, or passed.' },
+  deed: { params: { deed: 'text', who: 'text' }, doc: 'Somebody of the party has done something that people can mind. "heard" lists whom it has moved.' },
   step: { params: { state: 'text', of: 'text', toward: 'text', step: 'text', is: 'text' }, doc: 'A number has reached a step, or left it: "is" says "reached" or "left". "toward" is only there for states from one to another. "state" has to be named.' },
+  moved: { params: { state: 'text', owner: 'text', by: 'number' }, doc: 'A number that players see somewhere has moved. It is there for the interface: conditions ask for the state, or for `step`. "owner" is whose it is, or "a>b", "source" what has done it.' },
   barked: { params: { bark: 'text', line: 'text', who: 'text' }, doc: 'Somebody has said something in passing. "text" is what the player read.' },
   reacted: { params: { reaction: 'text' }, doc: 'A reaction fired.' },
 }

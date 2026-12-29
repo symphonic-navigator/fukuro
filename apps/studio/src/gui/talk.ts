@@ -4,6 +4,7 @@ import { signed } from '@fukuro/ui'
 import type { OptionView } from '@fukuro/story'
 import type { Studio } from '../studio.ts'
 import { turnsOf, type Tale } from '../story/tale.ts'
+import { reactionsOf, regardsAt } from './regards.ts'
 
 const percent = (chance: number | undefined) => (chance === undefined ? null : `${Math.round(chance * 100)}%`)
 const nameOf = (tale: Tale, character: string) => { const id = tale.creatureOf(character); return id ? tale.nameOf(id) : character }
@@ -57,6 +58,8 @@ export function talkOf({ tale: open }: Studio): Pages['talk'] {
   const tale = open!
   const { talk, asking, busy } = tale
   const options = talk?.view.options ?? []
+  const minded = talk && !busy ? tale.foreseen(talk) : {}
+  const speaker = speakerOf(tale)
   const find = (id: string) => options.find((o) => o.id === id)
   const answerOf = (option: OptionView): Answer => {
     const { check } = option
@@ -70,11 +73,12 @@ export function talkOf({ tale: open }: Studio): Pages['talk'] {
     return {
       id: option.id, text: option.text, skill: check ? tale.skillName(check.skill) : null, label: option.label ?? null, locked, because: locked ? option.because : null, plain: option.id === 'continue' || option.id === 'leave', chance: percent(chosen?.chance), best, odds,
       rollers: locked ? [] : rollersOf(tale, option, hand),
+      minded: (minded[option.id] ?? []).flatMap(({ who, state, good }) => { const id = tale.creatureOf(who); return id ? [{ id, name: nameOf(tale, who), what: tale.story.content.find('state', state)?.name ?? '', good }] : [] }),
     }
   }
   return {
     data: {
-      moment: momentOf(tale), speaker: speakerOf(tale), busy, count: tale.lines.length,
+      moment: momentOf(tale), speaker: speaker && { ...speaker, regards: regardsAt(tale, 'talk', speaker.id) }, reactions: reactionsOf(tale), busy, count: tale.lines.length,
       turns: turnsOf(tale.lines).map((lines) => ({ id: lines[0].id, name: lines[0].kind === 'aside' ? null : lines[0].name, kind: lines[0].kind, good: lines[0].good ?? null, lines: lines.map(({ id, text }) => ({ id, text })) })),
       question: asking && { text: asking.question.text, options: asking.question.options.map(({ id, text }) => ({ id, text })) },
       answers: asking ? [] : options.map(answerOf), roll: busy ? null : rollOf(tale),

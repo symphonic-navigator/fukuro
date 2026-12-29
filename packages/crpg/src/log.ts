@@ -1,5 +1,5 @@
 // The combat log in words. Every line can carry the numbers behind it.
-import { ALL_KNOWN, checkKind, type Content, type CountedPart, type GameEvent, type GameState } from '@fukuro/rules'
+import { leaningShown, ALL_KNOWN, checkKind, type Content, type CountedPart, type GameEvent, type GameState } from '@fukuro/rules'
 
 export interface LogLine {
   seq: number
@@ -134,7 +134,7 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
     case 'leaning': {
       const leaning = content.leaning(event.leaning)
       // What moves enemies is nobody's news.
-      if (!leaning.shown || state.creatures[event.who]?.side !== 'heroes') return null
+      if (!leaningShown(leaning, 'after-answer') || state.creatures[event.who]?.side !== 'heroes') return null
       const steps = leaning.steps.filter((s) => event.entered.includes(s.id)).map((s) => ` ${s.name}.`).join('')
       return line(steps ? 'turn' : 'plain', `${name(event.who)} leans towards ${(event.by > 0 ? leaning.high : leaning.low).name} (${signed(event.by)}, now ${event.value}).${steps}${event.alignment ? ` Alignment: ${event.alignment}.` : ''}`)
     }

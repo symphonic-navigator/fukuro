@@ -76,6 +76,7 @@ Used in `effects:`. Inside of a conversation they are seen at once, and become r
 | `calm` | A character or a group makes peace. | `{ calm: group.guards }` |
 | `quest` | Starts or ends a quest, or lets the player hear of it ("reveal"). | `{ quest: quest.lost-key, do: start }` |
 | `objective` | Marks an objective as done. | `{ objective: find-key~n2c8xt, do: complete }` |
+| `deed` | A deed of the game, from "deeds" in the settings. Everybody who is there and minds it is moved. Options say it shorter with "deeds". | `{ deed: mercy }` |
 | `say` | Somebody says something in passing, over their head and without a conversation: a bark. | `{ say: bark.at-the-pond }` |
 | `start` | A dialogue, or an action of the game such as a fight. It waits until the commit is over. | `{ start: fight, with: { against: group.guards } }` |
 | `do` | An effect that the game adds. | `{ do: advance-clock, with: { hours: 8 } }` |
@@ -112,7 +113,9 @@ What `happened:` and `since:` can ask for. `with:` compares fields; a group stan
 | `action` | action: text, outcome: text | A fight, a trade or the like is over. |
 | `quest` | quest: text, is: text, outcome: text | A quest changed its status. |
 | `objective` | objective: text, quest: text, is: text | An objective was done, or passed. |
+| `deed` | deed: text, who: text | Somebody of the party has done something that people can mind. "heard" lists whom it has moved. |
 | `step` | state: text, of: text, toward: text, step: text, is: text | A number has reached a step, or left it: "is" says "reached" or "left". "toward" is only there for states from one to another. "state" has to be named. |
+| `moved` | state: text, owner: text, by: number | A number that players see somewhere has moved. It is there for the interface: conditions ask for the state, or for `step`. "owner" is whose it is, or "a>b", "source" what has done it. |
 | `barked` | bark: text, line: text, who: text | Somebody has said something in passing. "text" is what the player read. |
 | `reacted` | reaction: text | A reaction fired. |
 
@@ -129,6 +132,11 @@ What `happened:` and `since:` can ask for. `with:` compares fields; a group stan
 | `starts` |  | list of { of: text, toward: text, is } | For pairs that begin somewhere else. |
 | `steps` |  | list of { id: text, name: text, from: number, until: number } | Steps on a number: reached at `from`, kept until the value is back beyond `until`. `from` above `until` leads up, below it down. Conditions ask for them with `step`, and the event `step` tells when one is reached or left. |
 | `between` |  | text | What players read while the value is on none of its steps. |
+| `show` |  | list of { at: after-answer, beside-answers, talk, sheet, page, as: number, step, reaction, face, when } | Where players see the number, and how. Without it they never do. `after-answer`: a message once it has moved. `beside-answers`: a face before the choice, with `when: learned` only for deeds the player has seen that person mind. `talk`: under the portrait. `sheet`: the page of a hero. `page`: the page about people. |
+| `pretends` |  | list of { of: text, toward: text, at-least: number, at-most: number } | What players are made to believe in its place. The truth goes on counting. |
+| `better` |  | higher, lower, neither | Which way is the good one, for colors and arrows. Normally "higher". |
+| `rises` |  | text | What players read with `as: reaction` once it has gone up, after the name of whose it is, such as "likes that". |
+| `falls` |  | text | And once it has gone down. |
 | `when` |  | condition | Makes it a derived state: always worked out, never stored. |
 | `secret` |  | yes or no | Players don't see that it matters. They read the hint instead. Normally false. |
 | `hint` |  | text | What players read in its place. Normally "Something is missing.". |
@@ -140,6 +148,7 @@ What `happened:` and `since:` can ask for. `with:` compares fields; a group stan
 | `name` | needed | text |  |
 | `groups` |  | list of group.… |  |
 | `killable` |  | yes or no | Without it, the setting npcs-killable decides. |
+| `minds` |  | object | State → deed → by how much it moves them, such as { state.approval: { mercy: 6, theft: -8 } }. The state is a number of characters, or one from them to somebody else. |
 | `dialogue` |  | dialogue.… | What begins when somebody talks to them. |
 
 ## Group: `group.`
@@ -179,6 +188,7 @@ A name for several characters or items, which list it in their `groups`.
 | `voice` |  | character.… | Who talks to the player. Lines can have other voices, or `voice: narrator`. |
 | `tags` |  | list of text | Contributions find it by them. |
 | `thing` |  | yes or no | It is about a lamp, a lever or a notice board, not with a person. The player can turn to it at any time. Normally false. |
+| `hears` |  | list of character.… or group.… | Who hears what is done here, characters or groups. Without it, everybody on the spot. |
 | `start` | needed | list of { to: text, when } | The nodes it can begin with. The first whose condition is met. |
 | `early` |  | { effects } | What else happens when somebody walks away early. |
 | `nodes` | needed | list of nodes |  |
@@ -217,6 +227,7 @@ Exactly one way on: `to`, `leave: true`, `check` or `then`.
 | `check` |  | a check |  |
 | `effects` |  | list of effects |  |
 | `hooks` |  | list of { hook, params } |  |
+| `deeds` |  | list of text | What kind of deed it is, in the words of the game: "deeds" in the settings. Everybody who is there and minds it is moved. |
 | `to` |  | text | The node that comes next, by its name, or end. |
 | `then` |  | object | Outcome of the staged action → where the dialogue goes on. |
 | `leave` |  | yes or no | Ends the dialogue. The engine protects it. Normally false. |
@@ -439,6 +450,8 @@ In `settings.yaml` of a story. All but `id`, `host`, `vocabulary`, `casts` and `
 | `calm` |  | number | For the game: nobody rests while an enemy is this close, in feet. Normally 60. |
 | `left-behind` |  | carried, captured, dead | For the game: what becomes of heroes on the ground when the others flee: carried off with an injury, captured, or dead. Normally "carried". |
 | `combat` |  | { begin: text, won: text, fled: text, parted: text, edge: "none" or text, strength: number } | For the game: what pops up when a fight begins ("begin") and when it ends ("won", "fled", "parted"), and the color around the edge of the picture meanwhile ("edge", or "none", and its "strength" from 0 to 1). An empty text shows nothing. A scene can say otherwise. Normally {"begin":"Combat","won":"Victory","fled":"You got away","parted":"They have lost sight of you","edge":"#8c1414","strength":0.55}. |
+| `deeds` |  | object | Deeds that people can mind, with their names, such as { mercy: Mercy }. Options and effects name them, characters mind them. |
+| `blame` |  | main, doer | To whom people hold a deed against: always the main character, or whoever of the party has done it. Normally "main". |
 | `priorities` |  | object | Contribution → priority. Overrules what the contribution says itself. |
 | `host` |  | text | A module that exports "host" and "casts". Without it the reference host is used. |
 | `vocabulary` |  | object | For the reference host: the words of the game, and the parties the simulation plays with. |

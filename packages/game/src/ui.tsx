@@ -9,6 +9,7 @@ export { Bar, Choice, CostMark, Float, Frame, Glyph, Heading, healthColor, hears
 export type { Control, GlyphName, Press } from '@fukuro/ui'
 
 export { PageHosts, type LandProps, type PageHost } from './host.tsx'
+export { Scale, toneOf } from './scale.tsx'
 export { Sieve } from './sieve.tsx'
 export { Answers, Die, Reading, RollQuestion } from './talk.tsx'
 /** All sides of the die in a row, in the color of what each would mean. */

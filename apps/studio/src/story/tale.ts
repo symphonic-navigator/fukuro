@@ -8,10 +8,11 @@ import {
 } from '@fukuro/crpg'
 import type { Line } from '../game/teller.ts'
 import type { Message, MessageKind } from '../game/messages.ts'
+import { toldOf, wayShown } from './shown.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
-import { space, BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type Content, type GameEvent, type GameState, type Point, type Roll, leanOf, type Lean } from '@fukuro/rules'
-import type { CheckDef, CheckView, Effect, Game, HelpView, Json, JournalEntry, OptionView, OutsideEvent, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
+import { space, BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type Content, type GameEvent, type GameState, type Point, type Roll, leaningShown, leanOf, type Lean } from '@fukuro/rules'
+import type { CheckDef, CheckView, Effect, Foreseen, Game, HelpView, Json, JournalEntry, Move, OptionView, OutsideEvent, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
 import { actorOf, SIDE_COLORS } from '../game/looks.ts'
@@ -292,8 +293,24 @@ export class Tale {
     // The state of a saved fight knows nothing of the story.
     if (this.fighting) session.adopt(sameAround(session.real.state, this.game.world.game))
     Object.assign(session.ids, this.game.world.ids)
-    this.#seen = this.game.story.log.at(-1)?.n ?? 0
+    this.#told = this.#seen = this.game.story.log.at(-1)?.n ?? 0
     this.#leant = this.#leanings()
+  }
+  /** What the last answer of a conversation has moved. The window shows it, so nobody tells it again. */
+  moved: Move[] = []
+  /** Up to here in the log it has been told. */
+  #told = 0
+  #movesOf(game: Game<World>): Move[] {
+    const all = this.story.moves(game, this.#told).filter((it) => wayShown(this.story, it.state, 'after-answer') !== null)
+    this.#told = game.story.log.at(-1)?.n ?? 0
+    return all
+  }
+  readonly #foreseen = new WeakMap<Talk<World>, Record<string, Foreseen[]>>()
+  /** Who would mind which answer, as far as the player can know. */
+  foreseen(talk: Talk<World>): Record<string, Foreseen[]> {
+    const known = this.#foreseen.get(talk) ?? this.story.foreseen(talk)
+    this.#foreseen.set(talk, known)
+    return known
   }
   /** How everybody in the party leans, as it was last told. */
   #leant: Record<string, Record<string, Lean>>
@@ -1531,6 +1548,8 @@ export class Tale {
     this.#change((world) => ({ ...world, game: withArranged(world.game, arranged) }))
     this.talk = { ...tried.talk, draft: this.now, base: this.game }
     this.#leant = this.#leanings()
+    this.moved = []
+    this.#told = this.now.story.log.at(-1)?.n ?? 0
     this.#o.tell?.([])
     this.session.put(this.game.world.game)
     this.#show(true)
@@ -1616,6 +1635,7 @@ export class Tale {
       return changed()
     }
     if (step.status === 'talking') {
+      this.moved = this.#movesOf(step.talk.draft)
       if (step.commit) this.#tell(step.commit.events)
       this.game = step.talk.base
       this.talk = step.talk
@@ -1630,6 +1650,7 @@ export class Tale {
       return changed()
     }
     this.talk = null
+    this.moved = []
     this.#o.tell?.([])
     this.game = step.commit.game
     this.#tell(step.commit.events)
@@ -2116,10 +2137,11 @@ export class Tale {
     this.#leant = this.#leanings()
     for (const [who, all] of Object.entries(this.#leant)) for (const leaning of this.#o.content.leanings) {
       const [before, now] = [leant[who]?.[leaning.id], all[leaning.id]!]
-      if (!leaning.shown || !before || before.value === now.value) continue
+      if (!leaningShown(leaning, 'after-answer') || !before || before.value === now.value) continue
       const step = leaning.steps.find((s) => now.steps.includes(s.id) && !before.steps.includes(s.id))
       add('leaning', step?.name ?? `Closer to ${(now.value > before.value ? leaning.high : leaning.low).name}`, this.game.world.game.creatures[who]!.name)
     }
+    for (const { title, text } of this.#movesOf(this.game).flatMap((it) => toldOf(this, it))) add('leaning', title, text)
     for (const event of events) {
       if (event.type === 'barked') this.#remarks.push(this.#aloud(String(event['line']), String(event['who']), String(event['text']), event['gestures'] as Record<string, string> | undefined))
       if (event.type === 'quest' && known.has(String(event['quest']))) add('quest', QUEST_WORDS[String(event['is'])] ?? 'Quest', content.nameOf(String(event['quest'])))
