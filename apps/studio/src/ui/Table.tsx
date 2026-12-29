@@ -288,7 +288,13 @@ export function Table({ studio }: { studio: Studio }) {
       addEventListener('keyup', keyup)
       addEventListener('blur', blur)
       // Whoever takes the mouse or taps gets it back. A nudge of the table is not enough.
-      const mouse = (event: PointerEvent) => { byMouse ||= event.type === 'pointerdown'; if (studio.pad.active && (event.type === 'pointerdown' || Math.abs(event.movementX) + Math.abs(event.movementY) > 2)) studio.setPad({ active: false }) }
+      const mouse = (event: PointerEvent) => {
+        const down = event.type === 'pointerdown'
+        byMouse ||= down
+        if (!down && !(studio.pad.active && Math.abs(event.movementX) + Math.abs(event.movementY) > 2)) return
+        pilot.mouse()
+        if (studio.pad.active) studio.setPad({ active: false })
+      }
       addEventListener('pointermove', mouse, true)
       addEventListener('pointerdown', mouse, true)
       const pilot = new Pilot(studio, stage)

@@ -36,7 +36,8 @@ Use this to say how many weapon sets a hero has, to let a script or a story deal
 
    `setsOf(w, id)` reads them, `withPiece` and `withoutPiece` make another set, `swapPiece` puts one thing in the place of another. None of these changes anything by itself.
 5. Enemies have no sets: they draw what they carry. Heroes who are played by the computer change to a set that has the weapon they want.
-6. On a page of your own, `gear` gives you `data.sets`: every set with its places, its numbers, what it costs, `turn` (whether the action is spent), `reset` and `setsAsk`. The bar has `data.sets` too, as soon as a second set has something in it. A small tag on a tile says whose a thing is:
+6. Something made for work, such as an oar, says `weapon: { …, tool: true }`. A hero who begins the game with it in their hands has their weapons laid out in the next sets, and takes up the first of them for nothing when a fight begins. Whoever has nothing better goes on with the tool.
+7. On a page of your own, `gear` gives you `data.sets`: every set with its places, its numbers, what it costs, `turn` (whether the action is spent), `reset` and `setsAsk`. The bar has `data.sets` too, as soon as a second set has something in it. A small tag on a tile says whose a thing is:
 
    ```tsx
    <ItemTile of={it}><SetTag of={it.ready} /></ItemTile>

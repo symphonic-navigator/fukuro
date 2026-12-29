@@ -416,7 +416,15 @@ test('a charge that lets somebody strike on the way says so beforehand', async (
   expect(commander.overlays()).toMatchObject({ notes: { orc: works('95% !') }, runs: [{ risky: true }] })
   commander.pointAt('orc')
   expect(commander.overlays().risky!.length).toBeGreaterThan(0)
-  expect(commander.hint()!.lines).toContain('Allows an attack of opportunity')
+  expect(commander.openingWords(commander.hint()!.openings!)).toBe('Wolf may strike first')
+  expect(commander.overlays().notes!['wolf']!.text).toBe('Strikes first')
+})
+test('whoever shoots beside an enemy is told who would strike first, and so is whoever drinks there', async () => {
+  const { commander } = await table('brana', [{ hero: { ...hero('fighter', 3), equipment: [{ item: 'item.shortbow' }, { item: 'item.potion-of-cure-light-wounds' }] }, at: [5, 5] }, { monster: 'creature.orc', at: [6, 5] }, { monster: 'creature.wolf', at: [12, 5] }])
+  commander.pointAt('wolf')
+  expect(commander.hint()!.openings).toEqual(['orc'])
+  const potion = commander.kitOf('brana').find((a) => a.shortcut.kind === 'potion')!
+  expect(commander.openingsOfUsing(potion)).toEqual(['orc'])
 })
 test('with nobody to charge it can still be chosen, and everybody says why: who is in the way, on red', async () => {
   // The hero stands in a corridor, and a friend stands in the only way.

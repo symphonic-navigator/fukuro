@@ -1,5 +1,5 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
-import { actionDc, Company, type PlaceKind, type Together, type BattleMap, fixtureArea, operateProblem, pendingWork, smashChance, smashProblem, type Work,
+import { sees, whoMayStrike, actionDc, Company, type PlaceKind, type Together, type BattleMap, fixtureArea, operateProblem, pendingWork, smashChance, smashProblem, type Work,
   disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, canReach, change, chargePath, chargeTrouble, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewDefensive, previewResistance, previewAid, previewSave, previewTouch, profile, shortfall, space, threatenedSquares, threatLow, together,
   spellbooks, tagsOf, worksWithoutRoll, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type Peril, type Options, type Point, type SpellOption, type Victim, type World,
 } from '@fukuro/rules'
@@ -35,6 +35,8 @@ export interface Hint {
   sums: { title: string; parts: CountedPart[] }[]
   /** What works because of where friends stand, or would work there. */
   team?: TeamLine[]
+  /** Enemies who may strike because of it, before it is done. */
+  openings?: string[]
 }
 type Aiming = NonNullable<ReturnType<Commander['aiming']>>
 /** What is shown around a skill. `squares` lie under those on whom it works. */
@@ -365,6 +367,32 @@ export class Commander<B extends Board = Session> {
     else return false
     this.#changed()
     return true
+  }
+
+  #opened: { state: GameState; key: string; who: string[] } | null = null
+  /** Which enemies would get to strike first if this were done now. Only those one can see: nobody learns of the others here. */
+  openingsOf(...commands: AnyCommand[]): string[] {
+    const { state } = this.session.snapshot
+    if (!state.encounter) return []
+    const key = JSON.stringify(commands)
+    if (this.#opened?.state !== state || this.#opened.key !== key) this.#opened = { state, key, who: whoMayStrike(state, commands, this.session.content).filter((id) => this.#read((w) => !this.actor || sees(w, this.actor, id))) }
+    return this.#opened.who
+  }
+  /** The same for a skill that needs no aim, or that is only looked at. */
+  openingsOfUsing(ability: Ability): string[] {
+    const { actor } = this
+    if (!actor || ability.problem !== null || ability.on !== null || this.aims(ability)) return []
+    const { shortcut } = ability
+    const command: AnyCommand | null = shortcut.kind === 'spell' ? { type: 'cast', actor, book: shortcut.book, spell: shortcut.spell, level: shortcut.level, defensive: this.defensive }
+      : shortcut.kind === 'action' ? { type: 'use', actor, action: shortcut.action }
+      : shortcut.kind === 'potion' || shortcut.kind === 'device' ? { type: 'use-item', actor, item: ability.item! } : null
+    return command ? this.openingsOf(command) : []
+  }
+  /** One line for it, or none. */
+  openingWords(who: readonly string[]): string | null {
+    if (who.length === 0) return null
+    const names = [...new Set(who.map((id) => this.session.snapshot.state.creatures[id]!.name))]
+    return `${names.length < who.length ? `${who.length} enemies` : names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`} may strike first`
   }
 
   /** The spell or ability being aimed. */
@@ -854,6 +882,16 @@ export class Commander<B extends Board = Session> {
     this.#changed()
   }
   overlays(): Overlays {
+    const shown = this.#overlays()
+    const intent = this.options && this.actor ? this.intent(this.hit) : null
+    const looked = this.armed ? null : this.looksAt()
+    const first = looked ? this.openingsOfUsing(looked) : intent && 'command' in intent ? this.openingsOf(intent.command, ...(intent.then ? [intent.then] : [])) : []
+    if (first.length === 0) return shown
+    const notes = { ...shown.notes }
+    for (const id of first) notes[id] = { text: [notes[id]?.text, 'Strikes first'].filter(Boolean).join(' · '), works: false }
+    return { ...shown, notes }
+  }
+  #overlays(): Overlays {
     const { state, shown } = this.session.snapshot
     const { views: ground, zones } = groundsOf(shown, this.session.content, (key) => shown.encounter?.fixtures[key]?.squares ?? [])
     const found = Object.values(shown.secrets).filter((s) => s.found !== null && !shown.zones[s.id]?.trap).map((s) => space.keyOf(s.at))
@@ -1056,6 +1094,9 @@ export class Commander<B extends Board = Session> {
     const intent = this.intent(hit)
     const team = this.aiming() ? [] : this.#teamHint(intent)
     if (team.length > 0) hint.team = team
+    const doing = intent && ('command' in intent ? [intent.command, ...(intent.then ? [intent.then] : [])] : 'choose' in intent ? [this.commandAt(hit)].filter((it) => it !== null) : [])
+    const openings = doing ? this.openingsOf(...doing) : []
+    if (openings.length > 0) hint.openings = openings
     if (intent && 'command' in intent && intent.asks) {
       const { title, lines } = perilWords(intent.asks, (id) => this.session.snapshot.state.creatures[id]!.name)
       const warning = [`Leads through ${title}`, ...lines].join('. ')
@@ -1120,15 +1161,14 @@ export class Commander<B extends Board = Session> {
         return { title: '5-foot step', lines: ['Takes no action', ends ? 'Nobody can strike, but it is all the walking of this turn' : 'You can walk on from there', ...this.#groundHint(hit)], sums: [] }
       }
       const feet = lengthOf(from, path, options.turn.onward)
-      const risky = command.type === 'move' && this.risks(path).length > 0
-      return { title: `${command.type === 'move' ? 'Move' : 'Withdraw'} ${feet} feet`, lines: [...(move && move.cost > feet ? [`Difficult ground: takes ${move.cost} feet of movement`] : []), ...(move && move.actions > 1 ? ['Uses the standard action too'] : []), ...(risky ? ['Allows an attack of opportunity'] : []), ...this.#groundHint(hit)], sums: [] }
+      return { title: `${command.type === 'move' ? 'Move' : 'Withdraw'} ${feet} feet`, lines: [...(move && move.cost > feet ? [`Difficult ground: takes ${move.cost} feet of movement`] : []), ...(move && move.actions > 1 ? ['Uses the standard action too'] : []), ...this.#groundHint(hit)], sums: [] }
     }
     return null
   }
   /** What the way to a blow costs. */
   #wayLines(options: Options, command: AnyCommand): string[] {
     const { path } = command as unknown as { path: Point[] }
-    return [this.isStep(path) ? '5-foot step first' : `Walks ${[...options.moves, ...options.shortcuts].find((m) => m.path === path)?.cost ?? ''} feet first`, ...(this.risks(path).length > 0 ? ['Allows an attack of opportunity'] : [])]
+    return [this.isStep(path) ? '5-foot step first' : `Walks ${[...options.moves, ...options.shortcuts].find((m) => m.path === path)?.cost ?? ''} feet first`]
   }
   #before: { state: GameState; key: string; seen: GroundPreview | null } | null = null
   /** What it would make of the ground, found out on a copy. */
@@ -1228,7 +1268,7 @@ export class Commander<B extends Board = Session> {
       const there = typeof path === 'string' || path.length === 0 ? state : this.#standingAt(path.at(-1)!)
       const running = change(there, this.session.content, (w) => { w.applyFeature(actor, 'feature.charging', { source: actor, duration: { rounds: 1 } }) }).state
       const hint = this.#attackHint({ type: 'charge', actor, target }, this.options!, running)
-      return { ...hint, title: `Charge: ${state.creatures[target]!.name}`, lines: [...hint.lines, ...(typeof path !== 'string' && this.risks(path).length > 0 ? ['Allows an attack of opportunity'] : []), '-2 to AC until the next turn'] }
+      return { ...hint, title: `Charge: ${state.creatures[target]!.name}`, lines: [...hint.lines, '-2 to AC until the next turn'] }
     }
     const { roll, parts, goalParts } = this.#read((w) => maneuverRoll(w, actor, target, type))
     return {

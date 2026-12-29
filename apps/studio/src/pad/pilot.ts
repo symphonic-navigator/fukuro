@@ -58,6 +58,8 @@ export class Pilot {
   #byKeys = false
   /** How long the wheel has been open. */
   #spun = 0
+  /** A key opened the wheel. Tapped, it stays open; a trigger that is let go closes it. */
+  #wheelKey = false
   #focus = new PadFocus()
   #runner = new DeedRunner()
   #at: Spot
@@ -115,9 +117,16 @@ export class Pilot {
   }
   /** Opens a wheel that stays as long as the key is held. */
   wheel(kind: WheelKind, key: string): void {
-    this.keys.hold(key, HOLDS[kind])
-    this.#studio.desk?.setWheel({ kind, picked: null })
+    const { desk } = this.#studio
+    // The second tap closes what the first one left open.
+    if (desk?.wheel?.kind === kind) return desk.setWheel(null)
+    this.keys.hold(key, HOLDS[kind], false)
+    this.#wheelKey = true
+    this.#spun = 0
+    desk?.setWheel({ kind, picked: null })
   }
+  /** Somebody took the mouse: what is open belongs to it until the next key. */
+  mouse(): void { this.#byKeys = false }
   get #score() { return this.#studio.session?.score ?? null }
   /** The light is on the score. */
   get #onSheet(): boolean { const on = this.#focus.element; return Boolean(this.#score?.open && this.#studio.pad.hud && on && (on.closest(SHEET) || (this.#reading && !on.isConnected))) && !PadFocus.asked }
@@ -189,6 +198,7 @@ export class Pilot {
     if (this.#carried && !carries(this.#carried, now.left)) this.#carried = null
     if (this.#carried) Object.assign(now, { left: { x: 0, y: 0 } }, WAYS.some((it) => now.held.has(it)) ? {} : { nav: null })
     this.#spun = wheel ? this.#spun + dt : 0
+    if (!wheel) this.#wheelKey = false
     if (!this.#studio.pad.active) {
       if (wheel) this.#spin(wheel.kind, now)
       return this.#rest()
@@ -757,11 +767,11 @@ export class Pilot {
     const picked = wheelIndex(now.left, kind === 'party' ? desk.party.length : kind === 'sets' ? setsNow(this.#studio, desk.selected!).list.length : WHEEL_SIZE)
     if (picked !== null) desk.setWheel({ kind, picked })
     if (!now.released.has(HOLDS[kind])) return
-    // Letting go chooses. Without a choice it closes, unless somebody only tapped it to look at it.
+    // Letting go chooses. Without a choice it closes, unless somebody only tapped a key to look at it: then what the mouse happens to lie on is no choice.
     const chosen = desk.wheel?.picked ?? null
     if (chosen === null) this.#carried = null
     else this.#carry(now)
-    if (chosen !== null || this.#spun > TAPPED || !this.#byKeys) pickWheel(this.#studio, chosen)
+    if (picked !== null || this.#spun > TAPPED || !this.#wheelKey) pickWheel(this.#studio, chosen)
   }
 
   // ---- buttons on the screen ----

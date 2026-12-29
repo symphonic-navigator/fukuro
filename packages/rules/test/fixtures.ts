@@ -21,6 +21,7 @@ export const definitions: object[] = [
   { id: 'item.dagger', name: 'Dagger', slot: 'weapon', weapon: { training: 'simple', hands: 'light', damage: '1d4', types: ['piercing'], crit: [19, 2], range: 10 } },
   { id: 'item.spear', name: 'Long Spear', slot: 'weapon', weapon: { training: 'simple', hands: 'two', damage: '1d8', types: ['piercing'], crit: [20, 3], reach: true } },
   { id: 'item.bow', name: 'Bow', slot: 'weapon', weapon: { training: 'martial', hands: 'two', melee: false, range: 60, damage: '1d6', types: ['piercing'], crit: [20, 3] } },
+  { id: 'item.oar', name: 'Oar', slot: 'weapon', weapon: { training: 'simple', hands: 'one', damage: '1d3', types: ['bludgeoning'], crit: [20, 2], tool: true } },
   { id: 'item.mail', name: 'Mail', slot: 'armor', armor: { kind: 'medium', bonus: 5, maxDex: 2, checkPenalty: -4, spellFailure: 25, slows: true } },
   { id: 'item.shield', name: 'Shield', slot: 'shield', armor: { kind: 'shield', bonus: 2, checkPenalty: -1, spellFailure: 15 } },
   { id: 'item.ring', name: 'Ring', slot: 'ring', features: ['feature.ring-of-luck'] },

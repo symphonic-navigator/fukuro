@@ -97,6 +97,30 @@ export function missingPieces(w: World, id: string): [Slot, string][] {
 export function takeBack(w: World, id: string): void {
   for (const [slot, item] of missingPieces(w, id)) equip(w, id, item, slot)
 }
+const isTool = (w: World, item: string | undefined): boolean => item !== undefined && w.state.items[item] !== undefined && w.content.item(w.itemState(item).base).weapon?.tool === true
+/** Whoever is made with a tool in their hands gets their weapons laid out in the next sets, in the order in which they were given. */
+export function layOutWeapons(w: World, id: string, given: readonly string[]): void {
+  const hands = handsOf(w, id)
+  if (setCount(w.state) < 2 || !Object.values(hands).some((it) => isTool(w, it))) return
+  const goes = (item: string) => slotsFor(w, item).filter((slot) => handSlots(w.content).includes(slot))
+  const held = given.filter((item) => goes(item).length > 0)
+  const isWeapon = (item: string) => w.content.item(w.itemState(item).base).weapon !== undefined
+  const ready: HandSet[] = held.filter((item) => isWeapon(item) && !Object.values(hands).includes(item)).slice(0, setCount(w.state) - 1).map((item) => ({ [goes(item)[0]!]: item }))
+  // A shield goes beside the first weapon that leaves a hand free, also when it is worn beside the tool.
+  for (const item of held.filter((it) => !isWeapon(it))) {
+    const beside = ready.find((set) => !isTwoHanded(w, w.itemState(set['main-hand']!)) && goes(item).some((slot) => set[slot] === undefined))
+    if (beside) beside[goes(item).find((slot) => beside[slot] === undefined)!] = item
+  }
+  const list = [hands, ...ready]
+  if (list.length > 1) w.creature(id).sets = { list, active: 0 }
+}
+/** A fight begins: nobody fights with a tool who has a weapon ready. */
+export function takeUpArms(w: World, id: string): void {
+  if (!w.creature(id).sets || !Object.values(handsOf(w, id)).some((it) => isTool(w, it))) return
+  const { list } = setsOf(w, id)
+  const armed = list.findIndex((set) => { const main = set['main-hand']; return main !== undefined && !isTool(w, main) && isAtHand(w, id, w.itemState(main)) })
+  if (armed >= 0) arrange(w, { actor: id, sets: list, active: armed, draw: true })
+}
 const trimmed = ({ list, active }: HandSets): HandSets => {
   let length = list.length
   while (length > active + 1 && Object.keys(list[length - 1]!).length === 0) length--

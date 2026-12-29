@@ -6,7 +6,7 @@ import { LinkSchema, type CreatureState, type ItemState, type SpellbookState } f
 import { birthright, birthrightOf, insteadOf, tradesClash } from './people.ts'
 import { alignmentAt, freshLean, standingOn } from './leanings.ts'
 import { placeFor } from './containers.ts'
-import { notePutAway, noteTaken } from './sets.ts'
+import { layOutWeapons, notePutAway, noteTaken } from './sets.ts'
 import { bookName, highestSlot, writingLimit, writtenIn } from './prepare.ts'
 import type { Content } from './content.ts'
 import type { World } from './world.ts'
@@ -104,7 +104,7 @@ export function addHero(w: World, spec: HeroSpec, taken?: Taken): string {
   }
   w.touch()
   syncFeatures(w, id)
-  for (const equipment of spec.equipment ?? []) giveItem(w, id, equipment)
+  layOutWeapons(w, id, (spec.equipment ?? []).map((equipment) => giveItem(w, id, equipment)))
   for (const [book, spells] of Object.entries(spec.spells ?? {})) {
     w.creature(id).spellbooks[book] = { known: [...(spells.known ?? [])], prepared: eachCantripOnce(spells.prepared ?? []).map((p) => ({ ...p, used: false })), spent: [], copied: [], fresh: true }
   }

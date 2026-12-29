@@ -34,10 +34,10 @@ export class KeyPad {
     if (!repeat) this.hold(key, button)
     return true
   }
-  /** A key that is a button only for now, such as the one that holds a wheel open. */
-  hold(key: string, button: Button): void {
+  /** A key that is a button only for now, such as the one that holds a wheel open. Not `fresh`: it was pressed for something else already, and only letting go counts. */
+  hold(key: string, button: Button, fresh = true): void {
     this.#buttons.set(key.toLowerCase(), button)
-    this.#pressed.add(button)
+    if (fresh) this.#pressed.add(button)
   }
   release(raw: string): boolean {
     const key = raw.toLowerCase()
