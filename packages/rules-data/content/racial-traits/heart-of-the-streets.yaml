@@ -1,0 +1,5 @@
+id: feature.heart-of-the-streets
+name: Heart of the Streets
+text: +1 on Reflex saves, and +1 to armor class while at least two friends stand right beside you.
+kind: racial-trait
+modifiers: [{ stat: save.ref, value: 1, type: racial }, { stat: ac, value: 1, type: dodge, when: { at-least: [allies-beside, 2] } }]

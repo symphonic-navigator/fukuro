@@ -25,7 +25,7 @@ Use this when whoever plays shall choose name, class, looks and ability scores o
 
    The editor opens after **New game** and after an intro. The scene is its background, so the hero already stands where the game begins. Name, class and looks of the scene are what it begins with. In the Studio, **Play** begins at once with the hero of the scene, and **Make the hero** opens the editor.
 
-2. To allow only some ways to begin, list them: `chosen: [fighter, rogue]`. The hero gets the things of the class, not those of the scene. What they shall carry whatever they choose stands in `with`, and goes into their hands first: `chosen: { with: [{ item: item.club }] }`, with `kinds: [fighter, rogue]` if you like. **Another name** goes through a list of usual ones; `names: [Ada, Bram]` there makes it yours.
+2. To allow only some ways to begin, list them: `chosen: [fighter, rogue]`. The hero gets the things of the class, not those of the scene. What they shall carry whatever they choose stands in `with`, and goes into their hands first: `chosen: { with: [{ item: item.club }] }`, with `kinds: [fighter, rogue]` if you like. `peoples: [human, elf]` lets the player choose where the hero comes from; without it that is the people of the hero in the scene. **Another name** goes through a list of usual ones; `names: [Ada, Bram]` there makes it yours.
 
 3. Texts name the hero with `<name>` and fit the pronouns with `<she/he/they>`. Those follow the figure: a woman is "she", a man is "he". The player does not choose them on their own. See [the story reference](../authoring/story.md).
 
@@ -50,6 +50,8 @@ Use this when whoever plays shall choose name, class, looks and ability scores o
    Spells are lists by level: `spells: [[cantrips], [level 1]]`. Points that are left over are shown, so spend 20. The game begins only when nothing is left to choose.
 
    What the pages offer comes from the content: every feature of the kind `feat`, the `choices` of the class, every skill, every spell on the list of the class. A new feat in `content/feats` is there at once. In code, `makeHero(content, kind, { ..., picks })` takes what somebody has picked by hand, and `{ rest: true }` fills what is still open.
+
+   The page **People** shows what the people of the hero brings, and the traits one can have instead: [add-a-people.md](add-a-people.md). The class the hero begins with is the favored one. What its first level brings, a hit point or a skill point, is chosen on the page **Calling**.
 
 5. Sliders, clothes, hairstyles and kinds of faces have [a recipe of their own](shape-people-from-one-body.md). A new beard is an entry in `BEARDS`: how many locks, how long and wide, and where they flow. It grows on every face, whatever the sliders say.
 

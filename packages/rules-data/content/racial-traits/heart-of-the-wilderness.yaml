@@ -1,0 +1,8 @@
+id: feature.heart-of-the-wilderness
+name: Heart of the Wilderness
+text: Half your level on Survival checks. When you are down, +5 to stop the bleeding, and half your level further from death.
+kind: racial-trait
+modifiers:
+  - { stat: skill.survival, value: "floor(level / 2)", type: racial }
+  - { stat: ability-check.con, value: 5, type: racial, when: { tag: stabilize } }
+  - { stat: death-point, value: "floor(level / 2)" }

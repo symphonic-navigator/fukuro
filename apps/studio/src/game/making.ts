@@ -1,9 +1,10 @@
 // The player makes a hero before the game begins. This holds what was chosen so far and gives the scene with that hero in it. No window, no camera.
 import { BEARDS, CLOTHES, EYES, heroVoices, IRIS_KINDS, PEOPLE, PERSON_HAIR, type PersonId, PUPIL_KINDS } from '@fukuro/assets-heroes'
-import { FACES, faceOfShape, readShape, withFace, withShape, writeShape, type Shape } from '@fukuro/body'
+import { FACES, FACIAL, readShape, withFace, withShape, writeShape, type Shape } from '@fukuro/body'
 import { prepare, type Prepared, type Scene, type SceneCreature } from '@fukuro/crpg'
 import type { Likeness } from '@fukuro/portraits'
-import { alignmentAt, bareId, beginsAt, heroKinds, makeHero, pointsFor, SCORE_COST, type Ability, type Content, type HeroKind, type HeroScores, type HeroSpec, isOpen, leaningShown, type Leaning, type LevelUp, type Made, type Picks, unmadeHero } from '@fukuro/rules'
+import { ABILITIES, alignmentAt, bareId, birthright, beginsAt, heroKinds, makeHero, pointsFor, SCORE_COST, type Ability, type Ancestry, type Birthright, type Content, type Favor, type HeroKind, type HeroScores, type HeroSpec, isOpen, leaningShown, type Leaning, type LevelUp, type Made, type Picks, raisedAtBirth, toggleTrait, unmadeHero } from '@fukuro/rules'
+import { asPeople } from './looks.ts'
 import { levelSheet, openWords, type LevelSheet } from './level.ts'
 import { anybody, CLOTHS, HAIRS, one, SKINS, TRIMS } from './anybody.ts'
 
@@ -25,7 +26,11 @@ export const LONGEST_NAME = 24
 /** `eyes` is the color of both, unless `otherEye` says something else about the right one. `shape` is one line, such as "height 172, weight 0.35", with whatever the sliders have changed. */
 export interface Looks { figure: string; skin: string; hair: string; style: string; beard: string; eyes: string; otherEye: string; iris: string; pupil: string; outfit: string; cloth: string; trim: string; shape: string; voice: string }
 type Alignment = NonNullable<HeroSpec['alignment']>
-export interface Choice { name: string; kind: string; scores: HeroScores; freeScore: Ability; alignment: Alignment; looks: Looks; portrait: Likeness | null; /** Feats, skills and spells somebody has picked by hand. Whatever is missing here is suggested. */ picks: Picks }
+export interface Choice {
+  name: string; kind: string; scores: HeroScores; freeScore: Ability; /** Only counts with a trait that raises two. */ otherScore: Ability
+  ancestry: string; /** Traits instead of the usual ones of their people. */ traits: string[]; /** What the first level brings for the favored class. */ favored: Favor
+  alignment: Alignment; looks: Looks; portrait: Likeness | null; /** Feats, skills and spells somebody has picked by hand. Whatever is missing here is suggested. */ picks: Picks
+}
 /** The pages on which something is picked, and what of it belongs there. */
 export type Picking = 'feats' | 'skills' | 'spells'
 const PARTS = { feats: ['feats', 'choices'], skills: ['skills'], spells: ['spells'] } as const satisfies Record<Picking, readonly (keyof Picks)[]>
@@ -33,13 +38,22 @@ const PARTS = { feats: ['feats', 'choices'], skills: ['skills'], spells: ['spell
 /** The hero of this scene whom the player makes, if there is one. */
 export const chosenIn = (scene: Scene): SceneCreature | null => scene.creatures.find((c) => c.hero && c.chosen) ?? null
 /** What the scene says about them: which ways to begin, and what they carry in any case. */
-const wishes = ({ chosen }: SceneCreature) => (Array.isArray(chosen) ? { kinds: chosen, names: undefined, with: undefined } : typeof chosen === 'object' ? chosen : { kinds: undefined, names: undefined, with: undefined })
+const wishes = ({ chosen }: SceneCreature) => (Array.isArray(chosen) ? { kinds: chosen, peoples: undefined, names: undefined, with: undefined } : typeof chosen === 'object' ? chosen : { kinds: undefined, peoples: undefined, names: undefined, with: undefined })
 export function kindsFor(entry: SceneCreature, all: readonly HeroKind[]): HeroKind[] {
   const { kinds = [] } = wishes(entry)
   const some = all.filter((kind) => kinds.includes(bareId(kind.id)))
   // Names that nobody knows allow everything, rather than nothing.
   return some.length > 0 ? some : [...all]
 }
+
+/** The peoples to choose from: those the scene names, or only that of its hero. */
+export function peoplesFor(entry: SceneCreature, all: readonly Ancestry[]): Ancestry[] {
+  const { peoples = [] } = wishes(entry)
+  const some = peoples.flatMap((name) => all.filter((it) => bareId(it.id) === name))
+  return some.length > 0 ? some : all.filter((it) => it.id === entry.hero!.ancestry)
+}
+/** The best score that is not raised yet. */
+const nextBest = (scores: HeroScores, but: Ability): Ability => ABILITIES.filter((a) => a !== but).reduce((best, a) => (scores[a] > scores[best] ? a : best))
 
 /** What a class wears to begin with. */
 const worn = (kind: HeroKind, id = kind.look?.['outfit']): Pick<Looks, 'outfit' | 'cloth' | 'trim'> => {
@@ -50,6 +64,7 @@ const worn = (kind: HeroKind, id = kind.look?.['outfit']): Pick<Looks, 'outfit' 
 export class Making {
   readonly key: string
   readonly kinds: HeroKind[]
+  readonly peoples: Ancestry[]
   choice: Choice
   /** The camera is close to the face, or shows the whole figure. */
   near: 'body' | 'face' = 'body'
@@ -71,12 +86,14 @@ export class Making {
     this.kinds = kindsFor(entry, heroKinds(content))
     if (this.kinds.length === 0) throw new Error('this game has no way to begin: it needs a hero-kind')
     const { hero } = entry
+    this.peoples = peoplesFor(entry, content.ofKind('ancestry'))
+    const people = this.peoples.find((it) => it.id === hero.ancestry) ?? this.peoples[0]!
     const kind = this.kinds.find((it) => it.class === hero.classes[0]?.id) ?? this.kinds[0]!
     const { figure: before, style, outfit, ...looks }: Partial<Looks> = hero.looks ?? {}
     const figure = FIGURES.find((it) => it.id === before) ?? FIGURES.find((it) => before && it.name.toLowerCase() === before.slice('figure.'.length)) ?? FIGURES.find((it) => it.pronoun === hero.pronoun) ?? FIGURES[0]
     this.choice = {
-      name: entry.name ?? hero.name, kind: kind.id, scores: { ...kind.scores }, freeScore: kind.freeScore, alignment: hero.alignment ?? 'N', portrait: entry.portrait ?? null, picks: {},
-      looks: { figure: figure.id, skin: SKINS[1]!, hair: HAIRS[2]!, style: STYLES.some((it) => it.id === style) ? style! : PEOPLE[figure.id].hair, beard: 'none', eyes: EYES[2], otherEye: '', iris: 'plain', pupil: 'round', shape: '', ...worn(kind, OUTFITS.find((it) => it.id === outfit)?.id), voice: heroVoices()[0] ?? '', ...Object.fromEntries(Object.entries(looks).filter(([, value]) => value)) },
+      name: entry.name ?? hero.name, kind: kind.id, scores: { ...kind.scores }, freeScore: kind.freeScore, otherScore: nextBest(kind.scores, kind.freeScore), ancestry: people.id, traits: [...(people.id === hero.ancestry ? hero.traits ?? [] : [])], favored: 'hp', alignment: hero.alignment ?? 'N', portrait: entry.portrait ?? null, picks: {},
+      looks: { figure: figure.id, skin: SKINS[1]!, hair: HAIRS[2]!, style: STYLES.some((it) => it.id === style) ? style! : PEOPLE[figure.id].hair, beard: 'none', eyes: EYES[2], otherEye: '', iris: 'plain', pupil: 'round', shape: writeShape(asPeople(readShape('', PEOPLE[figure.id].start), people.id, content), PEOPLE[figure.id].start), ...worn(kind, OUTFITS.find((it) => it.id === outfit)?.id), voice: heroVoices()[0] ?? '', ...Object.fromEntries(Object.entries(looks).filter(([, value]) => value)) },
     }
   }
 
@@ -96,7 +113,8 @@ export class Making {
     this.look({ figure: id, shape: writeShape(withShape(this.#usual(next.id), kept), PEOPLE[next.id].start), ...(looks.style === PEOPLE[this.#person].hair ? { style: PEOPLE[next.id].hair } : {}), ...(next.pronoun === 'she' ? { beard: 'none' } : {}) })
   }
   get #person(): PersonId { return FIGURES.find((it) => it.id === this.choice.looks.figure)?.id ?? FIGURES[0].id }
-  #usual(id: PersonId): Shape { return readShape('', PEOPLE[id].start) }
+  /** How one of this people looks before anybody touches the sliders. */
+  #usual(id: PersonId, ancestry = this.choice.ancestry): Shape { return asPeople(readShape('', PEOPLE[id].start), ancestry, this.#content) }
   /** What the sliders have changed. */
   get #changes(): Record<string, number> { const usual = this.#usual(this.#person); return Object.fromEntries(Object.entries(this.shape).filter(([key, value]) => value !== usual[key])) }
   /** Where every slider stands. */
@@ -105,8 +123,13 @@ export class Making {
   slide(key: string, value: number): void { this.shape = withShape(this.shape, { [key]: value }) }
   /** The faces there are for this figure, and which one it is. Null if somebody has changed it. */
   get faces(): string[] { return FACES[PEOPLE[this.#person].start].map((it) => it.name) }
-  get face(): string | null { return faceOfShape(this.shape, PEOPLE[this.#person].start) }
-  set face(name: string) { this.shape = withFace(this.shape, PEOPLE[this.#person].start, name) }
+  #faceCalled(name: string): Shape {
+    const { start } = PEOPLE[this.#person]
+    const shape = asPeople(withFace(readShape('', start), start, name), this.choice.ancestry, this.#content)
+    return Object.fromEntries(FACIAL.map((key) => [key, shape[key]!]))
+  }
+  get face(): string | null { const { shape } = this; return this.faces.find((name) => Object.entries(this.#faceCalled(name)).every(([key, value]) => shape[key] === value)) ?? null }
+  set face(name: string) { this.shape = withShape(this.shape, this.#faceCalled(name)) }
   /** Sliders back to where they began. */
   asBegun(keys: readonly string[]): void { const usual = this.#usual(this.#person); this.shape = withShape(this.shape, Object.fromEntries(keys.map((key) => [key, usual[key]]))) }
   begun(keys: readonly string[]): boolean { return keys.every((key) => !(key in this.#changes)) }
@@ -117,7 +140,20 @@ export class Making {
     const { looks } = this.choice
     const [was, will] = [worn(before), worn(next)]
     const untouched = looks.cloth === was.cloth && looks.outfit === was.outfit && looks.trim === was.trim
-    this.set({ kind: id, scores: { ...next.scores }, freeScore: next.freeScore, picks: {}, looks: { ...looks, ...(untouched ? will : {}) } })
+    this.set({ kind: id, scores: { ...next.scores }, freeScore: next.freeScore, otherScore: nextBest(next.scores, next.freeScore), picks: {}, looks: { ...looks, ...(untouched ? will : {}) } })
+  }
+  /** Another people brings its own traits, and its own body for whatever the sliders have left alone. */
+  people(id: string): void {
+    if (id === this.choice.ancestry || !this.peoples.some((it) => it.id === id)) return
+    const { looks } = this.choice
+    this.set({ ancestry: id, traits: [], looks: { ...looks, shape: writeShape(withShape(this.#usual(this.#person, id), this.#changes), PEOPLE[this.#person].start) } })
+  }
+  /** A trait instead of others, or back to those. */
+  trait(feature: string): void { this.set({ traits: toggleTrait(this.#content, this.choice.ancestry, this.choice.traits, feature) }) }
+  /** One of the scores that the player may raise. The other one makes room. */
+  raise(which: 'freeScore' | 'otherScore', ability: Ability): void {
+    const { freeScore, otherScore } = this.choice
+    this.set(ability === (which === 'freeScore' ? otherScore : freeScore) ? { freeScore: otherScore, otherScore: freeScore } : { [which]: ability })
   }
   get now(): HeroKind { return this.kinds.find((it) => it.id === this.choice.kind)! }
   /** What a hero can stand for: the leanings that decide about the alignment, as far as players see them. */
@@ -137,7 +173,7 @@ export class Making {
   step(ability: Ability, by: 1 | -1): void {
     if (this.canStep(ability, by)) this.set({ scores: { ...this.choice.scores, [ability]: this.choice.scores[ability] + by } })
   }
-  usual(): void { this.set({ scores: { ...this.now.scores }, freeScore: this.now.freeScore }) }
+  usual(): void { this.set({ scores: { ...this.now.scores }, freeScore: this.now.freeScore, otherScore: nextBest(this.now.scores, this.now.freeScore) }) }
   /** The next name of the list, for whoever has no idea. */
   anotherName(): void {
     const { pronoun } = FIGURES.find((it) => it.id === this.choice.looks.figure) ?? FIGURES[0]
@@ -155,7 +191,8 @@ export class Making {
   /** Other looks by chance. Name, class and scores stay. `random` gives numbers from 0 to 1. */
   surprise(random: () => number): void {
     const { start } = PEOPLE[this.#person]
-    this.look({ ...anybody(start, random), outfit: one(OUTFITS, random).id, cloth: one(CLOTHS, random), trim: one(TRIMS, random) })
+    const { shape, ...looks } = anybody(start, random)
+    this.look({ ...looks, shape: writeShape(asPeople(readShape(shape, start), this.choice.ancestry, this.#content), start), outfit: one(OUTFITS, random).id, cloth: one(CLOTHS, random), trim: one(TRIMS, random) })
   }
   lookAt(near: 'body' | 'face'): void {
     if (this.near === near) return
@@ -165,26 +202,26 @@ export class Making {
 
   // ---- the hero ----
 
-  /** Whether the ancestry lets the player raise one score. */
-  get free(): boolean { return this.#content.ancestry(this.#entry.hero!.ancestry).freeScore }
+  get ancestry(): Ancestry { return this.#content.ancestry(this.choice.ancestry) }
+  /** What their people gives them, with the traits they have chosen instead of others. */
+  get birth(): Birthright { return birthright(this.#content, this.choice.ancestry, this.choice.traits) }
   /** With what the ancestry adds. */
   total(ability: Ability): number {
-    const { scores, freeScore } = this.choice
-    return scores[ability] + (this.#content.ancestry(this.#entry.hero!.ancestry).scores[ability] ?? 0) + (this.free && freeScore === ability ? 2 : 0)
+    return this.choice.scores[ability] + (this.ancestry.scores[ability] ?? 0) + (raisedAtBirth(this.choice, this.birth.freeScores).includes(ability) ? 2 : 0)
   }
   get #entry(): SceneCreature { return this.#scene.creatures.find((c) => c.key === this.key)! }
   get #name(): string { return this.choice.name.trim() || this.#entry.hero!.name }
   /** Finding feats and spells takes a moment, so it is done again only for another class, other scores or other picks. */
   get made(): Made {
-    const { kind, scores, freeScore, alignment, picks } = this.choice
-    const key = JSON.stringify([kind, scores, freeScore, alignment, picks])
+    const { kind, scores, freeScore, otherScore, ancestry, traits, favored, alignment, picks } = this.choice
+    const key = JSON.stringify([kind, scores, freeScore, otherScore, ancestry, traits, favored, alignment, picks])
     if (this.#made?.key !== key) this.#made = { key, made: makeHero(this.#content, this.now, this.#asked) }
     return this.#made.made
   }
   get #asked() {
-    const { scores, freeScore, alignment, picks } = this.choice
-    const { name, ancestry } = this.#entry.hero!
-    return { name, ancestry, alignment, scores, freeScore, picks }
+    const { scores, freeScore, otherScore, ancestry, traits, favored, alignment, picks } = this.choice
+    const { name } = this.#entry.hero!
+    return { name, ancestry, alignment, scores, freeScore, favored, picks, ...(traits.length > 0 ? { traits } : {}), ...(this.birth.freeScores > 1 ? { otherScore } : {}) }
   }
   /** Why the game cannot begin like this, or null. */
   get wrong(): string | null {
@@ -206,8 +243,8 @@ export class Making {
     }
     return this.#sheet!.sheet
   }
-  /** What the class has in its hands, for feats that are for one weapon. */
-  get things(): string[] { return this.now.equipment.map((it) => it.item) }
+  /** What the class has in its hands and what it has learned, for feats that are for one weapon or one skill. */
+  get things(): string[] { return [...this.now.equipment.map((it) => it.item), ...Object.keys(this.made.picks.skills ?? {})] }
   /** Other picks. Only what has changed counts as picked by hand; the rest goes on following class and scores. */
   plan(next: LevelUp): void {
     const { picks: was } = this.made

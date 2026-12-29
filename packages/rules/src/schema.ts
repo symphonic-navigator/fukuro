@@ -441,6 +441,17 @@ export type Archetype = z.infer<typeof ArchetypeSchema>
 const Scores = z.strictObject(Object.fromEntries(ABILITIES.map((a) => [a, z.number().int().nullable()])) as Record<Ability, z.ZodNullable<z.ZodNumber>>)
 export type Scores = z.infer<typeof Scores>
 
+/** What a people has that is no feature, by the name under which a trait can take its place. */
+export const BIRTH_GIFTS = ['free-score', 'bonus-feats', 'bonus-skills'] as const
+/** A trait somebody can have instead of others. */
+export const TradeSchema = z.strictObject({
+  feature: idOf('feature'),
+  /** What is given up for it: features of the people, or free-score, bonus-feats, bonus-skills. */
+  instead: z.array(z.union([z.enum(BIRTH_GIFTS), idOf('feature')])).min(1),
+  /** It raises so many scores of the player's choice by 2. */
+  freeScores: z.number().int().min(0).max(2).default(0),
+})
+export type Trade = z.infer<typeof TradeSchema>
 export const AncestrySchema = z.strictObject({
   id: idOf('ancestry'),
   ...Named, ...Look,
@@ -455,6 +466,10 @@ export const AncestrySchema = z.strictObject({
   /** Extra skill points per level. */
   bonusSkills: z.number().int().default(0),
   features: z.array(idOf('feature')).default([]),
+  /** Traits somebody of this people can have instead of the usual ones. */
+  alternates: z.array(TradeSchema).default([]),
+  /** In how many classes a level brings another hit point or skill point. 0: a game without favored classes. */
+  favoredClasses: z.number().int().min(0).default(1),
 })
 export type Ancestry = z.infer<typeof AncestrySchema>
 
@@ -638,6 +653,9 @@ export const MoodSchema = z.strictObject({
 })
 export type MoodDef = z.infer<typeof MoodSchema>
 
+/** What a level in a favored class brings: one hit point, or one skill point. */
+export const FAVORS = ['hp', 'skill'] as const
+export type Favor = (typeof FAVORS)[number]
 const PlainScores = z.strictObject(Object.fromEntries(ABILITIES.map((a) => [a, z.number().int()])) as Record<Ability, z.ZodNumber>)
 const CarriedSchema = z.strictObject({
   item: idOf('item'), slot: z.string().optional(), name: z.string().optional(), enhancement: z.number().int().optional(), masterwork: z.boolean().optional(),
@@ -654,6 +672,12 @@ export const HeroSchema = z.strictObject({
   /** Before the changes of the ancestry. */
   scores: PlainScores,
   freeScore: z.enum(ABILITIES).optional(),
+  /** Only for a trait that raises two. */
+  otherScore: z.enum(ABILITIES).optional(),
+  /** Traits they have instead of the usual ones of their people. */
+  traits: z.array(idOf('feature')).optional(),
+  /** Their class is their favored one, and this is what each of its levels brings. Without it they have none. */
+  favored: z.enum(FAVORS).optional(),
   class: idOf('class'),
   archetypes: z.array(idOf('archetype')).default([]),
   /** Choice of the class → what is picked, by level. */

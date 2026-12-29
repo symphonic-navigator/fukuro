@@ -13,7 +13,7 @@ import ownCode from './other-game/code/index.ts'
 import { Combat } from '../src/game/combat.ts'
 import { groundsOf } from '../src/game/grounds.ts'
 import { teamLines } from '../src/game/together.ts'
-import { addMonster, Company, groundWords, harmfulSquares, disarmOdds, addItem, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, previewAid, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
+import { addMonster, birthright, heroKinds, makeHero, Company, groundWords, harmfulSquares, disarmOdds, addItem, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, previewAid, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import { rulesContent, rulesPack } from '@fukuro/rules-data'
 import { definitionsOf, laidDefinitions, loadDefinitions } from '@fukuro/rules-data/node'
 import { withGameSettings, type CheckRequest } from '@fukuro/story'
@@ -383,6 +383,10 @@ describe('its own people and looks', () => {
     const dusty = change(begun.state, content, (w) => { w.ground.lay('ground.scalding-cloud', ['3,9']); w.ground.lay('ground.coal-dust', ['1,9', '2,9']) }).state
     // What hangs in the air is painted last.
     expect(groundsOf(dusty, content)).toEqual({ zones: [], views: [{ look: 'soot', color: '#1a1a1c', squares: ['1,9', '2,9'] }, { look: 'steam', color: '#e8c9a0', squares: ['3,9'] }] })
+  })
+  it('its own people is one to choose, and trades a gift for a trait of its own', () => {
+    const { spec, faults } = makeHero(content, heroKinds(content)[0]!, { name: 'Ada', ancestry: 'ancestry.tidefolk', traits: ['feature.sea-legs'] })
+    expect([birthright(content, 'ancestry.tidefolk', spec.traits), faults, spec.favored]).toEqual([{ freeScores: 1, bonusFeats: 0, bonusSkills: 0, features: ['feature.sea-legs'] }, [], undefined])
   })
   it('a word that nobody can draw is said, with the one that was meant', () => {
     const catalog = new Catalog(BASE_ASSETS)

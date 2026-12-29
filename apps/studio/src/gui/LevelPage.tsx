@@ -1,9 +1,9 @@
 // The page where a hero goes up a level. All thinking is done in game/level.ts; the plan waits on the desk until it is taken.
-import { splitChoice, type LevelUp } from '@fukuro/rules'
+import { bareId, splitChoice, type LevelUp } from '@fukuro/rules'
 import { Progress } from '@fukuro/game/ui'
 import { Glyph, Heading, Plank, type GlyphName } from '@fukuro/ui'
 import { useMemo, useState, type ReactNode } from 'react'
-import { addRaise, addRank, addSpell, levelSheet, nameFor, openOn, openWords, optionsAfter, shelfName, skillsAsBefore, togglePick, withArchetype, withClass, type LevelSheet, type PickGroup, type PickPage, type Row } from '../game/level.ts'
+import { addRaise, addRank, addSpell, levelSheet, nameFor, openOn, openWords, optionsAfter, shelfName, skillsAsBefore, togglePick, withArchetype, withClass, withFavor, type LevelSheet, type PickGroup, type PickPage, type Row } from '../game/level.ts'
 import { content, type Studio } from '../studio.ts'
 import { Pick, signed } from '../ui/parts.tsx'
 import { progressFor } from './hero.ts'
@@ -24,18 +24,18 @@ export function LevelPage({ studio, id }: { studio: Studio; id: string }) {
   const sheet = useMemo(() => levelSheet(state, content, id, up), [state, id, up])
   if (sheet.progress.level === 0) return <div className="g-page" data-page="level"><section><Who studio={studio} /><p className="g-none">{creature.name} has no class and does not go up levels.</p></section><Foot studio={studio} plain /></div>
   const plan = (next: LevelUp) => desk.plan(id, next)
-  /** What they have in their hands, for feats that are for one weapon. */
-  const things = Object.values(state.items).filter((it) => it.where.at === 'worn' && it.where.creature === id).map((it) => it.base)
+  /** What they have in their hands and what they have learned, for feats that are for one weapon or one skill. */
+  const things = Object.values(state.items).filter((it) => it.where.at === 'worn' && it.where.creature === id).map((it) => it.base).concat(Object.keys(creature.skills).map((it) => `skill.${bareId(it)}`))
   const started = Object.keys(up).length > 0
   const calm = studio.tale?.roaming === true
-  const { progress, classes, raises, picks, skills, spells } = sheet
+  const { progress, classes, raises, favored, picks, skills, spells } = sheet
   const left = openWords(sheet.open)
   const open: Partial<Record<PickPage, number>> = openOn(sheet.open)
-  const there: Record<PickPage, boolean> = { class: classes.length > 0, scores: raises.room > 0, feats: picks.length > 0, skills: skills.room > 0, spells: spells.length > 0 }
+  const there: Record<PickPage, boolean> = { class: classes.length > 0 || favored !== null, scores: raises.room > 0, feats: picks.length > 0, skills: skills.room > 0, spells: spells.length > 0 }
   const pages = PAGES.filter((it) => there[it.id])
   // A page can go away with the class that brought it, or with another hero.
   const page = there[turned] ? turned : pages[0]?.id
-  const nothing = classes.length === 0 && raises.room + skills.room + picks.length + spells.length === 0
+  const nothing = classes.length === 0 && favored === null && raises.room + skills.room + picks.length + spells.length === 0
   const wrong = !calm ? 'Levels are taken between the fights, while the party walks around.' : started && sheet.problem ? `${sheet.problem.charAt(0).toUpperCase()}${sheet.problem.slice(1)}.` : null
   const take = () => {
     const no = studio.dress({ type: 'level-up', actor: id, ...up })
@@ -54,7 +54,7 @@ export function LevelPage({ studio, id }: { studio: Studio; id: string }) {
             {pages.map((it) => <button key={it.id} type="button" role="tab" aria-selected={page === it.id} data-on={page === it.id || undefined} data-deed="Open" onClick={() => setTurned(it.id)}><Glyph name={it.glyph} size="1.5em" /><span>{it.name}</span>{(open[it.id] ?? 0) > 0 && <i className="g-tab-open" title={`${open[it.id]} left to choose`}>{open[it.id]}</i>}</button>)}
           </nav>
         )}
-        {page === 'class' && (
+        {page === 'class' && classes.length > 0 && (
           <Part title={`Level ${progress.level + 1}: in which class?`}>
             <div className="level-cards">
               {classes.map((c, i) => (
@@ -62,6 +62,14 @@ export function LevelPage({ studio, id }: { studio: Studio; id: string }) {
                   {up.into === c.id && c.archetypes.map((a) => <label key={a.id} title={a.text} className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={up.archetypes?.includes(a.id) ?? false} onChange={() => plan(withArchetype(up, a.id))} />{a.name}</label>)}
                 </Card>
               ))}
+            </div>
+          </Part>
+        )}
+        {page === 'class' && favored && (
+          <Part title={`${favored.name} is their favored class`} left={favored.picked ? 0 : 1}>
+            <div className="level-cards">
+              <Card name="A hit point more" text="Each level in the favored class brings one or the other." picked={favored.picked === 'hp'} onPick={() => plan(withFavor(up, 'hp'))} />
+              <Card name="A skill point more" text="It is there at once, on the page of the skills." picked={favored.picked === 'skill'} onPick={() => plan(withFavor(up, 'skill'))} />
             </div>
           </Part>
         )}

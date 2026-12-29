@@ -1,6 +1,6 @@
 // A hero's build. The rules are checked and said, but nothing is forbidden: this is a sandbox.
 import type { SceneCreature } from '@fukuro/crpg'
-import { ABILITIES, alignmentAt, ALIGNMENTS, assembleProgression, beginsAt, checkBuild, choiceOptions, look, readyHero, readyHeroes, spellbooks, spellLevelIn, splitChoice, usefulSlots, writingLimit, type HeroSpec } from '@fukuro/rules'
+import { ABILITIES, alignmentAt, ALIGNMENTS, assembleProgression, beginsAt, birthright, checkBuild, choiceOptions, insteadOf, look, readyHero, readyHeroes, spellbooks, spellLevelIn, splitChoice, toggleTrait, usefulSlots, writingLimit, type HeroSpec } from '@fukuro/rules'
 import { useMemo, useState } from 'react'
 import { optionsAfter } from '../game/level.ts'
 import { content, type Studio } from '../studio.ts'
@@ -35,14 +35,18 @@ export function HeroSheet({ studio, entry, id }: { studio: Studio; entry: SceneC
   const [ready, setReady] = useState('')
   const level = spec.classes.reduce((sum, c) => sum + c.level, 0)
   const feats = content.ofKind('feature').filter((f) => f.kind === 'feat').map((f) => f.id)
-  const free = content.ancestry(spec.ancestry).freeScore
+  const people = content.ancestry(spec.ancestry)
+  const free = birthright(content, spec.ancestry, spec.traits).freeScores
+  const favorite = Object.keys(spec.favored ?? {})[0] ?? ''
 
   return (
     <>
       {facts.problems.length > 0 && <ul className="grid gap-1 rounded border border-blood p-2 text-[15px]" aria-label="Against the rules">{facts.problems.map((p, i) => <li key={i}>{p}</li>)}</ul>}
       <Section title="Build" open={false}>
         <Field label="Ready-made"><Pick label="Ready-made build" value={ready} empty="Take one over" onPick={(kind) => { setReady(''); if (kind) change((h) => { Object.assign(h, { feats: [], skills: {}, spells: {}, ...readyHero(content, kind, Math.max(1, Math.min(5, level)), h.name) }); if (!readyHero(content, kind, 1).freeScore) delete h.freeScore }) }} options={[...readyHeroes(content)].map(([kind, h]) => ({ value: kind, label: kind.replaceAll('-', ' '), title: h.text }))} /></Field>
-        <Field label="Ancestry"><Pick label="Ancestry" value={spec.ancestry} onPick={(v) => change((h) => { h.ancestry = v })} options={byName(content.ofKind('ancestry')).map((a) => ({ value: a.id, label: a.name }))} /></Field>
+        <Field label="Ancestry"><Pick label="Ancestry" value={spec.ancestry} onPick={(v) => change((h) => { h.ancestry = v; delete h.traits })} options={byName(content.ofKind('ancestry')).map((a) => ({ value: a.id, label: a.name }))} /></Field>
+        {people.alternates.map((it) => <label key={it.feature} className="flex items-center gap-2" title={`${content.feature(it.feature).text ?? ''} Instead of ${insteadOf(content, it).join(', ')}.`}><input type="checkbox" className="size-5 accent-jade" checked={spec.traits?.includes(it.feature) ?? false} onChange={() => change((h) => { const traits = toggleTrait(content, h.ancestry, h.traits ?? [], it.feature); if (traits.length > 0) h.traits = traits; else delete h.traits })} />{content.feature(it.feature).name}</label>)}
+        {people.favoredClasses > 0 && <Field label="Favored class"><Pick label="Favored class" value={favorite} empty="None" onPick={(v) => change((h) => { if (v) h.favored = { [v]: { hp: h.classes.find((c) => c.id === v)?.level ?? 0 } }; else delete h.favored })} options={spec.classes.filter((c) => c.id.startsWith('class.')).map((c) => ({ value: c.id, label: content.progression(c.id).name, title: 'Each level in it brings a hit point more' }))} /></Field>}
         <Field label="Alignment"><Pick label="Alignment" value={spec.alignment ?? 'N'} onPick={(v) => change((h) => { h.alignment = v as 'N'; for (const l of content.leanings) if (l.alignment.length > 0) delete h.leanings?.[l.id] })} options={ALIGNMENTS.map((a) => ({ value: a, label: a }))} /></Field>
         {content.leanings.map((l) => (
           <Field key={l.id} label={l.name}>
@@ -80,7 +84,8 @@ export function HeroSheet({ studio, entry, id }: { studio: Studio; entry: SceneC
           {ABILITIES.map((a) => <label key={a} className="grid grid-cols-[2.4rem_minmax(0,1fr)] items-center"><span className="text-dim">{a.toUpperCase()}</span><input className="field" type="number" min={1} max={40} value={spec.scores[a]} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= 40) change((h) => { h.scores[a] = n }) }} /></label>)}
         </div>
         <p className="text-[15px] text-dim">Before the changes of the ancestry.</p>
-        {free && <Field label="+2 goes to"><Pick label="Free bonus" value={spec.freeScore ?? 'str'} onPick={(v) => change((h) => { h.freeScore = v as 'str' })} options={ABILITIES.map((a) => ({ value: a, label: a.toUpperCase() }))} /></Field>}
+        {free > 0 && <Field label="+2 goes to"><Pick label="Free bonus" value={spec.freeScore ?? 'str'} onPick={(v) => change((h) => { h.freeScore = v as 'str' })} options={ABILITIES.map((a) => ({ value: a, label: a.toUpperCase() }))} /></Field>}
+        {free > 1 && <Field label="And another +2 to"><Pick label="Second free bonus" value={spec.otherScore ?? ''} empty="The first one that is free" onPick={(v) => change((h) => { if (v) h.otherScore = v as 'str'; else delete h.otherScore })} options={ABILITIES.filter((a) => a !== (spec.freeScore ?? 'str')).map((a) => ({ value: a, label: a.toUpperCase() }))} /></Field>}
         {(spec.feats ?? []).map((feat, i) => <FeaturePick key={i} label={`Feat ${i + 1}`} value={feat} options={feats} onPick={(v) => change((h) => { if (v) h.feats![i] = v; else h.feats!.splice(i, 1) })} />)}
         <Pick label="Add a feat" value="" empty="Add a feat" onPick={(v) => { if (v) change((h) => { h.feats = [...(h.feats ?? []), optionsAfter(content, v) ? `${v}:${optionsAfter(content, v)![0]!.value}` : v] }) }} options={byName(feats.map((f) => content.feature(f))).map((f) => ({ value: f.id, label: f.name, title: f.text ?? '' }))} />
       </Section>

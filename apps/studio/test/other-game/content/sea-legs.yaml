@@ -1,0 +1,5 @@
+id: feature.sea-legs
+name: Sea Legs
+text: Hard to knock over, and at home among rolling barrels.
+kind: racial-trait
+modifiers: [{ stat: cmd, value: 4, type: racial, when: { tag: trip } }]

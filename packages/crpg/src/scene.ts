@@ -36,8 +36,8 @@ export const SceneCreatureSchema = z.strictObject({
   /** Name of this entry inside the scene. */
   key: z.string(),
   hero: HeroSpecSchema.optional(),
-  /** The player makes this hero before the game begins. `hero` is who it is until then. A list allows only these ways to begin, such as ["fighter", "rogue"]. `with`: what they carry whatever class they get; it goes into their hands first. */
-  chosen: z.union([z.boolean(), z.array(z.string()).min(1), z.strictObject({ kinds: z.array(z.string()).min(1).optional(), names: z.array(z.string()).min(1).optional(), with: z.array(ItemSpecSchema).optional() })]).optional(),
+  /** The player makes this hero before the game begins. `hero` is who it is until then. A list allows only these ways to begin, such as ["fighter", "rogue"]. `peoples`: the peoples to choose from, such as ["human", "elf"]; without it that of `hero` is taken. `with`: what they carry whatever class they get; it goes into their hands first. */
+  chosen: z.union([z.boolean(), z.array(z.string()).min(1), z.strictObject({ kinds: z.array(z.string()).min(1).optional(), peoples: z.array(z.string()).min(1).optional(), names: z.array(z.string()).min(1).optional(), with: z.array(ItemSpecSchema).optional() })]).optional(),
   monster: z.string().optional(),
   name: z.string().optional(),
   at: Where,

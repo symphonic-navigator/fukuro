@@ -1,8 +1,8 @@
 // Going up a level: what there is to choose, whether the choice fits, and what it changes.
 import { z } from 'zod'
-import { assembleProgression, bookState, buildFaults, choiceOptions, classLevel, eachCantripOnce, featRoom, levelCap, raiseRoom, skillRoom, spellbooks, spellLevelIn, splitChoice, syncFeatures, unmet } from './build.ts'
+import { assembleProgression, bookState, buildFaults, choiceOptions, classLevel, eachCantripOnce, favorRoom, featRoom, levelCap, raiseRoom, skillRoom, spellbooks, spellLevelIn, splitChoice, syncFeatures, unmet } from './build.ts'
 import { progressOf } from './experience.ts'
-import { ABILITIES, bareId, type Ability } from './schema.ts'
+import { ABILITIES, bareId, FAVORS, type Ability } from './schema.ts'
 import { copyState, type GameState } from './state.ts'
 import { skillRanks } from './stats.ts'
 import type { Content } from './content.ts'
@@ -18,6 +18,8 @@ export const LevelUpShape = {
   /** Class or path → choice → what is picked, on top of what was picked before. */
   choices: z.record(z.string(), z.record(z.string(), z.array(chosen))).optional(),
   feats: z.array(chosen).optional(),
+  /** What the level brings for a favored class: one hit point or one skill point. */
+  favored: z.enum(FAVORS).optional(),
   /** Ability scores that go up by 1. */
   raise: z.array(z.enum(ABILITIES)).optional(),
   /** New ranks. */
@@ -33,6 +35,8 @@ export interface OpenPicks {
   raises: number
   feats: number
   skills: number
+  /** Levels in a favored class that have not brought a hit point or a skill point yet. */
+  favored: number
   choices: { progression: string; choice: string; count: number }[]
   /** `upTo`: any level from 1 to this one will do, as in a wizard's book. */
   spells: { book: string; kind: 'known' | 'prepared'; level: number; count: number; upTo?: true }[]
@@ -66,6 +70,7 @@ export function roomLeft(w: World, id: string): OpenPicks {
     raises: left(raiseRoom(creature), creature.raised.length),
     feats: left(featRoom(w, creature), creature.feats.length),
     skills: Math.min(places, left(skillRoom(w, creature), Object.values(creature.skills).reduce((sum, n) => sum + n, 0))),
+    favored: favorRoom(creature),
     choices: creature.progressions.flatMap((entry) => Object.entries(assembleProgression(w, id, entry).choices).flatMap(([choice, { at }]) => {
       const count = at.filter((n) => n <= entry.level).length - (entry.choices[choice]?.length ?? 0)
       return count > 0 ? [{ progression: entry.id, choice, count }] : []
@@ -73,7 +78,7 @@ export function roomLeft(w: World, id: string): OpenPicks {
     spells,
   }
 }
-export const isOpen = (picks: OpenPicks): boolean => picks.raises + picks.feats + picks.skills + picks.choices.length + picks.spells.length > 0
+export const isOpen = (picks: OpenPicks): boolean => picks.raises + picks.feats + picks.skills + picks.favored + picks.choices.length + picks.spells.length > 0
 
 /** Does this feature want to know what it is for, such as the weapon of a weapon feat? */
 export const asksWhatFor = (content: Content, feature: string): boolean => JSON.stringify({ ...content.feature(feature), text: '' }).includes('$choice')
@@ -112,7 +117,7 @@ export function featureOptions(w: World, id: string, of: { progression: string; 
 }
 
 /** Puts the choice into the build, without asking whether it fits. */
-function apply(w: World, id: string, { into, archetypes = [], choices = {}, feats = [], raise = [], skills = {}, spells = {} }: LevelUp): void {
+function apply(w: World, id: string, { into, archetypes = [], choices = {}, feats = [], favored, raise = [], skills = {}, spells = {} }: LevelUp): void {
   const creature = w.creature(id)
   if (into !== undefined) {
     // From now on they have what the level costs, even if it was given to them.
@@ -121,6 +126,9 @@ function apply(w: World, id: string, { into, archetypes = [], choices = {}, feat
     if (entry) entry.level++
     else creature.progressions.push({ id: into, level: 1, archetypes: [...archetypes], choices: {} })
   }
+  // The new level first, then one from before.
+  const favor = favored && [...(into === undefined ? [] : [into]), ...Object.keys(creature.favored ?? {})].find((it) => favorRoom(creature, it) > 0)
+  if (favored && favor) creature.favored![favor]![favored === 'hp' ? 'hp' : 'skills']++
   for (const [progression, picks] of Object.entries(choices)) {
     const entry = creature.progressions.find((p) => p.id === progression)!
     for (const [choice, features] of Object.entries(picks)) entry.choices[choice] = [...(entry.choices[choice] ?? []), ...features]
@@ -180,6 +188,8 @@ export function levelProblem(w: World, id: string, up: LevelUp): string | null {
   for (const skill of Object.keys(up.skills ?? {})) if (!content.skill(skill)) return `there is no skill "${skill}"`
   for (const ability of up.raise ?? []) if (creature.scores[ability as Ability] === null) return `${creature.name} has no ${ability.toUpperCase()}`
   for (const { known = [], prepared = [] } of Object.values(up.spells ?? {})) for (const spell of [...known, ...prepared.map((p) => p.spell)]) if (!content.has(spell)) return `there is no spell "${spell}"`
+
+  if (up.favored && favorRoom(creature) + (up.into !== undefined && creature.favored?.[up.into] ? 1 : 0) === 0) return 'a hit point or a skill point more comes only with a level in a favored class'
 
   const trial = new World(copyState(w.state), content)
   const had = [...creature.feats, ...creature.progressions.flatMap((p) => Object.values(p.choices).flat())]

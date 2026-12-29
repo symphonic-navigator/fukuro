@@ -7,3 +7,11 @@ subtypes: [human]
 freeScore: true
 bonusFeats: 1
 bonusSkills: 1
+# From the Advanced Race Guide, as far as they do something in the engine.
+alternates:
+  - { feature: feature.dual-talent, instead: [free-score, bonus-feats, bonus-skills], freeScores: 2 }
+  - { feature: feature.heart-of-the-mountains, instead: [bonus-skills] }
+  - { feature: feature.heart-of-the-slums, instead: [bonus-skills] }
+  - { feature: feature.heart-of-the-streets, instead: [bonus-skills] }
+  - { feature: feature.heart-of-the-wilderness, instead: [bonus-skills] }
+  - { feature: feature.silver-tongued, instead: [bonus-skills] }

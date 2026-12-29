@@ -111,6 +111,7 @@ Use them as `stat:` in a modifier.
 | `armor-max-dex` | Added to the Dexterity limit of worn armor. |
 | `armor-check` | Reduces the armor check penalty. |
 | `hp` | Maximum hit points. |
+| `death-point` | How far below 0 hit points somebody dies: their Constitution score, and at least 1. |
 | `initiative` | Initiative checks. |
 | `speed` | Land speed in feet. |
 | `size-steps` | Counts as this many sizes larger (or smaller). |
@@ -197,6 +198,8 @@ Use them as `tag:` in a condition. Tags of the weapon, spell or action are there
 | `noticing` | on a check: catching sight of something hidden in passing |
 | `searching` | on a check: looking for something hidden on purpose |
 | `recalling` | on a check: what somebody knows about a creature they meet |
+| `footing` | on an Acrobatics check: keeping one's balance on narrow or uneven ground. Checks of a story say so with `tags: [footing]` |
+| `stabilize` | on the Constitution check of somebody who is bleeding to death |
 | `ability-check` | check with a bare ability; so is its stat, such as ability-check.str |
 | `nasty` | on a spell or an ability: enemies leave it out if the difficulty spares the party their worst tricks |
 | `fort` | Fortitude save |

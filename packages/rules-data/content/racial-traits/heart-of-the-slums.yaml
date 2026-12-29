@@ -1,0 +1,5 @@
+id: feature.heart-of-the-slums
+name: Heart of the Slums
+text: +2 on Sleight of Hand and Stealth checks.
+kind: racial-trait
+modifiers: [{ stat: skill.sleight-of-hand, value: 2, type: racial }, { stat: skill.stealth, value: 2, type: racial }]

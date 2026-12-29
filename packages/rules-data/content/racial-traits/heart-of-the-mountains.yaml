@@ -1,0 +1,5 @@
+id: feature.heart-of-the-mountains
+name: Heart of the Mountains
+text: +2 on Climb checks, and on Acrobatics checks to keep your footing on narrow or uneven ground.
+kind: racial-trait
+modifiers: [{ stat: skill.climb, value: 2, type: racial }, { stat: skill.acrobatics, value: 2, type: racial, when: { tag: footing } }]

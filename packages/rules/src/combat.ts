@@ -864,7 +864,7 @@ function startTurn(w: World, id: string): boolean {
 }
 function bleed(w: World, id: string): void {
   const roll = w.d20(id, 'stabilize', ['stabilize'])
-  const { total: mod, parts } = stack([{ value: w.mod(id, 'con'), type: 'ability', label: 'Constitution', source: 'ability/con' }])
+  const { total: mod, parts } = w.stat(id, 'ability-check.con', { tags: ['ability-check', 'ability-check.con', 'stabilize'] })
   const dc = 10 - Math.min(0, w.hp(id))
   const success = roll.natural === 20 || roll.natural + mod + roll.bonus >= dc
   w.log({ type: 'check', actor: id, check: 'stabilize', natural: roll.natural, bonus: mod + roll.bonus, total: roll.natural + mod + roll.bonus, dc, success, parts, faces: facesOf({ goal: dc, bonus: mod + roll.bonus, one: false }) })

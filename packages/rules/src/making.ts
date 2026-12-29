@@ -4,7 +4,7 @@ import { change } from './commands.ts'
 import type { Content } from './content.ts'
 import { asksWhatFor, featureOptions, openPicks, roomLeft, type LevelUp, type OpenPicks } from './level.ts'
 import { listOf, preparable, writtenIn } from './prepare.ts'
-import { ABILITIES, bareId, type Ability, type HeroKind, type ReadyHero } from './schema.ts'
+import { ABILITIES, bareId, type Ability, type Favor, type HeroKind, type ReadyHero } from './schema.ts'
 import { newGame, type GameState } from './state.ts'
 import type { World } from './world.ts'
 
@@ -26,6 +26,7 @@ export function heroAt(it: ReadyHero, level: number, name = it.name): HeroSpec {
   const count = slots[Math.max(...Object.keys(slots).map(Number).filter((at) => at <= level))] ?? []
   return {
     name, ancestry: it.ancestry, scores: it.scores, ...(it.alignment ? { alignment: it.alignment } : {}), ...(it.pronoun ? { pronoun: it.pronoun } : {}), ...(it.freeScore ? { freeScore: it.freeScore } : {}),
+    ...(it.otherScore ? { otherScore: it.otherScore } : {}), ...(it.traits ? { traits: it.traits } : {}), ...(it.favored ? { favored: { [it.class]: it.favored === 'hp' ? { hp: level } : { skills: level } } } : {}),
     classes: [{ id: it.class, level, ...(it.archetypes.length > 0 ? { archetypes: it.archetypes } : {}), choices: Object.fromEntries(Object.entries(it.choices).map(([choice, picks]) => [choice, upTo(picks)])) }],
     feats: upTo(it.feats), raised: upTo(it.raised), skills: Object.fromEntries(it.skills.map((skill) => [skill, level])),
     ...(it.spells ? { spells: { [it.class]: {
@@ -51,6 +52,12 @@ export interface Making {
   ancestry: string
   scores?: HeroScores
   freeScore?: Ability
+  /** Only for a trait that raises two. */
+  otherScore?: Ability
+  /** Traits instead of the usual ones of their people. */
+  traits?: string[]
+  /** What the first level brings for the favored class, which is that of the kind. A hit point, if nothing is said. */
+  favored?: Favor
   alignment?: HeroSpec['alignment']
   pronoun?: HeroSpec['pronoun']
   looks?: HeroSpec['looks']
@@ -66,18 +73,18 @@ export interface Made {
   faults: string[]
 }
 
-const blank = (kind: HeroKind, { picks: _, scores = kind.scores, freeScore = kind.freeScore, ...who }: Making) =>
-  ({ ...who, scores, freeScore, classes: [{ id: kind.class, level: 1, choices: {} as Record<string, string[]> }], feats: [] as string[], skills: {} as Record<string, number>, equipment: kind.equipment }) satisfies HeroSpec
+const blank = (content: Content, kind: HeroKind, { picks: _, favored = 'hp', scores = kind.scores, freeScore = kind.freeScore, ...who }: Making) =>
+  ({ ...who, scores, freeScore, ...(content.ancestry(who.ancestry).favoredClasses > 0 ? { favored: { [kind.class]: favored === 'hp' ? { hp: 1 } : { skills: 1 } } } : {}), classes: [{ id: kind.class, level: 1, choices: {} as Record<string, string[]> }], feats: [] as string[], skills: {} as Record<string, number>, equipment: kind.equipment }) satisfies HeroSpec
 /** The hero before anything is picked, for a window in which somebody picks. */
 export function unmadeHero(content: Content, kind: HeroKind, making: Making): { state: GameState; id: string } {
-  const { state, result: id } = change(newGame({ fingerprint: content.fingerprint }), content, (w) => addHero(w, blank(kind, making)))
+  const { state, result: id } = change(newGame({ fingerprint: content.fingerprint }), content, (w) => addHero(w, blank(content, kind, making)))
   return { state, id }
 }
 
 /** A hero of level 1 who follows the rules and has nothing left to choose, whatever the scores are. `rest`: also fills what somebody has left open by hand. */
 export function makeHero(content: Content, kind: HeroKind, making: Making, { rest = false }: { rest?: boolean } = {}): Made {
   const { picks = {} } = making
-  const spec: ReturnType<typeof blank> & Pick<HeroSpec, 'spells'> = blank(kind, making)
+  const spec: ReturnType<typeof blank> & Pick<HeroSpec, 'spells'> = blank(content, kind, making)
   const entry = spec.classes[0]!
   const ask = <T>(read: (w: World, id: string) => T): T => change(newGame({ fingerprint: content.fingerprint }), content, (w) => read(w, addHero(w, spec))).result
   const wrong = () => ask((w, id) => buildFaults(w, id).filter((f) => !f.missing).length)

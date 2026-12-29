@@ -22,16 +22,21 @@ type Change = number | { times?: number; plus?: number }
 /** What a people changes on somebody who could be a human. All of them have the one body. */
 const bodyOf = (body: Readonly<Record<string, Change>>, of: Shape): Shape =>
   withShape(of, Object.fromEntries(Object.entries(body).map(([slider, by]) => [slider, typeof by === 'number' ? by : of[slider]! * (by.times ?? 1) + (by.plus ?? 0)])))
+/** The same body as one of this people would have it. */
+export function asPeople(shape: Shape, ancestry: string | null, content: Content): Shape {
+  const { body } = lookIn(content, ancestry) as { body?: Record<string, Change> }
+  return body ? bodyOf(body, shape) : shape
+}
 /** Somebody whom nobody has described. The name decides, so that they look the same every time, and strangers look like ordinary people. */
 function stranger({ name, pronoun, ancestry }: CreatureState, main: string | undefined, content: Content): Record<string, string> {
   const random = chanceFrom(name)
   const figure = (pronoun ?? one(['she', 'he'], random)) === 'he' ? 'figure.person-man' : 'figure.person-woman'
   const { start } = FIGURES[figure]
   const { shape, ...looks } = anybody(start, random, false)
-  const people = lookIn(content, ancestry) as { body?: Record<string, Change>; /** How many of the men have a beard. */ beards?: number }
+  const people = lookIn(content, ancestry) as { /** How many of the men have a beard. */ beards?: number }
   if (people.beards !== undefined && start === 'man') looks.beard = random() < people.beards ? 'full' : 'none'
   const outfit = CLOTHES.find((it) => it.id === lookIn(content, main)['outfit']) ?? CLOTHES[0]
-  return { figure, ...looks, shape: people.body ? writeShape(bodyOf(people.body, readShape(shape, start)), start) : shape, outfit: outfit.id, ...(outfit.id === 'traveller' ? { cloth: one(CLOTHS, random), trim: one(TRIMS, random) } : { cloth: outfit.main, trim: outfit.second }) }
+  return { figure, ...looks, shape: writeShape(asPeople(readShape(shape, start), ancestry, content), start), outfit: outfit.id, ...(outfit.id === 'traveller' ? { cloth: one(CLOTHS, random), trim: one(TRIMS, random) } : { cloth: outfit.main, trim: outfit.second }) }
 }
 const mainOf = (creature: CreatureState) => [...creature.progressions].filter((p) => p.id.startsWith('class.')).sort((a, b) => b.level - a.level)[0]?.id
 /** Everything known about how somebody looks and sounds, as the editor writes it. What they were given goes before what their name says. */

@@ -1,5 +1,5 @@
 // A level as somebody is still choosing it. Nothing here touches the game: it goes there as one command, when everything is said.
-import { ABILITIES, bareId, featureOptions, highestSlot, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, preparable, profile, progressOf, skillRanks, spellLevelIn, spellbooks, splitChoice, writtenIn, type Ability, type Content, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
+import { ABILITIES, bareId, featureOptions, highestSlot, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, preparable, profile, progressOf, skillRanks, spellLevelIn, spellbooks, splitChoice, writtenIn, type Ability, type Content, type Favor, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
 
 /** Where a feature is picked: as a feat, or for a choice of a class. */
 export type Shelf = 'feat' | { progression: string; choice: string }
@@ -11,6 +11,7 @@ export function optionsAfter(content: Content, feature: string): Named[] | null 
   const { tags } = content.feature(feature)
   if (tags.includes('needs-weapon')) return content.ofKind('item').filter((i) => i.weapon).map((i) => ({ value: i.id, label: i.name })).sort((a, b) => (a.label < b.label ? -1 : 1))
   if (tags.includes('needs-school')) return content.ofKind('school').filter((it) => it.special).map((it) => ({ value: bareId(it.id), label: it.name }))
+  if (tags.includes('needs-skill')) return content.ofKind('skill').map((s) => ({ value: s.id, label: s.name })).sort((a, b) => (a.label < b.label ? -1 : 1))
   return null
 }
 
@@ -22,6 +23,8 @@ export function withArchetype({ archetypes = [], ...up }: LevelUp, id: string): 
   const list = archetypes.includes(id) ? archetypes.filter((a) => a !== id) : [...archetypes, id]
   return list.length > 0 ? { ...up, archetypes: list } : up
 }
+/** What the level brings for a favored class, or back. */
+export const withFavor = ({ favored, ...up }: LevelUp, what: Favor): LevelUp => (favored === what ? up : { ...up, favored: what })
 export const picksOf = (up: LevelUp, shelf: Shelf): string[] => (shelf === 'feat' ? up.feats : up.choices?.[shelf.progression]?.[shelf.choice]) ?? []
 function put(up: LevelUp, shelf: Shelf, list: string[]): LevelUp {
   if (shelf === 'feat') {
@@ -93,6 +96,8 @@ export interface LevelSheet {
   /** Classes to go up in, if there is a level to take. Their own come first. */
   classes: ClassOption[]
   raises: { room: number; rows: Row[] }
+  /** The class whose level brings a hit point or a skill point more. */
+  favored: { name: string; picked: Favor | null } | null
   picks: PickGroup[]
   skills: { room: number; rows: Row[] }
   spells: SpellGroup[]
@@ -123,6 +128,8 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
   })).sort((a, b) => Number(own.has(b.id)) - Number(own.has(a.id)) || (a.name < b.name ? -1 : 1))
   return look(after, content, (w) => {
     const open = openPicks(w, id)
+    const mine = Object.keys(creature.favored ?? {})
+    const favorite = mine.find((it) => it === up.into) ?? mine[0]
     const level = progress.level + (up.into ? 1 : 0)
     const shelves: Shelf[] = [...open.choices.map(({ progression, choice }): Shelf => ({ progression, choice })), ...Object.entries(up.choices ?? {}).flatMap(([progression, picks]) => Object.keys(picks).filter((choice) => !open.choices.some((c) => c.progression === progression && c.choice === choice)).map((choice): Shelf => ({ progression, choice })))]
     if (open.feats > 0 || up.feats?.length) shelves.push('feat')
@@ -159,7 +166,7 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
       return [{ book: book.id, name: nameOfBook(book.id), kind, level: slot, room: mine.length + left, rows }]
     }))
     return {
-      progress, classes, open, problem, spells: [...written, ...spells],
+      progress, classes, open, problem, favored: open.favored > 0 || up.favored ? { name: favorite ? content.progression(favorite).name : 'their class', picked: up.favored ?? null } : null, spells: [...written, ...spells],
       raises: { room: (up.raise?.length ?? 0) + open.raises, rows: ABILITIES.filter((a) => creature.scores[a] !== null).map((a) => { const now = up.raise?.filter((r) => r === a).length ?? 0; return { id: a, name: a.toUpperCase(), text: '', had: look(state, content, (o) => o.stat(id, `score.${a}`).total), now, most: now + open.raises } }) },
       picks: shelves.map((shelf) => ({ shelf, room: room(shelf), picked: picksOf(up, shelf), options: featureOptions(w, id, shelf) })),
       skills: { room: ranks + open.skills, rows: ranks + open.skills === 0 ? [] : content.ofKind('skill').map((s): Row => ({ id: s.id, name: s.name, text: s.text ?? '', had: had[s.id]!, now: up.skills?.[s.id] ?? 0, most: Math.max(0, level - had[s.id]!), own: trained.some((name) => content.skillNames(s.id).includes(name)) })).sort((a, b) => Number(b.had > 0) - Number(a.had > 0) || Number(b.own) - Number(a.own) || (a.name < b.name ? -1 : 1)) },
@@ -180,10 +187,10 @@ export function skillsAsBefore(state: GameState, content: Content, id: string, u
 /** Where something is picked. */
 export type PickPage = 'class' | 'scores' | 'feats' | 'skills' | 'spells'
 /** How much is left to choose on each page. */
-export const openOn = ({ raises, feats, skills, choices, spells }: OpenPicks): Record<Exclude<PickPage, 'class'>, number> =>
-  ({ scores: raises, feats: feats + choices.reduce((sum, c) => sum + c.count, 0), skills, spells: spells.reduce((sum, s) => sum + s.count, 0) })
+export const openOn = ({ raises, feats, skills, favored, choices, spells }: OpenPicks): Record<PickPage, number> =>
+  ({ class: favored, scores: raises, feats: feats + choices.reduce((sum, c) => sum + c.count, 0), skills, spells: spells.reduce((sum, s) => sum + s.count, 0) })
 /** What is left to choose, in words. */
-export function openWords({ raises, feats, skills, choices, spells }: OpenPicks): string[] {
+export function openWords({ raises, feats, skills, favored, choices, spells }: OpenPicks): string[] {
   const many = (n: number, one: string, more = `${one}s`) => (n > 0 ? [`${n} ${n === 1 ? one : more}`] : [])
-  return [...many(raises, 'ability point'), ...choices.flatMap((c) => many(c.count, c.choice.replaceAll('-', ' '))), ...many(feats, 'feat'), ...many(skills, 'skill point'), ...many(spells.reduce((sum, s) => sum + s.count, 0), 'spell')]
+  return [...many(raises, 'ability point'), ...choices.flatMap((c) => many(c.count, c.choice.replaceAll('-', ' '))), ...many(feats, 'feat'), ...many(skills, 'skill point'), ...many(favored, 'bonus for the favored class', 'bonuses for the favored class'), ...many(spells.reduce((sum, s) => sum + s.count, 0), 'spell')]
 }
