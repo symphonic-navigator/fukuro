@@ -112,9 +112,9 @@ export function rockMaterial(options: { fine: boolean; hollow: boolean; lean: bo
   }
   return material
 }
-/** The outside of the cave, which is black. Drawn on its own, because the chip would work out all of the rock for it, only to throw that away. */
+/** The outside of the cave: nearly black, with the faint blue that the rock has where no light falls. Drawn on its own, because the chip would work out all of the rock for it, only to throw that away. */
 export function outsideMaterial(): MeshBasicNodeMaterial {
-  const material = new MeshBasicNodeMaterial({ color: 0, side: BackSide })
+  const material = new MeshBasicNodeMaterial({ color: 0x090a18, side: BackSide })
   material.maskNode = here.y.lessThan(cutAt)
   return material
 }

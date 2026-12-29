@@ -83,9 +83,9 @@ function build(quality: Quality): LandScape {
   // Sorted in meters, then moved onto the squares all together, because they share their corners.
   const parts = partsOf(bare)
   onSquares(bare)
-  // The black outside of all the rock, for the reflection, and of what the picture shows of it. First, so that the chip skips what lies behind.
-  const black = outsideMaterial()
-  const [outside, behind] = [new Mesh(parts.rock, black), new Mesh(parts.rock, black)]
+  // The dark outside of all the rock, for the reflection, and of what the picture shows of it. First, so that the chip skips what lies behind.
+  const dark = outsideMaterial()
+  const [outside, behind] = [new Mesh(parts.rock, dark), new Mesh(parts.rock, dark)]
   const shell = (Object.keys(parts) as Part[]).map((part) => new Mesh(parts[part], rockMaterial({ fine, lean, part, hollow: true })))
   // The roof is only in the reflection. In the picture itself it would be thrown away point by point, all over the screen.
   const whole = shell[0]!

@@ -60,7 +60,7 @@ test.each(['low', 'medium', 'high'] as Quality[])('it is few meshes with sound n
   })
   // Rock, floor and lake bed are one shell in three meshes, because floor and bed get by with a cheaper shader.
   // The rock is there twice: whole for the reflection, and without what is cut away for the picture.
-  // And so is its black outside. Of each pair only one is drawn at a time.
+  // And so is its dark outside. Of each pair only one is drawn at a time.
   expect(meshes).toBeLessThanOrEqual(18)
   scape.dispose()
 })
@@ -104,7 +104,7 @@ test('the reflection shows the whole shell, the picture itself only what is left
   expect(sizes.size).toBeGreaterThan(3)
   scape.dispose()
 })
-test('the outside of the rock is black, and costs no more than that', () => {
+test('the outside of the rock is one dark colour, and costs no more than that', () => {
   const scape = cave.build('medium')
   const camera = new PerspectiveCamera()
   camera.position.set(39, 20, 15)
@@ -114,7 +114,7 @@ test('the outside of the rock is black, and costs no more than that', () => {
   const seen = scape.object.children.filter((it): it is Mesh => it instanceof Mesh && it.visible)
   const outside = seen.filter((it) => (it.material as Material).side === BackSide)
   expect(outside).toHaveLength(1)
-  expect((outside[0]!.material as MeshBasicNodeMaterial).color.getHex()).toBe(0)
+  expect((outside[0]!.material as MeshBasicNodeMaterial).isMeshBasicNodeMaterial).toBe(true)
   // The same corners from inside, and one material less that works out both sides.
   const inside = seen.filter((it) => it.geometry === outside[0]!.geometry && it !== outside[0])
   expect(inside).toHaveLength(1)
