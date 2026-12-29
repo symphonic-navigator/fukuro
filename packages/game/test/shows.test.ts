@@ -13,8 +13,10 @@ function open(show: Show, { calm = false, playing = () => null as { track: strin
   const problems: string[] = []
   const camera = { held: 0, at: { at: [0, 0] as [number, number], rotation: 45, tilt: 48, zoom: 20 } }
   const calls = new Calls((text) => problems.push(text))
+  const said: unknown[] = []
   let changes = 0
   const shows = new Shows([show], {
+    banner: (title, options) => { said.push([title, options]) },
     guest: () => { const guest: Guest = new Guest({ left: () => guests.splice(guests.indexOf(guest), 1), lights: () => true }); guests.push(guest); return guest },
     quality: () => 'high', scene: () => SceneSchema.parse({ name: 'Hall', size: [20, 16] }),
     camera: () => ({ push: () => { camera.held++; return () => { camera.held-- } }, put: (shot) => Object.assign(camera.at, shot), shown: () => structuredClone(camera.at) }),
@@ -22,7 +24,7 @@ function open(show: Show, { calm = false, playing = () => null as { track: strin
     audio: async () => null, track: () => null, file: () => null, playing, tempos: { march: { bpm: 120, first: 1 } }, calm: () => calm, changed: () => { changes++ },
   }, calls)
   const go = async (seconds: number) => { for (let t = 0; t < seconds - 1e-9; t += 0.05) { for (const guest of [...guests]) guest.step(0.05, t); await Promise.resolve(); await Promise.resolve() } }
-  return { shows, guests, problems, camera, go, calls, changes: () => changes }
+  return { shows, guests, problems, camera, go, calls, said, changes: () => changes }
 }
 let complained: ReturnType<typeof vi.spyOn>
 beforeEach(() => { complained = vi.spyOn(console, 'error').mockImplementation(() => {}) })
@@ -173,4 +175,17 @@ test('the code of a game is opened without ever throwing, and says what is wrong
     'code/index.ts: this engine does not know "later". It knows: assets, shows, panels, looks, grounds, screens, parts, lines, fights, tempos, css.',
     'code: there are two shows "a".', 'code: the screen "title" wants the show "b", which is not there.', 'code: the screen "title" wants the look "c", which is not there.',
   ])
+})
+test('it can color the edge of the picture and say something large, until it ends', () => {
+  let stage!: ShowStage
+  const { shows, said, problems } = open({ name: 'storm', doc: '', run: (it) => { stage = it; it.edge('#1e8c3a', 3); it.banner('The storm is here', { sub: 'Hold on' }) } })
+  shows.follow([want('storm')], view())
+  expect([shows.edge, said]).toEqual([{ color: '#1e8c3a', strength: 1 }, [['The storm is here', { sub: 'Hold on' }]]])
+  stage.edge(null)
+  expect(shows.edge).toBeNull()
+  stage.edge('none')
+  expect(shows.edge).toMatchObject({ color: 'none' })
+  expect(() => stage.edge('green')).toThrow(/no color/)
+  shows.follow([], view())
+  expect([shows.edge, problems]).toEqual([null, []])
 })

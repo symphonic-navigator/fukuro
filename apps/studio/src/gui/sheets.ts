@@ -14,7 +14,7 @@ import { groundsPageOf } from './grounds.ts'
 import { preparationsOf, readyOf } from './preparing.ts'
 import { reactionsSheet } from './reactions.ts'
 import { heroPageOf } from './hero.ts'
-import { barOf, facesOf, logOf, newsOf, questOf, turnsOf } from './screen.ts'
+import { bannerOf, barOf, facesOf, logOf, newsOf, questOf, turnsOf } from './screen.ts'
 import { skillsOf } from './skills.ts'
 import { spellsOf } from './spells.ts'
 import { talkOf } from './talk.ts'
@@ -85,6 +85,7 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
   quest: questOf,
   log: logOf,
   news: newsOf,
+  banner: bannerOf,
   gear: gearOf,
   goods: waresOf,
   talk: talkOf,

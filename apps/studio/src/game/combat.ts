@@ -1,0 +1,55 @@
+// What the player sees of it that a fight begins, goes on and ends: large words, and a color around the edge of the picture.
+// Below lies what the settings say, above it the scene, then the scripts of the game, then a show.
+import type { Calls, CombatLook, CombatPhase, CombatScript, Edge, GameView, Pages } from '@fukuro/game'
+import type { CombatWords } from '@fukuro/story'
+
+export type Banner = NonNullable<Pages['banner']['data']['banner']>
+export interface Moment { view: GameView; /** Settings and scene, one on the other. */ words: CombatWords; /** Some of them did not see it coming. */ surprise: boolean; /** What a show wants. */ edge: Edge | null }
+const SECONDS = 2.6
+const inRounds = (rounds: number): string => `After ${rounds} ${rounds === 1 ? 'round' : 'rounds'}`
+
+export class Combat {
+  banner: Banner | null = null
+  /** Null: the picture has no edge now. */
+  edge: Edge | null = null
+  #scripts: readonly CombatScript[]
+  #calls: Pick<Calls, 'run'>
+  #count = 0
+  #playing: object | null = null
+  #fighting = false
+
+  constructor(scripts: readonly CombatScript[], calls: Pick<Calls, 'run'>) {
+    this.#scripts = scripts
+    this.#calls = calls
+  }
+  /** What it looks like at this moment, all things considered. */
+  look(phase: CombatPhase, { view, words, surprise }: Omit<Moment, 'edge'>, rounds = view.round ?? 0): CombatLook {
+    const usual: CombatLook = { title: phase === 'fight' ? '' : words[phase], sub: phase === 'begin' ? (surprise ? 'Surprise round' : '') : phase === 'fight' ? '' : inRounds(rounds), edge: words.edge, strength: words.strength }
+    return this.#scripts.reduce((below, script) => {
+      let said: Partial<CombatLook> | null = null
+      this.#calls.run(`the script "${script.name}"`, () => { said = script.look({ phase, game: view, rounds, usual: below }) })
+      return { ...below, ...(said as Partial<CombatLook> | null) }
+    }, usual)
+  }
+  /** After everything that may have changed. `playing`: the session, another one for each game. Gives back what has just popped up. */
+  follow(playing: object | null, now: Moment | null): Banner | null {
+    if (playing !== this.#playing) {
+      this.#playing = playing
+      this.#fighting = false
+      this.banner = null
+    }
+    const fighting = now?.view.mode === 'fight'
+    const begins = fighting && !this.#fighting && (now.view.round ?? 1) <= 1
+    this.#fighting = fighting
+    const { edge, strength } = fighting && !now.edge ? this.look('fight', now) : { edge: 'none', strength: 0 }
+    const wanted = now?.edge ?? { color: edge, strength }
+    this.edge = wanted.color === 'none' || wanted.strength <= 0 ? null : wanted
+    if (!begins) return null
+    const { title, sub } = this.look('begin', now)
+    return title ? this.pop('begin', title, sub) : null
+  }
+  pop(kind: Banner['kind'], title: string, sub = '', seconds = SECONDS): Banner {
+    return (this.banner = { id: ++this.#count, kind, title, sub, seconds })
+  }
+  clear(id: number): void { if (this.banner?.id === id) this.banner = null }
+}

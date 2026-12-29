@@ -119,6 +119,7 @@ const linesOf = (log: readonly LogLine[]): LogEntry[] => log.slice(-LINES).map((
   return entry
 })
 
+export const bannerOf = (studio: Studio): Pages['banner'] => ({ data: { banner: studio.backstage.combat.banner }, orders: {} })
 export function newsOf(studio: Studio): Pages['news'] {
   const { messages } = studio.session!
   return {

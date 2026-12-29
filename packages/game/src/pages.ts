@@ -963,6 +963,14 @@ export interface Pages {
     }
     orders: { close(): void }
   }
+  /** Large words across the picture: a fight begins, it is won, or a show has something to say. */
+  banner: {
+    data: {
+      /** Null: nothing now. Another `id` is another one, even with the same words. */
+      banner: { id: number; kind: 'begin' | 'won' | 'fled' | 'parted' | 'show'; title: string; /** Small, below it. May be empty. */ sub: string; /** How long it stays. */ seconds: number } | null
+    }
+    orders: Record<string, never>
+  }
   /** What has just happened. The program knows how long it takes to read a message. */
   news: {
     data: {

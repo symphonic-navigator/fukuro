@@ -1,0 +1,73 @@
+# Show that a fight begins, goes on and ends
+
+Use this to change what the player sees around a fight: the large word at its beginning, the red edge of the picture meanwhile, and the word at its end. Say it for the whole game, for one scene, by a script, or draw something of your own.
+
+This happens by itself:
+
+- "Combat" pops up when a fight begins, with "Surprise round" below it if somebody did not see it coming. Nobody has to wait for it.
+- The edge of the picture is red as long as the fight lasts.
+- "Victory" pops up at the end, or that the party got away. If the story goes on with a conversation, it stands there instead, in what was said. After a defeat the game asks what to do.
+- The combat log keeps all of it.
+
+## Files
+
+| File | What you do there |
+|---|---|
+| `game.yaml` | `settings: { combat: … }` for all fights |
+| `scenes/<name>.yaml` | `combat:` for the fights of one scene |
+| `scripts/<name>.ts` | A script `at: 'combat'`, if it depends on the fight or on the story |
+| `code/shows/<name>.ts` | `stage.edge()` and `stage.banner()` in a show, if it has to go with light, sound or music |
+| `code/parts/banner.tsx` | The words drawn another way |
+
+## Steps
+
+1. Say what is different, and leave out the rest. An empty text shows nothing.
+
+   ```yaml
+   # game.yaml
+   settings:
+     combat: { begin: To arms, won: The day is ours, edge: "#1e5f8c", strength: 0.4 }
+   ```
+
+   `begin`, `won`, `fled` and `parted` are the words. `edge` is a color or `none`, `strength` goes from 0 to 1. A story can say it in its `settings.yaml`, too.
+2. A scene has the same under `combat`, such as the last fight of a chapter: `combat: { begin: The Bell Ringer, edge: "#5a1e8c" }`.
+3. If it depends on something, write a script. It runs in every fight of the game, nobody has to name it. It gives back only what it wants otherwise: `title`, `sub`, `edge`, `strength`.
+
+   <!-- from: apps/studio/test/other-game/scripts/pressure.ts -->
+   ```ts
+   export const pressure = defineScript({
+     name: 'pressure', at: 'combat', doc: 'The edge of the picture glows as soon as one of the crew is hurt badly.',
+     run({ phase, game }) {
+       if (phase === 'won' && game.state('state.gate-open') === true) return { sub: 'And the gate is open' }
+       if (phase !== 'fight') return null
+       return game.people.some((p) => p.mine && p.health < 0.5) ? { edge: '#ff7a1a', strength: 0.9 } : null
+     },
+   })
+   ```
+
+   | Of the script | What it is |
+   |---|---|
+   | `phase` | `begin`, `fight` (all the time in between, only for the edge), `won`, `fled`, `parted` |
+   | `game` | `people` with their `health`, `round`, `hour`, `scene`, and `state(id)` of the story |
+   | `rounds` | How many the fight has taken |
+   | `usual` | What it would be without this script |
+
+   List it in `scripts/index.ts`: [write-a-script.md](write-a-script.md).
+4. For more than words and an edge, make [a show](add-a-show.md): `stage.on('fight', () => { stage.flash('#ff3010'); stage.sound('drums.mp3'); stage.banner('He wakes', { sub: 'Run' }) })`. Its banner takes the place of ours. If ours should not appear at all, set `begin: ""` in the scene. `stage.edge('#1e8c3a', 0.8)` comes above everything else, and `stage.edge(null)` gives it back.
+5. To draw the words another way, copy the piece: `pnpm new part banner`. It gets `banner` with `kind`, `title`, `sub` and `seconds`, or null. To move or hide words and edge: `banner` and `edge` in [arrange-the-screen.md](arrange-the-screen.md).
+
+## Check
+
+```sh
+pnpm check   # in the folder of the game
+pnpm dev     # begin a fight, win it; then one that leads into a conversation
+```
+
+In the engine: `npx vitest run apps/studio/test/combat.test.ts apps/studio/test/other-game.test.ts`.
+
+## Pitfalls
+
+- The order is: show, scripts, scene, story, game, default.
+- `fight` runs whenever something may have changed. Only look at `game`, and don't count anything there.
+- Text over a colored edge has to stay readable. Try a `strength` over 0.7 on a bright scene.
+- Loading a game in the middle of a fight shows the edge, but no banner.
