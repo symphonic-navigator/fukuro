@@ -88,6 +88,11 @@ export function pay(w: World, id: string, asked: Cost): void {
 }
 const free = (w: World, id: string, rule: 'can-attack' | 'can-cast' | 'can-move'): string | null =>
   w.rule(id, rule) ? null : { 'can-attack': 'cannot attack now', 'can-cast': 'cannot cast now', 'can-move': 'cannot move now' }[rule]
+/** Why somebody cannot charge now, whoever it would be. */
+export const chargeHurdle = (w: World, id: string): string | null => firstProblem(
+  free(w, id, 'can-move'), free(w, id, 'can-attack'), costProblem(w, id, 'full-round'), turnOf(w, id).stepped ? 'has already taken a 5-foot step' : null, w.rule(id, 'prone') ? 'is lying on the ground' : null,
+  () => (combat.profile(w, id, combat.mainWeapon(w, id)).ranged ? 'needs a melee weapon' : null),
+)
 const firstProblem = (...problems: (string | null | (() => string | null))[]): string | null => {
   for (const problem of problems) {
     const result = typeof problem === 'function' ? problem() : problem
@@ -290,11 +295,9 @@ export const COMMANDS = {
     turn: true,
     problem(w, c) {
       return firstProblem(
-        free(w, c.actor, 'can-move'), free(w, c.actor, 'can-attack'), costProblem(w, c.actor, 'full-round'), turnOf(w, c.actor).stepped ? 'has already taken a 5-foot step' : null,
-        w.rule(c.actor, 'prone') ? 'is lying on the ground' : null,
+        chargeHurdle(w, c.actor),
         w.state.creatures[c.target] && !w.isOwn(c.actor, c.target) && !w.creature(c.target).dead ? null : 'no such enemy',
         () => (combat.sees(w, c.actor, c.target) ? null : 'cannot be seen'),
-        () => (combat.profile(w, c.actor, combat.mainWeapon(w, c.actor)).ranged ? 'needs a melee weapon' : null),
         () => { const path = combat.chargePath(w, c.actor, c.target); return typeof path === 'string' ? path : null },
       )
     },

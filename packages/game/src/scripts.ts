@@ -41,8 +41,8 @@ const listOf = (name: string, params: Wanted = {}): Params => {
 
 const near = (at: string): string => { const like = closest(at, [...Object.keys(MOMENTS), ...STORY, 'action', 'fight', 'music', 'line', 'combat']); return like ? ` Did you mean "${like}"?` : '' }
 
-/** Runs when an action or a spell works, after its building blocks: `handler:` of an action. */
-export function defineScript<const P extends Wanted = {}>(script: Base<'action', P> & { run(ctx: InRules<ActionContext<Given<P>>>): void }): Script
+/** Runs when an action or a spell works, after its building blocks: `handler:` of an action. `refuses` and `lacks` say of each target why it cannot be done to them, or what it would fall short of: the interface marks the others in green. */
+export function defineScript<const P extends Wanted = {}>(script: Base<'action', P> & { run(ctx: InRules<ActionContext<Given<P>>>): void; refuses?(ctx: InRules<ActionContext<Given<P>>>, target: string): string | null; lacks?(ctx: InRules<ActionContext<Given<P>>>, target: string): string | null }): Script
 /** Has a say in what an enemy does: `orders:` of a fight. */
 export function defineScript<const P extends Params = {}>(script: Base<'fight', P> & { run(ctx: Omit<FightView, 'with'> & { readonly params: Given<P>; readonly game: ScriptGame }): Orders }): Script
 /** Chooses the music: `script:` in the music of a scene. */
@@ -58,12 +58,16 @@ export function defineScript<const At extends Exclude<(typeof STORY)[number], 'p
 export function defineScript<const M extends Moment, const P extends Wanted = {}>(script: Base<M | readonly M[], P> & { offer(ctx: InRules<RulesReaction<Given<P>>>, event: Moments[M], moment: M): Offer | readonly Offer[] | null; run(ctx: InRules<RulesReaction<Given<P>>>, event: Moments[M], offer: Offer, moment: M): void }): Script
 /** Runs at one or more moments of the rules: `on:` of a feature. docs/authoring/reference.md lists them. */
 export function defineScript<const M extends Moment, const P extends Wanted = {}>(script: Base<M | readonly M[], P> & { run(ctx: InRules<HandlerContext<Given<P>>>, event: Moments[M], moment: M): void; /** On the ground: a few words for whoever points at it. */ tells?(view: Telling<Given<P>>): string | null }): Script
-export function defineScript(script: StoryBase<string | readonly string[], Wanted> & { offer?(...args: any[]): any; tells?(...args: any[]): any; run(...args: any[]): any }): Script {
-  const { name, at, doc, params, reads = [], writes = [], offer, tells, run } = script
+export function defineScript(script: StoryBase<string | readonly string[], Wanted> & { offer?(...args: any[]): any; tells?(...args: any[]): any; refuses?(...args: any[]): any; lacks?(...args: any[]): any; run(...args: any[]): any }): Script {
+  const { name, at, doc, params, reads = [], writes = [], offer, tells, refuses, lacks, run } = script
   return { name, at: [at].flat().join(', '), doc, made: make() }
 
   function make(): Made {
-    if (at === 'action') return { to: 'handlers', it: { ...defineActionHandler({ name, doc, params: schemaOf(params), run: (ctx) => run(ctx.extend({ game: gameOf(ctx, ctx.self) } as never)) }), text: String(run) } }
+    if (at === 'action') {
+      const told = (ctx: ActionContext<any>) => ctx.extend({ game: gameOf(ctx, ctx.self) } as never)
+      const asked = { ...(refuses ? { refuses: (ctx: ActionContext<any>, target: string) => refuses(told(ctx), target) } : {}), ...(lacks ? { lacks: (ctx: ActionContext<any>, target: string) => lacks(told(ctx), target) } : {}) }
+      return { to: 'handlers', it: { ...defineActionHandler({ name, doc, params: schemaOf(params), run: (ctx) => run(told(ctx)), ...asked }), text: [refuses, lacks, run].filter(Boolean).map(String).join('') } }
+    }
     if (at === 'fight') return { to: 'fights', it: { name, doc, params: listOf(name, params), orders: ({ with: given, ...view }) => run({ ...view, params: given, game: gameOf(view.w, view.me) }) } }
     if (at === 'music') return { to: 'music', it: { name, doc, params: listOf(name, params) as MusicScript['params'], run } }
     if (at === 'line') return { to: 'lines', it: { name, doc, params: listOf(name, params), value: run } }
@@ -130,3 +134,5 @@ export function impurities(file: string, text: string): string[] {
   return FORBIDDEN.flatMap(([pattern, what]) => (pattern.test(code) ? [`${file} uses ${what}.`] : []))
 }
 export type { FightView, HandlerContext, ActionContext, ScriptGame }
+/** Who stands where, for scripts that have to look around: `sees(ctx, ctx.self, id)`, `canReach(ctx, ctx.self, id, mainWeapon(ctx, ctx.self))` is null if they can, `space.isAdjacent(space.map(ctx), space.squaresOf(ctx, a), space.squaresOf(ctx, b))`. */
+export { canReach, mainWeapon, sees, space } from '@fukuro/rules'

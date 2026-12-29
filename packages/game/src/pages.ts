@@ -209,6 +209,8 @@ export interface BarThing {
   left: number | null
   /** Why not now, or null. */
   problem: string | null
+  /** It can be chosen, but there is nobody for it from here, and why. Or null. */
+  nobody: string | null
   /** A stance that is on. */
   on: boolean
   /** It is being aimed. */

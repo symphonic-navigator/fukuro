@@ -35,5 +35,5 @@ function facts(ability: Ability, state: GameState, content: Content, id: string)
 /** What there is to say about an ability, for pages and cards. */
 export function sheetOfAbility(ability: Ability, state: GameState, content: Content, id: string): FactSheet {
   const line = [ability.spell ? `${ability.spell.level === 0 ? 'Cantrip' : `Level ${ability.spell.level}`}` : '', COST[ability.cost]].filter(Boolean).join(', ')
-  return { ...symbolOf(ability, state, content), name: ability.name, line, cost: markOf(ability.cost), text: ability.text, facts: facts(ability, state, content, id).map(([name, value]) => ({ name, value })), problem: ability.problem }
+  return { ...symbolOf(ability, state, content), name: ability.name, line, cost: markOf(ability.cost), text: ability.text, facts: facts(ability, state, content, id).map(([name, value]) => ({ name, value })), problem: ability.problem ?? ability.nobody }
 }

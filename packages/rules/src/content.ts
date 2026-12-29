@@ -41,6 +41,10 @@ export interface ActionHandler<P extends z.ZodType = z.ZodType> {
   doc: string
   params: P
   run(ctx: ActionContext<z.infer<P>>): void
+  /** Why this cannot be done to them, or null. Everybody who has to know asks it: the preview, the minds of enemies, and the rules before it is done. Only reads. */
+  refuses?(ctx: ActionContext<z.infer<P>>, target: string): string | null
+  /** What it would fall short of against them, though it can be done, or null: they are what it is made for. Such as a blow that goes on, with nobody to go on to. Only reads. */
+  lacks?(ctx: ActionContext<z.infer<P>>, target: string): string | null
   text?: string
 }
 /** The code behind a reaction, in halves: what it could do, and doing it. */
@@ -80,13 +84,9 @@ export function defineHandler<const M extends Moment, P extends z.ZodType = NoPa
   return { type: 'moment', name: definition.name, moments, doc: definition.doc, params: (definition.params ?? NoParams) as P, run: definition.run, ...(definition.tells ? { tells: definition.tells } : {}) }
 }
 /** Code that runs as part of an action or spell, after its building blocks. */
-export function defineActionHandler<P extends z.ZodType = NoParams>(definition: {
-  name: string
-  doc: string
-  params?: P
-  run(ctx: ActionContext<z.infer<P>>): void
-}): ActionHandler<P> {
-  return { type: 'action', name: definition.name, doc: definition.doc, params: (definition.params ?? NoParams) as P, run: definition.run }
+export function defineActionHandler<P extends z.ZodType = NoParams>(definition: Omit<ActionHandler<P>, 'type' | 'params' | 'text'> & { params?: P }): ActionHandler<P> {
+  const { params = NoParams as unknown as P, ...rest } = definition
+  return { type: 'action', ...rest, params }
 }
 
 /** Something somebody may do when something happens. See docs/cookbook/add-a-reaction.md. */

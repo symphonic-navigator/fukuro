@@ -33,6 +33,8 @@ export interface Ability {
   left: number | null
   /** Why not now. Without a turn: why not at the beginning of the next one. Without a fight: why not on the road. */
   problem: string | null
+  /** It could be used, but there is nobody for it right now, and why. */
+  nobody: string | null
   /** For stances: on or off. */
   on: boolean | null
   /** In feet, 0 where it doesn't matter. */
@@ -48,7 +50,7 @@ export interface Ability {
   spell: { book: string; level: number; dc: number; failure: number } | null
 }
 
-const first = (list: { problem: string | null }[], otherwise: string): string | null => (list.some((t) => t.problem === null) ? null : (list[0]?.problem ?? otherwise))
+const nobody = (list: { problem: string | null }[]): string | null => (list.some((t) => t.problem === null) ? null : list.length === 0 ? 'nobody there' : 'nobody in reach of it from here')
 
 /** Somebody by themselves in an empty field, at the beginning of a turn. */
 const alone = (id: string): Encounter => ({
@@ -72,7 +74,7 @@ export function kit(state: GameState, content: Content, id: string): Ability[] {
   const { o, waits } = look(seen, content, (w) => ({ o: optionsFor(w, id), waits: reactionsOf(w, id).filter((r) => r.cost === 'readied' && r.id !== READIED_ATTACK) }))
   const abilities: Ability[] = []
   const add = (group: Group, shortcut: Shortcut, name: string, text: string, cost: Cost, problem: string | null, more: Partial<Ability> = {}) =>
-    abilities.push({ key: keyOf(shortcut), shortcut, group, name, text, cost, problem, left: null, on: null, range: 0, action: null, weapon: null, item: null, spell: null, ...more })
+    abilities.push({ key: keyOf(shortcut), shortcut, group, name, text, cost, problem, nobody: null, left: null, on: null, range: 0, action: null, weapon: null, item: null, spell: null, ...more })
   const aimed = (a: AimedOption): Partial<Ability> => ({ left: a.uses, on: a.toggled, range: a.range, action: a.id })
 
   for (const a of o.attacks) {
@@ -85,12 +87,12 @@ export function kit(state: GameState, content: Content, id: string): Ability[] {
   for (const s of o.styles) add('attack', { kind: 'full-attack', style: [s.id] }, s.name, 'A full attack in this style, for the whole turn.', 'full-round', o.fullAttack.running ? 'a full attack is running' : o.fullAttack.problem)
   const { turn } = o
   const whole = turn.standard >= 1 && turn.move >= 1 && !turn.moved && !turn.stepped
-  add('maneuver', { kind: 'charge' }, 'Charge', 'Run at least 10 feet in a straight line and strike: +2 to hit, −2 to AC.', 'full-round', first(o.charge, 'nobody there'))
+  add('maneuver', { kind: 'charge' }, 'Charge', 'Run at least 10 feet in a straight line and strike: +2 to hit, −2 to AC.', 'full-round', o.hurdles.charge, { nobody: nobody(o.charge) })
   add('maneuver', { kind: 'step' }, '5-foot step', 'One square without an attack of opportunity, if you do not move otherwise.', 'free', o.steps.length > 0 ? null : 'not now')
   add('maneuver', { kind: 'withdraw' }, 'Withdraw', 'Leave a fight at twice your speed. The first square does not provoke.', 'full-round', whole && o.moves.length > 0 ? null : 'needs a whole turn')
-  add('maneuver', { kind: 'trip' }, 'Trip', 'Bring an enemy to the ground, instead of an attack.', 'standard', first(o.trip, 'nobody there'))
-  add('maneuver', { kind: 'disarm' }, 'Disarm', 'Strike the weapon from an enemy\'s hand, instead of an attack.', 'standard', first(o.disarm, 'nobody there'))
-  add('maneuver', { kind: 'bull-rush' }, 'Bull rush', 'Push an enemy straight back: 5 feet, or more if it goes well. Over an edge they fall.', 'standard', first(o['bull-rush'], 'nobody there'))
+  add('maneuver', { kind: 'trip' }, 'Trip', 'Bring an enemy to the ground, instead of an attack.', 'standard', o.hurdles.trip, { nobody: nobody(o.trip) })
+  add('maneuver', { kind: 'disarm' }, 'Disarm', 'Strike the weapon from an enemy\'s hand, instead of an attack.', 'standard', o.hurdles.disarm, { nobody: nobody(o.disarm) })
+  add('maneuver', { kind: 'bull-rush' }, 'Bull rush', 'Push an enemy straight back: 5 feet, or more if it goes well. Over an edge they fall.', 'standard', o.hurdles['bull-rush'], { nobody: nobody(o['bull-rush']) })
   add('tactic', { kind: 'order', order: 'total-defense' }, 'Total defense', 'Only defend: +4 to AC until your next turn.', 'standard', o.totalDefense)
   add('tactic', { kind: 'order', order: 'enemy-approaches' }, 'Strike who comes close', 'Wait with an attack until an enemy comes into reach. Ends the turn.', 'standard', o.totalDefense)
   add('tactic', { kind: 'order', order: 'enemy-casts' }, 'Strike who casts', 'Wait with an attack until an enemy in reach casts a spell. Ends the turn.', 'standard', o.totalDefense)

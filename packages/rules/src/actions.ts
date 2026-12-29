@@ -80,6 +80,23 @@ export function targetProblem(w: World, p: Pick<Performance, 'actor' | 'action' 
   if (w.is(id, target.except)) return `does not affect ${target.except.join(', ')}`
   if (target.maxHitDice !== undefined && w.stat(id, 'level').total > target.maxHitDice) return `only affects creatures with up to ${target.maxHitDice} hit dice`
   if (p.action.tags.includes('only-dying') && !w.has(id, 'feature.dying')) return 'is not dying'
+  return reachProblem(w, p, id) ?? askHandler(w, p, 'refuses', id)
+}
+/** What an action would fall short of against somebody it can be used on. Null: nothing, they are what it is made for. */
+export const shortfall = (w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, id: string): string | null => askHandler(w, p, 'lacks', id)
+function askHandler(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, what: 'refuses' | 'lacks', id: string): string | null {
+  const handler = p.action.handler ? w.content.handlers.get(p.action.handler) : undefined
+  if (handler?.type !== 'action' || !handler[what]) return null
+  return handler[what](contextFor(w, { ...p, dc: actionDc(w, p.actor, p.action) }, handler.params.parse(p.action.params), { targets: [id] }), id)
+}
+const contextFor = (w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel' | 'dc'>, params: unknown, of: { targets: string[]; squares?: string[]; at?: Point | null; failed?: string[] }): ActionContext =>
+  w.extend<ActionContext>({
+    self: p.actor, params, action: p.action, squares: [], at: null, failed: [], ...of, casterLevel: p.casterLevel, dc: p.dc,
+    value: (expr) => actionValue(w, p, expr),
+    note: (text: string, data: Record<string, Json> = {}) => w.log({ type: 'note', who: p.actor, feature: p.action.id, text, data }),
+  })
+function reachProblem(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, id: string): string | null {
+  const { target } = p.action
   if (!w.state.encounter || id === p.actor) return null
   if (!sees(w, p.actor, id)) return 'cannot be seen'
   if (target.range === 'weapon') return w.rule(p.actor, 'can-attack') ? canReach(w, p.actor, id, mainWeapon(w, p.actor)) : 'cannot attack now'
@@ -217,11 +234,7 @@ export function perform(w: World, p: Performance): void {
   if (action.handler) {
     const handler = w.content.handlers.get(action.handler)
     if (handler?.type !== 'action') throw new Error(`there is no action handler "${action.handler}"`)
-    handler.run(w.extend<ActionContext>({
-      self: actor, params: handler.params.parse(action.params), action, targets: [...new Set(reached.length > 0 || targets.length > 0 ? reached : [])], squares, at: aim.at ?? null, casterLevel: p.casterLevel, dc: p.dc, failed,
-      value: (expr) => actionValue(w, p, expr),
-      note: (text: string, data: Record<string, Json> = {}) => w.log({ type: 'note', who: actor, feature: action.id, text, data }),
-    }))
+    handler.run(contextFor(w, p, handler.params.parse(action.params), { targets: [...new Set(reached)], squares, at: aim.at ?? null, failed }))
   }
 }
 type Reach = Pick<Performance, 'actor' | 'action' | 'casterLevel' | 'from'>

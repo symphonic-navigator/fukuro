@@ -41,6 +41,8 @@ Use this when a weapon, feat, spell or condition of your game does something tha
    }
    ```
 
+   Does it depend on the target whether it works? Then `refuses` and `lacks` say so beforehand: [say-on-whom-a-skill-works.md](say-on-whom-a-skill-works.md).
+
 4. Call the first one in a feature. `as` says which role in the event belongs to whoever has it, `state` where its memory begins. `band: late` waits until nobody can turn the blow aside any more, and does nothing if somebody has.
 
    <!-- from: apps/studio/test/other-game/content/stored-storm.yaml -->

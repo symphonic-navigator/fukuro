@@ -4,7 +4,7 @@ import { spellbooks } from './build.ts'
 import * as combat from './combat.ts'
 import { atHand } from './containers.ts'
 import { chargesOf, deviceCost, deviceOf, deviceProblem, hurdleOf } from './devices.ts'
-import { COMMANDS, costProblem, moveSpeed, rushProblem, tripProblem } from './commands.ts'
+import { chargeHurdle, COMMANDS, costProblem, moveSpeed, rushProblem, tripProblem } from './commands.ts'
 import { BROKEN, fixturesFor, operateProblem, pendingWork, smashChance, smashProblem, type Work } from './fixtures.ts'
 import { avoided, harmfulSquares } from './harm.ts'
 import type { Cost } from './schema.ts'
@@ -57,6 +57,8 @@ export interface Options {
   /** The full attack as it would be, or what is left of the running one. */
   fullAttack: { problem: string | null; slots: AttackSlot[]; targets: string[]; running: boolean }
   styles: { id: string; name: string }[]
+  /** Why a maneuver cannot be used now, whoever it would be for. The lists below say it for each enemy. */
+  hurdles: Record<'charge' | 'trip' | 'disarm' | 'bull-rush', string | null>
   charge: TargetOption[]
   trip: TargetOption[]
   disarm: TargetOption[]
@@ -139,6 +141,7 @@ export function optionsFor(w: World, actor: string): Options {
     actor, turn, attacks, styles: combat.attackStyles(w, actor),
     fullAttack: { problem: fullProblem, slots, running, targets: enemies.filter((target) => slots.some((slot) => combat.canReach(w, actor, target, slot.weapon) === null)) },
     ...movement(w, actor, turn),
+    hurdles: { charge: chargeHurdle(w, actor), trip: attackProblem, disarm: attackProblem, 'bull-rush': attackProblem },
     charge: simple('charge'), trip: simple('trip'), disarm: simple('disarm'), 'bull-rush': simple('bull-rush'),
     actions: actionsOf(w, actor).map((id) => aimed(id, w.stat(actor, 'level').total)),
     spells,
