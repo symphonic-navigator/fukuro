@@ -47,11 +47,33 @@ const shows = (it: HTMLElement) => it.isConnected && it.closest('[data-ui-skip]'
 const groupOf = (it: HTMLElement): string | undefined => it.closest<HTMLElement>('[data-ui-group]')?.dataset['uiGroup']
 const walkable = (roots: ParentNode[]): HTMLElement[] => roots.flatMap((root) => [...(root instanceof HTMLElement && root.matches(WALKABLE) ? [root] : []), ...root.querySelectorAll<HTMLElement>(WALKABLE)]).filter((it) => !it.closest('[data-ui-skip]') && it.checkVisibility({ visibilityProperty: true }))
 
+/**
+ * How far a list has to be scrolled so that its first and last button show what lies beyond them as well: a heading, a hint, a frame. Without this
+ * the light stops at the first button, and what stands above it can never be read with a controller. Null: stay where it is.
+ */
+export function edge({ first, last }: { first: boolean; last: boolean }, it: { top: number; bottom: number }, list: { top: number; bottom: number; before: number; after: number }): number | null {
+  if (first && list.before > 0 && it.bottom + list.before <= list.bottom) return -list.before
+  if (last && list.after > 0 && it.top - list.after >= list.top) return list.after
+  return null
+}
+function intoView(it: HTMLElement): void {
+  it.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  let list = it.parentElement
+  while (list && !(list.scrollHeight > list.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(list).overflowY))) list = list.parentElement
+  if (!list) return
+  const [box, at] = [it.getBoundingClientRect(), list.getBoundingClientRect()]
+  const others = walkable([list]).map((o) => o.getBoundingClientRect())
+  const by = edge(
+    { first: others.every((o) => o.top >= box.top - 1), last: others.every((o) => o.bottom <= box.bottom + 1) }, box,
+    { top: at.top, bottom: at.bottom, before: list.scrollTop, after: list.scrollHeight - list.clientHeight - list.scrollTop })
+  if (by !== null) list.scrollTop += by
+}
+
 /** Where the light shall go next, because the page has moved on by itself. */
 let wanted: HTMLElement | null = null
 /** Brings something of a page into view, and the light onto it. Only for whoever plays with the light: `lit`. */
 export function lightUp(it: HTMLElement | null | undefined, lit: boolean): void {
-  it?.scrollIntoView({ block: 'nearest' })
+  if (it) intoView(it)
   if (lit) wanted = it ?? null
 }
 
@@ -78,7 +100,7 @@ export class PadFocus {
     this.#on?.removeAttribute(MARK)
     this.#on = element
     element?.setAttribute(MARK, '')
-    element?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    if (element) intoView(element)
     this.#box = element?.getBoundingClientRect() ?? this.#box
     if (element) this.#group = groupOf(element)
   }

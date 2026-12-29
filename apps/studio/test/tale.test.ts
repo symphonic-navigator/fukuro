@@ -568,6 +568,23 @@ describe('from a conversation into a fight', () => {
       expect(beginning(later)).toEqual(before)
     })
   })
+  it('going back after a fight that the story began by itself keeps a level taken before it', async () => {
+    const { state } = prepare(tavern, content, { seed: 5 })
+    const id = state.party[0]!.creature
+    const { level, next } = look(state, content, (w) => progressOf(w, id))
+    const { tale } = open({ state: change(state, content, (w) => { w.creature(id).experience = next! }).state })
+    await tale.start()
+    while (tale.talk) await tale.leave()
+    const now = () => look(tale.game.world.game, content, (w) => progressOf(w, id).level)
+    expect(tale.dress({ type: 'level-up', actor: id, into: state.creatures[id]!.progressions[0]!.id })).toBeNull()
+    expect(now()).toBe(level + 1)
+    expect(tale.change([{ hostile: 'character.regular' }])).toBeNull()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(tale.fighting).toBe(true)
+    await tale.back()
+    expect(tale.roaming).toBe(true)
+    expect(now()).toBe(level + 1)
+  })
   it('what a score hopes for decides nothing, and a fight can end in the middle of one', async () => {
     const game = open()
     const { tale, session } = game

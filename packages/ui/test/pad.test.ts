@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { isPlayStationPad, nearest, PadReader, type Box, type RawPad } from '../src/index.ts'
+import { edge, isPlayStationPad, nearest, PadReader, type Box, type RawPad } from '../src/index.ts'
 
 const pad = (down: number[] = [], axes = [0, 0, 0, 0], more: Partial<RawPad> = {}): RawPad => ({ id: 'Pad', index: 0, connected: true, mapping: 'standard', axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), value: down.includes(i) ? 1 : 0 })), ...more })
 const dongle = (down: number[] = [], axes = [0, 0]) => pad(down, axes, { id: 'Keychron Link', mapping: '' })
@@ -60,4 +60,13 @@ test('the next button is the one in that direction, in the same row before other
   expect(nearest(boxes[1]!, boxes, 'right')).toBe(2)
   expect(nearest(boxes[1]!, boxes, 'down')).toBe(3)
   expect(nearest(boxes[0]!, boxes, 'left')).toBeNull()
+})
+
+test('the first and the last button of a list show what stands beyond them, unless they would leave the view for it', () => {
+  const list = { top: 100, bottom: 400, before: 40, after: 60 }
+  expect(edge({ first: true, last: false }, { top: 100, bottom: 160 }, list)).toBe(-40)
+  expect(edge({ first: false, last: true }, { top: 340, bottom: 400 }, list)).toBe(60)
+  expect(edge({ first: false, last: false }, { top: 100, bottom: 160 }, list)).toBeNull()
+  expect(edge({ first: true, last: false }, { top: 100, bottom: 160 }, { ...list, before: 0 })).toBeNull()
+  expect(edge({ first: true, last: false }, { top: 100, bottom: 160 }, { ...list, before: 280 })).toBeNull()
 })

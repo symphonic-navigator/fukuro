@@ -155,7 +155,7 @@ export interface PartyFace extends Hero {
   /** What is left of their turn, or null. */
   left: readonly TurnAction[] | null
   plight: PersonPlight | null
-  /** "a level is ready", or null. */
+  /** "a level is ready", "something is still to be chosen", or null. An empty slot for a spell is not meant. */
   growth: string | null
 }
 /** What one deed on the score does for another. */
