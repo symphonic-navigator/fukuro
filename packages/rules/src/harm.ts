@@ -9,11 +9,12 @@ import { copyState, type BattleMap, type CreatureState, type Point, type Encount
 import type { GameEvent } from './events.ts'
 import type { Feature, Ground } from './schema.ts'
 import { knowsTrap, treads } from './traps.ts'
+import { fallChance, pitById, pitOf, saveDc, slopesAt } from './pits.ts'
 import { keyOf, map as mapOf, sideOf, squaresAt, squaresOf } from './space.ts'
 import { areaFor, perform, type Performance } from './actions.ts'
 
 /** What it does to one creature. `damage`: hit points on average. `chance`: how likely anything bad happens at all, 0 to 1. */
-export interface Harm { damage: number; types: string[]; chance: number; /** Names of what they get, such as "Prone". */ also: string[] }
+export interface Harm { damage: number; types: string[]; chance: number; /** Names of what they get, such as "Prone". */ also: string[]; /** It keeps them there: a pit. */ stuck?: true }
 /** Ground with whoever it is bad for. */
 export interface Peril { zone: string; name: string; squares: readonly string[]; harms: Record<string, Harm> }
 
@@ -52,7 +53,7 @@ export function isBurden({ kind, rules, modifiers, on }: Feature): boolean {
 }
 
 /** One creature alone on this ground: they walk in, and if nothing happens they stay for a round. */
-interface Tried { damage: number; types: string[]; also: string[]; heals: number; leans: Record<string, number> }
+interface Tried { damage: number; types: string[]; also: string[]; stuck: boolean; heals: number; leans: Record<string, number> }
 function tried(state: GameState, content: Content, zone: Zone, who: string, die: number): Tried {
   const side = state.creatures[who]!.side
   const { result } = unasked({ ...state, dice: hopedDice(side, die, die) }, content, (w) => {
@@ -65,8 +66,10 @@ function tried(state: GameState, content: Content, zone: Zone, who: string, die:
       const types = w.run.events.flatMap((e) => (e.type === 'damage' && e.target === who ? e.parts.map((p) => p.type) : []))
       const fresh = Object.values(w.state.instances).filter((i) => i.bearer.kind === 'creature' && i.bearer.id === who && !before.has(`${i.feature} ${i.source}`)).map((i) => i.feature)
       const burdens = [...new Set(fresh)].filter((f) => content.has(f) && isBurden(content.feature(f)))
+      const pit = c === undefined ? null : pitOf(w, who)
+      if (pit?.ground.gives !== undefined && !burdens.includes(pit.ground.gives)) burdens.push(pit.ground.gives)
       const moved = Object.entries(lean(c)).filter(([id, value]) => value !== stood[id]).map(([id, value]) => [id, value - stood[id]!])
-      return { heals: healing(w, who), leans: Object.fromEntries(moved), damage: Math.max(0, (c?.damage ?? damage) - damage), types: [...new Set(types)], also: [...(c === undefined || c.dead ? ['death'] : []), ...burdens.map((f) => content.feature(f).name)] }
+      return { stuck: pit !== null, heals: healing(w, who), leans: Object.fromEntries(moved), damage: Math.max(0, (c?.damage ?? damage) - damage), types: [...new Set(types)], also: [...(c === undefined || c.dead ? ['death'] : []), ...burdens.map((f) => content.feature(f).name)] }
     }
     const at = w.state.encounter!.positions[who]!
     w.emit('movement.entered-square', { mover: who, from: keyOf({ ...at, x: at.x - 1 }), to: keyOf(at), stops: false })
@@ -146,7 +149,7 @@ function tests({ state, zone }: { state: GameState; zone: Zone }, content: Conte
   const mean = (of: (it: Tried) => number) => all.reduce((sum, it) => sum + of(it), 0) / 20
   const rest = { heals: mean((it) => it.heals), leans: Object.fromEntries([...new Set(all.flatMap((it) => Object.keys(it.leans)))].map((id) => [id, mean((it) => it.leans[id] ?? 0)])) }
   if (avoid === false || (lent.length === 0 && !all.some(bad))) return { harm: avoid === false ? null : nothing, ...rest }
-  return { ...rest, harm: { damage: all.reduce((sum, it) => sum + it.damage, 0) / 20, types: worst.types, chance: lent.length > 0 && !bad(worst) ? 1 : all.filter(bad).length / 20, also: [...new Set([...all.flatMap((it) => it.also), ...lent])] } }
+  return { ...rest, harm: { damage: all.reduce((sum, it) => sum + it.damage, 0) / 20, types: worst.types, chance: lent.length > 0 && !bad(worst) ? 1 : all.filter(bad).length / 20, also: [...new Set([...all.flatMap((it) => it.also), ...lent])], ...(all.some((it) => it.stuck) ? { stuck: true as const } : {}) } }
 }
 /** Everything that lies here and is bad for one of these. */
 export function perilsFor(state: GameState, content: Content, who: readonly string[]): Peril[] {
@@ -170,16 +173,25 @@ export function avoided(w: World, who: string, bad = harmfulSquares(w, who)): Se
   const under = new Set(squaresOf(w, who).flatMap((s) => bad.get(keyOf(s)) ?? []))
   return new Set([...bad].filter(([, zones]) => zones.some((id) => !under.has(id))).map(([square]) => square))
 }
+/** The same harm, if it only comes about with this chance. */
+const perhaps = (harm: Harm, chance: number): Harm => ({ ...harm, damage: harm.damage * chance, chance: harm.chance * chance })
+/** What it means to end a turn there beside pits whose edges slope: the fall, and how likely it is. */
+export function edgesAt(w: World, who: string, at?: Point): { zone: string; harm: Harm }[] {
+  return slopesAt(w, who, at).flatMap(({ pit, dc }) => { const harm = harmOf(w.state, w.content, pit.zone.id, who); return harm ? [{ zone: pit.zone.id, harm: perhaps(harm, fallChance(w, who, pit, dc)) }] : [] })
+}
 /** What a way leads this one through, and what it ends in. Whoever stands in something already has had their share of it, unless they stay. */
 export function perilsOn(w: World, who: string, path: readonly Point[]): Peril[] {
   const bad = harmfulSquares(w, who)
   if (bad.size === 0 || path.length === 0) return []
+  const edges = new Map(edgesAt(w, who, path.at(-1)!).map(({ zone, harm }) => [zone, harm]))
   const m = mapOf(w)
   const side = sideOf(w, who)
   const on = (p: Point) => squaresAt(m, p, side).flatMap((s) => bad.get(keyOf(s)) ?? [])
   const under = new Set(squaresOf(w, who).flatMap((s) => bad.get(keyOf(s)) ?? []))
   const zones = new Set([...path.flatMap(on).filter((id) => !under.has(id)), ...on(path.at(-1)!)])
-  return [...zones].map((id) => { const { name, squares } = w.state.zones[id]!; return { zone: id, name, squares, harms: { [who]: harmOf(w.state, w.content, id, who)! } } })
+  const through = new Set(zones)
+  for (const id of edges.keys()) zones.add(id)
+  return [...zones].map((id) => { const { name, squares } = w.state.zones[id]!; return { zone: id, name, squares, harms: { [who]: through.has(id) ? harmOf(w.state, w.content, id, who)! : edges.get(id)! } } })
 }
 
 // ---- before it is done ----
@@ -226,19 +238,29 @@ export function groundPreview(state: GameState, content: Content, deed: Performa
   if (groups.size === 0 && hurt.length === 0) return null
   const changed = new Set([...groups.values()].flatMap((g) => g.squares))
   const who: GroundPreview['who'] = {}
+  const jumped = new Set(after.events.flatMap((e) => (e.type === 'moved' && (e.kind === 'jumps' || e.kind === 'falls') ? [e.who] : [])))
   // The new ground, and everybody as they are now: what the action itself does to them is told elsewhere.
   const lies = Object.fromEntries(Object.entries(after.state.instances).filter(([, { bearer }]) => bearer.kind === 'zone'))
   const then: GameState = { ...after.state, creatures: state.creatures, items: state.items, instances: { ...Object.fromEntries(Object.entries(state.instances).filter(([, { bearer }]) => bearer.kind !== 'zone')), ...lies } }
-  for (const [id, at] of Object.entries(after.state.encounter?.positions ?? {})) {
+  for (const [id, landed] of Object.entries(after.state.encounter?.positions ?? {})) {
     if (state.creatures[id]?.dead !== false) continue
+    // Whoever jumps away from a pit has stood there.
+    const at = jumped.has(id) ? state.encounter.positions[id] ?? landed : landed
     const own = squaresAt(state.encounter.map, at, sideOf(new World(then, content, { readOnly: true }), id)).map(keyOf)
     const zones = Object.values(after.state.zones).filter((zone) => own.some((k) => changed.has(k) && zone.squares.includes(k)))
-    const fates = zones.map((zone) => fateOf(then, content, zone.id, id))
-    const struck = hurt.filter((e) => e.target === id)
+    const seer = new World(then, content, { readOnly: true })
+    const fates = zones.map((zone) => {
+      const [fate, pit] = [fateOf(then, content, zone.id, id), pitById(seer, zone.id)]
+      // A pit opens under them, and they may jump aside.
+      const dc = pit ? saveDc(seer, pit) : 0
+      return pit && fate.harm && dc > 0 ? { ...fate, harm: perhaps(fate.harm, fallChance(seer, id, pit, dc)) } : fate
+    })
+    // What has happened on the way down is in there already.
+    const struck = after.state.encounter?.positions[id]?.down ? [] : hurt.filter((e) => e.target === id)
     const now = struck.length > 0 ? { damage: struck.reduce((sum, e) => sum + e.amount, 0), types: [...new Set(struck.flatMap((e) => e.parts.map((p) => p.type)))] } : null
     const leans: Record<string, number> = {}
     for (const fate of fates) for (const [axis, by] of Object.entries(fate.leans)) leans[axis] = (leans[axis] ?? 0) + by
-    const harm = fates.reduce<Harm | null>((all, { harm: one }) => (!one ? all : !all ? one : { damage: all.damage + one.damage, types: [...new Set([...all.types, ...one.types])], chance: 1 - (1 - all.chance) * (1 - one.chance), also: [...new Set([...all.also, ...one.also])] }), null)
+    const harm = fates.reduce<Harm | null>((all, { harm: one }) => (!one ? all : !all ? one : { damage: all.damage + one.damage, types: [...new Set([...all.types, ...one.types])], chance: 1 - (1 - all.chance) * (1 - one.chance), also: [...new Set([...all.also, ...one.also])], ...(all.stuck || one.stuck ? { stuck: true as const } : {}) }), null)
     const heals = fates.reduce((sum, f) => sum + f.heals, 0)
     if (now || harm || heals > 0 || Object.keys(leans).length > 0) who[id] = { harm, heals, leans, now }
   }

@@ -1,7 +1,7 @@
 // How creatures look: from who they are and what they wear to the options of a figure.
-import { addMonster, canReach, change, isWonOver, look, mainWeapon, newGame, partnersIn, profile, sees, sizeOf, SPACE, type Content, type CreatureState, type GameState, type World } from '@fukuro/rules'
+import { addMonster, canReach, change, depthOf, isWonOver, look, mainWeapon, newGame, partnersIn, profile, sees, sizeOf, SPACE, type Content, type CreatureState, type GameState, type Point, type World } from '@fukuro/rules'
 import { CLOTHES, isPerson, PEOPLE as FIGURES } from '@fukuro/assets-heroes'
-import type { ActorView, Look } from '@fukuro/render'
+import { shownDepth, type ActorView, type Look } from '@fukuro/render'
 import { readMoves } from '@fukuro/movement'
 import { LOOKS, type Look as PaintedLook } from '@fukuro/portraits'
 import { movesOf } from '../movements.ts'
@@ -163,10 +163,10 @@ export function healthOf(w: World, id: string): number {
 const FLANKED = '›‹'
 const isFlanked = (w: World, id: string): boolean => w.state.encounter?.positions[id] !== undefined && w.state.encounter.winner === null && w.isUp(id)
   && w.present().some((foe) => foe !== id && w.isUp(foe) && !w.isAlly(foe, id) && sees(w, id, foe) && canReach(w, foe, id, mainWeapon(w, foe)) === null && !profile(w, foe, mainWeapon(w, foe)).ranged && partnersIn(w, foe, id).some((it) => sees(w, id, it)))
-export function actorOf(w: World, id: string, at: { x: number; y: number; layer?: number }): ActorView {
+export function actorOf(w: World, id: string, at: Omit<Point, 'layer'> & { layer?: number }): ActorView {
   const creature = w.creature(id)
   return {
-    id, look: lookOf(w, id), at: { x: at.x, y: at.y, ...heightAt(w.state, at) }, space: SPACE[sizeOf(w, id)], color: colorOf(w, creature), label: creature.name,
+    id, look: lookOf(w, id), at: { ...downAt(w.state, at), ...heightAt(w.state, at) }, space: SPACE[sizeOf(w, id)], color: colorOf(w, creature), label: creature.name,
     health: healthOf(w, id), posture: postureOf(w, id), faint: Boolean(w.rule(id, 'invisible')), ours: w.state.party.some((it) => it.creature === id),
     ...(isFlanked(w, id) ? { signs: [FLANKED] } : {}),
   }
@@ -175,6 +175,17 @@ export function actorOf(w: World, id: string, at: { x: number; y: number; layer?
 export function heightAt({ encounter }: GameState, { x, y, layer = 0 }: { x: number; y: number; layer?: number }): { height?: number } {
   const height = encounter?.map.heights?.[layer === 0 ? `${x},${y}` : `${x},${y},${layer}`]
   return height ? { height } : {}
+}
+/** How far below the edge of a pit somebody is drawn. All of a deep pit is not shown, so whoever has climbed half of it is halfway up what is. */
+export function downAt({ instances, zones }: GameState, { x, y, down }: Pick<Point, 'x' | 'y' | 'down'>): { x: number; y: number; down?: number; hangs?: boolean } {
+  if (!down) return { x, y }
+  const instance = instances[`${down.in}/effect`]
+  const depth = Math.max(down.feet, instance ? depthOf({ instance }) : 0)
+  const shown = (down.feet / depth) * shownDepth(depth)
+  // Whoever climbs is at the wall next to their square, if there is one.
+  const inside = new Set(zones[down.in]?.squares.map((it) => it.split(',').slice(0, 2).join(',')))
+  const wall = down.feet < depth && inside.size > 0 ? ([[0, -1], [-1, 0], [1, 0], [0, 1]] as const).find(([dx, dy]) => !inside.has(`${x + dx},${y + dy}`)) : undefined
+  return wall ? { x: x + wall[0] * 0.27, y: y + wall[1] * 0.27, down: shown, hangs: true } : { x, y, down: shown }
 }
 /** Everyone in the fight, as the stage wants them. */
 export const actorsOf = (state: GameState, content: Content): ActorView[] =>

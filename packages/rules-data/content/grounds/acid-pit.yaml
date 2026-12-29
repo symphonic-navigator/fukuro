@@ -1,0 +1,12 @@
+id: ground.acid-pit
+like: ground.pit
+name: Acid Pit
+text: The acid at the bottom breaks the fall. That is the last nice thing it does.
+deep:
+  feet: "min(10 * floor(state.casterLevel / 2), 100)"
+  climb: { dc: 30 }
+  soft: true
+on:
+  ground.felt: { handler: harm-bearer, params: { dice: 2d6, type: acid }, when: { not: { at-least: [climbed, 5] } } }
+glyph: acid-pit
+look: { like: acid-pit, color: "#9adf3a" }

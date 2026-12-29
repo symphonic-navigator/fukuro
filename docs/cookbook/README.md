@@ -82,6 +82,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Give a controller button something to do, or a page buttons of its own | [add-a-controller-button.md](add-a-controller-button.md) |
 | Make heroes go around fire and the like, or let them walk right in | [keep-heroes-out-of-harm.md](keep-heroes-out-of-harm.md) |
 | Let the ground burn, freeze, be slippery or remember who has been on it; pour something out; let spells answer to it | [add-a-ground.md](add-a-ground.md) |
+| Dig a pit that somebody falls into and has to climb out of | [dig-a-pit.md](dig-a-pit.md) |
 | Lay a trap, on the ground, a chest or a door; invent one | [add-a-trap.md](add-a-trap.md) |
 | Give ground a look of its own: moss, runes, slime, a sign over blessed water | [paint-the-ground.md](paint-the-ground.md) |
 | Say on whom a skill works, so that they stand on green and everybody else says why not | [say-on-whom-a-skill-works.md](say-on-whom-a-skill-works.md) |

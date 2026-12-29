@@ -1,5 +1,5 @@
 // Handlers for what lies on the ground. The bearer is whoever stands on it.
-import { defineHandler, HAPPENINGS, knockProne, roundSince, stampOf, type AnyHandler } from '@fukuro/rules'
+import { defineHandler, HAPPENINGS, holdOn, knockProne, roundSince, stampOf, type AnyHandler } from '@fukuro/rules'
 import { z } from 'zod'
 import { Amount, FeatureId } from './params.ts'
 
@@ -23,6 +23,12 @@ export const GROUND: AnyHandler[] = [
   defineHandler({
     name: 'lose-feature', on: HAPPENINGS, doc: 'Takes a feature off the bearer, such as flames when they step into water.', params: z.strictObject({ feature: FeatureId, reason: z.string().default('over') }),
     run(ctx) { if (ctx.state.creatures[ctx.self]) ctx.removeFeature(ctx.self, ctx.params.feature, ctx.params.reason) },
+  }),
+  defineHandler({
+    name: 'hold-on', on: ['damage.dealt'],
+    doc: 'Whoever is struck while they hang on the wall of a pit needs another check to climb, or falls. What the pit itself does shakes nobody off. For the feature a pit gives.',
+    params: z.strictObject({}),
+    run(ctx, event) { if (event.amount > 0 && !event.tags.includes('ground') && !event.tags.includes('falling')) holdOn(ctx, ctx.self) },
   }),
   defineHandler({
     name: 'slip', on: ['ground.felt', 'movement.entered-square'],

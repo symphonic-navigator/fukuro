@@ -186,3 +186,22 @@ describe('heroes keep off what hurts', () => {
     expect([t.at('mira').x > 24, t.stopped(), t.hurt().length > 0]).toEqual([true, [], true])
   })
 })
+
+describe('a pit on the road', () => {
+  const pit = { ground: [{ ground: 'ground.pit', at: [15, 5], size: [2, 2] }] }
+  it('nobody walks into it who can go around', () => {
+    const t = play(pit)
+    expect(t.go('mira', 25, 5)).toBeNull()
+    t.pass(400)
+    expect(t.at('mira').x).toBeGreaterThan(20)
+    expect(t.hurt()).toEqual([])
+  })
+  it('whoever does falls once, and is out again beside it', () => {
+    const t = play(pit, { careful: false })
+    expect(t.go('mira', 15, 5)).toBeNull()
+    t.pass(400)
+    expect(t.hurt().filter((id) => id === t.id('mira'))).toHaveLength(1)
+    const { x, y } = t.at('mira')
+    expect(x > 14 && x < 16 && y > 4 && y < 6).toBe(false)
+  })
+})

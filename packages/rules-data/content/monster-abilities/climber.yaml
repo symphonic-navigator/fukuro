@@ -1,0 +1,7 @@
+id: feature.climber
+name: Climber
+text: Walls are floors that somebody has put up the wrong way. Climbs at full speed, without a slip.
+kind: monster-ability
+rules:
+  - { rule: climb-speed, add: speed.base }
+glyph: web

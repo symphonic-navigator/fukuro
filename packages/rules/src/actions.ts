@@ -74,6 +74,12 @@ export const needsSquares = (action: Action): boolean => action.target.kind !== 
 export function onlyInFight(action: Action): string | null {
   return aimedAtGround(action) || action.zone || action.pours || isHarmful(action) || action.apply.some((a) => a.duration === 'combat') ? 'only in a fight' : null
 }
+/** Why it cannot be done now, whatever it is aimed at, or null. */
+export function needProblem(w: World, actor: string, { id, needs }: Action): string | null {
+  if (!needs) return null
+  const own = w.actives(actor).find((it) => it.feature.actions.includes(id))
+  return !own || w.holds(needs.when, own, {}) ? null : needs.else
+}
 /** Why this creature can't be chosen, or null if it can. */
 export function targetProblem(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, id: string): string | null {
   const { target } = p.action
@@ -253,7 +259,19 @@ export function caughtBy(w: World, p: Reach, aim: Aim, area = areaFor(w, p, aim)
   // Nobody has a square between fights: whoever gives the order says who is near enough.
   if (area.length === 0) return (aim.targets ?? []).filter((id) => p.action.target.kind !== 'burst' || affected(w, p, id))
   const squares = new Set(area.map(space.keyOf))
-  return w.present().filter((id) => affected(w, p, id) && space.squaresOf(w, id).some((s) => squares.has(space.keyOf(s))))
+  return w.present().filter((id) => affected(w, p, id) && reaches(w, p, aim, squares, space.squaresOf(w, id)))
+}
+function reaches(w: World, p: Reach, aim: Aim, squares: ReadonlySet<string>, own: Point[]): boolean {
+  const within = own.some((s) => squares.has(space.keyOf(s)))
+  const doer = w.state.encounter!.positions[p.actor]
+  if (!own[0]?.down && !doer?.down) return within
+  const { target } = p.action
+  if (target.kind !== 'burst') return within && space.levelWith(p.from ? undefined : doer, own[0])
+  if (!own[0]?.down) return within
+  const [m, size] = [space.map(w), actionValue(w, p, target.size)]
+  if (target.range !== 0 && aim.at) return within && space.burstReachesDown(m, aim.at, size, own)
+  const from = p.from ?? space.squaresOf(w, p.actor)
+  return space.distanceOf(m, from, own) <= size && space.hasLine(m, from, own)
 }
 function affected(w: World, p: Pick<Performance, 'actor' | 'action'>, id: string): boolean {
   const { target } = p.action

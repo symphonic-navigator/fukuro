@@ -110,6 +110,8 @@ export interface Moments {
   'movement.entered-square': { mover: string; from: string; to: string; stops: boolean }
   /** `zone`: which piece of ground, in the state. `ground`: what kind, such as "ground.fire". `source`: who has made it, or null. */
   'ground.felt': { who: string; source: string | null; zone: string; ground: string; how: 'walked' | 'laid' | 'began' }
+  'ground.fallen': { who: string; source: string | null; zone: string; ground: string; feet: number }
+  'ground.climbed': { who: string; source: string | null; zone: string; ground: string }
   'ground.left': { who: string; source: string | null; zone: string; ground: string }
   'ground.gone': { who: string; source: string | null; zone: string; ground: string; becomes: string | null }
   'ground.touched': { by: string | null; source: string | null; zone: string; ground: string; touch: string; squares: string[]; prevented: boolean }
@@ -207,6 +209,8 @@ export const MOMENTS: { [M in Moment]: MomentInfo } = {
   'movement.leaving-square': { roles: ['mover'], doc: 'A creature is about to leave a square. `provokes` can be switched off.' },
   'movement.entered-square': { roles: ['mover'], doc: 'A creature has entered a square. `stops` ends the walk here.' },
   'ground.felt': { roles: ['who', 'source'], doc: 'Once a round for whoever is on a ground: when they come onto it, when it comes under them, or when their turn begins on it. `how` says which: walked, laid or began. Outside of fights a round is six seconds.' },
+  'ground.fallen': { roles: ['who', 'source'], doc: 'Somebody has fallen into a pit, `feet` deep, and lies at its bottom. The fall itself has hurt them already.' },
+  'ground.climbed': { roles: ['who', 'source'], doc: 'Once a round for whoever touches the wall of a pit: when they climb, or when their turn begins and they hang there.' },
   'ground.left': { roles: ['who', 'source'], doc: 'Somebody has stepped off a ground, onto something else.' },
   'ground.gone': { roles: ['who', 'source'], doc: 'A ground is about to end under somebody, or to become something else: `becomes`, or null.' },
   'ground.touched': { roles: ['by', 'source'], doc: 'Something touches a ground: `touch` is a kind of damage or a word such as water. `prevented` keeps it as it is.' },

@@ -273,6 +273,8 @@ export const ActionSchema = z.strictObject({
   zone: z.strictObject({ feature: idOf('feature'), duration: DurationSchema, difficult: z.boolean().default(false) }).optional(),
   /** Puts ground down where it is aimed at, such as ground.water. Without a duration it lasts as long as that ground does. */
   pours: z.union([idOf('ground'), z.strictObject({ ground: idOf('ground'), duration: DurationSchema })]).optional(),
+  /** Only while this is so. Otherwise the button says why not. */
+  needs: z.strictObject({ when: WhenSchema, else: z.string().min(1) }).optional(),
   /** Runs after the building blocks above, for everything they cannot express. */
   handler: z.string().optional(),
   params: JsonRecord.default({}),
@@ -735,6 +737,19 @@ const TouchedSchema = z.strictObject({
   /** Whoever stands on it is hurt: "half" of what touched it, or dice. */
   hurts: z.union([z.literal('half'), DiceText]).optional(),
 })
+/** A pit. The values can ask for what a spell leaves behind, such as state.casterLevel and state.dc. */
+const DeepSchema = z.strictObject({
+  /** How deep it is, in whole steps of 5 feet, and never less than 10. */
+  feet: ExprSchema,
+  /** Each move action of climbing takes this check. 5 or more below it, and they fall back. */
+  climb: z.strictObject({ skill: idOf('skill').default('skill.climb'), dc: ExprSchema }),
+  /** The DC of the Reflex save of whoever stands there when it opens: they jump to the edge. 0: there is no save. */
+  save: ExprSchema.default(0),
+  /** Its edges slope: whoever ends a turn beside it saves as well, with a bonus of this much, or falls in. */
+  edge: z.number().int().optional(),
+  /** The bottom gives way, such as water: the fall counts as 10 feet less. */
+  soft: z.boolean().default(false),
+})
 /** What lies on the floor or hangs in the air over some squares: water, fire, a web. docs/cookbook/add-a-ground.md */
 export const GroundSchema = z.strictObject({
   id: idOf('ground'), ...Named, ...Look, ...Sign,
@@ -759,6 +774,8 @@ export const GroundSchema = z.strictObject({
   touched: z.record(z.string(), TouchedSchema).default({}),
   /** What whoever stands on it has, for as long as they do. */
   gives: idOf('feature').optional(),
+  /** It is a pit: whoever comes over it falls in, and stays there until they climb out or it closes. docs/cookbook/dig-a-pit.md */
+  deep: DeepSchema.optional(),
   /** Whether people keep off it. Without it the engine decides by what it does. */
   avoid: z.boolean().optional(),
   /** Its memory, and the one it has of each who has been on it. Both are saved, and go with it. */

@@ -13,6 +13,6 @@ bab: 2
 saves: { fort: 3, ref: 1, will: 1 }
 naturalArmor: 1
 attacks: [{ name: Bite, damage: 1d6, types: [piercing, slashing, bludgeoning], features: [feature.spider-bite] }]
-features: [feature.darkvision, feature.natural-weapons, feature.mindless, feature.many-legs]
+features: [feature.darkvision, feature.natural-weapons, feature.mindless, feature.many-legs, feature.climber]
 skills: { perception: 4, stealth: 4, climb: 16 }
 look: { asset: figure.spider, size: 0.7 }

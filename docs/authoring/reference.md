@@ -29,6 +29,7 @@ Use them under `on:` in a feature.
 | `follow-up-trip` | `damage.dealt` | After a hit, tries to trip the target as a free action that does not provoke. |  |
 | `gain` | any where something happens | Adds uses to a resource, up to its maximum. With `empty: true` the resource begins at 0. | `uses`: string, `amount?`: number,string |
 | `harm-bearer` | any where something happens | The bearer takes dice of damage of a kind that resistances and immunities can stop, half or nothing after a save if one is given. For ground that burns: listen at `ground.felt`. | `dice`: string, `type`: string, `save?`: { type: fort or ref or will, dc: number,string, effect: half or negates } |
+| `hold-on` | `damage.dealt` | Whoever is struck while they hang on the wall of a pit needs another check to climb, or falls. What the pit itself does shakes nobody off. For the feature a pit gives. |  |
 | `hurt-bearer` | any where something happens | The bearer loses hit points, past all resistances. | `dice?`: string, `amount?`: number,string |
 | `lean` | any where something happens | Moves the bearer along a leaning, such as towards good (more than 0) or evil (less than 0). | `leaning`: leaning id, `by`: number,string |
 | `limit-tag` | `feature.applying` | While this feature is there, no other one with the tag takes hold. Listen with `as: target`. | `tag`: string |
@@ -84,6 +85,7 @@ Use them as `handler:` in an action or spell, with `params:`.
 | `by-side` | One feature for allies, another one for enemies. | `allies`: feature id, `enemies`: feature id, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
 | `call-spiritual-weapon` | Calls the weapon and strikes for the first time. | `feature`: feature id |
 | `cleave` | An attack that goes on to a neighbouring enemy if it hits. |  |
+| `climb-out` | One move action of climbing out of a pit: a quarter of the speed up the wall, with the check the pit asks for. 5 or more below it, and they fall back. For the action that the feature of a pit gives. |  |
 | `color-spray` | The fewer hit dice, the worse: unconscious, blind, stunned. | `out`: feature id, `blind`: feature id, `stunned`: feature id |
 | `command-word` | The caster picks the word: approach, flee, drop, fall or halt. | `halted`: feature id, `called`: feature id, `sent-away`: feature id |
 | `dispel` | A caster level check against the spells on the target, the strongest first; the first success ends one. | `maxBonus?`: number |
@@ -176,6 +178,9 @@ Use them as `tag:` in a condition. Tags of the weapon, spell or action are there
 | `medium` | medium armor on armor-slows |
 | `heavy` | heavy armor on armor-slows |
 | `shield` | shield |
+| `gets-loose` | on an ability: it gets its doer out of whatever holds them, and enemies use it for that |
+| `climbing` | on a check: climbing out of a pit |
+| `pit` | on a save: against falling into a pit |
 | `ground` | on damage: it comes from the ground somebody stands on |
 | `trap` | comes from a trap; on a check: finding or disarming one |
 | `disarming` | on a check: making a trap harmless |
@@ -215,6 +220,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `move-only` | false | True: only one move action per turn (nauseated). |
 | `helpless` | false | True: Dexterity counts as 0 and melee attacks get +4. |
 | `disarms-magic-traps` | false | True: can disarm magic traps too. |
+| `climb-speed` | 0 | Feet a move action takes it up a wall. Above 0 it climbs without a roll, as if it had thrown a 10. |
 | `flies` | false | True: does not touch the floor, and feels only ground that hangs in the air. |
 | `prone` | false | True: lying on the ground. |
 | `flat-footed` | false | True: loses the Dexterity bonus to AC. |
@@ -324,6 +330,8 @@ Use them as `rule:` with `set:` or `add:`.
 | `movement.leaving-square` | `mover` | A creature is about to leave a square. `provokes` can be switched off. |
 | `movement.entered-square` | `mover` | A creature has entered a square. `stops` ends the walk here. |
 | `ground.felt` | `who`, `source` | Once a round for whoever is on a ground: when they come onto it, when it comes under them, or when their turn begins on it. `how` says which: walked, laid or began. Outside of fights a round is six seconds. |
+| `ground.fallen` | `who`, `source` | Somebody has fallen into a pit, `feet` deep, and lies at its bottom. The fall itself has hurt them already. |
+| `ground.climbed` | `who`, `source` | Once a round for whoever touches the wall of a pit: when they climb, or when their turn begins and they hang there. |
 | `ground.left` | `who`, `source` | Somebody has stepped off a ground, onto something else. |
 | `ground.gone` | `who`, `source` | A ground is about to end under somebody, or to become something else: `becomes`, or null. |
 | `ground.touched` | `by`, `source` | Something touches a ground: `touch` is a kind of damage or a word such as water. `prevented` keeps it as it is. |

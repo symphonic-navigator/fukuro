@@ -8,6 +8,7 @@ import { abs, attribute, atan, cameraWorldMatrix, float, fract, length, max, min
 import { FOOT } from './actors.ts'
 import { cloudy, swirl, tile } from './land/tiles.ts'
 import { hash, smooth } from './land/numbers.ts'
+import { holeOf, type Hole, type HollowPaint } from './hollows.ts'
 import type { Ground } from './overlays.ts'
 import type { Quality } from './pace.ts'
 import type { GroundView } from './view.ts'
@@ -36,6 +37,8 @@ export interface GroundPaint {
   color?: string
   /** What rises from it, in the same color. */
   rises?: 'flames' | 'steam'
+  /** It is a hole: how its walls and its bottom look. `paint` is then what lies around its edge. */
+  hollow?: HollowPaint
   /** Nothing: only what rises can be seen. Called once for each kind that lies there, when the shader is built. */
   paint?(spot: GroundSpot): { color: Node<'vec3'>; opacity: F; /** Light of its own. */ glow?: Node<'vec3'>; /** 0 is wet, 1 is dry. */ rough?: F; /** Which way it leans: waves, bumps. */ slope?: Node<'vec2'> }
 }
@@ -107,7 +110,49 @@ const TRAP: GroundPaint = {
   },
 }
 const STEAM: GroundPaint = { name: 'steam', doc: 'Clouds. Nothing on the floor.', color: '#e4ebee', rises: 'steam' }
-export const GROUND_PAINTS: readonly GroundPaint[] = [WATER, OIL, FILM, ICE, FIRE, WEB, TRAP, STEAM]
+/** Crumbled earth around the edge of a hole. */
+const edge: GroundPaint['paint'] = ({ at, cover, tint, noise }) => {
+  const a = noise(at.mul(0.35))
+  return { color: tint.mul(a.z.mul(0.5).add(0.3)), opacity: cover.mul(0.92), rough: float(0.95), slope: a.xy.sub(0.5).mul(1.6) }
+}
+/** Layers of earth with stones in them. */
+const earth: HollowPaint['paint'] = ({ at, deep, bottom, tint, noise }) => {
+  const [a, b] = [noise(at.mul(0.31)), noise(at.mul(0.83).add(0.3))]
+  const layers = sin(deep.mul(17).add(a.z.mul(6))).mul(0.12).mul(float(1).sub(bottom)).add(0.8)
+  const stones = smoothstep(0.62, 0.7, b.z)
+  return { color: mix(tint.mul(a.z.mul(0.7).add(0.4)).mul(layers), vec3(0.3, 0.29, 0.27).mul(b.x.add(0.5)), stones.mul(0.7)), rough: float(0.95) }
+}
+const PIT: GroundPaint = { name: 'pit', doc: 'A hole with walls of earth.', color: '#8a6f52', paint: edge, hollow: { paint: earth } }
+const SPIKED_PIT: GroundPaint = { name: 'spiked-pit', doc: 'A hole with spikes on its bottom and its walls.', color: '#7d6a58', paint: edge, hollow: { paint: earth, spikes: '#b9b4aa' } }
+const ACID_PIT: GroundPaint = {
+  name: 'acid-pit', doc: 'A hole with something that glows and seethes at the bottom.', color: '#9adf3a',
+  paint: (spot) => ({ ...edge!({ ...spot, tint: vec3(0.2, 0.17, 0.12) as unknown as Node<'vec3'> }) }),
+  hollow: {
+    pool: true,
+    paint(spot) {
+      const { at, deep, bottom, tint, time, noise } = spot
+      const [a, b] = [noise(at.mul(0.33).add(vec2(time.mul(0.02), time.mul(-0.015)))), noise(at.mul(0.71).sub(vec2(time.mul(0.03), time.mul(0.012))))]
+      const wall = earth({ ...spot, tint: vec3(0.24, 0.2, 0.14) as unknown as Node<'vec3'> })
+      const foam = smoothstep(0.5, 0.85, b.w.add(a.w.mul(0.4)))
+      const pool = tint.mul(a.z.mul(0.5).add(0.25)).add(foam.mul(0.3))
+      // The pool lights the walls from below.
+      return { color: mix(wall.color, pool, bottom), glow: tint.mul(mix(deep.pow(3).mul(0.3), a.z.mul(0.55).add(foam.mul(0.5)).add(0.2), bottom)), rough: mix(float(0.95), float(0.2), bottom) }
+    },
+  },
+}
+const HUNGRY_PIT: GroundPaint = {
+  name: 'hungry-pit', doc: 'A hole with walls of flesh that chew.', color: '#b0413a',
+  paint: (spot) => ({ ...edge!({ ...spot, tint: spot.tint.mul(0.5) as Node<'vec3'> }) }),
+  hollow: {
+    breathes: 0.2,
+    paint({ at, deep, tint, time, noise }) {
+      const [a, b] = [noise(at.mul(0.29)), noise(at.mul(0.6).add(0.2))]
+      const folds = sin(deep.mul(26).add(a.z.mul(5)).sub(time.mul(1.7))).mul(0.5).add(0.5)
+      return { color: tint.mul(folds.mul(0.6).add(0.45)).add(b.w.mul(0.1)), glow: tint.mul(folds.mul(deep).mul(0.12)), rough: float(0.3) }
+    },
+  },
+}
+export const GROUND_PAINTS: readonly GroundPaint[] = [WATER, OIL, FILM, ICE, FIRE, WEB, TRAP, STEAM, PIT, SPIKED_PIT, ACID_PIT, HUNGRY_PIT]
 
 /** How many flames and clouds a square has. */
 const THICK = { flames: { low: 1, medium: 2, high: 3 }, steam: { low: 1, medium: 1, high: 2 } } as const
@@ -126,8 +171,11 @@ function noiseMap(): DataTexture {
   map.needsUpdate = true
   return (noiseTile = map)
 }
+const noiseAt = (at: Node<'vec2'>) => texture(noiseMap(), at) as unknown as Node<'vec4'>
 /** Seconds until ground has come or gone. */
 const FADE = 0.45
+/** A hole of which nobody says how deep it is, in feet. */
+const SOME = 6
 /** What is further apart than this is another floor, in squares. */
 const STEP = 1.5
 
@@ -139,6 +187,9 @@ interface Sheet {
   now: Float32Array; goal: Float32Array; cover: DataTexture
   floor: Mesh | null
   risen: { mesh: Mesh; level: InstancedBufferAttribute; square: number[] } | null
+  /** For a hole: how deep, in feet. */
+  feet: number
+  hole: Hole | null; sink: { value: number }
   squares: Set<string>
   moving: boolean
 }
@@ -154,6 +205,8 @@ export class GroundSheets {
   #shown: readonly GroundView[] = []
   #raised: Readonly<Record<string, number>> = {}
   #key = ''
+  /** Something with a shape of its own has come or changed, and throws another shadow. */
+  onShape: () => void = () => {}
   /** A paint of a game went wrong. */
   onProblem: (text: string) => void = () => {}
   /** Height of the floor closest to a height, in feet. */
@@ -182,6 +235,7 @@ export class GroundSheets {
     for (const [key, sheet] of this.#sheets) {
       if (!sheet.moving) continue
       sheet.moving = this.#fade(sheet, dt / FADE)
+      if (sheet.hole && !sheet.moving) this.onShape()
       if (!sheet.moving && sheet.squares.size === 0) { this.#drop(sheet); this.#sheets.delete(key) }
     }
   }
@@ -193,37 +247,39 @@ export class GroundSheets {
   }
   #drop(sheet: Sheet): void {
     for (const mesh of [sheet.floor, sheet.risen?.mesh]) if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); (mesh.material as Material).dispose() }
+    if (sheet.hole) { sheet.hole.dispose(); this.onShape() }
     sheet.cover.dispose()
   }
   #build(atOnce: boolean): void {
-    const wanted = new Map<string, { paint: GroundPaint; color: string; layer: string; squares: Set<string> }>()
-    const add = (name: string, named: string | undefined, squares: readonly string[]) => {
+    const wanted = new Map<string, { paint: GroundPaint; color: string; layer: string; feet: number; squares: Set<string> }>()
+    const add = (name: string, named: string | undefined, squares: readonly string[], feet = 0) => {
       const paint = this.#paints.get(name) ?? FILM
       const color = named ?? paint.color ?? PLAIN
       for (const square of squares) {
         const [, , layer = '0'] = square.split(',')
-        const key = `${paint.name} ${color} ${layer}`
-        if (!wanted.has(key)) wanted.set(key, { paint, color, layer, squares: new Set() })
+        // Two holes side by side have a wall between them.
+        const key = `${paint.name} ${color} ${layer}${paint.hollow ? ` ${feet} ${squares.join(' ')}` : ''}`
+        if (!wanted.has(key)) wanted.set(key, { paint, color, layer, feet, squares: new Set() })
         wanted.get(key)!.squares.add(square)
       }
     }
-    for (const { look, color, sign, squares } of this.#shown) {
-      add(look, color, squares)
+    for (const { look, color, sign, squares, feet } of this.#shown) {
+      add(look, color, squares, feet)
       if (sign) add(sign.look, sign.color, squares)
     }
     for (const [key, sheet] of this.#sheets) if (!wanted.has(key)) this.#change(sheet, new Set(), atOnce)
     // What is painted later lies on top: signs come after what they mark.
-    for (const [key, { paint, color, layer, squares }] of wanted) {
+    for (const [key, { paint, color, layer, feet, squares }] of wanted) {
       let sheet = this.#sheets.get(key)
-      if (!sheet) this.#sheets.set(key, (sheet = this.#sheet(paint, color, layer)))
+      if (!sheet) this.#sheets.set(key, (sheet = this.#sheet(paint, color, layer, feet)))
       this.#change(sheet, squares, atOnce)
     }
   }
-  #sheet(paint: GroundPaint, color: string, layer: string): Sheet {
+  #sheet(paint: GroundPaint, color: string, layer: string, feet: number): Sheet {
     const [w, h] = this.#size
     const cover = new DataTexture(new Uint8Array(w * h * 4), w, h, RGBAFormat, UnsignedByteType)
     cover.minFilter = cover.magFilter = LinearFilter
-    const sheet: Sheet = { paint, color, layer, now: new Float32Array(w * h), goal: new Float32Array(w * h), cover, floor: null, risen: null, squares: new Set(), moving: false }
+    const sheet: Sheet = { paint, color, layer, now: new Float32Array(w * h), goal: new Float32Array(w * h), cover, floor: null, risen: null, feet: feet || SOME, hole: null, sink: uniform(0), squares: new Set(), moving: false }
     if (paint.paint) try {
       sheet.floor = new Mesh(new BufferGeometry(), this.#material(paint, color, cover))
       sheet.floor.receiveShadow = true
@@ -236,7 +292,7 @@ export class GroundSheets {
     const lies = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -20 }
     // Weak chips feel every reflection on a wet floor.
     const material = this.#quality === 'low' ? new MeshLambertNodeMaterial(lies) : new MeshStandardNodeMaterial(lies)
-    const noise = (at: Node<'vec2'>) => texture(noiseMap(), at) as unknown as Node<'vec4'>
+    const noise = noiseAt
     const at = positionWorld.xz as unknown as Node<'vec2'>
     // The edges fray, the middles of the squares stay what they are.
     const fray = noise(at.mul(0.37) as Node<'vec2'>)
@@ -244,7 +300,7 @@ export class GroundSheets {
     const cover = smoothstep(0.38, 0.56, here.add(fray.z.sub(0.5).mul(0.22).mul(smoothstep(0, 0.2, here)))) as unknown as F
     const { color: tint, opacity, glow, rough, slope } = paint.paint!({ at, cell: fract(at) as Node<'vec2'>, cover, tint: rgb(color) as unknown as Node<'vec3'>, time: this.#time as unknown as F, noise })
     material.colorNode = tint
-    material.opacityNode = opacity
+    material.opacityNode = paint.hollow ? opacity.mul(float(1).sub(this.#open(map, undefined, 0.03))) : opacity
     if (glow) material.emissiveNode = glow
     if (material instanceof MeshStandardNodeMaterial) {
       material.roughnessNode = rough ?? float(0.8)
@@ -252,6 +308,25 @@ export class GroundSheets {
     }
     if (slope) material.normalNode = transformNormalToView(vec3(slope.x, 1, slope.y).normalize())
     return material
+  }
+  /** 1 where a hole gapes. Its edge is rough, and always inside its squares: so the ground hangs a little over the walls. */
+  #open(map: DataTexture, at = positionWorld.xz as unknown as Node<'vec2'>, less = 0): F {
+    const here = texture(map, at.div(vec2(...this.#size))).x
+    return smoothstep(0.5 + less, 0.53 + less, here.sub(noiseAt(at.mul(0.55) as Node<'vec2'>).z.mul(0.16))) as unknown as F
+  }
+  #dig(sheet: Sheet, squares: ReadonlySet<string>): void {
+    sheet.hole?.dispose()
+    sheet.hole = null
+    const { hollow } = sheet.paint
+    const inside = [...squares].filter((s) => this.#index(s) !== null)
+    if (!hollow || inside.length === 0) return
+    try {
+      const top = (x: number, y: number) => this.#heightOf(x, y, this.#raised[`${Math.floor(x)},${Math.floor(y)}${sheet.layer === '0' ? '' : `,${sheet.layer}`}`] ?? this.#raised[inside[0]!])
+      const spot = { tint: rgb(sheet.color) as unknown as Node<'vec3'>, time: this.#time as unknown as F, noise: noiseAt }
+      sheet.hole = holeOf(inside, top, sheet.feet, hollow, this.#floor(squares, sheet.layer), (at, less) => this.#open(sheet.cover, at, less), sheet.sink as unknown as F, spot, this.#quality)
+      for (const it of [sheet.hole.inside, sheet.hole.spikes, sheet.hole.lid]) if (it) this.object.add(it)
+      this.onShape()
+    } catch (error) { this.onProblem(`the ground look "${sheet.paint.name}": ${(error as Error).message}`) }
   }
   #change(sheet: Sheet, squares: Set<string>, atOnce: boolean): void {
     if (!atOnce && squares.size === sheet.squares.size && [...squares].every((s) => sheet.squares.has(s))) return
@@ -261,6 +336,8 @@ export class GroundSheets {
     for (const square of squares) { const i = this.#index(square); if (i !== null) sheet.goal[i] = 1 }
     sheet.floor?.geometry.dispose()
     if (sheet.floor) sheet.floor.geometry = this.#floor(all, sheet.layer)
+    // Its squares are part of its name, so it only comes and goes, and keeps its shape while it goes.
+    if (sheet.paint.hollow && squares.size > 0) this.#dig(sheet, squares)
     if (sheet.paint.rises) this.#rise(sheet, all, sheet.paint.rises)
     sheet.moving = this.#fade(sheet, atOnce ? 1 : 0)
   }
@@ -270,10 +347,12 @@ export class GroundSheets {
     return x < 0 || y < 0 || x >= w || y >= h ? null : y * w + x
   }
   /** Moves on by a share. False: everything is where it should be. */
-  #fade({ now, goal, cover, risen }: Sheet, share: number): boolean {
+  #fade({ now, goal, cover, risen, sink }: Sheet, share: number): boolean {
     let moving = false
+    let most = 0
     const data = cover.image.data as Uint8Array
     for (let i = 0; i < now.length; i++) {
+      most = Math.max(most, now[i]!)
       const far = goal[i]! - now[i]!
       if (far === 0 && data[i * 4] === Math.round(now[i]! * 255)) continue
       now[i] = Math.abs(far) <= share ? goal[i]! : now[i]! + Math.sign(far) * share
@@ -281,6 +360,7 @@ export class GroundSheets {
       moving ||= now[i] !== goal[i]
     }
     cover.needsUpdate = true
+    sink.value = moving ? most : Math.round(most)
     if (risen) {
       risen.square.forEach((at, i) => risen.level.setX(i, now[at]!))
       risen.level.needsUpdate = true

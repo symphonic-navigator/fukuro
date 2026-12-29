@@ -317,6 +317,7 @@ export class World {
     return evalExpr(expr, (name) => {
       const [family, ...rest] = name.split('.')
       const key = rest.join('.')
+      if (name === 'climbed') return active && this.state.creatures[active.bearer] ? climbedBy(this, active.bearer) : 0
       if (name === 'caster.level') return Number(active?.instance.state['casterLevel'] ?? query.casterLevel ?? (creature ? this.stat(creature, 'caster-level').total : 0))
       if (family === 'state') return Number(active?.instance.state[key] ?? 0)
       if (!creature) throw new RuleError(`the value "${name}" needs a creature`)
@@ -638,7 +639,7 @@ export class World {
    * A check with a skill or a bare ability against a DC. Unlike with saves, a natural 20 is no automatic success and a 1 no failure, unless `twenty` or `one` says so.
    * Whoever cannot even try fails without a roll. `unseen`: writes nothing to the log and asks nothing.
    */
-  skillCheck(actor: string, name: string, dc: number, options: { target?: string; tags?: string[]; unseen?: boolean; one?: boolean; twenty?: boolean; /** What else counts this time, such as a tool. */ extra?: readonly Part[] } = {}): CheckResult {
+  skillCheck(actor: string, name: string, dc: number, options: { target?: string; tags?: string[]; unseen?: boolean; one?: boolean; twenty?: boolean; /** What else counts this time, such as a tool. */ extra?: readonly Part[]; /** Takes 10 instead of rolling. */ ten?: boolean } = {}): CheckResult {
     const kind = checkKind(this.content, name)
     if (!kind || this.skillProblem(actor, name, dc)) return { success: false, natural: null, bonus: 0, total: 0, dc, parts: [] }
     const { target = null, one = false, twenty = false } = options
@@ -652,7 +653,7 @@ export class World {
       this.emit('check.before', before)
       const own = this.stat(actor, id, { tags, ...(target === null ? {} : { target }) })
       const stat = options.extra?.length ? stack([...own.parts, ...options.extra]) : own
-      const roll = before.automatic === null ? this.d20(actor, id, tags) : null
+      const roll = before.automatic !== null ? null : options.ten ? { natural: 10, bonus: 0 } : this.d20(actor, id, tags)
       const bonus = stat.total + before.bonus + (roll?.bonus ?? 0)
       const total = (roll?.natural ?? 0) + bonus
       const after: Moments['check.after'] = { actor, target, skill: id, dc: before.dc, tags, natural: roll?.natural ?? 0, total, success: before.automatic ?? (one && roll?.natural === 1 ? false : twenty && roll?.natural === 20 ? true : total >= before.dc) }
@@ -660,7 +661,7 @@ export class World {
       if (skill) this.runOwn(skill, 'check.after', after)
       const parts = before.bonus ? [...stat.parts, { value: before.bonus, type: 'untyped' as const, label: 'situation', source: 'situation', counts: true }] : stat.parts
       const result = { success: after.success, natural: roll?.natural ?? null, bonus, total, dc: before.dc, parts }
-      if (!this.run.unseen) this.log({ type: 'check', actor, ...(target === null ? {} : { target }), check: id, ...result, natural: roll?.natural ?? 0, faces: roll ? facesOf({ goal: before.dc, bonus, one, twenty }) : '' })
+      if (!this.run.unseen) this.log({ type: 'check', actor, ...(target === null ? {} : { target }), check: id, ...result, natural: roll?.natural ?? 0, faces: roll && !options.ten ? facesOf({ goal: before.dc, bonus, one, twenty }) : '' })
       return result
     } finally {
       this.run.unseen = wasUnseen
@@ -1031,6 +1032,7 @@ function longer(old: Ends[], fresh: Ends[]): Ends[] {
 
 // Imported last: these modules use the class above.
 import { dealDamage } from './damage.ts'
+import { climbedBy } from './pits.ts'
 import { creepingGround, endGround, groundsOf, groundsUnder, makerOf, memoryOf, heardOn, NOBODY, touchGround, type GroundIndex, type Grounds } from './ground.ts'
 import { countBeaten } from './lore.ts'
 import { setTrap, trapsOf, type Traps } from './traps.ts'

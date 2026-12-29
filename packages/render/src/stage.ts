@@ -200,6 +200,7 @@ export class Stage {
     this.#upscale = options.upscale ?? false
     this.#onProblem = options.onProblem
     this.#sheets.onProblem = (text) => options.onProblem?.(text)
+    this.#sheets.onShape = () => { this.#shade.all = true }
     this.backend = (renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'
     renderer.toneMapping = ACESFilmicToneMapping
     renderer.shadowMap.enabled = true
@@ -519,6 +520,8 @@ export class Stage {
       if (!actor) continue
       actor.settle(x, y)
       actor.lift = height
+      actor.down = 0
+      actor.hangs = false
       actor.pace = pace
       actor.yaw = MathUtils.degToRad(facing)
       actor.sitOn(seat)
@@ -654,14 +657,22 @@ export class Stage {
         const steps = [...(cue.through ?? []), cue.to]
         const way = smoothWay([{ x, y: z }, ...steps.map((p) => ({ x: p.x + half, y: p.y + half }))])
         const heights = [actor.lift, ...steps.map((p) => p.height ?? 0)]
+        const [deep, down] = [actor.down, cue.to.down ?? 0]
+        actor.hangs = cue.to.hangs ?? false
         actor.pace = null
         actor.walking = !cue.push
-        await this.#tween(way.length * (cue.push ? 0.09 : (actor.figure.seconds?.walk ?? 0.16)), (t) => {
-          const here = way.at(t * way.length)
+        // A fall is quick, and climbing takes its time.
+        const steep = down > deep ? (down - deep) * 0.045 : (deep - down) * 0.09
+        await this.#tween(Math.max(way.length * (cue.push ? 0.09 : (actor.figure.seconds?.walk ?? 0.16)), steep), (t) => {
+          // Off the edge and then down; up the wall and then over the edge.
+          const flat = down > deep ? Math.min(1, t / 0.4) : deep > down ? Math.max(0, (t - 0.6) / 0.4) : t
+          const drop = way.length === 0 ? t : down > deep ? Math.max(0, (t - 0.3) / 0.7) : Math.min(1, t / 0.7)
+          const here = way.at((way.length > 0 ? flat : t) * way.length)
           actor.object.position.set(here.x, actor.object.position.y, here.y)
           const at = t * (heights.length - 1)
           const [low, high] = [heights[Math.floor(at)]!, heights[Math.min(heights.length - 1, Math.floor(at) + 1)]!]
           actor.lift = low + (high - low) * (at - Math.floor(at))
+          actor.down = deep + (down - deep) * (down > deep ? drop * drop : drop)
           if (!cue.push) actor.face(here.dx, here.dy)
           if (this.follow && cue.who === this.#leading) this.camera.follow(here.x, here.y)
         })
