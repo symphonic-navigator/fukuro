@@ -126,7 +126,7 @@ const RAW: PropAsset[] = [
   { id: 'prop.chest', name: 'Chest', group: 'prop', tags: ['storage', 'wood'], height: 0.55, footprint: { blocks: 'movement', x: 0.42, y: 0.3 }, build() {
     const gold = paint('#c08f35', { metal: 0.8, rough: 0.35 })
     // The lid turns around its rear edge, if the chest is one that can be opened.
-    const lid = swinging(group(mesh(new CylinderGeometry(0.24, 0.24, 0.78, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), wood('#5d3a1d', 'x'), 0, 0, 0.24)), 'x', -105)
+    const lid = swinging(group(mesh(new CylinderGeometry(0.24, 0.24, 0.78, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), wood('#5d3a1d', 'x'), 0, 0.012, 0.24), box(0.77, 0.02, 0.47, paint('#2b1a10', { rough: 1 }), 0, 0.012, 0.24)), 'x', -105)
     lid.position.set(0, 0.32, -0.24)
     const inside = box(0.68, 0.01, 0.38, paint('#1c120b', { rough: 1 }), 0, 0.323, 0)
     return group(box(0.78, 0.32, 0.48, wood('#6b4423', 'x'), 0, 0.16, 0), inside, lid, ...[-0.28, 0.28].map((x) => box(0.06, 0.34, 0.5, gold, x, 0.17, 0)), box(0.12, 0.14, 0.03, gold, 0, 0.3, 0.25))
