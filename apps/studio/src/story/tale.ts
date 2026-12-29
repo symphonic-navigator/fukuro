@@ -4,7 +4,7 @@ import {
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, forSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
   deedAim, deedProblem, doDeed, doStrike, isStrike, throwsOf, type Ability,
-  runSettingsOf, standsInHarm, type LogLine, type Peril,
+  isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, type LogLine, type RunSettings, type Peril,
 } from '@fukuro/crpg'
 import type { Line } from '../game/teller.ts'
 import type { Message, MessageKind } from '../game/messages.ts'
@@ -315,6 +315,19 @@ export class Tale {
       return this.#fight(foes)
     }
     await this.#go()
+  }
+  /** Brings the game under other settings: those of another level. Whatever happens right now comes to its end first. */
+  settle(settings: RunSettings): void {
+    this.deps.settings = settings
+    if (this.#closed || this.talk || this.asking || this.busy || this.showing) return
+    if (this.fighting) {
+      const { state, busy, question } = this.session.real
+      if (!busy && !question && !state.pending && !isUnder(state, settings)) this.session.adopt(underSettings(state, settings, this.#o.content))
+    } else if (this.roaming && !isUnder(this.game.world.game, settings)) {
+      this.game = { ...this.game, world: { ...this.game.world, game: underSettings(this.game.world.game, settings, this.#o.content) } }
+      this.session.put(this.game.world.game)
+      this.#show(true)
+    }
   }
   close(): void {
     this.#closed = true
@@ -1800,7 +1813,7 @@ export class Tale {
     if (!this.fighting) return
     const game = this.#entry?.game ?? this.game
     const dice = seededDice(Math.floor((this.#o.random ?? Math.random)() * 1e9))
-    this.game = { ...game, world: { ...game.world, game: { ...game.world.game, dice } } }
+    this.game = { ...game, world: { ...game.world, game: underSettings({ ...game.world.game, dice }, settingsOf(this.deps), this.#o.content) } }
     if (this.#entry) return this.#fight(this.#entry.against, this.#entry.opening)
     const { running, hostile } = game.story
     const against = [running?.with['against'] ?? hostile].flat().flatMap((id) => this.story.content.members(String(id)))

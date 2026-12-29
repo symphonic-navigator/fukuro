@@ -4,7 +4,7 @@ import { evalExpr, exprNames, type Expr } from './expr.ts'
 import { MOMENTS, type Moment, type Moments } from './moments.ts'
 import { RULES, STATS, TAGS, closest, lookupName, type NameInfo, type RuleInfo } from './registry.ts'
 import {
-  ABILITIES, SCHEMAS, kindOf, KINDS, type Action, type Ancestry, type Archetype, type CreatureDef, type Definition, type Feature,
+  ABILITIES, SCHEMAS, kindOf, KINDS, type Action, type Ancestry, type Archetype, type CreatureDef, type Definition, type DifficultyDef, type DifficultyRow, type Feature,
   type Item, type Kind, type KindDef, type Leaning, type Listener, type Progression, type Skill, type MeaningDef, type TraitDef, type When,
   PatternSchema, FeatureSchema, bareId, type Pattern, type NaturalAttack, type SlotDef, type DamageTypeDef, type SchoolDef, type CoinDef, type MoodDef, type ReadyHero, type HeroKind, type Reaction, type Ground,
 } from './schema.ts'
@@ -166,7 +166,7 @@ export interface Content {
   kin(id: string): readonly string[]
 }
 export type DefinitionOf<K extends Kind> = K extends 'feature' ? Feature : K extends 'action' ? Action : K extends 'item' ? Item
-  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'slot' ? SlotDef : K extends 'damage-type' ? DamageTypeDef : K extends 'school' ? SchoolDef : K extends 'coin' ? CoinDef : K extends 'mood' ? MoodDef : K extends 'hero' ? ReadyHero : K extends 'hero-kind' ? HeroKind : K extends 'reaction' ? Reaction : K extends 'ground' ? Ground : K extends 'meaning' ? MeaningDef : CreatureDef
+  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'slot' ? SlotDef : K extends 'damage-type' ? DamageTypeDef : K extends 'school' ? SchoolDef : K extends 'coin' ? CoinDef : K extends 'mood' ? MoodDef : K extends 'hero' ? ReadyHero : K extends 'hero-kind' ? HeroKind : K extends 'reaction' ? Reaction : K extends 'ground' ? Ground : K extends 'difficulty' ? DifficultyDef : K extends 'difficulty-row' ? DifficultyRow : K extends 'meaning' ? MeaningDef : CreatureDef
 
 export class ContentError extends Error {
   readonly issues: Issue[]

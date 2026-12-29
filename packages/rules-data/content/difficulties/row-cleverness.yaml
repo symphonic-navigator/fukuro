@@ -1,0 +1,12 @@
+id: difficulty-row.cleverness
+name: Enemies think
+group: Enemies
+order: 10
+setting: cleverness
+beyond: cleverer
+options:
+  - { value: 0.35, name: Much less, text: "They go for whoever comes along, and everybody fights alone." }
+  - { value: 0.6, name: Less, text: They often take their second-best idea. }
+  - { value: 1, name: As they are, text: "A wolf like a wolf, a captain like a captain." }
+  - { value: 1.8, name: Better, text: "They use cover, work together and pick their targets." }
+  - { value: 2.6, name: As well as they can, text: They plan ahead and hardly make mistakes. A zombie is still a zombie. }

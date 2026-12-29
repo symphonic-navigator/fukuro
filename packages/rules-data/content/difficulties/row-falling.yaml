@@ -1,0 +1,11 @@
+id: difficulty-row.falling
+name: Whoever falls
+group: Your heroes
+order: 30
+setting: falling
+beyond: stricter
+options:
+  - { value: unhurt, name: Gets up unhurt, text: As soon as the fight is over. }
+  - { value: injured, name: Gets up injured, text: Injured until the next rest. }
+  - { value: second-time, name: Dies the second time, text: Falling again before the next rest is the end. }
+  - { value: dies, name: Can die, text: "As in the rulebook, far enough below zero." }

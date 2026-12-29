@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
 import { ExperienceSchema, MOD } from '@fukuro/rules'
 import { SKIN_NAMES } from '@fukuro/ui/skins'
+import { SaidLevelRulesSchema } from '@fukuro/crpg'
 import { GameSettingsSchema } from '@fukuro/story'
 import { z } from 'zod'
 import { lookNames } from './interface-folder.ts'
@@ -27,6 +28,8 @@ const GameSchema = z.strictObject({
   without: z.array(z.string()).optional(),
   /** The rules of the house for all stories of the game, such as `night: rulebook`. docs/cookbook/set-the-rules-of-the-house.md */
   settings: GameSettingsSchema.optional(),
+  /** The level a game begins with, and what players may change about it. docs/cookbook/make-a-level-of-difficulty.md */
+  difficulty: SaidLevelRulesSchema.optional(),
   /** The look of the interface until a story changes it. docs/cookbook/change-the-look-of-the-interface.md */
   interface: z.string().optional(),
 })
@@ -43,6 +46,7 @@ const ModSchema = z.strictObject({
   experience: GameSchema.shape.experience,
   without: GameSchema.shape.without,
   settings: GameSchema.shape.settings,
+  difficulty: GameSchema.shape.difficulty,
 })
 export type ModInfo = z.infer<typeof ModSchema>
 /** What a game and a mod have in common. */

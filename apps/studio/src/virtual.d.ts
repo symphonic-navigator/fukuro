@@ -2,7 +2,7 @@
 /** The commit of the engine this was built from. */
 declare const __ENGINE__: string
 declare module 'virtual:game' {
-  const game: Pick<import('../game-folder.ts').GameInfo, 'id' | 'name' | 'start' | 'version' | 'experience' | 'settings' | 'interface'> & { mods: import('./game/save-steps.ts').PlayedMod[] }
+  const game: Pick<import('../game-folder.ts').GameInfo, 'id' | 'name' | 'start' | 'version' | 'experience' | 'settings' | 'interface'> & { difficulty: import('@fukuro/crpg').LevelRules; mods: import('./game/save-steps.ts').PlayedMod[] }
   export default game
 }
 declare module 'virtual:saves' {

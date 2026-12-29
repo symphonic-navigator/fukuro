@@ -478,7 +478,10 @@ export const stayAway = (scene: Scene, settings: Partial<RunSettings> = {}): Set
 /** The numbers of the rulebook as the settings of the game bend them, in favour of the party or against it. */
 export const bendOdds = (w: World, settings: Partial<RunSettings>): void => setOdds(w, settings.odds ? { side: 'heroes', ...settings.odds } : null)
 /** A running game under other settings: the numbers of enemies, the damage, and the dice. Everything else is asked for when it is needed. */
-export const underSettings = (state: GameState, settings: Partial<RunSettings>, content: Content): GameState => change(withKarma(state, settings.karmic ?? false), content, (w) => bendOdds(w, settings)).state
+export const underSettings = (state: GameState, settings: Partial<RunSettings>, content: Content): GameState => change(withKarma(state, settings.karmic ?? false), content, (w) => {
+  bendOdds(w, settings)
+  if (w.state.encounter?.winner === null && settings.falling) w.state.encounter.partyCanDie = settings.falling === 'dies'
+}).state
 /** The side an entry is on when the scene begins by itself. */
 const sideAtFirst = (entry: SceneCreature): string => entry.side ?? (entry.character ? 'bystanders' : entry.hero ? 'heroes' : 'monsters')
 /** The party a scene brings along to be played by itself, with their pets. Whoever comes from elsewhere is a party already. */

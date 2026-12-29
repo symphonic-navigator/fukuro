@@ -1,0 +1,17 @@
+id: difficulty.tale
+name: Tale
+text: For the story, and for your very first role-playing game. You need to know no rules.
+order: 10
+settings:
+  cleverness: 0.35
+  tricks: false
+  enemy-rolls: -4
+  enemy-hit-points: 0.75
+  damage-to-party: 0.2
+  critical-hits: none
+  falling: unhurt
+  held: end
+  night: all
+  karmic-dice: true
+  dice: fresh
+  bag-limit: false

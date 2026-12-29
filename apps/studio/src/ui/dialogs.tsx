@@ -1,6 +1,7 @@
 import license from 'virtual:rules-license'
 import { LOOK_CHOICES } from './code.tsx'
-import type { Studio } from '../studio.ts'
+import { levelSummary, levelValues } from '@fukuro/crpg'
+import { content, type Studio } from '../studio.ts'
 import { useRef, useState, type SyntheticEvent } from 'react'
 import { Keycap } from '@fukuro/ui'
 import { BUTTONS } from '../gui/Controls.tsx'
@@ -48,9 +49,7 @@ export function Settings({ studio, onClose, onHelp, onReports }: { studio: Studi
         <p className="text-dim">How fast the party walks outside of fights. With an enemy in sight, and on tiptoe, everybody walks at the usual pace.</p>
         <Field label="Speed"><Pick label="Speed of everything" value={String(settings.speed)} onPick={(v) => studio.set({ speed: Number(v) })} options={[{ value: '0.6', label: 'Slow' }, { value: '1', label: 'Normal' }, { value: '2', label: 'Fast' }, { value: '4', label: 'Very fast' }]} /></Field>
         <Field label="Dice"><Pick label="Dice on the table" value={settings.dice} onPick={(v) => studio.set({ dice: v as typeof settings.dice })} options={[{ value: 'mine', label: 'Show the rolls of my creatures' }, { value: 'all', label: 'Show all rolls' }, { value: 'off', label: 'Show none' }]} /></Field>
-        <Field label="Enemies"><Pick label="How clever enemies are" value={settings.difficulty} onPick={(v) => studio.set({ difficulty: v as typeof settings.difficulty })} options={[{ value: 'easy', label: 'Think less' }, { value: 'normal', label: 'Think as they are' }, { value: 'hard', label: 'Think better' }]} /></Field>
-        <p className="text-dim">Only how clever they are changes, never their numbers. Zombies stay as they are.</p>
-        <label className="flex items-start gap-3"><input id="karmic" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.karmic} onChange={(e) => studio.set({ karmic: e.target.checked })} /><span>Karmic dice<br /><span className="text-dim">After a streak of bad rolls the next ones are kinder. Counts from the next fight.</span></span></label>
+        {studio.hasLevels && <LevelPick studio={studio} />}
         <label className="flex items-start gap-3"><input id="grid" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.showGrid} onChange={(e) => studio.set({ showGrid: e.target.checked })} /><span>Show the grid<br /><span className="text-dim">In a fight it shows while you plan. Squares you can walk to or aim at light up either way.</span></span></label>
         <label className="flex items-start gap-3"><input id="team" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.showTeam} onChange={(e) => studio.set({ showTeam: e.target.checked })} /><span>Show where friends help<br /><span className="text-dim">While you plan a move: two points mark places from which you or a friend would flank, a ring those where another skill of the team works. The card beside the pointer says it either way.</span></span></label>
         <label className="flex items-start gap-3"><input id="blocked" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.showBlocked} onChange={(e) => studio.set({ showBlocked: e.target.checked })} /><span>Show closed squares while editing<br /><span className="text-dim">Where walls and furniture leave no room to stand.</span></span></label>
@@ -90,5 +89,18 @@ export function Help({ studio, onClose }: { studio: Studio; onClose: () => void 
       {!studio.pad.active && <PadKeys studio={studio} />}
       <h3 className="mb-1 mt-4 text-lg font-bold">On a touch screen</h3><Keys keys={TOUCH} />
     </Dialog>
+  )
+}
+/** How hard the game is. Counts at once, also in the middle of a game. */
+function LevelPick({ studio }: { studio: Studio }) {
+  const { level, levels } = studio
+  const options = [...levels.map((it) => ({ value: it.id, label: it.name })), ...(level?.own ? [{ value: 'own', label: studio.levelName }] : [])]
+  const pick = (id: string) => { const problem = id === 'own' ? null : studio.setLevel({ level: id }); if (problem) studio.say(problem, true) }
+  const { rows } = studio.choosing()
+  return (
+    <>
+      <Field label="Level"><Pick label="Level of difficulty" value={level?.own ? 'own' : level!.level} onPick={pick} options={options} /></Field>
+      <p className="text-dim">{levelSummary(rows, levelValues(rows, content, level!))}</p>
+    </>
   )
 }

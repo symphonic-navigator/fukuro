@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } fro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { act, begin, beginsAt, coins, groundBook, groundOf, holdsNow, mayPrepare, playOut, prepare, prepareParty, prepBoard, runSettingsOf, SceneSchema, sceneWorld, storyWorld, suggestedPlan, type RunDeps, type Scene, type StoryWorld } from '@fukuro/crpg'
+import { levelFaults, levelName, levelProblem, levelRows, levelsIn, levelSummary, levelValues, openStory, startLevel, act, begin, beginsAt, coins, groundBook, groundOf, holdsNow, mayPrepare, playOut, prepare, prepareParty, prepBoard, runSettingsOf, SceneSchema, sceneWorld, storyWorld, suggestedPlan, type RunDeps, type Scene, type StoryWorld } from '@fukuro/crpg'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog } from '@fukuro/render'
 import type { OpenScripts } from '@fukuro/game/scripts'
@@ -16,6 +16,7 @@ import { teamLines } from '../src/game/together.ts'
 import { addMonster, Company, groundWords, harmfulSquares, addItem, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import { rulesContent, rulesPack } from '@fukuro/rules-data'
 import { definitionsOf, laidDefinitions, loadDefinitions } from '@fukuro/rules-data/node'
+import { withGameSettings } from '@fukuro/story'
 import { loadProject } from '@fukuro/story/node'
 import { openGame } from '../game-check.ts'
 import { ENGINE, gameFolder } from '../game-folder.ts'
@@ -27,7 +28,7 @@ import { symbolOfAction, symbolOfClass, symbolOfEffect } from '../src/game/symbo
 import { lookFaults } from '../src/look-check.ts'
 import { thingsToPlace } from '../src/things.ts'
 import { Library } from '../src/story/library.ts'
-import { readStories } from '../stories-folder.ts'
+import { houseOf, levelRulesIn, readStories } from '../stories-folder.ts'
 import { readScene } from '../src/scene-file.ts'
 import { readScripts } from '../scripts-folder.ts'
 import { storiesModule } from '../stories-plugin.ts'
@@ -68,6 +69,17 @@ describe('a second game', () => {
     const { definitions, covers } = laidDefinitions({ layers: [{ layer: 'Cinder Line', content: gameFolder(dir).content }] })
     expect(covers).toContainEqual({ id: 'item.longsword', by: 'Cinder Line', over: 'the rules', how: 'anew' })
     expect(rulesContent(definitions, scripts.pack).item('item.longsword').name).toBe('Boarding Sword')
+  })
+  it('has levels of difficulty of its own, and none of the engine', () => {
+    const rules = levelRulesIn(gameFolder(dir))
+    expect(levelsIn(content).map((it) => it.name)).toEqual(['Easy Shift', 'Regular Shift'])
+    expect(levelFaults(content, rules)).toEqual([])
+    const start = startLevel(content, rules)!
+    expect(levelName(content, start)).toBe('Easy Shift')
+    const usual = openStory(content, { definitions: withGameSettings([], houseOf(gameFolder(dir))) }).content.ownSettings
+    const choosing = { content, rules, rows: levelRows(content, usual, rules), taken: start }
+    expect(levelSummary(choosing.rows, levelValues(choosing.rows, content, start))).toBe('1 easier, the rest as written.')
+    expect(levelProblem(choosing, { level: 'difficulty.regular-shift' })).toBe('While playing, this game only gets easier.')
   })
   it('fights to the end by itself, whoever wins', () => {
     const all = { ...scene, creatures: scene.creatures.map((c) => ({ ...c, controller: 'ai' as const })) }
