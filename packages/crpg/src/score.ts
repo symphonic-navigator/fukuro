@@ -1,6 +1,6 @@
 // The score: a turn that is written down before it is played, deed by deed, for everybody who acts together.
 // It looks ahead with the real rules and dice that show what one hopes for. Nothing here changes the game.
-import { answer, currentActor, execute, goodFaces, hopedDice, look, optionsFor, together, whyNot, type AnyCommand, type Content, type GameEvent, type GameState } from '@fukuro/rules'
+import { answer, currentActor, execute, goodFaces, hopedDice, look, movesOf, together, whyNot, type AnyCommand, type Content, type GameEvent, type GameState } from '@fukuro/rules'
 import { decide } from './ai.ts'
 import { throwsOf, type Throw } from './throws.ts'
 
@@ -71,7 +71,7 @@ export function nextBar(state: GameState, content: Content): { state: GameState 
 export function refit(command: Note['command'], state: GameState, content: Content): Note['command'] {
   if (command.type !== 'move' && command.type !== 'withdraw') return command
   const end = (command['path'] as { x: number; y: number }[]).at(-1)!
-  const move = look(state, content, (w) => optionsFor(w, command.actor)).moves.find((m) => m.at.x === end.x && m.at.y === end.y)
+  const move = look(state, content, (w) => movesOf(w, command.actor)).find((m) => m.at.x === end.x && m.at.y === end.y)
   return move ? { ...command, path: move.path } : command
 }
 /** Did everything that was thrown go our way? */
@@ -217,7 +217,11 @@ export class Rehearser {
     old.forEach((there, i) => {
       // Never in front of what one has written for oneself before, and never into another turn.
       if ((there.bar ?? 0) !== bar || old.slice(i).some((n) => (n.bar ?? 0) === bar && n.command.actor === note.command.actor)) return
-      const found = this.rehearse(base, [...old.slice(0, i), note, ...old.slice(i)]).notes
+      const list = [...old.slice(0, i), note, ...old.slice(i)]
+      // Who needs whom takes a run for every deed. Most places are no better, and a single run says so.
+      const tried = this.#run(base, list)
+      if (tried[i]!.worth.problem !== null || total(tried.map(({ worth }, at) => ({ ...worth, note: list[at]! })), note.id) <= best.worth + 0.01) return
+      const found = this.rehearse(base, list).notes
       if (found.find((o) => o.note.id === note.id)!.problem !== null) return
       const worth = total(found, note.id)
       if (worth > best.worth + 0.01) best = { notes: found.map((o) => o.note), before: (found.find((o) => o.links.some((l) => l.from === note.id && l.helps))?.note ?? there).id, worth }
@@ -264,7 +268,7 @@ export interface Help {
   at: number
 }
 /** What a page is worth without one of its deeds, to compare two orders. */
-const total = (found: Outlook[], leave: number): number => found.filter((o) => o.note.id !== leave).reduce((n, o) => n + (o.problem !== null ? -200 : 0) + o.good * (1 + o.harm / 20) + o.harm + o.heal, 0)
+const total = (found: readonly (Worth & { note: Note })[], leave: number): number => found.filter((o) => o.note.id !== leave).reduce((n, o) => n + (o.problem !== null ? -200 : 0) + o.good * (1 + o.harm / 20) + o.harm + o.heal, 0)
 /** How often everything goes well, from 0 to 1. */
 export const chanceOf = (notes: Outlook[]): number => notes.filter((o) => o.problem === null && o.die !== null).reduce((n, o) => (n * o.good) / 20, 1)
 /** The bar line on paper: whoever is ours resists what they can, and the real dice are left alone. */

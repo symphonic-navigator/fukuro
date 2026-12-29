@@ -484,7 +484,8 @@ export function chargePath(w: World, id: string, target: string): Point[] | stri
   const reach = profile(w, id, mainWeapon(w, id)).reach ?? { min: 0, max: w.stat(id, 'reach').total }
   let best: Point[] | null = null
   let bestLength = Infinity
-  for (const to of space.allFloors(m)) {
+  // Whoever is large stands on more squares than the one that is counted, all of them to the right and below.
+  for (const to of space.floorsNear(m, goal, Math.max(reach.max, 5) + (side - 1) * 5)) {
     const { x, y } = to
     const squares = space.squaresAt(m, to, side)
     if (!space.withinReach(m, squares, goal, reach.max) || (reach.min > 0 && space.isAdjacent(m, squares, goal))) continue

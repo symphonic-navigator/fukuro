@@ -40,11 +40,23 @@ Use this when a scene stutters, takes long to open, or when you have built somet
    | A picture of your own, such as a reflection, is finer than the scene | Give your `LandScape` a `resize(share)`. The stage calls it whenever the picture gets smaller or larger |
    | Every third picture takes longer | Work that comes in one lump. Let the parts take turns, as the lamps do in `#shadows` |
    | It costs more the larger the scene is, though the picture shows the same | Something goes through all of the scene. Ask first what is in the picture, as `#clearView` and `#followSun` do in the stage |
+   | The picture stands still for a moment after a deed or while planning | Something is worked out anew that nobody changed. See below |
    | Opening a scene takes long | Loops over pixels in scripts. Sort out what cannot matter before the inner loop, and check that the result stays the same bit by bit |
+
+6. Look for short stops. What runs all the time (areas, scripts of the game, patrols, the clock) costs about a tenth of a millisecond for each picture. What players feel are single long pictures: the interface is built anew after every deed, and asks the rules what is possible now. Record a few seconds of a fight in the devtools of the browser, **Performance**, and look for the long blocks, not for the average. Read downwards until you find the question that is asked over and over. Then keep the answer:
+
+   | What the answer depends on | Where to keep it |
+   |---|---|
+   | Only the map of a fight: ways, lines of sight | `boardOf` in `packages/rules/src/space.ts`. A map is never changed in place, and `copyState` hands on the same one. Whoever opens a door puts a new map there: `encounter.map = { ...encounter.map, walls }` |
+   | The whole state | A `WeakMap` with the state as its key, as `personOf` in `apps/studio/src/ui/people.tsx`. Every deed makes a new state, and the old answers go with it |
+   | Only where somebody can walk | `movesOf` instead of `optionsFor` |
+   | Only what lies near | `space.floorsNear` instead of `space.allFloors` |
+
+   Never read the layout (`offsetWidth`, `getBoundingClientRect`) in an effect that runs after every change, unless there is something to place.
 
 ## Check
 
-`npx vitest run packages/render` lets machines of different speed run against the automatic quality. `pnpm measure all --leaks` has to end without an error.
+`npx vitest run packages/render` lets machines of different speed run against the automatic quality. `pnpm measure all --leaks` has to end without an error. A faster way through the rules has to come to the same end: play the same fight with the old and the new code, `pnpm sim --scene broken-fort --seed 3`, and compare line by line.
 
 ## Pitfalls
 

@@ -9,11 +9,12 @@ import { growthOf } from '../gui/screen.ts'
 import { content, type Studio } from '../studio.ts'
 
 export interface Person { id: string; name: string; face: Face; look: Look; hp: number; max: number; up: boolean; dead: boolean; hero: boolean; color: string; back: string; effects: ({ name: string; harms: boolean } & Symbol)[]; /** What there is to choose for them, or null. */ level: string | null }
-let last: { state: GameState; people: Map<string, Person> } | null = null
-/** Reading a creature costs a little, and several parts of the screen ask for the same ones. */
+/** Reading a creature costs a little, and several parts of the screen ask for the same ones. While something plays they ask about two states in turn. */
+const known = new WeakMap<GameState, Map<string, Person>>()
 export function personOf(state: GameState, id: string): Person {
-  if (last?.state !== state) last = { state, people: new Map() }
-  const old = last.people.get(id)
+  let people = known.get(state)
+  if (!people) known.set(state, (people = new Map()))
+  const old = people.get(id)
   if (old) return old
   const creature = state.creatures[id]!
   const hero = creature.side === 'heroes'
@@ -23,7 +24,7 @@ export function personOf(state: GameState, id: string): Person {
       .map((f) => ({ name: f.name, harms: f.kind === 'condition', ...symbolOfEffect(f.id, f.kind === 'condition', content) })),
     level: growthOf(w, id),
   }))
-  last.people.set(id, person)
+  people.set(id, person)
   return person
 }
 /** Whoever is not their own master, and what the player should know about it. `words` is all of it in one line. */

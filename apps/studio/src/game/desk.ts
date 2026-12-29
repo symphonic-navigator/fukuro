@@ -112,6 +112,7 @@ export class Desk {
   #auto = new Map<string, { bar: Bar; known: Set<string> }>()
   #seen = new Map<string, Ability>()
   #actor: string | null = null
+  #crew: { state: GameState; ids: string[] } | null = null
   #changed: () => void
   #kept: (bars: Record<string, Bar>) => void
 
@@ -133,7 +134,10 @@ export class Desk {
   get party(): string[] {
     const { creatures, encounter, party } = this.commander.session.snapshot.state
     if (!encounter) return party.filter((m) => m.as !== 'reserve' && creatures[m.creature]).map((m) => m.creature)
-    return Object.values(creatures).filter((c) => encounter.positions[c.id] && (c.side === 'heroes' || steeredBy(this.commander.session.snapshot.state, this.commander.session.content, c.id) === 'player')).map((c) => c.id)
+    const { state } = this.commander.session.snapshot
+    // Asked many times for every picture, and only another state has another answer.
+    if (this.#crew?.state !== state) this.#crew = { state, ids: Object.values(creatures).filter((c) => encounter.positions[c.id] && (c.side === 'heroes' || steeredBy(state, this.commander.session.content, c.id) === 'player')).map((c) => c.id) }
+    return [...this.#crew.ids]
   }
   /** After every change of the fight: whoever begins a turn is selected, and nobody stays selected who is gone. */
   follow(): void {

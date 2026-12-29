@@ -14,12 +14,16 @@ export const TeamLines = ({ team }: { team: NonNullable<Hint['team']> }) => <>{t
 export function PointerHint({ studio, hint }: { studio: Studio; hint: Hint | null }) {
   const ref = useRef<HTMLDivElement>(null)
   const last = useRef({ x: 0, y: 0 })
+  // The listeners below are older than the words.
+  const now = useRef(hint)
+  now.current = hint
   const place = () => {
-    const it = ref.current
-    if (!it) return
+    const [it, hint] = [ref.current, now.current]
+    // Measuring makes the browser lay out the whole page, so not for something nobody sees.
+    if (!it || !hint) return
     const [w, h, x, y] = [it.offsetWidth, it.offsetHeight, toUi(last.current.x), toUi(last.current.y)]
     // Whoever it is about stays in sight: the card goes to the other side of the pointer.
-    const about = hint?.team ? studio.commander?.focusOfTeam() : null
+    const about = hint.team ? studio.commander?.focusOfTeam() : null
     const seen = about && studio.stage?.toScreen(about)
     const left = seen && toUi(seen.x) > x && x - w - 20 > 4 ? x - w - 20 : x + 20
     it.style.transform = `translate(${Math.max(4, Math.min(uiWidth() - w - 8, left))}px, ${Math.max(4, y + h + 30 > uiHeight() ? y - h - 14 : y + 20)}px)`

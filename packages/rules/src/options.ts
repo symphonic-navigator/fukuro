@@ -173,6 +173,8 @@ export function optionsFor(w: World, actor: string): Options {
     work: pendingWork(w).find(({ who }) => who === actor) ?? null,
   }
 }
+/** Only where somebody can walk, for whoever needs nothing else: it is a small part of the work. */
+export const movesOf = (w: World, actor: string): MoveOption[] => movement(w, actor, combat.fight(w).turns[actor]!).moves
 function movement(w: World, actor: string, turn: Turn): Pick<Options, 'moves' | 'steps' | 'shortcuts'> {
   if (!w.rule(actor, 'can-move')) return { moves: [], steps: [], shortcuts: [] }
   const speed = moveSpeed(w, actor)
