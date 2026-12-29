@@ -239,6 +239,8 @@ export class Pilot {
   get #oneWay(): boolean {
     const tale = this.#studio.tale
     if (tale?.hurdle && tale.roaming) return true
+    // The note beside the map says what is picked, and what a press does.
+    if (tale?.map && (tale.map.chosen || tale.map.place)) return true
     return Boolean(tale?.talk && (tale.busy || tale.readOn || tale.talk.view.options.length === 1)) || document.querySelectorAll(`${ENDING} button`).length === 1 || sure()
   }
   /** Somebody took the mouse. */
