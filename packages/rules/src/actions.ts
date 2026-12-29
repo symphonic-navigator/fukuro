@@ -1,4 +1,5 @@
 // Runs actions and spells from their building blocks.
+import { aidFor, aidNeed, giveAid } from './aid.ts'
 import { bookState, spellbooks, spellLevelIn } from './build.ts'
 import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady, shade, spared } from './combat.ts'
 import { damageFate } from './damage.ts'
@@ -37,7 +38,8 @@ export function costOf(w: World, id: string, action: Action): Cost {
 /** The special actions a creature has: from its features and the engine's own. */
 export function actionsOf(w: World, id: string): string[] {
   const own = w.actives(id).flatMap((active) => active.feature.actions)
-  return [...new Set(w.emit('actions.listing', { who: id, actions: ['action.fight-defensively', ...own] }).actions)]
+  const aid = aidFor(w, id)
+  return [...new Set(w.emit('actions.listing', { who: id, actions: ['action.fight-defensively', ...own, ...(aid ? [aid] : [])] }).actions)]
 }
 
 export const actionValue = (w: World, p: Pick<Performance, 'actor' | 'casterLevel'>, expr: number | string | undefined, fallback = 0): number =>
@@ -79,6 +81,8 @@ export function targetProblem(w: World, p: Pick<Performance, 'actor' | 'action' 
   if (target.only.length > 0 && !w.is(id, target.only)) return `only affects ${target.only.join(', ')}`
   if (w.is(id, target.except)) return `does not affect ${target.except.join(', ')}`
   if (target.maxHitDice !== undefined && w.stat(id, 'level').total > target.maxHitDice) return `only affects creatures with up to ${target.maxHitDice} hit dice`
+  const cured = p.action.aid ? aidNeed(w, p.action.aid, id) : null
+  if (cured) return cured
   if (p.action.tags.includes('only-dying') && !w.has(id, 'feature.dying')) return 'is not dying'
   return reachProblem(w, p, id) ?? askHandler(w, p, 'refuses', id)
 }
@@ -216,6 +220,7 @@ export function perform(w: World, p: Performance): void {
         w.damage({ target, source: actor, parts: [{ amount, type: 'positive', label: action.name }], tags, half: success })
       } else w.heal(target, amount, actor)
     }
+    if (action.aid) giveAid(w, actor, action, target)
     applyAll(w, p, target, success ? 'succeeded' : 'failed')
   }
 

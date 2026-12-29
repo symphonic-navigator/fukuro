@@ -54,6 +54,8 @@ Use this to change what becomes of heroes who fall in a fight, or to let one die
        helpUp(w, [...party], options.settings?.falling)
    ```
 
+How the others keep somebody from bleeding to death: [help-the-dying.md](help-the-dying.md).
+
 ## Check
 
 - `pnpm story stamp stories/<name>` and `pnpm story check stories/<name>` find nothing.

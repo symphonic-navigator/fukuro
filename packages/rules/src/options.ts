@@ -3,6 +3,8 @@ import { actionsOf, areaOf, castable, costOf, maxTargets, rangeOf, spellFailure,
 import { spellbooks } from './build.ts'
 import * as combat from './combat.ts'
 import { atHand } from './containers.ts'
+import { aidNeed, aidProblem, previewAid } from './aid.ts'
+import { facesOf, goodFaces } from './faces.ts'
 import { chargesOf, deviceCost, deviceOf, deviceProblem, hurdleOf } from './devices.ts'
 import { chargeHurdle, COMMANDS, costProblem, moveSpeed, rushProblem, tripProblem } from './commands.ts'
 import { BROKEN, fixturesFor, operateProblem, pendingWork, smashChance, smashProblem, type Work } from './fixtures.ts'
@@ -15,7 +17,7 @@ import type { World } from './world.ts'
 export interface TargetOption {
   target: string
   problem: string | null
-  /** Percent; null where no attack roll is needed. */
+  /** Percent; null where nothing is rolled for it. */
   chance: number | null
 }
 export interface AttackOption {
@@ -121,9 +123,9 @@ export function optionsFor(w: World, actor: string): Options {
     const choosing = kind === 'creature' || kind === 'creatures' || action.shots !== undefined
     return {
       id, name: action.name, text: action.text ?? '', cost, uses, count: maxTargets(w, p), range: rangeOf(w, p),
-      problem: costProblem(w, actor, cost) ?? (uses !== null && uses < 1 ? 'no uses left' : null),
+      problem: costProblem(w, actor, cost) ?? (uses !== null && uses < 1 ? 'no uses left' : null) ?? aidProblem(w, actor, action),
       kind: choosing ? 'creatures' : kind === 'self' || (kind === 'burst' && action.target.range === 0) ? 'self' : 'place',
-      targets: choosing ? [actor, ...others].map((target) => ({ target, problem: targetProblem(w, p, target), chance: null })) : [],
+      targets: choosing ? [actor, ...others].map((target) => ({ target, problem: targetProblem(w, p, target), chance: action.aid && aidNeed(w, action.aid, target) === null ? goodFaces(facesOf(previewAid(w, actor, action.aid, target).roll)) * 5 : null })) : [],
       toggled: action.toggle ? w.has(actor, action.toggle) : null,
     }
   }
