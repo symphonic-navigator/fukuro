@@ -1,0 +1,27 @@
+id: dialogue.first-night
+summary: Pell has never slept outside, and would rather say so before everybody lies down.
+voice: character.pell
+# From the beginning on. After a few nights nobody needs to hear it any more.
+wants-to-talk: { when: { here: character.pell }, until: { state: state.nights, at-least: 3 } }
+start: [{ to: roof }]
+nodes:
+  - id: roof~x78rhb
+    text: Is it always this loud without a roof?
+    options:
+      - { id: water~b1wfws, text: "That's the river.", to: river }
+      - { id: wolves~moq9rt, text: "That's the wolves.", to: wolves }
+  - { id: river~jcz5zl, text: "Good. I like the river. I'll lie down on the side where the river is.", to: end }
+  - { id: wolves~8ntmuz, text: "You could have said the river.", to: end }
+---
+id: dialogue.stars
+summary: Iselin has counted the stars, and keeps it for a quiet hour at the fire.
+voice: character.iselin
+wants-to-talk: { when: { state: state.nights, at-least: 1 }, only-at-rest: true }
+start: [{ to: missing }]
+nodes:
+  - id: missing~lapu2r
+    text: I have counted the stars. There is one too many.
+    options:
+      - { id: one~u4e97c, text: Which one?, to: which }
+      - { id: sleep~muir05, text: Count sheep., leave: true }
+  - { id: which~n9fbka, text: The one that is looking back., to: end }

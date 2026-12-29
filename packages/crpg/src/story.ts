@@ -191,6 +191,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         'reroll-point': { changes: 'nothing', params: { 'count?': 'number', 'character?': 'character' }, doc: 'Somebody gets a point for another roll, or so many, if the game has them: see the setting "rerolls". Without a character it is whoever talks, or the main character. Where the party shares them it does not matter who.' },
         'tell-of': { params: { creature: 'any', 'parts?': 'number' }, doc: 'The party learns about a creature without a roll: from a book, or from somebody who has met one. "creature" is its id in the rules, such as creature.ghoul. "parts": how much of it is known afterwards, from 1 to 4 (defence, nature, attacks, abilities). Without it everything.' },
         'walk-off': { changes: 'nothing', params: { character: 'character' }, doc: 'Somebody goes away, and can come back.' },
+        'stay-awake': { changes: 'nothing', params: {}, doc: 'The rest that has just begun is over before anybody has slept: a raid, a noise in the dark. Afterwards it does nothing.' },
         travel: { changes: 'nothing', params: { to: 'any', 'arrive?': 'any' }, doc: 'The party goes to another scene, as soon as nobody talks any more. "to" is the name of its file, "arrive" the key of a passage, a spot or a camp over there. Without it they arrive at the passage that leads back.' },
       },
       actions: { fight: { params: { against: 'any' }, outcomes: ['won', 'lost', 'fled', 'parted'], otherwise: { fled: 'lost', parted: 'lost' }, doc: 'A fight. Fled: the party got away. Parted: the two sides lost sight of each other, or somebody ended it. Both count as lost if nothing is said about them.' }, trade: { params: { merchant: 'merchant' }, outcomes: ['done'], doc: 'The shop of a merchant opens.' }, ...words.actions },
@@ -199,7 +200,8 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         bought: { params: { merchant: 'merchant', item: 'item', count: 'number', gold: 'number' }, doc: 'The party has bought something. "gold" is what it paid for all of it.' },
         sold: { params: { merchant: 'merchant', item: 'item', count: 'number', gold: 'number' }, doc: 'The party has sold something.' },
         looted: { params: { who: 'text' }, doc: 'The party has searched somebody who has fallen: a character, or a creature of the rules.' },
-        rested: { params: { 'camp?': 'any' }, doc: 'The party has slept for eight hours. "camp" is the one of the scene, if it was at one.' },
+        'rest-begins': { params: { kind: 'text', 'camp?': 'any' }, doc: 'The party sits down to rest, and has not slept yet. A dialogue that a reaction starts now comes before the sleep. "kind" is night. "camp" is the one of the scene, if it is at one.' },
+        rested: { params: { 'kind?': 'text', 'camp?': 'any' }, doc: 'The party has slept for eight hours. "kind" is night, or missing if the story itself has ordered the sleep. "camp" is the one of the scene, if it was at one.' },
         'comes-along': { params: { who: 'text' }, doc: 'Somebody from the reserve comes along from now on: a character, or a creature of the rules.' },
         'stays-home': { params: { who: 'text' }, doc: 'Somebody stays at home from now on.' },
         passed: { params: { trigger: 'any', who: 'text' }, doc: 'The party has come into a trigger, one of the marked areas of the scene. "trigger" is its key, "who" the one of the party who came in first.' },
@@ -317,6 +319,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         case 'set-interface': return { ...world, skin: String(effect.with['to']) }
         case 'set-preparations': return { ...world, preparations: { ...world.preparations, open: effect.with['open'] === true } }
         case 'walk-off': return { ...fetched(world, character, creature), here: without(world.here, character) }
+        case 'stay-awake': return { ...world, resting: null }
         case 'travel': return { ...world, journey: { to: String(effect.with['to']), arrive: effect.with['arrive'] === undefined ? null : String(effect.with['arrive']) } }
         default: throw new Error(`Nobody has said what "${effect.do}" does.`)
       }

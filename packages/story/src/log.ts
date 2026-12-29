@@ -23,6 +23,8 @@ export const EVENTS: Record<string, { params: ParamsOf; doc: string }> = {
   step: { params: { state: 'text', of: 'text', toward: 'text', step: 'text', is: 'text' }, doc: 'A number has reached a step, or left it: "is" says "reached" or "left". "toward" is only there for states from one to another. "state" has to be named.' },
   moved: { params: { state: 'text', owner: 'text', by: 'number' }, doc: 'A number that players see somewhere has moved. It is there for the interface: conditions ask for the state, or for `step`. "owner" is whose it is, or "a>b", "source" what has done it.' },
   barked: { params: { bark: 'text', line: 'text', who: 'text' }, doc: 'Somebody has said something in passing. "text" is what the player read.' },
+  'wants-to-talk': { params: { dialogue: 'dialogue', who: 'character' }, doc: 'Somebody has something to say from now on, and waits for a quiet moment: see `wants-to-talk` of a dialogue. "who" is its voice.' },
+  'too-late': { params: { dialogue: 'dialogue', who: 'character' }, doc: 'Somebody wanted to talk, nobody has listened, and now the story has overtaken it.' },
   reacted: { params: { reaction: 'text' }, doc: 'A reaction fired.' },
 }
 

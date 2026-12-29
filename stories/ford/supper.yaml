@@ -1,0 +1,17 @@
+# What one does before the sleep is the game's own: here somebody has to decide about the pot. "again: true" would ask every evening.
+id: reaction.supper
+summary: Before the first sleep there is the question of what goes into the pot.
+when: { happened: rest-begins, with: { kind: night, camp: fire } }
+effects: [{ start: dialogue.supper }]
+---
+id: dialogue.supper
+summary: What goes into the pot, or whether anybody sleeps at all.
+start: [{ to: pot }]
+nodes:
+  - id: pot~7iwpur
+    text: The water boils. Nobody has thought about what to put into it.
+    options:
+      - { id: turnips~c85574, text: Turnips., to: turnips }
+      - { id: listen~5uvtk2, text: Leave the pot and listen into the dark., summary: You sat up and listened instead of sleeping., effects: [{ do: stay-awake }], to: listen }
+  - { id: turnips~3c3eer, text: It is not good. It is warm., to: end }
+  - { id: listen~xfnyg3, text: Only the river. But nobody is tired any more., to: end }

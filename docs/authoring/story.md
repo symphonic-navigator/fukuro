@@ -117,6 +117,8 @@ What `happened:` and `since:` can ask for. `with:` compares fields; a group stan
 | `step` | state: text, of: text, toward: text, step: text, is: text | A number has reached a step, or left it: "is" says "reached" or "left". "toward" is only there for states from one to another. "state" has to be named. |
 | `moved` | state: text, owner: text, by: number | A number that players see somewhere has moved. It is there for the interface: conditions ask for the state, or for `step`. "owner" is whose it is, or "a>b", "source" what has done it. |
 | `barked` | bark: text, line: text, who: text | Somebody has said something in passing. "text" is what the player read. |
+| `wants-to-talk` | dialogue: dialogue, who: character | Somebody has something to say from now on, and waits for a quiet moment: see `wants-to-talk` of a dialogue. "who" is its voice. |
+| `too-late` | dialogue: dialogue, who: character | Somebody wanted to talk, nobody has listened, and now the story has overtaken it. |
 | `reacted` | reaction: text | A reaction fired. |
 
 ## State: `state.`
@@ -189,6 +191,7 @@ A name for several characters or items, which list it in their `groups`.
 | `tags` |  | list of text | Contributions find it by them. |
 | `thing` |  | yes or no | It is about a lamp, a lever or a notice board, not with a person. The player can turn to it at any time. Normally false. |
 | `hears` |  | list of character.… or group.… | Who hears what is done here, characters or groups. Without it, everybody on the spot. |
+| `wants-to-talk` |  | { when, until, at: evening, morning, urgent: number, with: list of character.…, only-at-rest: yes or no } | * Somebody comes up with it by themselves, once. From the moment `when` is met the voice of the dialogue wants to talk, and that is not forgotten    * if `when` is not met any more. It waits until the player has listened, or until `until` is met: then the story has overtaken it. When the party    * rests, one such dialogue begins by itself, `at` the evening before the sleep or the morning after it. Of several, the one with the highest    * `urgent` comes first, then whoever has waited longest. The others show a sign, and begin when the player talks to them. `with`: who has to be    * there as well. `only-at-rest`: nobody hears of it on the road, only on the page Camp and at a rest. |
 | `start` | needed | list of { to: text, when } | The nodes it can begin with. The first whose condition is met. |
 | `early` |  | { effects } | What else happens when somebody walks away early. |
 | `nodes` | needed | list of nodes |  |
@@ -437,6 +440,7 @@ In `settings.yaml` of a story. All but `id`, `host`, `vocabulary`, `casts` and `
 | `night` |  | all, rulebook | For the game: what a night gives back. "all" is everything, "rulebook" 1 hit point per level. Normally "all". |
 | `rest` |  | anywhere, camps, nowhere | For the game: where the party can rest, and where the player chooses who comes along. A scene can say otherwise. Normally "anywhere". |
 | `swap` |  | anywhere, camps, nowhere | Normally "camps". |
+| `scenes-at-rest` |  | number | For the game: how many of those who want to talk ("wants-to-talk" of a dialogue) begin by themselves during one rest. The others show a sign. 0: all of them wait until the player talks to them. Normally 1. |
 | `party-size` |  | number or "any" | For the game: how many come along at once, or "any" for as many as there are. Pets do not count. Normally 6. |
 | `weapon-sets` |  | number | For the game: how many sets of weapons and shields every hero can have ready and change as a whole. 1: none, only what they hold. Normally 4. |
 | `shared-initiative` |  | yes or no | For the game: simple creatures of one kind roll initiative once, and act one after another. Large fights go faster that way. Normally false. |
