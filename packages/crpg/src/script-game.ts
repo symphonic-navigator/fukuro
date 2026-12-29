@@ -1,7 +1,7 @@
 // What a script can ask about the whole game: the rules as they are at this moment, and the story as it stood at the end of its last commit.
 // The story hands itself over by the host, see `hand`. The rules carry it along and never look into it.
 import { BAG, copyState, look, OUTSIDE, outsideOf, seededDice, withOutside, type GameState, type World } from '@fukuro/rules'
-import { eventsLike, evaluate, fateOf, ownersOf, readerOf, valueOf, type Condition, type FateName, type Host, type Json, type QuestStatus, type Reader, type StoryContent, type StoryEvent, type StoryState } from '@fukuro/story'
+import { eventsLike, evaluate, fateOf, ownersOf, readerOf, stepsOf, valueOf, type Condition, type FateName, type Host, type Json, type QuestStatus, type Reader, type StoryContent, type StoryEvent, type StoryState } from '@fukuro/story'
 import { belongsToParty, stacksOf, type Stack } from './goods.ts'
 import { hourOf } from './music.ts'
 import { characterOf, type StoryWorld } from './story.ts'
@@ -28,7 +28,9 @@ export interface ScriptGame {
   /** Any condition that stories have in YAML. "speaker" is whoever the script works for. */
   test(condition: Condition): boolean
   /** A state of the story. `of`: a character, or a creature of the rules. */
-  state(id: string, of?: string): Json
+  state(id: string, of?: string, toward?: string): Json
+  /** The steps a number stands on, such as ["friend"]. */
+  steps(id: string, of?: string, toward?: string): string[]
   /** Level, class, feature, money … and the words of the game. Without `who` it is about the main character. */
   fact(name: string, who?: string): Json
   /** How many of an item, or of a group of the story, the party has: in the bag, at home and on them. */
@@ -63,9 +65,14 @@ export function gameOf(w: World, who: string | null = null): ScriptGame {
   const named = (r: Reader<StoryWorld>, of: string | undefined) => (of !== undefined && w.state.creatures[of] ? characterOf(r.world, of) : of)
   return {
     test: (condition) => ask((r) => evaluate(condition, r).met, false),
-    state: (id, of) => ask((r) => {
+    steps: (id, of, toward) => ask((r) => {
       const def = r.content.get('state', id)
-      const owner = ownersOf(r, def, named(r, of))[0]
+      const owner = ownersOf(r, def, named(r, of), named(r, toward))[0]
+      return owner === undefined ? [] : stepsOf(r, def, owner)
+    }, []),
+    state: (id, of, toward) => ask((r) => {
+      const def = r.content.get('state', id)
+      const owner = ownersOf(r, def, named(r, of), named(r, toward))[0]
       return owner === undefined ? null : copyOfJson(valueOf(r, def, owner))
     }, null),
     fact: (name, of) => ask((r) => r.host.fact(r.world, name, of ?? r.host.party(r.world).main), null),

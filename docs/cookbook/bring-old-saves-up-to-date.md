@@ -17,6 +17,7 @@ Use this before you release a version of a game in which something has another n
    |---|---|
    | An ID has another name | `rename('state.old', 'state.new')`. It goes through the whole save: the story, the bags, the scene |
    | The file of a scene has another name | `if (save.place === 'old') save.place = 'new'`, and the same for `to` in passages of other scenes. What was left behind there lies in `save.tale.story.world.left` under the old name |
+   | A state of a character became one from them to somebody else (`owner: pair`) | Move the values, see below |
    | A scene in a save from before 2026-12-27 shall look as it does now | `save.scene = scene('first-scene')`, with the name of the file. Only those saves always carry their scene. Later ones carry `place`, and take the scene from its file by themselves |
    | Something else has to be different | Change the save itself |
 
@@ -39,6 +40,23 @@ Use this before you release a version of a game in which something has another n
      },
    ]
    ```
+
+   A state that went from a character to nobody in particular, and is now one towards the main hero:
+
+   ```ts
+   (save) => {
+     const { values } = save.tale.story.story
+     const main = save.tale.story.world.game.party[0].creature // the main hero
+     for (const [owner, mine] of Object.entries<Record<string, unknown>>({ ...values })) {
+       if (!('state.approval' in mine) || owner.includes('>')) continue
+       values[`${owner}>${main}`] = { ...values[`${owner}>${main}`], 'state.approval': mine['state.approval'] }
+       delete mine['state.approval']
+     }
+     return save
+   },
+   ```
+
+   The steps a value stands on come by themselves.
 
 3. Raise `version` in `game.yaml`.
 

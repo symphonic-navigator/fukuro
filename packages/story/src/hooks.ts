@@ -8,7 +8,7 @@ export interface HookReader<P> {
   /** The character who talks or acts. */
   readonly speaker: string
   /** The value of a state. It has to be declared in "reads", like everything below. */
-  state(id: string, of?: string): Json
+  state(id: string, of?: string, toward?: string): Json
   test(condition: Condition): boolean
   /** Items of a group, or one item, that the player has right now. */
   held(id: string): string[]

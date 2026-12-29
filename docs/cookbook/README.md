@@ -117,6 +117,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add a dialogue, also with a skill check | [add-a-dialogue.md](add-a-dialogue.md) |
 | Give a natural 20 or a natural 1 in a dialogue an outcome of its own | [let-a-roll-go-critical.md](let-a-roll-go-critical.md) |
 | Let spells, potions and companions help with a roll in a conversation, roll again for hero points, or let somebody mind the magic | [help-with-a-roll.md](help-with-a-roll.md) |
+| Keep what somebody feels about somebody else: approval, trust, romance. Put steps on a number, and let something happen there | [keep-a-value-between-two.md](keep-a-value-between-two.md) |
 | Close a quest when it is too late, or mend one that gets stuck | [close-a-quest.md](close-a-quest.md) |
 | Bring options into dialogues from outside, or decide who talks to whom | [change-a-dialogue-from-outside.md](change-a-dialogue-from-outside.md) |
 | Call something when the party comes to a place: a remark, a script | [react-to-where-the-party-walks.md](react-to-where-the-party-walks.md) |

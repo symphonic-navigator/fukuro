@@ -43,11 +43,11 @@ function byHead<T>(what: string, heads: () => Record<string, z.ZodType>): z.ZodT
 
 // ---- conditions ----
 
-export interface Test { is?: Json | undefined; 'at-least'?: number | undefined; 'at-most'?: number | undefined; includes?: string | undefined }
+export interface Test { is?: Json | undefined; 'at-least'?: number | undefined; 'at-most'?: number | undefined; includes?: string | undefined; step?: string | undefined }
 export interface EventQuery { happened: string; with?: Record<string, Json> | undefined }
 export type Condition =
   | { all: Condition[] } | { any: Condition[] } | { none: Condition[] } | { count: Condition[]; 'at-least': number }
-  | ({ state: string; of?: string | undefined } & Test)
+  | ({ state: string; of?: string | undefined; toward?: string | undefined } & Test)
   | ({ fact: string; of: string } & Test)
   | { held: string | string[]; 'at-least'?: number | undefined }
   | { obtained: string | string[]; 'at-least'?: number | undefined }
@@ -67,7 +67,7 @@ export const CONDITIONS: Record<string, { doc: string; example: string; schema: 
   any: { doc: 'At least one part is met.', example: '{ any: [{ held: item.key }, { held: item.crowbar }] }', schema: z.strictObject({ any: z.lazy(() => z.array(ConditionSchema)) }) },
   none: { doc: 'No part is met.', example: '{ none: [{ hostile: character.guard }] }', schema: z.strictObject({ none: z.lazy(() => z.array(ConditionSchema)) }) },
   count: { doc: 'At least so many parts are met.', example: '{ count: [{ held: item.a }, { held: item.b }, { held: item.c }], at-least: 2 }', schema: z.strictObject({ count: z.lazy(() => z.array(ConditionSchema)), 'at-least': z.number().int().min(1) }) },
-  state: { doc: 'A declared or derived state. A flag needs nothing else. States of characters, factions and players need "of".', example: '{ state: state.rapport, of: speaker, at-least: 2 }', schema: z.strictObject({ state: idOf('state'), of: Subject.optional(), ...TestShape }) },
+  state: { doc: 'A declared or derived state. A flag needs nothing else. States of characters, factions and players need "of", those from one to another "toward" as well. "step" asks for a step on a number.', example: '{ state: state.rapport, of: speaker, step: friend }', schema: z.strictObject({ state: idOf('state'), of: Subject.optional(), toward: Subject.optional(), step: z.string().optional(), ...TestShape }) },
   fact: { doc: 'Something the game knows about a character, such as level or class.', example: '{ fact: level, of: main, at-least: 3 }', schema: z.strictObject({ fact: z.string(), of: Subject, ...TestShape }) },
   held: { doc: 'The player has it right now: carried, stored or worn.', example: '{ held: item.key }', schema: z.strictObject({ held: Things, 'at-least': z.number().int().min(1).optional() }) },
   obtained: { doc: 'The player has ever had it. A number asks for the most ever held of each at one time.', example: '{ obtained: group.keys, at-least: 2 }', schema: z.strictObject({ obtained: Things, 'at-least': z.number().int().min(1).optional() }) },
@@ -87,10 +87,10 @@ export const ConditionSchema: z.ZodType<Condition> = byHead<Condition>('a condit
 
 export const QUEST_DEEDS = ['start', 'complete', 'fail', 'abandon', 'reveal', 'reopen'] as const
 export type Effect =
-  | { set: string; of?: string | undefined; to: Json }
-  | { change: string; of?: string | undefined; by: number }
-  | { add: string; of?: string | undefined; value: string }
-  | { remove: string; of?: string | undefined; value: string }
+  | { set: string; of?: string | undefined; toward?: string | undefined; to: Json }
+  | { change: string; of?: string | undefined; toward?: string | undefined; by: number }
+  | { add: string; of?: string | undefined; toward?: string | undefined; value: string }
+  | { remove: string; of?: string | undefined; toward?: string | undefined; value: string }
   | { give: string; count: number } | { take: string; count: number }
   | { fate: string; becomes: FateName }
   | { hostile: string } | { calm: string }
@@ -101,10 +101,10 @@ export type Effect =
   | { do: string; with: Record<string, Json> }
 
 export const EFFECTS: Record<string, { doc: string; example: string; schema: z.ZodType }> = {
-  set: { doc: 'Sets a state. A state of the kind "time" takes "now".', example: '{ set: state.gate-open, to: true }', schema: z.strictObject({ set: idOf('state'), of: Subject.optional(), to: JsonValue }) },
-  change: { doc: 'Changes a number. It stays in its range.', example: '{ change: state.rapport, of: speaker, by: -1 }', schema: z.strictObject({ change: idOf('state'), of: Subject.optional(), by: z.number() }) },
-  add: { doc: 'Puts something into a set.', example: '{ add: state.knows-secret, value: character.friend }', schema: z.strictObject({ add: idOf('state'), of: Subject.optional(), value: z.string() }) },
-  remove: { doc: 'Takes something out of a set.', example: '{ remove: state.knows-secret, value: character.friend }', schema: z.strictObject({ remove: idOf('state'), of: Subject.optional(), value: z.string() }) },
+  set: { doc: 'Sets a state. A state of the kind "time" takes "now".', example: '{ set: state.gate-open, to: true }', schema: z.strictObject({ set: idOf('state'), of: Subject.optional(), toward: Subject.optional(), to: JsonValue }) },
+  change: { doc: 'Changes a number. It stays in its range. "toward" belongs to states from one to another: { change: state.approval, of: character.friend, toward: main, by: 5 }.', example: '{ change: state.rapport, of: speaker, by: -1 }', schema: z.strictObject({ change: idOf('state'), of: Subject.optional(), toward: Subject.optional(), by: z.number() }) },
+  add: { doc: 'Puts something into a set.', example: '{ add: state.knows-secret, value: character.friend }', schema: z.strictObject({ add: idOf('state'), of: Subject.optional(), toward: Subject.optional(), value: z.string() }) },
+  remove: { doc: 'Takes something out of a set.', example: '{ remove: state.knows-secret, value: character.friend }', schema: z.strictObject({ remove: idOf('state'), of: Subject.optional(), toward: Subject.optional(), value: z.string() }) },
   give: { doc: 'The player gets an item.', example: '{ give: item.key }', schema: z.strictObject({ give: idOf('item'), count: z.number().int().min(1).default(1) }) },
   take: { doc: 'The player loses an item: carried first, then stored, then worn. A group takes whatever fits.', example: '{ take: item.key }', schema: z.strictObject({ take: idOf('item', 'group'), count: z.number().int().min(1).default(1) }) },
   fate: { doc: 'What becomes of a character. Whoever cannot be killed falls unconscious instead.', example: '{ fate: character.guard, becomes: departed }', schema: z.strictObject({ fate: idOf('character'), becomes: z.enum(FATES) }) },
@@ -129,13 +129,15 @@ const Common = {
   /** The content is only planned. What is missing in it is a note, not an error. */
   'not-built-yet': z.boolean().default(false),
 }
-export const OWNERS = ['world', 'party', 'faction', 'character', 'player'] as const
+export const OWNERS = ['world', 'party', 'faction', 'character', 'player', 'pair'] as const
 export const STATE_KINDS = ['flag', 'number', 'stage', 'set', 'time'] as const
+const StepSchema = z.strictObject({ id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'must look like some-name'), name: z.string(), from: z.number(), until: z.number() })
+export type StepDef = z.infer<typeof StepSchema>
 export const StateSchema = z.strictObject({
   id: idOf('state'), ...Common,
   /** How the player's explanation calls it. */
   name: z.string().optional(),
-  /** Who has it: one for the world or the party, or one per faction, character or player. */
+  /** Who has it: one for the world or the party, or one per faction, character or player, or one for each pair: what somebody has towards somebody else. */
   owner: z.enum(OWNERS),
   kind: z.enum(STATE_KINDS).default('flag'),
   /** Numbers stay inside. */
@@ -144,6 +146,12 @@ export const StateSchema = z.strictObject({
   values: z.array(z.string()).optional(),
   /** What it is in the beginning. Without it: false, 0, the first stage, an empty set. */
   start: JsonValue.optional(),
+  /** For pairs that begin somewhere else. */
+  starts: z.array(z.strictObject({ of: Subject, toward: Subject, is: JsonValue })).default([]),
+  /** Steps on a number: reached at `from`, kept until the value is back beyond `until`. `from` above `until` leads up, below it down. Conditions ask for them with `step`, and the event `step` tells when one is reached or left. */
+  steps: z.array(StepSchema).default([]),
+  /** What players read while the value is on none of its steps. */
+  between: z.string().optional(),
   /** Makes it a derived state: always worked out, never stored. */
   when: ConditionSchema.optional(),
   /** Players don't see that it matters. They read the hint instead. */
@@ -440,6 +448,7 @@ export const PlayStepSchema = z.union([
   z.strictObject({ report: z.string(), with: Params.default({}) }),
   z.strictObject({ reload: z.literal(true) }),
   z.strictObject({ expect: z.array(ConditionSchema).min(1) }),
+  z.strictObject({ given: idOf('state'), of: z.string().optional(), toward: z.string().optional(), is: JsonValue }),
 ])
 export type PlayStep = z.infer<typeof PlayStepSchema>
 export const PlaythroughSchema = z.strictObject({

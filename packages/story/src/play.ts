@@ -8,7 +8,7 @@ import type { StoryContent } from './content.ts'
 import { beats, type Host } from './host.ts'
 import type { Json } from './names.ts'
 import type { Problem } from './problems.ts'
-import { secondsOf, type PlaythroughDef, type PlayStep } from './schema.ts'
+import { secondsOf, type Effect, type PlaythroughDef, type PlayStep } from './schema.ts'
 import type { Game } from './state.ts'
 
 /** The world of a game with a clock that can be put forward, and with dice that can be decided. */
@@ -69,6 +69,9 @@ export function simHost<W>(host: Host<W>): Host<Sim<W>> {
     },
   }
 }
+
+/** A value that is simply there, without the deeds that lead to it. */
+export const givenEffect = ({ given, is, of, toward }: Extract<PlayStep, { given: string }>): Effect => ({ set: given, ...(of === undefined ? {} : { of }), ...(toward === undefined ? {} : { toward }), to: is })
 
 /** A step that cannot be done, in words for the author. */
 export class CannotPlay extends Error {}
@@ -165,7 +168,8 @@ export class Player<W> {
       this.#report(...step.dead.map((character) => ({ type: 'fate', character, is: 'dead', by: main })), { type: 'action', action: step.finish, outcome: step.outcome })
       if (this.game.story.open) this.#converse(story.resume(this.game), step.choose)
       this.#world({ rolls: [], helped: false })
-    } else if ('report' in step) this.#report({ ...step.with, type: step.report })
+    } else if ('given' in step) this.#took(story.report(this.game, { world: world(), events: [], effects: [givenEffect(step)] }))
+    else if ('report' in step) this.#report({ ...step.with, type: step.report })
     else if ('reload' in step) this.game = story.load(story.save(this.game)).game
     else for (const condition of step.expect) {
       const reader = readerOf(story, this.game, { speaker: main })
