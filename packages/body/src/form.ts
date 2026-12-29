@@ -72,7 +72,8 @@ export const FACES: Readonly<Record<Start, readonly { name: string; shape: Shape
     { name: 'Broad', shape: { faceWidth: 0.8, jawWidth: 0.6, cheeks: 0.5, noseWidth: 0.7, noseBridge: -0.4, lips: 0.6, mouthWidth: -0.2, eyeSpacing: 0.3 } },
   ],
 }
-const FACIAL = FACE.flatMap((it) => it.sliders.map((s) => s.key)).filter((key) => !['elfEars', 'earSize', 'age', 'freckles', 'bare'].includes(key))
+/** The sliders that a kind of face sets. Ears, age and freckles stay as they are. */
+export const FACIAL: readonly string[] = FACE.flatMap((it) => it.sliders.map((s) => s.key)).filter((key) => !['elfEars', 'earSize', 'age', 'freckles', 'bare'].includes(key))
 /** The face of a type on this body. Ears, age and skin stay. */
 export function withFace(shape: Shape, start: Start, name: string): Shape {
   const face = FACES[start].find((it) => it.name === name)

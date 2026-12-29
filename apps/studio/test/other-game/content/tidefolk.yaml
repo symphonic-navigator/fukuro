@@ -6,3 +6,6 @@ freeScore: true
 bonusFeats: 1
 # Taller than the rest of the world, with the ears of something that dives.
 look: { beards: 0.1, body: { height: { times: 1.06 }, elfEars: 0.5 } }
+# This world has no favored classes, but a trait of its own to have instead of the feat.
+favoredClasses: 0
+alternates: [{ feature: feature.sea-legs, instead: [bonus-feats] }]

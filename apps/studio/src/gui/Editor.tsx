@@ -2,7 +2,7 @@
 // change a value, and a name can be written with the controller. All thinking is done in game/making.ts.
 import { heroVoices, takesOf } from '@fukuro/assets-heroes'
 import { BODY, FACE, type Slider } from '@fukuro/body'
-import { ABILITIES, ABILITY_NAMES, alignmentWord, look, looksOf } from '@fukuro/rules'
+import { ABILITIES, ABILITY_NAMES, FAVORS, alignmentWord, look, looksOf } from '@fukuro/rules'
 import { Cap, Choice, Frame, Glyph, Plank, Row, Slide, toUi, type GlyphName } from '@fukuro/ui'
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { BEARD_STYLES, CLOTHS, EYES, FIGURES, HAIRS, HIGHEST, IRIS_KINDS, LONGEST_NAME, LOWEST, OUTFITS, PUPIL_KINDS, SKINS, STYLES, TRIMS, type Making, type Picking } from '../game/making.ts'
@@ -17,10 +17,10 @@ import { LetterBoard } from '@fukuro/game/ui'
 import { Colors } from './Colors.tsx'
 import { Foot } from './parts.tsx'
 import { PhotoStudio } from './PhotoStudio.tsx'
-import { Feats, Skills, Spells } from './Picking.tsx'
+import { Feats, People, Skills, Spells } from './Picking.tsx'
 import { Gui } from './World.tsx'
 
-const TABS: { id: 'looks' | 'face' | 'body' | 'calling' | 'scores' | Picking | 'portrait' | 'name'; name: string; glyph: GlyphName; near?: 'face' | 'body' }[] = [{ id: 'looks', name: 'Looks', glyph: 'mirror' }, { id: 'face', name: 'Face', glyph: 'head', near: 'face' }, { id: 'body', name: 'Body', glyph: 'person', near: 'body' }, { id: 'calling', name: 'Calling', glyph: 'star', near: 'body' }, { id: 'scores', name: 'Scores', glyph: 'power' }, { id: 'feats', name: 'Feats', glyph: 'rise' }, { id: 'skills', name: 'Skills', glyph: 'search' }, { id: 'spells', name: 'Spells', glyph: 'book' }, { id: 'portrait', name: 'Portrait', glyph: 'camera' }, { id: 'name', name: 'Name', glyph: 'scroll' }]
+const TABS: { id: 'looks' | 'face' | 'body' | 'people' | 'calling' | 'scores' | Picking | 'portrait' | 'name'; name: string; glyph: GlyphName; near?: 'face' | 'body' }[] = [{ id: 'looks', name: 'Looks', glyph: 'mirror' }, { id: 'face', name: 'Face', glyph: 'head', near: 'face' }, { id: 'body', name: 'Body', glyph: 'person', near: 'body' }, { id: 'people', name: 'People', glyph: 'house', near: 'body' }, { id: 'calling', name: 'Calling', glyph: 'star', near: 'body' }, { id: 'scores', name: 'Scores', glyph: 'power' }, { id: 'feats', name: 'Feats', glyph: 'rise' }, { id: 'skills', name: 'Skills', glyph: 'search' }, { id: 'spells', name: 'Spells', glyph: 'book' }, { id: 'portrait', name: 'Portrait', glyph: 'camera' }, { id: 'name', name: 'Name', glyph: 'scroll' }]
 const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
 interface PageProps { studio: Studio; making: Making }
 
@@ -57,7 +57,7 @@ export function Editor({ studio, making }: PageProps) {
         onClose={(event) => { if (event.target === dialog.current && dialog.current?.isConnected) dialog.current.showModal() }}>
         <div className="g-editor-view" onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)} onPointerMove={drag} />
         {tab === 'portrait' && <div className="g-editor-photo" ref={setPlace} />}
-        <p className="g-editor-name">{choice.name.trim() || 'No name yet'}<small>{now.name}</small></p>
+        <p className="g-editor-name">{choice.name.trim() || 'No name yet'}<small>{making.peoples.length > 1 ? `${making.ancestry.name} ${now.name.toLowerCase()}` : now.name}</small></p>
         {tab !== 'portrait' && <div className="g-editor-turn" data-ui-skip>
           <button type="button" className="btn" aria-label="Turn left" title="Turn left" onClick={() => studio.turnHero(-0.5)}>↶</button>
           <button type="button" className="btn" aria-pressed={making.near === 'face'} onClick={() => making.lookAt(making.near === 'face' ? 'body' : 'face')}>{making.near === 'face' ? 'Whole figure' : 'Face'}</button>
@@ -70,7 +70,7 @@ export function Editor({ studio, making }: PageProps) {
             <Cap name="rb" type={type} />
           </nav>
           <div className="g-sheet" role="tabpanel" key={tab}>
-            {tab === 'looks' ? <Looks studio={studio} making={making} /> : tab === 'face' ? <Face studio={studio} making={making} /> : tab === 'body' ? <Body studio={studio} making={making} /> : tab === 'calling' ? <Callings studio={studio} making={making} /> : tab === 'scores' ? <Scores studio={studio} making={making} /> : tab === 'feats' ? <Feats making={making} /> : tab === 'skills' ? <Skills making={making} /> : tab === 'spells' ? <Spells making={making} /> : tab === 'portrait' ? <Photo studio={studio} making={making} place={place} /> : <Name studio={studio} making={making} />}
+            {tab === 'looks' ? <Looks studio={studio} making={making} /> : tab === 'face' ? <Face studio={studio} making={making} /> : tab === 'body' ? <Body studio={studio} making={making} /> : tab === 'people' ? <People making={making} /> : tab === 'calling' ? <Callings studio={studio} making={making} /> : tab === 'scores' ? <Scores studio={studio} making={making} /> : tab === 'feats' ? <Feats making={making} /> : tab === 'skills' ? <Skills making={making} /> : tab === 'spells' ? <Spells making={making} /> : tab === 'portrait' ? <Photo studio={studio} making={making} place={place} /> : <Name studio={studio} making={making} />}
           </div>
           <div className="g-editor-end">
             {wrong && <p role="status" className="g-bad">{wrong}</p>}
@@ -162,10 +162,12 @@ function Callings({ making }: PageProps) {
       <span className="words"><b>{kind.name}</b><small>{kind.text}</small>{kind === now && <ul>{kind.can.map((it) => <li key={it}>{it}</li>)}</ul>}</span>
     </Row>
   ))}
+  {making.ancestry.favoredClasses > 0 && <section className="g-slides"><h3>Their favored class: what each level brings</h3><Choice name="First level" value={making.choice.favored === 'hp' ? '1 hit point more' : '1 skill point more'} title="The favored class is the one they begin with. Each new level in it asks again" turn={(by) => making.set({ favored: after(FAVORS, making.choice.favored, by) })} /></section>}
   {stands.length > 0 && <section className="g-slides"><h3>What they stand for</h3>{stands.map((l) => <Choice key={l.id} name={l.name} value={alignmentWord(l, making.choice.alignment)} title={l.text} turn={(by) => making.stand(l, by)} />)}</section>}</>
 }
 function Scores({ making }: PageProps) {
-  const { choice, left, now, free } = making
+  const { choice, left, now } = making
+  const free = making.birth.freeScores
   const usual = ABILITIES.every((a) => choice.scores[a] === now.scores[a]) && choice.freeScore === now.freeScore
   return (
     <>
@@ -175,7 +177,8 @@ function Scores({ making }: PageProps) {
           <b className="g-score">{making.total(ability)}</b><small className="g-soft">{signed(Math.floor((making.total(ability) - 10) / 2))}</small>
         </Choice>
       ))}
-      {free && <Choice name="Gifted in" value={`${capital(ABILITY_NAMES[choice.freeScore])} +2`} title="Your people are good at one thing of your choice: this score is 2 higher" turn={(by) => making.set({ freeScore: after(ABILITIES, choice.freeScore, by) })} />}
+      {free > 0 && <Choice name="Gifted in" value={`${capital(ABILITY_NAMES[choice.freeScore])} +2`} title="Your people are good at one thing of your choice: this score is 2 higher" turn={(by) => making.raise('freeScore', after(ABILITIES, choice.freeScore, by))} />}
+      {free > 1 && <Choice name="And in" value={`${capital(ABILITY_NAMES[choice.otherScore])} +2`} title="A second score that is 2 higher" turn={(by) => making.raise('otherScore', after(ABILITIES, choice.otherScore, by))} />}
       <button type="button" hidden data-ui-key="x" data-ui-words="Usual scores" disabled={usual} onClick={() => making.usual()} />
     </>
   )
@@ -187,7 +190,7 @@ function sitting({ prepared: { state, ids }, key }: Making): Sitter {
 }
 function Photo({ studio, making, place }: PageProps & { place: HTMLElement | null }) {
   const entry = making.scene.creatures.find((c) => c.key === making.key)!
-  return <PhotoStudio studio={studio} sitter={sitting(making)} name={entry.hero!.name} kin={`${content.ancestry(entry.hero!.ancestry).name} ${making.now.name}`} value={making.choice.portrait} character={entry} place={place} onChange={(portrait) => making.set({ portrait })} />
+  return <PhotoStudio studio={studio} sitter={sitting(making)} name={entry.hero!.name} kin={`${making.ancestry.name} ${making.now.name}`} value={making.choice.portrait} character={entry} place={place} onChange={(portrait) => making.set({ portrait })} />
 }
 function Name({ studio, making }: PageProps) {
   const { choice } = making

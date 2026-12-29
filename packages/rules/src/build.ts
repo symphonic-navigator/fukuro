@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { Book, Moments } from './moments.ts'
 import { bareId, ABILITIES, ALIGNMENTS, PRONOUNS, SIZES, type Ability, type Choice, type Json, type Slot } from './schema.ts'
 import { LinkSchema, type CreatureState, type ItemState, type SpellbookState } from './state.ts'
+import { birthright, birthrightOf, insteadOf, tradesClash } from './people.ts'
 import { alignmentAt, freshLean, standingOn } from './leanings.ts'
 import { placeFor } from './containers.ts'
 import { notePutAway, noteTaken } from './sets.ts'
@@ -32,6 +33,12 @@ export const HeroSpecSchema = z.strictObject({
   /** Before the changes of the ancestry. */
   scores: z.strictObject(Object.fromEntries(ABILITIES.map((a) => [a, z.number().int()])) as Record<Ability, z.ZodNumber>),
   freeScore: z.enum(ABILITIES).optional(),
+  /** Only for a trait that raises two. */
+  otherScore: z.enum(ABILITIES).optional(),
+  /** Traits they have instead of the usual ones of their people. */
+  traits: z.array(z.string().regex(/^feature\.[a-z0-9-]+$/)).optional(),
+  /** Favored class → what its levels have brought so far: { class.fighter: { hp: 2, skills: 1 } }. Without it they have none. */
+  favored: z.record(z.string().regex(/^class\.[a-z0-9-]+$/), z.strictObject({ hp: z.number().int().min(0).optional(), skills: z.number().int().min(0).optional() })).optional(),
   classes: z.array(z.strictObject({
     id: z.string(), level: z.number().int().min(1), archetypes: z.array(z.string()).optional(), choices: z.record(z.string(), z.array(z.string())).optional(),
   })),
@@ -72,13 +79,17 @@ function freeId(w: World, name: string, taken: Taken = () => false): string {
 
 const blank = { experience: 0, raised: [], damage: 0, temporary: 0, abilityDamage: {}, negativeLevels: 0, dead: false, stable: false, resources: {}, policies: {}, reactions: {}, leanings: {} }
 
+/** The scores the player has raised by 2, never the same one twice. */
+export const raisedAtBirth = ({ freeScore = 'str', otherScore }: { freeScore?: Ability | undefined; otherScore?: Ability | undefined }, count: number): Ability[] =>
+  [...new Set([freeScore, ...(otherScore ? [otherScore] : []), ...ABILITIES])].slice(0, count)
+
 export function addHero(w: World, spec: HeroSpec, taken?: Taken): string {
   w.mustWrite('add hero')
   const ancestry = w.content.ancestry(spec.ancestry)
   const id = freeId(w, spec.name, taken)
   const scores = { ...spec.scores }
   for (const [ability, change] of Object.entries(ancestry.scores)) scores[ability as Ability] += change
-  if (ancestry.freeScore) scores[spec.freeScore ?? 'str'] += 2
+  for (const ability of raisedAtBirth(spec, birthright(w.content, spec.ancestry, spec.traits).freeScores)) scores[ability] += 2
   for (const ability of spec.raised ?? []) scores[ability] += 1
   const leanings = Object.entries(spec.leanings ?? {}).filter(([leaning]) => w.content.has(leaning)).map(([leaning, value]) => [w.content.leaning(leaning), value] as const)
   w.state.creatures[id] = {
@@ -87,6 +98,8 @@ export function addHero(w: World, spec: HeroSpec, taken?: Taken): string {
     progressions: spec.classes.map((c) => ({ id: c.id, level: c.level, archetypes: [...(c.archetypes ?? [])], choices: structuredClone(c.choices ?? {}) })),
     feats: [...(spec.feats ?? [])], skills: { ...spec.skills }, raised: [...(spec.raised ?? [])], experience: spec.experience ?? 0, spellbooks: {}, side: spec.side ?? 'heroes', controller: spec.controller ?? 'player', link: spec.link ?? null,
     leanings: Object.fromEntries(leanings.map(([leaning, value]) => [leaning.id, freshLean(leaning, value)])),
+    ...(spec.traits?.length ? { traits: [...spec.traits] } : {}),
+    ...(spec.favored ? { favored: Object.fromEntries(Object.entries(spec.favored).map(([it, { hp = 0, skills = 0 }]) => [it, { hp, skills }])) } : {}),
     ...(spec.pronoun ? { pronoun: spec.pronoun } : {}), ...(spec.looks ? { looks: { ...spec.looks } } : {}),
   }
   w.touch()
@@ -152,7 +165,7 @@ function wantedFeatures(w: World, id: string): { feature: string; state: Record<
     block.features.forEach((f) => want(f))
     block.attacks.forEach((attack, index) => attack.features.forEach((f) => want(f, { $weapon: `natural:${index}` })))
   }
-  if (creature.ancestry) w.content.ancestry(creature.ancestry).features.forEach((f) => want(f))
+  birthrightOf(w.content, creature)?.features.forEach((f) => want(f))
   for (const entry of creature.progressions) {
     const { table } = assembleProgression(w, id, entry)
     for (const [level, features] of Object.entries(table)) if (Number(level) <= entry.level) features.forEach((f) => want(f))
@@ -318,15 +331,21 @@ export const classLevel = (creature: CreatureState): number => creature.progress
 /** How many feats a character has room for. Creatures without a class are not counted. */
 export function featRoom(w: World, creature: CreatureState): number {
   const level = classLevel(creature)
-  return creature.ancestry && level > 0 ? Math.ceil(level / 2) + w.content.ancestry(creature.ancestry).bonusFeats : Infinity
+  const birth = birthrightOf(w.content, creature)
+  return birth && level > 0 ? Math.ceil(level / 2) + birth.bonusFeats : Infinity
 }
 /** Skill points of all levels together. Intelligence counts with its lasting score. */
 export function skillRoom(w: World, creature: CreatureState): number {
   const level = classLevel(creature)
-  if (!creature.ancestry || level === 0) return Infinity
+  const birth = birthrightOf(w.content, creature)
+  if (!birth || level === 0) return Infinity
   const int = Math.floor(((creature.scores.int ?? 10) - 10) / 2)
   const classes = creature.progressions.filter((p) => p.id.startsWith('class.'))
-  return classes.reduce((sum, p) => sum + p.level * Math.max(1, w.content.progression(p.id).skillPoints + int), 0) + level * w.content.ancestry(creature.ancestry).bonusSkills
+  return classes.reduce((sum, p) => sum + p.level * Math.max(1, w.content.progression(p.id).skillPoints + int), 0) + level * birth.bonusSkills + Object.values(creature.favored ?? {}).reduce((sum, it) => sum + it.skills, 0)
+}
+/** Levels in a favored class that have not brought anything yet. */
+export function favorRoom(creature: CreatureState, only?: string): number {
+  return Object.entries(creature.favored ?? {}).reduce((sum, [id, { hp, skills }]) => sum + (only === undefined || only === id ? Math.max(0, (creature.progressions.find((p) => p.id === id)?.level ?? 0) - hp - skills) : 0), 0)
 }
 /** One ability score goes up by 1 every four levels. */
 export const raiseRoom = (creature: CreatureState): number => Math.floor(classLevel(creature) / 4)
@@ -350,6 +369,21 @@ export function buildFaults(w: World, id: string): BuildFault[] {
   const cap = Number(w.rule(id, 'level-cap'))
   if (level > cap) fault('level', `Level ${level} is above the limit of ${cap}.`, level - cap)
 
+  if (creature.ancestry) {
+    const people = w.content.ancestry(creature.ancestry)
+    const mine = (creature.traits ?? []).map((trait) => ({ trait, trade: people.alternates.find((it) => it.feature === trait) }))
+    mine.forEach(({ trait, trade }, i) => {
+      if (!trade) return fault(`trait ${trait}`, `${w.content.has(trait) ? name(trait) : trait} is no trait of the ${people.name} people.`)
+      const other = mine.slice(0, i).find((it) => it.trade && tradesClash(it.trade, trade))
+      if (other) fault(`trait ${trait} twice`, `${name(trait)} and ${name(other.trait)} both take the place of ${insteadOf(w.content, { ...trade, instead: trade.instead.filter((it) => other.trade!.instead.includes(it)) }).join(' and ')}.`)
+    })
+    const favored = Object.entries(creature.favored ?? {})
+    if (favored.length > people.favoredClasses) fault('favored', `${favored.length} favored classes, but only ${people.favoredClasses} allowed.`, favored.length - people.favoredClasses)
+    for (const [it, { hp, skills }] of favored) {
+      const had = creature.progressions.find((p) => p.id === it)?.level ?? 0
+      if (hp + skills > had) fault(`favored ${it}`, `${w.content.has(it) ? w.content.progression(it).name : it} as a favored class: ${hp + skills} hit points and skill points for ${had} ${had === 1 ? 'level' : 'levels'}.`, hp + skills - had)
+    }
+  }
   const feats = featRoom(w, creature)
   if (creature.feats.length > feats) fault('feats', `${creature.feats.length} feats chosen, but only ${feats} available.`, creature.feats.length - feats)
   const ranks = Object.values(creature.skills).reduce((sum, n) => sum + n, 0)

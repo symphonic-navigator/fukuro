@@ -305,6 +305,12 @@ export class World {
     if (affects === 'linked') return this.creature(to).link?.to === from || this.creature(from).link?.to === to
     return this.isAlly(from, to) === (affects === 'allies')
   }
+  /** Friends on the squares right beside them, in a fight. Whoever is down is no help. */
+  private alliesBeside(id: string): number {
+    const { encounter } = this.state
+    if (!encounter?.positions[id]) return 0
+    return this.present().filter((other) => other !== id && !this.creature(other).dead && this.isAlly(id, other) && this.distance(id, other) <= 5).length
+  }
   /** Distance in feet between two creatures; 0 outside of a fight. Set by the space module. */
   distance(a: string, b: string): number {
     return distanceBetween(this, a, b)
@@ -323,6 +329,8 @@ export class World {
       if (!creature) throw new RuleError(`the value "${name}" needs a creature`)
       if (name === 'level' || name === 'bab' || name === 'mythic.tier') return this.stat(creature, name).total
       if (name === 'hp') return this.hp(creature)
+      if (name === 'allies-beside') return this.alliesBeside(active && this.state.creatures[active.bearer] ? active.bearer : creature)
+      if (name === 'ranks') { const skill = query.tags?.find((tag) => tag.startsWith('skill.')); return skill ? skillRanks(this, creature, skill) : 0 }
       if (name === 'speed.base') return baseSpeed(this, this.creature(creature))
       if (family === 'class' || family === 'path') return this.creature(creature).progressions.find((p) => p.id === name)?.level ?? 0
       if (family === 'mod') return this.mod(creature, key as Ability)
@@ -372,8 +380,11 @@ export class World {
   }
 
   /** Any number of a creature, with its breakdown. */
-  stat(id: string, asked: string, query: Query = {}): Total {
+  stat(id: string, asked: string, given: Query = {}): Total {
     const name = asked.startsWith('skill.') ? (this.content.skill(asked)?.id ?? asked) : asked
+    // What helps only one skill is found also by whoever asks for the number alone.
+    const kind = name !== 'skill.all' && (name.startsWith('skill.') || name.startsWith('ability-check.')) ? checkKind(this.content, name) : null
+    const query: Query = kind ? { ...given, tags: [...new Set([...kind.tags, ...(given.tags ?? [])])] } : given
     const { statDepth } = this.run
     const step = `${name} of ${id}`
     if (statDepth.length >= MAX_DEPTH) throw new RuleError(`values depend on each other in a circle: ${statDepth.slice(-6).join(' → ')}`)
@@ -791,8 +802,7 @@ export class World {
     if (creature.dead) return
     const hp = this.hp(who)
     if (hp > 0) return
-    const con = creature.scores.con === null ? 0 : this.stat(who, 'score.con').total
-    if (this.rule(who, 'dies-at-zero') || (diesAtOnce(this, who) && !this.rule(who, 'fights-below-zero')) || (hp <= -Math.max(1, con) && this.rule(who, 'death-threshold'))) {
+    if (this.rule(who, 'dies-at-zero') || (diesAtOnce(this, who) && !this.rule(who, 'fights-below-zero')) || (hp <= -this.stat(who, 'death-point').total && this.rule(who, 'death-threshold'))) {
       this.kill(who, by, weapon)
       // If something has kept it alive, it may still go down.
       if (creature.dead || this.hp(who) > 0 || this.has(who, 'feature.dying')) return
@@ -836,8 +846,7 @@ export class World {
   private fall(who: string, by: string, weapon: string | null): void {
     const creature = this.creature(who)
     this.leaveOne(who)
-    const con = creature.scores.con === null ? 0 : this.stat(who, 'score.con').total
-    creature.damage = Math.min(creature.damage, this.stat(who, 'hp').total + Math.max(1, con))
+    creature.damage = Math.min(creature.damage, this.stat(who, 'hp').total + this.stat(who, 'death-point').total)
     creature.stable = true
     if (this.has(who, 'feature.dying')) return
     this.applyFeature(who, 'feature.dying', { source: who })

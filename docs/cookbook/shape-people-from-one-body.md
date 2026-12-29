@@ -52,7 +52,7 @@ Add it to the list in `anybody.ts`, or to `EYES`. Players can pick any other col
 
 3. A key never changes its name: saves know it.
 
-**A new people.**
+**A new people.** This is how it looks. What it can do: [add-a-people.md](add-a-people.md).
 
 1. Give the ancestry a `look`. `body` turns an ordinary person into one of this people. Push what is there with `times` and `plus` and do not set it anew, or all of them look alike. `beards` is the share of the men who have one.
 

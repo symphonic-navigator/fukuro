@@ -277,6 +277,60 @@ describe('the player makes a hero', () => {
       for (const { item } of equipment) expect(items.map((it) => it.base)).toContain(item)
     }
   })
+  describe('the people they come from', () => {
+    it('is that of the scene, and there is nothing to choose if the scene names no other', () => {
+      const { making } = start()
+      expect([making.peoples.map((it) => it.name), making.choice.ancestry, making.birth]).toEqual([['Human'], 'ancestry.human', { freeScores: 1, bonusFeats: 1, bonusSkills: 1, features: [] }])
+    })
+    it('can be one of several, each with its own scores, traits and body', () => {
+      const { making, ends } = start({ peoples: ['human', 'dwarf'] })
+      making.slide('muscle', 0.4)
+      making.people('ancestry.dwarf')
+      // A dwarf: Constitution and Wisdom 2 higher, Charisma 2 lower, one feat, 20 feet.
+      const { scores } = making.choice
+      expect([making.total('con') - scores.con, making.total('cha') - scores.cha, making.total('str') - scores.str, making.made.spec.feats!.length, making.wrong]).toEqual([2, -2, 0, 1, null])
+      expect([making.shape['legs'], making.shape['muscle'], making.face]).toEqual([0.64, 0.4, 'Classic'])
+      making.figure('figure.person-man')
+      expect(making.shape['height']).toBeCloseTo(182 * 0.76, 0)
+      making.face = making.faces[1]!
+      expect(making.face).toBe(making.faces[1])
+      making.begin()
+      expect(ends[0]!.creatures.find((c) => c.key === 'me')!.hero).toMatchObject({ ancestry: 'ancestry.dwarf' })
+      making.people('ancestry.human')
+      expect([making.shape['legs'], making.shape['height'], making.shape['muscle']]).toEqual([1, 182, 0.4])
+      making.people('ancestry.elf')
+      expect(making.choice.ancestry).toBe('ancestry.human')
+    })
+    it('a trait instead of others: Dual Talent raises two scores and costs a feat and the skill points', () => {
+      const { making } = start()
+      making.kind('hero-kind.wizard')
+      making.trait('feature.dual-talent')
+      const { scores, freeScore, otherScore } = making.choice
+      expect(freeScore).not.toBe(otherScore)
+      expect([making.total(freeScore) - scores[freeScore], making.total(otherScore) - scores[otherScore], making.made.spec.feats!.length, making.wrong]).toEqual([2, 2, 1, null])
+      // The same score twice: they change places.
+      making.raise('otherScore', freeScore)
+      expect([making.choice.freeScore, making.choice.otherScore]).toEqual([otherScore, freeScore])
+      making.trait('feature.silver-tongued')
+      expect(making.choice.traits).toEqual(['feature.silver-tongued'])
+      making.trait('feature.silver-tongued')
+      expect([making.choice.traits, making.made.spec.feats!.length]).toEqual([[], 2])
+    })
+    it('the first level brings a hit point or a skill point for the favored class', () => {
+      const { making } = start()
+      const hp = () => { const { state, ids } = making.prepared; return look(state, content, (w) => w.stat(ids['me']!, 'hp').total) }
+      const [before, skills] = [hp(), Object.keys(making.made.spec.skills!).length]
+      making.set({ favored: 'skill' })
+      expect([hp() - before, Object.keys(making.made.spec.skills!).length - skills, making.wrong]).toEqual([-1, 1, null])
+    })
+    it('Skill Focus is for a skill they have learned', () => {
+      const { making } = start()
+      const shelf = making.sheet.picks.find((g) => g.shelf === 'feat')!
+      making.plan(togglePick(making.made.picks, 'feat', 'feature.skill-focus', shelf.room, content, { prefer: making.things }))
+      const focus = making.made.spec.feats!.find((f) => f.startsWith('feature.skill-focus'))!
+      expect(Object.keys(making.made.spec.skills!)).toContain(focus.split(':')[1]!.slice('skill.'.length))
+    })
+  })
   it('a scene can allow only some classes', () => {
     const { making } = start(['rogue', 'cleric'])
     expect([making.kinds.map((k) => k.id), making.choice.kind]).toEqual([['hero-kind.rogue', 'hero-kind.cleric'], 'hero-kind.rogue'])

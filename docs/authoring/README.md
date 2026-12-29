@@ -61,7 +61,7 @@ on:
   creature.dropped: { as: by, handler: count, params: { key: howls } }
 ```
 
-**Values** are numbers or small sums: `level`, `bab`, `hp`, `mythic.tier`, `caster.level`, `spell.level`, `class.rogue` (levels in it), `path.x` (tiers), `mod.str`, `score.str`, `state.howls`, `stat.ac`, `rule.opportunity-attacks`, `uses.courage` (what is left), `worn.large-shield` (worn things with this tag), with `+ - * /`, `floor`, `ceil`, `min`, `max`. Divisions are not rounded by themselves: write `floor(level / 2)`.
+**Values** are numbers or small sums: `level`, `bab`, `hp`, `mythic.tier`, `caster.level`, `spell.level`, `class.rogue` (levels in it), `path.x` (tiers), `mod.str`, `score.str`, `state.howls`, `stat.ac`, `rule.opportunity-attacks`, `uses.courage` (what is left), `worn.large-shield` (worn things with this tag), `allies-beside` (friends on the squares right beside, in a fight), `ranks` (in the skill that is asked about), with `+ - * /`, `floor`, `ceil`, `min`, `max`. Divisions are not rounded by themselves: write `floor(level / 2)`.
 
 `state.x` is private to its feature. `uses.x`, `stat.x` and `rule.x` can be read by every feature of the creature: that is how one feature builds on another.
 
@@ -71,7 +71,7 @@ on:
 
 **Stances** are features switched on by a free action with `toggle: feature.x`. **Auras** lend another feature to those nearby (`aura`). **Item properties** need `using: this-item`, or they would also work for the other hand.
 
-**Choices**: `feature.weapon-focus:item.longsword` is Weapon Focus for the longsword. Inside the feature the choice is `$choice`. Tag the feature `needs-weapon`.
+**Choices**: `feature.weapon-focus:item.longsword` is Weapon Focus for the longsword. Inside the feature the choice is `$choice`. Tag the feature `needs-weapon`, `needs-school` or `needs-skill`: then the pages where feats are chosen ask for one.
 
 **Active only for a while**: whoever applies a feature says how long: `duration: { rounds: 3 }`, `{ minutes: caster.level }`, `combat`, `rest`, `concentration`, `permanent`.
 

@@ -1,0 +1,5 @@
+id: feature.silver-tongued
+name: Silver Tongued
+text: +2 on Diplomacy and Bluff checks.
+kind: racial-trait
+modifiers: [{ stat: skill.diplomacy, value: 2 }, { stat: skill.bluff, value: 2 }]

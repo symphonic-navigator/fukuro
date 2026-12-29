@@ -65,11 +65,12 @@ function maxHp(w: World, creature: CreatureState): Part[] {
     first = false
     count += level
   }
-  const parts = [part(dice, 'hit dice'), part(con * count, ABILITY_NAMES[vigor(creature)], 'con'), part(extra, 'mythic')]
+  const favored = Object.values(creature.favored ?? {}).reduce((sum, it) => sum + it.hp, 0)
+  const parts = [part(dice, 'hit dice'), part(con * count, ABILITY_NAMES[vigor(creature)], 'con'), part(extra, 'mythic'), part(favored, 'favored class')]
   const sum = dice + con * count
   if (sum < count) parts.push(part(count - sum, 'at least 1 per level', 'minimum'))
   const factor = oddsOnHitPoints(w, creature.id)
-  if (factor !== 1) { const all = Math.max(sum, count) + extra; parts.push(part(Math.max(1, Math.floor(all * factor)) - all, DIFFICULTY)) }
+  if (factor !== 1) { const all = Math.max(sum, count) + extra + favored; parts.push(part(Math.max(1, Math.floor(all * factor)) - all, DIFFICULTY)) }
   parts.push(part(-5 * creature.negativeLevels, 'negative levels', 'negative'))
   return parts
 }
@@ -221,6 +222,7 @@ function writtenParts(w: World, creature: CreatureState, name: string, query: Qu
       return parts
     }
     case 'hp': return maxHp(w, creature)
+    case 'death-point': return [part(creature.scores.con === null ? 1 : Math.max(1, w.stat(id, 'score.con').total), ABILITY_NAMES.con, 'con')]
     case 'initiative': return [ability('dex')]
     case 'speed': {
       const base = baseSpeed(w, creature)

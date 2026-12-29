@@ -1,0 +1,7 @@
+id: feature.skill-focus
+name: Skill Focus
+text: +3 on checks with one skill, and +6 once you have 10 ranks in it.
+kind: feat
+tags: [needs-skill]
+modifiers:
+  - { stat: skill.all, value: "3 + 3 * floor(min(ranks, 10) / 10)", when: { tag: $choice } }
