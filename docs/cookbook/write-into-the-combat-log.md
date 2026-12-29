@@ -8,6 +8,8 @@ This is there by itself:
 - What the moment gave stands on the line itself, without unfolding: flanking, cover, higher ground.
 - Rolls in conversations and on the road are in it like those of a fight.
 
+- What the player was told on the screen, such as a new quest or something found, is kept as well. Why something does not work is only shown.
+
 A bonus of yours needs nothing for this. Its label is the name of the feature or item it comes from.
 
 ## Files
@@ -23,6 +25,7 @@ A bonus of yours needs nothing for this. Its label is the name of the feature or
 2. A script that does something without a roll says so. The line begins with who it is and what the feature is called: `ctx.note('drinks the storm')` becomes "Ada: Storm Glove drinks the storm."
 3. In the engine, for a new kind of event in `packages/rules/src/events.ts`: add a `case` to `describe` in `packages/crpg/src/log.ts`. TypeScript asks for it. Use `rolled(…)` if a die was thrown, and hand over `details` with `parts`, `die` and `total`.
 4. In the engine, for something the moment gives: add its part with `source: 'situation/<name>'`, as `packages/rules/src/combat.ts` does for flanking. It then stands on the line itself.
+5. In the engine, for something the player shall see at once and find again later: `session.announce(kind, title, text)`. For a refusal, which nobody looks up later: `session.messages.add('bad', '', text)`.
 
 ## Check
 

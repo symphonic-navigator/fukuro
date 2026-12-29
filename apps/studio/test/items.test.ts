@@ -2,6 +2,7 @@ import { loadRules } from '@fukuro/rules-data/node'
 import { ITEM_ART, isGlyph } from '@fukuro/ui'
 import { expect, test } from 'vitest'
 import { Desk, type Held } from '../src/game/desk.ts'
+import { Messages } from '../src/game/messages.ts'
 import { artOf, auraOf, glyphOfSlot, qualityOf, signOf } from '../src/game/item-looks.ts'
 
 const content = loadRules()
@@ -36,7 +37,7 @@ test('magic shows as an aura, and the frame says how good a thing is', () => {
   expect(qualityOf({ base: 'item.ring-of-protection' }, content)).toBe('magic')
 })
 test('an item in the hand lands only where a window takes it', () => {
-  const session = { snapshot: { state: { creatures: {}, encounter: null, party: [] }, busy: false }, bars: {} }
+  const session = { snapshot: { state: { creatures: {}, encounter: null, party: [] }, busy: false }, bars: {}, messages: new Messages(() => {}) }
   const desk = new Desk({ session, actor: null, group: [] } as never)
   const landed: string[] = []
   desk.itemPlaces.set('worn', { problem: (held, to) => (to === 'worn:head' ? 'does not go there' : null), put: (_held, to) => landed.push(to) })
@@ -52,7 +53,7 @@ test('an item in the hand lands only where a window takes it', () => {
 })
 
 test('a click only shows a thing, and pointing elsewhere comes back to it', () => {
-  const session = { snapshot: { state: { creatures: {}, encounter: null, party: [] }, busy: false }, bars: {} }
+  const session = { snapshot: { state: { creatures: {}, encounter: null, party: [] }, busy: false }, bars: {}, messages: new Messages(() => {}) }
   const desk = new Desk({ session, actor: null, group: [] } as never)
   desk.glance('staff')
   expect([desk.does('click', 'staff'), desk.does('finger', 'staff'), desk.does('twice', 'staff')]).toEqual([false, false, false])

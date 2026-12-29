@@ -14,6 +14,7 @@ import { PlaceMarks } from '../ui/Directed.tsx'
 import { Book } from './Book.tsx'
 import { NightOver } from './NightOver.tsx'
 import { GoodsWindow } from './GoodsWindow.tsx'
+import { Asking, News } from './News.tsx'
 import { AimCard, PointerHint } from './Hint.tsx'
 import { Foot, Shape } from './parts.tsx'
 import { ActionBar, Piece } from './Pieces.tsx'
@@ -25,7 +26,7 @@ import { Wheels } from './Wheels.tsx'
 import '../ui/story.css'
 
 /** Everything of a running game is drawn in here: it gives the letters, the colors and the unit. The Studio keeps a line of its own at the top. */
-export const Gui = ({ studio, children }: { studio: Studio; children: ReactNode }) => <div className="gui contents" style={{ '--g-top': studio.leave ? 'var(--inset-top, 0px)' : '60px', ...(studio.dressing?.open ? { '--g-right': 'min(396px, 40vw)' } : {}) } as CSSProperties}><GameStyles css={studio.dressing?.css ?? ownLayout} />{children}</div>
+export const Gui = ({ studio, children }: { studio: Studio; children: ReactNode }) => <div className="gui contents" style={{ '--g-top': studio.leave ? 'var(--inset-top, 0px)' : '60px', ...(studio.dressing?.open ? { '--g-right': 'min(396px, 40vw)' } : {}) } as CSSProperties}><GameStyles css={studio.dressing?.css ?? ownLayout} />{children}{studio.mode === 'play' && <News studio={studio} />}</div>
 
 export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
   const desk = studio.desk!
@@ -42,6 +43,7 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
   // The picture for the map is there when somebody opens it.
   const { scene } = tale.game.world
   useEffect(() => { void studio.sheets(scene) }, [studio, scene])
+  // What the pages of the book repeat of it is over after a while.
   const complaint = tale.complaint ?? desk.complaint
   const { said } = tale
   useEffect(() => {
@@ -69,13 +71,9 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
       {hint && at && <AimCard studio={studio} hint={hint} id={at} />}
       {free && <PointerHint studio={studio} hint={at ? null : hint} />}
       {talking && <TalkWindow studio={studio} tale={tale} />}
-      <NewsList tale={tale} />
       <DiceTray studio={studio} />
       <Wheels studio={studio} />
-      <div className="g-messages" data-above={open || undefined}>
-        {tale.offer && !talking && <Offer tale={tale} />}
-        {complaint ? <p role="status" className="g-said" data-bad>{complaint}</p> : tale.said && <p role="status" className="g-said">{tale.said}</p>}
-      </div>
+      <Asking above={open}>{tale.offer && !talking && <Offer tale={tale} />}</Asking>
     </>
   )
 }
@@ -178,16 +176,6 @@ function RoadDeck({ studio, tale }: { studio: Studio; tale: Tale }) {
       </div>
     </div>
   )
-}
-export function NewsList({ tale }: { tale: Tale }) {
-  return <ul className="news" aria-live="polite">{tale.news.map((n) => <NewsItem key={n.id} tale={tale} id={n.id} kind={n.kind} title={n.title} text={n.text} />)}</ul>
-}
-function NewsItem({ tale, id, kind, title, text }: { tale: Tale; id: number; kind: string; title: string; text: string }) {
-  useEffect(() => {
-    const timer = setTimeout(() => tale.forget(id), 6000)
-    return () => clearTimeout(timer)
-  }, [tale, id])
-  return <li data-kind={kind}>{title && <span>{title}</span>}<b>{text}</b></li>
 }
 /** Places on the table that can be opened, gone to or searched: a mark that stays with them while the camera moves. The one the light is on says its name. */
 function Spots({ studio, tale }: { studio: Studio; tale: Tale }) {

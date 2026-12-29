@@ -479,6 +479,7 @@ export class Desk {
 
   complain(text: string): void {
     this.complaint = text
+    this.commander.session.messages.add('bad', '', text)
     this.#changed()
   }
   /** The button: opens a group, does a single skill. In an empty place there is the book to fill it from. */
