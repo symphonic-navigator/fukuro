@@ -26,7 +26,7 @@ A ground is content. The rules keep where it lies, tell it who comes and goes, l
      ground.felt: { handler: harm-bearer, params: { dice: 1d3, type: fire } }
    ```
 
-   `null` takes something away: `touched: { fire: null }`. To change one of the engine: [change-what-the-engine-brings.md](change-what-the-engine-brings.md).
+   `null` takes something away: `touched: { fire: null }`. Then the ground does not answer to fire any more, and burning ground poured onto it simply takes its place. If it is to lie there unmoved instead, say `touched: { fire: { becomes: null } }`: it answers, and nothing changes. To change one of the engine: [change-what-the-engine-brings.md](change-what-the-engine-brings.md).
 
 2. Write your own.
 
@@ -43,7 +43,7 @@ A ground is content. The rules keep where it lies, tell it who comes and goes, l
    |---|---|
    | `in` | `floor` or `air`. A square has one of each. Whoever has the rule `flies` feels only the air |
    | `lasts`, `then` | How many rounds, and what is there afterwards. Without `lasts` it stays |
-   | `difficult` | Every step costs double |
+   | `difficult`, `free` | Every step costs double, or nothing |
    | `touched` | What becomes of it, by what touches it: every kind of damage, and every word that some ground has under `touches`. `becomes`: another ground or `nothing`. `runs`: all of it that hangs together. `hurts`: whoever stands on it, dice or `half` of what touched it |
    | `touches` | With what it touches others itself |
    | `spreads` | Once a round it touches what lies beside it, if that would go on burning |
@@ -64,7 +64,18 @@ A ground is content. The rules keep where it lies, tell it who comes and goes, l
 
 4. Spells need nothing. Whatever does damage in an area touches the ground there with each of its kinds of damage, and whatever strikes one creature touches what it stands on.
 
-5. No handler fits? Write a script. It works in a fight for everybody, companions and enemies alike.
+5. Versions. Does your game bless, rust or enchant the ground? Write a version of each ground that can be, with a word of your own. The engine only compares the word.
+
+   <!-- from: apps/studio/test/other-game/content/singing-cloud.yaml -->
+   ```yaml
+   like: ground.scalding-cloud
+   variant: tuned
+   name: Singing Cloud
+   ```
+
+   When a ground turns into something else, the same version of that comes, if there is one: frosted oil that burns becomes frosted fire. `ctx.ground.vary(squares, 'tuned')` in a script turns everything there that has such a version, and gives back which squares have changed. With `null` they are plain again.
+
+6. No handler fits? Write a script. It works in a fight for everybody, companions and enemies alike.
 
    <!-- from: apps/studio/test/other-game/scripts/scald.ts -->
    ```ts
@@ -81,7 +92,7 @@ A ground is content. The rules keep where it lies, tell it who comes and goes, l
    | `ctx.self` | Whoever this happens to |
    | `ctx.each(who?)` | What this ground remembers of them. It goes along to the next piece of the same ground |
    | `ctx.instance.state` | What it remembers for all |
-   | `ctx.ground` | `at`, `under`, `joined`, `lay`, `pour`, `touch`, `clear`: look at the ground and change it, from any script |
+   | `ctx.ground` | `at`, `under`, `joined`, `lay`, `pour`, `touch`, `vary`, `clear`: look at the ground and change it, from any script |
 
    | Moment | When |
    |---|---|

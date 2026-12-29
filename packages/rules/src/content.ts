@@ -318,7 +318,8 @@ function versionOf(data: Raw, written: ReadonlyMap<string, Raw>, seen: readonly 
 function likeOf(data: Raw, written: ReadonlyMap<string, Raw>, seen: readonly unknown[] = []): Raw {
   const other = written.get(String(data['like']))
   if (!other || other === data || seen.includes(other)) return data
-  const result = fill(likeOf(other, written, [...seen, data]), data)
+  const { variant: _, ...below } = likeOf(other, written, [...seen, data])
+  const result = fill(below, data)
   if (isRaw(data['on'])) for (const [moment, listeners] of Object.entries(data['on'])) if (listeners !== null) (result['on'] as Raw)[moment] = listeners
   return result
 }
@@ -548,6 +549,17 @@ function checkMeaning(
         if (guess) report(`touched.${type}`, `nothing touches with "${type}", did you mean "${guess}"?`)
       }
       if (ground.spreads && !ground.touches) report('spreads', 'needs "touches": what it reaches out with')
+      if (ground.variant !== undefined) {
+        const of = ground.like === undefined ? undefined : (known.definitions.get(ground.like) as Ground | undefined)
+        if (ground.like === undefined) report('variant', 'needs "like": which ground it is a version of')
+        else if (of?.variant !== undefined) report('like', `"${ground.like}" is a version itself. Say of which ground this is one`)
+        for (const other of known.definitions.values()) {
+          if (kindOf(other.id) !== 'ground' || other.id >= ground.id) continue
+          const it = other as Ground
+          if (it.like === ground.like && it.variant === ground.variant) report('variant', `"${it.id}" is the ${ground.variant} version of "${ground.like}" already`)
+        }
+      }
+      if (ground.free && ground.difficult) report('free', 'is difficult as well. Say "difficult: false"')
       if (ground.then && ground.lasts === undefined) report('then', 'needs "lasts": how many rounds until then')
       for (let id = ground.like, seen = [ground.id]; id !== undefined; id = (known.definitions.get(id) as Ground | undefined)?.like) {
         if (seen.includes(id)) { report('like', 'these grounds are like each other, in a circle'); break }
