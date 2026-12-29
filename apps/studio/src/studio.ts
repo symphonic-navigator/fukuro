@@ -106,8 +106,8 @@ const FREE: Limits = { near: 2, far: 120, pitch: [(5 * Math.PI) / 180, (89 * Mat
 
 /** The controller, as far as the screen shows it. */
 export type Side = 'log' | 'numbers' | null
-export interface Settings { quality: QualityChoice; /** Pictures a second at most. 0: as many as the screen shows. */ limit: number; karmic: boolean; speed: number; /** How much faster than usual the party walks outside of fights. */ haste: number; showBlocked: boolean; /** While building a region: what lies beside it. */ showAround: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown; /** How clever those are who stand against the party. */ difficulty: 'easy' | 'normal' | 'hard'; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string; /** How large the interface is. 1: as it was drawn. */ size: number }
-export const DEFAULTS: Settings = { quality: 'auto', limit: 0, karmic: false, speed: 1, haste: 2, showBlocked: false, showAround: true, showGrid: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', difficulty: 'normal', look: '', size: 1 }
+export interface Settings { quality: QualityChoice; /** Pictures a second at most. 0: as many as the screen shows. */ limit: number; karmic: boolean; speed: number; /** How much faster than usual the party walks outside of fights. */ haste: number; showBlocked: boolean; /** While building a region: what lies beside it. */ showAround: boolean; showGrid: boolean; /** Signs in a fight where friends help: flanking, skills of a team. */ showTeam: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown; /** How clever those are who stand against the party. */ difficulty: 'easy' | 'normal' | 'hard'; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string; /** How large the interface is. 1: as it was drawn. */ size: number }
+export const DEFAULTS: Settings = { quality: 'auto', limit: 0, karmic: false, speed: 1, haste: 2, showBlocked: false, showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', difficulty: 'normal', look: '', size: 1 }
 
 /** Those a save needs and this game lacks. A text that cannot be read has none. */
 const modsMissingIn = (text: string) => { try { return missingMods(JSON.parse(text), PLAYED) } catch { return [] } }
@@ -561,6 +561,7 @@ export class Studio {
     const places = this.tale?.placeOverlay() ?? null
     if (places) Object.assign(overlays, { squares: { ...overlays.squares, place: places.squares }, raised: { ...places.raised, ...overlays.raised } })
     // In a fight the grid shows only while someone plans a move.
+    if (!this.settings.showTeam) Object.assign(overlays, { helps: [], pairs: [] })
     stage.setOverlays({ ...overlays, grid: this.settings.showGrid && (commander ? commander.actor !== null : !this.leave) })
     stage.hover((table ?? editor).hit?.actor ?? null)
     this.#closeup.follow(this.tale, stage, () => this.#limit())

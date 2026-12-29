@@ -83,7 +83,7 @@ export class Company {
     return { friends: others.filter((id) => w.isAlly(this.#who, id)), foes: others.filter((id) => !w.isAlly(this.#who, id)) }
   }
   #flankedBy(w: World): string[] {
-    return this.#sides(w).foes.filter((foe) => canReach(w, foe, this.#who, mainWeapon(w, foe)) === null && !profile(w, foe, mainWeapon(w, foe)).ranged && partnersIn(w, foe, this.#who).length > 0)
+    return this.#sides(w).foes.filter((foe) => canReach(w, foe, this.#who, mainWeapon(w, foe)) === null && !profile(w, foe, mainWeapon(w, foe)).ranged && partnersIn(w, foe, this.#who).some((it) => sees(w, this.#who, it)))
   }
   #hasAuras(w: World): boolean {
     return (this.#auras ??= w.present().some((id) => w.actives(id).some((a) => a.owner === id && a.feature.aura?.radius !== undefined)))

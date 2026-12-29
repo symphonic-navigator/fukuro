@@ -1,0 +1,6 @@
+id: feature.tongs
+name: Tongs
+text: Two of the crew on both sides of a thing, and it goes nowhere.
+kind: feat
+modifiers: [{ stat: damage.weapon, value: 4, when: { partner-has: feature.tongs } }]
+aura: { feature: feature.in-step, affects: allies, radius: 5, when: { has: feature.tongs } }
