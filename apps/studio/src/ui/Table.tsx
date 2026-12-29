@@ -182,7 +182,7 @@ export function Table({ studio }: { studio: Studio }) {
         if (event.key === 'Shift') studio.setStepping(true)
         const bare = !event.ctrlKey && !event.metaKey && !event.altKey && !event.defaultPrevented
         // What is open has the keys: they walk through it, as a controller does. A screen of the game itself has them before that.
-        const plays = studio.mode === 'play' || studio.leave !== null || studio.making !== null
+        const plays = studio.mode === 'play' || studio.leave !== null || studio.making !== null || studio.leveling !== null
         if (plays && bare && (!studio.backstage.screens.now || document.querySelector('dialog[open]')) && pilot.type(event)) return event.preventDefault()
         if (studio.backstage.screens.now) return
         if (typing(event) || closed() || document.querySelector('dialog[open]')) return

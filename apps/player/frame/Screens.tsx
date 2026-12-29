@@ -3,6 +3,7 @@ import { Plank, Row } from '@fukuro/ui'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { GameStyles, ScreenView } from '@fukuro/game/view'
 import { Hud, Pace } from '../../studio/src/ui/App.tsx'
+import { LevelsWindow } from '../../studio/src/gui/LevelsWindow.tsx'
 import { Editor } from '../../studio/src/gui/Editor.tsx'
 import { Fight } from '../../studio/src/gui/Fight.tsx'
 import { Gui, Veil, World } from '../../studio/src/gui/World.tsx'
@@ -52,7 +53,7 @@ export function Screens(all: Shown) {
       )}
       {screens.now && <ScreenView screens={screens} calls={calls} />}
       {studio.making && <Editor studio={studio} making={studio.making} />}
-      {page === 'title' && !screens.now && !studio.making && <Title {...all} onReports={showReports} />}
+      {page === 'title' && !screens.now && !studio.making && !studio.leveling && <Title {...all} onReports={showReports} />}
       {page === 'pause' && !screens.now && <Pause {...all} />}
       {page === 'options' && <Options {...all} onReports={showReports} />}
       {page === 'saves' && <Saves {...all} />}
@@ -65,6 +66,7 @@ export function Screens(all: Shown) {
           </div>
         </Sheet>
       )}
+      {studio.leveling && <LevelsWindow studio={studio} page={studio.leveling} />}
       {reports && <Reports studio={studio} onClose={() => setReports(false)} />}
       {/* Nobody could press it below a page of the menus. The title has a line of its own for it. */}
       {!page || (page === 'title' && screens.now) ? <News studio={studio} onShow={showReports} /> : null}

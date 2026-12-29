@@ -21,10 +21,13 @@ import { partyOf, sheetOf } from './sheets.ts'
 import { handOf } from './talk.ts'
 import { Who } from './Who.tsx'
 
+/** The creatures one sees now. Before a game begins they are those of the scene behind it. */
+const shownBy = (studio: Studio) => (studio.mode === 'play' && studio.session ? studio.session.snapshot.shown : studio.shownWith().state)
+
 export function hostOf(studio: Studio): PageHost {
   return {
     face(id, framed, whole, inside) {
-      const { shown } = studio.session!.snapshot
+      const shown = shownBy(studio)
       if (!shown.creatures[id]) return null
       const face = <FaceOf studio={studio} person={personOf(shown, id)} whole={whole} />
       return framed ? <Frame kind="small" as="span" lean={leanIn(studio, id)}>{face}{inside}</Frame> : <>{face}{inside}</>
@@ -42,7 +45,7 @@ export function hostOf(studio: Studio): PageHost {
       return coats && <CoatedDie coats={coats} certain />
     },
     lines: (at, about) => studio.backstage.lines(at, about),
-    creature: (key) => <Snapshot key={key} plain className="g-beast-picture" wish={() => { const look = lookOfKind(content, studio.session!.snapshot.state, key); return look && { look, pixels: 288 } }} />,
+    creature: (key) => <Snapshot key={key} plain className="g-beast-picture" wish={() => { const look = lookOfKind(content, studio.shownWith().state, key); return look && { look, pixels: 288 } }} />,
     land: (props) => (studio.tale?.map ? <Land studio={studio} {...props} /> : null),
     above: (what) => createPortal(what, document.querySelector('.gui') ?? document.body),
     pad: studio.pad.type,
@@ -61,8 +64,9 @@ export function PartPage({ studio, id, part, instead, picked, host: more }: Part
   // A new object each time: faces, lines and hints have to be asked again when the game has changed.
   const version = studio.version()
   const host = useMemo(() => ({ ...hostOf(studio), ...more }), [studio, version, more])
-  const desk = studio.desk!
-  const party = partyOf(studio)
+  // The page of the levels also opens while nobody plays.
+  const desk = studio.mode === 'play' ? studio.desk : null
+  const party = desk ? partyOf(studio) : []
   const { data, orders } = sheetOf(studio, part.id, party)
   const Show = part.show
   // The page of a mod breaks: then that of the game shows, and if that breaks too, ours.
@@ -70,7 +74,7 @@ export function PartPage({ studio, id, part, instead, picked, host: more }: Part
   return (
     <PageHosts value={host}>
       <Safe name={`the part "${part.id}"`} calls={studio.backstage.calls} instead={under ?? <div className="g-page" data-page="broken"><section className="g-scroll"><p>This page has broken off. The game goes on without it.</p></section><Foot studio={studio} plain /></div>}>
-        <Show data={data} orders={orders} game={studio.backstage.view()} party={party} selected={id} select={(to) => desk.select(to)} open={(page) => goTo(studio, page)} chosen={picked ? picked.chosen : desk.chosen} choose={picked?.choose ?? ((key) => desk.choose(key))} change={studio.backstage.change} every={studio.backstage.every} />
+        <Show data={data} orders={orders} game={studio.backstage.view()} party={party} selected={id} select={(to) => desk?.select(to)} open={(page) => goTo(studio, page)} chosen={picked ? picked.chosen : desk?.chosen ?? null} choose={picked?.choose ?? ((key) => desk?.choose(key))} change={studio.backstage.change} every={studio.backstage.every} />
       </Safe>
     </PageHosts>
   )

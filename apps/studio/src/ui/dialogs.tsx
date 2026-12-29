@@ -100,6 +100,7 @@ function LevelPick({ studio }: { studio: Studio }) {
   return (
     <>
       <Field label="Level"><Pick label="Level of difficulty" value={level?.own ? 'own' : level!.level} onPick={pick} options={options} /></Field>
+      <button className="btn" onClick={() => void studio.chooseLevel()}>Look at the levels</button>
       <p className="text-dim">{levelSummary(rows, levelValues(rows, content, level!))}</p>
     </>
   )

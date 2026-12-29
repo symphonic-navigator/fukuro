@@ -1,9 +1,10 @@
 // Levels of difficulty, and the one a player puts together. A level is content: a name, and settings that lie above those of the game.
 // Tags, sentences and what a player may choose are derived from it. docs/cookbook/make-a-level-of-difficulty.md
-import type { Content, DifficultyDef, DifficultyRow, GameState } from '@fukuro/rules'
+import { addMonster, averageHit, change, hitChance, look, mainWeapon, previewAttack, type Content, type DifficultyDef, type DifficultyRow, type GameState } from '@fukuro/rules'
 import { GameSettingsSchema, type GameSettings } from '@fukuro/story'
 import { z } from 'zod'
 import type { RunSettings } from './run.ts'
+import { bendOdds } from './scene.ts'
 
 const PREFIX = 'difficulty.'
 const full = (id: string): string => (id.startsWith(PREFIX) ? id : PREFIX + id)
@@ -18,6 +19,8 @@ export const LevelRulesSchema = z.strictObject({
   /** After the game has begun: any level, only easier ones, or never. */
   'change-while-playing': z.enum(['any', 'easier', 'never']).default('any'),
   /** Setting → the values that a player may choose for a level of their own. Without a line: everything but bigger numbers. */
+  /** The creature that shows what a level does. Without it: one that suits the party. */
+  example: z.string().optional(),
   'players-may-choose': z.record(z.string(), z.array(ValueSchema)).default({}),
 })
 export type LevelRules = z.infer<typeof LevelRulesSchema>
@@ -155,6 +158,32 @@ export function isUnder(state: GameState, { odds, karmic = false, falling }: Par
   return dice && (now?.rolls ?? 0) === (odds?.rolls ?? 0) && (now?.toughness ?? 1) === (odds?.toughness ?? 1) && (now?.damage ?? 1) === (odds?.damage ?? 1) && (now?.criticals ?? 'full') === (odds?.criticals ?? 'full')
 }
 
+// ---- an example ----
+
+/** What one enemy and one hero make of each other: percent, hit points, and null for a critical hit there never is. */
+export interface Duel { foe: string; name: string; hits: number; damage: number; critical: number | null; hit: number; hp: number }
+/** The strongest of those that suit a hero of this level and strike. */
+export function rivalFor(content: Content, level: number): string | null {
+  const far = (cr: number) => Math.max(1, Math.abs(cr - level))
+  return content.ofKind('creature').filter((it) => it.attacks.length > 0 || it.equipment.length > 0).sort((a, b) => far(a.cr) - far(b.cr) || (b.scores.str ?? 0) - (a.scores.str ?? 0) || a.id.localeCompare(b.id))[0]?.id ?? null
+}
+/** The two against each other under these settings. Nothing of it happens. */
+export function duelUnder(state: GameState, content: Content, hero: string, foe: string, settings: Partial<RunSettings>): Duel {
+  let id = ''
+  const { state: met } = change({ ...state, encounter: null, pending: null }, content, (w) => { id = addMonster(w, foe, { side: 'monsters' }); bendOdds(w, settings) })
+  return look(met, content, (w) => {
+    const strike = (attacker: string, target: string) => previewAttack(w, { attacker, target, slot: { weapon: mainWeapon(w, attacker), label: 'attack', penalty: 0, offHand: false } })
+    const [blow, back] = [strike(id, hero), strike(hero, id)]
+    const average = averageHit(w, id, hero, blow, mainWeapon(w, id))
+    const felt = (n: number) => Math.max(1, Math.floor(n * (met.odds?.damage ?? 1) + 1e-9))
+    const share = { none: 0, half: 0.5, full: 1 }[met.odds?.criticals ?? 'full']
+    return {
+      foe, name: content.creature(foe).name, hits: hitChance(w, blow, id), damage: felt(average), critical: share === 0 ? null : felt(average * (1 + (blow.profile.crit[1] - 1) * share)),
+      hit: hitChance(w, back, hero), hp: w.stat(id, 'hp').total,
+    }
+  })
+}
+
 // ---- mistakes ----
 
 /** Everything that is wrong with the levels of a game, one sentence each. */
@@ -170,6 +199,7 @@ export function levelFaults(content: Content, rules: LevelRules = LEVEL_RULES): 
     if (twin && twin.id > row.id) faults.push(`${row.id}: "${row.setting}" has a line already, ${twin.id}.`)
   }
   if (rules.start !== undefined && !levels.some((it) => it.id === rules.start)) faults.push(`game.yaml → difficulty.start: there is no level "${rules.start}". There are: ${levels.map((it) => it.id.slice(PREFIX.length)).join(', ') || 'none'}.`)
+  if (rules.example !== undefined && !content.has(rules.example)) faults.push(`game.yaml → difficulty.example: there is no creature "${rules.example}".`)
   for (const [setting, values] of Object.entries(rules['players-may-choose'])) {
     const row = rows.find((it) => it.setting === setting)
     if (!row) faults.push(`game.yaml → difficulty.players-may-choose: no line of the page has the setting "${setting}". There are: ${rows.map((it) => it.setting).join(', ') || 'none'}.`)

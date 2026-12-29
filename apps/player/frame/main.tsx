@@ -76,12 +76,12 @@ function closeExtra(): boolean {
   ;(top as HTMLDialogElement).close()
   return true
 }
-studio.menu = { get showing() { return player.pages.length > 0 || own.showing }, toggle: () => player.toggle(), back: () => (closeExtra() ? undefined : studio.making ? studio.making.cancel() : own.showing && player.pages.length <= 1 ? own.back() : player.back()) }
+studio.menu = { get showing() { return player.pages.length > 0 || own.showing }, toggle: () => player.toggle(), back: () => (closeExtra() ? undefined : studio.leveling ? studio.leveling.leave() : studio.making ? studio.making.cancel() : own.showing && player.pages.length <= 1 ? own.back() : player.back()) }
 
 const fit = ({ top, right, bottom, left }: Insets) => { for (const [side, n] of Object.entries({ top, right, bottom, left })) document.documentElement.style.setProperty(`--inset-${side}`, `calc(${n}px / var(--ui-scale, 1))`) }
 fit(start.insets)
 link.listen((news) => {
-  if (news.news === 'back') { if (studio.making) studio.making.cancel(); else player.back() }
+  if (news.news === 'back') { if (studio.leveling) studio.leveling.leave(); else if (studio.making) studio.making.cancel(); else player.back() }
   else if (news.news === 'insets') fit(news.insets)
   else if (news.news === 'leave') void player.hide(true).finally(() => link.tell({ do: 'saved' }))
   else {

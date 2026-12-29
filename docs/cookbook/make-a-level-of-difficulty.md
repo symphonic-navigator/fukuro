@@ -35,7 +35,7 @@ The engine brings five: Tale, Gentle, As written, Cunning and Merciless. The two
 
    In `game.yaml`: `without: [difficulty.tale]`, or `without: [difficulty.*, difficulty-row.*]` for a game without levels. Then nobody is asked for one.
 
-3. Say in `game.yaml` how players may use them. These are the defaults, but for the last two lines:
+3. Say in `game.yaml` how players may use them. These are the defaults, but for the last three lines:
 
    ```yaml
    difficulty:
@@ -44,6 +44,7 @@ The engine brings five: Tale, Gentle, As written, Cunning and Merciless. The two
      change-while-playing: any  # or "easier", or "never"
      players-may-choose:        # for a level of their own. Without a line: all but bigger numbers
        damage-to-party: [0.2, 0.6, 1, 1.5]
+     example: creature.ogre     # who shows what a level does. Without it: one that suits the party
    ```
 
 4. To show another setting on the page, write a line: `pnpm new difficulty-row "Where one may rest"`. Its options go from the easiest to the hardest. `beyond` says what the harder ones are: `cleverer` enemies, `stricter` rules or `bigger` numbers.
@@ -60,12 +61,13 @@ The engine brings five: Tale, Gentle, As written, Cunning and Merciless. The two
      - { value: camps, name: Only at camps, text: Look for a fire. }
    ```
 
-5. In code, everything is in `packages/crpg/src/difficulty.ts`: `levelRows` gives the lines, `levelSummary` the sentence, `nextOption` the next step, `levelProblem` why something cannot be chosen now. `studio.setLevel` takes a level, also in the middle of a game.
+5. The page itself can be replaced: `pnpm new part difficulty` in the game copies it, and [replace-a-page.md](replace-a-page.md) says what it gets. It opens before a new game, and from the options in a running one.
+6. In code, everything is in `packages/crpg/src/difficulty.ts`: `levelRows` gives the lines, `levelSummary` the sentence, `nextOption` the next step, `levelProblem` why something cannot be chosen now, `duelUnder` the numbers of the example. What the page has in its hands is `apps/studio/src/game/leveling.ts`. `studio.setLevel` takes a level, also in the middle of a game.
 
 ## Check
 
 - `pnpm validate` says which level, line or option does not fit.
-- `npx vitest run packages/crpg/test/levels.test.ts apps/studio/test/switch-level.test.ts` passes.
+- `npx vitest run packages/crpg/test/levels.test.ts apps/studio/test/switch-level.test.ts apps/studio/test/leveling.test.ts` passes.
 - Play, open the options, take another level. In a fight, the parts of an enemy's attack show "difficulty".
 
 ## Pitfalls

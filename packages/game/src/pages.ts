@@ -31,6 +31,26 @@ export interface Figure {
   /** `kind`: "armor". `counts`: false if something better of its kind is there already. */
   parts: readonly { name: string; kind: string | null; value: string; counts: boolean }[]
 }
+/** A level of difficulty. `own`: the one the player puts together. */
+export interface LevelOnPage { id: string; name: string; /** "You play this now", or empty. */ note: string; on: boolean; own: boolean; /** Why it cannot be taken now, or null. */ problem: string | null }
+/** A setting of a level, and what it is set to. */
+export interface LevelLine {
+  id: string
+  name: string
+  value: string
+  text: string
+  /** How it differs from the game as it was written, or null: not at all. */
+  tag: 'easier' | 'cleverer' | 'stricter' | 'bigger' | null
+  /** What the level says that the player's own began with, if that is something else. */
+  was: string | null
+  /** There is nothing easier, or nothing harder, that may be chosen. */
+  least: boolean
+  most: boolean
+  /** The game leaves no choice here. */
+  settled: boolean
+}
+/** One enemy against one hero, by the numbers of the level. `usual`: by those of the game as it was written. */
+export interface LevelExample { hero: { id: string; name: string }; /** For <Creature of={foe.key} />. */ foe: { key: string; name: string }; rows: readonly { name: string; value: string; usual: string }[] }
 /** How far it is to the next level, for <Progress of={it}>. */
 export interface LevelProgress {
   level: number
@@ -900,6 +920,42 @@ export interface Pages {
       turnLimit(reaction: string, by: 1 | -1): void
       /** Like everybody again. */
       reset(reaction: string): void
+    }
+  }
+  /** The levels of difficulty: before a new game begins, or in the middle of one. Nobody plays yet in the first case, so `party` is empty then. */
+  difficulty: {
+    data: {
+      /** A game is running already: then it is changed, not begun. */
+      running: boolean
+      /** From the easiest to the hardest, the player's own at the end. */
+      levels: readonly LevelOnPage[]
+      /** What the author says about the one that is looked at. May be empty. */
+      text: string
+      /** What is different from the game as it was written, in one sentence. */
+      summary: string
+      /** The game is played with this one right now. */
+      current: boolean
+      /** Why it cannot be taken now, or null. */
+      problem: string | null
+      /** For the player's own: the name of the level it began with. */
+      from: string | null
+      /** The names of the settings with bigger numbers. */
+      bigger: readonly string[]
+      groups: readonly { name: string; rows: readonly LevelLine[] }[]
+      /** What an enemy makes of it, or null: there is nobody to show it with. */
+      example: LevelExample | null
+    }
+    orders: {
+      /** Looks at a level. Nothing is taken yet. */
+      look(level: string): void
+      /** One option harder or easier. That makes it the player's own level. */
+      turn(setting: string, by: 1 | -1): void
+      /** Puts one line back to the level it began with, or all of them. */
+      undo(setting: string): void
+      undoAll(): void
+      /** Begins with this level, or goes on with it. */
+      take(): void
+      leave(): void
     }
   }
   /** Who comes along, and the night. */
