@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Look, Wish } from '@fukuro/render'
-import { Faces, shotOf, sitterOf } from '../src/faces.ts'
+import { creatureShot, Faces, shotOf, sitterOf } from '../src/faces.ts'
 
 const look: Look = { asset: 'figure.person-woman', skin: '#d9a07a', hair: '#442211', style: 'braid', clothes: 'plate', weapon: 'greatsword', size: 2, calm: true }
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -20,6 +20,11 @@ test('only what a photo shows makes a new one', () => {
 })
 test('whoever has no face to photograph is drawn', () => {
   expect(sitterOf({ asset: 'figure.dire-rat' })).toBeNull()
+})
+test('a creature with a figure of its own is shown as a whole, and people and those with a drawn face are not', () => {
+  expect(creatureShot({ asset: 'figure.adder', size: 0.4, calm: true, color: '#553311' })).toEqual({ look: { asset: 'figure.adder', color: '#553311' }, pixels: 256 })
+  expect(creatureShot({ asset: 'figure.humanoid', weapon: 'sword' })).toBeNull()
+  expect(creatureShot(look)).toBeNull()
 })
 test('a halo and horns show in the eyes and above the head, and get room for it', () => {
   expect(sitterOf(look, 'calm', 'halo')).toMatchObject({ grown: 'halo', iris: 'glowing' })

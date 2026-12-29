@@ -318,6 +318,8 @@ const WeaponSchema = z.strictObject({
   strength: z.boolean().optional(),
   /** Counts as these for damage reduction. */
   material: z.array(z.string()).default([]),
+  /** Made for work, not for fighting, such as an oar. Whoever begins the game with it in their hands has their weapons ready in the next sets, and takes them up for nothing when a fight begins. */
+  tool: z.boolean().default(false),
 })
 export type Weapon = z.infer<typeof WeaponSchema>
 

@@ -22,6 +22,17 @@ export function sitterOf(look: Look, expression = 'calm', grown?: Face['grown'])
   const seen = Object.fromEntries(SEEN.flatMap((key) => (look[key] === undefined || look[key] === null ? [] : [[key, look[key]]])))
   return { ...seen, ...(grown ? GROWN[grown] : {}), ...(expression === 'calm' ? {} : { expression }), asset: look.asset }
 }
+/** These have drawn faces that say more in a small place than a photo. */
+const DRAWN = new Set(['figure.humanoid', 'figure.man', 'figure.woman', 'figure.beast', 'figure.spider', 'figure.elemental', 'figure.light'])
+/** What changes nothing on the photo of a whole creature, or only makes all of it larger. */
+const UNSEEN = new Set(['calm', 'voice', 'size'])
+/** The photo of a whole creature, for a figure of its own that is no person: a snake must not have the face of a man. Null for whoever has a face, taken or drawn. */
+export function creatureShot(look: Look): Wish | null {
+  if (isPerson(look.asset) || DRAWN.has(look.asset)) return null
+  return { look: { ...Object.fromEntries(Object.entries(look).filter(([key]) => !UNSEEN.has(key))), asset: look.asset }, pixels: 256 }
+}
+/** Where such a photo lies on a portrait: it is square, and all of it is worth seeing. */
+export const CREATURE_FRAME = { x: 0, y: 1 / 7, side: 1 }
 export const shotOf = ({ turn = TURN.usual, tilt = TILT.usual, zoom = ZOOM.usual, light = {} }: DefaultPortrait, grown?: Face['grown'], high = HIGH): FaceShot =>
   // Horns and a halo need room above the head.
   ({ turn, tilt, zoom: zoom * (grown ? 0.78 : 1), light: { around: light.around ?? AROUND.usual, behind: light.behind ?? BEHIND.usual, color: light.color ?? LIGHT }, high })

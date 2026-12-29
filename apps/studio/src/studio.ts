@@ -25,7 +25,7 @@ import { Album, browserStore, type Store } from './album.ts'
 import { freeKey, placeOf } from './blocks.ts'
 import { Draft, markOf, readDraft } from './draft.ts'
 import { Editor } from './editor.ts'
-import { FACE_FRAME, Faces, shotOf, sitterOf } from './faces.ts'
+import { CREATURE_FRAME, creatureShot, FACE_FRAME, Faces, shotOf, sitterOf } from './faces.ts'
 import type { OpenFiles } from './open-files.ts'
 import { namesIn } from './screenplay.ts'
 import { Review } from './review.ts'
@@ -1060,6 +1060,8 @@ export class Studio {
       if (src) return { src, ...(whole ? {} : { frame: portrait.frame }) }
     }
     const wishes = isPainted(portrait) ? {} : portrait ?? {}
+    const creature = creatureShot(figure)
+    if (creature) { const src = this.faces.find(id, creature); return src ? { src, clear: true, square: true, back: wishes.back, ...(whole ? {} : { frame: CREATURE_FRAME }) } : undefined }
     const photo = (now: number) => { const sitter = sitterOf(figure, expressionNow(wishes, { health: now }), face.grown); return sitter && { look: sitter, face: shotOf(wishes, face.grown) } }
     const wish = photo(health)
     // Whoever is hurt in a fight looks like it at once.

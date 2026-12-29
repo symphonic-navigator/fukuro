@@ -943,6 +943,26 @@ function afterwards(w: World): void {
   if (actor && (!w.isUp(actor) || !w.rule(actor, 'can-act'))) combat.endTurn(w)
 }
 
+/** Who would get an attack of opportunity if this were done, one command after the other. Found out on a copy: nobody strikes, and nothing happens. */
+export function whoMayStrike(state: GameState, commands: readonly (Command | AnyCommand)[], content: Content): string[] {
+  if (!state.encounter || state.encounter.winner !== null) return []
+  const w = new World(copyState(state), content)
+  w.run.foreseen = new Set()
+  w.run.unseen = true
+  for (const raw of commands) {
+    const parsed = parse(raw)
+    if (typeof parsed === 'string') break
+    try {
+      if (problemWith(w, parsed.name, parsed.command)) break
+      ;(COMMANDS[parsed.name] as CommandType<any>).run(w, parsed.command)
+    } catch (error) {
+      // A question comes later than the chance to strike, and so does everything that goes wrong.
+      if (!(error instanceof RuleError || error instanceof QuestionSignal)) throw error
+      break
+    }
+  }
+  return [...w.run.foreseen]
+}
 /** Changes the game outside of the rules, as an editor or a story does: add creatures, hand out items. */
 export function change<T>(state: GameState, content: Content, edit: (w: World) => T): { state: GameState; events: GameEvent[]; result: T } {
   const w = new World(copyState(state), content)

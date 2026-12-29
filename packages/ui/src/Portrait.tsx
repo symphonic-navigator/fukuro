@@ -19,8 +19,8 @@ export interface Face {
 }
 /** What lies behind somebody: one color, or one that turns into another, from the top, the bottom or the middle. */
 export interface Backdrop { color: string; to?: string | undefined; way?: 'down' | 'up' | 'out' | undefined }
-/** A portrait, 5 by 7. `clear`: one sees through it beside the person, and `back` lies there; without one, the usual one. `frame` is the square over the face: its left and top as shares of the picture, its side as a share of the width. */
-export interface Picture { src: string; clear?: boolean; back?: Backdrop | undefined; frame?: { x: number; y: number; side: number } }
+/** A portrait, 5 by 7. `clear`: one sees through it beside the person, and `back` lies there; without one, the usual one. `square`: the picture is as wide as high, and lies in the middle. `frame` is the square over the face: its left and top as shares of the picture, its side as a share of the width. */
+export interface Picture { src: string; clear?: boolean; square?: boolean; back?: Backdrop | undefined; frame?: { x: number; y: number; side: number } }
 const shade = (color: string, by: number) => `color-mix(in oklab, ${color}, ${by < 0 ? 'black' : 'white'} ${Math.abs(by)}%)`
 
 export function Portrait({ face, picture, name, back = '#3a262a' }: { face: Face; picture?: Picture | undefined; name: string; back?: string }) {
@@ -49,12 +49,12 @@ function Glow({ glow, box: [x, y, width, height] }: { glow: Face['glow']; box: [
   )
 }
 /** When the picture changes, for example to a wounded face, the new one fades in over the old one. */
-function Painted({ picture: { src, frame, clear, back }, name, glow, back: usual }: { picture: Picture; name: string; glow: Face['glow']; back: string }) {
+function Painted({ picture: { src, frame, clear, square, back }, name, glow, back: usual }: { picture: Picture; name: string; glow: Face['glow']; back: string }) {
   const last = useRef({ now: src, before: null as string | null })
   if (last.current.now !== src) last.current = { now: src, before: last.current.now }
   const { before } = last.current
   const { x, y, side } = frame ?? { x: 0, y: 0, side: 1 }
-  const box = { width: 5, height: 7, preserveAspectRatio: 'xMidYMid slice' }
+  const box = { ...(square ? { y: 1, width: 5, height: 5 } : { width: 5, height: 7 }), preserveAspectRatio: 'xMidYMid slice' }
   return (
     <svg className="ui-portrait" viewBox={`${x * 5} ${y * 7} ${side * 5} ${frame ? side * 5 : 7}`} preserveAspectRatio="xMidYMid slice" role="img" aria-label={name}>
       {clear && <Behind {...(back ?? { color: shade(usual, 22), to: shade(usual, -30), way: 'out' })} />}

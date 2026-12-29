@@ -15,7 +15,7 @@ import type { Studio } from '../studio.ts'
 import { AbilityFacts } from '../ui/ability.tsx'
 import { CoatedDie } from '../ui/Dice.tsx'
 import { PartPage, type PartPageProps } from './PartPage.tsx'
-import { TeamLines } from './Hint.tsx'
+import { Openings, TeamLines } from './Hint.tsx'
 import { Belt } from './Slots.tsx'
 
 const OURS = { party: PARTY, turns: TURNS, quest: QUEST, bar: BAR, log: LOG, news: NEWS, banner: BANNER, score: SCORE } as unknown as Record<PieceName, Part>
@@ -49,11 +49,12 @@ export function ActionBar({ studio }: { studio: Studio }) {
     <>
       <Piece studio={studio} name="bar" picked={{ chosen: at && keyOf(at), choose: (key) => setPointed(key === null ? null : placeIn(key)) }} host={{ belt: () => <Belt studio={studio} id={id} mine={mine} onLook={setPointed} /> }} />
       {about && at && (
-        <div className="g-slot-facts" data-left={at.slot % PLACES > 5 || at.slot >= STRIP || undefined} data-would={would !== null && would !== undefined || undefined}><AbilityFacts ability={about} state={studio.session!.snapshot.state} id={id}>{about.on !== null && group === 0 && <p className={about.on ? 'g-good' : 'g-soft'}>{about.locked ? 'Locked: on until you switch it off.' : about.on ? `On until your next turn.${studio.pad.active ? '' : ' Hold to lock it.'}` : desk.onTheRoad ? 'Stays on until you switch it off.' : `For this round. Held, it stays on until you switch it off.`}</p>}{group > 0 && <p className="g-soft">In a group of {group}.</p>}</AbilityFacts>
+        <div className="g-slot-facts" data-left={at.slot % PLACES > 5 || at.slot >= STRIP || undefined} data-would={would !== null && would !== undefined || undefined}><AbilityFacts ability={about} state={studio.session!.snapshot.state} id={id}>{about.on !== null && group === 0 && <p className={about.on ? 'g-good' : 'g-soft'}>{about.locked ? 'Locked: on until you switch it off.' : about.on ? `On until your next turn.${studio.pad.active ? '' : ' Hold to lock it.'}` : desk.onTheRoad ? 'Stays on until you switch it off.' : `For this round. Held, it stays on until you switch it off.`}</p>}{mine && !desk.onTheRoad && <Openings studio={studio} who={commander.openingsOfUsing(about)} />}{group > 0 && <p className="g-soft">In a group of {group}.</p>}</AbilityFacts>
           {would && <div className="g-dry-run"><p><span className="g-soft">Against</span> <b>{studio.session!.snapshot.shown.creatures[against!]?.name}</b></p>
             {would.problem && <p className="g-bad">{would.problem.charAt(0).toUpperCase() + would.problem.slice(1)}</p>}
             {would.chance !== undefined && (would.coats ? <CoatedDie coats={would.coats} chance={would.chance} /> : <p><b>{would.chance}%</b></p>)}
             {would.lines.map((line, i) => <p key={i} className="g-soft">{line}</p>)}
+            <Openings studio={studio} who={would.openings} />
             {would.team && <TeamLines team={would.team} />}
             {would.warning && <p className="g-bad">{would.warning}</p>}
           </div>}

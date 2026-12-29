@@ -62,6 +62,8 @@ Use this when somebody shall be a real 3D model with movements, and not a figure
 
 5. Name it in the creature, `look: { asset: figure.rat }`, or in the looks of a person, `looks: { figure: figure.brana }`: [say-what-things-look-like.md](say-what-things-look-like.md).
 
+6. Nobody has to draw a portrait for it. In the turn order and in lists a figure of its own is shown by a small photo of all of it. Only people have faces.
+
 ## Check
 
 ```sh

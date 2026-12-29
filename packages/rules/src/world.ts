@@ -122,6 +122,8 @@ interface Run {
   damageTaken: Record<string, number>
   /** A roll nobody at the table knows of. It asks nobody anything. */
   unseen: boolean
+  /** Only finding out who would strike: they are noted here, and nobody does. */
+  foreseen: Set<string> | null
   /** Who has exerted itself at 0 hit points during this command. */
   strained: Set<string>
 }
@@ -144,7 +146,7 @@ export class World {
     this.content = content
     this.run = {
       events: [], answers: options.answers ?? [], asked: 0, question: null, depth: [], version: 0,
-      cache: { version: -1, actives: new Map(), controls: new Map(), listeners: new Map() }, statDepth: [], readOnly: options.readOnly ?? false, ending: new Set(), damageTaken: {}, strained: new Set(), unseen: false,
+      cache: { version: -1, actives: new Map(), controls: new Map(), listeners: new Map() }, statDepth: [], readOnly: options.readOnly ?? false, ending: new Set(), damageTaken: {}, strained: new Set(), unseen: false, foreseen: null,
     }
   }
 
