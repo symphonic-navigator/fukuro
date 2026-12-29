@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { checkBuild, currentActor, defineActionHandler, defineHandler, equip, fullAttack, giveItem, optionsFor, outcomeFor, space, spellbooks, takeImmediate, together, whyNot } from '../src/index.ts'
+import { checkBuild, currentActor, defineActionHandler, defineHandler, equip, fullAttack, giveItem, optionsFor, outcomeFor, space, spellbooks, takeImmediate, together, whoMayStrike, whyNot } from '../src/index.ts'
 import { contentOf, openField, pack, Table } from '../src/testing.ts'
-import { definitions, handlers, soldier, table } from './fixtures.ts'
+import { content, definitions, handlers, soldier, table } from './fixtures.ts'
 
 describe('characters', () => {
   it('add up classes, abilities and equipment', () => {
@@ -107,6 +107,20 @@ describe('attacks', () => {
       t.dice(2, 2, 2).do({ type: 'attack', actor: mira, target: brute }, 'yes')
       expect(t.happened('attack').filter((e) => e.opportunity), String(item)).toHaveLength(struck)
     }
+  })
+  it('can be asked beforehand who would strike because of them, and nothing happens', () => {
+    const t = table()
+    const mira = t.hero(soldier('Mira', { equipment: [{ item: 'item.bow' }] }))
+    const [near, far] = [t.monster('creature.brute'), t.monster('creature.brute')]
+    t.fight({ [mira]: [5, 5], [near]: [6, 5], [far]: [14, 5] }).turnOf(mira)
+    const before = structuredClone(t.state)
+    const walk = { type: 'move' as const, actor: mira, path: [{ x: 4, y: 5, layer: 0 }, { x: 3, y: 5, layer: 0 }] }
+    expect(whoMayStrike(t.state, [{ type: 'attack', actor: mira, target: far }], content)).toEqual([near])
+    expect(whoMayStrike(t.state, [walk], content)).toEqual([near])
+    // One square is a step, and from there nobody can reach the archer.
+    expect(whoMayStrike(t.state, [{ type: 'step', actor: mira, to: { x: 4, y: 5, layer: 0 } }, { type: 'attack', actor: mira, target: far }], content)).toEqual([])
+    expect(whoMayStrike(t.state, [walk, { type: 'attack', actor: mira, target: far }], content)).toEqual([near])
+    expect(t.state).toEqual(before)
   })
   it('of a full attack come one by one, and the second one uses up the move action', () => {
     const t = table()

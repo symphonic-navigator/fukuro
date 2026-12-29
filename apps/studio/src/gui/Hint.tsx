@@ -10,6 +10,8 @@ import { healthColor, personOf, plightFor } from '../ui/people.tsx'
 const TEAM = { flanking: ['flank', 'g-good'], team: ['together', 'g-good'], lost: ['flank', 'g-soft'], threat: ['flank', 'g-bad'] } as const
 /** What friends make possible, each line with its sign. */
 export const TeamLines = ({ team }: { team: NonNullable<Hint['team']> }) => <>{team.map(({ kind, text }) => <p key={text} className={`g-team ${TEAM[kind][1]}`}><Glyph name={TEAM[kind][0]} size="1.25em" /><span>{text}</span></p>)}</>
+/** Who may strike because of it. */
+export const Openings = ({ studio, who }: { studio: Studio; who: readonly string[] | undefined }) => { const words = who && studio.commander?.openingWords(who); return words ? <p className="g-team g-bad"><Glyph name="eye-blade" size="1.25em" /><span>{words}</span></p> : null }
 /** Follows the mouse; on touch screens it stands above the finger. */
 export function PointerHint({ studio, hint }: { studio: Studio; hint: Hint | null }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -54,6 +56,7 @@ export function PointerHint({ studio, hint }: { studio: Studio; hint: Hint | nul
       {hint && <>
         <p>{hint.title}{hint.chance !== undefined && <span className="g-good">{hint.chance}%</span>}</p>
         {hint.problem && <p className="g-bad">{hint.problem}</p>}
+        <Openings studio={studio} who={hint.openings} />
         {hint.lines.map((line, i) => <p key={i} className="g-soft">{line}</p>)}
         {hint.team && <TeamLines team={hint.team} />}
         {hint.warning && <p className="g-bad">{hint.warning}</p>}
@@ -75,6 +78,7 @@ export function AimCard({ studio, hint, id }: { studio: Studio; hint: Hint; id: 
       {plight && <p className="g-plight" title={plight.text}><Glyph name={plight.glyph} color={plight.color} size="1.3em" /><span>{plight.words}</span></p>}
       {hint.problem && <p className="g-bad">{hint.problem.charAt(0).toUpperCase() + hint.problem.slice(1)}</p>}
       {hint.chance !== undefined && (hint.coats ? <CoatedDie coats={hint.coats} chance={hint.chance} /> : <SureChance chance={hint.chance} />)}
+      <Openings studio={studio} who={hint.openings} />
       {hint.team && <TeamLines team={hint.team} />}
       {hint.lines.map((line, i) => <p key={i} className="g-soft">{line}</p>)}
       {hint.warning && <p className="g-bad">{hint.warning}</p>}

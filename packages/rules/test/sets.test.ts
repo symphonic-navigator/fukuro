@@ -183,3 +183,35 @@ describe('what is lost out of a set', () => {
     expect(sets().list[1]).toEqual({})
   })
 })
+
+describe('a tool in the hands', () => {
+  const rower = (equipment: string[]) => {
+    const t = table()
+    const mira = t.hero(soldier('Mira', { equipment: equipment.map((it) => ({ item: `item.${it}` })) }))
+    joins(t, mira)
+    const names = (set: HandSet) => Object.fromEntries(Object.entries(set).map(([slot, id]) => [slot, t.state.items[id]!.base.slice('item.'.length)]))
+    return { t, mira, hands: () => names(t.look((w) => handsOf(w, mira))), sets: () => { const { list, active } = t.look((w) => setsOf(w, mira)); return { list: list.map(names), active } } }
+  }
+  it('leaves the weapons ready in the next sets, the shield beside the one that goes with it', () => {
+    const { sets } = rower(['oar', 'bow', 'shield', 'sword', 'mail'])
+    expect(sets()).toEqual({ list: [{ 'main-hand': 'oar', 'off-hand': 'shield' }, { 'main-hand': 'bow' }, { 'main-hand': 'sword', 'off-hand': 'shield' }, {}], active: 0 })
+  })
+  it('is laid aside for the first weapon when a fight begins, and that takes no action', () => {
+    const { t, mira, hands, sets } = rower(['oar', 'sword', 'shield'])
+    fight({ t, mira })
+    expect(hands()).toEqual({ 'main-hand': 'sword', 'off-hand': 'shield' })
+    expect(sets().active).toBe(1)
+    expect(t.state.encounter!.turns[mira]).toMatchObject({ standard: 1, move: 1 })
+  })
+  it('stays in the hands of somebody who has nothing better', () => {
+    const { t, mira, hands } = rower(['oar'])
+    fight({ t, mira })
+    expect(hands()).toEqual({ 'main-hand': 'oar' })
+  })
+  it('changes nothing for whoever holds a weapon', () => {
+    const { t, mira, hands, sets } = rower(['sword', 'oar', 'bow'])
+    expect(sets().list.slice(1)).toEqual([{}, {}, {}])
+    fight({ t, mira })
+    expect(hands()).toEqual({ 'main-hand': 'sword' })
+  })
+})

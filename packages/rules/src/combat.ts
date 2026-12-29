@@ -17,6 +17,7 @@ import { notice } from './secrets.ts'
 import { recognise } from './lore.ts'
 import { isWonOver } from './control.ts'
 import { atPeace, endTruces, enmityOf, makeTruces, partySide, setEnmity, standing, watchTruces, type Enmity } from './sides.ts'
+import { takeUpArms } from './sets.ts'
 import * as space from './space.ts'
 import type { AttackSlot, Encounter, Fixture, Point, Turn } from './state.ts'
 import { resizeDamage, sizeOf } from './stats.ts'
@@ -342,8 +343,17 @@ export type ProvokedBy = 'moving' | 'casting' | 'shooting' | 'maneuver' | 'stand
 /** Somebody lowers their guard. Whoever threatens the squares may strike: see `reaction.opportunity`. `already`: who has had this chance, such as during the same walk. */
 export function provoke(w: World, provoker: string, reason: ProvokedBy, options: { squares?: Point[]; already?: Set<string>; only?: string } = {}): void {
   if (!w.state.encounter) return
+  const squares = options.squares ?? space.squaresOf(w, provoker)
+  if (w.run.foreseen) {
+    for (const id of w.present()) {
+      if (id === provoker || options.already?.has(id) || (options.only ?? id) !== id || opportunitiesLeft(w, id) < 1) continue
+      const weapon = opportunityAgainst(w, id, provoker, squares)
+      if (weapon && previewAttack(w, { attacker: id, target: provoker, slot: { weapon, label: 'attack of opportunity', penalty: 0, offHand: false } }).cover < 2) w.run.foreseen.add(id)
+    }
+    return
+  }
   const already = [...(options.already ?? [])]
-  w.emit('opportunity.given', { provoker, reason, squares: options.squares ?? space.squaresOf(w, provoker), already, only: options.only ?? null })
+  w.emit('opportunity.given', { provoker, reason, squares, already, only: options.only ?? null })
   for (const id of already) options.already?.add(id)
 }
 /** What a hit with this does on average. */
@@ -598,6 +608,7 @@ export function startCombat(w: World, positions: Record<string, Point>, map: Enc
     w.log({ type: 'joined', who: id, by: id, at: { ...at } })
   }
   for (const id of ids) {
+    takeUpArms(w, id)
     refresh(w, id, 'combat')
     w.emit('combat.started', { who: id })
   }
@@ -639,6 +650,7 @@ export function comeLate(w: World, creatures: Record<string, Point>, enmity: Enm
     encounter.gone = encounter.gone.filter((other) => other !== id)
     encounter.coming = encounter.coming.filter((other) => other !== id)
     w.touch()
+    takeUpArms(w, id)
     refresh(w, id, 'combat')
     w.emit('combat.started', { who: id })
     const rolled = rollInitiative(w, id)
