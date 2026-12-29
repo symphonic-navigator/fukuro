@@ -1,0 +1,42 @@
+/** @jsxImportSource @fukuro/game */
+// What has just happened: messages that glide up from below, pile up, and burst once they have been read.
+import { definePart, type Notice } from '@fukuro/game'
+import type { CSSProperties } from '@fukuro/game/react'
+
+const [COLUMNS, ROWS] = [7, 2]
+/** The same pieces every time: where each is cut out, and where it flies. */
+const SHARDS = Array.from({ length: COLUMNS * ROWS }, (_, i): CSSProperties => {
+  const [x, y] = [i % COLUMNS, Math.floor(i / COLUMNS)]
+  const chance = (n: number) => { const s = Math.sin(i * 127.1 + n * 311.7) * 43758.5; return s - Math.floor(s) }
+  // Corners inside are out of line, so that no two pieces look the same, and neighbours still fit.
+  const corner = (cx: number, cy: number) => {
+    const s = Math.sin(cx * 91.7 + cy * 47.3) * 9631.7
+    const off = s - Math.floor(s) - 0.5
+    return `${((cx + (cx > 0 && cx < COLUMNS ? off * 0.7 : 0)) / COLUMNS) * 100}% ${((cy + (cy > 0 && cy < ROWS ? off * 0.6 : 0)) / ROWS) * 100}%`
+  }
+  return {
+    clipPath: `polygon(${corner(x, y)}, ${corner(x + 1, y)}, ${corner(x + 1, y + 1)}, ${corner(x, y + 1)})`,
+    '--x': ((x + 0.5) / COLUMNS - 0.5) * 9 + chance(1) * 3 - 1.5,
+    '--y': (y === 0 ? -1.6 : 0.6) - chance(2) * 2,
+    '--turn': `${Math.round(chance(3) * 120 - 60)}deg`,
+    transformOrigin: `${((x + 0.5) / COLUMNS) * 100}% ${((y + 0.5) / ROWS) * 100}%`,
+  } as CSSProperties
+})
+const Words = ({ of: { title, text } }: { of: Notice }) => <>{title && <span>{title}</span>}<b>{text}</b></>
+
+export default definePart({
+  id: 'news',
+  doc: 'What has just happened: found, learned, a new quest, and why something does not work.',
+  show({ data: { messages }, orders }) {
+    return (
+      <ul className="news" aria-live="polite" onPointerLeave={() => orders.hold(false)}>
+        {messages.map((it) => (
+          <li key={it.id} data-kind={it.kind} data-going={it.going || undefined}>
+            <button type="button" tabIndex={-1} data-ui-skip title="Away with it" onPointerEnter={() => orders.hold(true)} onClick={() => { orders.hold(false); orders.dismiss(it.id) }}><Words of={it} /></button>
+            {it.going && SHARDS.map((style, i) => <i key={i} aria-hidden style={style}><Words of={it} /></i>)}
+          </li>
+        ))}
+      </ul>
+    )
+  },
+})

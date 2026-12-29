@@ -7,7 +7,7 @@ import { expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
-import { barOf, facesOf, logOf, questOf, turnsOf } from '../src/gui/screen.ts'
+import { barOf, facesOf, logOf, newsOf, questOf, turnsOf } from '../src/gui/screen.ts'
 import type { Studio } from '../src/studio.ts'
 
 const content = loadRules()
@@ -96,4 +96,15 @@ test('the log is plain data, each line stays the same thing, and everybody has t
   expect(lines[0]).toBe(first[0])
   expect(lines.at(-1)).toMatchObject({ text: 'A bell rings.' })
   expect(new Set(lines.map((it) => it.id)).size).toBe(lines.length)
+})
+test('what happens is told and stays in the log, a refusal is only told', async () => {
+  const { studio, session, desk } = await fight()
+  session.announce('item', 'You have now', 'Cellar key')
+  desk.complain('Not possible: too far away.')
+  const { data, orders } = newsOf(studio)
+  plain(data)
+  expect(data.messages).toMatchObject([{ kind: 'item', title: 'You have now', text: 'Cellar key', going: false }, { kind: 'bad', text: 'Not possible: too far away.' }])
+  expect(logOf(studio).data.lines).toMatchObject([{ kind: 'message', text: 'You have now: Cellar key' }])
+  orders.dismiss(data.messages[0]!.id)
+  expect(newsOf(studio).data.messages[0]!.going).toBe(true)
 })

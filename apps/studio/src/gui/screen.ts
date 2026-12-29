@@ -119,6 +119,13 @@ const linesOf = (log: readonly LogLine[]): LogEntry[] => log.slice(-LINES).map((
   return entry
 })
 
+export function newsOf(studio: Studio): Pages['news'] {
+  const { messages } = studio.session!
+  return {
+    data: { messages: messages.all.map(({ id, kind, title, text, going }) => ({ id, kind, title, text, going })) },
+    orders: { dismiss: (id) => messages.burst(id), hold: (on) => messages.hold(on) },
+  }
+}
 /** The one the player follows, or else the most important open one, so that nobody has to look it up. */
 export const questNow = (tale: Tale): JournalEntry | null => tale.following ?? tale.journal.filter((q) => q.status === 'active').sort((a, b) => Number(b.main) - Number(a.main))[0] ?? null
 export function questOf(studio: Studio): Pages['quest'] {
