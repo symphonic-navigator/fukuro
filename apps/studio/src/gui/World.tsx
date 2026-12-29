@@ -129,7 +129,8 @@ function Offer({ tale }: { tale: Tale }) {
 /** Something bad lies across the way. The words stand at its edge, where they would walk in. */
 function Hurdle({ studio, tale }: { studio: Studio; tale: Tale }) {
   const ref = useRef<HTMLDivElement>(null)
-  const { who, perils } = tale.hurdle!
+  const { who, perils, found } = tale.hurdle!
+  const { disarmable, guarded } = tale
   useEffect(() => {
     let frame = requestAnimationFrame(function follow() {
       const [it, at] = [ref.current, studio.stage?.overHead(who)]
@@ -149,9 +150,9 @@ function Hurdle({ studio, tale }: { studio: Studio; tale: Tale }) {
   return (
     <div ref={ref} className="g-hurdle">
       <Frame kind="small" role="group" aria-label={title} className="g-ask">
-        <h3>{title}</h3>
+        <h3>{found ? `Noticed: ${title}` : title}</h3>
         <div role="status">{lines.map((line) => <p key={line}>{line}</p>)}</div>
-        <div className="to"><Plank title="Or the same goal once more" onClick={() => void tale.goThrough()}>Walk through</Plank><button type="button" className="btn" onClick={() => tale.decline()}>Stay here</button></div>
+        <div className="to">{disarmable && <Plank title="Whoever is best at it goes there and tries (X)" onClick={() => void tale.disarm(disarmable.key)}>Disarm ({tale.disarmWords(disarmable)})</Plank>}<Plank title={found ? 'Around it, if there is a way' : 'Or the same goal once more'} onClick={() => void tale.goThrough()}>{found ? 'Go on' : guarded ? 'Open it anyway' : 'Walk through'}</Plank><button type="button" className="btn" onClick={() => tale.decline()}>Stay here</button></div>
       </Frame>
     </div>
   )

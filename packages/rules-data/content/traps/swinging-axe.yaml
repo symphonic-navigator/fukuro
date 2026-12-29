@@ -1,0 +1,9 @@
+id: trap.swinging-axe
+name: Swinging Axe Trap
+text: A blade on a long arm swings out of the wall, through everybody in a line of 10 feet.
+notice: { dc: 20 }
+disarm: { dc: 20 }
+cr: 1
+hits: everybody
+on:
+  trap.sprung: { handler: trap-attack, params: { attack: 10, dice: 1d8+1, type: slashing, critical: { times: 3 } } }

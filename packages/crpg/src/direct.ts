@@ -6,6 +6,7 @@ import { squaresOfPlace, whoIs } from './fixtures.ts'
 import { Draft, freePlace, type RunDeps, type RunEvent } from './run.ts'
 import type { ObjectState, Scene, SceneFight, When } from './scene.ts'
 import { HEROES } from './sides.ts'
+import { isSceneTrap } from './traps.ts'
 import type { StoryWorld } from './story.ts'
 
 export interface Said { /** The creature, or null if it is only told. */ who: string | null; text: string }
@@ -115,7 +116,10 @@ export function direct(before: StoryWorld, fought: GameState, deps: RunDeps): Pl
             plan.entering.push(id)
           }
           if ('say' in deed) plan.said.push({ who: deed.who === undefined ? null : (world.ids[deed.who] ?? null), text: deed.say })
-          if ('set' in deed) setQuietly(draft, deed.set, deed.to)
+          if ('set' in deed) {
+            if (isSceneTrap(scene, deed.set)) plan.commands.push({ type: 'set-trap', trap: deed.set, to: deed.to as 'armed' })
+            else setQuietly(draft, deed.set, deed.to)
+          }
           if ('effects' in deed) plan.effects.push(...(deed.effects as Record<string, Json>[]))
           if ('end' in deed) end(deed.end)
         }

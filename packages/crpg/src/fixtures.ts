@@ -96,13 +96,16 @@ const wornBreaks = (object: SceneObject, { action, ...rest }: Breaks, world: Sto
 const blocked = (object: Extract<SceneObject, { kind: 'barrel' }>): string[] => [`${Math.floor(object.at[0])},${Math.floor(object.at[1])}`]
 
 /** What the fight has done to the things of the scene. */
-export function thingsAfter(world: StoryWorld, fought: GameState, { scene }: Pick<RunDeps, 'scene'>): { world: StoryWorld; changed: { object: string; state: ObjectState }[] } {
+export function thingsAfter(world: StoryWorld, fought: GameState, { scene }: Pick<RunDeps, 'scene'>): { world: StoryWorld; changed: { object: string; state: ObjectState }[]; /** Traps that a lever has armed, disarmed or set off. */ traps: { trap: string; to: ObjectState }[] } {
   const { encounter } = fought
-  if (!encounter) return { world, changed: [] }
+  if (!encounter) return { world, changed: [], traps: [] }
   const objects = { ...world.objects }
   const worn = { ...world.worn }
   const changed: { object: string; state: ObjectState }[] = []
-  const set = (object: string, state: ObjectState) => { if (objects[object] !== state) { objects[object] = state; changed.push({ object, state }) } }
+  const traps: { trap: string; to: ObjectState }[] = []
+  const set = (object: string, state: ObjectState) => {
+    if (scene.traps.some((t) => t.key === object)) { traps.push({ trap: object, to: state }); return }
+    if (objects[object] !== state) { objects[object] = state; changed.push({ object, state }) } }
   for (const object of scene.objects) {
     const thing = encounter.fixtures[object.key]
     if (!thing) continue
@@ -114,7 +117,7 @@ export function thingsAfter(world: StoryWorld, fought: GameState, { scene }: Pic
     const left = { ...(thing.breaks && state !== BROKEN ? { hp: thing.breaks.hp } : {}), ...(thing.use?.uses === undefined ? {} : { uses: thing.use.uses }) }
     if (Object.keys(left).length > 0 && JSON.stringify(left) !== JSON.stringify(worn[object.key])) worn[object.key] = left
   }
-  return changed.length === 0 && JSON.stringify(worn) === JSON.stringify(world.worn) ? { world, changed } : { world: { ...world, objects, worn }, changed }
+  return changed.length === 0 && JSON.stringify(worn) === JSON.stringify(world.worn) ? { world, changed, traps } : { world: { ...world, objects, worn }, changed, traps }
 }
 
 // ---- places ----

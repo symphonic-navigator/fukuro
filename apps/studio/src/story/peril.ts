@@ -16,13 +16,23 @@ export function perilWords(perils: readonly Peril[], nameOf: (id: string) => str
     for (const { harms } of perils.filter((p) => p.name === name)) for (const [id, harm] of Object.entries(harms)) if ((worst.get(id)?.damage ?? -1) < harm.damage) worst.set(id, harm)
     for (const [id, harm] of worst) of.set(id, both(of.get(id), harm))
   }
-  const who = new Map<string, string[]>()
-  const say = (line: string, id: string) => who.set(line, [...(who.get(line) ?? []), nameOf(id)])
-  for (const [id, { damage, types, chance, also }] of of) {
-    if (damage > 0) say(`About ${Math.max(1, Math.round(damage))} ${types.length > 0 ? `${listed(types)} ` : ''}damage to`, id)
-    if (also.length > 0) say(`${chance >= 1 ? '' : `${Math.max(5, Math.round(chance * 100))}% chance of `}${listed(also)} for`, id)
+  const said: { from: number; to: number; words: (range: string) => string; kind: string; ids: string[] }[] = []
+  const say = (kind: string, value: number, words: (range: string) => string, id: string) => {
+    const same = said.find((it) => it.kind === kind && it.from === value)
+    if (same) same.ids.push(nameOf(id))
+    else said.push({ kind, from: value, to: value, words, ids: [nameOf(id)] })
   }
-  return { title: capital(listed(names)), lines: [...who].map(([line, ids]) => capital(`${line} ${listed(ids)}`)) }
+  for (const [id, { damage, types, chance, also }] of of) {
+    const [what, those] = [types.length > 0 ? `${listed(types)} ` : '', listed(also)]
+    if (damage > 0) say(`damage ${what}`, Math.max(1, Math.round(damage)), (n) => `About ${n} ${what}damage to`, id)
+    if (also.length > 0) say(`also ${those}`, chance >= 1 ? 100 : Math.max(5, Math.round(chance * 100)), (n) => (n === '100' ? `${those} for` : `${n}% chance of ${those} for`), id)
+  }
+  // More than three lines nobody reads before a deed: then each thing is one line, from the least to the most.
+  const lines = said.length <= 3 ? said : [...new Set(said.map((it) => it.kind))].map((kind) => {
+    const all = said.filter((it) => it.kind === kind)
+    return { ...all[0]!, from: Math.min(...all.map((it) => it.from)), to: Math.max(...all.map((it) => it.to)), ids: [...of.keys()].map(nameOf).filter((name) => all.some((it) => it.ids.includes(name))) }
+  })
+  return { title: capital(listed(names)), lines: lines.map(({ from, to, words, ids }) => capital(`${words(from === to ? `${from}` : `${from} to ${to}`)} ${listed(ids)}`)) }
 }
 
 /** What an ability makes of the ground: what becomes of what, and to whom that does something, own people first. `warning`: what one of them would suffer. */

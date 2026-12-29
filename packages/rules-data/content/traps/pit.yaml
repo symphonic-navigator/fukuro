@@ -1,0 +1,9 @@
+id: trap.pit
+name: Pit Trap
+text: Thin boards, a little dust, and 20 feet of nothing. For a square of 10 feet.
+notice: { dc: 20 }
+disarm: { dc: 20 }
+cr: 1
+hits: everybody
+on:
+  trap.sprung: { handler: trap-fall, params: { feet: 20, dc: 20 } }

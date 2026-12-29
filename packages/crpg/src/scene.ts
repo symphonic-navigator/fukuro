@@ -1,6 +1,6 @@
 // A scene as data: what stands where. Coordinates count squares, (0, 0) is the outer corner of the first one,
 // heights count feet, and nothing has to sit on the grid. The ground and the squares of a fight are worked out from the shapes.
-import { addHero, addItem, addMonster, BAG, change, container, COPPER, execute, hide, placeFor, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, PASSIVE, seededDice, takeBack, karmicDice, SETS, setOdds, setWeaponSets, withKarma, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type Taken, type World } from '@fukuro/rules'
+import { addHero, addItem, addMonster, BAG, change, container, COPPER, execute, hide, placeFor, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, PASSIVE, seededDice, takeBack, karmicDice, SETS, setOdds, setWeaponSets, TRAP_STATES, withKarma, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type Taken, type World } from '@fukuro/rules'
 import { LikenessSchema } from '@fukuro/portraits'
 import { CombatSchema } from '@fukuro/story'
 import { z } from 'zod'
@@ -11,6 +11,7 @@ import { TriggerSchema } from './triggers.ts'
 import { ParamValuesSchema } from './params.ts'
 import { SceneShowSchema } from './shows.ts'
 import { groundLaid } from './underfoot.ts'
+import { layTraps } from './traps.ts'
 import { freeAll, helpUp, joinParty, leaveParty, purseOf } from './party.ts'
 import type { RunSettings } from './run.ts'
 
@@ -151,6 +152,34 @@ export const SceneGroundSchema = z.strictObject({
 })
 export type SceneGround = z.infer<typeof SceneGroundSchema>
 
+const SquareKeys = z.array(z.string().regex(/^\d+,\d+(,\d+)?$/)).default([])
+/** Something that goes off under whoever steps on it, or opens what it guards. */
+export const SceneTrapSchema = z.strictObject({
+  /** Its name, also for its secret: `show-secret` and `set-object` in stories, and `does` of levers, call it by this. */
+  key: z.string().min(1),
+  /** Such as "trap.pit". */
+  trap: z.string().regex(/^trap\./),
+  /** The squares that set it off: the middle, and how wide and deep, or one by one. */
+  at: Where.optional(),
+  size: Where.optional(),
+  turn: z.number().default(0),
+  round: z.boolean().default(false),
+  height: Height,
+  squares: SquareKeys,
+  /** Where it hits, if that is not the same: the cone of a flame, the line of a blade. */
+  area: z.strictObject({ at: Where.optional(), size: Where.optional(), turn: z.number().default(0), round: z.boolean().default(false), squares: SquareKeys }).optional(),
+  /** The key of a chest or a door: whoever opens or breaks it sets it off. Then it needs no squares. */
+  guards: z.string().optional(),
+  /** How hard it is to find and to disarm, if not as the trap itself says. */
+  notice: z.number().int().optional(),
+  disarm: z.number().int().optional(),
+  /** Everybody sees it from the beginning. */
+  known: z.boolean().default(false),
+  /** How it is when the party comes here for the first time. */
+  is: z.enum(TRAP_STATES).default('armed'),
+})
+export type SceneTrap = z.infer<typeof SceneTrapSchema>
+
 /** Where the party can rest or choose who comes along, if the scene asks for a camp. */
 export const SceneCampSchema = z.strictObject({
   key: z.string(),
@@ -188,8 +217,10 @@ const LEVER_STATES = ['up', 'down'] as const
 /** Barrels and engines stand ready, until somebody breaks them. */
 const THING_STATES = ['ready', 'broken'] as const
 export const OBJECT_STATES = [...DOOR_STATES, ...LEVER_STATES, ...THING_STATES] as const
-export type ObjectState = (typeof OBJECT_STATES)[number]
-const Sets = z.strictObject({ set: z.string(), to: z.enum(OBJECT_STATES) })
+/** What a lever or a story can do to a thing, traps among them. */
+export const SET_STATES = [...OBJECT_STATES, ...TRAP_STATES] as const
+export type ObjectState = (typeof SET_STATES)[number]
+const Sets = z.strictObject({ set: z.string(), to: z.enum(SET_STATES) })
 const Thing = {
   key: z.string(), name: z.string().optional(), height: Height,
   /** The item that unlocks it. It is used up by that, unless the item says "fits: many". */
@@ -343,7 +374,7 @@ const DeedSchema = z.union([
   /** They come into the fight, at the place, or where the scene has put them. */
   z.strictObject({ enter: z.array(Name).min(1), at: Name.optional() }),
   z.strictObject({ say: z.string(), who: Name.optional() }),
-  z.strictObject({ set: Name, to: z.enum(OBJECT_STATES) }),
+  z.strictObject({ set: Name, to: z.enum(SET_STATES) }),
   z.strictObject({ end: z.enum(['won', 'lost', 'parted']) }),
   /** Effects of the story, exactly as in quests and dialogues. */
   z.strictObject({ effects: z.array(z.record(z.string(), z.json())).min(1) }),
@@ -409,6 +440,8 @@ export const SceneSchema = z.strictObject({
   difficult: z.array(z.string().regex(/^\d+,\d+$/)).default([]),
   /** What lies or hangs on the ground when the party comes here for the first time: `at` and `size` in squares, or `squares` as "x,y". */
   ground: z.array(SceneGroundSchema).default([]),
+  /** Traps. Nobody of the party knows of them until somebody notices one. */
+  traps: z.array(SceneTrapSchema).default([]),
   creatures: z.array(SceneCreatureSchema).default([]),
   secrets: z.array(SceneSecretSchema).default([]),
   spots: z.array(SceneSpotSchema).default([]),
@@ -534,6 +567,7 @@ export function place(w: World, scene: Scene, content: Content, ids: Record<stri
     hide(w, { ...secret, id: key, at: { x: Math.floor(at[0]), y: Math.floor(at[1]), layer: 0 }, side: 'heroes' })
     w.state.secrets[key]!.found = before[key]?.found ?? null
   }
+  for (const { key } of scene.traps) if (before[key]) w.state.secrets[key] = before[key]!
   return { ids, gear }
 }
 /**
@@ -592,7 +626,8 @@ export function begin(scene: Scene, prepared: Prepared, content: Content, footpr
     positions[id] = squareAt(ground, squareOf, entry)
     if (entry.unaware) unaware.push(id)
   }
-  const laid = scene.ground.length === 0 ? prepared.state : groundLaid(prepared.state, statesOf(scene) as Record<string, ObjectState>, { scene, ground, content })
+  const objects = statesOf(scene) as Record<string, ObjectState>
+  const laid = layTraps(scene.ground.length === 0 ? prepared.state : groundLaid(prepared.state, objects, { scene, ground, content }), objects, { scene, ground, content })
   const { state } = change(laid, content, (w) => layerSecrets(w, scene, ground, squareOf))
   const result = execute(state, { type: 'start-combat', map, positions, unaware, place: scene.name, ...options }, content)
   if (result.status === 'rejected') return { ok: false, reason: result.reason }

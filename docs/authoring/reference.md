@@ -57,6 +57,8 @@ Use them under `on:` in a feature.
 | `suffer` | `turn.started` | The bearer takes damage of a kind that resistances and immunities can stop, one die with so many sides. For burning, acid and the like. | `sides`: number,string, `type`: string |
 | `swap-action` | `actions.listing` | Puts a better action in the place of another. | `from`: action id, `to`: action id |
 | `then-apply` | `feature.ending` | When this feature ends, another one follows, such as fatigue after a rage. | `feature`: feature id, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
+| `trap-attack` | `trap.sprung` | The trap attacks whoever it hits, against their armor class: a bolt, a blade, a falling stone. `also`: more damage on a hit, not multiplied less or more than the rest. `count`: how many attacks, as dice. | `attack`: number, `dice`: string, `type?`: string, `critical?`: { from: number, times: number }, `ranged?`: boolean, `also?`: list of { dice: string, type: string }, `count?`: string |
+| `trap-fall` | `trap.sprung` | The floor gives way: a fall of so many feet, unless a Reflex save helps. `spikes`: what waits at the bottom, as with trap-attack. Whoever flies stays up. | `feet`: number, `dc`: number,string, `spikes?`: { attack: number, dice: string, type: string, critical: { from: number, times: number }, count: string } |
 | `upkeep` | `turn.started` | Each running stance with the tag costs one use of a resource per round and ends when there is none left. | `tag`: string, `uses`: string |
 | `weaken` | `attack.hit`, `damage.dealt` | Ability damage to whoever is hit. With `kills` a score of 0 means death. | `ability`: str or dex or con or int or wis or cha, `dice`: string, `kills?`: boolean |
 | `worsen` | `feature.applying` | Two conditions become a worse one: whoever is shaken and shaken again is frightened. `becomes` says what comes of this one together with each of the others. The new one lasts as long as the one that came. Listen with `as: target`. | `becomes`: map to feature id |
@@ -175,6 +177,8 @@ Use them as `tag:` in a condition. Tags of the weapon, spell or action are there
 | `heavy` | heavy armor on armor-slows |
 | `shield` | shield |
 | `ground` | on damage: it comes from the ground somebody stands on |
+| `trap` | comes from a trap; on a check: finding or disarming one |
+| `disarming` | on a check: making a trap harmless |
 | `maneuver` | any combat maneuver |
 | `trip` | trip |
 | `disarm` | disarm |
@@ -210,6 +214,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `single-action` | false | True: one standard or one move action per turn (staggered, zombies). |
 | `move-only` | false | True: only one move action per turn (nauseated). |
 | `helpless` | false | True: Dexterity counts as 0 and melee attacks get +4. |
+| `disarms-magic-traps` | false | True: can disarm magic traps too. |
 | `flies` | false | True: does not touch the floor, and feels only ground that hangs in the air. |
 | `prone` | false | True: lying on the ground. |
 | `flat-footed` | false | True: loses the Dexterity bonus to AC. |
@@ -322,6 +327,9 @@ Use them as `rule:` with `set:` or `add:`.
 | `ground.left` | `who`, `source` | Somebody has stepped off a ground, onto something else. |
 | `ground.gone` | `who`, `source` | A ground is about to end under somebody, or to become something else: `becomes`, or null. |
 | `ground.touched` | `by`, `source` | Something touches a ground: `touch` is a kind of damage or a word such as water. `prevented` keeps it as it is. |
+| `trap.triggered` | `who` | Somebody is about to set off a trap. `prevented` stops it, and the trap stays armed. |
+| `trap.sprung` | `who`, `by` | A trap has gone off. Runs for everybody it hits; `by` has set it off. This is where a trap says what it does. |
+| `trap.disarmed` | `who` | Somebody has made a trap harmless. |
 | `spell.declared` | `caster` | A spell is about to be cast. `prevented` stops it, `keepsSlot` saves the slot. |
 | `spell.countering` | `caster` | In a fight a spell is cast and would work now; its slot is gone. `countered` cancels it. `targets` are those it would reach. Whoever finds out what it is stands in `seen`. |
 | `opportunity.given` | `provoker` | Somebody lowers their guard, by moving, casting, shooting and the like. Whoever threatens `squares` may strike. |

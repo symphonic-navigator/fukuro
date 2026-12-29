@@ -8,6 +8,7 @@ import { isLost } from './party.ts'
 import type { ScenePatrol } from './scene.ts'
 import { BEATS_PER_ROUND } from './beats.ts'
 import { groundLies, shutFor } from './underfoot.ts'
+import { stopAtTraps, trapsNear, unknownTraps } from './traps.ts'
 import { freePlace, marching, placeAt, SETTINGS, walkerOf, type Draft, type Place, type RunDeps, type RunSettings } from './run.ts'
 import { HEROES, isFoe, isOurs } from './sides.ts'
 import type { StoryWorld } from './story.ts'
@@ -163,6 +164,11 @@ function throwFor(draft: Draft, id: string, skill: 'perception' | 'stealth'): nu
   return done.result
 }
 /** Hidden things in passing, as soon as a hero stands on another square. */
+/** Traps are looked for before each step onto another square: whoever could have seen one does not walk into it between two looks around. */
+export function lookOut(draft: Draft): void {
+  const heroes = marching(draft.world, draft.deps.content)
+  if (trapsNear(draft, heroes)) findSecrets(draft, heroes)
+}
 function findSecrets(draft: Draft, heroes: readonly string[]): void {
   const { world, deps: { ground, content } } = draft
   if (!Object.values(world.game.secrets).some((s) => s.found === null)) return
@@ -170,8 +176,10 @@ function findSecrets(draft: Draft, heroes: readonly string[]): void {
   if (moved.length === 0) return
   const { map, squareOf } = squaresWith(ground, world.objects)
   const done = change(world.game, content, (w) => { for (const id of moved) { const at = squareOf(world.places[id]!); if (at) noticeSecrets(w, id, [at], map) } })
+  const unknown = unknownTraps(world.game)
   world.game = done.state
   for (const event of done.events) draft.events.push({ type: 'rules', event })
+  stopAtTraps(draft, unknown)
 }
 
 // ---- rounds, and what interrupts them ----

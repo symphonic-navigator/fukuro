@@ -6,7 +6,7 @@ import { RULES, STATS, TAGS, closest, lookupName, type NameInfo, type RuleInfo }
 import {
   ABILITIES, SCHEMAS, kindOf, KINDS, type Action, type Ancestry, type Archetype, type CreatureDef, type Definition, type DifficultyDef, type DifficultyRow, type Feature,
   type Item, type Kind, type KindDef, type Leaning, type Listener, type Progression, type Skill, type MeaningDef, type TraitDef, type When,
-  PatternSchema, FeatureSchema, bareId, type Pattern, type NaturalAttack, type SlotDef, type DamageTypeDef, type SchoolDef, type CoinDef, type MoodDef, type ReadyHero, type HeroKind, type Reaction, type Ground,
+  PatternSchema, FeatureSchema, bareId, type Pattern, type NaturalAttack, type SlotDef, type DamageTypeDef, type SchoolDef, type CoinDef, type MoodDef, type ReadyHero, type HeroKind, type Reaction, type Ground, type Trap,
 } from './schema.ts'
 import { ExperienceSchema, type Experience, type ExperienceSettings } from './experience.ts'
 import { fill, lay, type Written } from './layers.ts'
@@ -154,6 +154,7 @@ export interface Content {
   readonly leanings: readonly Leaning[]
   reaction(id: string): Reaction
   ground(id: string): Ground
+  trap(id: string): Trap
   /** Those that answer a moment. */
   reactionsAt(moment: Moment): readonly Reaction[]
   /** The skill that counts under this name ("climb" or "skill.climb"): itself or the one that replaces it. Null if this game does without it. */
@@ -166,7 +167,7 @@ export interface Content {
   kin(id: string): readonly string[]
 }
 export type DefinitionOf<K extends Kind> = K extends 'feature' ? Feature : K extends 'action' ? Action : K extends 'item' ? Item
-  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'slot' ? SlotDef : K extends 'damage-type' ? DamageTypeDef : K extends 'school' ? SchoolDef : K extends 'coin' ? CoinDef : K extends 'mood' ? MoodDef : K extends 'hero' ? ReadyHero : K extends 'hero-kind' ? HeroKind : K extends 'reaction' ? Reaction : K extends 'ground' ? Ground : K extends 'difficulty' ? DifficultyDef : K extends 'difficulty-row' ? DifficultyRow : K extends 'meaning' ? MeaningDef : CreatureDef
+  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'slot' ? SlotDef : K extends 'damage-type' ? DamageTypeDef : K extends 'school' ? SchoolDef : K extends 'coin' ? CoinDef : K extends 'mood' ? MoodDef : K extends 'hero' ? ReadyHero : K extends 'hero-kind' ? HeroKind : K extends 'reaction' ? Reaction : K extends 'ground' ? Ground : K extends 'trap' ? Trap : K extends 'difficulty' ? DifficultyDef : K extends 'difficulty-row' ? DifficultyRow : K extends 'meaning' ? MeaningDef : CreatureDef
 
 export class ContentError extends Error {
   readonly issues: Issue[]
@@ -394,7 +395,8 @@ function gatherNames(definitions: Map<string, Definition>, skillIds: Set<string>
       const ground = definition as Ground
       addState(ground.id, Object.keys(ground.state))
       if (ground.gives) addState(ground.gives, Object.keys(ground.state))
-    } else if (kind === 'action') {
+    } else if (kind === 'trap') addState(definition.id, Object.keys((definition as Trap).state))
+    else if (kind === 'action') {
       const action = definition as Action
       action.spell?.descriptors.forEach((tag) => tags.add(tag))
       action.apply.forEach(({ feature, state }) => addState(feature, Object.keys(state)))
@@ -584,6 +586,14 @@ function checkMeaning(
       listenersOf(ground.on)
       break
     }
+    case 'trap': {
+      const trap = definition as Trap
+      oneOf(trap.notice.skill, known.skills, 'notice.skill', 'skill')
+      if (trap.disarm) oneOf(trap.disarm.skill, known.skills, 'disarm.skill', 'skill')
+      for (const moment of Object.keys(trap.on)) if (moment in MOMENTS && !moment.startsWith('trap.')) report(`on.${moment}`, 'a trap hears only of itself: trap.triggered, trap.sprung, trap.disarmed')
+      listenersOf(trap.on)
+      break
+    }
     case 'class':
     case 'path':
       (definition as Progression).skills.forEach((name, i) => oneOf(name, known.skills, `skills.${i}`, 'skill'))
@@ -682,8 +692,8 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
   const slots = [...definitions.values()].filter((d) => kindOf(d.id) === 'slot') as SlotDef[]
   const coins = ([...definitions.values()].filter((d) => kindOf(d.id) === 'coin') as CoinDef[]).sort((a, b) => b.worth - a.worth)
   const physical = new Set([...definitions.values()].filter((d) => kindOf(d.id) === 'damage-type' && (d as DamageTypeDef).physical).map((d) => bareId(d.id)))
-  /** What stands in the state for a piece of ground is an effect like any other: this is its definition. */
-  const grounds = new Map(([...definitions.values()].filter((d) => kindOf(d.id) === 'ground') as Ground[]).map(({ id, name, text, tags, glyph, state, on }) => [id, FeatureSchema.parse({ id: 'feature.x', name, text, tags, glyph, state, on, kind: 'spell-effect' })]).map(([id, it]) => [id, { ...(it as Feature), id }] as [string, Feature]))
+  /** What stands in the state for a piece of ground or a trap is an effect like any other: this is its definition. */
+  const grounds = new Map(([...definitions.values()].filter((d) => kindOf(d.id) === 'ground' || kindOf(d.id) === 'trap') as (Ground | Trap)[]).map(({ id, name, text, tags, glyph, state, on }) => [id, FeatureSchema.parse({ id: 'feature.x', name, text, tags, glyph, state, on, kind: 'spell-effect' })]).map(([id, it]) => [id, { ...(it as Feature), id }] as [string, Feature]))
   const reactions = new Map<string, Reaction[]>()
   for (const it of definitions.values()) if (kindOf(it.id) === 'reaction') reactions.set((it as Reaction).on, [...(reactions.get((it as Reaction).on) ?? []), it as Reaction])
   const names = new Map<string, string[]>()
@@ -704,6 +714,7 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
     tagged: (tag) => byTag.get(tag) ?? [],
     feature: (id) => grounds.get(id) ?? (get(id, 'feature') as Feature),
     ground: (id) => get(id, 'ground') as Ground,
+    trap: (id) => get(id, 'trap') as Trap,
     action: (id) => get(id, 'action') as Action,
     item: (id) => get(id, 'item') as Item,
     progression: (id) => get(id, 'class', 'path') as Progression,

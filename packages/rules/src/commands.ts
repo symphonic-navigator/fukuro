@@ -15,10 +15,11 @@ import { copyProblem, copySpell, planProblem, prepare } from './prepare.ts'
 import { type Cost, type Json, type Slot } from './schema.ts'
 import { reactionsOf, READIED_ATTACK, settingsOf, useSettings, type Settings } from './reactions.ts'
 import { search } from './secrets.ts'
+import { disarmProblem, disarmTrap, setTrap, springTrap, trapAt } from './traps.ts'
 import { breakPeace } from './sides.ts'
 import { arrange, arrangeProblem, changesHands, handsOf, missingPieces, rememberSets, setsOf, undoesHands } from './sets.ts'
 import * as space from './space.ts'
-import { BattleMapSchema, copyState, EnmitySchema, FixtureSchema, HandSetSchema, OUTCOMES, PointSchema, type Answer, type Command, type GameState, type Turn } from './state.ts'
+import { TRAP_STATES, BattleMapSchema, copyState, EnmitySchema, FixtureSchema, HandSetSchema, OUTCOMES, PointSchema, type Answer, type Command, type GameState, type Turn } from './state.ts'
 import { QuestionSignal, Refusal, RuleError, World, type Question } from './world.ts'
 
 export type Result =
@@ -590,6 +591,17 @@ export const COMMANDS = {
       search(w, c.actor)
     },
   }),
+  'disarm-trap': command({
+    doc: 'Try to make a trap beside you harmless. A whole turn, if the trap does not say otherwise. It provokes. Failing by 5 or more sets it off. `trap`: which one, by its id in `zones`.',
+    schema: z.strictObject({ type: z.literal('disarm-trap'), actor, trap: z.string() }),
+    turn: true,
+    problem: (w, c) => firstProblem(disarmProblem(w, c.actor, c.trap), () => costProblem(w, c.actor, trapAt(w, c.trap)!.trap.disarm!.cost)),
+    run(w, c) {
+      pay(w, c.actor, trapAt(w, c.trap)!.trap.disarm!.cost)
+      combat.provoke(w, c.actor, 'item')
+      if (w.isUp(c.actor) && w.rule(c.actor, 'can-act')) disarmTrap(w, c.actor, c.trap)
+    },
+  }),
   ready: command({
     doc: 'Wait with an attack until an enemy comes close, casts or attacks. `reaction`: wait with this one instead, if it has the cost "readied"; then `trigger` is not needed.',
     schema: z.strictObject({ type: z.literal('ready'), actor, trigger: z.enum(combat.TRIGGERS).optional(), reaction: z.string().default(READIED_ATTACK) }),
@@ -721,6 +733,17 @@ export const COMMANDS = {
     run(w, c) {
       if (c.fixtures) w.state.encounter!.fixtures = c.fixtures
       combat.changeMap(w, c.map)
+    },
+  }),
+  'set-trap': command({
+    doc: 'A trap is armed, disarmed or set off by something around the fight: a lever, the story. `by`: whoever has done it.',
+    schema: z.strictObject({ type: z.literal('set-trap'), trap: z.string(), to: z.enum(TRAP_STATES), by: z.string().optional() }),
+    turn: false,
+    problem: (w, c) => (trapAt(w, c.trap) ? null : 'there is no such trap'),
+    run(w, c) {
+      const by = c.by ?? w.present()[0]
+      if (c.to === 'sprung' && by !== undefined && trapAt(w, c.trap)!.here.is === 'armed') springTrap(w, by, c.trap)
+      else setTrap(w, c.trap, c.to)
     },
   }),
   alter: command({

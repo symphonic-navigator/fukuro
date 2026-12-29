@@ -101,4 +101,7 @@ it('says who it hurts and how much, and does not name the others', () => {
   expect(perilWords([patch('a', 'Burning oil', { Brana: harm(2.2, 1), Rowan: harm(1.8, 0.8) })], names)).toEqual({ title: 'Burning oil', lines: ['About 2 fire damage to Brana and Rowan'] })
   expect(perilWords([patch('a', 'Ice', { Brana: harm(0, 0.45, ['Prone']) }), patch('b', 'Ice', { Brana: harm(0, 0.45, ['Prone']) })], names)).toEqual({ title: 'Ice', lines: ['45% chance of Prone for Brana'] })
   expect(perilWords([patch('a', 'Fire', { Brana: harm(3, 1) }), patch('b', 'Ice', { Brana: harm(0, 0.3, ['Prone']) })], names).title).toBe('Fire and Ice')
+  // Four heroes with numbers of their own are one line for each thing, not eight.
+  const pit = { Brana: harm(7, 0.85, ['Prone']), Pell: harm(4, 0.5, ['Prone']), Dagna: harm(7, 0.9, ['Prone']), Iselin: harm(6, 0.8, ['Prone']) }
+  expect(perilWords([patch('a', 'Pit', pit)], names).lines).toEqual(['About 4 to 7 fire damage to Brana, Pell, Dagna and Iselin', '50 to 90% chance of Prone for Brana, Pell, Dagna and Iselin'])
 })

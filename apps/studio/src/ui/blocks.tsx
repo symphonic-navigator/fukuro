@@ -1,21 +1,23 @@
 // The sheets of floors, stairs, things, places, patrols, groups, camps and fights, and how somebody thinks.
-import { meaningId, SceneCampSchema, SceneFightSchema, SceneFloorSchema, SceneGroupSchema, SceneHillSchema, SceneLinkSchema, SceneObjectSchema, ScenePassageSchema, ScenePatrolSchema, ScenePlaceSchema, SceneStairsSchema, settingsFor, storeysOf, tableOf, type Scene, type SceneCreature, type SceneGroup, type SceneHill, type SceneObject } from '@fukuro/crpg'
+import { meaningId, SceneCampSchema, SceneFightSchema, SceneFloorSchema, SceneGroupSchema, SceneHillSchema, SceneLinkSchema, SceneObjectSchema, ScenePassageSchema, ScenePatrolSchema, ScenePlaceSchema, SceneStairsSchema, SceneTrapSchema, settingsFor, storeysOf, tableOf, type Scene, type SceneCreature, type SceneGroup, type SceneHill, type SceneObject } from '@fukuro/crpg'
 import { DIALS, dialProblem, type Dial } from '@fukuro/mind'
 import { STEEP } from '@fukuro/world'
 import { useMemo, useState, type ReactNode } from 'react'
 import { parse, stringify } from 'yaml'
-import { BLOCKS, type BlockKind } from '../blocks.ts'
+import { TRAP_STATES } from '@fukuro/rules'
+import { BLOCKS, squaresOfTrap, type BlockKind } from '../blocks.ts'
 import { nameIn } from '../scene-file.ts'
 import { catalog, content, type Studio } from '../studio.ts'
 import { Field, Pick, Section } from './parts.tsx'
 
 interface Read { safeParse(raw: unknown): { success: boolean; data?: unknown; error?: { issues: { path: PropertyKey[]; message: string }[] } } }
-const SCHEMAS: Record<BlockKind, Read> = { hill: SceneHillSchema, floor: SceneFloorSchema, stairs: SceneStairsSchema, object: SceneObjectSchema, place: ScenePlaceSchema, patrol: ScenePatrolSchema, camp: SceneCampSchema, passage: ScenePassageSchema, link: SceneLinkSchema, group: SceneGroupSchema, fight: SceneFightSchema }
-const TITLES: Record<BlockKind, string> = { hill: 'Hill', floor: 'Floor', stairs: 'Stairs', object: 'Thing', place: 'Place', patrol: 'Round', camp: 'Camp', passage: 'Way to another scene', link: 'Way up', group: 'Group', fight: 'Plan of a fight' }
+const SCHEMAS: Record<BlockKind, Read> = { hill: SceneHillSchema, floor: SceneFloorSchema, stairs: SceneStairsSchema, object: SceneObjectSchema, place: ScenePlaceSchema, patrol: ScenePatrolSchema, camp: SceneCampSchema, trap: SceneTrapSchema, passage: ScenePassageSchema, link: SceneLinkSchema, group: SceneGroupSchema, fight: SceneFightSchema }
+const TITLES: Record<BlockKind, string> = { hill: 'Hill', floor: 'Floor', stairs: 'Stairs', object: 'Thing', place: 'Place', patrol: 'Round', camp: 'Camp', trap: 'Trap', passage: 'Way to another scene', link: 'Way up', group: 'Group', fight: 'Plan of a fight' }
 const ABOUT: Record<BlockKind, string> = {
   hill: 'Whoever stands higher strikes better. Steep slopes cost double on the way up, and nobody walks up a cliff.',
   floor: 'Whoever is below it does not get wet. Stairs cut their own hole.', stairs: 'From the lower end to the upper end.', object: 'It has a state, and that is saved with the game.',
   place: 'Good for something. Enemies whom it suits use it, nobody has to.', patrol: 'They walk this round while nothing happens.', camp: 'Where the party rests and changes who comes along.',
+  trap: 'Nobody of the party knows of it before somebody notices it. Then they stop, and walk around it.',
   passage: 'The party walks there, the picture goes dark, and they arrive in the other scene.',
   link: 'Something to climb, or to jump across.', group: 'They fight together, and know what the others know.', fight: 'What happens in the middle of a fight here.',
 }
@@ -57,7 +59,7 @@ const people = (studio: Studio) => studio.editor.scene.creatures.map((c) => ({ v
 /** The other scenes of the game, by file. Nobody travels into a part of a joined scene. */
 export const scenesToGo = (studio: Studio, chosen?: string) => Object.entries(studio.scenes).filter(([file]) => file === chosen || (file !== studio.editor.file && studio.game.scenes.within(file) === null)).map(([file, text]) => ({ value: file, label: nameIn(text) || file }))
 const groupsOf = (scene: Scene) => scene.groups.map((g) => ({ value: g.key, label: `Group ${g.key}` }))
-const named = (kind: 'action' | 'meaning' | 'kind' | 'trait') => content.ofKind(kind).map((d) => ({ value: d.id, label: d.name, title: 'text' in d ? (d.text as string | undefined) : undefined })).sort((a, b) => (a.label < b.label ? -1 : 1))
+const named = (kind: 'action' | 'meaning' | 'kind' | 'trait' | 'trap') => content.ofKind(kind).map((d) => ({ value: d.id, label: d.name, title: 'text' in d ? (d.text as string | undefined) : undefined })).sort((a, b) => (a.label < b.label ? -1 : 1))
 
 export function BlockSheet({ studio, kind, index }: { studio: Studio; kind: BlockKind; index: number }) {
   const { editor } = studio
@@ -125,6 +127,28 @@ function Fields({ studio, kind, index, change }: { studio: Studio; kind: BlockKi
         <Many label={p.who ? 'Only for' : 'For everybody, or only for'} value={p.who ?? []} options={all} onChange={(v) => change((x) => { if (v.length > 0) x.who = v; else delete x.who })} />
       </>
     }
+    case 'trap': {
+      const t = scene.traps[index]!
+      const kindOf = content.has(t.trap) ? content.trap(t.trap) : null
+      const own = (field: 'notice' | 'disarm', usual: number | undefined) => (n: number) => change((x) => { if (n === usual) delete x[field]; else x[field] = n })
+      return <>
+        <Field label="Kind"><Pick label="Kind" value={t.trap} options={named('trap')} onPick={(v) => change((x) => { x.trap = v })} /></Field>
+        {kindOf?.text && <p className="text-dim">{kindOf.text}</p>}
+        <Field label="Guards"><Pick label="Guards" value={t.guards ?? ''} empty="Nothing: it lies on the ground" options={scene.objects.filter((o) => o.kind === 'chest' || o.kind === 'door').map((o) => ({ value: o.key, label: o.name ?? o.key }))} onPick={(v) => change((x) => { if (v) { x.guards = v; delete x.at; delete x.size; x.squares = [] } else { delete x.guards; x.at = [Math.floor(scene.size[0] / 2) + 0.5, Math.floor(scene.size[1] / 2) + 0.5]; x.size = [1, 1] } })} /></Field>
+        {t.at && t.size && <>{size(t.size)}{turn(t.turn)}{height(t.height ?? 0)}<label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={t.round} onChange={(e) => change((x) => { x.round = e.target.checked })} />Round</label></>}
+        <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={t.area !== undefined} onChange={(e) => change((x) => { if (e.target.checked) { const [at] = squaresOfTrap(scene, t).squares; x.area = SceneTrapSchema.shape.area.unwrap().parse({ at: at ? at.split(',').map((n: string) => Number(n) + 0.5) : [2.5, 2.5], size: [3, 3] }) } else delete x.area })} />Hits other squares than those that set it off</label>
+        {t.area?.at && t.area.size && <>
+          <Num label="Its middle, across" value={t.area.at[0]} step={0.5} onChange={(n) => change((x) => { x.area.at[0] = n })} />
+          <Num label="Its middle, down" value={t.area.at[1]} step={0.5} onChange={(n) => change((x) => { x.area.at[1] = n })} />
+          <Num label="Its width" value={t.area.size[0]} min={0.5} max={80} step={0.5} onChange={(n) => change((x) => { x.area.size[0] = n })} />
+          <Num label="Its depth" value={t.area.size[1]} min={0.5} max={80} step={0.5} onChange={(n) => change((x) => { x.area.size[1] = n })} />
+        </>}
+        <Num label="DC to notice it" value={t.notice ?? kindOf?.notice.dc ?? 20} min={0} max={99} onChange={own('notice', kindOf?.notice.dc)} />
+        {kindOf?.disarm && <Num label="DC to disarm it" value={t.disarm ?? kindOf.disarm.dc} min={0} max={99} onChange={own('disarm', kindOf.disarm.dc)} />}
+        <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={t.known} onChange={(e) => change((x) => { x.known = e.target.checked })} />Everybody sees it from the beginning</label>
+        <Field label="At first"><Pick label="At first" value={t.is} options={TRAP_STATES.map((s) => ({ value: s, label: s }))} onPick={(v) => change((x) => { x.is = v })} /></Field>
+      </>
+    }
     case 'patrol': {
       const p = scene.patrols[index]!
       return <>
@@ -187,8 +211,8 @@ function ObjectFields({ studio, it, change, looks, name, turn, height }: { studi
   const put = it['with-item']
   /** What becomes of other things, as a list one can change. */
   const moves = (does: { set: string; to: string }[], of: (it: any) => { set: string; to: string }[], among: SceneObject[]) => <>
-    {does.map((d, i) => { const other = scene.objects.find((o) => o.key === d.set); return <div key={i} className="flex items-center gap-2"><span className="flex-1">{other?.name ?? d.set}</span><Pick label={`${d.set} becomes`} value={d.to} options={(other?.kind === 'lever' ? ['up', 'down'] : ['open', 'closed', 'locked']).map((s) => ({ value: s, label: s }))} onPick={(v) => change((x) => { of(x)[i]!.to = v })} /><button className="btn px-2" aria-label="Not any more" onClick={() => change((x) => { of(x).splice(i, 1) })}>✕</button></div> })}
-    <Pick label="Moves" value="" empty="It moves something" options={among.map((o) => ({ value: o.key, label: o.name ?? o.key }))} onPick={(v) => { if (v) change((x) => { of(x).push({ set: v, to: scene.objects.find((o) => o.key === v)?.kind === 'lever' ? 'down' : 'open' }) }) }} />
+    {does.map((d, i) => { const other = scene.objects.find((o) => o.key === d.set); return <div key={i} className="flex items-center gap-2"><span className="flex-1">{other?.name ?? d.set}</span><Pick label={`${d.set} becomes`} value={d.to} options={(!other && scene.traps.some((t) => t.key === d.set) ? [...TRAP_STATES] : other?.kind === 'lever' ? ['up', 'down'] : ['open', 'closed', 'locked']).map((s) => ({ value: s, label: s }))} onPick={(v) => change((x) => { of(x)[i]!.to = v })} /><button className="btn px-2" aria-label="Not any more" onClick={() => change((x) => { of(x).splice(i, 1) })}>✕</button></div> })}
+    <Pick label="Moves" value="" empty="It moves something" options={[...among.map((o) => ({ value: o.key, label: o.name ?? o.key })), ...scene.traps.map((t) => ({ value: t.key, label: `Trap ${t.key}` }))]} onPick={(v) => { if (v) change((x) => { of(x).push({ set: v, to: scene.traps.some((t) => t.key === v) ? 'disarmed' : scene.objects.find((o) => o.key === v)?.kind === 'lever' ? 'down' : 'open' }) }) }} />
   </>
   return <>
     {name(it.name, it.key)}
@@ -315,6 +339,7 @@ export function BlockList({ studio }: { studio: Studio }) {
       {list('stairs', 'Stairs', (s) => catalog.assets.get(s.asset)?.name ?? s.asset, (s) => `${s.bottom} to ${s.top} ft`)}
       {list('link', 'Ways up', (l) => l.kind)}
       {list('place', 'Places', (p) => p.name ?? p.key, (p) => p.means.join(', '))}
+      {list('trap', 'Traps', (t) => t.key, (t) => t.guards ?? (content.has(t.trap) ? content.trap(t.trap).name : t.trap))}
       {list('patrol', 'Rounds', (p) => p.key, (p) => `${p.points.length} points`)}
       {list('group', 'Groups', (g) => g.key, (g) => `${g.members.length}`)}
       {list('camp', 'Camps', (c) => c.name)}

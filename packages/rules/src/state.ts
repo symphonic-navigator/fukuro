@@ -119,12 +119,29 @@ export const InstanceSchema = z.strictObject({
 })
 export type Instance = z.infer<typeof InstanceSchema>
 
+export const TRAP_STATES = ['armed', 'disarmed', 'sprung'] as const
+export const ZoneTrapSchema = z.strictObject({
+  is: z.enum(TRAP_STATES),
+  /** The squares it reaches. None: those of the zone, which set it off. */
+  area: z.array(z.string()),
+  /** How hard it is to disarm, if not as the trap itself says. */
+  disarm: z.number().int().nullable(),
+  /** The thing it guards. */
+  guards: z.string().nullable(),
+  /** Who has disarmed it. */
+  by: z.string().nullable(),
+  /** Rounds until it is ready again. */
+  back: z.number().nullable(),
+})
+export type ZoneTrap = z.infer<typeof ZoneTrapSchema>
 export const ZoneSchema = z.strictObject({
   id: z.string(),
   name: z.string(),
   source: z.string(),
   squares: z.array(z.string()),
   difficult: z.boolean(),
+  /** Only for traps. Who does not know of it stands in the secret with the same id. */
+  trap: ZoneTrapSchema.optional(),
 })
 export type Zone = z.infer<typeof ZoneSchema>
 
@@ -134,6 +151,8 @@ export const SecretSchema = z.strictObject({
   name: z.string(),
   text: z.string(),
   at: PointSchema,
+  /** More squares it can be seen from as well as from there, if it is larger. */
+  around: z.array(PointSchema).optional(),
   /** The side that does not know of it. */
   side: z.string(),
   /** The skill that finds it, such as "perception", and how hard that is up close. */
@@ -143,6 +162,8 @@ export const SecretSchema = z.strictObject({
   range: z.number(),
   /** Do players see the rolls for it? Otherwise the skill decides. */
   passive: z.enum(PASSIVE).optional(),
+  /** Tags of the check that finds it, such as "trap". */
+  tags: z.array(z.string()).optional(),
   /** Who found it. */
   found: z.string().nullable(),
   /** Creature → the nearest distance at which it has already looked, in tens of feet. */
