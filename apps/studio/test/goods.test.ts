@@ -400,6 +400,8 @@ describe('the fallen', () => {
     await settle()
     expect(tale.piles[0]!.state).toBe('looted')
     expect(tale.aim({ actor: body, point: null, square: null, thing: null })).toEqual({ do: 'nothing', id: body, because: 'looted' })
+    // Nothing left to fetch there: a click on it is a click on the ground below.
+    expect(tale.aim({ actor: body, point: mark!.at, square: null, thing: null })).toMatchObject({ do: 'walk' })
   })
 })
 

@@ -1,6 +1,6 @@
 // Who notices whom while nobody fights, and what people do who walk their rounds or have heard something.
 // An enemy who notices the party begins the fight; this file only says so.
-import { change, isWonOver, look, notice as noticeSecrets, type World } from '@fukuro/rules'
+import { change, isWonOver, look, notice as noticeSecrets, space, type World } from '@fukuro/rules'
 import { cutWay, findWay, hearing, layRound, LIGHTS, lightAt, roundAt, sees, shutAt, steer, WALKER, type Light, type Lighting, type LightSource, type Location, type Round } from '@fukuro/world'
 import { squaresWith } from './fixtures.ts'
 import { ambientOf, lampsOf, standIn } from './ground.ts'
@@ -265,7 +265,7 @@ export function keepWatch(draft: Draft, except: ReadonlySet<string> = new Set())
       // Nobody walks their round through a fire.
       if (shut(id, from, to)) return true
       // Somebody stands in the way: they wait until the way is free.
-      return Object.entries(world.places).some(([other, p]) => !members.includes(other) && !world.game.creatures[other]?.dead && p.layer === to.layer && Math.hypot(p.x - to.x, p.y - to.y) < 0.7 && Math.hypot(p.x - to.x, p.y - to.y) < Math.hypot(p.x - from.x, p.y - from.y))
+      return Object.entries(world.places).some(([other, p]) => !members.includes(other) && p.layer === to.layer && Math.hypot(p.x - to.x, p.y - to.y) < 0.7 && Math.hypot(p.x - to.x, p.y - to.y) < Math.hypot(p.x - from.x, p.y - from.y) && world.game.creatures[other] !== undefined && !look(world.game, content, (w) => space.isUnderfoot(w, other)))
     })
     if (stopped) world.patrols[patrol.key] = world.patrols[patrol.key]! + passed
     else for (const id of free) world.places[id] = next[members.indexOf(id)]!

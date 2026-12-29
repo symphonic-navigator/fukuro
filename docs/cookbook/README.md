@@ -14,6 +14,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Build bridges, storeys, stairs and ladders | [build-on-several-floors.md](build-on-several-floors.md) |
 | Add a door, trapdoor or lever | [add-a-door-or-lever.md](add-a-door-or-lever.md) |
 | Add a monster | [add-a-monster.md](add-a-monster.md) |
+| Let the body of a big creature stay in the way; all others can be walked over | [add-a-monster.md](add-a-monster.md), step 7 |
 | Build a whole room with a new kind of enemy, from nothing to a tested fight | [build-a-room-with-enemies.md](build-a-room-with-enemies.md) |
 | See a scene from above as text, and find out what is wrong with it | [look-at-a-scene-from-above.md](look-at-a-scene-from-above.md) |
 | Say what a spot is good for: hiding, shooting, a post, a way out | [add-a-place.md](add-a-place.md) |

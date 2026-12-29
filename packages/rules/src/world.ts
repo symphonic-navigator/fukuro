@@ -752,7 +752,10 @@ export class World {
   }
   private wakeUp(id: string): void {
     const hp = this.hp(id)
-    if (hp >= 0) this.removeFeature(id, 'feature.dying', 'healed')
+    if (hp >= 0 && this.has(id, 'feature.dying')) {
+      this.removeFeature(id, 'feature.dying', 'healed')
+      rollAside(this, id)
+    }
     if (hp > 0) this.removeFeature(id, 'feature.disabled', 'healed')
   }
   temporaryHp(target: string, amount: number): void {
@@ -1036,4 +1039,4 @@ import { climbedBy } from './pits.ts'
 import { creepingGround, endGround, groundsOf, groundsUnder, makerOf, memoryOf, heardOn, NOBODY, touchGround, type GroundIndex, type Grounds } from './ground.ts'
 import { countBeaten } from './lore.ts'
 import { setTrap, trapsOf, type Traps } from './traps.ts'
-import { distanceBetween } from './space.ts'
+import { distanceBetween, rollAside } from './space.ts'

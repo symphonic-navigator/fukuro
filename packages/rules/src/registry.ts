@@ -57,6 +57,7 @@ export const RULES: Record<string, RuleInfo> = {
   'single-action': { default: false, doc: 'True: one standard or one move action per turn (staggered, zombies).' },
   'move-only': { default: false, doc: 'True: only one move action per turn (nauseated).' },
   helpless: { default: false, doc: 'True: Dexterity counts as 0 and melee attacks get +4.' },
+  'body-blocks': { default: false, doc: 'True: its body is in the way when it lies there dying or dead. Everybody else can be walked over once they are down.' },
   'disarms-magic-traps': { default: false, doc: 'True: can disarm magic traps too.' },
   'climb-speed': { default: 0, doc: 'Feet a move action takes it up a wall. Above 0 it climbs without a roll, as if it had thrown a 10.' },
   flies: { default: false, doc: 'True: does not touch the floor, and feels only ground that hangs in the air.' },

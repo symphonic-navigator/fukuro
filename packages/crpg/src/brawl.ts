@@ -33,12 +33,12 @@ export type Begun = { ok: true; state: GameState; events: GameEvent[]; /** The s
 const keyOf = (p: Point): string => (p.layer === 0 ? `${p.x},${p.y}` : `${p.x},${p.y},${p.layer}`)
 const now = (world: StoryWorld) => ({ objects: world.objects })
 
-/** The squares as they are at this moment: doors, light, and those who take no part and stand in the way. */
+/** The squares as they are at this moment: doors, light, and those who take no part and stand in the way. Whoever only lies there does not. */
 export function squaresNow(world: StoryWorld, deps: RunDeps, fighting: readonly string[]): { map: BattleMap; squareFor(id: string): Point | null; squareOf: Squares['squareOf'] } {
   const { ground, content } = deps
   const { map, squareOf, spots } = squaresWith(ground, world.objects)
   const squareFor = (id: string): Point | null => { const at = world.places[id]; return at ? squareUnder(squareOf, at, sideOf(world.game, content, id)) : null }
-  const standing = visible(world).filter((id) => !fighting.includes(id) && !world.game.creatures[id]!.dead && !isHidden(world, deps, id)).flatMap((id) => { const at = squareFor(id); return at ? [keyOf(at)] : [] })
+  const standing = look(world.game, content, (w) => visible(world).filter((id) => !fighting.includes(id) && !space.isUnderfoot(w, id) && !isHidden(world, deps, id))).flatMap((id) => { const at = squareFor(id); return at ? [keyOf(at)] : [] })
   const lighting = lightOf(world, deps)
   const [dim, dark]: [string[], string[]] = [[], []]
   if ([lighting.open, lighting.roofed].some((l) => LIGHTS.indexOf(l) < LIGHTS.indexOf('normal'))) for (const [key, at] of spots) {
@@ -290,6 +290,10 @@ export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): 
   })
   const counted: StoryWorld = countFight(fought, layLoot(before, fought, { ...before, game: state, places, walks: {}, march: { ...before.march, trail: [] }, notices: {}, errands: {}, rolls: {}, sneaking: [], brawl: null, watched: state.clock * BEATS_PER_ROUND, beat: 0 }, deps), deps)
   const world = letGo(counted, gone.filter((id) => state.creatures[id] && !party.includes(id) && fought.creatures[id]!.side !== HEROES), deps)
+  // Somebody may have stopped on top of a hero who gets up now.
+  const lay = look(fought, content, (w) => party.filter((id) => w.state.creatures[id] && !w.isUp(id)))
+  const rise = look(state, content, (w) => lay.filter((id) => world.places[id] && w.state.creatures[id] && w.isUp(id)))
+  for (const id of rise) world.places = { ...world.places, [id]: freePlace(world, deps, id, world.places[id]!, world.places[id]!.facing) }
   const draft = new Draft(withLost(world), deps)
   const left = [...Object.keys(brawl?.sides ?? {}), ...(brawl?.coming ?? [])].filter((id) => state.creatures[id] && !state.creatures[id].dead && !party.includes(id) && world.places[id] && isFoe(world, deps, id) && look(state, content, (w) => w.isUp(id)))
   if (outcome === 'fled') {

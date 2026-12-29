@@ -527,9 +527,10 @@ export class Tale {
       const pile = bodyOf(actor)
       if (this.game.world.piles[pile]) {
         const state = lootState(this.game.world, pile)
-        return state === 'full' ? { do: 'search', pile } : { do: 'nothing', id: actor, because: state }
+        // Nothing left to fetch: one walks over it like anywhere else.
+        return state === 'full' ? { do: 'search', pile } : to && !this.armed ? { do: 'walk', to } : { do: 'nothing', id: actor, because: state }
       }
-      if (fate) return { do: 'nothing', id: actor, because: fate === 'dead' ? 'dead' : fate }
+      if (fate) return to && !this.armed ? { do: 'walk', to } : { do: 'nothing', id: actor, because: fate === 'dead' ? 'dead' : fate }
       const known = character !== id
       if (!known && this.game.world.game.creatures[id]!.dead) return to ? { do: 'walk', to } : null
       if (!known && (this.armed || isFoe(this.game.world, this.deps, id))) return { do: 'attack', id, character: null }

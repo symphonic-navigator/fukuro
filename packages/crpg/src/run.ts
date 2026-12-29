@@ -1,6 +1,6 @@
 // The world while nobody fights: who stands where, who walks, what is open. One order comes in, the next world comes out.
 // Time runs in beats, ten to a second. No clock and no chance in here, so the same orders always give the same world.
-import { addItem, BAG, change, container, COPPER, execute, itemsIn, look, removeItem, SETS, sizeOf, SPACE, type BattleMap, type Content, type GameEvent, type GameState, type Point, type World } from '@fukuro/rules'
+import { space, addItem, BAG, change, container, COPPER, execute, itemsIn, look, removeItem, SETS, sizeOf, SPACE, type BattleMap, type Content, type GameEvent, type GameState, type Point, type World } from '@fukuro/rules'
 import { MONSTERS } from './sides.ts'
 import { along, CELLS, cutWay, findWay, placeNear, sees, shutAt, steer, WALKER, type Ground, type Location, type Now, type ObjectStates, type Walker, type Way, type WayQuery } from '@fukuro/world'
 import { BEATS_PER_ROUND, MOST_HASTE, PACE } from './beats.ts'
@@ -295,7 +295,7 @@ export function canBePut(world: Pick<StoryWorld, 'objects'>, object: SceneObject
   const put = object['with-item']
   return put !== undefined && world.objects[object.key] !== 'broken' && (put.does.length === 0 || put.does.some(({ set, to }) => world.objects[set] !== to))
 }
-/** Everybody who can be walked into: `without` are those who walk, and their own. Whoever is no enemy lets heroes through, so nobody ever locks the party in. What would hurt one of `minded` is shut: normally of those who walk. */
+/** Everybody who can be walked into: `without` are those who walk, and their own. Whoever is no enemy lets heroes through, so nobody ever locks the party in, and the helpless cannot stop anybody. Bodies on the ground are no obstacle. What would hurt one of `minded` is shut: normally of those who walk. */
 export function nowOf(world: StoryWorld, deps: Pick<RunDeps, 'content' | 'settings' | 'scene' | 'ground'>, without: Iterable<string> = [], minded: readonly string[] = [...without]): Now {
   const { content } = deps
   const out = new Set(without)
@@ -306,7 +306,7 @@ export function nowOf(world: StoryWorld, deps: Pick<RunDeps, 'content' | 'settin
     objects: world.objects, ...(effects.length > 0 ? { effects } : {}),
     others: look(world.game, content, (w) => Object.entries(world.places).flatMap(([id, at]) => {
       const c = world.game.creatures[id]
-      return !c || c.dead || out.has(id) ? [] : [{ at, radius: SPACE[sizeOf(w, id)] * 0.4, ...(friends && peaceful(id) ? { yields: true } : {}) }]
+      return !c || out.has(id) || space.isUnderfoot(w, id) ? [] : [{ at, radius: SPACE[sizeOf(w, id)] * 0.4, ...(w.isUp(id) && ((friends && peaceful(id)) || w.rule(id, 'helpless')) ? { yields: true } : {}) }]
     })),
   }
 }

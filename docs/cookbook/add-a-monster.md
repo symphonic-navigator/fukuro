@@ -66,8 +66,18 @@ Use this for any creature that fights: beasts, the dead, devils, archons, elemen
 
    Without it, it looks like the one it is `under`, or gets a plain figure for its type. More: [say-what-things-look-like.md](say-what-things-look-like.md).
 6. Say how well known it is, if it is not as usual: `fame: common` for what everybody has seen, `fame: rare` for what hardly anybody has. An older or bigger version of a creature that exists begins with `under:`. More: [let-heroes-know-their-enemies.md](let-heroes-know-their-enemies.md).
-7. Test it against the printed stat block: hit points, armor class, saves, attack. Then one test for each ability, with fixed dice.
-8. Measure it. The challenge rating is a hint, the AI and your party decide.
+7. Is it so big that its body stays in the way once it is down, such as a dragon in a tunnel? Everybody else can be walked over when dying or dead, in a fight and outside. Write a `monster-ability` with the rule `body-blocks`, and make sure there is a way around it:
+
+   ```yaml
+   id: feature.mountain-of-flesh
+   name: Mountain of Flesh
+   text: Even dead it fills the tunnel.
+   kind: monster-ability
+   rules: [{ rule: body-blocks, set: true }]
+   ```
+
+8. Test it against the printed stat block: hit points, armor class, saves, attack. Then one test for each ability, with fixed dice.
+9. Measure it. The challenge rating is a hint, the AI and your party decide.
 
 ## Check
 
@@ -81,6 +91,8 @@ pnpm dev                                                        # /gallery.html?
 
 ## Pitfalls
 
+- Whoever gets up again while somebody stands on their square is moved to the nearest free one.
+- With `body-blocks`, a corridor is shut for good once it falls there. A story that needs the way behind it is stuck.
 - Without `feature.natural-weapons` it counts as unarmed and gives away attacks of opportunity.
 - `secondary: true` belongs to attacks that go along with others. Leave it away for the only attack.
 - A resource is there again in the next fight only with `per: combat`; with `per: rest` it waits for the night.
