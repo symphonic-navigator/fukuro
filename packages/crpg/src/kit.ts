@@ -35,6 +35,8 @@ export interface Ability {
   problem: string | null
   /** For stances: on or off. */
   on: boolean | null
+  /** It stays on until it is switched off, and not only for this round. */
+  locked?: boolean
   /** In feet, 0 where it doesn't matter. */
   range: number
   /** The definition of the spell or action behind it. */
@@ -73,7 +75,7 @@ export function kit(state: GameState, content: Content, id: string): Ability[] {
   const abilities: Ability[] = []
   const add = (group: Group, shortcut: Shortcut, name: string, text: string, cost: Cost, problem: string | null, more: Partial<Ability> = {}) =>
     abilities.push({ key: keyOf(shortcut), shortcut, group, name, text, cost, problem, left: null, on: null, range: 0, action: null, weapon: null, item: null, spell: null, ...more })
-  const aimed = (a: AimedOption): Partial<Ability> => ({ left: a.uses, on: a.toggled, range: a.range, action: a.id })
+  const aimed = (a: AimedOption): Partial<Ability> => ({ left: a.uses, on: a.toggled, ...(a.locked ? { locked: true } : {}), range: a.range, action: a.id })
 
   for (const a of o.attacks) {
     const where = state.items[a.weapon]?.where

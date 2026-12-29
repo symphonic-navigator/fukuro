@@ -259,6 +259,15 @@ export const ActionSchema = z.strictObject({
     except: z.array(z.string()).default([]),
   })).default([]),
   heal: z.strictObject({ dice: DiceText, times: ExprSchema.optional(), bonus: ExprSchema.optional() }).optional(),
+  /** First aid: a skill check that keeps a dying creature from bleeding to death. */
+  aid: z.strictObject({
+    skill: idOf('skill'),
+    dc: ExprSchema,
+    /** Conditions with these tags end with it, such as bleed. */
+    ends: z.array(z.string()).default([]),
+    /** An item with this tag helps. "spent": each try uses up one charge. */
+    tools: z.strictObject({ tag: z.string(), bonus: ExprSchema, spent: z.boolean().default(false) }).optional(),
+  }).optional(),
   apply: z.array(ApplySchema).default([]),
   /** Creates an area that stays on the map and carries a feature. */
   zone: z.strictObject({ feature: idOf('feature'), duration: DurationSchema, difficult: z.boolean().default(false) }).optional(),

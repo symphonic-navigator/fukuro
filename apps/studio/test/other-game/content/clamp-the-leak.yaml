@@ -1,0 +1,7 @@
+id: action.clamp-the-leak
+name: Clamp the leak
+text: What holds steam in holds blood in, too.
+target: { kind: creature, who: allies, range: touch }
+aid: { skill: skill.engines, dc: 12 }
+worth: 1
+glyph: heart

@@ -5,7 +5,7 @@ import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsO
 import { belongsToParty, STASH } from './goods.ts'
 import { earn, overcome } from './experience.ts'
 import { isFull, joinParty, leaveParty, sleepers } from './party.ts'
-import { newRun, type RunSettings, type RunState } from './run.ts'
+import { newRun, SETTINGS, type RunSettings, type RunState } from './run.ts'
 import { helped, helpsWith, totalWithHelp } from './help.ts'
 import { pointsLeft, withPoints, type RerollRules } from './points.ts'
 import { readPreparations } from './preparing.ts'
@@ -59,9 +59,17 @@ export function houseRulesOf(definitions: readonly { data: unknown }[]): HouseRu
   }
 }
 const prepareOf = (s: Pick<Settings, 'preparations'>): RunSettings['prepare'] => ({ open: s.preparations.open, time: s.preparations['takes-time'], nights: s.preparations['after-a-night'], long: s.preparations['until-night'] })
+/** The action a game means with "first-aid". */
+const aidOf = (said: string): string | null => (said === 'none' ? null : said === 'rulebook' ? SETTINGS.aid : said)
+/** What is wrong with the first aid a game or a level names, or null. */
+export function aidFault(content: Content, said: unknown): string | null {
+  if (typeof said !== 'string' || said === 'rulebook' || said === 'none') return null
+  if (!content.has(said)) return `there is no action "${said}"`
+  return content.action(said).aid ? null : `${said} has no "aid", see docs/cookbook/help-the-dying.md`
+}
 /** The settings of a story, as those who walk and fight ask for them. */
 export const runSettingsOf = (s: Settings): RunSettings => ({
-  sight: s.sight, backs: s.backs, ...s.noise, ambush: s.ambush, calm: s.calm, leftBehind: s['left-behind'], falling: s.falling, cleverness: s.cleverness, tricks: s.tricks, reinforcements: s.reinforcements, karmic: s['karmic-dice'],
+  sight: s.sight, backs: s.backs, ...s.noise, ambush: s.ambush, calm: s.calm, leftBehind: s['left-behind'], falling: s.falling, aid: aidOf(s['first-aid']), cleverness: s.cleverness, tricks: s.tricks, reinforcements: s.reinforcements, karmic: s['karmic-dice'],
   odds: { rolls: s['enemy-rolls'], toughness: s['enemy-hit-points'], damage: s['damage-to-party'], criticals: s['critical-hits'] }, held: s.held, careful: s.careful, rest: s.rest, swap: s.swap, sets: s['weapon-sets'],
   reading: s['mind-reading'], places: s['show-places'], together: s['shared-initiative'], breakage: s.breakage, party: s['party-size'] === 'any' ? null : s['party-size'],
   prepare: prepareOf(s),

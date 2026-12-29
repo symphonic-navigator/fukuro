@@ -37,6 +37,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Change what a night heals, for one character or for all | [change-what-a-night-does.md](change-what-a-night-does.md) |
 | Make fights easier or harder: cleverer enemies, smaller wounds, more of them | [make-fights-easier-or-harder.md](make-fights-easier-or-harder.md) |
 | Make a level of difficulty, or say what players may change for a level of their own | [make-a-level-of-difficulty.md](make-a-level-of-difficulty.md) |
+| Let heroes keep a dying friend alive without magic: first aid, as in the rulebook or your own way | [help-the-dying.md](help-the-dying.md) |
 | Say what becomes of heroes who fall: an injury, or death | [let-heroes-fall-and-get-up.md](let-heroes-fall-and-get-up.md) |
 | Take control away from somebody: fear, charm, domination, confusion, rage | [take-control-away.md](take-control-away.md) |
 | Lose a companion for good, who turns against the party | [lose-a-companion.md](lose-a-companion.md) |

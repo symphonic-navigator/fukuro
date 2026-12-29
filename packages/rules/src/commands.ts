@@ -1,5 +1,6 @@
 // Everything a creature can be told to do in a fight. Each command first says whether it is possible.
 import { z } from 'zod'
+import { aidProblem } from './aid.ts'
 import { actionsOf, aimProblem, begin, cast, castable, costOf, lose, useAction, type Aim } from './actions.ts'
 import { equip, inSlot, removeItem, rest, slotsFor, unequip } from './build.ts'
 import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
@@ -397,7 +398,7 @@ export const COMMANDS = {
   }),
   use: command({
     doc: 'Use a special action that comes from a feature. Without a fight only what is meant for oneself or for friends.',
-    schema: z.strictObject({ type: z.literal('use'), actor, action: z.string(), ...AimShape }),
+    schema: z.strictObject({ type: z.literal('use'), actor, action: z.string(), /** For what is switched on and off: until the next turn, or until it is switched off. */ lasts: z.enum(['round', 'locked']).optional(), ...AimShape }),
     turn: 'fight',
     problem(w, c) {
       if (!actionsOf(w, c.actor).includes(c.action)) return 'does not have this ability'
@@ -405,6 +406,7 @@ export const COMMANDS = {
       return firstProblem(
         costProblem(w, c.actor, costOf(w, c.actor, action)),
         action.uses && w.usesLeft(c.actor, action.uses) < 1 ? 'no uses left' : null,
+        aidProblem(w, c.actor, action),
         aimProblem(w, { actor: c.actor, action, casterLevel: w.stat(c.actor, 'level').total }, c as Aim),
       )
     },
@@ -412,7 +414,7 @@ export const COMMANDS = {
       const action = w.content.action(c.action)
       pay(w, c.actor, costOf(w, c.actor, action))
       if (action.uses && !w.spend(c.actor, action.uses)) return
-      if (action.provokes) combat.provoke(w, c.actor, 'casting')
+      if (action.provokes) combat.provoke(w, c.actor, action.aid ? 'opening' : 'casting')
       if (!w.isUp(c.actor)) return
       if (w.state.encounter && action.cost === '1-round') begin(w, c, action.rounds)
       else useAction(w, c.actor, action, c)
