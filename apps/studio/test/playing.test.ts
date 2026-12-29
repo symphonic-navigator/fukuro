@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 
 vi.mock('../src/gui/Fight.tsx', () => ({ Fight: () => null }))
+vi.mock('../src/gui/FirstHint.tsx', () => ({ FirstHint: () => null }))
 vi.mock('../src/gui/World.tsx', () => ({ World: () => null, Veil: () => null, Gui: ({ children }: { children: unknown }) => children }))
 const { Playing } = await import('../src/gui/Playing.tsx')
 

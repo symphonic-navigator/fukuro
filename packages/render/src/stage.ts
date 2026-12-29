@@ -17,6 +17,7 @@ import { Guest, GUEST_LIGHTS, together } from './guest.ts'
 import { Labels } from './labels.ts'
 import type { PictureLook } from './looks.ts'
 import { SquareOverlay } from './overlays.ts'
+import { Clearing, clearing, SEEN, type Looked } from './clearing.ts'
 import { Calm } from './calm.ts'
 import { chipDone } from './chip.ts'
 import { artOf, Pace, type Level, type Quality, type QualityChoice } from './pace.ts'
@@ -128,6 +129,9 @@ export class Stage {
   #sun = new DirectionalLight()
   #sky = new HemisphereLight()
   #view: SceneView | null = null
+  #clearing = new Clearing()
+  /** Whom the landscape makes way for besides the party: whoever fights, or talks. Everybody else stays behind their walls. */
+  others: ReadonlySet<string> = new Set()
   /** The landscape stays while only things on it change. */
   #land: { asset: LandAsset; quality: Quality; scape: LandScape; parts: string } | null = null
   #clock = new Timer()
@@ -493,6 +497,7 @@ export class Stage {
     if (!asset) return
     this.#land = { asset, quality: this.art, scape: asset.build(this.art), parts: '{}' }
     this.#land.scape.resize?.(this.#share)
+    clearing(this.#land.scape.object)
     this.#scene.add(this.#land.scape.object)
   }
   setActors(views: ActorView[]): void {
@@ -881,6 +886,7 @@ export class Stage {
     this.#turn = null
     try {
       for (const it of hidden) it.visible = false
+      this.#clearing.shut()
       this.#aimSun(this.#sunny.whole)
       // What makes way for the camera takes a moment.
       for (let i = 0; i < 20; i++) this.#land?.scape.update(this.#clock.getElapsed() + i / 10, camera as never, [], [])
@@ -1358,9 +1364,17 @@ export class Stage {
     const ours = this.#actors.get(this.#leading ?? this.#overlays.active ?? '')
     this.#land?.scape.update(now, this.camera.camera, this.#lamps.map((lamp) => lamp.light),
       [...this.#actors.values()].map((actor) => ({ ...actor.center, height: actor.height * (1 - actor.fallen * 0.7), leads: actor === ours, ours: actor.view.ours === true })))
+    this.#clearing.update(this.camera.camera.position, this.#lookedAfter(ours), dt)
     if (this.#left) this.#forget()
     this.#followSun()
     this.#shadows()
+  }
+  /** Whom nothing may hide: whoever has the player's eye, then the party, then the others, those in the middle of the picture first. */
+  #lookedAfter(leads: Actor | undefined): Looked[] {
+    const { target } = this.camera
+    const worth = (it: Actor) => (it === leads ? -200 : it.view.ours === true ? -100 : 0) + Math.hypot(it.center.x - target.x, it.center.y - target.z)
+    return [...this.#actors].filter(([id, it]) => it.object.visible && (it === leads || it.view.ours === true || this.others.has(id)) && seen.intersectsSphere(room.set(it.object.position, 2))).sort(([, a], [, b]) => worth(a) - worth(b)).slice(0, SEEN)
+      .map(([id, it]) => ({ id, x: it.object.position.x, y: it.object.position.y, z: it.object.position.z, height: it.height * (1 - it.fallen * 0.7) }))
   }
   /** three.js keeps buffers for everything it has ever drawn, until its shape or its material is thrown away. Many figures share both, and
    *  those stay for the next scene. So what is no longer in the scene is let go here. It would only be made again if it came back. */

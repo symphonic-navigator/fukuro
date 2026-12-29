@@ -1,6 +1,6 @@
 // What the pages of the book are given: data ready to be shown, and orders. Ours and those of a game get it from here, so that both stay the same.
 // To hand another page over: docs/cookbook/hand-a-page-over.md
-import { BEAST_ORDERS, nextOf, timesBeaten, withParts } from '@fukuro/crpg'
+import { BEAST_ORDERS, morningWords, nextOf, timesBeaten, withParts } from '@fukuro/crpg'
 import type { Hero, MapMark, PageOf, Pages, Person, Quest } from '@fukuro/game'
 import type { GameState } from '@fukuro/rules'
 import { isGlyph, type GlyphName } from '@fukuro/ui'
@@ -123,7 +123,7 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
     const { roster } = tale
     const wanting = tale.wanting.filter((w, i, all) => all.findIndex((other) => other.id === w.id) === i)
     return {
-      data: { people: party.map((p) => ({ ...p, because: roster.find((c) => c.id === p.id)?.because ?? null })), wanting: wanting.map((w) => ({ key: w.dialogue, id: w.id, name: tale.nameOf(w.id), near: w.beside, plays: tale.speakUp.find((s) => s.id === w.id)?.at ?? null })), noSwap: tale.swapProblem, noRest: tale.restProblem, canVisit: tale.mayVisit, visiting: tale.visiting },
+      data: { people: party.map((p) => ({ ...p, because: roster.find((c) => c.id === p.id)?.because ?? null })), wanting: wanting.map((w) => ({ key: w.dialogue, id: w.id, name: tale.nameOf(w.id), near: w.beside, plays: tale.speakUp.find((s) => s.id === w.id)?.at ?? null })), noSwap: tale.swapProblem, noRest: tale.restProblem, tonight: tale.restProblem !== null ? [] : tale.tonight.map((it) => ({ id: it.id, name: tale.nameOf(it.id), words: morningWords(it) })).filter((it) => it.words !== ''), canVisit: tale.mayVisit, visiting: tale.visiting },
       orders: { swap: (id) => tale.swap(id), rest: () => tale.rest(), talk: (key) => tale.hearOut(key), visit: (on) => tale.visit(on) },
     }
   },

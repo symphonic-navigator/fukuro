@@ -24,6 +24,8 @@ export const Foot = () => <>{useHost().foot()}</>
 /** The action bar as one piece: both rows of twelve places, and above them its pages, the name of what is looked at and what is switched on. With the keys, and groups that open. Only for the part "bar". */
 export const Belt = () => <>{useHost().belt()}</>
 /** Everything that lies on somebody, in small signs above their picture: what helps first, then what harms. The mouse gives each its name. */
+/** From here on the rounds stand on the symbol, and from there on it asks to be seen. */
+const [COUNTED, SOON] = [10, 3]
 export function Effects({ of, most = 12 }: { of: readonly Effected[]; most?: number }) {
   if (of.length === 0) return null
   // The same from two people is there once: it counts only once.
@@ -31,8 +33,8 @@ export function Effects({ of, most = 12 }: { of: readonly Effected[]; most?: num
   const all = [...each.filter((it) => !it.harms), ...each.filter((it) => it.harms)]
   const shown = all.length > most ? all.slice(0, most - 1) : all
   return (
-    <span className="g-effects" aria-label={all.map((it) => it.name).join(', ')}>
-      {shown.map((it, i) => <i key={i} data-harms={it.harms || undefined} title={it.name}><Glyph name={it.glyph as GlyphName} color={it.color} size="82%" /></i>)}
+    <span className="g-effects" aria-label={all.map((it) => (it.left ? `${it.name}, ${it.left}` : it.name)).join(', ')}>
+      {shown.map((it, i) => <i key={i} data-harms={it.harms || undefined} data-ends={it.rounds != null && it.rounds <= SOON ? '' : undefined} title={it.words ?? it.name}><Glyph name={it.glyph as GlyphName} color={it.color} size="82%" />{it.rounds != null && it.rounds <= COUNTED && <small>{Math.max(1, it.rounds)}</small>}</i>)}
       {all.length > shown.length && <i title={all.slice(shown.length).map((it) => it.name).join(', ')}>+{all.length - shown.length}</i>}
     </span>
   )

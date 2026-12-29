@@ -5,6 +5,7 @@ import { levelSummary, levelValues } from '@fukuro/crpg'
 import { content, type Studio } from '../studio.ts'
 import { useRef, useState, type SyntheticEvent } from 'react'
 import { Keycap } from '@fukuro/ui'
+import { keyLines, PLACES_OF_KEYS, type KeyPlace } from '../game/key-table.ts'
 import { BUTTONS } from '../gui/Controls.tsx'
 import { Dialog, Field, Pick } from './parts.tsx'
 
@@ -66,28 +67,24 @@ export function Settings({ studio, onClose, onHelp, onReports }: { studio: Studi
   )
 }
 
-const KEYS: [string, string][] = [
-  ['Drag, W A S D', 'Move the camera'], ['Right drag, middle drag, Ctrl + drag, Q E', 'Turn the camera. If your browser has mouse gestures, the right button belongs to them: use one of the others'], ['C', 'While building: show where the camera is, in numbers'], ['Wheel, pinch', 'Closer and farther'],
-  ['Click', 'Walk there, strike them, or whatever is armed. In a fight, one square and nothing else is a 5-foot step: it takes no action, and nobody can strike'], ['1 to 0', 'First row of the belt; with Shift the second row. Hold C or X for the wheel of skills'], ['Tab', 'Next hero; whoever can act now takes over'], ['B', 'The book: map, journal, hero, gear, skills, spells and camp. M, J, H, I, K, U and N open their page. Hold R for all of them on a wheel'], ['L', 'Combat log'], ['Double click or drag an item', 'Put it on, or back into the bag. Pointing at it tries it on, a click keeps it in view'], ['Drag a skill', 'Move it to another place of the wheel or the belt; outside of them it goes away'], ['Space', 'End the turn, or skip what is playing'], ['P', 'Score: write the turn down, then play it. There Space plays, Escape takes the last note back, Delete removes the chosen one'], ['Enter', 'Send off a spell with fewer targets'], ['Escape, right click', 'Take back the last target or put the spell away'], ['F', 'Look at the one whose turn it is'], ['G', 'Show or hide the grid'],
-]
 const TOUCH: [string, string][] = [['Tap', 'Shows what would happen. A second tap on the same place does it'], ['Hold', 'Opens the numbers of whoever is under your finger'], ['Drag', 'Move the camera'], ['Two fingers', 'Turn the camera, closer and farther']]
-const EDIT_KEYS: [string, string][] = [['Click, drag', 'Select and move'], ['Shift + drag', 'Draw a frame around several things. Drag one of them to move them all'], ['Shift + click', 'Add one more thing, or take it out'], ['Ctrl + K', 'Find anything: things, people, scenes, commands'], ['Ctrl + E', 'Files of the game: read, search and change them'], ['Ctrl + C, X, V', 'Copy, cut and put down where the pointer is, also in another scene'], ['R', 'Turn a thing'], ['G', 'Show or hide the grid'], ['Delete', 'Remove what is selected'], ['Ctrl + D', 'Duplicate'], ['Ctrl + Z, Ctrl + Y', 'Undo, redo'], ['Ctrl + S', 'Save the scene. What you do not save is still there when you come back']]
-const STORY_KEYS: [string, string][] = [['Click', 'Walk there, talk to them, use a door or a lever, open a chest, search the fallen, have a look at the golden marks'], ['Tab', 'Another hero goes first and does the talking'], ['1 to 0', 'Use a skill of whoever goes first; with Shift the second row. Hold C for the wheel of skills. In a conversation: give this answer'], ['Space', 'Read on, go on, or skip what is playing'], ['Escape', 'Walk away from a conversation'], ['B', 'The book: map, journal, hero, gear, skills, spells and camp. M, J, H, I, K, U and N open their page. Hold R for all of them on a wheel'], ['In a window', 'Arrows or W A S D move the light, Enter presses, Q and E turn the page, Tab takes the next hero, Escape goes back. Z takes back a deal, or a change of your spells'], ['X, then click', 'Attack somebody'], ['Enter', 'Send off a spell for fewer than it could reach'], ['Hold O', 'Orders for the whole party on a wheel: attack, sneak, rounds, wait, and the shape they walk in'], ['V', 'Sneak'], ['T', 'Walk in rounds, as in a fight']]
+const EDIT_KEYS: [string, string][] = [['Click, drag', 'Select and move'], ['Shift + drag', 'Draw a frame around several things. Drag one of them to move them all'], ['Shift + click', 'Add one more thing, or take it out'], ['Ctrl + K', 'Find anything: things, people, scenes, commands'], ['Ctrl + E', 'Files of the game: read, search and change them'], ['Ctrl + C, X, V', 'Copy, cut and put down where the pointer is, also in another scene'], ['R', 'Turn a thing'], ['G', 'Show or hide the grid'], ['C', 'Show where the camera is, in numbers'], ['Delete', 'Remove what is selected'], ['Ctrl + D', 'Duplicate'], ['Ctrl + Z, Ctrl + Y', 'Undo, redo'], ['Ctrl + S', 'Save the scene. What you do not save is still there when you come back']]
+const STUDIO_KEYS: [string, string][] = [['F2', 'Everything the story remembers, and how to change it'], ['F4', 'Choose what the next die shows, and go back to before a roll']]
 const Keys = ({ keys }: { keys: [string, string][] }) => <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">{keys.map(([key, what]) => <div key={key} className="contents"><dt className="font-bold text-jade">{key}</dt><dd>{what}</dd></div>)}</dl>
 const PadKeys = ({ studio }: { studio: Studio }) => (
   <>
     <h3 className="mb-1 mt-4 text-lg font-bold">Controller</h3>
-    <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-1">{BUTTONS.map(({ on, what }) => <div key={on.join()} className="contents"><dt className="flex gap-1">{on.map((n) => <Keycap key={n} name={n} type={studio.pad.type} />)}</dt><dd>{what}</dd></div>)}</dl>
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-1">{BUTTONS.map(({ on, what }) => <div key={what} className="contents"><dt className="flex gap-1">{on.map((n) => <Keycap key={n} name={n} type={studio.pad.type} />)}</dt><dd>{what}</dd></div>)}</dl>
   </>
 )
 export function Help({ studio, onClose }: { studio: Studio; onClose: () => void }) {
+  const lines = keyLines(false)
   return (
     <Dialog title="How it works" onClose={onClose}>
       {studio.pad.active && <PadKeys studio={studio} />}
       <p className="my-3">Pick something on the left and click into the scene. Select a creature to change what it wears, how it fights and who plays it. Then press Play and walk around, or Fight if the scene begins with one.</p>
       <h3 className="mb-1 text-lg font-bold">Editing</h3><Keys keys={EDIT_KEYS} />
-      <h3 className="mb-1 mt-4 text-lg font-bold">Fighting</h3><Keys keys={KEYS} />
-      <h3 className="mb-1 mt-4 text-lg font-bold">Walking around</h3><Keys keys={[...STORY_KEYS, ['F2', 'Everything the story remembers, and how to change it'], ['F4', 'Choose what the next die shows, and go back to before a roll']]} />
+      {(Object.keys(PLACES_OF_KEYS) as KeyPlace[]).map((place) => <div key={place}><h3 className="mb-1 mt-4 text-lg font-bold">{PLACES_OF_KEYS[place]}</h3><Keys keys={[...lines.filter((it) => it.place === place).map((it): [string, string] => [it.held ? `Hold ${it.key}` : it.key, it.what]), ...(place === 'menu' ? STUDIO_KEYS : [])]} /></div>)}
       {!studio.pad.active && <PadKeys studio={studio} />}
       <h3 className="mb-1 mt-4 text-lg font-bold">On a touch screen</h3><Keys keys={TOUCH} />
     </Dialog>

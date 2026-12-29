@@ -172,7 +172,7 @@ test('the code of a game is opened without ever throwing, and says what is wrong
   const show = { name: 'a', doc: '', run() {} }
   const code = openCode(defineCode(() => ({ shows: [show, show], screens: [{ name: 'title', doc: '', shows: [{ show: 'b' }], look: 'c' }], later: [] }) as never))
   expect(code.problems).toEqual([
-    'code/index.ts: this engine does not know "later". It knows: assets, shows, panels, looks, grounds, screens, parts, lines, fights, tempos, css.',
+    'code/index.ts: this engine does not know "later". It knows: assets, shows, panels, looks, grounds, screens, parts, lines, fights, hints, tempos, css.',
     'code: there are two shows "a".', 'code: the screen "title" wants the show "b", which is not there.', 'code: the screen "title" wants the look "c", which is not there.',
   ])
 })

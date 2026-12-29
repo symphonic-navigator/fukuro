@@ -1,5 +1,5 @@
 // The plan for preparing and the card that gets the party ready, as data for their pages. What the buttons do: game/preparing.ts. The rules: packages/crpg/src/preparing.ts.
-import { buffIn, fightsWorth, holdsNow, MANY_FIGHTS, plannedOn, prepAhead, prepLine, prepLines, prepPart, PREP_PARTS, prepSums, prepWork, prepWorth, type PrepBoard, type PrepBuff, type PrepGain, type PrepPart, type PrepPlan, type PrepSums, type PrepWay, type PrepWork } from '@fukuro/crpg'
+import { buffIn, fightsWorth, holdsNow, MANY_FIGHTS, plannedOn, prepAhead, prepLine, prepLines, prepPart, PREP_PARTS, prepSums, prepWork, prepWorth, statWords, type PrepBoard, type PrepBuff, type PrepGain, type PrepPart, type PrepPlan, type PrepSums, type PrepWay, type PrepWork } from '@fukuro/crpg'
 import type { Pages, PrepAbout, PrepMissing, PrepRow, PrepSupply } from '@fukuro/game'
 import type { Content } from '@fukuro/rules'
 import { signed } from '@fukuro/ui'
@@ -8,15 +8,6 @@ import { countedIn, lengthOf, PART_NAMES } from '../game/preparing.ts'
 import { symbolOfAction } from '../game/symbols.ts'
 import type { Studio } from '../studio.ts'
 
-const SCORES: Record<string, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' }
-const STATS: Record<string, string> = {
-  ac: 'armor class', attack: 'attack', 'damage.weapon': 'damage', 'damage.spell': 'spell damage', 'save.all': 'saves', 'save.fort': 'Fortitude', 'save.ref': 'Reflex', 'save.will': 'Will', 'skill.all': 'skills', speed: 'speed', hp: 'hit points', initiative: 'initiative', cmb: 'maneuvers', cmd: 'defense against maneuvers', 'spell-dc': 'the difficulty of spells', 'spell-resistance': 'spell resistance', 'fast-healing': 'fast healing', concentration: 'concentration',
-}
-/** What a number is called, or null: it says nothing to a player. */
-function statWords(stat: string, content: Content): string | null {
-  const [kind, of = ''] = stat.split('.')
-  return STATS[stat] ?? (kind === 'score' ? SCORES[of] ?? null : kind === 'ability-check' && SCORES[of] ? `${SCORES[of]} checks` : kind === 'skill' && content.has(stat) ? content.skill(stat)?.name ?? null : kind === 'resist' ? `resistance to ${content.damageType(of)?.name?.toLowerCase() ?? of}` : null)
-}
 const effectOf = (gains: readonly PrepGain[], content: Content): string => gains.flatMap((g) => { const words = statWords(g.stat, content); return words ? [`${words} ${signed(g.by)}`] : [] }).join(', ')
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`

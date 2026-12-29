@@ -4,7 +4,7 @@ import {
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, forSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, questGoals, withParts, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, isStrike, tells, throwsOf, type Ability,
-  isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
+  isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
 } from '@fukuro/crpg'
 import type { Line } from '../game/teller.ts'
 import type { Message, MessageKind } from '../game/messages.ts'
@@ -16,7 +16,7 @@ import { dialoguesWith } from '@fukuro/story'
 import type { CheckDef, CheckView, Effect, Foreseen, Game, HelpView, Json, JournalEntry, Move, OptionView, OutsideEvent, Question, Report, Verdict, Wanting, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
-import { actorOf, SIDE_COLORS } from '../game/looks.ts'
+import { actorOf, healthOf, SIDE_COLORS } from '../game/looks.ts'
 import type { FindsWays } from '../game/minds.ts'
 import { withArranged, type Session } from '../game/session.ts'
 import { Readying } from './ready.ts'
@@ -681,6 +681,24 @@ export class Tale {
     const passages = this.passages.map((p): Hit => ({ actor: null, point: p.at, square: null, thing: null }))
     return [...people, ...camps, ...passages, ...piles, ...this.spots.map((s): Hit => ({ actor: null, point: this.spotMiddle(s), square: null, thing: null })), ...things]
   }
+  /** Things that can be used and people one can talk to, with their names. Only where the party has been able to look: what is hidden stays hidden. */
+  get around(): { id: string; name: string; note: string; hit: Hit }[] {
+    if (!this.roaming || this.aims) return []
+    const { explored } = this.now.world
+    const [width, height] = this.scene.size
+    const known = ({ x, y, height: up = 0 }: Point2) => {
+      const layer = this.deps.ground.locate(x, y, up)?.layer ?? 0
+      // Nobody stands on the square of a chest, so the squares beside it count as well.
+      for (let j = Math.max(0, Math.floor(y) - 1); j <= Math.min(height - 1, Math.floor(y) + 1); j++) for (let i = Math.max(0, Math.floor(x) - 1); i <= Math.min(width - 1, Math.floor(x) + 1); i++) if (isExplored(explored, width, i, j, layer)) return true
+      return false
+    }
+    return this.marks().flatMap((hit) => {
+      const aim = known(hit.point!) ? this.aim(hit) : null
+      if (aim?.do === 'talk') return [{ id: aim.id, name: this.nameOf(aim.id), note: this.hasSign(aim.id) ? 'Wants to talk' : 'Talk', hit }]
+      if (aim?.do === 'use') return [{ id: aim.object.key, name: nameOfObject(aim.object), note: aim.uses[0] ? useWords(aim.object, aim.uses[0]) : 'Shut', hit }]
+      return []
+    })
+  }
   /** What the leader has in front of them, or close beside them. */
   ahead(): Hit | null {
     const at = this.places[this.leader ?? '']
@@ -1172,6 +1190,13 @@ export class Tale {
   /** Why nobody can change places here, or null. */
   get swapProblem(): string | null { return whyNoSwap(this.game.world, this.deps) }
   /** Why nobody can lie down here, or null. */
+  /** What a night would do now for everybody who comes along. Nothing happens yet. */
+  get tonight(): Morning[] {
+    const world = this.game.world
+    return nightBetween(world.game, this.story.host.apply(world, { do: 'rest', with: {} }, null).game, this.#o.content)
+  }
+  /** Somebody would have a good reason to sleep: badly hurt, or without a point of an ability. */
+  get tired(): boolean { return this.restProblem === null && look(this.game.world.game, this.#o.content, (w) => activeParty(w.state).some((id) => !w.creature(id).dead && (healthOf(w, id) <= 0.5 || Object.keys(w.creature(id).abilityDamage).length > 0))) }
   get restProblem(): string | null { return whyNoRest(this.game.world, this.deps) }
   /** Whether there is a camp to go to for the night. */
   get mayVisit(): boolean { return whyNoVisit(this.game.world, this.deps) === null }

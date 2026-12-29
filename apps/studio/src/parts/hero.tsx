@@ -29,7 +29,7 @@ function HeroPage({ data, orders, choose }: PartProps<'hero'>) {
         <button type="button" className="btn g-portrait-way" data-ui-skip onClick={() => orders.openPortrait()}>Portrait studio</button>
         <Heading sub={hero.dead ? 'Dead' : data.acting ? 'Acting right now' : undefined}>{hero.name}</Heading>
         {hero.classes && <button type="button" className="g-level-way" data-ui-key="x" data-ui-words="Levels" data-deed="Levels" title="Experience and levels" onClick={() => orders.openLevels()}>{progress && <Progress of={progress} />}</button>}
-        {data.effects.length > 0 && <div className="g-conditions">{data.effects.map((it, i) => <span key={i} title={it.text ?? undefined}><Glyph name={it.glyph as GlyphName} color={it.color} size={20} />{it.name}</span>)}</div>}
+        {data.effects.length > 0 && <div className="g-conditions">{data.effects.map((it, i) => <span key={i} title={it.text ?? undefined} data-ends={it.rounds != null && it.rounds <= 3 ? '' : undefined}><Glyph name={it.glyph as GlyphName} color={it.color} size={20} /><span>{it.name}{it.left && <small>{[...(it.gives ?? []), it.left].join(', ')}</small>}</span></span>)}</div>}
         {cells(main, 4)}
         <Lines at="hero.facts" about={hero.id} />
         <h3>Scores</h3>{cells(scores, 6)}

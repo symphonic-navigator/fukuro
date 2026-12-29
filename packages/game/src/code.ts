@@ -1,11 +1,12 @@
 // Opens the code of a game: runs it once, adds what is always there, and says what is wrong with it.
 import { GLYPHS, isGlyph } from '@fukuro/ui/glyphs'
 import { ENGINE_VERSION, PAGE_IDS, WHEEL_IDS, WINDOW_IDS, type Part, type CodeOfGame, type Engine, type GameCode } from './contract.ts'
+import { HINT_MOMENTS } from './hints.ts'
 import { LOOKS } from './looks/index.ts'
 
 export type OpenCode = Required<GameCode> & { problems: string[] }
-const PARTS = ['assets', 'shows', 'panels', 'looks', 'grounds', 'screens', 'parts', 'lines', 'fights', 'tempos', 'css'] as const
-const EMPTY: Required<GameCode> = { assets: [], shows: [], panels: [], looks: [], grounds: [], screens: [], parts: [], lines: [], fights: [], tempos: {}, css: '' }
+const PARTS = ['assets', 'shows', 'panels', 'looks', 'grounds', 'screens', 'parts', 'lines', 'fights', 'hints', 'tempos', 'css'] as const
+const EMPTY: Required<GameCode> = { assets: [], shows: [], panels: [], looks: [], grounds: [], screens: [], parts: [], lines: [], fights: [], hints: [], tempos: {}, css: '' }
 /** Something of ours that a part can take the place of. */
 const isOurs = (id: string) => [...PAGE_IDS, ...WINDOW_IDS].some((it) => it === id)
 /** Never throws. Code that cannot run counts as none. `below`: the code this one lies on, and the mod this one belongs to, if it is one. The upper one wins at the same name. */
@@ -37,7 +38,7 @@ export function openCode(make: unknown, files: Pick<Engine, 'file' | 'has'> = { 
   const parts = (own.parts as readonly Part[]).map((part) => { const covered = (under.parts as readonly Part[]).find((it) => it.id === part.id); return covered ? { ...(covered.page ? { page: covered.page } : {}), ...part, below: covered } : part })
   const open: OpenCode = {
     assets: over('assets', own.assets, under.assets), shows: over('shows', own.shows, under.shows), panels: over('panels', own.panels, under.panels), looks: over('looks', own.looks, under.looks), grounds: over('grounds', own.grounds, under.grounds), screens: over('screens', own.screens, under.screens),
-    parts: over('parts', parts, under.parts as readonly Part[]) as OpenCode['parts'], lines: over('lines', own.lines, under.lines), fights: over('fights', own.fights, under.fights),
+    parts: over('parts', parts, under.parts as readonly Part[]) as OpenCode['parts'], lines: over('lines', own.lines, under.lines), fights: over('fights', own.fights, under.fights), hints: over('hints', own.hints, under.hints),
     tempos: { ...under.tempos, ...own.tempos }, css: [under.css, own.css].filter(Boolean).join('\n'), problems,
   }
   const known = (list: readonly { name: string }[], name: string) => list.some((it) => it.name === name)
@@ -45,6 +46,7 @@ export function openCode(make: unknown, files: Pick<Engine, 'file' | 'has'> = { 
     for (const { show } of shows) if (!known(open.shows, show)) problems.push(`code: the screen "${name}" wants the show "${show}", which is not there.`)
     if (look !== undefined && !known(open.looks, look)) problems.push(`code: the screen "${name}" wants the look "${look}", which is not there.`)
   }
+  for (const { id, at } of own.hints) if (!Object.hasOwn(HINT_MOMENTS, at)) problems.push(`code: the hint "${id}" comes at "${at}", which nobody knows. There are: ${Object.keys(HINT_MOMENTS).join(', ')}.`)
   for (const { id, page } of parts) {
     if (!/^[a-z][a-z0-9-]*$/.test(id)) problems.push(`code: the part "${id}" needs a name of small letters, digits and hyphens.`)
     if ((WINDOW_IDS as readonly string[]).includes(id)) { if (page) problems.push(`code: the part "${id}" is no page of the book, so it cannot have "page".`); continue }

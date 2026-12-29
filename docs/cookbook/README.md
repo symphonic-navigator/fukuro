@@ -98,6 +98,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Give the whole picture another look, such as a comic | [add-a-look.md](add-a-look.md) |
 | Add a title screen, credits, an intro or a game over | [add-a-screen.md](add-a-screen.md) |
 | Put something of your own over the picture, such as the life of a boss | [add-a-panel.md](add-a-panel.md) |
+| Explain something the first time it comes up, or change what we explain | [tell-something-once.md](tell-something-once.md) |
 | Set how much experience a level costs, and what gives it | [set-the-pace-of-levels.md](set-the-pace-of-levels.md) |
 | Give experience for a quest, a conversation, or a fight that was avoided | [give-experience.md](give-experience.md) |
 | Try the end of a story without playing up to it, and see what a quest waits for | [play-from-the-middle.md](play-from-the-middle.md) |

@@ -1,8 +1,8 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
-import { sees, whoMayStrike, actionDc, Company, type PlaceKind, type Together, type BattleMap, fixtureArea, operateProblem, pendingWork, smashChance, smashProblem, type Work,
+import { averageHit, damageSpan, sees, whoMayStrike, actionDc, Company, type PlaceKind, type Together, type BattleMap, fixtureArea, operateProblem, pendingWork, smashChance, smashProblem, type Work,
   disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, canReach, change, chargePath, chargeTrouble, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewDefensive, previewResistance, previewAid, previewSave, previewTouch, profile, shortfall, space, threatenedSquares, threatLow, together,
-  spellbooks, tagsOf, worksWithoutRoll, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type Peril, type Options, type Point, type SpellOption, type Victim, type World,
-} from '@fukuro/rules'
+  spellbooks, tagsOf, worksWithoutRoll, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type Peril, type Options, type Point, type SpellOption, type Victim, type World, } from '@fukuro/rules'
+import { spanWords } from '../gui/action-facts.ts'
 import { coats, coatsAgainst, delayTargets, HEROES, keyOf, kit, steeredBy, veilWords, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
 import type { Hit, Overlays, Point2 } from '@fukuro/render'
 import { groundLines, perilWords } from '../story/peril.ts'
@@ -35,6 +35,8 @@ export interface Hint {
   sums: { title: string; parts: CountedPart[] }[]
   /** What works because of where friends stand, or would work there. */
   team?: TeamLine[]
+  /** It cannot be done now. The numbers say how it would go. */
+  would?: true
   /** Enemies who may strike because of it, before it is done. */
   openings?: string[]
 }
@@ -258,7 +260,7 @@ export class Commander<B extends Board = Session> {
     try {
       const hint = this.hint()
       // Too far away, or no time left: what it would do from here is worth knowing all the same.
-      return hint?.problem && !POINTLESS.test(hint.problem) ? { ...this.#regardless(would, eyed!), problem: hint.problem } : hint
+      return hint?.problem && !POINTLESS.test(hint.problem) ? { ...this.#regardless(would, eyed!), problem: hint.problem, would: true } : hint
     } finally { [this.armed, this.chosen, this.#found] = [armed, chosen, found] }
   }
   #regardless(would: Armed, target: string): Hint {
@@ -1129,7 +1131,16 @@ export class Commander<B extends Board = Session> {
     const pointed = this.armed?.kind === 'thing' ? null : this.thingAt(hit)
     if ('problem' in intent && pointed && !hit.actor) return { title: pointed.name, lines: [], problem: intent.problem, sums: [] }
     if ('arm' in intent) return this.#thingHint({ key: pointed!.thing, strikes: false }, actor)
-    if ('problem' in intent) return hit.actor || aim ? { title: hit.actor ? name(hit.actor) : aim!.option.name, lines: [], problem: intent.problem, sums: [] } : null
+    if ('problem' in intent) {
+      if (!hit.actor && !aim) return null
+      const plain: Hint = { title: hit.actor ? name(hit.actor) : aim!.option.name, lines: [], problem: intent.problem, sums: [] }
+      // Out of reach or no time left: how it would go is what the next move is planned with.
+      if (!hit.actor || hit.actor === actor || POINTLESS.test(intent.problem) || this.#read((w) => w.creature(hit.actor!).dead) || (!aim && this.#isFriend(hit.actor))) return plain
+      const first = options.attacks.find((a) => !a.thrown)
+      const would = this.armed ?? (first ? { kind: 'attack', weapon: first.weapon, thrown: false } as const : null)
+      const then = would && this.#regardless(would, hit.actor)
+      return then?.title ? { ...then, problem: intent.problem, would: true } : plain
+    }
     if (aim) {
       const hint = this.#aimHint(aim, hit, actor)
       if ('command' in intent && intent.then) hint.lines.unshift(...this.#wayLines(options, intent.command))
@@ -1237,6 +1248,8 @@ export class Commander<B extends Board = Session> {
     const short = target && this.#lacks(aim, target, this.#endOf(intent) ?? undefined)
     if (short) warning = [warning, `Only a part of it works: ${short}`].filter(Boolean).join(' ')
     const saved = target && !touch && !immune ? this.#read((w) => previewSave(w, { actor, action, casterLevel: aim.casterLevel, dc: spell?.dc ?? actionDc(w, actor, action) }, target, tagsOf(action))) : null
+    const span = outcome?.does === 'harms' ? this.#read((w) => damageSpan(w, action, actor, aim.casterLevel, target)) : null
+    if (span && span.most > 0) lines.push(`${spanWords(span)}${/average/.test(spanWords(span)) ? '' : ' damage'}`.replace(/^(\d+ to \d+)/, '$1 damage') + (save?.effect === 'half' && saved ? ', half if they save' : ''))
     const past = target && !immune ? this.#read((w) => previewResistance(w, { actor, action, casterLevel: aim.casterLevel }, target, tagsOf(action))) : null
     if (past && past.resistance > 0) lines.push(`Spell resistance ${past.resistance}: ${Math.round(past.passes * 100)}% get past it`)
     if (target && !touch && !saved && outcome?.does === 'harms' && (action.damage.length > 0 || action.shots !== undefined)) lines.push('Strikes without a roll')
@@ -1292,7 +1305,7 @@ export class Commander<B extends Board = Session> {
         title: `${p.name}: ${w.name(command.target)}`, chance: hitChance(w, preview, actor),
         coats: coats(preview.parts, attackRoll(w, preview, actor, { tags: preview.tags, target: command.target, weapon: slot.weapon, ability: p.ability, strength: p.strength })),
         lines: [
-          `${signed(preview.bonus)} against AC ${preview.ac}`, `${p.dice}${damage.total ? ` ${signed(damage.total)}` : ''} damage, ${low < 20 ? `${low}–20` : '20'}/×${p.crit[1]}`,
+          `${signed(preview.bonus)} against AC ${preview.ac}`, `${p.dice}${damage.total ? ` ${signed(damage.total)}` : ''} damage, ${Math.floor(averageHit(w, actor, command.target, preview, slot.weapon))} on average, ${low < 20 ? `${low}–20` : '20'}/×${p.crit[1]}`,
           ...(preview.veil ? [this.#veiled(preview.veil)] : []),
           ...(full ? [`${options.fullAttack.running ? options.fullAttack.slots.length : slotsOf(w, actor, ('style' in command ? command.style : []) ?? []).length} attacks${options.fullAttack.running ? ' left' : ''}`] : []),
         ],

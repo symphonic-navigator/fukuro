@@ -5,7 +5,11 @@ import type { PointerEvent } from 'react'
 import type { Person } from './contract.ts'
 
 /** Something that lies on somebody: a condition, a spell, a stance. */
-export interface Effected { name: string; harms: boolean; /** The name of a symbol, and its color. */ glyph: string; color: string }
+export interface Effected { name: string; harms: boolean; /** The name of a symbol, and its color. */ glyph: string; color: string
+  /** How long it lasts, in a few words, such as "9 more rounds". */ left?: string
+  /** Rounds until it ends by itself. Null: nobody counts them. */ rounds?: number | null
+  /** The numbers it changes right now, such as "armor class +2". */ gives?: readonly string[]
+  /** All of it in one line. */ words?: string }
 /** One of the player's own, for the pages of the book. */
 export interface Hero extends Person {
   /** "Fighter 3, Rogue 1" */
@@ -712,7 +716,7 @@ export interface LogEntry {
 export interface Notice {
   id: number
   /** "note" is a plain word, "bad" says why something does not work, "said" was called out in a fight. */
-  kind: 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'said' | 'note' | 'bad'
+  kind: 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'ended' | 'said' | 'note' | 'bad'
   /** Empty for a plain word. */
   title: string
   text: string
@@ -1237,6 +1241,8 @@ export interface Pages {
       noSwap: string | null
       /** Why nobody can sleep here and now, or null. */
       noRest: string | null
+      /** What a night would bring, for everybody who comes along and gets something from it. Empty while nobody can sleep. */
+      tonight: readonly { id: string; name: string; words: string }[]
       /** There is a camp to go to. */
       canVisit: boolean
       /** The party is in the camp and can go back. */

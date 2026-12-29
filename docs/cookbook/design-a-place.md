@@ -74,6 +74,7 @@ pnpm dev                                         # look at it in Low, Medium and
 
 ## Pitfalls
 
+- Everything in a landscape opens by itself between the camera and the party, and in a fight for everybody who fights: a hole as large as the figure (`packages/render/src/clearing.ts`). Set `userData.stays = true` on a mesh that must not. What is glass or water stays as it is.
 - A house in a landscape: cut away the parts between the camera and the one who `leads` among the `people`. The place in the middle of the picture is no good for that: with a flat camera it lies far behind a house, though nobody is hidden. A closed house that hides nobody stays whole. Ask whether the line from the figure to the camera really goes through walls or roof, without a margin: whoever stands close to the near wall is not hidden. Look at it from close and flat, too, and keep the rain out of the picture of the open room as well. Drops in front of it look like a leaking roof.
 - A dark place in which the heroes bring the light: `ours` among the `people` says who is one of the party. Let the ground shine around them in the shader, soften it when somebody comes or goes, and leave enemies without. Do not take `leads` for it: in a fight that is whoever acts, also a wolf.
 - A reflection draws everything a second time. Leave it out while no water is in the picture, draw it no finer than it is read, and only the part of it that water shows: `frameOf` in the cave.

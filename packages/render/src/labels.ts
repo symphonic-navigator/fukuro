@@ -11,6 +11,8 @@ const STYLE = `
 .fk-label.is-named .fk-name{opacity:1}
 .fk-bar{width:44px;height:5px;border-radius:3px;background:#0b0d12cc;box-shadow:0 0 0 1px #000a;overflow:hidden}
 .fk-bar>i{display:block;height:100%;border-radius:3px;transition:width .3s,background .3s}
+.fk-bar.is-against{border-radius:0;height:7px;clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 50%,calc(100% - 4px) 100%,4px 100%,0 50%)}.fk-bar.is-against>i{border-radius:0}
+.fk-bar.is-low>i{animation:fk-low 1s ease-in-out infinite alternate}@keyframes fk-low{to{filter:brightness(1.7)}}@media(prefers-reduced-motion:reduce){.fk-bar.is-low>i{animation:none}}
 .fk-signs{font-size:19px;font-weight:800;line-height:.8;color:#ffd75e;letter-spacing:1px;text-shadow:0 1px 2px #000,0 0 5px #000;min-height:0}
 .fk-note{font-size:17px;font-weight:800;color:#8df59d;text-shadow:0 1px 2px #000,0 0 6px #000;white-space:nowrap}
 .fk-note.is-off{font-size:13px;font-weight:700;color:#e8d9c8}
@@ -67,7 +69,10 @@ export class Labels {
       label.bar.style.display = view.health === undefined ? 'none' : ''
       const health = Math.max(0, Math.min(1, view.health ?? 0))
       label.fill.style.width = `${health * 100}%`
-      label.fill.style.background = health > 0.6 ? '#6cc77a' : health > 0.3 ? '#e6b84a' : '#e0563f'
+      // The color says whose side they are on, as in the order of turns, and so does the shape. How much is left is the length.
+      label.fill.style.background = view.color ?? '#6cc77a'
+      label.bar.classList.toggle('is-against', view.against === true)
+      label.bar.classList.toggle('is-low', health > 0 && health <= 0.3)
       const { text, works } = notes[view.id] ?? { text: '', works: true }
       if (label.note.textContent !== text) label.note.textContent = text
       label.note.classList.toggle('is-off', !works)

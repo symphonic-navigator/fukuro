@@ -1,8 +1,9 @@
 // An ability in words, for the card beside a slot and for the pages of the book.
 import type { Ability } from '@fukuro/crpg'
 import type { FactSheet } from '@fukuro/game'
-import { chargesOf, deviceOf, look, profile, type Content, type Cost, type GameState } from '@fukuro/rules'
+import { chargesOf, deviceOf, look, profile, spellbooks, type Content, type Cost, type GameState } from '@fukuro/rules'
 import { signed } from '@fukuro/ui'
+import { actionFacts } from './action-facts.ts'
 import { markOf, symbolOf } from '../game/symbols.ts'
 
 export const COST: Record<Cost, string> = { free: 'Free', swift: 'Swift action', immediate: 'Immediate action', move: 'Move action', standard: 'Standard action', 'full-round': 'Whole turn', '1-round': 'A full round' }
@@ -25,6 +26,10 @@ function facts(ability: Ability, state: GameState, content: Content, id: string)
   const dc = ability.spell?.dc ?? device?.dc
   if (action?.save && dc !== undefined) list.push([action.save.harmless ? 'Save (harmless)' : 'Save', `${SAVES[action.save.type]} ${dc} ${EFFECTS[action.save.effect]}`])
   if (action?.attack) list.push(['Aim', 'Touch attack'])
+  if (action) {
+    const casterLevel = device?.casterLevel ?? look(state, content, (w) => spellbooks(w, id).find((b) => b.id === ability.spell?.book)?.casterLevel ?? w.stat(id, 'level').total)
+    list.push(...look(state, content, (w) => actionFacts(w, action, id, casterLevel)))
+  }
   if (ability.range > 0) list.push(['Range', `${ability.range} feet`])
   if (device) list.push(['Caster level', String(device.casterLevel)])
   if (typeof ability.chance === 'number') list.push(['Makes it work', `${ability.chance}%`])

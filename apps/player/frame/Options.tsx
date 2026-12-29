@@ -2,6 +2,7 @@
 import { Cap, Choice, Row } from '@fukuro/ui'
 import { useState, type ReactNode } from 'react'
 import { Controls } from '../../studio/src/gui/Controls.tsx'
+import { AllHints } from '../../studio/src/gui/FirstHint.tsx'
 import { restart } from '../../studio/src/storage.ts'
 import { DEFAULTS, type Settings } from '../../studio/src/studio.ts'
 import { HASTES, LIMITS } from '../../studio/src/ui/dialogs.tsx'
@@ -56,10 +57,13 @@ export function Options(all: Shown & { onReports: () => void }) {
             {one('speed', 'Speed of everything', [[0.6, 'Slow'], [1, 'Normal'], [2, 'Fast'], [4, 'Very fast']], 'Fights, dice and the clock of the world.')}
             {one('rolls', 'Rolls on the table', [['all', 'All of them'], ['mine', 'Mine'], ['off', 'None']], 'Each with what it is for and all that is added to it.')}
             {flag('follow', 'The camera follows', 'In a fight it goes along with whoever acts.')}
+            {flag('showUses', 'Always show what can be used', 'On the road, with its name. Otherwise hold Alt, or the right stick.')}
+            {flag('hints', 'Hints', 'A small card the first time something comes up. All of them stand under "Controls".')}
+            {settings.hints && <Row onClick={() => studio.setHintsRead([])}><span className="words"><b>Show the hints again</b><small>Each of them comes once more</small></span></Row>}
             {flag('showGrid', 'Show the grid', 'In a fight, while you plan a move.')}
           </>
         )}
-        {tab === 'Controls' && <Controls studio={studio} />}
+        {tab === 'Controls' && <><Controls studio={studio} /><h3>Good to know</h3><AllHints studio={studio} /></>}
         {tab === 'About' && (
           <>
             <p className="g-about-game"><b>{game.name}</b>, version {game.version}.<br /><span className="g-soft">Made with Fukuro {game.engine}. {around.facts.offline ? 'Everything is on this device: the game also runs without a network.' : ''}</span></p>

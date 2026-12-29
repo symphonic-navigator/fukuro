@@ -124,7 +124,7 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
     case 'cast': return line('plain', `${name(event.caster)} casts ${what(event.spell)}${event.targets.length > 0 && !(event.targets.length === 1 && event.targets[0] === event.caster) ? ` on ${event.targets.map(name).join(', ')}` : ''}.`)
     case 'used': return line('plain', `${name(event.actor)} uses ${what(event.action)}${event.targets.length > 0 && event.targets[0] !== event.actor ? ` on ${event.targets.map(name).join(', ')}` : ''}.`)
     case 'applied': return line('plain', `${name(event.target)}: ${what(event.feature)}.`)
-    case 'removed': return line('quiet', `${what(event.feature)} ends for ${name(event.target)} (${event.reason}).`)
+    case 'removed': return line('quiet', `${what(event.feature)} ends for ${name(event.target)}${event.reason === 'over' ? '' : ` (${event.reason})`}.`)
     case 'immune': return line('plain', `${name(event.target)} is immune to ${event.to}.`)
     case 'resisted': return line('plain', `${name(event.target)} resists ${what(event.spell)} (${event.total} vs ${event.resistance}).`)
     case 'ability-damage': return line(hurts(event.target), `${name(event.target)} loses ${event.amount} ${event.ability.toUpperCase()}.`)

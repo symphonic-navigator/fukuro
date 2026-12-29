@@ -110,8 +110,8 @@ const FREE: Limits = { near: 2, far: 120, pitch: [(5 * Math.PI) / 180, (89 * Mat
 
 /** The controller, as far as the screen shows it. */
 export type Side = 'log' | 'numbers' | null
-export interface Settings { quality: QualityChoice; /** Pictures a second at most. 0: as many as the screen shows. */ limit: number; /** Half as many pictures while a window or a conversation is open. */ calm: boolean; speed: number; /** How much faster than usual the party walks outside of fights. */ haste: number; showBlocked: boolean; /** While building a region: what lies beside it. */ showAround: boolean; showGrid: boolean; /** Signs in a fight where friends help: flanking, skills of a team. */ showTeam: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; /** Whose rolls are explained on the table. */ rolls: DiceShown; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string; /** How large the interface is. 1: as it was drawn. */ size: number; /** What the score does when a rope breaks. */ onBreak: OnBreak }
-export const DEFAULTS: Settings = { quality: 'auto', limit: 0, calm: true, speed: 1, haste: 2, showBlocked: false, showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, rolls: 'all', look: '', size: 1, onBreak: 'ask' }
+export interface Settings { quality: QualityChoice; /** Pictures a second at most. 0: as many as the screen shows. */ limit: number; /** Half as many pictures while a window or a conversation is open. */ calm: boolean; speed: number; /** How much faster than usual the party walks outside of fights. */ haste: number; showBlocked: boolean; /** On the road: the names of all that can be used stay there. Otherwise only as long as somebody holds Alt. */ showUses: boolean; /** Small cards the first time something comes up. */ hints: boolean; /** While building a region: what lies beside it. */ showAround: boolean; showGrid: boolean; /** Signs in a fight where friends help: flanking, skills of a team. */ showTeam: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; /** Whose rolls are explained on the table. */ rolls: DiceShown; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string; /** How large the interface is. 1: as it was drawn. */ size: number; /** What the score does when a rope breaks. */ onBreak: OnBreak }
+export const DEFAULTS: Settings = { quality: 'auto', limit: 0, calm: true, speed: 1, haste: 2, showBlocked: false, showUses: false, hints: true, showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, rolls: 'all', look: '', size: 1, onBreak: 'ask' }
 
 /** Those a save needs and this game lacks. A text that cannot be read has none. */
 const modsMissingIn = (text: string) => { try { return missingMods(JSON.parse(text), PLAYED) } catch { return [] } }
@@ -577,6 +577,7 @@ export class Studio {
     if (!this.settings.showTeam) Object.assign(overlays, { helps: [], pairs: [] })
     stage.setOverlays({ ...overlays, grid: this.settings.showGrid && (commander ? commander.actor !== null : !this.leave) })
     stage.hover((table ?? editor).hit?.actor ?? null)
+    stage.others = this.#othersSeen()
     this.#closeup.follow(this.tale, stage, () => this.#limit())
     const showing = this.tale?.showing ?? false
     const over = this.#showing && !showing
@@ -659,6 +660,21 @@ export class Studio {
   }
   /** Takes back the last thing that was said to be done. */
   takeBack(): boolean { return this.desk ? this.desk.leaveBar() || this.desk.unaim(true) : false }
+  /** Hints the player has read. They belong to the player, not to a saved game. */
+  hintsRead: readonly string[] = recall<string[]>('hints', [])
+  setHintsRead(ids: readonly string[]): void {
+    this.hintsRead = [...new Set(ids)]
+    keep('hints', this.hintsRead)
+    this.#changed()
+  }
+  /** Somebody holds the key that shows what can be used. With the setting on, it hides them. */
+  glancing = false
+  glance(on: boolean): void {
+    if (this.glancing === on) return
+    this.glancing = on
+    this.#changed()
+  }
+  get showsUses(): boolean { return this.settings.showUses !== this.glancing }
   setPad(part: Partial<PadView>): void {
     const old = this.pad
     this.pad = { ...old, ...part }
@@ -863,6 +879,15 @@ export class Studio {
     this.#lookAtTurn()
     this.#someone(session, 'start')
     void session.start()
+  }
+  /** Whom nothing may hide besides the party: everybody who fights, and whoever is talked to. */
+  #othersSeen(): ReadonlySet<string> {
+    const { tale, session } = this
+    const { encounter } = session?.snapshot.shown ?? {}
+    if (encounter && (!tale || tale.fighting)) return new Set(encounter.order.map((it) => it.creature))
+    const voice = tale?.talk?.view.voice
+    const who = voice ? tale!.creatureOf(voice) : null
+    return new Set(who ? [who] : [])
   }
   /** A story has come to blows: the camera and the heroes take note. */
   #beginFight(session: Session): void {

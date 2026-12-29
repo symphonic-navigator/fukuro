@@ -847,3 +847,12 @@ describe('who says what', () => {
     expect(turnsOf([line(1, 'roll', 'Brana'), line(2, 'roll', 'Brana')])).toHaveLength(2)
   })
 })
+
+describe('looking around', () => {
+  const near = (x: number, y: number, more = {}) => SceneSchema.parse({ name: 'test', size: [40, 12], creatures: [{ key: 'ada', hero: hero('fighter', 1), at: [4, 5] }], objects: [{ key: 'box', kind: 'chest', asset: 'prop.crate', at: [x, y], name: 'Old box', items: [{ item: 'item.dagger' }], ...more }], secrets: [{ key: 'nook', name: 'A nook', at: [x, y], dc: 60, range: 0 }] })
+  const names = ({ tale }: Game) => { tale.tick(0.1); return tale.around.map((it) => [it.id, it.name, it.note]) }
+  it('names a chest the party has seen, and none that is hidden', () => {
+    expect(names(open({ scene: near(7, 5) }))).toEqual([['box', 'Old box', 'Open']])
+    expect(names(open({ scene: near(7, 5, { hidden: 'nook' }) }))).toEqual([])
+  })
+})

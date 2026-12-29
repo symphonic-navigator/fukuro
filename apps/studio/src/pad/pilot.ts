@@ -480,7 +480,7 @@ export class Pilot {
       lt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(-1), hold: { words: 'Orders', after: WHEEL, run: wheel('orders') } },
       rt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
       ls: { words: this.#stick === 'move' ? 'Pointer' : 'Move', quiet: this.#stick === 'move', run: () => this.#changeStick(tale) },
-      rs: { words: 'Back to the party', quiet: true, run: () => this.#home(tale) },
+      rs: { words: 'Back to the party', quiet: true, run: () => this.#home(tale), hold: { words: '', keys: 'Alt', run: () => this.#studio.set({ showUses: !this.#studio.settings.showUses }) } },
     } }
   }
   /** The map has a pointer of its own. The shoulder buttons turn the page, as everywhere in the book. */

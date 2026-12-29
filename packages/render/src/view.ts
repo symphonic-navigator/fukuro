@@ -52,6 +52,8 @@ export interface ActorView {
   faint?: boolean
   /** One of the party. A dark landscape can give them light. */
   ours?: boolean
+  /** Fights against the party. Their bar has points instead of round ends. */
+  against?: boolean
   /** Small signs above the head, one or two letters or an emoji each. */
   signs?: string[]
   /** Which way to look, in degrees, 0 is toward greater y. */

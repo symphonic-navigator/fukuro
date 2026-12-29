@@ -1,0 +1,35 @@
+// What is at work on somebody: what it gives, how long it lasts, and that its end on the road is told.
+import { expect, it } from 'vitest'
+import { change, look, type GameState } from '@fukuro/rules'
+import { hero, loadRules } from '@fukuro/rules-data/node'
+import { act, BEATS_PER_ROUND, describeAll, groundOf, lastingOn, lastingWords, prepare, SceneSchema, sceneWorld, type RunDeps } from '../src/index.ts'
+
+const content = loadRules()
+const scene = SceneSchema.parse({ name: 'test', size: [30, 20], creatures: [{ key: 'mira', hero: hero('cleric', 1), at: [4, 5] }] })
+const deps: RunDeps = { scene, ground: groundOf(scene, () => ({ blocks: 'none', x: 0.5, y: 0.5 })), content }
+const { ids, ...prepared } = prepare(scene, content, { seed: 4 })
+const mira = ids['mira']!
+const put = (state: GameState, feature: string, rounds?: number) => change(state, content, (w) => { w.applyFeature(mira, feature, { source: mira, ...(rounds === undefined ? {} : { duration: { rounds } }) }) }).state
+const on = (state: GameState) => look(state, content, (w) => lastingOn(w, mira))
+
+it('says what a spell gives and how long it lasts', () => {
+  const [ward] = on(put(sceneWorld(deps, { ids, ...prepared }).game, 'feature.shield-of-faith', 10))
+  // "+2 deflection bonus to AC", for a minute per level.
+  expect(ward).toMatchObject({ name: 'Shield of Faith', harms: false, rounds: 10, left: '10 more rounds', gives: ['armor class +2'] })
+  expect(lastingWords(ward!)).toBe('Shield of Faith: armor class +2, 10 more rounds. A deflection bonus to AC.')
+})
+it('keeps to its text what counts only against something', () => {
+  expect(on(put(sceneWorld(deps, { ids, ...prepared }).game, 'feature.bless', 5))[0]!.gives).toEqual(['attack +1'])
+})
+it('has the same thing once, as long as the longer one lasts', () => {
+  const twice = change(put(sceneWorld(deps, { ids, ...prepared }).game, 'feature.bless', 3), content, (w) => { w.applyFeature(mira, 'feature.bless', { source: 'somebody', duration: { rounds: 30 } }) }).state
+  expect(on(twice).map((it) => it.rounds)).toEqual([30])
+})
+it('tells when it ends on the road', () => {
+  const world = sceneWorld(deps, { ids, ...prepared })
+  const done = act({ ...world, game: put(world.game, 'feature.shield-of-faith', 2) }, { do: 'pass', beats: 3 * BEATS_PER_ROUND }, deps)
+  expect(done.ok).toBe(true)
+  const told = done.ok ? done.events.flatMap((e) => (e.type === 'rules' ? [e.event] : [])) : []
+  expect(told).toContainEqual(expect.objectContaining({ type: 'removed', target: mira, feature: 'feature.shield-of-faith', reason: 'over' }))
+  expect(done.ok && describeAll(told, done.world.game, content).map((l) => l.text)).toEqual([`Shield of Faith ends for ${world.game.creatures[mira]!.name}.`])
+})

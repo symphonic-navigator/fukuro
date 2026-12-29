@@ -606,7 +606,7 @@ describe('somebody stands over a fallen friend', () => {
     const { commander } = await under('orc', [8, 8])
     commander.arm({ kind: 'action', action: HELP })
     commander.point(at(8.5, 8.5, 'orc'))
-    expect(commander.hint()).toMatchObject({ title: 'Pell', problem: 'out of range' })
+    expect(commander.hint()).toMatchObject({ title: 'First Aid: Pell', problem: 'out of range' })
   })
   test('a name that is pressed means nobody else, and what harms goes to the enemy', async () => {
     const { commander } = await under('orc')
@@ -616,4 +616,20 @@ describe('somebody stands over a fallen friend', () => {
     commander.arm({ kind: 'action', action: 'action.cleave' })
     if (commander.aiming()) expect(commander.intent(at(4.5, 3.5, 'pell'))).not.toHaveProperty('problem')
   })
+})
+test('out of reach the card says why, and the odds are still there to plan with', async () => {
+  const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [1, 1] }, { monster: 'creature.orc', at: [13, 9] }])
+  commander.point(at(13.5, 9.5, 'orc'))
+  const hint = commander.hint()!
+  // The same as beside the orc: +9 against AC 13.
+  expect(hint).toMatchObject({ title: 'Greatsword: Orc', problem: 'out of reach', would: true, chance: 85 })
+  expect(hint.sums).toHaveLength(2)
+})
+test('whoever aims a spell reads what it does: least, most, average', async () => {
+  const { commander } = await table('iselin', [{ hero: hero('wizard', 5), at: [1, 5] }, { monster: 'creature.orc', at: [10, 4] }])
+  const spell = commander.options!.spells.find((s) => s.spell === 'action.fireball')!
+  commander.arm({ kind: 'spell', spell: spell.spell, book: spell.book, level: spell.level })
+  commander.point(at(10.5, 4.5, 'orc'))
+  // Five dice at level 5: 5 to 30, on average 17.5.
+  expect(commander.hint()!.lines).toContain('5 to 30 damage, 17 on average, half if they save')
 })

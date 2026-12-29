@@ -61,6 +61,21 @@ export function newsOf<M extends Moment>(w: World, moment: M, event: Moments[M],
 }
 
 const timesOf = (w: World, d: Action['damage'][number], actor: string, casterLevel: number): number => (d.times === undefined ? 1 : w.value(d.times, undefined, { casterLevel }, actor))
+/** What an action can do to one creature: the least, the most and the average, before saves and resistances. Without a target every part counts. One of several rays or missiles. */
+export function damageSpan(w: World, action: Action, actor: string, casterLevel: number, target: string | null = null): { least: number; most: number; average: number } | null {
+  const parts = target === null ? action.damage : action.damage.filter((d) => (d.only.length === 0 || w.is(target, d.only)) && !w.is(target, d.except))
+  if (parts.length === 0) return null
+  const span = { least: 0, most: 0, average: 0 }
+  for (const d of parts) {
+    const added = w.value(d.bonus ?? 0, undefined, { casterLevel }, actor)
+    const { count, sides, bonus } = d.dice ? parseDice(d.dice) : { count: 0, sides: 0, bonus: 0 }
+    const times = d.dice ? timesOf(w, d, actor, casterLevel) : 0
+    span.least += (count + bonus) * times + added
+    span.most += (count * sides + bonus) * times + added
+    span.average += ((count * (sides + 1)) / 2 + bonus) * times + added
+  }
+  return span
+}
 /** What an action does to one creature on average, before saves and resistances. */
 export function averageDamageOf(w: World, action: Action, actor: string, casterLevel: number): number {
   return action.damage.reduce((sum, d) => {
