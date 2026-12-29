@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } fro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { levelFaults, levelName, levelProblem, levelRows, levelsIn, levelSummary, levelValues, openStory, startLevel, act, begin, beginsAt, coins, groundBook, groundOf, holdsNow, mayPrepare, playOut, prepare, prepareParty, prepBoard, runSettingsOf, SceneSchema, sceneWorld, houseRulesOf, storyHost, storyWorld, suggestedPlan, type RunDeps, type Scene, type StoryWorld } from '@fukuro/crpg'
+import { aidFault, levelFaults, levelName, levelProblem, levelRows, levelsIn, levelSummary, levelValues, openStory, startLevel, act, begin, beginsAt, coins, groundBook, groundOf, holdsNow, mayPrepare, playOut, prepare, prepareParty, prepBoard, runSettingsOf, SceneSchema, sceneWorld, houseRulesOf, storyHost, storyWorld, suggestedPlan, type RunDeps, type Scene, type StoryWorld } from '@fukuro/crpg'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog } from '@fukuro/render'
 import type { OpenScripts } from '@fukuro/game/scripts'
@@ -13,7 +13,7 @@ import ownCode from './other-game/code/index.ts'
 import { Combat } from '../src/game/combat.ts'
 import { groundsOf } from '../src/game/grounds.ts'
 import { teamLines } from '../src/game/together.ts'
-import { addMonster, Company, groundWords, harmfulSquares, disarmOdds, addItem, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
+import { addMonster, Company, groundWords, harmfulSquares, disarmOdds, addItem, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, previewAid, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import { rulesContent, rulesPack } from '@fukuro/rules-data'
 import { definitionsOf, laidDefinitions, loadDefinitions } from '@fukuro/rules-data/node'
 import { withGameSettings, type CheckRequest } from '@fukuro/story'
@@ -314,6 +314,16 @@ describe('its own help with a roll', () => {
     // A game that says nothing has neither.
     const plain = storyHost(content, {}, houseRulesOf([{ data: { id: 'settings' } }]))
     expect([plain.helps!(world, engines).offers, plain.again!(world, ada)]).toEqual([[], null])
+  })
+})
+describe('its own first aid', () => {
+  it('is an action with a skill of its own, named in its settings', async () => {
+    const { settings } = (await loadProject(join(dir, 'stories/beginning'), gameFolder(dir).settings)).content
+    const { state, ids } = prepare(scene, content, { seed: 1, settings: runSettingsOf(settings) })
+    expect([state.aid, aidFault(content, settings['first-aid'])]).toEqual(['action.clamp-the-leak', null])
+    expect([aidFault(content, 'action.clamp-the-leek'), aidFault(content, 'action.oil-the-joints')]).toEqual([expect.stringMatching(/there is no action/), expect.stringMatching(/has no "aid"/)])
+    const ada = ids['one']!
+    expect(look(state, content, (w) => previewAid(w, ada, content.action('action.clamp-the-leak').aid!, ada).roll.goal)).toBe(12)
   })
 })
 describe('its own ground between the fights', () => {

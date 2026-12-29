@@ -410,6 +410,7 @@ In `settings.yaml` of a story. All but `id`, `host`, `vocabulary`, `casts` and `
 | `id` | needed | "settings" |  |
 | `npcs-killable` |  | yes or no | Characters may say otherwise for themselves. Normally true. |
 | `falling` |  | unhurt, injured, second-time, dies | For the game: what becomes of those of the party who fall in a fight. "dies": as in the rulebook, below zero. "second-time": they get up after it with an injury, and falling again before the next rest is the end. "injured": they always get up again, and only the story lets them die. "unhurt": without an injury. Whoever only fell and lives gets up injured with "dies" too. Normally "dies". |
+| `first-aid` |  | rulebook, none or text | For the game: how everybody can keep a dying friend from bleeding to death in a fight, without magic. "rulebook": a check with Heal against 15. "none": only magic helps. Or an action of the game with `aid`, such as action.field-surgery. Normally "rulebook". |
 | `cleverness` |  | number | For the game: how clever enemies are, as a factor on what is clever in them. 0.35 is dull, 1 as they are made, 2.6 nearly perfect. What they want stays the same. Normally 1. |
 | `tricks` |  | yes or no | For the game: whether enemies use spells and abilities with the tag "nasty". Normally true. |
 | `enemy-rolls` |  | number | For the game: added to attacks, armor class, saves and maneuvers of all enemies, such as -2. Normally 0. |

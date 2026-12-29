@@ -1,4 +1,5 @@
 // Runs actions and spells from their building blocks.
+import { aidFor, aidNeed, giveAid } from './aid.ts'
 import { bookState, spellbooks, spellLevelIn } from './build.ts'
 import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady, shade, spared } from './combat.ts'
 import { damageFate } from './damage.ts'
@@ -7,7 +8,7 @@ import type { Confirmation, EventOf, RollUse } from './events.ts'
 import { facesOf, type Roll } from './faces.ts'
 import { pour, touchGround } from './ground.ts'
 import { hurtThings, operate, operateProblem, pendingWork } from './fixtures.ts'
-import { type Action, type Cost, type Json } from './schema.ts'
+import { type Action, type Cost, type Ends, type Json } from './schema.ts'
 import { breakPeace } from './sides.ts'
 import * as space from './space.ts'
 import type { Point } from './state.ts'
@@ -17,7 +18,10 @@ import type { ActionContext, Query, World } from './world.ts'
 export interface Aim {
   targets?: string[] | undefined
   at?: Point | undefined
+  lasts?: Lasts | undefined
 }
+/** How long something that is switched on stays on: until the next turn, or until it is switched off. */
+export type Lasts = 'round' | 'locked'
 export interface Performance {
   actor: string
   action: Action
@@ -37,7 +41,8 @@ export function costOf(w: World, id: string, action: Action): Cost {
 /** The special actions a creature has: from its features and the engine's own. */
 export function actionsOf(w: World, id: string): string[] {
   const own = w.actives(id).flatMap((active) => active.feature.actions)
-  return [...new Set(w.emit('actions.listing', { who: id, actions: ['action.fight-defensively', ...own] }).actions)]
+  const aid = aidFor(w, id)
+  return [...new Set(w.emit('actions.listing', { who: id, actions: ['action.fight-defensively', ...own, ...(aid ? [aid] : [])] }).actions)]
 }
 
 export const actionValue = (w: World, p: Pick<Performance, 'actor' | 'casterLevel'>, expr: number | string | undefined, fallback = 0): number =>
@@ -79,6 +84,8 @@ export function targetProblem(w: World, p: Pick<Performance, 'actor' | 'action' 
   if (target.only.length > 0 && !w.is(id, target.only)) return `only affects ${target.only.join(', ')}`
   if (w.is(id, target.except)) return `does not affect ${target.except.join(', ')}`
   if (target.maxHitDice !== undefined && w.stat(id, 'level').total > target.maxHitDice) return `only affects creatures with up to ${target.maxHitDice} hit dice`
+  const cured = p.action.aid ? aidNeed(w, p.action.aid, id) : null
+  if (cured) return cured
   if (p.action.tags.includes('only-dying') && !w.has(id, 'feature.dying')) return 'is not dying'
   if (!w.state.encounter || id === p.actor) return null
   if (!sees(w, p.actor, id)) return 'cannot be seen'
@@ -199,6 +206,7 @@ export function perform(w: World, p: Performance): void {
         w.damage({ target, source: actor, parts: [{ amount, type: 'positive', label: action.name }], tags, half: success })
       } else w.heal(target, amount, actor)
     }
+    if (action.aid) giveAid(w, actor, action, target)
     applyAll(w, p, target, success ? 'succeeded' : 'failed')
   }
 
@@ -213,7 +221,7 @@ export function perform(w: World, p: Performance): void {
     const wet = squares.length > 0 || !w.state.encounter ? squares : [...new Set(reached.flatMap((id) => space.squaresOf(w, id).map(space.keyOf)))]
     pour(w, ground, wet, { source: actor, state: { casterLevel: p.casterLevel, dc: p.dc, spellLevel: p.level }, ...(duration === undefined ? {} : { ends: w.endsFor(duration, actor, { casterLevel: p.casterLevel }) }) })
   }
-  if (action.toggle) toggle(w, actor, action.toggle)
+  if (action.toggle) toggle(w, actor, action.toggle, aim.lasts)
   if (action.handler) {
     const handler = w.content.handlers.get(action.handler)
     if (handler?.type !== 'action') throw new Error(`there is no action handler "${action.handler}"`)
@@ -380,8 +388,17 @@ export function createZone(w: World, p: Pick<Performance, 'actor' | 'action' | '
   w.log({ type: 'zone', zone: id, name: p.action.name, squares })
   return id
 }
-export function toggle(w: World, id: string, feature: string): void {
-  if (!w.removeFeature(id, feature, 'switched off')) w.applyFeature(id, feature, { source: id })
+const stancesOf = (w: World, id: string, feature: string) => Object.values(w.state.instances).filter((i) => i.feature === feature && i.bearer.kind === 'creature' && i.bearer.id === id)
+/** A stance is on and stays on until somebody switches it off, not only for this round. */
+export const isLocked = (w: World, id: string, feature: string): boolean => stancesOf(w, id, feature).some((i) => i.ends.length === 0)
+/** On or off. Locking what is on only for this round keeps it on. Without `lasts`, and between fights, where there are no rounds, it stays on until it is switched off. */
+export function toggle(w: World, id: string, feature: string, lasts?: Lasts): void {
+  if (lasts === 'locked' && w.has(id, feature) && !isLocked(w, id, feature)) {
+    for (const instance of stancesOf(w, id, feature)) instance.ends = []
+    return w.touch()
+  }
+  const ends: Ends[] = lasts === 'round' && w.state.encounter ? [...w.endsFor({ rounds: 1 }, id), { on: 'combat-end' }] : []
+  if (!w.removeFeature(id, feature, 'switched off')) w.applyFeature(id, feature, { source: id, ends })
 }
 
 // ---- casting ----

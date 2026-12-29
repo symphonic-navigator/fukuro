@@ -1,8 +1,10 @@
 // What a creature can do right now, and why the rest isn't possible. The interface and the AI both live from this.
-import { actionsOf, areaOf, castable, costOf, maxTargets, rangeOf, spellFailure, targetProblem, type CastOption } from './actions.ts'
+import { actionsOf, areaOf, castable, costOf, isLocked, maxTargets, rangeOf, spellFailure, targetProblem, type CastOption } from './actions.ts'
 import { spellbooks } from './build.ts'
 import * as combat from './combat.ts'
 import { atHand } from './containers.ts'
+import { aidNeed, aidProblem, previewAid } from './aid.ts'
+import { facesOf, goodFaces } from './faces.ts'
 import { chargesOf, deviceCost, deviceOf, deviceProblem, hurdleOf } from './devices.ts'
 import { COMMANDS, costProblem, moveSpeed, rushProblem, tripProblem } from './commands.ts'
 import { BROKEN, fixturesFor, operateProblem, pendingWork, smashChance, smashProblem, type Work } from './fixtures.ts'
@@ -15,7 +17,7 @@ import type { World } from './world.ts'
 export interface TargetOption {
   target: string
   problem: string | null
-  /** Percent; null where no attack roll is needed. */
+  /** Percent; null where nothing is rolled for it. */
   chance: number | null
 }
 export interface AttackOption {
@@ -38,6 +40,8 @@ export interface AimedOption {
   range: number
   targets: TargetOption[]
   toggled: boolean | null
+  /** Switched on until somebody switches it off, and not only for this round. */
+  locked: boolean
   uses: number | null
 }
 /** `charges` says how often it can still be used, `held` how many of them there are. `chance`: in percent, if it takes a check to make it work. */
@@ -119,10 +123,11 @@ export function optionsFor(w: World, actor: string): Options {
     const choosing = kind === 'creature' || kind === 'creatures' || action.shots !== undefined
     return {
       id, name: action.name, text: action.text ?? '', cost, uses, count: maxTargets(w, p), range: rangeOf(w, p),
-      problem: costProblem(w, actor, cost) ?? (uses !== null && uses < 1 ? 'no uses left' : null),
+      problem: costProblem(w, actor, cost) ?? (uses !== null && uses < 1 ? 'no uses left' : null) ?? aidProblem(w, actor, action),
       kind: choosing ? 'creatures' : kind === 'self' || (kind === 'burst' && action.target.range === 0) ? 'self' : 'place',
-      targets: choosing ? [actor, ...others].map((target) => ({ target, problem: targetProblem(w, p, target), chance: null })) : [],
+      targets: choosing ? [actor, ...others].map((target) => ({ target, problem: targetProblem(w, p, target), chance: action.aid && aidNeed(w, action.aid, target) === null ? goodFaces(facesOf(previewAid(w, actor, action.aid, target).roll)) * 5 : null })) : [],
       toggled: action.toggle ? w.has(actor, action.toggle) : null,
+      locked: action.toggle ? isLocked(w, actor, action.toggle) : false,
     }
   }
   const books = new Map(spellbooks(w, actor).map((book) => [book.id, book]))

@@ -334,6 +334,30 @@ describe('items and feats', () => {
     expect(t.stat(a, 'ac', { tags: ['provoked-by-moving'] }) - t.stat(a, 'ac')).toBe(4)
     expect(t.look((w) => actionsOf(w, a))).toContain('action.fight-defensively')
   })
+  it('a stance is taken up for one round, until the turn comes round again, or locked until it is switched off', () => {
+    const { t, a, b } = duel(hero('fighter', 1))
+    const stance = (lasts?: 'round' | 'locked') => t.do({ type: 'use', actor: a, action: 'action.fight-defensively', ...(lasts ? { lasts } : {}) })
+    const round = () => { t.do({ type: 'end-turn', actor: a }); const between = t.stat(a, 'ac'); t.do({ type: 'end-turn', actor: b }); return between }
+    const plain = t.stat(a, 'ac')
+    // Fighting defensively: +2 to AC for the same round, so the enemy still meets it.
+    stance('round')
+    expect([t.stat(a, 'ac'), round(), t.stat(a, 'ac')]).toEqual([plain + 2, plain + 2, plain])
+    stance('locked')
+    expect([round(), t.stat(a, 'ac')]).toEqual([plain + 2, plain + 2])
+    // The same once more switches it off, however it was switched on.
+    stance('round')
+    expect(t.stat(a, 'ac')).toBe(plain)
+    // One that is on for the round can still be locked.
+    stance('round')
+    stance('locked')
+    expect([round(), t.stat(a, 'ac')]).toEqual([plain + 2, plain + 2])
+    stance()
+    expect(t.stat(a, 'ac')).toBe(plain)
+    // Whoever does not say how long, as the computer does, only switches.
+    stance('round')
+    stance()
+    expect(t.stat(a, 'ac')).toBe(plain)
+  })
   it('the worse wound keeps bleeding', () => {
     const { t, b } = duel(hero('fighter', 1))
     for (const amount of [3, 1]) t.edit((w) => w.applyFeature(b, 'feature.bleeding', { source: b, state: { amount } }))

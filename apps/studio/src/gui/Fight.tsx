@@ -1,7 +1,7 @@
 // The fight on the screen: the order of turns, whoever is selected with their belt of skills, the card of whom one aims at, questions, log and numbers.
 import { onTheWay, sideName } from '@fukuro/crpg'
 import { currentActor } from '@fukuro/rules'
-import { Die, Frame, Heading, Plank, uiHeight, uiWidth, unitSize } from '@fukuro/ui'
+import { Cap, Die, Frame, Heading, Plank, uiHeight, uiWidth, unitSize } from '@fukuro/ui'
 import { useEffect } from 'react'
 import { openChapter } from '../game/book.ts'
 import type { Studio } from '../studio.ts'
@@ -71,6 +71,7 @@ export function Fight({ studio }: { studio: Studio }) {
       <PointerHint studio={studio} hint={(card && side === null) || open || desk.bestiary.looking ? null : hint} />
       <DiceTray studio={studio} />
       <Wheels studio={studio} />
+      <EndRing studio={studio} />
       {reacting && <Reacting key={question!.id} studio={studio} question={question!} />}
       <Asking>
         {question && !question.offers && (
@@ -88,6 +89,12 @@ export function Fight({ studio }: { studio: Studio }) {
   )
 }
 
+/** While Y is held a ring closes, and only then the turn is over. Letting go before that does nothing of the kind. */
+function EndRing({ studio: { pad } }: { studio: Studio }) {
+  const ends = pad.holding === 'y' ? pad.hints.find((h) => h.hold && h.controls.includes('y') && h.words === 'End turn') : undefined
+  if (!ends) return null
+  return <div className="g-end-ring" role="status"><svg viewBox="0 0 44 44" aria-hidden><circle cx="22" cy="22" r="19" /><circle cx="22" cy="22" r="19" pathLength="1" /></svg><Cap name="y" type={pad.type} always /><b>End turn</b></div>
+}
 /** The bottom of the fight: the others, whoever is selected and what is left of their turn, their skills, and the end of the turn. */
 function Deck({ studio }: { studio: Studio }) {
   const commander = studio.commander!

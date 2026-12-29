@@ -69,6 +69,16 @@ function overcomes(w: World, actor: string, device: Device): boolean {
   w.log({ type: 'check', actor, check: 'caster-level', natural: roll.natural, bonus: bonus + roll.bonus, total, dc: hurdle.dc, success, parts: [{ value: bonus, type: 'untyped', label: 'caster level', source: 'level', counts: true }], faces: facesOf({ goal: hurdle.dc, bonus: bonus + roll.bonus, one: false, twenty: false }) })
   return success
 }
+/** Once less. With the last time the thing is gone. */
+export function spendCharge(w: World, actor: string, id: string): void {
+  const item = w.itemState(id)
+  const definition = w.content.item(item.base)
+  const left = chargesOf(w, id) - 1
+  w.log({ type: 'item', item: id, creature: actor, change: left > 0 ? 'used' : 'used-up', name: item.name ?? definition.name, ...(definition.charges === undefined ? {} : { left }) })
+  if (left > 0) item.charges = left
+  else removeItem(w, id)
+  w.touch()
+}
 /** Uses it, with the action paid. What does not obey is not used up. */
 export function useDevice(w: World, actor: string, id: string, device: Device, aim: Aim): void {
   const { definition, action, casterLevel, level, dc } = device
@@ -84,11 +94,7 @@ export function useDevice(w: World, actor: string, id: string, device: Device, a
   if (!w.rule(actor, 'can-act')) return
   const name = w.itemState(id).name ?? definition.name
   if (!lost && !overcomes(w, actor, device)) return w.log({ type: 'item', item: id, creature: actor, change: 'silent', name })
-  const left = chargesOf(w, id) - 1
-  w.log({ type: 'item', item: id, creature: actor, change: left > 0 ? 'used' : 'used-up', name, ...(definition.charges === undefined ? {} : { left }) })
-  if (left > 0) w.itemState(id).charges = left
-  else removeItem(w, id)
-  w.touch()
+  spendCharge(w, actor, id)
   if (lost) return w.log({ type: 'note', who: actor, feature: action.id, text: 'is lost', data: {} })
   const meant = definition.aims ? aim : { targets: aim.targets ?? [actor], at: aim.at }
   if (w.state.encounter && deviceCost(w, actor, device) === '1-round') return begin(w, { type: 'use', actor, action: action.id, ...(meant.targets ? { targets: meant.targets } : {}), ...(meant.at ? { at: meant.at } : {}), power: { casterLevel, dc, level } }, action.rounds)

@@ -20,6 +20,7 @@ Use this to say once, for a whole game, how strict or mild it is: whether fights
    # game.yaml
    settings:
      falling: injured            # only the story lets heroes die
+     first-aid: none             # only magic keeps the dying alive
      held: end                   # sleep and webs are over when the fight is
      party-size: any             # everybody comes along
      weapon-sets: 2              # every hero has two of them, 1 is none

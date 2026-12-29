@@ -5,7 +5,7 @@ import type { Reason } from './state.ts'
 
 /** What a thing does, as if it were an ability. */
 const asOption = (action: Action): AimedOption => ({
-  id: action.id, name: action.name, text: '', cost: 'standard', problem: null, count: 1, range: 999, targets: [], toggled: null, uses: null,
+  id: action.id, name: action.name, text: '', cost: 'standard', problem: null, count: 1, range: 999, targets: [], toggled: null, locked: false, uses: null,
   kind: action.target.kind === 'self' || (action.target.kind === 'burst' && action.target.range === 0) ? 'self' : action.target.kind.startsWith('creature') ? 'creatures' : 'place',
 })
 const fixture = (j: Judge, name: string) => j.w.state.encounter!.fixtures[name]!

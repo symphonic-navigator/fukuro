@@ -1,0 +1,8 @@
+id: item.healers-kit
+name: Healer's Kit
+text: Bandages, salves and needles, enough for ten times. Makes first aid easier.
+slot: none
+tags: [healers-kit]
+charges: 10
+price: 50
+weight: 1

@@ -611,7 +611,6 @@ export class Pilot {
       // Above the topmost one lies the sheet.
       else if (way === 'up') this.#climb()
     } }])) as Deeds
-    const end = { words: 'End turn', run: () => commander!.order({ type: 'end-turn', actor }) }
     return { name: 'table', deeds: {
       ...panels, ...beside, dpad: { words: 'Next target', quiet: true },
       a: { words: armed ? 'There' : 'Go or strike', run: () => {
@@ -623,7 +622,7 @@ export class Pilot {
       ...(armed ? { x: { words: '', run: () => desk!.backToBar() } } : {}),
       y: session.score.open
         ? { words: chosen.length > 0 ? 'Do it' : 'Sheet', run: () => { if (chosen.length > 0) commander!.confirm(); else this.#climb() }, ...this.#plays() }
-        : { ...(chosen.length > 0 ? { words: 'Do it', run: () => { commander!.confirm() } } : closely), hold: end },
+        : { ...(chosen.length > 0 ? { words: 'Do it', run: () => { commander!.confirm() } } : closely), ...this.#ends('Space') },
       lb: target(-1), rb: target(1),
       rs: { words: '5-foot step', quiet: true, run: () => commander!.arm({ kind: 'step' }) },
     } }
@@ -668,6 +667,14 @@ export class Pilot {
     const score = this.#score!
     return score.ready ? { hold: { words: 'Play', keys: 'Space', run: () => { this.#leave(); void score.play() } } } : {}
   }
+  /** Held, Y ends the turn, wherever the light is. In the score it plays instead. `keys`: what else does it, where the keyboard is not busy walking. */
+  #ends(keys?: string): Pick<Deed, 'hold'> {
+    const { commander, desk, tale } = this.#studio
+    const roaming = this.#roaming
+    if (roaming) return roaming.inRounds ? { hold: { words: 'End round', run: () => { desk?.leaveBar(); void tale!.endRound() } } } : {}
+    const actor = commander?.actor
+    return actor && !this.#score?.open ? { hold: { words: 'End turn', ...(keys ? { keys } : {}), run: () => { this.#leave(); desk?.leaveBar(); commander.order({ type: 'end-turn', actor }) } } } : {}
+  }
   #inBar(): boolean { return this.#studio.desk?.light != null }
   /** The action bar. */
   #bar(): Layer {
@@ -676,13 +683,14 @@ export class Pilot {
     const there = desk.selected ? desk.bar(desk.selected)[light.slot] ?? null : null
     const inside = light.i !== undefined
     const many = desk.party.length > 1
+    const ability = isGroup(there) && !inside ? null : desk.abilityAt(light)
     const wheel = (kind: WheelKind) => () => desk.setWheel({ kind, picked: null })
     return { name: 'bar', deeds: {
       ...nothing,
       'left-stick': { words: '', quiet: true }, dpad: { words: 'Choose' },
-      a: { words: !there ? 'Fill it' : isGroup(there) && !inside ? 'Open the group' : 'Use it', run: () => { if (this.#calm === 0) desk.press() } },
+      a: { words: !there ? 'Fill it' : isGroup(there) && !inside ? 'Open the group' : ability?.on ? 'Switch off' : desk.canLock(ability) ? 'For this round' : ability?.on === false ? 'Switch on' : 'Use it', run: () => { if (this.#calm === 0) desk.press() }, ...(desk.canLock(ability) ? { hold: { words: 'Lock it', after: LONGER, run: () => { if (this.#calm === 0) desk.lock() } } } : {}) },
       b: { words: inside ? 'Close the group' : 'Back', run: () => { if (!desk.closeGroup()) desk.leaveBar() } },
-      x: { words: '', run: () => void desk.leaveBar() }, y: { words: 'Change the bar', run: () => desk.change() },
+      x: { words: '', run: () => void desk.leaveBar() }, y: { words: 'Change the bar', run: () => desk.change(), ...this.#ends() },
       lb: { words: inside ? '' : 'By four', run: () => desk.leapBar(-1) }, rb: { words: inside ? '' : 'By four', run: () => desk.leapBar(1) },
       lt: { words: many ? 'Other hero' : '', run: () => desk.next(-1), hold: this.#roaming ? { words: 'Orders', after: WHEEL, run: wheel('orders') } : { words: 'Heroes', after: WHEEL, run: wheel('party') } },
       rt: { words: many ? 'Other hero' : '', run: () => desk.next(1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
@@ -705,7 +713,7 @@ export class Pilot {
       return { name: 'buttons', deeds }
     }
     const inLog = this.#focus.element?.closest('.g-side') ? { back: { words: 'Close the log', quiet: true, run: () => this.#log() }, 'right-stick': { words: 'Scroll', quiet: true } } : {}
-    return { name: 'buttons', deeds: { ...deeds, ...inLog, b: { words: 'Back', run: () => this.#leave() }, x: { words: '', run: () => this.#leave() }, ...this.#own(null) } }
+    return { name: 'buttons', deeds: { ...deeds, ...inLog, b: { words: 'Back', run: () => this.#leave() }, x: { words: '', run: () => this.#leave() }, y: { words: '', ...this.#ends() }, ...this.#own(null) } }
   }
   #editing(): Layer {
     const { editor } = this.#studio

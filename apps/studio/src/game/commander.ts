@@ -1,6 +1,6 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
 import { actionDc, Company, type PlaceKind, type Together, type BattleMap, fixtureArea, operateProblem, pendingWork, smashChance, smashProblem, type Work,
-  disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, canReach, change, chargePath, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewResistance, previewSave, previewTouch, profile, space, threatenedSquares, threatLow, together,
+  disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, canReach, change, chargePath, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewResistance, previewAid, previewSave, previewTouch, profile, space, threatenedSquares, threatLow, together,
   tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type Peril, type Options, type Point, type SpellOption, type Victim, type World,
 } from '@fukuro/rules'
 import { coats, coatsAgainst, delayTargets, HEROES, keyOf, kit, steeredBy, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
@@ -182,8 +182,8 @@ export class Commander<B extends Board = Session> {
     this.order({ type: 'switch', actor, to: id })
     return true
   }
-  /** Does what lies in a slot, or gets it ready to be aimed. Says what is in the way. */
-  use(shortcut: Shortcut): string | null {
+  /** Does what lies in a slot, or gets it ready to be aimed. Says what is in the way. `lock`: a stance stays on until it is switched off, and not only for this round. */
+  use(shortcut: Shortcut, lock = false): string | null {
     const { actor } = this
     if (!actor) return 'nobody waits for an order'
     const key = JSON.stringify(shortcut)
@@ -200,7 +200,7 @@ export class Commander<B extends Board = Session> {
         this.order({ type: 'cast', actor, book, spell, level, defensive: this.defensive })
         break
       }
-      case 'action': this.order({ type: 'use', actor, action: shortcut.action }); break
+      case 'action': this.order({ type: 'use', actor, action: shortcut.action, ...(ability.on === null ? {} : { lasts: lock ? 'locked' : 'round' }) }); break
       case 'potion': case 'device': this.order({ type: 'use-item', actor, item: ability.item! }); break
     }
     if (this.aims(ability)) this.#taken = this.armed ? shortcut : null
@@ -1063,6 +1063,12 @@ export class Commander<B extends Board = Session> {
       const faces = coatsAgainst(saved.parts, saved.roll)
       lines.push('The die is theirs: bright sides fail the save')
       return { title, lines, chance: Math.round((goodFaces(faces.at(-1)!.faces) / 20) * saved.passes * works * 100), coats: faces, sums: [{ title: `Save ${signed(saved.roll.bonus)}`, parts: saved.parts }], ...(warning ? { warning } : {}) }
+    }
+    const aid = action.aid && target && option.kind === 'creatures' && !option.targets.find((t) => t.target === target)?.problem?.startsWith('is ') ? this.#read((w) => previewAid(w, actor, action.aid!, target)) : null
+    if (aid && action.aid) {
+      const skill = this.session.content.skill(action.aid.skill)?.name ?? 'Check'
+      lines.push(`${skill} ${signed(aid.roll.bonus)} against DC ${aid.roll.goal}`)
+      return { title, lines, chance: goodFaces(facesOf(aid.roll)) * 5, coats: coats(aid.parts, aid.roll), sums: [{ title: `${skill} ${signed(aid.roll.bonus)}`, parts: aid.parts }], ...(warning ? { warning } : {}) }
     }
     if (!touch) return { title, lines, sums: [], ...(warning ? { warning } : {}) }
     const { roll, missChance } = touch
