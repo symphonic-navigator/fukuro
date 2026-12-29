@@ -2,6 +2,7 @@ import { uiWidth } from '@fukuro/ui'
 import { Suspense, useEffect, useState, useSyncExternalStore, type ComponentType, type CSSProperties } from 'react'
 import { GamePanels, GameStyles, ScreenView } from '@fukuro/game/view'
 import type { Dressing } from '../dressing.ts'
+import type { LevelDesk } from '../level-desk.ts'
 import type { OpenFiles } from '../open-files.ts'
 import { code, library, storyThings, type Studio } from '../studio.ts'
 import type { RawDefinition } from '@fukuro/story'
@@ -72,7 +73,7 @@ function OnScreen({ studio }: { studio: Studio }) {
   )
 }
 /** `Project`: the window with the files. `Projects`: the one with the games on this computer. They come from outside, so that no finished game carries them along. */
-export function App({ studio, Project, Projects, Movements, Interface, begin = null }: { studio: Studio; /** The look, the pieces on the screen, the pages. */ Interface?: ComponentType<{ studio: Studio; desk: Dressing; live: boolean }>; Projects?: ComponentType<{ studio: Studio; onClose: () => void }> | undefined; /** The window that is open from the start. */ begin?: 'projects' | 'movements' | null; /** The workshop for movements. */ Movements?: ComponentType<{ studio: Studio; onClose: () => void }>; Project?: ComponentType<{ files: OpenFiles; stories: Readonly<Record<string, Told>>; items: readonly RawDefinition[]; names: (path: string) => (id: string) => string; live: boolean; onClose: () => void }> }) {
+export function App({ studio, Project, Projects, Movements, Interface, Levels, begin = null }: { studio: Studio; /** The levels of difficulty, for whoever makes the game. */ Levels?: ComponentType<{ studio: Studio; desk: LevelDesk }>; /** The look, the pieces on the screen, the pages. */ Interface?: ComponentType<{ studio: Studio; desk: Dressing; live: boolean }>; Projects?: ComponentType<{ studio: Studio; onClose: () => void }> | undefined; /** The window that is open from the start. */ begin?: 'projects' | 'movements' | null; /** The workshop for movements. */ Movements?: ComponentType<{ studio: Studio; onClose: () => void }>; Project?: ComponentType<{ files: OpenFiles; stories: Readonly<Record<string, Told>>; items: readonly RawDefinition[]; names: (path: string) => (id: string) => string; live: boolean; onClose: () => void }> }) {
   useSyncExternalStore(studio.subscribe, studio.version)
   const [dialog, setDialog] = useState<'files' | 'settings' | 'help' | 'reports' | 'projects' | 'movements' | null>(begin)
   const [problems, setProblems] = useState(false)
@@ -85,7 +86,7 @@ export function App({ studio, Project, Projects, Movements, Interface, begin = n
   const [wide, setWide] = useState(false)
   /** On small screens only one side panel is open at a time. */
   const [side, setSide] = useState<'palette' | 'inspector' | null>(null)
-  const { editor, mode, notice, dressing } = studio
+  const { editor, mode, notice, dressing, levelDesk } = studio
   const { screens } = studio.backstage
   const onScreen = screens.now !== null
   const { selection } = editor
@@ -157,6 +158,7 @@ export function App({ studio, Project, Projects, Movements, Interface, begin = n
     ...(Projects ? [{ name: 'Projects: open another game, get and send changes', act: () => setDialog('projects') }] : []),
     ...(Movements ? [{ name: 'Movements: how figures walk, fight and dance', act: () => setDialog('movements') }] : []),
     ...(Interface && dressing ? [{ name: 'Interface: the look, what is on the screen, the pages', act: () => void dressing.show() }] : []),
+    ...(Levels && levelDesk ? [{ name: 'Difficulty: the levels, and what players may change', act: () => levelDesk.show() }] : []),
     { name: 'Select several things', keys: 'Shift + drag', act: () => studio.editor.use({ type: 'several' }) }, { name: 'Map of the scene', keys: 'M', act: () => studio.showMap(!studio.mapOpen) }, { name: 'Problems of the scene', act: () => setProblems(true) },
     { name: 'Settings', act: () => setDialog('settings') }, { name: 'Help and keys', act: () => setDialog('help') }, { name: 'Error reports', act: () => setDialog('reports') },
     { name: 'Show or hide the grid', keys: 'G', act: () => studio.set({ showGrid: !studio.settings.showGrid }) }, { name: 'Camera in numbers', keys: 'C', act: () => studio.set({ showCamera: !studio.settings.showCamera }) },
@@ -223,6 +225,7 @@ export function App({ studio, Project, Projects, Movements, Interface, begin = n
       {mode === 'play' && studio.tale && insight && <Insight studio={studio} tale={studio.tale} onClose={() => setInsight(false)} />}
       {mode === 'play' && rolling && <NextRoll studio={studio} onClose={() => setRolling(false)} />}
       {Interface && dressing?.open && <Suspense fallback={null}><Interface studio={studio} desk={dressing} live={import.meta.env.DEV} /></Suspense>}
+      {Levels && levelDesk?.open && <Suspense fallback={null}><Levels studio={studio} desk={levelDesk} /></Suspense>}
       </>}
       {studio.settings.showCamera && <CameraPanel studio={studio} />}
 

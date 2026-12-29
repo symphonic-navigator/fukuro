@@ -185,11 +185,11 @@ function spliced(text: string, document: Document.Parsed, change: Change): strin
   return swapIn(text, list, change.swap)
 }
 
-/** Makes a change in the definition with this ID. Null: it is not there, or the change makes no sense. */
+/** Makes a change in the definition with this ID, or in what is said with `change: <id>`. Null: it is not there, or the change makes no sense. */
 export function changeYaml(text: string, id: string, change: Change): string | null {
   const read = (it: string) => { const all = parseAllDocuments(it); return 'empty' in all ? [] : all }
   const documents = read(text)
-  const at = documents.findIndex((it) => it.errors.length === 0 && isMap(it.contents) && it.get('id') === id)
+  const at = documents.findIndex((it) => it.errors.length === 0 && isMap(it.contents) && (it.get('id') ?? it.get('change')) === id)
   const document = documents[at]
   if (!document) return null
   let wanted: unknown
@@ -215,6 +215,6 @@ export const withDefinition = (text: string, value: object): string => (text.tri
 /** The definition with this ID and everything in it, gone. */
 export function withoutDefinition(text: string, id: string): string {
   const parts = text.split(/^---[ \t]*\n/m)
-  const kept = parts.filter((part) => !new RegExp(`^id: *["']?${id.replace(/[^\w-]/g, '\\$&')}["']?\\s*(#.*)?$`, 'm').test(part))
+  const kept = parts.filter((part) => !new RegExp(`^(?:id|change): *["']?${id.replace(/[^\w-]/g, '\\$&')}["']?\\s*(#.*)?$`, 'm').test(part))
   return kept.length === parts.length ? text : kept.join('---\n')
 }
