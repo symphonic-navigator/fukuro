@@ -216,6 +216,9 @@ export function perform(w: World, p: Performance): void {
       // An area takes the bonus with its one roll; of several missiles or rays only the first that strikes gets it.
       if (extra > 0 && action.spell && (shared || !bonusGiven)) parts[0] = { ...parts[0]!, amount: parts[0]!.amount + extra, plus }
       bonusGiven = true
+      // A ray counts as a weapon: what adds to the damage of weapons adds to it, on every hit.
+      const ray = action.attack === 'ranged-touch' ? w.stat(actor, 'damage.weapon', { tags: [...new Set(touchTags(w, actor, target, true, tags))], target }) : null
+      if (ray && ray.total !== 0) parts[0] = { ...parts[0]!, amount: Math.max(1, parts[0]!.amount + ray.total * (critical ? 2 : 1)), plus: [...(parts[0]!.plus ?? []), ...ray.parts] }
       if (critical) parts.push(...rollDamageAgainst(w, p, target).map((d) => ({ ...d, label: `${d.label} (critical)`, extra: 1 })))
       const reflex = action.save?.type === 'ref' && action.save.effect === 'half'
       const none = reflex && success && Boolean(w.rule(target, 'evasion', { tags }))
@@ -310,10 +313,13 @@ function applyAll(w: World, p: Performance, target: string, result: 'failed' | '
     w.applyFeature(entry.to === 'self' ? p.actor : target, entry.feature, { source: p.actor, duration: entry.duration, state, query: { casterLevel: p.casterLevel } })
   }
 }
+/** What a touch attack is, for whatever helps or hinders it. */
+const touchTags = (w: World, actor: string, target: string, ranged: boolean, tags: string[]): string[] =>
+  [...tags, ranged ? 'ranged' : 'melee', 'touch', ...(losesDex(w, target, actor) ? ['denied-dex'] : []), ...(w.distance(actor, target) <= 30 ? ['within-30'] : [])]
 /** A touch attack before the roll. */
 export function previewTouch(w: World, p: Pick<Performance, 'actor' | 'action'>, target: string, tags: string[]): { attack: ReturnType<typeof stack>; ac: Total; veil: Veil | null; tags: string[]; ranged: boolean; roll: Roll } {
   const ranged = p.action.attack === 'ranged-touch'
-  const attackTags = [...tags, ranged ? 'ranged' : 'melee', 'touch', ...(losesDex(w, target, p.actor) ? ['denied-dex'] : []), ...(w.distance(p.actor, target) <= 30 ? ['within-30'] : [])]
+  const attackTags = touchTags(w, p.actor, target, ranged, tags)
   const query: Query = { tags: attackTags, target, ability: ranged ? 'dex' : 'str' }
   const extra: Part[] = []
   if (ranged && w.state.encounter) {

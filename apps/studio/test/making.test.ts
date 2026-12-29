@@ -1,8 +1,9 @@
 import { prepare, SceneSchema, type Scene, type SceneCreature } from '@fukuro/crpg'
-import { look } from '@fukuro/rules'
+import { isOpen, look, openPicks, skillRanks } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
 import { faceOf } from '../src/game/symbols.ts'
+import { addRank, addSpell, togglePick } from '../src/game/level.ts'
 import { lookOf, voiceOf } from '../src/game/looks.ts'
 import { CLOTHS, chosenIn, Making } from '../src/game/making.ts'
 import { readScene, writeScene } from '../src/scene-file.ts'
@@ -183,6 +184,87 @@ describe('the player makes a hero', () => {
     expect(ends).toEqual([])
     making.cancel()
     expect(ends).toEqual([null])
+  })
+  describe('feats, skills and spells', () => {
+    const shelf = (making: Making) => making.sheet.picks.find((g) => g.shelf === 'feat')!
+    const feat = (making: Making, id: string) => {
+      const { room, options } = shelf(making)
+      const { way } = options.find((o) => o.id === `feature.${id}`)!
+      making.plan(togglePick(making.made.picks, 'feat', `feature.${id}`, room, content, { way, prefer: making.things }))
+      return making.made.spec.feats
+    }
+    it('one press on Precise Shot is enough for a human wizard, and the game begins with it', () => {
+      const { making, ends } = start()
+      making.kind('hero-kind.wizard')
+      expect(feat(making, 'precise-shot')).toEqual(['feature.point-blank-shot', 'feature.precise-shot'])
+      making.begin()
+      expect(ends[0]!.creatures.find((c) => c.key === 'me')!.hero!.feats).toEqual(['feature.point-blank-shot', 'feature.precise-shot'])
+    })
+    it('begins only with a hero who has nothing left to choose, whatever the class', () => {
+      const { making } = start()
+      for (const { id } of making.kinds) {
+        making.kind(id)
+        const { state, ids } = making.prepared
+        expect(look(state, content, (w) => isOpen(openPicks(w, ids['me']!))), id).toBe(false)
+      }
+      feat(making, 'toughness')
+      making.empty('feats')
+      expect(making.wrong).toContain('Still to choose: ')
+      making.fillUp()
+      expect(making.wrong).toBeNull()
+    })
+    it('a new feat takes the place of the oldest one, but never of one that another stands on', () => {
+      const { making } = start()
+      making.kind('hero-kind.wizard')
+      expect(feat(making, 'point-blank-shot')).toEqual(['feature.dodge', 'feature.point-blank-shot'])
+      expect(feat(making, 'rapid-shot')).toEqual(['feature.point-blank-shot', 'feature.rapid-shot'])
+      expect(feat(making, 'precise-shot')).toEqual(['feature.point-blank-shot', 'feature.precise-shot'])
+      // Without the first the second is not possible, either.
+      feat(making, 'point-blank-shot')
+      expect([making.made.spec.feats, making.made.open.feats]).toEqual([[], 2])
+    })
+    it('what was picked by hand stays when the scores change, and the rest follows them', () => {
+      const { making } = start()
+      making.kind('hero-kind.wizard')
+      feat(making, 'precise-shot')
+      for (const _ of [1, 2]) making.step('int', -1)
+      expect(making.made.spec.feats).toEqual(['feature.point-blank-shot', 'feature.precise-shot'])
+      // Intelligence 16 now: 2 skill points, 3, and 1 as a human.
+      expect([Object.keys(making.made.spec.skills!).length, making.wrong]).toEqual([6, null])
+      making.suggest('feats')
+      expect(making.made.spec.feats).toEqual(['feature.improved-initiative', 'feature.dodge'])
+      making.kind('hero-kind.fighter')
+      expect([making.suggested('feats'), making.wrong]).toEqual([true, null])
+    })
+    it('a feat for one weapon is for the one the class carries', () => {
+      const { making } = start()
+      feat(making, 'weapon-focus')
+      expect(making.made.open.feats).toBe(1)
+      expect(feat(making, 'weapon-focus')).toContain('feature.weapon-focus:item.greatsword')
+    })
+    it('another spell in the book, and the slots fill themselves from it', () => {
+      const { making } = start()
+      making.kind('hero-kind.wizard')
+      const written = () => making.sheet.spells.find((g) => g.upTo)!
+      making.plan(addSpell(making.made.picks, written(), 'action.magic-missile', -1))
+      expect(making.wrong).toBe('Still to choose: 1 spell.')
+      making.plan(addSpell(making.made.picks, written(), 'action.grease', 1))
+      const { known, prepared } = making.made.spec.spells!['class.wizard']!
+      expect([known!.includes('action.grease'), prepared!.some((p) => p.spell === 'action.magic-missile'), prepared!.length, making.wrong]).toEqual([true, false, 6, null])
+    })
+    it('skills are put back and chosen anew', () => {
+      const { making } = start()
+      making.empty('skills')
+      const { room } = making.sheet.skills
+      // A fighter with Intelligence 10: 2 points, and 1 as a human.
+      expect([making.made.open.skills, room]).toEqual([3, 3])
+      making.plan(addRank(making.made.picks, 'skill.stealth', 1))
+      making.fillUp()
+      expect([Object.keys(making.made.spec.skills!), making.wrong]).toEqual([['stealth', 'climb', 'intimidate'], null])
+      const { state, ids } = making.prepared
+      // Intimidate is a skill of the class: 1 rank and 3, and Charisma 8.
+      expect(look(state, content, (w) => [w.stat(ids['me']!, 'skill.intimidate').total, skillRanks(w, ids['me']!, 'climb')])).toEqual([3, 1])
+    })
   })
   it('what the scene gives them is in their hands, and the things of the class are there too', () => {
     const { making } = start({ kinds: ['fighter', 'wizard', 'cleric', 'rogue'], with: [{ item: 'item.club' }] })

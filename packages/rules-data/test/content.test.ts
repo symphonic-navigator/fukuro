@@ -1,6 +1,6 @@
 // The classes, peoples, spells, monsters and items of round 1: one test for everything that has a mind of its own.
 import { describe, expect, it } from 'vitest'
-import { actionsOf, castable, fullAttack, mainWeapon, previewAttack, sizeOf, space, spellbooks, type HeroSpec, type ItemSpec } from '@fukuro/rules'
+import { actionsOf, castable, fullAttack, mainWeapon, previewAttack, previewTouch, sizeOf, space, spellbooks, type HeroSpec, type ItemSpec } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { hero, loadRules } from '../src/node.ts'
 
@@ -333,6 +333,21 @@ describe('items and feats', () => {
     const before = preview(t, a, b).bonus
     feat(a, 'deadly-aim-stance')
     expect(preview(t, a, b).bonus).toBe(before - 1)
+  })
+  it('a ray is a weapon: precise shot and point-blank shot work for it, as they do for a bow', () => {
+    const rays = (...feats: string[]) => {
+      const { t, a, b, cast } = duel({ ...ready('wizard', 1, 'ray-of-frost', 0), feats: feats.map((f) => `feature.${f}`) }, 'creature.orc', [7, 2])
+      const friend = t.hero(hero('fighter', 1))
+      t.edit((w) => { w.state.encounter!.positions[friend] = { x: 8, y: 2, layer: 0 } })
+      const { attack } = t.look((w) => previewTouch(w, { actor: a, action: w.content.action('action.ray-of-frost') }, b, []))
+      t.dice(19, 2)
+      cast('ray-of-frost', 0, [b])
+      return [attack.total, t.happened('damage')[0]!.amount]
+    }
+    const [plain, damage] = rays()
+    // +1 on the attack and the damage within 30 feet, and no -4 for the friend beside the orc.
+    expect(rays('point-blank-shot')).toEqual([plain! + 1, damage! + 1])
+    expect(rays('point-blank-shot', 'precise-shot')).toEqual([plain! + 5, damage! + 1])
   })
   it('improved trip does not provoke, mobility and combat reflexes count', () => {
     const { t, a, feat } = duel(hero('rogue', 1))

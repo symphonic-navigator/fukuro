@@ -1,5 +1,5 @@
 // Choosing a level, before it is taken. Numbers from the rulebook.
-import { change, execute, look, openPicks, isOpen, type GameState } from '@fukuro/rules'
+import { change, execute, look, openPicks, isOpen, skillRanks, type GameState } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { prepare, SceneSchema } from '@fukuro/crpg'
 import { expect, it } from 'vitest'
@@ -41,6 +41,8 @@ it('walks a fighter from level 3 to 4: an ability point, a bonus feat, and skill
   const done = execute(state, { type: 'level-up', actor: id, ...up }, content)
   if (done.status !== 'done') throw new Error('not done')
   expect(look(done.state, content, (w) => isOpen(openPicks(w, id)))).toBe(false)
+  // New ranks count, whatever the window calls the skill.
+  for (const [skill, ranks] of Object.entries(up.skills!)) expect(look(done.state, content, (w) => skillRanks(w, id, skill))).toBe(look(state, content, (w) => skillRanks(w, id, skill)) + ranks)
 })
 it('gives a cleric new slots to fill, and takes a spell back', () => {
   const state = game('cleric', 1, 2000)

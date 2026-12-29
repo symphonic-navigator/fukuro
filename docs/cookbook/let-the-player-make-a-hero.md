@@ -29,7 +29,7 @@ Use this when whoever plays shall choose name, class, looks and ability scores o
 
 3. Texts name the hero with `<name>` and fit the pronouns with `<she/he/they>`. Those follow the figure: a woman is "she", a man is "he". The player does not choose them on their own. See [the story reference](../authoring/story.md).
 
-4. A new way to begin is a file in `content/hero-kinds`; `pnpm new hero-kind "Duelist"` writes one to start from. Those of the engine are in `packages/rules-data/content/hero-kinds`, and a game leaves them out with `without: [hero-kind.*]`. Every wish list is longer than needed: the first that are allowed are taken, so a hero is complete with any scores.
+4. A new way to begin is a file in `content/hero-kinds`; `pnpm new hero-kind "Duelist"` writes one to start from. Those of the engine are in `packages/rules-data/content/hero-kinds`, and a game leaves them out with `without: [hero-kind.*]`. Every wish list is longer than needed: the first that are allowed are taken. If they run out, anything that fits is taken, so a hero is complete with any scores. The player sees this as a suggestion on the pages **Feats**, **Skills** and **Spells** and can change all of it.
 
    ```yaml
    id: hero-kind.duelist
@@ -47,7 +47,9 @@ Use this when whoever plays shall choose name, class, looks and ability scores o
    look: { outfit: traveller, cloth: "#2f4390" }    # what they wear to begin with
    ```
 
-   Spells are lists by level: `spells: [[cantrips], [level 1]]`. Points that are left over are shown, so spend 20.
+   Spells are lists by level: `spells: [[cantrips], [level 1]]`. Points that are left over are shown, so spend 20. The game begins only when nothing is left to choose.
+
+   What the pages offer comes from the content: every feature of the kind `feat`, the `choices` of the class, every skill, every spell on the list of the class. A new feat in `content/feats` is there at once. In code, `makeHero(content, kind, { ..., picks })` takes what somebody has picked by hand, and `{ rest: true }` fills what is still open.
 
 5. Sliders, clothes, hairstyles and kinds of faces have [a recipe of their own](shape-people-from-one-body.md). A new beard is an entry in `BEARDS`: how many locks, how long and wide, and where they flow. It grows on every face, whatever the sliders say.
 
@@ -73,7 +75,7 @@ npx vitest run packages/rules-data/test/kinds.test.ts assets/heroes apps/studio/
 pnpm dev       # open "The festival green", press "Make the hero"
 ```
 
-All of it works with a controller: LB and RB turn the seven pages, left and right change a value, the right stick turns the hero and comes closer.
+All of it works with a controller: LB and RB turn the pages, A picks and puts back, left and right change a value, the right stick turns the hero and comes closer.
 
 ## Pitfalls
 

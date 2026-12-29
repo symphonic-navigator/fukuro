@@ -105,7 +105,9 @@ export const checkNames = (content: Content): string[] =>
 /** Ranks in a skill. If it replaces several, the best of them counts. */
 export const skillRanks = (w: World, id: string, skill: string): number => {
   const found = w.content.skill(skill)
-  return found ? Math.max(...w.content.skillNames(found.id).map((name) => w.creature(id).skills[name] ?? 0)) : 0
+  const { skills } = w.creature(id)
+  // Saves from before 2026-12-29 can have ranks from a new level under the whole id.
+  return found ? Math.max(...w.content.skillNames(found.id).map((name) => (skills[name] ?? 0) + (skills[`skill.${name}`] ?? 0))) : 0
 }
 
 export function armorCheckPenalty(w: World, id: string): number {

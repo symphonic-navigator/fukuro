@@ -2,7 +2,7 @@
 import { z } from 'zod'
 import { assembleProgression, bookState, buildFaults, choiceOptions, classLevel, eachCantripOnce, featRoom, levelCap, raiseRoom, skillRoom, spellbooks, spellLevelIn, splitChoice, syncFeatures, unmet } from './build.ts'
 import { progressOf } from './experience.ts'
-import { ABILITIES, type Ability } from './schema.ts'
+import { ABILITIES, bareId, type Ability } from './schema.ts'
 import { copyState, type GameState } from './state.ts'
 import { skillRanks } from './stats.ts'
 import type { Content } from './content.ts'
@@ -38,6 +38,13 @@ export interface OpenPicks {
   spells: { book: string; kind: 'known' | 'prepared'; level: number; count: number; upTo?: true }[]
 }
 export function openPicks(w: World, id: string): OpenPicks {
+  const room = roomLeft(w, id)
+  // Room for which nothing fits is nothing to choose: a small game can have fewer feats than somebody could learn.
+  const fits = (of: Parameters<typeof featureOptions>[2]) => featureOptions(w, id, of).some((o) => !o.taken && o.because.length === 0)
+  return { ...room, feats: room.feats > 0 && fits('feat') ? room.feats : 0, choices: room.choices.filter(fits) }
+}
+/** The same, whether there is anything that fits or not. */
+export function roomLeft(w: World, id: string): OpenPicks {
   const creature = w.creature(id)
   const left = (room: number, used: number) => (room === Infinity ? 0 : Math.max(0, room - used))
   const spells: OpenPicks['spells'] = []
@@ -71,7 +78,7 @@ export const isOpen = (picks: OpenPicks): boolean => picks.raises + picks.feats 
 /** Does this feature want to know what it is for, such as the weapon of a weapon feat? */
 export const asksWhatFor = (content: Content, feature: string): boolean => JSON.stringify({ ...content.feature(feature), text: '' }).includes('$choice')
 
-export interface FeatureOption { id: string; name: string; text: string; /** What is missing for it, in sentences. */ because: string[]; taken: boolean }
+export interface FeatureOption { id: string; name: string; text: string; /** What is missing for it, in sentences. */ because: string[]; taken: boolean; /** Feats that open the way to it, first things first, and itself last. Only if nothing but feats is missing. */ way?: string[] }
 /** Everything one can pick for a choice of a class or path, or as a feat. What does not fit yet says why. */
 export function featureOptions(w: World, id: string, of: { progression: string; choice: string } | 'feat'): FeatureOption[] {
   const creature = w.creature(id)
@@ -83,9 +90,24 @@ export function featureOptions(w: World, id: string, of: { progression: string; 
     return choice ? choiceOptions(w, id, of.choice, choice) : []
   }
   const free = Boolean(w.rule(id, 'ignores-prerequisites'))
+  /** Null: it takes more than feats, or it has to be said what one of them is for. */
+  const wayTo = (feature: string, before: readonly string[] = []): string[] | null => {
+    const way: string[] = []
+    for (const needed of w.content.feature(feature).prerequisites) {
+      if (!('feature' in needed)) { if (w.value(needed.value, undefined, {}, id) < needed.min) return null; else continue }
+      if (w.has(id, needed.feature) || way.includes(needed.feature)) continue
+      if (w.content.feature(needed.feature).kind !== 'feat' || asksWhatFor(w.content, needed.feature) || before.includes(needed.feature)) return null
+      const more = wayTo(needed.feature, [...before, feature])
+      if (!more) return null
+      way.push(...more.filter((f) => !way.includes(f)))
+    }
+    return [...way, feature]
+  }
   return ids().map((option) => {
     const { name, text = '' } = w.content.feature(option)
-    return { id: option, name, text, because: free ? [] : unmet(w, id, option), taken: had.has(option) && !asksWhatFor(w.content, option) }
+    const because = free ? [] : unmet(w, id, option)
+    const way = of === 'feat' && because.length > 0 ? wayTo(option) : null
+    return { id: option, name, text, because, ...(way ? { way } : {}), taken: had.has(option) && !asksWhatFor(w.content, option) }
   }).sort((a, b) => (a.name < b.name ? -1 : 1))
 }
 
@@ -108,7 +130,7 @@ function apply(w: World, id: string, { into, archetypes = [], choices = {}, feat
     creature.raised.push(ability)
     creature.scores[ability] = (creature.scores[ability] ?? 0) + 1
   }
-  for (const [skill, ranks] of Object.entries(skills)) creature.skills[skill] = (creature.skills[skill] ?? 0) + ranks
+  for (const [skill, ranks] of Object.entries(skills)) creature.skills[bareId(skill)] = (creature.skills[bareId(skill)] ?? 0) + ranks
   w.touch()
   syncFeatures(w, id)
   const books = spellbooks(w, id)

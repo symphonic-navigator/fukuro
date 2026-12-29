@@ -128,7 +128,8 @@ describe('going up a level', () => {
     expect(t.has(a, 'feature.reroll')).toBe(true)
     expect(t.state.creatures[a]).toMatchObject({ skills: { climb: 4, swim: 4 }, raised: ['str'] })
     expect(t.look((w) => checkBuild(w, a))).toEqual([])
-    expect(t.look((w) => openPicks(w, a))).toMatchObject({ feats: 2, skills: 0, raises: 0, choices: [] })
+    // There is room for two more feats, but this little world has only one: nothing is left to choose.
+    expect(t.look((w) => openPicks(w, a))).toMatchObject({ feats: 0, skills: 0, raises: 0, choices: [] })
   })
   it('lets one choose later what was left open', () => {
     const { t, a } = ready(3)

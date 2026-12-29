@@ -12,6 +12,6 @@ choices:
   domain: [feature.healing-domain, feature.sun-domain]
 skills: [heal, knowledge-religion, diplomacy, sense-motive, spellcraft, knowledge-planes, knowledge-history, linguistics]
 spells:
-  - [action.stabilize]
+  - [action.stabilize, action.guidance, action.resistance]
   - [action.bless, action.shield-of-faith, action.divine-favor, action.command]
 equipment: [{ item: item.warhammer }, { item: item.heavy-shield }, { item: item.scale-mail }, { item: item.light-crossbow }]
