@@ -46,7 +46,7 @@ export function ActionBar({ studio }: { studio: Studio }) {
     <>
       <Piece studio={studio} name="bar" picked={{ chosen: at && keyOf(at), choose: (key) => setPointed(key === null ? null : placeIn(key)) }} host={{ belt: () => <Belt studio={studio} id={id} mine={mine} onLook={setPointed} /> }} />
       {about && at && (
-        <div className="g-slot-facts" data-left={at.slot > 5 || undefined} data-would={would !== null && would !== undefined || undefined}><AbilityFacts ability={about} state={studio.session!.snapshot.state} id={id}>{group > 0 && <p className="g-soft">In a group of {group}.</p>}</AbilityFacts>
+        <div className="g-slot-facts" data-left={at.slot > 5 || undefined} data-would={would !== null && would !== undefined || undefined}><AbilityFacts ability={about} state={studio.session!.snapshot.state} id={id}>{about.on !== null && group === 0 && <p className={about.on ? 'g-good' : 'g-soft'}>{about.locked ? 'Locked: on until you switch it off.' : about.on ? `On until your next turn.${studio.pad.active ? '' : ' Hold to lock it.'}` : desk.onTheRoad ? 'Stays on until you switch it off.' : `For this round. Held, it stays on until you switch it off.`}</p>}{group > 0 && <p className="g-soft">In a group of {group}.</p>}</AbilityFacts>
           {would && <div className="g-dry-run"><p><span className="g-soft">Against</span> <b>{studio.session!.snapshot.shown.creatures[against!]?.name}</b></p>
             {would.problem && <p className="g-bad">{would.problem.charAt(0).toUpperCase() + would.problem.slice(1)}</p>}
             {would.chance !== undefined && (would.coats ? <CoatedDie coats={would.coats} chance={would.chance} /> : <p><b>{would.chance}%</b></p>)}

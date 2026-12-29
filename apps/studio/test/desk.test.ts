@@ -227,3 +227,32 @@ test('a bar saved before there were groups comes back with everything in it', as
   expect(bar).toHaveLength(12)
   expect(bar.filter(Boolean)).toEqual([old[0], { kind: 'trip' }, { kind: 'charge' }])
 })
+
+test('a stance is switched on for this round, or locked, and pressed once more it is off', async () => {
+  const { commander, desk } = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
+  desk.put(11, { kind: 'action', action: 'action.fight-defensively' })
+  const at = { slot: 11 }
+  const now = () => { const { on, locked = false } = desk.abilityAt(at)!; return [on, locked, desk.canLock(desk.abilityAt(at))] }
+  expect(now()).toEqual([false, false, true])
+  desk.enterBar(at)
+  desk.press()
+  await settled()
+  // It costs nothing, so one is still in the bar.
+  expect([now(), desk.light]).toEqual([[true, false, true], at])
+  // Holding X means the last deed, and that would only switch it off again.
+  expect(desk.last).toBeNull()
+  expect(desk.lock()).toBe(true)
+  await settled()
+  expect(now()).toEqual([true, true, false])
+  expect(desk.lock()).toBe(false)
+  desk.press()
+  await settled()
+  expect(now()).toEqual([false, false, true])
+  desk.pressKey(11, true)
+  await settled()
+  expect(now()).toEqual([true, true, false])
+  // What is no stance cannot be locked: a number that is held only uses it.
+  expect(desk.canLock(desk.abilityAt({ slot: 0 }))).toBe(false)
+  desk.pressKey(0, true)
+  expect(commander.armed).toMatchObject({ kind: 'attack' })
+})
