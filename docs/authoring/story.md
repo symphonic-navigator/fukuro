@@ -390,6 +390,7 @@ In `settings.yaml` of a story. All but `id`, `host`, `vocabulary`, `casts` and `
 | `id` | needed | "settings" |  |
 | `npcs-killable` |  | yes or no | Characters may say otherwise for themselves. Normally true. |
 | `heroes-killable` |  | yes or no | For the game: whether a fight can kill somebody of the party. Otherwise they get up after it with an injury, and only the story lets them die. Normally true. |
+| `careful` |  | yes or no | For the game: whether people go around ground that would hurt them, and stop in front of it if there is no way around, until the player sends them through. Normally true. |
 | `held` |  | end, run-on | For the game: sleep, paralysis, webs and whatever else holds somebody of the party ends with the fight, or runs on until its time is over. What takes away their will, such as fear or charm, always ends with it. Normally "run-on". |
 | `unavailable-options` |  | hide, grey, explain | Options whose condition is not met: hidden, grey, or grey with the reason. Normally "explain". |
 | `show-reasons` |  | yes or no | Shows the label of an option. Normally true. |

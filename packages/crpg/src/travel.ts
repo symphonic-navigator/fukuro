@@ -8,6 +8,7 @@ import { STASH } from './goods.ts'
 import { locationIn, standIn, statesOf } from './ground.ts'
 import { keepWatch, setOut } from './meet.ts'
 import { purseOf } from './party.ts'
+import { layGrounds } from './underfoot.ts'
 import { Draft, facingTo, freePlace, marching, settlePlaces, type Journey, type RunDeps } from './run.ts'
 import { ownParty, place, type ObjectState, type Scene } from './scene.ts'
 import type { StoryWorld } from './story.ts'
@@ -138,7 +139,7 @@ export function arriveAt(world: StoryWorld, deps: RunDeps, journey: Journey, fro
     here: [...one.run.here, ...come.flatMap((c) => c.character ?? [])], objects: { ...(statesOf(scene) as Record<string, ObjectState>), ...one.run.objects },
   }
   next = arrivals(settlePlaces(next, deps), deps, result, come.map((c) => c.key))
-  if (one.since === null) setOut(next, deps)
+  if (one.since === null) { setOut(next, deps); next = layGrounds(next, deps) }
   else {
     // Guards are where their round takes them by now, and calm again.
     const draft = new Draft(next, deps)

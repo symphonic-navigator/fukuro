@@ -1,7 +1,7 @@
 // Things of the scene in a fight, and places that are good for something: from the scene to what the rules and the minds know.
-import { BROKEN, space, type BattleMap, type Content, type Fixture, type GameState } from '@fukuro/rules'
+import { BROKEN, space, type BattleMap, type Content, type Fixture, type GameState, type Point } from '@fukuro/rules'
 import type { PlaceSeen, Post } from '@fukuro/mind'
-import { cutSquares, type Ground, type ObjectStates, type Squares } from '@fukuro/world'
+import { cutSquares, type Ground, type Location, type ObjectStates, type Squares } from '@fukuro/world'
 import { locationIn } from './ground.ts'
 import { nameOfObject, pulled, SETTINGS, type RunDeps } from './run.ts'
 import type { ObjectState, Scene, SceneObject, ScenePlace } from './scene.ts'
@@ -19,6 +19,13 @@ export function squaresWith(ground: Ground, objects: ObjectStates): Squares {
   const cut = cutSquares(ground, { objects })
   known.set(key, cut)
   return cut
+}
+/** The square somebody stands on who takes up so many of them. Large creatures are named after their first one. */
+export function squareUnder(squareOf: Squares['squareOf'], at: Location, side: number): Point | null {
+  const square = squareOf(at)
+  if (!square || side <= 1) return square
+  const corner = { x: Math.max(0, Math.round(at.x - side / 2)), y: Math.max(0, Math.round(at.y - side / 2)) }
+  return { ...corner, layer: squareOf({ x: corner.x + 0.5, y: corner.y + 0.5, layer: at.layer })?.layer ?? square.layer }
 }
 const keysAt = (ground: Ground, squareOf: Squares['squareOf'], spots: readonly { at: [number, number]; height?: number | undefined }[]): string[] =>
   [...new Set(spots.flatMap((s) => { const at = squareOf(locationIn(ground, s)); return at ? [space.keyOf(at)] : [] }))]

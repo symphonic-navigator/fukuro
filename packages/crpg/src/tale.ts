@@ -5,6 +5,7 @@ import { settleHome } from './camp.ts'
 import { beginsAt } from './music.ts'
 import { setOut } from './meet.ts'
 import { layBodies } from './loot.ts'
+import { layGrounds } from './underfoot.ts'
 import { fillChests, freePlace, newRun, type RunDeps } from './run.ts'
 import type { ObjectState } from './scene.ts'
 import type { StoryWorld } from './story.ts'
@@ -21,7 +22,7 @@ export function sceneWorld({ scene, ground, content }: RunDeps, prepared: { stat
   }
   const full = arrivals(fillChests({ ...world, places: {} }, { scene, content }), { scene, ground, content }, ids, scene.creatures.filter((c) => !c.away).map((c) => c.key))
   setOut(full, { scene, ground, content })
-  return full
+  return layGrounds(full, { scene, ground, content })
 }
 /** Whoever has come without having a place yet gets the one of the scene, or one beside the party. Those who left lose theirs. */
 export function arrivals(world: StoryWorld, { scene, ground, content }: RunDeps, ids: Readonly<Record<string, string>>, keys?: readonly string[]): StoryWorld {

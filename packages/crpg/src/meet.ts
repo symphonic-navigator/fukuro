@@ -1,12 +1,13 @@
 // Who notices whom while nobody fights, and what people do who walk their rounds or have heard something.
 // An enemy who notices the party begins the fight; this file only says so.
 import { change, isWonOver, look, notice as noticeSecrets, type World } from '@fukuro/rules'
-import { findWay, hearing, layRound, LIGHTS, lightAt, roundAt, sees, steer, WALKER, type Light, type Lighting, type LightSource, type Location, type Round } from '@fukuro/world'
+import { cutWay, findWay, hearing, layRound, LIGHTS, lightAt, roundAt, sees, shutAt, steer, WALKER, type Light, type Lighting, type LightSource, type Location, type Round } from '@fukuro/world'
 import { squaresWith } from './fixtures.ts'
 import { ambientOf, lampsOf, standIn } from './ground.ts'
 import { isLost } from './party.ts'
 import type { ScenePatrol } from './scene.ts'
 import { BEATS_PER_ROUND } from './beats.ts'
+import { groundLies, shutFor } from './underfoot.ts'
 import { freePlace, marching, placeAt, SETTINGS, walkerOf, type Draft, type Place, type RunDeps, type RunSettings } from './run.ts'
 import { HEROES, isFoe, isOurs } from './sides.ts'
 import type { StoryWorld } from './story.ts'
@@ -223,6 +224,12 @@ export function keepWatch(draft: Draft, except: ReadonlySet<string> = new Set())
     if (passed > SEARCHING) { world.errands = {}; world.notices = {}; world.sneaking = world.sneaking.slice() }
   }
   world.watched = now
+  const lies = groundLies(world)
+  const shut = (id: string, from: Location, to: Location) => {
+    if (!lies) return false
+    const around = { objects: world.objects, effects: shutFor(world, deps, [id]) }
+    return shutAt(ground, to, around).length > 0 && shutAt(ground, from, around).length === 0
+  }
   for (const patrol of deps.scene.patrols) {
     const round = roundOf(deps, patrol)
     const members = patrol.who.map((key) => world.ids[key]).filter((id): id is string => id !== undefined && world.places[id] !== undefined && !world.game.creatures[id]!.dead)
@@ -247,6 +254,8 @@ export function keepWatch(draft: Draft, except: ReadonlySet<string> = new Set())
       const far = Math.hypot(to.x - from.x, to.y - from.y)
       if (far < 1e-4) return false
       if (from.layer === to.layer && !draft.openAhead(id, from, { x: to.x + ((to.x - from.x) / far) * 0.6, y: to.y + ((to.y - from.y) / far) * 0.6, layer: to.layer }, [])) return true
+      // Nobody walks their round through a fire.
+      if (shut(id, from, to)) return true
       // Somebody stands in the way: they wait until the way is free.
       return Object.entries(world.places).some(([other, p]) => !members.includes(other) && !world.game.creatures[other]?.dead && p.layer === to.layer && Math.hypot(p.x - to.x, p.y - to.y) < 0.7 && Math.hypot(p.x - to.x, p.y - to.y) < Math.hypot(p.x - from.x, p.y - from.y))
     })
@@ -260,8 +269,10 @@ export function keepWatch(draft: Draft, except: ReadonlySet<string> = new Set())
       if (now < errand.until) { world.places[id] = { ...world.places[id]!, facing: world.places[id]!.facing + (now % 4 === 0 ? 11 : 0) }; continue }
       // Nothing there. Back to work, and calm again.
       delete world.notices[id]
-      const way = findWay(ground, world.places[id]!, errand.home, { objects: world.objects }, walkerOf(world.game, content, id))
+      const way = findWay(ground, world.places[id]!, errand.home, { objects: world.objects, effects: shutFor(world, deps, [id]) }, walkerOf(world.game, content, id))
       world.errands[id] = { ...errand, do: 'return' }
+      // Behind a fire they wait until it is out.
+      if (way?.through) { world.errands[id] = { ...errand, until: now + SEARCHING }; continue }
       if (way) world.walks[id] = { way, spent: 0, pace: STROLL }
     }
     if (world.walks[id]) { draft.walkOn(id, world.walks[id].pace ?? STROLL, []); if (world.walks[id]) continue }
@@ -280,7 +291,8 @@ export function goAndSee(draft: Draft, id: string, to: Location, startled = true
   if (old && !startled && old.do !== 'return' && Math.hypot(old.to.x - to.x, old.to.y - to.y) < 1.5) return
   const home = old?.home ?? { ...at }
   turn(draft, id, to)
-  const way = findWay(ground, at, freePlace(world, { ground, content }, id, to), { objects: world.objects }, walkerOf(world.game, content, id))
+  const found = findWay(ground, at, freePlace(world, draft.deps, id, to), { objects: world.objects, effects: shutFor(world, draft.deps, [id]) }, walkerOf(world.game, content, id))
+  const way = found?.through ? cutWay(found, found.through.spent) : found
   world.errands[id] = { do: way ? 'look' : 'search', to: { x: to.x, y: to.y, layer: to.layer }, home, left: old?.left ?? draft.time, until: draft.time + SEARCHING }
   if (way) world.walks[id] = { way, spent: 0, pace: STROLL }
   else delete world.walks[id]

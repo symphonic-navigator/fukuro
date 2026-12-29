@@ -1,6 +1,6 @@
 // Spells that harm or are aimed at the ground, while nobody fights yet. They need squares, so for as long as somebody aims,
 // everybody stands where a fight would put them. Whoever is struck fights back: then the spell is the beginning of a fight.
-import { answer, castable, caughtBy, change, copyState, costOf, deviceOf, execute, finishCast, isHarmful, look, needsSquares, newTurn, outcomeFor, QuestionSignal, space, World, type Action, type AnyCommand, type GameEvent, type GameState, type Point, type Result } from '@fukuro/rules'
+import { answer, castable, caughtBy, change, costOf, deviceOf, execute, finishCast, isHarmful, look, needsSquares, newTurn, outcomeFor, quietly, space, unasked, type Action, type AnyCommand, type GameEvent, type GameState, type Point, type Result, type World } from '@fukuro/rules'
 import { hearing } from '@fukuro/world'
 import { squaresNow } from './brawl.ts'
 import { deedProblem, spentBy } from './deeds.ts'
@@ -142,23 +142,9 @@ export function doStrike(world: StoryWorld, deps: RunDeps, who: string, ability:
 }
 /** Does what somebody has begun, without the round it takes. */
 function finished(state: GameState, content: RunDeps['content'], who: string): { state: GameState; events: GameEvent[] } {
-  const work = state.encounter?.casting[who]
-  if (!work) return { state, events: [] }
-  const answers: { question: string; choice: string }[] = []
-  for (;;) {
-    const w = new World(copyState(state), content, { answers })
-    w.state.encounter!.casting[who]!['left'] = 1
-    try {
-      finishCast(w, who)
-      return { state: w.state, events: w.run.events }
-    } catch (error) {
-      if (!(error instanceof QuestionSignal)) throw error
-      answers.push({ question: error.question.id, choice: quietly(error.question.options) })
-    }
-  }
+  if (!state.encounter?.casting[who]) return { state, events: [] }
+  return unasked(state, content, (w) => { w.state.encounter!.casting[who]!['left'] = 1; finishCast(w, who) })
 }
-/** Nobody is asked on the road: whatever has a no is left alone, and otherwise the first will do. */
-const quietly = (options: readonly { id: string }[]): string => (options.find((o) => o.id === 'no') ?? options[0]!).id
 /** Enemies who hear a blast go and look, as they do for the noise of a fight. */
 function startle(draft: Draft, at: { x: number; y: number; layer: number }): void {
   const { world, deps } = draft

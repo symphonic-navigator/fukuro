@@ -73,6 +73,10 @@ export function inspectScene(atlas: Atlas, more: { scripts?: readonly FightScrip
     if (!edges.some(into) && !ways.some((p) => into(standIn(ground, p)))) say('hint', 'no-way-out', `creatures.${key}`, `"${key}" runs away when its courage fails, but gets neither to the edge of the scene nor to a place that means "escape". It will stand cornered.`)
   }
 
+  scene.ground.forEach((it, i) => {
+    if (!content.has(it.ground)) say('fault', 'unknown-ground', `ground.${i}`, `There is no "${it.ground}".${among(content.ofKind('ground').map((g) => g.id))}`)
+    if (it.squares.length === 0 && !(it.at && it.size)) say('fault', 'no-squares', `ground.${i}`, `${it.ground} lies nowhere: say "at" and "size", or "squares".`)
+  })
   if (!content.mood(scene.mood)) say('fault', 'unknown-mood', 'mood', `There is no light "${scene.mood}".${among(content.ofKind('mood').map((it) => bareId(it.id)))}`)
 
   // ---- places ----

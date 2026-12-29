@@ -213,16 +213,16 @@ export function movedOnGround(w: World, who: string, before: readonly Patch[]): 
 export function layGround(w: World, what: string | null, squares: readonly string[], { source = NOBODY, ends, state, from }: Laying & { from?: Layer } = {}): string | null {
   w.mustWrite('lay ground')
   const { encounter } = w.state
-  if (!encounter) return null
   const ground = what === null ? null : w.content.ground(what)
   const layer = ground?.in ?? from ?? 'floor'
   const layers = new Set([layer, from ?? layer])
-  const some = [...new Set(squares)].filter((k) => isFloor(encounter.map, fromKey(k)))
+  // Without anybody standing anywhere, as during a long journey, only what lies there already can change.
+  const some = [...new Set(squares)].filter((k) => !encounter || isFloor(encounter.map, fromKey(k)))
   if (some.length === 0) return null
   const taken = new Set(some)
 
   // First the old one says goodbye.
-  const there = w.present().filter((id) => !w.creature(id).dead && squaresOf(w, id).some((p: Point) => taken.has(keyOf(p))))
+  const there = !encounter ? [] : w.present().filter((id) => !w.creature(id).dead && squaresOf(w, id).some((p: Point) => taken.has(keyOf(p))))
   const before = there.map((id) => [id, groundsUnder(w, id)] as const)
   for (const [who, under] of before) for (const { zone, instance, ground: old } of under) {
     if (!layers.has(old.in) || old.id === what || !w.state.zones[zone.id]) continue
@@ -265,7 +265,7 @@ export function endGround(w: World, instance: Instance, reason: string): void {
   const zone = w.state.zones[instance.bearer.id]
   const ground = w.content.ground(instance.feature)
   w.run.ending.add(instance.id)
-  if (zone && w.state.encounter) layGround(w, reason === 'over' && ground.then ? next(w, ground, ground.then) : null, zone.squares, { source: instance.source, from: ground.in, state: inherited(instance) })
+  if (zone) layGround(w, reason === 'over' && ground.then ? next(w, ground, ground.then) : null, zone.squares, { source: instance.source, from: ground.in, state: inherited(instance) })
   w.run.ending.delete(instance.id)
   drop(w, instance.bearer.id)
 }

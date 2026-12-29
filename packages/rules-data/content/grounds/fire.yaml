@@ -4,7 +4,6 @@ text: Burns whoever walks in or begins a turn there. It creeps to whatever burns
 lasts: 3
 touches: fire
 spreads: true
-avoid: true
 touched:
   water: { becomes: ground.steam }
   cold: { becomes: nothing }

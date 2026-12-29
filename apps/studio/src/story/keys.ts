@@ -64,6 +64,8 @@ export function taleKey({ desk, stage }: Studio, tale: Tale, { key: raw, code, r
   if (key === 'y') return once(() => void tale.takeAll(tale.hit))
   if (key === 'v') return once(() => tale.sneak())
   if (key === 't') return once(() => tale.setRounds())
+  if (tale.hurdle && key === 'enter' && !onButton) return once(() => void tale.goThrough())
+  if (tale.hurdle && key === 'escape') return once(() => tale.decline())
   if (key === 'enter' && !onButton && tale.chosen > 0) return once(() => tale.confirm())
   if (key === 'enter' && !onButton && tale.inRounds) return once(() => tale.endRound())
   // The blank skips what is playing. If nothing is, it gets the party ready, where the game has that.

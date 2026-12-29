@@ -1,7 +1,7 @@
 // What a deed is worth to somebody: hit points gained or saved, as a share of what a creature of their level does in a usual round.
 // Deeds are judged by what their data says they do, never by their names.
 import {
-  aimProblem, areaPreview, canReach, change, damageFate, fullAttack, hitChance, mainWeapon, parseDice, pendingWork, previewAttack, profile, space, tagsOf,
+  aimProblem, areaPreview, canReach, change, damageFate, fullAttack, harmOf, hitChance, mainWeapon, parseDice, pendingWork, previewAttack, profile, space, tagsOf,
   type Action, type AimedOption, type AnyCommand, type AttackSlot, type DamagePart, type Options, type Point, type Role, type SpellOption, type World,
 } from '@fukuro/rules'
 import type { Dials } from './dials.ts'
@@ -370,11 +370,11 @@ export const isCast = isSpell
 // ---- places ----
 
 /** Squares on which something lies that nobody wants to walk into. */
-export function zones(w: World): Set<string> {
+export function zones(w: World, me?: string): Set<string> {
   const marked = new Set<string>()
   for (const zone of Object.values(w.state.zones)) {
     const kind = Object.values(w.state.instances).filter((i) => i.bearer.kind === 'zone' && i.bearer.id === zone.id)
-    if (zone.difficult || kind.some((i) => i.feature.startsWith('ground.') && w.content.ground(i.feature).avoid) || kind.some((i) => grip(w, i.feature) > 0)) for (const square of zone.squares) marked.add(square)
+    if (zone.difficult || (me !== undefined && harmOf(w.state, w.content, zone.id, me)) || kind.some((i) => grip(w, i.feature) > 0)) for (const square of zone.squares) marked.add(square)
   }
   return marked
 }
@@ -386,7 +386,7 @@ export function dangerMap(j: Judge): Danger {
   const side = space.sideOf(w, me)
   // Blows are shared with friends who stand near. Whoever runs ahead gets them all.
   const beside = friends.filter((id) => w.isUp(id)).map((id) => space.squaresOf(w, id))
-  const marked = zones(w)
+  const marked = zones(w, me)
   const all = foes.map((id) => {
     const p = profile(w, id, mainWeapon(w, id))
     const active = w.rule(id, 'can-act')

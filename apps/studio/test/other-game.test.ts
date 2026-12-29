@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } fro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { begin, beginsAt, coins, groundOf, holdsNow, mayPrepare, playOut, prepare, prepareParty, prepBoard, runSettingsOf, sceneWorld, storyWorld, suggestedPlan, type RunDeps, type Scene, type StoryWorld } from '@fukuro/crpg'
+import { act, begin, beginsAt, coins, groundOf, holdsNow, mayPrepare, playOut, prepare, prepareParty, prepBoard, runSettingsOf, SceneSchema, sceneWorld, storyWorld, suggestedPlan, type RunDeps, type Scene, type StoryWorld } from '@fukuro/crpg'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog } from '@fukuro/render'
 import type { OpenScripts } from '@fukuro/game/scripts'
@@ -207,6 +207,27 @@ describe('its own way to get ready', () => {
     expect([done.casts.length, done.misses, done.took, done.world.game.clock]).toEqual([1, [], 0, world.game.clock])
     const after = prepBoard(done.world, deps)
     expect([holdsNow(after, 'action.oil-the-joints', ada)?.left, after.now[after.buffs[0]!.ways[0]!.pool]]).toEqual([600, 2])
+  })
+})
+
+describe('its own ground between the fights', () => {
+  it('is no harm as long as its own script does none, and bad for whoever has breathed it twice', () => {
+    const cloudy: Scene = SceneSchema.parse({ ...scene, walls: [], props: [], creatures: scene.creatures.filter((c) => c.key === 'one'), ground: [{ ground: 'ground.scalding-cloud', at: [7, 5.5], size: [14, 1], stays: true }] })
+    const walkUp = (breaths: number, settings: RunDeps['settings'] = {}) => {
+      const deps: RunDeps = { scene: cloudy, ground: groundOf(cloudy, () => ({ blocks: 'none', x: 0, y: 0 })), content, settings }
+      const { ids, state } = prepare(cloudy, content, { seed: 1 })
+      const ada = ids['one']!
+      const world = sceneWorld(deps, { ids, state }) as StoryWorld
+      for (const it of Object.values(world.game.instances)) if (it.feature === 'ground.scalding-cloud') it.state = { ...it.state, $each: { [ada]: { breaths } } }
+      const order = { do: 'go' as const, who: ada, to: deps.ground.locate(6.5, 1.5, 0)! }
+      const done = act(world, order, deps)
+      if (!done.ok) throw new Error(done.because)
+      return { perils: done.events.flatMap((e) => (e.type === 'stopped' ? e.perils.map((p) => [p.name, p.harms[ada]!.types]) : [])), through: done.world.walks[ada]?.through ?? false }
+    }
+    expect(walkUp(0)).toEqual({ perils: [], through: false })
+    expect(walkUp(2)).toEqual({ perils: [['Scalding Cloud', ['steam']]], through: false })
+    // A game where everybody has to look out for themselves.
+    expect(walkUp(2, { careful: false }).perils).toEqual([])
   })
 })
 

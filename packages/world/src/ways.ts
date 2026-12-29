@@ -5,7 +5,8 @@ import { netOf, standing } from './net.ts'
 import { CELLS, coverOf, type Area, type Link } from './shapes.ts'
 
 /** Something that lies on the ground for a while: a web, grease, fire. */
-export interface CellEffect { area: Area; layer: number; rough?: boolean; danger?: number; fog?: boolean; dark?: boolean; light?: number }
+/** `shut`: nobody walks here who has another way. `of`: what it belongs to, for whoever asks what a way leads through. */
+export interface CellEffect { area: Area; layer: number; rough?: boolean; danger?: number; shut?: boolean; of?: string; fog?: boolean; dark?: boolean; light?: number }
 /** Whatever is not the same all the time. */
 export interface Now { objects: ObjectStates; effects?: readonly CellEffect[]; /** Those who stand in the way. */ others?: readonly { at: Location; radius: number; /** Lets the one who walks through where there is no way around. */ yields?: boolean }[] }
 
@@ -34,13 +35,20 @@ export interface WayPoint extends Location {
   cost: number
 }
 /** The first point is the start. */
-export interface Way { points: WayPoint[]; cost: number }
+export interface Way {
+  points: WayPoint[]
+  cost: number
+  /** It leads through something that is shut, because there is no other. `spent`: how far one gets before that. `of`: through what, in order. */
+  through?: { spent: number; of: string[] }
+}
 
 const DIAGONAL = Math.SQRT2
 /** What a cell close to a wall counts more when looking for a way. The way itself does not take longer. */
 const NEAR = 1
 /** The same for a cell where somebody stands who makes room. */
 const CROWD = 6
+/** The same for a cell that is shut, if there is no way around: through as little of it as possible. */
+const LAST = 400
 const [RIGHT, LEFT, DOWN, UP] = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => WAYS4.findIndex(([dx, dy]) => dx === x && dy === y)) as [number, number, number, number]
 /** Climbing goes at a quarter of the pace. */
 export const CLIMB = 4
@@ -54,8 +62,10 @@ export class Footing {
   #taken: Set<number> | null = null
   #polite: Set<number> | null = null
   #gates: Uint8Array
-  /** `aside`: with people, or as if nobody were there. */
-  constructor(ground: Ground, now: Now, walker: Walker, people = true) {
+  /** What is shut, if one goes through it anyway. */
+  #bold: Set<number> | null = null
+  /** `people`: with them, or as if nobody were there. `bold`: also through what is shut. */
+  constructor(ground: Ground, now: Now, walker: Walker, people = true, bold = false) {
     this.ground = ground
     this.now = now
     this.walker = walker
@@ -66,6 +76,10 @@ export class Footing {
       return ground.gateIs(i + 1, now.objects) ? (hands ? 1 : 2) : 0
     })])
     for (const effect of now.effects ?? []) {
+      if (effect.shut && bold) {
+        this.#bold ??= new Set()
+        for (const id of surfacesIn(ground, effect.area, effect.layer)) this.#bold.add(id)
+      }
       this.#effects ??= new Map()
       for (const id of surfacesIn(ground, effect.area, effect.layer)) this.#effects.set(id, [...(this.#effects.get(id) ?? []), effect])
     }
@@ -97,6 +111,7 @@ export class Footing {
     let cost = ground.rough[id] ? 2 : 1
     let danger = 0
     for (const effect of this.#effects?.get(id) ?? []) {
+      if (effect.shut && !this.#bold) return 0
       if (effect.rough) cost = 2
       danger += effect.danger ?? 0
     }
@@ -106,7 +121,7 @@ export class Footing {
   /** Somebody stands here who makes room if need be. Nobody stops here, and nobody comes this way who can go around. */
   polite(id: number): boolean { return this.#polite?.has(id) ?? false }
   /** What a step here counts more when looking for a way. The way itself does not take longer. */
-  dislike(id: number): number { return (this.ground.clear[id]! < this.walker.apart ? NEAR : 0) + (this.polite(id) ? CROWD : 0) }
+  dislike(id: number): number { return (this.ground.clear[id]! < this.walker.apart ? NEAR : 0) + (this.polite(id) ? CROWD : 0) + (this.#bold?.has(id) ? LAST : 0) }
   /** The surface one step in a direction leads to, or -1. Nobody cuts a corner. */
   step(id: number, dx: number, dy: number): number {
     const { ground } = this
@@ -391,11 +406,55 @@ export interface WayQuery { from: Location; to: Location; now: Now; walker: Walk
 const known = new WeakMap<Ground, { query: string; way: Way | null }>()
 /** Somebody has found this way elsewhere, such as in a worker. Whoever asks for exactly the same gets it without a search. */
 export function rememberWay(ground: Ground, query: WayQuery, way: Way | null): void { known.set(ground, { query: JSON.stringify(query), way }) }
-/** The way from one place to another, or null if there is none. Without people in the way, if there is only one through them. */
+/** What is shut lies on these cells. */
+function shutIn(ground: Ground, now: Now): Map<number, string[]> {
+  const shut = new Map<number, string[]>()
+  for (const effect of now.effects ?? []) if (effect.shut) for (const id of surfacesIn(ground, effect.area, effect.layer)) shut.set(id, [...(shut.get(id) ?? []), effect.of ?? ''])
+  return shut
+}
+/** Does somebody who stands here stand in something that is shut? In what? */
+export function shutAt(ground: Ground, at: Location, now: Now): string[] {
+  const id = ground.surfaceAt(at)
+  return (now.effects ?? []).filter((e) => e.shut && e.layer === ground.layers[id]).filter(({ area }) => { const cell = ground.cellOf[id]!; return id >= 0 && coverOf(area).at(((cell % ground.width) + 0.5) / CELLS, (Math.floor(cell / ground.width) + 0.5) / CELLS) !== null }).map((e) => e.of ?? '')
+}
+/** What a way leads through from `spent` on that is shut now. Whoever stands in it already is not kept from leaving it. `within`: only so far ahead. */
+export function shutOn(ground: Ground, way: Way, now: Now, spent = 0, within = Infinity): Way['through'] | undefined {
+  if (!now.effects?.some((e) => e.shut)) return undefined
+  const shut = shutIn(ground, now)
+  const what = (at: Location) => shut.get(ground.surfaceAt(at)) ?? []
+  let inside = what(along(way, spent).at).length > 0
+  let [free, first] = [spent, -1]
+  const of = new Set<string>()
+  for (let far = spent; ; far = Math.min(way.cost, far + 1 / CELLS / 3)) {
+    const here = what(along(way, far).at)
+    if (here.length === 0) { inside = false; if (first < 0) free = far } else if (!inside) { if (first < 0) first = free; here.forEach((it) => of.add(it)) }
+    if (far >= way.cost || far - spent >= within) break
+  }
+  return first < 0 ? undefined : { spent: first, of: [...of] }
+}
+/** Only the first part of a way. */
+export function cutWay(way: Way, spent: number): Way {
+  const { at, next } = along(way, spent)
+  const points = way.points.slice(0, Math.min(next, way.points.length))
+  const before = points.reduce((sum, p) => sum + p.cost, 0)
+  return { points: [...points, { ...at, cost: Math.max(0, Math.min(spent, way.cost) - before) }], cost: Math.min(spent, way.cost) }
+}
+/**
+ * The way from one place to another, or null if there is none. Without people in the way, if there is only one through them.
+ * It leads around what is shut, however long that is. If there is no way around, it leads through, and says so.
+ */
 export function findWay(ground: Ground, from: Location, to: Location, now: Now, walker: Walker = WALKER): Way | null {
   const found = known.get(ground)
   if (found && found.query === JSON.stringify({ from, to, now, walker })) return found.way
-  const footing = new Footing(ground, now, walker)
+  const way = search(ground, from, to, new Footing(ground, now, walker))
+  if (way || !now.effects?.some((e) => e.shut)) return way
+  const bold = search(ground, from, to, new Footing(ground, now, walker, true, true))
+  if (!bold) return null
+  const through = shutOn(ground, bold, now)
+  return through ? { ...bold, through } : bold
+}
+function search(ground: Ground, from: Location, to: Location, footing: Footing): Way | null {
+  const { walker } = footing
   const [start, goal] = [ground.surfaceAt(from), ground.surfaceAt(to)]
   if (start < 0 || goal < 0 || footing.cost(goal) === 0) return null
   if (start === goal) return { points: [{ ...from, cost: 0 }, { ...to, cost: Math.hypot(to.x - from.x, to.y - from.y) }], cost: Math.hypot(to.x - from.x, to.y - from.y) }

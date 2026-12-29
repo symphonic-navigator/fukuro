@@ -60,4 +60,5 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Scrolls that harm | Reading them defensively: later. | |
 | A spell as the first blow | It opens the fight. Whoever has noticed nothing is struck in the surprise round; if they are on guard, initiative comes first. | `packages/crpg/test/strike.test.ts` |
 | Spells of a full round as the first blow | They do not fit into a surprise round, and follow in the first turn after it. | `packages/crpg/test/strike.test.ts` |
-| Areas on the ground without a fight | They stay for as long as the spell says, and act on creatures only in a fight. | `packages/crpg/test/strike.test.ts` |
+| Areas on the ground without a fight | They stay for as long as the spell says. Clouds and the like act on creatures only in a fight. Ground acts always, once in six seconds, and whatever holds or trips somebody then lets go after one round. | `packages/crpg/test/strike.test.ts`, `underfoot.test.ts` |
+| Keeping out of harm | Between fights heroes go around ground that would hurt one of them, and ask before they walk through. A game can switch it off with `careful: false`. | `packages/crpg/test/underfoot.test.ts` |

@@ -117,7 +117,7 @@ function consider(j: Judge, o: Options, fresh = false): Candidate[] {
   const danger = dangerMap(j)
   // Whoever thinks of cover thinks of it before choosing where to go, not only when already there.
   const place = (at: Point) => placeWorth(j, danger, at, dials.tactics >= 0.5).points
-  const marked = zones(w)
+  const marked = zones(w, me)
   const webs = (path: readonly Point[]) => (marked.size === 0 ? 0 : path.filter((p) => marked.has(space.keyOf(p))).length > 0 ? 0.6 * Math.max(0.3, dials.tactics) : 0)
   const leaving = (path: readonly Point[]) => (path.length === 0 ? 0 : danger.blows([start, ...path])) * (0.1 + 1.1 * dials.tactics) * clamp(0.5 + dials.caution, 0.6, 1.2)
   const spots = ([
