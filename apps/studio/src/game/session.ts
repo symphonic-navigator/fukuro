@@ -1,6 +1,6 @@
 // One running fight: commands go in, the film plays, the log grows. Knows nothing about React.
 import {
-  answer, currentActor, execute, keepSettings, loadGame, openQuestion, saveGame, setReaction,
+  answer, currentActor, execute, keepSettings, loadGame, look, openQuestion, saveGame, setReaction, together,
   type AnyCommand, type Content, type GameEvent, type GameState, type Question, type ReactionSetting, type Result,
 } from '@fukuro/rules'
 import { LikenessSchema, packed, readPictures, type Likeness, type Pictures } from '@fukuro/portraits'
@@ -325,6 +325,23 @@ export class Session {
     if (!this.#closed) this.#set({ shown: this.#now.state, busy: false })
     return results
   }
+  /** Everybody who acts together ends their turn, seen on the screen. Says whether somebody the player leads comes next. */
+  async finishTurns(): Promise<boolean> {
+    const acting = () => { const { encounter } = this.#now.state; return encounter && encounter.winner === null ? currentActor(encounter) : null }
+    const left = new Set(look(this.#now.state, this.content, (w) => together(w)))
+    for (let actor = acting(); actor !== null && left.delete(actor); actor = acting()) {
+      const finished = new Promise<GameEvent[]>((resolve) => { this.#finished = resolve })
+      await this.#take(this.#execute(this.#now.state, { type: 'end-turn', actor }))
+      if (this.#closed) return false
+      await finished
+      this.#finished = null
+    }
+    // The new round may bring something of its own, as whoever directs the fight wants it.
+    if (acting() !== null) for (const command of this.around?.(this.#now.state) ?? []) if (acting() !== null) await this.#take(this.#execute(this.#now.state, command))
+    const next = acting()
+    return next !== null && steeredBy(this.#now.state, this.content, next) === 'player'
+  }
+  goOn(): void { void this.#go() }
   /** Shows a result; questions for the AI are answered on the way. */
   async #take(result: Result): Promise<void> {
     if (result.status === 'rejected') {

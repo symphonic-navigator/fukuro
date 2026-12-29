@@ -1,7 +1,7 @@
 import { change, currentActor, execute, type GameState } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
-import { begin, handOver, nextBar, prepare, Rehearser, SceneSchema, seats, type Note, type Outlook } from '../src/index.ts'
+import { begin, handOver, nextBar, offersOf, prepare, Rehearser, SceneSchema, seats, type Note, type Outlook } from '../src/index.ts'
 
 const content = loadRules()
 /** Four heroes in reach of an ogre, all of them acting together. */
@@ -144,4 +144,14 @@ test('the others say what they could do for a deed, the best first', () => {
   const found = new Rehearser(content).helpers(ready, notes(strike('pell')), 0, offers)
   expect(found).toEqual([expect.objectContaining({ command: trip, sides: 4, opens: false, at: 0 })])
   expect(found[0]!.good).toBeGreaterThan(0)
+})
+
+test('the game finds by itself what the others could do: what trips, hinders or stands behind', () => {
+  const goal = strike('pell') as Note['command']
+  const offers = ['brana', 'dagna', 'iselin'].flatMap((id) => offersOf(handOver(ready, id, content)!, content, id, goal))
+  expect(offers).toContainEqual(trip)
+  expect(offers.some((c) => c.type === 'cast')).toBe(true)
+  const found = new Rehearser(content).helpers(ready, notes(goal), 0, offers)
+  expect(found.map((f) => f.command)).toContainEqual(trip)
+  expect(found.every((f) => f.opens || f.sides > 0 || f.harm > 0)).toBe(true)
 })

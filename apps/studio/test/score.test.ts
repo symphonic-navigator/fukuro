@@ -132,3 +132,114 @@ test('a save made while writing holds the real fight', async () => {
   commander.clickOn('ogre')
   expect(JSON.parse(session.save()).game.state).toEqual(before)
 })
+
+/** Brana comes first in the round, then the ogre, then Pell. It is his turn. */
+async function late(dice: number[], held = false) {
+  const it = await table(dice)
+  const { session } = it
+  session.adopt(change(session.real.state, content, (w) => {
+    const e = w.state.encounter!
+    const places = ['brana', it.them, 'pell']
+    e.order = places.map((creature, i) => ({ ...e.order.find((o) => o.creature === creature)!, initiative: 20 - i }))
+    e.current = 2
+    e.waiting = []
+    e.turns['pell'] = structuredClone(e.turns['brana']!)
+    if (held) w.applyFeature(it.them, 'feature.paralyzed', { source: 'pell', duration: { rounds: 5 } })
+  }).state)
+  return it
+}
+const bars = (score: Score) => score.notes.map((n) => `${n.beat} ${n.note.bar ?? 0} ${n.note.command.actor}: ${n.title}`)
+
+test('at the end of the round the first ones of the next can be written in, and their turn is a new one', async () => {
+  const { session, commander, desk, score } = await late([])
+  const { round } = session.real.state.encounter!
+  score.begin()
+  expect(score.seats).toEqual([{ who: 'pell', bar: 0 }, { who: 'brana', bar: 1 }])
+  expect(score.voices).toEqual(['brana', 'pell'])
+  // One order ends the turn on paper.
+  commander.order({ type: 'end-turn', actor: 'pell' })
+  expect(score.writer).toEqual({ who: 'brana', bar: 1 })
+  expect(commander.actor).toBe('brana')
+  expect(session.snapshot.state.encounter!.round).toBe(round + 1)
+  expect(session.snapshot.state.encounter!.turns['brana']).toMatchObject({ standard: 1, move: 1 })
+  commander.clickOn('ogre')
+  await settled()
+  expect(score.turnTo('pell')).toBe(true)
+  expect(session.snapshot.state.encounter!.round).toBe(round)
+  desk.select('pell')
+  commander.clickOn('ogre')
+  await settled()
+  expect(bars(score)).toEqual(['0 0 pell: Walk', '1 0 pell: Short Sword', '2 1 brana: Greatsword'])
+  expect(score.lines).toEqual([{ beat: 2, round: round + 1, turns: true, idle: [] }])
+  // After Brana it is the turn of the ogre.
+  score.turnTo('brana')
+  commander.order({ type: 'end-turn', actor: 'brana' })
+  expect(score.message).toBe('That ends the turn. Play the score first.')
+  expect(session.real.state.encounter!.round).toBe(round)
+})
+test('the score plays on into the new round', async () => {
+  const { session, commander, score, films } = await late([])
+  const { round } = session.real.state.encounter!
+  score.begin()
+  commander.clickOn('ogre')
+  await settled()
+  score.step(1)
+  commander.clickOn('ogre')
+  await settled()
+  const seen: number[] = []
+  session.subscribe(() => { if (score.playing) seen.push(score.lines.length) })
+  await score.play()
+  expect(score.open).toBe(false)
+  expect(new Set(seen)).toEqual(new Set([1]))
+  expect(session.real.state.encounter!.round).toBe(round + 1)
+  expect(currentActor(session.real.state.encounter!)).toBe('brana')
+  expect(session.real.state.encounter!.turns['brana']).toMatchObject({ standard: 0 })
+  expect(films.flat(2).length).toBeGreaterThan(0)
+})
+test('an enemy who cannot act does not stand in the way', async () => {
+  const { session, score, commander } = await late([], true)
+  score.begin()
+  // Brana, the held ogre, Pell, and Brana again: as long as nobody of the others acts.
+  expect(score.seats).toEqual([{ who: 'pell', bar: 0 }, { who: 'brana', bar: 1 }])
+  commander.order({ type: 'end-turn', actor: 'pell' })
+  commander.order({ type: 'total-defense', actor: 'brana' })
+  expect(score.seats.at(-1)).toEqual({ who: 'pell', bar: 2 })
+  expect(session.snapshot.busy).toBe(false)
+})
+test('the player says what a broken rope means: ask, play on, or change the rest', async () => {
+  for (const [how, open, asked] of [['ask', true, true], ['change', true, false], ['play', false, false]] as const) {
+    const { session, commander, desk, score } = await table([2, 2, 15, 4, 4])
+    score.onBreak = how
+    score.begin()
+    commander.arm({ kind: 'trip' })
+    commander.clickOn('ogre')
+    desk.select('pell')
+    commander.clickOn('ogre')
+    await settled()
+    const strike = score.notes.at(-1)!.note.id
+    await score.play()
+    expect([score.open, score.broken !== null], how).toEqual([open, asked])
+    if (open) expect(score.selected, how).toBe(strike)
+    else expect(session.real.state.encounter!.turns['pell']).toMatchObject({ standard: 0 })
+    if (asked) {
+      expect(score.broken).toMatchObject({ by: { title: 'Trip' }, who: { title: 'Short Sword' } })
+      score.change()
+      expect(score.broken).toBeNull()
+    }
+  }
+})
+test('others offer their help, and taking it writes it in front', async () => {
+  const { commander, desk, score } = await table([])
+  score.begin()
+  desk.select('pell')
+  commander.clickOn('ogre')
+  await settled()
+  score.ask(score.notes.at(-1)!.note.id)
+  const at = score.offers!.findIndex((o) => o.title === 'Trip')
+  expect(score.offers![at]).toMatchObject({ sides: 4, command: { actor: 'brana' } })
+  score.accept(at)
+  expect(score.offers).toBeNull()
+  expect(titles(score)).toContain('0 brana: Trip')
+  expect(Score.between(score.notes, score.notes.at(-1)!)).toEqual([expect.objectContaining({ helps: true, sides: 4 })])
+  expect(score.chance).toBeGreaterThan(0)
+})

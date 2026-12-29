@@ -80,8 +80,8 @@ export const wentWell = (events: GameEvent[], state: GameState, content: Content
 
 /** From an ordinary number to the highest one: the first that is enough. */
 const HOPES = [11, 14, 17, 19, 20]
-interface Tried { worth: Worth; state: GameState | null; wins: boolean }
-const no = (problem: string): Tried => ({ worth: { problem, die: null, good: 0, harm: 0, heal: 0 }, state: null, wins: false })
+interface Tried { worth: Worth; state: GameState | null; wins: boolean; /** Damage to our own side. */ hurts: number }
+const no = (problem: string): Tried => ({ worth: { problem, die: null, good: 0, harm: 0, heal: 0 }, state: null, wins: false, hurts: 0 })
 function attempt(before: GameState, { command }: Note, content: Content): Tried {
   const { actor } = command
   const side = before.creatures[actor]?.side
@@ -106,7 +106,7 @@ function attempt(before: GameState, { command }: Note, content: Content): Tried 
     const winner = state.encounter?.winner ?? null
     // The look ahead goes on after a victory, so that the rest can still be written.
     const next = { ...state, dice: before.dice, ...(before.arranged ? { arranged: before.arranged } : {}), ...(state.encounter ? { encounter: { ...state.encounter, winner: null } } : {}) }
-    last = { worth: { problem: null, die, good: die ? (own ? goodFaces(die.faces) : 20 - goodFaces(die.faces)) : 20, harm: sum('damage'), heal: sum('heal') }, state: next, wins: winner === side }
+    last = { worth: { problem: null, die, good: die ? (own ? goodFaces(die.faces) : 20 - goodFaces(die.faces)) : 20, harm: sum('damage'), heal: sum('heal') }, state: next, wins: winner === side, hurts: events.reduce((n, e) => n + (e.type === 'damage' && state.creatures[e.target]?.side === side ? e.amount : 0), 0) }
     if (wentWell(events, state, content, side)) break
   }
   return last!
@@ -237,7 +237,7 @@ export class Rehearser {
       // Only what is needed is tried: the deed itself first, and the rest if it is of any use.
       const tried = this.#run(base, [...list.slice(0, i), { id: -1, command, ...bar }, ...list.slice(i)])
       const [mine, then] = [tried[i]!.worth, tried[i + 1]!.worth]
-      if (mine.problem !== null || then.problem !== null) return []
+      if (mine.problem !== null || then.problem !== null || tried[i]!.hurts > 0) return []
       // Nobody else may lose their deed for it.
       if (tried.slice(i + 1).some((t, k) => t.worth.problem !== null && old[i + k]!.problem === null)) return []
       const opens = goal.problem !== null
@@ -245,7 +245,10 @@ export class Rehearser {
       return opens || sides > 0 || (sides === 0 && harm > 0) ? [{ command, sides, harm, opens, good: mine.good, die: mine.die !== null, at: i }] : []
     })
     const gain = (h: Help) => (h.opens ? 20 : h.sides + h.harm / 3) * h.good
-    return found.sort((a, b) => gain(b) - gain(a)).slice(0, most)
+    // Of several ways to do the same, the best is enough.
+    const kind = ({ command }: Help) => { const c = command as Record<string, unknown> & Note['command']; return JSON.stringify([c.actor, c.type, c['spell'] ?? c['action']]) }
+    const best = found.sort((a, b) => gain(b) - gain(a))
+    return best.filter((h, i) => best.findIndex((o) => kind(o) === kind(h)) === i).slice(0, most)
   }
 }
 /** What somebody could do for a deed, tried out. */
