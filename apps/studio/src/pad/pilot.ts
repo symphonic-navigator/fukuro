@@ -392,7 +392,7 @@ export class Pilot {
     const start = { words: 'Menu', quiet: true, run: () => menu.toggle() }
     if (menu.showing) {
       const page = this.#buttons()
-      return [{ name: 'menu', stops: true, deeds: { ...page.deeds, ...(PadFocus.asked ? {} : { a: { words: 'Go on', run: () => { if (this.#calm === 0) menu.back() } } }), start: page.deeds.start ?? { ...start, words: 'Play' }, b: { words: PadFocus.asked?.dataset['uiRoot'] !== undefined ? '' : 'Back', run: () => menu.back() } } }]
+      return [{ name: 'menu', stops: true, deeds: { ...page.deeds, ...(PadFocus.asked ? {} : { a: { words: 'Go on', run: () => { if (this.#calm === 0) menu.back() } } }), start: page.deeds.start ?? { ...start, words: 'Play' }, b: this.#focus.element?.dataset['uiBack'] !== undefined ? page.deeds.b : { words: PadFocus.asked?.dataset['uiRoot'] !== undefined ? '' : 'Back', run: () => menu.back() } } }]
     }
     return [...this.#play(), { name: 'around', deeds: { start } }]
   }
@@ -801,7 +801,8 @@ export class Pilot {
     }
     this.#write()
     const about = this.#focus.element?.dataset['ability'] ?? this.#focus.element?.dataset['about']
-    if (about) this.#studio.desk?.choose(about)
+    if (about && this.#studio.leveling) this.#studio.leveling.lightOn(about)
+    else if (about) this.#studio.desk?.choose(about)
   }
   /** With the keyboard one writes in a field as soon as the light is on it, and no longer when it is gone. */
   #write(): void {

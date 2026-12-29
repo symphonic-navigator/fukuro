@@ -29,9 +29,13 @@ export interface ShowHost {
   tempos: Readonly<Record<string, Tempo>>
   /** The player wants less motion. */
   calm(): boolean
+  /** Large words across the picture. */
+  banner(title: string, options: { sub?: string; seconds?: number }): void
   /** Shows have taken the music, or have given it back, or want another look. */
   changed(): void
 }
+/** "none" as color: no edge at all. */
+export interface Edge { color: string; strength: number }
 export interface Wanted { key: string; show: string; with: ParamValues }
 
 const LONGEST_WAIT = 4000
@@ -47,6 +51,7 @@ export function shotBetween(a: Required<Shot>, b: Shot, share: number): Required
 /** One show while it runs. */
 class Running {
   look: string | null = null
+  edge: Edge | null = null
   takes = new Set<Take>()
   over = false
   get name(): string { return this.#show.name }
@@ -101,6 +106,14 @@ class Running {
       flash: (color = '#ffffff', strength = 0.8, seconds = 0.5) => { if (!running.over) guest.flash(color, calm ? strength * 0.2 : strength, seconds) },
       shake: (strength = 0.5, seconds = 0.4) => { if (!running.over && !calm) guest.shake(strength, seconds) },
       look: (name) => { if (!running.over && running.look !== name) { running.look = name; host.changed() } },
+      edge: (color, strength = 0.55) => {
+        if (color !== null && color !== 'none' && !/^#[0-9a-f]{6}$/i.test(color)) throw new Error(`"${color}" is no color such as "#8c1414"`)
+        const now = color === null ? null : { color, strength: Math.max(0, Math.min(1, strength)) }
+        if (running.over || (running.edge?.color === now?.color && running.edge?.strength === now?.strength)) return
+        running.edge = now
+        host.changed()
+      },
+      banner: (title, options = {}) => { if (!running.over) host.banner(title, options) },
       camera: {
         look: ({ on, ...shot }, seconds = 0) => {
           if (running.over) return never
@@ -217,6 +230,7 @@ class Running {
     this.#steps.clear()
     this.#listeners.clear()
     this.look = null
+    this.edge = null
     for (const take of [...this.takes]) take.stop()
     this.#release()
     const [own, sound] = [this.#own, this.#sound]
@@ -308,6 +322,8 @@ export class Shows {
   get music(): boolean { return [...this.#running.values()].some((it) => it.takes.size > 0) }
   /** The look that a show wants. */
   get look(): string | null { return [...this.#running.values()].map((it) => it.look).filter((it) => it !== null).at(-1) ?? null }
+  /** What a show wants around the edge of the picture. */
+  get edge(): Edge | null { return [...this.#running.values()].map((it) => it.edge).filter((it) => it !== null).at(-1) ?? null }
   get names(): string[] { return [...this.#running.values()].filter((it) => !it.over).map((it) => it.name) }
   close(): void {
     const all = [...this.#running.values()]

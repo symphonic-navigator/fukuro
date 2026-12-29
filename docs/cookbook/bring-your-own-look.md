@@ -36,6 +36,7 @@ Use this when the frames, colors, letters, symbols or pictures of items should b
    | `good`, `bad` | What helps, what hurts or is missing |
    | `board` | Pennants of the pages, the hub of a wheel |
    | `flag` | The pennant of the open page. May be a gradient |
+   | `paper` | The sheet of the score. Dark ink is written on it, so keep it light |
 
    `fonts: { title: my-font.woff2, text: "Georgia, serif" }`: a file beside `look.yaml` (`.woff2`, `.woff`, `.ttf`, `.otf`), or families as in styles. Families need the quotes because of the comma. Letters the font lacks come from the usual one.
 4. Draw frames. Put pictures (`.svg`, `.webp`, `.png`, `.jpg`) into `frames/`, named after the part. One for each part is enough:

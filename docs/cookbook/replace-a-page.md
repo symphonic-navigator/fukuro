@@ -20,7 +20,7 @@ Use this when a game should show a page of the book its own way: the companions 
    export default defineCode(() => ({ parts: [camp] }))
    ```
 
-   Every page of the book can be copied: `map`, `journal`, `hero`, `gear`, `skills`, `spells`, `preparations`, `bestiary`, `grounds` and `camp`. So can three windows outside the book: `goods`, the bag beside a chest, somebody who has fallen, or a merchant, `talk`, a conversation, and `ready`, the card that gets the party ready. What is always on the screen, such as the party and the action bar: [replace-a-piece-of-the-screen.md](replace-a-piece-of-the-screen.md).
+   Every page of the book can be copied: `map`, `journal`, `hero`, `gear`, `skills`, `spells`, `preparations`, `bestiary`, `grounds` and `camp`. So can four windows outside the book: `goods`, the bag beside a chest, somebody who has fallen, or a merchant, `talk`, a conversation, `ready`, the card that gets the party ready, and `difficulty`, the levels of difficulty. What is always on the screen, such as the party and the action bar: [replace-a-piece-of-the-screen.md](replace-a-piece-of-the-screen.md).
 2. `pnpm dev`, press Play, press N. It looks as before, but it is yours now.
 3. Change it. The page gets everything ready-made:
 
@@ -59,10 +59,11 @@ Use this when a game should show a page of the book its own way: the companions 
    | `goods` | `there`, `bag`, `money`, `trades`, `counter` (null without a merchant), `about`, `marked`, `asking`, `leaving`, `sifting` | `press(id)`, `mark`, `ask(id)`, `lay(id, n)`, `together()`, `undo()`, `leave()`, `stay()`, and those of `sifting` |
    | `ready` | `parts` (each with `words`, `whole`, `counted`, `takes`), `now`, `people` (armor class `from` and `to`), `casters`, `missing`, `canTakeBack` | `prepare(part)`, `plan()`, `takeBack()`, `close()` |
    | `talk` | `speaker`, `turns` (what was said), `answers` (each with `skill`, `chance`, `because`, `rollers`), `question`, `moment`, `count`, `busy` | `say(id)`, `answer(id)` for `question`, `hand(id, roller)` lets somebody else roll |
+   | `difficulty` | `running` (false before a new game), `levels` (each with `on`, `own`, `problem`), `text`, `summary`, `from` (the level an own one began with), `groups` of lines (`value`, `tag`, `was`, `least`, `most`, `settled`), `bigger`, `problem`, `current`, `example` | `look(id)`, `turn(line, by)`, `undo(line)`, `undoAll()`, `take()`, `leave()` |
 
    `reactions` lies behind the page `hero` and has no pennant. Levels and the portrait studio lie there too and belong to the program: a page of your own opens them with its orders. The bar below the page `skills` belongs to the program: it takes what is in the hand.
 
-   `goods`, `talk` and `ready` are no pages of the book: no pennant, no `page` in `definePart`. The frame, and what lies on its edge, belong to the program. Another place or size for a conversation: styles for `.g-talk`, with `!important`. The camera makes room for as much as it takes at the bottom.
+   `goods`, `talk`, `ready` and `difficulty` are no pages of the book: no pennant, no `page` in `definePart`. The frame, and what lies on its edge, belong to the program. Another place or size for a conversation: styles for `.g-talk`, with `!important`. The camera makes room for as much as it takes at the bottom.
 
    Each field is explained in `packages/game/src/pages.ts`, in `Pages`, and in `contract.ts`, in `PartProps`.
 4. Build it from the parts of the interface. They wear the look of the game, and keyboard, mouse and controller know them:
@@ -126,6 +127,7 @@ Use this when a game should show a page of the book its own way: the companions 
 
 ## Pitfalls
 
+- `difficulty` is also shown before a game begins. There is no `game` to ask then, and no party: `example` can be null. A row with `data-about={level.id}` is looked at as soon as the light is on it.
 - A copy of `talk` keeps `Reading` and `Answers`, whatever it looks like. Without them Space and a controller do nothing there. The number keys always work.
 - Begin the file with `/** @jsxImportSource @fukuro/game */`, and import only from `@fukuro/game…`. The classes of Tailwind do not work here.
 - `noSwap`, `noRest` and `because` are sentences that say why something is not possible. Show them; an order that is not possible does nothing.

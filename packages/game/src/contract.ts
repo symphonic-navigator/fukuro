@@ -126,6 +126,10 @@ export interface ShowStage {
   shake(strength?: number, seconds?: number): void
   /** Another look for the whole picture. Null: as before. */
   look(name: string | null): void
+  /** Another color around the edge of the picture, such as "#1e8c3a", also when nobody fights. "none": none. Null: as before. `strength` is 0 to 1. */
+  edge(color: string | null, strength?: number): void
+  /** Large words across the picture, the way a fight begins. */
+  banner(title: string, options?: { /** Small, below it. */ sub?: string; /** How long it stays. 2.6 without it. */ seconds?: number }): void
   /** Holds the camera until release(), or until the show ends. Without seconds it is a cut. */
   camera: { look(shot: Shot & { on?: string }, seconds?: number): Promise<void>; release(): void; /** Where it looks at this moment, whoever holds it. */ now(): Required<Shot> }
   /** A file in "code/files". Nothing happens if it is missing. */
@@ -230,8 +234,8 @@ export interface PartProps<Id extends string = string> {
 }
 /** Pages of the engine's book. A part with one of these names takes its place. */
 export const PAGE_IDS = ['map', 'journal', 'hero', 'gear', 'skills', 'spells', 'preparations', 'bestiary', 'grounds', 'camp'] as const
-/** What a part can replace outside the pages with a pennant: windows, a page behind that of a hero, and what is always on the screen. */
-export const WINDOW_IDS = ['goods', 'talk', 'reactions', 'ready', 'party', 'turns', 'quest', 'bar', 'log', 'news', 'score'] as const
+/** What a part can replace outside the pages with a pennant: windows, a page behind that of a hero, the levels of difficulty, and what is always on the screen. */
+export const WINDOW_IDS = ['goods', 'talk', 'reactions', 'ready', 'difficulty', 'party', 'turns', 'quest', 'bar', 'log', 'news', 'banner', 'score'] as const
 /** What stands in the wheel of the menu, on the road and in a fight. */
 export const WHEEL_IDS = ['map', 'journal', 'hero', 'gear', 'skills', 'camp', 'sneak', 'rounds', 'numbers', 'log', 'camera', 'score'] as const
 export interface Part<Id extends string = string> {
@@ -255,6 +259,37 @@ export interface Part<Id extends string = string> {
   show: ComponentType<PartProps<Id>>
   /** The engine puts this in: the part of a lower layer that this one covers. It shows if this one breaks. */
   below?: Part
+}
+
+// ---- the frame of a fight ----
+
+/** What the player sees of it at a moment of a fight. */
+export interface CombatLook {
+  /** What pops up. Empty: nothing does. */
+  title: string
+  /** Small, below it. */
+  sub: string
+  /** The color around the edge of the picture, or "none". */
+  edge: string
+  /** 0 to 1. */
+  strength: number
+}
+/** "begin" and the three ends pop up. "fight" is all the time in between, for the edge. After a defeat the game asks what to do, and nothing pops up. */
+export type CombatPhase = 'begin' | 'fight' | 'won' | 'fled' | 'parted'
+export interface CombatScene {
+  phase: CombatPhase
+  /** Everybody, the round, states of the story. */
+  game: GameView
+  /** Rounds the fight has taken so far. */
+  rounds: number
+  /** What it would look like without this script. */
+  usual: Readonly<CombatLook>
+}
+export interface CombatScript {
+  name: string
+  doc: string
+  /** Says only what is different. Null: nothing. During "fight" it runs whenever something may have changed, so it has to be quick. */
+  look(ctx: CombatScene): Partial<CombatLook> | null
 }
 
 // ---- lines ----

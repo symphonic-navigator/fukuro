@@ -26,7 +26,7 @@ const tavern = read.scene
 const plain = openStory(content, { definitions: [] })
 const { footprint, land } = new Catalog(BASE_ASSETS)
 
-function open({ saved, state, leader = null, scene = tavern, linger, tell, haste }: { haste?: number; tell?: TaleOptions['tell']; saved?: SavedTale; state?: Session['snapshot']['state']; leader?: string | null; scene?: Scene; linger?: number } = {}) {
+function open({ saved, state, leader = null, scene = tavern, linger, tell, haste, more = {} }: { more?: Partial<TaleOptions>; haste?: number; tell?: TaleOptions['tell']; saved?: SavedTale; state?: Session['snapshot']['state']; leader?: string | null; scene?: Scene; linger?: number } = {}) {
   const prepared = prepare(scene, content, { seed: 5 })
   const seen = { actors: [] as ActorView[], throws: [] as Throw[], cues: [] as Cue[], poses: [] as Pose[], states: {} as Record<string, string> }
   let tale: Tale | null = null
@@ -34,7 +34,7 @@ function open({ saved, state, leader = null, scene = tavern, linger, tell, haste
     setActors: (views) => { seen.actors = views }, play: async (steps) => { seen.cues.push(...steps.flat()) }, roll: async (throws) => { seen.throws.push(...throws) }, skip() {}, pose: (poses) => { seen.poses = poses }, setStates: (states) => { seen.states = { ...states } },
   }
   const session = new Session(content, { ...screen, setActors: (views: ActorView[]) => { seen.actors = [...views, ...(tale?.watchers() ?? [])] }, roll: undefined } as never, { scene: { ...scene, creatures: [] }, ids: prepared.ids, state: state ?? prepared.state } as never)
-  const story = tale = new Tale({ story: scene.story ? library.find(scene.story)! : plain, scene, ids: prepared.ids, ground: groundOf(scene, footprint, land), content, session, screen, leader: () => leader, changed: () => {}, random: () => 0.5, saved, ...(linger === undefined ? {} : { linger }), ...(tell ? { tell } : {}), ...(haste ? { haste: () => haste } : {}) })
+  const story = tale = new Tale({ story: scene.story ? library.find(scene.story)! : plain, scene, ids: prepared.ids, ground: groundOf(scene, footprint, land), content, session, screen, leader: () => leader, changed: () => {}, random: () => 0.5, saved, ...(linger === undefined ? {} : { linger }), ...(tell ? { tell } : {}), ...(haste ? { haste: () => haste } : {}), ...more })
   session.subscribe(() => story.follow())
   return { tale: story, session, seen, ids: prepared.ids }
 }
@@ -404,6 +404,21 @@ describe('from a conversation into a fight', () => {
     expect(tale.game.story.fates).toEqual({})
     expect(tale.news.filter((n) => n.kind === 'injury').map((n) => n.text)).toEqual(['Pell'])
   })
+  it('the end of a fight stands in the conversation that follows, and in the log', async () => {
+    const ended: unknown[] = []
+    const game = open({ more: { ending: (outcome, rounds) => ({ title: outcome === 'won' ? 'Victory' : 'Away', sub: `After ${rounds} rounds` }), ended: (...all) => { ended.push(all) } } })
+    const { tale, session } = game
+    await toTheRats(game)
+    await say(game, 'fight-rats')
+    await win(game)
+    const { round } = session.real.state.encounter!
+    await tale.goOn()
+    const at = tale.lines.findIndex((l) => l.text === `Victory. After ${round} rounds.`)
+    expect(tale.lines[at]).toMatchObject({ kind: 'aside' })
+    expect(tale.lines[at + 1]!.text).toContain('Barrels')
+    expect(ended).toEqual([])
+    expect(session.snapshot.log.filter((l) => l.kind === 'message').map((l) => l.text)).toContain(`Victory. After ${round} rounds`)
+  })
   it('a won fight ends by itself, a lost one waits for a decision', async () => {
     const game = open({ linger: 0 })
     const { tale, session } = game
@@ -554,7 +569,8 @@ describe('a scene without a story', () => {
     expect(look(tale.game.world.game, content, (w) => progressOf(w, id))).toMatchObject({ level: level + 1, ready: 0 })
   })
   it('a click on an enemy begins the fight where everybody stands, and afterwards one walks on', async () => {
-    const game = open({ scene: cellar })
+    const ended: unknown[] = []
+    const game = open({ scene: cellar, more: { ending: (outcome, rounds) => ({ title: outcome, sub: `${rounds > 0}` }), ended: (...all) => { ended.push(all) } } })
     const { tale, session, ids } = game
     await tale.start()
     await clickAt(game, 6, 9, 10)
@@ -568,6 +584,8 @@ describe('a scene without a story', () => {
     expect(tale.outcome).toBe('won')
     await tale.goOn()
     expect(tale.roaming).toBe(true)
+    // Nobody begins to talk, so the screen says it.
+    expect(ended).toEqual([['won', { title: 'won', sub: 'true' }]])
     expect(tale.places[ids['brana']!]!.height).toBe(10)
     await clickAt(game, 13, 9)
     expect(tale.places[ids['brana']!]!.height).toBe(0)

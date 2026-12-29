@@ -11,6 +11,7 @@ import { ownLayout } from '../own-looks.ts'
 import type { Studio } from '../studio.ts'
 import { DiceTray } from '../ui/Dice.tsx'
 import { PlaceMarks } from '../ui/Directed.tsx'
+import { CombatBanner, Edge } from './Banner.tsx'
 import { Book } from './Book.tsx'
 import { NightOver } from './NightOver.tsx'
 import { GoodsWindow } from './GoodsWindow.tsx'
@@ -26,7 +27,7 @@ import { Wheels } from './Wheels.tsx'
 import '../ui/story.css'
 
 /** Everything of a running game is drawn in here: it gives the letters, the colors and the unit. The Studio keeps a line of its own at the top. */
-export const Gui = ({ studio, children }: { studio: Studio; children: ReactNode }) => <div className="gui contents" style={{ '--g-top': studio.leave ? 'var(--inset-top, 0px)' : '60px', ...(studio.dressing?.open ? { '--g-right': 'min(396px, 40vw)' } : {}) } as CSSProperties}><GameStyles css={studio.dressing?.css ?? ownLayout} />{children}{studio.mode === 'play' && <News studio={studio} />}</div>
+export const Gui = ({ studio, children }: { studio: Studio; children: ReactNode }) => <div className="gui contents" style={{ '--g-top': studio.leave ? 'var(--inset-top, 0px)' : '60px', ...(studio.dressing?.open ? { '--g-right': 'min(396px, 40vw)' } : {}) } as CSSProperties}><GameStyles css={studio.dressing?.css ?? ownLayout} />{studio.mode === 'play' && <Edge studio={studio} />}{children}{studio.mode === 'play' && <><News studio={studio} /><CombatBanner studio={studio} /></>}</div>
 
 export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
   const desk = studio.desk!
@@ -214,9 +215,9 @@ function Spots({ studio, tale }: { studio: Studio; tale: Tale }) {
     </div>
   )
 }
-/** How a fight ended that was only a part of the story. After a victory the story goes on by itself. */
+/** How a fight ended that was only a part of the story. After a victory the story goes on by itself, and a banner says so. */
 export function TaleEnding({ tale }: { tale: Tale }) {
-  if (tale.outcome !== 'lost') return <div role="status" className="g-said">{tale.outcome === 'fled' ? 'The heroes got away' : tale.outcome === 'parted' ? 'They have lost sight of each other' : 'The fight is won'}</div>
+  if (tale.outcome !== 'lost') return null
   return (
     <Frame kind="big" data-pad="ending" className="g-ask">
       <Heading>The heroes have fallen</Heading>

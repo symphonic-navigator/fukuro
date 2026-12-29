@@ -4,7 +4,7 @@ import {
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, forSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
   deedAim, deedProblem, doDeed, doStrike, isStrike, throwsOf, type Ability,
-  runSettingsOf, standsInHarm, type LogLine, type Peril,
+  isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, type LogLine, type RunSettings, type Peril,
 } from '@fukuro/crpg'
 import type { Line } from '../game/teller.ts'
 import type { Message, MessageKind } from '../game/messages.ts'
@@ -52,6 +52,8 @@ export function turnsOf(lines: readonly Said[]): [Said, ...Said[]][] {
   }
   return turns
 }
+/** How a fight ends that the story goes on after by itself. */
+type Ending = 'won' | 'fled' | 'parted'
 /** What has happened, without plain words and refusals. */
 export type News = Message
 export type Aim =
@@ -117,6 +119,10 @@ export interface TaleOptions {
   haste?: () => number
   /** How long a won fight stays on the screen before the story goes on by itself, in milliseconds. Without it somebody calls goOn(). */
   linger?: number
+  /** What the player reads when a fight is over. Null: nothing. */
+  ending?: (outcome: Ending, rounds: number) => { title: string; sub: string } | null
+  /** Shows it, unless the story goes on with a conversation: then it stands there. */
+  ended?: (outcome: Ending, words: { title: string; sub: string }) => void
   /** Looks for long ways somewhere else, so that the picture doesn't wait. Without it they are found here. */
   ways?: FindsWays
   /** For new dice after a lost fight. */
@@ -309,6 +315,19 @@ export class Tale {
       return this.#fight(foes)
     }
     await this.#go()
+  }
+  /** Brings the game under other settings: those of another level. Whatever happens right now comes to its end first. */
+  settle(settings: RunSettings): void {
+    this.deps.settings = settings
+    if (this.#closed || this.talk || this.asking || this.busy || this.showing) return
+    if (this.fighting) {
+      const { state, busy, question } = this.session.real
+      if (!busy && !question && !state.pending && !isUnder(state, settings)) this.session.adopt(underSettings(state, settings, this.#o.content))
+    } else if (this.roaming && !isUnder(this.game.world.game, settings)) {
+      this.game = { ...this.game, world: { ...this.game.world, game: underSettings(this.game.world.game, settings, this.#o.content) } }
+      this.session.put(this.game.world.game)
+      this.#show(true)
+    }
   }
   close(): void {
     this.#closed = true
@@ -1403,7 +1422,13 @@ export class Tale {
     this.#reached = this.#count
     return first
   }
-  #say(line: Omit<Said, 'id'>): void { this.lines = [...this.lines, { ...line, id: ++this.#count }] }
+  /** The fight that has just ended, until the player has read of it. */
+  #closing: string | null = null
+  #say(line: Omit<Said, 'id'>): void {
+    const before = this.#closing === null ? [] : [{ who: null, name: '', text: this.#closing, kind: 'aside' as const, id: ++this.#count }]
+    this.#closing = null
+    this.lines = [...this.lines, ...before, { ...line, id: ++this.#count }]
+  }
   async #take(step: Step<World>): Promise<void> {
     const { screen, changed } = this.#o
     if (step.status === 'rejected') return this.#complain(step.because)
@@ -1768,18 +1793,27 @@ export class Tale {
     const before = injured(this.session.real.state)
     const now = injured(ended.game).filter((id) => !before.includes(id))
     if (now.length > 0) this.#add('injury', 'Injured until the next rest', now.map((id) => this.nameOf(id)).join(', '))
+    const { outcome } = this
+    const words = outcome === 'lost' ? null : this.#o.ending?.(outcome, this.session.real.state.encounter?.round ?? 0) ?? null
+    const text = words && [words.title, words.sub].filter(Boolean).join('. ')
+    if (text) this.session.write({ tone: 'turn', kind: 'message', text, details: [] })
     this.fighting = false
     this.outcome = null
     this.#entry = null
     this.#shown = this.#shown.filter((id) => ended.places[id])
+    this.#closing = text && `${text}.`
     await this.#report(events, { ...ended, game: world.game })
+    // Somebody has begun to talk, and it stands in what was said.
+    if (this.#closing === null || !words || this.#closed) return
+    this.#closing = null
+    if (!this.fighting && !this.talk && !this.asking) this.#o.ended?.(outcome as Ending, words)
   }
   /** The same fight with other dice. */
   async again(): Promise<void> {
     if (!this.fighting) return
     const game = this.#entry?.game ?? this.game
     const dice = seededDice(Math.floor((this.#o.random ?? Math.random)() * 1e9))
-    this.game = { ...game, world: { ...game.world, game: { ...game.world.game, dice } } }
+    this.game = { ...game, world: { ...game.world, game: underSettings({ ...game.world.game, dice }, settingsOf(this.deps), this.#o.content) } }
     if (this.#entry) return this.#fight(this.#entry.against, this.#entry.opening)
     const { running, hostile } = game.story
     const against = [running?.with['against'] ?? hostile].flat().flatMap((id) => this.story.content.members(String(id)))
@@ -1793,6 +1827,7 @@ export class Tale {
     this.fighting = false
     this.outcome = null
     this.lines = []
+    this.#closing = null
     this.session.put(this.game.world.game)
     this.#show(true)
     this.#o.changed()

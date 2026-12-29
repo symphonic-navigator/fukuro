@@ -1,0 +1,9 @@
+id: difficulty-row.weight
+name: Weight
+group: On the way
+order: 30
+setting: bag-limit
+beyond: stricter
+options:
+  - { value: false, name: Does not matter, text: Take all of it. }
+  - { value: true, name: Counts, text: The party can carry only so much. }

@@ -8,6 +8,7 @@ import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
 import { barOf, facesOf, logOf, newsOf, questOf, turnsOf } from '../src/gui/screen.ts'
+import { scoreOf } from '../src/gui/score.ts'
 import type { Studio } from '../src/studio.ts'
 
 const content = loadRules()
@@ -107,4 +108,27 @@ test('what happens is told and stays in the log, a refusal is only told', async 
   expect(logOf(studio).data.lines).toMatchObject([{ kind: 'message', text: 'You have now: Cellar key' }])
   orders.dismiss(data.messages[0]!.id)
   expect(newsOf(studio).data.messages[0]!.going).toBe(true)
+})
+test('the score is plain data: cards, ropes in percent, and orders by the number of the note', async () => {
+  const { studio, session, commander, desk } = await fight()
+  const { score } = session
+  score.begin()
+  const page = () => scoreOf(studio)
+  expect(page().data).toMatchObject({ notes: [], ropes: [], lines: [], chance: null, playing: false, onBreak: 'ask', broken: null })
+  commander.clickOn('orc')
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  const [strike] = page().data.notes
+  expect(strike).toMatchObject({ who: 'brana', title: 'Greatsword', target: 'Orc', beat: 0, die: 'own', fate: 'open', problem: null })
+  // Every good side of the die is five percent, and with one die that is all of it.
+  expect(page().data).toMatchObject({ fresh: strike!.id, picked: null, chance: strike!.good * 5 })
+  plain(page().data)
+  page().orders.pick(strike!.id)
+  expect(page().data).toMatchObject({ fresh: null, picked: strike!.id })
+  page().orders.ask(strike!.id)
+  for (const it of page().data.offers ?? []) expect(it.worth).toMatch(/^(\+\d+%?|possible)$/)
+  page().orders.remove(strike!.id)
+  expect(page().data.notes).toEqual([])
+  page().orders.close()
+  expect(score.open).toBe(false)
+  expect(desk.party).toContain('brana')
 })

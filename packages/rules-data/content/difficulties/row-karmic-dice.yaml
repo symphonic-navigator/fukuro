@@ -1,0 +1,9 @@
+id: difficulty-row.karmic-dice
+name: Karmic dice
+group: On the way
+order: 10
+setting: karmic-dice
+beyond: stricter
+options:
+  - { value: true, name: "Yes", text: After a streak of bad rolls the next ones are kinder. }
+  - { value: false, name: "No", text: Dice are dice. }

@@ -33,6 +33,8 @@ export const PIECES = pieces({
   quest: { doc: 'The quest the player follows', css: ['.g-quest'], places: PIECE_PLACES },
   pointer: { doc: 'The needle on the ground and the float above the place where the quest goes on', css: ['.g-pointer'], places: [] },
   news: { doc: 'What has just happened: found, learned, a new quest', css: ['.news'], places: PIECE_PLACES },
+  banner: { doc: 'The large words when a fight begins and ends', css: ['.g-banner'], places: ['top', 'bottom'] },
+  edge: { doc: 'The color around the edge of the picture during a fight', css: ['.g-edge'], places: [] },
   aim: { doc: 'The card about whom one aims at, with the chance', css: ['.g-aim'], places: PIECE_PLACES },
   hint: { doc: 'The words beside the pointer: what a click would do', css: ['.g-hint'], places: [] },
   keys: { doc: 'The line at the bottom that says what the keys do. The way to the menu always stays', css: ['.g-foot'], places: [], hides: ['.g-foot:not([data-plain]) > .ui-caps > [data-key]', '.g-foot:not([data-plain]) > .ui-caps > [data-control]:not([data-control=start])'], mouse: true },

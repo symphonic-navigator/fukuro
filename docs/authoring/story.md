@@ -426,6 +426,7 @@ In `settings.yaml` of a story. All but `id`, `host`, `vocabulary`, `casts` and `
 | `ambush` |  | number | For the game: from how far away those who lie in wait jump out, in feet. Normally 25. |
 | `calm` |  | number | For the game: nobody rests while an enemy is this close, in feet. Normally 60. |
 | `left-behind` |  | carried, captured, dead | For the game: what becomes of heroes on the ground when the others flee: carried off with an injury, captured, or dead. Normally "carried". |
+| `combat` |  | { begin: text, won: text, fled: text, parted: text, edge: "none" or text, strength: number } | For the game: what pops up when a fight begins ("begin") and when it ends ("won", "fled", "parted"), and the color around the edge of the picture meanwhile ("edge", or "none", and its "strength" from 0 to 1). An empty text shows nothing. A scene can say otherwise. Normally {"begin":"Combat","won":"Victory","fled":"You got away","parted":"They have lost sight of you","edge":"#8c1414","strength":0.55}. |
 | `priorities` |  | object | Contribution → priority. Overrules what the contribution says itself. |
 | `host` |  | text | A module that exports "host" and "casts". Without it the reference host is used. |
 | `vocabulary` |  | object | For the reference host: the words of the game, and the parties the simulation plays with. |

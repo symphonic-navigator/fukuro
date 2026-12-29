@@ -311,3 +311,14 @@
 @keyframes g-shard { 0% { animation-timing-function: ease-out } 10% { transform: scale(1.05); animation-timing-function: cubic-bezier(.1, .7, .4, 1) } 45% { opacity: 1 } to { transform: translate(calc(var(--x) * var(--u)), calc(var(--y) * var(--u))) rotate(var(--turn)) scale(.5); opacity: 0 } }
 @keyframes g-away { to { opacity: 0 } }
 @media (prefers-reduced-motion: reduce) { .news i { display: none } .news [data-going] button { visibility: visible; animation: g-away .5s both } }
+/* A fight: a color around the edge of the picture, still, so that it costs nothing, and large words when it begins and ends. */
+.g-edge { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 1.1s ease-out; background: radial-gradient(ellipse at center, transparent 52%, color-mix(in srgb, var(--edge) 45%, transparent) 78%, var(--edge) 108%) } .g-edge[data-on] { opacity: var(--strong); transition-duration: .5s }
+.g-banner { position: absolute; left: 0; right: 0; top: 24%; z-index: 22; display: grid; justify-items: center; gap: calc(0.2 * var(--u)); padding: calc(1.1 * var(--u)) calc(2 * var(--u)) calc(1.3 * var(--u)); --tint: #ffd18a; text-align: center; pointer-events: none; background: linear-gradient(90deg, transparent, #050a0ce0 22% 78%, transparent); animation: g-strip var(--seconds) both }
+.g-banner::before, .g-banner::after { content: ''; position: absolute; left: 12%; right: 12%; height: calc(0.14 * var(--u)); background: linear-gradient(90deg, transparent, var(--tint) 30% 70%, transparent); animation: g-line var(--seconds) both } .g-banner::before { top: 0 } .g-banner::after { bottom: 0 }
+.g-banner[data-kind=begin] { --tint: #ff6a4d } .g-banner:is([data-kind=fled], [data-kind=parted]) { --tint: #a9c4cf }
+.g-banner b { font: 500 calc(5.4 * var(--u)) / 1 var(--title); color: var(--tint); text-shadow: 0 0 calc(2.4 * var(--u)) color-mix(in srgb, var(--tint) 55%, transparent), 0 calc(0.2 * var(--u)) 0 #000; animation: g-pop var(--seconds) both } .g-banner span { font: 400 calc(1.5 * var(--u)) / 1.2 var(--ui-text); color: #f3ead8 }
+[data-room~=tight] .g-banner b { font-size: calc(3.6 * var(--u)) } [data-room~=low] .g-banner { top: 16% } [data-room~=low] .g-banner b { font-size: calc(3.6 * var(--u)) }
+@keyframes g-pop { 0% { transform: scale(2.4); opacity: 0; filter: blur(6px) } 9% { transform: scale(.94); opacity: 1; filter: none } 14% { transform: scale(1.04) } 19%, 84% { transform: none; opacity: 1 } 100% { transform: scale(1.12); opacity: 0 } }
+@keyframes g-strip { 0% { opacity: 0 } 7%, 86% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes g-line { 0%, 5% { transform: scaleX(0) } 20%, 86% { transform: none } 100% { transform: scaleX(0) } }
+@media (prefers-reduced-motion: reduce) { .g-banner b, .g-banner::before, .g-banner::after { animation: none } }

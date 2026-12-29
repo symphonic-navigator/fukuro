@@ -4,17 +4,19 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } fro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { act, begin, beginsAt, coins, groundBook, groundOf, holdsNow, mayPrepare, playOut, prepare, prepareParty, prepBoard, runSettingsOf, SceneSchema, sceneWorld, storyWorld, suggestedPlan, type RunDeps, type Scene, type StoryWorld } from '@fukuro/crpg'
+import { levelFaults, levelName, levelProblem, levelRows, levelsIn, levelSummary, levelValues, openStory, startLevel, act, begin, beginsAt, coins, groundBook, groundOf, holdsNow, mayPrepare, playOut, prepare, prepareParty, prepBoard, runSettingsOf, SceneSchema, sceneWorld, storyWorld, suggestedPlan, type RunDeps, type Scene, type StoryWorld } from '@fukuro/crpg'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog } from '@fukuro/render'
 import type { OpenScripts } from '@fukuro/game/scripts'
 import { openCode } from '@fukuro/game'
 import ownCode from './other-game/code/index.ts'
+import { Combat } from '../src/game/combat.ts'
 import { groundsOf } from '../src/game/grounds.ts'
 import { teamLines } from '../src/game/together.ts'
 import { addMonster, Company, groundWords, harmfulSquares, addItem, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import { rulesContent, rulesPack } from '@fukuro/rules-data'
 import { definitionsOf, laidDefinitions, loadDefinitions } from '@fukuro/rules-data/node'
+import { withGameSettings } from '@fukuro/story'
 import { loadProject } from '@fukuro/story/node'
 import { openGame } from '../game-check.ts'
 import { ENGINE, gameFolder } from '../game-folder.ts'
@@ -26,7 +28,7 @@ import { symbolOfAction, symbolOfClass, symbolOfEffect } from '../src/game/symbo
 import { lookFaults } from '../src/look-check.ts'
 import { thingsToPlace } from '../src/things.ts'
 import { Library } from '../src/story/library.ts'
-import { readStories } from '../stories-folder.ts'
+import { houseOf, levelRulesIn, readStories } from '../stories-folder.ts'
 import { readScene } from '../src/scene-file.ts'
 import { readScripts } from '../scripts-folder.ts'
 import { storiesModule } from '../stories-plugin.ts'
@@ -68,6 +70,17 @@ describe('a second game', () => {
     expect(covers).toContainEqual({ id: 'item.longsword', by: 'Cinder Line', over: 'the rules', how: 'anew' })
     expect(rulesContent(definitions, scripts.pack).item('item.longsword').name).toBe('Boarding Sword')
   })
+  it('has levels of difficulty of its own, and none of the engine', () => {
+    const rules = levelRulesIn(gameFolder(dir))
+    expect(levelsIn(content).map((it) => it.name)).toEqual(['Easy Shift', 'Regular Shift'])
+    expect(levelFaults(content, rules)).toEqual([])
+    const start = startLevel(content, rules)!
+    expect(levelName(content, start)).toBe('Easy Shift')
+    const usual = openStory(content, { definitions: withGameSettings([], houseOf(gameFolder(dir))) }).content.ownSettings
+    const choosing = { content, rules, rows: levelRows(content, usual, rules), taken: start }
+    expect(levelSummary(choosing.rows, levelValues(choosing.rows, content, start))).toBe('1 easier, the rest as written.')
+    expect(levelProblem(choosing, { level: 'difficulty.regular-shift' })).toBe('While playing, this game only gets easier.')
+  })
   it('fights to the end by itself, whoever wins', () => {
     const all = { ...scene, creatures: scene.creatures.map((c) => ({ ...c, controller: 'ai' as const })) }
     for (const seed of [1, 2, 3]) {
@@ -100,7 +113,7 @@ describe('a second game', () => {
 
 describe('its own scripts', () => {
   it('make a glove a weapon and a magic implement, and ask the story', async () => {
-    expect([scripts.problems, scripts.all.map((it) => it.name)]).toEqual([[], ['charge-the-glove', 'let-the-storm-go', 'show-the-glove', 'hide-in-steam', 'scald']])
+    expect([scripts.problems, scripts.all.map((it) => it.name)]).toEqual([[], ['charge-the-glove', 'let-the-storm-go', 'show-the-glove', 'hide-in-steam', 'scald', 'pressure']])
     expect(problemsWith({ id: 'feature.x', name: 'X', kind: 'item-property', on: { 'attack.hit': { as: 'attacker', handler: 'charge-the-gloves' } } })).toContain('did you mean "charge-the-glove"')
     const ground = () => ({ blocks: 'none' as const, x: 0, y: 0 })
     const close = { ...scene, creatures: scene.creatures.map((c) => (c.key === 'hound' ? { ...c, at: [7, 8] as [number, number] } : c)) }
@@ -135,6 +148,21 @@ describe('its own scripts', () => {
     expect([ready, told.world.game, opened.world.game].map(dice)).toEqual([[2], [2], [3]])
     // Neither a save nor a copy as text has the story twice.
     expect(JSON.stringify(opened.world.game)).toBe(JSON.stringify(ready))
+  })
+})
+
+describe('its own fights', () => {
+  it('begin with its own word, and glow in its own color when it gets bad', async () => {
+    const words = (await loadProject(join(dir, 'stories/beginning'), gameFolder(dir).settings)).content.settings.combat
+    expect(words).toMatchObject({ begin: 'Man the valves', won: 'Victory', edge: '#c8641e' })
+    const combat = new Combat(scripts.combat, { run: (_: string, work: () => void) => work() } as never)
+    const crew = (health: number, open = false) => ({ words, surprise: false, edge: null, view: { mode: 'fight' as const, round: 1, people: [{ mine: true, health }], state: (id: string) => id === 'state.gate-open' && open } as never })
+    const game = {}
+    expect(combat.follow(game, crew(1))).toMatchObject({ title: 'Man the valves' })
+    expect(combat.edge).toEqual({ color: '#c8641e', strength: 0.55 })
+    combat.follow(game, crew(0.3))
+    expect(combat.edge).toEqual({ color: '#ff7a1a', strength: 0.9 })
+    expect([combat.look('won', crew(1), 2).sub, combat.look('won', crew(1, true), 2).sub]).toEqual(['After 2 rounds', 'And the gate is open'])
   })
 })
 

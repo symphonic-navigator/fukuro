@@ -13,10 +13,10 @@ import { pageStore, PictureGuard, Recorder, type Report, type Store as Notes } f
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
 import type { Library as Movements, Uses } from '@fukuro/movement'
-import { begin, difficultyOf, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
-import { DIFFICULTIES, type Difficulty } from '@fukuro/mind'
+import { begin, difficultyOf, isUnder, levelName, levelProblem, levelRows, levelsIn, readChoice, settingsOfChoice, startLevel, underSettings, type Choosing, type LevelChoice, type LevelRow, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { type Difficulty } from '@fukuro/mind'
 import { faultsOfLines, openCode, type OpenCode, type Part } from '@fukuro/game'
-import { withGameSettings, type Story } from '@fukuro/story'
+import { withGameSettings, type CombatWords, type Settings as StorySettings, type Story } from '@fukuro/story'
 import { moodOf, sceneView } from './game/scene-view.ts'
 import { expressionNow, isPainted, pictureNow, readCard, type Card, type Likeness } from '@fukuro/portraits'
 import type { Face, Picture } from '@fukuro/ui'
@@ -34,6 +34,7 @@ import { addChapters } from './game/book.ts'
 import { Commander } from './game/commander.ts'
 import { Desk } from './game/desk.ts'
 import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
+import { Leveling } from './game/leveling.ts'
 import { chosenIn, Making } from './game/making.ts'
 import { missingMods, missingWords } from './game/save-steps.ts'
 import { ON_BREAK, type OnBreak } from './game/score.ts'
@@ -60,7 +61,7 @@ import { Closeup } from './story/closeup.ts'
 import { readRepertoire, setUses, unknownMovement } from './movements.ts'
 import { itemsOfStories, Library } from './story/library.ts'
 import { readSavedTale, Tale, type SavedTale, type TaleOptions } from './story/tale.ts'
-import { currentActor, lay, look, looksOf, modOf, type AnyCommand } from '@fukuro/rules'
+import { currentActor, lay, look, looksOf, modOf, type AnyCommand, type GameState } from '@fukuro/rules'
 import type { Dressing } from './dressing.ts'
 import type { Workshop } from './workshop.ts'
 
@@ -108,8 +109,8 @@ const FREE: Limits = { near: 2, far: 120, pitch: [(5 * Math.PI) / 180, (89 * Mat
 
 /** The controller, as far as the screen shows it. */
 export type Side = 'log' | 'numbers' | null
-export interface Settings { quality: QualityChoice; /** Pictures a second at most. 0: as many as the screen shows. */ limit: number; karmic: boolean; speed: number; /** How much faster than usual the party walks outside of fights. */ haste: number; showBlocked: boolean; /** While building a region: what lies beside it. */ showAround: boolean; showGrid: boolean; /** Signs in a fight where friends help: flanking, skills of a team. */ showTeam: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown; /** How clever those are who stand against the party. */ difficulty: 'easy' | 'normal' | 'hard'; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string; /** How large the interface is. 1: as it was drawn. */ size: number; /** What the score does when a rope breaks. */ onBreak: OnBreak }
-export const DEFAULTS: Settings = { quality: 'auto', limit: 0, karmic: false, speed: 1, haste: 2, showBlocked: false, showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', difficulty: 'normal', look: '', size: 1, onBreak: 'ask' }
+export interface Settings { quality: QualityChoice; /** Pictures a second at most. 0: as many as the screen shows. */ limit: number; speed: number; /** How much faster than usual the party walks outside of fights. */ haste: number; showBlocked: boolean; /** While building a region: what lies beside it. */ showAround: boolean; showGrid: boolean; /** Signs in a fight where friends help: flanking, skills of a team. */ showTeam: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string; /** How large the interface is. 1: as it was drawn. */ size: number; /** What the score does when a rope breaks. */ onBreak: OnBreak }
+export const DEFAULTS: Settings = { quality: 'auto', limit: 0, speed: 1, haste: 2, showBlocked: false, showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', look: '', size: 1, onBreak: 'ask' }
 
 /** Those a save needs and this game lacks. A text that cannot be read has none. */
 const modsMissingIn = (text: string) => { try { return missingMods(JSON.parse(text), PLAYED) } catch { return [] } }
@@ -301,7 +302,7 @@ export class Studio {
   conflict: string | null = null
   constructor({ notes = pageStore, about }: { notes?: Notes; about?(): Record<string, unknown> } = {}) {
     this.recorder = new Recorder({ store: notes, id: PAGE, now: () => performance.now(), date: () => new Date(), about: () => ({ ...this.#about(), ...about?.() }), game: () => this.#opened()?.text ?? null })
-    this.backstage = new Backstage(this, content, code, Object.assign({}, ...gameCode.map((it) => it.files)))
+    this.backstage = new Backstage(this, content, code, Object.assign({}, ...gameCode.map((it) => it.files)), scripts.combat)
     addChapters(this.parts, (id) => this.backstage.mayOpen(id))
     this.editor.whole = this.#whole
     this.editor.subscribe(() => {
@@ -684,7 +685,6 @@ export class Studio {
     if (part.size !== undefined) setUiScale(part.size)
     if (part.limit !== undefined && this.stage) this.stage.limit = part.limit
     if (part.upscale !== undefined) this.stage?.setUpscale(part.upscale)
-    if (part.difficulty !== undefined && this.session) this.session.difficulty = this.#difficulty()
     if (part.speed !== undefined && this.stage && !this.paused) this.stage.speed = part.speed
     if (part.follow !== undefined && this.stage) this.stage.follow = part.follow
     if (part.onBreak !== undefined && this.session) this.session.score.onBreak = part.onBreak
@@ -698,11 +698,81 @@ export class Studio {
   // ---- playing ----
 
   /** The settings of a story and the game, for those who walk and fight. */
-  #houseOf(story = this.told): RunSettings { return runSettingsOf(this.#storyFor(story).content.settings) }
-  /** How clever enemies are: what the game says, and what the player likes. */
-  #difficulty(): Difficulty {
-    const { cleverness, ...rest } = difficultyOf(this.#houseOf())
-    return { ...rest, cleverness: cleverness * DIFFICULTIES[this.settings.difficulty].cleverness }
+  #houseOf(story = this.told): RunSettings {
+    const { settings } = this.#storyFor(story).content
+    if (this.#house?.of !== settings) this.#house = { of: settings, run: runSettingsOf(settings) }
+    return this.#house.run
+  }
+  #house: { of: object; run: RunSettings } | null = null
+  /** How clever enemies are, and how far they go: what the game says, or the level above it. */
+  difficulty(story = this.told): Difficulty { return difficultyOf(this.#houseOf(story)) }
+
+  // ---- levels of difficulty ----
+
+  /** The level the next game begins with, or the running one is played with. Null: this game has none. */
+  level: LevelChoice | null = startLevel(content, game.difficulty)
+  /** Everything the page of the levels asks for. `playing`: the level is that of the running game. */
+  choosing(playing = this.mode === 'play'): Choosing {
+    const { ownSettings } = this.#storyFor(playing ? this.told : this.editor.scene.story).content
+    if (this.#rows?.of !== ownSettings) this.#rows = { of: ownSettings, rows: levelRows(content, ownSettings, game.difficulty) }
+    return { content, rows: this.#rows.rows, rules: game.difficulty, taken: playing ? this.level : null }
+  }
+  #rows: { of: object; rows: LevelRow[] } | null = null
+  readonly levels = levelsIn(content)
+  /** Whether there is anything to choose. */
+  get hasLevels(): boolean { return this.level !== null && (this.levels.length > 1 || game.difficulty['own-level']) }
+  /** From now on it is this level, also in the middle of a game. Says why it cannot be, or null. */
+  setLevel(choice: LevelChoice): string | null {
+    const problem = levelProblem(this.choosing(), choice)
+    if (problem !== null) return problem
+    this.level = choice
+    if (this.mode === 'play' && this.session) {
+      this.session.difficulty = this.difficulty()
+      this.#settle()
+    }
+    this.#changed()
+    return null
+  }
+  /** The page of the levels, while it is open. */
+  leveling: Leveling | null = null
+  /** Opens the page of the levels. Gives back what was taken, or null. Before a new game it is only chosen, in a running one it counts at once. */
+  chooseLevel(): Promise<LevelChoice | null> {
+    const start = this.level
+    if (!start || this.leveling) return Promise.resolve(null)
+    return new Promise((resolve) => {
+      this.leveling = new Leveling({
+        start, choosing: () => this.choosing(), changed: () => this.#changed(), say: (text) => this.say(text, true),
+        done: (choice) => {
+          this.leveling = null
+          if (choice) this.setLevel(choice)
+          this.#changed()
+          resolve(choice)
+        },
+      })
+      this.notice = null
+      this.#changed()
+    })
+  }
+  /** A new game: whatever a loaded one was played with is forgotten. */
+  forgetLevel(): void { this.level = startLevel(content, game.difficulty) }
+  /** The settings without any level. */
+  usualSettings(): StorySettings { return this.#storyFor(this.mode === 'play' ? this.told : this.editor.scene.story).content.ownSettings }
+  /** Those who can show what a level does: the party, or whoever will be in it. */
+  shownWith(): { state: GameState; heroes: string[] } {
+    const playing = this.mode === 'play' && this.session
+    const { state, ids } = playing ? { state: playing.snapshot.state, ids: playing.ids } : this.editor.prepared
+    const first = this.desk?.selected
+    const heroes = [...(playing && first ? [first] : []), ...(playing && this.desk ? this.desk.party : []), ...Object.values(ids).filter((id) => state.creatures[id]?.side === 'heroes' && state.creatures[id]?.ancestry !== null)]
+    return { state, heroes: [...new Set(heroes)] }
+  }
+  get levelName(): string { return levelName(content, this.level) }
+  /** Brings the running game under its level. In the middle of a blow or a question it waits for the end of it. */
+  #settle(): void {
+    if (!this.session || this.mode !== 'play') return
+    const settings = this.#houseOf()
+    if (this.tale) return this.tale.settle(settings)
+    const { state, busy, question } = this.session.real
+    if (state.encounter && !busy && !question && !state.pending && !isUnder(state, settings)) this.session.adopt(underSettings(state, settings, content))
   }
   #begin(prepared: Prepared, scene: Scene, before: Record<string, Likeness> = {}): void {
     const begun = begin(scene, prepared, content, catalog.footprint, catalog.land, { partyCanDie: this.#houseOf(scene.story).falling === 'dies' })
@@ -735,7 +805,7 @@ export class Studio {
     // What the save brings counts more than what this browser remembers.
     session.bars = { ...this.#oldBars(), ...session.bars }
     this.commander = new Commander(session)
-    session.difficulty = this.#difficulty()
+    session.difficulty = this.difficulty()
     session.score.linger = 900
     session.score.onBreak = ON_BREAK.includes(this.settings.onBreak) ? this.settings.onBreak : 'ask'
     session.score.heard = (what) => { if (this.settings.volume > 0) playScore(what, this.settings.volume) }
@@ -745,6 +815,7 @@ export class Studio {
     this.#unwatch = this.commander.subscribe(() => {
       this.tale?.follow()
       desk.follow()
+      this.#settle()
       this.#beginFight(session)
       this.#cheer(session)
       this.#changed()
@@ -752,7 +823,7 @@ export class Studio {
     const story = told && this.#storyFor()
     if (story) {
       this.tale = new Tale({
-        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1800, ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), tell: (lines) => this.teller.tell(lines), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { desk.follow(); this.#changed() },
+        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1200, ending: (outcome, rounds) => this.backstage.ending(outcome, rounds), ended: (outcome, { title, sub }) => { this.backstage.combat.pop(outcome, title, sub); this.#changed() }, ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), tell: (lines) => this.teller.tell(lines), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { this.#settle(); desk.follow(); this.#changed() },
         screen: {
           setActors: (views) => this.stage?.setActors(views), play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), skip: () => { this.tray.skip(); this.stage?.skip() },
           pose: (poses) => this.stage?.pose(poses), setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,
@@ -833,7 +904,7 @@ export class Studio {
     let scene: Scene
     try { scene = this.#whole(chosen) } catch (error) { return this.say((error as Error).message, true) }
     const settings = this.#houseOf(scene.story)
-    const prepared = prepare(scene, content, { seed, karmic: this.settings.karmic || settings.karmic, settings })
+    const prepared = prepare(scene, content, { seed, settings })
     this.#chosen = chosen === this.editor.scene ? null : chosen
     // A scene one can leave goes on after its fight.
     if (!this.walks(scene) && !isDirected(scene) && scene.passages.length === 0) return this.#begin(prepared, scene)
@@ -852,7 +923,18 @@ export class Studio {
   walks(scene: Scene): boolean { return scene.begins === 'walking' || this.hasStory(scene) }
   hasStory(scene: Scene): boolean { return this.storyOf(scene) !== null }
   /** Without a story of its own, a scene has one in which nothing happens. So there is only one way to walk around. */
-  #storyFor(told = this.told): Story<StoryWorld> { return this.storyNamed(told) ?? (this.#plain ??= openStory(content, { definitions: withGameSettings([], game.settings) })) }
+  /** How fights look here, as the settings say it. */
+  get combatWords(): CombatWords { return this.#storyFor().content.settings.combat }
+  #storyFor(told = this.told): Story<StoryWorld> {
+    const story = this.storyNamed(told) ?? (this.#plain ??= openStory(content, { definitions: withGameSettings([], game.settings) }))
+    // Stories are opened once and stay open, so the level is laid above whichever is played now.
+    if (this.#under.get(story) !== this.level) {
+      story.content.setLevel(settingsOfChoice(content, this.level))
+      this.#under.set(story, this.level)
+    }
+    return story
+  }
+  #under = new WeakMap<Story<StoryWorld>, LevelChoice | null>()
   storyOf(scene: Scene): Story<StoryWorld> | null { return this.storyNamed(scene.story) }
   storyNamed(story: string | undefined): Story<StoryWorld> | null {
     if (story === undefined || this.#broken.has(story)) return null
@@ -1026,7 +1108,7 @@ export class Studio {
   /** The game as text. Without `slim` the pictures go along. */
   saveText(slim = false): string | null {
     const { session, tale, told, place } = this
-    return session?.save(slim ? undefined : this.album.find, tale ? { tale: tale.save(), ...(told === undefined ? {} : { told }) } : {}, PLAYED, { place, filed: this.#filed() }) ?? null
+    return session?.save(slim ? undefined : this.album.find, { ...(this.level ? { difficulty: this.level } : {}), ...(tale ? { tale: tale.save(), ...(told === undefined ? {} : { told }) } : {}) }, PLAYED, { place, filed: this.#filed() }) ?? null
   }
   /** Whether the scene that is being played lies in its file just like that. During a fight the save keeps it anyway: every square counts. */
   #filed(): boolean {
@@ -1075,6 +1157,7 @@ export class Studio {
         return this.say(`The story inside this save cannot be read. ${(error as Error).message}`, true), false
       }
       await this.album.takeIn(save.pictures)
+      this.level = readChoice(save.difficulty, content, game.difficulty)
       // What is built is the file. A scene with regions is played as something larger.
       if (save.filed && save.place !== null) this.#openInEditor(this.#written(save.place), save.place)
       else this.#openInEditor(save.scene, null)

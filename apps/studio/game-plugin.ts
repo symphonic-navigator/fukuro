@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { layersOf, readGameInfo, type GameFolder } from './game-folder.ts'
 import { lookNames } from './interface-folder.ts'
-import { houseOf } from './stories-folder.ts'
+import { houseOf, levelRulesIn } from './stories-folder.ts'
 import { watchFile, type WatchServer } from './watch.ts'
 
 function textsOf(open: GameFolder): Record<string, string> {
@@ -12,7 +12,7 @@ function textsOf(open: GameFolder): Record<string, string> {
   const experience = pace.length > 0 ? Object.assign({}, ...pace) as GameFolder['experience'] : undefined
   const mods = open.mods.map((mod) => ({ id: mod.id, name: mod.name, version: mod.version }))
   return {
-    'virtual:game': `export default ${JSON.stringify({ id, name, start, version, experience, settings: houseOf(open), interface: skin, mods })}`,
+    'virtual:game': `export default ${JSON.stringify({ id, name, start, version, experience, settings: houseOf(open), difficulty: levelRulesIn(open), interface: skin, mods })}`,
     'virtual:saves': saves ? `export { saves as default } from ${JSON.stringify(saves)}` : 'export default []',
   }
 }
@@ -27,7 +27,7 @@ export function game(open: GameFolder) {
       const file = join(open.dir, 'game.yaml')
       // While it has mistakes, the last one that could be read counts.
       watchFile(server, 'virtual:game', file, () => {
-        try { texts = textsOf({ ...open, interface: undefined, experience: undefined, start: undefined, ...readGameInfo(readFileSync(file, 'utf8'), lookNames(open.looks)) }) } catch { return false }
+        try { texts = textsOf({ ...open, interface: undefined, experience: undefined, start: undefined, settings: undefined, difficulty: undefined, ...readGameInfo(readFileSync(file, 'utf8'), lookNames(open.looks)) }) } catch { return false }
         return true
       })
     },

@@ -1,0 +1,6 @@
+# A level of its own. The game stands on nothing, so it has none of the engine's.
+id: difficulty.easy-shift
+name: Easy Shift
+text: The boiler is patched, and the hounds are fed.
+order: 10
+settings: { enemy-rolls: -3, night: all, falling: unhurt }
