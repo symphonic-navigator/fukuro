@@ -4,8 +4,8 @@
 export interface Slider { key: string; name: string; least: number; most: number; /** Where it stands when nobody has touched it. */ usual: number; step: number; /** How far down data may go, if that is further than the slider. */ lowest?: number }
 const slider = (key: string, name: string, least = -1, most = 1, usual = 0, step = 0.1): Slider => ({ key, name, least, most, usual, step })
 
-/** 0 is the shape of the woman, 1 that of the man. Body and face have one each. Height is in centimeters, age in years. Freckles and make-up change no shape at all. Legs: how long they are for this body, 1 is as usual. */
-export const OWN = ['build', 'faceBuild', 'height', 'legs', 'age', 'freckles', 'bare'] as const
+/** 0 is the shape of the woman, 1 that of the man. Body and face have one each. Height is in centimeters, age in years. Freckles and make-up change no shape at all. Legs: how long they are for this body, 1 is as usual. Human ears: 0 smooths them away. */
+export const OWN = ['build', 'faceBuild', 'height', 'legs', 'humanEars', 'age', 'freckles', 'bare'] as const
 export const BODY: readonly Slider[] = [
   { ...slider('height', 'Height', 150, 210, 168, 1), lowest: 95 }, slider('build', 'Feminine to masculine', 0, 1, 0), slider('weight', 'Weight', -0.8, 1.9), slider('muscle', 'Muscles', -0.4, 2), slider('shoulders', 'Shoulders', -1, 1.6), slider('bust', 'Bust', -1, 2.4), slider('waist', 'Waist', -1.4, 1.4), slider('hips', 'Hips', -1, 1.9),
 ]
@@ -17,8 +17,8 @@ export const FACE: readonly { name: string; sliders: readonly Slider[] }[] = [
   { name: 'Mouth', sliders: [slider('mouthWidth', 'Width'), slider('lips', 'Lips'), slider('smile', 'Corners')] },
   { name: 'Ears', sliders: [slider('earSize', 'Size'), slider('elfEars', 'Pointed', 0, 1.3, 0)] },
 ]
-/** What makes a people and not a person. No editor shows it, only data says it: a dwarf has short legs. */
-export const QUIET: readonly Slider[] = [slider('legs', 'Length of the legs', 0.6, 1.2, 1)]
+/** What makes a people and not a person. No editor shows it, only data says it: a dwarf has short legs, and whoever has the ears of an animal has none of a human. */
+export const QUIET: readonly Slider[] = [slider('legs', 'Length of the legs', 0.6, 1.2, 1), slider('humanEars', 'Ears of a human', 0, 1, 1)]
 export const SLIDERS: readonly Slider[] = [...BODY, ...QUIET, ...FACE.flatMap((it) => it.sliders)]
 const BY_KEY = new Map(SLIDERS.map((it) => [it.key, it]))
 

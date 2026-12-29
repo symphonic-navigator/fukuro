@@ -12,7 +12,7 @@ export const HIGHEST = 1120
 export const FACE_FRAME = { x: 0.07, y: 0.045, side: 0.86 }
 
 /** What of a look can be seen on a photo. Weapons, size and movements cannot, so they make no new one. */
-const SEEN = ['asset', 'skin', 'hair', 'brows', 'style', 'beard', 'beardStyle', 'eyes', 'otherEye', 'iris', 'pupil', 'clothes', 'cloth', 'trim', 'shape', 'wings', 'wingColor'] as const
+const SEEN = ['asset', 'skin', 'hair', 'brows', 'style', 'beard', 'beardStyle', 'eyes', 'otherEye', 'iris', 'pupil', 'clothes', 'cloth', 'trim', 'shape', 'wings', 'wingColor', 'ears', 'tail', 'tailColor'] as const
 /** What has grown shows in the eyes too. */
 const GROWN = { halo: { grown: 'halo', eyes: '#ffe08a', otherEye: '#ffe08a', iris: 'glowing' }, horns: { grown: 'horns', eyes: '#ff6a2a', otherEye: '#ff6a2a', iris: 'glowing' } } as const
 
@@ -33,9 +33,10 @@ export function creatureShot(look: Look): Wish | null {
 }
 /** Where such a photo lies on a portrait: it is square, and all of it is worth seeing. */
 export const CREATURE_FRAME = { x: 0, y: 1 / 7, side: 1 }
-export const shotOf = ({ turn = TURN.usual, tilt = TILT.usual, zoom = ZOOM.usual, light = {} }: DefaultPortrait, grown?: Face['grown'], high = HIGH): FaceShot =>
-  // Horns and a halo need room above the head.
-  ({ turn, tilt, zoom: zoom * (grown ? 0.78 : 1), light: { around: light.around ?? AROUND.usual, behind: light.behind ?? BEHIND.usual, color: light.color ?? LIGHT }, high })
+/** Horns, a halo and animal ears need room above the head, so the camera steps back. */
+export const roomFor = (look: Look, grown?: Face['grown']): number => (grown ? 0.78 : look['ears'] ? 0.9 : 1)
+export const shotOf = ({ turn = TURN.usual, tilt = TILT.usual, zoom = ZOOM.usual, light = {} }: DefaultPortrait, room = 1, high = HIGH): FaceShot =>
+  ({ turn, tilt, zoom: zoom * room, light: { around: light.around ?? AROUND.usual, behind: light.behind ?? BEHIND.usual, color: light.color ?? LIGHT }, high })
 
 /** Gives a photo at once if it is there. If not, it is taken, and everybody is told. */
 export class Faces {

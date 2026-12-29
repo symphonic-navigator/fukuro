@@ -27,6 +27,15 @@ export function asPeople(shape: Shape, ancestry: string | null, content: Content
   const { body } = lookIn(content, ancestry) as { body?: Record<string, Change> }
   return body ? bodyOf(body, shape) : shape
 }
+/** What a people says about how all of them look: `looks` are the same for everybody, such as a cat's pupils, and of each list in `choices` everybody has one, the first unless somebody chooses. `eyes`: the colors they come in. */
+export interface PeopleLooks { looks: Readonly<Record<string, string>>; choices: Readonly<Partial<Record<'ears' | 'tail', readonly string[]>>>; eyes: readonly string[] }
+export function peopleLooks(content: Content, ancestry: string | null | undefined): PeopleLooks {
+  const { looks = {}, choices = {}, eyes = [] } = lookIn(content, ancestry) as Partial<PeopleLooks>
+  return { looks, choices, eyes }
+}
+/** What a painter has to know about a people: what it says itself, or else its name. */
+export const paintedAs = (content: Content, ancestry: string): string => { const { painted } = lookIn(content, ancestry); return typeof painted === 'string' ? painted : content.ancestry(ancestry).name }
+const firstOf = ({ choices }: PeopleLooks): Record<string, string> => Object.fromEntries(Object.entries(choices).flatMap(([word, all]) => (all?.[0] ? [[word, all[0]] as const] : [])))
 /** Somebody whom nobody has described. The name decides, so that they look the same every time, and strangers look like ordinary people. */
 function stranger({ name, pronoun, ancestry }: CreatureState, main: string | undefined, content: Content): Record<string, string> {
   const random = chanceFrom(name)
@@ -35,23 +44,28 @@ function stranger({ name, pronoun, ancestry }: CreatureState, main: string | und
   const { shape, ...looks } = anybody(start, random, false)
   const people = lookIn(content, ancestry) as { /** How many of the men have a beard. */ beards?: number }
   if (people.beards !== undefined && start === 'man') looks.beard = random() < people.beards ? 'full' : 'none'
+  const theirs = peopleLooks(content, ancestry)
+  if (theirs.eyes.length > 0) looks.eyes = one(theirs.eyes, random)
+  const grown = Object.fromEntries(Object.entries(theirs.choices).flatMap(([word, all]) => (all?.length ? [[word, one(all, random)] as const] : [])))
   const outfit = CLOTHES.find((it) => it.id === lookIn(content, main)['outfit']) ?? CLOTHES[0]
-  return { figure, ...looks, shape: writeShape(asPeople(readShape(shape, start), ancestry, content), start), outfit: outfit.id, ...(outfit.id === 'traveller' ? { cloth: one(CLOTHS, random), trim: one(TRIMS, random) } : { cloth: outfit.main, trim: outfit.second }) }
+  return { figure, ...looks, ...grown, shape: writeShape(asPeople(readShape(shape, start), ancestry, content), start), outfit: outfit.id, ...(outfit.id === 'traveller' ? { cloth: one(CLOTHS, random), trim: one(TRIMS, random) } : { cloth: outfit.main, trim: outfit.second }) }
 }
 const mainOf = (creature: CreatureState) => [...creature.progressions].filter((p) => p.id.startsWith('class.')).sort((a, b) => b.level - a.level)[0]?.id
 /** Everything known about how somebody looks and sounds, as the editor writes it. What they were given goes before what their name says. */
 function looksFor(creature: CreatureState, content: Content): Readonly<Record<string, string>> {
   if (creature.definition) return {}
   const { looks } = creature
-  if (looks?.['figure']) return looks
-  return { ...(peopleIn(content).get(creature.name) ?? stranger(creature, mainOf(creature), content)), ...looks }
+  // What all of their people have comes first, and whoever says something else about somebody means it.
+  const theirs = peopleLooks(content, creature.ancestry)
+  if (looks?.['figure']) return { ...firstOf(theirs), ...(theirs.eyes[0] ? { eyes: theirs.eyes[0] } : {}), ...theirs.looks, ...looks }
+  return { ...(peopleIn(content).get(creature.name) ?? stranger(creature, mainOf(creature), content)), ...theirs.looks, ...looks }
 }
-/** Beards and brows have the color of the hair. `moves`, wings and a tail, the eyes, `trim`, `outfit` and `shape` are for the figures that sliders can shape. */
-function made(name: string, { figure, moves, wings, wingColor, tail, tailColor, skin, cloth, hair, style, beard, eyes, otherEye, iris, pupil, trim, outfit, shape }: Readonly<Record<string, string>>): Partial<Look> {
+/** Beards and brows have the color of the hair. `moves`, wings, a tail and animal ears, the eyes, `trim`, `outfit` and `shape` are for the figures that sliders can shape. */
+function made(name: string, { figure, moves, wings, wingColor, tail, tailColor, ears, skin, cloth, hair, style, beard, eyes, otherEye, iris, pupil, trim, outfit, shape }: Readonly<Record<string, string>>): Partial<Look> {
   return {
     ...(skin ? { skin } : {}), ...(cloth ? { cloth, hat: 'none', cloak: null } : {}), ...(hair ? { hair: style === 'shaved' ? null : hair } : {}), ...(style ? { style } : {}),
     ...(hair && beard && beard !== 'none' ? { beard: hair, beardStyle: beard } : {}),
-    ...(isPerson(figure) ? Object.fromEntries(Object.entries({ brows: hair, eyes, otherEye, iris, pupil, trim, clothes: outfit, shape, wings, wingColor, tail, tailColor, ...movesOf(figure, name, readMoves(moves)) }).filter(([, value]) => value)) : {}),
+    ...(isPerson(figure) ? Object.fromEntries(Object.entries({ brows: hair, eyes, otherEye, iris, pupil, trim, clothes: outfit, shape, wings, wingColor, tail, tailColor, ears, ...movesOf(figure, name, readMoves(moves)) }).filter(([, value]) => value)) : {}),
   } as Partial<Look>
 }
 export function voiceOf(creature: CreatureState | undefined, content: Content): string | null {

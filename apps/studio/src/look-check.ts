@@ -1,7 +1,7 @@
 // What definitions say about their looks, against what can be drawn. The rules carry these words along and never read them, so nobody else would see a typo.
 // The words themselves: docs/cookbook/say-what-things-look-like.md.
 import { SHIELDS } from '@fukuro/assets-base'
-import { CLOTHES, HERO_ASSETS } from '@fukuro/assets-heroes'
+import { CLOTHES, EAR_KINDS, HERO_ASSETS, IRIS_KINDS, PUPIL_KINDS, TAIL_KINDS, WING_KINDS } from '@fukuro/assets-heroes'
 import { SLIDERS } from '@fukuro/body'
 import { GROUND_PAINTS, type Catalog, type GroundPaint } from '@fukuro/render'
 import { closest, type Content } from '@fukuro/rules'
@@ -10,7 +10,10 @@ import { ITEM_ART } from '@fukuro/ui/item-art'
 import { HELD } from './game/held.ts'
 
 const isRecord = (it: unknown): it is Record<string, unknown> => typeof it === 'object' && it !== null && !Array.isArray(it)
-const WORDS = { feature: ['glow'], ancestry: ['beards', 'body'], item: ['held', 'picture'], slot: ['picture'], 'hero-kind': ['outfit', 'cloth'], ground: ['like', 'color', 'sign', 'signColor'] } as const
+const WORDS = { feature: ['glow'], ancestry: ['beards', 'body', 'looks', 'choices', 'eyes', 'painted'], item: ['held', 'picture'], slot: ['picture'], 'hero-kind': ['outfit', 'cloth'], ground: ['like', 'color', 'sign', 'signColor'] } as const
+/** What people can have, for all of a people or to choose from. */
+const GROWN = { ears: EAR_KINDS, tail: TAIL_KINDS, wings: WING_KINDS, iris: IRIS_KINDS, pupil: PUPIL_KINDS } as const
+const COLOR = /^#[0-9a-f]{6}$/i
 /** `pictures`: names of items the game has drawn itself. `paints`: how its own ground looks. */
 export function lookFaults(content: Content, catalog: Catalog, pictures: readonly string[] = [], paints: readonly Pick<GroundPaint, 'name'>[] = []): string[] {
   const faults: string[] = []
@@ -40,7 +43,14 @@ export function lookFaults(content: Content, catalog: Catalog, pictures: readonl
     if ((kind === 'item' || kind === 'slot') && look['picture'] !== undefined) oneOf(id, 'look.picture', look['picture'], drawn, 'there is no picture')
     if (kind === 'ground') {
       for (const word of ['like', 'sign']) if (look[word] !== undefined) oneOf(id, `look.${word}`, look[word], [...GROUND_PAINTS, ...paints].map((it) => it.name), 'nobody has painted a ground')
-      for (const word of ['color', 'signColor']) if (look[word] !== undefined && !/^#[0-9a-f]{6}$/i.test(String(look[word]))) faults.push(`${id}: look.${word}: "${String(look[word])}" is no color. Write it like "#3a2a12".`)
+      for (const word of ['color', 'signColor']) if (look[word] !== undefined && !COLOR.test(String(look[word]))) faults.push(`${id}: look.${word}: "${String(look[word])}" is no color. Write it like "#3a2a12".`)
+    }
+    if (kind === 'ancestry') {
+      const { looks, choices, eyes } = look
+      const ids = (word: string) => (GROWN as Record<string, readonly { id: string }[]>)[word]?.map((one) => one.id) ?? []
+      if (isRecord(looks)) for (const [word, one] of Object.entries(looks)) { if (word in GROWN) oneOf(id, `look.looks.${word}`, one, ids(word), 'there is nothing called'); else if (word !== 'wingColor' && word !== 'tailColor') oneOf(id, 'look.looks', word, [...Object.keys(GROWN), 'wingColor', 'tailColor'], 'all of a people cannot share') }
+      if (isRecord(choices)) for (const [word, all] of Object.entries(choices)) { oneOf(id, 'look.choices', word, ['ears', 'tail'], 'nobody can choose'); if (word === 'ears' || word === 'tail') for (const one of [all].flat()) oneOf(id, `look.choices.${word}`, one, ids(word), 'there is nothing called') }
+      if (eyes !== undefined) for (const one of [eyes].flat()) if (!COLOR.test(String(one))) faults.push(`${id}: look.eyes: "${String(one)}" is no color. Write it like "#8fae3a".`)
     }
     if (kind === 'ancestry' && isRecord(look['body'])) for (const slider of Object.keys(look['body'])) oneOf(id, 'look.body', slider, sliders, 'there is no slider')
   }

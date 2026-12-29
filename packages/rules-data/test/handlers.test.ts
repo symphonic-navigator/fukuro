@@ -1,6 +1,6 @@
 // The shared handlers that no content of our own uses yet, each on a small made-up feature.
 import { describe, expect, it } from 'vitest'
-import { buildContent, CORE, spellbooks } from '@fukuro/rules'
+import { buildContent, changeMap, CORE, space, spellbooks } from '@fukuro/rules'
 import { pack, Table } from '@fukuro/rules/testing'
 import { rulesPack } from '../src/index.ts'
 import { hero, loadDefinitions } from '../src/node.ts'
@@ -18,6 +18,9 @@ const content = buildContent([CORE, rulesPack(loadDefinitions()), pack('samples'
   { id: 'reaction.second-try', name: 'Second try', cue: 'You roll badly', on: 'roll.after', cost: 'free', uses: 'tries', handler: 'reroll', params: { purpose: 'attack' } },
   feature('gift', { on: { 'spellbooks.assembling': { handler: 'book-spells', params: { spells: { 'action.cure-everything': 1, 'action.much-later': 9 } } } } }),
   feature('haunted', { on: { 'rest.before': { handler: 'change-night', params: { heals: 0.5, keeps: ['feature.injured'], ends: ['feature.haunted'], spells: false } } } }),
+  feature('sweeper', { resources: { sweep: { max: 1, per: 'rest' } }, actions: ['action.sweep', 'action.shoo'] }),
+  { id: 'action.sweep', name: 'Sweep', cost: 'swift', target: { kind: 'creature', who: 'enemies', range: 'touch' }, uses: 'sweep', save: { type: 'ref', dc: '10 + floor(level / 2) + mod.dex', effect: 'negates' }, handler: 'push' },
+  { id: 'action.shoo', name: 'Shoo', target: { kind: 'creature', who: 'enemies', range: 'touch' }, handler: 'push', params: { feet: 10 } },
   { id: 'action.cure-everything', name: 'Cure everything', target: { kind: 'self' }, spell: { lists: {}, school: 'universal' } },
   { id: 'action.much-later', name: 'Much later', target: { kind: 'self' }, spell: { lists: {}, school: 'universal' } },
 ])])
@@ -56,6 +59,33 @@ describe('shared handlers', () => {
     const { t, attack } = setup('fighter', 'steady-eye')
     t.dice(1, 1, 1)
     expect(attack()).toBe(12)
+  })
+  describe('push', () => {
+    const push = (action: string, die: number, prepare: (it: ReturnType<typeof setup>) => void = () => {}) => {
+      const it = setup('rogue', 'sweeper')
+      prepare(it)
+      it.t.dice(die, 3, 3)
+      it.t.do({ type: 'use', actor: it.a, action, targets: [it.orc] })
+      return { ...it, where: () => { const { x, y } = it.t.state.encounter!.positions[it.orc]!; return [x, y] } }
+    }
+    it('sends whoever fails the save one square straight back, as a swift action', () => {
+      const { t, a, where } = push('action.sweep', 2)
+      expect(where()).toEqual([4, 2])
+      // Level 1 and the Dexterity of the one who pushes.
+      expect(t.happened('save')).toMatchObject([{ save: 'ref', dc: 10 + t.look((w) => w.mod(a, 'dex')) }])
+      expect(t.refused({ type: 'use', actor: a, action: 'action.sweep', targets: [t.happened('save')[0]!.saver] })).toBeTruthy()
+    })
+    it('and nobody who makes it', () => expect(push('action.sweep', 20).where()).toEqual([3, 2]))
+    it('without a save everybody goes, and as far as `feet` says', () => expect(push('action.shoo', 2).where()).toEqual([5, 2]))
+    it('is refused where somebody has a wall behind them', () => {
+      const { t, a, orc } = setup('rogue', 'sweeper')
+      t.edit((w) => changeMap(w, { ...space.map(w), walls: ['4,2'] }))
+      expect(t.refused({ type: 'use', actor: a, action: 'action.sweep', targets: [orc] })).toMatch(/cannot go back any further/)
+    })
+    it('into fire they burn', () => {
+      const { t } = push('action.sweep', 2, ({ t, a }) => t.edit((w) => w.ground.pour('ground.fire', ['4,2'], { source: a, state: { casterLevel: 1, dc: 12, spellLevel: 1 } })))
+      expect(t.happened('damage').length).toBeGreaterThan(0)
+    })
   })
   it('reroll: asks after a low roll, once per use', () => {
     const { t, a, attack } = setup('fighter', 'second-try')

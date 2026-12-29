@@ -1,13 +1,16 @@
-// Wings, tails, horns and a halo for people. Wings and tails hang on bones of their own, `WingLeft`, `WingRight` and `Tail0` to `Tail7`, which movements can turn. Whoever is told nothing about them moves them alone.
+// Wings, tails, animal ears, horns and a halo for people. They hang on bones of their own, `WingLeft`, `WingRight`, `EarLeft`, `EarRight` and `Tail0` to `Tail7`, which movements can turn. Whoever is told nothing about them moves them alone.
 import { figureSkin, type Grown } from '@fukuro/render'
-import { TAIL } from '@fukuro/movement'
+import { EARS, TAIL } from '@fukuro/movement'
 import { Bone, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, DoubleSide, Matrix4, Mesh, MeshStandardMaterial, Object3D, Shape, ShapeGeometry, Skeleton, SkinnedMesh, TorusGeometry, TubeGeometry, Vector2, Vector3, type Material } from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export const WING_KINDS = [{ id: 'feather', name: 'Feathers' }, { id: 'bat', name: 'Leather' }, { id: 'gossamer', name: 'Gossamer' }] as const
-export const TAIL_KINDS = [{ id: 'cat', name: 'Cat' }, { id: 'fox', name: 'Fox' }, { id: 'imp', name: 'Imp' }] as const
+export const TAIL_KINDS = [{ id: 'cat-sleek', name: 'Sleek' }, { id: 'cat', name: 'Ringed' }, { id: 'cat-bushy', name: 'Bushy' }, { id: 'fox', name: 'Fox' }, { id: 'imp', name: 'Imp' }] as const
+/** Ears on top of the head. Whoever has them has none of a human. */
+export const EAR_KINDS = [{ id: 'cat', name: 'Upright' }, { id: 'cat-tufted', name: 'Tufted' }, { id: 'cat-folded', name: 'Folded' }] as const
 type WingKind = (typeof WING_KINDS)[number]['id']
 type TailKind = (typeof TAIL_KINDS)[number]['id']
+type EarKind = (typeof EAR_KINDS)[number]['id']
 
 const materials = new Map<string, Material>()
 /** One for all. Colors are in the corners, so that ten people share it. */
@@ -98,6 +101,8 @@ const AROUND = 9
 /** How long a tail is, how thick along its way, and its colors. */
 const TAILS: Record<TailKind, { long: number; thick: (t: number) => number; paint: (t: number, main: Color, dark: Color, light: Color) => Color }> = {
   cat: { long: 0.86, thick: (t) => 0.02 + 0.012 * Math.sin(Math.min(1, t * 1.15) * Math.PI), paint: (t, main, dark, light) => (t > 0.9 ? light : t > 0.12 && (t * 9) % 1 < 0.38 ? dark : main) },
+  'cat-sleek': { long: 0.9, thick: (t) => 0.017 + 0.009 * Math.sin(Math.min(1, t * 1.1) * Math.PI), paint: (t, main, dark) => main.clone().lerp(dark, Math.max(0, (t - 0.7) / 0.3)) },
+  'cat-bushy': { long: 0.8, thick: (t) => 0.02 + 0.048 * Math.sin(Math.min(1, t * 1.03) ** 1.3 * Math.PI) ** 0.8, paint: (t, main, dark, light) => (t > 0.5 && (t * 7) % 1 < 0.4 ? main.clone().lerp(dark, 0.45) : main.clone().lerp(light, 0.05)) },
   fox: { long: 0.78, thick: (t) => 0.018 + 0.062 * Math.sin(Math.min(1, t * 1.02) * Math.PI) ** 1.2, paint: (t, main, _, light) => (t > 0.72 ? light : main) },
   imp: { long: 0.9, thick: (t) => (t > 0.86 ? 0.045 * (1 - (t - 0.86) / 0.14) + 0.002 : 0.02 - 0.013 * t), paint: (_, main) => main },
 }
@@ -139,6 +144,95 @@ export const tailOn = (kind: TailKind, color: string): Grown => (_moved, joints)
   thing.add(bones[0]!, mesh)
   return { bone: 'Hips', thing }
 }
+/** How an ear stands: how high, half its width, how far it bends forward in the end, in degrees, and how long the hair at its tip is. */
+const EAR_FORMS: Record<EarKind, { high: number; wide: number; bend: number; /** How round the edge runs to the tip: 1 is a straight line. */ round: number; tuft: number }> = {
+  cat: { high: 0.114, wide: 0.041, bend: 6, round: 1.45, tuft: 0 }, 'cat-tufted': { high: 0.114, wide: 0.039, bend: -6, round: 1.45, tuft: 0.042 }, 'cat-folded': { high: 0.114, wide: 0.047, bend: 122, round: 1.15, tuft: 0 },
+}
+const smooth = (from: number, to: number, x: number) => { const t = Math.min(1, Math.max(0, (x - from) / (to - from))); return t * t * (3 - 2 * t) }
+/** The left ear, open to the front, with its root at the origin: a leaf rolled into a cup. The outside has the color of the hair, the inside that of skin with light hair in it. */
+function ear(kind: EarKind, color: string, skin: string): BufferGeometry {
+  const { high, wide, bend, round, tuft } = EAR_FORMS[kind]
+  const [main, dark] = [new Color(color), new Color(color).multiplyScalar(0.45)]
+  const [light, flesh] = [new Color(color).lerp(new Color('#fff2e2'), 0.6), new Color(skin).lerp(new Color('#d9776f'), 0.45).multiplyScalar(0.72)]
+  const [across, along] = [18, 16]
+  // The middle of the ear from its root to its tip, and which way it points there.
+  const spine: { y: number; z: number; lean: number }[] = [{ y: 0, z: 0, lean: 0 }]
+  for (let i = 1; i <= along; i++) {
+    const [before, t] = [spine[i - 1]!, i / along]
+    const lean = ((bend * Math.PI) / 180) * (Math.abs(bend) > 45 ? smooth(0.32, 0.72, t) : t)
+    spine.push({ lean, y: before.y + (Math.cos(lean) * high) / along, z: before.z + (Math.sin(lean) * high) / along })
+  }
+  const at = (u: number, row: number, inner: boolean): Vector3 => {
+    const [t, { y, z, lean }] = [row / along, spine[row]!]
+    // Only the rim has the same place inside and outside.
+    const thin = inner ? 0.86 + 0.14 * Math.abs(u) ** 5 : 1
+    const width = wide * (0.88 + 0.35 * t) * (1 - t ** round) * thin + 0.0008
+    const angle = u * 1.75
+    // Toward the tip the cup becomes flat.
+    const back = (Math.cos(angle) * 0.72 - 0.1) * width
+    return new Vector3(Math.sin(angle) * width * (0.92 + 0.08 * Math.cos(angle)), y + Math.sin(lean) * back, z - Math.cos(lean) * back)
+  }
+  const [places, colors, index] = [[] as number[], [] as number[], [] as number[]]
+  const mixed = new Color()
+  for (const inner of [false, true]) {
+    const first = places.length / 3
+    for (let row = 0; row <= along; row++) for (let i = 0; i <= across; i++) {
+      const [u, t] = [(i / across) * 2 - 1, row / along]
+      places.push(...at(u, row, inner).toArray())
+      if (inner) mixed.lerpColors(flesh, main, Math.max(Math.abs(u) ** 4, t ** 3)).multiplyScalar(0.55 + 0.45 * smooth(0, 0.6, Math.max(t, Math.abs(u))))
+      else mixed.lerpColors(main, dark, smooth(0.62, 1, t) * (tuft > 0 ? 1 : 0.55))
+      colors.push(...mixed.toArray())
+      if (row < along && i < across) { const [a, b] = [first + row * (across + 1) + i, first + (row + 1) * (across + 1) + i]; index.push(...(inner ? [a, b, a + 1, a + 1, b, b + 1] : [a, a + 1, b, a + 1, b + 1, b])) }
+    }
+  }
+  const hair = (from: Vector3, to: Vector3, thick: number, root: Color, tip: Color) => {
+    const first = places.length / 3
+    const way = to.clone().sub(from)
+    const side = new Vector3(way.y, -way.x, 0).normalize().multiplyScalar(thick)
+    const middle = from.clone().lerp(to, 0.5).add(new Vector3(0, 0, way.length() * 0.12))
+    for (const [p, share] of [[from.clone().add(side), 0], [from.clone().sub(side), 0], [middle.clone().add(side.clone().multiplyScalar(0.7)), 0.5], [middle.clone().sub(side.clone().multiplyScalar(0.7)), 0.5], [to, 1]] as const) { places.push(...p.toArray()); colors.push(...mixed.lerpColors(root, tip, share).toArray()) }
+    index.push(first, first + 1, first + 2, first + 1, first + 3, first + 2, first + 2, first + 3, first + 4)
+  }
+  // Light hair grows from both edges into the ear.
+  for (const side of [-1, 1]) for (let i = 0; i < 8; i++) {
+    const row = 1 + i
+    if (Math.abs(bend) > 45 && row > 5) break
+    const from = at(side * 0.8, row, true).add(new Vector3(0, 0, 0.003))
+    const to = at(side * (0.1 + 0.05 * (i % 3)), Math.min(along - 2, row + 4 + (i % 2)), true).lerp(from, 0.22).add(new Vector3(0, 0, 0.007))
+    hair(from, to, 0.0028, light, light)
+  }
+  if (tuft > 0) for (let i = 0; i < 7; i++) {
+    const [from, spread] = [at(0, along - 1, false), (i - 3) / 3]
+    hair(from.clone().add(new Vector3(spread * 0.003, -0.004, 0)), from.clone().add(new Vector3(spread * 0.011, tuft * (1 - 0.3 * Math.abs(spread)), -0.012 + 0.004 * (i % 2))), 0.0024, dark, dark)
+  }
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(places), 3))
+  geometry.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3))
+  geometry.setIndex(index)
+  geometry.computeVertexNormals()
+  return geometry
+}
+/** Two ears on top of the head, a little to the side. `size`: 1 is as usual. */
+export const earsOn = (kind: EarKind, color: string, skin: string, size = 1): Grown[] => EARS.map((name, i) => (_moved, joints, _scale, place) => {
+  const sign = i === 0 ? 1 : -1
+  const { top, at } = crownOf(place, joints)
+  // From the middle of the skull up and out, until the skin comes.
+  const [middle, way, there, best] = [new Vector3(0, top - 0.1, at - 0.012), new Vector3(0.66 * sign, 0.75, 0).normalize(), new Vector3(), { point: new Vector3(), along: -1 }]
+  for (let p = 0; p < place.length; p += 3) {
+    if (place[p + 1]! < middle.y) continue
+    there.set(place[p]!, place[p + 1]!, place[p + 2]!).sub(middle)
+    const along = there.dot(way) / there.length()
+    if (along > best.along) { best.along = along; best.point.copy(there) }
+  }
+  const pivot = Object.assign(new Object3D(), { name })
+  pivot.position.copy(best.point.add(middle)).addScaledVector(way, -0.006)
+  const mesh = new Mesh(ear(kind, color, skin), materialOf('solid'))
+  mesh.rotation.set(0.1, 0.38 * sign, -0.3 * sign, 'ZYX')
+  mesh.scale.setScalar(size)
+  mesh.frustumCulled = false
+  pivot.add(mesh)
+  return { bone: 'Head', thing: pivot }
+})
 /** Light over the head. */
 const halo: Grown = (_moved, joints, _scale, skin) => {
   const { top, at } = crownOf(skin, joints)
@@ -186,8 +280,11 @@ function crownOf(skin: Float32Array, joints: Record<string, readonly number[]>):
   }
   return { top, at: (front + behind) / 2 }
 }
-/** What a look says about wings, a tail, and a halo or horns. */
-export function extrasOf(look: Readonly<Record<string, unknown>>, hair: string): Grown[] {
+/** Whether somebody has ears on top of the head, and which. */
+export const earsIn = (look: Readonly<Record<string, unknown>>): EarKind | undefined => EAR_KINDS.find((it) => it.id === look['ears'])?.id
+/** What a look says about wings, a tail, ears, and a halo or horns. `earSize`: that of the slider, from -1 to 1. */
+export function extrasOf(look: Readonly<Record<string, unknown>>, hair: string, earSize = 0): Grown[] {
+  const ears = earsIn(look)
   const [wings, tail] = [WING_KINDS.find((it) => it.id === look['wings'])?.id, TAIL_KINDS.find((it) => it.id === look['tail'])?.id]
-  return [...(wings ? wingsOn(wings, text(look['wingColor'], wings === 'bat' ? '#6d2a24' : wings === 'gossamer' ? '#7fd8e8' : '#efe8d8')) : []), ...(tail ? [tailOn(tail, text(look['tailColor'], hair))] : []), ...(look['grown'] === 'halo' ? [halo] : look['grown'] === 'horns' ? [horns] : [])]
+  return [...(wings ? wingsOn(wings, text(look['wingColor'], wings === 'bat' ? '#6d2a24' : wings === 'gossamer' ? '#7fd8e8' : '#efe8d8')) : []), ...(tail ? [tailOn(tail, text(look['tailColor'], hair))] : []), ...(ears ? earsOn(ears, hair, text(look['skin'], '#e0ab88'), 1 + earSize * 0.28) : []), ...(look['grown'] === 'halo' ? [halo] : look['grown'] === 'horns' ? [horns] : [])]
 }

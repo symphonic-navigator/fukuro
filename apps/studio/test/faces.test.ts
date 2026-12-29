@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Look, Wish } from '@fukuro/render'
-import { creatureShot, Faces, shotOf, sitterOf } from '../src/faces.ts'
+import { creatureShot, Faces, roomFor, shotOf, sitterOf } from '../src/faces.ts'
 
 const look: Look = { asset: 'figure.person-woman', skin: '#d9a07a', hair: '#442211', style: 'braid', clothes: 'plate', weapon: 'greatsword', size: 2, calm: true }
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -29,7 +29,9 @@ test('a creature with a figure of its own is shown as a whole, and people and th
 test('a halo and horns show in the eyes and above the head, and get room for it', () => {
   expect(sitterOf(look, 'calm', 'halo')).toMatchObject({ grown: 'halo', iris: 'glowing' })
   expect(sitterOf(look, 'calm', 'horns')).toMatchObject({ grown: 'horns', iris: 'glowing' })
-  expect(shotOf({}, 'horns').zoom).toBeLessThan(shotOf({}).zoom)
+  expect(shotOf({}, roomFor(look, 'horns')).zoom).toBeLessThan(shotOf({}, roomFor(look)).zoom)
+  // So do the ears of an animal.
+  expect(roomFor({ ...look, ears: 'cat' })).toBeLessThan(roomFor(look))
 })
 test('without wishes the camera and the lamp stand where they usually do', () => {
   expect(shotOf({})).toMatchObject({ turn: 20, tilt: 0, zoom: 1, light: { around: 35, behind: 45 } })

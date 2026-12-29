@@ -77,6 +77,21 @@ const byPoint = (file: BodyFile, info: Skin): Uint16Array => {
   return Uint16Array.from(corners, (corner) => point[corner]!)
 }
 
+/** Where the ears are, on the woman: from the side of the head outward, between the lobe and the top, behind the jaw. */
+const EAR = { out: 0.066, y: [1.514, 1.614], z: [-0.056, 0.008] } as const
+/** The points of both ears, each with its neighbours. */
+function earsOf(place: Float32Array, triangles: Uint16Array): { points: number[]; beside: number[][] } {
+  const near = new Map<number, Set<number>>()
+  const isEar = (p: number) => Math.abs(place[p * 3]!) > EAR.out && Math.abs(place[p * 3]!) < 0.12 && place[p * 3 + 1]! > EAR.y[0] && place[p * 3 + 1]! < EAR.y[1] && place[p * 3 + 2]! > EAR.z[0] && place[p * 3 + 2]! < EAR.z[1]
+  for (let i = 0; i < triangles.length; i += 3) for (let k = 0; k < 3; k++) {
+    const [a, b, c] = [triangles[i + k]!, triangles[i + (k + 1) % 3]!, triangles[i + (k + 2) % 3]!]
+    if (!isEar(a)) continue
+    if (!near.has(a)) near.set(a, new Set())
+    near.get(a)!.add(b).add(c)
+  }
+  return { points: [...near.keys()], beside: [...near.values()].map((it) => [...it]) }
+}
+
 /** A body file, ready to take any shape. */
 export class BodyShaper {
   readonly file: BodyFile<BodyInfo>
@@ -86,6 +101,8 @@ export class BodyShaper {
   readonly #around: Uint16Array
   readonly #share: Uint16Array
   readonly #triangles: Uint16Array
+  /** The points of both ears with their neighbours, found when somebody first has none. */
+  #ears: { points: number[]; beside: number[][] } | null = null
   /** Each expression is counted once, when somebody first makes that face. */
   readonly #mimics = new Map<string, Mimic>()
   constructor(file: BodyFile<BodyInfo>) {
@@ -176,6 +193,8 @@ export class BodyShaper {
         mimed[at]! += much
       }
     }
+    const human = Math.max(0, Math.min(1, shape['humanEars'] ?? 1))
+    if (human < 1) this.#smoothEars(place, 1 - human)
     for (let k = 0; k < 3; k++) top[k] = neck[k]! + (top[k]! - neck[k]!) * (1 + head * 0.8)
     const crown = skeleton.woman[skeleton.names.indexOf('Head')]!
     for (const { name, parent, angle } of LOOSE) {
@@ -187,6 +206,17 @@ export class BodyShaper {
     const [wrist, still] = [named['RightHand']!, skeleton.names.indexOf('RightHand')]
     const at = hand('at').map((n, k) => n + wrist[k]! - mix(skeleton.woman[still]![k]!, skeleton.man[still]![k]!, build)) as Vec
     return { place, normal: normalsOf(place, this.#triangles), moved, mimed, drawn: drawnOf(making), mixed, joints: named, tall: STANDS - less, scale: height / (STANDS - less) / SQUARE, hips, aged, grip: { at, up: hand('up'), edge: hand('edge') } }
+  }
+  /** Pulls the skin flat where the ears are, as a drum is pulled by its rim: each point goes to the middle of its neighbours, again and again. */
+  #smoothEars(place: Float32Array, share: number): void {
+    this.#ears ??= earsOf(this.#woman, this.#triangles)
+    const { points, beside } = this.#ears
+    const was = points.map((p) => [0, 1, 2].map((k) => place[p * 3 + k]!))
+    for (let round = 0; round < 260; round++) points.forEach((p, i) => {
+      const near = beside[i]!
+      for (let k = 0; k < 3; k++) { let all = 0; for (const other of near) all += place[other * 3 + k]!; place[p * 3 + k] = all / near.length }
+    })
+    if (share < 1) points.forEach((p, i) => { for (let k = 0; k < 3; k++) place[p * 3 + k] = mix(was[i]![k]!, place[p * 3 + k]!, share) })
   }
   /** Which triangles of the body still show below these things. */
   showing(worn: readonly BodyFile<WornInfo>[]): Uint32Array {

@@ -54,7 +54,46 @@ Use this when heroes shall come from a people of your own, when a people shall o
 
 6. How they look, from the height to pointed ears: [shape-people-from-one-body.md](shape-people-from-one-body.md). The editor puts it on the hero as soon as the people is chosen, and leaves the sliders alone that somebody has moved.
 
-7. In code: `birthright(content, ancestry, traits)` says what somebody has from birth. A trait that needs more than numbers has handlers like any feature: [the hooks](../authoring/README.md).
+7. Ears, a tail and eyes that only they have. `looks` is the same for all of them, and the editor does not ask about it. Of each list in `choices` the player takes one; the first is where the editor begins, and strangers have one of them. `eyes` are the colors they come in.
+
+   ```yaml
+   look:
+     looks: { iris: glowing, pupil: cat }
+     eyes: ["#d9a02a", "#4f9a6a"]
+     choices: { ears: [cat, cat-tufted, cat-folded], tail: [cat-sleek, cat-bushy] }
+     painted: "marsh person (human face, cat ears on top of the head, a cat tail)"
+   ```
+
+   Animal ears take the place of the human ones. Ears and tail have the color of the hair. `painted` is what a painter of portraits is told; without it that is the name of the people, which no painter knows.
+
+8. Something they can do goes into a trait with `resources` and `actions`. This one sends an enemy one square back, twice a day:
+
+   ```yaml
+   # content/racial-traits/tail-slap.yaml
+   id: feature.tail-slap
+   name: Tail Slap
+   text: Twice a day, as a swift action, pushes an enemy within reach one square back. A Reflex save helps against it.
+   kind: racial-trait
+   resources: { tail-slap: { max: 2, per: rest } }
+   actions: [action.tail-slap]
+   ```
+
+   ```yaml
+   # content/actions/tail-slap.yaml
+   id: action.tail-slap
+   name: Tail Slap
+   text: Pushes an enemy one square straight back, unless a Reflex save helps.
+   cost: swift
+   target: { kind: creature, who: enemies, range: touch }
+   uses: tail-slap
+   save: { type: ref, dc: "10 + floor(level / 2) + mod.dex", effect: negates }
+   handler: push
+   params: { feet: 5 }
+   ```
+
+   `push` refuses whoever is more than one size larger, and whoever has a wall behind them. Fire, pits and traps get whoever lands in them.
+
+9. In code: `birthright(content, ancestry, traits)` says what somebody has from birth. A trait that needs more than numbers has handlers like any feature: [the hooks](../authoring/README.md).
 
 ## Check
 
@@ -66,6 +105,7 @@ pnpm dev       # open the scene, press "Make the hero", and turn to "People"
 
 ## Pitfalls
 
+- `choices` and `looks` name kinds that the engine can draw. `pnpm check` says which there are. A new kind: [make-a-movement.md](make-a-movement.md).
 - Do not take a trait out of `alternates` once there are saves: whoever had it gets the usual ones back.
 - A text of a trait says what it does in this game, not in the rulebook. Leave out what the engine has no use for.
 - `pnpm new` leaves `subtypes` empty. Spells and weapons that ask for a kind of creature (`target-is`) look there.

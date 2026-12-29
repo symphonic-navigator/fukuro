@@ -2,7 +2,7 @@
 import { bonesOf, BodyShaper, EYE, Follower, HEAD, LOOSE, placed, SEAM, settle, slacken, stoop, type BodyFile, type BodyInfo, type Drawn, type Shape, type Slice, type Surface, type Turn, type Turns, type Vec, type WornInfo } from '@fukuro/body'
 import { Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshStandardNodeMaterial, NoColorSpace, QuaternionKeyframeTrack, RepeatWrapping, Skeleton, SkinnedMesh, SRGBColorSpace, Texture, Vector3, Vector4, VectorKeyframeTrack, type Interpolant, type Node, type Object3D } from 'three/webgpu'
 import { abs, atan, attribute, cos, cross, dFdx, dFdy, dot, equal, float, inverseSqrt, max, min, mix, normalMap, normalView, positionView, select, sin, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl'
-import { bake, tailAlone, wingsAlone, type Library, type Mover, type Moves } from '@fukuro/movement'
+import { bake, earsAlone, tailAlone, wingsAlone, type Library, type Mover, type Moves } from '@fukuro/movement'
 import { LASTING, type Figure, type PoseName } from './catalog.ts'
 import { figureGlow, modelFigure, sampledOf, upright, type Dress, type Learned, type Model, type ModelInfo, type Sampled } from './model.ts'
 import { dissolving } from './shared.ts'
@@ -34,13 +34,14 @@ async function pictureOf(file: BodyFile, slice: Slice, color: boolean): Promise<
 /** Colors of one figure. They are told to the shader for each figure, so everybody shares the same materials. */
 export interface PersonColors { skin: string; /** The left eye, and the right one too unless `otherEye` says otherwise. */ eyes: string; otherEye?: string; hair: string; /** First and second color of the clothes. */ main: string; second: string }
 /** What the inside of an eye can look like. The first is what most people have. */
-export const IRISES = ['plain', 'rays', 'ringed', 'sunburst', 'glowing'] as const
+export const IRISES = ['plain', 'rays', 'ringed', 'sunburst', 'glowing', 'infernal'] as const
 export const PUPILS = ['round', 'cat', 'goat', 'star', 'veiled'] as const
-interface Paint { skin: Vector3; eyes: Vector3; otherEye: Vector3; /** Number of the iris, number of the pupil, and how bare of make-up the face is. */ gaze: Vector3; /** Age and freckles from 0 to 1, and how much shaved hair shows. */ signs: Vector3; brow: Vector3; hair: Vector3; main: Vector3; second: Vector3; blink: number; /** What the expression draws, see `mimicked`. */ lids: Vector4; look: Vector4; creases: Vector4; mouth: Vector4 }
+interface Paint { skin: Vector3; eyes: Vector3; otherEye: Vector3; /** Number of the iris, number of the pupil, and how bare of make-up the face is. */ gaze: Vector3; /** Age and freckles from 0 to 1, and how much shaved hair shows. */ signs: Vector3; brow: Vector3; hair: Vector3; main: Vector3; second: Vector3; blink: number; /** 1: their own ears are gone, and with them whatever the picture shows there. */ earless: number; /** What the expression draws, see `mimicked`. */ lids: Vector4; look: Vector4; creases: Vector4; mouth: Vector4 }
 const plain = new Vector3(0.5, 0.5, 0.5)
-const told = (key: Exclude<keyof Paint, 'blink' | keyof typeof MIMIC>) => uniform(new Vector3()).onObjectUpdate(({ object }) => (object?.userData['paint'] as Paint | undefined)?.[key] ?? plain)
+const told = (key: Exclude<keyof Paint, 'blink' | 'earless' | keyof typeof MIMIC>) => uniform(new Vector3()).onObjectUpdate(({ object }) => (object?.userData['paint'] as Paint | undefined)?.[key] ?? plain)
 const PAINT = { skin: told('skin'), eyes: told('eyes'), otherEye: told('otherEye'), gaze: told('gaze'), signs: told('signs'), brow: told('brow'), hair: told('hair'), main: told('main'), second: told('second') }
 const blink = uniform(0).onObjectUpdate(({ object }) => (object?.userData['paint'] as Paint | undefined)?.blink ?? 0)
+const earless = uniform(0).onObjectUpdate(({ object }) => (object?.userData['paint'] as Paint | undefined)?.earless ?? 0)
 const none = new Vector4()
 const mimed = (key: 'lids' | 'look' | 'creases' | 'mouth') => uniform(new Vector4()).onObjectUpdate(({ object }) => (object?.userData['paint'] as Paint | undefined)?.[key] ?? none)
 const MIMIC = { /** Upper lid of the left and the right eye, lower lid of both. */ lids: mimed('lids'), /** Slant of the lids, how wide the eyes are, and where they look. */ look: mimed('look'), /** Between the brows, forehead, beside the eyes, around the mouth. */ creases: mimed('creases'), /** Open upward, downward, to the sides, and which teeth. In meters. */ mouth: mimed('mouth') }
@@ -52,7 +53,7 @@ function mimicked({ lids, lower, slant, gaze, frown, forehead, crow, folds, open
 const shade = (color: string, share: number) => { const { r, g, b } = new Color(color); return new Vector3(r, g, b).multiplyScalar(share) }
 function paintOf({ skin, eyes, otherEye = eyes, hair, main, second }: PersonColors, { iris = 'plain', pupil = 'round' }: { iris?: string; pupil?: string }, bare: number, signs: Vector3, drawn: Drawn): Paint {
   const number = (list: readonly string[], name: string) => Math.max(0, list.indexOf(name))
-  return { ...mimicked(drawn), signs, gaze: new Vector3(number(IRISES, iris), number(PUPILS, pupil), bare), otherEye: shade(otherEye, 1), skin: shade(skin, 0.6), eyes: shade(eyes, 1), brow: shade(hair, 0.5).lerp(shade('#1a0d08', 1), 0.3), hair: shade(hair, 0.85), main: shade(main, 0.7), second: shade(second, 0.7), blink: 0 }
+  return { ...mimicked(drawn), signs, gaze: new Vector3(number(IRISES, iris), number(PUPILS, pupil), bare), otherEye: shade(otherEye, 1), skin: shade(skin, 0.6), eyes: shade(eyes, 1), brow: shade(hair, 0.5).lerp(shade('#1a0d08', 1), 0.3), hair: shade(hair, 0.85), main: shade(main, 0.7), second: shade(second, 0.7), blink: 0, earless: 0 }
 }
 
 // ---- materials ----
@@ -69,7 +70,7 @@ function gazeOf(at: Node<'vec2'>, side: Node<'float'>, color: Node<'vec3'>): { c
   const angle = atan(at.y, at.x)
   const [kind, hole] = [PAINT.gaze.x, PAINT.gaze.y]
   const is = (which: Node<'float'>, n: number) => select(equal(which, float(n)), float(1), float(0))
-  const [rays, ringed, sunburst, glowing] = [is(kind, 1), is(kind, 2), is(kind, 3), is(kind, 4)]
+  const [rays, ringed, sunburst, glowing] = [is(kind, 1), is(kind, 2), is(kind, 3), is(kind, 4).add(is(kind, 5))]
   // Fibers run from the pupil outward, in three widths that never meet at the same places.
   const fibers = sin(angle.mul(17).add(sin(angle.mul(5)).mul(1.3))).mul(0.5).add(sin(angle.mul(31).add(far.mul(5))).mul(0.3)).add(sin(angle.mul(53).sub(far.mul(3))).mul(0.2))
   const strong = mix(float(0.13), float(0.42), max(rays, sunburst.mul(0.6)))
@@ -132,6 +133,9 @@ function skinOf(pictures: SkinPictures, usual: BodyInfo['usual']): MeshStandardN
   const { creases } = MIMIC
   const folded = creases.x.mul(spot(0.009, 1.606, 0.012, 0.018)).add(creases.y.mul(smoothstep(1.622, 1.63, rest.y))).add(creases.z.mul(spot(0.069, 1.576, 0.012, 0.022))).add(creases.w.mul(spot(0.03, 1.526, 0.016, 0.026)))
   const lined = max(age, folded).min(1).toVar()
+  // Where an ear was, there is skin like everywhere around it, and no fold of the picture.
+  const patch = smoothstep(0.063, 0.069, aside).mul(smoothstep(1.505, 1.52, rest.y)).mul(fall(1.608, 1.622, rest.y)).mul(smoothstep(-0.066, -0.054, rest.z)).mul(fall(0.002, 0.014, rest.z)).mul(earless).toVar()
+  result = mix(result, PAINT.skin.mul(vec3(1.05, 1.17, 1.32)), patch)
   const wrinkled = pictures.wrinkles && texture(pictures.wrinkles, wrapped).rgb.toVar()
   if (pictures.marks && wrinkled) {
     const marks = texture(pictures.marks, wrapped).rgb.mul(upon).toVar()
@@ -141,18 +145,23 @@ function skinOf(pictures: SkinPictures, usual: BodyInfo['usual']): MeshStandardN
     result = result.mul(mix(vec3(1), vec3(0.6, 0.42, 0.36), wrinkled.b.mul(upon).mul(lined).mul(0.62)))
     result = result.mul(mix(vec3(1), vec3(0.6, 0.38, 0.25), marks.r.mul(freckled).mul(0.85)))
     // Ears stand out of the shaved side, and nothing grows on them.
-    const skull = fall(0.0795, 0.0835, abs(rest.x)).max(step(1.6, rest.y))
-    result = mix(result, mix(PAINT.brow.mul(0.8), result, 0.18), marks.b.mul(shaved).mul(skull).mul(0.95))
+    const skull = fall(0.0795, 0.0835, abs(rest.x)).max(step(1.6, rest.y)).max(patch)
+    // Without an ear the shaved hair of the skull above goes on there.
+    const higher = texture(pictures.marks, wrapped.sub(vec2(0, 0.055 / (HEAD.top - HEAD.bottom)))).b.mul(smoothstep(1.535, 1.56, rest.y.add(aside.sub(0.075))))
+    const stubble = mix(marks.b, higher.max(marks.b), patch)
+    result = mix(result, mix(PAINT.brow.mul(0.8), result, 0.18), stubble.mul(shaved).mul(skull).mul(0.95))
   }
   result = mix(result, min(color.div(mean('brow')), vec3(1.5)).mul(PAINT.brow), mix(face.r, face.g, man))
   // The white of the eye comes from the picture, without the iris that is painted there.
   const left = step(0, rest.x)
   const side = left.mul(2).sub(1)
-  const white = mix(color, vec3(0.62, 0.58, 0.55).mul(fall(1.584, 1.594, rest.y).mul(0.5).add(0.5)), face.b)
+  // An infernal eye has nothing white, and an iris that nearly fills it, as with a cat.
+  const infernal = select(equal(PAINT.gaze.x, float(5)), float(1), float(0))
+  const white = mix(mix(color, vec3(0.62, 0.58, 0.55).mul(fall(1.584, 1.594, rest.y).mul(0.5).add(0.5)), face.b), vec3(0.012, 0.004, 0.006), infernal)
   // A lid that is pulled up takes the skin of the eye along. The iris stays round, and a little smaller.
   const wide = MIMIC.look.y
   const onEye = vec2(abs(rest.x).sub(EYE.x).sub(MIMIC.look.z.mul(side).mul(0.0094)), rest.y.sub(EYE.y).mul(max(rest.y.sub(EYE.y).sign(), 0).mul(wide).mul(0.22).add(1)).sub(MIMIC.look.w.mul(0.0094)))
-  const gaze = gazeOf(onEye.div(0.0094).mul(wide.mul(0.1).add(1)).toVar(), side, mix(PAINT.otherEye, PAINT.eyes, left))
+  const gaze = gazeOf(onEye.div(0.0094).mul(wide.mul(0.1).add(1)).mul(mix(float(1), float(0.8), infernal)).toVar(), side, mix(PAINT.otherEye, PAINT.eyes, left))
   result = mix(result, mix(white, gaze.color, gaze.inside.mul(smoothstep(0.2, 0.6, cloth.b))), cloth.b)
   const covered = mix(cloth.r, cloth.g, man)
   result = mix(result, min(color.div(0.276), vec3(1.4)).mul(0.32), covered)
@@ -199,7 +208,7 @@ function skinOf(pictures: SkinPictures, usual: BodyInfo['usual']): MeshStandardN
 
   material.colorNode = result
   material.roughnessNode = mix(mix(mix(float(0.6), float(0.9), covered), float(0.1), cloth.b.mul(float(1).sub(lid))), float(0.35), parted)
-  const smooth = mix(normalMap(both(texture(pictures.womanNormal).rgb, texture(pictures.manNormal).rgb)), normalView, max(max(lid, parted), corners))
+  const smooth = mix(normalMap(both(texture(pictures.womanNormal).rgb, texture(pictures.manNormal).rgb)), normalView, max(max(max(lid, parted), corners), patch))
   material.normalNode = (wrinkled ? bend(smooth, wrapped, wrinkled.rg.sub(0.5).mul(2.6).mul(lined).mul(upon).mul(float(1).sub(cloth.b))) : smooth).normalize()
   material.emissiveNode = figureGlow(result).add(gaze.color.mul(gaze.glow).mul(gaze.inside).mul(cloth.b).mul(float(1).sub(lid)).mul(1.6))
   material.userData['shared'] = true
@@ -343,6 +352,7 @@ export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<M
   const closed = { fistRight: busy.right ? 1 : SLACK, fistLeft: busy.left ? 1 : SLACK }
   const body = wardrobe.shaper.shape(look.shape, closed, look.expression)
   const paint = paintOf(look.colors, look, look.shape['bare'] ?? 0, new Vector3(body.aged, look.shape['freckles'] ?? 0, wardrobe.worn(look.hair)?.shaved ?? 0), body.drawn)
+  paint.earless = 1 - (look.shape['humanEars'] ?? 1)
 
   const scene = new Group()
   const bones = wardrobe.bones.names.map((name) => Object.assign(new Bone(), { name }))
@@ -430,11 +440,11 @@ export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<M
       for (const side of ['LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', ...(body.aged > 0 ? ['Spine01', 'Spine', 'neck', 'Head'] : [])]) byName.get(side)!.quaternion.fromArray(turns.get(side) ?? [0, 0, 0, 1])
       for (const bone of loose) bone.quaternion.fromArray(turns.get(bone.name) ?? [0, 0, 0, 1])
       paint.blink = lidsAt(seconds)
-      // Wings and a tail that nobody tells anything go on by themselves, also when the pose changes.
+      // Wings, a tail and animal ears that nobody tells anything go on by themselves, also when the pose changes.
       const gone = seconds - lately
       ;[alive, lately] = [alive + (gone >= 0 && gone < 0.25 ? gone : 1 / 60), seconds]
       const told = new Set(clip?.tracks.map((it) => it.bone))
-      for (const [first, alone] of [['Tail0', tailAlone], ['WingLeft', wingsAlone]] as const) if (scene.getObjectByName(first) && !told.has(first)) for (const [name, turn] of alone(alive)) scene.getObjectByName(name)?.quaternion.fromArray(turn)
+      for (const [first, alone] of [['Tail0', tailAlone], ['WingLeft', wingsAlone], ['EarLeft', earsAlone]] as const) if (scene.getObjectByName(first) && !told.has(first)) for (const [name, turn] of alone(alive)) scene.getObjectByName(name)?.quaternion.fromArray(turn)
     },
   })
   return { ...figure, seen: (pixels) => show(pixels > (now === 'close' ? CLOSE * 0.9 : CLOSE) ? 'close' : pixels > (now === 'far' ? MIDDLE * 1.1 : MIDDLE) ? 'middle' : 'far') }

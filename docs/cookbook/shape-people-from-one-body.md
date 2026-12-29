@@ -13,6 +13,7 @@ How it works:
 - **Age** is one number in years. Nobody has a shape "old" alone: from 28 on it pushes sliders that are there (cheeks thinner, nose and ears longer), adds a shape of its own (lids, bags, jowls), bends the back, and lets wrinkles, spots and paler skin come through. Shape and surface have to go together. Wrinkles alone look like make-up.
 - **Wrinkles** are a normal map: no triangles, only a picture that says which way the light falls on each spot. It lies around the head like a label around a jar, so no seam of the skin's own picture runs through it. `face-marks.ts` draws it, the freckles, the spots and the shadow of shaved hair, with numbers only.
 - **Eyes** are drawn in the shader, not painted: iris and pupil stay sharp from any distance, and each eye can have its own color.
+- **Animal ears** are made by code and stand on top of the head. Whoever has them has no human ones: `humanEars 0` pulls the skin flat where those are. **Ears > Size** makes the animal ears larger, too.
 - **Peoples** are no bodies of their own. A dwarf is a broad person of 130 cm with short legs, a halfling a slight one of 108 cm. The height counts from the ground to the top of the head, so shorter legs make all the rest bigger. That is why a dwarf looks sturdy and not like a small human.
 - A **look** is one line of plain text for the shape, `height 172, weight 0.35`, and a few words for the rest. It lies in the save. Whatever a reader does not know, it leaves out.
 
@@ -117,7 +118,7 @@ Add a name and some sliders to `FACES`. All that is not in it stands in the midd
 looks: { figure: figure.person-man, shape: 'height 176, weight 0.4, jawWidth 0.5, age 52, freckles 0.4', style: topknot, beard: full, hair: '#a5522a', skin: '#c98f66', eyes: '#3f73a6', otherEye: '#c98a1e', iris: rays, pupil: cat, outfit: leather, cloth: '#3a2a22', trim: '#a9adb3' }
 ```
 
-`wings` (`feather`, `bat`, `gossamer`), `tail` (`cat`, `fox`, `imp`), `wingColor`, `tailColor` and `moves` can stand there too: [make-a-movement.md](make-a-movement.md).
+`wings` (`feather`, `bat`, `gossamer`), `tail` (`cat-sleek`, `cat`, `cat-bushy`, `fox`, `imp`), `ears` (`cat`, `cat-tufted`, `cat-folded`), `wingColor`, `tailColor` and `moves` can stand there too: [make-a-movement.md](make-a-movement.md).
 
 People without `looks` are somebody all the same: their name decides, always in the same way, and their class says what they wear. What the scene says goes before that, one word or all of it. Without `figure`, the `pronoun` decides whether it is a woman or a man.
 

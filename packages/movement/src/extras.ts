@@ -22,6 +22,8 @@ export function tailTurns(ago: (seconds: number) => TailPose): Turns {
   })
   return turns
 }
+/** Animal ears on top of the head. They stand as they grow, and a movement can turn them. */
+export const EARS = ['EarLeft', 'EarRight'] as const
 /** `beat`: how many beats of the wings have gone by, `reach`: how far they go. They point back and to the side when they rest. */
 export function wingTurns(beat: number, reach: number): Turns {
   const wave = Math.sin(beat * 2 * Math.PI)
@@ -30,3 +32,14 @@ export function wingTurns(beat: number, reach: number): Turns {
 /** What they do while nobody tells them anything. */
 export const tailAlone = (seconds: number): Turns => tailTurns((ago) => ({ swing: Math.sin((seconds - ago) * 1.7) * 13, lift: 0.12 + Math.sin((seconds - ago) * 0.6) * 0.05, curl: 0.35 }))
 export const wingsAlone = (seconds: number, reach = 0.16): Turns => wingTurns(seconds * 0.55, reach)
+/** Ears listen: now and then one of them turns aside, and sometimes it flicks twice. */
+export function earsAlone(seconds: number): Turns {
+  return new Map(EARS.map((name, i) => {
+    const [sign, t] = [i === 0 ? 1 : -1, seconds + i * 2.3]
+    const round = Math.floor(t / 4.6)
+    const at = t - round * 4.6 - (((round * 7919 + i * 31) % 97) / 97) * 2.8
+    const turned = at > 0 && at < 1.2 ? Math.sin((at / 1.2) * Math.PI) ** 0.5 : 0
+    const flick = round % 3 === i && at > 1.3 && at < 1.7 ? Math.sin(((at - 1.3) / 0.4) * Math.PI * 4) : 0
+    return [name, euler(Math.sin(t * 0.9) * 1.5 + flick * 9, sign * turned * (round % 2 === 0 ? 24 : -14), sign * flick * 5)]
+  }))
+}
