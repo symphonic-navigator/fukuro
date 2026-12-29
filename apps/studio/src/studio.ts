@@ -202,7 +202,7 @@ export class Studio {
     wait: (seconds, done) => { const it = { left: seconds, done }; this.#pauses.add(it); return () => this.#pauses.delete(it) },
     speaking: (who) => this.stage?.setTalking(who),
     gesture: (who, movement) => { const wrong = unknownMovement(movement, this.movements); if (wrong) console.warn(wrong); else this.stage?.gesture(who, movement) },
-    line: (line) => { this.bark = line; this.#changed() }, least: 3,
+    line: (line) => { this.bark = line; this.#changed() }, least: 3, covered: () => this.backstage.combat.banner !== null,
   })
   readonly tray = new Tray({
     shown: () => this.settings.rolls, hurried: () => Boolean(this.tale?.talk) && uiWidth() < 900, speed: () => this.pace, changed: () => this.#changed(),

@@ -66,3 +66,14 @@ test('remarks wait for each other, and stand as text for a while', () => {
   teller.add([lines[0]!])
   expect(seen.log).toEqual(['come-in', 'wait 3.00', '-', 'wait 0.35', 'water', 'wait 3.00', '-', 'come-in', 'wait 3.00'])
 })
+test('a line waits while something larger stands on the screen', () => {
+  const [log, ends]: [string[], (() => void)[]] = [[], []]
+  let covered = true
+  const teller = new Teller({ play: (file) => (log.push(file), () => {}), wait: (_, done) => (ends.push(done), () => {}), speaking: () => {}, gesture: () => {}, covered: () => covered })
+  teller.add(lines)
+  ends.shift()!()
+  expect(log).toEqual([])
+  covered = false
+  ends.shift()!()
+  expect(log).toEqual(['line-come-in.mp3'])
+})
