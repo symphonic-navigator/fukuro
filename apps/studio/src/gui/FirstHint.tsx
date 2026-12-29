@@ -11,13 +11,19 @@ const wayOf = (studio: Studio) => (studio.pad.active ? 'pad' : matchMedia('(poin
 export function FirstHint({ studio }: { studio: Studio }) {
   const [hint, setHint] = useState<Hint | null>(null)
   const since = useRef(performance.now())
+  /** Was there a fight when it came up? */
+  const fought = useRef<boolean | undefined>(undefined)
   useEffect(() => {
     const look = setInterval(() => {
       const past = performance.now() - since.current
       if (hint === null) {
         if (past < REST) return
         const due = dueHint(studio)
-        if (due) { since.current = performance.now(); setHint(due) }
+        if (due) { since.current = performance.now(); fought.current = studio.tale?.fighting; setHint(due) }
+        // A fight has begun or is over. What was about the time before comes again later.
+      } else if (fought.current !== studio.tale?.fighting && !momentsNow(studio).has(hint.at)) {
+        since.current = performance.now()
+        setHint(null)
         // It has been there long enough, and what it is about is over.
       } else if (!studio.settings.hints || (past > LEAST && !momentsNow(studio).has(hint.at))) done()
     }, LOOK)
