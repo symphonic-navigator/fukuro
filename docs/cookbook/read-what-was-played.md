@@ -50,7 +50,7 @@ It is off. Only a page that was built with `--play-log` has it, and only where t
    node scripts/read-log.ts games.txt --games /tmp/games
    ```
 
-### What a line can be
+What a line can be:
 
 | Kind | What it says |
 |---|---|
@@ -66,11 +66,9 @@ It is off. Only a page that was built with `--play-log` has it, and only where t
 | `game` | A saved game was put aside, under this name |
 | `pace` | Every 15 seconds: pictures a second, quality, size |
 
-### Write down more
+**To write down more:** whatever the rules do is there already. For something else, leave a line where it happens: `recorder.crumb('Lamp: on')`. For something that can be seen from outside, add it to `follow` in `apps/studio/src/play-log.ts`: compare it with what it was, and call `log.note(kind, text)` once when it has changed.
 
-Whatever the rules do is there already. For something else, leave a line where it happens: `recorder.crumb('Lamp: on')`. For something that can be seen from outside, add it to `follow` in `apps/studio/src/play-log.ts`: compare it with what it was, and call `log.note(kind, text)` once when it has changed.
-
-For another place than an artifact, write a `Keeper`: it takes a table, a name and a sheet, and answers `true`. `false` means that nobody keeps anything here, and then nothing more is gathered.
+**For another place** than an artifact, write a `Keeper`: it takes a table, a name and a sheet, and answers `true`. `false` means that nobody keeps anything here, and then nothing more is gathered.
 
 ## Check
 
