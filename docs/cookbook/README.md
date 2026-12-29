@@ -58,7 +58,8 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add a part to the interface library | [add-a-ui-component.md](add-a-ui-component.md) |
 | Try on looks, places and own pages beside the running game, with the mouse | [dress-a-game-in-the-studio.md](dress-a-game-in-the-studio.md) |
 | Move or hide what is always on the screen: party, skills, turns, quest | [arrange-the-screen.md](arrange-the-screen.md) |
-| Show the party, the order of turns, the action bar or the quest another way | [replace-a-piece-of-the-screen.md](replace-a-piece-of-the-screen.md) |
+| Show the party, the order of turns, the action bar, the quest or the combat log another way | [replace-a-piece-of-the-screen.md](replace-a-piece-of-the-screen.md) |
+| Let the combat log say why a roll went as it did, and write lines of your own into it | [write-into-the-combat-log.md](write-into-the-combat-log.md) |
 | Show a page of the interface another way in one game: companions, camp | [replace-a-page.md](replace-a-page.md) |
 | Give a game a page of its own in the book, or a place in the menu wheel | [add-a-page-to-a-game.md](add-a-page-to-a-game.md) |
 | Add a line with a value from a script to a page of the interface | [add-a-line-to-a-page.md](add-a-line-to-a-page.md) |

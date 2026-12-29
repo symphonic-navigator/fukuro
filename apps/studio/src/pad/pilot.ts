@@ -393,7 +393,7 @@ export class Pilot {
     const use = aim?.do === 'use' && aim.uses.length > 0 ? useWords(aim.object, aim.uses[0]!) : 'Look at it'
     const { hurdle } = tale
     return { name: 'roaming', deeds: {
-      back: { words: 'Map', quiet: full, run: () => { goTo(this.#studio, 'map') } },
+      back: { words: 'Map', quiet: full, run: () => { goTo(this.#studio, 'map') }, hold: { words: '', keys: 'L', run: () => this.#log() } },
       'left-stick': { words: this.#stick === 'move' && !strike ? 'Walk' : 'Point', quiet: !strike },
       a: hurdle ? { words: 'Walk through', run: () => { if (this.#calm === 0) void tale.goThrough() } } : { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : aim.do === 'cast' ? (aim.because === null ? strike!.ability.name : '') : aim.do === 'aid' ? deed!.ability.name : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
       b: hurdle ? { words: 'Stay here', run: () => tale.decline() } : { words: tale.aims ? 'Back' : this.#picked ? 'Never mind' : '', run: () => { desk.unaim(true); if (!tale.deed && !tale.strike) this.#home(tale) } },
@@ -538,7 +538,7 @@ export class Pilot {
       lt: { words: desk!.party.length > 1 ? 'Other hero' : '', quiet: true, run: () => desk!.next(-1), hold: { words: '', after: WHEEL, run: wheel('party') } },
       rt: { words: desk!.party.length > 1 ? 'Other hero' : '', quiet: true, run: () => desk!.next(1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
       x: this.#skills(), ...nothing,
-      back: { words: 'Combat log', quiet: true, run: () => this.#studio.showSide(this.#studio.side === 'log' ? null : 'log') },
+      back: { words: 'Combat log', quiet: true, run: () => this.#log() },
       ls: { words: 'Back to the acting one', quiet: true, run: () => { if (actor) (this.#at = commander!.middleOf(actor) ?? this.#at, this.#stage.camera.look(this.#at.x, this.#at.y)) } },
     }
     if (!actor) return { name: 'watching', deeds: { ...panels, y: session.snapshot.busy ? { words: 'Skip', run: () => session.skip() } : closely } }
@@ -623,7 +623,8 @@ export class Pilot {
       Object.assign(deeds, asked.matches('[data-page=hero]') ? { 'right-stick': { words: 'Turn, closer' } } : this.#scroller(asked) ? { 'right-stick': { words: 'Scroll', quiet: true } } : {}, { b: { words: asked instanceof HTMLDialogElement ? 'Close' : '', run: () => { if (asked instanceof HTMLDialogElement) asked.close() } } }, this.#own(asked))
       return { name: 'buttons', deeds }
     }
-    return { name: 'buttons', deeds: { ...deeds, b: { words: 'Back', run: () => this.#leave() }, x: { words: '', run: () => this.#leave() }, ...this.#own(null) } }
+    const inLog = this.#focus.element?.closest('.g-side') ? { back: { words: 'Close the log', quiet: true, run: () => this.#log() }, 'right-stick': { words: 'Scroll', quiet: true } } : {}
+    return { name: 'buttons', deeds: { ...deeds, ...inLog, b: { words: 'Back', run: () => this.#leave() }, x: { words: '', run: () => this.#leave() }, ...this.#own(null) } }
   }
   #editing(): Layer {
     const { editor } = this.#studio
@@ -654,6 +655,15 @@ export class Pilot {
   }
 
   // ---- buttons on the screen ----
+
+  /** Opens the log with the light on its newest line, or closes it. */
+  #log(): void {
+    const open = this.#studio.side === 'log'
+    if (open) this.#leave()
+    this.#studio.showSide(open ? null : 'log')
+    // It is drawn first, then the light goes there.
+    if (!open) requestAnimationFrame(() => { if (this.#studio.pad.active && this.#studio.side === 'log') this.#enter('[data-newest]', '.g-log') })
+  }
 
   #enter(...places: string[]): void {
     this.#drop()

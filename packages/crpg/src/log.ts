@@ -5,9 +5,20 @@ export interface LogLine {
   seq: number
   tone: 'turn' | 'good' | 'bad' | 'plain' | 'quiet'
   text: string
-  /** Shown when the line is unfolded: a heading with the parts of the number. */
-  details: { title: string; parts: CountedPart[]; note?: string }[]
+  /** The same without the numbers, for whoever shows them beside it. */
+  short?: string
+  /** The die behind it, and what it had to reach. */
+  roll?: LogRoll
+  /** What the moment itself gave or took, such as "flanking +2". */
+  because?: string[]
+  /** The first line of a round, or something the player was told on the screen. */
+  kind?: 'round' | 'message'
+  /** Shown when the line is unfolded: a heading with the parts of the number. `die` lies before them, `total` is what they come to. */
+  details: { title: string; parts: CountedPart[]; note?: string; die?: number; total?: number }[]
 }
+export interface LogRoll { natural: number; total: number; goal: number; /** "AC", "touch AC" or "DC". */ against: string; good: boolean }
+/** Flanking, cover, higher ground: everything that comes from where and how they stand. */
+const ofTheMoment = (parts: readonly CountedPart[], on = ''): string[] => parts.filter((p) => p.counts && p.source.startsWith('situation/')).map((p) => `${p.label}${on} ${signed(p.value)}`)
 /** What each step of knowing a creature adds, see LORE_STEPS. */
 export const LORE_WORDS = ['its defences', 'strengths and weaknesses', 'its attacks', 'all its abilities'] as const
 const signed = (n: number): string => (n < 0 ? `−${-n}` : `+${n}`)
@@ -24,44 +35,53 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
   /** What hurts a hero is bad news, what hurts a monster is good news. */
   const hurts = (id: string): LogLine['tone'] => (state.creatures[id]?.side === 'heroes' ? 'bad' : 'good')
   const helps = (id: string): LogLine['tone'] => (state.creatures[id]?.side === 'heroes' ? 'good' : 'bad')
-  const line = (tone: LogLine['tone'], text: string, details: LogLine['details'] = []): LogLine => ({ seq: event.seq, tone, text, details })
+  const line = (tone: LogLine['tone'], text: string, details: LogLine['details'] = [], more: Pick<LogLine, 'short' | 'roll' | 'because'> = {}): LogLine => ({ seq: event.seq, tone, text, details, ...more })
+  /** A die against a number: what the line says of it without the numbers, and the numbers beside it. */
+  const rolled = (it: { natural: number; total: number }, goal: number, against: string, good: boolean, short: string, because: string[] = []) => ({ short, roll: { natural: it.natural, total: it.total, goal, against, good }, ...(because.length > 0 ? { because } : {}) })
 
   switch (event.type) {
-    case 'round': return line('turn', event.surprise ? 'Surprise round' : `Round ${event.round}`)
+    case 'round': return { ...line('turn', event.surprise ? 'Surprise round' : `Round ${event.round}`), kind: 'round' }
     case 'turn': return line('quiet', `${name(event.who)} ${event.again ? 'goes on' : 'acts'}.`)
     case 'attack': {
       const verb = { hit: 'hits', critical: 'scores a critical hit against', miss: 'misses', concealed: 'strikes past', negated: 'would hit, but not' }[event.outcome]
       const how = event.opportunity ? 'takes the opening and ' : ''
       const details: LogLine['details'] = [
-        { title: `Attack ${signed(event.bonus)}`, parts: event.parts, note: `Rolled ${event.natural}, total ${event.total}.` },
-        { title: `${event.touch ? 'Touch AC' : 'AC'} ${event.ac}`, parts: event.acParts },
+        { title: `Attack ${signed(event.bonus)}`, parts: event.parts, note: `Rolled ${event.natural}, total ${event.total}.`, die: event.natural, total: event.total },
+        { title: `${event.touch ? 'Touch AC' : 'AC'} ${event.ac}`, parts: event.acParts, total: event.ac },
       ]
-      if (event.confirm) details[0]!.note += ` Confirmation: rolled ${event.confirm.natural}, total ${event.confirm.total}.`
+      if (event.confirm) {
+        details[0]!.note += ` Confirmation: rolled ${event.confirm.natural}, total ${event.confirm.total}.`
+        details.push({ title: event.outcome === 'critical' ? 'Confirmed: a critical hit' : 'Not confirmed: no critical hit', parts: [], die: event.confirm.natural, total: event.confirm.total })
+      }
       const confirm = event.confirm ? `, ${event.outcome === 'critical' ? 'confirmed' : 'not confirmed'} with ${event.confirm.total}` : ''
       return line(event.outcome === 'miss' || event.outcome === 'concealed' ? 'plain' : hurts(event.target),
-        `${name(event.attacker)} ${how}${verb} ${name(event.target)} (${event.label}: ${event.natural} ${signed(event.bonus)} = ${event.total} vs ${event.touch ? 'touch ' : ''}AC ${event.ac}${confirm})`, details)
+        `${name(event.attacker)} ${how}${verb} ${name(event.target)} (${event.label}: ${event.natural} ${signed(event.bonus)} = ${event.total} vs ${event.touch ? 'touch ' : ''}AC ${event.ac}${confirm})`, details,
+        rolled(event, event.ac, event.touch ? 'touch AC' : 'AC', event.outcome === 'hit' || event.outcome === 'critical', `${name(event.attacker)} ${how}${verb} ${name(event.target)}: ${event.label}`, [...ofTheMoment(event.parts), ...ofTheMoment(event.acParts, ': AC')]))
     }
     case 'damage': {
       if (event.parts.length === 0) return null
       const rows = event.parts.flatMap(damageRows)
       const why = event.amount === 0 ? event.parts.map((p) => p.note).filter(Boolean)[0] : undefined
-      return line(event.amount === 0 ? 'plain' : hurts(event.target), event.amount === 0 ? `${name(event.target)} takes no damage${why ? ` (${why})` : ''}.` : `${name(event.target)} takes ${event.amount} damage${event.taken < event.amount ? `, ${event.amount - event.taken} of it from temporary hit points` : ''}. ${event.hp} HP left.`, [{ title: `Damage ${event.amount}`, parts: rows }])
+      return line(event.amount === 0 ? 'plain' : hurts(event.target), event.amount === 0 ? `${name(event.target)} takes no damage${why ? ` (${why})` : ''}.` : `${name(event.target)} takes ${event.amount} damage${event.taken < event.amount ? `, ${event.amount - event.taken} of it from temporary hit points` : ''}. ${event.hp} HP left.`, [{ title: `Damage ${event.amount}`, parts: rows, total: event.amount }])
     }
     case 'heal': return event.amount === 0 ? null : line(helps(event.target), `${name(event.target)} regains ${event.amount} hit points. ${event.hp} HP now.`)
     case 'save': return line(event.success ? helps(event.saver) : hurts(event.saver), `${name(event.saver)} ${event.success ? 'makes' : 'fails'} the ${SAVE_NAMES[event.save] ?? event.save} save against ${event.against} (${event.natural ? `${event.natural} ${signed(event.bonus)} = ${event.total}` : 'automatic'} vs DC ${event.dc}).`,
-      [{ title: `${SAVE_NAMES[event.save] ?? event.save} ${signed(event.bonus)}`, parts: event.parts }])
-    case 'check': return line('plain', `${name(event.actor)}: ${what(event.check)}${event.target ? ` against ${name(event.target)}` : ''} ${event.success ? 'succeeds' : 'fails'} (${event.natural} ${signed(event.bonus)} = ${event.total} vs ${event.dc}).`, event.parts.length > 0 ? [{ title: `${what(event.check)} ${signed(event.bonus)}`, parts: event.parts }] : [])
+      [{ title: `${SAVE_NAMES[event.save] ?? event.save} ${signed(event.bonus)}`, parts: event.parts, ...(event.natural ? { die: event.natural, total: event.total } : {}) }],
+      event.natural ? rolled(event, event.dc, 'DC', event.success, `${name(event.saver)} ${event.success ? 'makes' : 'fails'} the ${SAVE_NAMES[event.save] ?? event.save} save against ${event.against}`, ofTheMoment(event.parts)) : {})
+    case 'check': return line('plain', `${name(event.actor)}: ${what(event.check)}${event.target ? ` against ${name(event.target)}` : ''} ${event.success ? 'succeeds' : 'fails'} (${event.natural} ${signed(event.bonus)} = ${event.total} vs ${event.dc}).`, event.parts.length > 0 ? [{ title: `${what(event.check)} ${signed(event.bonus)}`, parts: event.parts, die: event.natural, total: event.total }] : [],
+      rolled(event, event.dc, 'DC', event.success, `${name(event.actor)}: ${what(event.check)}${event.target ? ` against ${name(event.target)}` : ''} ${event.success ? 'succeeds' : 'fails'}`, ofTheMoment(event.parts)))
     case 'found': {
       const { check } = event
       return line(helps(event.who), `${name(event.who)} finds something: ${event.name}${check ? ` (${what(check.skill)}: ${check.natural} ${signed(check.bonus)} = ${check.total} vs ${check.dc})` : ''}.`,
-        check && check.parts.length > 0 ? [{ title: `${what(check.skill)} ${signed(check.bonus)}`, parts: check.parts }] : [])
+        check && check.parts.length > 0 ? [{ title: `${what(check.skill)} ${signed(check.bonus)}`, parts: check.parts, die: check.natural, total: check.total }] : [],
+        check ? rolled(check, check.dc, 'DC', true, `${name(event.who)} finds something: ${event.name}`) : {})
     }
     case 'noticed-nothing': return state.creatures[event.who]?.side !== 'heroes' ? null
-      : line('quiet', `${name(event.who)} looks around and notices nothing (${what(event.skill)}: ${event.natural} ${signed(event.bonus)} = ${event.total}).`, event.parts.length > 0 ? [{ title: `${what(event.skill)} ${signed(event.bonus)}`, parts: event.parts }] : [])
+      : line('quiet', `${name(event.who)} looks around and notices nothing (${what(event.skill)}: ${event.natural} ${signed(event.bonus)} = ${event.total}).`, event.parts.length > 0 ? [{ title: `${what(event.skill)} ${signed(event.bonus)}`, parts: event.parts, die: event.natural, total: event.total }] : [])
     case 'lore': {
       const best = event.rolls.reduce<(typeof event.rolls)[number] | null>((a, b) => (a && a.level >= b.level ? a : b), null)
       const said = event.level >= ALL_KNOWN ? 'everything' : LORE_WORDS.slice(event.before, event.level).join(', ')
-      const details = event.rolls.map((r) => ({ title: `${name(r.who)}: ${what(r.skill)} ${signed(r.bonus)}`, parts: r.parts, note: `Rolled ${r.natural}, total ${r.total} vs ${r.dc}.` }))
+      const details = event.rolls.map((r) => ({ title: `${name(r.who)}: ${what(r.skill)} ${signed(r.bonus)}`, parts: r.parts, note: `Rolled ${r.natural}, total ${r.total} vs ${r.dc}.`, die: r.natural, total: r.total }))
       if (event.level <= event.before) return line('quiet', `${event.name}: nobody remembers anything ${event.before > 0 ? 'new' : 'about it'}.`, details)
       return line('good', `${best ? `${name(best.who)} knows ${event.name}` : `The party learns about ${event.name}`}: ${said}${best ? ` (${what(best.skill)}: ${best.natural} ${signed(best.bonus)} = ${best.total} vs ${best.dc})` : ''}.`, details)
     }
@@ -81,7 +101,8 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
       return line('quiet', `${name(event.who)} ${{ pushed: 'makes room', placed: 'is somewhere else', step: 'takes a 5-foot step', move: `moves ${feet} feet`, charge: `charges ${feet} feet`, withdraw: `withdraws ${feet} feet` }[event.kind]}.`)
     }
     case 'operated': return line('plain', `${name(event.who)} uses the ${event.name.toLowerCase()}${event.from === event.to ? '' : ` (${event.to})`}.`)
-    case 'smashed': return line('plain', `${name(event.who)} ${event.hit ? 'strikes' : 'misses'} the ${event.name.toLowerCase()} (${event.label}: ${event.natural} ${signed(event.bonus)} = ${event.total} vs AC ${event.ac})${event.hit ? event.amount > 0 ? `, ${event.amount} damage` : ', and does not scratch it' : ''}.`, [{ title: `Attack ${signed(event.bonus)}`, parts: event.parts }])
+    case 'smashed': return line('plain', `${name(event.who)} ${event.hit ? 'strikes' : 'misses'} the ${event.name.toLowerCase()} (${event.label}: ${event.natural} ${signed(event.bonus)} = ${event.total} vs AC ${event.ac})${event.hit ? event.amount > 0 ? `, ${event.amount} damage` : ', and does not scratch it' : ''}.`, [{ title: `Attack ${signed(event.bonus)}`, parts: event.parts, die: event.natural, total: event.total }],
+      rolled(event, event.ac, 'AC', event.hit, `${name(event.who)} ${event.hit ? 'strikes' : 'misses'} the ${event.name.toLowerCase()}: ${event.label}${event.hit ? event.amount > 0 ? `, ${event.amount} damage` : ', and does not scratch it' : ''}`, ofTheMoment(event.parts)))
     case 'broken': return line('turn', `The ${event.name.toLowerCase()} breaks.`)
     case 'work': {
       const deed = event.action ? what(event.action) : state.encounter?.fixtures[event.thing ?? '']?.name ?? 'the work'

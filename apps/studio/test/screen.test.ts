@@ -7,7 +7,7 @@ import { expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
-import { barOf, facesOf, questOf, turnsOf } from '../src/gui/screen.ts'
+import { barOf, facesOf, logOf, questOf, turnsOf } from '../src/gui/screen.ts'
 import type { Studio } from '../src/studio.ts'
 
 const content = loadRules()
@@ -83,4 +83,17 @@ test('whoever does not act sees who does', async () => {
   const { bar, desk } = await fight()
   desk.select('dagna')
   expect(bar().data).toMatchObject({ mine: false, actions: null, turn: 'Brana acts' })
+})
+test('the log is plain data, each line stays the same thing, and everybody has their own number', async () => {
+  const { studio, session } = await fight()
+  const { state } = session.snapshot
+  session.record([{ seq: 0, type: 'round', round: 2, surprise: false }, { seq: 1, type: 'dropped', who: 'orc', by: 'brana' }], state)
+  const first = logOf(studio).data.lines
+  plain(first)
+  expect(first).toMatchObject([{ kind: 'round', text: 'Round 2' }, { tone: 'good', text: 'Orc goes down.' }])
+  session.write({ tone: 'plain', text: 'A bell rings.', details: [] })
+  const lines = logOf(studio).data.lines
+  expect(lines[0]).toBe(first[0])
+  expect(lines.at(-1)).toMatchObject({ text: 'A bell rings.' })
+  expect(new Set(lines.map((it) => it.id)).size).toBe(lines.length)
 })

@@ -196,6 +196,12 @@ describe('talking', () => {
     const [{ natural, good }] = seen.throws as [Throw]
     expect(good).toBe(natural + best.bonus! >= 14)
     expect(tale.lines.find((l) => l.kind === 'roll')).toMatchObject({ good, who: best.roller })
+    // The log takes it apart, and everything comes to the same.
+    const [line, ...more] = game.session.snapshot.log.filter((l) => l.roll)
+    expect(more).toEqual([])
+    expect(line!.roll).toEqual({ natural, total: natural + best.bonus!, goal: 14, against: 'DC', good })
+    expect(line!.details[0]!.parts.length).toBeGreaterThan(1)
+    expect(natural + line!.details[0]!.parts.reduce((sum, p) => sum + (p.counts ? p.value : 0), 0)).toBe(line!.roll!.total)
   })
   it('without a sausage the dog keeps her secret, and the straw can be searched all the same', async () => {
     const game = open()
