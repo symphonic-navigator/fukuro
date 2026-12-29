@@ -2,11 +2,11 @@
 // What a button does stands in the tables of deeds below, and the line at the bottom of the screen is made from them. A page of the book or a dialog adds
 // buttons of its own with `data-ui-key` in its markup: docs/cookbook/add-a-controller-button.md.
 import type { Board, Commander } from '../game/commander.ts'
-import { isGroup } from '@fukuro/crpg'
+import { isGroup, opens, PLACES } from '@fukuro/crpg'
 import type { Hit, Stage } from '@fukuro/render'
 import { type Deed, DeedRunner, hintsOf, isField, keyed, KeyPad, markPlace, PadFocus, PadReader, resolve, together, wheelIndex, type Control, type Deeds, type Direction, type Layer, type PadState, type RawPad } from '@fukuro/ui'
 import { goTo, openChapter, toggle, turnPage, type ChapterId } from '../game/book.ts'
-import { isBehind, WHEEL_SIZE, type WheelKind } from '../game/desk.ts'
+import { isBehind, STRIP, WHEEL_SIZE, type WheelKind } from '../game/desk.ts'
 import { nameOfPlace, placeNamed } from '../game/carry.ts'
 import { pickWheel } from '../game/menu.ts'
 import { hasSets, setsNow } from '../game/sets.ts'
@@ -206,6 +206,7 @@ export class Pilot {
     const deeds = resolve(this.#layers())
     this.#runner.step(deeds, now, dt)
     if (now.released.has('a')) this.#drop()
+    if (now.released.has('lb') || now.released.has('rb')) this.#studio.desk?.unpeek()
     this.#show()
     // After a press other things may be possible already.
     this.#studio.setPad({ hints: hintsOf(resolve(this.#layers())), holding: this.#runner.holding === 'y' ? 'y' : null, words: this.#studio.pad.hud && !this.#inBar() ? this.#focus.words : null })
@@ -547,10 +548,11 @@ export class Pilot {
       : { words: 'Done', run: () => desk.done() }
     const deeds: Deeds = { b: back, y: { words: '', run: () => desk.done() }, back: { words: desk.canUndo ? 'Undo' : '', run: () => desk.undo() } }
     // Whoever came from the bar stays with it: these buttons go to and fro. In the book they turn the page, as everywhere.
-    if (carried && light) for (const [control, by] of [['lb', -1], ['rb', 1]] as const) deeds[control] = { words: 'By four', run: () => desk.leapBar(by) }
-    else if (changing) for (const control of ['lb', 'rb'] as const) deeds[control] = { words: light ? 'To the book' : 'To the bar', run: () => { if (light) desk.setLight(null); else desk.enterBar({ slot: this.#slot }) } }
+    if (carried && light) for (const [control, by] of [['lb', -1], ['rb', 1]] as const) deeds[control] = { words: 'Page', run: () => desk.turnPage(by) }
+    else if (changing) for (const control of ['lb', 'rb'] as const) deeds[control] = { words: light ? 'To the book' : 'To the bar', run: () => { if (light) desk.setLight(null); else desk.enterBar({ slot: this.#slot >= PLACES && this.#slot < STRIP ? this.#slot : PLACES }) } }
     if (!light) return deeds
-    const group = isGroup(there)
+    deeds['rs'] = { words: 'When this page comes up', run: () => desk.markPage() }
+    const group = opens(there)
     if (carried) {
       deeds['a'] = { words: own && !inside ? 'Leave it here' : inside && !own ? 'Into the group, here' : there ? 'Swap' : 'Lay it here', run: calm(() => desk.layDown()) }
       deeds['x'] = { words: there && !own ? 'Put together' : '', run: calm(() => { if (there && !own) desk.together() }) }
@@ -684,17 +686,23 @@ export class Pilot {
     const there = desk.selected ? desk.bar(desk.selected)[light.slot] ?? null : null
     const inside = light.i !== undefined
     const many = desk.party.length > 1
-    const ability = isGroup(there) && !inside ? null : desk.abilityAt(light)
+    const strip = light.slot >= STRIP
+    const group = opens(there) && !inside
+    const ability = group ? null : desk.abilityAt(light)
+    const pages = desk.selected ? desk.pages(desk.selected).length : 1
+    /** Tapped: the next page. Held: only a look at it. */
+    const page = (by: 1 | -1): Deed => (pages > 1 && !inside ? { words: 'Page', run: () => desk.turnPage(by), hold: { words: '', after: LONGER, run: () => desk.peek(by) } } : { words: '' })
+    // Only what is of the bar is said here: the line under it has room for one row, and the wheels are the same as everywhere.
     const wheel = (kind: WheelKind) => () => desk.setWheel({ kind, picked: null })
     return { name: 'bar', deeds: {
       ...nothing,
       'left-stick': { words: '', quiet: true }, dpad: { words: 'Choose' },
-      a: { words: !there ? 'Fill it' : isGroup(there) && !inside ? 'Open the group' : ability?.on ? 'Switch off' : desk.canLock(ability) ? 'For this round' : ability?.on === false ? 'Switch on' : 'Use it', run: () => { if (this.#calm === 0) desk.press() }, ...(desk.canLock(ability) ? { hold: { words: 'Lock it', after: LONGER, run: () => { if (this.#calm === 0) desk.lock() } } } : {}) },
+      a: { words: strip ? 'Switch off' : !there ? 'Fill it' : group ? 'Open the group' : ability?.on ? 'Switch off' : desk.canLock(ability) ? 'For this round' : ability?.on === false ? 'Switch on' : 'Use it', run: () => { if (this.#calm === 0) desk.press() }, ...(desk.canLock(ability) ? { hold: { words: 'Lock it', after: LONGER, run: () => { if (this.#calm === 0) desk.lock() } } } : inside && ability !== null && ability.on === null ? { hold: { words: 'My choice', after: LONGER, run: () => { if (this.#calm === 0) desk.prefer() } } } : {}) },
       b: { words: inside ? 'Close the group' : 'Back', run: () => { if (!desk.closeGroup()) desk.leaveBar() } },
       x: { words: '', run: () => void desk.leaveBar() }, y: { words: 'Change the bar', run: () => desk.change(), ...this.#ends() },
-      lb: { words: inside ? '' : 'By four', run: () => desk.leapBar(-1) }, rb: { words: inside ? '' : 'By four', run: () => desk.leapBar(1) },
-      lt: { words: many ? 'Other hero' : '', run: () => desk.next(-1), hold: this.#roaming ? { words: 'Orders', after: WHEEL, run: wheel('orders') } : { words: 'Heroes', after: WHEEL, run: wheel('party') } },
-      rt: { words: many ? 'Other hero' : '', run: () => desk.next(1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
+      lb: page(-1), rb: page(1),
+      lt: { words: many ? 'Other hero' : '', run: () => desk.next(-1), hold: this.#roaming ? { words: '', after: WHEEL, run: wheel('orders') } : { words: '', after: WHEEL, run: wheel('party') } },
+      rt: { words: many ? 'Other hero' : '', run: () => desk.next(1), hold: { words: '', after: WHEEL, run: wheel('menu') } },
     } }
   }
   /** Any other buttons on the screen: a question, a dialog, a page of the menus. Tabs are turned with the shoulder buttons. */

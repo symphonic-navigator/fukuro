@@ -1,4 +1,5 @@
 // The stage inside the page: pointer, wheel, touch and keys.
+import { PLACES } from '@fukuro/crpg'
 import { useEffect, useRef, useState } from 'react'
 import type { Hit } from '@fukuro/render'
 import { Pilot } from '../pad/pilot.ts'
@@ -240,16 +241,18 @@ export function Table({ studio }: { studio: Studio }) {
         if (key === 'c' && !event.repeat && !studio.leave) studio.set({ showCamera: !studio.settings.showCamera })
         if (commander && desk) {
           const { actor } = commander
-          // Twelve keys in a row for the twelve places. What is printed on the last two differs from country to country.
+          // Twelve keys in a row for the twelve places of a row. What is printed on the last two differs from country to country.
           const slot = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'].indexOf(event.code)
           if (slot >= 0 && !event.repeat && !document.querySelector('[role=alertdialog]')) {
             // In the book a number puts what is pointed at there. Elsewhere it uses what lies there.
             const chosen = desk.page === 'skills' && desk.selected ? commander.kitOf(desk.selected).find((a) => a.key === desk.chosen) : undefined
-            if (desk.wheel?.kind === 'sets') { desk.setWheel(null); takeSet(studio, slot) } else if (chosen) desk.put(slot, chosen.shortcut)
+            if (desk.wheel?.kind === 'sets') { desk.setWheel(null); takeSet(studio, slot) } else if (chosen) desk.put(PLACES + slot, chosen.shortcut)
             else if (!desk.page) {
+              // With Shift it is the upper row.
+              const place = event.shiftKey ? PLACES + slot : slot
               // A number that is held locks a stance. So such a place waits until it is let go.
-              const use = (lock: boolean) => { waiting = null; desk.pressKey(slot, lock); pilot.showLight() }
-              if (desk.canLock(desk.abilityAt({ slot })) && !desk.isGroupAt(slot)) waiting = { code: event.code, use, timer: setTimeout(() => use(true), LOCK) }
+              const use = (lock: boolean) => { waiting = null; desk.pressKey(place, lock); pilot.showLight() }
+              if (desk.canLock(desk.abilityAt({ slot: place })) && !desk.isGroupAt(place)) waiting = { code: event.code, use, timer: setTimeout(() => use(true), LOCK) }
               else use(false)
             }
           }

@@ -1,6 +1,6 @@
 // What heroes do for each other between the fights: a spell, an ability, a potion. What harms or needs a place stands in strike.ts. The rules say what is possible, the places say who is near enough.
 import { actionValue, answer, castable, costOf, execute, look, rangeOf, targetProblem, maxTargets, onlyInFight, type Action, type AnyCommand, type Cost, type GameState, type Instance, type Result, type World } from '@fukuro/rules'
-import { keyOf, kit, type Ability, type Shortcut } from './kit.ts'
+import { isBlessing, keyOf, kit, type Ability, type Shortcut } from './kit.ts'
 import { marching, strideOf, type RunDeps, type RunEvent, type RunSettings } from './run.ts'
 import { isOurs } from './sides.ts'
 import type { StoryWorld } from './story.ts'
@@ -72,10 +72,26 @@ function untilNight(before: GameState, after: GameState, who: string, casterLeve
   return { ...after, instances: Object.fromEntries(Object.entries(after.instances).map(([id, it]) => [id, lasts(it) ? { ...it, ends: [...it.ends.filter((e) => e.on !== 'rounds'), { on: 'rest' as const }] } : it])) }
 }
 export type Did = { ok: true; world: StoryWorld; events: RunEvent[] } | { ok: false; because: string }
+/** All the small spells that help, one after the other. One that does not work on somebody leaves the others alone. */
+function blessAll(world: StoryWorld, deps: DeedDeps, who: string, targets: readonly string[]): Did {
+  const small = kit(world.game, deps.content, who).filter((a) => isBlessing(a, deps.content))
+  let [now, because]: [StoryWorld, string] = [world, 'not there now']
+  const events: RunEvent[] = []
+  let any = false
+  for (const { shortcut } of small) {
+    const did = doDeed(now, deps, who, shortcut, targets)
+    if (!did.ok) { because = did.because; continue }
+    any = true
+    now = did.world
+    events.push(...did.events)
+  }
+  return any ? { ok: true, world: now, events } : { ok: false, because }
+}
 /** Does it. What spreads around the doer reaches everybody of the party who is near enough. `known`: the ability in this world, for whoever has just asked for it. */
 export function doDeed(world: StoryWorld, deps: DeedDeps, who: string, shortcut: Shortcut, targets: readonly string[] = [], known?: Ability): Did {
   const no = (because: string): Did => ({ ok: false, because })
   const { content } = deps
+  if (shortcut.kind === 'order' && shortcut.order === 'little-blessings') return blessAll(world, deps, who, targets)
   const ready = readyFor(world, deps, who, shortcut, known)
   if (typeof ready === 'string') return no(ready)
   const { ability, action, casterLevel } = ready

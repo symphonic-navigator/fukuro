@@ -24,6 +24,8 @@ export const HOUR = 600
 export const DAY = 24 * HOUR
 /** Less than this share of its time left, and it is renewed along with the rest. */
 const RENEW = 1 / 4
+/** What costs nothing can be had again at any time: a whole round of little blessings for the party lasts until everybody has them. */
+const RENEW_FREE = 1 / 10
 
 /** One thing it leaves on somebody. `rounds`: Infinity until the next night, or for good. */
 interface Gift { feature: string; state: Instance['state']; rounds: number }
@@ -343,12 +345,12 @@ export interface PrepCast { buff: string; by: string; on: string[]; /** Rounds a
 export interface PrepMiss { buff: string; on: string[]; /** Who should have done it. */ by: string[]; why: string }
 export interface PrepWork { casts: PrepCast[]; misses: PrepMiss[]; rounds: number; /** What is left afterwards. */ left: Stock }
 
-export const holdsNow = (board: PrepBoard, buff: string, person: string): Running | null => { const it = board.running[buff]?.[person]; return it && (it.left === Infinity || it.left > it.of * RENEW) ? it : null }
-/** What of this part and the ones before it is not in place. All of them cast at the same time, long spells first, and all are ready at the same moment, so that short ones lose least. `rested`: as if nothing were in place and every slot full. */
+export const holdsNow = (board: PrepBoard, buff: string, person: string): Running | null => { const it = board.running[buff]?.[person]; return it && (it.left === Infinity || it.left > it.of * (board.buffs.find((b) => b.id === buff)?.ways.every((w) => w.kind === 'cantrip') ? RENEW_FREE : RENEW)) ? it : null }
+/** What of this part and the ones before it is not in place. All of them cast at the same time, long spells first and of the same length those that cost nothing, and all are ready at the same moment, so that short ones lose least. `rested`: as if nothing were in place and every slot full. */
 export function prepWork(board: PrepBoard, plan: PrepPlan, part: PrepPart, { rested = false, stock, holding }: { rested?: boolean; stock?: Stock; holding?: (buff: string, person: string) => boolean } = {}): PrepWork {
   const left = { ...(stock ?? (rested ? board.rested : board.now)) }
   const there = holding ?? ((buff: string, person: string) => !rested && holdsNow(board, buff, person) !== null)
-  const queues: Record<string, { cast: PrepCast; long: number }[]> = {}
+  const queues: Record<string, { cast: PrepCast; long: number; free: boolean }[]> = {}
   const misses: PrepMiss[] = []
   for (const buff of upTo(part).flatMap((p) => prepLines(board, plan, p))) {
     const line = prepLine(plan, buff.id)
@@ -360,7 +362,7 @@ export function prepWork(board: PrepBoard, plan: PrepPlan, part: PrepPart, { res
       const on = buff.aim === 'all' ? (open.splice(0), [...buff.whom]) : open.splice(0, buff.aim === 'several' ? way?.count ?? 1 : 1)
       if (!way) { without.push(...on); continue }
       left[way.pool]!--
-      ;(queues[way.who] ??= []).push({ cast: { buff: buff.id, by: way.who, on, round: 0, takes: way.takes }, long: way.rounds })
+      ;(queues[way.who] ??= []).push({ cast: { buff: buff.id, by: way.who, on, round: 0, takes: way.takes }, long: way.rounds, free: way.kind === 'cantrip' })
     }
     if (without.length > 0) {
       const all = buff.aim === 'self' ? without.flatMap(able) : able(without[0]!)
@@ -371,7 +373,7 @@ export function prepWork(board: PrepBoard, plan: PrepPlan, part: PrepPart, { res
   const rounds = Math.max(0, ...Object.values(queues).map(lengthOf))
   const casts = Object.values(queues).flatMap((q) => {
     let at = rounds - lengthOf(q)
-    return q.sort((a, b) => (b.long === a.long ? 0 : b.long - a.long)).map(({ cast }) => { at += cast.takes; return { ...cast, round: at - 1 } })
+    return q.sort((a, b) => (b.long === a.long ? Number(b.free) - Number(a.free) : b.long - a.long)).map(({ cast }) => { at += cast.takes; return { ...cast, round: at - 1 } })
   }).sort((a, b) => a.round - b.round)
   return { casts, misses, rounds, left }
 }

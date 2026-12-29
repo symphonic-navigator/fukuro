@@ -18,6 +18,9 @@ test('hints come from the same table, and what does the same shares its words', 
     { controls: ['a'], words: 'Strike', hold: false }, { controls: ['y'], words: 'End turn', hold: true }, { controls: ['lb', 'rb'], words: 'Next target', hold: false },
   ])
 })
+test('what has no words says nothing, short or held', () => {
+  expect(hintsOf({ lb: { words: 'Page', hold: { words: '', run() {} } }, x: { words: '' } })).toEqual([{ controls: ['lb'], words: 'Page', hold: false }])
+})
 test('a keyboard may have keys of its own for what a held button does', () => {
   expect(hintsOf({ a: { words: 'Take', hold: { words: 'How many', keys: 'N', run() {} } } })).toEqual([{ controls: ['a'], words: 'Take', hold: false }, { controls: ['a'], words: 'How many', hold: true, keys: 'N' }])
 })

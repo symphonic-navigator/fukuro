@@ -43,7 +43,7 @@ export function hintsOf(deeds: Deeds): Hint[] {
     const deed = deeds[control]
     if (!deed || deed.quiet) continue
     if (deed.words) add(control, deed.words, false, deed.keys)
-    if (deed.hold) add(control, deed.hold.words, true, deed.hold.keys)
+    if (deed.hold?.words) add(control, deed.hold.words, true, deed.hold.keys)
   }
   return hints
 }

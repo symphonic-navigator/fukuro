@@ -2,15 +2,23 @@
 
 Use this when a new kind of skill should lie well on the bar a hero begins with, when a deed of your own should work from the bar, or when a creature suffers from something that helps others, or the other way round.
 
-The bar has twelve places in one row. In a place lies a skill, or a group of up to twelve. A group shows what was used last, and that is where it opens. Groups lie in no other groups. The player changes all of it in the book, on the page **Skills**.
+The bar has two rows of twelve places that stand as one piece. Names, pages and what is switched on stand above both.
+
+- **The lower row is fixed.** The same thing lies at the same place for every class: attack on 1, Charge on 2. Whoever rather casts has the attack cantrips on 2. A place with nothing for it stays empty, so that nothing ever moves. From place 9 on everything is switched on and off, in round frames.
+- **The upper row is the player's**, on as many pages as they like. Everybody begins with groups that fill themselves: "Hurts many", "Ground that holds them", "Blessings for one". A new spell finds its group. If the group is not there, it goes to a free place, or nowhere. What the player took off does not come back.
+
+A group holds up to twelve skills and shows what the player chose last. Is that used up, another one stands in for it, with a sign, and after the next rest the choice is back. A variant that also hurts friends never stands in for one that spares them. Groups lie in no other groups.
+
+Nobody keeps a list for any of this. Where a skill belongs follows from what it does.
 
 ## Files
 
 | File | What you do there |
 |---|---|
-| `packages/crpg/src/bar.ts` | The bar as plain data: `defaultBar`, joining, taking out, walking. No screen, no clock |
+| `packages/crpg/src/bars.ts` | Both rows as plain data: `ROLES` and `lower` (the fixed places), `THEMES` (the groups that fill themselves), `freshPages`, `takeIn` (something was learned), `shows` (what lies in front, who stands in), `readBars` (saves) |
+| `packages/crpg/src/bar.ts` | One row: joining, taking out, walking. No screen, no clock |
 | `packages/crpg/src/kit.ts` | `Shortcut`: what can lie on a bar at all. `kit` lists what a hero has |
-| `apps/studio/src/game/desk.ts` | The light, the hand, undo, "the last one again" |
+| `apps/studio/src/game/desk.ts` | The light, the hand, pages, undo, "the last one again". Places 0 to 11 are the lower row, 12 to 23 the open page, from `STRIP` on what is switched on |
 | `apps/studio/src/game/commander.ts` | `targets` (who is offered), `reachable` (whom the free pointer reaches), `aimsFirst`, `tryOut` (the dry run) |
 | `apps/studio/src/pad/pilot.ts` | What the controller does with it: `#skills`, `#bar`, `#changing`, `#table` |
 | `packages/rules-data/content/monster-abilities/<name>.yaml` | What a creature suffers from, and what heals it. In a game: `content` |
@@ -45,23 +53,47 @@ An action with `toggle: feature.x` is a stance: it costs nothing and lies on the
 
 In code that is `lasts: 'round'` or `'locked'` on the command `use`. Without it the command only switches, and what it switches on stays on. `Desk.canLock` and `Desk.lock` are what the buttons ask.
 
+Where it lies in the lower row follows from its feature: more armor class is place 9, attack or damage place 10, one with `uses` is place 11, and one that changes no number, such as a light, is place 12.
+
+**A spell or a class ability of your own**
+
+Write it as in [the authoring guide](../authoring/README.md) and it has its place. To see which one, look at the book, page **Skills**: groups come first, with everything that is in them.
+
+| What the action says | Where it lies |
+|---|---|
+| A cantrip that harms | Place 2 for casters, else 3 |
+| A cantrip that helps for a while | Place 7. Outside of turns "All little blessings" lies there in front and casts them all on one friend; in turns it is the one used last. Both are remembered |
+| `uses`, from a class | Places 5 and 6. What costs from the same store shares a place |
+| `pours` | The group "Ground that holds them" |
+| Harms, with a cone, a burst or a line | "Hurts many", else "Hurts one". Without damage: "Takes their turn" |
+| `heal` | "Healing" |
+| Helps many, helps one | "Blessings for all", "Blessings for one" |
+
+Two or more spells that are the same thing in several versions, such as every Fireball, get a group of their own. The first theme that fits takes the spell; nothing lies in two groups.
+
+**A new theme**
+
+Add a line to `THEMES` in `bars.ts`. It asks what the action does, never for its id. The order is the order on the bar, and the first one that fits wins. Its name and sign show in the book by themselves. Then run the tests: one of them looks through every class and says when something finds no place.
+
 **A new kind of deed on the bar**
 
 1. Add it to `ShortcutSchema`, and to `keyOf` and `kit` in `kit.ts`. Saves carry shortcuts, so a kind that was released stays readable.
 2. Say in `Commander.aims` whether it has to be aimed, and in `#armedFor` what is armed then. From here on the bar, the keys, the mouse and the controller can use it.
 3. If it throws a die, let `hint()` give `coats` and `chance`. The dry run in the bar is the same hint, so it needs nothing of its own.
-4. If heroes should begin with it on the bar, give it its place in `defaultBar`. What finds no place goes to its own kind, into a group.
+4. Say in `below` in `bars.ts` whether it lies in the lower row, and in `lower` at which place. Else give it a theme.
 
 ## Check
 
 ```sh
-npx vitest run packages/crpg/test/bar.test.ts apps/studio/test/desk.test.ts apps/studio/test/commander.test.ts
+npx vitest run packages/crpg/test/bar.test.ts packages/crpg/test/bars.test.ts apps/studio/test/desk.test.ts apps/studio/test/commander.test.ts
 pnpm dev     # open burning-hall, press Play
 ```
 
 - Point at an enemy, press X: the card beside the bar shows the painted die against this enemy, also if they are still too far away.
-- Use something out of a group twice. The second time it lies in front.
-- Press Fight Defensively: the knob goes to the right, and after the next turn has begun it is off. Hold it: a lock, and it stays.
+- Use something out of a group twice. The second time it lies in front. Hold A or the mouse in an open group: it lies in front and nothing is used.
+- Use up what lies in front: another one stands in, with an hourglass. Rest: the first one is back.
+- Open the book, turn to a new page, lay something down, mark the page for fights. It comes up when one begins.
+- Press Fight Defensively: it shows above the bar on the right, the knob goes to the right, and after the next turn has begun it is off. Hold it: a lock, and it stays.
 - Hold Y in the bar: a ring closes, then the turn is over. Let go before that and the bar can be changed.
 - Look at it with **Settings, Size** at 100, 150 and 200 %, and as small as a phone.
 
@@ -70,4 +102,5 @@ pnpm dev     # open burning-hall, press Play
 - LB, RB, the cross and the portraits go only to those who are meant. The stick reaches everybody. Keep it so: a fire bolt at a friend is allowed, but never offered.
 - What is in the way of a skill is said, and its chance is shown all the same. Hide nothing the hero could know.
 - A bar is changed only through the functions of `bar.ts`. They return a new one, and undo depends on that.
-- A bar from an older save has twenty places. `readBar` makes one of today out of it, and nothing is lost. Do not change what it does; add to it.
+- The lower row is no place for exceptions. If a class has nothing for a place, it stays empty: hands remember where things are.
+- A bar from an older save has twelve or twenty places in one row. `readBars` makes the first page out of it, without what now lies below. Do not change what it does; add to it.

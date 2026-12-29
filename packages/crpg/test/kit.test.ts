@@ -1,7 +1,7 @@
 import { currentActor, execute } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
-import { BarSchema, begin, defaultBar, everything, keyOf, kit, prepare, SceneSchema, type Ability } from '../src/index.ts'
+import { BarSchema, begin, freshPages, everything, keyOf, kit, prepare, SceneSchema, type Ability, type Page } from '../src/index.ts'
 
 const content = loadRules()
 const fight = (...creatures: object[]) => {
@@ -86,7 +86,7 @@ test('scrolls and wands of a kind are one entry, with the chance to make them wo
   expect(all.find((a) => a.name === 'Scroll of Fireball')).toMatchObject({ group: 'device', left: 2, chance: 80, cost: 'standard', shortcut: { kind: 'device', base: 'item.scroll-of-fireball' } })
   expect(all.find((a) => a.name === 'Wand of Sleep')).toMatchObject({ left: 7, chance: null, cost: '1-round' })
   // What may fail does not go into the row by itself.
-  const bar = defaultBar(all).flatMap(everything).filter((s) => s.kind === 'device')
-  expect(bar).toEqual([{ kind: 'device', base: 'item.wand-of-sleep' }])
-  expect(BarSchema.parse(defaultBar(all))).toEqual(defaultBar(all))
+  const [{ slots }] = freshPages(all, content) as [Page]
+  expect(slots.flatMap(everything).filter((s) => s.kind === 'device')).toEqual([{ kind: 'device', base: 'item.wand-of-sleep' }])
+  expect(BarSchema.parse(slots)).toEqual(slots)
 })

@@ -1,6 +1,9 @@
 // What the player has in front of them: the party, the action bar of each hero, the open page, and what is being carried.
 // Knows nothing about React and nothing about pixels, so mouse, keys and controller all go through here.
-import { bundle, defaultBar, everything, front, groundBook, isGroup, join, keyOf, lay, leap, MOST, placeOf, stepIn, stepOn, takeIn, used, whatAt, offBar, steeredBy, type Ability, type Bar, type Category, type BarPlace, type GroundPage, type Shortcut, type Sort, type Way, type What } from '@fukuro/crpg'
+import {
+  across, atHand, below, blank, bundle, choose, everything, freshPages, front, frontKey, groundBook, idOf, isGroup, join, keyOf, lay, lower, lowerBar, MOST, noBars, offBar, opens, PLACES, resolve, ROLES, shows, steeredBy, stepIn, stepOn, strikesSlowly, takeIn, takenOn, titleOf, upper, used, whatAt,
+  type Ability, type Bar, type BarPlace, type Category, type GroundPage, type HeroBars, type Page, type Shortcut, type Sort, type Way, type What,
+} from '@fukuro/crpg'
 import type { AnyCommand, GameState, HandSets, LevelUp, Slot } from '@fukuro/rules'
 import type { Press } from '@fukuro/ui'
 import type { Commander } from './commander.ts'
@@ -18,11 +21,23 @@ export type WheelKind = 'party' | 'orders' | 'menu' | 'sets'
 /** So many places a wheel has. */
 export const WHEEL_SIZE = 8
 /** What lies in a place of the bar. `front` is what one sees, and what is done first. */
-export interface Cell { group: boolean; all: Ability[]; front: Ability }
+export interface Cell {
+  /** More than one: a press opens it. */
+  group: boolean
+  all: Ability[]
+  front: Ability
+  /** What the player chose, while it is used up and `front` stands in for it. */
+  wanted: Ability | null
+  /** The name of a group: what fills it, or what its place in the lower row is for. */
+  title: string | null
+}
+const FIXED = 'The lower bar stays as it is. Everything has its place there.'
 /** How long the mouse, a finger or a number rests on a stance until it is locked, in milliseconds. */
 export const LOCK = 350
+/** From this place on: what is switched on, one after the other, above both rows. */
+export const STRIP = PLACES * 2
 /** Groups on the right side of the bar grow to the left. */
-export const flips = (slot: number): boolean => slot >= 8
+export const flips = (slot: number): boolean => slot % PLACES >= 8
 
 /** An item as anybody can describe it, whether it is somebody's already or stands on a shelf. */
 export interface ItemLike { base: string; name?: string | null; enhancement?: number; masterwork?: boolean; properties?: string[]; charges?: number | undefined }
@@ -35,6 +50,8 @@ export interface ItemPlace {
 
 /** What heroes can do while nobody fights. */
 export interface Road {
+  /** Time goes by in rounds, as in a fight. */
+  readonly rounds?: boolean
   /** Why they cannot do it now, or null. */
   problemOf(who: string, ability: Ability): string | null
   /** Does it, or waits for a click on whom it is meant for. Says what is in the way. */
@@ -84,7 +101,7 @@ export class Desk {
   chosen: string | null = null
   /** What somebody has clicked: the pages go back to it when the mouse points at nothing. */
   marked: string | null = null
-  /** Where the light of a controller is in the bar. `i` is the place inside the open group. */
+  /** Where the light of a controller is in the bar. 0 to 11 is the lower row, 12 to 23 the open page of the upper one, and from STRIP on what is switched on and shown above both. `i` is the place inside the open group. */
   light: BarPlace | null = null
   /** The place the mouse is on. */
   over: BarPlace | null = null
@@ -116,15 +133,22 @@ export class Desk {
   /** Where the skill lies that is being aimed. */
   #came: BarPlace | null = null
   /** How the bars were before they were changed. */
-  #before: { id: string; bar: Bar | null }[] = []
-  #auto = new Map<string, { bar: Bar; known: Set<string> }>()
+  #before: { id: string; pages: Page[] | null }[] = []
+  /** The pages of those who have changed nothing. */
+  #auto = new Map<string, { pages: Page[]; known: ReadonlySet<string> }>()
+  /** Which page is open, by hero. */
+  #open = new Map<string, number>()
+  /** The page to go back to when the button is let go. */
+  #peeked: number | null = null
+  #views = new Map<string, { of: readonly unknown[]; bar: Bar }>()
+  #fought: boolean | null = null
   #seen = new Map<string, Ability>()
   #actor: string | null = null
   #crew: { state: GameState; ids: string[] } | null = null
   #changed: () => void
-  #kept: (bars: Record<string, Bar>) => void
+  #kept: (bars: Record<string, HeroBars>) => void
 
-  constructor(commander: Commander, changed: () => void = () => {}, kept: (bars: Record<string, Bar>) => void = () => {}) {
+  constructor(commander: Commander, changed: () => void = () => {}, kept: (bars: Record<string, HeroBars>) => void = () => {}) {
     this.commander = commander
     this.#changed = changed
     this.#kept = kept
@@ -150,6 +174,7 @@ export class Desk {
   }
   /** After every change of the fight: whoever begins a turn is selected, and nobody stays selected who is gone. */
   follow(): void {
+    this.#turnToMarked()
     const { actor } = this.commander
     if (actor && actor !== this.#actor) {
       const other = this.selected !== actor
@@ -196,57 +221,155 @@ export class Desk {
 
   // ---- the bar ----
 
-  bar(id: string): Bar {
-    const own = this.commander.session.bars[id]
-    if (own) return own
-    const abilities = this.commander.kitOf(id)
+  /** Time goes by in turns or in rounds. */
+  get turns(): boolean { return !this.onTheRoad || (this.road?.rounds ?? false) }
+  /** The pages of the upper row. What is new finds a place on them, and nothing on them moves. */
+  pages(id: string): Page[] {
+    const { session } = this.commander
+    const { content } = session
+    const kit = this.commander.kitOf(id)
+    const own = session.bars[id]
+    const now = upper(kit).map((a) => ({ a, id: idOf(a.shortcut) }))
+    const news = (known: ReadonlySet<string>) => now.filter((it) => !known.has(it.id))
+    const grown = (pages: Page[], some: typeof now) => some.reduce((all, { a }) => takeIn(all, a, kit, content), pages)
+    if (own?.pages) {
+      const known = new Set(own.known ?? now.map((it) => it.id))
+      const some = news(known)
+      if (own.known !== null && some.length === 0) return own.pages
+      const pages = grown(own.pages, some)
+      session.bars = { ...session.bars, [id]: { ...own, pages, known: [...known, ...some.map((it) => it.id)] } }
+      this.#kept(session.bars)
+      return pages
+    }
     let auto = this.#auto.get(id)
     if (!auto) {
-      if (abilities.length === 0) return defaultBar([])
-      auto = { bar: defaultBar(abilities), known: new Set(abilities.map((a) => a.key)) }
-      this.#auto.set(id, auto)
+      if (kit.length === 0) return [{ slots: blank() }]
+      auto = { pages: freshPages(kit, content), known: new Set(now.map((it) => it.id)) }
     }
-    // A bar nobody has touched takes in what is new, but nothing in it changes its place.
-    for (const ability of abilities) {
-      if (auto.known.has(ability.key)) continue
-      auto.known.add(ability.key)
-      auto.bar = takeIn(auto.bar, ability.shortcut)
-    }
-    return auto.bar
+    const some = news(auto.known)
+    if (some.length > 0) auto = { pages: grown(auto.pages, some), known: new Set([...auto.known, ...some.map((it) => it.id)]) }
+    this.#auto.set(id, auto)
+    return auto.pages
+  }
+  pageOf(id: string): number { return Math.min(this.#open.get(id) ?? 0, this.pages(id).length - 1) }
+  /** Both rows as one: 0 to 11 the lower one, 12 to 23 the open page of the upper one. */
+  bar(id: string): Bar {
+    const { session } = this.commander
+    const [kit, pages, page, fronts] = [this.commander.kitOf(id), this.pages(id), this.pageOf(id), session.bars[id]?.fronts]
+    const of = [kit, pages, page, fronts, this.turns]
+    const was = this.#views.get(id)
+    if (was && was.of.every((it, n) => it === of[n])) return was.bar
+    const { content, snapshot: { state } } = session
+    const taken = takenOn(pages, content)
+    const low = lowerBar(lower(kit, content, { turns: this.turns, slow: strikesSlowly(state, content, id) }), fronts ?? {}, this.turns)
+    const bar = [...low, ...pages[page]!.slots.map((it) => resolve(it, kit, content, taken))]
+    this.#views.set(id, { of, bar })
+    return bar
   }
   /** Nobody fights: what is used goes to the story. */
   get onTheRoad(): boolean { return this.commander.session.snapshot.state.encounter === null }
   /** Is this what is being aimed right now? */
   isAimed(ability: Ability): boolean { return this.onTheRoad ? this.road?.isReady(ability) ?? false : this.commander.isArmed(ability) }
-  isOwn(id: string): boolean { return this.commander.session.bars[id] !== undefined }
+  isOwn(id: string): boolean { return this.commander.session.bars[id]?.pages != null }
   /** What lies in the places. What the hero no longer has stays where it is and says so. */
   cells(id: string): (Cell | null)[] {
-    const abilities = new Map(this.commander.kitOf(id).map((a) => [a.key, a]))
+    const kit = this.commander.kitOf(id)
+    const { content } = this.commander.session
+    const abilities = new Map(kit.map((a) => [a.key, a]))
     for (const [key, ability] of abilities) this.#seen.set(`${id} ${key}`, ability)
     const see = (shortcut: Shortcut): Ability => {
       const key = keyOf(shortcut)
       const known = abilities.get(key)
       if (known) return this.onTheRoad ? { ...known, problem: this.road?.problemOf(id, known) ?? null } : known
       const old = this.#seen.get(`${id} ${key}`)
-      const base = { key, shortcut, group: 'ability', name: nameOf(shortcut, this.commander.session.content), text: '', cost: 'free', nobody: null, on: null, range: 0, action: null, weapon: null, item: null, spell: null } as const
+      const base = { key, shortcut, group: 'ability', name: nameOf(shortcut, content), text: '', cost: 'free', nobody: null, on: null, range: 0, action: null, weapon: null, item: null, spell: null } as const
       return { ...base, ...old, left: 0, problem: 'not there now' }
     }
-    return this.bar(id).map((it) => (it ? { group: isGroup(it), all: everything(it).map(see), front: see(front(it)!) } : null))
+    return this.bar(id).map((it, slot) => {
+      if (!it) return null
+      const { front: first, wanted } = shows(it, kit, content)
+      return { group: opens(it), all: atHand(it, kit).map(see), front: see(first), wanted: wanted && see(wanted), title: isGroup(it) ? (slot < PLACES ? ROLES[slot]!.name : titleOf(it, content)) : null }
+    })
   }
+  /** What is switched on, for the strip above the bars. */
+  onNow(id: string): Ability[] { return this.commander.kitOf(id).filter((a) => a.on === true) }
   /** What is at a place of whoever is selected. */
   abilityAt({ slot, i }: BarPlace): Ability | null {
+    if (slot >= STRIP) return this.selected ? this.onNow(this.selected)[slot - STRIP] ?? null : null
     const cell = this.selected ? this.cells(this.selected)[slot] : null
     return (i === undefined ? cell?.front : cell?.all[i]) ?? null
   }
-  get #own(): Bar { return this.selected ? this.bar(this.selected) : defaultBar([]) }
-  #setBar(id: string, bar: Bar | null, undone = false): void {
+  get #own(): Bar { return this.selected ? this.bar(this.selected) : [...blank(), ...blank()] }
+  #setPages(id: string, pages: Page[] | null, undone = false): void {
     const { session } = this.commander
-    if (!undone) this.#before = [...this.#before.slice(-30), { id, bar: session.bars[id] ?? null }]
-    const { [id]: _, ...others } = session.bars
-    session.bars = bar ? { ...others, [id]: bar } : others
-    if (!bar) this.#auto.delete(id)
+    const was = session.bars[id] ?? noBars()
+    if (!undone) this.#before = [...this.#before.slice(-30), { id, pages: was.pages }]
+    session.bars = { ...session.bars, [id]: { ...was, pages, known: pages ? was.known ?? null : [] } }
+    if (pages && was.pages === null) session.bars[id]!.known = upper(this.commander.kitOf(id)).map((a) => idOf(a.shortcut))
+    if (!pages) this.#auto.delete(id)
     this.#kept(session.bars)
     this.#changed()
+  }
+  /** Writes the upper row back to its page. */
+  #setBar(id: string, bar: Bar): void { const page = this.pageOf(id); this.#setPages(id, this.pages(id).map((p, n) => (n === page ? { ...p, slots: bar.slice(PLACES) } : p))) }
+
+  // ---- pages of the upper row ----
+
+  openPage(n: number): void {
+    const { selected } = this
+    if (!selected || n === this.pageOf(selected) || !this.pages(selected)[n]) return
+    this.#open.set(selected, n)
+    this.opened = null
+    if (this.light) this.light = { slot: this.light.slot }
+    this.#changed()
+  }
+  /** The next page. While the bar is changed, one goes past the last one to a new one. */
+  turnPage(by: 1 | -1): void {
+    const { selected } = this
+    if (!selected) return
+    const pages = this.pages(selected)
+    const now = this.pageOf(selected)
+    if (this.page !== null && by === 1 && now === pages.length - 1 && pages[now]!.slots.some(Boolean)) {
+      this.#setPages(selected, [...pages, { slots: blank() }])
+      this.openPage(now + 1)
+      if (this.light) this.setLight({ slot: PLACES })
+      return
+    }
+    if (pages.length < 2) return this.page === null ? undefined : this.complain('There is only one page, and it is empty.')
+    this.openPage((now + by + pages.length) % pages.length)
+    const { light } = this
+    if (light && light.slot >= PLACES && light.slot < STRIP && this.page === null && !this.#own[light.slot]) this.setLight({ slot: stepOn(this.#own, light.slot, 1, false) })
+  }
+  /** Only as long as a button is held. */
+  peek(by: 1 | -1): void {
+    if (!this.selected || this.#peeked !== null || this.page !== null || this.pages(this.selected).length < 2) return
+    this.#peeked = this.pageOf(this.selected)
+    this.turnPage(by)
+  }
+  unpeek(): void {
+    const back = this.#peeked
+    this.#peeked = null
+    if (back === null) return
+    this.openPage(back)
+    if (this.light && !this.#own[this.light.slot]) this.setLight({ slot: this.#begins() })
+  }
+  /** The page comes up by itself when a fight begins, then when it is over, then not at all. */
+  markPage(): void {
+    const { selected } = this
+    if (!selected) return
+    const now = this.pageOf(selected)
+    const mark = ({ none: 'fight', fight: 'road', road: undefined } as const)[this.pages(selected)[now]!.mark ?? 'none']
+    // Only one page can come up at the same time.
+    this.#setPages(selected, this.pages(selected).map((p, n) => (n === now ? { slots: p.slots, ...(mark ? { mark } : {}) } : p.mark === mark ? { slots: p.slots } : p)))
+  }
+  #turnToMarked(): void {
+    const fight = !this.onTheRoad
+    if (this.#fought === fight) return
+    this.#fought = fight
+    for (const [id, { pages }] of Object.entries(this.commander.session.bars)) {
+      const n = pages?.findIndex((p) => p.mark === (fight ? 'fight' : 'road')) ?? -1
+      if (n >= 0) this.#open.set(id, n)
+    }
   }
 
   // ---- walking through the bar ----
@@ -254,24 +377,40 @@ export class Desk {
   /** Another hero has another bar. */
   #turnBar(): void {
     this.opened = null
+    this.#peeked = null
     this.marks = []
     if (this.light) this.light = { slot: this.page === null ? this.#begins() : this.light.slot }
   }
-  /** Where the light begins: on what this hero did last. */
+  #find(bar: Bar, what: Shortcut): BarPlace | null {
+    for (const [slot, it] of bar.entries()) {
+      const i = everything(it).findIndex((s) => idOf(s) === idOf(what))
+      if (i >= 0) return opens(it) ? { slot, i } : { slot }
+    }
+    return null
+  }
+  /** Where the light begins: on what this hero did last, also if that is on another page. */
   #begins(): number {
+    const { selected } = this
+    const last = selected ? this.#last.get(selected) : undefined
+    if (selected && last && !this.#find(this.#own, last)) {
+      const n = this.pages(selected).findIndex((p) => this.#find(p.slots, last))
+      if (n >= 0) this.#open.set(selected, n)
+    }
     const bar = this.#own
-    const last = this.selected ? this.#last.get(this.selected) : undefined
-    return (last && placeOf(bar, last)?.slot) ?? Math.max(0, bar.findIndex(Boolean))
+    const first = bar.findIndex((it, slot) => it !== null && (this.page === null || slot >= PLACES))
+    const up = bar.findIndex((it, slot) => it !== null && slot >= PLACES)
+    return (last && this.#find(bar, last)?.slot) ?? (up >= 0 ? up : first >= 0 ? first : this.page === null ? 0 : PLACES)
   }
   enterBar(at: BarPlace | null = null): void {
     const there = at && this.#own[at.slot]
-    this.opened = there && at.i !== undefined && isGroup(there) ? at.slot : null
+    this.opened = there && at.i !== undefined && opens(there) ? at.slot : null
     this.light = there || (at && this.page) ? { slot: at!.slot, ...(this.opened === null ? {} : { i: at!.i }) } : { slot: this.#begins() }
     this.#changed()
   }
   /** Out of the bar. An open group closes. Says whether there was anything to leave. */
   leaveBar(): boolean {
     if (this.light === null && this.opened === null) return false
+    this.unpeek()
     this.light = null
     this.opened = null
     this.#changed()
@@ -297,9 +436,10 @@ export class Desk {
   }
   openGroup(slot: number): void {
     const it = this.#own[slot]
-    if (!isGroup(it)) return
+    if (!opens(it)) return
+    const cell = this.cells(this.selected!)[slot]!
     this.opened = slot
-    this.light = { slot, i: it.last }
+    this.light = { slot, i: Math.max(0, cell.all.findIndex((a) => a.key === cell.front.key)) }
     this.#changed()
   }
   closeGroup(): boolean {
@@ -319,30 +459,44 @@ export class Desk {
     const bar = this.#own
     const { light, page } = this
     if (!light) return false
+    if (light.slot >= STRIP) {
+      const many = this.onNow(this.selected!).length
+      if (way === 'up') return false
+      this.setLight({ slot: way === 'down' ? across(bar, across(bar, STRIP - 1, false), false) : STRIP + ((light.slot - STRIP + (way === 'left' ? -1 : 1) + many) % Math.max(1, many)) })
+      return true
+    }
     if (light.i !== undefined) {
       const next = stepIn(this.placesIn(light.slot), light.i, way, flips(light.slot))
       if (next === null) this.closeGroup()
       else this.setLight({ slot: light.slot, i: next })
       return true
     }
-    if (way === 'up') {
-      if (!isGroup(bar[light.slot]) || (this.carried && isGroup(this.carried.what))) return false
+    const up = light.slot >= PLACES
+    if (page !== null && way === 'up') {
+      if (!opens(bar[light.slot]) || (this.carried && isGroup(this.carried.what))) return false
       this.openGroup(light.slot)
       return true
     }
-    if (way === 'down') return false
-    this.setLight({ slot: stepOn(bar, light.slot, way === 'left' ? -1 : 1, page !== null) })
+    if (page !== null && way === 'down') return false
+    if (way === 'up' && up) {
+      const many = this.onNow(this.selected!).length
+      if (many > 0) this.setLight({ slot: STRIP + many - 1 })
+      return many > 0
+    }
+    if (way === 'down' && !up) return false
+    const slot = way === 'up' || way === 'down' ? across(bar, light.slot, false) : stepOn(bar, light.slot, way === 'left' ? -1 : 1, page !== null)
+    if (slot === light.slot && (way === 'up' || way === 'down')) return false
+    this.setLight({ slot })
     return true
   }
-  /** A shoulder button: four places on. */
-  leapBar(by: 1 | -1): void { if (this.light) this.setLight({ slot: leap(this.#own, this.light.slot, by, this.page !== null) }) }
 
   // ---- changing the bar ----
 
   /** Opens the book above the bar. */
   change(at: BarPlace | null = this.light): void {
-    const slot = at?.slot ?? 0
-    this.open('skills', this.abilityAt({ slot })?.key ?? null)
+    const slot = at && at.slot >= PLACES && at.slot < STRIP ? at.slot : PLACES
+    this.unpeek()
+    this.open('skills', null)
     this.changing = true
     if (at) this.light = { slot }
     this.#changed()
@@ -351,17 +505,18 @@ export class Desk {
   done(): void {
     const { changing, light } = this
     this.close()
-    if (changing) this.enterBar(light)
+    if (changing) this.enterBar(light && this.#own[light.slot] ? light : null)
   }
   /** Takes something in the hand. From the book it wants the first free place. */
   take(what: What, from: BarPlace | null = null): void {
+    if (from ? from.slot < PLACES : everything(what).some(below)) return this.complain(FIXED)
     this.carried = { what, from }
     this.complaint = null
     this.marks = []
     if (!from) {
-      const free = this.#own.indexOf(null)
+      const free = this.#own.indexOf(null, PLACES)
       this.opened = null
-      this.light = { slot: free < 0 ? this.light?.slot ?? 0 : free }
+      this.light = { slot: free < 0 ? Math.max(PLACES, this.light?.slot ?? 0) : free }
     } else this.light = from
     this.#changed()
   }
@@ -377,6 +532,7 @@ export class Desk {
   layDown(to: BarPlace | null = this.light): void {
     const { carried, selected } = this
     if (!to || !selected) return
+    if (to.slot < PLACES) return this.complain(FIXED)
     const bar = this.#own
     if (!carried) {
       const it = whatAt(bar, to)
@@ -394,6 +550,7 @@ export class Desk {
   together(to: BarPlace | null = this.light): void {
     const { carried, selected } = this
     if (!to || !selected) return
+    if (to.slot < PLACES) return this.complain(FIXED)
     const bar = this.#own
     if (!carried) {
       if (!whatAt(bar, to)) return
@@ -410,11 +567,11 @@ export class Desk {
   }
   #tooMany(to: BarPlace): void {
     const there = everything(this.#own[to.slot]).map(keyOf)
-    this.complain(everything(this.carried!.what).every((it) => there.includes(keyOf(it))) ? 'It is in this group already.' : `A group holds ${MOST} at most.`)
+    this.complain(everything(this.carried!.what).some((it) => there.includes(keyOf(it))) ? 'It is in this group already.' : `A group holds ${MOST} at most.`)
   }
   /** The light after something has changed: back to the book, or to what lies there now. */
   #landed(bar: Bar, { slot, i }: BarPlace, book: boolean): void {
-    const inside = i !== undefined && isGroup(bar[slot])
+    const inside = i !== undefined && opens(bar[slot])
     this.opened = inside ? slot : null
     this.light = book ? null : inside ? { slot, i: Math.min(i, everything(bar[slot]).length - 1) } : { slot }
   }
@@ -428,26 +585,19 @@ export class Desk {
     else this.#changed()
   }
   /** Puts something from the book into a place, and what lay there goes off the bar. If it is on the bar already, the two change places. */
-  put(slot: number, shortcut: Shortcut): void {
+  put(slot: number, what: What): void {
+    if (slot < PLACES || everything(what).some(below)) return this.complain(FIXED)
     const bar = this.#own
-    const done = this.selected && lay(bar, shortcut, { slot }, placeOf(bar, shortcut))
+    const done = this.selected && lay(bar, what, { slot }, isGroup(what) ? null : this.#find(bar.map((it, n) => (n < PLACES ? null : it)), what))
     if (done && done.bar !== bar) this.#setBar(this.selected!, done.bar)
   }
-  /** Puts something into the first empty place. Says whether there was one. */
-  add(shortcut: Shortcut): boolean {
-    const bar = this.#own
-    const free = bar.indexOf(null)
-    if (placeOf(bar, shortcut)) return this.complain('already on the bar'), false
-    if (free < 0) return this.complain('the bar is full'), false
-    this.put(free, shortcut)
-    return true
-  }
-  /** The bar the hero began with. */
+  /** The groups as in the beginning, with everything learned since. */
   reset(): void {
     if (!this.selected) return
     this.carried = null
     this.opened = null
-    this.#setBar(this.selected, null)
+    this.#open.delete(this.selected)
+    this.#setPages(this.selected, null)
   }
   get canUndo(): boolean { return this.#before.length > 0 }
   undo(): void {
@@ -458,7 +608,7 @@ export class Desk {
     this.opened = null
     if (this.light) this.light = { slot: this.light.slot }
     if (this.party.includes(was.id)) this.selected = was.id
-    this.#setBar(was.id, was.bar, true)
+    this.#setPages(was.id, was.pages, true)
   }
   /** Shows only one kind of skills in the book. */
   setSort(sort: string | null): void {
@@ -512,12 +662,64 @@ export class Desk {
   /** The button: opens a group, does a single skill. In an empty place there is the book to fill it from. */
   press(at: BarPlace | null = this.light): void {
     if (!at) return
+    if (at.slot >= STRIP) return this.switchOff(at.slot - STRIP)
     const it = this.#own[at.slot]
-    if (!it) return this.change(at)
-    if (isGroup(it) && at.i === undefined) this.openGroup(at.slot)
+    if (!it) return at.slot < PLACES ? this.complain(`This place is for: ${ROLES[at.slot]!.name}. There is nothing for it yet.`) : this.change(at)
+    if (opens(it) && at.i === undefined) this.openGroup(at.slot)
     else this.use(at)
   }
-  isGroupAt(slot: number): boolean { return isGroup(this.#own[slot]) }
+  isGroupAt(slot: number): boolean { return opens(this.#own[slot]) }
+  /** Something in the strip above the bars goes off. */
+  switchOff(n: number): void {
+    const { selected } = this
+    const ability = selected ? this.onNow(selected)[n] : undefined
+    if (!ability) return
+    this.useAbility(ability)
+    if (!this.light || this.light.slot < STRIP) return
+    // It goes off in a moment, and then the light is on the next one.
+    const many = this.onNow(selected!).filter((a) => a.key !== ability.key).length
+    this.setLight({ slot: many > 0 ? STRIP + Math.min(n, many - 1) : this.#begins() })
+  }
+  /** Held inside a group: this one lies in front from now on, and nothing is used. Says whether it could be chosen. */
+  prefer(at: BarPlace | null = this.light): boolean {
+    const { selected } = this
+    if (!selected || !at || at.i === undefined || !opens(this.#own[at.slot])) return false
+    const ability = this.abilityAt(at)
+    if (!ability || ability.on !== null) return false
+    if (at.slot < PLACES) this.#rememberBelow(selected, ability.shortcut)
+    else this.#setQuietly(selected, choose(this.#own, at.slot, at.i))
+    this.closeGroup()
+    this.commander.session.messages.add('note', '', `${ability.name} is your choice here from now on.`)
+    this.#changed()
+    return true
+  }
+  /** The choice of the player is kept, but it is nothing that undo has to take back. */
+  #setQuietly(id: string, bar: Bar): void {
+    const page = this.pageOf(id)
+    this.#keepPages(id, this.pages(id).map((p, n) => (n === page ? { ...p, slots: bar.slice(PLACES) } : p)))
+  }
+  #keepPages(id: string, pages: Page[]): void {
+    const { session } = this.commander
+    const own = session.bars[id]
+    if (own?.pages) {
+      session.bars = { ...session.bars, [id]: { ...own, pages } }
+      this.#kept(session.bars)
+      return
+    }
+    const known = [...(this.#auto.get(id)?.known ?? [])]
+    session.bars = { ...session.bars, [id]: { pages, known, fronts: own?.fronts ?? {} } }
+    this.#kept(session.bars)
+  }
+  #rememberBelow(id: string, what: Shortcut): void {
+    const { session } = this.commander
+    const slot = this.bar(id).slice(0, PLACES).findIndex((it) => opens(it) && it.of.some((s) => keyOf(s) === keyOf(what)))
+    if (slot < 0) return
+    const own = session.bars[id] ?? noBars()
+    const key = frontKey(slot, this.turns)
+    if (own.fronts[key] === keyOf(what)) return
+    session.bars = { ...session.bars, [id]: { ...own, fronts: { ...own.fronts, [key]: keyOf(what) } } }
+    this.#kept(session.bars)
+  }
   /** Whether something can be locked here: a stance that is off, or on only for this round. Between fights there are no rounds, and every stance stays on. */
   canLock(ability: Ability | null): boolean { return ability !== null && ability.on !== null && !ability.locked && ability.problem === null && !this.onTheRoad }
   /** Switches a stance on until somebody switches it off. Says whether there was anything to lock. */
@@ -528,9 +730,10 @@ export class Desk {
   /** A number of the keyboard. The same one again does what lies in front of the open group. */
   pressKey(slot: number, lock = false): void {
     const it = this.#own[slot]
+    if (!it && slot < PLACES) return this.press({ slot })
     if (!it) return this.complain('This place is empty. In the book (K) you can fill it.')
     if (lock && this.lock({ slot })) return
-    if (isGroup(it) && this.opened === slot) this.use({ slot, i: it.last })
+    if (opens(it) && this.opened === slot) this.use({ slot })
     else {
       this.leaveBar()
       this.press({ slot })
@@ -541,7 +744,11 @@ export class Desk {
     const ability = this.abilityAt(at)
     if (!ability || !this.useAbility(ability)) return false
     // A stance costs nothing, so one is still in the bar.
-    if (ability.on === null) this.leaveBar()
+    if (ability.on === null) {
+      // Used from a page that was only looked at: then it is the one.
+      this.#peeked = null
+      this.leaveBar()
+    }
     this.#came = this.isAimed(ability) ? at : null
     return true
   }
@@ -554,9 +761,13 @@ export class Desk {
   again(): void {
     const { last } = this
     if (!last) return this.enterBar()
-    if (this.isAimed(last) || !this.useAbility(last)) return
+    const at = this.#find(this.#own, last.shortcut)
+    const cell = at && this.cells(this.selected!)[at.slot]
+    // Used up: whoever stands in for it.
+    const ability = last.left === 0 && cell && (cell.wanted?.key === last.key || at!.i === undefined) ? cell.front : last
+    if (this.isAimed(ability) || !this.useAbility(ability)) return
     this.leaveBar()
-    this.#came = this.isAimed(last) ? placeOf(this.#own, last.shortcut) : null
+    this.#came = this.isAimed(ability) ? at : null
   }
   /** Somebody has done something from their bar: it lies in front from now on. */
   did(who: string, what: Shortcut): void {
@@ -564,14 +775,11 @@ export class Desk {
     // Once more is meant for deeds. A stance would only go off again.
     if (what.kind !== 'action' || !session.content.action(what.action).toggle) this.#last.set(who, what)
     this.#came = null
-    const own = session.bars[who]
-    const auto = this.#auto.get(who)
-    if (own) {
-      const next = used(own, what)
-      if (next === own) return
-      session.bars = { ...session.bars, [who]: next }
-      this.#kept(session.bars)
-    } else if (auto) auto.bar = used(auto.bar, what)
+    if (below(what)) return this.#rememberBelow(who, what)
+    const kit = this.commander.kitOf(who)
+    const pages = this.pages(who)
+    const next = pages.map((p) => { const slots = used(p.slots, what, kit); return slots === p.slots ? p : { ...p, slots } })
+    if (next.some((p, n) => p !== pages[n])) this.#keepPages(who, next)
   }
   /** One step back while aiming: the last target, then to the skill in the bar it came from. Says whether anything was being aimed. */
   unaim(bar: boolean): boolean {
@@ -659,7 +867,21 @@ export class Desk {
     this.page = null
     this.#shutBar()
   }
+  /** Pages with nothing on them go when the book is closed. */
+  #dropEmptyPages(): void {
+    const { bars } = this.commander.session
+    for (const [id, own] of Object.entries(bars)) {
+      if (!own.pages || own.pages.length < 2 || own.pages.every((p) => p.slots.some(Boolean))) continue
+      const open = own.pages[this.#open.get(id) ?? 0]
+      const some = own.pages.filter((p) => p.slots.some(Boolean))
+      const pages = some.length > 0 ? some : [{ slots: blank() }]
+      this.commander.session.bars = { ...this.commander.session.bars, [id]: { ...own, pages } }
+      this.#open.set(id, Math.max(0, open ? pages.indexOf(open) : 0))
+      this.#kept(this.commander.session.bars)
+    }
+  }
   #shutBar(): void {
+    this.#dropEmptyPages()
     this.outset.clear()
     this.carried = null
     this.marks = []

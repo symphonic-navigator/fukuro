@@ -1,5 +1,5 @@
 // What is always on the screen: our pieces, or those of the game in their place. Where they stand can be said in interface/layout.yaml.
-import type { BarPlace } from '@fukuro/crpg'
+import { PLACES, type BarPlace } from '@fukuro/crpg'
 import type { Part } from '@fukuro/game'
 import { useEffect, type ReactNode } from 'react'
 import BANNER from '../parts/banner.tsx'
@@ -10,6 +10,7 @@ import PARTY from '../parts/party.tsx'
 import QUEST from '../parts/quest.tsx'
 import SCORE from '../parts/score.tsx'
 import TURNS from '../parts/turns.tsx'
+import { STRIP } from '../game/desk.ts'
 import type { Studio } from '../studio.ts'
 import { AbilityFacts } from '../ui/ability.tsx'
 import { CoatedDie } from '../ui/Dice.tsx'
@@ -39,7 +40,7 @@ export function ActionBar({ studio }: { studio: Studio }) {
   const mine = desk.onTheRoad || commander.actor === id
   const at = studio.pad.active ? desk.light : desk.over
   const about = at && desk.page === null ? desk.abilityAt(at) : null
-  const cell = at && about ? desk.cells(id)[at.slot] : null
+  const cell = at && about ? desk.cells(id)[at.slot] ?? null : null
   const group = cell?.group && at!.i === undefined && desk.opened === null ? cell.all.length : 0
   // Whom one had in mind before: how this would do against them.
   const against = about && mine && !desk.onTheRoad ? commander.eyed : null
@@ -48,7 +49,7 @@ export function ActionBar({ studio }: { studio: Studio }) {
     <>
       <Piece studio={studio} name="bar" picked={{ chosen: at && keyOf(at), choose: (key) => setPointed(key === null ? null : placeIn(key)) }} host={{ belt: () => <Belt studio={studio} id={id} mine={mine} onLook={setPointed} /> }} />
       {about && at && (
-        <div className="g-slot-facts" data-left={at.slot > 5 || undefined} data-would={would !== null && would !== undefined || undefined}><AbilityFacts ability={about} state={studio.session!.snapshot.state} id={id}>{about.on !== null && group === 0 && <p className={about.on ? 'g-good' : 'g-soft'}>{about.locked ? 'Locked: on until you switch it off.' : about.on ? `On until your next turn.${studio.pad.active ? '' : ' Hold to lock it.'}` : desk.onTheRoad ? 'Stays on until you switch it off.' : `For this round. Held, it stays on until you switch it off.`}</p>}{group > 0 && <p className="g-soft">In a group of {group}.</p>}</AbilityFacts>
+        <div className="g-slot-facts" data-left={at.slot % PLACES > 5 || at.slot >= STRIP || undefined} data-would={would !== null && would !== undefined || undefined}><AbilityFacts ability={about} state={studio.session!.snapshot.state} id={id}>{about.on !== null && group === 0 && <p className={about.on ? 'g-good' : 'g-soft'}>{about.locked ? 'Locked: on until you switch it off.' : about.on ? `On until your next turn.${studio.pad.active ? '' : ' Hold to lock it.'}` : desk.onTheRoad ? 'Stays on until you switch it off.' : `For this round. Held, it stays on until you switch it off.`}</p>}{group > 0 && <p className="g-soft">In a group of {group}.</p>}</AbilityFacts>
           {would && <div className="g-dry-run"><p><span className="g-soft">Against</span> <b>{studio.session!.snapshot.shown.creatures[against!]?.name}</b></p>
             {would.problem && <p className="g-bad">{would.problem.charAt(0).toUpperCase() + would.problem.slice(1)}</p>}
             {would.chance !== undefined && (would.coats ? <CoatedDie coats={would.coats} chance={would.chance} /> : <p><b>{would.chance}%</b></p>)}

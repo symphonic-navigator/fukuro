@@ -1,9 +1,9 @@
 // Everything a creature can do, as one list with one form, for skill bars, books and whoever else wants to offer it.
-import { currentActor, look, needsSquares, newTurn, onlyInFight, optionsFor, READIED_ATTACK, reactionsOf, type AimedOption, type Content, type Cost, type Encounter, type GameState } from '@fukuro/rules'
+import { currentActor, isHarmful, look, needsSquares, newTurn, onlyInFight, optionsFor, READIED_ATTACK, reactionsOf, type AimedOption, type Content, type Cost, type Encounter, type GameState } from '@fukuro/rules'
 import { z } from 'zod'
 
 const MANEUVERS = ['charge', 'step', 'withdraw', 'trip', 'disarm', 'bull-rush', 'delay'] as const
-const ORDERS = ['total-defense', 'enemy-approaches', 'enemy-casts', 'enemy-attacks', 'search', 'escape', 'escape-all'] as const
+const ORDERS = ['total-defense', 'enemy-approaches', 'enemy-casts', 'enemy-attacks', 'search', 'escape', 'escape-all', 'cast-defensively', 'little-blessings'] as const
 /** Something that can lie in a slot. It names no single thing of the game, so it stays good when a weapon changes hands or a potion is gone. */
 export const ShortcutSchema = z.discriminatedUnion('kind', [
   /** `hand` is the slot of the weapon, or a natural or unarmed attack. */
@@ -50,6 +50,14 @@ export interface Ability {
   /** The item in question: for a potion the next one to drink, for scrolls and wands the one closest to its end. */
   item: string | null
   spell: { book: string; level: number; dc: number; failure: number } | null
+  /** For actions: the kind of the feature they come from, such as "class-feature" or "condition". Null: everybody can do it, or somebody else is the reason. */
+  origin?: string | null
+}
+/** A small spell that helps, without an end: what "All little blessings" casts one after the other. */
+export const isBlessing = (ability: Ability, content: Content): boolean => {
+  if (ability.shortcut.kind !== 'spell' || ability.shortcut.level !== 0) return false
+  const action = content.action(ability.shortcut.spell)
+  return !isHarmful(action) && !needsSquares(action) && action.apply.length > 0
 }
 
 const nobody = (list: { problem: string | null }[]): string | null => (list.some((t) => t.problem === null) ? null : list.length === 0 ? 'nobody there' : 'nobody in reach of it from here')
@@ -67,13 +75,21 @@ function onTheRoad({ group, action, problem }: Ability, content: Content): strin
 }
 export function kit(state: GameState, content: Content, id: string): Ability[] {
   // On the road: what a fight could begin with, and of each thing whether it is of use there too.
-  if (!state.encounter) return state.creatures[id] ? kit({ ...state, encounter: alone(id) }, content, id).map((a) => ({ ...a, problem: onTheRoad(a, content) })) : []
+  if (!state.encounter) {
+    if (!state.creatures[id]) return []
+    const all = kit({ ...state, encounter: alone(id) }, content, id).map((a) => ({ ...a, problem: onTheRoad(a, content) }))
+    const small = all.filter((a) => isBlessing(a, content))
+    if (small.length < 2) return all
+    // Nobody counts the seconds here. In a fight each of them takes a turn.
+    const shortcut: Shortcut = { kind: 'order', order: 'little-blessings' }
+    return [...all, { ...small[0]!, key: keyOf(shortcut), shortcut, group: 'ability', name: 'All little blessings', text: `${small.map((a) => a.name).join(', ')}: one after the other, all on the same one.`, spell: null }]
+  }
   const { encounter } = state
   if ( !state.creatures[id] || state.creatures[id].dead || !encounter.positions[id]) return []
   // Turns that have ended leave nothing behind that says what the next one brings.
   const running = currentActor(encounter) === id || encounter.waiting.includes(id)
   const seen = running ? state : { ...state, encounter: { ...encounter, turns: { ...encounter.turns, [id]: look(state, content, (w) => newTurn(w, id, encounter.surprise)) } } }
-  const { o, waits } = look(seen, content, (w) => ({ o: optionsFor(w, id), waits: reactionsOf(w, id).filter((r) => r.cost === 'readied' && r.id !== READIED_ATTACK) }))
+  const { o, waits, origins } = look(seen, content, (w) => ({ o: optionsFor(w, id), origins: new Map(w.actives(id).flatMap(({ feature }) => feature.actions.map((action): [string, string] => [action, feature.kind]))), waits: reactionsOf(w, id).filter((r) => r.cost === 'readied' && r.id !== READIED_ATTACK) }))
   const abilities: Ability[] = []
   const add = (group: Group, shortcut: Shortcut, name: string, text: string, cost: Cost, problem: string | null, more: Partial<Ability> = {}) =>
     abilities.push({ key: keyOf(shortcut), shortcut, group, name, text, cost, problem, nobody: null, left: null, on: null, range: 0, action: null, weapon: null, item: null, spell: null, ...more })
@@ -106,7 +122,8 @@ export function kit(state: GameState, content: Content, id: string): Ability[] {
   add('tactic', { kind: 'order', order: 'search' }, 'Search', 'Look for hidden things within 10 feet.', 'move', o.search)
   const later = delayTargets(state)
   add('tactic', { kind: 'delay' }, 'Act later', 'Choose someone who acts later this round. From now on you act right after them.', 'free', turn.standard >= 1 && !turn.moved && !turn.stepped ? (later.length > 0 || !running ? null : 'nobody acts later this round') : 'has already acted')
-  for (const a of o.actions) add(a.toggled === null ? 'ability' : 'stance', { kind: 'action', action: a.id }, a.name, a.text, a.cost, a.problem, aimed(a))
+  for (const a of o.actions) add(a.toggled === null ? 'ability' : 'stance', { kind: 'action', action: a.id }, a.name, a.text, a.cost, a.problem, { ...aimed(a), origin: origins.get(a.id) ?? null })
+  if (o.spells.length > 0) add('stance', { kind: 'order', order: 'cast-defensively' }, 'Cast Defensively', 'Spells allow no attacks of opportunity, but each needs a concentration check.', 'free', null, { on: false })
   for (const s of o.spells) {
     add('spell', { kind: 'spell', book: s.book, spell: s.spell, level: s.level }, s.name, s.text, s.cost, s.problem, {
       ...aimed(s), left: Number.isFinite(s.left) ? s.left : null, spell: { book: s.book, level: s.level, dc: s.dc, failure: s.failure },
