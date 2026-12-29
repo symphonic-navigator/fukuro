@@ -1,5 +1,5 @@
 // The whole application without its looks: the scene being edited, the fight being played, settings, files.
-import { setUiScale, uiHeight, uiScale, uiWidth, type Control } from '@fukuro/ui'
+import { setUiScale, uiHeight, uiScale, uiWidth, type Control, type Deeds } from '@fukuro/ui'
 import game from 'virtual:game'
 import gameCode from 'virtual:game-code'
 import gameScripts from 'virtual:game-scripts'
@@ -165,6 +165,8 @@ export class Studio {
   pad: PadView = IDLE_PAD
   /** Does what a button of the controller does right now, for whoever clicks its hint. */
   press: ((control: Control, hold: boolean) => void) | null = null
+  /** What every button does right now, also what the line at the bottom leaves out. For tests with simulated hands. */
+  deeds: (() => Deeds) | null = null
   /** Into the action bar with the keyboard or a controller. The pilot sets it. */
   enterBar: () => void = () => this.desk?.enterBar()
   /** Onto the score with the keys. The controller fills it in. */

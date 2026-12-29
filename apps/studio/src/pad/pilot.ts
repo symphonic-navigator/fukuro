@@ -14,7 +14,7 @@ import type { Studio } from '../studio.ts'
 import type { Atlas } from '../story/atlas.ts'
 import type { Counter } from '../story/goods.ts'
 import { useWords, type Tale } from '../story/tale.ts'
-import { drawn, follow, glide, neighbour, settle, towards, type Spot } from './steer.ts'
+import { carries, drawn, follow, glide, neighbour, settle, towards, type Spot } from './steer.ts'
 
 const TURN = 2.4
 const ZOOM = 1.5
@@ -81,6 +81,8 @@ export class Pilot {
   #sweep: boolean | null = null
   /** The push that has led onto the sheet, or off it, does not go on walking there. */
   #pushed = false
+  /** How the stick was pushed when something new began: a walk to somebody, a wheel, a page. Until it rests or turns it means the old thing. */
+  #carried: Spot | null = null
   #climbing = 0
   /** The light was led onto the sheet. A deed it was on may have been taken off. */
   #reading = false
@@ -94,6 +96,7 @@ export class Pilot {
     this.#at = this.#middle()
     studio.enterBar = () => this.#enterBar()
     studio.readSheet = () => this.readSheet()
+    studio.deeds = () => resolve(this.#layers())
     // A press on the line of hints does what the button would do.
     studio.press = (control, hold) => {
       const deed = resolve(this.#layers())[control]
@@ -181,6 +184,10 @@ export class Pilot {
     if (this.#pushed && !now.left.x && !now.left.y && !WAYS.some((it) => now.held.has(it))) this.#pushed = false
     if (this.#pushed) Object.assign(now, { nav: null, left: { x: 0, y: 0 } })
     const wheel = this.#studio.desk?.wheel
+    // Whoever opens a wheel while walking has not chosen anything yet.
+    if (wheel && this.#spun === 0) this.#carry(now)
+    if (this.#carried && !carries(this.#carried, now.left)) this.#carried = null
+    if (this.#carried) Object.assign(now, { left: { x: 0, y: 0 } }, WAYS.some((it) => now.held.has(it)) ? {} : { nav: null })
     this.#spun = wheel ? this.#spun + dt : 0
     if (!this.#studio.pad.active) {
       if (wheel) this.#spin(wheel.kind, now)
@@ -204,6 +211,8 @@ export class Pilot {
       }
     }
     const deeds = resolve(this.#layers())
+    // Whoever does something on the road is still pushing the stick. Without this it would call the way there off again.
+    if (this.#roaming?.roaming && !this.#studio.pad.hud && (['a', 'x', 'y'] as const).some((it) => now.pressed.has(it) && deeds[it]?.words)) this.#carry(now)
     this.#runner.step(deeds, now, dt)
     if (now.released.has('a')) this.#drop()
     if (now.released.has('lb') || now.released.has('rb')) this.#studio.desk?.unpeek()
@@ -739,6 +748,8 @@ export class Pilot {
     } }
   }
 
+  #carry({ left }: PadState): void { if (left.x || left.y) this.#carried = { ...left } }
+
   // ---- the wheel ----
 
   #spin(kind: WheelKind, now: PadState): void {
@@ -748,6 +759,8 @@ export class Pilot {
     if (!now.released.has(HOLDS[kind])) return
     // Letting go chooses. Without a choice it closes, unless somebody only tapped it to look at it.
     const chosen = desk.wheel?.picked ?? null
+    if (chosen === null) this.#carried = null
+    else this.#carry(now)
     if (chosen !== null || this.#spun > TAPPED || !this.#byKeys) pickWheel(this.#studio, chosen)
   }
 
