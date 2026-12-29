@@ -65,7 +65,7 @@ npx vitest run packages/rules-data/test/aid.test.ts   # all green
 pnpm validate                                         # tells if first-aid names an action that is not there
 ```
 
-In a fight, let a hero fall below 0. The others have **First Aid** in the bar. Point at the fallen one: the die shows the chance.
+In a fight, let a hero fall below 0. The others have **First Aid** in the bar. Point at the fallen one: the die shows the chance. That also works while an enemy stands on them: what is aimed goes to the one of the two it is for.
 
 ## Pitfalls
 
