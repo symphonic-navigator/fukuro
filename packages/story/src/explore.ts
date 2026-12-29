@@ -12,6 +12,7 @@ import type { Problem } from './problems.ts'
 import { secondsOf, type Condition, type HookUse, type PlayStep, type QuestStatus, type StateDef } from './schema.ts'
 import { asksNoticed, Questions, sliceOf, type Slice } from './slice.ts'
 import type { Game } from './state.ts'
+import { callingOf, wantingOf } from './wanting.ts'
 import { askedOf, mayBe, partsOf, sourcesOf, zonesOf, type Source, type Whose } from './steps.ts'
 
 export interface Budget { /** Different situations per quest. */ situations: number; /** Single steps of the engine per quest. */ steps: number }
@@ -62,6 +63,8 @@ class Search<W> {
   readonly #quests
   readonly #reactions
   readonly #waits: number[]
+  /** Dialogues that people come up with by themselves. */
+  readonly #callers
   readonly #reports: { report: string; with: Record<string, never> }[]
   readonly #facts: string[]
   /** What merchants may have. */
@@ -99,6 +102,7 @@ class Search<W> {
     this.#characters = kept(content.all('character'))
     this.#quests = kept(content.all('quest'))
     this.#reactions = content.all('reaction').filter((r) => tokens.has(r.id) || slice.conditions.includes(r.when))
+    this.#callers = kept(content.all('dialogue')).filter((d) => d['wants-to-talk'])
     const chosen = new Set(slice.spent)
     const waits = new Set<number>()
     const reports = new Map<string, { report: string; with: Record<string, never> }>()
@@ -152,6 +156,7 @@ class Search<W> {
       this.#quests.map((q) => { const s = story.quests[q.id]; return s ? [s.status, s.stage, Object.entries(s.objectives).sort(), s.outcome, s.known] : 0 }),
       this.#reactions.map((r) => [story.held.includes(r.id), r.once && index.with('reacted', 'reaction', r.id).length > 0]),
       story.staged.map((s) => [s.start, s.with]), story.running && [story.running.start, story.running.with], story.open && [story.open.node, story.open.waiting?.then ?? 0],
+      this.#callers.map((d) => callingOf(reader, d)),
       this.#chosen.map((o) => index.chosen(o)), this.#offered.map((o) => index.offered(o)),
       this.#timed.map((c) => Math.min(Number(evaluate(c, reader).values['passed'] ?? -1), secondsOf((c as { 'at-least': { days?: number } })['at-least']))),
       this.#counted.map((c) => [Math.min(eventsLike(reader, c).length, c['at-least'] ?? 1), c.before ? [evaluate(c, reader).met, eventsLike(reader, c.before).length > 0] : 0]),
@@ -321,6 +326,10 @@ class Search<W> {
     }
     for (const d of content.all('dialogue')) if (d.thing && tokens.has(d.id)) {
       for (const by of this.#speakers(game)) moves.push(() => ({ first: story.talk(game, { with: d.id, by }), toStep: (choose, rolls) => ({ talk: d.id, ...(by === main ? {} : { by }), choose, rolls }) }))
+    }
+    // At a rest, one of them begins by itself, and the player can begin with any other.
+    for (const w of wantingOf(reader)) if (tokens.has(w.dialogue)) {
+      for (const by of this.#speakers(game)) moves.push(() => ({ first: story.talk(game, { with: w.dialogue, by }), toStep: (choose, rolls) => ({ talk: w.dialogue, ...(by === main ? {} : { by }), choose, rolls }) }))
     }
     for (const c of this.#characters) {
       if (fateOf(game.story, c.id) !== 'alive' || !host.here(world).includes(c.id) || host.party(world).present.includes(c.id)) continue

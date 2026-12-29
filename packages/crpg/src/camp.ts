@@ -25,6 +25,20 @@ export function campAt({ scene, ground }: Pick<RunDeps, 'scene' | 'ground'>, pla
 /** The camp the party is at: its leader decides. */
 export const campOf = (world: StoryWorld, deps: RunDeps): SceneCamp | null => campAt(deps, world.places[marching(world, deps.content)[0] ?? ''])
 
+/** How close somebody without a camp has to be to sit down with the party, in feet. */
+const FIRESIDE = 30
+/** Is this creature with the party when it rests: comes along, is at the same camp, or stands close by? */
+export function isBeside(world: StoryWorld, deps: RunDeps, id: string): boolean {
+  if (world.game.creatures[id]?.dead) return false
+  const party = marching(world, deps.content)
+  if (party.includes(id) && !world.march.alone.includes(id)) return true
+  const [at, leader] = [world.places[id], world.places[party[0] ?? '']]
+  // Whoever of the party lies on the ground tells nobody anything.
+  if (!at || !leader || (activeParty(world.game).includes(id) && !party.includes(id))) return false
+  const camp = campAt(deps, leader)
+  return (camp !== null && campAt(deps, at) === camp) || (Math.hypot(at.x - leader.x, at.y - leader.y) * 5 <= FIRESIDE && Math.abs(at.height - leader.height) <= 8)
+}
+
 const allowed = (deps: RunDeps, what: 'rest' | 'swap'): Whereabouts => deps.scene[what] ?? settingsOf(deps)[what]
 /** Is somebody around who would not let them sleep? */
 function disturbed(world: StoryWorld, deps: RunDeps): boolean {

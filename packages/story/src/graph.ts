@@ -17,6 +17,9 @@ export const touches = (c: ContributionDef, dialogue: DialogueDef, { node }: Nod
 /** Where an option leads, in every case. */
 export const refsFrom = (o: OptionDef): string[] => [...(o.to === undefined ? [] : [o.to]), ...(o.check ? [o.check.success, o.check.failure, o.check['critical-success'], o.check['critical-failure']].filter((ref) => ref !== undefined) : []), ...Object.values(o.then ?? {}), ...(o.leave ? ['end'] : [])]
 
+/** What a character comes up with by themselves, on the road as well. Until somebody has listened, it comes before everything else they have to say. */
+export const broughtUpBy = (content: StoryContent, character: string): string[] => content.all('dialogue').filter((d) => d.voice === character && d['wants-to-talk'] && !d['wants-to-talk']['only-at-rest']).map((d) => d.id)
+
 /** Dialogues that begin when somebody talks to a character: their own, and wherever contributions send them instead. A hook says it in "writes". */
 export function dialoguesWith(content: StoryContent, character: CharacterDef): string[] {
   const about = [character.id, ...character.groups]
@@ -24,7 +27,7 @@ export function dialoguesWith(content: StoryContent, character: CharacterDef): s
     if (rule?.on !== 'talk' || (rule.with !== undefined && !about.includes(rule.with) && rule.with !== character.dialogue)) return []
     return rule.redirect !== undefined ? [rule.redirect] : rule.hook ? (content.hooks.get(rule.hook.hook)?.writes ?? []).filter((id) => kindOf(id) === 'dialogue') : []
   })
-  return [...new Set([...(character.dialogue === undefined ? [] : [character.dialogue]), ...elsewhere])]
+  return [...new Set([...(character.dialogue === undefined ? [] : [character.dialogue]), ...elsewhere, ...broughtUpBy(content, character.id)])]
 }
 
 /** Contributions that can have a say in whether somebody gets into this dialogue. The others only concern talks with somebody else. */

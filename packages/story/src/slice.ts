@@ -1,6 +1,6 @@
 // What a part of the story depends on. The search tells two situations apart only by this.
 import { pick, type StoryContent } from './content.ts'
-import { dialoguesWith, edgesOf, gatesOf, reach, touches, type Edge } from './graph.ts'
+import { broughtUpBy, dialoguesWith, edgesOf, gatesOf, reach, touches, type Edge } from './graph.ts'
 import { canonical, keyOf, kindOf, nameOf, sameId } from './names.ts'
 import { refsOf, refsOfEffect, type Ref } from './refs.ts'
 import type { Condition, ContributionDef, DialogueDef, Effect, EventQuery, HookUse } from './schema.ts'
@@ -158,6 +158,10 @@ function cut(content: StoryContent, wanted: readonly string[], asked: Questions,
     add(dialogue.id)
     for (const c of content.all('character')) if (dialoguesWith(content, c).includes(dialogue.id) || c.id === dialogue.voice) add(c.id)
     for (const s of dialogue.start) if (s.when) ask(s.when)
+    const wish = dialogue['wants-to-talk']
+    if (wish) { ask(wish.when); if (wish.until) ask(wish.until); wish.with.forEach(add) }
+    // What somebody has on their mind stands before what is wanted here.
+    for (const c of content.all('character')) if (c.dialogue === dialogue.id || dialoguesWith(content, c).includes(dialogue.id)) broughtUpBy(content, c.id).forEach(add)
     for (const c of gatesOf(content, dialogue)) { if (c.when) ask(c.when); if (c.preflight?.hook) heed([c.preflight.hook]) }
     if (node === '') return
     const ways = onTheWay(graphs.get(dialogue.id)!, dialogue, node)

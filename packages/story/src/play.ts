@@ -6,7 +6,7 @@ import type { Step } from './dialogue.ts'
 import { createStory, type Story } from './engine.ts'
 import type { StoryContent } from './content.ts'
 import { beats, type Host } from './host.ts'
-import type { Json } from './names.ts'
+import { kindOf, type Json } from './names.ts'
 import type { Problem } from './problems.ts'
 import { secondsOf, type Effect, type PlaythroughDef, type PlayStep } from './schema.ts'
 import type { Game } from './state.ts'
@@ -149,7 +149,9 @@ export class Player<W> {
     const world = () => this.game.world
     if ('talk' in step) {
       this.#world({ rolls: step.rolls, helped: step.helped ?? false })
-      if (this.game.story.staged[0]?.start === step.talk) this.game = story.next(this.game).game
+      const begins = this.game.story.staged[0]?.start === step.talk
+      if (begins) this.game = story.next(this.game).game
+      else if (kindOf(step.talk) === 'dialogue' && story.content.find('dialogue', step.talk)?.['wants-to-talk'] && !story.wanting(this.game).some((w) => w.dialogue === step.talk)) throw new CannotPlay(`nobody wants to talk about ${step.talk} right now`)
       this.#converse(story.talk(this.game, { with: step.talk, ...(step.by === undefined ? {} : { by: step.by }) }), step.choose)
       this.#world({ rolls: [], helped: false })
     } else if ('get' in step) this.#took(story.report(this.game, { world: host.give(world(), step.get, step.count, step.into), events: [] }))

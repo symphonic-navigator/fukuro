@@ -10,7 +10,7 @@ import { parseAllDocuments } from 'yaml'
 import { Session } from '../src/game/session.ts'
 import { bookKey } from '../src/game/book.ts'
 import { taleKey } from '../src/story/keys.ts'
-import { Tale, type TaleScreen } from '../src/story/tale.ts'
+import { Tale, type SavedTale, type TaleScreen } from '../src/story/tale.ts'
 
 const ROAD = `
 id: character.pell
@@ -52,7 +52,7 @@ nodes: [{ id: hello, text: Good evening., to: end }]
 const definitions = loadDefinitions()
 const content: Content = rulesContent(definitions)
 const { footprint } = new Catalog(BASE_ASSETS)
-function open(more: Record<string, unknown> = {}, text = ROAD) {
+function open(more: Record<string, unknown> = {}, text = ROAD, first: string | null = null, saved?: SavedTale) {
   const folder = { definitions: parseAllDocuments(text).map((d) => ({ data: d.toJS() })) }
   const story = openStory(content, folder)
   const scene = SceneSchema.parse({
@@ -64,7 +64,7 @@ function open(more: Record<string, unknown> = {}, text = ROAD) {
   const prepared = prepare(scene, content, { seed: 5 })
   const screen: TaleScreen = { setActors() {}, play: async () => {}, roll: async () => {}, skip() {}, pose() {}, setStates() {} }
   const session = new Session(content, screen as never, { scene: { ...scene, creatures: [] }, ids: prepared.ids, state: prepared.state } as never)
-  const tale = new Tale({ story, scene, ids: prepared.ids, ground: groundOf(scene, footprint), content, session, screen, leader: () => null, changed: () => {}, random: () => 0.5 })
+  const tale = new Tale({ story, scene, ids: prepared.ids, ground: groundOf(scene, footprint), content, session, screen, leader: () => (first === null ? null : prepared.ids[first]!), ...(saved ? { saved } : {}), changed: () => {}, random: () => 0.5 })
   session.subscribe(() => tale.follow())
   return { tale, session, ids: prepared.ids }
 }
@@ -172,5 +172,236 @@ describe('a night', () => {
     tale.visit(false)
     expect(tale.company).toBe(false)
     expect(tale.places[ids['brana']!]).toMatchObject({ x: before.x, y: before.y })
+  })
+})
+
+const TALKERS = `${ROAD}---
+id: character.ossi
+summary: Has questions, all day long.
+name: Ossi
+---
+id: state.seen-star
+summary: The party has seen the falling star.
+owner: world
+kind: flag
+---
+id: state.star-gone
+summary: Nobody speaks of the star any more.
+owner: world
+kind: flag
+---
+id: state.order
+summary: How often somebody was heard out.
+owner: world
+kind: number
+---
+id: state.cooked
+summary: There was something warm to eat.
+owner: world
+kind: flag
+---
+id: dialogue.star
+summary: Pell has thought about the star.
+voice: character.pell
+wants-to-talk: { when: { state: state.seen-star }, until: { state: state.star-gone } }
+start: [{ to: star }]
+nodes: [{ id: star, text: Did you see it?, options: [{ id: "yes", text: "Yes.", summary: You saw the star., effects: [{ change: state.order, by: 1 }], to: end }] }]
+---
+id: dialogue.wish
+summary: Runa has made a wish, and tells of it at the fire only.
+voice: character.runa
+wants-to-talk: { when: { state: state.seen-star }, only-at-rest: true }
+start: [{ to: wish }]
+nodes: [{ id: wish, text: I have made a wish., to: end }]
+---
+id: dialogue.dream
+summary: Pell has slept badly.
+voice: character.pell
+wants-to-talk: { when: { state: state.nights, at-least: 1 }, at: morning, urgent: 5 }
+start: [{ to: dream }]
+nodes: [{ id: dream, text: I dreamt of it., to: end }]
+`
+const COOKING = `
+---
+id: reaction.supper
+summary: Somebody cooks before the party sleeps.
+when: { happened: rest-begins, with: { kind: night } }
+effects: [{ start: dialogue.supper }]
+---
+id: dialogue.supper
+summary: What goes into the pot.
+start: [{ to: pot }]
+nodes: [{ id: pot, text: The pot boils., options: [{ id: eat, text: Eat., summary: You ate., effects: [{ set: state.cooked, to: true }], to: end }, { id: up, text: Listen., summary: You heard something., effects: [{ do: stay-awake }], to: end }] }]
+`
+const set = (tale: Tale, id: string, value: unknown = true) => { expect(tale.change([{ set: id, to: value } as never])).toBeNull() }
+const talking = (tale: Tale) => tale.talk?.at.dialogue ?? null
+const say = async (tale: Tale, id?: string) => { const { options } = tale.talk!.view; await tale.choose(options.find((o) => o.id === id || o.id.startsWith(`${id}~`)) ?? options[0]!); await settle() }
+const rest = async (tale: Tale) => { press(tale, 'n'); tale.rest(); await settle() }
+
+describe('those who want to talk', () => {
+  it('one speaks up before the sleep, and the others wait with a sign', async () => {
+    const { tale, ids } = open({}, TALKERS)
+    await tale.start()
+    expect(tale.wanting).toEqual([])
+    set(tale, 'state.seen-star')
+    expect(tale.wanting.map((w) => [w.id, w.dialogue, w.beside])).toEqual([[ids['pell'], 'dialogue.star', true], [ids['runa'], 'dialogue.wish', true]])
+    expect(tale.speakUp.map((w) => w.dialogue)).toEqual(['dialogue.star'])
+    await rest(tale)
+    expect(talking(tale)).toBe('dialogue.star')
+    expect(tale.night).toBeNull()
+    await say(tale)
+    expect(tale.night).toHaveLength(2)
+    // The night is counted once, and nobody speaks up a second time in the morning.
+    await tale.wake()
+    expect(value(tale, 'state.nights')).toBe(1)
+    expect(tale.roaming).toBe(true)
+    expect(tale.game.world.resting).toBeNull()
+    expect(tale.wanting.map((w) => w.dialogue)).toEqual(['dialogue.dream', 'dialogue.wish'])
+    // The next night it is the turn of Runa, and not of the dream, which belongs to a morning.
+    await rest(tale)
+    expect(talking(tale)).toBe('dialogue.wish')
+  })
+  it('somebody speaks up after the night if nobody has before it', async () => {
+    const { tale } = open({}, TALKERS)
+    await tale.start()
+    set(tale, 'state.nights', 1)
+    await rest(tale)
+    expect(talking(tale)).toBeNull()
+    expect(tale.night).toHaveLength(2)
+    await tale.wake()
+    expect(talking(tale)).toBe('dialogue.dream')
+    await say(tale)
+    expect(tale.roaming).toBe(true)
+    expect(tale.game.world.resting).toBeNull()
+  })
+  it('is heard on the road with a press on them, unless it belongs to the fire', async () => {
+    const { tale, ids } = open({}, TALKERS)
+    await tale.start()
+    set(tale, 'state.seen-star')
+    const pell = tale.hitAt(tale.middleOf(ids['pell']!)!)
+    tale.point({ ...pell, actor: ids['pell']! })
+    expect(tale.hint()?.lines).toEqual(['Wants to talk to you'])
+    expect(tale.targets()).toContain(ids['pell'])
+    // Runa says good evening, and keeps the wish to herself.
+    await while_(tale, tale.turnTo({ do: 'talk', id: ids['runa']!, character: 'character.runa' }))
+    expect(talking(tale)).toBe('dialogue.runa')
+    await say(tale)
+    await while_(tale, tale.click({ ...pell, actor: ids['pell']! }))
+    expect(talking(tale)).toBe('dialogue.star')
+    await say(tale)
+    expect(tale.wishOf(ids['pell']!)).toBeNull()
+    expect(tale.night).toBeNull()
+  })
+  it('is heard from the page about the camp, without a night', async () => {
+    const { tale } = open({}, TALKERS)
+    await tale.start()
+    set(tale, 'state.seen-star')
+    press(tale, 'n')
+    tale.hearOut('dialogue.wish')
+    await settle()
+    expect(tale.company).toBe(false)
+    expect(talking(tale)).toBe('dialogue.wish')
+    await say(tale)
+    expect(tale.night).toBeNull()
+    expect(tale.roaming).toBe(true)
+  })
+  it('somebody else listens if the one who goes first wants to talk', async () => {
+    const { tale, ids } = open({}, TALKERS, 'pell')
+    await tale.start()
+    expect(tale.leader).toBe(ids['pell'])
+    set(tale, 'state.seen-star')
+    await rest(tale)
+    expect(tale.talk?.speaker).toBe(ids['brana'])
+  })
+  it('those who are far away wait until the party is with them', async () => {
+    const { tale, ids } = open({ camps: [{ key: 'fire', name: 'The fire', at: [25, 5] }], creatures: [
+      { key: 'brana', hero: hero('fighter', 3), name: 'Brana', at: [3, 5] }, { key: 'pell', character: 'character.pell', side: 'heroes', hero: hero('rogue', 3), name: 'Pell', reserve: true, at: [25, 7] }, { key: 'runa', character: 'character.runa', side: 'heroes', hero: hero('cleric', 3), name: 'Runa', reserve: true, at: [24, 5] },
+    ] }, TALKERS)
+    await tale.start()
+    set(tale, 'state.seen-star')
+    expect(tale.wanting.map((w) => [w.id, w.beside])).toEqual([[ids['pell'], false], [ids['runa'], false]])
+    await rest(tale)
+    expect(talking(tale)).toBeNull()
+    expect(tale.night).toHaveLength(1)
+    await tale.wake()
+    expect(tale.wanting.map((w) => w.dialogue)).toContain('dialogue.star')
+  })
+  it('wait for the player in a game that wants no scene by itself, and two speak up in one that wants two', async () => {
+    const none = open({}, `${TALKERS}---\nid: settings\nscenes-at-rest: 0\n`).tale
+    await none.start()
+    set(none, 'state.seen-star')
+    expect(none.speakUp).toEqual([])
+    await rest(none)
+    expect(none.night).toHaveLength(2)
+    const { tale } = open({}, `${TALKERS}---\nid: settings\nscenes-at-rest: 2\n`)
+    await tale.start()
+    set(tale, 'state.seen-star')
+    await rest(tale)
+    expect(talking(tale)).toBe('dialogue.star')
+    await say(tale)
+    expect(talking(tale)).toBe('dialogue.wish')
+    await say(tale)
+    expect(tale.night).toHaveLength(2)
+  })
+})
+
+describe('the beginning of a rest', () => {
+  it('can open a dialogue, and it does not take the turn of those who want to talk', async () => {
+    const { tale } = open({}, TALKERS + COOKING)
+    await tale.start()
+    set(tale, 'state.seen-star')
+    await rest(tale)
+    expect(talking(tale)).toBe('dialogue.supper')
+    await say(tale, 'eat')
+    expect(value(tale, 'state.cooked')).toBe(true)
+    expect(talking(tale)).toBe('dialogue.star')
+    await say(tale)
+    expect(tale.night).toHaveLength(2)
+  })
+  it('can call the rest off', async () => {
+    const { tale } = open({}, TALKERS + COOKING)
+    await tale.start()
+    set(tale, 'state.seen-star')
+    await rest(tale)
+    await say(tale, 'up')
+    expect(tale.night).toBeNull()
+    expect(tale.roaming).toBe(true)
+    expect(tale.game.world.resting).toBeNull()
+    expect(value(tale, 'state.nights') ?? 0).toBe(0)
+    // Nothing is lost by it.
+    expect(tale.wanting.map((w) => w.dialogue)).toContain('dialogue.star')
+  })
+  it('is over when a fight breaks out', async () => {
+    const raid = `${TALKERS}---\nid: character.orc\nsummary: Has waited for the fire to burn low.\nname: Orc\n---\nid: reaction.raid\nsummary: The orc comes.\nwhen: { happened: rest-begins }\neffects: [{ hostile: character.orc }]\n`
+    const { tale } = open({ creatures: [
+      { key: 'brana', hero: hero('fighter', 3), name: 'Brana', at: [3, 5] }, { key: 'pell', character: 'character.pell', side: 'heroes', hero: hero('rogue', 3), name: 'Pell', at: [3, 7] },
+      { key: 'orc', character: 'character.orc', monster: 'creature.orc', at: [28, 5] },
+    ] }, raid)
+    await tale.start()
+    set(tale, 'state.seen-star')
+    await rest(tale)
+    expect(tale.fighting).toBe(true)
+    expect(tale.night).toBeNull()
+    expect(tale.game.world.resting).toBeNull()
+    expect(tale.wanting.map((w) => w.dialogue)).toContain('dialogue.star')
+  })
+  it('goes on if what it starts cannot begin', async () => {
+    const { tale } = open({}, `${TALKERS}---\n${COOKING.split('\n---\n')[1]!.replace('dialogue.supper', 'dialogue.nowhere')}`)
+    await tale.start()
+    await rest(tale)
+    expect(tale.night).toHaveLength(2)
+  })
+  it('goes on after a save in the middle of it', async () => {
+    const first = open({}, TALKERS)
+    await first.tale.start()
+    set(first.tale, 'state.seen-star')
+    await rest(first.tale)
+    const saved = { story: first.tale.story.save(first.tale.game), fighting: false, calm: null }
+    const { tale } = open({}, TALKERS, undefined, saved)
+    await tale.start()
+    await settle()
+    expect(talking(tale)).toBe('dialogue.star')
+    await say(tale)
+    expect(tale.night).toHaveLength(2)
   })
 })

@@ -8,3 +8,15 @@ do:
   - { talk: character.iselin, choose: [come~ya29zb] }
   - { report: passed, with: { trigger: fireside } }
 expect: [{ happened: barked, with: { bark: bark.back-at-the-fire } }, { state: state.nights, at-least: 1 }, { here: character.tam }]
+---
+id: playthrough.two-who-speak-up
+summary: Pell cannot sleep in the first evening, and Iselin has something for the second one.
+cast: scene
+do:
+  - { report: rest-begins, with: { kind: night, camp: fire } }
+  - { talk: dialogue.supper, choose: [turnips] }
+  - { talk: dialogue.first-night, choose: [water~b1wfws] }
+  - { report: rested, with: { camp: fire } }
+  - { talk: dialogue.tam, choose: [stay~gu8jl2] }
+  - { talk: dialogue.stars, choose: [one~u4e97c] }
+expect: [{ happened: talk, with: { dialogue: dialogue.first-night } }, { happened: talk, with: { dialogue: dialogue.stars } }]

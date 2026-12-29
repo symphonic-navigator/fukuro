@@ -23,7 +23,7 @@ props:
   - { asset: tree.dead, at: [29, 14] }
 creatures:
   - { key: brana, character: character.brana, side: heroes, hero: fighter 3, at: [9, 11] }
-  - { key: pell, hero: rogue 3, at: [10, 10] }
+  - { key: pell, character: character.pell, side: heroes, hero: rogue 3, at: [10, 10] }
   # These two wait at home. Iselin has something to say, Dagna just comes along.
   - { key: iselin, character: character.iselin, side: heroes, hero: wizard 3, reserve: true, at: [6, 6.5] }
   - { key: dagna, hero: cleric 3, reserve: true, at: [4.5, 9.5] }
