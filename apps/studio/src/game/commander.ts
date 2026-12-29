@@ -3,14 +3,14 @@ import { actionDc, Company, type PlaceKind, type Together, type BattleMap, fixtu
   disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, canReach, change, chargePath, chargeTrouble, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewResistance, previewAid, previewSave, previewTouch, profile, shortfall, space, threatenedSquares, threatLow, together,
   tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type Peril, type Options, type Point, type SpellOption, type Victim, type World,
 } from '@fukuro/rules'
-import { coats, coatsAgainst, delayTargets, HEROES, keyOf, kit, steeredBy, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
+import { coats, coatsAgainst, delayTargets, HEROES, keyOf, kit, steeredBy, veilWords, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
 import type { Hit, Overlays, Point2 } from '@fukuro/render'
 import { groundLines, perilWords } from '../story/peril.ts'
 import { groundsOf } from './grounds.ts'
 import { pairsOf, teamLines, type TeamLine } from './together.ts'
 import type { Session, Snapshot } from './session.ts'
 import type { Scene } from '@fukuro/crpg'
-import type { Content } from '@fukuro/rules'
+import type { Content, Veil } from '@fukuro/rules'
 
 export type Armed =
   | { kind: 'attack'; weapon: string; thrown: boolean }
@@ -1123,7 +1123,7 @@ export class Commander<B extends Board = Session> {
       ...(option.count > 1 && option.kind === 'creatures' ? [`Target ${this.chosen.length + 1} of ${option.count}`] : []),
       ...(spell && save && !save.harmless ? [`${{ fort: 'Fortitude', ref: 'Reflex', will: 'Will' }[save.type]} DC ${spell.dc} ${{ negates: 'negates', half: 'for half', partial: 'partly' }[save.effect]}`] : []),
       ...(touch ? [`Touch attack ${signed(touch.roll.bonus)} against AC ${touch.roll.goal}`] : attack ? ['Touch attack'] : []),
-      ...(touch && touch.missChance > 0 ? [`${touch.missChance}% to strike past`] : []),
+      ...(touch?.veil ? [this.#veiled(touch.veil)] : []),
       ...(works < 1 ? [`${Math.round(works * 100)}% to make it work`] : []),
       ...(spell && 'failure' in spell && spell.failure > 0 ? [`${spell.failure}% to fail in this armor`] : []),
     ]
@@ -1172,9 +1172,10 @@ export class Commander<B extends Board = Session> {
       return { title, lines, chance: goodFaces(facesOf(aid.roll)) * 5, coats: coats(aid.parts, aid.roll), sums: [{ title: `${skill} ${signed(aid.roll.bonus)}`, parts: aid.parts }], ...(warning ? { warning } : {}) }
     }
     if (!touch) return { title, lines, sums: [], ...(warning ? { warning } : {}) }
-    const { roll, missChance } = touch
-    return { title, lines, ...(warning ? { warning } : {}), chance: Math.round((goodFaces(facesOf(roll)) / 20) * (100 - missChance) * (past?.passes ?? 1) * works), coats: coats(touch.attack.parts, roll), sums: [{ title: `Attack ${signed(roll.bonus)}`, parts: touch.attack.parts }, { title: `Touch AC ${roll.goal}`, parts: touch.ac.parts }] }
+    const { roll, veil } = touch
+    return { title, lines, ...(warning ? { warning } : {}), chance: Math.round((goodFaces(facesOf(roll)) / 20) * (100 - (veil?.chance ?? 0)) * (past?.passes ?? 1) * works), coats: coats(touch.attack.parts, roll), sums: [{ title: `Attack ${signed(roll.bonus)}`, parts: touch.attack.parts }, { title: `Touch AC ${roll.goal}`, parts: touch.ac.parts }] }
   }
+  #veiled(veil: Veil): string { return `${veil.chance}% miss chance: ${veilWords(veil.why, this.session.content).because}` }
   #maneuverHint(type: 'charge' | 'trip' | 'disarm' | 'bull-rush', target: string): Hint {
     const actor = this.actor!
     if (type === 'charge') {
@@ -1208,7 +1209,7 @@ export class Commander<B extends Board = Session> {
         coats: coats(preview.parts, attackRoll(w, preview, actor, { tags: preview.tags, target: command.target, weapon: slot.weapon, ability: p.ability, strength: p.strength })),
         lines: [
           `${signed(preview.bonus)} against AC ${preview.ac}`, `${p.dice}${damage.total ? ` ${signed(damage.total)}` : ''} damage, ${low < 20 ? `${low}–20` : '20'}/×${p.crit[1]}`,
-          ...(preview.missChance > 0 ? [`${preview.missChance}% to strike past`] : []),
+          ...(preview.veil ? [this.#veiled(preview.veil)] : []),
           ...(full ? [`${options.fullAttack.running ? options.fullAttack.slots.length : slotsOf(w, actor, ('style' in command ? command.style : []) ?? []).length} attacks${options.fullAttack.running ? ' left' : ''}`] : []),
         ],
         sums: [{ title: `Attack ${signed(preview.bonus)}`, parts: preview.parts }, { title: `AC ${preview.ac}`, parts: preview.acParts }],

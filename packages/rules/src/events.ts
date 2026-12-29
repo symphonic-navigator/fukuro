@@ -13,6 +13,13 @@ export type RollUse = 'damage' | 'healing' | 'ability-damage' | 'duration' | 'ch
 /** The second roll after a hit that may be critical. */
 export interface Confirmation { natural: number; bonus: number; total: number; parts: CountedPart[] }
 
+/** What makes a target hard to hit: how many percent of the blows that would land are lost, and why. */
+export interface Veil {
+  chance: number
+  /** "blind": the attacker cannot see. "unseen": the target is invisible. "dark" and "dim": the light it stands in. Otherwise the id of the feature that hides it. */
+  why: 'blind' | 'unseen' | 'dark' | 'dim' | (string & {})
+}
+
 /**
  * Everything that happens, in order. Log, animation and sound are all derived from these.
  * In a `check`, the field `check` is a word such as "trip" or the id of a skill.
@@ -27,7 +34,7 @@ export type EventBody =
       natural: number; bonus: number; total: number; ac: number; outcome: 'hit' | 'critical' | 'miss' | 'concealed' | 'negated'
       confirm: Confirmation | null; parts: CountedPart[]; acParts: CountedPart[]
       /** It would have hit, but the target is hard to see: a d100 has to show more than `chance`. */
-      veil?: { chance: number; rolled: number }
+      veil?: Veil & { rolled: number }
       /** What every face of the die would have meant. */
       faces: Faces }
   | { type: 'damage'; target: string; source: string; amount: number; taken: number; hp: number; parts: { label: string; type: string; rolled: number; taken: number; note?: string; work?: DamageWork; plus?: CountedPart[] }[]; critical: boolean

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { DIE, falling, showing, turned } from '../src/die.ts'
+import { DIE, falling, showing, TEN, tenthFaces, tenths, turned } from '../src/die.ts'
 
 const numbers = Array.from({ length: 20 }, (_, i) => i + 1)
 const top = (matrix: Parameters<typeof turned>[0]) => DIE.map((s) => ({ number: s.number, z: turned(matrix, s.out)[2] })).sort((a, b) => b.z - a.z)[0]!
@@ -28,5 +28,23 @@ test('it only moves forward and never sinks into the table', () => {
     expect(fall.way).toBeGreaterThanOrEqual(way)
     expect(fall.height).toBeGreaterThanOrEqual(0)
     way = fall.way
+  }
+})
+test('a ten-sided die: flat sides, every number once, opposite sides add up to 9', () => {
+  expect(TEN.map((s) => s.number).sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+  for (const side of TEN) {
+    const far = side.corners.map((c) => c.reduce((sum, v, k) => sum + v * side.out[k]!, 0))
+    for (const it of far) expect(it).toBeCloseTo(far[0]!, 9)
+    expect(far[0]).toBeGreaterThan(0)
+    expect(side.number + TEN.find((o) => o.out.every((v, k) => Math.abs(v + side.out[k]!) < 1e-9))!.number).toBe(9)
+    for (const matrix of [showing(side.number, TEN), falling(side.number, 1, { x: 2, y: 1 }, TEN).matrix]) expect(turned(matrix, side.out)[2]).toBeCloseTo(1, 6)
+  }
+})
+test('two of them show every number up to 100, and their paint never lies about it', () => {
+  expect([1, 20, 57, 100].map(tenths)).toEqual([{ tens: 0, ones: 1 }, { tens: 2, ones: 0 }, { tens: 5, ones: 7 }, { tens: 0, ones: 0 }])
+  expect(tenthFaces(57, 21)).toEqual({ tens: 'mmhhhhhhhh', ones: '       h  ' })
+  for (let value = 1; value <= 100; value++) {
+    const [top, faces] = [tenths(value), tenthFaces(value, 21)]
+    expect([faces.tens[top.tens], faces.ones[top.ones]]).toEqual(Array(2).fill(value >= 21 ? 'h' : 'm'))
   }
 })

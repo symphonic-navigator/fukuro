@@ -56,3 +56,9 @@ test('the colour says on whose side somebody is now, and the film says what they
   const { state, id } = await table('a', 'dominated', 'c')
   expect(cuesFor([{ seq: 1, type: 'not-free', who: id['a']!, kind: 'serves', feature: 'feature.dominated', by: id['c']! }], state, content)).toEqual([[{ type: 'text', who: id['a'], text: 'obeys Orc', tone: 'harm' }]])
 })
+test('a blow that is lost says over the head of the target what swallowed it', async () => {
+  const { state, id } = await table('a', 'frightened', 'c')
+  const over = (why: string) => cuesFor([{ seq: 1, type: 'attack', attacker: id['a']!, target: id['c']!, weapon: 'natural:0', label: 'Bite', ranged: false, touch: false, opportunity: false, natural: 15, bonus: 5, total: 20, ac: 14, outcome: 'concealed', veil: { chance: 20, why, rolled: 13 }, confirm: null, parts: [], acParts: [], faces: '' }], state, content).flat().filter((cue) => cue.type === 'text').map((cue) => cue.text)
+  expect(over('dim')).toEqual(['lost in dim light, 20%'])
+  expect(over('feature.in-steam')).toEqual(['missed: in steam, 20%'])
+})

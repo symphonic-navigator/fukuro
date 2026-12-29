@@ -25,6 +25,9 @@ const LINGER = 5000
 /** How many throws of a lane can be read at once. */
 const KEPT = 3
 
+/** Dice one sees falling: a d20, or two for a number up to 100. */
+export const falls = (one: Throw): boolean => one.faces !== '' || one.percent === true
+
 export class Tray {
   /** One die for each lane: several deeds at once have several dice. */
   #lanes: Falling[][] = []
@@ -85,22 +88,28 @@ export class Tray {
   }
   async #lane(throws: Throw[], lane: number): Promise<void> {
     const { speed, isMine, changed, heard } = this.#options
-    for (const [i, one] of throws.entries()) {
+    // What falls together is one beat.
+    const beats: Throw[][] = []
+    for (const one of throws) if (one.together && beats.length > 0) beats.at(-1)!.push(one); else beats.push([one])
+    for (const [i, beat] of beats.entries()) {
       if (this.#skipped && i > 0) break
       const pace = Math.max(0.1, speed())
       // The second die in a row falls faster, and so do those of others. Several at once don't land on the same beat.
-      // Only a d20 falls. Other dice are there at once.
-      const seconds = one.faces === '' ? 0 : (FALL * (i > 0 || performance.now() - this.#last < 4000 ? 0.7 : 1) * (isMine(one.who) ? 1 : 0.75) + lane * 0.13) / pace
-      const die = { ...one, id: ++this.#count, seconds, lies: false }
-      this.#lay(lane, die)
-      if (one.faces !== '') heard?.(die)
+      const fall = (FALL * (i > 0 || performance.now() - this.#last < 4000 ? 0.7 : 1) * (isMine(beat[0]!.who) ? 1 : 0.75) + lane * 0.13) / pace
+      // Other dice than those are there at once.
+      const dice = beat.map((one): Falling => ({ ...one, id: ++this.#count, seconds: falls(one) ? fall : 0, lies: false }))
+      for (const die of dice) {
+        this.#lay(lane, die)
+        if (falls(die)) heard?.(die)
+      }
       changed()
-      await this.#wait(seconds)
-      this.#lay(lane, { ...die, lies: true })
+      await this.#wait(Math.max(...dice.map((die) => die.seconds)))
+      // In the place where each of them fell.
+      this.#lanes[lane] = (this.#lanes[lane] ?? []).map((die) => (dice.some((d) => d.id === die.id) ? { ...die, lies: true } : die))
       this.#last = performance.now()
       changed()
-      const special = (one.faces !== '' && (one.natural === 20 || one.natural === 1)) || one.kind === 'confirm'
-      await this.#wait((i < throws.length - 1 ? 0.6 : special ? 0.75 : 0.45) / pace)
+      const special = beat.some((one) => (one.faces !== '' && (one.natural === 20 || one.natural === 1)) || one.kind === 'confirm')
+      await this.#wait((i < beats.length - 1 ? 0.6 : special ? 0.75 : 0.45) / pace)
     }
   }
   /** The die lies at once, and no other one follows. */

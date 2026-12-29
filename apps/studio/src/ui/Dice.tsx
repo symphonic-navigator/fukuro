@@ -1,9 +1,9 @@
 // The painted die: in the hint before a roll, and on the table when it falls.
 import type { Coat } from '@fukuro/crpg'
 import { goodFaces } from '@fukuro/rules'
-import { Die, FaceBand, toUi, uiHeight, uiWidth, unitSize } from '@fukuro/ui'
+import { Die, FaceBand, Percent, toUi, uiHeight, uiWidth, unitSize } from '@fukuro/ui'
 import { useEffect, useRef, useState } from 'react'
-import type { Falling } from '../game/tray.ts'
+import { falls, type Falling } from '../game/tray.ts'
 import type { Studio } from '../studio.ts'
 import { signed } from './parts.tsx'
 
@@ -40,7 +40,7 @@ const SLIP = { width: 330, height: 112 }
 /** Below the order of turns. */
 const TOP = 160
 /** Where the die comes to lie: beside whom it is about, but never under the panels. The slips lie on its far side, or at the top where the window is narrow. */
-function placeFor(studio: Studio, die: Falling, lane: number) {
+function placeFor(studio: Studio, die: Falling, lane: number, second: boolean) {
   // The log beside the table takes its part of it.
   const [w, h] = [uiWidth() - (studio.side !== null && uiWidth() >= 900 ? 28 * unitSize() : 0), uiHeight()]
   const size = Math.round(Math.max(92, Math.min(150, Math.min(w, h) * 0.17)))
@@ -51,7 +51,8 @@ function placeFor(studio: Studio, die: Falling, lane: number) {
   const left = (about.x > w * 0.6 ? -1 : 1) * (lane % 2 ? -1 : 1)
   const beyond = narrow ? size : size * 0.6 + SLIP.width + 12
   const x = Math.max(left < 0 ? beyond : size, Math.min(w - (left > 0 ? beyond : size), about.x + left * size * 1.25))
-  const y = Math.max(narrow ? TOP + SLIP.height + size * 0.6 : size * 0.6 + 60, Math.min(h - 270 - size * 0.6, about.y + (Math.floor(lane / 2) * 1.35 - 0.35) * size))
+  // A second pair of dice lies below the first one, and has a slip of its own.
+  const y = Math.max(narrow ? TOP + SLIP.height * (second ? 2 : 1) + size * 0.6 : size * 0.6 + 60, Math.min(h - 270 - size * (second ? 1.3 : 0.6), about.y + (Math.floor(lane / 2) * 1.35 - 0.35) * size))
   // My dice come from my hand at the lower edge, those of the others from beyond the table.
   const mine = studio.session?.snapshot.shown.creatures[die.who]?.side === 'heroes'
   return { x, y, w, h, size, left, narrow, from: { x: (w / 2 - x) * 0.7 - left * 120, y: mine ? h - y + size : -y - size } }
@@ -59,13 +60,16 @@ function placeFor(studio: Studio, die: Falling, lane: number) {
 export function DiceTray({ studio }: { studio: Studio }) {
   return studio.tray.lanes.map((throws, lane) => {
     // What follows from a die lies beside it. The next d20 has a place of its own.
-    const last = throws.findLast((t) => t.faces !== '')
+    const last = throws.findLast((t) => falls(t) && !t.together)
     return <Lane key={last?.id ?? `told-${lane}`} studio={studio} throws={throws} die={last ?? null} lane={lane} />
   })
 }
 function Lane({ studio, throws, die, lane }: { studio: Studio; throws: readonly Falling[]; die: Falling | null; lane: number }) {
+  // What fell together with it.
+  const beside = die ? throws[throws.indexOf(die) + 1] : undefined
+  const percent = beside?.together && beside.percent ? beside : undefined
   // The camera may move on; the die stays where it fell.
-  const { x, y, w, h, size, left, narrow, from } = useRef(placeFor(studio, die ?? throws[0]!, lane)).current
+  const { x, y, w, h, size, left, narrow, from } = useRef(placeFor(studio, die ?? throws[0]!, lane, percent !== undefined)).current
   const names = studio.session!.snapshot.shown.creatures
   // Three slips are higher than the die. They may not leave the table.
   const half = (throws.length * SLIP.height) / 2
@@ -76,8 +80,9 @@ function Lane({ studio, throws, die, lane }: { studio: Studio; throws: readonly 
   return (
     <div className="pointer-events-none absolute z-20" data-die={throws.at(-1)!.lies ? 'lies' : 'falls'} style={{ left: x, top: y }}>
       {die && <div className="absolute -translate-x-1/2 -translate-y-1/2"><Die faces={die.faces} value={die.natural} size={size} fall={{ from, seconds: die.seconds }} label={`${names[die.who]?.name ?? ''}: ${die.what}, ${die.title}`} /></div>}
+      {percent && <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ top: size * 1.02, left: narrow ? 0 : -left * size * 0.2 }}><Percent value={percent.natural} goal={percent.goal!} size={size * 0.72} fall={{ from, seconds: percent.seconds }} label={`${names[percent.who]?.name ?? ''}: ${percent.what}, ${percent.title}`} /></div>}
       {/* Little room: only the newest, and none over the log, where it stands anyway. */}
-      {!(narrow && studio.side !== null) && <div className="slips" style={{ ...at, width: SLIP.width }}>{(narrow ? throws.slice(-1) : throws).map((t) => <Slip key={t.id} of={t} helps={t.kind === 'check' && t.target !== null && names[t.target]?.side === names[t.who]?.side} nameOf={(id) => names[id]?.name ?? ''} />)}</div>}
+      {!(narrow && studio.side !== null) && <div className="slips" style={{ ...at, width: SLIP.width }}>{(narrow ? throws.slice(throws.at(-1)!.together ? -2 : -1) : throws).map((t) => <Slip key={t.id} of={t} helps={t.kind === 'check' && t.target !== null && names[t.target]?.side === names[t.who]?.side} nameOf={(id) => names[id]?.name ?? ''} />)}</div>}
     </div>
   )
 }
@@ -92,9 +97,9 @@ export function Slip({ of: it, nameOf, helps = false }: { of: Falling; /** A che
       <p className="slip-sum">
         {!told && <span className="slip-die">{it.lies ? it.natural : '?'}</span>}
         {it.parts.map((p, i) => <span key={i} className="slip-part"><b>{told && i === 0 ? p.value : signed(p.value)}</b> {p.label}</span>)}
-        {!told && it.parts.length === 0 && it.kind !== 'veil' && <span className="slip-part">nothing added</span>}
+        {!told && it.parts.length === 0 && !it.percent && <span className="slip-part">nothing added</span>}
       </p>
-      <footer data-tone={tone}>{it.lies ? <><span>= <b>{it.total}</b>{!told && ` against ${it.against} ${it.goal}`}</span><strong>{it.word}</strong></> : <span>{it.against} {it.goal} to reach</span>}</footer>
+      <footer data-tone={tone}>{it.lies ? <><span>= <b>{it.total}</b>{it.percent ? `, ${it.against} ${it.goal} needed` : !told && ` against ${it.against} ${it.goal}`}</span><strong>{it.word}</strong></> : <span>{it.against} {it.goal} to reach</span>}</footer>
     </section>
   )
 }

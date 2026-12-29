@@ -70,6 +70,8 @@
 @media (prefers-reduced-motion: reduce) { .ui-card, .ui-meter i { transition: none; } }
 
 /* The die. The canvas is larger than its place, so that sparks have room. */
+/* Room for the numbers on both, and none between them. */
+.ui-percent { display: inline-flex; }
 .ui-die { position: relative; display: inline-block; flex: none; }
 .ui-die canvas { position: absolute; max-width: none; pointer-events: none; }
 .ui-faces { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 1px; font: 700 calc(0.625 * var(--u))/1 var(--ui-text); }

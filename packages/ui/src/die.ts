@@ -1,4 +1,4 @@
-// A twenty-sided die without any library: its shape, how it falls, and how it is drawn on a canvas.
+// Dice with twenty and with ten sides, without any library: their shape, how it falls, and how it is drawn on a canvas.
 export type V = readonly [number, number, number]
 export type M = readonly [V, V, V]
 const G = (1 + Math.sqrt(5)) / 2
@@ -21,7 +21,7 @@ function around(axis: V, angle: number): M {
 
 const CORNERS: V[] = ([[-1, G, 0], [1, G, 0], [-1, -G, 0], [1, -G, 0], [0, -1, G], [0, 1, G], [0, -1, -G], [0, 1, -G], [G, 0, -1], [G, 0, 1], [-G, 0, -1], [-G, 0, 1]] satisfies V[]).map(unit)
 const SIDES = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]] as const
-interface Side { number: number; corners: [V, V, V]; out: V; right: V; up: V }
+export interface Side { number: number; corners: readonly V[]; out: V; right: V; up: V }
 /** Numbers lie as on a real die: opposite sides add up to 21. */
 export const DIE: Side[] = (() => {
   const plain = SIDES.map((side) => {
@@ -42,9 +42,39 @@ export const DIE: Side[] = (() => {
   }
   return plain
 })()
+/** A ten-sided die: two crowns of five kites. Numbers from 0 to 9, opposite sides add up to 9. */
+export const TEN: Side[] = (() => {
+  // The rim goes up and down by just so much that the four corners of a kite lie in one plane.
+  const lean = Math.cos(Math.PI / 5)
+  const rim = (i: number): V => [Math.cos((i * Math.PI) / 5), Math.sin((i * Math.PI) / 5), ((i % 2 ? 1 : -1) * (1 - lean)) / (1 + lean)]
+  return [1, 7, 5, 9, 3].flatMap((number, k) => {
+    const tip: V = [0, 0, 1]
+    const corners = [tip, rim(2 * k - 1), rim(2 * k), rim(2 * k + 1)] as const
+    const [a, b, c, d] = corners
+    const across = cross([c[0] - a[0], c[1] - a[1], c[2] - a[2]], [d[0] - b[0], d[1] - b[1], d[2] - b[2]])
+    const out = unit(dot(across, c) < 0 ? [-across[0], -across[1], -across[2]] : across)
+    const up = unit([a[0] - c[0], a[1] - c[1], a[2] - c[2]])
+    const away = (v: V): V => [-v[0], -v[1], -v[2]]
+    const side = { number, corners, out, up, right: cross(up, out) }
+    // The opposite side: everything seen through the middle.
+    return [side, { number: 9 - number, corners: corners.map(away), out: away(out), up: away(up), right: cross(away(up), away(out)) }]
+  })
+})()
+/** What two ten-sided dice show for a number from 1 to 100: "00" and "0" are the hundred. */
+export const tenths = (number: number): { tens: number; ones: number } => ({ tens: Math.floor(number / 10) % 10, ones: number % 10 })
+/** The paint for both of them, one letter for each side from 0 to 9, if `goal` or more is needed. A ten is painted by most of its numbers; the side that ends on top says what came of it. */
+export function tenthFaces(number: number, goal: number): { tens: string; ones: string } {
+  const top = tenths(number)
+  const letter = (good: boolean) => (good ? 'h' : 'm')
+  const sides = Array.from({ length: 10 }, (_, i) => i)
+  return {
+    tens: sides.map((i) => letter(i === top.tens ? number >= goal : i * 10 + 5 >= goal)).join(''),
+    ones: sides.map((i) => (i === top.ones ? letter(number >= goal) : ' ')).join(''),
+  }
+}
 /** The die with a number towards the viewer, upright. */
-export function showing(number: number): M {
-  const side = DIE.find((s) => s.number === number)!
+export function showing(number: number, sides: Side[] = DIE): M {
+  const side = sides.find((s) => s.number === number)!
   return [side.right, side.up, side.out]
 }
 
@@ -52,7 +82,7 @@ export function showing(number: number): M {
 export const BOUNCES = [0.42, 0.7, 0.88, 1]
 export interface Fall { matrix: M; /** Share of the way that is done. */ way: number; /** 0 on the table, 1 at the highest point. */ height: number }
 /** A fall that ends on a number. The result is known before; the tumbling is worked out backwards from it. `t` runs from 0 to 1. */
-export function falling(number: number, t: number, direction: { x: number; y: number }): Fall {
+export function falling(number: number, t: number, direction: { x: number; y: number }, sides: Side[] = DIE): Fall {
   const rest = 1 - Math.max(0, Math.min(1, t))
   const last = BOUNCES.findIndex((b) => t < b)
   const [from, to] = [last <= 0 ? 0 : BOUNCES[last - 1]!, last < 0 ? 1 : BOUNCES[last]!]
@@ -62,7 +92,7 @@ export function falling(number: number, t: number, direction: { x: number; y: nu
   // Rolling forward, with a twist that dies away.
   const length = Math.hypot(direction.x, direction.y) || 1
   const roll = around([-direction.y / length, direction.x / length, 0.18], rest ** 1.7 * 15)
-  return { matrix: times(roll, showing(number)), way: 1 - rest ** 2.1, height }
+  return { matrix: times(roll, showing(number, sides)), way: 1 - rest ** 2.1, height }
 }
 export const idle = (seconds: number): M => times(around([1, 0.35, 0], 0.55 + Math.sin(seconds * 0.5) * 0.5), around([0.15, 1, 0.1], seconds * 0.55))
 
@@ -71,12 +101,16 @@ export interface Paint { side: Rgb; ink: string }
 const LIGHT = unit([-0.45, 0.75, 0.8])
 const GLINT = unit([-0.25, 0.42, 1.35])
 /** Draws the die around 0,0 with a radius of 1; y points up. */
-export function drawDie(g: CanvasRenderingContext2D, matrix: M, paint: (number: number) => Paint, options: { font: string; /** Only this side stays bright. */ lit?: { number: number; amount: number } | undefined }): void {
-  for (const { number, corners, out, right, up } of DIE) {
+export function drawDie(g: CanvasRenderingContext2D, matrix: M, paint: (number: number) => Paint, options: { font: string; /** Only this side stays bright. */ lit?: { number: number; amount: number } | undefined; sides?: Side[]; /** What stands on a side, if not its number. */ write?: (number: number) => string }): void {
+  const { sides = DIE } = options
+  for (const { number, corners, out, right, up } of sides) {
     const n = turned(matrix, out)
     if (n[2] <= 0.02) continue
-    const [a, b, c] = corners.map((v) => turned(matrix, v)) as [V, V, V]
-    const middle: V = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, 0]
+    const points = corners.map((v) => turned(matrix, v))
+    const a = points[0]!
+    const mean = (of: V[], k: 0 | 1) => of.reduce((sum, p) => sum + p[k], 0) / of.length
+    const rest = points.slice(1)
+    const middle: V = [mean(points, 0), mean(points, 1), 0]
     const { side, ink } = paint(number)
     const dark = options.lit && options.lit.number !== number ? 1 - 0.5 * options.lit.amount : 1
     const light = (0.34 + 0.74 * Math.max(0, dot(n, LIGHT))) * dark
@@ -84,7 +118,7 @@ export function drawDie(g: CanvasRenderingContext2D, matrix: M, paint: (number: 
     const tone = (k: number) => `rgb(${side.map((v) => Math.round(Math.min(255, v * light * k + shine))).join()})`
     const path = (inset: number) => {
       g.beginPath()
-      ;[a, b, c].forEach((p, i) => { const [x, y] = [p[0] + (middle[0] - p[0]) * inset, p[1] + (middle[1] - p[1]) * inset]; if (i) g.lineTo(x, y); else g.moveTo(x, y) })
+      points.forEach((p, i) => { const [x, y] = [p[0] + (middle[0] - p[0]) * inset, p[1] + (middle[1] - p[1]) * inset]; if (i) g.lineTo(x, y); else g.moveTo(x, y) })
       g.closePath()
     }
     // The edge catches more light than the side: it looks ground, not cut from paper.
@@ -95,7 +129,7 @@ export function drawDie(g: CanvasRenderingContext2D, matrix: M, paint: (number: 
     g.fill()
     g.stroke()
     path(0.085)
-    const fade = g.createLinearGradient(a[0], a[1], (b[0] + c[0]) / 2, (b[1] + c[1]) / 2)
+    const fade = g.createLinearGradient(a[0], a[1], mean(rest, 0), mean(rest, 1))
     fade.addColorStop(0, tone(1.1))
     fade.addColorStop(1, tone(0.82))
     g.fillStyle = fade
@@ -105,11 +139,13 @@ export function drawDie(g: CanvasRenderingContext2D, matrix: M, paint: (number: 
     g.transform(x[0], x[1], y[0], y[1], middle[0], middle[1])
     g.scale(0.01, -0.01)
     g.globalAlpha = Math.min(1, n[2] * 1.7) * (0.45 + 0.55 * dark)
-    g.font = `700 ${number > 9 ? 33 : 37}px ${options.font}`
+    const text = options.write?.(number) ?? (number === 6 || number === 9 ? `${number}.` : String(number))
+    // A kite has more room than a triangle.
+    g.font = `700 ${(text.length > 1 && !text.endsWith('.') ? 33 : 37) * (sides === DIE ? 1 : 1.45)}px ${options.font}`
     g.textAlign = 'center'
     g.textBaseline = 'middle'
     g.fillStyle = ink
-    g.fillText(number === 6 || number === 9 ? `${number}.` : String(number), 0, 3)
+    g.fillText(text, 0, 3)
     g.restore()
   }
 }

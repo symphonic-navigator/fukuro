@@ -1,10 +1,10 @@
 // Runs actions and spells from their building blocks.
 import { aidFor, aidNeed, giveAid } from './aid.ts'
 import { bookState, spellbooks, spellLevelIn } from './build.ts'
-import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady, shade, spared } from './combat.ts'
+import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady, spared, veilOver } from './combat.ts'
 import { damageFate } from './damage.ts'
 import type { Book, DamagePart } from './moments.ts'
-import type { Confirmation, EventOf, RollUse } from './events.ts'
+import type { Confirmation, EventOf, RollUse, Veil } from './events.ts'
 import { facesOf, type Roll } from './faces.ts'
 import { pour, touchGround } from './ground.ts'
 import { hurtThings, operate, operateProblem, pendingWork } from './fixtures.ts'
@@ -311,7 +311,7 @@ function applyAll(w: World, p: Performance, target: string, result: 'failed' | '
   }
 }
 /** A touch attack before the roll. */
-export function previewTouch(w: World, p: Pick<Performance, 'actor' | 'action'>, target: string, tags: string[]): { attack: ReturnType<typeof stack>; ac: Total; missChance: number; tags: string[]; ranged: boolean; roll: Roll } {
+export function previewTouch(w: World, p: Pick<Performance, 'actor' | 'action'>, target: string, tags: string[]): { attack: ReturnType<typeof stack>; ac: Total; veil: Veil | null; tags: string[]; ranged: boolean; roll: Roll } {
   const ranged = p.action.attack === 'ranged-touch'
   const attackTags = [...tags, ranged ? 'ranged' : 'melee', 'touch', ...(losesDex(w, target, p.actor) ? ['denied-dex'] : []), ...(w.distance(p.actor, target) <= 30 ? ['within-30'] : [])]
   const query: Query = { tags: attackTags, target, ability: ranged ? 'dex' : 'str' }
@@ -325,8 +325,7 @@ export function previewTouch(w: World, p: Pick<Performance, 'actor' | 'action'>,
   const ac = w.stat(target, 'ac', { tags: [...attackTags, ...(attackTags.includes('denied-dex') ? ['flat-footed'] : [])], target: p.actor })
   const cover = ranged && w.state.encounter && space.coverFor(w, p.actor, target, true) === 1 && !w.rule(p.actor, 'ignores-cover', query) ? 4 : 0
   const immune = p.action.damage.length === 0 || spared(w, target, p.actor, attackTags)
-  const missChance = w.rule(p.actor, 'ignores-concealment', query) ? 0 : Math.max(w.state.encounter ? shade(w, p.actor, target) : 0, ...w.modifiers(target, 'miss-chance', { tags: attackTags, target: p.actor }).map((m) => m.value))
-  return { attack, ac, missChance, tags: attackTags, ranged, roll: { goal: ac.total + cover, bonus: attack.total, threat: immune ? 21 : 20 } }
+  return { attack, ac, veil: veilOver(w, p.actor, target, query), tags: attackTags, ranged, roll: { goal: ac.total + cover, bonus: attack.total, threat: immune ? 21 : 20 } }
 }
 /** What the target has to reach. Somebody who is on their guard has it easier with some spells. */
 export const goalOfSave = (w: World, p: Pick<Performance, 'actor' | 'action' | 'dc'>, target: string): number =>
@@ -370,11 +369,11 @@ export function outcomeFor(w: World, actor: string, action: Action, target: stri
   return action.apply.some((a) => a.to === 'target') ? { does: 'harms', why: null } : { does: 'nothing', why: fates[0]?.type ?? null }
 }
 function touchAttack(w: World, p: Performance, target: string, tags: string[]): 'hit' | 'critical' | 'miss' {
-  const { attack, ac, missChance, tags: attackTags, ranged, roll: { goal: against, threat } } = previewTouch(w, p, target, tags)
+  const { attack, ac, veil: hidden, tags: attackTags, ranged, roll: { goal: against, threat } } = previewTouch(w, p, target, tags)
   const roll = w.d20(p.actor, 'attack', attackTags)
   const total = roll.natural + attack.total + roll.bonus
   let hit = roll.natural !== 1 && (roll.natural === 20 || total >= against)
-  const veil = hit && missChance > 0 ? { chance: missChance, rolled: w.die(100) } : null
+  const veil = hit && hidden ? { ...hidden, rolled: w.die(100) } : null
   const concealed = veil !== null && veil.rolled <= veil.chance
   if (concealed) hit = false
   let critical = false

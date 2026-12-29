@@ -1,5 +1,5 @@
 // The combat log in words. Every line can carry the numbers behind it.
-import { leaningShown, ALL_KNOWN, checkKind, type Content, type CountedPart, type DamageWork, type GameEvent, type GameState, type RollUse } from '@fukuro/rules'
+import { leaningShown, ALL_KNOWN, checkKind, type Content, type CountedPart, type DamageWork, type GameEvent, type GameState, type RollUse, type Veil } from '@fukuro/rules'
 
 export interface LogLine {
   seq: number
@@ -42,6 +42,17 @@ export const CHECKS: Record<string, { name: string; what: string; why?: string }
 }
 /** What dice other than a d20 are for. */
 export const ROLL_USES: Record<RollUse, string> = { damage: 'Damage roll', healing: 'Healing roll', 'ability-damage': 'Ability damage', duration: 'Rounds it lasts', chance: 'Chance', other: 'Roll' }
+const VEILS: Record<string, { lost: string; because: string }> = {
+  blind: { lost: 'struck blindly', because: 'blinded' },
+  unseen: { lost: 'lost, unseen', because: 'the target is unseen' },
+  dark: { lost: 'lost in the dark', because: 'darkness' },
+  dim: { lost: 'lost in dim light', because: 'dim light' },
+}
+/** Why a blow may be lost that would have landed: over the head of the target, and as a reason. A feature that hides somebody says its name. */
+export function veilWords(why: Veil['why'], content: Content): { lost: string; because: string } {
+  const because = content.has(why) ? content.feature(why).name.toLowerCase() : why
+  return VEILS[why] ?? { lost: `missed: ${because}`, because }
+}
 /** The parts that count and are worth something, and whatever is missing to come to the bonus. */
 export function wholeParts(parts: readonly CountedPart[], bonus: number): CountedPart[] {
   const counted = parts.filter((p) => p.counts && p.value !== 0)
@@ -74,11 +85,12 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
         details[0]!.note += ` Confirmation: rolled ${event.confirm.natural}, total ${event.confirm.total}.`
         details.push({ title: event.outcome === 'critical' ? 'Confirmed: a critical hit' : 'Not confirmed: no critical hit', parts: event.confirm.parts, die: event.confirm.natural, total: event.confirm.total })
       }
-      if (event.veil) details.splice(1, 0, { title: `Miss chance ${event.veil.chance}%`, parts: [], note: `The d100 shows ${event.veil.rolled}. It has to be more than ${event.veil.chance}.` })
+      const veil = event.veil && veilWords(event.veil.why, content)
+      if (event.veil && veil) details.splice(1, 0, { title: `Miss chance ${event.veil.chance}%: ${veil.because}`, parts: [], note: `The d100 shows ${event.veil.rolled}. It has to be more than ${event.veil.chance}.` })
       const confirm = event.confirm ? `, ${event.outcome === 'critical' ? 'confirmed' : 'not confirmed'} with ${event.confirm.total}` : ''
       return line(event.outcome === 'miss' || event.outcome === 'concealed' ? 'plain' : hurts(event.target),
-        `${name(event.attacker)} ${how}${verb} ${name(event.target)} (${event.label}: ${event.natural} ${signed(event.bonus)} = ${event.total} vs ${event.touch ? 'touch ' : ''}AC ${event.ac}${confirm})`, details,
-        rolled(event, event.ac, event.touch ? 'touch AC' : 'AC', event.outcome === 'hit' || event.outcome === 'critical', `${name(event.attacker)} ${how}${verb} ${name(event.target)}: ${event.label}`, [...ofTheMoment(event.parts), ...ofTheMoment(event.acParts, ': AC')]))
+        `${name(event.attacker)} ${how}${verb} ${name(event.target)} (${event.label}: ${event.natural} ${signed(event.bonus)} = ${event.total} vs ${event.touch ? 'touch ' : ''}AC ${event.ac}${event.outcome === 'concealed' ? `, but ${veil!.lost}: ${event.veil!.rolled} on the d100, more than ${event.veil!.chance} needed` : ''}${confirm})`, details,
+        rolled(event, event.ac, event.touch ? 'touch AC' : 'AC', event.outcome === 'hit' || event.outcome === 'critical', `${name(event.attacker)} ${how}${verb} ${name(event.target)}: ${event.label}`, [...(event.outcome === 'concealed' ? [`${veil!.lost}, ${event.veil!.chance}%`] : []), ...ofTheMoment(event.parts), ...ofTheMoment(event.acParts, ': AC')]))
     }
     case 'damage': {
       if (event.parts.length === 0) return null

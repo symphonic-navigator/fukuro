@@ -128,19 +128,19 @@ describe('falling', () => {
 describe('little light', () => {
   const lit = (extra: Partial<BattleMap>) => {
     const { t, mira, brute } = placed({ ...openField(10, 5), ...extra }, at(1, 1), at(2, 1))
-    const chance = () => t.look((w) => previewAttack(w, { attacker: mira, target: brute, slot: { weapon: Object.keys(w.state.items).find((i) => { const { where } = w.state.items[i]!; return where.at === 'worn' && where.creature === mira })!, label: 'attack', penalty: 0, offHand: false } }).missChance)
+    const chance = () => t.look((w) => previewAttack(w, { attacker: mira, target: brute, slot: { weapon: Object.keys(w.state.items).find((i) => { const { where } = w.state.items[i]!; return where.at === 'worn' && where.creature === mira })!, label: 'attack', penalty: 0, offHand: false } }).veil)
     return { t, mira, chance }
   }
   it('hides: 20 percent when it is dim, 50 in the dark', () => {
-    expect(lit({}).chance()).toBe(0)
-    expect(lit({ dim: ['2,1'] }).chance()).toBe(20)
-    expect(lit({ dark: ['2,1'] }).chance()).toBe(50)
+    expect(lit({}).chance()).toBeNull()
+    expect(lit({ dim: ['2,1'] }).chance()).toEqual({ chance: 20, why: 'dim' })
+    expect(lit({ dark: ['2,1'] }).chance()).toEqual({ chance: 50, why: 'dark' })
     // The own place does not matter.
-    expect(lit({ dark: ['1,1'] }).chance()).toBe(0)
+    expect(lit({ dark: ['1,1'] }).chance()).toBeNull()
   })
   it('does not hide from eyes that are made for it', () => {
     const { t, mira, chance } = lit({ dark: ['2,1'] })
     t.edit((w) => w.applyFeature(mira, 'feature.night-eyes', { source: mira }))
-    expect(chance()).toBe(0)
+    expect(chance()).toBeNull()
   })
 })
