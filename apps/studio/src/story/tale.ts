@@ -8,7 +8,7 @@ import {
 } from '@fukuro/crpg'
 import type { Line } from '../game/teller.ts'
 import type { Message, MessageKind } from '../game/messages.ts'
-import { toldOf, wayShown } from './shown.ts'
+import { knownTo, toldOf, wayShown } from './shown.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
 import { BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type Content, type GameEvent, type GameState, type Point, type Roll, leaningShown, leanOf, type Lean } from '@fukuro/rules'
@@ -1031,6 +1031,8 @@ export class Tale {
   }
   /** The book is closed, and nothing keeps the story waiting any more. */
   bookClosed(): void { if (this.roaming) void this.#go() }
+  /** There is something to read about people: the story shows it, and they are there. */
+  get hasCompanions(): boolean { return knownTo(this).length > 0 }
   get roster(): Companion[] { return roster(this.game.world, this.deps) }
   /** Why nobody can change places here, or null. */
   get swapProblem(): string | null { return whyNoSwap(this.game.world, this.deps) }

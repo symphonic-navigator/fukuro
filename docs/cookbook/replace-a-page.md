@@ -20,7 +20,7 @@ Use this when a game should show a page of the book its own way: the companions 
    export default defineCode(() => ({ parts: [camp] }))
    ```
 
-   Every page of the book can be copied: `map`, `journal`, `hero`, `gear`, `skills`, `spells`, `preparations`, `bestiary`, `grounds` and `camp`. So can four windows outside the book: `goods`, the bag beside a chest, somebody who has fallen, or a merchant, `talk`, a conversation, `ready`, the card that gets the party ready, and `difficulty`, the levels of difficulty. What is always on the screen, such as the party and the action bar: [replace-a-piece-of-the-screen.md](replace-a-piece-of-the-screen.md).
+   Every page of the book can be copied: `map`, `journal`, `hero`, `gear`, `skills`, `spells`, `preparations`, `bestiary`, `grounds`, `companions` and `camp`. So can four windows outside the book: `goods`, the bag beside a chest, somebody who has fallen, or a merchant, `talk`, a conversation, `ready`, the card that gets the party ready, and `difficulty`, the levels of difficulty. What is always on the screen, such as the party and the action bar: [replace-a-piece-of-the-screen.md](replace-a-piece-of-the-screen.md).
 2. `pnpm dev`, press Play, press N. It looks as before, but it is yours now.
 3. Change it. The page gets everything ready-made:
 
@@ -49,6 +49,7 @@ Use this when a game should show a page of the book its own way: the companions 
    | `journal` | `quests` (open ones first, each with `text`, `objectives`, `next`), `following`, `canShow` | `follow(quest)`, `show(quest)` on the map |
    | `map` | `name`, `floors`, `floor`, `size`, `marks`, `picked`, `spot`, `feet` | `pick(mark)`, `point(x, y)`, `turnTo(floor)`, `walk()`, `follow()` |
    | `bestiary` | `groups` of creatures, `now`, `beside`, `other`, how they are sorted | `choose`, `version`, `pin`, `read`, and `turnGroup`, `turnOrder`, `turnShow` |
+   | `companions` | `you`, `values` (which numbers there are), `people` (each with `regards`, `learned`, `memories`), `shared` | none: which one is looked at is the business of the page, `chosen` and `choose` keep it |
    | `grounds` | `grounds` the party has met, each with its `facts`, its `changes` and what it comes `from`; `now` | None. `choose` of the part reads another one |
    | `skills` | `chapters` of skills, `kinds`, `kind`, `about` (facts to show), `carrying`, `onBar`, `defensive` | `take(key)` in the hand, `drag`, `mark`, `sort(kind)`, `reset()`, `done()`, `castDefensively(on)` |
    | `spells` | `book`, `slots` and `levels` (highest first), `scrolls`, `about`, `problem`, `said`, `plans` | `press(id)`, `more`, `less`, `undo()`, and for the lists `openPlans`, `take`, `keep`, `name`, `rename`, `remove` |
