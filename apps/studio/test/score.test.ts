@@ -178,7 +178,7 @@ test('at the end of the round the first ones of the next can be written in, and 
   expect(session.real.state.encounter!.round).toBe(round)
 })
 test('the score plays on into the new round', async () => {
-  const { session, commander, score, films } = await late([])
+  const { session, commander, score, films } = await late([2, 15, 4, 15, 4, 4])
   const { round } = session.real.state.encounter!
   score.begin()
   commander.clickOn('ogre')

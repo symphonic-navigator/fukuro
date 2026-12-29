@@ -127,8 +127,9 @@ export class Score {
   get lines(): BarLine[] {
     const played = this.#lines
     if (this.playing && this.#page) return [...played, ...this.#written]
-    return [...played, ...(this.#written = this.#openLines())]
+    return [...played, ...this.#openLines()]
   }
+  /** The open ones, as they were when the beat began. */
   #written: BarLine[] = []
   #openLines(): BarLine[] {
     const starts = this.#starts()
@@ -385,6 +386,7 @@ export class Score {
       const beat = Math.min(...can.map((n) => n.beat))
       const group = can.filter((n) => n.beat === beat)
       this.#page = this.notes
+      this.#written = this.#openLines()
       this.#now = group.map((n) => n.note.id)
       const voices = this.voices
       const rows = (list: Written[]) => list.map((n) => voices.indexOf(n.note.command.actor))
@@ -445,6 +447,7 @@ export class Score {
       return false
     }
     this.#page = this.notes
+      this.#written = this.#openLines()
     this.#changed()
     const ours = await this.#players.finishTurns()
     this.#page = null
