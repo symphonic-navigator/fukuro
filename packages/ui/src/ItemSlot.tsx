@@ -45,6 +45,8 @@ export interface ItemSlotProps {
   onMark?: ((on?: boolean) => void) | undefined
   /** Asks how many of it. */
   onMany?: (() => void) | undefined
+  /** What holding the button does instead, in words. */
+  manyWords?: string | undefined
   /** Small signs on top of the picture: `ItemSigns`. */
   children?: ReactNode
   onPress?: (press: Press) => void
@@ -52,13 +54,13 @@ export interface ItemSlotProps {
   onLook?: (on: boolean) => void
 }
 /** A place for an item, with its picture. The frame says how good it is. */
-export function ItemSlot({ art, aura, sign, quality = 'plain', name, count, mark, hint, label, place, about, deed, chosen, wanting, shade, skip, problem, start, size, marked, onMark, onMany, children, onPress, onTake, onLook }: ItemSlotProps) {
+export function ItemSlot({ art, aura, sign, quality = 'plain', name, count, mark, hint, label, place, about, deed, chosen, wanting, shade, skip, problem, start, size, marked, onMark, onMany, manyWords, children, onPress, onTake, onLook }: ItemSlotProps) {
   const Tag = onPress ? 'button' : 'span'
   return (
     <Tag
       {...(Tag === 'button' ? { type: 'button' as const } : {})} className="ui-item-slot" data-quality={art ? quality : undefined} data-empty={art ? undefined : ''} data-chosen={chosen || undefined} data-wanting={wanting || undefined} data-shade={shade || undefined} data-ui-skip={skip ? '' : undefined} data-out={skip || undefined} data-off={problem ? '' : undefined} data-item-place={place} data-about={about} data-deed={deed} data-ui-start={start ? '' : undefined}
       style={size ? ({ '--ui-item': sized(size) } as CSSProperties) : undefined} aria-label={[label, name, count && count > 1 ? `${count} of them` : '', problem].filter(Boolean).join(', ')} aria-pressed={Tag === 'button' ? Boolean(chosen) : undefined}
-      data-ui-mark={onMark ? String(marked ?? false) : undefined} data-ui-many={onMany ? '' : undefined} {...(onMark ? picking : {})} ref={(onMark || onMany ? hears({ 'ui-mark': onMark, 'ui-many': onMany }) : undefined) as never}
+      data-ui-mark={onMark ? String(marked ?? false) : undefined} data-ui-many={onMany ? '' : undefined} data-ui-many-words={onMany && manyWords} {...(onMark ? picking : {})} ref={(onMark || onMany ? hears({ 'ui-mark': onMark, 'ui-many': onMany }) : undefined) as never}
       onClick={(e) => { if (!onMark || !picks(e as never)) onPress?.(pressOf(e.nativeEvent as globalThis.PointerEvent)) }} onPointerDown={(e) => { if (onMark) picking.onPointerDown(e as never); onTake?.(e) }} onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook?.(true) }} onPointerLeave={(e) => { if (e.pointerType !== 'touch') onLook?.(false) }} onDragStart={(e) => e.preventDefault()}
     >
       {art ? <ItemIcon art={art} aura={aura} sign={sign} worn={quality === 'broken'} size="88%" /> : hint && <Glyph name={hint} size="52%" />}

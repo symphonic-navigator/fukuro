@@ -26,6 +26,9 @@ export type SpellbookState = z.infer<typeof SpellbookState>
 
 export const LinkSchema = z.strictObject({ to: z.string(), as: z.enum(['pet', 'summon', 'minion']) })
 
+/** What somebody holds together: the item in each slot. */
+export const HandSetSchema = z.record(z.string(), z.string())
+export type HandSet = z.infer<typeof HandSetSchema>
 export const CreatureStateSchema = z.strictObject({
   id: z.string(),
   name: z.string(),
@@ -70,6 +73,8 @@ export const CreatureStateSchema = z.strictObject({
   leanings: z.record(z.string(), z.strictObject({ value: z.number(), steps: z.array(z.string()) })).default({}),
   /** What texts call them. Without it: they. */
   pronoun: z.enum(PRONOUNS).optional(),
+  /** What they can take into their hands as a whole, and which of these sets is in use. Without it: only what they hold. */
+  sets: z.strictObject({ list: z.array(HandSetSchema), active: z.number().int().min(0) }).optional(),
   /** What somebody made for them to look and sound like. Without it whoever draws them decides. */
   looks: z.record(z.string(), z.string()).optional(),
 })
@@ -172,6 +177,9 @@ export const TurnSchema = z.strictObject({
   /** Hits so far in the running full attack, for abilities like "both claws hit". */
   hits: z.array(z.strictObject({ weapon: z.string(), label: z.string(), target: z.string() })),
   started: z.boolean(),
+  /** What was in the hands, and in the sets, before they were changed in this turn, as long as nothing else has happened since. Going back to it gives the action back.
+   * `paid`: what it took. "over" ended a full attack, and nothing gives that back. */
+  arranged: z.strictObject({ hands: HandSetSchema, sets: z.array(HandSetSchema), active: z.number().int(), paid: z.enum(['none', 'move', 'standard', 'over']) }).optional(),
 })
 export type Turn = z.infer<typeof TurnSchema>
 
@@ -335,6 +343,8 @@ export const GameStateSchema = z.strictObject({
   /** For whoever tries out a game: what the next d20 of a side shows. The dice themselves stay as they are. */
   arranged: z.strictObject({ natural: z.number().int().min(1).max(20), side: z.string(), /** For every roll, until it is taken away. */ keep: z.boolean() }).optional(),
   odds: OddsSchema.optional(),
+  /** How many sets for the hands everybody has. Without it: 4. */
+  weaponSets: z.number().int().min(1).max(8).optional(),
   /** Rounds of 6 seconds since the game began. */
   clock: z.number(),
   counter: z.number().int(),

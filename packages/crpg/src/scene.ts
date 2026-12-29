@@ -1,6 +1,6 @@
 // A scene as data: what stands where. Coordinates count squares, (0, 0) is the outer corner of the first one,
 // heights count feet, and nothing has to sit on the grid. The ground and the squares of a fight are worked out from the shapes.
-import { addHero, addItem, addMonster, BAG, change, container, COPPER, execute, hide, placeFor, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, PASSIVE, seededDice, karmicDice, setOdds, withKarma, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type Taken, type World } from '@fukuro/rules'
+import { addHero, addItem, addMonster, BAG, change, container, COPPER, execute, hide, placeFor, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, PASSIVE, seededDice, takeBack, karmicDice, SETS, setOdds, setWeaponSets, withKarma, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type Taken, type World } from '@fukuro/rules'
 import { LikenessSchema } from '@fukuro/portraits'
 import { CombatSchema } from '@fukuro/story'
 import { z } from 'zod'
@@ -475,8 +475,11 @@ export function prepare(scene: Scene, content: Content, options: { seed?: number
 }
 /** Those of the scene who only come if the game brings more enemies. */
 export const stayAway = (scene: Scene, settings: Partial<RunSettings> = {}): Set<string> => new Set(settings.reinforcements ? [] : scene.creatures.filter((c) => c.reinforcement).map((c) => c.key))
-/** The numbers of the rulebook as the settings of the game bend them, in favour of the party or against it. */
-export const bendOdds = (w: World, settings: Partial<RunSettings>): void => setOdds(w, settings.odds ? { side: 'heroes', ...settings.odds } : null)
+/** The numbers of the rulebook as the settings of the game bend them, in favour of the party or against it, and how many weapon sets there are. */
+export function bendOdds(w: World, settings: Partial<RunSettings>): void {
+  setOdds(w, settings.odds ? { side: 'heroes', ...settings.odds } : null)
+  setWeaponSets(w, settings.sets ?? SETS)
+}
 /** A running game under other settings: the numbers of enemies, the damage, and the dice. Everything else is asked for when it is needed. */
 export const underSettings = (state: GameState, settings: Partial<RunSettings>, content: Content): GameState => change(withKarma(state, settings.karmic ?? false), content, (w) => {
   bendOdds(w, settings)
@@ -550,6 +553,7 @@ export function prepareNext(scene: Scene, before: GameState, ids: Record<string,
     const party = new Set(Object.values(staying))
     // Whatever lies around is picked up by those who are left.
     if (party.size > 0) for (const item of Object.values(w.state.items)) if (item.where.at === 'ground') item.where = { at: 'in', container: BAG }
+    for (const id of party) takeBack(w, id)
     for (const id of Object.keys(w.state.creatures)) {
       if (party.has(id)) continue
       for (const item of Object.values(w.state.items)) if ((item.where.at === 'worn' || item.where.at === 'carried') && item.where.creature === id) removeItem(w, item.id)

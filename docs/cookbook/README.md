@@ -31,6 +31,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Say how risky it is to smash a chest, for the game, a chest or a thing in it | [let-chests-be-smashed.md](let-chests-be-smashed.md) |
 | Add a merchant, with prices and goods that depend on the story | [add-a-merchant.md](add-a-merchant.md) |
 | Let the party rest, set up a camp, and swap companions | [let-the-party-rest-and-swap.md](let-the-party-rest-and-swap.md) |
+| Say how many weapon sets a hero has, and deal with them in scripts and pages | [let-heroes-change-weapon-sets.md](let-heroes-change-weapon-sets.md) |
 | Set the rules of the house for a whole game: death, nights, size of the party, how far one sees and hears | [set-the-rules-of-the-house.md](set-the-rules-of-the-house.md) |
 | Change what a night heals, for one character or for all | [change-what-a-night-does.md](change-what-a-night-does.md) |
 | Make fights easier or harder: cleverer enemies, smaller wounds, more of them | [make-fights-easier-or-harder.md](make-fights-easier-or-harder.md) |

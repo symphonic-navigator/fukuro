@@ -412,6 +412,31 @@ export interface Thing {
   forSale: boolean
   /** Of another kind than the one that shows. */
   out: boolean
+  /** Whose weapon sets need it, for <SetTag of={it.ready}>. It does not leave the bag then. Null: nobody's. */
+  ready: ThingReady | null
+}
+export interface ThingReady {
+  who: string
+  name: string
+  /** The hero this page is about. */
+  mine: boolean
+  /** "II" for each set it is in. `held`: that one is in use. */
+  sets: readonly { name: string; held: boolean }[]
+}
+/** One set for the hands. */
+export interface WeaponSet {
+  name: string
+  held: boolean
+  /** What is in it, in words. */
+  words: string
+  /** Attack and damage with it. Null: bare hands. */
+  numbers: { attack: string; damage: string } | null
+  /** What taking it would cost right now. */
+  note: string
+  /** Why it cannot be taken right now, or null. */
+  problem: string | null
+  /** The places in it, in the order of the game. `both`: the weapon in the other hand needs this one too. `lost`: it lies somewhere else and keeps its place. */
+  places: readonly { id: string; name: string; glyph: string; thing: Thing | null; both: boolean; lost: boolean; wanted: boolean }[]
 }
 /** Everything about a thing, for <ItemCard of={it}>. */
 export interface ThingSheet {
@@ -695,7 +720,19 @@ export interface Pages {
   gear: {
     data: {
       /** Where something can be worn, in the order of the game. `both`: the weapon in the other hand needs this one too. `wanted`: what is being dragged could go there. */
-      places: readonly { id: string; name: string; glyph: string; side: 'left' | 'right' | 'below'; thing: Thing | null; both: boolean; wanted: boolean }[]
+      places: readonly { id: string; name: string; glyph: string; side: 'left' | 'right' | 'below'; thing: Thing | null; both: boolean; wanted: boolean; /** What is held here is part of the weapon sets below. */ hand: boolean }[]
+      /** The weapon sets of the hero. Null: this game has none, or the hero cannot have any. What a press puts away or takes goes into the one that is held. */
+      sets: {
+        all: readonly WeaponSet[]
+        /** In a fight: whether what has been changed has cost the action. Null: no fight. */
+        turn: { spent: boolean; words: string } | null
+        /** What going back to the start does, in words. Null: nothing has been changed. */
+        reset: string | null
+        /** What a thing could take the place of, in words, for a press that is held. Null: nothing. */
+        everywhere: string | null
+      } | null
+      /** A question about the sets, for <Choose>. */
+      setsAsk: { title: string; note: string; rows: readonly { id: string; words: string }[] } | null
       bag: readonly Thing[]
       /** On the ground, within reach. */
       near: readonly Thing[]
@@ -744,6 +781,17 @@ export interface Pages {
       /** Changes how many. */
       turn(by: number): void
       settle(yes: boolean): void
+      /** Takes a set in hand, counted from 0. */
+      takeSet(index: number): void
+      nextSet(): void
+      /** A press on a place in a set: takes the piece out, or takes the set. */
+      pressSet(index: number, place: string, how: Press): void
+      /** Back to the sets as they were at first. */
+      resetSets(): void
+      /** Asks whose place the thing shall take in all sets at once. */
+      everywhere(id: string): void
+      /** Answers `setsAsk`. Null: never mind. */
+      answerSets(id: string | null): void
     }
   }
   /** The bag beside something else: a chest, somebody who has fallen, a merchant. It is no page of the book. */
@@ -1260,6 +1308,8 @@ export interface Pages {
       plight: PersonPlight | null
       /** The computer plays them. */
       computer: boolean
+      /** The weapon sets, once there is more than one to choose from. `pictures`: what is in the hands. */
+      sets: readonly { name: string; held: boolean; words: string; pictures: readonly ThingPicture[]; note: string; problem: string | null }[] | null
     }
     orders: {
       /** What a press on the place does: uses it, opens the group, aims. */
@@ -1272,6 +1322,8 @@ export interface Pages {
       confirm(): void
       /** Aims at nothing. */
       cancel(): void
+      /** Takes a weapon set in hand, counted from 0. */
+      takeSet(index: number): void
     }
   }
 }

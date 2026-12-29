@@ -1,5 +1,5 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
-import { addItem, ALL_KNOWN, answer, award, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, standingOn, turnAgainst, whyNot, withOutside, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
+import { addItem, ALL_KNOWN, answer, award, BAG, change, checkKind, checkNames, container, keeperOf, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, standingOn, turnAgainst, whyNot, withOutside, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
 import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, SettingsSchema, type AnyHook, type Problem, type Settings, type Story, type StoryContent } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
@@ -61,7 +61,7 @@ const prepareOf = (s: Pick<Settings, 'preparations'>): RunSettings['prepare'] =>
 /** The settings of a story, as those who walk and fight ask for them. */
 export const runSettingsOf = (s: Settings): RunSettings => ({
   sight: s.sight, backs: s.backs, ...s.noise, ambush: s.ambush, calm: s.calm, leftBehind: s['left-behind'], falling: s.falling, cleverness: s.cleverness, tricks: s.tricks, reinforcements: s.reinforcements, karmic: s['karmic-dice'],
-  odds: { rolls: s['enemy-rolls'], toughness: s['enemy-hit-points'], damage: s['damage-to-party'], criticals: s['critical-hits'] }, held: s.held, careful: s.careful, rest: s.rest, swap: s.swap,
+  odds: { rolls: s['enemy-rolls'], toughness: s['enemy-hit-points'], damage: s['damage-to-party'], criticals: s['critical-hits'] }, held: s.held, careful: s.careful, rest: s.rest, swap: s.swap, sets: s['weapon-sets'],
   reading: s['mind-reading'], places: s['show-places'], together: s['shared-initiative'], breakage: s.breakage, party: s['party-size'] === 'any' ? null : s['party-size'],
   prepare: prepareOf(s),
 })
@@ -159,7 +159,8 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
       const { where } = item
       if (where.at === 'in') return [{ item, where: where.container === BAG ? 'carried' : 'stored' }]
       return [{ item, where: 'creature' in where && role.get(where.creature) === 'reserve' ? 'stored' : 'equipped' }]
-    }).sort((a, b) => order.indexOf(a.where) - order.indexOf(b.where))
+      // What nobody has ready in a weapon set goes first.
+    }).sort((a, b) => order.indexOf(a.where) - order.indexOf(b.where) || Number(keeperOf(world.game, a.item.id) !== null) - Number(keeperOf(world.game, b.item.id) !== null))
   }
   const without = (list: string[], character: string) => list.filter((c) => c !== character)
   const docs = <T extends object>(all: Record<string, T>, ...keep: string[]) => Object.fromEntries(Object.entries(all).map(([name, word]) => [name, Object.fromEntries(Object.entries(word).filter(([key]) => keep.includes(key)))]))

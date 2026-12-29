@@ -1,6 +1,6 @@
 // The world while nobody fights: who stands where, who walks, what is open. One order comes in, the next world comes out.
 // Time runs in beats, ten to a second. No clock and no chance in here, so the same orders always give the same world.
-import { addItem, BAG, change, container, COPPER, execute, itemsIn, look, removeItem, sizeOf, SPACE, type BattleMap, type Content, type GameEvent, type GameState, type Point, type World } from '@fukuro/rules'
+import { addItem, BAG, change, container, COPPER, execute, itemsIn, look, removeItem, SETS, sizeOf, SPACE, type BattleMap, type Content, type GameEvent, type GameState, type Point, type World } from '@fukuro/rules'
 import { MONSTERS } from './sides.ts'
 import { along, CELLS, cutWay, findWay, placeNear, sees, shutAt, steer, WALKER, type Ground, type Location, type Now, type ObjectStates, type Walker, type Way, type WayQuery } from '@fukuro/world'
 import { BEATS_PER_ROUND, MOST_HASTE, PACE } from './beats.ts'
@@ -197,6 +197,8 @@ export interface RunSettings {
   reading: number
   /** How clearly the party sees places that are good for something. */
   places: 'clear' | 'faint' | 'off'
+  /** How many sets for the hands everybody has. */
+  sets: number
   /** Simple creatures of one kind roll initiative once, and act one after another. */
   together: boolean
   /** How likely something in a chest breaks if the chest is smashed, 0 to 1. A chest, and a thing in it, can say otherwise. */
@@ -206,7 +208,7 @@ export interface RunSettings {
   /** Casting the lasting spells of the party with one press. `open`: the player has it from the beginning. `time`: the rounds it takes go by. `nights`: it may be done by itself after a night. `long`: what somebody casts on the road and lasts for minutes a level holds until the next night. */
   prepare: { open: boolean; time: boolean; nights: boolean; long: boolean }
 }
-export const SETTINGS: RunSettings = { sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', falling: 'dies', cleverness: 1, tricks: true, odds: { rolls: 0, toughness: 1, damage: 1, criticals: 'full' }, reinforcements: false, karmic: false, held: 'run-on', careful: true, rest: 'anywhere', swap: 'camps', calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6, prepare: { open: false, time: true, nights: true, long: false } }
+export const SETTINGS: RunSettings = { sets: SETS, sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', falling: 'dies', cleverness: 1, tricks: true, odds: { rolls: 0, toughness: 1, damage: 1, criticals: 'full' }, reinforcements: false, karmic: false, held: 'run-on', careful: true, rest: 'anywhere', swap: 'camps', calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6, prepare: { open: false, time: true, nights: true, long: false } }
 export interface RunDeps { /** Scripts of the game that have a say in what enemies do. */ scripts?: readonly FightScript[]; scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings>; /** Items the story cannot do without. Whoever flees leaves them behind. */ matters?: (item: string) => boolean }
 export type Order =
   /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. `haste`: how much faster than usual the party walks, 1 to 3. On tiptoe and round by round it does not count. */

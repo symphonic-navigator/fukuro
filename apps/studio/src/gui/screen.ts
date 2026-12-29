@@ -8,6 +8,8 @@ import { goTo } from '../game/book.ts'
 import { colorOf } from '../game/looks.ts'
 import { symbolOf, symbolOfEffect } from '../game/symbols.ts'
 import type { Tale } from '../story/tale.ts'
+import { hasSets, takeSet } from '../game/sets.ts'
+import { setsShown } from './weapon-sets.ts'
 import type { Studio } from '../studio.ts'
 
 export const ACTIONS = [['standard', 'Standard'], ['move', 'Move'], ['swift', 'Swift']] as const
@@ -189,7 +191,7 @@ export function barOf(studio: Studio, hero: Hero): Pages['bar'] {
   const options = mine && !desk.onTheRoad ? commander.options : null
   return {
     data: {
-      hero, mine, fight: !desk.onTheRoad, places, aiming: aimingOf(studio, id), plight: knownOf(studio, shown, content, id).plight, computer: steeredBy(shown, content, id) === 'ai',
+      hero, mine, fight: !desk.onTheRoad, places, aiming: aimingOf(studio, id), plight: knownOf(studio, shown, content, id).plight, computer: steeredBy(shown, content, id) === 'ai', sets: setsBeside(studio, id),
       actions: options && ACTIONS.map(([cost, name]) => ({ cost, name, spent: options.turn[cost] < 1 })),
       turn: desk.onTheRoad || options ? null : score.playing ? 'The score plays' : current === id ? 'Acting' : `${current ? shown.creatures[current]?.name : 'Nobody'} acts`,
     },
@@ -199,6 +201,13 @@ export function barOf(studio: Studio, hero: Hero): Pages['bar'] {
       change: () => desk.change(),
       confirm() { if (desk.onTheRoad) tale?.confirm(); else commander.confirm() },
       cancel: () => void desk.unaim(true),
+      takeSet: (index) => { if (hasSets(studio, id)) takeSet(studio, index) },
     },
   }
+}
+/** Once somebody has made a second set, all that have something in them stand beside the bar. */
+function setsBeside(studio: Studio, id: string): Pages['bar']['data']['sets'] {
+  if (!hasSets(studio, id)) return null
+  const all = setsShown(studio, id)
+  return all.filter((it) => it.pictures.length > 0).length < 2 ? null : all.map(({ name, held, words, pictures, note, problem }) => ({ name, held, words, pictures, note, problem }))
 }

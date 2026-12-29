@@ -81,6 +81,7 @@ Use this when a game should show a page of the book its own way: the companions 
    | `Facts` | Everything about a skill or a spell: `<Facts of={data.about} />` |
    | `ItemTile`, `ItemCard` | A thing as a tile, and everything about it: `<ItemTile of={it} />`, `<ItemCard of={data.about} />`. More: [show-items.md](show-items.md) |
    | `ItemPicture`, `ItemSigns` | Only the picture of a thing, and the small signs on it: marked, better, for sale |
+   | `SetTag` | On a tile: whose weapon sets the thing is in. `<SetTag of={it.ready} />` |
    | `Sieve` | Which kinds of things show, and in which order: `<Sieve of={data.sifting} orders={orders} />` |
    | `Reading`, `Answers`, `Die` | For `talk`. `Reading` scrolls to what is new and lets the player read on; each line in it needs `data-line={line.id}`. `Answers` holds everything one can answer, so that a controller stays there; each answer needs `data-option={it.id}`, and `key={data.moment}` on `Answers`. `<Die of={it.id} />` is the die before it falls |
    | `Progress`, `Leaning` | For `hero`: experience up to the next level, and where somebody stands between two ends, such as good and evil |

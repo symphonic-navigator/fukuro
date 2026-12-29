@@ -5,6 +5,7 @@ import type { Studio } from '../studio.ts'
 export const BUTTONS: { on: Control[]; what: string; keys: string }[] = [
   { on: ['a'], what: 'Do it: talk, open, walk there, strike, press. Hold it on several things: how many', keys: 'Click, Enter' },
   { on: ['b'], what: 'Never mind, back, close', keys: 'Esc' },
+  { on: ['b'], what: 'Hold it: the wheel of weapon sets', keys: 'Hold Z' },
   { on: ['x'], what: 'Into the skills. Hold it: the last skill again. In the bag, a chest, a shop or the book of skills: mark it. Hold it and move: mark a row', keys: 'X, C' },
   { on: ['y'], what: 'Skip what is playing. Hold it on the road: get the party ready, if the game has that. In the skills: change the bar. Before a chest: take all. In a window: all that is marked, or shake on the deal. In a fight: look closely at an enemy. Hold it there: end the turn', keys: 'Y, Space' },
   { on: ['lb', 'rb'], what: 'The next one to talk to or to use. In a fight the next target from left to right, in the skills four places on, in the book another page', keys: 'Q, E' },
@@ -20,12 +21,13 @@ export const BUTTONS: { on: Control[]; what: string; keys: string }[] = [
   { on: ['up', 'right'], what: 'Into the skills', keys: '1 to 0, - and =' },
   { on: ['dpad'], what: 'In a fight: the target in that direction. In the skills: up opens a group. In the bestiary: left and right for what is shown, up and down for the version', keys: 'Arrows' },
   { on: ['ls'], what: 'In a fight: back to whoever acts', keys: 'F' },
+  { on: ['ls'], what: 'On the page of gear: the next weapon set', keys: '1 to 8' },
   { on: ['rs'], what: 'Back to the party. In a fight: a 5-foot step. In the bag: for sale', keys: 'Shift + click' },
 ]
 export function Controls({ studio }: { studio: Studio }) {
   return (
     <>
-      <div className="g-controls">{BUTTONS.map(({ on, what, keys }) => <div key={on.join()}><span className="caps">{on.map((c) => <Cap key={c} name={c} type={studio.pad.type} always />)}</span><b>{what}</b><span className="g-soft">{keys}</span></div>)}</div>
+      <div className="g-controls">{BUTTONS.map(({ on, what, keys }) => <div key={what}><span className="caps">{on.map((c) => <Cap key={c} name={c} type={studio.pad.type} always />)}</span><b>{what}</b><span className="g-soft">{keys}</span></div>)}</div>
       <p className="g-soft">Straight to a page with the keyboard: M map, J journal, H hero, I gear, K skills, N camp.</p>
       <p className="g-soft">On a touch screen: tap to see what would happen, tap again to do it. Hold to look closely at somebody. Drag to move the camera, two fingers to turn it and to come closer.</p>
     </>

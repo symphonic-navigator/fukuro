@@ -1,7 +1,7 @@
 // The window with two sides: the bag, and what lies beside it. A chest, a fallen enemy, the shelf of a merchant.
 // Things of a chest move at once. In a shop they lie on the counter first, and only a handshake makes a deal of it.
 import {
-  CATEGORIES, bids, coins, isJunk, load, moneyIn, moveItems, moveMoney, quote, SORTS, sortStacks, stacksOf, trade, wares, filled,
+  CATEGORIES, bids, coins, isJunk, keeping, keptBy, load, moneyIn, moveItems, moveMoney, quote, SORTS, sortStacks, stacksOf, trade, wares, filled,
   type Category, type GoodsDeps, type Offer, type Quote, type RunDeps, type Sort, type Stack, type StoryWorld,
 } from '@fukuro/crpg'
 import { BAG, itemsIn, type Content } from '@fukuro/rules'
@@ -130,7 +130,7 @@ export class Counter {
   #bag(): Line[] {
     const { deps, shop } = this
     if (this.trades) return shop ? bids(this.#world, deps, shop).map((bid) => ({ ...bid, id: bid.key, most: bid.count })) : []
-    return stacksOf(deps, itemsIn(this.#world.game, BAG)).map((stack) => ({ ...stack, id: stack.key, most: stack.count, because: stack.category === 'quest' ? 'This may still be needed.' : null }))
+    return stacksOf(deps, itemsIn(this.#world.game, BAG), keeping(this.#world.game)).map((stack) => ({ ...stack, id: stack.key, most: stack.count, because: stack.keeper ? keptBy(this.#world.game, stack.keeper) : stack.category === 'quest' ? 'This may still be needed.' : null }))
   }
   #there(): Line[] {
     const { beside, deps, shop } = this

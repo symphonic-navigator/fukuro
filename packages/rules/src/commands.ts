@@ -16,8 +16,9 @@ import { type Cost, type Json, type Slot } from './schema.ts'
 import { reactionsOf, READIED_ATTACK, settingsOf, useSettings, type Settings } from './reactions.ts'
 import { search } from './secrets.ts'
 import { breakPeace } from './sides.ts'
+import { arrange, arrangeProblem, changesHands, handsOf, missingPieces, rememberSets, setsOf, undoesHands } from './sets.ts'
 import * as space from './space.ts'
-import { BattleMapSchema, copyState, EnmitySchema, FixtureSchema, OUTCOMES, PointSchema, type Answer, type Command, type GameState, type Turn } from './state.ts'
+import { BattleMapSchema, copyState, EnmitySchema, FixtureSchema, HandSetSchema, OUTCOMES, PointSchema, type Answer, type Command, type GameState, type Turn } from './state.ts'
 import { QuestionSignal, Refusal, RuleError, World, type Question } from './world.ts'
 
 export type Result =
@@ -110,6 +111,7 @@ function strike(w: World, id: string, target: string, slot: combat.AttackOptions
   combat.resolveAttack(w, { attacker: id, target, slot, ...options })
   if (options.thrown && w.state.items[slot.weapon]) {
     const at = combat.fight(w).positions[target]
+    rememberSets(w, id)
     w.itemState(slot.weapon).where = { at: 'ground', point: at ? { ...at } : null }
     w.touch()
     w.log({ type: 'item', item: slot.weapon, creature: id, change: 'dropped' })
@@ -530,6 +532,33 @@ export const COMMANDS = {
       unequip(w, c.item)
     },
   }),
+  arrange: command({
+    doc: 'Says anew what is in all sets for the hands, and which one is in use. Each set names the item in each slot; the same item can be in several of them. In a fight it takes one move action if something else is in the hands afterwards, provokes nothing, and costs nothing more as long as nothing else happens in between. Going back to what was in the hands before gives the action back. `draw` also takes up what belongs to the set in use and is not in the hands.',
+    schema: z.strictObject({ type: z.literal('arrange'), actor, sets: z.array(HandSetSchema), active: z.number().int().min(0), draw: z.boolean().optional() }),
+    turn: 'fight',
+    problem: (w, c) => firstProblem(w.state.creatures[c.actor] ? null : 'someone in the list does not exist', () => arrangeProblem(w, c), () => {
+      if (!w.state.encounter || !changesHands(w, c) || turnOf(w, c.actor).arranged) return null
+      return firstProblem(w.rule(c.actor, 'can-act') ? null : 'cannot act now', costProblem(w, c.actor, w.rule(c.actor, 'draws-freely') ? 'free' : 'move'))
+    }),
+    run(w, c) {
+      if (w.state.encounter && changesHands(w, c)) {
+        const turn = turnOf(w, c.actor)
+        const back = undoesHands(w, c)
+        if (!turn.arranged) {
+          const { list, active } = setsOf(w, c.actor)
+          const free = w.rule(c.actor, 'draws-freely')
+          const paid = free ? 'none' : turn.attacks.length > 0 || turn.hits.length > 0 ? 'over' : turn.move >= 1 ? 'move' : 'standard'
+          const before = { hands: handsOf(w, c.actor), sets: list, active, paid } as const
+          pay(w, c.actor, free ? 'free' : 'move')
+          turn.arranged = before
+        } else if (back && (turn.arranged.paid === 'move' || turn.arranged.paid === 'standard')) {
+          turn[turn.arranged.paid]++
+          delete turn.arranged
+        }
+      }
+      arrange(w, c)
+    },
+  }),
   'pick-up': command({
     doc: 'Pick up an item from the own or a neighbouring square. A move action that provokes.',
     schema: z.strictObject({ type: z.literal('pick-up'), actor, item: z.string() }),
@@ -546,6 +575,9 @@ export const COMMANDS = {
       w.itemState(c.item).where = placeFor(w, c.actor)
       w.touch()
       w.log({ type: 'item', item: c.item, creature: c.actor, change: 'picked-up' })
+      // Whoever has just lost it out of the hand has it in the hand again.
+      const back = missingPieces(w, c.actor).find(([slot, item]) => item === c.item && !inSlot(w, c.actor, slot))
+      if (back) equip(w, c.actor, c.item, back[0])
     },
   }),
   search: command({
@@ -756,7 +788,11 @@ export type AnyCommand = { [N in CommandName]: CommandOf<N> }[CommandName]
 export const moveSpeed = (w: World, id: string): number => (w.rule(id, 'prone') ? 5 : w.stat(id, 'speed').total)
 
 export function dropItem(w: World, item: string, from: string): void {
+  // It keeps its place in the sets: whoever picks it up again has it back where it was.
+  rememberSets(w, from)
+  const sets = structuredClone(w.creature(from).sets)
   unequip(w, item)
+  if (sets) w.creature(from).sets = sets
   const at = w.state.encounter?.positions[from]
   w.itemState(item).where = { at: 'ground', point: at ? { ...at } : null }
   w.touch()
@@ -832,6 +868,8 @@ function runCommand(state: GameState, raw: Command, answers: Answer[], content: 
   if (reason) return { status: 'rejected', reason }
   const w = new World(copyState(state), content, { answers })
   if (begun) useSettings(w.state, begun)
+  // Once anything else happens, what has been changed in the hands is settled.
+  if (parsed.name !== 'arrange') for (const turn of Object.values(w.state.encounter?.turns ?? {})) delete turn.arranged
   try {
     ;(COMMANDS[parsed.name] as CommandType<any>).run(w, parsed.command)
     strain(w)
