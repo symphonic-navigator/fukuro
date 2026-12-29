@@ -1,0 +1,10 @@
+# The only line on the page of the levels in this game.
+id: difficulty-row.night
+name: The bunk heals
+group: On the line
+order: 10
+setting: night
+beyond: stricter
+options:
+  - { value: all, name: Everything }
+  - { value: rulebook, name: A little }

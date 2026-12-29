@@ -1,0 +1,14 @@
+id: difficulty-row.damage
+name: Damage to the party
+group: Your heroes
+order: 10
+setting: damage-to-party
+beyond: bigger
+options:
+  - { value: 0.2, name: "20 %", text: "From enemies, traps and falls." }
+  - { value: 0.4, name: "40 %", text: "From enemies, traps and falls." }
+  - { value: 0.6, name: "60 %", text: "From enemies, traps and falls." }
+  - { value: 0.8, name: "80 %", text: "From enemies, traps and falls." }
+  - { value: 1, name: "100 %", text: "From enemies, traps and falls." }
+  - { value: 1.5, name: "150 %", text: "From enemies, traps and falls." }
+  - { value: 2, name: "200 %", text: "From enemies, traps and falls." }

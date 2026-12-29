@@ -1,0 +1,9 @@
+id: difficulty-row.held
+name: "Sleep, webs, paralysis"
+group: Your heroes
+order: 40
+setting: held
+beyond: stricter
+options:
+  - { value: end, name: End with the fight, text: Nobody has to wait for it. }
+  - { value: run-on, name: Run on, text: Until their time is over. }

@@ -1,0 +1,9 @@
+id: difficulty-row.dice
+name: After loading
+group: On the way
+order: 20
+setting: dice
+beyond: stricter
+options:
+  - { value: fresh, name: New dice, text: "Load, and try the same thing in a talk again." }
+  - { value: fixed, name: The same dice, text: The same try gives the same result. }

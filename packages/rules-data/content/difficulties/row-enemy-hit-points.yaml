@@ -1,0 +1,11 @@
+id: difficulty-row.enemy-hit-points
+name: Hit points
+group: Enemies
+order: 40
+setting: enemy-hit-points
+beyond: bigger
+options:
+  - { value: 0.5, name: "50 %", text: Fights are over sooner. }
+  - { value: 0.75, name: "75 %", text: Fights are over a little sooner. }
+  - { value: 1, name: "100 %", text: The numbers of the rulebook. }
+  - { value: 1.5, name: "150 %", text: Fights take longer. }

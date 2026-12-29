@@ -1,0 +1,9 @@
+id: difficulty-row.night
+name: A night heals
+group: Your heroes
+order: 50
+setting: night
+beyond: stricter
+options:
+  - { value: all, name: Everything, text: "All hit points, and what weakens or blinds them." }
+  - { value: rulebook, name: A little, text: "1 hit point for each level." }

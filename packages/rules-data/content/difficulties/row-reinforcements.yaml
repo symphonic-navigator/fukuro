@@ -1,0 +1,9 @@
+id: difficulty-row.reinforcements
+name: More of them
+group: Enemies
+order: 50
+setting: reinforcements
+beyond: bigger
+options:
+  - { value: false, name: "No", text: "Everybody who was placed, and nobody else." }
+  - { value: true, name: "Yes", text: "Also those the game has marked as reinforcements, from the next place on." }

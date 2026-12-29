@@ -1,0 +1,9 @@
+id: difficulty-row.tricks
+name: Nastiest tricks
+group: Enemies
+order: 20
+setting: tricks
+beyond: cleverer
+options:
+  - { value: false, name: Left out, text: Abilities the game has marked as nasty are not used. }
+  - { value: true, name: Used, text: Enemies use everything they have. }
