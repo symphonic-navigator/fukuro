@@ -490,9 +490,77 @@ export interface Answer {
   plain: boolean
   /** "65%", for whoever would roll now. */
   chance: string | null
+  /** "80%", with everything that can help and is worth it. Null: nothing helps, or the game has no help with rolls. */
+  best: string | null
   odds: Odds | null
   /** Everybody who could roll, the best first. Empty: there is nothing to choose. `who`: for <Face>. */
   rollers: readonly { id: string; who: string; name: string; chance: string | null; because: string | null; chosen: boolean }[]
+}
+/** Something the party can do for a roll. */
+export interface RollHelp {
+  id: string
+  name: string
+  text: string
+  /** Who does it, for <Face>. Null: it lies in the bag. */
+  who: string | null
+  /** The name of whoever does it, or "From the bag". */
+  by: string
+  /** "+4" on the roll. */
+  gain: string
+  /** "for 5 minutes". Empty: it does not say. */
+  lasts: string
+  /** "Level 2 spell". Empty: it costs nothing. */
+  price: string
+  /** `rest`: a night brings it back. `used`: it is gone for good. */
+  cost: 'free' | 'rest' | 'used'
+  /** So many are left. Null: as often as one likes. */
+  left: number | null
+  on: boolean
+  /** It has helped with the roll before, and still does. */
+  spent: boolean
+  /** "+20%". Null: the player is not told. */
+  worth: string | null
+  /** It changes nothing with what is on by now. */
+  idle: boolean
+  /** The other side would notice. */
+  noticed: boolean
+  /** It does something bad as well. */
+  drawback: boolean
+  /** Who could do just as well. */
+  same: readonly string[]
+  /** What is weaker and of the same kind, so it would not count. */
+  weaker: readonly string[]
+}
+/** What a roll looks like before it falls, with everything that can help. After a failure, if another roll can be had, it is there again. <Die of={answer}> shows the die. */
+export interface RollAhead {
+  /** The id of the answer. */
+  answer: string
+  text: string
+  skill: string
+  /** What has fallen, if it went wrong: "9 + 5 = 14 against 21". Null: nothing has fallen yet. */
+  failed: { word: string; sum: string } | null
+  /** Who rolls: `who` for <Face>. */
+  roller: { id: string; who: string | null; name: string }
+  rollers: Answer['rollers']
+  /** Null: the player is not told. */
+  goal: number | null
+  bonus: string | null
+  chance: string | null
+  /** For <FaceBand>. Null: the player is not told. */
+  faces: string | null
+  /** Who notices some of it, in words. */
+  minds: string | null
+  /** Why nothing helps, if the author says so. */
+  because: string | null
+  helps: readonly RollHelp[]
+  /** What the bonus is made of. `free`: a help that costs nothing. */
+  parts: readonly { name: string; value: string; counts: boolean; free: boolean }[]
+  /** What another roll costs. Null: there is none. */
+  points: { name: string; left: number; most: number } | null
+  /** What `helpBest` does now: takes all that is worth it, or takes everything off again. Null: nothing. */
+  quick: 'best' | 'none' | null
+  /** Why it could not be done. */
+  refused: string | null
 }
 /** Money before and after. `short`: there is not enough of it. */
 export interface Sum { now: string; then: string; same: boolean; short: boolean }
@@ -752,6 +820,8 @@ export interface Pages {
       answers: readonly Answer[]
       /** A die rolls, or somebody moves. Nothing can be said now. */
       busy: boolean
+      /** The player decides what shall help with a roll, or whether to roll again. It stands in the place of the answers. Null as long as the game has no `help-with-rolls` and no `rerolls`. */
+      roll: RollAhead | null
     }
     orders: {
       say(id: string): void
@@ -759,6 +829,14 @@ export interface Pages {
       answer(id: string): void
       /** Somebody else rolls for this answer. */
       hand(id: string, roller: string): void
+      /** For `roll`: one help on or off. */
+      help(id: string): void
+      /** All that is worth it, or nothing if something is on. */
+      helpBest(): void
+      /** The die falls. */
+      throw(): void
+      /** Back to the answers, or the failure stands. */
+      back(): void
       /** The first line nobody has read, or null. From now on all of them are read. <Reading> asks for it. */
       unread(): number | null
       /** What Space and A do as long as there is more to read. <Reading> says so. */

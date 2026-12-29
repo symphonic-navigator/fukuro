@@ -1,0 +1,8 @@
+id: action.heroism
+name: Heroism
+text: +2 morale bonus on attack rolls, saves and skill checks, for ten minutes a level.
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.heroism, duration: { minutes: 10 * caster.level } }]
+spell: { lists: { wizard: 3 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
+glyph: star

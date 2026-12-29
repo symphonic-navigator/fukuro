@@ -113,6 +113,13 @@ async function talk(name: string | undefined, folder: string | undefined): Promi
       step = story.answer(step.talk, answer.value.trim())
       continue
     }
+    if (step.status === 'failed') {
+      const { roll, again } = step
+      console.log(`  ${roll.skill}: ${roll.natural} ${roll.bonus < 0 ? '-' : '+'} ${Math.abs(roll.bonus)} = ${roll.total}, not ${roll.dc}. Roll again? ${again.name}: ${again.left} left. yes / no`)
+      const answer = await lines.next()
+      step = !answer.done && answer.value.trim() === 'yes' ? story.again(step.talk) : story.stand(step.talk)
+      continue
+    }
     if (step.status !== 'talking') {
       for (const e of step.commit.events) if (!['said', 'chosen', 'talk'].includes(e.type)) console.log(`  · ${JSON.stringify(e)}`)
       for (const q of story.journal(step.commit.game)) console.log(`  journal: ${q.name} (${q.status}): ${q.text}`)

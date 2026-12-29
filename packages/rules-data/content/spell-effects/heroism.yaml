@@ -1,0 +1,9 @@
+id: feature.heroism
+name: Heroism
+text: +2 on attack rolls, saves and skill checks.
+kind: spell-effect
+modifiers:
+  - { stat: attack, value: 2, type: morale }
+  - { stat: save.all, value: 2, type: morale }
+  - { stat: skill.all, value: 2, type: morale }
+glyph: star

@@ -1,0 +1,8 @@
+id: action.guidance
+name: Guidance
+text: +1 competence bonus on the next attack roll, save or skill check.
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.guidance, duration: { minutes: 1 } }]
+spell: { lists: { cleric: 0 }, school: divination, resistance: true }
+glyph: word

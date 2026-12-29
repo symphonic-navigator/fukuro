@@ -4,7 +4,7 @@ import { evaluate, refusal, say, type Asker, type Explanation } from './conditio
 import { pick, type NodeHome, type StoryContent } from './content.ts'
 import { Draft, type Engine } from './draft.ts'
 import { applyEffect, type EffectContext } from './effects.ts'
-import type { CheckRequest, Outlook, Question } from './host.ts'
+import type { CheckOutcome, CheckRequest, Help, Outlook, Question } from './host.ts'
 import { filler } from './fill.ts'
 import { hash, keyOf, kindOf, nameOf, sameId } from './names.ts'
 import { decide } from './preflight.ts'
@@ -64,12 +64,41 @@ export interface Talk<W> {
   trace: OptionTrace[]
   /** Options that hooks and contributions brought along. */
   extra: { option: OptionDef; contribution: string | null }[]
-  pending: { option: string; roller: string | null; answers: string[] } | null
+  pending: { option: string; roller: string | null; answers: string[]; with: string[]; rolls: number[] } | null
+  /** A roll that has failed and could be thrown again: see again() and stand(). */
+  tried?: { option: string; roller: string | null; with: string[]; rolls: number[]; outcome: Rolled<W> } | null
+}
+type Rolled<W> = Extract<CheckOutcome<W>, { status: 'rolled' }>
+/** A roll before it falls, with everything that helps. Numbers are left out where the game does not show them. */
+export interface HelpView {
+  option: string
+  skill: string
+  roller: string
+  dc?: number
+  bonus?: number
+  chance?: number
+  /** With the best choice. */
+  best?: number
+  given: Help[]
+  /** `on`: it is chosen. `more`: what it adds to the chance now, or would take from it. */
+  offers: (Help & { on: boolean; more?: number })[]
+  /** Ids of the best choice. */
+  choice: string[]
+  /** What is chosen and can really be done, in order. */
+  with: string[]
+  /** Why nothing helps, if the author says so. */
+  because?: string
+  /** Somebody on the other side pays attention to such things. */
+  notices: string[]
+  /** What another roll would be paid with. Null: there is none. */
+  again: { name: string; left: number; most: number } | null
 }
 /** "commit" is there if a boundary was passed. "problems" are faults of the content that the engine survived. */
 export type Step<W> =
   | { status: 'talking'; talk: Talk<W>; commit?: Commit<W>; problems: Problem[] }
   | { status: 'question'; talk: Talk<W>; question: Question }
+  /** The roll went wrong, and another one can be paid for: again() or stand(). Nothing is written down yet. */
+  | { status: 'failed'; talk: Talk<W>; roll: { check: string; skill: string; dc: number; roller: string; success: false; natural: number; bonus: number; total: number; critical?: string; helps?: string[] }; again: { name: string; left: number; most: number } }
   /** Something else comes first, such as a fight: story.next(), then report(), then resume(). */
   | { status: 'paused'; commit: Commit<W> }
   | { status: 'ended'; commit: Commit<W> }
@@ -281,16 +310,63 @@ export class Conversations<W> {
 
   // ---- choosing ----
 
-  choose(talk: Talk<W>, id: string, how: { roller?: string } = {}): Step<W> {
+  /** `with`: ids of the helps that are wanted for the roll, see help(). */
+  choose(talk: Talk<W>, id: string, how: { roller?: string; with?: readonly string[] } = {}): Step<W> {
     if (talk.pending) return rejected('question-open', 'A question has to be answered first.')
-    return this.#choose(talk, id, how.roller ?? null, [])
+    if (talk.tried) return rejected('roll-open', 'First it has to be said whether the roll stands.')
+    return this.#choose(talk, id, how.roller ?? null, [], { with: [...(how.with ?? [])], rolls: [] })
+  }
+  /** Rolls once more after a failure. What has helped stays, and more can be added. */
+  again(talk: Talk<W>, how: { with?: readonly string[] } = {}): Step<W> {
+    const { tried } = talk
+    if (!tried) return rejected('no-roll', 'There is no roll to throw again.')
+    const { host } = this.engine
+    const world = host.rolled ? host.rolled(talk.draft.world, tried.outcome.world) : talk.draft.world
+    return this.#choose({ ...talk, tried: null, draft: { ...talk.draft, world } }, tried.option, tried.roller, [], { with: [...new Set([...tried.with, ...(how.with ?? [])])], rolls: tried.rolls })
+  }
+  /** Lets the failure stand. */
+  stand(talk: Talk<W>): Step<W> {
+    const { tried } = talk
+    if (!tried) return rejected('no-roll', 'There is no roll that could stand.')
+    return this.#choose({ ...talk, tried: null }, tried.option, tried.roller, [], { with: tried.with, rolls: tried.rolls, stands: tried.outcome })
+  }
+  /** The roll of an option before it falls. It changes nothing. Null: the option asks for no roll now. */
+  help(talk: Talk<W>, id: string, how: { roller?: string | undefined; with?: readonly string[] } = {}): HelpView | null {
+    const { host } = this.engine
+    const seen = talk.view.options.find((o) => o.id === id)
+    if (!seen?.check || seen.state !== 'open') return null
+    const { settings } = this.content
+    const thread = this.#thread(talk)
+    const option = talk.extra.find((e) => e.option.id === id)?.option ?? this.#find(thread.dialogue, null, talk.at.node)!.node.options.find((o) => o.id === id)!
+    const roller = this.#roller(talk, thread, option, how.roller ?? null)
+    if (typeof roller !== 'string') return null
+    const draft = new Draft(this.engine, talk.draft)
+    const ask = (chosen: readonly string[]): CheckRequest => ({ ...this.#request(draft, thread, option, roller), with: [...chosen] })
+    const found = host.helps?.(draft.world, ask(how.with ?? [])) ?? { given: [], offers: [], best: [], most: [] }
+    const chosen = (how.with ?? []).filter((it) => found.offers.some((o) => o.id === it))
+    const chance = (list: readonly string[]) => { const it = host.outlook(draft.world, ask(list)); return it.possible ? it.chance : 0 }
+    const outlook = host.outlook(draft.world, ask(chosen))
+    const now = outlook.possible ? outlook.chance : 0
+    const check = option.check!
+    return {
+      option: id, skill: check.skill, roller, given: found.given, choice: found.best, with: chosen, notices: check.notices,
+      ...(settings['show-difficulty'] ? { dc: check.dc } : {}),
+      ...(settings['show-chance'] ? { chance: now, bonus: outlook.possible ? outlook.bonus : 0, best: chance(found.best) } : {}),
+      ...(check.help === 'none' && check['why-no-help'] !== undefined ? { because: check['why-no-help'] } : {}),
+      offers: found.offers.map((it) => {
+        const on = chosen.includes(it.id)
+        return { ...it, on, ...(settings['show-chance'] ? { more: on ? now - chance(chosen.filter((o) => o !== it.id)) : chance([...chosen, it.id]) - now } : {}) }
+      }),
+      again: check.again ? host.again?.(draft.world, roller) ?? null : null,
+    }
   }
   answer(talk: Talk<W>, answer: string): Step<W> {
     if (!talk.pending) return rejected('no-question', 'Nobody asked anything.')
-    const { option, roller, answers } = talk.pending
-    return this.#choose({ ...talk, pending: null }, option, roller, [...answers, answer])
+    const { option, roller, answers, ...roll } = talk.pending
+    return this.#choose({ ...talk, pending: null }, option, roller, [...answers, answer], roll)
   }
-  #choose(talk: Talk<W>, id: string, roller: string | null, answers: string[]): Step<W> {
+  /** `rolls`: what has fallen before and did not stand. `stands`: the last of them does. */
+  #choose(talk: Talk<W>, id: string, roller: string | null, answers: string[], roll: { with: string[]; rolls: number[]; stands?: Rolled<W> }): Step<W> {
     const seen = talk.view.options.find((o) => sameId(o.id, id)) ?? talk.view.options.find((o) => nameOf(o.id) === id)
     if (!seen) return rejected('no-such-option', `There is no option "${id}" here. There is: ${talk.view.options.map((o) => o.id).join(', ')}.`)
     if (seen.state === 'locked') return rejected('locked', seen.because ?? 'This cannot be picked now.')
@@ -315,15 +391,28 @@ export class Conversations<W> {
     if (option.check) {
       const who = this.#roller(talk, thread, option, roller)
       if (typeof who !== 'string') return who
-      const request = this.#request(draft, thread, option, who)
-      const result = this.engine.host.check(draft.world, request, answers)
-      if (result.status === 'question') return { status: 'question', question: result.question, talk: { ...talk, pending: { option: option.id, roller, answers } } }
-      draft.world = result.world
+      const { host } = this.engine
+      const { stands } = roll
+      const thrown = roll.rolls.length
+      const request: CheckRequest = { ...this.#request(draft, thread, option, who, stands ? 0 : thrown), with: roll.with }
+      const result = stands ?? host.check(draft.world, request, answers)
+      if (result.status === 'refused') return rejected('help-failed', result.because)
+      if (result.status === 'question') return { status: 'question', question: result.question, talk: { ...talk, pending: { option: option.id, roller, answers, with: roll.with, rolls: roll.rolls } } }
+      const rolls = stands || result.natural === null ? roll.rolls : [...roll.rolls, result.natural]
       thread.roller = who
       const { success, natural, bonus, total } = result
       // The host has the last word: whoever may turn a 1 into a success has simply succeeded.
       const critical = request.twenty && natural === 20 && success ? 'success' : request.one && natural === 1 && !success ? 'failure' : null
-      draft.log('check', { check: option.id, skill: request.skill, dc: request.dc, roller: who, attempt: request.attempt, success, natural, bonus, total, ...(critical ? { critical } : {}) })
+      const helps: { helps?: string[] } = result.helps?.length ? { helps: result.helps } : {}
+      const about = { check: option.id, skill: request.skill, dc: request.dc, roller: who }
+      if (!success && !stands && natural !== null && option.check.again) {
+        const again = host.again?.(result.world, who) ?? null
+        // Nobody is asked for what cannot help: with everything there is, some face has to be enough.
+        const hope = () => { const best = host.outlook(draft.world, { ...request, with: [...new Set([...roll.with, ...(host.helps?.(draft.world, request).most ?? [])])] }); return best.possible && best.chance > 0 }
+        if (again && again.left > 0 && hope()) return { status: 'failed', again, roll: { ...about, success, natural, bonus, total, ...(critical ? { critical } : {}), ...helps }, talk: { ...talk, tried: { option: option.id, roller, with: roll.with, rolls, outcome: result } } }
+      }
+      draft.world = result.world
+      draft.log('check', { ...about, attempt: request.attempt, success, natural, bonus, total, ...(critical ? { critical } : {}), ...(result.helps?.length ? { helps: result.helps } : {}), ...(result.noticed ? { noticed: true } : {}), ...(rolls.length > 1 ? { rolls } : {}) })
       const way = success ? 'success' : 'failure'
       to = (critical ? option.check[`critical-${way}`] : undefined) ?? option.check[way]
     } else if (option.then) {
@@ -383,11 +472,12 @@ export class Conversations<W> {
     if (!choice) return rejected('wrong-roller', `${wanted} cannot roll here.`)
     return 'because' in choice ? rejected('wrong-roller', choice.because) : wanted
   }
-  #request(draft: Draft<W>, thread: Thread, option: OptionDef, roller: string): CheckRequest {
-    const { skill, dc, tags } = option.check!
+  /** `again`: how often it was rolled before. The first roll is the one it has always been. */
+  #request(draft: Draft<W>, thread: Thread, option: OptionDef, roller: string, again = 0): CheckRequest {
+    const { skill, dc, tags, help, notices } = option.check!
     const attempt = draft.reader().index.with('check', 'check', option.id).length + 1
-    const seed = this.content.settings.dice === 'fixed' ? hash(`${draft.story.seed} ${keyOf(option.id)} ${attempt}`) : null
-    return { check: option.id, skill, dc, tags, one: option.check!['critical-failure'] !== undefined, twenty: option.check!['critical-success'] !== undefined, roller, against: thread.dialogue.voice ?? null, attempt, seed }
+    const seed = this.content.settings.dice === 'fixed' ? hash(`${draft.story.seed} ${keyOf(option.id)} ${attempt}${again > 0 ? ` ${again}` : ''}`) : null
+    return { check: option.id, skill, dc, tags, one: option.check!['critical-failure'] !== undefined, twenty: option.check!['critical-success'] !== undefined, roller, against: thread.dialogue.voice ?? null, attempt, seed, ...(help === 'none' ? { help } : {}), ...(notices.length > 0 ? { notices } : {}), ...(again > 0 ? { again } : {}) }
   }
 
   // ---- small things ----

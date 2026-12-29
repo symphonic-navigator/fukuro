@@ -217,6 +217,14 @@ export const CheckSchema = z.strictObject({
   who: z.enum(['main', 'speaker', 'best', 'player']).optional(),
   /** What a success is worth to the game, such as in experience. 1 is the usual, 0 nothing. */
   worth: z.number().min(0).default(1),
+  /** Whether spells, things and companions can help with it, if the game has that at all. */
+  help: z.enum(['all', 'none']).default('all'),
+  /** What the player reads if nothing can help. */
+  'why-no-help': z.string().optional(),
+  /** Tags of helps that somebody on the other side notices, such as "magic". They are marked, and never chosen by themselves. The log then says `noticed: true`. */
+  notices: z.array(z.string()).default([]),
+  /** Whether a failure can be rolled again, if the game has that at all. */
+  again: z.boolean().default(true),
 })
 export type CheckDef = z.infer<typeof CheckSchema>
 export const UNAVAILABLE = ['hide', 'grey', 'explain'] as const
@@ -420,7 +428,7 @@ export type MerchantDef = z.infer<typeof MerchantSchema>
 // ---- tests as content ----
 
 export const PlayStepSchema = z.union([
-  z.strictObject({ talk: z.union([idOf('character'), idOf('dialogue')]), by: z.string().optional(), choose: z.array(z.string()).default([]), rolls: z.array(z.number().int()).default([]) }),
+  z.strictObject({ talk: z.union([idOf('character'), idOf('dialogue')]), by: z.string().optional(), choose: z.array(z.string()).default([]), rolls: z.array(z.number().int()).default([]), /** Before each of these rolls everything is done that helps. */ helped: z.boolean().optional() }),
   z.strictObject({ get: idOf('item'), count: z.number().int().default(1), into: z.enum(['carried', 'stored', 'equipped']).default('carried') }),
   z.strictObject({ lose: idOf('item'), count: z.number().int().default(1) }),
   z.strictObject({ kill: idOf('character'), seen: z.boolean().default(true) }),
@@ -428,7 +436,7 @@ export const PlayStepSchema = z.union([
   z.strictObject({ enter: idOf('place') }),
   z.strictObject({ wait: DurationSchema }),
   /** The action that waits, such as a fight, ends like this. "choose" goes on with the conversation it interrupted. */
-  z.strictObject({ finish: z.string(), outcome: z.string(), dead: z.array(idOf('character')).default([]), choose: z.array(z.string()).default([]), rolls: z.array(z.number().int()).default([]) }),
+  z.strictObject({ finish: z.string(), outcome: z.string(), dead: z.array(idOf('character')).default([]), choose: z.array(z.string()).default([]), rolls: z.array(z.number().int()).default([]), /** Before each of these rolls everything is done that helps. */ helped: z.boolean().optional() }),
   z.strictObject({ report: z.string(), with: Params.default({}) }),
   z.strictObject({ reload: z.literal(true) }),
   z.strictObject({ expect: z.array(ConditionSchema).min(1) }),
@@ -486,6 +494,10 @@ export const SettingsSchema = z.strictObject({
   'show-chance': z.boolean().default(true),
   /** fixed: the same check gives the same result after loading. */
   dice: z.enum(['fixed', 'fresh']).default('fixed'),
+  /** For the game: before a roll the player sees what could help with it, such as a spell of a companion, and switches it on. What costs nothing helps by itself. */
+  'help-with-rolls': z.boolean().default(false),
+  /** For the game: points that buy another roll after a failure in a conversation, and the second roll counts. "name": what they are called. "most": how many one can have. "begin": how many everybody has at level 1. "each-level": how many come with every level after it. "shared": the party has them together, by the level of the main character. The effect "reroll-point" gives more. */
+  rerolls: z.union([z.literal('none'), z.strictObject({ name: z.string().default('Hero points'), most: z.number().int().min(1).default(3), begin: z.number().int().min(0).default(1), 'each-level': z.number().int().min(0).default(1), shared: z.boolean().default(false) })]).default('none'),
   /** Witnesses of an attack take offence for members of their groups. */
   aggro: z.boolean().default(true),
   /** After that they wake up by themselves. */
