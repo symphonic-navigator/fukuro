@@ -3,7 +3,8 @@ import { BEARDS, CLOTHES, EYES, heroVoices, IRIS_KINDS, PEOPLE, PERSON_HAIR, typ
 import { FACES, faceOfShape, readShape, withFace, withShape, writeShape, type Shape } from '@fukuro/body'
 import { prepare, type Prepared, type Scene, type SceneCreature } from '@fukuro/crpg'
 import type { Likeness } from '@fukuro/portraits'
-import { alignmentAt, bareId, beginsAt, heroKinds, makeHero, pointsFor, SCORE_COST, type Ability, type Content, type HeroKind, type HeroScores, type HeroSpec, leaningShown, type Leaning, type Made } from '@fukuro/rules'
+import { alignmentAt, bareId, beginsAt, heroKinds, makeHero, pointsFor, SCORE_COST, type Ability, type Content, type HeroKind, type HeroScores, type HeroSpec, isOpen, leaningShown, type Leaning, type LevelUp, type Made, type Picks, unmadeHero } from '@fukuro/rules'
+import { levelSheet, openWords, type LevelSheet } from './level.ts'
 import { anybody, CLOTHS, HAIRS, one, SKINS, TRIMS } from './anybody.ts'
 
 export { CLOTHS, HAIRS, SKINS, TRIMS }
@@ -24,7 +25,10 @@ export const LONGEST_NAME = 24
 /** `eyes` is the color of both, unless `otherEye` says something else about the right one. `shape` is one line, such as "height 172, weight 0.35", with whatever the sliders have changed. */
 export interface Looks { figure: string; skin: string; hair: string; style: string; beard: string; eyes: string; otherEye: string; iris: string; pupil: string; outfit: string; cloth: string; trim: string; shape: string; voice: string }
 type Alignment = NonNullable<HeroSpec['alignment']>
-export interface Choice { name: string; kind: string; scores: HeroScores; freeScore: Ability; alignment: Alignment; looks: Looks; portrait: Likeness | null }
+export interface Choice { name: string; kind: string; scores: HeroScores; freeScore: Ability; alignment: Alignment; looks: Looks; portrait: Likeness | null; /** Feats, skills and spells somebody has picked by hand. Whatever is missing here is suggested. */ picks: Picks }
+/** The pages on which something is picked, and what of it belongs there. */
+export type Picking = 'feats' | 'skills' | 'spells'
+const PARTS = { feats: ['feats', 'choices'], skills: ['skills'], spells: ['spells'] } as const satisfies Record<Picking, readonly (keyof Picks)[]>
 
 /** The hero of this scene whom the player makes, if there is one. */
 export const chosenIn = (scene: Scene): SceneCreature | null => scene.creatures.find((c) => c.hero && c.chosen) ?? null
@@ -54,6 +58,7 @@ export class Making {
   #changed: () => void
   #done: (scene: Scene | null) => void
   #made: { key: string; made: Made } | null = null
+  #sheet: { made: Made; sheet: LevelSheet } | null = null
   #shown: { choice: Choice; scene: Scene; prepared: Prepared } | null = null
   constructor(scene: Scene, { content, changed, done }: { content: Content; changed: () => void; done: (scene: Scene | null) => void }) {
     const entry = chosenIn(scene)
@@ -70,7 +75,7 @@ export class Making {
     const { figure: before, style, outfit, ...looks }: Partial<Looks> = hero.looks ?? {}
     const figure = FIGURES.find((it) => it.id === before) ?? FIGURES.find((it) => before && it.name.toLowerCase() === before.slice('figure.'.length)) ?? FIGURES.find((it) => it.pronoun === hero.pronoun) ?? FIGURES[0]
     this.choice = {
-      name: entry.name ?? hero.name, kind: kind.id, scores: { ...kind.scores }, freeScore: kind.freeScore, alignment: hero.alignment ?? 'N', portrait: entry.portrait ?? null,
+      name: entry.name ?? hero.name, kind: kind.id, scores: { ...kind.scores }, freeScore: kind.freeScore, alignment: hero.alignment ?? 'N', portrait: entry.portrait ?? null, picks: {},
       looks: { figure: figure.id, skin: SKINS[1]!, hair: HAIRS[2]!, style: STYLES.some((it) => it.id === style) ? style! : PEOPLE[figure.id].hair, beard: 'none', eyes: EYES[2], otherEye: '', iris: 'plain', pupil: 'round', shape: '', ...worn(kind, OUTFITS.find((it) => it.id === outfit)?.id), voice: heroVoices()[0] ?? '', ...Object.fromEntries(Object.entries(looks).filter(([, value]) => value)) },
     }
   }
@@ -105,14 +110,14 @@ export class Making {
   /** Sliders back to where they began. */
   asBegun(keys: readonly string[]): void { const usual = this.#usual(this.#person); this.shape = withShape(this.shape, Object.fromEntries(keys.map((key) => [key, usual[key]]))) }
   begun(keys: readonly string[]): boolean { return keys.every((key) => !(key in this.#changes)) }
-  /** Another class brings its own scores. Clothes that nobody has touched change along. */
+  /** Another class brings its own scores, feats, skills and spells. Clothes that nobody has touched change along. */
   kind(id: string): void {
     const [before, next] = [this.now, this.kinds.find((it) => it.id === id)]
     if (!next || before === next) return
     const { looks } = this.choice
     const [was, will] = [worn(before), worn(next)]
     const untouched = looks.cloth === was.cloth && looks.outfit === was.outfit && looks.trim === was.trim
-    this.set({ kind: id, scores: { ...next.scores }, freeScore: next.freeScore, looks: { ...looks, ...(untouched ? will : {}) } })
+    this.set({ kind: id, scores: { ...next.scores }, freeScore: next.freeScore, picks: {}, looks: { ...looks, ...(untouched ? will : {}) } })
   }
   get now(): HeroKind { return this.kinds.find((it) => it.id === this.choice.kind)! }
   /** What a hero can stand for: the leanings that decide about the alignment, as far as players see them. */
@@ -169,18 +174,78 @@ export class Making {
   }
   get #entry(): SceneCreature { return this.#scene.creatures.find((c) => c.key === this.key)! }
   get #name(): string { return this.choice.name.trim() || this.#entry.hero!.name }
-  /** Finding feats and spells takes a moment, so it is done again only for another class or other scores. */
+  /** Finding feats and spells takes a moment, so it is done again only for another class, other scores or other picks. */
   get made(): Made {
-    const { kind, scores, freeScore, alignment } = this.choice
-    const { hero } = this.#entry
-    const key = JSON.stringify([kind, scores, freeScore, alignment])
-    if (this.#made?.key !== key) this.#made = { key, made: makeHero(this.#content, this.now, { name: hero!.name, ancestry: hero!.ancestry, alignment, scores, freeScore }) }
+    const { kind, scores, freeScore, alignment, picks } = this.choice
+    const key = JSON.stringify([kind, scores, freeScore, alignment, picks])
+    if (this.#made?.key !== key) this.#made = { key, made: makeHero(this.#content, this.now, this.#asked) }
     return this.#made.made
+  }
+  get #asked() {
+    const { scores, freeScore, alignment, picks } = this.choice
+    const { name, ancestry } = this.#entry.hero!
+    return { name, ancestry, alignment, scores, freeScore, picks }
   }
   /** Why the game cannot begin like this, or null. */
   get wrong(): string | null {
     if (!this.choice.name.trim()) return 'Give your hero a name.'
-    return this.made.faults[0] ?? null
+    const { faults, open } = this.made
+    return faults[0] ?? (this.incomplete ? `Still to choose: ${openWords(open).join(', ')}.` : null)
+  }
+
+  get incomplete(): boolean { return isOpen(this.made.open) }
+
+  // ---- feats, skills and spells ----
+
+  /** Everything there is to pick, and what is picked: the same sheet as for a new level. */
+  get sheet(): LevelSheet {
+    const { made } = this
+    if (this.#sheet?.made !== made) {
+      const { state, id } = unmadeHero(this.#content, this.now, this.#asked)
+      this.#sheet = { made, sheet: levelSheet(state, this.#content, id, made.picks) }
+    }
+    return this.#sheet!.sheet
+  }
+  /** What the class has in its hands, for feats that are for one weapon. */
+  get things(): string[] { return this.now.equipment.map((it) => it.item) }
+  /** Other picks. Only what has changed counts as picked by hand; the rest goes on following class and scores. */
+  plan(next: LevelUp): void {
+    const { picks: was } = this.made
+    const picks: Picks = { ...this.choice.picks }
+    const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b)
+    if (differs(was.feats ?? [], next.feats ?? [])) picks.feats = next.feats ?? []
+    if (differs(was.skills ?? {}, next.skills ?? {})) picks.skills = next.skills ?? {}
+    for (const [progression, all] of Object.entries(was.choices ?? {})) for (const choice of Object.keys(all)) {
+      const now = next.choices?.[progression]?.[choice] ?? []
+      if (differs(all[choice], now)) picks.choices = { ...picks.choices, [progression]: { ...picks.choices?.[progression], [choice]: now } }
+    }
+    for (const [book, all] of Object.entries(was.spells ?? {})) {
+      const now = next.spells?.[book] ?? {}
+      if (differs(all.known ?? [], now.known ?? [])) picks.spells = { ...picks.spells, [book]: { ...picks.spells?.[book], known: now.known ?? [] } }
+      if (differs(all.prepared ?? [], now.prepared ?? [])) picks.spells = { ...picks.spells, [book]: { ...picks.spells?.[book], prepared: now.prepared ?? [] } }
+    }
+    this.set({ picks })
+  }
+  /** Whether everything on this page is still as suggested. */
+  suggested(page: Picking): boolean { return PARTS[page].every((part) => this.choice.picks[part] === undefined) }
+  /** Back to what is suggested for the class. */
+  suggest(page: Picking): void { this.set({ picks: Object.fromEntries(Object.entries(this.choice.picks).filter(([part]) => !(PARTS[page] as readonly string[]).includes(part))) }) }
+  /** Takes everything out, for whoever wants to pick all of it. */
+  empty(page: Picking): void {
+    const { choices = {}, spells = {} } = this.made.picks
+    const none = <T, U>(of: Record<string, T>, value: U): Record<string, U> => Object.fromEntries(Object.keys(of).map((key) => [key, value]))
+    const nothing: Picks = page === 'feats' ? { feats: [], choices: Object.fromEntries(Object.entries(choices).map(([progression, all]) => [progression, none(all, [])])) } : page === 'skills' ? { skills: {} } : { spells: none(spells, { known: [], prepared: [] }) }
+    this.set({ picks: { ...this.choice.picks, ...nothing } })
+  }
+  /** Fills what is still open and leaves what was picked. */
+  fillUp(): void {
+    const { picks } = makeHero(this.#content, this.now, this.#asked, { rest: true })
+    const mine = this.choice.picks
+    this.set({ picks: {
+      ...(mine.feats ? { feats: picks.feats ?? [] } : {}), ...(mine.skills ? { skills: picks.skills ?? {} } : {}),
+      ...(mine.choices ? { choices: Object.fromEntries(Object.entries(mine.choices).map(([progression, all]) => [progression, Object.fromEntries(Object.keys(all).map((choice) => [choice, picks.choices?.[progression]?.[choice] ?? []]))])) } : {}),
+      ...(mine.spells ? { spells: Object.fromEntries(Object.entries(mine.spells).map(([book, all]) => { const { known = [], prepared = [] } = picks.spells?.[book] ?? {}; return [book, { ...(all.known ? { known } : {}), ...(all.prepared ? { prepared } : {}) }] })) } : {}),
+    } })
   }
   #build(): { choice: Choice; scene: Scene; prepared: Prepared } {
     if (this.#shown?.choice === this.choice) return this.#shown

@@ -1,9 +1,9 @@
 // The page where a hero goes up a level. All thinking is done in game/level.ts; the plan waits on the desk until it is taken.
 import { splitChoice, type LevelUp } from '@fukuro/rules'
 import { Progress } from '@fukuro/game/ui'
-import { Glyph, Heading, Plank } from '@fukuro/ui'
-import { useMemo, type ReactNode } from 'react'
-import { addRaise, addRank, addSpell, levelSheet, nameFor, openWords, optionsAfter, shelfName, skillsAsBefore, togglePick, withArchetype, withClass, type LevelSheet, type PickGroup, type Row } from '../game/level.ts'
+import { Glyph, Heading, Plank, type GlyphName } from '@fukuro/ui'
+import { useMemo, useState, type ReactNode } from 'react'
+import { addRaise, addRank, addSpell, levelSheet, nameFor, openOn, openWords, optionsAfter, shelfName, skillsAsBefore, togglePick, withArchetype, withClass, type LevelSheet, type PickGroup, type PickPage, type Row } from '../game/level.ts'
 import { content, type Studio } from '../studio.ts'
 import { Pick, signed } from '../ui/parts.tsx'
 import { progressFor } from './hero.ts'
@@ -13,18 +13,28 @@ import { Who } from './Who.tsx'
 const NOTHING: LevelUp = {}
 const number = (n: number): string => n.toLocaleString('en')
 
+const PAGES: { id: PickPage; name: string; glyph: GlyphName }[] = [{ id: 'class', name: 'Class', glyph: 'star' }, { id: 'scores', name: 'Scores', glyph: 'power' }, { id: 'feats', name: 'Feats', glyph: 'rise' }, { id: 'skills', name: 'Skills', glyph: 'search' }, { id: 'spells', name: 'Spells', glyph: 'book' }]
+
 export function LevelPage({ studio, id }: { studio: Studio; id: string }) {
   const desk = studio.desk!
+  const [turned, setTurned] = useState<PickPage>('class')
   const { state } = studio.session!.snapshot
   const creature = state.creatures[id]!
   const up = desk.plans.get(id) ?? NOTHING
   const sheet = useMemo(() => levelSheet(state, content, id, up), [state, id, up])
   if (sheet.progress.level === 0) return <div className="g-page" data-page="level"><section><Who studio={studio} /><p className="g-none">{creature.name} has no class and does not go up levels.</p></section><Foot studio={studio} plain /></div>
   const plan = (next: LevelUp) => desk.plan(id, next)
+  /** What they have in their hands, for feats that are for one weapon. */
+  const things = Object.values(state.items).filter((it) => it.where.at === 'worn' && it.where.creature === id).map((it) => it.base)
   const started = Object.keys(up).length > 0
   const calm = studio.tale?.roaming === true
   const { progress, classes, raises, picks, skills, spells } = sheet
   const left = openWords(sheet.open)
+  const open: Partial<Record<PickPage, number>> = openOn(sheet.open)
+  const there: Record<PickPage, boolean> = { class: classes.length > 0, scores: raises.room > 0, feats: picks.length > 0, skills: skills.room > 0, spells: spells.length > 0 }
+  const pages = PAGES.filter((it) => there[it.id])
+  // A page can go away with the class that brought it, or with another hero.
+  const page = there[turned] ? turned : pages[0]?.id
   const nothing = classes.length === 0 && raises.room + skills.room + picks.length + spells.length === 0
   const wrong = !calm ? 'Levels are taken between the fights, while the party walks around.' : started && sheet.problem ? `${sheet.problem.charAt(0).toUpperCase()}${sheet.problem.slice(1)}.` : null
   const take = () => {
@@ -39,7 +49,12 @@ export function LevelPage({ studio, id }: { studio: Studio; id: string }) {
         <Heading sub="What it is now, and what it could become">{up.into ? `${creature.name}, level ${progress.level + 1}` : `${creature.name} goes up a level`}</Heading>
         <Progress of={progressFor(state, content, id)!} />
         {nothing && <p className="text-lg text-dim">{progress.next === null ? 'There is nothing left to learn.' : `${number(progress.next - progress.experience)} more experience, and ${creature.name} goes up a level. Fights bring it, and so do quests, conversations, checks and discoveries.`}</p>}
-        {classes.length > 0 && (
+        {pages.length > 0 && (
+          <nav className="g-tabs level-tabs" role="tablist" aria-label="What there is to choose">
+            {pages.map((it) => <button key={it.id} type="button" role="tab" aria-selected={page === it.id} data-on={page === it.id || undefined} data-deed="Open" onClick={() => setTurned(it.id)}><Glyph name={it.glyph} size="1.5em" /><span>{it.name}</span>{(open[it.id] ?? 0) > 0 && <i className="g-tab-open" title={`${open[it.id]} left to choose`}>{open[it.id]}</i>}</button>)}
+          </nav>
+        )}
+        {page === 'class' && (
           <Part title={`Level ${progress.level + 1}: in which class?`}>
             <div className="level-cards">
               {classes.map((c, i) => (
@@ -50,14 +65,14 @@ export function LevelPage({ studio, id }: { studio: Studio; id: string }) {
             </div>
           </Part>
         )}
-        {raises.room > 0 && <Part title="Ability scores" left={sheet.open.raises}><Steps rows={raises.rows} room={sheet.open.raises} onStep={(row, by) => plan(addRaise(up, row.id as 'str', by))} /></Part>}
-        {picks.map((group) => <Features key={JSON.stringify(group.shelf)} group={group} up={up} onPlan={plan} />)}
-        {skills.room > 0 && (
+        {page === 'scores' && <Part title="Ability scores" left={sheet.open.raises}><Steps rows={raises.rows} room={sheet.open.raises} onStep={(row, by) => plan(addRaise(up, row.id as 'str', by))} /></Part>}
+        {page === 'feats' && picks.map((group) => <Features key={JSON.stringify(group.shelf)} group={group} up={up} things={things} onPlan={plan} />)}
+        {page === 'skills' && (
           <Part title="Skills" left={sheet.open.skills} more={sheet.open.skills > 0 && <button type="button" className="btn" title="Puts the points into the skills they are best at" onClick={() => plan(skillsAsBefore(state, content, id, up))}>Go on as before</button>}>
             <Steps rows={skills.rows} room={sheet.open.skills} onStep={(row, by) => plan(addRank(up, row.id, by))} />
           </Part>
         )}
-        {spells.map((group) => {
+        {page === 'spells' && spells.map((group) => {
           const mine = group.rows.reduce((sum, r) => sum + r.now, 0)
           const title = group.upTo ? `Write into the spellbook: ${group.name}` : `${group.kind === 'known' ? 'New spells' : 'Spells for free slots'}: ${group.name}, ${group.level === 0 ? 'cantrips' : `level ${group.level}`}`
           return <Part key={`${group.book}${group.kind}${group.level}`} title={title} left={group.room - mine}><Steps rows={group.rows} room={group.room - mine} onStep={(row, by) => plan(addSpell(up, group, row.id, by))} /></Part>
@@ -92,14 +107,16 @@ function Card({ name, note, text, picked, problem, start, onPick, children }: { 
     </div>
   )
 }
-function Features({ group: { shelf, room, picked, options }, up, onPlan }: { group: PickGroup; up: LevelUp; onPlan: (up: LevelUp) => void }) {
+function Features({ group: { shelf, room, picked, options }, up, things, onPlan }: { group: PickGroup; up: LevelUp; things: readonly string[]; onPlan: (up: LevelUp) => void }) {
   const mine = new Map(picked.map((f) => splitChoice(f)))
-  const fits = options.filter((o) => mine.has(o.id) || (!o.taken && o.because.length === 0))
-  const later = options.filter((o) => !mine.has(o.id) && !o.taken && o.because.length > 0)
+  /** Where only another feat is missing, and there is room for both, both are picked. */
+  const reach = (o: (typeof options)[number]) => o.because.length === 0 || (o.way !== undefined && o.way.length <= room)
+  const fits = options.filter((o) => mine.has(o.id) || (!o.taken && reach(o)))
+  const later = options.filter((o) => !mine.has(o.id) && !o.taken && !reach(o))
   const card = (o: (typeof options)[number]) => {
     const after = mine.has(o.id) ? optionsAfter(content, o.id) : null
     return (
-      <Card key={o.id} name={o.name} text={o.text} picked={mine.has(o.id)} problem={o.because.length > 0 ? `Needs: ${o.because.join('; ')}` : undefined} onPick={() => onPlan(togglePick(up, shelf, o.id, room, content))}>
+      <Card key={o.id} name={o.name} text={o.text} picked={mine.has(o.id)} note={!mine.has(o.id) && o.way && reach(o) ? `with ${o.way.slice(0, -1).map((f) => content.feature(f).name).join(' and ')}` : undefined} problem={!mine.has(o.id) && !reach(o) ? o.because.join(' ') : undefined} onPick={() => onPlan(togglePick(up, shelf, o.id, room, content, { way: o.way, prefer: things }))}>
         {after && <Pick label={`${o.name}: for what`} value={mine.get(o.id) ?? ''} options={after} onPick={(what) => onPlan(nameFor(up, shelf, o.id, what))} />}
       </Card>
     )

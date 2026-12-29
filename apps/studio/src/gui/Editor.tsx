@@ -2,10 +2,11 @@
 // change a value, and a name can be written with the controller. All thinking is done in game/making.ts.
 import { heroVoices, takesOf } from '@fukuro/assets-heroes'
 import { BODY, FACE, type Slider } from '@fukuro/body'
-import { ABILITIES, ABILITY_NAMES, alignmentWord, look, looksOf, picksOf } from '@fukuro/rules'
+import { ABILITIES, ABILITY_NAMES, alignmentWord, look, looksOf } from '@fukuro/rules'
 import { Cap, Choice, Frame, Glyph, Plank, Row, Slide, toUi, type GlyphName } from '@fukuro/ui'
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { BEARD_STYLES, CLOTHS, EYES, FIGURES, HAIRS, HIGHEST, IRIS_KINDS, LONGEST_NAME, LOWEST, OUTFITS, PUPIL_KINDS, SKINS, STYLES, TRIMS, type Making } from '../game/making.ts'
+import { BEARD_STYLES, CLOTHS, EYES, FIGURES, HAIRS, HIGHEST, IRIS_KINDS, LONGEST_NAME, LOWEST, OUTFITS, PUPIL_KINDS, SKINS, STYLES, TRIMS, type Making, type Picking } from '../game/making.ts'
+import { openOn } from '../game/level.ts'
 import { lookOf } from '../game/looks.ts'
 import { faceOf, symbolOfClass } from '../game/symbols.ts'
 import { playFile } from '../sound.ts'
@@ -16,9 +17,10 @@ import { LetterBoard } from '@fukuro/game/ui'
 import { Colors } from './Colors.tsx'
 import { Foot } from './parts.tsx'
 import { PhotoStudio } from './PhotoStudio.tsx'
+import { Feats, Skills, Spells } from './Picking.tsx'
 import { Gui } from './World.tsx'
 
-const TABS: { id: 'looks' | 'face' | 'body' | 'calling' | 'scores' | 'portrait' | 'name'; name: string; glyph: GlyphName; near?: 'face' | 'body' }[] = [{ id: 'looks', name: 'Looks', glyph: 'mirror' }, { id: 'face', name: 'Face', glyph: 'head', near: 'face' }, { id: 'body', name: 'Body', glyph: 'person', near: 'body' }, { id: 'calling', name: 'Calling', glyph: 'star', near: 'body' }, { id: 'scores', name: 'Scores', glyph: 'power' }, { id: 'portrait', name: 'Portrait', glyph: 'camera' }, { id: 'name', name: 'Name', glyph: 'scroll' }]
+const TABS: { id: 'looks' | 'face' | 'body' | 'calling' | 'scores' | Picking | 'portrait' | 'name'; name: string; glyph: GlyphName; near?: 'face' | 'body' }[] = [{ id: 'looks', name: 'Looks', glyph: 'mirror' }, { id: 'face', name: 'Face', glyph: 'head', near: 'face' }, { id: 'body', name: 'Body', glyph: 'person', near: 'body' }, { id: 'calling', name: 'Calling', glyph: 'star', near: 'body' }, { id: 'scores', name: 'Scores', glyph: 'power' }, { id: 'feats', name: 'Feats', glyph: 'rise' }, { id: 'skills', name: 'Skills', glyph: 'search' }, { id: 'spells', name: 'Spells', glyph: 'book' }, { id: 'portrait', name: 'Portrait', glyph: 'camera' }, { id: 'name', name: 'Name', glyph: 'scroll' }]
 const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
 interface PageProps { studio: Studio; making: Making }
 
@@ -45,6 +47,9 @@ export function Editor({ studio, making }: PageProps) {
   const [place, setPlace] = useState<HTMLElement | null>(null)
   const { wrong, choice, now } = making
   const { type } = studio.pad
+  const open: Partial<Record<string, number>> = openOn(making.made.open)
+  // Not every class has spells.
+  const tabs = TABS.filter((it) => it.id !== 'spells' || making.made.picks.spells)
   return (
     <Gui studio={studio}>
       <dialog ref={dialog} tabIndex={-1} className="g-editor" aria-label="Your hero" data-page="hero" data-ui-window="editor"
@@ -61,15 +66,17 @@ export function Editor({ studio, making }: PageProps) {
         <Frame kind="big" className="g-editor-frame" ref={frame}>
           <nav className="g-tabs" role="tablist" data-ui-skip>
             <Cap name="lb" type={type} />
-            {TABS.map((it) => <button key={it.id} type="button" role="tab" tabIndex={-1} aria-selected={tab === it.id} data-on={tab === it.id || undefined} onClick={() => { setTab(it.id); if (it.near) making.lookAt(it.near) }}><Glyph name={it.glyph} size="1.5em" /><span>{it.name}</span></button>)}
+            {tabs.map((it) => <button key={it.id} type="button" role="tab" tabIndex={-1} aria-selected={tab === it.id} data-on={tab === it.id || undefined} aria-label={it.name} title={it.name} onClick={() => { setTab(it.id); if (it.near) making.lookAt(it.near) }}><Glyph name={it.glyph} size="1.5em" /><span>{it.name}</span>{(open[it.id] ?? 0) > 0 && <i className="g-tab-open" title={`${open[it.id]} left to choose`}>{open[it.id]}</i>}</button>)}
             <Cap name="rb" type={type} />
           </nav>
           <div className="g-sheet" role="tabpanel" key={tab}>
-            {tab === 'looks' ? <Looks studio={studio} making={making} /> : tab === 'face' ? <Face studio={studio} making={making} /> : tab === 'body' ? <Body studio={studio} making={making} /> : tab === 'calling' ? <Callings studio={studio} making={making} /> : tab === 'scores' ? <Scores studio={studio} making={making} /> : tab === 'portrait' ? <Photo studio={studio} making={making} place={place} /> : <Name studio={studio} making={making} />}
+            {tab === 'looks' ? <Looks studio={studio} making={making} /> : tab === 'face' ? <Face studio={studio} making={making} /> : tab === 'body' ? <Body studio={studio} making={making} /> : tab === 'calling' ? <Callings studio={studio} making={making} /> : tab === 'scores' ? <Scores studio={studio} making={making} /> : tab === 'feats' ? <Feats making={making} /> : tab === 'skills' ? <Skills making={making} /> : tab === 'spells' ? <Spells making={making} /> : tab === 'portrait' ? <Photo studio={studio} making={making} place={place} /> : <Name studio={studio} making={making} />}
           </div>
           <div className="g-editor-end">
             {wrong && <p role="status" className="g-bad">{wrong}</p>}
-            <Plank data-ui-key="start" data-ui-words="Begin" disabled={wrong !== null} onClick={() => making.begin()}>Begin</Plank>
+            {making.incomplete
+              ? <Plank data-deed="Choose the rest" onClick={() => making.fillUp()}>Choose the rest for me</Plank>
+              : <Plank data-ui-key="start" data-ui-words="Begin" disabled={wrong !== null} onClick={() => making.begin()}>Begin</Plank>}
           </div>
         </Frame>
         <button type="button" hidden data-ui-key="b" data-ui-words="Back" onClick={() => making.cancel()} />
@@ -158,11 +165,8 @@ function Callings({ making }: PageProps) {
   {stands.length > 0 && <section className="g-slides"><h3>What they stand for</h3>{stands.map((l) => <Choice key={l.id} name={l.name} value={alignmentWord(l, making.choice.alignment)} title={l.text} turn={(by) => making.stand(l, by)} />)}</section>}</>
 }
 function Scores({ making }: PageProps) {
-  const { choice, left, now, free, made } = making
+  const { choice, left, now, free } = making
   const usual = ABILITIES.every((a) => choice.scores[a] === now.scores[a]) && choice.freeScore === now.freeScore
-  const picks = picksOf(content, made.spec)
-  const names = (ids: string[]) => ids.map((id) => content.action(id).name)
-  const spells = Object.values(made.spec.spells ?? {}).flatMap((book) => names([...new Set([...(book.known ?? []), ...(book.prepared ?? []).map((p) => p.spell)])]))
   return (
     <>
       <p className="g-points"><b>{left}</b> {left === 1 ? 'point' : 'points'} left <span className="g-soft">These suit a {now.name.toLowerCase()}. High ones cost more, from {LOWEST} to {HIGHEST}.</span></p>
@@ -172,7 +176,6 @@ function Scores({ making }: PageProps) {
         </Choice>
       ))}
       {free && <Choice name="Gifted in" value={`${capital(ABILITY_NAMES[choice.freeScore])} +2`} title="Your people are good at one thing of your choice: this score is 2 higher" turn={(by) => making.set({ freeScore: after(ABILITIES, choice.freeScore, by) })} />}
-      <p className="g-soft g-knows"><b>Knows from the start:</b> {picks.join(', ')}.{spells.length > 0 && <> <b>Spells:</b> {spells.join(', ')}.</>}</p>
       <button type="button" hidden data-ui-key="x" data-ui-words="Usual scores" disabled={usual} onClick={() => making.usual()} />
     </>
   )

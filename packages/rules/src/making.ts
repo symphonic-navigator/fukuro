@@ -1,10 +1,11 @@
 // A new hero from a few decisions: somebody picks a kind and some scores, and wishes in an order do the rest.
-import { addHero, buildFaults, splitChoice, type HeroSpec } from './build.ts'
+import { addHero, buildFaults, spellbooks, splitChoice, type HeroSpec } from './build.ts'
 import { change } from './commands.ts'
 import type { Content } from './content.ts'
-import { openPicks } from './level.ts'
+import { asksWhatFor, featureOptions, openPicks, roomLeft, type LevelUp, type OpenPicks } from './level.ts'
+import { listOf, preparable, writtenIn } from './prepare.ts'
 import { ABILITIES, bareId, type Ability, type HeroKind, type ReadyHero } from './schema.ts'
-import { newGame } from './state.ts'
+import { newGame, type GameState } from './state.ts'
 import type { World } from './world.ts'
 
 /** What it costs to buy a score, by the usual table. */
@@ -40,6 +41,11 @@ export function readyHero(content: Content, who: string, level: number, name?: s
   if (!found) throw new Error(`there is no ready-made hero "${who}"; there are: ${[...all.keys()].join(', ') || 'none'}`)
   return heroAt(found, level, name)
 }
+/**
+ * What somebody has picked by hand. A list that is not there is left to the wishes of the kind. One that is there counts as it is, even if it is empty: whatever does
+ * not fit falls out, and nothing is put in its place.
+ */
+export type Picks = Pick<LevelUp, 'choices' | 'feats' | 'skills' | 'spells'>
 export interface Making {
   name: string
   ancestry: string
@@ -48,14 +54,31 @@ export interface Making {
   alignment?: HeroSpec['alignment']
   pronoun?: HeroSpec['pronoun']
   looks?: HeroSpec['looks']
+  picks?: Picks
 }
-export interface Made { spec: HeroSpec; /** What is still wrong, in sentences. Empty if the wishes were enough. */ faults: string[] }
+export interface Made {
+  spec: HeroSpec
+  /** Everything that was picked, by hand or by a wish. */
+  picks: Picks
+  /** What is still to be chosen. */
+  open: OpenPicks
+  /** What is still wrong, in sentences. Empty if the wishes were enough. */
+  faults: string[]
+}
 
-/** A hero of level 1 who follows the rules, whatever the scores are. */
-export function makeHero(content: Content, kind: HeroKind, making: Making): Made {
-  const { scores = kind.scores, freeScore = kind.freeScore, ...who } = making
-  const entry = { id: kind.class, level: 1, choices: {} as Record<string, string[]> }
-  const spec = { ...who, scores, freeScore, classes: [entry], feats: [] as string[], skills: {} as Record<string, number>, equipment: kind.equipment } satisfies HeroSpec
+const blank = (kind: HeroKind, { picks: _, scores = kind.scores, freeScore = kind.freeScore, ...who }: Making) =>
+  ({ ...who, scores, freeScore, classes: [{ id: kind.class, level: 1, choices: {} as Record<string, string[]> }], feats: [] as string[], skills: {} as Record<string, number>, equipment: kind.equipment }) satisfies HeroSpec
+/** The hero before anything is picked, for a window in which somebody picks. */
+export function unmadeHero(content: Content, kind: HeroKind, making: Making): { state: GameState; id: string } {
+  const { state, result: id } = change(newGame({ fingerprint: content.fingerprint }), content, (w) => addHero(w, blank(kind, making)))
+  return { state, id }
+}
+
+/** A hero of level 1 who follows the rules and has nothing left to choose, whatever the scores are. `rest`: also fills what somebody has left open by hand. */
+export function makeHero(content: Content, kind: HeroKind, making: Making, { rest = false }: { rest?: boolean } = {}): Made {
+  const { picks = {} } = making
+  const spec: ReturnType<typeof blank> & Pick<HeroSpec, 'spells'> = blank(kind, making)
+  const entry = spec.classes[0]!
   const ask = <T>(read: (w: World, id: string) => T): T => change(newGame({ fingerprint: content.fingerprint }), content, (w) => read(w, addHero(w, spec))).result
   const wrong = () => ask((w, id) => buildFaults(w, id).filter((f) => !f.missing).length)
 
@@ -64,36 +87,68 @@ export function makeHero(content: Content, kind: HeroKind, making: Making): Made
   const fill = (list: string[], wishes: readonly string[], room: number) => {
     for (const wish of wishes) {
       if (room <= 0) return
-      if (taken.has(wish)) continue
+      const [feature, whatFor] = splitChoice(wish)
+      if (taken.has(wish) || !content.has(feature) || (whatFor === null && asksWhatFor(content, feature))) continue
       const before = wrong()
       list.push(wish)
       if (wrong() > before) list.pop()
       else { taken.add(wish); room-- }
     }
   }
-  fill(spec.feats, kind.feats, ask(openPicks).feats)
-  for (const { choice, count } of ask(openPicks).choices) fill(entry.choices[choice] = [], kind.choices[choice] ?? [], count)
-  // A choice can open the way for a feat that was not possible before.
-  fill(spec.feats, kind.feats, ask(openPicks).feats)
-  for (const skill of kind.skills.slice(0, ask(openPicks).skills)) spec.skills[skill] = 1
+  const feats = (wishes: readonly string[]) => fill(spec.feats, wishes, ask(roomLeft).feats)
+  const choices = (wishes: (choice: string) => readonly string[]) => { for (const { choice, count } of ask(roomLeft).choices) fill(entry.choices[choice] ??= [], wishes(choice), count) }
+  const { feats: myFeats, choices: { [kind.class]: myChoices = {} } = {}, skills: mySkills, spells: mySpells = {} } = picks
+  // One pick can open the way for another, wherever that one stands.
+  const byHand = () => { for (let before = -1; before < taken.size;) { before = taken.size; choices((choice) => myChoices[choice] ?? []); feats(myFeats ?? []) } }
+  byHand()
+  const wishedFeats = () => { if (!myFeats || rest) feats(kind.feats) }
+  wishedFeats()
+  choices((choice) => (!myChoices[choice] || rest ? kind.choices[choice] ?? [] : []))
+  wishedFeats()
+  byHand()
+  // The wishes are not enough: anything that fits, rather than nothing.
+  choices((choice) => (!myChoices[choice] || rest ? ask((w, id) => featureOptions(w, id, { progression: kind.class, choice })).map((o) => o.id) : []))
+  if ((!myFeats || rest) && ask(roomLeft).feats > 0) feats(ask((w, id) => featureOptions(w, id, 'feat')).map((o) => o.id))
 
-  const spells: NonNullable<HeroSpec['spells']> = {}
-  for (const { book, kind: how, level, count, upTo } of ask(openPicks).spells) {
-    const own = (spells[book] ??= {})
-    // A book that is written: the highest level first is no use without the slots, so the wishes go up level by level.
-    if (upTo) { own.known = kind.spells.slice(1, level + 1).flat().slice(0, count); continue }
-    const all = kind.spells[level] ?? []
-    // Only what was written can be prepared.
-    const wishes = how === 'prepared' && level > 0 && own.known ? all.filter((s) => own.known!.includes(s)) : all
-    if (wishes.length === 0) continue
-    // One of each cantrip will do.
-    const picks = level === 0 ? wishes.slice(0, count) : Array.from({ length: count }, (_, i) => wishes[i % wishes.length]!)
-    if (how === 'known') (own.known ??= []).push(...wishes.slice(0, count))
-    else (own.prepared ??= []).push(...picks.map((spell) => ({ spell, level })))
+  const skills = (names: readonly string[]) => {
+    for (const name of names) {
+      const skill = content.skill(name)
+      if (skill && !spec.skills[bareId(skill.id)] && ask(roomLeft).skills > 0) spec.skills[bareId(skill.id)] = 1
+    }
   }
-  const done: HeroSpec = Object.values(spells).some((s) => s.known || s.prepared) ? { ...spec, spells } : spec
-  const faults = change(newGame({ fingerprint: content.fingerprint }), content, (w) => buildFaults(w, addHero(w, done)).map((f) => f.text)).result
-  return { spec: done, faults }
+  if (mySkills) skills(Object.keys(mySkills))
+  if (!mySkills || rest) {
+    skills(kind.skills)
+    if (ask(roomLeft).skills > 0) skills([...content.progression(kind.class).skills, ...content.ofKind('skill').map((s) => s.id)])
+  }
+
+  // What is written into a book comes first in the list: only that can be prepared.
+  for (const { book, kind: how, level, upTo } of ask(roomLeft).spells) {
+    const own = ((spec.spells ??= {})[book] ??= {})
+    const room = ask(roomLeft).spells.find((s) => s.book === book && s.kind === how && s.level === level && s.upTo === upTo)?.count ?? 0
+    const [all, had] = ask((w, id) => {
+      const it = spellbooks(w, id).find((b) => b.id === book)!
+      const list = how === 'known' ? listOf(w, it) : preparable(w, id, it)
+      return [list.filter((s) => (upTo ? s.level > 0 : s.level === level)).map((s) => s.spell), upTo ? writtenIn(w, id, it) : []]
+    })
+    const mine = mySpells[book]?.[how]
+    const byHand = how === 'known' ? mySpells[book]?.known ?? [] : (mySpells[book]?.prepared ?? []).filter((p) => p.level === level).map((p) => p.spell)
+    // More than one of the same is of use only where a slot is used up.
+    const again = how === 'prepared' && level > 0
+    const list: string[] = []
+    const take = (spells: readonly string[]) => { for (const spell of spells) if (list.length < room && all.includes(spell) && !had.includes(spell) && (again || !list.includes(spell))) list.push(spell) }
+    take(byHand)
+    if (!mine || rest) {
+      const wishes = (upTo ? kind.spells.slice(1, level + 1).flat() : kind.spells[level] ?? []).filter((s) => all.includes(s))
+      const others = wishes.length > 0 && again ? wishes : [...wishes, ...all]
+      take(others.filter((s) => !list.includes(s)))
+      if (again && others.length > 0) while (list.length < room) take(others)
+    }
+    if (how === 'known') own.known = [...(own.known ?? []), ...list]
+    else own.prepared = [...(own.prepared ?? []), ...list.map((spell) => ({ spell, level }))]
+  }
+  const [open, faults] = ask((w, id) => [openPicks(w, id), buildFaults(w, id).filter((f) => !f.missing).map((f) => f.text)] as const)
+  return { spec, picks: { feats: spec.feats, choices: { [kind.class]: entry.choices }, skills: Object.fromEntries(Object.entries(spec.skills).map(([skill, ranks]) => [`skill.${skill}`, ranks])), ...(spec.spells ? { spells: spec.spells } : {}) }, open, faults }
 }
 /** The names of what was picked, such as "Power Attack". */
 export const picksOf = (content: Content, spec: HeroSpec): string[] =>

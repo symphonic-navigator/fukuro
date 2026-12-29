@@ -35,14 +35,29 @@ function put(up: LevelUp, shelf: Shelf, list: string[]): LevelUp {
   const next = Object.keys(mine).length > 0 ? { ...all, [shelf.progression]: mine } : all
   return Object.keys(next).length > 0 ? { ...rest, choices: next } : rest
 }
-/** Picks a feature or puts it back. If only one can be picked, another one takes its place. */
-export function togglePick(up: LevelUp, shelf: Shelf, feature: string, room: number, content: Content): LevelUp {
+/** The features that this one stands on. */
+const needs = (content: Content, pick: string): string[] => content.feature(splitChoice(pick)[0]).prerequisites.flatMap((it) => ('feature' in it ? [it.feature] : []))
+export interface HowToPick { /** What opens the way to it is picked along with it. */ way?: string[] | undefined; /** What a feature is for if there is a choice, such as the weapon in the hand. */ prefer?: readonly string[] }
+/** Picks a feature or puts it back. Where there is no room left it takes the place of the oldest one that no other pick stands on. */
+export function togglePick(up: LevelUp, shelf: Shelf, feature: string, room: number, content: Content, { way = [feature], prefer = [] }: HowToPick = {}): LevelUp {
   const list = picksOf(up, shelf)
-  if (list.some((f) => splitChoice(f)[0] === feature)) return put(up, shelf, list.filter((f) => splitChoice(f)[0] !== feature))
-  const what = optionsAfter(content, feature)?.[0]?.value
-  const pick = what === undefined ? feature : `${feature}:${what}`
-  if (list.length < room) return put(up, shelf, [...list, pick])
-  return room === 1 ? put(up, shelf, [pick]) : up
+  const has = (f: string) => list.some((it) => splitChoice(it)[0] === f)
+  if (has(feature)) return put(up, shelf, list.filter((f) => splitChoice(f)[0] !== feature))
+  const fresh = way.filter((f) => !has(f)).map((f) => {
+    const options = optionsAfter(content, f)
+    const what = options?.find((o) => prefer.includes(o.value)) ?? options?.[0]
+    return what ? `${f}:${what.value}` : f
+  })
+  const mine = [up.feats ?? [], ...Object.values(up.choices ?? {}).flatMap((picks) => Object.values(picks))]
+  const others = mine.filter((it) => it !== list).flat()
+  let old = list
+  while (old.length + fresh.length > room) {
+    const stood = new Set([...others, ...old, ...fresh].flatMap((f) => needs(content, f)))
+    const spare = old.find((f) => !stood.has(splitChoice(f)[0]))
+    if (spare === undefined) return up
+    old = old.filter((f) => f !== spare)
+  }
+  return put(up, shelf, [...old, ...fresh])
 }
 export const nameFor = (up: LevelUp, shelf: Shelf, feature: string, what: string): LevelUp => put(up, shelf, picksOf(up, shelf).map((f) => (splitChoice(f)[0] === feature ? `${feature}:${what}` : f)))
 export function addRank({ skills = {}, ...up }: LevelUp, skill: string, by: number): LevelUp {
@@ -121,8 +136,8 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
       const room = mine.length + (open.spells.find((s) => s.book === book.id && s.upTo)?.count ?? 0)
       if (room === 0) return []
       const has = writtenIn(w, id, book)
-      const rows = listOf(w, book).filter((s) => s.level > 0 && (mine.includes(s.spell) || !has.includes(s.spell))).reverse()
-        .map(({ spell, level: at }): Row => ({ id: spell, name: `${content.action(spell).name} (level ${at})`, text: content.action(spell).text ?? '', had: 0, now: mine.includes(spell) ? 1 : 0, most: 1 }))
+      const rows = listOf(w, book).filter((s) => s.level > 0 && (mine.includes(s.spell) || !has.includes(s.spell))).sort((a, b) => b.level - a.level)
+        .map(({ spell, level: at }): Row => ({ id: spell, name: `${content.action(spell).name}${highestSlot(book) > 1 ? ` (level ${at})` : ''}`, text: content.action(spell).text ?? '', had: 0, now: mine.includes(spell) ? 1 : 0, most: 1 }))
       return [{ book: book.id, name: nameOfBook(book.id), kind: 'known', level: highestSlot(book), upTo: true, room, rows }]
     })
     const spells: SpellGroup[] = spellbooks(w, id).flatMap((book) => (book.knows ?? book.slots).flatMap((_, slot): SpellGroup[] => {
@@ -162,8 +177,13 @@ export function skillsAsBefore(state: GameState, content: Content, id: string, u
     next = addRank(next, best.id, 1)
   }
 }
+/** Where something is picked. */
+export type PickPage = 'class' | 'scores' | 'feats' | 'skills' | 'spells'
+/** How much is left to choose on each page. */
+export const openOn = ({ raises, feats, skills, choices, spells }: OpenPicks): Record<Exclude<PickPage, 'class'>, number> =>
+  ({ scores: raises, feats: feats + choices.reduce((sum, c) => sum + c.count, 0), skills, spells: spells.reduce((sum, s) => sum + s.count, 0) })
 /** What is left to choose, in words. */
 export function openWords({ raises, feats, skills, choices, spells }: OpenPicks): string[] {
   const many = (n: number, one: string, more = `${one}s`) => (n > 0 ? [`${n} ${n === 1 ? one : more}`] : [])
-  return [...many(raises, 'ability point'), ...choices.flatMap((c) => many(c.count, c.choice.replaceAll('-', ' '), c.choice.replaceAll('-', ' '))), ...many(feats, 'feat'), ...many(skills, 'skill point'), ...many(spells.reduce((sum, s) => sum + s.count, 0), 'spell')]
+  return [...many(raises, 'ability point'), ...choices.flatMap((c) => many(c.count, c.choice.replaceAll('-', ' '))), ...many(feats, 'feat'), ...many(skills, 'skill point'), ...many(spells.reduce((sum, s) => sum + s.count, 0), 'spell')]
 }
