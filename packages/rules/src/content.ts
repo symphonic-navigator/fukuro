@@ -371,7 +371,7 @@ function checkReferences(definition: Definition, exists: (id: string) => boolean
 }
 
 const VALUE_NAMES = ['level', 'bab', 'hp', 'mythic.tier', 'caster.level', 'spell.level', 'speed.base']
-const VALUE_FAMILIES = ['class.', 'path.', 'mod.', 'score.', 'state.', 'stat.', 'rule.', 'uses.', 'param.', 'leaning.']
+const VALUE_FAMILIES = ['class.', 'path.', 'mod.', 'score.', 'state.', 'stat.', 'rule.', 'uses.', 'param.', 'leaning.', 'worn.']
 
 interface Names { resources: Set<string>; tags: Set<string>; states: Map<string, Set<string>>; skills: Set<string>; leanings: Set<string>; touches: Set<string> }
 /** Names that content makes up itself and uses in other places. */
@@ -424,6 +424,7 @@ function checkMeaning(
       const family = VALUE_FAMILIES.find((prefix) => name.startsWith(prefix))
       if (family === 'uses.') { oneOf(name.slice(5), known.resources, path, 'resource'); continue }
       if (family === 'state.') { oneOf(name.slice(6), ownState, path, 'state in this feature called'); continue }
+      if (family === 'worn.') { oneOf(name.slice(5), known.tags, path, 'tag'); continue }
       if (family === 'leaning.') { oneOf(name, known.leanings, path, 'leaning'); continue }
       const fine = VALUE_NAMES.includes(name)
         || (family === 'mod.' || family === 'score.' ? (ABILITIES as readonly string[]).includes(name.slice(family.length)) : family === 'stat.' ? lookupName(known.stats, name.slice(5)) !== undefined : family !== undefined)

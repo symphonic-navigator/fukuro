@@ -1,5 +1,5 @@
 // Handlers that many definitions share. Look here before writing a new one.
-import { defineHandler, facesOf, HAPPENINGS, knockProne, maneuver, type resolveAttack, space, tripProblem, type ActionHandler, type Handler } from '@fukuro/rules'
+import { defineHandler, facesOf, HAPPENINGS, knockProne, maneuver, partnersIn, provoke, type resolveAttack, space, tripProblem, type ActionHandler, type Handler } from '@fukuro/rules'
 import { z } from 'zod'
 import { AbilityName, ActionId, Amount, FeatureId, Lasting } from './params.ts'
 
@@ -244,6 +244,14 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
       if (ranged && ctx.content.item(ctx.state.items[first.weapon]?.base ?? 'item.dagger').weapon?.melee !== false) return
       event.attacks.splice(1, 0, { ...first, label: ctx.feature.name.toLowerCase() })
       for (const attack of event.attacks) attack.penalty += penalty
+    },
+  }),
+  defineHandler({
+    name: 'opening-for-partners', on: 'damage.dealt', doc: 'Friends who flank the target with the bearer, and have the feature `with`, may strike it at once as an attack of opportunity.',
+    params: z.strictObject({ with: FeatureId }),
+    run(ctx, event) {
+      const { target } = event
+      for (const friend of partnersIn(ctx, ctx.self, target)) if (ctx.isUp(target) && ctx.has(friend, ctx.params.with)) provoke(ctx, target, 'opening', { only: friend })
     },
   }),
   defineHandler({

@@ -5,6 +5,7 @@ import { change, currentActor, hide, reveal } from '@fukuro/rules'
 import { expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { Session } from '../src/game/session.ts'
+import { actorsOf } from '../src/game/looks.ts'
 
 const content = loadRules()
 const quiet = { setActors() {}, async play() {}, skip() {} }
@@ -333,4 +334,32 @@ test('a spell says what it makes of the ground, and warns of what that does to f
   expect(hint.lines).toEqual(expect.arrayContaining(['Water becomes Steam', 'Oil becomes Burning Oil', 'About 2 fire damage to Ogre']))
   // It stands in the fire and in what the fire makes of the oil. 1d3 is 2 on average.
   expect(hint.warning).toBe('And Brana! About 2 fire damage to Brana!')
+})
+/** Brana and Pell on two sides of an ogre that fills four squares, Pell still away. */
+const pincers = () => table('pell', [{ hero: hero('fighter', 3), at: [9, 5] }, { monster: 'creature.ogre', at: [7, 5] }, { hero: hero('rogue', 3), at: [3, 5] }])
+test('while choosing where to walk, the places show from which friends flank, and the card says what comes of it', async () => {
+  const { commander } = await pincers()
+  let places = commander.overlays().helps!
+  for (let i = 0; i < 40 && places.length < 3; i++) { await settled(); places = commander.overlays().helps! }
+  expect(places).toContainEqual({ kind: 'flanking', at: { x: 6.5, y: 5.5, height: 0 } })
+  expect(places.every(({ at: p }) => p.x < 9)).toBe(true)
+  commander.point(at(6.5, 5.5))
+  const { team } = commander.hint()!
+  expect(team).toEqual([
+    // Level 3: 2d6.
+    { kind: 'flanking', text: 'Flanks Ogre with Brana: +2 to hit, Sneak Attack +2d6' },
+    { kind: 'flanking', text: 'Brana too: +2 to hit' },
+  ])
+  expect(commander.overlays().pairs).toMatchObject([{ from: { x: 6.5, y: 5.5 }, to: { x: 8, y: 6 }, head: true, faint: false }, { from: { x: 9.5, y: 5.5 }, to: { x: 8, y: 6 } }])
+  commander.point(at(3.5, 7.5))
+  expect(commander.hint()!.team).toBeUndefined()
+})
+test('who goes away reads what a friend loses, and whoever stands well sees it without pointing', async () => {
+  const { session, commander } = await table('pell', [{ hero: hero('fighter', 3), at: [9, 5] }, { monster: 'creature.ogre', at: [7, 5] }, { hero: hero('rogue', 3), at: [6, 5] }])
+  expect(commander.overlays().pairs).toMatchObject([{ faint: true, head: true }, { faint: true, head: true }])
+  commander.point(at(2.5, 5.5))
+  expect(commander.hint()!.team).toEqual([{ kind: 'lost', text: 'Brana no longer flanks Ogre' }])
+  commander.point(at(8, 6, 'ogre'))
+  expect(commander.hint()!.team).toEqual([{ kind: 'flanking', text: 'Flanks Ogre with Brana: +2 to hit, Sneak Attack +2d6' }])
+  expect(actorsOf(session.snapshot.state, content).filter((a) => a.signs).map((a) => a.id)).toEqual(['ogre'])
 })

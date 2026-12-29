@@ -1,5 +1,5 @@
 // How creatures look: from who they are and what they wear to the options of a figure.
-import { addMonster, change, isWonOver, look, newGame, sizeOf, SPACE, type Content, type CreatureState, type GameState, type World } from '@fukuro/rules'
+import { addMonster, canReach, change, isWonOver, look, mainWeapon, newGame, partnersIn, profile, sees, sizeOf, SPACE, type Content, type CreatureState, type GameState, type World } from '@fukuro/rules'
 import { CLOTHES, isPerson, PEOPLE as FIGURES } from '@fukuro/assets-heroes'
 import type { ActorView, Look } from '@fukuro/render'
 import { readMoves } from '@fukuro/movement'
@@ -159,11 +159,16 @@ export function healthOf(w: World, id: string): number {
   const max = w.stat(id, 'hp').total
   return max <= 0 ? 0 : Math.max(0, Math.min(1, w.hp(id) / max))
 }
+/** Stands above whoever has enemies on two sides. */
+const FLANKED = '›‹'
+const isFlanked = (w: World, id: string): boolean => w.state.encounter?.positions[id] !== undefined && w.state.encounter.winner === null && w.isUp(id)
+  && w.present().some((foe) => foe !== id && w.isUp(foe) && !w.isAlly(foe, id) && sees(w, id, foe) && canReach(w, foe, id, mainWeapon(w, foe)) === null && !profile(w, foe, mainWeapon(w, foe)).ranged && partnersIn(w, foe, id).some((it) => sees(w, id, it)))
 export function actorOf(w: World, id: string, at: { x: number; y: number; layer?: number }): ActorView {
   const creature = w.creature(id)
   return {
     id, look: lookOf(w, id), at: { x: at.x, y: at.y, ...heightAt(w.state, at) }, space: SPACE[sizeOf(w, id)], color: colorOf(w, creature), label: creature.name,
     health: healthOf(w, id), posture: postureOf(w, id), faint: Boolean(w.rule(id, 'invisible')), ours: w.state.party.some((it) => it.creature === id),
+    ...(isFlanked(w, id) ? { signs: [FLANKED] } : {}),
   }
 }
 /** How high a square of the fight lies, if it does not lie on the ground. */

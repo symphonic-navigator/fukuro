@@ -37,6 +37,7 @@ Use them under `on:` in a feature.
 | `mirror-image` | `attack.hit` | The hit may strike one of state.images doubles instead. |  |
 | `more-experience` | `experience.gaining` | Changes the experience the bearer gets: times `factor`, then plus `add`. `reasons` limits it to some of fight, check, discovery, quest and story. | `factor?`: number, `add?`: number,string, `reasons?`: list of fight or check or discovery or quest or story |
 | `offer-action` | `actions.listing` | Everyone else within reach may use an action on the bearer, such as waking it. Listen with `as: anyone`. | `action`: string, `feet?`: number,string |
+| `opening-for-partners` | `damage.dealt` | Friends who flank the target with the bearer, and have the feature `with`, may strike it at once as an attack of opportunity. | `with`: feature id |
 | `other-pace` | `level.costing` | The bearer needs more or less experience for each level: times `factor`. | `factor`: number |
 | `poison` | `feature.applied`, `turn.started` | Ability damage to the bearer. A save against state.dc ends it; `first` is the dose right after the bite, which has already had its save. | `ability`: str or dex or con or int or wis or cha, `dice`: string, `first?`: boolean |
 | `push-leaning` | `leaning.changed` | One leaning pushes another: every point that `of` moves away from its start, beyond `beyond` on either side, moves `leaning` by `by`. The way back pushes nothing. | `of`: leaning id, `leaning`: leaning id, `beyond?`: number, `by`: number,string |

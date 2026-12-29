@@ -11,7 +11,8 @@ import type { OpenScripts } from '@fukuro/game/scripts'
 import { openCode } from '@fukuro/game'
 import ownCode from './other-game/code/index.ts'
 import { groundsOf } from '../src/game/grounds.ts'
-import { groundWords, harmfulSquares, addItem, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
+import { teamLines } from '../src/game/together.ts'
+import { addMonster, Company, groundWords, harmfulSquares, addItem, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import { rulesContent, rulesPack } from '@fukuro/rules-data'
 import { definitionsOf, laidDefinitions, loadDefinitions } from '@fukuro/rules-data/node'
 import { loadProject } from '@fukuro/story/node'
@@ -200,6 +201,29 @@ describe('its own ground', () => {
     const tuned = change(state, content, (w) => w.ground.vary([`${at.x},${at.y}`], 'tuned'))
     expect(tuned.result).toHaveLength(1)
     expect(look(tuned.state, content, (w) => [w.ground.under(hound)[0]!.ground.name, w.stat(hound, 'ac').total])).toEqual(['Singing Cloud', before + 2])
+  })
+})
+
+describe('its own team skill', () => {
+  it('shows on the ground and in words before anybody has moved, with nothing said to the interface', () => {
+    const prepared = prepare(scene, content, { seed: 1 })
+    const begun = begin(scene, prepared, content, () => ({ blocks: 'none', x: 0, y: 0 }))
+    if (!begun.ok) throw new Error(begun.reason)
+    const [ada, hound] = [prepared.ids['one']!, prepared.ids['hound']!]
+    let mate = ''
+    const { state } = change(begun.state, content, (w) => {
+      mate = addMonster(w, 'creature.soot-hound', { name: 'Clank', side: w.creature(ada).side })
+      const { positions } = w.state.encounter!
+      Object.assign(positions, { [ada]: { x: 1, y: 1, layer: 0 }, [hound]: { x: 5, y: 5, layer: 0 }, [mate]: { x: 6, y: 5, layer: 0 } })
+      for (const id of [ada, mate]) w.applyFeature(id, 'feature.tongs', { source: id })
+    })
+    // Clank closes the tongs as soon as Ada stands across with something to strike with; her rivet gun does not flank.
+    const company = new Company(state, content, mate)
+    const words = (x: number, y: number) => teamLines(company.at({ x, y, layer: 0 }), (id) => state.creatures[id]!.name).map((l) => l.text)
+    expect(words(2, 1)).toEqual(['In step with Ada: +2 Fortitude', 'Ada: In step: +2 Fortitude'])
+    expect([company.kindAt({ x: 2, y: 1, layer: 0 }), company.kindAt({ x: 9, y: 9, layer: 0 })]).toEqual(['team', null])
+    const both = change(state, content, (w) => { w.state.encounter!.positions[ada] = { x: 8, y: 9, layer: 0 }; const third = addMonster(w, 'creature.soot-hound', { name: 'Clunk', side: w.creature(ada).side }); w.state.encounter!.positions[third] = { x: 4, y: 5, layer: 0 }; w.applyFeature(third, 'feature.tongs', { source: third }) }).state
+    expect(teamLines(new Company(both, content, mate).at(), (id) => both.creatures[id]!.name).map((l) => l.text)).toEqual(expect.arrayContaining([expect.stringMatching(/^Flanks .* with Clunk: \+2 to hit, Tongs \+4$/)]))
   })
 })
 

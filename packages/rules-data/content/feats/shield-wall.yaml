@@ -1,0 +1,8 @@
+id: feature.shield-wall
+name: Shield Wall
+text: Beside a friend who has this feat too, and while you both hold shields, you get +1 to armor class, or +2 if theirs is a heavy or a tower shield.
+kind: feat
+tags: [combat-feat, teamwork-feat]
+prerequisites: [{ feature: feature.shields }]
+when: { wearing: shield }
+aura: { feature: feature.behind-the-shield-wall, affects: allies, radius: 5, when: { all: [{ has: feature.shield-wall }, { wearing: shield }] } }

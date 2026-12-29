@@ -168,6 +168,11 @@ export interface Preview {
   cover: 0 | 1 | 2
   profile: Profile
 }
+/** With whom somebody flanks a target right now. Nobody outside of a fight. */
+export function partnersIn(w: World, attacker: string, target: string): string[] {
+  const at = w.state.encounter?.positions
+  return at?.[attacker] && at[target] ? [...space.flankersWith(w, attacker, target, threatRange)] : []
+}
 /** Everything about an attack that is known before the dice fall. */
 export function previewAttack(w: World, options: AttackOptions): Preview {
   const { attacker, target, slot } = options
@@ -316,7 +321,7 @@ export function opportunitiesLeft(w: World, id: string): number {
   if (!encounter || encounter.winner !== null || !w.isUp(id) || !w.rule(id, 'can-act') || (isFlatFooted(w, id) && !w.rule(id, 'opportunity-while-flat-footed'))) return 0
   return Math.max(0, Number(w.rule(id, 'opportunity-attacks')) - (encounter.opportunities[id] ?? 0))
 }
-export type ProvokedBy = 'moving' | 'casting' | 'shooting' | 'maneuver' | 'standing-up' | 'item'
+export type ProvokedBy = 'moving' | 'casting' | 'shooting' | 'maneuver' | 'standing-up' | 'item' | 'opening'
 /** Somebody lowers their guard. Whoever threatens the squares may strike: see `reaction.opportunity`. `already`: who has had this chance, such as during the same walk. */
 export function provoke(w: World, provoker: string, reason: ProvokedBy, options: { squares?: Point[]; already?: Set<string>; only?: string } = {}): void {
   if (!w.state.encounter) return

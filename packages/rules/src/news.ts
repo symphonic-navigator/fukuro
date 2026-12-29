@@ -13,7 +13,7 @@ export type Victim = { who: string; harm: number; saves: number | null }
 export type News = { cause: string | null; sub: string; seen: string; effect: string; victims: Victim[] }
 const quiet: News = { cause: null, sub: '', seen: '', effect: '', victims: [] }
 
-const DOES: Record<Moments['opportunity.given']['reason'], string> = { moving: 'runs past', casting: 'casts a spell', shooting: 'shoots', maneuver: 'tries a maneuver', 'standing-up': 'stands up', item: 'handles something' }
+const DOES: Record<Moments['opportunity.given']['reason'], string> = { moving: 'runs past', casting: 'casts a spell', shooting: 'shoots', maneuver: 'tries a maneuver', 'standing-up': 'stands up', item: 'handles something', opening: 'leaves an opening' }
 const COMES: Record<string, string> = { 'enemy-approaches': 'comes close', 'enemy-casts': 'casts a spell', 'enemy-attacks': 'attacks' }
 
 type Teller<M extends Moment> = (w: World, event: Moments[M], side: string) => { prompt: string; news: News }

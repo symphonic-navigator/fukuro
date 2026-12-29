@@ -78,6 +78,10 @@ export interface Overlays {
   active?: string | null
   /** Highlighted creatures, such as possible targets. */
   marked?: string[]
+  /** Small signs on places that are good for something because of where friends stand: `flanking` from two sides, `team` for everything else. */
+  helps?: { at: Point2; kind: 'flanking' | 'team' }[]
+  /** Who works together with whom right now, or would. With `head` it points at an enemy. `free`: so much is left out before `to`, in squares. */
+  pairs?: { from: Point2; to: Point2; free?: number; head?: boolean; faint?: boolean }[]
   grid?: boolean
 }
 

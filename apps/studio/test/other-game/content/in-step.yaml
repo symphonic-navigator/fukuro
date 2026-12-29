@@ -1,0 +1,5 @@
+id: feature.in-step
+name: In step
+text: They breathe with the same bellows.
+kind: feat
+modifiers: [{ stat: save.fort, value: 2 }]
