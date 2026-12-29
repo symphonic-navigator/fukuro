@@ -24,6 +24,8 @@ const mayMatter = (action: Action, content: Content): boolean => action.handler 
 function waysTo(world: StoryWorld, content: Content, roller: string, kits: Map<string, Ability[]>): Way[] {
   return activeParty(world.game).filter((who) => world.places[who]).flatMap((who) => kitOf(world, content, who, kits).flatMap((ability): Way[] => {
     const { group, shortcut, action: name, problem } = ability
+    // Many at once are no single help: each of them is there by itself.
+    if (shortcut.kind === 'order') return []
     if (name === null || problem !== null || !['spell', 'ability', 'potion', 'device'].includes(group)) return []
     const action = content.action(name)
     // What is rolled for promises nothing.

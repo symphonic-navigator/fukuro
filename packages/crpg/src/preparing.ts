@@ -157,6 +157,8 @@ function waysOf(calm: GameState, content: Content, who: string): Found[] {
     })
   }))
   for (const it of kit(calm, content, who)) {
+    // Many at once: each of them is planned by itself.
+    if (it.shortcut.kind === 'order') continue
     if (it.shortcut.kind !== 'action' || it.on !== null || it.problem !== null) continue
     const action = content.action(it.shortcut.action)
     if (!mayServe(action)) continue

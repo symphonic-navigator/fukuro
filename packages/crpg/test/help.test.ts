@@ -62,6 +62,11 @@ describe('what helps', () => {
     expect(quiet.best).toEqual([quiet.offers[0]!.id])
     expect(quiet.most).toHaveLength(2)
   })
+  it('all little blessings at once are no help of their own, so they do not get past somebody who minds magic', () => {
+    const { world, roller } = setup({ prepared: ['resistance'] })
+    const { given, offers } = host.helps!(world, ask(roller, { notices: ['magic'] }))
+    expect([given, offers.map((it) => [it.name, it.noticed])]).toEqual([[], [['Guidance', true]]])
+  })
   it('an enhancement counts only with what is left of it', () => {
     // Charisma 12 and a headband of +2 is 14. Splendor makes it 16: one more.
     const { world, roller } = setup({ worn: ['item.headband-of-charisma'] })
