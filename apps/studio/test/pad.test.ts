@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { IDLE_PAD, looksSame } from '../src/pad/view.ts'
-import { carries, drawn, follow, glide, settle, neighbour, towards } from '../src/pad/steer.ts'
+import { carries, drawn, follow, glide, settle, neighbour, reads, towards } from '../src/pad/steer.ts'
 
 test('the pointer glides as seen on the screen, whichever way the camera looks', () => {
   // Yaw 0 looks toward smaller y: stick up means smaller y, stick right means greater x.
@@ -52,4 +52,13 @@ test('a stick that was pushed for something else counts again once it rested or 
   expect(carries(walking, { x: 0, y: 0 })).toBe(false)
   expect(carries(walking, { x: 1, y: -0.2 })).toBe(false)
   expect(carries(walking, { x: 0, y: 1 })).toBe(false)
+})
+test('a text that leaves nothing to choose is read with either thumb', () => {
+  const rest = { left: { x: 0, y: 0 }, right: { x: 0, y: 0 }, held: new Set<string>() }
+  expect(reads(rest)).toBe(0)
+  expect(reads({ ...rest, right: { x: 0, y: -0.5 } })).toBe(-0.5)
+  expect(reads({ ...rest, left: { x: 0.1, y: 1 } })).toBe(1)
+  expect(reads({ ...rest, left: { x: 1, y: 0.3 } })).toBe(0)
+  expect(reads({ ...rest, held: new Set(['up']) })).toBe(-1)
+  expect(reads({ ...rest, held: new Set(['down']) })).toBe(1)
 })

@@ -43,3 +43,6 @@ export const carries = (from: Spot, now: Spot): boolean => {
   const length = Math.hypot(now.x, now.y)
   return length > 0 && now.x * from.x + now.y * from.y > Math.SQRT1_2 * length * Math.hypot(from.x, from.y)
 }
+/** How fast a text goes by that leaves nothing to choose, from -1 (up) to 1: with either stick, or with the cross. */
+export const reads = ({ left, right, held }: { left: Spot; right: Spot; held: ReadonlySet<string> }): number =>
+  right.y || (Math.abs(left.y) > Math.abs(left.x) ? left.y : 0) || Number(held.has('down')) - Number(held.has('up'))
