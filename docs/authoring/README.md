@@ -96,6 +96,10 @@ A spell is an action with `spell:`; putting a class into `lists` is all it takes
 
 What lies on the floor or hangs in the air over some squares is a `ground`: water, fire, a web. The file says who feels it, how long it lasts, and what becomes of it when fire, cold or water touches it. A spell or an ability brings it with `pours: ground.water`. How to write one: [recipe](../cookbook/add-a-ground.md).
 
+## Traps
+
+What goes off under somebody's feet, or when they open a chest or a door, is a `trap`. The file says how hard it is to notice and to disarm, whom it hits, and what happens at `trap.sprung`. A scene lays it under `traps:`. How to lay and to write one: [recipe](../cookbook/add-a-trap.md).
+
 ## Reactions
 
 What somebody may do outside of their own turn is a `reaction`: the moment, who may, what it costs, and a handler that says what could be done and does it. Features give it with `reactions: [reaction.x]`. The player sets each one to never, ask or always. How to write or change one: [recipe](../cookbook/add-a-reaction.md). A feature that does something without asking uses `on:`.

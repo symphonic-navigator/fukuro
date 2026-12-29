@@ -1,7 +1,7 @@
 // The Path of the Absurd bends every rule there is. If a moment is never reached, or cannot be bent, this fails.
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { award, defineActionHandler, defineHandler, hide, MOMENTS, optionsFor, reveal, spellbooks, syncFeatures, turnAgainst, type Moment } from '../src/index.ts'
+import { award, defineActionHandler, defineHandler, disarmTrap, hide, MOMENTS, optionsFor, reveal, spellbooks, syncFeatures, turnAgainst, type Moment } from '../src/index.ts'
 import { contentOf, pack, Table } from '../src/testing.ts'
 import { definitions, handlers, soldier } from './fixtures.ts'
 
@@ -32,7 +32,7 @@ const absurd = pack('absurd', [
     }
   } }),
 ])
-const content = contentOf(pack('test', [...definitions, { id: 'leaning.mood', name: 'Mood', low: { name: 'Low' }, high: { name: 'High' } }, { id: 'ground.tar', name: 'Tar', touched: { fire: { becomes: 'nothing' } } }], handlers), absurd)
+const content = contentOf(pack('test', [...definitions, { id: 'leaning.mood', name: 'Mood', low: { name: 'Low' }, high: { name: 'High' } }, { id: 'ground.tar', name: 'Tar', touched: { fire: { becomes: 'nothing' } } }, { id: 'trap.bell', name: 'Bell', notice: { skill: 'spot', dc: 10 }, disarm: { skill: 'climb', dc: -30 } }], handlers), absurd)
 
 describe('the Path of the Absurd', () => {
   it('meets every moment in one evening, and bends the rules on the way', () => {
@@ -76,6 +76,7 @@ describe('the Path of the Absurd', () => {
     t.edit((w) => w.ground.lay('ground.tar', ['5,5']))
     t.turnOf(fool).do({ type: 'move', actor: fool, path: [at(4, 5)] })
     t.edit((w) => { w.ground.lay('ground.tar', ['4,5']); w.ground.touch({ type: 'fire', squares: ['4,5'] }) })
+    t.edit((w) => { w.traps.lay({ id: 'bell', trap: 'trap.bell', squares: ['4,5'] }); w.traps.spring('bell', fool); w.traps.set('bell', 'armed'); disarmTrap(w, fool, 'bell') })
     t.look((w) => optionsFor(w, fool))
     t.do({ type: 'end-turn', actor: fool })
     t.edit((w) => { w.damage({ target: b, source: fool, parts: [{ amount: 99, type: 'fire', label: 'x' }] }); w.damage({ target: c, source: fool, parts: [{ amount: 99, type: 'fire', label: 'x' }] }) })

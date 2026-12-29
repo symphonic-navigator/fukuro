@@ -94,8 +94,20 @@ const WEB: GroundPaint = {
     return { color: vec3(0.78, 0.8, 0.82), opacity: thread.mul(0.75).add(0.1).mul(cover), rough: float(0.8) }
   },
 }
+const TRAP: GroundPaint = {
+  name: 'trap', doc: 'A loose plate in each square: a bright rim, and lines across it. For traps the party knows of.', color: '#e0602c',
+  paint({ cell, cover, tint, time }) {
+    const from = abs(cell.sub(0.5))
+    const edge = max(from.x, from.y)
+    const rim = smoothstep(0.37, 0.4, edge).mul(float(1).sub(smoothstep(0.44, 0.47, edge)))
+    const inside = float(1).sub(smoothstep(0.35, 0.38, edge))
+    const lines = smoothstep(0.3, 0.38, abs(fract(cell.x.add(cell.y).mul(3)).sub(0.5))).mul(inside)
+    const drawn = max(rim, lines.mul(0.5))
+    return { color: mix(vec3(0.02, 0.016, 0.014), tint, drawn), opacity: cover.mul(max(drawn.mul(0.95), inside.mul(0.45))), rough: float(0.8), glow: tint.mul(drawn).mul(sin(time.mul(1.6)).mul(0.12).add(0.3)) }
+  },
+}
 const STEAM: GroundPaint = { name: 'steam', doc: 'Clouds. Nothing on the floor.', color: '#e4ebee', rises: 'steam' }
-export const GROUND_PAINTS: readonly GroundPaint[] = [WATER, OIL, FILM, ICE, FIRE, WEB, STEAM]
+export const GROUND_PAINTS: readonly GroundPaint[] = [WATER, OIL, FILM, ICE, FIRE, WEB, TRAP, STEAM]
 
 /** How many flames and clouds a square has. */
 const THICK = { flames: { low: 1, medium: 2, high: 3 }, steam: { low: 1, medium: 1, high: 2 } } as const

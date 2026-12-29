@@ -5,7 +5,7 @@ import { parseDice, parseExpr } from './expr.ts'
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
-export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill', 'leaning', 'kind', 'trait', 'meaning', 'slot', 'damage-type', 'school', 'coin', 'mood', 'hero', 'hero-kind', 'reaction', 'ground', 'difficulty', 'difficulty-row'] as const
+export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill', 'leaning', 'kind', 'trait', 'meaning', 'slot', 'damage-type', 'school', 'coin', 'mood', 'hero', 'hero-kind', 'reaction', 'ground', 'trap', 'difficulty', 'difficulty-row'] as const
 export type Kind = (typeof KINDS)[number]
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const
@@ -769,6 +769,32 @@ export const GroundSchema = z.strictObject({
 })
 export type Ground = z.infer<typeof GroundSchema>
 
+/** Something that goes off when somebody steps onto it or opens what it guards. docs/cookbook/add-a-trap.md */
+export const TrapSchema = z.strictObject({
+  id: idOf('trap'), ...Named, ...Look, ...Sign,
+  /** Whoever flies sets off only what hangs in the air. */
+  in: z.enum(['floor', 'air']).default('floor'),
+  /** How it is found, up close. Every 10 feet make it harder by 1. */
+  notice: z.strictObject({ skill: z.string().default('perception'), dc: z.number().int(), range: z.number().min(0).default(30), passive: z.enum(PASSIVE).optional() }),
+  /** How it is made harmless, and what that costs in a fight. Without it nobody can. */
+  disarm: z.strictObject({ skill: z.string().default('disable-device'), dc: z.number().int(), cost: z.enum(COSTS).default('full-round') }).optional(),
+  /** Then disarming it takes the rule "disarms-magic-traps". */
+  magic: z.boolean().default(false),
+  /** How dangerous it is. Whoever disarms it gets the experience of such a creature. */
+  cr: z.number().min(0).default(1),
+  /** Whom it hits: only whoever has set it off, or everybody in its area. */
+  hits: z.enum(['whoever', 'everybody']).default('whoever'),
+  /** Rounds until it is ready again. Without it, it goes off once. */
+  resets: z.number().int().min(1).optional(),
+  /** False: people walk over it although they know of it. */
+  avoid: z.boolean().default(true),
+  /** Its memory. */
+  state: JsonRecord.default({}),
+  /** What happens, at trap.sprung. Also trap.triggered and trap.disarmed. */
+  on: z.record(z.string(), oneOrMany(ListenerSchema)).default({}),
+})
+export type Trap = z.infer<typeof TrapSchema>
+
 /** A level of difficulty. Its settings lie above those of a game and its stories, so it says only what is different from the game as it was written. */
 export const DifficultySchema = z.strictObject({
   id: idOf('difficulty'), ...Named,
@@ -793,12 +819,12 @@ export const DifficultyRowSchema = z.strictObject({
 })
 export type DifficultyRow = z.infer<typeof DifficultyRowSchema>
 
-export type Definition = DifficultyDef | DifficultyRow | Ground | Reaction | Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill | Leaning | KindDef | TraitDef | MeaningDef | SlotDef | DamageTypeDef | SchoolDef | CoinDef | MoodDef | ReadyHero | HeroKind
+export type Definition = DifficultyDef | DifficultyRow | Ground | Trap | Reaction | Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill | Leaning | KindDef | TraitDef | MeaningDef | SlotDef | DamageTypeDef | SchoolDef | CoinDef | MoodDef | ReadyHero | HeroKind
 export const SCHEMAS: Record<Kind, z.ZodType> = {
   feature: FeatureSchema, action: ActionSchema, item: ItemSchema, class: ProgressionSchema, path: ProgressionSchema,
   archetype: ArchetypeSchema, ancestry: AncestrySchema, creature: CreatureSchema, skill: SkillSchema, leaning: LeaningSchema, kind: KindSchema, trait: TraitSchema, meaning: MeaningSchema,
   slot: SlotSchema, 'damage-type': DamageTypeSchema, school: SchoolSchema, coin: CoinSchema, mood: MoodSchema, hero: HeroSchema, 'hero-kind': HeroKindSchema, reaction: ReactionSchema, ground: GroundSchema,
-  difficulty: DifficultySchema, 'difficulty-row': DifficultyRowSchema,
+  trap: TrapSchema, difficulty: DifficultySchema, 'difficulty-row': DifficultyRowSchema,
 }
 /** "slot.off-hand" → "off-hand". */
 export const bareId = (id: string): string => id.slice(id.indexOf('.') + 1)

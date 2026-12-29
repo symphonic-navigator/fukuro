@@ -9,6 +9,7 @@ import type { MapMark as Mark } from '../story/atlas.ts'
 import { content, type Studio } from '../studio.ts'
 import { personOf } from '../ui/people.tsx'
 import { beastOf } from './beast.ts'
+import { companionsOf } from './companions.ts'
 import { gearOf } from './gear.ts'
 import { groundsPageOf } from './grounds.ts'
 import { preparationsOf, readyOf } from './preparing.ts'
@@ -115,6 +116,7 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
     }
   },
   grounds: groundsPageOf,
+  companions: companionsOf,
   camp({ tale: open }, party) {
     const tale = open!
     const { roster } = tale

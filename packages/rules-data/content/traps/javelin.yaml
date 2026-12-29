@@ -1,0 +1,8 @@
+id: trap.javelin
+name: Javelin Trap
+text: Somebody has strung a catapult the size of a cupboard, and hidden it in one.
+notice: { dc: 20 }
+disarm: { dc: 20 }
+cr: 2
+on:
+  trap.sprung: { handler: trap-attack, params: { attack: 15, dice: 1d6+6, type: piercing, ranged: true } }

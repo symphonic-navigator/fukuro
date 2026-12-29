@@ -60,4 +60,4 @@ Then in the Studio: lay a strip of fire across a room and click behind it. Leave
 - `careful: false` is for the roads between fights. In a fight the stripes and the second press stay.
 - A push asks nobody: whoever is pushed into a fire burns.
 - `groundPreview` tries the deed on a copy of the game. Ask it for one deed under the pointer, not for each square in reach.
-- Traps are not part of it yet. Only ground is.
+- Traps the party knows of count as harm as well, those it does not know of never do: the way gives nothing away. [add-a-trap.md](add-a-trap.md).

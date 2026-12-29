@@ -1,5 +1,5 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
-import { addItem, ALL_KNOWN, answer, award, BAG, change, checkKind, checkNames, container, keeperOf, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, standingOn, turnAgainst, whyNot, withOutside, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
+import { addItem, ALL_KNOWN, answer, award, BAG, change, checkKind, checkNames, container, keeperOf, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, rest, saveGame, seededDice, setTrap, skillRanks, slotsFor, standingOn, turnAgainst, whyNot, withOutside, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
 import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, SettingsSchema, type AnyHook, type Problem, type Settings, type Story, type StoryContent } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
@@ -11,7 +11,8 @@ import { pointsLeft, withPoints, type RerollRules } from './points.ts'
 import { readPreparations } from './preparing.ts'
 import { fetched, isElsewhere, leftThere, setElsewhere, showElsewhere, TOLD } from './elsewhere.ts'
 import { around } from './script-game.ts'
-import { OBJECT_STATES, STANCES, type Faction, type ObjectState, type Stance } from './scene.ts'
+import type { TrapState } from './traps.ts'
+import { SET_STATES, STANCES, type Faction, type ObjectState, type Stance } from './scene.ts'
 
 /** The running game: the rules, what only the story asks for, and who stands where. Plain data, and one save. */
 export interface StoryWorld extends RunState {
@@ -189,8 +190,8 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         part: { params: { character: 'character' }, doc: 'Somebody leaves the party, but stays where they are.' },
         lose: { params: { character: 'character', 'berserk?': 'flag' }, doc: 'A companion is lost for good and turns against the party, with all they wear. They strike at whoever is closest; with "berserk: false" they fight with a clear head, on the side of the enemies. The main character is never lost. "join" brings somebody back.' },
         arrive: { changes: 'nothing', params: { character: 'character' }, doc: 'Somebody comes to where the party is.' },
-        'set-object': { changes: 'nothing', params: { object: 'any', to: 'any' }, doc: 'A door, trapdoor or lever of the scene gets another state: open, closed, locked, up or down. One of another scene is called by its file and its key, such as mill/gate.' },
-        'show-secret': { changes: 'nothing', params: { secret: 'any' }, doc: 'A hidden thing of the scene is known from now on, without a roll: somebody has told of it, or the time for it has come. A chest hidden behind it is there. One of another scene is called by its file and its key, such as mill/loose-board.' },
+        'set-object': { changes: 'nothing', params: { object: 'any', to: 'any' }, doc: 'A door, trapdoor or lever of the scene gets another state: open, closed, locked, up or down. A trap: armed, disarmed or sprung, without anything happening to anybody. One of another scene is called by its file and its key, such as mill/gate.' },
+        'show-secret': { changes: 'nothing', params: { secret: 'any' }, doc: 'A hidden thing of the scene is known from now on, without a roll: somebody has told of it, or the time for it has come. A chest hidden behind it is there. A trap is called by its own key. One of another scene is called by its file and its key, such as mill/loose-board.' },
         overcome: { params: { character: 'character', 'times?': 'number' }, doc: 'The party has got the better of somebody without a fight. It is worth as much experience as beating them, and only once. "times": as if there were so many of them.' },
         'set-stance': { params: { faction: 'any', to: 'any' }, doc: 'What a faction thinks of the party from now on: ally, neutral, foe or extreme.' },
         'set-interface': { changes: 'nothing', params: { to: 'any' }, doc: 'The interface gets another look, for good: the lamp flickers, and the frames are others when it burns again. "to" is the name of a look: driftwood, wire-and-thorns, or one from the folder "interface" of the game.' },
@@ -201,7 +202,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         travel: { changes: 'nothing', params: { to: 'any', 'arrive?': 'any' }, doc: 'The party goes to another scene, as soon as nobody talks any more. "to" is the name of its file, "arrive" the key of a passage, a spot or a camp over there. Without it they arrive at the passage that leads back.' },
       },
       actions: { fight: { params: { against: 'any' }, outcomes: ['won', 'lost', 'fled', 'parted'], otherwise: { fled: 'lost', parted: 'lost' }, doc: 'A fight. Fled: the party got away. Parted: the two sides lost sight of each other, or somebody ended it. Both count as lost if nothing is said about them.' }, trade: { params: { merchant: 'merchant' }, outcomes: ['done'], doc: 'The shop of a merchant opens.' }, ...words.actions },
-      events: { object: { params: { object: 'any', state: 'any' }, doc: 'A door, trapdoor or lever of the scene has a new state.' },
+      events: { object: { params: { object: 'any', state: 'any' }, doc: 'A door, trapdoor or lever of the scene has a new state. A trap: "disarmed" when somebody has made it harmless, "sprung" when it has gone off.' },
         'used-item': { params: { object: 'any', item: 'item', gone: 'flag' }, doc: 'Somebody of the party has used an item on the thing it belongs to: a key in its lock, a ruby in the eye of a statue. "gone": it was used up by that.' },
         bought: { params: { merchant: 'merchant', item: 'item', count: 'number', gold: 'number' }, doc: 'The party has bought something. "gold" is what it paid for all of it.' },
         sold: { params: { merchant: 'merchant', item: 'item', count: 'number', gold: 'number' }, doc: 'The party has sold something.' },
@@ -293,8 +294,9 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
           return overcome(world, content, [creature], 'story', Number(effect.with['times'] ?? 1))
         case 'set-object': {
           const [object, to] = [String(effect.with['object']), String(effect.with['to']) as ObjectState]
-          if (!OBJECT_STATES.includes(to)) throw new Error(`"${to}" is no state of an object. Possible: ${OBJECT_STATES.join(', ')}.`)
+          if (!SET_STATES.includes(to)) throw new Error(`"${to}" is no state of an object. Possible: ${SET_STATES.join(', ')}.`)
           const [scene, key] = named(world, object)
+          if ((scene === null || scene === world.scene) && world.game.zones[key]?.trap) return edit(world, (w) => setTrap(w, key, to as TrapState))
           return scene === null || scene === world.scene ? { ...world, objects: { ...world.objects, [key]: to } } : setElsewhere(world, scene, key, to)
         }
         case 'show-secret': {

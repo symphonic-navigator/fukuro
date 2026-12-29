@@ -1,5 +1,5 @@
 // What the party gets experience for: enemies, checks, quests, and what it finds. Nothing counts twice.
-import { award, change, look, worthOfCreature, type Award, type Content, type GameState } from '@fukuro/rules'
+import { award, change, look, worthOfChallenge, worthOfCreature, type Award, type Content, type GameState } from '@fukuro/rules'
 import type { RunDeps } from './run.ts'
 import { isFoe } from './sides.ts'
 import type { StoryWorld } from './story.ts'
@@ -26,8 +26,13 @@ export const keyHere = ({ scene }: Pick<StoryWorld, 'scene'>, key: string): stri
 export function countDiscoveries(world: StoryWorld, content: Content): StoryWorld {
   let next = world
   for (const [key, { found }] of Object.entries(world.game.secrets)) {
-    if (found === null || next.awarded.includes(`secret:${keyHere(world, key)}`) || !world.game.party.some((m) => m.creature === found)) continue
+    if (found === null || world.game.zones[key]?.trap || next.awarded.includes(`secret:${keyHere(world, key)}`) || !world.game.party.some((m) => m.creature === found)) continue
     next = earn(next, content, `secret:${keyHere(world, key)}`, { reason: 'discovery', about: key, fights: content.experience.discoveries })
+  }
+  // A trap counts for whoever makes it harmless, as much as a creature that is as dangerous.
+  for (const { id, trap } of Object.values(world.game.zones)) {
+    const kind = trap?.is === 'disarmed' && trap.by !== null && world.game.party.some((m) => m.creature === trap.by) ? world.game.instances[`${id}/effect`]?.feature : undefined
+    if (kind !== undefined && content.has(kind)) next = earn(next, content, `trap:${keyHere(world, id)}`, { reason: 'check', about: id, shared: worthOfChallenge(content.trap(kind).cr) * content.experience.fights })
   }
   return next
 }

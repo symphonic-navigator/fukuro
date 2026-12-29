@@ -6,7 +6,8 @@ import { along, CELLS, cutWay, findWay, placeNear, sees, shutAt, steer, WALKER, 
 import { BEATS_PER_ROUND, MOST_HASTE, PACE } from './beats.ts'
 import { statesOf } from './ground.ts'
 import { belongsToParty, containerOf } from './goods.ts'
-import { keepWatch, looksNow, watch } from './meet.ts'
+import { keepWatch, lookOut, looksNow, watch } from './meet.ts'
+import { disarm, isSceneTrap, putTrap, touchGuarded, trapNews, type TrapState } from './traps.ts'
 import { countDiscoveries, earn, keyHere } from './experience.ts'
 import { passing } from './triggers.ts'
 import type { Faction, ObjectState, Scene, SceneObject, Stance, Whereabouts } from './scene.ts'
@@ -72,6 +73,8 @@ export interface Brawl {
   sides: Record<string, string>
   /** What has happened of the plans of the scene for this fight, and since which round: "wall:event-1". */
   happened?: Record<string, number>
+  /** How the traps were when the story last heard of them. */
+  traps?: Record<string, TrapState>
 }
 export interface March {
   /** Who goes ahead, and where they came along. The latest place is the last one. */
@@ -220,7 +223,10 @@ export type Order =
   /** By hand, for as long as time passes in `beats`. */
   | { do: 'steer'; who: string; direction: readonly [number, number]; beats: number; unseen?: readonly string[]; haste?: number; through?: boolean }
   | { do: 'stop'; who?: string }
-  | { do: 'use'; who: string; object: string; how: Use }
+  /** `through`: although a trap is known to be on it. */
+  | { do: 'use'; who: string; object: string; how: Use; through?: boolean }
+  /** Somebody beside a trap they know of tries to make it harmless. */
+  | { do: 'disarm'; who: string; trap: string }
   | { do: 'stay'; who: string; on: boolean }
   | { do: 'form'; formation: string }
   /** On tiptoe, at half the pace. Without `who`: the whole party. */
@@ -231,7 +237,7 @@ export type Order =
 export type RunEvent =
   | { type: 'arrived'; who: string }
   /** There is no way around these: they go as far as they can. The same order with `through` leads through. */
-  | { type: 'stopped'; who: string; perils: Peril[] }
+  | { type: 'stopped'; who: string; perils: Peril[]; /** They have just noticed this trap, and nobody has gone as far as they could. */ found?: string }
   | { type: 'object'; object: string; state: ObjectState; by: string | null }
   /** Somebody of the party uses an item on the thing it belongs to. `gone`: it was used up by that. */
   | { type: 'used-item'; who: string; object: string; item: string; gone: boolean }
@@ -288,7 +294,7 @@ export function canBePut(world: Pick<StoryWorld, 'objects'>, object: SceneObject
   return put !== undefined && world.objects[object.key] !== 'broken' && (put.does.length === 0 || put.does.some(({ set, to }) => world.objects[set] !== to))
 }
 /** Everybody who can be walked into: `without` are those who walk, and their own. Whoever is no enemy lets heroes through, so nobody ever locks the party in. What would hurt one of `minded` is shut: normally of those who walk. */
-export function nowOf(world: StoryWorld, deps: Pick<RunDeps, 'content' | 'settings'>, without: Iterable<string> = [], minded: readonly string[] = [...without]): Now {
+export function nowOf(world: StoryWorld, deps: Pick<RunDeps, 'content' | 'settings' | 'scene' | 'ground'>, without: Iterable<string> = [], minded: readonly string[] = [...without]): Now {
   const { content } = deps
   const out = new Set(without)
   const peaceful = (id: string) => world.game.creatures[id]?.side !== MONSTERS
@@ -316,7 +322,7 @@ export function marching(world: StoryWorld, content: Content): string[] {
   return leader !== null && up.includes(leader) ? [leader, ...up.filter((id) => id !== leader)] : up
 }
 /** The closest place nobody stands on. */
-export function freePlace(world: StoryWorld, deps: Omit<RunDeps, 'scene'>, id: string, at: Location, facing = 0): Place {
+export function freePlace(world: StoryWorld, deps: RunDeps, id: string, at: Location, facing = 0): Place {
   const { ground, content } = deps
   const place = placeNear(ground, at, nowOf(world, deps, [id]), walkerOf(world.game, content, id))
   return placeAt(ground, place ?? at, facing)
@@ -383,7 +389,7 @@ function ownUses(world: StoryWorld, scene: Scene, object: SceneObject): Use[] {
 }
 /** What else changes when a lever comes into a position. Pulled back, it takes back what it did. */
 export const pulled = (scene: Scene, lever: Extract<SceneObject, { kind: 'lever' }>, to: ObjectState): Record<string, ObjectState> =>
-  Object.fromEntries(lever.does.map(({ set, to: state }) => [set, to === lever.state ? ((scene.objects.find((o) => o.key === set)?.state ?? state) as ObjectState) : state]))
+  Object.fromEntries(lever.does.map(({ set, to: state }) => [set, to === lever.state ? ((scene.objects.find((o) => o.key === set)?.state ?? scene.traps.find((t) => t.key === set)?.is ?? state) as ObjectState) : state]))
 export const nameOfObject = (object: SceneObject): string => object.name ?? { door: 'Door', trapdoor: 'Trapdoor', lever: 'Lever', chest: 'Chest', barrel: 'Barrel', device: 'Device' }[object.kind]
 /** The middle of a thing. */
 export function middleOf(object: SceneObject): { at: [number, number]; height: number } {
@@ -419,6 +425,7 @@ export class Draft {
   }
   setObject(key: string, state: ObjectState, by: string | null): void {
     const { world, deps: { scene, ground } } = this
+    if (isSceneTrap(scene, key)) return putTrap(this, key, state, by)
     const object = scene.objects.find((o) => o.key === key)
     if (!object || world.objects[key] === state) return
     const before = { ...world.objects }
@@ -489,7 +496,11 @@ export class Draft {
       const { object, opens } = ground.gates[gate - 1]!
       // One key does not open two doors: whoever had it at the beginning of the way may have none left.
       if (!opens?.includes(world.objects[object] ?? '') && !(keys.includes(object) && keysOf(world, this.deps.scene).includes(object))) return false
+      const told = world.walks[id]?.through === true || world.march.through === true
+      const touched = touchGuarded(this, object, id, told)
+      if (touched === 'stop') return false
       this.open(object, id)
+      if (touched === 'off') return false
     }
     return true
   }
@@ -757,6 +768,7 @@ function walkInRounds(draft: Draft, order: Extract<Order, { do: 'pass' | 'steer'
       const to = world.places[id]!
       gone[id] = (gone[id] ?? 0) + Math.hypot(to.x - from.x, to.y - from.y)
     }
+    lookOut(draft)
     stepOnGround(draft, draft.before)
     explore(draft)
     if (ids.some((id) => world.places[id] !== draft.before[id]) && watch(draft)) break
@@ -788,7 +800,7 @@ export function worldsTurn(draft: Draft, beats: number): void {
 
 export function act(world: StoryWorld, order: Order, deps: RunDeps): Acted {
   const acted = carryOut(world, order, deps)
-  return acted.ok ? { ...acted, world: countDiscoveries(acted.world, deps.content) } : acted
+  return acted.ok ? { ...acted, world: countDiscoveries(acted.world, deps.content), events: trapNews(acted.events) } : acted
 }
 function carryOut(world: StoryWorld, order: Order, deps: RunDeps): Acted {
   const { scene, ground, content } = deps
@@ -836,6 +848,7 @@ function carryOut(world: StoryWorld, order: Order, deps: RunDeps): Acted {
         if (steered === null) draft.stepOut(ids)
         for (const id of Object.keys(draft.world.walks).sort()) if (id !== steered && (id === leader || !ids.includes(id) || draft.world.march.alone.includes(id)) && !draft.world.errands[id]) draft.walkOn(id, ids.includes(id) ? draft.paceOf(id) : PACE, keys)
         draft.follow(ids, keys, unseen)
+        lookOut(draft)
         stepOnGround(draft, draft.before)
         // Whatever happens after somebody was noticed belongs to the fight.
         explore(draft)
@@ -899,14 +912,19 @@ function carryOut(world: StoryWorld, order: Order, deps: RunDeps): Acted {
       draft.world.march.formation = order.formation
       return done()
     case 'use': return use(draft, order, done, no)
+    case 'disarm': {
+      const because = disarm(draft, order.who, order.trap)
+      return because === null ? done() : no(because)
+    }
   }
 }
-function use(draft: Draft, { who, object: key, how }: Extract<Order, { do: 'use' }>, done: () => Acted, no: (because: string) => Acted): Acted {
+function use(draft: Draft, { who, object: key, how, through = false }: Extract<Order, { do: 'use' }>, done: () => Acted, no: (because: string) => Acted): Acted {
   const { world, deps: { scene, ground } } = draft
   const object = scene.objects.find((o) => o.key === key)
   if (!object || !objectShown(object, world.game)) return no('there is no such thing')
   if (!inReach(world, who, object)) return no('too far away')
   if (!usesOf(world, scene, key).includes(how)) return no(world.objects[key] === 'locked' ? 'it is locked' : 'that does not work here')
+  if ((how === 'open' || how === 'unlock' || how === 'smash') && touchGuarded(draft, key, who, through) === 'stop') return done()
   if (how === 'open' || how === 'unlock') {
     if (object.kind === 'trapdoor') {
       // Friends step aside before the hatch goes up. Others may fall.

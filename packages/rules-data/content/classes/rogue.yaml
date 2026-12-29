@@ -7,8 +7,9 @@ goodSaves: [ref]
 skills: [acrobatics, appraise, bluff, climb, craft, diplomacy, disable-device, disguise, escape-artist, intimidate, knowledge-dungeoneering, knowledge-local, linguistics, perception, perform, profession, sense-motive, sleight-of-hand, stealth, swim, use-magic-device]
 skillPoints: 8
 table:
-  1: [feature.simple-weapons, feature.rogue-weapons, feature.light-armor, feature.sneak-attack]
+  1: [feature.simple-weapons, feature.rogue-weapons, feature.light-armor, feature.sneak-attack, feature.trapfinding]
   2: [feature.evasion]
+  3: [feature.trap-sense]
   4: [feature.uncanny-dodge]
 choices:
   talent: { at: [2, 4], tag: rogue-talent }

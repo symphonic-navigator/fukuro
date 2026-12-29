@@ -29,3 +29,21 @@ export function toldOf(tale: Teller, move: Move): { title: string; text: string 
   if (way === 'reaction') { const { text } = phraseOf(def, move.by, toward); return [{ title, text: text.charAt(0).toUpperCase() + text.slice(1) }] }
   return [{ title, text: `${topicOf(def, toward)} ${signed(move.by)}${move.crossed && step ? `, ${step}` : ''}` }]
 }
+
+const people = new WeakMap<object, string[]>()
+/** Whom the page about people is about: the companions, then everybody the player has moved, the latest first. Nobody, if the story shows none of it. */
+export function knownTo(tale: Teller): string[] {
+  const { story, now } = tale
+  // Asked for every picture, and only another state of the story has another answer.
+  const before = people.get(now)
+  if (before) return before
+  const { content, host } = story
+  const shown = content.all('state').filter((def) => def.kind === 'number' && (def.owner === 'pair' || def.owner === 'character') && wayShown(story, def.id, 'page'))
+  const { main, present, reserve } = host.party(now.world)
+  // A hero whom the player has made has no opinions that anybody has written.
+  const along = [...present, ...reserve].filter((id) => content.find('character', id))
+  const moved = story.moves(now).filter((m) => shown.some((def) => def.id === m.state)).reverse().flatMap((m) => [m.of, m.toward])
+  const found = shown.length === 0 ? [] : [...new Set([...along, ...moved])].filter((id): id is string => id !== null && id !== main)
+  people.set(now, found)
+  return found
+}

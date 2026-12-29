@@ -6,20 +6,20 @@ export type Picked = { kind: 'creature'; key: string } | { kind: 'wall' | 'prop'
 type Kind = Picked['kind']
 type Listed = Exclude<Kind, 'creature'>
 /** A thing on its way: whatever it is, it lies somewhere. */
-export type Carried = { key?: string; at?: number[]; from?: number[]; to?: number[]; size?: number[]; turn?: number; shapes?: { at: number[] }[]; squares?: string[]; outline?: number[][]; points?: { at: number[]; height?: number }[]; height?: number; bottom?: number; top?: number; belongsTo?: string; sits?: { on: string; seat: number }; who?: string[]; post?: string[]; object?: string; through?: string; does?: { set?: string }[]; 'with-item'?: { does: { set?: string }[] } }
+export type Carried = { key?: string; at?: number[]; from?: number[]; to?: number[]; size?: number[]; turn?: number; shapes?: { at: number[] }[]; squares?: string[]; outline?: number[][]; points?: { at: number[]; height?: number }[]; height?: number; bottom?: number; top?: number; belongsTo?: string; sits?: { on: string; seat: number }; who?: string[]; post?: string[]; object?: string; through?: string; guards?: string; area?: { at?: number[]; squares?: string[] }; does?: { set?: string }[]; 'with-item'?: { does: { set?: string }[] } }
 export interface Copied { kind: Kind; thing: Carried }
 /** x, y and the height in feet. */
 export type Spot = [number, number, number]
 
 /** Stand on whole squares. */
-const ON_SQUARES: Kind[] = ['creature', 'secret', 'spot', 'patrol']
+const ON_SQUARES: Kind[] = ['creature', 'secret', 'spot', 'patrol', 'trap']
 /** Know their own heights. */
 const BUILT: Kind[] = ['hill', 'floor', 'stairs', 'link', 'music', 'trigger']
 /** Belong to people of their scene and stay there. */
 export const STAYS: Kind[] = ['group', 'fight', 'patrol']
 /** What only the map shows. */
 const DRAWN: Kind[] = ['patrol', 'link', 'camp', 'place']
-const FRAMED: Listed[] = ['wall', 'prop', 'object', 'secret', 'spot', 'hill', 'floor', 'stairs', 'camp', 'passage', 'place', 'patrol', 'link']
+const FRAMED: Listed[] = ['wall', 'prop', 'object', 'secret', 'spot', 'hill', 'floor', 'stairs', 'camp', 'passage', 'place', 'trap', 'patrol', 'link']
 
 export function listOf(scene: Scene, kind: Listed): unknown[] {
   if (isBlock(kind)) return scene[BLOCKS[kind]]
@@ -29,7 +29,7 @@ export const thingOf = (scene: Scene, picked: Picked): Carried | undefined => (p
 export const samePick = (a: Picked, b: Picked): boolean => a.kind === b.kind && (a.kind === 'creature' ? a.key === (b as typeof a).key : a.index === (b as typeof a).index)
 
 /** The places of a thing as they are written in the scene, to be changed there. */
-const placesOf = (it: Carried): number[][] => [it.at, it.from, it.to, ...(it.points ?? []).map((p) => p.at), ...(it.shapes ?? []).map((s) => s.at), ...(it.outline ?? [])].filter((at) => at !== undefined)
+const placesOf = (it: Carried): number[][] => [it.at, it.area?.at, it.from, it.to, ...(it.points ?? []).map((p) => p.at), ...(it.shapes ?? []).map((s) => s.at), ...(it.outline ?? [])].filter((at) => at !== undefined)
 /** Where all of it is: both ends of a wall, the corners of a floor. */
 export function spotsOf(kind: Kind, it: Carried): Spot[] {
   // A hill stands on the ground, however high it is.
@@ -37,9 +37,9 @@ export function spotsOf(kind: Kind, it: Carried): Spot[] {
   if (kind === 'patrol') return (it.points ?? []).map((p) => [...pointAt(p.at), p.height ?? 0])
   if (kind === 'stairs') return [[it.from![0]!, it.from![1]!, it.bottom ?? 0], [it.to![0]!, it.to![1]!, it.top ?? 0]]
   if (it.from && it.to) return [it.from, it.to].map(([x, y, h]) => [x!, y!, h ?? height])
-  if (!it.at) return []
+  if (!it.at) return (it.squares ?? []).map((key): Spot => { const [x, y] = key.split(',').map(Number); return [x! + 0.5, y! + 0.5, height] })
   const [x, y] = kind === 'creature' || kind === 'secret' || kind === 'spot' ? [it.at[0]! + 0.5, it.at[1]! + 0.5] : (it.at as [number, number])
-  if (kind !== 'hill' && kind !== 'floor' && kind !== 'place') return [[x, y, height]]
+  if (kind !== 'hill' && kind !== 'floor' && kind !== 'place' && kind !== 'trap') return [[x, y, height]]
   const [w, d] = it.size ?? [1, 1]
   const angle = ((it.turn ?? 0) * Math.PI) / 180
   return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => {
@@ -60,7 +60,7 @@ export function within(scene: Scene, inside: (x: number, y: number, height: numb
 const stepOf = (kinds: readonly Kind[]) => (kinds.some((kind) => ON_SQUARES.includes(kind)) ? 1 : kinds.some((kind) => ['wall', 'stairs', 'link', 'object', 'music', 'trigger'].includes(kind)) ? 0.5 : 0.25)
 /** The same way for all of them, and no farther than the scene goes. */
 function shift(size: readonly number[], things: readonly Copied[], by: readonly [number, number]): void {
-  const cells = things.flatMap(({ thing }) => (thing.squares ? [{ thing, all: thing.squares.map((key) => key.split(',').map(Number)) }] : []))
+  const cells = things.flatMap(({ thing }) => [thing, thing.area]).flatMap((it) => (it?.squares ? [{ it, all: it.squares.map((key) => key.split(',').map(Number)) }] : []))
   // Marked squares stay squares.
   const step = cells.some(({ all }) => all.length > 0) ? 1 : stepOf(things.map((it) => it.kind))
   const way = by.map((wish, axis) => {
@@ -75,7 +75,7 @@ function shift(size: readonly number[], things: readonly Copied[], by: readonly 
     return Math.trunc(held / step) * step
   })
   for (const { thing } of things) for (const at of placesOf(thing)) { at[0]! += way[0]!; at[1]! += way[1]! }
-  for (const { thing, all } of cells) thing.squares = all.map(([x, y]) => `${x! + way[0]!},${y! + way[1]!}`)
+  for (const { it, all } of cells) it.squares = all.map(([x, y, ...layer]) => [x! + way[0]!, y! + way[1]!, ...layer].join())
 }
 export const moveAll = (scene: Scene, picked: readonly Picked[], dx: number, dy: number): void => shift(scene.size, picked.map((it) => ({ kind: it.kind, thing: thingOf(scene, it)! })), [dx, dy])
 
@@ -85,7 +85,7 @@ export function removeAll(scene: Scene, picked: readonly Picked[]): void {
   const listed = picked.filter((it): it is Exclude<Picked, { kind: 'creature' }> => it.kind !== 'creature').sort((a, b) => b.index - a.index)
   for (const { kind, index } of listed) {
     const [thing] = listOf(scene, kind).splice(index, 1) as Carried[]
-    if (kind === 'object') gone.push(thing!.key!)
+    if (kind === 'object' || kind === 'trap') gone.push(thing!.key!)
   }
   const people = new Set(picked.flatMap((it) => (it.kind === 'creature' ? [it.key] : [])))
   scene.creatures = scene.creatures.filter((c) => !people.has(c.key))
@@ -114,9 +114,10 @@ export function putDown(scene: Scene, copied: readonly Copied[], on: { x: number
   const made = things.map(({ kind, thing }): Picked => {
     const list = (kind === 'creature' ? scene.creatures : listOf(scene, kind)) as Carried[]
     if (thing.key !== undefined) {
-      const key = freeKey(thing.key.replace(/-\d+$/, ''), list)
+      const among = kind === 'trap' ? [...scene.traps, ...scene.objects, ...scene.secrets] : kind === 'object' || kind === 'secret' ? [...list, ...scene.traps] : list
+      const key = freeKey(thing.key.replace(/-\d+$/, ''), among)
       if (kind === 'creature') people.set(thing.key, key)
-      if (kind === 'object') objects.set(thing.key, key)
+      if (kind === 'object' || kind === 'trap') objects.set(thing.key, key)
       if (kind === 'prop') seats.set(thing.key, key)
       thing.key = key
     }
@@ -132,6 +133,7 @@ export function putDown(scene: Scene, copied: readonly Copied[], on: { x: number
     if (thing.who) thing.who = thing.who.map(named(people))
     if (thing.post) thing.post = thing.post.map(named(people))
     if (thing.object !== undefined) thing.object = named(objects)(thing.object)
+    if (thing.guards !== undefined) thing.guards = named(objects)(thing.guards)
     if (thing.through !== undefined) thing.through = named(objects)(thing.through)
     for (const deed of [...(thing.does ?? []), ...(thing['with-item']?.does ?? [])]) if (deed.set !== undefined) deed.set = named(objects)(deed.set)
   }

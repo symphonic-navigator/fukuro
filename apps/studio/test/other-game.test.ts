@@ -13,7 +13,7 @@ import ownCode from './other-game/code/index.ts'
 import { Combat } from '../src/game/combat.ts'
 import { groundsOf } from '../src/game/grounds.ts'
 import { teamLines } from '../src/game/together.ts'
-import { addMonster, Company, groundWords, harmfulSquares, addItem, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, previewAid, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
+import { addMonster, Company, groundWords, harmfulSquares, disarmOdds, addItem, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, previewAid, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import { rulesContent, rulesPack } from '@fukuro/rules-data'
 import { definitionsOf, laidDefinitions, loadDefinitions } from '@fukuro/rules-data/node'
 import { withGameSettings, type CheckRequest } from '@fukuro/story'
@@ -113,7 +113,7 @@ describe('a second game', () => {
 
 describe('its own scripts', () => {
   it('make a glove a weapon and a magic implement, and ask the story', async () => {
-    expect([scripts.problems, scripts.all.map((it) => it.name)]).toEqual([[], ['charge-the-glove', 'let-the-storm-go', 'show-the-glove', 'hide-in-steam', 'scald', 'pressure']])
+    expect([scripts.problems, scripts.all.map((it) => it.name)]).toEqual([[], ['charge-the-glove', 'let-the-storm-go', 'show-the-glove', 'hide-in-steam', 'scald', 'pressure', 'blow-off']])
     expect(problemsWith({ id: 'feature.x', name: 'X', kind: 'item-property', on: { 'attack.hit': { as: 'attacker', handler: 'charge-the-gloves' } } })).toContain('did you mean "charge-the-glove"')
     const ground = () => ({ blocks: 'none' as const, x: 0, y: 0 })
     const close = { ...scene, creatures: scene.creatures.map((c) => (c.key === 'hound' ? { ...c, at: [7, 8] as [number, number] } : c)) }
@@ -184,6 +184,31 @@ describe('its own reactions', () => {
     expect(gone.events.filter((e) => e.type === 'attack')).toMatchObject([{ outcome: 'negated' }])
     expect(whyNot(turn(ada), { type: 'ready', actor: ada, trigger: 'enemy-attacks' }, content)).toBe('cannot be readied')
     expect(problemsWith({ id: 'reaction.x', name: 'X', cue: 'x', on: 'attack.hit', handler: 'hide-in-stem' })).toContain('did you mean "hide-in-steam"')
+  })
+})
+
+describe('its own trap', () => {
+  it('is found and mended with a skill of its own, does what its own script says, and is ready again after a while', () => {
+    const prepared = prepare(scene, content, { seed: 1 })
+    const [ada, hound] = [prepared.ids['one']!, prepared.ids['hound']!]
+    const begun = begin(scene, prepared, content, () => ({ blocks: 'none', x: 0, y: 0 }))
+    if (!begun.ok) throw new Error(begun.reason)
+    let { state } = change(begun.state, content, (w) => { const { x, y } = w.state.encounter!.positions[hound]!; w.creature(hound).damage = -100; w.traps.lay({ id: 'valve', trap: 'trap.loose-valve', squares: [`${x},${y}`], side: 'heroes' }) })
+    expect(state.secrets['valve']).toMatchObject({ skill: 'engines', dc: 12, found: null })
+    expect(groundsOf(state, content).views).toEqual([])
+    const blow = () => { const done = change(state, content, (w) => { w.traps.spring('valve', hound) }); state = done.state; return done.events.filter((e) => e.type === 'damage').length }
+    expect([blow(), blow(), state.zones['valve']!.trap!.is]).toEqual([1, 0, 'sprung'])
+    state = change(state, content, (w) => { w.traps.set('valve', 'armed') }).state
+    expect(groundsOf(state, content).views).toEqual([{ look: 'soot', color: '#c8641e', squares: state.zones['valve']!.squares }])
+    // The pressure is gone after the second time.
+    expect(blow()).toBe(1)
+    state = change(state, content, (w) => { w.traps.set('valve', 'armed') }).state
+    expect(blow()).toBe(0)
+    state = change(state, content, (w) => { w.traps.set('valve', 'armed') }).state
+    expect(look(state, content, (w) => disarmOdds(w, ada, 'valve'))).toMatchObject({ dc: 12 })
+  })
+  it('is offered in the Studio, and none of the engine is', () => {
+    expect(thingsToPlace({ content, catalog: new Catalog(BASE_ASSETS), story: null, level: 1 }).filter((it) => it.group === 'Traps').map((it) => it.name)).toEqual(['Loose Valve'])
   })
 })
 
