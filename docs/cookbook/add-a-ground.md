@@ -122,6 +122,8 @@ A ground is content. The rules keep where it lies, tell it who comes and goes, l
 
    Any other moment works too: `attack.hit`, `spell.cast`. The ground hears it when it happens to somebody who stands on it.
 
+7. The book needs nothing. As soon as somebody in the party sees the ground, it is on the page **Grounds**, made from the definition: `text`, `lasts`, `difficult`, `gives`, and every line of `touched`. So say in `text` what only your script knows. Which ones they have met is `groundsMet` in the state. A game can [replace the page](replace-a-page.md).
+
 ## Check
 
 ```sh

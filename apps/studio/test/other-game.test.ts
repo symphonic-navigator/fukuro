@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } fro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { act, begin, beginsAt, coins, groundOf, holdsNow, mayPrepare, playOut, prepare, prepareParty, prepBoard, runSettingsOf, SceneSchema, sceneWorld, storyWorld, suggestedPlan, type RunDeps, type Scene, type StoryWorld } from '@fukuro/crpg'
+import { act, begin, beginsAt, coins, groundBook, groundOf, holdsNow, mayPrepare, playOut, prepare, prepareParty, prepBoard, runSettingsOf, SceneSchema, sceneWorld, storyWorld, suggestedPlan, type RunDeps, type Scene, type StoryWorld } from '@fukuro/crpg'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog } from '@fukuro/render'
 import type { OpenScripts } from '@fukuro/game/scripts'
@@ -193,6 +193,9 @@ describe('its own ground', () => {
     expect(problemsWith({ id: 'ground.x', name: 'X', touched: { staem: { becomes: 'nothing' } } })).toContain('did you mean "steam"')
     // There is no water in this game, and nobody misses it.
     expect(content.ofKind('ground').map((g) => g.id).sort()).toEqual(['ground.coal-dust', 'ground.scalding-cloud', 'ground.singing-cloud'])
+    // The heroes have seen both, and the book knows them. The third one they have not met.
+    expect(groundBook(dusty, content).map((it) => it.name)).toEqual(['Coal Dust', 'Scalding Cloud'])
+    expect(groundBook(dusty, content)[0]!.changes).toEqual([{ by: 'Fire', words: 'It is gone, all of it that hangs together. 1d6 damage to whoever is on it', to: null }, { by: 'Steam', words: 'It is gone', to: null }])
     // A version of its own, by a word of its own.
     const tuned = change(state, content, (w) => w.ground.vary([`${at.x},${at.y}`], 'tuned'))
     expect(tuned.result).toHaveLength(1)

@@ -23,7 +23,7 @@ Use this when a game needs a page we do not have, such as a star chart, a diary 
    | Field | What it says |
    |---|---|
    | `name`, `glyph` | The pennant. Symbols: `packages/ui/src/glyphs.ts`; a name that does not exist is answered with all of them |
-   | `after` | The page before it: `map`, `journal`, `hero`, `gear`, `skills`, `spells`, `preparations`, `bestiary`, `camp`, or one of yours. Without it: at the end |
+   | `after` | The page before it: `map`, `journal`, `hero`, `gear`, `skills`, `spells`, `preparations`, `bestiary`, `grounds`, `camp`, or one of yours. Without it: at the end |
    | `when` | Whether it can be opened now. Without it: always, also in a fight |
    | `wheel` | The entry of the menu wheel whose place it takes. On the road there are `map`, `journal`, `hero`, `gear`, `skills`, `camp`, `sneak`, `rounds`; in a fight `numbers`, `log`, `camera`, `score` stand beside pages. Without it the page has only its pennant |
    | `places` | Names for places where lines can stand |

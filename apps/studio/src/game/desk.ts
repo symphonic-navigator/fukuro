@@ -1,6 +1,6 @@
 // What the player has in front of them: the party, the action bar of each hero, the open page, and what is being carried.
 // Knows nothing about React and nothing about pixels, so mouse, keys and controller all go through here.
-import { bundle, defaultBar, everything, front, isGroup, join, keyOf, lay, leap, MOST, placeOf, stepIn, stepOn, takeIn, used, whatAt, offBar, steeredBy, type Ability, type Bar, type Category, type BarPlace, type Shortcut, type Sort, type Way, type What } from '@fukuro/crpg'
+import { bundle, defaultBar, everything, front, groundBook, isGroup, join, keyOf, lay, leap, MOST, placeOf, stepIn, stepOn, takeIn, used, whatAt, offBar, steeredBy, type Ability, type Bar, type Category, type BarPlace, type GroundPage, type Shortcut, type Sort, type Way, type What } from '@fukuro/crpg'
 import type { AnyCommand, GameState, LevelUp } from '@fukuro/rules'
 import type { Press } from '@fukuro/ui'
 import type { Commander } from './commander.ts'
@@ -8,7 +8,7 @@ import { BestiaryDesk } from './bestiary.ts'
 import { PrepDesk, type PrepRoad } from './preparing.ts'
 import { SpellDesk } from './spells.ts'
 
-export const PAGES = ['hero', 'level', 'portrait', 'reactions', 'gear', 'skills', 'spells', 'preparations', 'bestiary'] as const
+export const PAGES = ['hero', 'level', 'portrait', 'reactions', 'gear', 'skills', 'spells', 'preparations', 'bestiary', 'grounds'] as const
 /** One of ours, or a page that the game brings. */
 export type PageId = (typeof PAGES)[number] | (string & {})
 /** Pages behind the one of the hero. From there a step back leads to it. */
@@ -583,6 +583,10 @@ export class Desk {
   }
 
   // ---- pages ----
+
+  /** Every kind of ground the party has met, for the book. */
+  get grounds(): GroundPage[] { return groundBook(this.commander.session.snapshot.state, this.commander.session.content) }
+  get hasMetGround(): boolean { const { snapshot: { state }, content } = this.commander.session; return state.groundsMet.some((id) => content.has(id)) }
 
   open(page: PageId = this.#next, chosen: string | null = null): void {
     this.page = page

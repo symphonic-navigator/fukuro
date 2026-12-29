@@ -10,6 +10,7 @@ import { content, type Studio } from '../studio.ts'
 import { personOf } from '../ui/people.tsx'
 import { beastOf } from './beast.ts'
 import { gearOf } from './gear.ts'
+import { groundsPageOf } from './grounds.ts'
 import { preparationsOf, readyOf } from './preparing.ts'
 import { reactionsSheet } from './reactions.ts'
 import { heroPageOf } from './hero.ts'
@@ -106,6 +107,7 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
       },
     }
   },
+  grounds: groundsPageOf,
   camp({ tale: open }, party) {
     const tale = open!
     const { roster } = tale

@@ -62,7 +62,7 @@ export interface ActorView {
 export interface Seat { at: readonly [number, number]; height: number; facing: number }
 export type SquareKind = 'place' | 'reach' | 'far' | 'through' | 'area' | 'danger' | 'zone' | 'target' | 'hover' | 'blocked' | 'found' | 'watched' | 'glimpsed'
 /** What lies on the ground, such as water or fire. `look` is the name of a paint, `sign` another one over it. */
-export interface GroundView { look: string; color: string; sign?: { look: string; color: string } | undefined; /** As "x,y" or "x,y,layer". */ squares: readonly string[] }
+export interface GroundView { look: string; /** Without it: that of the paint. */ color?: string | undefined; sign?: { look: string; color?: string | undefined } | undefined; /** As "x,y" or "x,y,layer". */ squares: readonly string[] }
 export interface Overlays {
   /** What lies there. Those that lie higher come later. */
   ground?: readonly GroundView[]

@@ -32,12 +32,16 @@ export interface GroundPaint {
   /** What `look: { like: … }` or `sign` of a ground calls it. */
   name: string
   doc: string
-  /** What rises from it. */
+  /** What it is painted in if the ground names no color. */
+  color?: string
+  /** What rises from it, in the same color. */
   rises?: 'flames' | 'steam'
   /** Nothing: only what rises can be seen. Called once for each kind that lies there, when the shader is built. */
   paint?(spot: GroundSpot): { color: Node<'vec3'>; opacity: F; /** Light of its own. */ glow?: Node<'vec3'>; /** 0 is wet, 1 is dry. */ rough?: F; /** Which way it leans: waves, bumps. */ slope?: Node<'vec2'> }
 }
 
+/** For what names no color anywhere. */
+const PLAIN = '#6a6256'
 const rgb = (hex: string) => { const c = new Color(hex); return vec3(c.r, c.g, c.b) }
 const WATER: GroundPaint = {
   name: 'water', doc: 'Shallow water with light moving in it.',
@@ -57,7 +61,7 @@ const OIL: GroundPaint = {
   },
 }
 const FILM: GroundPaint = {
-  name: 'film', doc: 'A smear in the color of the ground. For whatever says nothing about how it looks.',
+  name: 'film', doc: 'A smear in the color of the ground. For whatever says nothing about how it looks.', color: PLAIN,
   paint({ at, cover, tint, noise }) {
     const a = noise(at.mul(0.29))
     return { color: tint.mul(a.z.mul(0.7).add(0.65)), opacity: cover.mul(0.8), rough: float(0.45), slope: a.xy.sub(0.5).mul(1.3) }
@@ -72,11 +76,11 @@ const ICE: GroundPaint = {
   },
 }
 const FIRE: GroundPaint = {
-  name: 'fire', doc: 'Charred ground with embers, and flames.', rises: 'flames',
-  paint({ at, cover, time, noise }) {
+  name: 'fire', doc: 'Charred ground with embers, and flames.', color: '#ff9e30', rises: 'flames',
+  paint({ at, cover, tint, time, noise }) {
     const [a, b] = [noise(at.mul(0.23)), noise(at.mul(0.41).add(vec2(time.mul(0.03), time.mul(-0.022))))]
     const ember = smoothstep(0.42, 0.75, b.z).add(a.w.mul(b.z).mul(0.9)).mul(cover)
-    return { color: vec3(0.022, 0.016, 0.012), opacity: cover.mul(0.86), rough: float(0.95), glow: mix(vec3(0.95, 0.13, 0.01), vec3(1.5, 0.62, 0.12), ember.clamp(0, 1)).mul(ember).mul(0.9) }
+    return { color: vec3(0.022, 0.016, 0.012), opacity: cover.mul(0.86), rough: float(0.95), glow: mix(tint.pow(1.9).mul(0.95), tint.pow(0.8).mul(1.5), ember.clamp(0, 1)).mul(ember).mul(0.9) }
   },
 }
 const WEB: GroundPaint = {
@@ -90,7 +94,7 @@ const WEB: GroundPaint = {
     return { color: vec3(0.78, 0.8, 0.82), opacity: thread.mul(0.75).add(0.1).mul(cover), rough: float(0.8) }
   },
 }
-const STEAM: GroundPaint = { name: 'steam', doc: 'White clouds. Nothing on the floor.', rises: 'steam' }
+const STEAM: GroundPaint = { name: 'steam', doc: 'Clouds. Nothing on the floor.', color: '#e4ebee', rises: 'steam' }
 export const GROUND_PAINTS: readonly GroundPaint[] = [WATER, OIL, FILM, ICE, FIRE, WEB, STEAM]
 
 /** How many flames and clouds a square has. */
@@ -118,6 +122,7 @@ const STEP = 1.5
 /** One kind of ground in one color on one floor. */
 interface Sheet {
   paint: GroundPaint
+  color: string
   layer: string
   now: Float32Array; goal: Float32Array; cover: DataTexture
   floor: Mesh | null
@@ -180,8 +185,9 @@ export class GroundSheets {
   }
   #build(atOnce: boolean): void {
     const wanted = new Map<string, { paint: GroundPaint; color: string; layer: string; squares: Set<string> }>()
-    const add = (name: string, color: string, squares: readonly string[]) => {
+    const add = (name: string, named: string | undefined, squares: readonly string[]) => {
       const paint = this.#paints.get(name) ?? FILM
+      const color = named ?? paint.color ?? PLAIN
       for (const square of squares) {
         const [, , layer = '0'] = square.split(',')
         const key = `${paint.name} ${color} ${layer}`
@@ -205,7 +211,7 @@ export class GroundSheets {
     const [w, h] = this.#size
     const cover = new DataTexture(new Uint8Array(w * h * 4), w, h, RGBAFormat, UnsignedByteType)
     cover.minFilter = cover.magFilter = LinearFilter
-    const sheet: Sheet = { paint, layer, now: new Float32Array(w * h), goal: new Float32Array(w * h), cover, floor: null, risen: null, squares: new Set(), moving: false }
+    const sheet: Sheet = { paint, color, layer, now: new Float32Array(w * h), goal: new Float32Array(w * h), cover, floor: null, risen: null, squares: new Set(), moving: false }
     if (paint.paint) try {
       sheet.floor = new Mesh(new BufferGeometry(), this.#material(paint, color, cover))
       sheet.floor.receiveShadow = true
@@ -325,7 +331,7 @@ export class GroundSheets {
       }
     }
     if (!sheet.risen) {
-      const mesh = new Mesh(new BufferGeometry(), what === 'flames' ? this.#flames() : this.#steam())
+      const mesh = new Mesh(new BufferGeometry(), what === 'flames' ? this.#flames(sheet.color) : this.#steam(sheet.color))
       mesh.frustumCulled = false
       mesh.renderOrder = 5
       this.object.add(mesh)
@@ -355,7 +361,7 @@ export class GroundSheets {
     const place = vec3(right.x.mul(positionGeometry.x), positionGeometry.y, right.y.mul(positionGeometry.x)).mul(size).add(spot)
     return { place, seed: varying(seed.x) as unknown as F, level: varying(level) as unknown as F }
   }
-  #flames(): MeshBasicNodeMaterial {
+  #flames(tint: string): MeshBasicNodeMaterial {
     const it = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false })
     const { place, seed, level } = this.#upright()
     it.positionNode = place
@@ -367,17 +373,19 @@ export class GroundSheets {
     const side = abs(p.x.sub(0.5).add(a.x.sub(0.5).mul(p.y).mul(1.1)).add(sin(time.mul(3.1)).mul(0.05).mul(p.y))).mul(2)
     const body = float(1).sub(side.div(float(0.95).sub(p.y.mul(0.5)))).clamp(0, 1)
     const heat = smoothstep(0.1, 1.15, body.mul(1.05).add(a.z.add(b.z).sub(1).mul(2.1)).sub(p.y.mul(0.5))).mul(smoothstep(0, 0.12, p.y))
-    const color = mix(mix(vec3(0.7, 0.07, 0.01), vec3(1, 0.34, 0.03), smoothstep(0.1, 0.6, heat)), vec3(1, 0.74, 0.3), smoothstep(0.6, 1, heat))
+    // From the edge to the heart: deeper than the color, the color, and nearly white.
+    const hue = rgb(tint)
+    const color = mix(mix(hue.pow(2.2).mul(0.7), hue, smoothstep(0.1, 0.6, heat)), hue.pow(0.3), smoothstep(0.6, 1, heat))
     it.colorNode = vec4(color.mul(heat).mul(0.95).mul(level), 1)
     return it
   }
-  #steam(): MeshBasicNodeMaterial {
+  #steam(tint: string): MeshBasicNodeMaterial {
     const it = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: NormalBlending })
     const { place, seed, level } = this.#upright()
     it.positionNode = place
     const p = uv()
     const n = texture(noiseMap(), vec2(p.x.mul(0.3).add(seed), p.y.mul(0.25).sub(this.#time.mul(0.035)))).z
-    it.colorNode = mix(vec3(0.42, 0.48, 0.52), vec3(0.78, 0.83, 0.86), n)
+    it.colorNode = mix(rgb(tint).mul(0.55), rgb(tint), n)
     it.opacityNode = float(1).sub(smoothstep(0.1, 0.5, length(p.sub(0.5)))).mul(smoothstep(0.25, 0.8, n)).mul(level).mul(0.6)
     return it
   }

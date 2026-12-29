@@ -32,6 +32,13 @@ test('fire has flames, more of them on better graphics, and a limit', () => {
   const all = Array.from({ length: 3600 }, (_, i) => `${i % 60},${Math.floor(i / 60)}`)
   expect(flames('high', all)[0]).toBeLessThanOrEqual(700)
 })
+test('a ground without a color takes that of its paint, and flames burn in the color of their ground', () => {
+  const it = sheets()
+  it.set([{ look: 'fire', squares: ['1,1'] }, { look: 'fire', color: '#ff9e30', squares: ['2,1'] }], {})
+  expect(meshes(it), 'one floor and its flames').toHaveLength(2)
+  it.set([{ look: 'fire', squares: ['1,1'] }, { look: 'fire', color: '#ffe9b0', squares: ['2,1'] }], {})
+  expect(meshes(it)).toHaveLength(4)
+})
 test('one patch in two colors is two sheets, a sign lies over what it marks, and floors do not mix', () => {
   const it = sheets()
   it.set([{ look: 'water', color: '#1d5a72', squares: ['2,2'] }, { look: 'water', color: '#000000', sign: { look: 'film', color: '#ffffff' }, squares: ['5,5', '5,5,1'] }], { '5,5,1': 10 })
