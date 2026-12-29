@@ -8,7 +8,7 @@ import type { EventOf } from './events.ts'
 import { facesOf, type Roll } from './faces.ts'
 import { pour, touchGround } from './ground.ts'
 import { hurtThings, operate, operateProblem, pendingWork } from './fixtures.ts'
-import { type Action, type Cost, type Json } from './schema.ts'
+import { type Action, type Cost, type Ends, type Json } from './schema.ts'
 import { breakPeace } from './sides.ts'
 import * as space from './space.ts'
 import type { Point } from './state.ts'
@@ -18,7 +18,10 @@ import type { ActionContext, Query, World } from './world.ts'
 export interface Aim {
   targets?: string[] | undefined
   at?: Point | undefined
+  lasts?: Lasts | undefined
 }
+/** How long something that is switched on stays on: until the next turn, or until it is switched off. */
+export type Lasts = 'round' | 'locked'
 export interface Performance {
   actor: string
   action: Action
@@ -235,7 +238,7 @@ export function perform(w: World, p: Performance): void {
     const wet = squares.length > 0 || !w.state.encounter ? squares : [...new Set(reached.flatMap((id) => space.squaresOf(w, id).map(space.keyOf)))]
     pour(w, ground, wet, { source: actor, state: { casterLevel: p.casterLevel, dc: p.dc, spellLevel: p.level }, ...(duration === undefined ? {} : { ends: w.endsFor(duration, actor, { casterLevel: p.casterLevel }) }) })
   }
-  if (action.toggle) toggle(w, actor, action.toggle)
+  if (action.toggle) toggle(w, actor, action.toggle, aim.lasts)
   if (action.handler) {
     const handler = w.content.handlers.get(action.handler)
     if (handler?.type !== 'action') throw new Error(`there is no action handler "${action.handler}"`)
@@ -389,8 +392,17 @@ export function createZone(w: World, p: Pick<Performance, 'actor' | 'action' | '
   w.log({ type: 'zone', zone: id, name: p.action.name, squares })
   return id
 }
-export function toggle(w: World, id: string, feature: string): void {
-  if (!w.removeFeature(id, feature, 'switched off')) w.applyFeature(id, feature, { source: id })
+const stancesOf = (w: World, id: string, feature: string) => Object.values(w.state.instances).filter((i) => i.feature === feature && i.bearer.kind === 'creature' && i.bearer.id === id)
+/** A stance is on and stays on until somebody switches it off, not only for this round. */
+export const isLocked = (w: World, id: string, feature: string): boolean => stancesOf(w, id, feature).some((i) => i.ends.length === 0)
+/** On or off. Locking what is on only for this round keeps it on. Without `lasts`, and between fights, where there are no rounds, it stays on until it is switched off. */
+export function toggle(w: World, id: string, feature: string, lasts?: Lasts): void {
+  if (lasts === 'locked' && w.has(id, feature) && !isLocked(w, id, feature)) {
+    for (const instance of stancesOf(w, id, feature)) instance.ends = []
+    return w.touch()
+  }
+  const ends: Ends[] = lasts === 'round' && w.state.encounter ? [...w.endsFor({ rounds: 1 }, id), { on: 'combat-end' }] : []
+  if (!w.removeFeature(id, feature, 'switched off')) w.applyFeature(id, feature, { source: id, ends })
 }
 
 // ---- casting ----

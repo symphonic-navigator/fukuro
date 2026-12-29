@@ -39,6 +39,12 @@ A creature that gets stronger when it is struck is a feature with a handler on `
 
 In code, `outcomeFor(w, actor, action, target)` tells whether an action harms, helps or does nothing, and why. Ask it. Do not write a list of your own.
 
+**Something to switch on and off**
+
+An action with `toggle: feature.x` is a stance: it costs nothing and lies on the bar with a small switch in its corner. A short press takes it up until the next turn of the hero. Held, it is locked and stays on until somebody switches it off. You write nothing for that. Between fights there are no rounds, so there every stance stays on.
+
+In code that is `lasts: 'round'` or `'locked'` on the command `use`. Without it the command only switches, and what it switches on stays on. `Desk.canLock` and `Desk.lock` are what the buttons ask.
+
 **A new kind of deed on the bar**
 
 1. Add it to `ShortcutSchema`, and to `keyOf` and `kit` in `kit.ts`. Saves carry shortcuts, so a kind that was released stays readable.
@@ -55,6 +61,8 @@ pnpm dev     # open burning-hall, press Play
 
 - Point at an enemy, press X: the card beside the bar shows the painted die against this enemy, also if they are still too far away.
 - Use something out of a group twice. The second time it lies in front.
+- Press Fight Defensively: the knob goes to the right, and after the next turn has begun it is off. Hold it: a lock, and it stays.
+- Hold Y in the bar: a ring closes, then the turn is over. Let go before that and the bar can be changed.
 - Look at it with **Settings, Size** at 100, 150 and 200 %, and as small as a phone.
 
 ## Pitfalls

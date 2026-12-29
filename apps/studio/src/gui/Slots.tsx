@@ -4,7 +4,7 @@ import { COLUMN, front, isGroup, keyOf, everything, type Ability, type BarPlace,
 import { Frame, Glyph, toUi } from '@fukuro/ui'
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { carrierOf, landOn, nameOfPlace } from '../game/carry.ts'
-import { flips, type Cell } from '../game/desk.ts'
+import { flips, LOCK, type Cell } from '../game/desk.ts'
 import { symbolOf } from '../game/symbols.ts'
 import { content, type Studio } from '../studio.ts'
 
@@ -23,8 +23,15 @@ function Slot({ studio, place, ability, group, what, mine, onLook }: PlaceProps)
   const own = carried?.from?.slot === place.slot
   const moving = own && carried!.from!.i === place.i
   const aimed = mine && (group ?? (ability ? [ability] : [])).some((it) => desk.isAimed(it))
-  const name = !ability ? `Empty place ${place.slot + 1}` : group ? `Group of ${group.length}, ${ability.name} in front` : ability.name
+  const now = ability?.on == null ? '' : ability.locked ? ', on until switched off' : ability.on ? ', on for this round' : ', off'
+  const name = !ability ? `Empty place ${place.slot + 1}` : group ? `Group of ${group.length}, ${ability.name} in front` : ability.name + now
+  const held = useRef<ReturnType<typeof setTimeout> | null | 'locked'>(null)
+  const stop = () => { if (typeof held.current !== 'string' && held.current !== null) clearTimeout(held.current); if (held.current !== 'locked') held.current = null }
+  /** Something to switch on and off. Of a group whatever is on, so that nobody forgets it in there. */
+  const stance = group?.find((it) => it.on) ?? (ability !== null && ability.on !== null ? ability : null)
   const press = () => {
+    // It was held until it was locked: letting go is no press.
+    if (held.current === 'locked') return void (held.current = null)
     if (carried) return desk.layDown(place)
     if (group && desk.opened === place.slot) return void desk.closeGroup()
     if (!book) return desk.press(place)
@@ -32,17 +39,19 @@ function Slot({ studio, place, ability, group, what, mine, onLook }: PlaceProps)
     else desk.layDown(place)
   }
   const other = () => {
+    if (held.current === 'locked') return
     if (book) desk.together(place)
     else if (group) desk.use({ slot: place.slot, i: group.indexOf(ability!) })
     else if (ability) desk.openAt(ability)
   }
   return (
     <span className="g-place" data-place={nameOfPlace(place)} onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook?.(place) }} onPointerLeave={() => onLook?.(null)}>
-      <button type="button" className="g-slot" data-lit={lit ? (carried ? 'hand' : '') : undefined} data-group={group ? '' : undefined} data-on={aimed || undefined} data-off={(ability?.problem || ability?.nobody) && !book ? '' : undefined} data-active={ability?.on === true || undefined} data-moving={moving || undefined} data-wanting={carried !== null || undefined}
+      <button type="button" className="g-slot" data-lit={lit ? (carried ? 'hand' : '') : undefined} data-group={group ? '' : undefined} data-on={aimed || undefined} data-off={(ability?.problem || ability?.nobody) && !book ? '' : undefined} data-active={stance?.on === true || undefined} data-moving={moving || undefined} data-wanting={carried !== null || undefined}
         aria-label={`${name}${(ability?.problem ?? ability?.nobody) && !book ? `, ${ability!.problem ?? ability!.nobody}` : ''}`} aria-expanded={group ? desk.opened === place.slot : undefined} tabIndex={-1} onClick={press} onContextMenu={(e) => { e.preventDefault(); other() }} onDragStart={(e) => e.preventDefault()}
-        onPointerDown={(e) => { if (what && book && !carried) carrierOf(desk).press(e, what, place, landOn(desk)) }}>
+        onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onPointerDown={(e) => { stop(); held.current = null; if (!book && !group && e.button === 0 && desk.canLock(ability)) held.current = setTimeout(() => { held.current = desk.lock(place) ? 'locked' : null }, LOCK); if (what && book && !carried) carrierOf(desk).press(e, what, place, landOn(desk)) }}>
         {group && <i className="g-stack" aria-hidden><i /><i /></i>}
         <Frame kind="slot" as="span">{symbol && <Glyph name={symbol.glyph} color={symbol.color} size="62%" />}</Frame>
+        {stance && <i className="g-switch" data-now={stance.locked ? 'locked' : stance.on ? 'on' : 'off'} aria-hidden>{stance.locked ? <Glyph name="lock" size="78%" /> : <i />}</i>}
         {place.i === undefined && !book && (!active || keys) && <small>{KEYS[place.slot]}</small>}
         {ability !== null && ability.left !== null && <em>{ability.left}</em>}
       </button>

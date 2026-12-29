@@ -401,7 +401,7 @@ export const COMMANDS = {
   }),
   use: command({
     doc: 'Use a special action that comes from a feature. Without a fight only what is meant for oneself or for friends.',
-    schema: z.strictObject({ type: z.literal('use'), actor, action: z.string(), ...AimShape }),
+    schema: z.strictObject({ type: z.literal('use'), actor, action: z.string(), /** For what is switched on and off: until the next turn, or until it is switched off. */ lasts: z.enum(['round', 'locked']).optional(), ...AimShape }),
     turn: 'fight',
     problem(w, c) {
       if (!actionsOf(w, c.actor).includes(c.action)) return 'does not have this ability'

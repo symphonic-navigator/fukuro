@@ -7,6 +7,7 @@ import type { Picked } from '../several.ts'
 import type { Studio } from '../studio.ts'
 import { hasSets, replaceable, resetSets, takeSet } from '../game/sets.ts'
 import { bookKey } from '../game/book.ts'
+import { LOCK } from '../game/desk.ts'
 import { taleKey } from '../story/keys.ts'
 
 interface Finger { x: number; y: number }
@@ -42,6 +43,8 @@ export function Table({ studio }: { studio: Studio }) {
       let touched: string | null = null
       let turnedAt = -Infinity
       let holding: ReturnType<typeof setTimeout> | undefined
+      /** The number of a stance is held. */
+      let waiting: { code: string; use: (lock: boolean) => void; timer: ReturnType<typeof setTimeout> } | null = null
       const pick = (event: PointerEvent) => stage.pick(event.clientX, event.clientY, studio.mode === 'edit' || studio.table === studio.tale || (studio.session?.scene.objects.length ?? 0) > 0)
       /** Two hits are the same for a finger if they mean the same thing. */
       const same = (hit: Hit) => JSON.stringify([hit.actor, hit.actor ? null : hit.square, hit.thing?.kind === 'object' ? hit.thing.index : null])
@@ -241,8 +244,10 @@ export function Table({ studio }: { studio: Studio }) {
             const chosen = desk.page === 'skills' && desk.selected ? commander.kitOf(desk.selected).find((a) => a.key === desk.chosen) : undefined
             if (desk.wheel?.kind === 'sets') { desk.setWheel(null); takeSet(studio, slot) } else if (chosen) desk.put(slot, chosen.shortcut)
             else if (!desk.page) {
-              desk.pressKey(slot)
-              pilot.showLight()
+              // A number that is held locks a stance. So such a place waits until it is let go.
+              const use = (lock: boolean) => { waiting = null; desk.pressKey(slot, lock); pilot.showLight() }
+              if (desk.canLock(desk.abilityAt({ slot })) && !desk.isGroupAt(slot)) waiting = { code: event.code, use, timer: setTimeout(() => use(true), LOCK) }
+              else use(false)
             }
           }
           // Whoever walks through the buttons with the Tab key can go on doing so.
@@ -268,12 +273,13 @@ export function Table({ studio }: { studio: Studio }) {
         }
       }
       const keyup = (event: KeyboardEvent) => {
+        if (waiting?.code === event.code) { clearTimeout(waiting.timer); waiting.use(false) }
         if (event.key === 'Shift') studio.setStepping(false)
         held.delete(event.key.toLowerCase())
         // A blank would press the button that has the focus.
         if (pilot.keys.release(event.key)) event.preventDefault()
       }
-      const blur = () => { held.clear(); pilot.keys.clear(); studio.setStepping(false) }
+      const blur = () => { if (waiting) clearTimeout(waiting.timer); waiting = null; held.clear(); pilot.keys.clear(); studio.setStepping(false) }
       addEventListener('keydown', keydown)
       addEventListener('keyup', keyup)
       addEventListener('blur', blur)
