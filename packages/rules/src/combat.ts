@@ -512,6 +512,44 @@ export function chargePath(w: World, id: string, target: string): Point[] | stri
   }
   return best ?? 'there is no free, straight line of at least 10 feet'
 }
+/** Why somebody cannot be charged from here, in a few words, with the way it would have to be and what is wrong on it. For whoever wants to see it: finding a run does not need this. */
+export function chargeTrouble(w: World, id: string, target: string): { why: string; way: Point[]; bad: Point[] } {
+  const most = w.stat(id, 'speed').total * 2
+  const m = space.map(w)
+  const from = fight(w).positions[id]!
+  const side = space.sideOf(w, id)
+  const goal = space.squaresOf(w, target)
+  const reach = profile(w, id, mainWeapon(w, id)).reach ?? { min: 0, max: w.stat(id, 'reach').total }
+  const rough = space.roughFor(w, id)
+  const seen = (p: Point) => space.occupants(w, p, id).filter((it) => sees(w, id, it))
+  const ends = [...space.floorsNear(m, goal, Math.max(reach.max, 5) + (side - 1) * 5)]
+    .filter((to) => { const squares = space.squaresAt(m, to, side); return space.withinReach(m, squares, goal, reach.max) && !(reach.min > 0 && space.isAdjacent(m, squares, goal)) })
+    .map((to) => ({ to, length: space.gridDistance(to.x - from.x, to.y - from.y) }))
+  const nearest = Math.min(...ends.map((e) => e.length))
+  if (nearest < 10) return { why: 'too close to charge: it takes at least 10 feet', way: [], bad: [] }
+  const tries = ends.filter((e) => e.length <= most).map(({ to, length }) => {
+    const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y))
+    const [way, bad]: [Point[], Point[]] = [[], []]
+    for (let i = 1; i <= steps; i++) {
+      const before = way.at(-1) ?? from
+      const flat = { x: Math.round(from.x + ((to.x - from.x) * i) / steps), y: Math.round(from.y + ((to.y - from.y) * i) / steps), layer: before.layer }
+      const next = space.stepFrom(m, before, flat.x - before.x, flat.y - before.y)
+      const at = next ?? flat
+      way.push(at)
+      const squares = space.squaresAt(m, at, side)
+      const shut = squares.filter((s) => !space.isOpen(m, s) || space.occupants(w, s, id).length > 0 || rough.has(space.keyOf(s)))
+      if (shut.length > 0) bad.push(...shut)
+      else if (!next) bad.push(at)
+    }
+    return { way, bad, length, line: Math.hypot(to.x - from.x, to.y - from.y) }
+  }).sort((a, b) => a.bad.length - b.bad.length || a.length - b.length || a.line - b.line)
+  const [best] = tries
+  if (!best) return { why: `too far to charge: ${nearest} feet, and ${most} are possible`, way: [], bad: [] }
+  const { way, bad } = best
+  const who = bad.flatMap(seen)[0]
+  const why = who ? `${w.name(who)} is in the way` : bad.length > 0 && bad.every((p) => space.isOpen(m, p) && rough.has(space.keyOf(p)) && space.occupants(w, p, id).length === 0) ? 'difficult ground in the way' : bad.length > 0 ? 'something is in the way' : 'no free, straight line'
+  return { why, way, bad }
+}
 /** Feet of a way, whatever the ground. Every second diagonal step counts double. */
 export function lengthOf(from: Point, path: Point[]): number {
   const diagonals = path.filter((p, i) => p.x !== (path[i - 1] ?? from).x && p.y !== (path[i - 1] ?? from).y).length

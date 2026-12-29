@@ -404,6 +404,8 @@ function difficultSquares(w: World): Set<string> {
   for (const zone of Object.values(w.state.zones)) if (zone.difficult) for (const square of zone.squares) set.add(square)
   return set
 }
+/** What is difficult for this one. */
+export const roughFor = (w: World, id: string): ReadonlySet<string> => (w.rule(id, 'ignores-difficult-terrain') ? new Set<string>() : difficultSquares(w))
 /** Squares on which steps cost nothing, for whoever touches the floor. */
 function freeSquares(w: World, id: string): Set<string> {
   const set = new Set<string>()

@@ -184,7 +184,7 @@ export function barOf(studio: Studio, hero: Hero): Pages['bar'] {
   const mine = desk.onTheRoad || commander.actor === id
   const thing = (ability: Ability, key: string): BarThing => {
     const { slot, i } = placeOf(key)
-    return { id: key, name: ability.name, ...symbolOf(ability, state, content), left: ability.left, problem: ability.problem, on: ability.on === true, aimed: mine && desk.isAimed(ability), lit: desk.light?.slot === slot && desk.light.i === i }
+    return { id: key, name: ability.name, ...symbolOf(ability, state, content), left: ability.left, problem: ability.problem, nobody: ability.nobody, on: ability.on === true, aimed: mine && desk.isAimed(ability), lit: desk.light?.slot === slot && desk.light.i === i }
   }
   const places = desk.cells(id).map((cell, slot): BarPart | null => (cell ? { ...thing(cell.front, `${slot}`), group: cell.group ? cell.all.map((it, i) => thing(it, `${slot}:${i}`)) : null, open: cell.group && desk.opened === slot } : null))
   const current = shown.encounter ? currentActor(shown.encounter) : null

@@ -86,6 +86,8 @@ export class Desk {
   marked: string | null = null
   /** Where the light of a controller is in the bar. `i` is the place inside the open group. */
   light: BarPlace | null = null
+  /** The place the mouse is on. */
+  over: BarPlace | null = null
   /** The place whose group is open. */
   opened: number | null = null
   /** The bar was left for the book, to change it: afterwards one is back in the bar. */
@@ -131,6 +133,7 @@ export class Desk {
     this.bestiary = new BestiaryDesk(this, changed)
     commander.did = (who, what) => this.did(who, what)
     commander.choosing = () => this.page === null && (this.light !== null || this.opened !== null)
+    commander.looksAt = () => { const at = this.light ?? this.over; return at && this.page === null && this.selected === commander.actor ? this.abilityAt(at) : null }
     this.follow()
   }
 
@@ -225,7 +228,7 @@ export class Desk {
       const known = abilities.get(key)
       if (known) return this.onTheRoad ? { ...known, problem: this.road?.problemOf(id, known) ?? null } : known
       const old = this.#seen.get(`${id} ${key}`)
-      const base = { key, shortcut, group: 'ability', name: nameOf(shortcut, this.commander.session.content), text: '', cost: 'free', on: null, range: 0, action: null, weapon: null, item: null, spell: null } as const
+      const base = { key, shortcut, group: 'ability', name: nameOf(shortcut, this.commander.session.content), text: '', cost: 'free', nobody: null, on: null, range: 0, action: null, weapon: null, item: null, spell: null } as const
       return { ...base, ...old, left: 0, problem: 'not there now' }
     }
     return this.bar(id).map((it) => (it ? { group: isGroup(it), all: everything(it).map(see), front: see(front(it)!) } : null))
@@ -273,6 +276,12 @@ export class Desk {
     this.opened = null
     this.#changed()
     return true
+  }
+  /** The mouse is on a place of the bar, or has left it. */
+  lookAt(at: BarPlace | null): void {
+    if (at?.slot === this.over?.slot && at?.i === this.over?.i) return
+    this.over = at
+    this.#changed()
   }
   /** The mouse was taken: the light goes out, but what is open stays open. */
   dim(): void {

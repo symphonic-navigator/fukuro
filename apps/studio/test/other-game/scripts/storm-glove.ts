@@ -12,6 +12,7 @@ export const chargeTheGlove = defineScript({
 export const letTheStormGo = defineScript({
   name: 'let-the-storm-go', at: 'action', doc: 'Lets go of every stored bolt at once. One more comes through the open gate.',
   params: { die: { kind: 'text', doc: 'What one bolt does.', default: 'd6' } },
+  refuses: (ctx, target) => (ctx.rule(target, 'flies') ? 'the storm finds no way into the air' : null),
   run(ctx) {
     const glove = ctx.actives(ctx.self).find((it) => it.feature.id === 'feature.stored-storm')!.instance
     const bolts = Number(glove.state['stored']) + (ctx.game.test({ state: 'state.gate-open' }) ? 1 : 0)
