@@ -10,6 +10,8 @@ Use this when a scene stutters, takes long to open, or when you have built somet
 | `packages/render/src/stage.ts` | `LEVELS`: what each level of quality spends. `#shadows`: which shadows are drawn anew |
 | `packages/render/src/nearby.ts` | What a large scene does only near the camera: the round piece of ground on which the sun throws shadows, and which lamps shine |
 | `packages/render/src/pace.ts` | `RUNGS`: the steps of the automatic quality |
+| `packages/render/src/calm.ts` | How many pictures the scene gets while a window or a conversation is open: half as many as in the last minute at full speed, at least `LEAST` |
+| `packages/render/src/slices.ts` | From when on a picture is drawn in slices, and how long one may take: `BEHIND` a window, and `FREE` |
 | `assets/base/src/<place>/scape.ts` | `SPEND`: what a place spends at each level |
 
 ## Steps
@@ -29,6 +31,12 @@ Use this when a scene stutters, takes long to open, or when you have built somet
 
    ```sh
    pnpm measure four-camps,old-cellar --leaks
+   ```
+
+   And how long the interface needs to answer while the scene is drawn. Here a machine without a graphics chip is a good one that is far too slow:
+
+   ```sh
+   pnpm measure broken-fort --quality=high --answer
    ```
 
 5. What usually costs too much:
@@ -53,6 +61,11 @@ Use this when a scene stutters, takes long to open, or when you have built somet
    | Only what lies near | `space.floorsNear` instead of `space.allFloors` |
 
    Never read the layout (`offsetWidth`, `getBoundingClientRect`) in an effect that runs after every change, unless there is something to place.
+
+7. When the chip is too slow for the chosen quality, the scene may stutter, but the interface may not. Both share one graphics chip, and it can't be interrupted. So a thread of its own for the scene would not help.
+
+   - **Behind a window** the scene gets half of its usual pictures. `OPEN` in `apps/studio/src/ui/Table.tsx` says what counts: every open `<dialog>`, `role="dialog"`, `role="alertdialog"`, `data-ui-window` and the conversation. A page of your own needs one of them, and nothing else. Bars that are always there don't count. The player can turn it off: **Half the pictures behind windows**.
+   - **A picture that takes long** is drawn in strips, and the next one waits until the chip is done with the one before. `stage.sliced` tells how many. Time stands still meanwhile: `move` and `Guest.every` run once for each picture, but whatever hangs on the scene itself, such as `onBeforeRender`, runs once for each strip.
 
 ## Check
 
