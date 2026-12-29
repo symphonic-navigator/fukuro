@@ -52,7 +52,7 @@ test('the check names places, scripts and parameters that are not there', () => 
   const faults = (line: object) => faultsOfLines(lines(line), { lines: scripts, parts: [{ id: 'stars', doc: '', places: ['stars.person'], show: () => null }] as never }).join('\n')
   expect(faults({ with: { most: 1, target: 'brana' } })).toBe('')
   expect(faults({ at: 'stars.person', with: { most: 1 } })).toBe('')
-  expect(faults({ at: 'heros.facts', with: { most: 1 } })).toMatch(/stands at "heros.facts", which is no place. There are: hero.facts, gear.facts, camp.person, stars.person/)
+  expect(faults({ at: 'heros.facts', with: { most: 1 } })).toMatch(/stands at "heros.facts", which is no place. There are: hero.facts, gear.facts, camp.person, companions.person, stars.person/)
   expect(faults({ script: 'tolt' })).toMatch(/asks the script "tolt".*There are: told/)
   expect(faults({})).toMatch(/needs "most"/)
 })
