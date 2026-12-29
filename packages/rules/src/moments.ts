@@ -123,7 +123,7 @@ export interface Moments {
     countered: boolean
   }
   'opportunity.given': {
-    provoker: string; reason: 'moving' | 'casting' | 'shooting' | 'maneuver' | 'standing-up' | 'item'
+    provoker: string; reason: 'moving' | 'casting' | 'shooting' | 'maneuver' | 'standing-up' | 'item' | 'opening'
     squares: Point[]
     /** Who has had this chance already, or has it now. */
     already: string[]

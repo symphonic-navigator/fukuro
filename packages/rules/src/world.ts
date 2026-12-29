@@ -2,6 +2,7 @@
 // Handlers receive it as `ctx`, with a few extra fields that say whose feature is running.
 import { CONTROLS, type Control, type ControlKind } from './control.ts'
 import { atPeace } from './sides.ts'
+import { partnersIn } from './combat.ts'
 import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
 import { asList, type Content } from './content.ts'
 import { rollDie } from './dice.ts'
@@ -327,6 +328,7 @@ export class World {
       if (family === 'score') return this.stat(creature, name).total
       if (family === 'stat') return this.stat(creature, key).total
       if (family === 'rule') return Number(this.rule(creature, key))
+      if (family === 'worn') return this.worn(creature).filter((item) => this.content.item(item.base).tags.includes(key)).length
       if (family === 'uses') return this.usesLeft(creature, key)
       if (family === 'leaning') return leanOf(this.creature(creature), this.content.leaning(name)).value
       if (name === 'spell.level') return Number(active?.instance.state['spellLevel'] ?? 0)
@@ -350,6 +352,7 @@ export class World {
     if (when.has !== undefined && !this.own(bearer).some((a) => a.feature.id === when.has)) return false
     if (when.is !== undefined && !this.is(bearer, when.is)) return false
     if (when['target-has'] !== undefined && !(query.target && this.own(query.target).some((a) => a.feature.id === when['target-has']))) return false
+    if (when['partner-has'] !== undefined && !(query.target && query.tags?.includes('flanking') && partnersIn(this, bearer, query.target).some((id) => this.own(id).some((a) => a.feature.id === when['partner-has'])))) return false
     if (when['target-is'] !== undefined) {
       const { target } = query
       const kinds = asList(when['target-is']).map((what) => (what === '$choice' ? String(active.instance.state['choice']) : what))

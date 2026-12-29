@@ -1,0 +1,12 @@
+id: feature.precise-strike
+name: Precise Strike
+text: When you flank an enemy with a friend who has this feat too, your melee attacks deal 1d6 more precision damage.
+kind: feat
+tags: [combat-feat, teamwork-feat]
+prerequisites: [{ value: score.dex, min: 13 }, { value: bab, min: 1 }]
+on:
+  damage.building:
+    as: source
+    handler: extra-damage
+    params: { dice: 1d6, type: weapon, precision: true }
+    when: { partner-has: feature.precise-strike }

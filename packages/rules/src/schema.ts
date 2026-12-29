@@ -53,6 +53,8 @@ export interface When {
   has?: string
   /** The other side has this feature. */
   'target-has'?: string
+  /** The bearer flanks the other side together with somebody who has this feature. Only on melee attacks, and on what they do. */
+  'partner-has'?: string
   /** The other side is an "enemy" or "ally", or of this creature type, subtype or alignment axis (undead, goblinoid, evil, chaotic), or "$choice". */
   'target-is'?: string | string[]
   /** The bearer is of this type, subtype or alignment axis. */
@@ -72,6 +74,7 @@ export const WhenSchema: z.ZodType<When> = z.lazy(() =>
     tag: oneOrMany(z.string()).optional(),
     has: idOf('feature').optional(),
     'target-has': idOf('feature').optional(),
+    'partner-has': idOf('feature').optional(),
     'target-is': oneOrMany(z.string()).optional(),
     is: oneOrMany(z.string()).optional(),
     wearing: oneOrMany(z.enum(['none', 'light', 'medium', 'heavy', 'shield'])).optional(),
