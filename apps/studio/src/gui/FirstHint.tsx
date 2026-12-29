@@ -7,7 +7,7 @@ import type { Studio } from '../studio.ts'
 
 /** Milliseconds between two looks, how long a hint stays at least, and how long nothing comes after one. */
 const [LOOK, LEAST, REST] = [500, 9000, 6000]
-const wayOf = (studio: Studio) => (studio.pad.active ? 'pad' : matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys')
+const wayOf = (studio: Studio) => (studio.pad.active && !studio.pad.keys ? 'pad' : matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys')
 export function FirstHint({ studio }: { studio: Studio }) {
   const [hint, setHint] = useState<Hint | null>(null)
   const since = useRef(performance.now())

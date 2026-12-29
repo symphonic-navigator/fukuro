@@ -68,12 +68,12 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
     const tale = open!
     const map = tale.map!
     const { chosen, place, floor, map: { floors, size } } = map
-    const { following, journal, leader } = tale
+    const { journal, leader } = tale
     const markOf = (mark: Mark): MapMark => {
       const quest = mark.quest === null ? undefined : journal.find((q) => q.quest === mark.quest)
       return {
         id: idOf(mark), kind: mark.kind, name: mark.name, words: mark.note ?? KINDS[mark.kind], glyph: mark.kind === 'landmark' ? (mark.sign && isGlyph(mark.sign) ? mark.sign : 'pin') : SIGNS[mark.kind] ?? null,
-        at: { x: mark.at.x, y: mark.at.y }, hero: mark.kind === 'hero' ? mark.key : null, leads: mark.kind === 'hero' && mark.key === leader, quest: quest ? { id: quest.quest, name: quest.name, followed: following !== null && withParts(following, journal).some((q) => q.quest === quest.quest) } : null,
+        at: { x: mark.at.x, y: mark.at.y }, hero: mark.kind === 'hero' ? mark.key : null, leads: mark.kind === 'hero' && mark.key === leader, quest: quest ? { id: quest.quest, name: quest.name, followed: tale.follows(quest.quest) } : null,
       }
     }
     const [to, from] = [chosen?.at ?? place, leader === null ? undefined : tale.places[leader]]

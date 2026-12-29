@@ -2309,7 +2309,12 @@ export class Tale {
   /** Follows the quest of the goal that is picked on the map, or lets go of it. */
   followMark(): void {
     const quest = this.map?.chosen?.quest
-    if (quest) this.followQuest(this.following?.quest === quest ? null : quest)
+    if (quest) this.followQuest(this.follows(quest) ? null : quest)
+  }
+  /** Is the player shown the way to this quest? A part counts if its whole is followed. */
+  follows(quest: string): boolean {
+    const { following } = this
+    return following !== null && withParts(following, this.journal).some((q) => q.quest === quest)
   }
   /** The quest the player follows, or null if they want to find everything on their own. */
   get following(): JournalEntry | null { return followed(this.now.world, this.journal) }
