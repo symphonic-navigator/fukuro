@@ -1,0 +1,9 @@
+id: trap.spiked-pit
+name: Spiked Pit Trap
+text: Only 10 feet deep, and somebody has thought about the bottom. For a square of 10 feet.
+notice: { dc: 20 }
+disarm: { dc: 20 }
+cr: 2
+hits: everybody
+on:
+  trap.sprung: { handler: trap-fall, params: { feet: 10, dc: 20, spikes: { attack: 10, count: 1d4, dice: 1d4+2, type: piercing } } }

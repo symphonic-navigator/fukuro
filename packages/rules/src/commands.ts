@@ -15,6 +15,7 @@ import { copyProblem, copySpell, planProblem, prepare } from './prepare.ts'
 import { type Cost, type Json, type Slot } from './schema.ts'
 import { reactionsOf, READIED_ATTACK, settingsOf, useSettings, type Settings } from './reactions.ts'
 import { search } from './secrets.ts'
+import { disarmProblem, disarmTrap, trapAt } from './traps.ts'
 import { breakPeace } from './sides.ts'
 import { arrange, arrangeProblem, changesHands, handsOf, missingPieces, rememberSets, setsOf, undoesHands } from './sets.ts'
 import * as space from './space.ts'
@@ -588,6 +589,17 @@ export const COMMANDS = {
     run(w, c) {
       pay(w, c.actor, 'move')
       search(w, c.actor)
+    },
+  }),
+  'disarm-trap': command({
+    doc: 'Try to make a trap beside you harmless. A whole turn, if the trap does not say otherwise. It provokes. Failing by 5 or more sets it off. `trap`: which one, by its id in `zones`.',
+    schema: z.strictObject({ type: z.literal('disarm-trap'), actor, trap: z.string() }),
+    turn: true,
+    problem: (w, c) => firstProblem(disarmProblem(w, c.actor, c.trap), () => costProblem(w, c.actor, trapAt(w, c.trap)!.trap.disarm!.cost)),
+    run(w, c) {
+      pay(w, c.actor, trapAt(w, c.trap)!.trap.disarm!.cost)
+      combat.provoke(w, c.actor, 'item')
+      if (w.isUp(c.actor) && w.rule(c.actor, 'can-act')) disarmTrap(w, c.actor, c.trap)
     },
   }),
   ready: command({

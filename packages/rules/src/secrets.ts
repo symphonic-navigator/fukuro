@@ -35,7 +35,7 @@ function inSight(w: World, who: string, from: Point[], map: BattleMap): { secret
 }
 /** Every 10 feet make it harder by 1. */
 const look = (w: World, who: string, secret: Secret, distance: number, how: 'noticing' | 'searching'): boolean => {
-  const check = w.skillCheck(who, secret.skill, secret.dc + Math.floor(distance / 10), { tags: [how], unseen: true })
+  const check = w.skillCheck(who, secret.skill, secret.dc + Math.floor(distance / 10), { tags: [how, ...(secret.tags ?? [])], unseen: true })
   const skill = w.content.skill(secret.skill)
   const shown = how === 'searching' || (secret.passive ?? skill?.passive) === 'shown'
   if (check.success) reveal(w, secret.id, who, shown ? check : null)

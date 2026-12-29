@@ -1,0 +1,7 @@
+id: feature.trap-sense
+name: Trap Sense
+text: +1 on Reflex saves and to dodge against traps, and another +1 every three levels.
+kind: class-feature
+modifiers:
+  - { stat: save.ref, value: "floor(class.rogue / 3)", when: { tag: trap } }
+  - { stat: ac, type: dodge, value: "floor(class.rogue / 3)", when: { tag: trap } }
