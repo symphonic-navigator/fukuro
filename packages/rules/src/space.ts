@@ -404,7 +404,7 @@ function freeSquares(w: World, id: string): Set<string> {
   }
   return set
 }
-export interface Reached { at: Point; cost: number; path: Point[]; threats: number; canStop: boolean }
+export interface Reached { at: Point; cost: number; path: Point[]; threats: number; /** Steps onto something bad. */ harm: number; canStop: boolean }
 
 /** Every way to leave a square on foot, by a ladder or by a jump: where it leads and what it costs on easy ground. */
 function* exits(m: BattleMap, at: Point, side: number): Generator<{ at: Point; squares: Point[]; diagonal: boolean; cost: number | null }> {
@@ -429,7 +429,20 @@ function* exits(m: BattleMap, at: Point, side: number): Generator<{ at: Point; s
  * All squares within `feet`, with the cheapest path to each; of equally short paths the one that leaves the
  * fewest threatened squares. Allies can be passed, enemies and corners of walls cannot.
  */
-export function reachable(w: World, id: string, feet: number, threatened: Set<string> = new Set()): Map<string, Reached> {
+export function reachable(w: World, id: string, feet: number, threatened: Set<string> = new Set(), shut: ReadonlySet<string> = new Set()): Map<string, Reached> {
+  return waysOf(w, id, feet, threatened, shut).ways
+}
+/** The same, and beside it the quickest ways, whatever they lead through. */
+export function waysOf(w: World, id: string, feet: number, threatened: ReadonlySet<string>, shut: ReadonlySet<string>): { ways: Map<string, Reached>; quick: Map<string, Reached> } {
+  const quick = search(w, id, feet, threatened, shut)
+  if (shut.size === 0 || ![...quick.values()].some((way) => way.harm > 0)) return { ways: quick, quick }
+  // Around it as far as that goes, and through as little of it as possible for what is left.
+  const ways = search(w, id, feet, threatened, shut, true)
+  for (const [key, way] of quick) if (!ways.has(key)) ways.set(key, way)
+  return { ways, quick }
+}
+/** `careful`: a way around comes before a short one. */
+function search(w: World, id: string, feet: number, threatened: ReadonlySet<string>, shut: ReadonlySet<string>, careful = false): Map<string, Reached> {
   const m = map(w)
   const start = w.state.encounter!.positions[id]!
   const side = sideOf(w, id)
@@ -444,10 +457,11 @@ export function reachable(w: World, id: string, feet: number, threatened: Set<st
       if (!w.isAlly(other, id) && !w.rule(other, 'helpless')) enemies.add(keyOf(p))
     }
   }
-  interface Step { at: Point; squares: Point[]; cost: number; odd: 0 | 1; threats: number; from: Step | null; order: number }
+  interface Step { at: Point; squares: Point[]; cost: number; odd: 0 | 1; threats: number; harm: number; from: Step | null; order: number }
   const best = new Map<string, Step>()
-  const first: Step = { at: start, squares: squaresAt(m, start, side), cost: 0, odd: 0, threats: 0, from: null, order: 0 }
-  const queue = new Heap<Step>((a, b) => a.cost - b.cost || a.threats - b.threats || a.order - b.order)
+  const first: Step = { at: start, squares: squaresAt(m, start, side), cost: 0, odd: 0, threats: 0, harm: 0, from: null, order: 0 }
+  const queue = new Heap<Step>((a, b) => (careful ? a.harm - b.harm : 0) || a.cost - b.cost || a.harm - b.harm || a.threats - b.threats || a.order - b.order)
+  const worse = (a: { cost: number; harm: number; threats: number }, b: { cost: number; harm: number; threats: number }) => ((careful ? a.harm - b.harm : 0) || a.cost - b.cost || a.harm - b.harm || a.threats - b.threats) >= 0
   let order = 0
   queue.push(first)
   best.set(`${keyOf(start)}/0`, first)
@@ -461,8 +475,9 @@ export function reachable(w: World, id: string, feet: number, threatened: Set<st
       const odd = exit.diagonal ? ((1 - step.odd) as 0 | 1) : step.odd
       const k = `${keyOf(exit.at)}/${odd}`
       const known = best.get(k)
-      if (known && (known.cost < cost || (known.cost === cost && known.threats <= threats))) continue
-      const next: Step = { at: exit.at, squares: exit.squares, cost, odd, from: step, threats, order: ++order }
+      const harm = step.harm + (shut.size > 0 && exit.squares.some((p) => shut.has(keyOf(p))) ? 1 : 0)
+      if (known && worse({ cost, harm, threats }, known)) continue
+      const next: Step = { at: exit.at, squares: exit.squares, cost, odd, from: step, threats, harm, order: ++order }
       best.set(k, next)
       queue.push(next)
     }
@@ -471,10 +486,10 @@ export function reachable(w: World, id: string, feet: number, threatened: Set<st
   for (const step of best.values()) {
     const k = keyOf(step.at)
     const known = result.get(k)
-    if (known && (known.cost < step.cost || (known.cost === step.cost && known.threats <= step.threats))) continue
+    if (known && worse(step, known)) continue
     const path: Point[] = []
     for (let s: Step | null = step; s?.from; s = s.from) path.unshift(s.at)
-    result.set(k, { at: step.at, cost: step.cost, path, threats: step.threats, canStop: step.from === null || !step.squares.some((p) => taken.has(keyOf(p))) })
+    result.set(k, { at: step.at, cost: step.cost, path, threats: step.threats, harm: step.harm, canStop: step.from === null || !step.squares.some((p) => taken.has(keyOf(p))) })
   }
   return result
 }

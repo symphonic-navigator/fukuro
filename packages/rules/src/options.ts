@@ -6,6 +6,7 @@ import { atHand } from './containers.ts'
 import { chargesOf, deviceCost, deviceOf, deviceProblem, hurdleOf } from './devices.ts'
 import { COMMANDS, costProblem, moveSpeed, rushProblem, tripProblem } from './commands.ts'
 import { BROKEN, fixturesFor, operateProblem, pendingWork, smashChance, smashProblem, type Work } from './fixtures.ts'
+import { avoided, harmfulSquares } from './harm.ts'
 import type { Cost } from './schema.ts'
 import * as space from './space.ts'
 import type { AttackSlot, Point, Turn } from './state.ts'
@@ -42,11 +43,15 @@ export interface AimedOption {
 /** `charges` says how often it can still be used, `held` how many of them there are. `chance`: in percent, if it takes a check to make it work. */
 export interface DeviceOption extends AimedOption { item: string; base: string; charges: number | null; held: number; chance: number | null; casterLevel: number; dc: number }
 export interface SpellOption extends AimedOption, CastOption { failure: number }
+/** `harmful`: it leads through something bad for them, or ends in it. */
+export interface MoveOption { at: Point; path: Point[]; cost: number; actions: number; provokes: boolean; harmful: boolean }
 export interface Options {
   actor: string
   turn: Turn
   /** Squares reachable with the move actions that are left; `actions` says how many each needs. */
-  moves: { at: Point; path: Point[]; cost: number; actions: number; provokes: boolean }[]
+  moves: MoveOption[]
+  /** Quicker ways to some of these squares, through something bad: what takes both actions around it takes one through it. */
+  shortcuts: MoveOption[]
   steps: Point[]
   attacks: AttackOption[]
   /** The full attack as it would be, or what is left of the running one. */
@@ -168,19 +173,27 @@ export function optionsFor(w: World, actor: string): Options {
     work: pendingWork(w).find(({ who }) => who === actor) ?? null,
   }
 }
-function movement(w: World, actor: string, turn: Turn): Pick<Options, 'moves' | 'steps'> {
-  if (!w.rule(actor, 'can-move')) return { moves: [], steps: [] }
+function movement(w: World, actor: string, turn: Turn): Pick<Options, 'moves' | 'steps' | 'shortcuts'> {
+  if (!w.rule(actor, 'can-move')) return { moves: [], steps: [], shortcuts: [] }
   const speed = moveSpeed(w, actor)
   const actions = turn.stepped ? 0 : Math.max(0, turn.move) + Math.max(0, turn.standard)
   const threatened = combat.threatenedSquares(w, actor)
   const start = combat.fight(w).positions[actor]!
-  const moves = speed <= 0 || actions === 0 ? [] : [...space.reachable(w, actor, speed * actions, w.rule(actor, 'provokes-by-moving') ? threatened : new Set()).values()]
-    .filter((r) => r.canStop && r.cost > 0)
-    .map((r) => ({ at: r.at, path: r.path, cost: r.cost, actions: Math.ceil(r.cost / speed), provokes: r.threats > 0 }))
+  const bad = harmfulSquares(w, actor)
+  const m = space.map(w)
+  const side = space.sideOf(w, actor)
+  const shut = avoided(w, actor, bad)
+  const wary = w.rule(actor, 'provokes-by-moving') ? threatened : new Set<string>()
+  const toMove = (r: space.Reached): MoveOption => ({ at: r.at, path: r.path, cost: r.cost, actions: Math.ceil(r.cost / speed), provokes: r.threats > 0, harmful: r.harm > 0 || (bad.size > 0 && space.squaresAt(m, r.at, side).some((s) => bad.has(space.keyOf(s)))) })
+  const stops = (ways: Map<string, space.Reached>) => [...ways.values()].filter((r) => r.canStop && r.cost > 0).map(toMove)
+  const { ways, quick } = speed <= 0 || actions === 0 ? { ways: new Map<string, space.Reached>(), quick: null } : space.waysOf(w, actor, speed * actions, wary, shut)
+  const moves = stops(ways)
+  const taking = new Map(moves.map((move) => [space.keyOf(move.at), move.actions]))
+  const shortcuts = quick === null || quick === ways ? [] : stops(quick).filter((move) => move.actions < (taking.get(space.keyOf(move.at)) ?? 0))
   const steps = turn.stepped || turn.moved
     ? []
     : space.NEIGHBOURS.flatMap(([dx, dy]) => space.stepFrom(space.map(w), start, dx, dy) ?? []).filter((to) => COMMANDS.step.problem(w, { type: 'step', actor, to }) === null)
-  return { moves, steps }
+  return { moves, steps, shortcuts }
 }
 /** The squares an area would cover, for the preview under the pointer. */
 export function areaPreview(w: World, actor: string, actionId: string, casterLevel: number, at: Point): Point[] {

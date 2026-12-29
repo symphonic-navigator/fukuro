@@ -12,7 +12,17 @@ import { ExperienceSchema, type Experience, type ExperienceSettings } from './ex
 import { fill, lay, type Written } from './layers.ts'
 import type { Offer, ReactionContext } from './reactions.ts'
 import type { ActionContext, HandlerContext } from './world.ts'
+import type { Json } from './schema.ts'
 
+/** What a script on the ground knows when it says something about itself. Nothing of it can be changed. */
+export interface Telling<P = unknown> {
+  params: P
+  /** Whom it is told about. */
+  who: string
+  /** What this ground remembers of them, and what it remembers for all. */
+  each: Readonly<Record<string, Json>>
+  state: Readonly<Record<string, Json>>
+}
 export interface Handler<M extends Moment = Moment, P extends z.ZodType = z.ZodType> {
   type: 'moment'
   name: string
@@ -20,6 +30,8 @@ export interface Handler<M extends Moment = Moment, P extends z.ZodType = z.ZodT
   doc: string
   params: P
   run(ctx: HandlerContext<z.infer<P>>, event: Moments[M], moment: M): void
+  /** On the ground: a few words for whoever points at it, such as "again in 3 rounds". What it does is found out without it. */
+  tells?(view: Telling<z.infer<P>>): string | null
   /** The code itself, if `run` only wraps it. The fingerprint is made of it. */
   text?: string
 }
@@ -62,9 +74,10 @@ export function defineHandler<const M extends Moment, P extends z.ZodType = NoPa
   doc: string
   params?: P
   run(ctx: HandlerContext<z.infer<P>>, event: Moments[M], moment: M): void
+  tells?(view: Telling<z.infer<P>>): string | null
 }): Handler<M, P> {
   const moments = (Array.isArray(definition.on) ? definition.on : [definition.on]) as readonly M[]
-  return { type: 'moment', name: definition.name, moments, doc: definition.doc, params: (definition.params ?? NoParams) as P, run: definition.run }
+  return { type: 'moment', name: definition.name, moments, doc: definition.doc, params: (definition.params ?? NoParams) as P, run: definition.run, ...(definition.tells ? { tells: definition.tells } : {}) }
 }
 /** Code that runs as part of an action or spell, after its building blocks. */
 export function defineActionHandler<P extends z.ZodType = NoParams>(definition: {

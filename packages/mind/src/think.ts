@@ -1,8 +1,8 @@
 // How somebody decides. It gathers what can be done from where, judges it roughly, looks closely at the best,
 // throws out nonsense, and draws: first what to do, then from where. An intention holds until something happens.
-import { bestOffer, atPeace, canReach, chargePath, copyState, isNextTo, isWonOver, look, mainWeapon, nextState, operateProblem, optionsFor, smashProblem, whyNot, profile, space, weaponsOf, type AnyCommand, type Content, type Feature, type GameEvent, type GameState, type Options, type Point, type Question, type World } from '@fukuro/rules'
+import { avoided, bestOffer, atPeace, canReach, chargePath, copyState, isNextTo, isWonOver, look, mainWeapon, nextState, operateProblem, optionsFor, smashProblem, whyNot, profile, space, weaponsOf, type AnyCommand, type Content, type Feature, type GameEvent, type GameState, type Options, type Point, type Question, type World } from '@fukuro/rules'
 import type { Dials } from './dials.ts'
-import { aims, attackWorth, dangerMap, isCast, merit, outputOf, placeWorth, useProblem, useWorth, zones, type Danger, type Deed, type Judge } from './judge.ts'
+import { aims, attackWorth, dangerMap, isCast, merit, outputOf, placeWorth, tollOf, useProblem, useWorth, type Danger, type Deed, type Judge } from './judge.ts'
 import { compelled, intentOf, ofOwnWill, type Grip } from './compelled.ts'
 import { atPost, thingDeeds, thingFits, thingWorth, toPost, wayOut } from './places.ts'
 import { EARSHOT, imagine, learn, perceive, usual, type Guess } from './perceive.ts'
@@ -87,7 +87,7 @@ function worthOf(j: Judge, deed: Deed, roughly = false): { points: number; becau
   if (deed.kind === 'attack' || deed.kind === 'full-attack' || deed.kind === 'charge') return attackWorth(j, deed)
   if (deed.kind === 'operate' || deed.kind === 'smash') return thingWorth(j, deed, roughly)
   if (deed.kind === 'use' && w.content.action(deed.option!.id).handler === 'break-free') return { points: 0.3, because: [{ why: 'stuck', points: 0.3 }] }
-  if (deed.kind === 'cast' || deed.kind === 'use') return useWorth(j, { option: deed.option!, aim: deed.aim! })
+  if (deed.kind === 'cast' || deed.kind === 'use') return useWorth(j, { option: deed.option!, aim: deed.aim! }, roughly)
   if (deed.kind === 'item') {
     const missing = w.stat(me, 'hp').total - w.hp(me)
     const points = (Math.min(missing, j.unit * 1.5) / j.unit) * (w.hp(me) < w.stat(me, 'hp').total * 0.3 ? 1 : 0.4) * Math.min(1, j.dials.caution * 2)
@@ -117,8 +117,7 @@ function consider(j: Judge, o: Options, fresh = false): Candidate[] {
   const danger = dangerMap(j)
   // Whoever thinks of cover thinks of it before choosing where to go, not only when already there.
   const place = (at: Point) => placeWorth(j, danger, at, dials.tactics >= 0.5).points
-  const marked = zones(w, me)
-  const webs = (path: readonly Point[]) => (marked.size === 0 ? 0 : path.filter((p) => marked.has(space.keyOf(p))).length > 0 ? 0.6 * Math.max(0.3, dials.tactics) : 0)
+  const webs = (path: readonly Point[]) => tollOf(j, path)
   const leaving = (path: readonly Point[]) => (path.length === 0 ? 0 : danger.blows([start, ...path])) * (0.1 + 1.1 * dials.tactics) * clamp(0.5 + dials.caution, 0.6, 1.2)
   const spots = ([
     { how: 'stay', at: start, path: [], cost: 0, provokes: false, place: place(start) },
@@ -178,7 +177,7 @@ function consider(j: Judge, o: Options, fresh = false): Candidate[] {
       const there = placeWorth(j, danger, Array.isArray(run) ? run.at(-1)! : spot.at, true)
       const reasons = [...because, ...there.because]
       let sum = points + there.points - spot.cost * 0.0005
-      const caught = webs(spot.path)
+      const caught = webs(Array.isArray(run) ? run : spot.path)
       if (caught > 0) { sum -= caught; reasons.push({ why: 'walks-into-it', points: -caught }) }
       const open = leaving(Array.isArray(run) ? run : spot.provokes ? spot.path : [])
       if (open > 0) { sum -= open; reasons.push({ why: 'open-to-blows', points: -open }) }
@@ -187,7 +186,7 @@ function consider(j: Judge, o: Options, fresh = false): Candidate[] {
         else if (deed.range !== null && deed.range.max > 15) { const less = Math.min(1, danger.threat(spot.at)) * (0.2 + 0.7 * dials.tactics); sum -= less; reasons.push({ why: 'shoots-under-blades', points: -less }) }
       }
       // Danger makes a fighter choose better, it does not make them stand around.
-      if (['attack', 'full-attack', 'charge'].includes(deed.kind) && dials.distance === 0) sum = Math.max(sum, 0.4 * points - Math.max(0, open))
+      if (['attack', 'full-attack', 'charge'].includes(deed.kind) && dials.distance === 0) sum = Math.max(sum, 0.4 * points - Math.max(0, open) - caught)
       // Whoever has nothing better to do tears loose, however dangerous it is.
       if (because[0]?.why === 'stuck') sum = Math.max(sum, 0.05)
       // Danger is no reason to do nothing.
@@ -244,8 +243,9 @@ function approaches(j: Judge, o: Options, danger: Danger): Candidate[] {
   // Somebody is already within reach: there is nothing to come closer to.
   const here = space.squaresOf(w, me)
   if (foes.some((id) => canReach(w, me, id, mainWeapon(w, me)) === null && space.distanceOf(m, here, space.squaresOf(w, id)) <= (p.ranged ? 30 : 15))) return []
-  const ways = [...space.reachable(w, me, 600).values()].filter((r) => r.canStop && r.cost > 0)
-  const stops = new Map(o.moves.map((move) => [space.keyOf(move.at), move]))
+  const ways = [...space.reachable(w, me, 600, new Set(), avoided(w, me)).values()].filter((r) => r.canStop && r.cost > 0)
+  // Stops that only lie behind a fire are none, as long as there is a way around for the whole of it.
+  const stops = new Map((foes.length > 0 && ways.some((r) => r.harm === 0) ? o.moves.filter((m) => !m.harmful) : o.moves).map((move) => [space.keyOf(move.at), move]))
   const speed = Math.max(5, w.stat(me, 'speed').total)
   // It has nothing to do from here, although it is near enough: then it has to go nearer still.
   const start = w.state.encounter!.positions[me]!

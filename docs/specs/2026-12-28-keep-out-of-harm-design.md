@@ -1,6 +1,6 @@
 # Heroes keep out of harm
 
-One rule for harmful ground and known traps. Written 2026-12-28. The ground between the fights is built; the preview in a fight and everything about traps are not. How to use it: [the recipe](../cookbook/keep-heroes-out-of-harm.md).
+One rule for harmful ground and known traps. Written 2026-12-28. Everything about ground is built, in fights and between them. Everything about traps is not. How to use it: [the recipe](../cookbook/keep-heroes-out-of-harm.md).
 
 The idea: whoever joins a party of heroes is a competent person. Games that walk people into traps and fire are annoying.
 

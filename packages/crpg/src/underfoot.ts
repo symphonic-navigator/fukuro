@@ -122,22 +122,21 @@ export function squaresIn({ ground }: Pick<RunDeps, 'ground'>, objects: StoryWor
   return found
 }
 /** Lays down what lies in a scene when somebody comes there for the first time. */
-export function layGrounds(world: StoryWorld, deps: RunDeps): StoryWorld {
+export const layGrounds = (world: StoryWorld, deps: RunDeps): StoryWorld => (deps.scene.ground.length === 0 ? world : { ...world, game: groundLaid(world.game, world.objects, deps) })
+export function groundLaid(game: GameState, objects: StoryWorld['objects'], deps: Pick<RunDeps, 'scene' | 'ground' | 'content'>): GameState {
   const { scene, ground, content } = deps
-  if (scene.ground.length === 0) return world
-  const { map } = squaresWith(ground, world.objects)
-  const { state } = change(world.game, content, (w) => {
+  const { map } = squaresWith(ground, objects)
+  return change(game, content, (w) => {
     const { encounter } = w.state
     w.state.encounter = bareEncounter(map)
     for (const { ground: what, squares, at, size, round, turn, height, stays } of scene.ground) {
       if (!content.has(what)) continue
-      const area = at && size ? squaresIn(deps, world.objects, { at, size, turn, round }, height) : []
+      const area = at && size ? squaresIn(deps, objects, { at, size, turn, round }, height) : []
       w.ground.lay(what, [...squares, ...area], stays ? { ends: [] } : {})
     }
     w.state.encounter = encounter
     w.touch()
-  })
-  return { ...world, game: state }
+  }).state
 }
 
 // ---- keeping off it ----

@@ -9,6 +9,7 @@ import { MusicAreaSchema, SceneMusicSchema } from './music.ts'
 import { TriggerSchema } from './triggers.ts'
 import { ParamValuesSchema } from './params.ts'
 import { SceneShowSchema } from './shows.ts'
+import { groundLaid } from './underfoot.ts'
 import { freeAll, helpUp, joinParty, leaveParty, purseOf } from './party.ts'
 
 const Where = z.tuple([z.number(), z.number()])
@@ -567,7 +568,8 @@ export function begin(scene: Scene, prepared: Prepared, content: Content, footpr
     positions[id] = squareAt(ground, squareOf, entry)
     if (entry.unaware) unaware.push(id)
   }
-  const { state } = change(prepared.state, content, (w) => layerSecrets(w, scene, ground, squareOf))
+  const laid = scene.ground.length === 0 ? prepared.state : groundLaid(prepared.state, statesOf(scene) as Record<string, ObjectState>, { scene, ground, content })
+  const { state } = change(laid, content, (w) => layerSecrets(w, scene, ground, squareOf))
   const result = execute(state, { type: 'start-combat', map, positions, unaware, place: scene.name, ...options }, content)
   if (result.status === 'rejected') return { ok: false, reason: result.reason }
   return { ok: true, state: result.state, events: result.events }

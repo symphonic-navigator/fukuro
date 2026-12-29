@@ -225,7 +225,7 @@ export function perform(w: World, p: Performance): void {
   }
 }
 type Reach = Pick<Performance, 'actor' | 'action' | 'casterLevel' | 'from'>
-const areaFor = (w: World, p: Reach, aim: Aim): Point[] => (w.state.encounter && ['burst', 'cone', 'line', 'square'].includes(p.action.target.kind) ? areaOf(w, p, aim.at) : [])
+export const areaFor = (w: World, p: Reach, aim: Aim): Point[] => (w.state.encounter && ['burst', 'cone', 'line', 'square'].includes(p.action.target.kind) ? areaOf(w, p, aim.at) : [])
 /** Everybody an action reaches, before any roll. */
 export function caughtBy(w: World, p: Reach, aim: Aim, area = areaFor(w, p, aim)): string[] {
   if (p.action.target.kind === 'self') return [p.actor]

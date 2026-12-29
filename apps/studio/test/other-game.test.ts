@@ -8,7 +8,7 @@ import { act, begin, beginsAt, coins, groundOf, holdsNow, mayPrepare, playOut, p
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog } from '@fukuro/render'
 import type { OpenScripts } from '@fukuro/game/scripts'
-import { addItem, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
+import { groundWords, harmfulSquares, addItem, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import { rulesContent, rulesPack } from '@fukuro/rules-data'
 import { definitionsOf, laidDefinitions, loadDefinitions } from '@fukuro/rules-data/node'
 import { loadProject } from '@fukuro/story/node'
@@ -172,6 +172,10 @@ describe('its own ground', () => {
     expect(ac()).toBe(before + 2)
     const breaths = () => look(state, content, (w) => w.ground.at(`${at.x},${at.y}`)[0]?.instance.state['$each'] as Record<string, { breaths: number }>)?.[hound]?.breaths
     expect(breaths()).toBe(1)
+    // Its own script says what cannot be seen. Whoever has breathed it is warned: coming back and staying makes three.
+    const words = () => look(state, content, (w) => groundWords(w, `${at.x},${at.y}`, hound).flatMap((g) => g.tells))
+    const warned = () => look(state, content, (w) => [ada, hound].map((id) => harmfulSquares(w, id).size > 0))
+    expect([words(), warned()]).toEqual([['1 more breath without harm'], [false, true]])
     // Two more rounds of standing still.
     const hurt: number[] = []
     for (const round of [1, 2]) {
@@ -180,6 +184,7 @@ describe('its own ground', () => {
       hurt.push(next.events.filter((e) => e.type === 'damage').length)
     }
     expect([breaths(), hurt]).toEqual([3, [0, 1]])
+    expect([words(), warned()]).toEqual([[], [false, true]])
     const dusty = change(state, content, (w) => { w.ground.lay('ground.coal-dust', ['1,9', '2,9', '3,9']); w.ground.touch({ type: 'steam', squares: ['1,9'] }) }).state
     expect(look(dusty, content, (w) => ['1,9', '2,9'].map((s) => w.ground.at(s).length))).toEqual([0, 1])
     expect(problemsWith({ id: 'ground.x', name: 'X', touched: { staem: { becomes: 'nothing' } } })).toContain('did you mean "steam"')
