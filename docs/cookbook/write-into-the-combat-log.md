@@ -2,7 +2,7 @@
 
 Use this when a bonus, a rule or a deed of your game should show up in the combat log in words the player understands. The log is where players find out why something happened, so nothing may be missing there. For another look of the log: [replace-a-piece-of-the-screen.md](replace-a-piece-of-the-screen.md), piece `log`.
 
-## What is there by itself
+This is there by itself:
 
 - Every attack, save, check and damage has a line with its die, its total and what it had to reach. Unfolded, it shows each bonus with its name and type. What did not count, because a better bonus of its type was there, is crossed out.
 - What the moment gave stands on the line itself, without unfolding: flanking, cover, higher ground.
