@@ -1,6 +1,6 @@
 // What went wrong, in words that can be handed on, and what is shown while there is no picture.
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
-import { reportText, type Recorder, type Report } from '@fukuro/blackbox'
+import { reportText, type LogState, type Recorder, type Report } from '@fukuro/blackbox'
 import { restart } from '../storage.ts'
 import type { Studio } from '../studio.ts'
 import { Dialog } from './parts.tsx'
@@ -38,6 +38,11 @@ export function ReportBox({ recorder, report }: { recorder: Recorder; report: Re
   )
 }
 const NAMES: Record<Report['kind'], string> = { error: 'Error', hang: 'Hang', gone: 'Page vanished', graphics: 'Graphics lost' }
+/** Whoever plays has to be able to read that something is written down. */
+const LOG_WORDS: Record<LogState, string> = {
+  waiting: 'This copy of the game writes a play log for whoever made it. Nothing has been kept yet.', on: 'This copy of the game writes a play log for whoever made it: orders, dice, conversations, errors, and saved games. It is being kept.',
+  off: 'This copy of the game would write a play log, but nobody keeps it here, so nothing is sent anywhere.', stuck: 'The play log of this visit could not be kept, and is no longer written.',
+}
 export function Reports({ studio, onClose }: { studio: Studio; onClose: () => void }) {
   const { recorder } = studio
   const [chosen, setChosen] = useState<string | null>(null)
@@ -45,7 +50,7 @@ export function Reports({ studio, onClose }: { studio: Studio; onClose: () => vo
   return (
     <Dialog title="Error reports" onClose={onClose} wide>
       <div className="grid gap-4">
-        <p className="text-dim">Reports stay in this browser. Nothing is sent anywhere. Copy one and give it to whoever is to look into it, such as Claude.</p>
+        <p className="text-dim">Reports stay in this browser. {studio.log ? LOG_WORDS[studio.log.state] : 'Nothing is sent anywhere.'} Copy one and give it to whoever is to look into it, such as Claude.</p>
         {!report && <p>Nothing has gone wrong so far.</p>}
         {recorder.reports.length > 1 && (
           <ul className="grid max-h-40 grid-cols-[minmax(0,1fr)] gap-1 overflow-auto">

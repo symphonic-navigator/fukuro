@@ -17,20 +17,27 @@ const HELP = `node scripts/game.ts <folder of the game> <command>
   title-picture       takes title.jpg, which shows while the game loads, from its own title
   map-picture         takes maps/<scene>.webp, which lies under the player's map. With names of scenes: only those
   check               everything: content, scenes, stories, movements. --json: what the scenes lack, for a program to read
+  read-log <files>    what was played, from the sheets of a play log
   covers              who says what anew: the game over the engine, and mods over both
   ${FORWARDED.join(', ')}   the same as "pnpm ..." in the engine, for this game
 
-With "--with <folder of a mod>", every command takes the game with that mod on top. Several of them: the last one lies above all others.`
+With "--with <folder of a mod>", every command takes the game with that mod on top. Several of them: the last one lies above all others.
+With "--play-log", "build" and "player" make a page that writes down what is played, where the place it lies in keeps it.`
 
 const words = process.argv.slice(2)
 const mods: string[] = []
 for (let i = words.indexOf('--with'); i >= 0; i = words.indexOf('--with')) mods.push(resolve(words.splice(i, 2)[1] ?? ''))
+// Only for this one build, so that nobody gives a game away with it by mistake.
+const logged = words.indexOf('--play-log')
+if (logged >= 0) words.splice(logged, 1)
 const [folder, command, ...rest] = words
 const quit = (message: string, code = 1): never => {
   console[code === 0 ? 'log' : 'error'](message)
   process.exit(code)
 }
 if (!folder || !command) quit(HELP, folder ? 1 : 0)
+if (logged >= 0 && command !== 'build' && command !== 'player') quit('"--play-log" is for "build" and "player".')
+process.env.FUKURO_PLAY_LOG = logged >= 0 ? '1' : ''
 let game: GameFolder
 try {
   game = gameFolder(resolve(folder!), mods)
@@ -105,7 +112,8 @@ else if (command === 'title-picture') {
   const HOW = { anew: 'says anew', changed: 'changes', out: 'goes without' }
   console.log(covers.map(({ id, by, over, how }) => `${by} ${HOW[how]} ${id} of ${over}.`).join('\n') || 'Nobody covers anybody.')
   ok = true
-} else if (command === 'check') ok = await check()
+} else if (command === 'read-log') ok = script('read-log', rest)
+else if (command === 'check') ok = await check()
 else if (FORWARDED.includes(command!)) ok = script(command!, rest)
 else ok = quit(`There is no "${command}".\n\n${HELP}`)
 if (!ok) process.exitCode = 1

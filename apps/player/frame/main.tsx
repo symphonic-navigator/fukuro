@@ -1,13 +1,14 @@
 // The page inside the sandbox: the play of the Studio with the menus of a finished game around it. Whatever lasts goes through the link to the shell.
 import { setUiScale } from '@fukuro/ui'
 import { fetchFilesWith } from '@fukuro/assets-heroes'
-import { watchPage } from '@fukuro/blackbox'
+import { PlayLog, watchPage } from '@fukuro/blackbox'
 import { createRoot } from 'react-dom/client'
 import { z } from 'zod'
 import { useDesk } from '../../studio/src/painter.ts'
 import { useDownload, useRestart, useShelf } from '../../studio/src/storage.ts'
 import { followLook } from '../../studio/src/gui/look.ts'
-import { drawing, PAGE, Studio } from '../../studio/src/studio.ts'
+import { followPlay } from '../../studio/src/play-log.ts'
+import { content, drawing, PAGE, Studio } from '../../studio/src/studio.ts'
 import { Net } from '../../studio/src/ui/Reports.tsx'
 import type { Facts, Insets } from '../wire.ts'
 import { whenDrawn } from './drawn.ts'
@@ -46,6 +47,7 @@ const studio = new Studio({
 })
 setUiScale(studio.settings.size)
 followLook(studio)
+if (__PLAY_LOG__) followPlay(studio, studio.log = new PlayLog({ id: PAGE, now: () => performance.now(), date: () => new Date(), about: () => studio.about(), keep: (table, id, sheet) => link.ask({ do: 'log', table, id, sheet }) }), content)
 await watchPage(studio.recorder, PAGE)
 /** What the menus show beside the game itself. */
 export interface Around { link: Link; facts: Facts; subscribe(listener: () => void): () => void; version(): number }

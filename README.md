@@ -90,6 +90,8 @@ Painting uses [NanoGPT](https://nano-gpt.com), where you pay a few cents for a p
 
 **When something goes wrong:** an error is noted, and the game goes on if it can. **Settings, Error reports** shows what happened, with **Copy report** and, on phones, **Share**; the saved game can go along. If the page hung or vanished, the next start says where. Reports stay in your browser, nothing is sent. Browsers sometimes take the graphics chip away from a page, on phones above all: then the game stands still, the picture is built anew, and everything is where it was. Under **Try it out** you can make both happen.
 
+**Read what was played:** a page built with `--play-log` writes down orders, dice, turns, conversations and errors, with a saved game from the beginning of each fight, so that you can say "look at what has just happened". It is off unless you build it that way, and it needs a place that keeps it, such as the database of a private claude.ai artifact: [the recipe](docs/cookbook/read-what-was-played.md).
+
 Fights also run without graphics:
 
 ```sh
@@ -126,7 +128,7 @@ How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/
 | [`packages/body`](packages/body) | People from one body: sliders, shapes, clothes that follow, bones. Only numbers, no window. [How it works](docs/cookbook/shape-people-from-one-body.md). | nothing |
 | [`packages/movement`](packages/movement) | Movements as readable numbers that fit every body: keys, copies that follow, corrections of recordings. Only numbers, no window. [How it works](docs/cookbook/make-a-movement.md). | `body` |
 | [`packages/render`](packages/render) | The stage: light, figures, effects, overlays, camera. WebGPU, or WebGL 2 where that is missing. | `body`, `movement` |
-| [`packages/blackbox`](packages/blackbox) | Error reports, and what to do when the graphics chip is lost. | nothing |
+| [`packages/blackbox`](packages/blackbox) | Error reports, the play log, and what to do when the graphics chip is lost. | nothing |
 | [`packages/ui`](packages/ui) | The interface library: symbols, portraits, slots, windows, wheels, and controller input. Knows no rules. | nothing of ours |
 | [`assets/base`](assets/base) | Placeholder walls, props, figures, a cave and a tavern, all made by code. | `render` |
 | [`assets/heroes`](assets/heroes) | People and creatures from model files, with animations, voices and music. The files are not in the repository; without them a figure made by code stands in. | `render`, `body`, `movement`, `assets/base` |

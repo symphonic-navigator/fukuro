@@ -1,5 +1,6 @@
 // Answers what the game asks. Whatever is not in ../wire.ts is refused, and every answer is about this one game only.
 import { AskSchema, type AboutSave, type Ask, type Facts, type SaveInfo } from '../wire.ts'
+import type { Keeper } from '@fukuro/blackbox'
 import type { Store } from './store.ts'
 
 export interface Around {
@@ -19,6 +20,8 @@ export interface Around {
   playing(on: boolean): void
   facts(): Facts
   drawn(): void
+  /** Null: this game writes no play log. */
+  log: Keeper | null
 }
 /** A sentence for the player. */
 export class Refusal extends Error {}
@@ -72,6 +75,7 @@ export class Clerk {
       case 'restart': return this.#around.restart()
       case 'saved': return this.#around.saved()
       case 'playing': return this.#around.playing(ask.on)
+      case 'log': return this.#around.log?.(ask.table, ask.id, ask.sheet) ?? false
       case 'facts': return this.#around.facts()
       case 'drawn': return this.#around.drawn()
     }
