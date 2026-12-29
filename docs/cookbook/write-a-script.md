@@ -54,7 +54,7 @@ Use this when a game has to decide something that no field in YAML can say: a we
    | In scripts for the rules and for fights | What comes back |
    |---|---|
    | `test(condition)` | Any condition that stories have in YAML: `test({ state: 'state.gate-open' })`, `test({ fact: 'level', 'at-least': 4 })` |
-   | `state(id, of?)` | A state of the story |
+   | `state(id, of?, toward?)`, `steps(id, of?, toward?)` | A state of the story, and the steps a number stands on |
    | `fact(name, who?)` | Level, class, money and so on. Without `who` it is about the main character |
    | `quest(id)`, `fate(who)` | How a quest or a person stands |
    | `happened(event, fields?)` | What the log of the story remembers: `happened('gained', { item: 'item.key' }).length` |

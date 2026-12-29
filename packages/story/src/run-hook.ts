@@ -18,10 +18,10 @@ function readerFor<W>(hook: AnyHook, params: unknown, r: Reader<W>, asked: (cond
   return {
     params,
     speaker: r.asker.speaker ?? '',
-    state(id, of) {
+    state(id, of, toward) {
       allow(id)
       const def = content.get('state', id)
-      const owner = ownersOf(r, def, of)[0]
+      const owner = ownersOf(r, def, of, toward)[0]
       return owner === undefined ? null : valueOf(r, def, owner)
     },
     test(condition) {

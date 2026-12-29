@@ -24,6 +24,14 @@ describe('the game as scripts see it', () => {
     expect(ask(begun.world, (g) => g.state('state.bridge-open'))).toBe(false)
     expect(() => ask(begun.world, (g) => g.state('state.nowhere'))).toThrow('state.nowhere')
   })
+  it('answers what somebody feels about somebody else, and on which step', () => {
+    const liking = { id: 'state.liking', summary: 'Liking.', owner: 'pair', kind: 'number', range: [0, 9], steps: [{ id: 'friend', name: 'Friend', from: 5, until: 3 }] }
+    const felt = openStory(asking, { definitions: [...definitions, { data: liking }] })
+    const start = felt.start({ ...casts.smooth, scene: 'toll', begins: 20 }, { seed: 1 }).game
+    const after = felt.report(start, { world: start.world, events: [], effects: [{ change: 'state.liking', of: 'character.warden', toward: 'main', by: 6 }] }).game
+    const rogue = begun.world.game.party[0]!.creature
+    expect(ask(after.world, (g) => [g.state('state.liking', 'character.warden', rogue), g.steps('state.liking', 'character.warden', 'main'), g.steps('state.liking', 'main', 'character.warden')])).toEqual([6, ['friend'], []])
+  })
   it('knows people by their id in the rules and by their name in the story', () => {
     const [rogue, cleric] = begun.world.game.party.map((m) => m.creature)
     expect(ask(begun.world, (g) => [g.fact('level'), g.fact('class', cleric), g.party])).toEqual([3, ['cleric'], { main: rogue, present: [rogue, cleric], reserve: [] }])

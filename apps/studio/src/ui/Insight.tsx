@@ -94,9 +94,10 @@ function Steps({ quest: q, change }: { quest: QuestRow; change: Change }) {
 }
 function State({ row, change, onSource }: { row: StateRow; change: Change; onSource: (() => void) | undefined }) {
   const set = (to: Json) => change(...setting(row, to))
-  const label = row.of ? `${row.name}, ${wordsFor(row.of)}` : row.name
+  const whose = row.of?.split('>').map(wordsFor).join(' toward ')
+  const label = whose ? `${row.name}, ${whose}` : row.name
   return (
-    <Row name={row.name} id={row.id} note={[row.of && wordsFor(row.of), row.changed && 'changed'].filter(Boolean).join(', ') || undefined} summary={row.because ? `${row.summary} Worked out: ${row.because}` : row.summary} onSource={onSource}>
+    <Row name={row.name} id={row.id} note={[whose, row.step, row.changed && 'changed'].filter(Boolean).join(', ') || undefined} summary={row.because ? `${row.summary} Worked out: ${row.because}` : row.summary} onSource={onSource}>
       {row.because !== null ? <b>{String(row.value)}</b>
         : row.kind === 'flag' ? <button className="btn" role="switch" aria-checked={row.value === true} aria-label={label} onClick={() => set(row.value !== true)}>{row.value === true ? 'Yes' : 'No'}</button>
         : row.kind === 'number' ? <Count value={Number(row.value)} label={label} range={row.range} onChange={set} />

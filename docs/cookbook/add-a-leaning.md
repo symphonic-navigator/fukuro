@@ -2,6 +2,8 @@
 
 Use this when decisions and deeds should pull heroes to one of two sides. Good and evil, law and chaos are two of them, and every game has them: they make the alignment. A game adds as many of its own as it likes, such as sun and moon, or a tie to fire or water. Rules, stories, portraits and the interface can read where heroes stand, and one leaning can push another.
 
+What somebody feels about somebody else is no leaning: [keep-a-value-between-two.md](keep-a-value-between-two.md).
+
 ## Files
 
 | File | What you do there |

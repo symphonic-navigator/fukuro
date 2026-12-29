@@ -11,6 +11,7 @@ import { refsOf, refsOfEffect, type Ref } from './refs.ts'
 import { saidBy, type BarkDef, type Condition, type ContributionDef, type Definition, type DialogueDef, type Effect, type Line, type MerchantDef, type NodeDef, type OptionDef, type QuestDef, type StateDef, type Test } from './schema.ts'
 import { allDefinitions, sitesOf, type Where } from './sites.ts'
 import { asksNoticed, queriesOf } from './slice.ts'
+import { askedOf, boundsOf, sourcesOf, type Whose } from './steps.ts'
 
 type Path = readonly PropertyKey[]
 const LOGGED = ['who', 'player', 'node', 'open', 'locked', 'lines', 'witnesses', 'natural', 'total', 'bonus', 'dc', 'attempt', 'helps', 'rolls', 'have', 'was', 'by', 'cause']
@@ -88,12 +89,16 @@ export function checkContent(content: StoryContent): Problem[] {
   }
 
   // ---- values and owners ----
-  function checkOwner(def: Definition, path: Path, state: StateDef, of: string | undefined, where: Where): void {
+  function checkOwner(def: Definition, path: Path, state: StateDef, { of, toward }: Whose, where: Where): void {
+    if (state.owner === 'pair' ? toward === undefined : toward !== undefined) {
+      if (toward === undefined) say(def, path, 'error', 'missing-toward', `${state.id} goes from one to another. It has to be said towards whom.`, 'Add "toward: main", or a character.')
+      else say(def, path, 'error', 'needless-of', `${state.id} does not go from one to another.`, 'Leave out "toward:", or write "owner: pair" into the state.')
+    }
     if (state.owner === 'world' || state.owner === 'party') {
       if (of !== undefined) say(def, path, 'error', 'needless-of', `${state.id} belongs to the ${state.owner}. There is only one of it.`, 'Leave out "of:".')
       return
     }
-    if (of === undefined) say(def, path, 'error', 'missing-of', `${state.id} belongs to a ${state.owner}. It has to be said whose is meant.`, `Add "of: ${state.owner === 'player' ? 'player' : state.owner === 'faction' ? 'group.…' : where === 'talk' ? 'speaker' : where === 'derived' ? 'owner' : 'main'}".`)
+    if (of === undefined) say(def, path, 'error', 'missing-of', `${state.id} belongs to a ${state.owner === 'pair' ? 'character' : state.owner}. It has to be said whose is meant.`, `Add "of: ${state.owner === 'player' ? 'player' : state.owner === 'faction' ? 'group.…' : state.owner === 'pair' ? 'character.…' : where === 'talk' ? 'speaker' : where === 'derived' ? 'owner' : 'main'}".`)
   }
   function checkWho(def: Definition, path: Path, of: string | undefined, where: Where): void {
     if ((where !== 'talk' && (of === 'speaker' || of === 'roller')) || (where !== 'derived' && of === 'owner')) say(def, path, 'error', 'nobody', `"${of}" is nobody here.`, where === 'world' ? 'Use "main" or "anyone".' : 'Use "speaker".')
@@ -108,6 +113,9 @@ export function checkContent(content: StoryContent): Problem[] {
     }
   }
   const possible = (state: StateDef): string => (state.values ? `Possible: ${state.values.join(', ')}.` : `It is a ${state.kind}.`)
+  function checkStep(def: Definition, path: Path, state: StateDef, step: string): void {
+    if (!state.steps.some((s) => s.id === step)) unknown(def, [...path, 'step'], 'step', step, state.steps.map((s) => s.id))
+  }
   function checkTest(def: Definition, path: Path, state: StateDef, test: Test): void {
     const kind = state.when ? 'flag' : state.kind
     for (const value of test.is === undefined ? [] : Array.isArray(test.is) && kind !== 'set' ? test.is : [test.is]) {
@@ -115,7 +123,8 @@ export function checkContent(content: StoryContent): Problem[] {
     }
     if ((test['at-least'] !== undefined || test['at-most'] !== undefined) && kind !== 'number') say(def, path, 'error', 'no-such-value', `${state.id} is no number.`)
     if (test.includes !== undefined && (kind !== 'set' || (state.values && !state.values.includes(test.includes)))) say(def, [...path, 'includes'], 'error', 'no-such-value', `${state.id} never holds "${test.includes}".`, possible({ ...state, kind }))
-    if (kind !== 'flag' && test.is === undefined && test['at-least'] === undefined && test['at-most'] === undefined && test.includes === undefined && kind !== 'time') say(def, path, 'error', 'no-such-value', `Say what ${state.id} has to be: is, at-least, at-most or includes.`)
+    if (kind !== 'flag' && test.is === undefined && test['at-least'] === undefined && test['at-most'] === undefined && test.includes === undefined && test.step === undefined && kind !== 'time') say(def, path, 'error', 'no-such-value', `Say what ${state.id} has to be: is, at-least, at-most, includes or step.`)
+    if (test.step !== undefined) checkStep(def, path, state, test.step)
   }
   function checkCondition(def: Definition, c: Condition, path: Path, where: Where): void {
     for (const head of ['all', 'any', 'none', 'count'] as const) {
@@ -125,8 +134,9 @@ export function checkContent(content: StoryContent): Problem[] {
     if ('state' in c) {
       const state = content.find('state', c.state)
       if (!state) return
-      checkOwner(def, path, state, c.of, where)
+      checkOwner(def, path, state, c, where)
       checkWho(def, path, c.of, where)
+      checkWho(def, path, c.toward, where)
       checkTest(def, path, state, c)
     }
     if ('fact' in c) {
@@ -141,6 +151,10 @@ export function checkContent(content: StoryContent): Problem[] {
     for (const [q, at] of [...('happened' in c ? [[c, path] as const, ...(c.before ? [[c.before, [...path, 'before']] as const] : [])] : []), ...('since' in c && typeof c.since !== 'string' ? [[c.since, [...path, 'since']] as const] : [])]) {
       const event = events[q.happened]
       if (event && q.with) checkParams(def, [...at, 'with'], q.with, event.params, q.happened in EVENTS ? LOGGED : [], false)
+      if (q.happened !== 'step') continue
+      const [state, step] = [q.with?.['state'], q.with?.['step']]
+      if (typeof state !== 'string') say(def, at, 'error', 'missing-parameter', 'Steps belong to a state, and it has to be named.', 'Add "state: state.…" to "with".')
+      else if (typeof step === 'string' && content.find('state', state)) checkStep(def, [...at, 'with'], content.get('state', state), step)
     }
     if ('quest' in c && c.outcome !== undefined) {
       const quest = content.find('quest', c.quest)
@@ -151,9 +165,10 @@ export function checkContent(content: StoryContent): Problem[] {
     const id = 'set' in e ? e.set : 'change' in e ? e.change : 'add' in e ? e.add : 'remove' in e ? e.remove : null
     const state = id === null ? undefined : content.find('state', id)
     if (state) {
-      const of = (e as { of?: string }).of
-      checkOwner(def, path, state, of, where)
-      checkWho(def, path, of, where)
+      const whose = e as Whose
+      checkOwner(def, path, state, whose, where)
+      checkWho(def, path, whose.of, where)
+      checkWho(def, path, whose.toward, where)
       if (state.when) say(def, path, 'error', 'derived-written', `${state.id} is a derived state. It cannot be written.`, 'Change what it is derived from.')
       else if ('set' in e && !fits(state, e.to)) say(def, [...path, 'to'], 'error', 'no-such-value', `${state.id} cannot be ${JSON.stringify(e.to)}.`, possible(state))
       else if ('change' in e && state.kind !== 'number') say(def, path, 'error', 'no-such-value', `${state.id} is no number. Use "set".`)
@@ -348,6 +363,33 @@ export function checkContent(content: StoryContent): Problem[] {
     })
   }
 
+  // ---- steps ----
+  function checkSteps(s: StateDef): void {
+    if (s.owner === 'pair' && s.when) say(s, ['when'], 'error', 'pair-derived', `${s.id} goes from one to another. Such a state cannot be derived.`, 'Ask for its parts where they are needed.')
+    if (s.steps.length > 0 && (s.kind !== 'number' || s.when)) say(s, ['steps'], 'error', 'steps-need-a-number', `${s.id} is no number, so it has no steps.`, 'Add "kind: number", or use the values of a stage.')
+    if (s.starts.length > 0 && s.owner !== 'pair') say(s, ['starts'], 'error', 'starts-need-a-pair', `${s.id} does not go from one to another.`, 'Use "start:".')
+    s.starts.forEach((it, i) => {
+      for (const field of ['of', 'toward'] as const) if (kindOf(it[field])) checkRef(s, { kind: kindOf(it[field]) as Ref['kind'], id: it[field], path: [field], writes: false }, ['starts', i])
+      if (!fits(s, it.is)) say(s, ['starts', i, 'is'], 'error', 'no-such-value', `${s.id} cannot start as ${JSON.stringify(it.is)}.`, possible(s))
+    })
+    s.steps.forEach((step, i) => {
+      if (s.steps.slice(0, i).some((other) => other.id === step.id)) say(s, ['steps', i], 'error', 'same-step', `There are two steps "${step.id}".`)
+      if (step.from === step.until) say(s, ['steps', i], 'error', 'step-without-edge', `The step "${step.id}" is reached and left at the same value.`, 'Let "until" lie a little before "from".')
+      if (s.range && (step.from < s.range[0] || step.from > s.range[1])) say(s, ['steps', i], 'error', 'step-out-of-reach', `The step "${step.id}" lies outside of the range.`)
+    })
+  }
+  /** Adds up everything that moves a number. A step beyond that is never reached. */
+  function checkReach(): void {
+    const asked = definitions.filter((d) => kindOf(d.id) !== 'playthrough').flatMap((def) => sitesOf(def).flatMap((site) => (site.is === 'condition' ? askedOf(site.value).map((it) => ({ def, path: site.path, it })) : [])))
+    for (const { def, path, it } of asked) {
+      const state = content.find('state', it.state)
+      const step = state?.steps.find((s) => s.id === it.step)
+      if (!state || !step || state.when) continue
+      const [low, high] = boundsOf(state, it, sourcesOf(content, state.id))
+      if (step.from > step.until ? high < step.from : low > step.from) say(def, path, 'warning', 'step-out-of-reach', `Nobody can reach the step "${step.id}" of ${state.id}: it is at ${step.from}, and everything together leads to ${step.from > step.until ? high : low}.`, 'Add deeds, or move the step.')
+    }
+  }
+
   // ---- everything ----
   for (const def of definitions) {
     checkTexts(def, def, [])
@@ -375,6 +417,7 @@ export function checkContent(content: StoryContent): Problem[] {
         if (s.kind === 'number' && !s.range && !s.when) say(s, [], 'error', 'no-range', `${s.id} is a number without a range.`, 'Add "range: [0, 10]". It keeps the value in bounds and lets the validator finish.')
         if (s.kind === 'stage' && !s.values?.length) say(s, [], 'error', 'no-values', `${s.id} does not say which stages there are.`, 'Add "values: [first, second]".')
         if (s.start !== undefined && !fits(s, s.start)) say(s, ['start'], 'error', 'no-such-value', `${s.id} cannot start as ${JSON.stringify(s.start)}.`, possible(s))
+        checkSteps(s)
         if (s.when && inCircle(content, s.id)) say(s, ['when'], 'error', 'circle', `${s.id} is derived from itself.`)
         break
       }
@@ -389,6 +432,7 @@ export function checkContent(content: StoryContent): Problem[] {
     for (const id of hook.reads) read.add(id)
     for (const id of hook.writes) written.add(id)
   }
+  checkReach()
   for (const s of content.all('state')) {
     if (!read.has(s.id)) say(s, [], 'warning', 'never-read', `Nothing ever asks for ${s.id}.`)
     if (!s.when && !written.has(s.id)) say(s, [], 'warning', 'never-written', `Nothing ever changes ${s.id}.`)

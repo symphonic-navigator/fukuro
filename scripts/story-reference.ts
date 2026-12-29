@@ -87,9 +87,9 @@ Used in \`when:\`, \`done:\` and \`expect:\`. They only read. All of them see ev
 |---|---|---|
 ${registry(CONDITIONS)}
 
-\`state\` and \`fact\` compare with \`is\` (one value or a list), \`at-least\`, \`at-most\` or \`includes\`. A flag needs none of them.
+\`state\` and \`fact\` compare with \`is\` (one value or a list), \`at-least\`, \`at-most\` or \`includes\`, and \`state\` also with \`step\`. A flag needs none of them.
 
-**Whose?** \`of:\` takes a character, a group, or one of ${SUBJECTS.map(code).join(', ')}. \`speaker\` is the character of the player who talks, never the one they talk to; only dialogues, contributions and barks know it. \`roller\` is whoever rolled last in this conversation. \`owner\` exists only in derived states.
+**Whose?** \`of:\` takes a character, a group, or one of ${SUBJECTS.map(code).join(', ')}. \`speaker\` is the character of the player who talks, never the one they talk to; only dialogues, contributions and barks know it. \`roller\` is whoever rolled last in this conversation. \`owner\` exists only in derived states. \`toward:\` says about whom it is, for states with \`owner: pair\`.
 
 ## Effects
 
@@ -220,6 +220,7 @@ ${[
   ['{ enter: place.crypt }', 'Enters a place'],
   ['{ wait: { hours: 8 } }', 'Lets time pass'],
   ['{ report: some-event, with: { … } }', 'An event of the game'],
+  ['{ given: state.rapport, of: character.ann, is: 2 }', 'Puts a state where it is needed, without the deeds that lead there'],
   ['{ reload: true }', 'Saves and loads'],
   ['{ expect: [ … ] }', 'Conditions that must be met at this point'],
 ].map(([a, b]) => row(code(a!), b!)).join('\n')}

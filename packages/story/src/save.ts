@@ -3,6 +3,7 @@ import type { StoryContent } from './content.ts'
 import type { Host } from './host.ts'
 import { keyOf, type Json } from './names.ts'
 import type { Problem } from './problems.ts'
+import { TOWARD } from './steps.ts'
 import { FORMAT_VERSION, StoryStateSchema, type Game, type StoryState } from './state.ts'
 
 const FORMAT = 'fukuro-story-save'
@@ -33,9 +34,9 @@ export function loadGame<W>(text: string, content: StoryContent, host: Host<W>):
   const story = parsed.data as StoryState
   const notes: Problem[] = []
   const drop = (id: string, what: string) => notes.push({ code: 'no-longer-there', severity: 'note', id, message: `${what} no longer exists. The save goes on without it.` })
-  for (const [owner, values] of Object.entries(story.values)) {
-    for (const id of Object.keys(values)) if (!content.has(id)) { delete values[id]; drop(id, 'The state') }
-    if (Object.keys(values).length === 0) delete story.values[owner]
+  for (const all of [story.values, story.steps]) for (const [owner, values] of Object.entries(all)) {
+    for (const id of Object.keys(values)) if (!content.has(id)) { delete values[id]; if (all === story.values) drop(id, 'The state') }
+    if (Object.keys(values).length === 0) delete all[owner]
   }
   for (const id of Object.keys(story.quests)) if (!content.has(id)) { delete story.quests[id]; drop(id, 'The quest') }
   for (const id of Object.keys(story.fates)) if (!content.has(id)) { delete story.fates[id]; drop(id, 'The character') }
@@ -55,6 +56,6 @@ function rename(value: Json, names: ReadonlyMap<string, string>): Json {
   if (names.size === 0) return value
   if (typeof value === 'string') return names.get(value) ?? value
   if (Array.isArray(value)) return value.map((v) => rename(v, names))
-  if (value !== null && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [names.get(k) ?? k, rename(v, names)]))
+  if (value !== null && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k.split(TOWARD).map((part) => names.get(part) ?? part).join(TOWARD), rename(v, names)]))
   return value
 }
