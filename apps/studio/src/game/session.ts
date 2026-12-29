@@ -4,7 +4,7 @@ import {
   type AnyCommand, type Content, type GameEvent, type GameState, type Question, type ReactionSetting, type Result,
 } from '@fukuro/rules'
 import { LikenessSchema, packed, readPictures, type Likeness, type Pictures } from '@fukuro/portraits'
-import { brainHere, decide, DIFFICULTIES, goingOn, makingUp, newMinds, ponder, thinking, type Brain, type Intention, type Minds, type Said, type Thought } from '@fukuro/mind'
+import { brainHere, decide, DIFFICULTIES, goingOn, makingUp, newMinds, ponder, thinking, type Brain, type Difficulty, type Intention, type Minds, type Said, type Thought } from '@fukuro/mind'
 import { describeAll, describeSaid, handOver, onTheWay, readBars, readMinds, readSpellLists, refit, runUp, SceneSchema, steeredBy, tableOf, wentWell, throwsOf, type SceneTable, type Bar, type SpellList, type LiveFight, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
 import type { ActorView, Cue } from '@fukuro/render'
 import { z } from 'zod'
@@ -396,10 +396,11 @@ export class Session {
 
   // ---- those whom nobody leads ----
 
-  /** How clever they are: "easy", "normal" or "hard". Counts from their next thought on. */
-  get difficulty(): string { return this.#table.difficulty.name }
-  set difficulty(name: string) {
-    if (name !== this.difficulty) this.#table = tableOf(this.scene, this.ids, this.content, (DIFFICULTIES as Record<string, SceneTable['difficulty']>)[name] ?? DIFFICULTIES.normal, () => this.live())
+  /** How clever they are, and how far they go. Counts from their next thought on. */
+  get difficulty(): Difficulty { return this.#table.difficulty }
+  set difficulty(next: Difficulty) {
+    const { cleverness, tricks = true } = this.difficulty
+    if (next.cleverness !== cleverness || (next.tricks ?? true) !== tricks) this.#table = tableOf(this.scene, this.ids, this.content, next, () => this.live())
   }
   get minds(): Minds | null { return this.#minds }
   get table(): SceneTable { return this.#table }

@@ -10,7 +10,7 @@ import { keepWatch, setOut } from './meet.ts'
 import { purseOf } from './party.ts'
 import { layGrounds } from './underfoot.ts'
 import { Draft, facingTo, freePlace, marching, settlePlaces, type Journey, type RunDeps } from './run.ts'
-import { ownParty, place, type ObjectState, type Scene } from './scene.ts'
+import { ownParty, place, stayAway, type ObjectState, type Scene } from './scene.ts'
 import type { StoryWorld } from './story.ts'
 import { arrivals } from './tale.ts'
 
@@ -124,7 +124,7 @@ export function arriveAt(world: StoryWorld, deps: RunDeps, journey: Journey, fro
   const familiar = Object.fromEntries(scene.creatures.flatMap((c) => (c.character !== undefined && world.creatures[c.character] !== undefined ? [[c.key, world.creatures[c.character]!]] : [])))
   const { state, result } = change(unpacked(world, one, content), content, (w) => {
     const secrets = structuredClone(w.state.secrets)
-    const { ids } = place(w, scene, content, { ...familiar, ...one.run.ids }, { without: ownParty(scene), taken: (id) => taken.has(id) })
+    const { ids } = place(w, scene, content, { ...familiar, ...one.run.ids }, { without: new Set([...ownParty(scene), ...stayAway(scene, deps.settings)]), taken: (id) => taken.has(id) })
     // What they have looked for once they know about.
     for (const [key, secret] of Object.entries(secrets)) if (w.state.secrets[key]) w.state.secrets[key] = { ...w.state.secrets[key], found: secret.found, tried: secret.tried }
     return ids
@@ -153,7 +153,8 @@ export function caughtUp(world: StoryWorld, deps: RunDeps, fates: Readonly<Recor
   const { scene, content } = deps
   const members = new Set(world.game.party.map((m) => m.creature))
   const taken = new Set([...Object.values(world.left).flatMap((l) => Object.keys(l.packed.creatures)), ...world.awarded.filter((a) => a.startsWith('foe:')).map((a) => a.slice(4))])
-  const out = new Set([...ownParty(scene)].filter((key) => !world.ids[key]))
+  // Nobody pops up beside the party because the difficulty has changed: reinforcements come with the next visit.
+  const out = new Set([...ownParty(scene), ...stayAway(scene)].filter((key) => !world.ids[key]))
   const missing = scene.creatures.filter((c) => !world.ids[c.key] && !out.has(c.key))
   const secrets = scene.secrets.filter((s) => !world.game.secrets[s.key])
   const objects = Object.keys(statesOf(scene)).filter((key) => world.objects[key] === undefined)

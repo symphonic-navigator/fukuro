@@ -43,6 +43,7 @@ export const DIALS = {
   boost: taste(1, 'How much it likes to make others stronger.', [0, 3]),
   hinder: taste(1, 'How much it likes to take away the turns of its enemies.', [0, 3]),
   readable: taste(true, 'Has thoughts that others could read. Without any it still acts, but whoever listens hears silence.'),
+  tricks: taste(true, 'Uses spells and abilities with the tag "nasty". The difficulty can forbid it.'),
   favourites: taste([], 'Ids of spells and actions it likes best.'),
 } as const satisfies Record<string, Dial>
 export type DialId = keyof typeof DIALS
@@ -56,7 +57,7 @@ export interface Resolved { value: DialValue; from: Step[]; pinned: string | nul
 export type Combine = (cleverness: number, multiplier: number) => number
 /** Below 1 the plain product. Above it comes closer and closer to 1 and never gets there; 0 stays 0. */
 export const combine: Combine = (cleverness, multiplier) => (multiplier <= 1 ? cleverness * Math.max(0, multiplier) : 1 - (1 - cleverness) ** multiplier)
-export interface Difficulty { name: string; cleverness: number; combine?: Combine }
+export interface Difficulty { name: string; cleverness: number; /** False: nobody uses what is tagged "nasty". */ tricks?: boolean; combine?: Combine }
 export const DIFFICULTIES = { easy: { name: 'easy', cleverness: 0.35 }, normal: { name: 'normal', cleverness: 1 }, hard: { name: 'hard', cleverness: 1.8 } } as const satisfies Record<string, Difficulty>
 
 /** Why a value does not fit its dial, or null. */
@@ -88,6 +89,7 @@ export function resolve(layers: readonly Layer[], more: { difficulty?: Difficult
       const smart = Math.min(1, Math.max(0, (difficulty.combine ?? combine)(clever === 'up' ? share : 1 - share, difficulty.cleverness)))
       from.push({ from: `difficulty ${difficulty.name}`, value: low + (clever === 'up' ? smart : 1 - smart) * (high - low) })
     }
+    if (id === 'tricks' && difficulty.tricks === false && pinned === null) from.push({ from: `difficulty ${difficulty.name}`, value: false })
     if (script[id] !== undefined) from.push({ from: 'script', value: script[id] })
     return [id, { value: from.at(-1)!.value, from, pinned }]
   })) as Record<DialId, Resolved>

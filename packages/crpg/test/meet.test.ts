@@ -313,7 +313,7 @@ describe('how it ends', () => {
 
 describe('whoever falls', () => {
   type Play = ReturnType<typeof play>
-  const mild = { settings: { heroesKillable: false } }
+  const mild = { settings: { falling: 'injured' } as const }
   const cast = { creatures: [mira([4, 5]), pell([6, 5]), { key: 'dog', monster: 'creature.dog', side: 'heroes', belongsTo: 'mira', at: [4, 7] }, goblin('gob', [8, 5])] }
   const strike = (t: Play, state: GameState, amount: number, ...keys: string[]) => change(state, content, (w) => { for (const key of keys) w.damage({ target: t.id(key), source: t.id('gob'), parts: [{ amount, type: 'slashing', label: 'test' }] }) }).state
   const over = (state: GameState, winner: string, outcome: 'victory' | 'parted' = 'victory'): GameState => ({ ...state, encounter: { ...state.encounter!, winner, outcome } })
@@ -354,8 +354,8 @@ describe('whoever falls', () => {
   })
   it('in a story only the story lets them die', () => {
     const t = play({ creatures: [{ ...mira([4, 5]), character: 'character.mira', side: 'heroes' }, pell([6, 5])] })
-    const story = openStory(content, { definitions: [{ data: { id: 'settings', 'heroes-killable': false } }, { data: { id: 'character.mira', summary: 'A fighter.', name: 'Mira' } }] })
-    expect(story.content.settings['heroes-killable']).toBe(false)
+    const story = openStory(content, { definitions: [{ data: { id: 'settings', falling: 'injured' } }, { data: { id: 'character.mira', summary: 'A fighter.', name: 'Mira' } }] })
+    expect(story.content.settings.falling).toBe('injured')
     expect(story.host.setFate(t.world, 'character.mira', 'dead').game.creatures[t.id('mira')]!.dead).toBe(true)
   })
 })

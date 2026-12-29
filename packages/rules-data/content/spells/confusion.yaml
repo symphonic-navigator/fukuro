@@ -1,6 +1,7 @@
 id: action.confusion
 name: Confusion
 text: "Everybody in a 15-foot burst loses their wits, for a round per level: they babble, hurt themselves, or strike at whoever is closest."
+tags: [nasty]
 target: { kind: burst, range: "100 + 10 * caster.level", size: 15 }
 save: { type: will, effect: negates }
 apply: [{ feature: feature.confused, duration: { rounds: caster.level } }]

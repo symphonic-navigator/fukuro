@@ -49,7 +49,7 @@ function onSquares(draft: Draft, edit: (w: World) => void): void {
   }))
   const party = withPets(world.game, world.game.party.filter((m) => m.as !== 'reserve' && !isElsewhere(world, m.creature)).map((m) => m.creature))
   const { state, events } = unasked(world.game, content, (w) => {
-    w.state.encounter = { ...bareEncounter(squaresWith(ground, world.objects).map, positions), partyCanDie: settingsOf(deps).heroesKillable }
+    w.state.encounter = { ...bareEncounter(squaresWith(ground, world.objects).map, positions), partyCanDie: settingsOf(deps).falling === 'dies' }
     const before = new Set(Object.keys(w.state.instances))
     edit(w)
     // Nobody is in a hurry here: whatever has got hold of them they have worked off within six seconds.
@@ -60,7 +60,7 @@ function onSquares(draft: Draft, edit: (w: World) => void): void {
     }
     w.state.encounter = null
     w.touch()
-    helpUp(w, party.filter((id) => w.state.creatures[id]))
+    helpUp(w, party.filter((id) => w.state.creatures[id]), settingsOf(deps).falling)
   })
   world.game = state
   for (const event of events) if (event.type !== 'combat-ended') draft.events.push({ type: 'rules', event: event as GameEvent })

@@ -86,7 +86,7 @@ export function beginFight(before: StoryWorld, against: readonly string[], deps:
   const enmity = enmities(world, deps, fighting)
   const fixtures = fixturesOf(world, deps, strangers(world, deps, fighting))
   const awaited = expected(scene, world, fighting).filter((id) => !fighting.includes(id))
-  const result = execute(state, { type: 'start-combat', map, positions, unaware: [...unaware], enmity, fixtures, coming: awaited, ...(settingsOf(deps).together ? { together: alike(world, fighting) } : {}), ...(opening.first === undefined ? {} : { first: opening.first }), partyCanDie: settingsOf(deps).heroesKillable, place: scene.name }, content)
+  const result = execute(state, { type: 'start-combat', map, positions, unaware: [...unaware], enmity, fixtures, coming: awaited, ...(settingsOf(deps).together ? { together: alike(world, fighting) } : {}), ...(opening.first === undefined ? {} : { first: opening.first }), partyCanDie: settingsOf(deps).falling === 'dies', place: scene.name }, content)
   if (result.status !== 'done') return { ok: false, reason: result.status === 'rejected' ? result.reason : 'the rules ask something first' }
   const brawl: Brawl = { attacked, at: { x: centre.x, y: centre.y, layer: centre.layer }, coming, quiet: 0, round: result.state.encounter!.round, sides: Object.fromEntries(fighting.map((id) => [id, before.game.creatures[id]!.side])) }
   return { ok: true, state: result.state, events: result.events, world: { ...world, brawl } }
@@ -268,11 +268,11 @@ export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): 
   const gone = fought.encounter?.gone ?? []
   // Whoever was lost in this fight does not belong to them any more, and stays an enemy.
   const party = withPets(before.game, fought.party.filter((m) => m.as !== 'reserve' && !isElsewhere(before, m.creature)).map((m) => m.creature))
-  const { leftBehind, held } = settingsOf(deps)
+  const { leftBehind, held, falling } = settingsOf(deps)
   const { state } = change(fought, content, (w) => {
     const left = outcome === 'fled' ? party.filter((id) => w.state.creatures[id] && !gone.includes(id) && !w.creature(id).dead && (w.hp(id) < 1 || w.has(id, 'feature.collapsed'))) : []
     if (leftBehind === 'dead') for (const id of left) w.creature(id).dead = true
-    helpUp(w, party)
+    helpUp(w, party, falling)
     freeAll(w, party, held)
     if (leftBehind === 'captured') for (const id of left) leaveParty(w, id)
     for (const [id, side] of Object.entries(brawl?.sides ?? {})) if (w.state.creatures[id] && !party.includes(id) && !isLost(w.state, id)) w.creature(id).side = side

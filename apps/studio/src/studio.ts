@@ -13,7 +13,8 @@ import { pageStore, PictureGuard, Recorder, type Report, type Store as Notes } f
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
 import type { Library as Movements, Uses } from '@fukuro/movement'
-import { begin, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { begin, difficultyOf, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { DIFFICULTIES, type Difficulty } from '@fukuro/mind'
 import { faultsOfLines, openCode, type OpenCode, type Part } from '@fukuro/game'
 import { withGameSettings, type Story } from '@fukuro/story'
 import { moodOf, sceneView } from './game/scene-view.ts'
@@ -680,7 +681,7 @@ export class Studio {
     if (part.size !== undefined) setUiScale(part.size)
     if (part.limit !== undefined && this.stage) this.stage.limit = part.limit
     if (part.upscale !== undefined) this.stage?.setUpscale(part.upscale)
-    if (part.difficulty !== undefined && this.session) this.session.difficulty = part.difficulty
+    if (part.difficulty !== undefined && this.session) this.session.difficulty = this.#difficulty()
     if (part.speed !== undefined && this.stage && !this.paused) this.stage.speed = part.speed
     if (part.follow !== undefined && this.stage) this.stage.follow = part.follow
     this.#changed()
@@ -692,8 +693,15 @@ export class Studio {
 
   // ---- playing ----
 
+  /** The settings of a story and the game, for those who walk and fight. */
+  #houseOf(story = this.told): RunSettings { return runSettingsOf(this.#storyFor(story).content.settings) }
+  /** How clever enemies are: what the game says, and what the player likes. */
+  #difficulty(): Difficulty {
+    const { cleverness, ...rest } = difficultyOf(this.#houseOf())
+    return { ...rest, cleverness: cleverness * DIFFICULTIES[this.settings.difficulty].cleverness }
+  }
   #begin(prepared: Prepared, scene: Scene, before: Record<string, Likeness> = {}): void {
-    const begun = begin(scene, prepared, content, catalog.footprint, catalog.land, { partyCanDie: runSettingsOf(this.#storyFor(scene.story).content.settings).heroesKillable })
+    const begun = begin(scene, prepared, content, catalog.footprint, catalog.land, { partyCanDie: this.#houseOf(scene.story).falling === 'dies' })
     if (!begun.ok) return this.say(`The fight cannot begin: ${begun.reason}.`, true)
     this.#at(scene)
     this.#open({ scene, ids: prepared.ids, state: begun.state, events: begun.events, portraits: { ...portraitsOf(scene, prepared.ids), ...before } })
@@ -723,7 +731,7 @@ export class Studio {
     // What the save brings counts more than what this browser remembers.
     session.bars = { ...this.#oldBars(), ...session.bars }
     this.commander = new Commander(session)
-    session.difficulty = this.settings.difficulty
+    session.difficulty = this.#difficulty()
     session.score.linger = 900
     session.score.heard = (what) => { if (this.settings.volume > 0) playScore(what, this.settings.volume) }
     const desk = new Desk(this.commander, () => this.#changed(), (bars) => keep('bars', { ...this.#oldBars(), ...bars, ...Object.fromEntries(desk.party.filter((id) => !bars[id]).map((id) => [id, undefined])) }))
@@ -819,7 +827,8 @@ export class Studio {
     this.seed = seed
     let scene: Scene
     try { scene = this.#whole(chosen) } catch (error) { return this.say((error as Error).message, true) }
-    const prepared = prepare(scene, content, { seed, karmic: this.settings.karmic })
+    const settings = this.#houseOf(scene.story)
+    const prepared = prepare(scene, content, { seed, karmic: this.settings.karmic || settings.karmic, settings })
     this.#chosen = chosen === this.editor.scene ? null : chosen
     // A scene one can leave goes on after its fight.
     if (!this.walks(scene) && !isDirected(scene) && scene.passages.length === 0) return this.#begin(prepared, scene)
@@ -855,7 +864,7 @@ export class Studio {
   playOn(rest: boolean): void {
     const { session } = this
     if (!session) return
-    this.#begin(prepareNext(session.scene, session.snapshot.state, session.ids, content, { rest }), session.scene, session.portraits)
+    this.#begin(prepareNext(session.scene, session.snapshot.state, session.ids, content, { rest, settings: this.#houseOf(session.scene.story) }), session.scene, session.portraits)
   }
 
   // ---- from scene to scene ----

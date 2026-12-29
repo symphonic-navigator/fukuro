@@ -169,8 +169,18 @@ export interface RunSettings {
   ambush: number
   /** What becomes of heroes who lie on the ground when the others flee: carried off with an injury, captured, or dead. */
   leftBehind: 'carried' | 'captured' | 'dead'
-  /** Whether a fight can kill somebody of the party. Otherwise they fall, and get up after it with an injury. */
-  heroesKillable: boolean
+  /** What becomes of those of the party who fall: up again after the fight, unhurt or injured, dead if they were injured already, or dead as in the rulebook. */
+  falling: 'unhurt' | 'injured' | 'second-time' | 'dies'
+  /** Factor on what is clever in enemies. */
+  cleverness: number
+  /** Whether enemies use what is tagged "nasty". */
+  tricks: boolean
+  /** What bends the numbers of the rulebook in a fight: see setOdds(). */
+  odds: { rolls: number; toughness: number; damage: number; criticals: 'none' | 'half' | 'full' }
+  /** Whether those come too whom a scene has marked as reinforcement. */
+  reinforcements: boolean
+  /** Dice that soften streaks of bad luck. */
+  karmic: boolean
   /** Sleep, paralysis and whatever else holds somebody of the party: ends with the fight, or runs on until its time is over. What takes away their will always ends with it. */
   held: 'end' | 'run-on'
   /** People go around ground that would hurt them, and stop in front of it if there is no way around. */
@@ -193,7 +203,7 @@ export interface RunSettings {
   /** Casting the lasting spells of the party with one press. `open`: the player has it from the beginning. `time`: the rounds it takes go by. `nights`: it may be done by itself after a night. `long`: what somebody casts on the road and lasts for minutes a level holds until the next night. */
   prepare: { open: boolean; time: boolean; nights: boolean; long: boolean }
 }
-export const SETTINGS: RunSettings = { sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', heroesKillable: true, held: 'run-on', careful: true, rest: 'anywhere', swap: 'camps', calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6, prepare: { open: false, time: true, nights: true, long: false } }
+export const SETTINGS: RunSettings = { sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', falling: 'dies', cleverness: 1, tricks: true, odds: { rolls: 0, toughness: 1, damage: 1, criticals: 'full' }, reinforcements: false, karmic: false, held: 'run-on', careful: true, rest: 'anywhere', swap: 'camps', calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6, prepare: { open: false, time: true, nights: true, long: false } }
 export interface RunDeps { /** Scripts of the game that have a say in what enemies do. */ scripts?: readonly FightScript[]; scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings>; /** Items the story cannot do without. Whoever flees leaves them behind. */ matters?: (item: string) => boolean }
 export type Order =
   /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. `haste`: how much faster than usual the party walks, 1 to 3. On tiptoe and round by round it does not count. */

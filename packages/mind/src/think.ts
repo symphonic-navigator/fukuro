@@ -58,6 +58,7 @@ function deedsOf(j: Judge, o: Options, fresh: boolean): Deed[] {
   if (free) deed({ kind: 'use', key: free.id, label: free.name, option: free, aim: {}, takes: 'standard', range: null })
   for (const option of [...o.spells, ...o.actions.filter((a) => a !== free).filter((a) => a.toggled === null && a.cost !== 'free')]) {
     if (option.problem !== null || option.cost === 'immediate') continue
+    if (!dials.tricks && w.content.action(isCast(option) ? option.spell : option.id).tags.includes('nasty')) continue
     const takes = option.cost === 'full-round' || option.cost === '1-round' ? 'full' : option.cost === 'standard' ? 'standard' : 'less'
     for (const aim of aims(j, option)) {
       const target = aim.targets?.[0]

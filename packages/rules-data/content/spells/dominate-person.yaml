@@ -2,6 +2,7 @@ id: action.dominate-person
 name: Dominate Person
 text: "A humanoid does what you want: it fights for you. At the start of each of its turns it has a new save, with +2."
 cost: 1-round
+tags: [nasty]
 target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", only: [humanoid] }
 save: { type: will, effect: negates }
 apply: [{ feature: feature.dominated, duration: { hours: "24 * caster.level" } }]

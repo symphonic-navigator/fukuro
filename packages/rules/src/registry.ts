@@ -163,5 +163,6 @@ export const TAGS: Record<string, string> = {
   maneuver: 'any combat maneuver', trip: 'trip', disarm: 'disarm', 'bull-rush': 'pushing somebody back', sunder: 'breaking things', spell: 'comes from a spell', defensive: 'concentration to cast defensively', casting: 'casting', shooting: 'shooting',
   skill: 'check with a skill; its id and tags are there too', noticing: 'on a check: catching sight of something hidden in passing', searching: 'on a check: looking for something hidden on purpose', recalling: 'on a check: what somebody knows about a creature they meet',
   'ability-check': 'check with a bare ability; so is its stat, such as ability-check.str',
+  nasty: 'on a spell or an ability: enemies leave it out if the difficulty spares the party their worst tricks',
   fort: 'Fortitude save', ref: 'Reflex save', will: 'Will save',
 }

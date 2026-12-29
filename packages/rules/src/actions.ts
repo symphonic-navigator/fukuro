@@ -1,6 +1,6 @@
 // Runs actions and spells from their building blocks.
 import { bookState, spellbooks, spellLevelIn } from './build.ts'
-import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady, shade } from './combat.ts'
+import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady, shade, spared } from './combat.ts'
 import { damageFate } from './damage.ts'
 import type { Book, DamagePart } from './moments.ts'
 import type { EventOf } from './events.ts'
@@ -186,7 +186,7 @@ export function perform(w: World, p: Performance): void {
       // An area takes the bonus with its one roll; of several missiles or rays only the first that strikes gets it.
       if (extra > 0 && action.spell && (shared || !bonusGiven)) parts[0]!.amount += extra
       bonusGiven = true
-      if (critical) parts.push(...rollDamageAgainst(w, p, target).map((d) => ({ ...d, label: `${d.label} (critical)` })))
+      if (critical) parts.push(...rollDamageAgainst(w, p, target).map((d) => ({ ...d, label: `${d.label} (critical)`, extra: 1 })))
       const reflex = action.save?.type === 'ref' && action.save.effect === 'half'
       const none = reflex && success && Boolean(w.rule(target, 'evasion', { tags }))
       const half = action.save?.effect === 'half' && (success || (reflex && Boolean(w.rule(target, 'improved-evasion', { tags }))))
@@ -278,7 +278,7 @@ export function previewTouch(w: World, p: Pick<Performance, 'actor' | 'action'>,
   const attack = stack([...w.stat(p.actor, 'attack', query).parts, ...extra])
   const ac = w.stat(target, 'ac', { tags: [...attackTags, ...(attackTags.includes('denied-dex') ? ['flat-footed'] : [])], target: p.actor })
   const cover = ranged && w.state.encounter && space.coverFor(w, p.actor, target, true) === 1 && !w.rule(p.actor, 'ignores-cover', query) ? 4 : 0
-  const immune = p.action.damage.length === 0 || w.rule(target, 'crit-immune', { tags: attackTags, target: p.actor })
+  const immune = p.action.damage.length === 0 || spared(w, target, p.actor, attackTags)
   const missChance = w.rule(p.actor, 'ignores-concealment', query) ? 0 : Math.max(w.state.encounter ? shade(w, p.actor, target) : 0, ...w.modifiers(target, 'miss-chance', { tags: attackTags, target: p.actor }).map((m) => m.value))
   return { attack, ac, missChance, tags: attackTags, ranged, roll: { goal: ac.total + cover, bonus: attack.total, threat: immune ? 21 : 20 } }
 }

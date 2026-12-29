@@ -1,4 +1,5 @@
 import { disturbCast } from './actions.ts'
+import { criticalsOn, oddsOnDamage } from './odds.ts'
 import type { DamagePart } from './moments.ts'
 import { touchGround } from './ground.ts'
 import { keyOf, squaresOf } from './space.ts'
@@ -102,6 +103,13 @@ export function dealDamage(w: World, options: { target: string; source: string; 
   let amount = rows.reduce((sum, row) => sum + row.taken, 0)
   const typesTaken = [...new Set(rows.filter((r) => r.taken > 0).flatMap((r) => r.types))]
   if (amount > 0) amount = Math.max(0, Math.floor(w.emit('damage.taking', { target, source, amount, types: typesTaken, tags, weapon }).amount))
+  // By the odds last of all: whoever takes a share of it for somebody else has it eased once, not twice.
+  const written = amount
+  if (amount > 0 && w.state.odds) {
+    const all = rows.reduce((sum, row) => sum + row.taken, 0)
+    const added = critical && criticalsOn(w, target) === 'half' && all > 0 ? rows.reduce((sum, { taken, part }) => sum + taken * (part.extra ?? 0), 0) / all / 2 : 0
+    amount = Math.max(1, Math.floor(amount * (1 - added) * oddsOnDamage(w, target) + 1e-9))
+  }
   const fromTemporary = Math.min(creature.temporary, amount)
   creature.temporary -= fromTemporary
   creature.damage += amount - fromTemporary
@@ -110,6 +118,7 @@ export function dealDamage(w: World, options: { target: string; source: string; 
   w.log({
     type: 'damage', target, source, amount, taken: amount - fromTemporary, hp: w.hp(target), critical,
     parts: rows.map(({ part, taken, note }) => ({ label: part.label, type: part.type, rolled: part.amount, taken, ...(note ? { note } : {}), ...(part.work ? { work: part.work } : {}) })),
+    ...(amount === written ? {} : { eased: { from: written, to: amount } }),
   })
   if (amount > 0) {
     creature.stable = false
