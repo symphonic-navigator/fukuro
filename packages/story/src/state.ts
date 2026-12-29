@@ -34,6 +34,8 @@ export const QuestStateSchema = z.strictObject({
   objectives: z.record(z.string(), z.enum(['done', 'passed'])),
   outcome: z.string().nullable(),
   because: z.string().nullable(),
+  /** The names the player has known it by, the one that counts last. */
+  called: z.array(z.string()).default([]),
 })
 export type QuestState = z.infer<typeof QuestStateSchema>
 
@@ -67,4 +69,4 @@ export interface Game<W> { story: StoryState; world: W }
 export const newStory = (fingerprint: string, seed: number): StoryState => ({
   formatVersion: FORMAT_VERSION, contentFingerprint: fingerprint, seed, values: {}, steps: {}, fates: {}, hostile: [], quests: {}, held: [], staged: [], running: null, open: null, counter: 0, log: [],
 })
-export const newQuest = (): QuestState => ({ status: 'unknown', known: false, stage: null, objectives: {}, outcome: null, because: null })
+export const newQuest = (): QuestState => ({ status: 'unknown', known: false, stage: null, objectives: {}, outcome: null, because: null, called: [] })

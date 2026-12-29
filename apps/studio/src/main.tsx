@@ -1,3 +1,4 @@
+import game from 'virtual:game'
 import written from 'virtual:rules-data'
 import { DifficultySchema, lay } from '@fukuro/rules'
 import { setUiScale, skinOf } from '@fukuro/ui'
@@ -7,7 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { Dressing } from './dressing.ts'
 import { fileWays } from './file-ways.ts'
 import { OpenFiles, readKept } from './open-files.ts'
-import { HAS_PROJECTS, projectsWereOpen } from './project-ways.ts'
+import { HAS_PROJECTS, projectsWereOpen, takeAim } from './project-ways.ts'
 import { LevelDesk, plainLevel } from './level-desk.ts'
 import { followLook } from './gui/look.ts'
 import { ownPlaces } from './own-looks.ts'
@@ -46,6 +47,12 @@ const Projects = HAS_PROJECTS ? lazy(() => import('./ui/Projects.tsx')) : undefi
 await watchPage(studio.recorder, PAGE)
 try {
   await studio.start()
+  const aim = HAS_PROJECTS ? takeAim(game.id) : null
+  if (aim !== null && aim in studio.scenes && aim !== studio.editor.file) {
+    // What is not saved in this game is asked about first, also if it was being played.
+    if (studio.mode === 'play') studio.edit()
+    await studio.go(aim)
+  }
 } catch (error) {
   studio.recorder.error(error, 'start')
 }

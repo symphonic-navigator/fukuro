@@ -51,6 +51,7 @@ A ground is content. The rules keep where it lies, tell it who comes and goes, l
    | `gives` | A feature for whoever stands there, for as long as they do: armor class, miss chance, anything a feature can |
    | `on` | Listeners, as in a feature. The bearer is whoever stands there |
    | `avoid` | Rarely needed: the engine finds out by itself for whom it is bad. `true`: everybody goes around it, such as ground with a price that is no wound. `false`: nobody does |
+   | `deep` | It is a pit: who comes over it falls in. [dig-a-pit.md](dig-a-pit.md) |
    | `look` | How it looks: [paint-the-ground.md](paint-the-ground.md) |
    | `state`, `each` | How its memory begins: its own, and the one it has of each |
 

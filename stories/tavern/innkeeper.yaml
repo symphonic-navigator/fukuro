@@ -1,6 +1,8 @@
 id: dialogue.innkeeper
 summary: Hedda behind her counter, on a dry evening.
 voice: character.innkeeper
+# She has something to say until somebody has heard about the cellar.
+speech-bubble: { when: { quest: quest.dry-cellar, is: unknown } }
 tags: [tavern]
 start:
   - { to: free-beer, when: { state: state.beer-on-the-house } }

@@ -153,7 +153,7 @@ export interface RunState {
   /** The party is about to go to another scene. */
   journey: Journey | null
 }
-export interface Journey { to: string; /** Where they arrive: the key of a passage, a spot or a camp. Null: at the way back. */ arrive: string | null }
+export interface Journey { to: string; /** Where they arrive: the key of a passage, a spot or a camp. Null: at the way back. */ arrive: string | null; /** The key of the passage they take. Without it the story sends them. */ through?: string; /** Nobody is asked, and nothing keeps them. */ anyway?: boolean }
 export interface Pile extends Place {
   name: string
   /** The creature, if it is a body. Bodies stay, other piles are gone once they are empty. */

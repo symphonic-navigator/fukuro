@@ -112,6 +112,7 @@ What `happened:` and `since:` can ask for. `with:` compares fields; a group stan
 | `hostile` | character: character, now: flag | A character turned against the party, or made peace. |
 | `action` | action: text, outcome: text | A fight, a trade or the like is over. |
 | `quest` | quest: text, is: text, outcome: text | A quest changed its status. |
+| `renamed` | quest: text, name: text, before: text | A quest the player knows has another name now: see `names` of a quest. |
 | `objective` | objective: text, quest: text, is: text | An objective was done, or passed. |
 | `deed` | deed: text, who: text | Somebody of the party has done something that people can mind. "heard" lists whom it has moved. |
 | `step` | state: text, of: text, toward: text, step: text, is: text | A number has reached a step, or left it: "is" says "reached" or "left". "toward" is only there for states from one to another. "state" has to be named. |
@@ -192,6 +193,7 @@ A name for several characters or items, which list it in their `groups`.
 | `thing` |  | yes or no | It is about a lamp, a lever or a notice board, not with a person. The player can turn to it at any time. Normally false. |
 | `hears` |  | list of character.… or group.… | Who hears what is done here, characters or groups. Without it, everybody on the spot. |
 | `wants-to-talk` |  | { when, until, at: evening, morning, urgent: number, with: list of character.…, only-at-rest: yes or no } | * Somebody comes up with it by themselves, once. From the moment `when` is met the voice of the dialogue wants to talk, and that is not forgotten    * if `when` is not met any more. It waits until the player has listened, or until `until` is met: then the story has overtaken it. When the party    * rests, one such dialogue begins by itself, `at` the evening before the sleep or the morning after it. Of several, the one with the highest    * `urgent` comes first, then whoever has waited longest. The others show a sign, and begin when the player talks to them. `with`: who has to be    * there as well. `only-at-rest`: nobody hears of it on the road, only on the page Camp and at a rest. |
+| `speech-bubble` |  | { when, until, over: list of character.… } | * There is something to say: whoever says it has a speech bubble over their head, so that the player finds them. It is there while `when` is met,    * until `until` is met. Both only read the story, such as how a quest stands, and nothing is written down. So the bubble is back if the story goes    * back, and a talk that has settled nothing leaves it there. Without `when` it is there from the beginning. `over`: over whose heads, if it is not    * only the voice of the dialogue. Nothing begins by itself: for that there is `wants-to-talk`. |
 | `start` | needed | list of { to: text, when } | The nodes it can begin with. The first whose condition is met. |
 | `early` |  | { effects } | What else happens when somebody walks away early. |
 | `nodes` | needed | list of nodes |  |
@@ -259,12 +261,14 @@ Exactly one way on: `to`, `leave: true`, `check` or `then`.
 | Field | | Value | What it is |
 |---|---|---|---|
 | `name` | needed | text |  |
+| `names` |  | list of { name: text, when } | * Other names, for a quest that turns out to be about something else. The first whose condition is met counts, otherwise `name`. When it changes, the    * player is told, and the journal says what it was called before. |
+| `part-of` |  | quest.… | * The quest this one is a part of. The journal shows it there, and whoever follows the main quest is led to the open goals of its parts.    * A part begins by itself only while the main quest is running, and is over with it. The main quest does not wait for its parts, unless an objective asks for them. |
 | `main` |  | yes or no | Must stay possible, whoever dies. The validator insists. Normally false. |
 | `visibility` |  | normal, surprise, secret | surprise: shows itself when it is completed. secret: only when an effect reveals it. Normally "normal". |
 | `start` |  | condition | The quest begins by itself. Otherwise an effect starts it. |
 | `needs` |  | list of { character: character.…, because: text, otherwise: text, even-if: list of hostile } | Characters it cannot do without. Dead, departed or hostile ends the quest, unless there is another way. |
 | `stages` | needed | list of stages |  |
-| `outcomes` | needed | list of { id: text, text: text, status: completed, failed, effects, worth: number } | The ways it can end. |
+| `outcomes` | needed | list of { id: text, text: text, status: completed, failed, effects, warning: text or false, worth: number } | The ways it can end. |
 | `lock-outs` |  | list of lock-outs |  |
 | `reopens` |  | yes or no | An effect may open it again after its end. Normally false. |
 | `missed` |  | known, all, none | Whether the journal lists it if it was missed. Without it, the setting missed-quests decides. |
@@ -298,6 +302,7 @@ Exactly one way on: `to`, `leave: true`, `check` or `then`.
 | `when` | needed | condition |  |
 | `because` | needed | text | What the journal says. |
 | `warned` |  | yes or no | Is the player told beforehand? Normally false. |
+| `warning` |  | text or false | What the game says when the party is about to do something that would make this happen, such as leaving a place. Without it, it names the quest. false: it says nothing, and the player finds out. |
 | `effects` |  | list of effects | What else happens then, such as somebody travelling on. |
 
 ## Reaction: `reaction.`
@@ -339,7 +344,7 @@ Changes dialogues without touching their files, or decides whether an interactio
 | `replace` |  | list of { option, by: an option } |  |
 | `nodes` |  | list of nodes | New nodes, for its own options to lead to. |
 | `hooks` |  | list of { hook, params } |  |
-| `preflight` |  | { on: text, with: text, allow: true, forbid: text, redirect: dialogue.…, hook: { hook: text, params: object }, even-if: list of dead, unconscious, departed, hostile, away } | Decides whether an interaction may happen: one of allow, forbid (with the reason), redirect (to another dialogue) and hook. |
+| `preflight` |  | { on: text, with: text, allow: true, forbid: text, redirect: dialogue.…, hook: { hook: text, params: object }, ask: { text: text, yes: text, no: text }, even-if: list of dead, unconscious, departed, hostile, away } | Decides whether an interaction may happen: one of allow, forbid (with the reason), redirect (to another dialogue) and hook. |
 
 ## Merchant: `merchant.`
 
@@ -442,6 +447,7 @@ In `settings.yaml` of a story. All but `id`, `host`, `vocabulary`, `casts` and `
 | `rest` |  | anywhere, camps, nowhere | For the game: where the party can rest, and where the player chooses who comes along. A scene can say otherwise. Normally "anywhere". |
 | `swap` |  | anywhere, camps, nowhere | Normally "camps". |
 | `scenes-at-rest` |  | number | For the game: how many of those who want to talk ("wants-to-talk" of a dialogue) begin by themselves during one rest. The others show a sign. 0: all of them wait until the player talks to them. Normally 1. |
+| `warn-of-failing` |  | yes or no | For the game: whether it warns before the party leaves a place, sleeps or parts with somebody, if a quest would fail by that. Normally true. |
 | `party-size` |  | number or "any" | For the game: how many come along at once, or "any" for as many as there are. Pets do not count. Normally 6. |
 | `weapon-sets` |  | number | For the game: how many sets of weapons and shields every hero can have ready and change as a whole. 1: none, only what they hold. Normally 4. |
 | `shared-initiative` |  | yes or no | For the game: simple creatures of one kind roll initiative once, and act one after another. Large fights go faster that way. Normally false. |

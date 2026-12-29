@@ -127,6 +127,17 @@ export class Conversations<W> {
   talk(game: Game<W>, it: { with: string; by?: string; player?: string }): Step<W> {
     if (game.story.open) return rejected('busy', 'Another conversation is still open.')
     const draft = new Draft(this.engine, game)
+    const opening = this.#opening(draft, game, it)
+    if ('status' in opening) return opening
+    const { thread, start } = opening
+    draft.log('talk', { dialogue: thread.dialogue.id, who: thread.speaker, player: thread.player })
+    return this.#enter(draft, thread, start.to, null)
+  }
+  /** Whether somebody would talk right now, whatever it is about. Begins nothing. */
+  answers(game: Game<W>, it: { with: string; by?: string; player?: string }): boolean {
+    return !game.story.open && !('status' in this.#opening(new Draft(this.engine, game), game, it))
+  }
+  #opening(draft: Draft<W>, game: Game<W>, it: { with: string; by?: string; player?: string }): { thread: Thread; start: DialogueDef['start'][number] } | Extract<Step<W>, { status: 'rejected' }> {
     const verdict = decide(draft, { on: 'talk', ...it })
     if (verdict.verdict === 'forbid') return { status: 'rejected', reason: verdict.reason, because: verdict.because }
     // Whoever has something on their mind says that first.
@@ -138,8 +149,7 @@ export class Conversations<W> {
     const thread: Thread = { dialogue, speaker, player: it.player ?? 'player', picked: [], roller: null }
     const start = this.#startOf(draft, thread)
     if (!start) return rejected('nothing-to-say', `${this.content.nameOf(it.with)} has nothing to say right now.`)
-    draft.log('talk', { dialogue: dialogue.id, who: speaker, player: thread.player })
-    return this.#enter(draft, thread, start.to, null)
+    return { thread, start }
   }
   #startOf(draft: Draft<W>, thread: Thread): DialogueDef['start'][number] | undefined {
     return thread.dialogue.start.find((s) => !s.when || evaluate(s.when, draft.reader(this.#asker(thread))).met)

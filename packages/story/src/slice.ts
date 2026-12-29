@@ -50,7 +50,7 @@ function tokensOf(content: StoryContent, ref: Ref): string[] {
     case 'node': return [`node:${keyOf(ref.id)}`]
     case 'objective': return [content.objective(ref.id)?.quest.id ?? ref.id]
     case 'event': return [`event:${ref.id}`]
-    case 'fact': return ref.of === 'main' ? ['world'] : WORLD
+    case 'fact': return ref.of === 'main' && !content.vocabulary.facts[ref.id]?.company ? ['world'] : WORLD
     case 'effect': return { nothing: [], party: ['company'], world: WORLD }[content.vocabulary.effects[ref.id]?.changes ?? 'world']
     case 'action': return ['event:action']
     default: return [ref.id]
@@ -101,8 +101,9 @@ export function sliceOf(content: StoryContent, wanted: readonly string[], asked 
   }
   for (const p of content.all('place')) units.push({ conditions: p.when ? [p.when] : [], writes: new Set([p.id]), reads: [] })
   for (const q of content.all('quest')) {
-    const sites = sitesOf(q)
-    units.push({ conditions: sites.flatMap((s) => (s.is === 'condition' ? [s.value] : [])), writes: new Set([q.id, ...written(content, [...q.outcomes, ...q['lock-outs']].flatMap((o) => o.effects))]), reads: q.needs.map((n) => n.character) })
+    // What it is called changes nothing.
+    const sites = sitesOf(q).filter((s) => s.path[0] !== 'names')
+    units.push({ conditions: sites.flatMap((s) => (s.is === 'condition' ? [s.value] : [])), writes: new Set([q.id, ...written(content, [...q.outcomes, ...q['lock-outs']].flatMap((o) => o.effects))]), reads: [...q.needs.map((n) => n.character), ...(q['part-of'] === undefined ? [] : [q['part-of']])] })
   }
 
   // Only once everything is known that is asked, it is clear whether somebody asks for a bare number. Then the deeds have to be counted after all.

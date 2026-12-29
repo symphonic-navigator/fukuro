@@ -82,6 +82,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Give a controller button something to do, or a page buttons of its own | [add-a-controller-button.md](add-a-controller-button.md) |
 | Make heroes go around fire and the like, or let them walk right in | [keep-heroes-out-of-harm.md](keep-heroes-out-of-harm.md) |
 | Let the ground burn, freeze, be slippery or remember who has been on it; pour something out; let spells answer to it | [add-a-ground.md](add-a-ground.md) |
+| Dig a pit that somebody falls into and has to climb out of | [dig-a-pit.md](dig-a-pit.md) |
 | Lay a trap, on the ground, a chest or a door; invent one | [add-a-trap.md](add-a-trap.md) |
 | Give ground a look of its own: moss, runes, slime, a sign over blessed water | [paint-the-ground.md](paint-the-ground.md) |
 | Say on whom a skill works, so that they stand on green and everybody else says why not | [say-on-whom-a-skill-works.md](say-on-whom-a-skill-works.md) |
@@ -125,6 +126,9 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Keep what somebody feels about somebody else: approval, trust, romance. Put steps on a number, and let something happen there | [keep-a-value-between-two.md](keep-a-value-between-two.md) |
 | Let everybody who is there like or dislike a deed, each their own way | [let-people-mind-deeds.md](let-people-mind-deeds.md) |
 | Show players such a value, only a part of it, or something untrue | [show-a-value.md](show-a-value.md) |
+| Make a quest of several smaller ones, or let it change its name | [make-a-quest-of-parts.md](make-a-quest-of-parts.md) |
+| Show a speech bubble over somebody who has something to say | [show-who-has-something-to-say.md](show-who-has-something-to-say.md) |
+| Ask the player before they leave a place, sleep or part with somebody, warn of quests that would fail, and call it off | [ask-before-a-step.md](ask-before-a-step.md) |
 | Close a quest when it is too late, or mend one that gets stuck | [close-a-quest.md](close-a-quest.md) |
 | Bring options into dialogues from outside, or decide who talks to whom | [change-a-dialogue-from-outside.md](change-a-dialogue-from-outside.md) |
 | Call something when the party comes to a place: a remark, a script | [react-to-where-the-party-walks.md](react-to-where-the-party-walks.md) |

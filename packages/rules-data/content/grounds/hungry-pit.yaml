@@ -1,0 +1,11 @@
+id: ground.hungry-pit
+like: ground.pit
+name: Hungry Pit
+text: Its walls close, open, and close again. It chews with great patience.
+deep:
+  feet: "min(10 * floor(state.casterLevel / 2), 100)"
+  climb: { dc: 35 }
+on:
+  ground.felt: { handler: harm-bearer, params: { dice: 4d6, type: bludgeoning, save: { type: ref, dc: state.dc } } }
+glyph: hungry-pit
+look: { like: hungry-pit, color: "#b0413a" }

@@ -315,6 +315,14 @@ export const DialogueSchema = z.strictObject({
     when: ConditionSchema, until: ConditionSchema.optional(), at: z.enum(['evening', 'morning']).default('evening'),
     urgent: z.number().default(0), with: z.array(idOf('character')).default([]), 'only-at-rest': z.boolean().default(false),
   }).optional(),
+  /**
+   * There is something to say: whoever says it has a speech bubble over their head, so that the player finds them. It is there while `when` is met,
+   * until `until` is met. Both only read the story, such as how a quest stands, and nothing is written down. So the bubble is back if the story goes
+   * back, and a talk that has settled nothing leaves it there. Without `when` it is there from the beginning. `over`: over whose heads, if it is not
+   * only the voice of the dialogue. Nothing begins by itself: for that there is `wants-to-talk`.
+   */
+  'speech-bubble': z.strictObject({ when: ConditionSchema.optional(), until: ConditionSchema.optional(), over: z.array(idOf('character')).min(1).optional() })
+    .refine((b) => b.when !== undefined || b.until !== undefined, 'needs "when" or "until", otherwise it never goes away').optional(),
   /** The nodes it can begin with. The first whose condition is met. */
   start: z.array(z.strictObject({ to: z.string(), when: ConditionSchema.optional() })).min(1),
   /** What else happens when somebody walks away early. */
@@ -347,13 +355,26 @@ export const StageSchema = z.strictObject({
   then: z.union([Branch.transform((b) => [b]), z.array(Branch)]).optional(),
 })
 export type StageDef = z.infer<typeof StageSchema>
+const Warning = z.union([z.string(), z.literal(false)])
 export const LockOutSchema = z.strictObject({ id: Inner, when: ConditionSchema, /** What the journal says. */ because: z.string(), /** Is the player told beforehand? */ warned: z.boolean().default(false),
+  /** What the game says when the party is about to do something that would make this happen, such as leaving a place. Without it, it names the quest. false: it says nothing, and the player finds out. */
+  warning: Warning.optional(),
   /** What else happens then, such as somebody travelling on. */
   effects: Effects,
 })
 export type LockOutDef = z.infer<typeof LockOutSchema>
 export const QuestSchema = z.strictObject({
   id: idOf('quest'), ...Common, name: z.string(),
+  /**
+   * Other names, for a quest that turns out to be about something else. The first whose condition is met counts, otherwise `name`. When it changes, the
+   * player is told, and the journal says what it was called before.
+   */
+  names: z.array(z.strictObject({ name: z.string(), when: ConditionSchema })).default([]),
+  /**
+   * The quest this one is a part of. The journal shows it there, and whoever follows the main quest is led to the open goals of its parts.
+   * A part begins by itself only while the main quest is running, and is over with it. The main quest does not wait for its parts, unless an objective asks for them.
+   */
+  'part-of': idOf('quest').optional(),
   /** Must stay possible, whoever dies. The validator insists. */
   main: z.boolean().default(false),
   /** surprise: shows itself when it is completed. secret: only when an effect reveals it. */
@@ -364,7 +385,7 @@ export const QuestSchema = z.strictObject({
   needs: z.array(z.strictObject({ character: idOf('character'), because: z.string().optional(), otherwise: z.string().optional(), 'even-if': z.array(z.enum(['hostile'])).default([]) })).default([]),
   stages: z.array(StageSchema).min(1),
   /** The ways it can end. */
-  outcomes: z.array(z.strictObject({ id: Inner, text: z.string().default(''), status: z.enum(['completed', 'failed']).default('completed'), effects: Effects, /** What it is worth to the game, such as in experience. 1 is the usual, 0 nothing. */ worth: z.number().min(0).default(1) })).min(1),
+  outcomes: z.array(z.strictObject({ id: Inner, text: z.string().default(''), status: z.enum(['completed', 'failed']).default('completed'), effects: Effects, /** For a failure, as at a lock-out: what the game says before a step that leads to it. false: nothing. */ warning: Warning.optional(), /** What it is worth to the game, such as in experience. 1 is the usual, 0 nothing. */ worth: z.number().min(0).default(1) })).min(1),
   'lock-outs': z.array(LockOutSchema).default([]),
   /** An effect may open it again after its end. */
   reopens: z.boolean().default(false),
@@ -387,6 +408,9 @@ export const BarkSchema = z.strictObject({
 })
 export type BarkDef = z.infer<typeof BarkSchema>
 
+/** A question before something happens. */
+export const AskSchema = z.strictObject({ text: z.string(), /** The answer that goes on with it. */ yes: z.string().default('Go on'), /** The answer that calls it off. */ no: z.string().default('Turn back') })
+export type Ask = z.infer<typeof AskSchema>
 export const ContributionSchema = z.strictObject({
   id: idOf('contribution'), ...Common,
   when: ConditionSchema.optional(),
@@ -411,6 +435,8 @@ export const ContributionSchema = z.strictObject({
     /** Whom or what it is about. Without it, everything. */
     with: z.string().optional(),
     allow: z.literal(true).optional(), forbid: z.string().optional(), redirect: idOf('dialogue').optional(), hook: HookUse.optional(),
+    /** Asks the player first. "no" calls it off. */
+    ask: AskSchema.optional(),
     /** Also applies when the engine itself would refuse. */
     'even-if': z.array(z.enum(['dead', 'unconscious', 'departed', 'hostile', 'away'])).default([]),
   }).optional(),
@@ -563,6 +589,8 @@ export const SettingsSchema = z.strictObject({
   swap: z.enum(['anywhere', 'camps', 'nowhere']).default('camps'),
   /** For the game: how many of those who want to talk ("wants-to-talk" of a dialogue) begin by themselves during one rest. The others show a sign. 0: all of them wait until the player talks to them. */
   'scenes-at-rest': z.number().int().min(0).default(1),
+  /** For the game: whether it warns before the party leaves a place, sleeps or parts with somebody, if a quest would fail by that. */
+  'warn-of-failing': z.boolean().default(true),
   /** For the game: how many come along at once, or "any" for as many as there are. Pets do not count. */
   'party-size': z.union([z.number().int().min(1), z.literal('any')]).default(6),
   /** For the game: how many sets of weapons and shields every hero can have ready and change as a whole. 1: none, only what they hold. */

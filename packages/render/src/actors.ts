@@ -2,6 +2,7 @@
 import { CylinderGeometry, Color, Group, MathUtils, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RingGeometry, SkinnedMesh, TorusGeometry, Vector3, type Object3D } from 'three/webgpu'
 import { time, uniform } from 'three/tsl'
 import type { Catalog, Figure, LandAsset, PoseName } from './catalog.ts'
+import { ORDER } from './hollows.ts'
 import { boundFigure } from './shared.ts'
 import type { ActorView, Seat } from './view.ts'
 
@@ -33,6 +34,10 @@ export class Actor {
   talking = false
   /** Feet above the ground, for whoever stands on a floor. */
   lift = 0
+  /** Feet below the ground, in a hole. */
+  down = 0
+  /** On a wall: nothing to stand on. */
+  hangs = false
   /** Squares per second, for whoever is moved from outside. Their steps fit to it. */
   pace: number | null = null
   /** On a floor that has made way for the view. */
@@ -94,9 +99,11 @@ export class Actor {
   get center(): { x: number; y: number } { return { x: this.object.position.x, y: this.object.position.z } }
   get height(): number { return this.figure.height }
   /** Puts it on a corner square. */
-  place({ x, y, height }: ActorView['at']): void {
+  place({ x, y, height, down, hangs = false }: ActorView['at']): void {
     this.object.position.set(x + this.view.space / 2, this.object.position.y, y + this.view.space / 2)
     this.lift = height ?? 0
+    this.down = down ?? 0
+    this.hangs = hangs
     this.pace = null
     this.sits = false
     if (!this.view.seat) return
@@ -160,7 +167,7 @@ export class Actor {
     this.#showGlow()
   }
   /** Whoever sits has no stand under the bench. */
-  #showStand(): void { for (const part of [this.#base, this.#rim]) part.visible = this.view.color !== undefined && this.#sat < 0.5 }
+  #showStand(): void { for (const part of [this.#base, this.#rim]) part.visible = this.view.color !== undefined && this.#sat < 0.5 && !this.hangs }
   /** What does not glow is not drawn. */
   #showGlow(): void { this.#glow.visible = this.view.color !== undefined && this.#glowLevel.value > 0 }
   /** Its shadow changes from picture to picture, more than by breathing. */
@@ -205,15 +212,24 @@ export class Actor {
   readonly #glowFrom = new Vector3(0, 1, 0)
   /** Height of the ground, and how much it rises to the right and down. In shallow water the figure wades, but its stand stays above the surface. */
   stand(land: number, lean: readonly [number, number] = LEVEL): void {
-    const ground = this.lift > 0.05 ? Math.max(land, this.lift * FOOT) : land
+    const ground = (this.lift > 0.05 ? Math.max(land, this.lift * FOOT) : land) - this.down * FOOT
+    this.#sinkIn()
     this.object.position.y = ground
     for (const part of [this.#base, this.#rim, this.#glow]) {
-      part.position.y = Math.max(0, -ground)
+      part.position.y = this.down > 0 ? 0 : Math.max(0, -ground)
       // On a slope the stand leans with it, or half of it would be in the ground.
-      const [x, y] = ground > land + 0.05 ? LEVEL : lean
+      const [x, y] = Math.abs(ground - land) > 0.05 ? LEVEL : lean
       part.quaternion.setFromUnitVectors(UP, NORMAL.set(-x, 1, -y).normalize())
     }
   }
+  /** Whoever is in a hole is drawn before the ground, or the ground would lie over them. */
+  #sinkIn(): void {
+    const down = this.down > 0.05
+    if (!down && !this.#sunk) return
+    this.#sunk = down
+    this.object.traverse((child) => { if (child !== this.#glow) child.renderOrder = down && child instanceof Mesh ? ORDER.down : 0 })
+  }
+  #sunk = false
   /** Light of the landscape where it stands. */
   light(land: LandAsset | undefined): void {
     const { x, y } = this.center

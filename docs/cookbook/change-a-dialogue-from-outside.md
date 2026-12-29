@@ -38,7 +38,7 @@ Use this when an item, a companion, a mythic path or an add-on should bring new 
 
    This one has a mistake on purpose: `good-night` has `leave: true`, and nothing can change the way out. `pnpm story check` says `protected`. Take the `reword` away and it is right.
 
-3. To decide whether an interaction happens at all, use `preflight` with exactly one of `allow: true`, `forbid: reason`, `redirect: dialogue.…` and `hook`:
+3. To decide whether an interaction happens at all, use `preflight` with exactly one of `allow: true`, `forbid: reason`, `redirect: dialogue.…`, `ask: { text }` and `hook`. `ask` works before leaving a scene, a rest and a swap: [ask-before-a-step.md](ask-before-a-step.md).
 
    <!-- story: tavern -->
    ```yaml

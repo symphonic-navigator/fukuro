@@ -1,8 +1,10 @@
 // What happened, as a small film: rule events become steps for the stage.
 import { checkKind, look, type Action, type Content, type GameEvent, type GameState } from '@fukuro/rules'
 import type { Cue } from '@fukuro/render'
-import { actorOf, heightAt } from './looks.ts'
+import { actorOf, downAt, heightAt } from './looks.ts'
 
+/** Nobody walks there. */
+const FLUNG: ReadonlySet<string> = new Set(['pushed', 'placed', 'falls', 'slips', 'lifted', 'jumps'] satisfies Extract<GameEvent, { type: 'moved' }>['kind'][])
 /** What is neither a kind of damage nor a school. */
 const WORDS: Record<string, string> = { light: '#fff0b0', good: '#fff0b0', healing: '#ffe9a0', fear: '#a05ad6' }
 const PLAIN = '#dfe6ff'
@@ -41,7 +43,7 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
       switch (event.type) {
         case 'turn': add({ type: 'focus', who: event.who }); break
         case 'moved':
-          add({ type: 'move', who: event.who, to: { x: event.to.x, y: event.to.y, ...heightAt(after, event.to) }, push: event.kind === 'pushed' || event.kind === 'placed' })
+          add({ type: 'move', who: event.who, to: { ...downAt(after, event.to), ...heightAt(after, event.to) }, push: FLUNG.has(event.kind ?? '') })
           break
         case 'attack': {
           const weapon = after.items[event.weapon]

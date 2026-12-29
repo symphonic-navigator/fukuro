@@ -18,6 +18,7 @@ export const EVENTS: Record<string, { params: ParamsOf; doc: string }> = {
   hostile: { params: { character: 'character', now: 'flag' }, doc: 'A character turned against the party, or made peace.' },
   action: { params: { action: 'text', outcome: 'text' }, doc: 'A fight, a trade or the like is over.' },
   quest: { params: { quest: 'text', is: 'text', outcome: 'text' }, doc: 'A quest changed its status.' },
+  renamed: { params: { quest: 'text', name: 'text', before: 'text' }, doc: 'A quest the player knows has another name now: see `names` of a quest.' },
   objective: { params: { objective: 'text', quest: 'text', is: 'text' }, doc: 'An objective was done, or passed.' },
   deed: { params: { deed: 'text', who: 'text' }, doc: 'Somebody of the party has done something that people can mind. "heard" lists whom it has moved.' },
   step: { params: { state: 'text', of: 'text', toward: 'text', step: 'text', is: 'text' }, doc: 'A number has reached a step, or left it: "is" says "reached" or "left". "toward" is only there for states from one to another. "state" has to be named.' },

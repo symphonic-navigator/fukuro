@@ -12,7 +12,7 @@ export type ParamsOf = Record<string, ParamKind>
 /** The words of a game, as plain data. The validator needs nothing else to read content. */
 export interface Vocabulary {
   skills: string[]
-  facts: Record<string, { kind: 'flag' | 'number' | 'text' | 'set'; values?: string[]; doc?: string; /** Other facts that decide this one. The validator then sees that something moves, before this fact changes. */ from?: string[] }>
+  facts: Record<string, { kind: 'flag' | 'number' | 'text' | 'set'; values?: string[]; doc?: string; /** It changes with who is in the party. */ company?: boolean; /** Other facts that decide this one. The validator then sees that something moves, before this fact changes. */ from?: string[] }>
   /** `tells`: the event that is written down with it, with the same fields.
    * `changes`: which facts it can change, besides those of the characters it names. "nothing", such as another scene or another look; "party", only who is in it; normally "world", any. The proof follows only what matters. */
   effects: Record<string, { params: ParamsOf; doc?: string; tells?: string; changes?: 'nothing' | 'party' | 'world' }>
@@ -26,6 +26,8 @@ export interface Vocabulary {
   gestures?: string[]
   /** Kinds of interaction beyond talk, open, pick-up, use, trade and enter. */
   interactions: string[]
+  /** Those of them that can wait until the player has answered a question: `ask` in a preflight. */
+  asks?: string[]
 }
 
 export interface Holding { item: string; count: number; where: 'carried' | 'stored' | 'equipped' }

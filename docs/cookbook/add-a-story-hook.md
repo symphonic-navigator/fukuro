@@ -20,7 +20,7 @@ Use this when options depend on something that YAML cannot list, such as one opt
    | `chosen` | an option was picked | `ctx.effect({ … })`, with the same effects as in YAML; `ctx.option` is its ID |
    | `reaction` | a reaction has fired | `ctx.effect({ … })`; `ctx.event` is what it was waiting for. See [react-to-where-the-party-walks.md](react-to-where-the-party-walks.md) |
    | `stock` | a shop opens, and after each deal | `ctx.offer({ key, item, count?, price?, … })`, `ctx.withdraw(entry or item)`, `ctx.terms(item or group, { ratio, refuses, … })` |
-   | `preflight` | before an interaction | return `{ allow: true }`, `{ forbid: reason }`, `{ redirect: dialogue }` or `null` for "no opinion" |
+   | `preflight` | before an interaction | return `{ allow: true }`, `{ forbid: reason }`, `{ redirect: dialogue }`, `{ ask: { text, yes, no } }` or `null` for "no opinion". `ctx.on`, `ctx.with` and `ctx.to` say what it is about. See [ask-before-a-step.md](ask-before-a-step.md) |
 
    All of them read with `ctx.state(id, of?, toward?)`, `ctx.test(condition)`, `ctx.held(item or group)`, `ctx.name(id)`, `ctx.speaker` and `ctx.params`.
 

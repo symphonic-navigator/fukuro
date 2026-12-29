@@ -215,6 +215,8 @@ function Late({ bench }: { bench: Bench }) {
               <Tick on={it.warned} name="told beforehand" title="The player is told that this can happen" fixed={fixed} onChange={(on) => change({ at: ['lock-outs', i, 'warned'], set: on || undefined })} />
               {!fixed && <button type="button" className="text-dim hover:text-blood" aria-label={`Remove: ${it.because}`} title="Remove it" onClick={() => change({ at: ['lock-outs'], remove: i })}>✕</button>}</div>
             <When value={it.when} bench={bench} before="when " onChange={(when, flag) => change({ at: ['lock-outs', i, 'when'], set: when }, flag)} />
+            <div className="flex flex-wrap items-baseline gap-2 text-dim"><Tick on={it.warning === false} name="a surprise" title="The game says nothing before a step that makes this happen, such as leaving a place" fixed={fixed} onChange={(on) => change({ at: ['lock-outs', i, 'warning'], set: on ? false : undefined })} />
+              {it.warning !== false && <span className="flex-1">Asked before such a step: <Words text={it.warning ?? `“${quest.name}” will fail.`} fixed={fixed} label="What the game says beforehand" onDone={(to) => change({ at: ['lock-outs', i, 'warning'], set: to || undefined })} /></span>}</div>
             <What at={['lock-outs', i]} list={it.effects} bench={bench} />
           </li>
         ))}
@@ -254,8 +256,15 @@ function Whole({ page, text, known, told, source, of }: { page: Page; text: stri
           <Tick on={quest['not-built-yet']} name="only planned" title="What is still missing is a note, not a mistake" fixed={fixed} onChange={(on) => change({ at: ['not-built-yet'], set: on || undefined })} />
           <Tick on={quest.main} name="main quest" title="It has to stay possible, whoever dies" fixed={fixed} onChange={(on) => change({ at: ['main'], set: on || undefined })} />
           <Tick on={quest.reopens} name="can begin again" title="An effect may open it again after its end" fixed={fixed} onChange={(on) => change({ at: ['reopens'], set: on || undefined })} />
+          {fixed ? quest['part-of'] && <span className="text-sm text-dim">part of {known.name(quest['part-of'])}</span> : (known.things.quest.length > 1 || quest['part-of']) && <span className="w-64"><Pick label="Part of" value={quest['part-of'] ?? ''} options={[{ value: '', label: 'Stands on its own' }, ...known.things.quest.filter((it) => it.id !== quest.id).map((it) => ({ value: it.id, label: `Part of ${known.name(it.id)}` }))]} onPick={(v) => change({ at: ['part-of'], set: v || undefined })} /></span>}
           {fixed ? quest.visibility !== 'normal' && <span className="text-sm text-dim">{quest.visibility}</span> : <span className="w-64"><Pick label="In the journal" value={quest.visibility} options={[{ value: 'normal', label: 'In the journal from the start' }, { value: 'surprise', label: 'Shows itself when completed' }, { value: 'secret', label: 'Secret until it is revealed' }]} onPick={(v) => change({ at: ['visibility'], set: v === 'normal' ? undefined : v })} /></span>}
         </div>
+        {quest.names.map((it, i) => (
+          <div key={i} className="mt-1.5" data-line={page.lineOf(['names', i])}>
+            <b className="title text-xl"><Words text={it.name} fixed={fixed} label="Another name of the quest" onDone={(to) => change({ at: ['names', i, 'name'], set: to })} /></b>
+            <When value={it.when} bench={bench} before="is its name if " onChange={(to, flag) => change({ at: ['names', i, 'when'], set: to }, flag)} />
+          </div>
+        ))}
       </header>
       <Map quest={quest} known={known} onGo={go} />
       <div className="grid items-start gap-3 lg:grid-cols-2"><Beginning bench={bench} /><Needs bench={bench} /></div>

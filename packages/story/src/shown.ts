@@ -1,6 +1,7 @@
 // What players get to see of the numbers of a story. Only what `show` allows leaves here, and `pretends` is worked in already.
 import { ownersOf, stepsOf, subjects, valueOf, type Reader } from './conditions.ts'
 import { kindOf } from './names.ts'
+import { questName } from './quests.ts'
 import type { ShowPlace, ShowWay, StateDef } from './schema.ts'
 import type { StoryEvent } from './state.ts'
 import { partsOf, stepName, stepsAt } from './steps.ts'
@@ -81,7 +82,7 @@ export function regardsOf<W>(r: Reader<W>, at: ShowPlace, of: string, toward: st
 /** What somebody can remember of it. */
 function reasonOf<W>(r: Reader<W>, event: StoryEvent, chosen: StoryEvent | undefined): string | null {
   const source = String(event['source'])
-  if (kindOf(source) === 'quest') return r.content.find('quest', source)?.name ?? null
+  if (kindOf(source) === 'quest') { const quest = r.content.find('quest', source); return quest ? questName(r.story, quest) : null }
   if (kindOf(source) === 'reaction' || source === 'report') return null
   const left = r.index.ofType('left').findLast((e) => e.n < event.n)
   const option = chosen && !(left && left.n > chosen.n) ? r.content.option(String(chosen['option']))?.option : undefined

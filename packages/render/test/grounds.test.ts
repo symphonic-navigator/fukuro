@@ -58,6 +58,6 @@ test('a paint of a game takes the place of ours, a wrong one is said, and an unk
 test('every paint builds, and says what it is', () => {
   const it = sheets()
   it.onProblem = (text) => { throw new Error(text) }
-  it.set(GROUND_PAINTS.map(({ name }, i) => ({ look: name, color: '#808080', squares: [`${i},1`] })), {})
+  it.set(GROUND_PAINTS.map(({ name }, i) => ({ look: name, color: '#808080', squares: [`${i % 8},${1 + Math.floor(i / 8)}`] })), {})
   expect(GROUND_PAINTS.every(({ doc }) => doc.endsWith('.'))).toBe(true)
 })

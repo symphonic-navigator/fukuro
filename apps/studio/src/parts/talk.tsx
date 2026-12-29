@@ -22,7 +22,7 @@ function Talk({ data: { moment, speaker, reactions, turns, count, question, answ
           ))}
         </Reading>
         <Answers key={moment} name={question?.text ?? 'Answers'}>
-          {question && <p><b>{question.text}</b></p>}
+          {question && <p className={turns.length > 0 ? undefined : 'g-lone'}><b>{question.text}</b></p>}
           {question?.options.map((it, i) => <Row key={it.id} onClick={() => orders.answer(it.id)}><Number at={i} /><span className="words">{it.text}</span></Row>)}
           {answers.map((it, i) => <Option key={it.id} of={it} at={i} busy={busy} orders={orders} onLook={(on) => choose(on ? it.id : null)} />)}
         </Answers>

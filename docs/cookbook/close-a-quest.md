@@ -75,6 +75,8 @@ Use this when time runs out, when something can be destroyed, or when `pnpm stor
 
 4. Tell the player beforehand, in the journal or in a line of a dialogue. Then write `warned: true`. Without it the validator reminds you.
 
+5. If the party can bring it about by leaving a place, sleeping or parting with somebody, the game asks before by itself and names the quest. `warning:` gives it words of your own, `warning: false` makes it a surprise: [ask-before-a-step.md](ask-before-a-step.md).
+
 ## Check
 
 ```sh

@@ -40,6 +40,11 @@ id: contribution.brana-comes-along
 summary: Brana does not stay at home.
 preflight: { on: swap, with: character.brana, forbid: "Brana: I'm not staying behind while there are wolves." }
 ---
+id: contribution.pell-would-rather-not
+summary: Whoever sends Pell home is asked if they mean it.
+when: { in-party: character.pell }
+preflight: { on: swap, with: character.pell, ask: { text: "Pell looks at the trees, and then at you. \"Alone? At night?\"", yes: Stay at the fire, no: Come along } }
+---
 id: dialogue.iselin
 summary: What Iselin has to say when she is left at the fire.
 voice: character.iselin

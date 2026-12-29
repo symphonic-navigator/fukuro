@@ -1,11 +1,11 @@
 // Ground that burns, freezes and hides, while nobody fights: who steps into it, what it does to them, and what nobody walks into without being told.
-import { bareEncounter, beginOnGround, change, groundsUnder, harmOf, movedOnGround, perilsFor, space, unasked, type Content, type GameEvent, type GameState, type Harm, type Peril, type World, type Zone } from '@fukuro/rules'
+import { allOut, bareEncounter, beginOnGround, change, groundsUnder, harmOf, movedOnGround, perilsFor, space, unasked, type Content, type GameEvent, type GameState, type Harm, type Peril, type Point, type World, type Zone } from '@fukuro/rules'
 import { coverOf, type Area, type CellEffect, type Location } from '@fukuro/world'
 import { squaresWith, squareUnder } from './fixtures.ts'
 import { locationIn } from './ground.ts'
 import { helpUp, isHold, withPets } from './party.ts'
 import { settingsOf } from './meet.ts'
-import { sideOf, type Draft, type Places, type RunDeps } from './run.ts'
+import { placeOfSquare, sideOf, type Draft, type Places, type RunDeps } from './run.ts'
 import { isElsewhere } from './elsewhere.ts'
 import { isOurs } from './sides.ts'
 import { guardedDoors, haltIfSprung, layTraps } from './traps.ts'
@@ -50,21 +50,31 @@ export function onSquares(draft: Draft, edit: (w: World) => void): void {
     return square ? [[id, square] as const] : []
   }))
   const party = withPets(world.game, world.game.party.filter((m) => m.as !== 'reserve' && !isElsewhere(world, m.creature)).map((m) => m.creature))
+  /** Who is not where they were: out of a pit again, or beside one that has opened. */
+  const elsewhere = new Map<string, Point>()
   const { state, events } = unasked(world.game, content, (w) => {
-    w.state.encounter = { ...bareEncounter(squaresWith(ground, world.objects).map, positions), partyCanDie: settingsOf(deps).falling === 'dies' }
+    elsewhere.clear()
+    w.state.encounter = { ...bareEncounter(squaresWith(ground, world.objects).map, { ...positions }), partyCanDie: settingsOf(deps).falling === 'dies' }
     const before = new Set(Object.keys(w.state.instances))
     edit(w)
+    allOut(w)
     // Nobody is in a hurry here: whatever has got hold of them they have worked off within six seconds.
     for (const it of Object.values(w.state.instances)) {
       if (before.has(it.id) || it.bearer.kind !== 'creature' || !(it.feature === 'feature.prone' || (w.content.has(it.feature) && isHold(w, it.feature)))) continue
       it.ends = [{ on: 'rounds', left: 1, creature: it.bearer.id }]
       it.state['$held'] = true
     }
+    for (const [id, to] of Object.entries(w.state.encounter!.positions)) if (positions[id] && space.keyOf(positions[id]) !== space.keyOf(to)) elsewhere.set(id, to)
     w.state.encounter = null
     w.touch()
     helpUp(w, party.filter((id) => w.state.creatures[id]), settingsOf(deps).falling)
   })
   world.game = state
+  const { map } = squaresWith(ground, world.objects)
+  for (const [id, at] of elsewhere) {
+    delete world.walks[id]
+    world.places[id] = placeOfSquare(ground, map, at, sideOf(state, content, id), world.places[id]?.facing)
+  }
   for (const event of events) if (event.type !== 'combat-ended') draft.events.push({ type: 'rules', event: event as GameEvent })
 }
 /** Whoever lies in the grease or hangs in a web does not get any further for a moment. */

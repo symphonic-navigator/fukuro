@@ -40,7 +40,7 @@ function think(w: World, actor: string): AnyCommand {
     const again = continueAttack(w, actor, o)
     if (again) return again
   }
-  const free = o.actions.find((a) => a.id === 'action.break-free' && a.problem === null)
+  const free = o.actions.find((a) => w.content.action(a.id).tags.includes('gets-loose') && a.problem === null)
   if (free) return { type: 'use', actor, action: free.id }
   if (o.turn.standard >= 1) {
     const ideas = [...castIdeas(w, actor, o, enemies), ...useIdeas(w, actor, o, enemies), ...attackIdeas(w, actor, o)]
