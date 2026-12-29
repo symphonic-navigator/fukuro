@@ -66,6 +66,13 @@ Use this when the party shall leave a scene and arrive in another one: down into
    - After 8 hours the wounded are well again.
    - Whoever was told to **Wait here** waits there. The page Camp of the book says so.
 
+5. A scene that is only for trying things out gets `tryout: true` at its top. The Studio opens it, and ways lead there while you work. The finished game (`pnpm player`) has neither the scene nor any passage to it. Nothing that a quest or a dialogue needs may lie in such a scene.
+
+   ```yaml
+   name: Test room
+   tryout: true
+   ```
+
 ## Check
 
 ```sh

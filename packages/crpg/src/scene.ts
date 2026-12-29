@@ -400,6 +400,8 @@ export type SceneLink = z.infer<typeof SceneLinkSchema>
 const MOST = 240
 export const SceneSchema = z.strictObject({
   name: z.string().min(1),
+  /** Only for trying things out. The Studio has it, the finished game does not, and no passage leads there. */
+  tryout: z.boolean().optional(),
   /** What Play begins with. Walking: until somebody attacks or notices the party. */
   begins: z.enum(['walking', 'fight']).default('walking'),
   /** The folder in "stories" that this scene tells. */

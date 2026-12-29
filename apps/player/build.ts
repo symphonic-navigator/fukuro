@@ -82,7 +82,7 @@ export interface Built { files: Files; game: GameInfo; /** Bytes of what is fetc
 export async function pack(open: GameFolder): Promise<Built> {
   const files: Files = new Map()
   const media: Files = new Map()
-  const frame = await oneScript('frame/main.tsx', [beside(media), react(), tailwind(), gameModule(open), rulesData(open), scenes(open.scenes, placesIn(open, 'scenes')), stories(open), music(open.music, placesIn(open, 'music')), movements(open.movements, placesIn(open, 'movements')), maps(placesIn(open, 'maps')), looks(placesIn(open, 'looks')), gameScripts(placesIn(open, 'scripts')), gameCode(placesIn(open, 'code'))], () => forWorker(open))
+  const frame = await oneScript('frame/main.tsx', [beside(media), react(), tailwind(), gameModule(open), rulesData(open), scenes(open.scenes, placesIn(open, 'scenes'), true), stories(open), music(open.music, placesIn(open, 'music')), movements(open.movements, placesIn(open, 'movements')), maps(placesIn(open, 'maps')), looks(placesIn(open, 'looks')), gameScripts(placesIn(open, 'scripts')), gameCode(placesIn(open, 'code'))], () => forWorker(open))
   const shell = await oneScript('shell/main.ts', [])
   const add = (name: string, data: string | Uint8Array): string => { files.set(name, data); return name }
   const named = (name: string, data: string | Uint8Array): string => add(name.replace('*', hash(data)), data)

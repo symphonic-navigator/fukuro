@@ -15,7 +15,7 @@ import { movementFiles } from './movements-plugin.ts'
 import { oldCopies } from './parts-folder.ts'
 import { readRepertoire } from './src/movements.ts'
 import { picturesIn } from './maps-plugin.ts'
-import { layScenes, readScenes } from './scenes-folder.ts'
+import { finishedScenes, layScenes, readScenes } from './scenes-folder.ts'
 import { readScripts } from './scripts-folder.ts'
 import { lookFaults } from './src/look-check.ts'
 import { among, checkScene, factionsIn, scenesIn } from './src/scene-check.ts'
@@ -73,6 +73,10 @@ export async function sceneProblems(game: GameFolder, hint: (text: string) => vo
   })
   const scenes = Object.keys(sceneFiles)
   for (const screen of code.screens) if (screen.scene !== undefined && !scenes.includes(screen.scene)) codeProblems.push(`code: the screen "${screen.name}" wants the scene "${screen.scene}", which is not there.${among(scenes)}`)
+  const finished = finishedScenes(sceneFiles)
+  const lacks = (scene: string) => scene in sceneFiles && !(scene in finished)
+  if (game.start !== undefined && lacks(game.start)) codeProblems.push(`game.yaml: the game starts in "${game.start}", which is only for trying things out (tryout) and not in the finished game.`)
+  for (const screen of code.screens) if (screen.scene !== undefined && lacks(screen.scene)) codeProblems.push(`code: the screen "${screen.name}" wants the scene "${screen.scene}", which is only for trying things out (tryout) and not in the finished game.`)
   const own = interfaceIn(placesIn(game, 'looks'), new Set(content.ofKind('item').map((it) => it.id.slice('item.'.length))))
   for (const { dir } of placesIn(game, 'code')) for (const text of oldCopies(dir)) hint(text)
   return [...codeProblems, ...own.problems, ...lookFaults(content, catalog, Object.keys(own.items), code.grounds), ...faultsOfLines(own.lines, code), ...journeys, ...(await Promise.all(placesIn(game, 'music').map(async ({ dir }) => musicFolderProblems(dir, await scriptsIn(dir))))).flat(), ...readRepertoire(movementFiles(placesIn(game, 'movements'))).problems.map((line) => `movements/${line}`), ...Object.entries(sceneFiles).flatMap(([name, text]) => {
