@@ -115,6 +115,15 @@ describe('getting ready', () => {
     expect(prepWork(prepBoard(done.world, deps), mine, 'fight')).toMatchObject({ casts: [], misses: [] })
     expect(world.game.creatures['dagna']!.spellbooks['class.cleric']!.prepared.some((p) => p.used)).toBe(false)
   })
+  it('of the same length, what costs nothing comes first, and a round of it for everybody is not begun again', () => {
+    const ready = { dagna: ['divine-favor', 'guidance', 'resistance'], iselin: [] }
+    const mine = plan({ 'divine-favor': { on: ['dagna'] }, guidance: { on: all }, resistance: { on: all } })
+    const { world, deps } = setup({ ready })
+    const done = prepareParty(world, deps, mine, 'fight')
+    // All of them last a minute, which is ten rounds.
+    expect([done.took, done.casts.at(-1)!.buff, left(done.world.game, 'divine-favor', 'dagna')]).toEqual([9, 'action.divine-favor', 10])
+    expect(prepWork(prepBoard(done.world, deps), mine, 'fight')).toMatchObject({ casts: [], misses: [] })
+  })
   it('takes no time if the game says so', () => {
     const { world, deps } = setup({ ready, prepare: { time: false } })
     const done = prepareParty(world, deps, mine, 'fight')

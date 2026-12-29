@@ -29,7 +29,7 @@ test('only those who prepare have such a page', () => {
 test('slots, what lies in them, and what is in the book', () => {
   const { state, id } = table()
   const p = page(state, id)
-  expect(p.slots.map((s) => s.length)).toEqual([2, 4, 3])
+  expect(p.slots.map((s) => s.length)).toEqual([3, 4, 3])
   expect(p.slots[1]).toEqual([{ spell: a('shield'), ready: true }, ...Array(3).fill({ spell: null, ready: true })])
   expect(p.lines[1]!.map((l) => l.name)).toEqual(['Magic Missile', 'Shield', 'Sleep'])
   expect(p.missing).toContain('Mage Armor')
@@ -53,7 +53,7 @@ test('a cantrip is chosen once, and goes into no other slot', () => {
   const { state, id } = table()
   expect(lineOf(page(state, id), a('ray-of-frost'))).toMatchObject({ count: 1, goes: null })
   const full = lay(state, id, oneMore(page(state, id), a('daze')))
-  expect(page(full, id).slots[0]!.map((s) => s.spell)).toEqual([a('ray-of-frost'), a('daze')])
+  expect(page(full, id).slots[0]!.map((s) => s.spell)).toEqual([a('ray-of-frost'), a('daze'), null])
 })
 test('after the first spell of the day a swapped slot waits, an empty one does not', () => {
   const { state: morning, id } = table()

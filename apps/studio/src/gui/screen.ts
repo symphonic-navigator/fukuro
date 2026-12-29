@@ -1,10 +1,11 @@
 // What is always on the screen, ready to be shown: the party, the order of turns, the action bar and the quest.
 // Like the pages of the book, these pieces never see the Studio: docs/cookbook/hand-a-page-over.md
-import { plightOf, plightWords, settingsOf, steeredBy, type Ability, type LogLine } from '@fukuro/crpg'
+import { nameOfPage, PLACES, plightOf, plightWords, settingsOf, steeredBy, type Ability, type LogLine } from '@fukuro/crpg'
 import type { BarPart, BarThing, Hero, LogEntry, Pages, PartyFace, PersonPlight, TurnFace } from '@fukuro/game'
 import { currentActor, isOpen, look, openPicks, progressOf, type Content, type GameState, type World } from '@fukuro/rules'
 import type { JournalEntry } from '@fukuro/story'
 import { goTo } from '../game/book.ts'
+import { STRIP } from '../game/desk.ts'
 import { colorOf } from '../game/looks.ts'
 import { symbolOf, symbolOfEffect } from '../game/symbols.ts'
 import type { Tale } from '../story/tale.ts'
@@ -187,12 +188,14 @@ export function barOf(studio: Studio, hero: Hero): Pages['bar'] {
     const { slot, i } = placeOf(key)
     return { id: key, name: ability.name, ...symbolOf(ability, state, content), left: ability.left, problem: ability.problem, nobody: ability.nobody, on: ability.on === true, aimed: mine && desk.isAimed(ability), lit: desk.light?.slot === slot && desk.light.i === i }
   }
-  const places = desk.cells(id).map((cell, slot): BarPart | null => (cell ? { ...thing(cell.front, `${slot}`), group: cell.group ? cell.all.map((it, i) => thing(it, `${slot}:${i}`)) : null, open: cell.group && desk.opened === slot } : null))
+  const all = desk.cells(id).map((cell, slot): BarPart | null => (cell ? { ...thing(cell.front, `${slot}`), title: cell.title, wanted: cell.wanted?.name ?? null, group: cell.group ? cell.all.map((it, i) => thing(it, `${slot}:${i}`)) : null, open: cell.group && desk.opened === slot } : null))
   const current = shown.encounter ? currentActor(shown.encounter) : null
   const options = mine && !desk.onTheRoad ? commander.options : null
   return {
     data: {
-      hero, mine, fight: !desk.onTheRoad, places, aiming: aimingOf(studio, id), plight: knownOf(studio, shown, content, id).plight, computer: steeredBy(shown, content, id) === 'ai', sets: setsBeside(studio, id),
+      hero, mine, fight: !desk.onTheRoad, places: all.slice(0, PLACES), own: all.slice(PLACES),
+      pages: desk.pages(id).map((page, n) => ({ name: nameOfPage(page, commander.kitOf(id), content), open: n === desk.pageOf(id), mark: page.mark ?? null })), on: desk.onNow(id).map((it, n) => thing(it, `${STRIP + n}`)),
+      aiming: aimingOf(studio, id), plight: knownOf(studio, shown, content, id).plight, computer: steeredBy(shown, content, id) === 'ai', sets: setsBeside(studio, id),
       actions: options && ACTIONS.map(([cost, name]) => ({ cost, name, spent: options.turn[cost] < 1 })),
       turn: desk.onTheRoad || options ? null : score.playing ? 'The score plays' : current === id ? 'Acting' : `${current ? shown.creatures[current]?.name : 'Nobody'} acts`,
     },
@@ -200,6 +203,7 @@ export function barOf(studio: Studio, hero: Hero): Pages['bar'] {
       press: (key) => desk.press(placeOf(key)),
       explain(key) { const it = desk.abilityAt(placeOf(key)); if (it) desk.openAt(it) },
       change: () => desk.change(),
+      openPage: (n) => desk.openPage(n),
       confirm() { if (desk.onTheRoad) tale?.confirm(); else commander.confirm() },
       cancel: () => void desk.unaim(true),
       takeSet: (index) => { if (hasSets(studio, id)) takeSet(studio, index) },

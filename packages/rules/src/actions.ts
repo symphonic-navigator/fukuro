@@ -472,7 +472,8 @@ export function castable(w: World, id: string): CastOption[] {
         if (book.forbidden.includes(spell)) continue
         for (let level = needs; level < book.slots.length; level++) {
           const left = ready[level]!
-          if (left > 0 && !counted.has(`${spell}/${level}`)) add(spell, level, left)
+          // Its own level stays in the list with nothing left, as with everybody else who casts.
+          if ((left > 0 || (level === needs && (book.slots[level] ?? 0) > 0)) && !counted.has(`${spell}/${level}`)) add(spell, level, left)
         }
       }
     } else {

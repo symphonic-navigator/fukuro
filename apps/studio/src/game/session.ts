@@ -5,7 +5,7 @@ import {
 } from '@fukuro/rules'
 import { LikenessSchema, packed, readPictures, type Likeness, type Pictures } from '@fukuro/portraits'
 import { brainHere, decide, DIFFICULTIES, goingOn, makingUp, newMinds, ponder, thinking, type Brain, type Difficulty, type Intention, type Minds, type Said, type Thought } from '@fukuro/mind'
-import { describeAll, describeSaid, handOver, onTheWay, readBars, readMinds, readSpellLists, refit, runUp, SceneSchema, steeredBy, tableOf, wentWell, tells, throwsOf, type SceneTable, type Bar, type SpellList, type LiveFight, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
+import { describeAll, describeSaid, handOver, onTheWay, readBars, readMinds, readSpellLists, refit, runUp, SceneSchema, steeredBy, tableOf, wentWell, tells, throwsOf, type SceneTable, type HeroBars, type SpellList, type LiveFight, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
 import type { ActorView, Cue } from '@fukuro/render'
 import { z } from 'zod'
 import { cuesFor } from './cues.ts'
@@ -44,7 +44,7 @@ const LONGEST = 5000
 const TONES: Partial<Record<MessageKind, LogLine['tone']>> = { quest: 'turn', done: 'good', level: 'good', injury: 'bad', bad: 'bad' }
 interface Film { events: GameEvent[]; after: GameState }
 
-export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, Bar>; spellLists?: SpellList[]; loreRead?: Record<string, number>; portraits?: Record<string, Likeness>; /** What those think whom nobody leads, from a saved fight. */ minds?: Minds | null; /** Where they think: in a worker, or here. */ brain?: Brain }
+export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, HeroBars>; spellLists?: SpellList[]; loreRead?: Record<string, number>; portraits?: Record<string, Likeness>; /** What those think whom nobody leads, from a saved fight. */ minds?: Minds | null; /** Where they think: in a worker, or here. */ brain?: Brain }
 
 /** A piece of the film: the dice that fall before it, and what is told beside it. */
 interface Take { throws: Throw[]; told: Throw[]; events: GameEvent[] }
@@ -53,8 +53,8 @@ export class Session {
   /** Entry of the scene → creature. */
   readonly ids: Record<string, string>
   readonly content: Content
-  /** Skill bars the player has changed, by creature. They are saved with the fight. */
-  bars: Record<string, Bar>
+  /** The action bars the player has changed, by creature. They are saved with the fight. */
+  bars: Record<string, HeroBars>
   /** Which spells everybody prepares, by names the player gave. Saved with the game. */
   spellLists: SpellList[]
   /** How far the player has read about whom, in steps of what the party knows. What is known beyond that is new. Saved with the game. */

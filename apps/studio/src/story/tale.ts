@@ -1307,6 +1307,8 @@ export class Tale {
     this.#o.changed()
   }
   /** Round by round without a fight. */
+  /** For the bar: whether time is counted. */
+  get rounds(): boolean { return this.inRounds }
   get inRounds(): boolean { return this.game.world.rounds !== null }
   setRounds(on = !this.inRounds): void {
     if (!this.roaming) return

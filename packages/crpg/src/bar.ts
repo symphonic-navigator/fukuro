@@ -1,7 +1,8 @@
-// The action bar: twelve places in one row. A place is empty, holds one skill, or a group of them. Groups lie in no other group.
+// A row of the action bar: twelve places. A place is empty, holds one skill, or a group of them. Groups lie in no other group.
+// What lies in the two rows by itself, and which groups fill themselves: bars.ts.
 // Plain data that knows no screen and no button. Every function gives back a new bar, or null if it cannot be done. Recipe: docs/cookbook/change-the-action-bar.md.
 import { z } from 'zod'
-import { keyOf, ShortcutSchema, type Ability, type Group as AbilityGroup, type Shortcut } from './kit.ts'
+import { keyOf, ShortcutSchema, type Shortcut } from './kit.ts'
 
 export const PLACES = 12
 /** The most a group can hold. */
@@ -9,8 +10,9 @@ export const MOST = 12
 /** So many lie above each other before the next column begins. */
 export const COLUMN = 4
 
-/** `last` is the one in front: what was used last. */
-export const SkillGroupSchema = z.strictObject({ kind: z.literal('group'), of: z.array(ShortcutSchema).min(2).max(MOST), last: z.number().int().min(0) }).refine((g) => g.last < g.of.length, 'nothing of the group is in front')
+/** `last` is the one in front: what the player chose. `family`: the group fills itself, and may begin with a single skill. */
+export const SkillGroupSchema = z.strictObject({ kind: z.literal('group'), of: z.array(ShortcutSchema).min(1).max(MOST), last: z.number().int().min(0), family: z.string().optional() })
+  .refine((g) => g.last < g.of.length, 'nothing of the group is in front').refine((g) => g.of.length > 1 || g.family !== undefined, 'one alone is no group')
 export type SkillGroup = z.infer<typeof SkillGroupSchema>
 export type What = Shortcut | SkillGroup
 export type Bar = (What | null)[]
@@ -20,8 +22,10 @@ export interface BarPlace { slot: number; i?: number | undefined }
 
 const same = (a: Shortcut, b: Shortcut): boolean => keyOf(a) === keyOf(b)
 export const isGroup = (it: What | null | undefined): it is SkillGroup => it?.kind === 'group'
+/** A group of one is not opened: it waits for the next one that belongs into it, and until then it is that one skill. */
+export const opens = (it: What | null | undefined): it is SkillGroup => isGroup(it) && it.of.length > 1
 export const everything = (it: What | null | undefined): Shortcut[] => (!it ? [] : isGroup(it) ? it.of : [it])
-/** What a place shows, and does first: in a group whatever was used last. */
+/** What a place shows, and does first: in a group whatever the player chose. */
 export const front = (it: What | null | undefined): Shortcut | null => (!it ? null : isGroup(it) ? it.of[it.last]! : it)
 /** One alone is no group, and none is nothing. */
 export function bundle(of: readonly Shortcut[], last?: Shortcut | null): What | null {
@@ -32,7 +36,7 @@ export function bundle(of: readonly Shortcut[], last?: Shortcut | null): What | 
 export const whatAt = (bar: Bar, { slot, i }: BarPlace): What | null => (i === undefined ? bar[slot] ?? null : everything(bar[slot])[i] ?? null)
 const put = (bar: Bar, slot: number, what: What | null): Bar => bar.map((it, n) => (n === slot ? what : it))
 
-/** Off the bar. A group that loses all but one is a single skill again. */
+/** Off the bar. A group that loses all but one is a single skill again, and one that has filled itself is from then on the player's own. */
 export function offBar(bar: Bar, { slot, i }: BarPlace): Bar {
   const it = bar[slot]
   if (i === undefined || !isGroup(it)) return put(bar, slot, null)
@@ -50,7 +54,7 @@ export function lay(bar: Bar, what: What, to: BarPlace, from: BarPlace | null): 
       if (!b) return { bar, hand: null }
       of[to.i] = a
       of[from.i] = b
-      return { bar: put(bar, to.slot, bundle(of, front(there))), hand: null }
+      return { bar: put(bar, to.slot, { ...there, of, last: of.indexOf(front(there)!) }), hand: null }
     }
     const next = join(bar, what, to, from)
     return next && { bar: next, hand: null }
@@ -71,11 +75,6 @@ export function join(bar: Bar, what: What, to: BarPlace, from: BarPlace | null):
   const at = to.i ?? old.length
   return put(from ? offBar(bar, from) : bar, to.slot, bundle([...old.slice(0, at), ...add, ...old.slice(at)], front(there)))
 }
-/** Remembers what was used, so that it lies in front next time. The same bar, if nothing changes. */
-export function used(bar: Bar, what: Shortcut): Bar {
-  const changed = bar.some((it) => isGroup(it) && !same(front(it)!, what) && it.of.some((o) => same(o, what)))
-  return changed ? bar.map((it) => (isGroup(it) && it.of.some((o) => same(o, what)) ? bundle(it.of, what) : it)) : bar
-}
 export function placeOf(bar: Bar, what: Shortcut): BarPlace | null {
   for (const [slot, it] of bar.entries()) {
     const i = everything(it).findIndex((o) => same(o, what))
@@ -95,59 +94,27 @@ export function stepIn(count: number, i: number, way: Way, flip = false): number
   const next = column + ((way === 'right') !== flip ? 1 : -1)
   return next < 0 || next * COLUMN >= count ? i : Math.min(next * COLUMN + row, count - 1)
 }
-/** The next place of the bar. In play the light goes over empty ones. At the end it begins again. */
+/** The next place of the same row. In play the light goes over empty ones. At the end it begins again. */
 export function stepOn(bar: Bar, slot: number, by: 1 | -1, empty: boolean): number {
+  const row = Math.floor(slot / PLACES) * PLACES
   for (let n = 1; n <= PLACES; n++) {
-    const next = (slot + by * n + PLACES * 2) % PLACES
+    const next = row + ((slot - row + by * n + PLACES * 2) % PLACES)
     if (empty || bar[next]) return next
   }
   return slot
 }
-/** A shoulder button goes on by four. */
-export function leap(bar: Bar, slot: number, by: 1 | -1, empty: boolean): number {
-  const goal = ((Math.floor(slot / 4) + by + 3) % 3) * 4
-  if (empty) return goal
-  for (let n = 0; n < PLACES; n++) if (bar[(goal + n) % PLACES]) return (goal + n) % PLACES
-  return slot
-}
-
-// ---- filling it ----
-
-/** What goes together when somebody has to be put with others. */
-const sortOf = ({ kind }: Shortcut): string => (kind === 'full-attack' ? 'attack' : kind === 'order' || kind === 'delay' ? 'tactic' : kind === 'spell' || kind === 'potion' || kind === 'device' || kind === 'action' || kind === 'attack' ? kind : 'maneuver')
-/** Something new comes to the first free place. Without one it goes to its own kind, and if there is no room either, it stays in the book. */
-export function takeIn(bar: Bar, what: Shortcut): Bar {
-  const free = bar.indexOf(null)
-  if (free >= 0) return put(bar, free, what)
-  const own = bar.map((it, slot) => ({ it, slot })).filter(({ it }) => everything(it).length < MOST && everything(it).every((o) => sortOf(o) === sortOf(what))).sort((a, b) => Number(isGroup(b.it)) - Number(isGroup(a.it)))[0]
-  return (own && join(bar, what, { slot: own.slot }, null)) ?? bar
-}
-/** What a hero needs often comes first: how they strike, then the strongest spells or how to get at the enemy, then what else is their own. The rest lies behind it, in groups. */
-export function defaultBar(abilities: readonly Ability[]): Bar {
-  const of = (...groups: AbilityGroup[]) => abilities.filter((a) => groups.includes(a.group))
-  // The same spell in several books or levels is there once.
-  const spells = [...of('spell')].sort((a, b) => b.spell!.level - a.spell!.level).filter((a, i, all) => all.findIndex((b) => b.action === a.action) === i)
-  const [blow, ...attacks] = of('attack')
-  const maneuvers = of('maneuver')
-  const casts = spells.length > 0
-  const isNear = (a: Ability) => !casts && (a.shortcut.kind === 'charge' || a.shortcut.kind === 'step')
-  const own = [...of('ability'), ...of('stance')]
-  const lie = (list: readonly Ability[]): What[] => {
-    const whole: What[] = []
-    for (let i = 0; i < list.length; i += MOST) whole.push(bundle(list.slice(i, i + MOST).map((a) => a.shortcut))!)
-    return whole
-  }
-  const before: What[] = [...(blow ? [blow.shortcut] : []), ...spells.slice(0, 4).map((a) => a.shortcut), ...(casts ? [] : lie(attacks)), ...maneuvers.filter(isNear).map((a) => a.shortcut)]
-  const behind: What[] = [...lie(spells.slice(4)), ...(casts ? lie(attacks) : []), ...lie(of('potion')), ...lie(of('device').filter((a) => (a.chance ?? 100) >= 100)), ...lie(maneuvers.filter((a) => !isNear(a))), ...lie(of('tactic'))]
-  // One place stays free for whatever comes next.
-  const room = Math.max(1, PLACES - 1 - before.length - behind.length)
-  const alone = own.length <= room ? own.length : room - 1
-  const all: What[] = [...before, ...own.slice(0, alone).map((a) => a.shortcut), ...lie(own.slice(alone)), ...behind]
-  return Array.from({ length: PLACES }, (_, i) => all[i] ?? null)
+/** To the other one of two rows: straight up or down, or to whatever is closest there. */
+export function across(bar: Bar, slot: number, empty: boolean): number {
+  const goal = (slot + PLACES) % (PLACES * 2)
+  const row = Math.floor(goal / PLACES) * PLACES
+  const some = Array.from({ length: PLACES }, (_, i) => row + i).filter((i) => empty || bar[i]).sort((a, b) => Math.abs(a - goal) - Math.abs(b - goal))
+  return some[0] ?? slot
 }
 
 // ---- bars from before ----
 
+/** What goes together when somebody has to be put with others. */
+const sortOf = ({ kind }: Shortcut): string => (kind === 'full-attack' ? 'attack' : kind === 'order' || kind === 'delay' ? 'tactic' : kind === 'spell' || kind === 'potion' || kind === 'device' || kind === 'action' || kind === 'attack' ? kind : 'maneuver')
 /** Until 2026-12-28 a bar had twenty places and no groups: eight in a large row, twelve in a small one above it. */
 const OldBarSchema = z.array(ShortcutSchema.nullable()).length(20)
 const FIRST = 8
@@ -164,15 +131,10 @@ function fromTwenty(old: (Shortcut | null)[]): Bar {
   for (const pile of piles) bar[bar.indexOf(null)] = bundle(pile)
   return bar
 }
-/** Reads a bar that was kept somewhere, also one from before there were groups. Null: it is none. */
+/** Reads one row that was kept somewhere, also from before there were groups. Null: it is none. */
 export function readBar(raw: unknown): Bar | null {
   const now = BarSchema.safeParse(raw)
   if (now.success) return now.data
   const old = OldBarSchema.safeParse(raw)
   return old.success ? fromTwenty(old.data) : null
-}
-/** The bars of several people. What cannot be read is left out. */
-export function readBars(raw: unknown): Record<string, Bar> {
-  if (typeof raw !== 'object' || raw === null) return {}
-  return Object.fromEntries(Object.entries(raw).flatMap(([id, it]) => { const bar = readBar(it); return bar ? [[id, bar]] : [] }))
 }

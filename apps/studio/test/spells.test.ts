@@ -117,7 +117,8 @@ test('the page of skills shows one kind, and takes one in the hand', () => {
   const page = () => skillsOf(studio)
   expect(page().data.kinds.map((it) => it.id)).toContain('spell')
   page().orders.sort('spell')
-  const shown = page().data.chapters.flatMap((it) => it.skills)
+  // Groups that fill themselves have no level of their own.
+  const shown = page().data.chapters.flatMap((it) => it.skills).filter((it) => it.kind !== 'group')
   expect(shown.every((it) => it.level !== null)).toBe(true)
   expect(page().data.defensive).toBe(false)
   page().orders.take(shown[0]!.key)

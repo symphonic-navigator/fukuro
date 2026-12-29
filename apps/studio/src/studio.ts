@@ -13,7 +13,7 @@ import { pageStore, PictureGuard, Recorder, type Report, type Store as Notes } f
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
 import type { Library as Movements, Uses } from '@fukuro/movement'
-import { begin, difficultyOf, isUnder, levelName, levelProblem, levelRows, levelsIn, readChoice, settingsOfChoice, startLevel, underSettings, type Choosing, type LevelChoice, type LevelRow, type LevelRules, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { begin, difficultyOf, isUnder, levelName, levelProblem, levelRows, levelsIn, readChoice, settingsOfChoice, startLevel, underSettings, type Choosing, type LevelChoice, type LevelRow, type LevelRules, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type HeroBars, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { type Difficulty } from '@fukuro/mind'
 import { faultsOfLines, openCode, type OpenCode, type Part } from '@fukuro/game'
 import { withGameSettings, type CombatWords, type Settings as StorySettings, type Story } from '@fukuro/story'
@@ -871,7 +871,7 @@ export class Studio {
     this.#someone(session, 'start')
   }
   /** The bars this browser remembers, without those that can't be read any more. */
-  #oldBars(): Record<string, Bar> {
+  #oldBars(): Record<string, HeroBars> {
     return readBars(recall<unknown>('bars', {}))
   }
   #limit(): void {

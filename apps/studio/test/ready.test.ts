@@ -45,7 +45,7 @@ test('the card stops the time, one press does it, and the next one finds nothing
   expect(on()).toBeGreaterThan(3)
   expect(state().clock).toBeGreaterThan(clock)
   expect(seen.cues.some((c) => c.type === 'cast')).toBe(true)
-  expect(tale.said).toMatch(/^\d+ spells in \d+ rounds?\. /)
+  expect(tale.said).toMatch(/^\d+ spells in \d+ (round|minute)s?\. /)
   const before = state()
   await tale.ready.prepare('fight')
   expect(state()).toBe(before)

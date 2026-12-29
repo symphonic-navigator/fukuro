@@ -76,7 +76,7 @@ Use this when a button should do something new, or when a new page or dialog nee
 
 ## Pitfalls
 
-- A button means the same everywhere: A does, B goes back, X is the second deed, in a list "this one as well", Y ends or sends off, in a list "all of it together" or the next order, and pressed shortly in a fight looks closely at an enemy, X opens the action bar and held does the last skill again, on the road down on the cross sneaks and left points, in a fight the cross goes to the target that way, shoulders go to the next one, turn pages, and in the bar go on by four, triggers go from hero to hero, and held they open a wheel: left the party, right the menu. Don't break that for a single screen.
+- A button means the same everywhere: A does, B goes back, X is the second deed, in a list "this one as well", Y ends or sends off, in a list "all of it together" or the next order, and pressed shortly in a fight looks closely at an enemy, X opens the action bar and held does the last skill again, on the road down on the cross sneaks and left points, in a fight the cross goes to the target that way, shoulders go to the next one, turn pages, those of the bar too, triggers go from hero to hero, and held they open a wheel: left the party, right the menu. Don't break that for a single screen.
 - `run` and `hold` on the same button must not harm each other: whoever lets go too early gets `run`.
 - The tables are built anew in every frame. Keep them free of slow work.
 - A list that can run empty needs something the light can stay on, as `data-bare` in `parts/goods.tsx`. Otherwise it jumps to the closest button, and the next A does something nobody meant.

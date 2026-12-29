@@ -1,9 +1,9 @@
 // What pages are made of. Everything here wears the look of the game, and keyboard, mouse and controller know it already.
 import type { ComponentProps, ReactNode } from 'react'
-import { Bar, Cap as AnyCap, Changes, FaceBand as Band, Facts as AnyFacts, ItemFacts, ItemIcon, ItemSlot, type AuraName, type Control, type GlyphName, type ItemArtName, type ItemSlotProps, type Mark, type Quality } from '@fukuro/ui'
+import { Bar, Cap as AnyCap, Changes, Glyph, FaceBand as Band, Facts as AnyFacts, ItemFacts, ItemIcon, ItemSlot, type AuraName, type Control, type GlyphName, type ItemArtName, type ItemSlotProps, type Mark, type Quality } from '@fukuro/ui'
 import { useHost, type LandProps } from './host.tsx'
 import type { LineOnPage } from './lines.ts'
-import type { FactSheet, HeroLeaning, LevelProgress, Thing, ThingPicture, ThingReady, ThingSheet } from './pages.ts'
+import type { Effected, FactSheet, HeroLeaning, LevelProgress, Thing, ThingPicture, ThingReady, ThingSheet } from './pages.ts'
 
 export { Bar, Choice, CostMark, Float, Frame, Glyph, Heading, healthColor, hears, Needle, ItemIcon, ItemSigns, lightUp, picking, picks, Plank, Row, Rule, signed, Slide, useHand } from '@fukuro/ui'
 export type { Control, GlyphName, Press } from '@fukuro/ui'
@@ -21,8 +21,22 @@ export const Page = ({ name, children, className, bare = false, ...rest }: { nam
 export const Scroll = ({ children }: { children: ReactNode }) => <section className="g-scroll">{children}</section>
 /** The line at the bottom that says what the buttons do. A <Page> has it already. */
 export const Foot = () => <>{useHost().foot()}</>
-/** The twelve places of the action bar, with the numbers of the keys, groups that open, and what a place says when the mouse is on it. Only for the part "bar". */
+/** The action bar as one piece: both rows of twelve places, and above them its pages, the name of what is looked at and what is switched on. With the keys, and groups that open. Only for the part "bar". */
 export const Belt = () => <>{useHost().belt()}</>
+/** Everything that lies on somebody, in small signs above their picture: what helps first, then what harms. The mouse gives each its name. */
+export function Effects({ of, most = 12 }: { of: readonly Effected[]; most?: number }) {
+  if (of.length === 0) return null
+  // The same from two people is there once: it counts only once.
+  const each = of.filter((it, i) => of.findIndex((o) => o.name === it.name) === i)
+  const all = [...each.filter((it) => !it.harms), ...each.filter((it) => it.harms)]
+  const shown = all.length > most ? all.slice(0, most - 1) : all
+  return (
+    <span className="g-effects" aria-label={all.map((it) => it.name).join(', ')}>
+      {shown.map((it, i) => <i key={i} data-harms={it.harms || undefined} title={it.name}><Glyph name={it.glyph as GlyphName} color={it.color} size="82%" /></i>)}
+      {all.length > shown.length && <i title={all.slice(shown.length).map((it) => it.name).join(', ')}>+{all.length - shown.length}</i>}
+    </span>
+  )
+}
 /** The faces of the party, to choose whom the page is about. LT, RT and Tab do it too. */
 export const Who = ({ keep = false }: { /** What one looks at stays in view: it is compared for somebody else. */ keep?: boolean }) => <>{useHost().who(keep)}</>
 /** The portrait of somebody: as wide as its place, or `size` units wide. A line of text is about 1.5 units high. */

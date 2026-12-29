@@ -62,7 +62,7 @@ export class Commander<B extends Board = Session> {
   armed: Armed | null = null
   /** Targets picked so far, for spells with several. */
   chosen: string[] = []
-  defensive = false
+  #careful = new Set<string>()
   hit: Hit | null = null
   /** An order that leads through something bad and has been given once. The same one once more is a yes. */
   #asked: { order: string; at: number } | null = null
@@ -176,7 +176,7 @@ export class Commander<B extends Board = Session> {
     if (this.#kits?.state !== state) this.#kits = { state, of: new Map() }
     const old = this.#kits.of.get(id)
     if (old) return old
-    const abilities = kit(state, this.session.content, id)
+    const abilities = kit(state, this.session.content, id).map((a) => (a.shortcut.kind === 'order' && a.shortcut.order === 'cast-defensively' && this.#careful.has(id) ? { ...a, on: true, locked: true } : a))
     this.#kits.of.set(id, abilities)
     return abilities
   }
@@ -200,7 +200,10 @@ export class Commander<B extends Board = Session> {
     const armed = this.#armedFor(ability)
     if (armed) this.arm(armed)
     else switch (shortcut.kind) {
-      case 'order': this.order(shortcut.order === 'escape' || shortcut.order === 'escape-all' ? { type: 'escape', actor, all: shortcut.order === 'escape-all' } : shortcut.order === 'total-defense' || shortcut.order === 'search' ? { type: shortcut.order, actor } : { type: 'ready', actor, trigger: shortcut.order }); break
+      case 'order':
+        if (shortcut.order === 'little-blessings') return 'only between fights'
+        if (shortcut.order === 'cast-defensively') { this.setDefensive(!this.defensive); break }
+        this.order(shortcut.order === 'escape' || shortcut.order === 'escape-all' ? { type: 'escape', actor, all: shortcut.order === 'escape-all' } : shortcut.order === 'total-defense' || shortcut.order === 'search' ? { type: shortcut.order, actor } : { type: 'ready', actor, trigger: shortcut.order }); break
       case 'ready': this.order({ type: 'ready', actor, reaction: shortcut.reaction }); break
       case 'spell': {
         const { spell, book, level } = shortcut
@@ -301,8 +304,15 @@ export class Commander<B extends Board = Session> {
     const at = this.middleOf(id)
     return { point: at, square: at && { x: Math.floor(at.x), y: Math.floor(at.y) }, actor: id, thing: null }
   }
-  setDefensive(on: boolean): void {
-    this.defensive = on
+  /** Whether whoever acts casts defensively. */
+  get defensive(): boolean { return this.actor !== null && this.isCareful(this.actor) }
+  isCareful(id: string): boolean { return this.#careful.has(id) }
+  /** Somebody casts defensively from now on, until they stop. */
+  setDefensive(on: boolean, id: string | null = this.actor): void {
+    if (id === null) return
+    if (on) this.#careful.add(id)
+    else this.#careful.delete(id)
+    this.#kits = null
     this.#changed()
   }
   /** Everything that needs no aim. */

@@ -221,7 +221,14 @@ export interface BarThing {
   lit: boolean
 }
 /** A place of the action bar. In a group the one in front, and all of them in `group`. */
-export interface BarPart extends BarThing { group: readonly BarThing[] | null; open: boolean }
+export interface BarPart extends BarThing {
+  group: readonly BarThing[] | null
+  open: boolean
+  /** The name of a group: what fills it, or what its place is for. Null: the player has made it. */
+  title: string | null
+  /** The name of what the player chose, while it is used up and this one stands in for it. */
+  wanted: string | null
+}
 /** A quest the player knows of. */
 export interface Quest {
   id: string
@@ -417,6 +424,10 @@ export interface Skill {
   left: number | null
   /** "Standard action" */
   cost: string
+  /** A group that fills itself: the names of what is in it now. */
+  members?: readonly string[] | undefined
+  /** It has its fixed place in the lower row and cannot be taken. */
+  fixed?: boolean | undefined
   /** It lies in the bar. */
   inBar: boolean
   /** The player has marked it, to make a group. */
@@ -971,6 +982,8 @@ export interface Pages {
       kind: string | null
       /** What is looked at: in the hand, in the bar or in the list. */
       about: FactSheet | null
+      /** A group that is looked at, one that fills itself. */
+      group: { name: string; members: readonly string[] } | null
       /** The skill where the light begins. */
       first: string | null
       /** Something is in the hand. */
@@ -990,7 +1003,7 @@ export interface Pages {
       /** Begins to drag it. For onPointerDown. */
       drag(key: string, event: PointerEvent): void
       mark(key: string, on?: boolean): void
-      /** The bar as it was in the beginning. */
+      /** The groups as in the beginning, with everything learned since. */
       reset(): void
       done(): void
       castDefensively(on: boolean): void
@@ -1387,8 +1400,14 @@ export interface Pages {
       fight: boolean
       /** They can act now. */
       mine: boolean
-      /** Twelve places. Null: there is nothing in it. */
+      /** Twelve places, the same for everybody. Null: there is nothing in it. */
       places: readonly (BarPart | null)[]
+      /** Twelve more above them: the open page of what the player has laid out. */
+      own: readonly (BarPart | null)[]
+      /** The pages of that row, and which one is open. `mark`: when it comes up by itself. */
+      pages: readonly { name: string; open: boolean; mark: 'fight' | 'road' | null }[]
+      /** What is switched on. */
+      on: readonly BarThing[]
       /** What is being aimed, and whether it can be done already. */
       aiming: { words: string; ready: boolean } | null
       /** What is left of the turn. Null: it is not theirs. */
@@ -1408,6 +1427,8 @@ export interface Pages {
       explain(id: string): void
       /** The page where the bar is changed. */
       change(): void
+      /** Opens a page of the upper row, counted from 0. */
+      openPage(index: number): void
       /** Does what is being aimed. */
       confirm(): void
       /** Aims at nothing. */

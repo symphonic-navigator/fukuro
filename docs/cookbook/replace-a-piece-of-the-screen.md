@@ -19,7 +19,7 @@ Use this when the party, the order of turns, the action bar or the quest in the 
    | `party` | `fight`, `people`: each with `name`, `hp`, `maxHp`, `health` (0 to 1), `effects`, `selected`, `leads`, `waits`, `acting`, `ready`, `aimed`, `note`, `left` (what is left of the turn), `plight`, `growth` (a level is ready) | `press(id)` selects, looks at them, or aims at them; `open(id)` is their page |
    | `turns` | `round`, `surprise`, `blocks`: those in one block act in any order they like. Each with `name`, `hp`, `maxHp`, `health`, `up`, `mine`, `current`, `aimed`, `color`, `plight` | `press(id)`, `point(id)` when the mouse comes and `point(null)` when it goes, `look(id)` for all that is known |
    | `quest` | `quest` (`name`, `next`, `main`) or null, `followed` | `open()` is the journal, `way()` gives `feet` and `angle`, or null |
-   | `bar` | `hero`, `fight`, `mine`, `places` (twelve, null is empty; each with `name`, `glyph`, `color`, `left`, `problem`, `on`, `aimed`, `lit`, `group`, `open`), `aiming` (`words`, `ready`), `actions`, `turn` (who acts instead), `plight`, `computer` | `press(id)`, `explain(id)`, `change()`, `confirm()`, `cancel()` |
+   | `bar` | `hero`, `fight`, `mine`, `places` (twelve, the same for everybody; null is empty; each with `name`, `glyph`, `color`, `left`, `problem`, `on`, `aimed`, `lit`, `group`, `open`, `title`, `wanted`), `own` (twelve more, the open page of the player), `pages` (`name`, `open`, `mark`), `on` (what is switched on), `aiming` (`words`, `ready`), `actions`, `turn` (who acts instead), `plight`, `computer` | `press(id)`, `explain(id)`, `change()`, `openPage(index)`, `confirm()`, `cancel()` |
    | `log` | `lines`, the newest last: each with `text`, `tone`, `kind` (`round`, `message`), `short`, `roll` (`natural`, `total`, `goal`, `against`, `good`), `because` ("flanking +2") and `details`, every number taken apart | `close()` |
    | `news` | `messages`, the newest last: each with `kind` (`quest`, `item`, `said`, `bad` and so on), `title`, `text`, `going` | `dismiss(id)`, `hold(true)` as long as somebody reads |
    | `banner` | `banner`, or null: `id`, `kind` (`begin`, `won`, `fled`, `parted`, `show`), `title`, `sub`, `seconds` | |
@@ -45,7 +45,7 @@ Use this when the party, the order of turns, the action bar or the quest in the 
    ```
 
    Its styles go into `css`: `import quest, { STYLE } from './parts/quest.tsx'` and `defineCode(() => ({ parts: [quest], css: STYLE }))`.
-4. Build it from the parts of the interface, all from `@fukuro/game/ui`: `Face` (what stands between its tags lies on the picture), `Bar` with `healthColor(health)`, `Glyph`, `CostMark` for an action, `Float`, `Needle`, `Frame`. `Belt` is our twelve places as a whole, for a `bar` that only changes what is around them.
+4. Build it from the parts of the interface, all from `@fukuro/game/ui`: `Face` (what stands between its tags lies on the picture), `Bar` with `healthColor(health)`, `Glyph`, `CostMark` for an action, `Float`, `Needle`, `Frame`. `Effects` shows what is on somebody, as at our portraits. `Belt` is both our rows as a whole, with what stands above them, for a `bar` that only changes what is around them.
 5. What moves with every step, such as `way()`, is not in `data`. Ask for it in `every`, as `apps/studio/src/parts/quest.tsx` does, and write it straight onto the element.
 
 ## Check
@@ -61,7 +61,7 @@ In the engine: `npx vitest run apps/studio/test/screen.test.ts`.
 
 - `party` and `turns` place themselves: `interface/layout.yaml` moves whatever has their class. Keep `g-party` (on the road), `g-mates` (in a fight), `g-order`, `g-quest`, `news` or `g-belts` on the outermost element, or say in your styles where it stands.
 - On the road `party` shows everybody, in a fight ours leaves out the one who is `selected`: they have the large picture beside it.
-- A `bar` without `Belt` shows `lit`, or nobody with a controller sees where they are. The controller and the number keys work on the twelve places whatever they look like. The place of `lit` and the facts beside it: `chosen`, and `choose(id)` when the mouse comes to a place.
+- A `bar` without `Belt` shows `lit`, or nobody with a controller sees where they are. The controller and the number keys work on the places, with Shift on `own`, whatever they look like. The place of `lit` and the facts beside it: `chosen`, and `choose(id)` when the mouse comes to a place.
 - In a `log`, put `data-newest` on the line where a controller begins, and `data-ui-scroll` on what scrolls. The panel around it, with its tabs, belongs to the program.
 - In `news`, the program counts how long each message takes to read. `going` is the moment for your farewell: ours bursts, and after almost a second the message is gone. Draw it for those with `prefers-reduced-motion`, too, only quieter.
 - In a `score`, put `data-pad="score"` on the outermost element and `data-note={id}` on the button of each note: with them the controller finds the sheet, walks over the notes and does its deeds there. Who can help, the broken rope and gathering are questions, so they need `role="alertdialog"` and a button with `data-first`. Ours has them in `g-helpers` and `g-written-ask`, and the light goes back to the sheet after these two.
