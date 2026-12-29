@@ -31,7 +31,8 @@ export function taleKey({ desk, stage }: Studio, tale: Tale, { key: raw, code, r
   }
   if (tale.map) {
     const { map } = tale
-    const onButton = (target as HTMLElement | null)?.tagName === 'BUTTON'
+    // A mark that was clicked keeps the focus. Enter means going there, not picking it once more.
+    const onButton = (target as HTMLElement | null)?.tagName === 'BUTTON' && !(target as HTMLElement).closest('.player-map-signs')
     if (key === 'escape' || key === 'm') return once(() => tale.showMap(false))
     if (key === 'tab') return (map.step(shiftKey ? -1 : 1), true)
     if (key === 'enter' && !onButton) return once(() => void tale.goOnMap())

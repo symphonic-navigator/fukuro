@@ -823,13 +823,29 @@ describe('the map and the way to a quest', () => {
     const { x, y } = tale.places[ids['pell']!]!
     expect(Math.hypot(x - 17.4, y - 1.5)).toBeLessThan(3)
   })
+  it('a part of the followed quest is followed as well, and one press lets go of both', async () => {
+    const { tale } = await withQuest()
+    const [quest] = tale.journal
+    const part = { ...quest!, quest: 'quest.part', partOf: quest!.quest }
+    Object.defineProperty(tale, 'journal', { get: () => [quest, part] })
+    tale.followQuest(quest!.quest)
+    tale.showMap()
+    const map = tale.map!
+    map.choose({ ...map.chosen!, quest: 'quest.part' })
+    expect(tale.follows('quest.part')).toBe(true)
+    tale.followMark()
+    expect(tale.following).toBeNull()
+  })
   it('walks to somebody who was picked on the map and talks to them', async () => {
     const { tale } = await withQuest()
     tale.showMap()
     const map = tale.map!
-    expect(tale.mapTalk).toBeNull()
+    // The goal that is picked already is a spot of the story.
+    expect(tale.mapDeed).toMatchObject({ do: 'open', spot: { key: 'cellar-door' } })
+    map.choose(map.marks.find((m) => m.key === 'hearth')!)
+    expect(tale.mapDeed).toBeNull()
     map.choose(map.marks.find((m) => m.kind === 'person' && m.name === 'Hedda')!)
-    expect(tale.mapTalk).toMatchObject({ do: 'talk', character: 'character.innkeeper' })
+    expect(tale.mapDeed).toMatchObject({ do: 'talk', character: 'character.innkeeper' })
     await while_(tale, tale.goOnMap())
     expect(tale.map).toBeNull()
     expect(tale.talk).not.toBeNull()
