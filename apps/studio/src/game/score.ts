@@ -1,6 +1,6 @@
 // The score on the screen: a turn written down before it is played. The looking ahead is done in @fukuro/crpg,
 // this keeps the notes, plays them beat by beat, and stops when the melody breaks.
-import { chanceOf, handOver, keyOf, kit, offersOf, Rehearser, seats, steeredBy, type Ability, type Help, type Link, type Note, type Outlook, type Rehearsal, type Seat, type Shortcut } from '@fukuro/crpg'
+import { chanceOf, gather, gathering, handOver, keyOf, kit, offersOf, Rehearser, seats, steeredBy, type Ability, type Gathering, type Help, type Link, type Note, type Outlook, type Rehearsal, type Seat, type Shortcut } from '@fukuro/crpg'
 import { currentActor, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import type { Snapshot } from './session.ts'
 
@@ -13,6 +13,8 @@ export interface Players {
   finishTurns(): Promise<boolean>
   /** Lets the others act. */
   goOn(): void
+  /** Tells the player something the score has decided. */
+  tell(text: string): void
 }
 /** A note as it stands on the paper. */
 export interface Written extends Outlook {
@@ -51,6 +53,8 @@ export class Score {
   broken: Broken | null = null
   /** Who could help with the selected note. Null: nobody has asked. */
   offers: Offer[] | null = null
+  /** Somebody asks what it means to gather everybody. */
+  meeting = false
   /** Something sounds: a beat begins, a deed fails, or the last one is done. */
   heard: (what: { kind: 'beat' | 'break' | 'end'; voices: number[]; beat: number; linked: boolean }) => void = () => {}
   #players: Players
@@ -71,6 +75,9 @@ export class Score {
   /** Lines from played notes: they are facts by now, and looking ahead no longer finds them. */
   #ties = new Map<number, Link[]>()
   #count = 0
+  /** Who waits for whom, until everybody is together. */
+  #plan: Gathering | null = null
+  #gathered: { state: GameState; found: Gathering | null } | null = null
 
   constructor(players: Players, changed: () => void) {
     this.#players = players
@@ -215,6 +222,7 @@ export class Score {
   }
   #empty(): void {
     this.open = false
+    this.meeting = false
     this.broken = null
     this.offers = null
     this.#notes = []
@@ -230,6 +238,7 @@ export class Score {
   write(raw: AnyCommand): void {
     const command = raw as Note['command']
     this.message = null
+    this.meeting = false
     this.broken = null
     this.offers = null
     const bar = this.#writer?.bar ?? 0
@@ -401,6 +410,7 @@ export class Score {
   async play(): Promise<void> {
     if (!this.ready) return
     this.playing = true
+    this.meeting = false
     this.message = null
     this.selected = null
     this.broken = null
@@ -463,6 +473,42 @@ export class Score {
       this.#seat()
     }
     this.#again()
+  }
+  // ---- gathering ----
+
+  /** Who could wait for whom, so that everybody acts together. Null: nobody has to, or something is written already. */
+  get gathering(): Gathering | null {
+    if (!this.open || this.playing || this.#notes.length > 0 || this.#past.length > 0) return null
+    const { state } = this.#players.real
+    if (this.#gathered?.state !== state) this.#gathered = { state, found: gathering(state, this.#players.content) }
+    return this.#gathered.found
+  }
+  /** Asks first: this is who waits, and who acts before. */
+  meet(asks: boolean): void {
+    this.meeting = asks && this.gathering !== null
+    this.message = null
+    this.#changed()
+  }
+  /** Everybody who can waits for the last one. Then the paper opens by itself. */
+  gather(): void {
+    const plan = this.gathering
+    if (!plan) return
+    this.#empty()
+    this.#plan = plan
+    this.#again()
+    this.#players.goOn()
+  }
+  /** One of ours has the turn: what the plan asks of them. Null: it is up to the player. */
+  waits(): AnyCommand | null {
+    if (!this.#plan) return null
+    const { state } = this.#players.real
+    const next = gather(state, this.#players.content, this.#plan)
+    if (next === null || typeof next !== 'string') return next
+    const { at } = this.#plan
+    this.#plan = null
+    if (next === 'together') this.begin()
+    else this.#players.tell(`Nobody waits any longer: ${this.#name(at)} cannot act.`)
+    return null
   }
   /** Everybody ends their turn, and the next ones go on. False: the music stops. */
   async #cross(): Promise<boolean> {

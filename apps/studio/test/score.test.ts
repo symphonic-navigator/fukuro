@@ -274,3 +274,31 @@ test('a new round that brings something nobody has reckoned with stops the score
   expect(score.broken).toMatchObject({ by: null, who: { title: 'Greatsword' } })
   expect(score.broken!.now.problem).not.toBeNull()
 })
+test('gathering: whoever comes first waits, the enemy acts, and then the sheet opens for all of them', async () => {
+  const { session, score, commander, them } = await late([2, 2, 2, 2])
+  // Once around: Brana has the turn, then come the ogre and Pell.
+  session.adopt(change(session.real.state, content, (w) => { const e = w.state.encounter!; e.current = 0; e.turns['brana'] = structuredClone(e.turns['pell']!) }).state)
+  const { round } = session.real.state.encounter!
+  score.begin()
+  expect(score.gathering).toEqual({ at: 'pell', waits: ['brana'], first: [them], late: [] })
+  // Nothing happens before somebody has said yes.
+  score.meet(true)
+  expect(score.meeting).toBe(true)
+  score.meet(false)
+  expect(currentActor(session.real.state.encounter!)).toBe('brana')
+  score.gather()
+  expect(score.open).toBe(false)
+  for (let i = 0; i < 100 && !score.open; i++) await settled()
+  expect(score.open).toBe(true)
+  expect(session.real.state.encounter!.round).toBe(round)
+  expect(currentActor(session.real.state.encounter!)).toBe('pell')
+  expect(score.seats.filter((s) => s.bar === 0).map((s) => s.who)).toEqual(['pell', 'brana'])
+  expect(score.gathering).toBeNull()
+  // Both of them have a whole turn, on one sheet, and the next round follows as long as no enemy acts.
+  commander.order({ type: 'total-defense', actor: 'pell' })
+  score.turnTo('brana')
+  commander.order({ type: 'total-defense', actor: 'brana' })
+  expect(score.notes.map((n) => [n.note.command.actor, n.beat, n.problem])).toEqual([['pell', 0, null], ['brana', 0, null]])
+  // What is written is not thrown away for it.
+  expect(score.gathering).toBeNull()
+})

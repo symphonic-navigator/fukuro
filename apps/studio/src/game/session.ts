@@ -349,6 +349,7 @@ export class Session {
     return next !== null && steeredBy(this.#now.state, this.content, next) === 'player'
   }
   goOn(): void { void this.#go() }
+  tell(text: string): void { this.messages.add('bad', '', text) }
   /** Shows a result; questions for the AI are answered on the way. */
   async #take(result: Result): Promise<void> {
     if (result.status === 'rejected') {
@@ -412,8 +413,10 @@ export class Session {
       // Without an order there may still be news, from the story.
       if (this.#now.state !== state) continue
       const alone = steeredBy(state, this.content, actor) !== 'ai'
-      if (alone && !(this.runs && this.around && onTheWay(state, actor, this.content))) return
-      const command = alone ? runUp(state, actor, this.content) : await this.#next(state, actor)
+      // Heroes who gather wait in their turn, until the last one is there.
+      const waits = steeredBy(state, this.content, actor) === 'player' ? this.score.waits() : null
+      if (alone && !waits && !(this.runs && this.around && onTheWay(state, actor, this.content))) return
+      const command = waits ?? (alone ? runUp(state, actor, this.content) : await this.#next(state, actor))
       // Something else has happened meanwhile: a thought about yesterday is worth nothing.
       if (!command) continue
       let result = this.#execute(state, command)

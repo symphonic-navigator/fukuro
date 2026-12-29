@@ -37,7 +37,7 @@ export function scoreOf(studio: Studio): Pages['score'] {
     who: it.command.actor, name: nameOf(it.command.actor), title: it.title, ...signOf({ ability: it.ability, note: { id: 0, command: it.command } }),
     works: it.die ? `works ${it.good * SIDE}% of the time` : 'always works', worth: worthOf(it), more: it.sides > 0 && it.harm > 0 ? `${signed(it.harm)} damage` : null,
   })) ?? null
-  const { writer, lines, later, broken } = score
+  const { writer, lines, later, broken, gathering: plan } = score
   const chance = score.chance
   const past = lines.filter((l) => l.turns && l.round <= state.encounter!.round).length
   const round = state.encounter?.round ?? 1
@@ -52,6 +52,7 @@ export function scoreOf(studio: Studio): Pages['score'] {
       picked: score.looking ? score.selected : null, fresh: score.looking ? null : score.selected, message: score.message, offers,
       broken: broken && `${broken.by ? `${tell(broken.by)} failed. ` : ''}${tell(broken.who)} ${broken.now.problem !== null ? `is not possible any more: ${broken.now.problem}.` : broken.now.die && broken.now.good !== broken.who.good ? `now works ${broken.now.good * SIDE}% of the time instead of ${broken.who.good * SIDE}%.` : 'is worth less now.'}`,
       onBreak: score.onBreak,
+      gather: plan && { at: nameOf(plan.at), waits: plan.waits.map(nameOf), first: plan.first.map(nameOf), late: plan.late.map(nameOf) }, meeting: score.meeting && plan !== null,
     },
     orders: {
       pick: (id) => { if (!score.playing) score.select(id) },
@@ -71,6 +72,8 @@ export function scoreOf(studio: Studio): Pages['score'] {
       change: () => score.change(),
       setOnBreak(to) { if (ON_BREAK.includes(to)) studio.set({ onBreak: to }) },
       close: () => void score.close(),
+      meet: (asks) => score.meet(asks),
+      gather: () => score.gather(),
     },
   }
 }
