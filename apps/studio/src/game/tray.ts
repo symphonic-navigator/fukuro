@@ -8,6 +8,8 @@ export interface Falling extends Throw {
   seconds: number
   /** It lies: number and outcome may be read. */
   lies: boolean
+  /** Since when, on the clock of the page. */
+  since?: number
 }
 export interface TrayOptions {
   shown: () => DiceShown
@@ -22,6 +24,8 @@ export interface TrayOptions {
 const FALL = 1
 /** How long everything still lies there while the fight goes on: time enough to read it. */
 const LINGER = 5000
+/** So long an older throw stays for sure when a new one falls. After that it only takes up room. */
+const READ = 2500
 /** How many throws of a lane can be read at once. */
 const KEPT = 3
 
@@ -58,6 +62,8 @@ export class Tray {
     clearTimeout(this.#clear)
     // What has just been thrown can still be read, unless several throw at once now.
     if (wanted.length > 1 || this.#lanes.length > 1) this.#lanes = []
+    const old = performance.now() - READ / Math.max(0.5, this.#options.speed())
+    this.#lanes = this.#lanes.map((lane) => lane.filter((die) => (die.since ?? Infinity) > old))
     const turn = ++this.#turn
     await Promise.all(wanted.map((throws, lane) => this.#lane(throws, lane)))
     this.#linger(turn)
@@ -70,7 +76,7 @@ export class Tray {
     if (wanted.every((throws) => throws.length === 0)) return
     clearTimeout(this.#clear)
     if (several !== this.#lanes.length > 1) this.#lanes = []
-    wanted.forEach((throws, lane) => { for (const one of throws) this.#lay(lane, { ...one, id: ++this.#count, seconds: 0, lies: true }) })
+    wanted.forEach((throws, lane) => { for (const one of throws) this.#lay(lane, { ...one, id: ++this.#count, seconds: 0, lies: true, since: performance.now() }) })
     this.#options.changed()
     this.#linger(++this.#turn)
   }
@@ -105,7 +111,7 @@ export class Tray {
       changed()
       await this.#wait(Math.max(...dice.map((die) => die.seconds)))
       // In the place where each of them fell.
-      this.#lanes[lane] = (this.#lanes[lane] ?? []).map((die) => (dice.some((d) => d.id === die.id) ? { ...die, lies: true } : die))
+      this.#lanes[lane] = (this.#lanes[lane] ?? []).map((die) => (dice.some((d) => d.id === die.id) ? { ...die, lies: true, since: performance.now() } : die))
       this.#last = performance.now()
       changed()
       const special = beat.some((one) => (one.faces !== '' && (one.natural === 20 || one.natural === 1)) || one.kind === 'confirm')

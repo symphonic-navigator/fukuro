@@ -25,6 +25,8 @@ Use this when something new rolls a d20 and the player should see the die: which
    }
    ```
 
+   Keep `what`, `title` and `word` short: a slip has two lines, and three slips may lie there at once.
+
    From here on it works by itself: the tray lets the die fall, lays a slip beside it, and the log and the film wait for it. The slip shows `what` ("Fortitude save"), `title` ("against Adder Poison"), every part of the bonus, the total and the outcome. A check that is no skill gets its words in `CHECKS` in `packages/crpg/src/log.ts`.
 4. Put every bonus into `parts` of the event, with a `label` the player understands. What is missing shows up as "this roll", and a test complains.
 5. For dice other than a d20 use `ctx.roll()` and say what they are for. The bonus goes in there, too, and is not added afterwards, or nobody sees it:

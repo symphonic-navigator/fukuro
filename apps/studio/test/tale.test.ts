@@ -427,14 +427,14 @@ describe('from a conversation into a fight', () => {
     // The conversation goes on behind the door.
     expect(tale.talk!.view.lines[0]!.text).toContain('Barrels')
     await tale.leave()
-    expect(tale.news.map((n) => n.text)).toContain('Get rid of the rats')
+    expect(session.snapshot.log.map((l) => l.text)).toContain('Done: Get rid of the rats')
     expect(session.snapshot.state.encounter).toBeNull()
     // Everybody has learned the same from it, and the screen says how much.
     const { party, creatures } = tale.game.world.game
     const gained = party.map((m) => creatures[m.creature]!.experience - 3000)
     expect(gained[0]).toBeGreaterThan(0)
     expect(new Set(gained).size).toBe(1)
-    expect(tale.news.filter((n) => n.kind === 'experience').length).toBeGreaterThan(0)
+    expect(session.snapshot.log.filter((l) => l.text.startsWith('Experience: ')).length).toBeGreaterThan(0)
   })
   it('whoever lies there after a won fight gets up with an injury, and the screen says so', async () => {
     const game = open()
