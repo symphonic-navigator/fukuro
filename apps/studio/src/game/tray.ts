@@ -14,6 +14,8 @@ export interface TrayOptions {
   speed: () => number
   isMine: (id: string) => boolean
   changed: () => void
+  /** Little room, and something else has to be read there: everything goes away sooner. */
+  hurried?: () => boolean
   /** The die begins to fall. */
   heard?: (die: Falling) => void
 }
@@ -74,7 +76,7 @@ export class Tray {
     return lanes.map((throws) => throws.filter((t) => shown() === 'all' || (shown() === 'mine' && (isMine(t.who) || (t.target !== null && t.kind === 'damage' && isMine(t.target)))))).filter((throws) => throws.length > 0)
   }
   #linger(turn: number): void {
-    if (this.#lanes.length > 0) this.#clear = setTimeout(() => { if (this.#turn === turn) this.clear() }, LINGER / Math.max(0.5, this.#options.speed()))
+    if (this.#lanes.length > 0) this.#clear = setTimeout(() => { if (this.#turn === turn) this.clear() }, (this.#options.hurried?.() ? LINGER * 0.4 : LINGER) / Math.max(0.5, this.#options.speed()))
   }
   /** Puts a throw at the end of its lane, or in the place of the same one. */
   #lay(lane: number, die: Falling): void {

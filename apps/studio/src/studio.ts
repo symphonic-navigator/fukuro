@@ -1,5 +1,5 @@
 // The whole application without its looks: the scene being edited, the fight being played, settings, files.
-import { setUiScale, uiHeight, uiScale, type Control } from '@fukuro/ui'
+import { setUiScale, uiHeight, uiScale, uiWidth, type Control } from '@fukuro/ui'
 import game from 'virtual:game'
 import gameCode from 'virtual:game-code'
 import gameScripts from 'virtual:game-scripts'
@@ -198,7 +198,7 @@ export class Studio {
     line: (line) => { this.bark = line; this.#changed() }, least: 3,
   })
   readonly tray = new Tray({
-    shown: () => this.settings.rolls, speed: () => this.settings.speed, changed: () => this.#changed(),
+    shown: () => this.settings.rolls, hurried: () => Boolean(this.tale?.talk) && uiWidth() < 900, speed: () => this.settings.speed, changed: () => this.#changed(),
     isMine: (id) => this.session !== null && steeredBy(this.session.snapshot.shown, content, id) === 'player',
     heard: (die) => { if (this.settings.volume > 0) playDie(die.seconds, die.natural === 20 && die.faces.at(-1) !== 'm' ? 'great' : die.natural === 1 && die.faces.startsWith('m') ? 'awful' : 'plain', this.settings.volume) },
   })
