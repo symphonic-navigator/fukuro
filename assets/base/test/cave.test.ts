@@ -1,4 +1,4 @@
-import { Mesh, PerspectiveCamera, Vector3 } from 'three/webgpu'
+import { BackSide, FrontSide, Mesh, PerspectiveCamera, Vector3, type Material, type MeshBasicNodeMaterial } from 'three/webgpu'
 import { expect, test } from 'vitest'
 import { Catalog, type Quality } from '@fukuro/render'
 import { battleMap, SceneSchema } from '@fukuro/crpg'
@@ -60,7 +60,8 @@ test.each(['low', 'medium', 'high'] as Quality[])('it is few meshes with sound n
   })
   // Rock, floor and lake bed are one shell in three meshes, because floor and bed get by with a cheaper shader.
   // The rock is there twice: whole for the reflection, and without what is cut away for the picture.
-  expect(meshes).toBeLessThanOrEqual(16)
+  // And so is its dark outside. Of each pair only one is drawn at a time.
+  expect(meshes).toBeLessThanOrEqual(18)
   scape.dispose()
 })
 test('from every side the shell leaves out only what is cut away anyway', () => {
@@ -101,6 +102,25 @@ test('the reflection shows the whole shell, the picture itself only what is left
     sizes.add(count())
   }
   expect(sizes.size).toBeGreaterThan(3)
+  scape.dispose()
+})
+test('the outside of the rock is one dark colour, and costs no more than that', () => {
+  const scape = cave.build('medium')
+  const camera = new PerspectiveCamera()
+  camera.position.set(39, 20, 15)
+  camera.lookAt(19, 0, 15)
+  camera.updateMatrixWorld()
+  scape.update(0, camera, [], [])
+  const seen = scape.object.children.filter((it): it is Mesh => it instanceof Mesh && it.visible)
+  const outside = seen.filter((it) => (it.material as Material).side === BackSide)
+  expect(outside).toHaveLength(1)
+  expect((outside[0]!.material as MeshBasicNodeMaterial).isMeshBasicNodeMaterial).toBe(true)
+  // The same corners from inside, and one material less that works out both sides.
+  const inside = seen.filter((it) => it.geometry === outside[0]!.geometry && it !== outside[0])
+  expect(inside).toHaveLength(1)
+  expect((inside[0]!.material as Material).side).toBe(FrontSide)
+  expect(outside[0]!.renderOrder).toBe(inside[0]!.renderOrder)
+  expect(outside[0]!.id).toBeLessThan(inside[0]!.id)
   scape.dispose()
 })
 test('the reflection is drawn only where water is in the picture', () => {

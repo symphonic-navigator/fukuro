@@ -5,7 +5,7 @@ import type { LandAsset, LandScape, Quality } from '@fukuro/render'
 import { random } from '@fukuro/render/land'
 import { bakeGlow, ceilingGeometry, cutShell, frameOf, fungi, lightAt, onSquares, partsOf, rockGeometry, shellGeometry, skirtGeometry, type Glow, type Part } from './geometry.ts'
 import { AROUND, blocks, ceiling, caveShell, ground, height, inCave, METERS, rim, rough, SIZE, toMeters, toSquares } from './shape.ts'
-import { BENT, glowMaterial, rockMaterial, waterMaterial, woodMaterial } from './surfaces.ts'
+import { BENT, glowMaterial, outsideMaterial, rockMaterial, waterMaterial, woodMaterial } from './surfaces.ts'
 import { caveTextures, sharpen } from './textures.ts'
 import { boatGeometry, jettyGeometry } from './wood.ts'
 
@@ -83,6 +83,9 @@ function build(quality: Quality): LandScape {
   // Sorted in meters, then moved onto the squares all together, because they share their corners.
   const parts = partsOf(bare)
   onSquares(bare)
+  // The dark outside of all the rock, for the reflection, and of what the picture shows of it. First, so that the chip skips what lies behind.
+  const dark = outsideMaterial()
+  const [outside, behind] = [new Mesh(parts.rock, dark), new Mesh(parts.rock, dark)]
   const shell = (Object.keys(parts) as Part[]).map((part) => new Mesh(parts[part], rockMaterial({ fine, lean, part, hollow: true })))
   // The roof is only in the reflection. In the picture itself it would be thrown away point by point, all over the screen.
   const whole = shell[0]!
@@ -102,6 +105,7 @@ function build(quality: Quality): LandScape {
   // The last ring of corners, which holds all the others.
   const coast = (lake.geometry.attributes.position!.array as Float32Array).slice(-AROUND * 3)
   // The floor comes last: figures and stones already hide a part of it.
+  outside.renderOrder = behind.renderOrder = 1
   for (const part of shell) Object.assign(part, { receiveShadow: true, renderOrder: 1 })
   stones.receiveShadow = jetty.receiveShadow = boat.receiveShadow = true
   stones.castShadow = jetty.castShadow = boat.castShadow = true
@@ -123,7 +127,7 @@ function build(quality: Quality): LandScape {
   })
   const crawling = lightsAt(worms, 0.09, { twinkle: true })
   const sheets = mist(spend.mist)
-  object.add(...shell, stones, above, skirt, jetty, boat, fungus, lake, water.mirror,
+  object.add(outside, behind, ...shell, stones, above, skirt, jetty, boat, fungus, lake, water.mirror,
     lightsAt(glows().map((g) => ({ at: g.at.toArray(), color: g.color.clone().multiplyScalar(g.power * 0.006) })), 4.4),
     lightsAt(spores, 0.05, { drift: true }), crawling, ...sheets)
   for (const child of object.children) child.frustumCulled = false
@@ -133,7 +137,7 @@ function build(quality: Quality): LandScape {
   let last = 0
   const eye = { seen: new Array<number>(20).fill(0), age: 99, due: true }
   // Hanging stones and what glows between them are only in the reflection. The mist lies on the water, not over it.
-  water.setMirror(() => eye.due, [above, crawling, whole], [...sheets, walls])
+  water.setMirror(() => eye.due, [above, crawling, whole, outside], [...sheets, walls, behind])
   return {
     object,
     resize(share) { water.resize(Math.min(spend.mirror[0], spend.mirror[1] * share)) },
@@ -142,7 +146,7 @@ function build(quality: Quality): LandScape {
       last = now
       boat.position.set(bx, 0.03 + 0.012 * Math.sin(now * 1.1), by)
       boat.rotation.set(0.025 * Math.sin(now * 0.9), 0.12 + 0.02 * Math.sin(now * 0.31), 0.014 * Math.sin(now * 1.3 + 1))
-      walls.geometry = cut.from(camera.matrixWorld.elements[8]!, camera.matrixWorld.elements[10]!)
+      behind.geometry = walls.geometry = cut.from(camera.matrixWorld.elements[8]!, camera.matrixWorld.elements[10]!)
       const view = [...camera.matrixWorld.elements, ...camera.projectionMatrix.elements.slice(0, 10)]
       const moving = view.some((value, i) => Math.abs(value - (eye.seen[i] ?? 0)) > 2e-4)
       eye.seen = view
