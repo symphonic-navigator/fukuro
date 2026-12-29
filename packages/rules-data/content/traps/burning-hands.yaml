@@ -1,0 +1,11 @@
+id: trap.burning-hands
+name: Burning Hands Trap
+text: A glyph that fills a cone of 15 feet with fire. Only somebody with trapfinding can disarm it.
+in: air
+magic: true
+notice: { dc: 26 }
+disarm: { dc: 26 }
+cr: 2
+hits: everybody
+on:
+  trap.sprung: { handler: harm-bearer, params: { dice: 2d4, type: fire, save: { type: ref, dc: 11 } } }

@@ -1,8 +1,9 @@
 // The parts of a scene that are more than walls and furniture: floors, stairs, doors, places, patrols. How they are drawn, found and moved.
-import { SceneCampSchema, SceneFloorSchema, SceneHillSchema, SceneLinkSchema, SceneObjectSchema, ScenePassageSchema, ScenePlaceSchema, SceneStairsSchema, storeysOf, type Scene, type SceneLink, type SceneObject } from '@fukuro/crpg'
+import { SceneCampSchema, SceneFloorSchema, SceneHillSchema, SceneLinkSchema, SceneObjectSchema, ScenePassageSchema, ScenePlaceSchema, SceneStairsSchema, SceneTrapSchema, storeysOf, type Scene, type SceneLink, type SceneObject, type SceneTrap } from '@fukuro/crpg'
+import { coverOf } from '@fukuro/world'
 
 /** Kind of a part → the list of the scene it lies in. */
-export const BLOCKS = { hill: 'hills', floor: 'floors', stairs: 'stairs', object: 'objects', place: 'places', patrol: 'patrols', camp: 'camps', passage: 'passages', link: 'links', group: 'groups', fight: 'fights' } as const
+export const BLOCKS = { hill: 'hills', floor: 'floors', stairs: 'stairs', object: 'objects', place: 'places', trap: 'traps', patrol: 'patrols', camp: 'camps', passage: 'passages', link: 'links', group: 'groups', fight: 'fights' } as const
 export type BlockKind = keyof typeof BLOCKS
 export const isBlock = (kind: string): kind is BlockKind => kind in BLOCKS
 type At = [number, number]
@@ -10,10 +11,10 @@ type Placed = Exclude<SceneObject['kind'], 'door'>
 /** Slopes all around, a round one, or a slope on one side and cliffs on the others. */
 export type HillShape = 'hill' | 'mound' | 'bluff'
 /** What is drawn with a line or a rectangle. */
-export type DrawTool = { type: 'hill'; shape: HillShape } | { type: 'floor'; asset: string } | { type: 'stairs'; asset: string } | { type: 'door'; asset: string } | { type: 'place'; means: string } | { type: 'link'; kind: SceneLink['kind'] }
+export type DrawTool = { type: 'hill'; shape: HillShape } | { type: 'floor'; asset: string } | { type: 'stairs'; asset: string } | { type: 'door'; asset: string } | { type: 'place'; means: string } | { type: 'link'; kind: SceneLink['kind'] } | { type: 'trap'; trap: string }
 export type PutTool = { type: 'object'; kind: Placed; asset: string } | { type: 'camp' } | { type: 'passage'; /** The file of the scene it leads to. */ to: string; name: string } | { type: 'patrol'; /** The one that gets another point. */ key: string }
 export type BlockTool = DrawTool | PutTool
-const DRAWN = ['hill', 'floor', 'stairs', 'door', 'place', 'link']
+const DRAWN = ['hill', 'floor', 'stairs', 'door', 'place', 'link', 'trap']
 export const isDrawn = (tool: { type: string }): tool is DrawTool => DRAWN.includes(tool.type)
 
 const half = (n: number) => Math.round(n * 2) / 2
@@ -28,6 +29,22 @@ const up = (height: number) => (height === 0 ? {} : { height })
 /** The next floor above, or as high as a room usually is. */
 export const nextFloor = (scene: Scene, height: number): number => storeysOf(scene).find((s) => s.height > height + 2)?.height ?? height + 10
 
+/** Stories call things, secrets and traps by their keys, so no two of them share one. */
+export const trapKey = (scene: Scene, trap: string): string => freeKey(trap.replace(/^trap\./, ''), [...scene.traps, ...scene.objects, ...scene.secrets])
+/** Squares under a trap, or where the thing lies that it guards. `area`: where it hits, if that is not the same. */
+export function squaresOfTrap(scene: Scene, { guards, area, ...it }: SceneTrap): { squares: string[]; area: string[] } {
+  const under = ({ at, size, turn, round, squares }: Pick<SceneTrap, 'at' | 'size' | 'turn' | 'round' | 'squares'>): string[] => {
+    if (!at || !size) return squares
+    const { x0, y0, x1, y1, at: inside } = coverOf({ at, size, turn, round })
+    const found = [...squares]
+    for (let y = Math.max(0, Math.floor(y0)); y < Math.min(scene.size[1], y1); y++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(scene.size[0], x1); x++) if (inside(x + 0.5, y + 0.5) !== null) found.push(`${x},${y}`)
+    return [...new Set(found)]
+  }
+  const thing = guards === undefined ? undefined : scene.objects.find((o) => o.key === guards)
+  const own = under(it)
+  const at = thing && ('at' in thing ? thing.at : [(thing.from[0] + thing.to[0]) / 2, (thing.from[1] + thing.to[1]) / 2])
+  return { squares: own.length > 0 || !at ? own : [`${Math.floor(at[0]!)},${Math.floor(at[1]!)}`], area: area ? under({ ...area }) : [] }
+}
 /** Adds what somebody draws from here to there. False: that is too little to be meant. */
 export function draw(scene: Scene, tool: DrawTool, a: At, b: At, height: number): boolean {
   const [from, to]: [At, At] = [[half(a[0]), half(a[1])], [half(b[0]), half(b[1])]]
@@ -52,6 +69,14 @@ export function draw(scene: Scene, tool: DrawTool, a: At, b: At, height: number)
       if (w < 1 || d < 1) return false
       scene.places.push(ScenePlaceSchema.parse({ key: freeKey(tool.means, scene.places), means: [tool.means], at, size: [w, d], ...up(height) }))
       return true
+    case 'trap': {
+      // Whole squares: half of one sets nothing off.
+      const [low, high] = [[0, 1].map((i) => Math.floor(Math.min(a[i]!, b[i]!))), [0, 1].map((i) => Math.ceil(Math.max(a[i]!, b[i]!)))] as [At, At]
+      const wide: At = [Math.max(1, high[0] - low[0]), Math.max(1, high[1] - low[1])]
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.5) return false
+      scene.traps.push(SceneTrapSchema.parse({ key: trapKey(scene, tool.trap), trap: tool.trap, at: [low[0] + wide[0] / 2, low[1] + wide[1] / 2], size: wide, ...up(height) }))
+      return true
+    }
     case 'stairs':
       if (long < 1) return false
       scene.stairs.push(SceneStairsSchema.parse({ asset: tool.asset, from, to, bottom: height, top: nextFloor(scene, height) }))
@@ -84,6 +109,14 @@ export function put(scene: Scene, tool: BlockTool, [x, y]: At, height: number): 
   if (tool.type === 'place') {
     scene.places.push(ScenePlaceSchema.parse({ key: freeKey(tool.means, scene.places), means: [tool.means], at, ...up(height) }))
     return { kind: 'place', index: scene.places.length - 1 }
+  }
+  if (tool.type === 'trap') {
+    // On a chest or a door it guards that. Otherwise it lies on this square.
+    const under = blockAt(scene, x, y, (it) => Math.abs(it - height) < 5, false)
+    const thing = under?.kind === 'object' ? scene.objects[under.index]! : null
+    const guards = thing?.kind === 'chest' || thing?.kind === 'door' ? { guards: thing.key } : { at, size: [1, 1], ...up(height) }
+    scene.traps.push(SceneTrapSchema.parse({ key: trapKey(scene, tool.trap), trap: tool.trap, ...guards }))
+    return { kind: 'trap', index: scene.traps.length - 1 }
   }
   if (tool.type === 'patrol') {
     const index = scene.patrols.findIndex((p) => p.key === tool.key)
@@ -121,6 +154,8 @@ export function blockAt(scene: Scene, x: number, y: number, on: (height: number)
   if (object >= 0) return { kind: 'object', index: object }
   const passage = scene.passages.findIndex((p) => on(p.height ?? 0) && far(p.at, x, y) < 0.6)
   if (passage >= 0) return { kind: 'passage', index: passage }
+  const trap = scene.traps.findIndex((t) => t.guards === undefined && on(t.height ?? 0) && squaresOfTrap(scene, t).squares.includes(`${Math.floor(x)},${Math.floor(y)}`))
+  if (trap >= 0) return { kind: 'trap', index: trap }
   if (!drawn) return null
   for (const [index, patrol] of scene.patrols.entries()) {
     const piece = patrol.points.findIndex((p) => on(p.height ?? 0) && far(pointAt(p.at), x, y) < 0.45)
@@ -153,6 +188,16 @@ export const hillAt = (scene: Scene, x: number, y: number): number => scene.hill
 export function moveBlock(scene: Scene, { kind, index, piece }: Handle, dx: number, dy: number): void {
   const within = (at: readonly number[], step: (n: number) => number): At => [Math.max(0, Math.min(scene.size[0], step(at[0]! + dx))), Math.max(0, Math.min(scene.size[1], step(at[1]! + dy)))]
   if (kind === 'group' || kind === 'fight') return
+  if (kind === 'trap') {
+    const trap = scene.traps[index]!
+    // It stays on whole squares, and where it hits comes along.
+    const by = [Math.round(dx), Math.round(dy)]
+    for (const it of [trap, trap.area]) if (it) {
+      if (it.at) it.at = [it.at[0] + by[0]!, it.at[1] + by[1]!]
+      it.squares = it.squares.map((key) => { const [x, y, ...layer] = key.split(','); return [Number(x) + by[0]!, Number(y) + by[1]!, ...layer].join() })
+    }
+    return
+  }
   if (kind === 'patrol') {
     const { points } = scene.patrols[index]!
     for (const [i, p] of points.entries()) if (piece === undefined || piece === i) p.at = [Math.max(0, Math.min(scene.size[0] - 1, Math.round(p.at[0] + dx))), Math.max(0, Math.min(scene.size[1] - 1, Math.round(p.at[1] + dy)))]
@@ -182,6 +227,7 @@ export function forget(scene: Scene, key: string): void {
     else delete place.who
     if (place.object === key) delete place.object
   }
+  scene.traps = scene.traps.flatMap((t) => { if (t.guards !== key) return [t]; const { guards: _, ...rest } = t; return rest.at || rest.squares.length > 0 ? [rest] : [] })
   for (const object of scene.objects) for (const it of [object.kind === 'lever' ? object : null, object['with-item']]) if (it) it.does = it.does.filter((d) => d.set !== key)
 }
 
@@ -212,6 +258,7 @@ export function partsOf(scene: Scene, nameOf: (creature: string) => string): { w
     ...scene.objects.map((o) => ({ where: `objects.${o.key}`, name: o.name ?? words(o.key), kind: o.kind })),
     ...scene.secrets.map((s) => ({ where: `secrets.${s.key}`, name: s.name, kind: 'hidden' })),
     ...scene.spots.map((s) => ({ where: `spots.${s.key}`, name: s.name, kind: 'mark of the story' })),
+    ...scene.traps.map((t) => ({ where: `traps.${t.key}`, name: words(t.key), kind: 'trap' })),
     ...scene.places.map((p) => ({ where: `places.${p.key}`, name: p.name ?? words(p.key), kind: 'place' })),
     ...scene.patrols.map((p) => ({ where: `patrols.${p.key}`, name: words(p.key), kind: 'round' })),
     ...scene.camps.map((c) => ({ where: `camps.${c.key}`, name: c.name, kind: 'camp' })),

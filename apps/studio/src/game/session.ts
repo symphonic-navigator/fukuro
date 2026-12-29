@@ -5,7 +5,7 @@ import {
 } from '@fukuro/rules'
 import { LikenessSchema, packed, readPictures, type Likeness, type Pictures } from '@fukuro/portraits'
 import { brainHere, decide, DIFFICULTIES, goingOn, makingUp, newMinds, ponder, thinking, type Brain, type Difficulty, type Intention, type Minds, type Said, type Thought } from '@fukuro/mind'
-import { describeAll, describeSaid, handOver, onTheWay, readBars, readMinds, readSpellLists, refit, runUp, SceneSchema, steeredBy, tableOf, wentWell, decides, tells, throwsOf, type SceneTable, type Bar, type SpellList, type LiveFight, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
+import { describeAll, describeSaid, handOver, onTheWay, readBars, readMinds, readSpellLists, refit, runUp, SceneSchema, steeredBy, tableOf, wentWell, tells, throwsOf, type SceneTable, type Bar, type SpellList, type LiveFight, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
 import type { ActorView, Cue } from '@fukuro/render'
 import { z } from 'zod'
 import { cuesFor } from './cues.ts'
@@ -254,7 +254,7 @@ export class Session {
     for (const event of events) {
       const throws = this.#screen.roll ? throwsOf(event, after, this.content) : []
       // Only what decides something is waited for. How much it does is told once it has happened.
-      if (throws.some(decides)) scenes.push({ throws: throws.filter((t) => !tells(t)), told: throws.filter(tells), events: [event] })
+      if (throws.some((t) => !tells(t))) scenes.push({ throws: throws.filter((t) => !tells(t)), told: throws.filter(tells), events: [event] })
       else {
         scenes.at(-1)!.events.push(event)
         scenes.at(-1)!.told.push(...throws)

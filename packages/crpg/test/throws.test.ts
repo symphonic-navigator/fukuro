@@ -1,7 +1,7 @@
 import { facesOf, type CountedPart, type GameEvent } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
-import { begin, coats, playOut, prepare, SceneSchema, throwsOf } from '../src/index.ts'
+import { begin, coats, decides, playOut, prepare, SceneSchema, throwsOf } from '../src/index.ts'
 
 const content = loadRules()
 const played = (seed: number, foes: string[], level = 4) => {
@@ -84,4 +84,11 @@ test('every bonus paints its own faces', () => {
   // The bare die needs a 20, with +4 a 16, with +8 a 12, with +9 an 11.
   expect(list.map((c) => [c.label, c.faces.indexOf('h') < 0 ? 20 : c.faces.indexOf('h') + 1])).toEqual([['the bare die', 20], ['base attack', 16], ['strength', 12], ['bless', 11]])
   expect(list.at(-1)!.faces).toBe(facesOf({ goal: 20, bonus: 9, threat: 19 }))
+})
+test('a trap throws its own dice, and nobody of the party has done well or badly with them', () => {
+  const { state } = played(1, ['wolf'], 1)
+  const event = { seq: 1, type: 'trap-attack', zone: 'z', name: 'Dart trap', target: 'fighter', natural: 12, bonus: 10, total: 22, ac: 17, acParts: [], outcome: 'hit', confirm: null } satisfies GameEvent
+  const [it] = throwsOf(event, state, content)
+  expect(it).toMatchObject({ by: 'Dart trap', target: 'fighter', what: 'Attack roll', parts: [{ value: 10 }], total: 22, goal: 17, word: 'Hit' })
+  expect(decides(it!)).toBe(false)
 })

@@ -65,6 +65,7 @@ export function taleKey({ desk, stage }: Studio, tale: Tale, { key: raw, code, r
   if (key === 'v') return once(() => tale.sneak())
   if (key === 't') return once(() => tale.setRounds())
   if (tale.hurdle && key === 'enter' && !onButton) return once(() => void tale.goThrough())
+  if (tale.hurdle && key === 'x' && tale.disarmable) return once(() => void tale.disarm(tale.disarmable!.key))
   if (tale.hurdle && key === 'escape') return once(() => tale.decline())
   if (key === 'enter' && !onButton && tale.chosen > 0) return once(() => tale.confirm())
   if (key === 'enter' && !onButton && tale.inRounds) return once(() => tale.endRound())

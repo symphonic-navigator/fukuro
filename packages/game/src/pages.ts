@@ -93,6 +93,26 @@ export interface Regard {
   /** From the lowest up. Empty if players do not see the number. */
   steps: readonly { name: string; at: number; good: Good; on: boolean }[]
 }
+/** Somebody on the page about people. */
+export interface Acquaintance {
+  /** Who it is, in the words of the story. */
+  key: string
+  /** For <Face>. Null: they are not here, and there is no picture of them. */
+  id: string | null
+  name: string
+  /** Small below the name. Empty: nothing is known. */
+  line: string
+  /** Belongs to the party, even if they wait at home. */
+  mine: boolean
+  /** "Dead" or "Gone". Null: neither. */
+  gone: string | null
+  /** What they think of somebody, or what they are. `value`: one of `values`. `toward`: the key of somebody on this page. Null: the player, or nobody. */
+  regards: readonly { value: string; toward: string | null; now: Regard }[]
+  /** What the player has seen them mind. */
+  learned: readonly { value: string; name: string; good: Good }[]
+  /** What has moved them, the latest first. `by`: "+6", null if the game shows no number. */
+  memories: readonly { value: string; toward: string | null; by: string | null; good: Good; text: string; deeds: readonly { name: string; good: Good }[] }[]
+}
 /** What an answer has done to somebody. */
 export interface Reaction {
   /** For <Face>. Null: it is about nobody, or nobody has seen them yet. */
@@ -1164,6 +1184,20 @@ export interface Pages {
       take(): void
       leave(): void
     }
+  }
+  /** What people think of the player and of each other, as far as the game shows it. */
+  companions: {
+    data: {
+      /** The main character. */
+      you: { id: string; name: string }
+      /** Which numbers there are about people, such as "Liking". */
+      values: readonly { id: string; name: string }[]
+      /** Numbers that belong to the whole party, such as what a town thinks of it. */
+      shared: readonly Regard[]
+      /** Those who travel along first, then whoever the player has moved last. */
+      people: readonly Acquaintance[]
+    }
+    orders: Record<string, never>
   }
   /** Who comes along, and the night. */
   camp: {

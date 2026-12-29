@@ -133,6 +133,11 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
       return line('turn', `${name(event.who)} ${event.change === 'begun' ? 'begins' : 'goes on with'} ${deed}${event.of > 1 ? ` (${event.of - event.left} of ${event.of} rounds)` : ', which takes a round'}.`)
     }
     case 'zone': return line('quiet', event.gone ? `${event.name} is gone.` : `${event.name} covers ${event.squares.length} squares.`)
+    case 'trap': return line(event.change === 'sprung' ? 'bad' : event.change === 'disarmed' ? 'good' : 'plain', event.change === 'sprung' ? `${event.who === null ? 'Something' : name(event.who)} sets off a trap: ${event.name}!` : event.change === 'disarmed' ? `${event.who === null ? `${event.name} is harmless now` : `${name(event.who)} disarms the ${event.name.toLowerCase()}`}.` : `${event.name} is ready again.`)
+    case 'trap-attack': return line(event.outcome === 'miss' ? 'plain' : hurts(event.target),
+      `${event.name} ${event.outcome === 'miss' ? 'misses' : event.outcome === 'critical' ? 'scores a critical hit against' : 'hits'} ${name(event.target)} (${event.natural} ${signed(event.bonus)} = ${event.total} vs AC ${event.ac}).`,
+      [{ title: `AC ${event.ac}`, parts: event.acParts, total: event.ac }],
+      rolled(event, event.ac, 'AC', event.outcome !== 'miss', `${event.name} ${event.outcome === 'miss' ? 'misses' : 'hits'} ${name(event.target)}`))
     case 'item': return event.creature === null ? null : line('quiet', `${name(event.creature)}: ${event.name ?? itemName(event.item)} ${event.change === 'silent' ? 'stays silent, and is not used up' : event.change.replace('-', ' ')}${event.left ? `, ${event.left} ${event.left === 1 ? 'charge' : 'charges'} left` : ''}.`)
     case 'joined': return event.who === event.by ? null : line('plain', `${name(event.who)} appears.`)
     case 'begs': return line('quiet', event.granted ? `${name(event.who)} begs for mercy, and is spared.` : `${name(event.who)} begs for mercy in vain.`)

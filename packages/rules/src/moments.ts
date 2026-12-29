@@ -113,6 +113,10 @@ export interface Moments {
   'ground.left': { who: string; source: string | null; zone: string; ground: string }
   'ground.gone': { who: string; source: string | null; zone: string; ground: string; becomes: string | null }
   'ground.touched': { by: string | null; source: string | null; zone: string; ground: string; touch: string; squares: string[]; prevented: boolean }
+  /** `zone`: which trap, in the state. `trap`: what kind, such as "trap.pit". */
+  'trap.triggered': { who: string; zone: string; trap: string; prevented: boolean }
+  'trap.sprung': { who: string; by: string; zone: string; trap: string }
+  'trap.disarmed': { who: string; zone: string; trap: string }
   'spell.declared': { caster: string; book: string; spell: string; level: number; prevented: boolean; keepsSlot: boolean }
   'spell.countering': {
     caster: string; book: string; spell: string
@@ -206,6 +210,9 @@ export const MOMENTS: { [M in Moment]: MomentInfo } = {
   'ground.left': { roles: ['who', 'source'], doc: 'Somebody has stepped off a ground, onto something else.' },
   'ground.gone': { roles: ['who', 'source'], doc: 'A ground is about to end under somebody, or to become something else: `becomes`, or null.' },
   'ground.touched': { roles: ['by', 'source'], doc: 'Something touches a ground: `touch` is a kind of damage or a word such as water. `prevented` keeps it as it is.' },
+  'trap.triggered': { roles: ['who'], doc: 'Somebody is about to set off a trap. `prevented` stops it, and the trap stays armed.' },
+  'trap.sprung': { roles: ['who', 'by'], doc: 'A trap has gone off. Runs for everybody it hits; `by` has set it off. This is where a trap says what it does.' },
+  'trap.disarmed': { roles: ['who'], doc: 'Somebody has made a trap harmless.' },
   'spell.declared': { roles: ['caster'], doc: 'A spell is about to be cast. `prevented` stops it, `keepsSlot` saves the slot.' },
   'spell.countering': { roles: ['caster'], doc: 'In a fight a spell is cast and would work now; its slot is gone. `countered` cancels it. `targets` are those it would reach. Whoever finds out what it is stands in `seen`.' },
   'opportunity.given': { roles: ['provoker'], doc: 'Somebody lowers their guard, by moving, casting, shooting and the like. Whoever threatens `squares` may strike.' },

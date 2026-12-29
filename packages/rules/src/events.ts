@@ -64,6 +64,9 @@ export type EventBody =
   /** Work that takes rounds: `left` of them are still to go. Lost: something has broken it, or it was let go of. */
   | { type: 'work'; who: string; action: string | null; thing: string | null; left: number; of: number; squares: string[]; change: 'begun' | 'goes-on' | 'done' | 'lost' }
   | { type: 'zone'; zone: string; name: string; squares: string[]; gone?: boolean }
+  /** A trap has gone off, was disarmed, or is ready again. `who`: because of whom, or null. */
+  | { type: 'trap'; zone: string; name: string; change: 'armed' | 'disarmed' | 'sprung'; who: string | null; squares: string[] }
+  | { type: 'trap-attack'; zone: string; name: string; target: string; natural: number; bonus: number; total: number; ac: number; acParts: CountedPart[]; outcome: 'hit' | 'critical' | 'miss'; confirm: Confirmation | null }
   | { type: 'spent'; who: string; resource: string; left: number }
   | { type: 'item'; item: string; creature: string | null; change: 'equipped' | 'unequipped' | 'dropped' | 'picked-up' | 'used' | 'used-up' | 'silent'
       /** For things with charges: how many there are now. */

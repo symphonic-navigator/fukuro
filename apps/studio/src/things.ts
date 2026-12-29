@@ -25,7 +25,7 @@ export interface Thing {
 }
 /** The groups, in the order in which they are shown. The second value: open from the beginning. */
 export const GROUPS = {
-  Heroes: true, Monsters: true, 'Walls and doors': true, 'Hills and cliffs': false, 'Floors and ways up': false, 'Doors, chests and engines': false, 'Places for enemies': false,
+  Heroes: true, Monsters: true, 'Walls and doors': true, 'Hills and cliffs': false, 'Floors and ways up': false, 'Doors, chests and engines': false, 'Places for enemies': false, Traps: false,
   Lamps: true, Things: true, Trees: false, 'Areas and secrets': true, 'Of the story': true, 'Ways to other scenes': false,
 } as const
 export type Group = keyof typeof GROUPS
@@ -89,7 +89,8 @@ export function thingsToPlace({ content, catalog, story, level, own = () => fals
   add('Areas and secrets', 'trigger:box', 'Trigger', 'Drag a rectangle: when the party comes in, somebody says something, or a script runs', { type: 'trigger', with: 'box' })
   add('Areas and secrets', 'trigger:squares', 'Trigger, square by square', 'Paint the squares it is made of', { type: 'trigger', with: 'squares' })
   add('Areas and secrets', 'trigger:outline', 'Trigger with an outline', 'Every click is another corner', { type: 'trigger', with: 'outline' })
-  add('Areas and secrets', 'secret', 'Hidden thing', 'A secret door, a trap, a treasure: the heroes have to notice it or search for it', { type: 'secret' })
+  for (const t of content.ofKind('trap')) add('Traps', `trap:${t.id}`, t.name, t.text ?? 'Drag a rectangle, or click on a square, a chest or a door', { type: 'trap', trap: t.id }, { extra: challenge(t.cr), words: `trap ${t.id}` })
+  add('Areas and secrets', 'secret', 'Hidden thing', 'A secret door, a treasure: the heroes have to notice it or search for it', { type: 'secret' })
   for (const t of thingsOf(story)) add('Of the story', `spot:${t.value}`, t.label, `A mark that opens ${t.value}`, { type: 'spot', opens: t.value }, { extra: 'mark' })
   for (const { file, name } of scenes) add('Ways to other scenes', `passage:${file}`, name, 'Click where the party leaves this scene, and arrives in that one', { type: 'passage', to: file, name }, { extra: 'a way there', words: `way passage scene travel ${file}` })
   return list

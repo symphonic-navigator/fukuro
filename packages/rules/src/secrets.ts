@@ -29,13 +29,14 @@ function inSight(w: World, who: string, from: Point[], map: BattleMap): { secret
   if (w.rule(who, 'blind')) return []
   const { side } = w.creature(who)
   return Object.values(w.state.secrets).filter((s) => s.found === null && s.side === side).flatMap((secret) => {
-    const distance = space.distanceOf(map, from, [secret.at])
-    return space.hasLine(map, from, [secret.at]) ? [{ secret, distance }] : []
+    const at = [secret.at, ...(secret.around ?? [])]
+    const distance = space.distanceOf(map, from, at)
+    return space.hasLine(map, from, at) ? [{ secret, distance }] : []
   })
 }
 /** Every 10 feet make it harder by 1. */
 const look = (w: World, who: string, secret: Secret, distance: number, how: 'noticing' | 'searching'): boolean => {
-  const check = w.skillCheck(who, secret.skill, secret.dc + Math.floor(distance / 10), { tags: [how], unseen: true })
+  const check = w.skillCheck(who, secret.skill, secret.dc + Math.floor(distance / 10), { tags: [how, ...(secret.tags ?? [])], unseen: true })
   const skill = w.content.skill(secret.skill)
   const shown = how === 'searching' || (secret.passive ?? skill?.passive) === 'shown'
   if (check.success) reveal(w, secret.id, who, shown ? check : null)

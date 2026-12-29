@@ -1,0 +1,8 @@
+id: feature.trapfinding
+name: Trapfinding
+text: Half the level, at least 1, on Perception to find traps and on Disable Device. Can disarm magic traps.
+kind: class-feature
+modifiers:
+  - { stat: skill.perception, value: "max(1, floor(class.rogue / 2))", when: { tag: trap } }
+  - { stat: skill.disable-device, value: "max(1, floor(class.rogue / 2))" }
+rules: [{ rule: disarms-magic-traps, set: true }]

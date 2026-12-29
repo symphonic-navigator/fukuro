@@ -103,6 +103,11 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
         case 'operated': add({ type: 'turn', who: event.who, to: placeOf(event.thing) }, word(event.who, event.name, 'info')); break
         case 'smashed': add({ type: 'turn', who: event.who, to: placeOf(event.thing) }); add({ type: 'cast', who: event.who, color: '#d8c7a0', at: placeOf(event.thing) }, word(event.who, event.hit ? event.amount > 0 ? `${event.amount}` : 'no scratch' : 'miss', event.hit && event.amount > 0 ? 'good' : 'miss')); break
         case 'broken': add({ type: 'burst', squares: after.encounter?.fixtures[event.thing]?.squares ?? [], color: '#c9a36a', ...high(after.encounter?.fixtures[event.thing]?.squares ?? []) }); break
+        case 'trap':
+          if (event.change === 'sprung') add({ type: 'burst', squares: event.squares, color: '#e0602c', ...high(event.squares) })
+          if (event.who && event.change !== 'armed') add(word(event.who, event.change === 'sprung' ? `sets off: ${event.name}` : `disarms: ${event.name}`, event.change === 'sprung' ? 'harm' : 'good'))
+          break
+        case 'trap-attack': if (event.outcome === 'miss') add({ type: 'dodge', who: event.target }, word(event.target, 'miss', 'miss')); break
         case 'work': {
           const name = event.action ? content.action(event.action).name : after.encounter?.fixtures[event.thing ?? '']?.name ?? 'Work'
           if (event.change !== 'done') add(word(event.who, event.change === 'lost' ? `${name}: broken off` : `${name}, ${event.of - event.left + 1} of ${event.of}`, event.change === 'lost' ? 'miss' : 'info'))

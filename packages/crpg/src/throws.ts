@@ -4,6 +4,8 @@ import { CHECKS, damageRows, rollRows, SAVE_NAMES, ROLL_USES, wholeParts, workRo
 
 export interface Throw {
   who: string
+  /** What throws, if it is nobody: a trap. `who` is then whoever it hits. */
+  by?: string
   /** At whom it is aimed, if at anybody. */
   target: string | null
   /** "veil": whether a target that is hard to see is found. "damage" and "roll" decide nothing, they say how much. */
@@ -32,7 +34,7 @@ export interface Throw {
 }
 const OUTCOMES = { hit: 'Hit', critical: 'Hit', miss: 'Miss', concealed: 'Hit, if it is there', negated: 'Turned aside' }
 /** Throws that decide whether something works. The others say how much it does, or belong to one that decides. */
-export const decides = (one: Throw): boolean => one.kind === 'attack' || one.kind === 'save' || one.kind === 'check'
+export const decides = (one: Throw): boolean => one.by === undefined && (one.kind === 'attack' || one.kind === 'save' || one.kind === 'check')
 /** Says how much something does, and decides nothing. */
 export const tells = (one: Throw): boolean => one.kind === 'damage' || one.kind === 'roll'
 const sum = (parts: readonly CountedPart[]): number => parts.reduce((all, p) => all + p.value, 0)
@@ -62,6 +64,15 @@ export function throwsOf(event: GameEvent, state: GameState, content: Content): 
       throws.push({ who, target, kind: 'confirm', what: 'Critical hit?', title: `${title}, second roll to confirm`, natural: confirm.natural, bonus: confirm.bonus, parts: wholeParts(confirm.parts, confirm.bonus), total: confirm.total, goal, against, faces, good: critical, word: critical ? 'Critical hit' : 'Only a hit' })
     }
     return throws
+  }
+  if (event.type === 'trap-attack') {
+    const { target, name: by, natural, bonus, total, ac: goal, confirm, outcome } = event
+    const own = [{ value: bonus, type: 'untyped' as const, label: 'the trap', source: 'trap', counts: true }].filter((p) => p.value !== 0)
+    const all = { who: target, by, target, goal, against: 'AC' }
+    const first: Throw = { ...all, kind: 'attack', what: 'Attack roll', title: 'A trap', natural, bonus, parts: own, total, faces: facesOf({ goal, bonus }), good: outcome !== 'miss', word: confirm ? 'Critical?' : outcome === 'miss' ? 'Miss' : 'Hit' }
+    if (!confirm) return [first]
+    const critical = outcome === 'critical'
+    return [first, { ...all, kind: 'confirm', what: 'Critical hit?', title: 'A trap, second roll to confirm', natural: confirm.natural, bonus: confirm.bonus, parts: wholeParts(confirm.parts, confirm.bonus), total: confirm.total, faces: facesOf({ goal, bonus: confirm.bonus, threat: 1 }), good: critical, word: critical ? 'Critical hit' : 'Only a hit' }]
   }
   if (event.type === 'smashed') {
     const { who, natural, bonus, total, ac: goal, faces, hit: good, label, name, work } = event

@@ -469,7 +469,7 @@ export class World {
     for (const instance of Object.values(this.state.instances)) {
       if (instance.bearer.kind === 'zone') {
         const zone = this.state.zones[instance.bearer.id]
-        if (zone) collect({ feature: this.content.feature(instance.feature), instance, bearer: zone.source, owner: zone.source, item: null, zone: zone.id, ...(instance.feature.startsWith('ground.') ? { ground: instance.feature } : {}) })
+        if (zone) collect({ feature: this.content.feature(instance.feature), instance, bearer: zone.source, owner: zone.source, item: null, zone: zone.id, ...(/^(ground|trap)\./.test(instance.feature) ? { ground: instance.feature } : {}) })
       } else if (moment === 'rest' && instance.bearer.kind === 'item') {
         const where = this.state.items[instance.bearer.id]?.where
         const keeper = where?.at === 'carried' ? where.creature : where?.at === 'in' && where.container === BAG ? this.state.party[0]?.creature : undefined
@@ -989,12 +989,21 @@ export class World {
     for (const instance of Object.values(this.state.instances)) {
       for (const ends of instance.ends) if (ends.on === 'rounds' && belongs(ends.creature)) ends.left -= rounds
     }
+    for (const { id, trap } of Object.values(this.state.zones)) {
+      if (trap?.back == null || !belongs(NOBODY)) continue
+      trap.back -= rounds
+      if (trap.back <= 0) setTrap(this, id, 'armed')
+    }
     this.removeWhere((ends) => ends.on === 'rounds' && ends.left <= 0, 'over')
     for (const it of creeping) touchGround(this, it)
   }
   /** What lies and hangs where: to look at, to pour, to touch. */
   get ground(): Grounds {
     return groundsOf(this)
+  }
+  /** Traps: to look at, to lay, to arm and to disarm. */
+  get traps(): Traps {
+    return trapsOf(this)
   }
 }
 
@@ -1021,6 +1030,7 @@ function longer(old: Ends[], fresh: Ends[]): Ends[] {
 
 // Imported last: these modules use the class above.
 import { dealDamage } from './damage.ts'
-import { creepingGround, endGround, groundsOf, groundsUnder, makerOf, memoryOf, heardOn, touchGround, type GroundIndex, type Grounds } from './ground.ts'
+import { creepingGround, endGround, groundsOf, groundsUnder, makerOf, memoryOf, heardOn, NOBODY, touchGround, type GroundIndex, type Grounds } from './ground.ts'
 import { countBeaten } from './lore.ts'
+import { setTrap, trapsOf, type Traps } from './traps.ts'
 import { distanceBetween } from './space.ts'

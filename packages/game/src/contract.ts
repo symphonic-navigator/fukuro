@@ -233,7 +233,7 @@ export interface PartProps<Id extends string = string> {
   every: Clock
 }
 /** Pages of the engine's book. A part with one of these names takes its place. */
-export const PAGE_IDS = ['map', 'journal', 'hero', 'gear', 'skills', 'spells', 'preparations', 'bestiary', 'grounds', 'camp'] as const
+export const PAGE_IDS = ['map', 'journal', 'hero', 'gear', 'skills', 'spells', 'preparations', 'bestiary', 'grounds', 'companions', 'camp'] as const
 /** What a part can replace outside the pages with a pennant: windows, a page behind that of a hero, the levels of difficulty, and what is always on the screen. */
 export const WINDOW_IDS = ['goods', 'talk', 'reactions', 'ready', 'difficulty', 'party', 'turns', 'quest', 'bar', 'log', 'news', 'banner', 'score'] as const
 /** What stands in the wheel of the menu, on the road and in a fight. */
@@ -299,6 +299,7 @@ export const LINE_PLACES = {
   'hero.facts': 'On the page of a hero, below the numbers. About the hero',
   'gear.facts': 'On the page Gear, below the figure. About the hero',
   'camp.person': 'On the page Camp, below each face. About that person',
+  'companions.person': 'On the page Companions, below the name of whoever is looked at. About that person',
 } as const
 export interface LineScene {
   /** Whom the line is about: whoever the page shows, unless the line names somebody. */

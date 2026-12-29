@@ -10,6 +10,7 @@ import { withGameSettings } from '@fukuro/story'
 import { loadFolder } from '@fukuro/story/node'
 import { describe, expect, it } from 'vitest'
 import { Session, readSave } from '../src/game/session.ts'
+import { companionsOf } from '../src/gui/companions.ts'
 import { talkOf } from '../src/gui/talk.ts'
 import { readScene } from '../src/scene-file.ts'
 import { angleFor } from '../src/story/closeup.ts'
@@ -362,6 +363,26 @@ describe('the window of a conversation', () => {
     expect(page(tale).data.reactions).toEqual([])
     await pick('bye')
     expect(tale.news.filter((it) => it.kind === 'leaning')).toEqual([])
+  })
+  it('the page about people tells who thinks what of whom, and why', async () => {
+    const game = open()
+    const { tale, ids } = game
+    await tale.start()
+    // Nobody of the party has opinions here, and nobody else has been moved yet.
+    expect(tale.hasCompanions).toBe(false)
+    await clickOn(game, ids['hedda']!)
+    for (const name of ['continue', 'ask-cellar', 'promise', 'continue', 'bye']) await tale.choose(tale.talk!.view.options.find((o) => o.id.startsWith(name))!)
+    expect(tale.hasCompanions).toBe(true)
+    const { data } = companionsOf({ tale }, [])
+    expect(JSON.parse(JSON.stringify(data))).toEqual(data)
+    expect([data.you.name, data.values, data.shared]).toEqual(['Pell', [{ id: 'state.liking', name: 'Liking' }], []])
+    expect(data.people.map((it) => it.name).sort()).toEqual(['Hedda', 'Odo'])
+    const [hedda, odo] = ['character.innkeeper', 'character.regular'].map((key) => data.people.find((it) => it.key === key)!)
+    expect(hedda).toMatchObject({ id: ids['hedda'], gone: null, learned: [{ name: 'Helping', good: true }] })
+    // 22 is what she thought of Odo when the story began, and 8 is what a promise is worth to her.
+    expect(hedda!.regards.map((it) => [it.toward, it.now.value, it.now.step])).toEqual([[null, 8, 'Getting along'], ['character.regular', 22, 'Friend']])
+    expect(odo!.regards.map((it) => [it.toward, it.now.value])).toEqual([[null, 3], ['character.innkeeper', 44]])
+    expect(hedda!.memories.map((it) => [it.toward, it.by, it.deeds.map((d) => d.name)])).toEqual([[null, '+8', ['Helping']], ['character.regular', '+22', []]])
   })
   it('reads each line once', async () => {
     const game = open()

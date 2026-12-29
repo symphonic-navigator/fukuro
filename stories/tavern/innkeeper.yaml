@@ -28,7 +28,7 @@ nodes:
         to: key-is-gone
       - id: report~htpubk
         text: Your cellar is yours again.
-        summary: The player tells Hedda that the rats are gone.
+        summary: You told Hedda that the rats are gone.
         deeds: [helping]
         when: { all: [{ quest: quest.dry-cellar, is: active }, { state: state.rats-gone }, { state: state.door-broken, is: false }] }
         unavailable: hide
@@ -77,7 +77,7 @@ nodes:
     options:
       - id: promise~igbmam
         text: We will get it open.
-        summary: The player promises to open the cellar.
+        summary: You promised to open the cellar.
         deeds: [helping]
         effects: [{ quest: quest.dry-cellar, do: start }]
         to: good-luck
@@ -118,13 +118,13 @@ nodes:
     options:
       - id: stand-guard~9ztaux
         text: We will sit in front of it until you have a new one.
-        summary: The player offers to guard the open cellar and hopes that Hedda forgives them.
+        summary: You offered to guard the open cellar.
         deeds: [helping]
         effects: [{ do: lean, with: { good-and-evil: 5 } }]
         check: { skill: diplomacy, dc: 12, success: door-forgiven, failure: still-my-door }
       - id: rats-did-it~4sr1wp
         text: That was the rats.
-        summary: The player blames the rats for the broken door.
+        summary: You blamed the rats for the broken door.
         deeds: [lying]
         effects: [{ do: lean, with: { good-and-evil: -5 } }]
         check: { skill: bluff, dc: 16, success: strong-rats, failure: rats-with-boots }

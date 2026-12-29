@@ -7,7 +7,8 @@ import { QuestionSignal, World } from './world.ts'
 import { leanOf } from './leanings.ts'
 import { copyState, type BattleMap, type CreatureState, type Point, type Encounter, type GameState, type Zone } from './state.ts'
 import type { GameEvent } from './events.ts'
-import type { Feature } from './schema.ts'
+import type { Feature, Ground } from './schema.ts'
+import { knowsTrap, treads } from './traps.ts'
 import { keyOf, map as mapOf, sideOf, squaresAt, squaresOf } from './space.ts'
 import { areaFor, perform, type Performance } from './actions.ts'
 
@@ -34,9 +35,9 @@ export function unasked<T>(state: GameState, content: Content, edit: (w: World) 
   }
 }
 export const quietly = (options: readonly { id: string }[]): string => (options.find((o) => o.id === 'no') ?? options[0]!).id
-/** Squares without a fight on them: enough for everything that needs to know who is where. */
+/** Squares without a fight on them: enough for everything that needs to know who is where. Nobody on them is taken by surprise. */
 export const bareEncounter = (map: BattleMap, positions: Encounter['positions'] = {}): Encounter => ({
-  map, positions, order: [], current: 0, round: 1, surprise: false, unaware: [], acted: [], turns: {}, opportunities: {}, ready: {}, delaying: [], waiting: [], casting: {}, finished: [],
+  map, positions, order: [], current: 0, round: 1, surprise: false, unaware: [], acted: Object.keys(positions), turns: {}, opportunities: {}, ready: {}, delaying: [], waiting: [], casting: {}, finished: [],
   fixtures: {}, coming: [], winner: null, outcome: null, enmity: [], truces: [], gone: [], recognised: [], place: null, first: null, partyCanDie: false,
 })
 
@@ -89,7 +90,7 @@ function stage(state: GameState, content: Content, zone: Zone, who: string): { s
   const mine = ($each as Record<string, unknown> | undefined)?.[who]
   const items = Object.fromEntries(Object.entries(state.items).filter(([, { where }]) => (where.at === 'worn' || where.at === 'carried') && where.creature === who))
   const instances = Object.fromEntries(Object.entries(state.instances).filter(([, { bearer }]) => (bearer.kind === 'creature' && bearer.id === who) || (bearer.kind === 'item' && items[bearer.id] !== undefined)))
-  const lies = { ...zone, squares }
+  const lies = { ...zone, squares, ...(zone.trap ? { trap: { ...zone.trap, area: [] } } : {}) }
   return { zone: lies, state: {
     ...state, items, zones: { [zone.id]: lies }, encounter: bareEncounter({ width: size, height: size, walls: [], obstacles: [], difficult: [] }, { [who]: { x: 2, y: 2, layer: 0 } }), pending: null,
     instances: { ...instances, [effect.id]: { ...effect, state: { ...memory, ...(mine === undefined ? {} : { $each: { [who]: mine } }) } as typeof effect.state } },
@@ -112,8 +113,10 @@ export function fateOf(state: GameState, content: Content, zone: string, who: st
 }
 function worked(state: GameState, content: Content, id: string, who: string): Fate {
   const [zone, effect, creature] = [state.zones[id], state.instances[`${id}/effect`], state.creatures[who]]
-  if (!zone || !effect?.feature.startsWith('ground.') || !creature || creature.dead) return NOTHING
-  const ground = content.ground(effect.feature)
+  if (!zone || !effect || !creature || creature.dead) return NOTHING
+  if (zone.trap ? zone.trap.is !== 'armed' || !knowsTrap(state, zone, creature.side) || !treads(new World(state, content, { readOnly: true }), who, zone) : !effect.feature.startsWith('ground.')) return NOTHING
+  // A trap that is known is kept off, whatever it does: it may ring a bell.
+  const ground: Pick<Ground, 'id' | 'avoid' | 'gives'> = zone.trap ? content.trap(effect.feature) : content.ground(effect.feature)
   const set = stage(state, content, zone, who)
   let all = told.get(content)
   if (!all) told.set(content, (all = new Map()))
@@ -136,7 +139,7 @@ function tests({ state, zone }: { state: GameState; zone: Zone }, content: Conte
   const nothing = avoid === true ? { damage: 0, types: [], chance: 1, also: [] } : null
   if (!bad(worst) && lent.length === 0 && same(1, 20)) return { harm: nothing, heals: worst.heals, leans: worst.leans }
   // The higher the roll the better: between two rolls with the same end lies nothing else.
-  const between = (low: number, high: number): number[] => (high - low <= 1 || same(low, high) ? [] : [Math.floor((low + high) / 2)].flatMap((m) => [...between(low, m), m, ...between(m, high)]))
+  const between = (low: number, high: number): number[] => (high - low <= 1 || same(low, high) ? [] : [Math.floor((low + high) / 2)].flatMap((m) => { at(m); return [...between(low, m), m, ...between(m, high)] }))
   between(1, 20)
   const rolls = [...seen.keys()].sort((a, b) => a - b)
   const all = Array.from({ length: 20 }, (_, i) => at(rolls.findLast((r) => r <= i + 1)!))

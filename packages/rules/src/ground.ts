@@ -6,6 +6,7 @@ import { MOMENTS, type Moment } from './moments.ts'
 import type { Ends, Ground, Json } from './schema.ts'
 import type { Point } from './state.ts'
 import { fromKey, hasLine, isFloor, keyOf, squaresOf, stepFrom } from './space.ts'
+import { stepOnTraps } from './traps.ts'
 import type { Active, World } from './world.ts'
 
 /** Stands for whoever has made a ground that was there from the beginning. */
@@ -145,17 +146,18 @@ function joined(w: World, squares: readonly string[], layer?: Layer): string[] {
 
 // ---- listening ----
 
-/** The effect of a ground works for whoever stands on it. Null: this is none of its business. */
+/** The effect of a ground works for whoever stands on it, that of a trap for whoever it hits. Null: this is none of its business. */
 export function heardOn(w: World, told: Active, moment: Moment, role: string, event: Record<string, unknown>): Active | null {
   const maker = makerOf(w, told.instance)
   const as = (who: unknown): Active => {
     const bearer = typeof who === 'string' && w.state.creatures[who] ? who : maker ?? NOBODY
     return { ...told, bearer, owner: maker ?? bearer }
   }
-  if (moment.startsWith('ground.') && event['zone'] !== told.zone) return null
+  const own = moment.startsWith('ground.') || moment.startsWith('trap.')
+  if (own && event['zone'] !== told.zone) return null
   if (role === 'anyone') return as(MOMENTS[moment].roles.map((r) => event[r]).find((id) => typeof id === 'string' && w.state.creatures[id]))
   const who = event[role]
-  if (moment.startsWith('ground.')) return as(who)
+  if (own) return as(who)
   return typeof who === 'string' && w.state.creatures[who] && groundsUnder(w, who).some((it) => it.zone.id === told.zone) ? as(who) : null
 }
 
@@ -229,15 +231,16 @@ function carry(who: string, before: readonly Patch[], now: readonly Patch[]): vo
     }
   }
 }
-/** Somebody is somewhere else now. `before`: what they stood on. */
-export function movedOnGround(w: World, who: string, before: readonly Patch[]): void {
-  if (Object.keys(w.state.zones).length === 0) return
+/** Somebody is somewhere else now. `before`: what they stood on. `careless`: they set off traps. Says whether one has gone off. */
+export function movedOnGround(w: World, who: string, before: readonly Patch[], careless = true): boolean {
+  if (Object.keys(w.state.zones).length === 0) return false
   const now = groundsUnder(w, who)
   carry(who, before, now)
   for (const { zone, ground, instance } of before) {
     if (w.state.zones[zone.id] && !now.some((it) => it.ground.id === ground.id)) w.emit('ground.left', { who, source: makerOf(w, instance), zone: zone.id, ground: ground.id })
   }
   if (!w.state.creatures[who]?.dead) feel(w, who, 'walked')
+  return careless && stepOnTraps(w, who)
 }
 
 // ---- changing ----

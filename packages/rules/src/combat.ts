@@ -1,6 +1,8 @@
 // Weapons, attacks, opportunity, movement and turns.
 import { finishCast } from './actions.ts'
 import { criticalsOn } from './odds.ts'
+import { perilsOn } from './harm.ts'
+import { knowsTrap } from './traps.ts'
 import { beginOnGround, groundsUnder, meetGrounds, movedOnGround } from './ground.ts'
 import type { Part } from './bonus.ts'
 import type { Confirmation, EventOf } from './events.ts'
@@ -418,10 +420,13 @@ export function walk(w: World, id: string, path: Point[], kind: 'move' | 'step' 
     w.touch()
     w.log({ type: 'moved', who: id, from: { ...from }, to: { ...encounter.positions[id]! }, kind })
     const { stops } = w.emit('movement.entered-square', { mover: id, from: space.keyOf(from), to: space.keyOf(to), stops: false })
-    movedOnGround(w, id, under)
+    const sprung = movedOnGround(w, id, under)
+    const unknown = Object.values(w.state.zones).filter((zone) => zone.trap?.is === 'armed' && !knowsTrap(w.state, zone, w.creature(id).side)).map((zone) => zone.id)
     notice(w, id)
     triggerReady(w, 'enemy-approaches', id)
-    if (stops || (!lay && w.rule(id, 'prone')) || !w.isUp(id) || !w.rule(id, 'can-act') || !w.rule(id, 'can-move')) return false
+    // Nobody walks on into a trap they have just seen.
+    const seen = unknown.length > 0 && w.isUp(id) && perilsOn(w, id, path.slice(index + 1)).some((it) => unknown.includes(it.zone))
+    if (stops || sprung || seen || (!lay && w.rule(id, 'prone')) || !w.isUp(id) || !w.rule(id, 'can-act') || !w.rule(id, 'can-move')) return false
   }
   return true
 }

@@ -87,7 +87,7 @@ export function Slip({ of: it, nameOf }: { of: Falling; nameOf: (id: string) => 
   const tone = told ? 'plain' : it.word.startsWith('Critical') ? 'great' : it.good ? 'good' : 'bad'
   return (
     <section className="slip" data-kind={it.kind} data-lies={it.lies || undefined}>
-      <header><b>{it.what}</b><span>{nameOf(it.who)}{it.target !== null && it.target !== it.who && ` against ${nameOf(it.target)}`}</span></header>
+      <header><b>{it.what}</b><span>{it.by ?? nameOf(it.who)}{it.target !== null && (it.by !== undefined || it.target !== it.who) && ` against ${nameOf(it.target)}`}</span></header>
       <p className="slip-why">{it.title}{it.note && <small>{it.note}</small>}</p>
       <p className="slip-sum">
         {!told && <span className="slip-die">{it.lies ? it.natural : '?'}</span>}

@@ -1,0 +1,8 @@
+id: trap.arrow
+name: Arrow Trap
+text: A plate that gives a little, and a hole in the wall that has been waiting for it.
+notice: { dc: 20 }
+disarm: { dc: 20 }
+cr: 1
+on:
+  trap.sprung: { handler: trap-attack, params: { attack: 15, dice: 1d8+1, type: piercing, critical: { times: 3 }, ranged: true } }
