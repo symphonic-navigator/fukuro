@@ -1,11 +1,13 @@
 id: character.innkeeper
 summary: Hedda, who runs the tavern and has not been in her own cellar for a week.
 name: Hedda
+minds: { state.liking: { helping: 8, lying: -10, threatening: -4 } }
 dialogue: dialogue.innkeeper
 ---
 id: character.regular
 summary: Odo, a regular who sees everything and says so for a beer.
 name: Odo
+minds: { state.liking: { generosity: 12, helping: 3, lying: 3, threatening: -9 } }
 dialogue: dialogue.regular
 ---
 id: character.dog
@@ -61,3 +63,29 @@ id: state.door-forgiven
 summary: Hedda has stopped talking about her door.
 name: Hedda has forgiven the door
 owner: world
+---
+# What people think of each other, and where players see it: docs/cookbook/show-a-value.md.
+id: state.liking
+summary: How much somebody likes somebody.
+name: Liking
+owner: pair
+kind: number
+range: [-100, 100]
+starts:
+  - { of: character.innkeeper, toward: character.regular, is: 22 }
+  - { of: character.regular, toward: character.innkeeper, is: 44 }
+  - { of: character.innkeeper, toward: character.dog, is: 65 }
+  - { of: character.regular, toward: character.dog, is: -6 }
+steps:
+  - { id: loathes, name: Can't stand, from: -50, until: -40 }
+  - { id: cool, name: Cool, from: -15, until: -8 }
+  - { id: friend, name: Friend, from: 20, until: 13 }
+  - { id: close, name: Close friend, from: 60, until: 50 }
+between: Getting along
+rises: likes that
+falls: does not like that
+show:
+  - { at: after-answer }
+  - { at: beside-answers, when: learned }
+  - { at: talk, as: step }
+  - { at: page }

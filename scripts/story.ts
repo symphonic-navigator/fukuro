@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
-import { checkContent, checkStory, closest, CONDITIONS, EFFECTS, EVENTS, formatProblem, INTERACTIONS, KINDS, keyOf, refsOf, refsOfEffect, runPlaythrough, TEMPLATES, type Kind, type Step } from '../packages/story/src/index.ts'
+import { checkContent, checkStory, closest, CONDITIONS, EFFECTS, EVENTS, formatProblem, INTERACTIONS, KINDS, keyOf, mindedBy, refsOf, refsOfEffect, runPlaythrough, TEMPLATES, type Kind, type Step } from '../packages/story/src/index.ts'
 import { gameFolder, placesIn } from '../apps/studio/game-folder.ts'
 import { readScripts } from '../apps/studio/scripts-folder.ts'
 import { readStories } from '../apps/studio/stories-folder.ts'
@@ -164,6 +164,7 @@ async function why(name: string | undefined, folder: string | undefined): Promis
       if (hook?.writes.some(same)) writes!.push(`${at(def.id, site.path)}  through the hook ${hook.name}`)
       continue
     }
+    if (site.is === 'effect' && 'deed' in site.value) for (const it of mindedBy(content, site.value.deed)) if (same(it.state)) writes!.push(`${at(def.id, site.path)}  ${site.value.deed}: ${it.by} for ${it.of}`)
     for (const ref of site.is === 'condition' ? refsOf(site.value) : refsOfEffect(site.value)) if (same(ref.id)) (ref.writes ? writes! : site.is === 'condition' ? reads! : names!).push(`${at(def.id, [...site.path, ...ref.path])}  ${JSON.stringify(site.value)}`)
   }
   const home = content.option(id) ?? content.objective(id) ?? content.node(id)

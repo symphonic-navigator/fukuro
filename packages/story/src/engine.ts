@@ -11,9 +11,10 @@ import { closest, kindOf, type Json } from './names.ts'
 import { decide, type Interaction, type Verdict } from './preflight.ts'
 import type { Problem } from './problems.ts'
 import { loadGame, saveGame } from './save.ts'
-import { FATES, type Effect, type FateName } from './schema.ts'
+import { FATES, type Effect, type FateName, type ShowPlace } from './schema.ts'
 import { textsOf } from './texts.ts'
 import { openShop, type Shop } from './shop.ts'
+import { learnedOf, movesOf, regardsOf, type Foreseen, type Learned, type Move, type Regard } from './shown.ts'
 import { newStory, type Game, type Staged } from './state.ts'
 
 /** Something that happened outside of a dialogue. The type is one of entered, attacked, fate, hostile, action, or an event of the game. */
@@ -47,6 +48,14 @@ export interface Story<W> {
   resume(game: Game<W>): Step<W> | null
   /** What a state of the world, the party or the player says right now. Undefined for states of characters, and for unknown ones. */
   value(game: Game<W>, state: string): Json | undefined
+  /** What the player may read about somebody at a place: their own numbers, and those towards somebody else, who is the main character unless named. */
+  regards(game: Game<W>, at: ShowPlace, of: string, toward?: string): Regard[]
+  /** What has moved such numbers, oldest first. `since`: only what is later in the log. */
+  moves(game: Game<W>, since?: number): Move[]
+  /** The deeds of which the player has seen that somebody minds them. */
+  learned(game: Game<W>, character: string): Learned[]
+  /** Option → who would mind it, as far as the player can know. Options nobody minds are left out. */
+  foreseen(talk: Talk<W>): Record<string, Foreseen[]>
   /** For authors: what became of every option at this point, and why. */
   why(talk: Talk<W>): OptionTrace[]
   /** Takes the next staged action from the queue. What no longer makes sense is dropped on the way. */
@@ -182,6 +191,10 @@ export function createStory<W>({ content, host, asked }: Engine<W>): Story<W> {
       const reader = readerOf(engine, game)
       return valueOf(reader, def, ownersOf(reader, def, undefined)[0]!)
     },
+    regards: (game, at, of, toward) => regardsOf(readerOf(engine, game), at, of, toward ?? host.party(game.world).main),
+    moves: (game, since) => movesOf(readerOf(engine, game), since),
+    learned: (game, character) => learnedOf(readerOf(engine, game), character),
+    foreseen: (talk) => talks.foreseen(talk),
     why: (talk) => talk.trace,
     mayDie: (_, character) => content.killable(character),
     mayLose: (_, item) => !(content.find('item', item)?.story ?? false),

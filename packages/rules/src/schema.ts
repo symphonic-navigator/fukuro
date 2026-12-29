@@ -562,8 +562,8 @@ export const LeaningSchema = z.strictObject({
   /** What lies at min, and at max. */
   low: LeaningEnd,
   high: LeaningEnd,
-  /** Do players see the number? */
-  shown: z.boolean().default(true),
+  /** Do players see the number? A list says where: `after-answer` tells of it once it has moved, `sheet` is the page of a hero. */
+  shown: z.union([z.boolean(), z.array(z.enum(['after-answer', 'sheet']))]).default(true),
   steps: z.array(LeaningStepSchema).default([]),
   /**
    * What becomes of the letters of the alignment. Without it they stay as they are. `at` is where somebody begins who has

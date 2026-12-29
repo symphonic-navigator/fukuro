@@ -2,3 +2,5 @@ id: settings
 # The words and the people come from the rules and from the scene.
 host: ./host.ts
 who-rolls: player
+# What people can mind here: docs/cookbook/let-people-mind-deeds.md.
+deeds: { helping: Helping, lying: Lying, threatening: Threatening people, generosity: Generosity }

@@ -322,7 +322,7 @@ describe('the window of a conversation', () => {
     await clickOn(game, ids['hedda']!)
     const { data } = page(tale)
     expect(JSON.parse(JSON.stringify(data))).toEqual(data)
-    expect(data.speaker).toEqual({ id: ids['hedda'], name: 'Hedda', speaks: true })
+    expect(data.speaker).toEqual({ id: ids['hedda'], name: 'Hedda', speaks: true, regards: [expect.objectContaining({ step: 'Getting along' })] })
     expect([data.count, data.question, data.busy]).toEqual([tale.lines.length, null, false])
     expect(data.answers.map((it) => it.id)).toEqual(tale.talk!.view.options.map((it) => it.id))
   })
@@ -342,6 +342,26 @@ describe('the window of a conversation', () => {
     expect(page(tale).data.moment).toBe(moment)
     orders.say(kick().id)
     expect(tale.lines.at(-1)).toMatchObject({ kind: 'mine' })
+  })
+  it('shows what the last answer has done to people, and does not tell it twice', async () => {
+    const game = open()
+    const { tale, ids } = game
+    await tale.start()
+    await clickOn(game, ids['hedda']!)
+    const { data } = page(tale)
+    expect(data.reactions).toEqual([])
+    expect(data.speaker!.regards).toEqual([{ id: 'state.liking', name: 'Liking', value: null, min: 0, max: 0, step: 'Getting along', good: null, steps: [] }])
+    const pick = async (name: string) => { await tale.choose(tale.talk!.view.options.find((o) => o.id.startsWith(name))!) }
+    for (const name of ['continue', 'ask-cellar', 'promise']) await pick(name)
+    const { reactions } = page(tale).data
+    expect(reactions.map((it) => [it.id, it.name, it.lines.map((l) => [l.text, l.by, l.good, l.was, l.now?.value]), it.deeds])).toEqual([
+      [ids['hedda'], 'Hedda', [['Liking', '+8', true, 0, 8]], [{ name: 'Helping', good: true }]],
+      [ids['odo'], 'Odo', [['Liking', '+3', true, 0, 3]], [{ name: 'Helping', good: true }]],
+    ])
+    await pick('continue')
+    expect(page(tale).data.reactions).toEqual([])
+    await pick('bye')
+    expect(tale.news.filter((it) => it.kind === 'leaning')).toEqual([])
   })
   it('reads each line once', async () => {
     const game = open()

@@ -5,7 +5,7 @@ import { canonical, keyOf, kindOf, nameOf, sameId } from './names.ts'
 import { refsOf, refsOfEffect, type Ref } from './refs.ts'
 import type { Condition, ContributionDef, DialogueDef, Effect, EventQuery, HookUse } from './schema.ts'
 import { sitesOf } from './sites.ts'
-import { askedOf } from './steps.ts'
+import { askedOf, mindedBy } from './steps.ts'
 
 export interface Slice {
   /** Definitions by ID, "option:" and "event:" with a key, and "world" and "company" for what only the game knows. */
@@ -58,6 +58,7 @@ function tokensOf(content: StoryContent, ref: Ref): string[] {
 }
 const written = (content: StoryContent, effects: readonly Effect[]): string[] => [
   ...effects.flatMap((e) => refsOfEffect(e)).filter((r) => r.writes).flatMap((r) => tokensOf(content, r)),
+  ...effects.flatMap((e) => ('deed' in e ? ['event:deed', ...mindedBy(content, e.deed).map((m) => m.state)] : [])),
   // Effects of the game can bring somebody along, or send them away.
   ...effects.flatMap((e) => ('do' in e && 'with' in e ? Object.values(e.with ?? {}).filter((v): v is string => typeof v === 'string' && kindOf(v) === 'character') : [])),
   // Somebody may speak up only because something begins the conversation.
@@ -83,7 +84,7 @@ export function sliceOf(content: StoryContent, wanted: readonly string[], asked 
       const once = option.once ?? (option.check ? 'ever' : 'no')
       units.push({
         option: keyOf(option.id), conditions: option.when ? [option.when] : [], at, hooks: option.hooks, reads: option.check ? WORLD : [], ...(contribution ? { contribution } : {}), ...(once === 'ever' ? { once: keyOf(option.id) } : {}),
-        writes: new Set([`option:${keyOf(option.id)}`, ...(option.check ? ['event:check'] : []), ...written(content, option.effects), ...hookTokens(option.hooks, true)]),
+        writes: new Set([`option:${keyOf(option.id)}`, ...(option.check ? ['event:check'] : []), ...written(content, [...option.effects, ...(option.deeds ?? []).map((deed) => ({ deed }))]), ...hookTokens(option.hooks, true)]),
       })
     }
   }

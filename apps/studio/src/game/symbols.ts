@@ -1,7 +1,7 @@
 // Which symbol and which colour stands for what a hero can do, and the drawn face of a creature.
 import type { Ability } from '@fukuro/crpg'
 import type { Look } from '@fukuro/render'
-import { growsOn, leanOf, shareOf, type Action, type Content, type GameState, type World } from '@fukuro/rules'
+import { growsOn, leaningShown, leanOf, shareOf, type Action, type Content, type GameState, type World } from '@fukuro/rules'
 import { isGlyph, type Face, type GlyphName, type Mark } from '@fukuro/ui'
 import { ELEMENT_COLORS } from '@fukuro/assets-base'
 import { colorOfAction } from './cues.ts'
@@ -62,7 +62,7 @@ export function faceOf(w: World, id: string): Face {
   const creature = w.creature(id)
   const grown = growsOn(creature, w.content.leanings)
   // Whoever leans furthest shines most. What players must not see does not show here either.
-  const glows = w.content.leanings.filter((l) => l.shown).flatMap((l) => {
+  const glows = w.content.leanings.filter((l) => leaningShown(l)).flatMap((l) => {
     const share = shareOf(l, leanOf(creature, l).value)
     const color = (share > 0 ? l.high : l.low).color
     return share === 0 || !color ? [] : [{ color, from: share > 0 ? 'above' as const : 'below' as const, strength: Math.abs(share) }]

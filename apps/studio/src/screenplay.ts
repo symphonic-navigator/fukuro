@@ -46,7 +46,8 @@ export function wordsOf(c: Condition, name: Names): string {
 export function deedOf(effect: Effect, name: Names): string {
   const it = effect as Record<string, any>
   const count = it['count'] > 1 ? `${it['count']} × ` : ''
-  const of = it['of'] ? ` of ${name(it['of'])}` : ''
+  const of = (it['of'] ? ` of ${name(it['of'])}` : '') + (it['toward'] ? ` toward ${name(it['toward'])}` : '')
+  if ('deed' in it) return `counts as ${it['deed'].replaceAll('-', ' ')}`
   if ('set' in it) return `${name(it['set'])}${of}: ${it['to'] === true ? 'yes' : it['to'] === false ? 'no' : list(it['to'])}`
   if ('change' in it) return `${name(it['change'])}${of} ${it['by'] < 0 ? '−' : '+'}${Math.abs(it['by'])}`
   if ('add' in it) return `${name(it['add'])}${of}: now also ${name(it['value'])}`
@@ -82,7 +83,7 @@ export function playsIn(text: string, name: Names): Play[] {
         said: [...(node.text === undefined ? [] : [{ id: node.id, who: voice(node.voice), text: node.text, ...meanwhile(node.gesture, node.voice) }]), ...node.lines.map((l) => ({ id: l.id, who: voice(l.voice, node.voice), text: l.text, ...meanwhile(l.gesture, l.voice, node.voice), ...when(l.when) }))],
         does: node.effects.map((e) => deedOf(e, name)),
         answers: node.options.map((o): Answer => ({
-          id: o.id, text: o.text, ...when(o.when), does: o.effects.map((e) => deedOf(e, name)), leaves: o.leave, once: o.once === 'ever' || (o.check !== undefined && o.once === undefined),
+          id: o.id, text: o.text, ...when(o.when), does: [...o.effects, ...(o.deeds ?? []).map((deed) => ({ deed }))].map((e) => deedOf(e as Effect, name)), leaves: o.leave, once: o.once === 'ever' || (o.check !== undefined && o.once === undefined),
           ...(o.check ? { check: `${o.check.skill}, DC ${o.check.dc}` } : {}),
           ways: [...(o.check ? [{ word: 'success', to: nameOf(o.check.success) }, { word: 'failure', to: nameOf(o.check.failure) }, ...(['critical-success', 'critical-failure'] as const).flatMap((way) => { const to = o.check![way]; return to === undefined ? [] : [{ word: way.replace('-', ' '), to: nameOf(to) }] })] : []), ...(o.to === undefined ? [] : [{ to: nameOf(o.to) }]), ...Object.entries(o.then ?? {}).map(([word, to]) => ({ word: word.replaceAll('-', ' '), to: nameOf(to) }))],
         })),

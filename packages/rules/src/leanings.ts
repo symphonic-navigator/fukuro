@@ -12,6 +12,8 @@ const stands = ({ from, until }: Pick<LeaningStep, 'from' | 'until'>, value: num
 }
 const stepsAt = (leaning: Leaning, value: number, before: readonly string[]): string[] =>
   leaning.steps.filter((step) => stands(step, value, before.includes(step.id))).map((step) => step.id)
+/** Whether players see it at a place, or anywhere at all. */
+export const leaningShown = ({ shown }: Pick<Leaning, 'shown'>, at?: 'after-answer' | 'sheet'): boolean => (typeof shown === 'boolean' ? shown : at === undefined ? shown.length > 0 : shown.includes(at))
 export const within = ({ min, max }: Leaning, value: number): number => Math.min(max, Math.max(min, value))
 export const freshLean = (leaning: Leaning, value = leaning.start): Lean => ({ value: within(leaning, value), steps: stepsAt(leaning, within(leaning, value), []) })
 /** Where somebody with this alignment begins: at the place of their letter, if the leaning gives it one. */

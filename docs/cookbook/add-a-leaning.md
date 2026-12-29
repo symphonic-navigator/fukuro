@@ -25,7 +25,7 @@ What somebody feels about somebody else is no leaning: [keep-a-value-between-two
    min: -100
    max: 100
    start: 0
-   shown: true                               # false: players never see it
+   shown: true                               # false: players never see it. A list says where: [after-answer], [sheet]
    low: { name: broken, color: "#b07cff" }   # what lies at min; the color is the light on the portrait
    high: { name: kept, color: "#8fd0ff" }
    steps:

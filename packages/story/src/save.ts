@@ -54,7 +54,7 @@ export function loadGame<W>(text: string, content: StoryContent, host: Host<W>):
 }
 function rename(value: Json, names: ReadonlyMap<string, string>): Json {
   if (names.size === 0) return value
-  if (typeof value === 'string') return names.get(value) ?? value
+  if (typeof value === 'string') return value.split(TOWARD).map((part) => names.get(part) ?? part).join(TOWARD)
   if (Array.isArray(value)) return value.map((v) => rename(v, names))
   if (value !== null && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k.split(TOWARD).map((part) => names.get(part) ?? part).join(TOWARD), rename(v, names)]))
   return value

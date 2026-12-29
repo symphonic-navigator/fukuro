@@ -3,7 +3,7 @@ import { BEARDS, CLOTHES, EYES, heroVoices, IRIS_KINDS, PEOPLE, PERSON_HAIR, typ
 import { FACES, faceOfShape, readShape, withFace, withShape, writeShape, type Shape } from '@fukuro/body'
 import { prepare, type Prepared, type Scene, type SceneCreature } from '@fukuro/crpg'
 import type { Likeness } from '@fukuro/portraits'
-import { alignmentAt, bareId, beginsAt, heroKinds, makeHero, pointsFor, SCORE_COST, type Ability, type Content, type HeroKind, type HeroScores, type HeroSpec, type Leaning, type Made } from '@fukuro/rules'
+import { alignmentAt, bareId, beginsAt, heroKinds, makeHero, pointsFor, SCORE_COST, type Ability, type Content, type HeroKind, type HeroScores, type HeroSpec, leaningShown, type Leaning, type Made } from '@fukuro/rules'
 import { anybody, CLOTHS, HAIRS, one, SKINS, TRIMS } from './anybody.ts'
 
 export { CLOTHS, HAIRS, SKINS, TRIMS }
@@ -116,7 +116,7 @@ export class Making {
   }
   get now(): HeroKind { return this.kinds.find((it) => it.id === this.choice.kind)! }
   /** What a hero can stand for: the leanings that decide about the alignment, as far as players see them. */
-  get stands(): Leaning[] { return this.#content.leanings.filter((l) => l.shown && l.alignment.some((a) => a.at !== undefined)) }
+  get stands(): Leaning[] { return this.#content.leanings.filter((l) => leaningShown(l) && l.alignment.some((a) => a.at !== undefined)) }
   /** One place further along such a leaning, from its low end to its high one. It stops at the ends. */
   stand(leaning: Leaning, by: 1 | -1): void {
     const places = [...new Set([leaning.start, ...leaning.alignment.flatMap((a) => a.at ?? [])])].sort((a, b) => a - b)

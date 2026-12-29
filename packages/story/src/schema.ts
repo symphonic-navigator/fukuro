@@ -96,6 +96,7 @@ export type Effect =
   | { hostile: string } | { calm: string }
   | { quest: string; do: (typeof QUEST_DEEDS)[number]; outcome?: string | undefined; because?: string | undefined }
   | { objective: string; do: 'complete' }
+  | { deed: string }
   | { say: string }
   | { start: string; with: Record<string, Json> }
   | { do: string; with: Record<string, Json> }
@@ -112,6 +113,7 @@ export const EFFECTS: Record<string, { doc: string; example: string; schema: z.Z
   calm: { doc: 'A character or a group makes peace.', example: '{ calm: group.guards }', schema: z.strictObject({ calm: idOf('character', 'group') }) },
   quest: { doc: 'Starts or ends a quest, or lets the player hear of it ("reveal").', example: '{ quest: quest.lost-key, do: start }', schema: z.strictObject({ quest: idOf('quest'), do: z.enum(QUEST_DEEDS), outcome: Inner.optional(), because: z.string().optional() }) },
   objective: { doc: 'Marks an objective as done.', example: '{ objective: find-key~n2c8xt, do: complete }', schema: z.strictObject({ objective: Inner, do: z.literal('complete') }) },
+  deed: { doc: 'A deed of the game, from "deeds" in the settings. Everybody who is there and minds it is moved. Options say it shorter with "deeds".', example: '{ deed: mercy }', schema: z.strictObject({ deed: z.string() }) },
   say: { doc: 'Somebody says something in passing, over their head and without a conversation: a bark.', example: '{ say: bark.at-the-pond }', schema: z.strictObject({ say: idOf('bark') }) },
   start: { doc: 'A dialogue, or an action of the game such as a fight. It waits until the commit is over.', example: '{ start: fight, with: { against: group.guards } }', schema: z.strictObject({ start: z.string(), with: Params.default({}) }) },
   do: { doc: 'An effect that the game adds.', example: '{ do: advance-clock, with: { hours: 8 } }', schema: z.strictObject({ do: z.string(), with: Params.default({}) }) },
@@ -133,6 +135,12 @@ export const OWNERS = ['world', 'party', 'faction', 'character', 'player', 'pair
 export const STATE_KINDS = ['flag', 'number', 'stage', 'set', 'time'] as const
 const StepSchema = z.strictObject({ id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'must look like some-name'), name: z.string(), from: z.number(), until: z.number() })
 export type StepDef = z.infer<typeof StepSchema>
+export const SHOW_PLACES = ['after-answer', 'beside-answers', 'talk', 'sheet', 'page'] as const
+export type ShowPlace = (typeof SHOW_PLACES)[number]
+export const SHOW_WAYS = ['number', 'step', 'reaction', 'face'] as const
+export type ShowWay = (typeof SHOW_WAYS)[number]
+const ShowSchema = z.strictObject({ at: z.enum(SHOW_PLACES), as: z.enum(SHOW_WAYS).optional(), when: z.literal('learned').optional() })
+const PretendSchema = z.strictObject({ of: Subject.optional(), toward: Subject.optional(), 'at-least': z.number().optional(), 'at-most': z.number().optional() })
 export const StateSchema = z.strictObject({
   id: idOf('state'), ...Common,
   /** How the player's explanation calls it. */
@@ -152,6 +160,16 @@ export const StateSchema = z.strictObject({
   steps: z.array(StepSchema).default([]),
   /** What players read while the value is on none of its steps. */
   between: z.string().optional(),
+  /** Where players see the number, and how. Without it they never do. `after-answer`: a message once it has moved. `beside-answers`: a face before the choice, with `when: learned` only for deeds the player has seen that person mind. `talk`: under the portrait. `sheet`: the page of a hero. `page`: the page about people. */
+  show: z.array(ShowSchema).default([]),
+  /** What players are made to believe in its place. The truth goes on counting. */
+  pretends: z.array(PretendSchema).default([]),
+  /** Which way is the good one, for colors and arrows. */
+  better: z.enum(['higher', 'lower', 'neither']).default('higher'),
+  /** What players read with `as: reaction` once it has gone up, after the name of whose it is, such as "likes that". */
+  rises: z.string().optional(),
+  /** And once it has gone down. */
+  falls: z.string().optional(),
   /** Makes it a derived state: always worked out, never stored. */
   when: ConditionSchema.optional(),
   /** Players don't see that it matters. They read the hint instead. */
@@ -166,6 +184,8 @@ export const CharacterSchema = z.strictObject({
   groups: z.array(idOf('group')).default([]),
   /** Without it, the setting npcs-killable decides. */
   killable: z.boolean().optional(),
+  /** State → deed → by how much it moves them, such as { state.approval: { mercy: 6, theft: -8 } }. The state is a number of characters, or one from them to somebody else. */
+  minds: z.record(idOf('state'), z.record(z.string(), z.number())).default({}),
   /** What begins when somebody talks to them. */
   dialogue: idOf('dialogue').optional(),
 })
@@ -249,6 +269,8 @@ export const OptionSchema = z.strictObject({
   once: z.enum(['talk', 'ever', 'no']).optional(),
   check: CheckSchema.optional(),
   effects: Effects, hooks: z.array(HookUse).default([]),
+  /** What kind of deed it is, in the words of the game: "deeds" in the settings. Everybody who is there and minds it is moved. */
+  deeds: z.array(z.string()).optional(),
   /** The node that comes next, by its name, or end. */
   to: z.string().optional(),
   /** Outcome of the staged action → where the dialogue goes on. */
@@ -280,6 +302,8 @@ export const DialogueSchema = z.strictObject({
   tags: z.array(z.string()).default([]),
   /** It is about a lamp, a lever or a notice board, not with a person. The player can turn to it at any time. */
   thing: z.boolean().default(false),
+  /** Who hears what is done here, characters or groups. Without it, everybody on the spot. */
+  hears: z.array(idOf('character', 'group')).optional(),
   /** The nodes it can begin with. The first whose condition is met. */
   start: z.array(z.strictObject({ to: z.string(), when: ConditionSchema.optional() })).min(1),
   /** What else happens when somebody walks away early. */
@@ -550,6 +574,10 @@ export const SettingsSchema = z.strictObject({
   'left-behind': z.enum(['carried', 'captured', 'dead']).default('carried'),
   /** For the game: what pops up when a fight begins ("begin") and when it ends ("won", "fled", "parted"), and the color around the edge of the picture meanwhile ("edge", or "none", and its "strength" from 0 to 1). An empty text shows nothing. A scene can say otherwise. */
   combat: z.strictObject({ begin: CombatSchema.shape.begin.default(COMBAT.begin), won: CombatSchema.shape.won.default(COMBAT.won), fled: CombatSchema.shape.fled.default(COMBAT.fled), parted: CombatSchema.shape.parted.default(COMBAT.parted), edge: CombatSchema.shape.edge.default(COMBAT.edge), strength: CombatSchema.shape.strength.default(COMBAT.strength) }).default(COMBAT),
+  /** Deeds that people can mind, with their names, such as { mercy: Mercy }. Options and effects name them, characters mind them. */
+  deeds: z.record(z.string(), z.string()).default({}),
+  /** To whom people hold a deed against: always the main character, or whoever of the party has done it. */
+  blame: z.enum(['main', 'doer']).default('main'),
   /** Contribution → priority. Overrules what the contribution says itself. */
   priorities: z.record(z.string(), z.number()).default({}),
   /** A module that exports "host" and "casts". Without it the reference host is used. */

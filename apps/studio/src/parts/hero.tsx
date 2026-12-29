@@ -2,7 +2,7 @@
 // A hero in numbers. Whatever the light is on opens into its parts on the right. Levels and the portrait studio are pages behind this one, and belong to the program.
 import { definePart, type Figure, type PartProps } from '@fukuro/game'
 import type { CSSProperties } from '@fukuro/game/react'
-import { Face, Glyph, Heading, Leaning, Lines, Page, Progress, Row, useHand, Who, type GlyphName } from '@fukuro/game/ui'
+import { Face, Glyph, Heading, Leaning, Lines, Page, Progress, Row, Scale, toneOf, useHand, Who, type GlyphName } from '@fukuro/game/ui'
 
 function HeroPage({ data, orders, choose }: PartProps<'hero'>) {
   const { hero, main, scores, skills, about, progress, computer } = data
@@ -34,6 +34,7 @@ function HeroPage({ data, orders, choose }: PartProps<'hero'>) {
         <Lines at="hero.facts" about={hero.id} />
         <h3>Scores</h3>{cells(scores, 6)}
         {data.leanings.map((it) => <div key={it.id} className="g-lean"><Leaning of={it} /></div>)}
+        {data.regards.length > 0 && <div className="g-regards">{data.regards.map((it) => <div key={it.id} className="g-regard"><p><span>{it.name}</span><em data-tone={toneOf(it.good)}>{[it.step, it.value].filter((v) => v !== null).join(', ')}</em></p><Scale of={it} /></div>)}</div>}
         <h3>Skills</h3>{cells(skills, 5)}
         {data.abilities.length > 0 && <><h3>What {hero.name} can do</h3><ul className="g-text-list">{data.abilities.map((it) => <li key={it.id}><b>{it.name}.</b> {it.text}</li>)}</ul></>}
       </section>

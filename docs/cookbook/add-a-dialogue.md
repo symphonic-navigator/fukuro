@@ -98,7 +98,7 @@ Use this when somebody has something to say, or when the player should persuade,
 
    A lamp, a lever or a notice board is a dialogue with `thing: true` and no `voice`. It needs no character, and a playthrough begins it with `{ talk: dialogue.lamp }`. `packages/crpg/examples/lighthouse` has one.
 
-7. Let people like or dislike what is said: [keep-a-value-between-two.md](keep-a-value-between-two.md).
+7. Let people like or dislike what is said: [keep-a-value-between-two.md](keep-a-value-between-two.md), [let-people-mind-deeds.md](let-people-mind-deeds.md).
 
 8. Let people remember. These cost no state at all, because everything said is in the log:
 

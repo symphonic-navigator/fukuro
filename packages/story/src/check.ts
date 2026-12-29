@@ -14,7 +14,7 @@ import { asksNoticed, queriesOf } from './slice.ts'
 import { askedOf, boundsOf, sourcesOf, type Whose } from './steps.ts'
 
 type Path = readonly PropertyKey[]
-const LOGGED = ['who', 'player', 'node', 'open', 'locked', 'lines', 'witnesses', 'natural', 'total', 'bonus', 'dc', 'attempt', 'helps', 'rolls', 'have', 'was', 'by', 'cause']
+const LOGGED = ['who', 'player', 'node', 'open', 'locked', 'lines', 'witnesses', 'natural', 'total', 'bonus', 'dc', 'attempt', 'helps', 'rolls', 'have', 'was', 'by', 'cause', 'heard']
 
 export function checkContent(content: StoryContent): Problem[] {
   const problems: Problem[] = []
@@ -151,6 +151,7 @@ export function checkContent(content: StoryContent): Problem[] {
     for (const [q, at] of [...('happened' in c ? [[c, path] as const, ...(c.before ? [[c.before, [...path, 'before']] as const] : [])] : []), ...('since' in c && typeof c.since !== 'string' ? [[c.since, [...path, 'since']] as const] : [])]) {
       const event = events[q.happened]
       if (event && q.with) checkParams(def, [...at, 'with'], q.with, event.params, q.happened in EVENTS ? LOGGED : [], false)
+      if (q.happened === 'moved') say(def, at, 'error', 'only-for-players', 'What has moved is remembered for the interface, and only for states that are shown.', 'Ask for the state itself, or for "happened: step".')
       if (q.happened !== 'step') continue
       const [state, step] = [q.with?.['state'], q.with?.['step']]
       if (typeof state !== 'string') say(def, at, 'error', 'missing-parameter', 'Steps belong to a state, and it has to be named.', 'Add "state: state.…" to "with".')
@@ -161,7 +162,11 @@ export function checkContent(content: StoryContent): Problem[] {
       if (quest && !pick(quest.outcomes, c.outcome)) unknown(def, [...path, 'outcome'], 'outcome', c.outcome, quest.outcomes.map((o) => o.id))
     }
   }
+  function checkDeed(def: Definition, deed: string, path: Path): void {
+    if (!(deed in content.settings.deeds)) unknown(def, path, 'deed', deed, Object.keys(content.settings.deeds))
+  }
   function checkEffect(def: Definition, e: Effect, path: Path, where: Where): void {
+    if ('deed' in e) return checkDeed(def, e.deed, path)
     const id = 'set' in e ? e.set : 'change' in e ? e.change : 'add' in e ? e.add : 'remove' in e ? e.remove : null
     const state = id === null ? undefined : content.find('state', id)
     if (state) {
@@ -201,7 +206,7 @@ export function checkContent(content: StoryContent): Problem[] {
   // ---- dialogues ----
   function checkOption(def: DialogueDef | ContributionDef, o: OptionDef, path: Path, home: { dialogue: DialogueDef | null; contribution: ContributionDef | null }): void {
     inner(def, o.id, path)
-    if ((o.effects.length > 0 || o.check) && !o.summary) say(def, path, 'error', 'no-summary', `"${o.id}" changes something or asks for a roll. It needs a summary.`, 'Add one sentence about what happens.')
+    if ((o.effects.length > 0 || o.deeds?.length || o.check) && !o.summary) say(def, path, 'error', 'no-summary', `"${o.id}" changes something or asks for a roll. It needs a summary.`, 'Add one sentence about what happens.')
     if (o.check && !vocabulary.skills.includes(o.check.skill)) unknown(def, [...path, 'check', 'skill'], 'skill', o.check.skill, vocabulary.skills)
     const refs = refsFrom(o)
     if (refs.length === 0) say(def, path, 'error', 'leads-nowhere', `"${o.id}" does not say where it leads.`, 'Add "to: some-node", "to: end" or "leave: true".')
@@ -253,6 +258,7 @@ export function checkContent(content: StoryContent): Problem[] {
   const seenTags = new Set(content.all('dialogue').flatMap((d) => [...d.tags, ...d.nodes.flatMap((n) => n.tags)]))
   const checkDialogue = (d: DialogueDef) => {
     if (d.thing && d.voice !== undefined) say(d, ['thing'], 'error', 'thing-with-voice', `${d.id} is about a thing, but has the voice of a character.`, 'Leave out "thing:", or "voice:". Single lines can have voices.')
+    d.hears?.forEach((id, i) => checkRef(d, { kind: kindOf(id) as Ref['kind'], id, path: ['hears', i], writes: false }, []))
     if (d.voice !== undefined) checkRef(d, { kind: 'character', id: d.voice, path: ['voice'], writes: false }, [])
     d.start.forEach((s, i) => checkTarget(d, s.to, ['start', i, 'to'], { dialogue: d, contribution: null }))
     d.nodes.forEach((node, i) => checkNode(d, node, ['nodes', i], { dialogue: d, contribution: null }))
@@ -378,6 +384,21 @@ export function checkContent(content: StoryContent): Problem[] {
       if (s.range && (step.from < s.range[0] || step.from > s.range[1])) say(s, ['steps', i], 'error', 'step-out-of-reach', `The step "${step.id}" lies outside of the range.`)
     })
   }
+  function checkShow(s: StateDef): void {
+    const no = (path: Path, message: string, hint: string) => say(s, path, 'error', 'cannot-show', message, hint)
+    if ((s.show.length > 0 || s.pretends.length > 0) && (s.kind !== 'number' || s.when)) no(['show'], `${s.id} is no number, so there is nothing to show.`, 'Add "kind: number".')
+    if (s.show.length > 0 && s.owner === 'faction') no(['show'], `${s.id} belongs to factions. They have no place where it could be shown.`, 'Use "owner: party", or "owner: pair" for people.')
+    s.show.forEach((it, i) => {
+      if (s.show.slice(0, i).some((other) => other.at === it.at)) no(['show', i], `${s.id} is shown twice at "${it.at}".`, 'Keep one of them.')
+      if ((it.at === 'beside-answers') !== (it.as === 'face') && it.as !== undefined) no(['show', i, 'as'], `"${it.as}" does not go with "${it.at}".`, 'Beside answers there is a face, and only there.')
+      if (it.when && it.at !== 'beside-answers') no(['show', i, 'when'], `"when: ${it.when}" only goes with "beside-answers".`, 'Leave it out.')
+      if (it.as === 'reaction' && it.at !== 'after-answer' && it.at !== 'page') no(['show', i, 'as'], `"reaction" tells what has just happened. It does not go with "${it.at}".`, 'Use "step" or "number".')
+      if (it.as === 'step' && s.steps.length === 0) no(['show', i, 'as'], `${s.id} has no steps to show.`, 'Add "steps:", or use "number".')
+    })
+    s.pretends.forEach((it, i) => {
+      for (const field of ['of', 'toward'] as const) { const id = it[field]; if (id && kindOf(id)) checkRef(s, { kind: kindOf(id) as Ref['kind'], id, path: [field], writes: false }, ['pretends', i]) }
+    })
+  }
   /** Adds up everything that moves a number. A step beyond that is never reached. */
   function checkReach(): void {
     const asked = definitions.filter((d) => kindOf(d.id) !== 'playthrough').flatMap((def) => sitesOf(def).flatMap((site) => (site.is === 'condition' ? askedOf(site.value).map((it) => ({ def, path: site.path, it })) : [])))
@@ -418,11 +439,18 @@ export function checkContent(content: StoryContent): Problem[] {
         if (s.kind === 'stage' && !s.values?.length) say(s, [], 'error', 'no-values', `${s.id} does not say which stages there are.`, 'Add "values: [first, second]".')
         if (s.start !== undefined && !fits(s, s.start)) say(s, ['start'], 'error', 'no-such-value', `${s.id} cannot start as ${JSON.stringify(s.start)}.`, possible(s))
         checkSteps(s)
+        checkShow(s)
         if (s.when && inCircle(content, s.id)) say(s, ['when'], 'error', 'circle', `${s.id} is derived from itself.`)
         break
       }
       case 'character': case 'item':
         for (const [i, g] of (def as { groups: string[] }).groups.entries()) checkRef(def, { kind: 'group', id: g, path: ['groups', i], writes: false }, [])
+        for (const [id, deeds] of Object.entries('minds' in def ? def.minds : {})) {
+          checkRef(def, { kind: 'state', id, path: ['minds', id], writes: true }, [])
+          const state = content.find('state', id)
+          if (state && (state.kind !== 'number' || state.when || !['pair', 'character'].includes(state.owner))) say(def, ['minds', id], 'error', 'cannot-mind', `${id} is no number of a character, so no deed can move it.`, 'Use a state with "kind: number" and "owner: pair" or "owner: character".')
+          for (const deed of Object.keys(deeds)) checkDeed(def, deed, ['minds', id, deed])
+        }
         if ('dialogue' in def && typeof def.dialogue === 'string') checkRef(def, { kind: 'dialogue', id: def.dialogue, path: ['dialogue'], writes: false }, [])
         break
       default:
@@ -434,7 +462,7 @@ export function checkContent(content: StoryContent): Problem[] {
   }
   checkReach()
   for (const s of content.all('state')) {
-    if (!read.has(s.id)) say(s, [], 'warning', 'never-read', `Nothing ever asks for ${s.id}.`)
+    if (!read.has(s.id) && s.show.length === 0) say(s, [], 'warning', 'never-read', `Nothing ever asks for ${s.id}.`)
     if (!s.when && !written.has(s.id)) say(s, [], 'warning', 'never-written', `Nothing ever changes ${s.id}.`)
   }
   return problems
