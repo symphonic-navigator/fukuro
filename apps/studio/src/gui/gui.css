@@ -369,3 +369,4 @@
 
 /* It cannot be done now: the reason first, and how it would go in a lower voice. */
 .g-aim[data-would] > :not(header, .g-bad, .ui-bar) { opacity: .62; filter: saturate(.4) }
+.g-ask .g-acts { display: flex; flex-wrap: wrap; gap: calc(.6 * var(--u)) }
