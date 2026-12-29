@@ -447,7 +447,7 @@ export class Score {
       return false
     }
     this.#page = this.notes
-      this.#written = this.#openLines()
+    this.#written = this.#openLines()
     this.#changed()
     const ours = await this.#players.finishTurns()
     this.#page = null
