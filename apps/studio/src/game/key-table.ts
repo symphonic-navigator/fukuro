@@ -1,0 +1,101 @@
+// Every key of the keyboard and every use of the mouse, once. The line at the bottom of the screen, the page "Controls" and the help of the Studio read it, and
+// test/key-table.test.ts looks whether a key that does something is missing here. What a controller does: BUTTONS in gui/Controls.tsx.
+import type { Studio } from '../studio.ts'
+import { chapters } from './book.ts'
+import { hasSets } from './sets.ts'
+
+export const PLACES_OF_KEYS = { everywhere: 'Everywhere', road: 'On the road', fight: 'In a fight', score: 'In the score', talk: 'In a conversation', window: 'In a window', menu: 'The game' } as const
+export type KeyPlace = keyof typeof PLACES_OF_KEYS
+export interface KeyLine {
+  /** What stands on the key. Several that belong together: 'Q, E'. */
+  key: string
+  /** The keys as the browser calls them, in small letters. Not needed when it is `key` itself. */
+  codes?: readonly string[]
+  place: KeyPlace
+  /** What it does, in the help. */
+  what: string
+  /** It does something only as long as it is held. */
+  held?: true
+  /** Only a finished game has it, not the Studio. */
+  game?: true
+}
+/** What stands in the line at the bottom. */
+export interface FootKey { key: string; words: string; held?: true; does(studio: Studio): void; /** Without it: always. */ when?(studio: Studio): boolean; /** Shines: this is the moment for it. */ urgent?(studio: Studio): boolean }
+
+const MOVE = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']
+export const KEYS: readonly KeyLine[] = [
+  { key: 'Arrows, W A S D', codes: MOVE, place: 'everywhere', what: 'Move the camera. So does dragging with the mouse' },
+  { key: 'Q, E', codes: ['q', 'e'], place: 'everywhere', what: 'Turn the camera. So does dragging with the right or the middle button, or with Ctrl' },
+  { key: 'Wheel', codes: [], place: 'everywhere', what: 'Closer and farther' },
+  { key: 'F', place: 'everywhere', what: 'The camera goes back to whoever goes first, or whose turn it is' },
+  { key: 'Tab', place: 'everywhere', what: 'The next hero. With Shift the one before' },
+  { key: '1 to 0, - and =', codes: [], place: 'everywhere', what: 'Use what lies there in the lower row. With Shift the upper row. A stance is locked by holding its number' },
+  { key: 'X', place: 'everywhere', what: 'Into the skills' },
+  { key: 'C', place: 'everywhere', what: 'The last skill again' },
+  { key: 'Z', place: 'everywhere', what: 'Another weapon set, if there are any', held: true },
+  { key: 'R', place: 'everywhere', what: 'All pages of the book, and the menu, on a wheel', held: true },
+  { key: 'B', place: 'everywhere', what: 'Open the book, or close it' },
+  { key: 'Y', place: 'fight', what: 'Look closely at an enemy' },
+  { key: 'G', place: 'everywhere', what: 'Show or hide the grid' },
+  { key: 'L', place: 'everywhere', what: 'What happened so far' },
+  { key: 'Esc', codes: ['escape'], place: 'everywhere', what: 'Never mind, back, close. If nothing is open: pause' },
+  { key: 'Click', codes: [], place: 'road', what: 'Walk there, talk to them, use a door, open a chest, search the fallen' },
+  { key: 'Alt', place: 'road', what: 'Show everything that can be used here, with its name', held: true },
+  { key: 'O', place: 'road', what: 'Orders for the whole party on a wheel', held: true },
+  { key: 'V', place: 'road', what: 'Sneak, or walk upright again' },
+  { key: 'T', place: 'road', what: 'Walk in rounds, as in a fight. Enter ends a round' },
+  { key: 'Y', place: 'road', what: 'Before a chest or somebody fallen: take all' },
+  { key: 'Space', codes: [' '], place: 'road', what: 'Skip what is playing. Otherwise get the party ready, if somebody can prepare something' },
+  { key: 'Z', place: 'road', what: 'Take back what the party has just got ready' },
+  { key: 'Click', codes: [], place: 'fight', what: 'Walk there, strike them, or do what is chosen. A square beside you and nothing else is a 5-foot step' },
+  { key: 'Right click', codes: [], place: 'fight', what: 'Take back the last target, or put away what is chosen' },
+  { key: 'Enter', place: 'fight', what: 'Send off a spell for fewer than it could reach' },
+  { key: 'Space', codes: [' '], place: 'fight', what: 'End the turn, or skip what is playing' },
+  { key: 'P', place: 'fight', what: 'Score: write the turn down, then play it' },
+  { key: 'O', place: 'fight', what: 'Another hero, on a wheel', held: true },
+  { key: 'Space', codes: [' '], place: 'score', what: 'Play it' },
+  { key: 'Delete', codes: ['delete', 'backspace'], place: 'score', what: 'Take away the chosen note. Esc takes the last one back' },
+  { key: '1 to 0', codes: [], place: 'talk', what: 'Give this answer' },
+  { key: 'Space, Enter', codes: [' ', 'enter'], place: 'talk', what: 'Read on' },
+  { key: 'Esc', codes: ['escape'], place: 'talk', what: 'Walk away, or skip a scene' },
+  { key: 'Arrows, W A S D', codes: MOVE, place: 'window', what: 'Move the light. With Shift: mark what it passes' },
+  { key: 'Enter', place: 'window', what: 'Press what the light is on' },
+  { key: 'X', place: 'window', what: 'Mark it' },
+  { key: 'Y', place: 'window', what: 'All that is marked, or shake on the deal' },
+  { key: 'Q, E', codes: ['q', 'e'], place: 'window', what: 'Another page' },
+  { key: 'N', place: 'window', what: 'In a shop or a chest: how many. Among the gear: put it in the place of another piece' },
+  { key: 'Z', place: 'window', what: 'Take back a deal, or a change of spells or gear' },
+  { key: '+, -', codes: ['+', '-'], place: 'window', what: 'On the map: closer and farther. Page up and Page down change the floor' },
+  { key: 'F5', place: 'menu', what: 'Quick save', game: true },
+  { key: 'F9', place: 'menu', what: 'Quick load', game: true },
+]
+/** All lines of the help, with the pages of the book, which a game can add to. */
+export function keyLines(game: boolean): KeyLine[] {
+  const pages = chapters().filter((it) => it.key !== '').map((it): KeyLine => ({ key: it.key, place: 'menu', what: `${it.name}, or back to the world` }))
+  return [...KEYS.filter((it) => game || !it.game), ...pages]
+}
+export const codesOf = ({ key, codes }: KeyLine): readonly string[] => codes ?? [key.toLowerCase()]
+
+const isThere = ({ desk }: Studio): boolean => desk?.preparing.isThere === true
+const SKILLS: FootKey = { key: 'X', words: 'Skills', does: (studio) => studio.enterBar() }
+const AGAIN: FootKey = { key: 'C', words: 'Again', does: ({ desk }) => desk?.again() }
+const MENU: FootKey = { key: 'R', words: 'Menu', held: true, does: ({ desk }) => desk?.setWheel({ kind: 'menu', picked: null }) }
+/** The most important first: what does not fit into the line is left out from the end. */
+export const FOOT: Readonly<Record<'road' | 'fight' | 'score', readonly FootKey[]>> = {
+  road: [
+    { key: 'M', words: 'Map', does: ({ tale }) => tale?.showMap(true) }, { key: 'J', words: 'Journal', does: ({ tale }) => tale?.showJournal(true) }, { key: 'H', words: 'Hero', does: ({ desk }) => desk?.open('hero') }, { key: 'I', words: 'Bag', does: ({ desk }) => desk?.open('gear') },
+    { key: 'N', words: 'Rest', does: ({ tale }) => tale?.showCompany(true), urgent: ({ tale }) => tale?.tired === true },
+    { key: 'Alt', words: 'Look around', does: (studio) => studio.set({ showUses: !studio.settings.showUses }) }, SKILLS, { key: 'V', words: 'Sneak', does: ({ tale }) => tale?.sneak() },
+    { key: 'Space', words: 'Get ready', does: ({ desk }) => desk?.preparing.open(), when: isThere },
+    { key: 'O', words: 'Orders', held: true, does: ({ desk }) => desk?.setWheel({ kind: 'orders', picked: null }) }, MENU, AGAIN,
+  ],
+  fight: [
+    { key: 'Space', words: 'End turn', does: ({ commander }) => { if (commander?.actor) commander.order({ type: 'end-turn', actor: commander.actor }) } }, SKILLS, AGAIN, { key: 'I', words: 'Bag', does: ({ desk }) => desk?.open('gear') },
+    { key: 'Z', words: 'Weapon sets', held: true, does: ({ desk }) => desk?.setWheel({ kind: 'sets', picked: null }), when: hasSets },
+    { key: 'Y', words: 'Look closely', does: (studio) => void studio.lookClosely() }, { key: 'P', words: 'Score', does: ({ session }) => session?.score.toggle() }, { key: 'L', words: 'Combat log', does: (studio) => studio.showSide(studio.side === 'log' ? null : 'log') }, MENU,
+  ],
+  score: [
+    SKILLS, { key: 'Tab', words: 'Next hero', does: ({ desk }) => desk?.next(1) }, { key: 'Y', words: 'Sheet', does: (studio) => studio.readSheet() }, { key: 'P', words: 'Put it away', does: ({ session }) => session?.score.close() },
+    { key: 'Space', words: 'Play', does: ({ session }) => void session?.score.play(), when: ({ session }) => session?.score.ready === true },
+  ],
+}

@@ -72,7 +72,7 @@ export function AimCard({ studio, hint, id }: { studio: Studio; hint: Hint; id: 
   const share = p.hp / Math.max(1, p.max)
   const plight = plightFor(studio, shown, id)
   return (
-    <Frame kind="small" className="g-aim" role="status">
+    <Frame kind="small" className="g-aim" role="status" data-would={hint.would}>
       <header><b>{hint.title}</b>{hint.title !== p.name && !hint.title.includes(p.name) && <span>{p.name}</span>}{p.effects.length > 0 && <span>{p.effects.map((e) => e.name).join(', ')}</span>}</header>
       <Bar value={share} color={share > 0.5 ? undefined : healthColor(share)} />
       {plight && <p className="g-plight" title={plight.text}><Glyph name={plight.glyph} color={plight.color} size="1.3em" /><span>{plight.words}</span></p>}

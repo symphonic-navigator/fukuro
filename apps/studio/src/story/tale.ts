@@ -16,7 +16,7 @@ import { dialoguesWith } from '@fukuro/story'
 import type { CheckDef, CheckView, Effect, Foreseen, Game, HelpView, Json, JournalEntry, Move, OptionView, OutsideEvent, Question, Report, Verdict, Wanting, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
-import { actorOf, SIDE_COLORS } from '../game/looks.ts'
+import { actorOf, healthOf, SIDE_COLORS } from '../game/looks.ts'
 import type { FindsWays } from '../game/minds.ts'
 import { withArranged, type Session } from '../game/session.ts'
 import { Readying } from './ready.ts'
@@ -1190,6 +1190,13 @@ export class Tale {
   /** Why nobody can change places here, or null. */
   get swapProblem(): string | null { return whyNoSwap(this.game.world, this.deps) }
   /** Why nobody can lie down here, or null. */
+  /** What a night would do now for everybody who comes along. Nothing happens yet. */
+  get tonight(): Morning[] {
+    const world = this.game.world
+    return nightBetween(world.game, this.story.host.apply(world, { do: 'rest', with: {} }, null).game, this.#o.content)
+  }
+  /** Somebody would have a good reason to sleep: badly hurt, or without a point of an ability. */
+  get tired(): boolean { return this.restProblem === null && look(this.game.world.game, this.#o.content, (w) => activeParty(w.state).some((id) => !w.creature(id).dead && (healthOf(w, id) <= 0.5 || Object.keys(w.creature(id).abilityDamage).length > 0))) }
   get restProblem(): string | null { return whyNoRest(this.game.world, this.deps) }
   /** Whether there is a camp to go to for the night. */
   get mayVisit(): boolean { return whyNoVisit(this.game.world, this.deps) === null }

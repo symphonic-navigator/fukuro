@@ -1,7 +1,8 @@
 // Nights and companions: where the party can rest, who comes along and who stays at home. A scene says where, with its camps.
-import { look, type Content, type GameState } from '@fukuro/rules'
+import { look, type Ability, type Content, type GameState } from '@fukuro/rules'
 import type { Location } from '@fukuro/world'
 import { inTouch } from './brawl.ts'
+import { lastingOn, SCORES } from './lasting.ts'
 import { locationIn, standIn } from './ground.ts'
 import { isHidden, settingsOf, watchers } from './meet.ts'
 import { activeParty, isFull, sleepers, staysHome } from './party.ts'
@@ -186,15 +187,23 @@ function besideFire(world: StoryWorld, deps: Pick<RunDeps, 'scene' | 'ground' | 
 
 // ---- what a night has done ----
 
-export interface Morning { id: string; /** Hit points that came back. */ healed: number; /** Conditions that are gone. */ gone: string[]; /** Conditions that stayed. */ left: string[]; spells: boolean }
+export interface Morning { id: string; /** Hit points that came back. */ healed: number; /** Conditions that are gone. */ gone: string[]; /** Conditions that stayed. */ left: string[]; /** Spells that end with it. */ ends: string[]; /** Lost points of abilities that came back, such as "Constitution +2". */ back: string[]; spells: boolean }
+const upper = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+/** The same in one line. A night that is still to come and one that is over are told alike. */
+export function morningWords({ healed, back, spells, gone, left, ends }: Morning): string {
+  const list = (words: string, names: string[]) => (names.length > 0 ? [`${words} ${names.join(', ')}`] : [])
+  return upper([...(healed > 0 ? [`${healed} hit points`] : []), ...back, ...(spells ? ['spells'] : []), ...list('no longer', gone.map((n) => n.toLowerCase())), ...list('still', left.map((n) => n.toLowerCase())), ...list('ends:', ends)].join(', '))
+}
 /** What everybody who came along got back, for the player to read. */
 export function nightBetween(before: GameState, after: GameState, content: Content): Morning[] {
   const read = (state: GameState, id: string) => look(state, content, (w) => ({
     hp: w.hp(id), conditions: [...new Set(w.actives(id).filter((a) => a.feature.kind === 'condition').map((a) => a.feature.name))],
+    lasting: lastingOn(w, id).filter((it) => !it.harms).map((it) => it.name),
+    lost: w.creature(id).abilityDamage,
     spent: Object.values(w.creature(id).spellbooks).some((b) => b.spent.some((n) => n > 0) || b.prepared.some((p) => p.used)),
   }))
   return activeParty(after).filter((id) => before.creatures[id]).map((id) => {
     const [was, is] = [read(before, id), read(after, id)]
-    return { id, healed: Math.max(0, is.hp - was.hp), gone: was.conditions.filter((c) => !is.conditions.includes(c)), left: is.conditions, spells: was.spent && !is.spent }
+    return { id, healed: Math.max(0, is.hp - was.hp), gone: was.conditions.filter((c) => !is.conditions.includes(c)), left: is.conditions, ends: was.lasting.filter((name) => !is.lasting.includes(name)), back: Object.entries(was.lost).filter(([ability, lost]) => lost > (is.lost[ability as Ability] ?? 0)).map(([ability, lost]) => `${SCORES[ability]} +${lost - (is.lost[ability as Ability] ?? 0)}`), spells: was.spent && !is.spent }
   })
 }

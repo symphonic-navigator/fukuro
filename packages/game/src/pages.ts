@@ -1241,6 +1241,8 @@ export interface Pages {
       noSwap: string | null
       /** Why nobody can sleep here and now, or null. */
       noRest: string | null
+      /** What a night would bring, for everybody who comes along and gets something from it. Empty while nobody can sleep. */
+      tonight: readonly { id: string; name: string; words: string }[]
       /** There is a camp to go to. */
       canVisit: boolean
       /** The party is in the camp and can go back. */

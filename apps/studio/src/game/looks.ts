@@ -172,7 +172,7 @@ export function actorOf(w: World, id: string, at: Omit<Point, 'layer'> & { layer
   const creature = w.creature(id)
   return {
     id, look: lookOf(w, id), at: { ...downAt(w.state, at), ...heightAt(w.state, at) }, space: SPACE[sizeOf(w, id)], color: colorOf(w, creature), label: creature.name,
-    health: healthOf(w, id), posture: postureOf(w, id), faint: Boolean(w.rule(id, 'invisible')), ours: w.state.party.some((it) => it.creature === id),
+    health: healthOf(w, id), posture: postureOf(w, id), faint: Boolean(w.rule(id, 'invisible')), ours: w.state.party.some((it) => it.creature === id), against: colorOf(w, creature) === SIDE_COLORS.monsters || colorOf(w, creature) === SIDE_COLORS.berserk,
     ...(isFlanked(w, id) ? { signs: [FLANKED] } : {}),
   }
 }

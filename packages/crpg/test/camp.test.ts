@@ -127,7 +127,7 @@ describe('a night in a story', () => {
     const before = hurt(world)
     const after = story.host.apply(before, { do: 'rest', with: {} }, null)
     expect(damage(after, id('brana'), id('dagna'), id('dog'), id('orc'))).toEqual([0, 0, 0, 0])
-    expect(nightBetween(before.game, after.game, content)).toEqual([id('brana'), id('pell')].map((who) => ({ id: who, healed: 6, gone: ['Injured'], left: [], spells: false })))
+    expect(nightBetween(before.game, after.game, content)).toEqual([id('brana'), id('pell')].map((who) => ({ id: who, healed: 6, gone: ['Injured'], left: [], ends: [], back: [], spells: false })))
   })
   it('the game has a word before and after, for each of them', () => {
     const { world, id } = make()

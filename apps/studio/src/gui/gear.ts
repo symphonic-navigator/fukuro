@@ -160,7 +160,16 @@ export function gearOf(studio: Studio): Pages['gear'] {
   // ---- in the story, together with others, or this one alone ----
 
   const command = item && commandFor(item)
+  /** A potion is drunk where one sees it, a scroll or a wand is used from here too. Whoever has to aim it gets the world back. */
+  const drinks = (who: string) => item && inBag(item) ? studio.commander!.kitOf(who).find((a) => (a.shortcut.kind === 'potion' || a.shortcut.kind === 'device') && a.shortcut.base === item.base) ?? null : null
+  const drink = drinks(id)
+  const drinking = (who: string, ability: NonNullable<typeof drink>) => () => {
+    if (who !== id) desk.select(who)
+    desk.setPack({ more: false })
+    desk.useAbility(ability)
+  }
   const use: (ThingAct & { run(): void })[] = [
+    ...(drink ? [{ id: 'drink', words: drink.shortcut.kind === 'potion' ? 'Drink it' : 'Use it', note: null, problem: drink.problem ?? drink.nobody, on: null, run: drinking(id, drink) }] : []),
     ...(item && command ? [{ id: 'use', words: wordsHere(item), note: null, problem: problemHere(item), on: null, run: () => pressThing(item) }] : []),
     ...(item && other ? [{ id: 'second', words: second(other), note: null, problem: isHand(item) ? handProblem(item, other) : problemOf(commandFor(item, other)), on: null, run: () => { if (isHand(item)) intoSet(item, other); else run(commandFor(item, other)) } }] : []),
     ...(item && inPlaceOf.length > 0 ? [{ id: 'everywhere', words: 'In all sets…', note: 'It takes the place of another piece wherever that one is', problem: null, on: null, run: () => askEverywhere(item.id) }] : []),
@@ -173,6 +182,8 @@ export function gearOf(studio: Studio): Pages['gear'] {
   const many = picked.length === 0 && meant.length === 1 && meant[0]!.count > 1
   const together: typeof use = [
     ...(picked.length === 0 ? use.map((act) => ({ ...act, run: () => { desk.setPack({ more: false }); act.run() } })) : []),
+    // The bag belongs to all of them.
+    ...(picked.length === 0 && calm && drink?.shortcut.kind === 'potion' ? state.party.map((m) => m.creature).filter((who) => who !== id && state.creatures[who]).flatMap((who) => { const theirs = drinks(who); return theirs ? [{ id: `drink-${who}`, words: `${keeperName(who)} drinks it`, note: null, problem: theirs.problem ?? theirs.nobody, on: null, run: drinking(who, theirs) }] : [] }) : []),
     // The other sets, without taking them in hand first.
     ...(picked.length === 0 && item && isHand(item) && !others(item) ? mine!.list.flatMap((set, i) => (i === mine!.active ? [] : [{ id: `set-${i}`, words: `${holds(set, item.id) ? 'Out of' : 'Into'} set ${roman(i)}`, note: null, problem: null, on: holds(set, item.id), run: () => intoSet(item, null, i) }])) : []),
     ...(calm && meant.length > 0 && meant.every((s) => !s.keeper) ? [

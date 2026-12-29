@@ -18,7 +18,8 @@ export default definePart({
           {p.left && <span className="g-hero-left">{p.left.map((it) => <CostMark key={it.cost} cost={it.cost} spent={it.spent} />)}</span>}
         </Face>
         <span className="g-hero-name">{p.name}</span>
-        <Bar value={p.health} color={p.health > 0.5 ? undefined : healthColor(p.health)} />
+        <Bar value={p.health} color={healthColor(p.health)} />
+        {!p.dead && <span className="g-hero-hp"><b>{p.hp}</b> / {p.maxHp}</span>}
         {p.plight && <span className="g-hero-plight"><b>{p.plight.name}</b><small>{p.plight.left}</small></span>}
       </button>
     )

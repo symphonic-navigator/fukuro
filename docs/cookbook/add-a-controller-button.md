@@ -9,6 +9,7 @@ Use this when a button should do something new, or when a new page or dialog nee
 | The page itself, such as `apps/studio/src/parts/camp.tsx` | Buttons that belong to one page: only markup |
 | `apps/studio/src/pad/pilot.ts` | Buttons on the road and in a fight: the deed, in the layer where it counts |
 | `apps/studio/src/gui/Controls.tsx` | Its line in `BUTTONS`, if it means something new for the whole game |
+| `apps/studio/src/game/key-table.ts` | A key of the keyboard: its line in `KEYS`, and in `FOOT` if it belongs into the line at the bottom |
 | `apps/studio/src/game/menu.ts` | Or: a place on the wheel of the menu |
 | `apps/studio/src/game/orders.ts` | Or: an order for the whole party, on the wheel of LT |
 
@@ -59,7 +60,7 @@ Use this when a button should do something new, or when a new page or dialog nee
    y: { words: '', hold: { words: this.#studio.walks(editor.scene) ? 'Play' : 'Fight', run: () => this.#studio.play() } },
    ```
 5. To take a button away in an upper layer, give it a deed without `run`: `x: { words: '' }`. To keep one out of the line, add `quiet: true`. The line has room for about six.
-6. A letter of the keyboard for the road or a fight is a line in `apps/studio/src/ui/Table.tsx`, and one for the help in `WORLD_KEYS` or `FIGHT_KEYS` of `gui/parts.tsx`. In windows, `packages/ui/src/keypad.ts` says which key is which button.
+6. A letter of the keyboard for the road is a line in `apps/studio/src/story/keys.ts`, for a fight in `apps/studio/src/ui/Table.tsx`. Then tell the player: a line in `KEYS` of `game/key-table.ts`, from which the page "Controls" and the help of the Studio are made, and one in `FOOT` if it is used often. `apps/studio/test/key-table.test.ts` fails as long as it is missing. In windows, `packages/ui/src/keypad.ts` says which key is which button.
 7. A place on the wheel of the menu is an entry in `menuItems`. There are eight, and a place never moves, because the thumb learns where it is. Whatever cannot be used now stays there with a `problem`.
 8. An order for the whole party is an entry in `orderItems`. The buttons at the bottom of the screen come from the same list. `on` lights it up while it holds. These are eight places too, and all taken: whoever wants another one replaces one. The four shapes come from `FORMATIONS` in `packages/crpg/src/run.ts`.
 

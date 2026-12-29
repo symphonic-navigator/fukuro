@@ -14,7 +14,7 @@ export interface Lasting {
   /** The numbers it changes right now, such as "armor class +2". */
   gives: string[]
 }
-const SCORES: Readonly<Record<string, string>> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' }
+export const SCORES: Readonly<Record<string, string>> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' }
 const STATS: Readonly<Record<string, string>> = {
   ac: 'armor class', attack: 'attack', 'damage.weapon': 'damage', 'damage.spell': 'spell damage', 'save.all': 'saves', 'save.fort': 'Fortitude', 'save.ref': 'Reflex', 'save.will': 'Will', 'skill.all': 'skills', speed: 'speed', hp: 'hit points', initiative: 'initiative', cmb: 'maneuvers', cmd: 'defense against maneuvers', 'spell-dc': 'the difficulty of spells', 'spell-resistance': 'spell resistance', 'fast-healing': 'fast healing', concentration: 'concentration',
 }
