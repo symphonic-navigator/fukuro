@@ -371,7 +371,7 @@ function checkReferences(definition: Definition, exists: (id: string) => boolean
   walk({ ...definition, id: undefined }, '')
 }
 
-const VALUE_NAMES = ['level', 'bab', 'hp', 'mythic.tier', 'caster.level', 'spell.level', 'speed.base']
+const VALUE_NAMES = ['level', 'bab', 'hp', 'mythic.tier', 'caster.level', 'spell.level', 'speed.base', 'climbed']
 const VALUE_FAMILIES = ['class.', 'path.', 'mod.', 'score.', 'state.', 'stat.', 'rule.', 'uses.', 'param.', 'leaning.', 'worn.']
 
 interface Names { resources: Set<string>; tags: Set<string>; states: Map<string, Set<string>>; skills: Set<string>; leanings: Set<string>; touches: Set<string> }
@@ -407,7 +407,7 @@ function gatherNames(definitions: Map<string, Definition>, skillIds: Set<string>
 }
 const bareSkill = (id: string): string => id.slice('skill.'.length)
 /** What actions put into the state of the features they apply. */
-const GIVEN_STATE = ['casterLevel', 'spellLevel', 'dc', 'spell', 'choice']
+const GIVEN_STATE = ['casterLevel', 'spellLevel', 'dc', 'spell', 'choice', 'depth']
 
 function checkMeaning(
   definition: Definition,
@@ -581,6 +581,14 @@ function checkMeaning(
         if (seen.includes(id)) { report('like', 'these grounds are like each other, in a circle'); break }
         seen.push(id)
       }
+      if (ground.deep) {
+        value(ground.deep.feet, 'deep.feet')
+        value(ground.deep.climb.dc, 'deep.climb.dc')
+        value(ground.deep.save, 'deep.save')
+        oneOf(bareSkill(ground.deep.climb.skill), known.skills, 'deep.climb.skill', 'skill')
+        if (ground.in === 'air') report('deep', 'only the floor can have a pit in it')
+        if (ground.gives === undefined) report('gives', 'whoever is in a pit needs a feature that keeps them there and lets them climb, such as feature.in-a-pit')
+      }
       const lent = ground.gives && (known.definitions.get(ground.gives) as Feature | undefined)
       if (lent && lent.rules.some((r) => r.rule === 'control')) report('gives', `a ground cannot take over anybody. Let "${ground.gives}" be applied at ground.felt`)
       listenersOf(ground.on)
@@ -640,6 +648,7 @@ function checkMeaning(
         value(action.aid.tools?.bonus, 'aid.tools.bonus')
         if (action.target.kind !== 'creature') report('target.kind', 'first aid is for one creature')
       }
+      condition(action.needs?.when, 'needs.when')
       value(action.worth, 'worth')
       if (action.uses) oneOf(action.uses, known.resources, 'uses', 'resource')
       if (action.handler) handler(action.handler, 'handler', action.params)

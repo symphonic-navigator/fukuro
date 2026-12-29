@@ -10,7 +10,9 @@ const Data = z.record(z.string(), z.json())
 export const ReactionSettingsSchema = z.record(z.string(), z.strictObject({ mode: z.enum(REACTION_MODES).optional(), from: z.number().optional() }))
 export const PointSchema = z.strictObject({ x: z.number().int(), y: z.number().int(), layer: z.number().int().min(0).default(0) })
 /** A square on the grid; for large creatures the one with the lowest coordinates. Layers tell floors apart that lie above each other. */
-export type Point = z.infer<typeof PointSchema>
+export type Point = z.infer<typeof PlaceSchema>
+/** Where somebody is. `down`: so many feet below the floor, in this pit. The square is the one they would stand on at the rim. */
+export const PlaceSchema = PointSchema.extend({ down: z.strictObject({ feet: z.number().min(0), in: z.string() }).optional() })
 
 export const SpellbookState = z.strictObject({
   known: z.array(z.string()),
@@ -282,7 +284,7 @@ export const OUTCOMES = ['victory', 'fled', 'parted'] as const
 
 export const EncounterSchema = z.strictObject({
   map: BattleMapSchema,
-  positions: z.record(z.string(), PointSchema),
+  positions: z.record(z.string(), PlaceSchema),
   order: z.array(z.strictObject({ creature: z.string(), initiative: z.number() })),
   /** Index into order. */
   current: z.number().int(),

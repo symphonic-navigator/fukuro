@@ -39,7 +39,7 @@ export interface ActorView {
   id: string
   look: Look
   /** Corner square, and how many squares wide. */
-  at: { x: number; y: number; /** Feet above the ground. */ height?: number }
+  at: { x: number; y: number; /** Feet above the ground. */ height?: number; /** Feet below it, in a hole: as deep as it is drawn, see `shownDepth`. */ down?: number; /** On the wall of the hole, not on a floor. */ hangs?: boolean }
   space: number
   /** Color of the base. Undefined: they stand without one, as in a picture. */
   color?: string
@@ -62,7 +62,7 @@ export interface ActorView {
 export interface Seat { at: readonly [number, number]; height: number; facing: number }
 export type SquareKind = 'place' | 'reach' | 'far' | 'through' | 'area' | 'danger' | 'zone' | 'target' | 'hover' | 'blocked' | 'found' | 'watched' | 'glimpsed'
 /** What lies on the ground, such as water or fire. `look` is the name of a paint, `sign` another one over it. */
-export interface GroundView { look: string; /** Without it: that of the paint. */ color?: string | undefined; sign?: { look: string; color?: string | undefined } | undefined; /** As "x,y" or "x,y,layer". */ squares: readonly string[] }
+export interface GroundView { look: string; /** Without it: that of the paint. */ color?: string | undefined; sign?: { look: string; color?: string | undefined } | undefined; /** As "x,y" or "x,y,layer". */ squares: readonly string[]; /** Of a hole: how deep it is, in feet. */ feet?: number | undefined }
 export interface Overlays {
   /** What lies there. Those that lie higher come later. */
   ground?: readonly GroundView[]
@@ -88,7 +88,7 @@ export interface Overlays {
 export interface Point2 { x: number; y: number; /** Feet above the ground. */ height?: number }
 export type Cue =
   /** `through` are the squares on the way. The figure rounds its corners. */
-  | { type: 'move'; who: string; to: Point2; through?: Point2[]; push?: boolean }
+  | { type: 'move'; who: string; to: Point2 & { /** Into a hole, as in `ActorView`. */ down?: number; hangs?: boolean }; through?: Point2[]; push?: boolean }
   | { type: 'strike'; who: string; target: string; style: 'swing' | 'shoot' | 'bite' }
   | { type: 'cast'; who: string; color: string; at?: Point2 }
   | { type: 'projectile'; from: string; to: string | Point2; look: 'arrow' | 'bolt' | 'orb' | 'ray'; color: string }

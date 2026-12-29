@@ -1,0 +1,7 @@
+id: action.hungry-pit
+name: Hungry Pit
+text: "As Create Pit, up to 100 feet deep, and it chews: 4d6 each round for everybody inside, half with a Reflex save."
+target: { kind: burst, range: "100 + 10 * caster.level", size: 5 }
+pours: { ground: ground.hungry-pit, duration: { rounds: "1 + caster.level" } }
+spell: { lists: { wizard: 5 }, school: conjuration, descriptors: [creation], components: VSF }
+glyph: hungry-pit

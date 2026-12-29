@@ -1,7 +1,7 @@
 // What a deed is worth to somebody: hit points gained or saved, as a share of what a creature of their level does in a usual round.
 // Deeds are judged by what their data says they do, never by their names.
 import {
-  aimProblem, areaPreview, canReach, change, damageFate, fullAttack, groundPreview, harmOf, hitChance, mainWeapon, parseDice, pendingWork, previewAttack, profile, space, tagsOf,
+  aimProblem, areaPreview, canReach, change, climbDc, damageFate, edgesAt, fullAttack, groundPreview, harmOf, hitChance, mainWeapon, parseDice, pendingWork, pitOf, previewAttack, profile, space, tagsOf,
   type Action, type AimedOption, type AnyCommand, type AttackSlot, type DamagePart, type GroundPreview, type Options, type Performance, type Point, type Role, type SpellOption, type World,
 } from '@fukuro/rules'
 import type { Dials } from './dials.ts'
@@ -216,9 +216,20 @@ const features = (action: Action): string[] => [
 ]
 /** Works as far as the weapon reaches: it is a blow with it, and maybe more. */
 const strikes = (action: Action): boolean => action.target.kind === 'creature' && action.target.range === 'weapon' && action.target.who === 'enemies'
+/** It gets its doer out of whatever holds them. */
+export const getsLoose = (action: Action): boolean => action.tags.includes('gets-loose')
+/** What that is worth to whoever wants to get somewhere. A wall that nobody like them can climb is not worth the try. */
+export function looseWorth({ w, me }: Judge): number {
+  const pit = pitOf(w, me)
+  if (!pit) return 0.3
+  if (Number(w.rule(me, 'climb-speed')) > 0) return 0.6
+  const chance = Math.min(1, Math.max(0, (21 + w.stat(me, pit.deep.climb.skill, { tags: ['climbing'] }).total - climbDc(w, pit)) / 20))
+  return chance === 0 ? 0 : 0.2 + 0.4 * chance
+}
 /** Whether anything in its data tells what it does. If not, its author has to say what it is `worth`. */
 export function canBeJudged(action: Action, w: Pick<World, 'content'>): boolean {
   if (action.worth !== undefined || action.toggle !== undefined || action.damage.length > 0 || action.heal !== undefined || cures(action).length > 0 || strikes(action)) return true
+  if (getsLoose(action) || (action.pours && w.content.ground(typeof action.pours === 'string' ? action.pours : action.pours.ground).deep)) return true
   return features(action).some((f) => grip(w as World, f) > 0 || lift(w as World, f) > 0)
 }
 export interface Use {
@@ -330,7 +341,7 @@ export function useWorth(j: Judge, use: Use, roughly = false): { points: number;
       // What has not worked on them does not work from below either.
       const believed = trust(j.mind, id, [...new Set([...(now?.types ?? []), ...(later?.types ?? [])])], dials, round)
       const damage = ((now?.damage ?? 0) + (later ? later.damage * 0.6 : 0)) * believed
-      const held = later && later.also.length > 0 ? later.chance * 0.35 * outputOf(j, id) : 0
+      const held = later && later.also.length > 0 ? later.chance * (later.stuck ? 1.2 * dials.hinder : 0.35) * outputOf(j, id) : 0
       if (own.includes(id)) add('ground-hits-friends', (-dials.comradeship * 2 * (Math.min(damage, w.hp(id) + 5) + held)) / unit, id)
       else if (foes.includes(id) && w.isUp(id)) add('ground', ((Math.min(damage, w.hp(id) + 5) + held) / unit) * dials.cast, id)
     }
@@ -378,7 +389,7 @@ export function aims(j: Judge, option: AimedOption | SpellOption): { targets?: s
   // Places: around the enemies, a little beside them too, so that friends are spared.
   const positions = w.state.encounter!.positions
   const seen = new Set<string>()
-  const around = harms || action.handler !== undefined ? foes : friends
+  const around = harms || action.handler !== undefined || action.pours !== undefined ? foes : friends
   const size = action.target.kind === 'burst' ? [[0, 0], [1, 1], [-1, 0], [0, -1], [2, 2], [-2, -2], [2, -1], [-1, 2]] : action.target.kind === 'square' ? space.NEIGHBOURS : [[0, 0]]
   return around.flatMap((id) => size.map(([dx, dy]) => ({ x: positions[id]!.x + dx!, y: positions[id]!.y + dy!, layer: positions[id]!.layer })))
     .filter((at) => { const k = space.keyOf(at); return !seen.has(k) && Boolean(seen.add(k)) }).slice(0, 40).map((at) => ({ at }))
@@ -422,7 +433,7 @@ function tolls(j: Judge): Tolls {
   for (const zone of Object.values(w.state.zones)) {
     const harm = harmOf(w.state, w.content, zone.id, me)
     const holds = !harm && Object.values(w.state.instances).some((i) => i.bearer.kind === 'zone' && i.bearer.id === zone.id && grip(w, i.feature) > 0)
-    const price = harm ? (harm.damage + (harm.damage >= w.hp(me) ? unit * 2 : 0)) / unit + (harm.also.length > 0 ? 0.6 * harm.chance : 0) : holds || zone.difficult ? 0.3 : 0
+    const price = harm ? (harm.damage + (harm.damage >= w.hp(me) ? unit * 2 : 0)) / unit + (harm.also.length > 0 ? (harm.stuck ? 2 : 0.6) * harm.chance : 0) : holds || zone.difficult ? 0.3 : 0
     if (price > 0) for (const square of zone.squares) found.set(square, [...(found.get(square) ?? []), { zone: zone.id, price: price * heed }])
   }
   return found
@@ -445,7 +456,10 @@ function tollAt(j: Judge, at: Point): number {
   if (all.size === 0) return 0
   const { w, me } = j
   const here = new Map(space.squaresAt(space.map(w), at, space.sideOf(w, me)).flatMap((s) => (all.get(space.keyOf(s)) ?? []).map((t) => [t.zone, t.price] as const)))
-  return [...here.values()].reduce((sum, price) => sum + price, 0)
+  // Beside a pit whose edge slopes, for those who think of such things.
+  const heed = Math.min(1, 0.3 + 0.7 * j.dials.tactics)
+  const edges = edgesAt(w, me, at).reduce((sum, { harm }) => sum + (harm.damage / j.unit + 2 * harm.chance) * heed, 0)
+  return [...here.values()].reduce((sum, price) => sum + price, edges)
 }
 /** How much it is likely to get hurt on each square until its next turn. One map for the whole turn. */
 export interface Danger { at(square: Point): number; nearest(square: Point): number; threat(square: Point): number; blows(path: readonly Point[]): number }

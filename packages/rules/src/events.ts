@@ -6,6 +6,8 @@ import type { DamageWork } from './moments.ts'
 import type { Json } from './schema.ts'
 import type { Point } from './state.ts'
 
+/** falls, climbs: in and out of a pit. slips: back down from its wall. lifted: the pit has closed under them. jumps: away from one that opens. */
+export type MoveKind = 'move' | 'step' | 'charge' | 'withdraw' | 'pushed' | 'placed' | 'falls' | 'climbs' | 'slips' | 'lifted' | 'jumps'
 /**
  * Everything that happens, in order. Log, animation and sound are all derived from these.
  * In a `check`, the field `check` is a word such as "trip" or the id of a skill.
@@ -38,7 +40,7 @@ export type EventBody =
   | { type: 'resisted'; target: string; caster: string; spell: string; total: number; resistance: number }
   | { type: 'dropped'; who: string; by: string }
   | { type: 'died'; who: string; by: string }
-  | { type: 'moved'; who: string; from: Point; to: Point; kind: 'move' | 'step' | 'charge' | 'withdraw' | 'pushed' | 'placed' }
+  | { type: 'moved'; who: string; from: Point; to: Point; kind: MoveKind }
   | { type: 'cast'; caster: string; spell: string; at: Point | null; targets: string[]; squares: string[] }
   | { type: 'used'; actor: string; action: string; targets: string[]; squares: string[] }
   /** Somebody has used a thing. */

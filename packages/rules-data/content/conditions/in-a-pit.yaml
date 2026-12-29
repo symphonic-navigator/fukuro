@@ -1,0 +1,11 @@
+id: feature.in-a-pit
+name: In a Pit
+text: Down in a pit. The only way out is up the wall, unless it closes first. Whoever hangs on the wall cannot dodge.
+kind: condition
+rules:
+  - { rule: can-move, set: false }
+  - { rule: loses-dex, set: true, when: { at-least: [climbed, 1] } }
+actions: [action.climb-out]
+on:
+  damage.dealt: { handler: hold-on }
+glyph: pit

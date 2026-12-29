@@ -399,7 +399,7 @@ export class Commander<B extends Board = Session> {
     const [x, y] = [Math.floor(point.x), Math.floor(point.y)]
     const [width, height] = this.session.scene.size
     const inside = x >= 0 && y >= 0 && x < width && y < height
-    const there = this.#read((w) => w.present().filter((id) => space.squaresOf(w, id).some((s) => s.x === x && s.y === y && Math.abs(space.heightOf(space.map(w), s) - (point.height ?? 0)) < 4)).sort((a, b) => Number(w.isUp(b)) - Number(w.isUp(a))))
+    const there = this.#read((w) => w.present().filter((id) => space.squaresOf(w, id).some((s) => s.x === x && s.y === y && Math.abs(space.heightOf(space.map(w), space.surface(s)) - (point.height ?? 0)) < 4)).sort((a, b) => Number(w.isUp(b)) - Number(w.isUp(a))))
     return { point, square: inside ? { x, y } : null, actor: there[0] ?? null, thing: null }
   }
   middleOf(id: string): Point2 | null {
@@ -407,7 +407,7 @@ export class Commander<B extends Board = Session> {
     const at = encounter?.positions[id]
     if (!at) return null
     const half = this.#read((w) => space.sideOf(w, id)) / 2
-    const height = space.heightOf(encounter.map, at)
+    const height = space.heightOf(encounter.map, space.surface(at))
     return { x: at.x + half, y: at.y + half, ...(height ? { height } : {}) }
   }
   /** Everybody the armed spell or ability can be aimed at, also those nobody would want to: friends for a fire bolt, enemies for healing. The free pointer reaches them all, and reads what is in the way where something is. */
@@ -874,7 +874,7 @@ export class Commander<B extends Board = Session> {
     const { map } = this.session.snapshot.state.encounter!
     const path = ('path' in command ? command.path : [command.to]) as Point[]
     const side = this.#read((w) => space.sideOf(w, this.actor!))
-    result.path = path.map((p) => ({ x: p.x + side / 2, y: p.y + side / 2, height: space.heightOf(map, p) }))
+    result.path = path.map((p) => ({ x: p.x + side / 2, y: p.y + side / 2, height: space.heightOf(map, space.surface(p)) }))
     if (command.type === 'move') result.risky = this.risks(path)
     squares.hover = this.#read((w) => space.squaresAt(space.map(w), path.at(-1)!, side)).map(space.keyOf)
   }

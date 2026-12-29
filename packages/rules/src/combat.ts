@@ -3,6 +3,7 @@ import { finishCast } from './actions.ts'
 import { criticalsOn } from './odds.ts'
 import { perilsOn } from './harm.ts'
 import { knowsTrap } from './traps.ts'
+import { allOut, endAtEdge } from './pits.ts'
 import { beginOnGround, groundsUnder, meetGrounds, movedOnGround } from './ground.ts'
 import type { Part } from './bonus.ts'
 import { stack } from './bonus.ts'
@@ -487,6 +488,8 @@ export function chargePath(w: World, id: string, target: string): Point[] | stri
   const side = space.sideOf(w, id)
   const goal = space.squaresOf(w, target)
   const reach = profile(w, id, mainWeapon(w, id)).reach ?? { min: 0, max: w.stat(id, 'reach').total }
+  // Nobody charges across a pit.
+  const open = w.rule(id, 'flies') ? new Map<string, string>() : space.pits(w)
   let best: Point[] | null = null
   let bestLength = Infinity
   // Whoever is large stands on more squares than the one that is counted, all of them to the right and below.
@@ -506,7 +509,7 @@ export function chargePath(w: World, id: string, target: string): Point[] | stri
       if (!next) break
       path.push(next)
     }
-    if (path.length < steps || path.at(-1)!.layer !== to.layer || !path.every((p) => space.fits(w, id, p)) || space.pathCost(w, id, path) !== lengthOf(from, path)) continue
+    if (path.length < steps || path.at(-1)!.layer !== to.layer || !path.every((p) => space.fits(w, id, p) && (open.size === 0 || !space.squaresAt(m, p, side).some((s) => open.has(space.keyOf(s))))) || space.pathCost(w, id, path) !== lengthOf(from, path)) continue
     best = path
     bestLength = length
   }
@@ -680,9 +683,13 @@ export function endTurn(w: World): void {
   const actor = currentActor(encounter)
   if (actor) {
     finishAttacks(w, actor)
-    w.emit('turn.ended', { who: actor })
+    turnOver(w, actor)
   }
   if (!checkVictory(w)) nextTurn(w)
+}
+function turnOver(w: World, id: string): void {
+  w.emit('turn.ended', { who: id })
+  if (fight(w).positions[id]) endAtEdge(w, id)
 }
 export function finishAttacks(w: World, id: string): void {
   const turn = fight(w).turns[id]
@@ -757,7 +764,7 @@ function resumeTurn(w: World, id: string): boolean {
   encounter.waiting = encounter.waiting.filter((other) => other !== id)
   if (!w.state.creatures[id] || w.creature(id).dead) return false
   if (!w.isUp(id) || !w.rule(id, 'can-act')) {
-    w.emit('turn.ended', { who: id })
+    turnOver(w, id)
     return false
   }
   w.log({ type: 'turn', who: id, again: true })
@@ -790,7 +797,7 @@ function startTurn(w: World, id: string): boolean {
   w.emit('turn.started', { who: id })
   if (!creature.dead) beginOnGround(w, id)
   if (creature.dead || !w.isUp(id) || !w.rule(id, 'can-act') || encounter.winner !== null) {
-    if (!creature.dead) w.emit('turn.ended', { who: id })
+    if (!creature.dead) turnOver(w, id)
     return false
   }
   const control = w.controlOf(id)
@@ -835,6 +842,7 @@ export function checkVictory(w: World): boolean {
 export function closeCombat(w: World, winner: string, outcome: NonNullable<Encounter['outcome']>): void {
   const encounter = fight(w)
   Object.assign(encounter, { winner, outcome })
+  allOut(w)
   const everyone = [...Object.keys(encounter.positions), ...encounter.gone]
   w.log({ type: 'combat-ended', winner, outcome })
   for (const id of everyone) if (!w.creature(id).dead) w.emit('combat.ended', { who: id })

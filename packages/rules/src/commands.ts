@@ -1,7 +1,7 @@
 // Everything a creature can be told to do in a fight. Each command first says whether it is possible.
 import { z } from 'zod'
 import { aidProblem } from './aid.ts'
-import { actionsOf, aimProblem, begin, cast, castable, costOf, lose, useAction, type Aim } from './actions.ts'
+import { actionsOf, aimProblem, begin, cast, castable, costOf, lose, needProblem, useAction, type Aim } from './actions.ts'
 import { equip, inSlot, removeItem, rest, slotsFor, unequip } from './build.ts'
 import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
 import * as combat from './combat.ts'
@@ -406,6 +406,7 @@ export const COMMANDS = {
       return firstProblem(
         costProblem(w, c.actor, costOf(w, c.actor, action)),
         action.uses && w.usesLeft(c.actor, action.uses) < 1 ? 'no uses left' : null,
+        needProblem(w, c.actor, action),
         aidProblem(w, c.actor, action),
         aimProblem(w, { actor: c.actor, action, casterLevel: w.stat(c.actor, 'level').total }, c as Aim),
       )
@@ -691,6 +692,7 @@ export const COMMANDS = {
     turn: true,
     problem(w, c) {
       for (const id of leaving(w, c)) {
+        if (combat.fight(w).positions[id]!.down) return `${w.name(id)} is down in a pit`
         const near = combat.escapeProblem(w, id)
         if (near) return `${w.name(near.by)} is too close${id === c.actor ? '' : ` to ${w.name(id)}`}: it takes ${near.feet} feet`
       }

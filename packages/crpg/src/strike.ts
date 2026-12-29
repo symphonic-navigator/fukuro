@@ -1,6 +1,6 @@
 // Spells that harm or are aimed at the ground, while nobody fights yet. They need squares, so for as long as somebody aims,
 // everybody stands where a fight would put them. Whoever is struck fights back: then the spell is the beginning of a fight.
-import { answer, castable, caughtBy, change, costOf, deviceOf, execute, finishCast, isHarmful, look, needsSquares, newTurn, outcomeFor, quietly, space, unasked, type Action, type AnyCommand, type GameEvent, type GameState, type Point, type Result, type World } from '@fukuro/rules'
+import { allOut, answer, castable, caughtBy, change, costOf, deviceOf, execute, finishCast, isHarmful, look, needsSquares, newTurn, outcomeFor, quietly, space, unasked, type Action, type AnyCommand, type GameEvent, type GameState, type Point, type Result, type World } from '@fukuro/rules'
 import { hearing } from '@fukuro/world'
 import { squaresNow } from './brawl.ts'
 import { deedProblem, spentBy } from './deeds.ts'
@@ -110,8 +110,9 @@ export function doStrike(world: StoryWorld, deps: RunDeps, who: string, ability:
 
   // On the road a spell that takes a round is waited for.
   const done = finished(result.state, content, who)
-  const shown = done.state
-  const events = [...result.events, ...done.events].filter((e) => e.type !== 'combat-ended' && e.type !== 'work')
+  const out = change(done.state, content, allOut)
+  const shown = out.state
+  const events = [...result.events, ...done.events, ...out.events].filter((e) => e.type !== 'combat-ended' && e.type !== 'work')
   const after = thingsAfter(world, shown, deps)
   const party = withPets(world.game, world.game.party.filter((m) => m.as !== 'reserve').map((m) => m.creature))
   const { state } = change(shown, content, (w) => {

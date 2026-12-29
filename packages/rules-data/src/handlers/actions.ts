@@ -1,5 +1,5 @@
 // Handlers for actions and spells.
-import { canReach, defineActionHandler, facesOf, mainWeapon, profile, provoke, resolveAttack, space, type ActionHandler } from '@fukuro/rules'
+import { canReach, climb, defineActionHandler, facesOf, mainWeapon, profile, provoke, resolveAttack, space, type ActionHandler } from '@fukuro/rules'
 import { z } from 'zod'
 import { escapes } from './general.ts'
 import { Amount, FeatureId, Lasting } from './params.ts'
@@ -46,6 +46,10 @@ export const ACTIONS: ActionHandler<any>[] = [
     run(ctx) {
       if (escapes(ctx, ctx.self, Number(ctx.instanceOf(ctx.params.feature, ctx.self).state['dc'] ?? 10))) ctx.removeFeature(ctx.self, ctx.params.feature, 'broke free')
     },
+  }),
+  defineActionHandler({
+    name: 'climb-out', doc: 'One move action of climbing out of a pit: a quarter of the speed up the wall, with the check the pit asks for. 5 or more below it, and they fall back. For the action that the feature of a pit gives.', params: z.strictObject({}),
+    run(ctx) { climb(ctx, ctx.self) },
   }),
   defineActionHandler({
     name: 'end-features', doc: 'Ends features on the targets.', params: z.strictObject({ features: z.array(FeatureId), reason: z.string().default('ended') }),

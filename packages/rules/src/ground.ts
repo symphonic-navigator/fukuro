@@ -6,6 +6,7 @@ import { MOMENTS, type Moment } from './moments.ts'
 import type { Ends, Ground, Json } from './schema.ts'
 import type { Point } from './state.ts'
 import { fromKey, hasLine, isFloor, keyOf, squaresOf, stepFrom } from './space.ts'
+import { beginAtPit, depthOnLaying, fallIn, liftOut, openUnder } from './pits.ts'
 import { stepOnTraps } from './traps.ts'
 import type { Active, World } from './world.ts'
 
@@ -116,8 +117,11 @@ const patchesAt = (w: World, square: string): Patch[] => {
 }
 export function groundsUnder(w: World, who: string): Patch[] {
   if (Object.keys(w.state.zones).length === 0 || !w.state.encounter?.positions[who]) return []
-  const found = new Set(squaresOf(w, who).flatMap((p) => patchesAt(w, keyOf(p))))
+  // Whoever is down in a pit feels nothing but the pit, and whoever is not does not feel it.
+  const { down } = w.state.encounter.positions[who]
+  const found = new Set(squaresOf(w, who).flatMap((p) => patchesAt(w, keyOf(p))).filter((it) => (down ? it.zone.id === down.in : !it.ground.deep)))
   if (found.size === 0) return []
+  if (down) return [...found]
   const flies = w.rule(who, 'flies')
   return [...found].filter((it) => !flies || it.ground.in === 'air')
 }
@@ -219,7 +223,11 @@ function feel(w: World, who: string, how: 'walked' | 'laid' | 'began'): void {
     w.emit('ground.felt', { who, source: makerOf(w, first.instance), zone: first.zone.id, ground: kind, how })
   }
 }
-export const beginOnGround = (w: World, who: string): void => feel(w, who, 'began')
+export function beginOnGround(w: World, who: string): void {
+  beginAtPit(w, who)
+  if (w.state.creatures[who]?.dead === false && !fallIn(w, who)) return feel(w, who, 'began')
+  feel(w, who, 'walked')
+}
 /** What a ground remembers of somebody goes with them to the next patch of the same kind. */
 function carry(who: string, before: readonly Patch[], now: readonly Patch[]): void {
   for (const to of now) {
@@ -234,13 +242,14 @@ function carry(who: string, before: readonly Patch[], now: readonly Patch[]): vo
 /** Somebody is somewhere else now. `before`: what they stood on. `careless`: they set off traps. Says whether one has gone off. */
 export function movedOnGround(w: World, who: string, before: readonly Patch[], careless = true): boolean {
   if (Object.keys(w.state.zones).length === 0) return false
+  const fell = fallIn(w, who)
   const now = groundsUnder(w, who)
   carry(who, before, now)
   for (const { zone, ground, instance } of before) {
     if (w.state.zones[zone.id] && !now.some((it) => it.ground.id === ground.id)) w.emit('ground.left', { who, source: makerOf(w, instance), zone: zone.id, ground: ground.id })
   }
   if (!w.state.creatures[who]?.dead) feel(w, who, 'walked')
-  return careless && stepOnTraps(w, who)
+  return !fell && careless && stepOnTraps(w, who)
 }
 
 // ---- changing ----
@@ -273,17 +282,24 @@ export function layGround(w: World, what: string | null, squares: readonly strin
     if (zone.squares.length === 0) drop(w, zone.id)
   }
   w.touch()
+  liftOut(w)
   if (!ground) return null
 
+  const memory = { ...structuredClone(ground.state), ...state }
+  if (ground.deep) memory['depth'] = depthOnLaying(w, ground, memory)
   const id = w.newId('ground')
   w.state.zones[id] = { id, name: ground.name, source, squares: some, difficult: ground.difficult }
   w.addInstance({
     id: `${id}/effect`, feature: ground.id, bearer: { kind: 'zone', id }, source,
-    ends: ends ?? lasting(ground, source), state: { ...structuredClone(ground.state), ...state },
+    ends: ends ?? lasting(ground, source), state: memory,
   })
   w.log({ type: 'zone', zone: id, name: ground.name, squares: some })
   for (const [who, under] of before) carry(who, under, groundsUnder(w, who))
   meetGrounds(w, [w.state.zones[id]!])
+  if (ground.deep) {
+    for (const who of w.present()) if (w.creature(who).dead) fallIn(w, who)
+    for (const [who] of before) openUnder(w, who)
+  }
   for (const [who] of before) feel(w, who, 'laid')
   return w.state.zones[id] ? id : null
 }
@@ -305,6 +321,7 @@ export function endGround(w: World, instance: Instance, reason: string): void {
   if (zone) layGround(w, reason === 'over' && ground.then ? next(w, ground, ground.then) : null, zone.squares, { source: instance.source, from: ground.in, state: inherited(instance) })
   w.run.ending.delete(instance.id)
   drop(w, instance.bearer.id)
+  liftOut(w)
 }
 
 /** Something touches the ground. Whatever lies there says for itself what it makes of that. */
@@ -373,6 +390,8 @@ export function pour(w: World, what: string, squares: readonly string[], options
   const index = groundIndex(w)
   const [touching, plain, meets] = [[] as string[], [] as string[], new Map<Patch, string[]>()]
   for (const k of new Set(squares)) {
+    // A pit swallows whatever comes over it.
+    if (index.get(k)?.floor?.ground.deep) continue
     const old = index.get(k)?.[fresh.in]
     if (old && fresh.touches !== undefined && old.ground.touched[fresh.touches]) touching.push(k)
     else if (old?.ground.touches !== undefined && old.ground.id !== what && fresh.touched[old.ground.touches]) meets.set(old, [...(meets.get(old) ?? []), k])

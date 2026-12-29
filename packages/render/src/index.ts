@@ -4,6 +4,7 @@ export { TableCamera, type CameraReport, type Limits, type Shot } from './camera
 export * from './catalog.ts'
 export { Guest, GUEST_LIGHTS } from './guest.ts'
 export { GROUND_PAINTS, type GroundPaint, type GroundSpot } from './grounds.ts'
+export { shownDepth, type HollowPaint, type HollowSpot } from './hollows.ts'
 export type { Picture, PictureLook } from './looks.ts'
 export { SQUARE_COLORS } from './overlays.ts'
 export { clipTime, cornersOf, figureSkin, modelFigure, modelOf, readModel, type ClipUse, type Dress, type Grip, type Model, type ModelInfo, type Part, type Tints } from './model.ts'

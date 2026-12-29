@@ -1,0 +1,12 @@
+id: ground.spiked-pit
+like: ground.pit
+name: Spiked Pit
+text: Spikes on the bottom, and spikes in the walls. At least they are something to hold on to.
+deep:
+  feet: "min(10 * floor(state.casterLevel / 2), 50)"
+  climb: { dc: 20 }
+on:
+  ground.fallen: { handler: harm-bearer, params: { dice: 2d6, type: piercing } }
+  ground.climbed: { handler: harm-bearer, params: { dice: 1d6, type: piercing } }
+glyph: spiked-pit
+look: { like: spiked-pit, color: "#77716b" }
