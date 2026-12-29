@@ -14,6 +14,7 @@ export const CHAPTERS = [
   { id: 'spells', name: 'Spells', glyph: 'spiral', key: 'U' },
   { id: 'preparations', name: 'Preparations', glyph: 'ward', key: '' },
   { id: 'bestiary', name: 'Bestiary', glyph: 'paw', key: '' },
+  { id: 'grounds', name: 'Grounds', glyph: 'drop', key: '' },
   { id: 'camp', name: 'Camp', glyph: 'sleep', key: 'N' },
 ] as const satisfies { id: string; name: string; glyph: GlyphName; key: string }[]
 export type EngineChapter = (typeof CHAPTERS)[number]['id']
@@ -48,11 +49,11 @@ export function openChapter({ tale, desk }: Play): ChapterId | null {
   if (tale?.journalOpen) return 'journal'
   return desk?.page ? (isBehind(desk.page) ? 'hero' : desk.page) : null
 }
-/** Map and camp belong to the road: in a fight nobody opens them. The page for preparing spells is there as soon as somebody in the party does that, and the one for preparations if the game or the story has opened it. */
+/** Map and camp belong to the road: in a fight nobody opens them. The page for preparing spells is there as soon as somebody in the party does that, the one for preparations if the game or the story has opened it, and that of the grounds once they have met one. */
 export function chaptersOf(play: Play): ChapterId[] {
   const { tale } = play
   const calm = tale !== null && !tale.fighting && (tale.roaming || tale.map !== null || tale.company)
-  return own.chapters.map((it) => it.id).filter((id) => (!isOurs(id) ? own.mayOpen(id) : id === 'map' || id === 'camp' ? calm : id === 'journal' ? tale !== null : id === 'spells' ? play.desk?.spells.isThere === true : id === 'preparations' ? tale !== null && !tale.fighting && play.desk?.preparing.isThere === true : true))
+  return own.chapters.map((it) => it.id).filter((id) => (!isOurs(id) ? own.mayOpen(id) : id === 'map' || id === 'camp' ? calm : id === 'journal' ? tale !== null : id === 'spells' ? play.desk?.spells.isThere === true : id === 'preparations' ? tale !== null && !tale.fighting && play.desk?.preparing.isThere === true : id === 'grounds' ? play.desk?.hasMetGround === true : true))
 }
 /** Opens a chapter in place of the one that is open. Null: closes the book. Says whether that chapter can be read now. */
 export function goTo(play: Play, id: ChapterId | null): boolean {

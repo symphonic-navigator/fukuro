@@ -22,9 +22,9 @@ What the ground *does* is in [add-a-ground.md](add-a-ground.md). For a color you
    | `oil` | A dark film that shimmers |
    | `film` | A smear in the color of the ground. This is what comes if `like` is missing |
    | `ice` | Pale, with cracks |
-   | `fire` | Charred ground with embers, and flames. Its colors are its own |
+   | `fire` | Charred ground with embers, and flames. Without a `color` they look like any fire; with one, the flames have it |
    | `web` | Threads |
-   | `steam` | Clouds, and nothing on the floor |
+   | `steam` | Clouds, and nothing on the floor. White without a `color` |
 
    `sign` puts another paint over it, in `signColor`: for blessed water that is still water. With `like: ground.water` a version keeps what the water says, and needs only the sign.
 2. Write your own. `paint` is called once and gives back what a pixel looks like, in the shader language of three.js.
@@ -42,7 +42,7 @@ What the ground *does* is in [add-a-ground.md](add-a-ground.md). For a color you
    | `at` | The place in the scene, in squares |
    | `cell` | The place in its own square, 0 to 1 |
    | `cover` | How much of the ground is here. 1 in the middle, frayed at the edge. Multiply the opacity with it |
-   | `tint` | The color from the definition |
+   | `tint` | The color from the definition, or else the `color` of the paint |
    | `time` | Seconds |
    | `noise(at)` | A tile of noise that repeats: slope `xy`, height `z`, fine veins `w`, all 0 to 1 |
 

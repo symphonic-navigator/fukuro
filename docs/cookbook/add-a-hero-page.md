@@ -1,6 +1,6 @@
 # Add a page to the book
 
-Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells, Bestiary and Camp, such as a diary, or to put something new on a page that is there. This is for the engine, for all games. A page of one game needs nothing in here: [add-a-page-to-a-game.md](add-a-page-to-a-game.md).
+Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells, Bestiary, Grounds and Camp, such as a diary, or to put something new on a page that is there. This is for the engine, for all games. A page of one game needs nothing in here: [add-a-page-to-a-game.md](add-a-page-to-a-game.md).
 
 ## Files
 
@@ -16,7 +16,7 @@ Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells, Best
 
 ## Steps
 
-1. Add a line to `CHAPTERS`. The order there is the order of the pennants, and of LB and RB. The letter opens and closes the page. No letter is free any more: M, J, H, I, K, U and N open pages, and the others do something on the road or in a fight. Without a letter of its own, let `key` be empty, as for the bestiary; the page is still there with its pennant, LB and RB.
+1. Add a line to `CHAPTERS`. The order there is the order of the pennants, and of LB and RB. The letter opens and closes the page. No letter is free any more: M, J, H, I, K, U and N open pages, and the others do something on the road or in a fight. Without a letter of its own, let `key` be empty, as for the bestiary and the grounds; the page is still there with its pennant, LB and RB.
 
    <!-- from: apps/studio/src/game/book.ts -->
    ```ts
@@ -26,10 +26,10 @@ Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells, Best
 
    <!-- from: apps/studio/src/game/desk.ts -->
    ```ts
-   export const PAGES = ['hero', 'level', 'portrait', 'reactions', 'gear', 'skills', 'spells', 'preparations', 'bestiary'] as const
+   export const PAGES = ['hero', 'level', 'portrait', 'reactions', 'gear', 'skills', 'spells', 'preparations', 'bestiary', 'grounds'] as const
    ```
 
-   Something of the story, such as a list of rumors, is kept by `Tale`, as `journalOpen` is. Then add a line to `openChapter`, one for closing and one for opening to `goTo`. If it cannot be read at any time, or is of no use to every party, say when in `chaptersOf`: Spells is there only if somebody prepares spells.
+   Something of the story, such as a list of rumors, is kept by `Tale`, as `journalOpen` is. Then add a line to `openChapter`, one for closing and one for opening to `goTo`. If it cannot be read at any time, or is of no use to every party, say when in `chaptersOf`: Spells is there only if somebody prepares spells, Grounds only once the party has met some.
 3. Say what the page gets, in `Pages` and in `SHEETS`, then write it. Steps 1 to 5 of [hand-a-page-over.md](hand-a-page-over.md) say how.
 
    ```tsx
@@ -57,7 +57,7 @@ Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells, Best
 
    <!-- from: apps/studio/src/gui/Book.tsx -->
    ```tsx
-   const PARTS: Record<EngineChapter | 'reactions', unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, skills: SKILLS, spells: SPELLS, preparations: PREPARATIONS, bestiary: BESTIARY, camp: CAMP, reactions: REACTIONS }
+   const PARTS: Record<EngineChapter | 'reactions', unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, skills: SKILLS, spells: SPELLS, preparations: PREPARATIONS, bestiary: BESTIARY, grounds: GROUNDS, camp: CAMP, reactions: REACTIONS }
    ```
 5. Say what the buttons of a controller do, in the markup of the page: `data-deed` for A, `data-ui-key` for X and Y. The keyboard then has them too, and the line at the bottom names them. How: [add-a-controller-button.md](add-a-controller-button.md).
 6. Lay it out in `gui.css` with `[data-page=diary]`, in units: `calc(2 * var(--u))` and no `px`. For small screens and large letters add rules with `[data-room~=narrow]` (one column) and `[data-room~=low]`.

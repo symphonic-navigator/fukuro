@@ -1,7 +1,7 @@
 // What the player's map may show: what the party has seen, and nothing else.
 import { expect, test } from 'vitest'
 import { hero, loadRules } from '@fukuro/rules-data/node'
-import { act, groundOf, isExplored, openStory, playerMap, prepare, SceneSchema, sceneWorld, storyHost, wayOnMap, type FootprintOf, type Order, type StoryWorld } from '../src/index.ts'
+import { act, groundOf, isExplored, layGrounds, openStory, playerMap, prepare, SceneSchema, sceneWorld, storyHost, wayOnMap, type FootprintOf, type Order, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()
 const footprint: FootprintOf = (asset) => (asset.startsWith('wall') ? { blocks: 'sight', x: 0.5, y: 0.5 } : { blocks: 'none', x: 0, y: 0 })
@@ -93,4 +93,15 @@ test('a map that is known shows how the land lies, but not what is behind a secr
   // The door is locked, so there is no way to walk yet.
   expect(wayOnMap(t.world, t.deps, t.deps.ground.locate(17.5, 5.5, 0)!)).toBeNull()
   expect(wayOnMap(t.world, t.deps, t.deps.ground.locate(5.5, 6.5, 0)!)).not.toBeNull()
+})
+
+test('ground is met when somebody can see it, not when it lies behind a door', () => {
+  const t = begin(SceneSchema.parse({ ...hall, ground: [{ ground: 'ground.water', squares: ['6,6'] }, { ground: 'ground.ice', squares: ['12,4'] }] }))
+  t.world = layGrounds(t.world, t.deps)
+  expect(t.world.game.groundsMet).toEqual([])
+  t.order({ do: 'pass', beats: 1 })
+  expect(t.world.game.groundsMet).toEqual(['ground.water'])
+  t.order({ do: 'go', who: t.id, to: t.deps.ground.locate(10.5, 4.5, 0)! })
+  t.order({ do: 'pass', beats: 80 })
+  expect(t.world.game.groundsMet).toEqual(['ground.water', 'ground.ice'])
 })

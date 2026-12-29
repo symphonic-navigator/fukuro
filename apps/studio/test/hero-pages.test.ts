@@ -8,6 +8,7 @@ import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
 import { gearOf, triedOn } from '../src/gui/gear.ts'
 import { heroPageOf } from '../src/gui/hero.ts'
+import { groundsPageOf } from '../src/gui/grounds.ts'
 import type { Studio } from '../src/studio.ts'
 
 const content = loadRules()
@@ -83,4 +84,15 @@ test('the page of a hero opens a number into its parts, and settles who decides'
   expect([desk.page, desk.everybody]).toEqual(['reactions', false])
   page().orders.openLevels()
   expect(desk.page).toBe('level')
+})
+
+test('the page of grounds shows what they have met, begins with the first one, and reads what is chosen', () => {
+  const { studio, session, desk } = packed()
+  const page = () => groundsPageOf(studio).data
+  expect([desk.hasMetGround, page()]).toEqual([false, { grounds: [], now: null }])
+  session.put({ ...session.snapshot.state, groundsMet: ['ground.oil', 'ground.fire'] })
+  expect([desk.hasMetGround, page().now, page().grounds.map((it) => [it.name, it.glyph, it.sign])]).toEqual([true, 'ground.fire', [['Fire', 'flame', null], ['Oil', 'drop', null]]])
+  desk.open('grounds')
+  desk.choose('ground.oil')
+  expect(page().now).toBe('ground.oil')
 })

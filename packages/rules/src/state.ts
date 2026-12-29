@@ -332,6 +332,8 @@ export const GameStateSchema = z.strictObject({
   secrets: z.record(z.string(), SecretSchema),
   /** What the party knows about creatures, by definition, or by id for those of whom there is only one. Older saves know nothing yet. */
   lore: z.record(z.string(), LoreSchema).default({}),
+  /** Kinds of ground the party has seen, in the order in which they met them. */
+  groundsMet: z.array(z.string()).default([]),
   encounter: EncounterSchema.nullable(),
   /** `settings`: those the command began with, if they have been changed since. */
   pending: z.strictObject({ command: Data, answers: z.array(AnswerSchema), settings: Settings.optional() }).nullable(),
@@ -366,6 +368,7 @@ export const newGame = (options: { seed?: number; dice?: DiceState; fingerprint?
   zones: {},
   secrets: {},
   lore: {},
+  groundsMet: [],
   encounter: null,
   pending: null,
   reactions: {},

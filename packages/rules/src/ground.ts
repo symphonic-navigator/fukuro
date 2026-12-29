@@ -5,7 +5,7 @@ import type { Content } from './content.ts'
 import { MOMENTS, type Moment } from './moments.ts'
 import type { Ends, Ground, Json } from './schema.ts'
 import type { Point } from './state.ts'
-import { fromKey, isFloor, keyOf, squaresOf, stepFrom } from './space.ts'
+import { fromKey, hasLine, isFloor, keyOf, squaresOf, stepFrom } from './space.ts'
 import type { Active, World } from './world.ts'
 
 /** Stands for whoever has made a ground that was there from the beginning. */
@@ -75,7 +75,8 @@ export function versionOf(content: Content, id: string, variant: string): Ground
   return null
 }
 /** What a ground turns into: the same version of it, if there is one. */
-const next = (w: World, from: Ground, to: string): string => (from.variant === undefined || w.content.ground(to).variant !== undefined ? to : versionOf(w.content, to, from.variant)?.id ?? to)
+export const turnsInto = (content: Content, from: Ground, to: string): string => (from.variant === undefined || content.ground(to).variant !== undefined ? to : versionOf(content, to, from.variant)?.id ?? to)
+const next = (w: World, from: Ground, to: string): string => turnsInto(w.content, from, to)
 function vary(w: World, squares: readonly string[], variant: string | null, by: string | undefined): string[] {
   const groups = new Map<Patch, string[]>()
   for (const k of new Set(squares)) for (const patch of patchesAt(w, k)) groups.set(patch, [...(groups.get(patch) ?? []), k])
@@ -156,6 +157,20 @@ export function heardOn(w: World, told: Active, moment: Moment, role: string, ev
   const who = event[role]
   if (moment.startsWith('ground.')) return as(who)
   return typeof who === 'string' && w.state.creatures[who] && groundsUnder(w, who).some((it) => it.zone.id === told.zone) ? as(who) : null
+}
+
+// ---- the book ----
+
+/** Notes down every kind of ground that one of the party can see from where they stand. */
+export function meetGrounds(w: World, zones: readonly Zone[] = Object.values(w.state.zones)): void {
+  const { encounter, party, groundsMet } = w.state
+  if (!encounter) return
+  const fresh = zones.flatMap((zone) => { const it = patchOf(w, zone); return it && !groundsMet.includes(it.ground.id) ? [it] : [] })
+  if (fresh.length === 0) return
+  const eyes = party.filter((m) => encounter.positions[m.creature] && w.isUp(m.creature)).map((m) => squaresOf(w, m.creature))
+  for (const { zone, ground } of fresh) {
+    if (!groundsMet.includes(ground.id) && zone.squares.some((k) => eyes.some((from) => hasLine(encounter.map, from, [fromKey(k)])))) groundsMet.push(ground.id)
+  }
 }
 
 // ---- in words ----
@@ -265,6 +280,7 @@ export function layGround(w: World, what: string | null, squares: readonly strin
   })
   w.log({ type: 'zone', zone: id, name: ground.name, squares: some })
   for (const [who, under] of before) carry(who, under, groundsUnder(w, who))
+  meetGrounds(w, [w.state.zones[id]!])
   for (const [who] of before) feel(w, who, 'laid')
   return w.state.zones[id] ? id : null
 }

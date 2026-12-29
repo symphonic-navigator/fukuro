@@ -344,3 +344,17 @@ describe('the files', () => {
     expect(state.zones).toEqual({})
   })
 })
+
+describe('what the party has met', () => {
+  const heroes = (map = openField()) => { const all = setup([[5, 5], [15, 15]], map); all.t.edit((w) => { w.state.party = [{ creature: all.ids[0]!, as: 'active' }] }); return all }
+  it('is noted once, in the order of meeting, also what comes of it', () => {
+    const { t } = heroes()
+    t.edit((w) => { w.ground.lay('ground.straw', [k(8, 8)]); w.ground.lay('ground.mud', [k(9, 9)]); w.ground.lay('ground.mud', [k(2, 2)]); w.ground.touch({ type: 'fire', squares: [k(8, 8)] }) })
+    expect(t.state.groundsMet).toEqual(['ground.straw', 'ground.mud', 'ground.blaze'])
+  })
+  it('is nothing that lies behind a wall', () => {
+    const { t } = heroes({ ...openField(), walls: Array.from({ length: 20 }, (_, y) => k(10, y)) })
+    t.edit((w) => { w.ground.lay('ground.mud', [k(14, 5)]) })
+    expect(t.state.groundsMet).toEqual([])
+  })
+})

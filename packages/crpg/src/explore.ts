@@ -1,5 +1,5 @@
 // What the party has seen of a scene, for the player's map. It never hands out what they do not know.
-import { space } from '@fukuro/rules'
+import { isGround, space } from '@fukuro/rules'
 import { findWay, lightAt, sees, squareKey, WALKER, type Ground, type Location, type ObjectStates, type Way } from '@fukuro/world'
 import { storeyAt, storeysOf } from './atlas.ts'
 import { placeShown, squaresWith } from './fixtures.ts'
@@ -25,6 +25,7 @@ export function explore(draft: Draft): void {
     const [was, is] = [before[id], world.places[id]!]
     return !world.explored || !was || Math.floor(was.x) !== Math.floor(is.x) || Math.floor(was.y) !== Math.floor(is.y) || was.layer !== is.layer
   })
+  spotGrounds(draft, lead.filter((id, i) => i === 0 || world.march.alone.includes(id)))
   const opened = draft.events.slice(draft.looked).some((e) => e.type === 'object')
   draft.looked = draft.events.length
   const looking = opened ? [...new Set([...lead.slice(0, 1), ...eyes])] : eyes
@@ -54,6 +55,28 @@ export function explore(draft: Draft): void {
     }
   }
   if (any || !world.explored) world.explored = { ...world.explored, ...Object.fromEntries([...layers].map(([layer, digits]) => [layer, digits.map((d) => d.toString(16)).join('')])) }
+}
+
+/** The same eyes note down which kinds of ground there are: rules/ground.ts does it in a fight. */
+function spotGrounds({ world, deps }: Draft, eyes: readonly string[]): void {
+  const { zones, instances, groundsMet } = world.game
+  const fresh = Object.values(zones).flatMap(({ id, squares }) => { const it = instances[`${id}/effect`]; return it && isGround(it) && !groundsMet.includes(it.feature) ? [{ kind: it.feature, squares }] : [] })
+  if (fresh.length === 0) return
+  const { ground } = deps
+  const now = { objects: world.objects }
+  let lighting: ReturnType<typeof lightOf> | null = null
+  const reach = settingsOf(deps).sight / 5
+  const { spots } = squaresWith(ground, world.objects)
+  const seen = (key: string) => {
+    const at = spots.get(key)
+    return at !== undefined && eyes.some((id) => {
+      const eye = world.places[id]!
+      const far = Math.hypot(at.x - eye.x, at.y - eye.y)
+      return far <= reach && sees(ground, eye, at, now) !== 'blocked' && (far <= 2 || lightAt(ground, at, (lighting ??= lightOf(world, deps)), now) !== 'dark')
+    })
+  }
+  const met = [...new Set(fresh.filter((it) => it.squares.some(seen)).map((it) => it.kind))]
+  if (met.length > 0) world.game = { ...world.game, groundsMet: [...groundsMet, ...met] }
 }
 
 // ---- how the land lies ----
