@@ -1,7 +1,7 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
 import { actionDc, Company, type PlaceKind, type Together, type BattleMap, fixtureArea, operateProblem, pendingWork, smashChance, smashProblem, type Work,
   disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, canReach, change, chargePath, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewResistance, previewSave, previewTouch, profile, space, threatenedSquares, threatLow, together,
-  tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type Peril, type Options, type Point, type SpellOption, type Victim, type World,
+  tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type Peril, type Options, type Point, type SpellOption, type Victim, type World,
 } from '@fukuro/rules'
 import { coats, coatsAgainst, delayTargets, HEROES, keyOf, kit, steeredBy, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
 import type { Hit, Overlays, Point2 } from '@fukuro/render'
@@ -529,8 +529,7 @@ export class Commander<B extends Board = Session> {
     const problem = strikes ? (options.turn.standard < 1 ? (it.smash ?? 'no standard action left') : this.#read((w) => smashProblem(w, actor, it.thing, weapon, thrown))) : it.operate
     if (problem === null) return !strikes && it.aims ? { arm: { kind: 'thing', thing: it.thing } } : { command }
     if (!strikes && it.aims) return { problem }
-    // Work that takes the whole turn leaves none for the way.
-    if ((!strikes && (use!.cost === 'full-round' || use!.cost === '1-round')) || (problem !== 'too far away' && problem !== 'out of reach')) return { problem }
+    if (!leavesFor(options.turn, strikes ? 'standard' : use!.cost) || (problem !== 'too far away' && problem !== 'out of reach')) return { problem }
     const walk = [...options.moves, ...options.shortcuts].filter((m) => m.actions === 1).map((move) => ({ move, risk: this.risks(move.path).length })).sort((a, b) => Number(a.move.harmful) - Number(b.move.harmful) || a.risk - b.risk || a.move.cost - b.move.cost)
       .find(({ move }) => look(this.#standingAt(move.at), this.session.content, (w) => (strikes ? smashProblem(w, actor, it.thing, weapon, thrown) : missing(operateProblem(w, { actor, thing: it.thing })))) === null)?.move
     return walk ? { command: { type: 'move', actor, path: walk.path }, then: command } : { problem }
@@ -576,6 +575,9 @@ export class Commander<B extends Board = Session> {
       }
       if (!hit.actor) return null
       const target = aim.option.targets.find((t) => t.target === hit.actor)
+      if (target?.problem === 'out of reach' && aim.option.count === 1 && aim.option.problem === null && this.session.content.action(aim.id).target.range === 'weapon') {
+        return this.#goAndStrike(hit.actor, this.#read((w) => mainWeapon(w, actor)), aim.option.cost, this.#commandFor([hit.actor], null)!, options) ?? { problem: outOfReach(options) }
+      }
       if (!target || target.problem) return { problem: target?.problem ?? 'cannot be a target' }
       const repeats = this.session.content.action(aim.id).shots !== undefined
       if (!repeats && this.chosen.includes(hit.actor)) return { problem: 'already chosen' }
@@ -652,10 +654,15 @@ export class Commander<B extends Board = Session> {
     const problem = choice.problem ?? choice.targets.find((t) => t.target === target)?.problem ?? (choice.targets.some((t) => t.target === target) ? null : 'cannot be seen')
     const command = { type: 'attack', actor, target, weapon: choice.weapon, thrown: choice.thrown } as const
     if (!problem) return { command }
-    const walk = choice.problem === null && !choice.ranged && !choice.thrown ? this.#walkTo(target, choice.weapon, options) : null
-    if (walk) return { command: { type: 'move', actor, path: walk.path }, then: command }
+    const walk = choice.problem === null && !choice.ranged && !choice.thrown ? this.#goAndStrike(target, choice.weapon, 'standard', command, options) : null
+    if (walk) return walk
     const charge = options.charge.find((t) => t.target === target)
-    return { problem: charge && charge.problem === null ? `${problem}, but a charge would do it` : problem }
+    return { problem: charge && charge.problem === null ? `${problem}, but a charge would do it` : problem === 'out of reach' ? outOfReach(options) : problem }
+  }
+  /** Up to them and then the blow, if both fit into the turn. */
+  #goAndStrike(target: string, weapon: string, cost: Cost, then: AnyCommand, options: Options): Intent | null {
+    const walk = leavesFor(options.turn, cost) ? this.#walkTo(target, weapon, options) : null
+    return walk ? { command: { type: 'move', actor: options.actor, path: walk.path }, then } : null
   }
   /** The best square one move away from which this weapon reaches: few risks first, then few steps. */
   #walkTo(target: string, weapon: string, options: Options): Options['moves'][number] | null {
@@ -828,6 +835,10 @@ export class Commander<B extends Board = Session> {
         const burned = at ? new Set(this.#caught(aim.id, aim.casterLevel, at).others) : null
         if (burned?.size) squares.danger = [...danger, ...this.#read((w) => [...burned].flatMap((id) => space.squaresOf(w, id).map(space.keyOf)))]
       }
+      if (intent && 'command' in intent && intent.then) {
+        this.#showWay(result, squares, intent.command)
+        result.marked = [targetOf(intent.then)!]
+      }
       return result
     }
     if (armed?.kind === 'delay') return { ...result, marked: this.targets() }
@@ -852,18 +863,20 @@ export class Commander<B extends Board = Session> {
       }
       const { command } = intent
       if (command.type === 'disarm-trap') squares.area = state.zones[String(command.trap)]?.trap?.area ?? []
-      if ('path' in command || 'to' in command) {
-        const path = ('path' in command ? command.path : [command.to]) as Point[]
-        const half = this.#read((w) => space.sideOf(w, actor)) / 2
-        result.path = path.map((p) => ({ x: p.x + half, y: p.y + half, height: space.heightOf(state.encounter!.map, p) }))
-        if (command.type === 'move') result.risky = this.risks(path)
-        const end = path.at(-1)!
-        squares.hover = this.#read((w) => space.squaresAt(space.map(w), end, space.sideOf(w, actor))).map(space.keyOf)
-      }
+      this.#showWay(result, squares, command)
       const target = intent.then?.target ?? ('target' in command ? command.target : undefined)
       if (target) result.marked = [String(target)]
     }
     return result
+  }
+  #showWay(result: Overlays, squares: NonNullable<Overlays['squares']>, command: AnyCommand): void {
+    if (!('path' in command || 'to' in command)) return
+    const { map } = this.session.snapshot.state.encounter!
+    const path = ('path' in command ? command.path : [command.to]) as Point[]
+    const side = this.#read((w) => space.sideOf(w, this.actor!))
+    result.path = path.map((p) => ({ x: p.x + side / 2, y: p.y + side / 2, height: space.heightOf(map, p) }))
+    if (command.type === 'move') result.risky = this.risks(path)
+    squares.hover = this.#read((w) => space.squaresAt(space.map(w), path.at(-1)!, side)).map(space.keyOf)
   }
   /** Steps of a path that leave a square an enemy threatens. */
   risks(path: Point[]): number[] {
@@ -946,7 +959,11 @@ export class Commander<B extends Board = Session> {
     if ('problem' in intent && pointed && !hit.actor) return { title: pointed.name, lines: [], problem: intent.problem, sums: [] }
     if ('arm' in intent) return this.#thingHint({ key: pointed!.thing, strikes: false }, actor)
     if ('problem' in intent) return hit.actor || aim ? { title: hit.actor ? name(hit.actor) : aim!.option.name, lines: [], problem: intent.problem, sums: [] } : null
-    if (aim) return this.#aimHint(aim, hit, actor)
+    if (aim) {
+      const hint = this.#aimHint(aim, hit, actor)
+      if ('command' in intent && intent.then) hint.lines.unshift(...this.#wayLines(options, intent.command))
+      return hint
+    }
     if (!('command' in intent)) return null
     const { command } = intent
     if (command.type === 'disarm-trap') { const zone = state.zones[String(command.trap)]!; return { title: zone.name, lines: this.#trapWords(zone), sums: [] } }
@@ -956,7 +973,7 @@ export class Commander<B extends Board = Session> {
     if (intent.then && command.type === 'move') {
       const path = command.path as Point[]
       const hint = thing ? this.#thingHint(thing, actor) : this.#attackHint(intent.then as AnyCommand & { target: string }, options, this.#standingAt(path.at(-1)!))
-      hint.lines.unshift(`Walks ${options.moves.find((m) => m.path === command.path)?.cost ?? ''} feet first`, ...(this.risks(path).length > 0 ? ['Allows an attack of opportunity'] : []))
+      hint.lines.unshift(...this.#wayLines(options, command))
       return hint
     }
     if (command.type === 'attack' || command.type === 'full-attack') return this.#attackHint(command as AnyCommand & { target: string }, options)
@@ -972,6 +989,11 @@ export class Commander<B extends Board = Session> {
       return { title: `${command.type === 'move' ? 'Move' : 'Withdraw'} ${feet} feet`, lines: [...(move && move.cost > feet ? [`Difficult ground: takes ${move.cost} feet of movement`] : []), ...(move && move.actions > 1 ? ['Uses the standard action too'] : []), ...(risky ? ['Allows an attack of opportunity'] : []), ...this.#groundHint(hit)], sums: [] }
     }
     return { title: '5-foot step', lines: this.#groundHint(hit), sums: [] }
+  }
+  /** What the way to a blow costs. */
+  #wayLines(options: Options, command: AnyCommand): string[] {
+    const { path } = command as unknown as { path: Point[] }
+    return [`Walks ${[...options.moves, ...options.shortcuts].find((m) => m.path === path)?.cost ?? ''} feet first`, ...(this.risks(path).length > 0 ? ['Allows an attack of opportunity'] : [])]
   }
   #before: { state: GameState; key: string; seen: GroundPreview | null } | null = null
   /** What it would make of the ground, found out on a copy. */
@@ -1015,7 +1037,8 @@ export class Commander<B extends Board = Session> {
       if (wanted.length > 0) lines.push(wanted.map(name).join(', '))
       if (others.length > 0) warning = `And ${others.map((id) => (id === actor ? 'yourself' : name(id))).join(', ')}!`
     }
-    const command = this.commandAt(hit)
+    const intent = this.intent(hit)
+    const command = intent && 'command' in intent && intent.then ? intent.then : this.commandAt(hit)
     const ground = command && this.#groundAfter(aim, command)
     if (ground) {
       const told = groundLines(ground, this.session.content, name, (id) => id === actor || this.#isFriend(id))
@@ -1090,6 +1113,21 @@ export class Commander<B extends Board = Session> {
 const POINTLESS = /^(only|does not|is not|cannot be|already dead)/
 /** The grid intersection closest to the pointer. */
 const corner = (hit: Hit | null) => (hit?.point ? { x: Math.round(hit.point.x), y: Math.round(hit.point.y) } : null)
+/** Is there still time for this after one move? Whoever has moved already walks on with the standard action, and what takes the whole turn leaves none for the way. */
+function leavesFor({ move, standard }: Options['turn'], cost: Cost): boolean {
+  const after = move >= 1 ? { move: move - 1, standard } : { move, standard: standard - 1 }
+  switch (cost) {
+    case 'standard': return after.standard >= 1
+    case 'move': return after.move >= 1 || after.standard >= 1
+    case 'full-round':
+    case '1-round': return after.move >= 1 && after.standard >= 1
+    default: return true
+  }
+}
+/** Why nobody walks up to them. */
+const outOfReach = (options: Options): string => (options.turn.move < 1 ? 'out of reach, and no move action is left' : 'out of reach')
+/** Whom an order is for. */
+const targetOf = (command: AnyCommand): string | null => { const { target, targets } = command as { target?: string; targets?: string[] }; return target ?? targets?.[0] ?? null }
 /** So long it may look for places at a time, in milliseconds. */
 const SLICE = 5
 const slotsOf = (w: World, id: string, style: string[]): AttackSlot[] => fullAttack(w, id, style)
