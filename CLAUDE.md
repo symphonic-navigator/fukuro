@@ -5,6 +5,7 @@ A browser CRPG engine. Design: `docs/specs`. How to write content (weapons, spel
 - A new game: the skill `new-game`. Pack and play a finished one: `docs/cookbook/put-a-game-online.md`; the code is in `apps/player`.
 - Quests and dialogues: `packages/story`, recipes in the cookbook, every field in `docs/authoring/story.md`. After writing any: `pnpm story stamp <folder>` and `pnpm story check <folder>`. `packages/story` imports nothing of ours and never names content.
 - Movements of figures: `docs/cookbook/make-a-movement.md`. `pnpm movement <name> look.jpg` shows one. Look at it before you call it good.
+- Controls: after changing a button, a wheel or a page, `pnpm hands` plays the game with two simulated hands. Dark red must not be merged: `docs/cookbook/test-the-controls-with-two-hands.md`.
 - Find story content by meaning, in any language: `shiori search "…"`. Run `shiori sync` before you commit changed stories. How, and how to install it: `docs/cookbook/search-the-story.md`.
 - **For every game, not for one.** Fukuro is an engine for games that feel like Pathfinder. The engine can do it, the rulebook sets the default, the game decides. Before you build, ask in this order; how to go on from each answer is in `docs/cookbook/keep-it-for-every-game.md`:
   1. Does it name a person, a place, a thing or a turn of a story? It belongs into the game.

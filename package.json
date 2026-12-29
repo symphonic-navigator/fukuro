@@ -25,6 +25,7 @@
     "player": "node scripts/game.ts . player",
     "play": "node scripts/game.ts . play",
     "measure": "node scripts/measure.ts",
+    "hands": "node scripts/hands.ts",
     "test": "vitest run"
   },
   "devDependencies": {

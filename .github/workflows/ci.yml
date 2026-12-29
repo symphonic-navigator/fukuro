@@ -21,3 +21,16 @@ jobs:
           curl -fsSL --retry 6 --retry-all-errors --retry-max-time 180 -o "$RUNNER_TEMP/shiori.sh" https://raw.githubusercontent.com/symphonic-navigator/shiori/v0.1.0/install.sh
           sh "$RUNNER_TEMP/shiori.sh"
       - run: shiori check
+  # Two simulated hands play the game with a controller. Fails if fingers cannot do something, or a task cannot be played to its end.
+  hands:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: npm install --global playwright@1.63.0 && playwright install --with-deps chromium
+      - run: pnpm --filter @fukuro/studio build
+      - run: NODE_PATH="$(npm root --global)" pnpm hands

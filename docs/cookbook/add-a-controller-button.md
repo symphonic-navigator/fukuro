@@ -72,6 +72,7 @@ Use this when a button should do something new, or when a new page or dialog nee
 ## Check
 
 - `npx vitest run packages/ui/test/deeds.test.ts packages/ui/test/keypad.test.ts apps/studio/test/pad.test.ts apps/studio/test/orders.test.ts` passes: layers, long presses, hints, keys, orders.
+- `pnpm hands` plays it with two simulated hands and says what is hard on them. Add your button to a task: [test-the-controls-with-two-hands.md](test-the-controls-with-two-hands.md).
 - In the Studio, press the button. The line at the bottom must show its words before you press it.
 - Without a controller: arrows move the light, Enter is A, Esc is B, X and Y are themselves, C is the right stick, Q and E are LB and RB, Tab is RT, page up and page down are up and down on the cross, comma and full stop left and right. Shift with the arrows marks, N asks how many, Z takes a deal back, or a change of the spells. On the road O held is LT held.
 

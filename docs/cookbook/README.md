@@ -82,6 +82,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add a facial expression, or change the camera, lamp and backgrounds of the portrait studio | [change-the-portrait-studio.md](change-the-portrait-studio.md) |
 | Add a look (wounded, older) or a style for portraits | [add-a-portrait-look.md](add-a-portrait-look.md) |
 | Give a controller button something to do, or a page buttons of its own | [add-a-controller-button.md](add-a-controller-button.md) |
+| Find out whether two hands can do it: which fingers, how far, how often | [test-the-controls-with-two-hands.md](test-the-controls-with-two-hands.md) |
 | Make heroes go around fire and the like, or let them walk right in | [keep-heroes-out-of-harm.md](keep-heroes-out-of-harm.md) |
 | Let the ground burn, freeze, be slippery or remember who has been on it; pour something out; let spells answer to it | [add-a-ground.md](add-a-ground.md) |
 | Dig a pit that somebody falls into and has to climb out of | [dig-a-pit.md](dig-a-pit.md) |

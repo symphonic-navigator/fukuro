@@ -1,0 +1,267 @@
+// What players want most, played with two hands in the scenes of the engine. How to add one: docs/cookbook/test-the-controls-with-two-hands.md.
+import type { Player, Task } from './player.ts'
+
+const LEFT = { x: -1, y: 0 }
+const RIGHT = { x: 1, y: 0 }
+const UP = { x: 0, y: -1 }
+const DOWN = { x: 0, y: 1 }
+/** One of the eight places of a wheel. The first is at the top, the others follow clockwise. */
+const spoke = (i: number) => ({ x: Math.sin((i * Math.PI) / 4), y: -Math.cos((i * Math.PI) / 4) })
+const TALE = 'studio.tale'
+/** Pushes the stick towards something, whichever way the camera looks. */
+async function towards(player: Player, spot: string): Promise<{ x: number; y: number }> {
+  return player.ask(`(() => {
+    const [to, at, yaw] = [${spot}, ${TALE}.middleOf(${TALE}.leader), studio.stage.camera.yaw]
+    const [x, y] = [to.x - at.x, to.y - at.y], far = Math.hypot(x, y) || 1
+    return { x: (x * Math.cos(yaw) - y * Math.sin(yaw)) / far, y: (x * Math.sin(yaw) + y * Math.cos(yaw)) / far }
+  })()`)
+}
+/** Presses the cross until the light is on it. */
+async function lightOn(player: Player, words: RegExp, way: 'up' | 'down' | 'left' | 'right', most = 14): Promise<void> {
+  for (let i = 0; i < most; i++) {
+    if (words.test(await player.light())) return
+    player.hands.tap(way)
+    player.hands.wait(0.05)
+  }
+  throw new Error(`The light never came to ${words}. ${await player.where()}`)
+}
+const myTurn = (player: Player) => player.until('a hero acts', 'studio.commander?.actor && !studio.session.snapshot.busy && studio.deeds().a?.words === "Go or strike"', 40)
+
+export const TASKS: Task[] = [
+  {
+    name: 'Walk to somebody and talk', scene: 'dry-cellar-tavern', run: async (player) => {
+      const to = await towards(player, `${TALE}.middleOf('odo')`)
+      await player.do('Walk there', async (hands) => {
+        hands.push('left', to)
+        await player.until('somebody to talk to', 'studio.deeds().a?.words === "Talk"')
+      }, { often: true })
+      await player.do('Talk', (hands) => hands.tap('a'), { often: true })
+      await player.until('they talk', `${TALE}.talk`)
+      await player.do('Read on', async (hands) => {
+        while (await player.ask<boolean>(`${TALE}.busy || Boolean(${TALE}.readOn)`)) (hands.tap('a'), hands.wait(0.4))
+      }, { often: true })
+      await player.do('Choose the second answer', async (hands) => { hands.tap('down'); await player.says('a', /Say it/); hands.tap('a') }, { often: true })
+    },
+  },
+  {
+    name: 'Look around while walking', scene: 'raven-bluff', run: async (player) => {
+      await player.do('Walk', (hands) => { hands.push('left', UP); hands.wait(0.5) }, { often: true })
+      await player.do('Turn the camera', (hands) => { hands.push('right', RIGHT); hands.wait(0.4); hands.let('right') }, { often: true })
+      await player.do('Come closer', (hands) => { hands.push('right', UP); hands.wait(0.4); hands.let('right') }, { often: true })
+      await player.do('Go on to the next thing', (hands) => { hands.tap('rb') }, { often: true })
+    },
+  },
+  {
+    name: 'Sneak on the way', scene: 'raven-bluff', easier: 'Sneak on the way, with the wheel of orders', run: async (player) => {
+      await player.do('Walk', (hands) => { hands.push('left', UP); hands.wait(0.5) }, { often: true })
+      await player.says('down', /Sneak/)
+      await player.do('Sneak', (hands) => hands.tap('down'), { often: true })
+      await player.until('they sneak', `${TALE}.sneaking`)
+      await player.do('Walk on', (hands) => { hands.push('left', UP); hands.wait(0.5) }, { often: true })
+    },
+  },
+  {
+    name: 'Sneak on the way, with the wheel of orders', scene: 'raven-bluff', run: async (player) => {
+      await player.do('Walk', (hands) => { hands.push('left', UP); hands.wait(0.5) }, { often: true })
+      await player.do('Sneak', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(1)); hands.release('lt') }, { often: true })
+      await player.until('they sneak', `${TALE}.sneaking`)
+      await player.do('Walk on', (hands) => { hands.push('left', UP); hands.wait(0.5) }, { often: true })
+    },
+  },
+  {
+    name: 'Look at the bag on the way', scene: 'dry-cellar-tavern', run: async (player) => {
+      await player.do('Walk', (hands) => { hands.push('left', RIGHT); hands.wait(0.2) }, { often: true })
+      await player.do('Open the gear with the wheel', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('rt'); hands.let('left') }, { often: true })
+      await player.until('the page is open', 'studio.desk.page === "gear"')
+      await player.do('Another hero', (hands) => hands.tap('rt'), { often: true })
+      await player.do('Another page', (hands) => hands.tap('rb'), { often: true })
+      await player.do('Close', async (hands) => { await player.says('b', /Close|Back|Done/); hands.tap('b') }, { often: true })
+    },
+  },
+  {
+    name: 'Look at the map', scene: 'dry-cellar-tavern', easier: 'Look at the map, with the wheel', run: async (player) => {
+      await player.says('back', /Map/)
+      await player.do('Open the map', (hands) => hands.tap('back'), { often: true })
+      await player.until('the map is open', `${TALE}.map`)
+      await player.do('Go through the places', (hands) => { hands.tap('rt'); hands.tap('rt') }, { often: true })
+      await player.do('Close', (hands) => hands.tap('b'), { often: true })
+    },
+  },
+  {
+    name: 'Look at the map, with the wheel', scene: 'dry-cellar-tavern', run: async (player) => {
+      await player.do('Open the map', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(0)); hands.release('rt'); hands.let('left') }, { often: true })
+      await player.until('the map is open', `${TALE}.map`)
+      await player.do('Close', (hands) => hands.tap('b'), { often: true })
+    },
+  },
+  {
+    name: 'Heal somebody on the way', scene: 'dry-cellar-tavern', run: async (player) => {
+      await player.do('Walk', (hands) => { hands.push('left', RIGHT); hands.wait(0.2) }, { often: true })
+      await player.do('To the cleric', async (hands) => { while (!/dagna/.test(await player.ask<string>(`${TALE}.leader`))) hands.tap('rt') }, { often: true })
+      await player.do('Into the skills', (hands) => hands.tap('x'), { often: true })
+      await player.do('Find the spell', async () => { await lightOn(player, /Cure|Bless|Guidance/, 'right') }, { often: true })
+      await player.do('Take it', async (hands) => { await player.says('a', /Use it|Open the group/); hands.tap('a') }, { often: true })
+    },
+  },
+  {
+    name: 'Strike the next enemy', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      await player.do('The next target', (hands) => hands.tap('rb'), { often: true })
+      await player.do('Strike', (hands) => hands.tap('a'), { often: true })
+      await player.until('the blow is done', 'studio.deeds().y?.hold?.words === "End turn"', 20)
+      await player.do('End the turn', async (hands) => { await player.says('y', /End turn/, true); hands.tap('y', 0.6) }, { often: true })
+    },
+  },
+  {
+    name: 'Aim with the stick, then go on with the cross', easier: 'Aim with the stick, then go on with R1', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      await player.do('Point with the stick', (hands) => { hands.push('left', RIGHT); hands.wait(0.4); hands.let('left') }, { often: true })
+      await player.do('The one beside it, with the cross', (hands) => hands.tap('right'), { often: true })
+    },
+  },
+  {
+    name: 'Look closely at an enemy', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      await player.do('Look closely', async (hands) => { await player.says('y', /Look closely/); hands.tap('y') })
+      await player.do('Read', (hands) => { hands.push('right', DOWN); hands.wait(0.3); hands.let('right') })
+      await player.do('Back', (hands) => hands.tap('b'))
+    },
+  },
+  {
+    name: 'Aim with the stick, then go on with R1', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      await player.do('Point with the stick', (hands) => { hands.push('left', RIGHT); hands.wait(0.4); hands.let('left') }, { often: true })
+      await player.do('The next one', (hands) => hands.tap('rb'), { often: true })
+    },
+  },
+  {
+    name: 'Use a skill in a fight', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      await player.do('Point at somebody', (hands) => { hands.push('left', RIGHT); hands.wait(0.3); hands.let('left') }, { often: true })
+      await player.do('Into the skills', (hands) => hands.tap('x'), { often: true })
+      await player.do('Three places on, with the cross', (hands) => { hands.tap('right'); hands.tap('right'); hands.tap('right') }, { often: true })
+      await player.do('Another row', (hands) => hands.tap('down'), { often: true })
+      await player.do('Out again', (hands) => hands.tap('b'), { often: true })
+    },
+  },
+  {
+    name: 'Use a skill in a fight, with the stick alone', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      await player.do('Point at somebody', (hands) => { hands.push('left', RIGHT); hands.wait(0.3); hands.let('left') }, { often: true })
+      await player.do('Into the skills', (hands) => hands.tap('x'), { often: true })
+      await player.do('Three places on', (hands) => { for (let i = 0; i < 3; i++) (hands.push('left', RIGHT), hands.wait(0.05), hands.let('left')) }, { often: true })
+      await player.do('Out again', (hands) => hands.tap('b'), { often: true })
+    },
+  },
+  {
+    name: 'Change the weapons', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      await player.says('b', /Weapon sets/, true)
+      await player.do('Another weapon set', (hands) => { hands.hold('b'); hands.wait(0.3); hands.push('left', spoke(4)); hands.wait(0.1); hands.release('b'); hands.let('left') }, { often: true })
+    },
+  },
+  {
+    name: 'Read what happened in the fight', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      await player.do('Open the combat log', (hands) => hands.tap('back'))
+      await player.until('the log is open', 'studio.side === "log"')
+      await player.do('Read', (hands) => { hands.push('right', UP); hands.wait(0.3); hands.let('right') })
+      await player.do('Close it', (hands) => hands.tap('b'))
+    },
+  },
+  {
+    name: 'Put the bar in order', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      await player.do('Into the skills', (hands) => hands.tap('x'))
+      await player.do('Change the bar', async (hands) => { await player.says('y', /Change the bar/); hands.tap('y') })
+      await player.do('To the book and back', async (hands) => { await player.says('rb', /To the book/); hands.tap('rb'); hands.tap('rb') })
+      await player.do('Take something up and lay it down', async (hands) => { await player.says('a', /Take it up/); hands.tap('a'); hands.tap('right'); hands.tap('a') })
+      await player.do('Undo', async (hands) => { await player.says('back', /Undo/); hands.tap('back') })
+      await player.do('Done', (hands) => hands.tap('b'))
+    },
+  },
+  {
+    name: 'Take things from a chest', scene: 'hall-of-old-tricks', run: async (player) => {
+      await player.do('To the chest', async (hands) => { for (let i = 0; i < 6 && (await player.deeds()).y?.words !== 'Take all'; i++) (hands.tap('rb'), hands.wait(0.2)) }, { often: true })
+      await player.do('Take all', async (hands) => { await player.says('y', /Take all/); hands.tap('y') }, { often: true })
+    },
+  },
+  {
+    name: 'Sort the bag', scene: 'dry-cellar-tavern', run: async (player) => {
+      await player.do('Open the gear with the wheel', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('rt'); hands.let('left') }, { often: true })
+      await player.until('the page is open', 'studio.desk.page === "gear"')
+      await player.do('Go to something in the bag', async (hands) => { for (let i = 0; i < 14 && !(await player.deeds()).x?.words.match(/Mark/); i++) { hands.push('left', i % 4 === 3 ? DOWN : RIGHT); hands.let('left') } }, { often: true })
+      await player.do('Mark a row', async (hands) => { await player.says('x', /Mark a row/, true); hands.hold('x'); hands.wait(0.35); for (let i = 0; i < 2; i++) { hands.push('left', RIGHT); hands.let('left') } hands.release('x') })
+      await player.until('things are marked', 'studio.desk.pack.picks.length > 1')
+      await player.do('For sale', async (hands) => { await player.says('rs', /sale/); hands.tap('rs') })
+      await player.do('Another kind of things', (hands) => { hands.push('right', RIGHT); hands.wait(0.1); hands.let('right') }, { often: true })
+      await player.do('Another weapon set', async (hands) => { await player.says('ls', /Next set/); hands.tap('ls') })
+    },
+  },
+  {
+    name: 'Write a turn into the score and play it', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      await player.do('Open the score with the wheel', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(7)); hands.release('rt'); hands.let('left') })
+      await player.until('it is open', 'studio.session.score.open')
+      await player.do('The next target', (hands) => hands.tap('rb'))
+      await player.do('Write a blow', (hands) => hands.tap('a'))
+      await player.do('Onto the sheet', async (hands) => { await player.says('y', /Sheet/); hands.tap('y') })
+      await player.do('A beat later', async (hands) => { await player.says('rb', /later/); hands.tap('rb') })
+      await player.do('Play', async (hands) => { await player.says('y', /Play/, true); hands.tap('y', 0.6) })
+    },
+  },
+  {
+    name: 'Rest', scene: 'fire-at-the-ford', run: async (player) => {
+      await player.do('Open the camp with the wheel', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(5)); hands.release('rt'); hands.let('left') })
+      await player.do('Sleep', async (hands) => { await player.says('y', /Sleep/); hands.tap('y') })
+    },
+  },
+  {
+    name: 'Cast a spell with a group of the bar', scene: 'counting-house', run: async (player) => {
+      await player.until('the wizard acts', 'studio.commander?.actor && !studio.session.snapshot.busy', 40)
+      await player.do('Another hero', (hands) => hands.tap('rt'), { often: true })
+      await player.do('Into the skills', (hands) => hands.tap('x'), { often: true })
+      await player.do('Find a group', async (hands) => { for (let i = 0; i < 24 && (await player.deeds()).a?.words !== 'Open the group'; i++) hands.tap(i === 11 ? 'down' : 'right') }, { often: true })
+      await player.do('Open it, choose the second', (hands) => { hands.tap('a'); hands.tap('right') }, { often: true })
+      await player.do('Close it and leave', (hands) => { hands.tap('b'); hands.tap('b') }, { often: true })
+    },
+  },
+  // Both thumbs work at the same time: the left one is still walking when the right one presses.
+  ...[
+    { name: 'Talk to somebody without letting go of the stick', to: `${TALE}.middleOf('crumb')` },
+    { name: 'Use a door without letting go of the stick', to: '({ x: 19.5, y: 10.5 })' },
+  ].map(({ name, to }): Task => ({
+    name, scene: 'dry-cellar-tavern', run: async (player) => {
+      const way = await towards(player, to)
+      await player.do('Walk there', async (hands) => {
+        hands.push('left', way)
+        await player.until('something to do', '/Talk|Have a look/.test(studio.deeds().a?.words ?? "")')
+      }, { often: true, atOnce: true })
+      await player.do('Do it', (hands) => hands.tap('a'), { often: true })
+      await player.until('they talk', `${TALE}.talk`, 3)
+    },
+  })),
+  {
+    name: 'Open a wheel while walking, and choose nothing', scene: 'raven-bluff', run: async (player) => {
+      await player.do('Walk', (hands) => { hands.push('left', UP); hands.wait(0.5) })
+      await player.do('Have a look at the menu', (hands) => { hands.hold('rt'); hands.wait(0.6); hands.release('rt') })
+      if (await player.ask<boolean>(`Boolean(${TALE}.map || studio.desk.page)`)) throw new Error('A page is open that nobody has chosen.')
+      const before = await player.ask<number>(`${TALE}.middleOf(${TALE}.leader).y`)
+      await player.do('Go on walking', (hands) => hands.wait(0.5))
+      if (await player.ask<number>(`${TALE}.middleOf(${TALE}.leader).y`) === before) throw new Error('Nobody walks any more, although the stick is pushed.')
+    },
+  },
+  {
+    name: 'Choose from a wheel without haste', scene: 'dry-cellar-tavern', run: async (player) => {
+      const open = async (late: number) => {
+        await player.do('Open the gear', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.wait(0.6); hands.release('rt'); hands.wait(late); hands.let('left') })
+        await player.until('the page is open', 'studio.desk.page === "gear"')
+        const on = await player.light()
+        await player.do('Close', (hands) => hands.tap('b'))
+        return on
+      }
+      const [quick, slow] = [await open(0.02), await open(0.3)]
+      if (quick !== slow) throw new Error(`The stick that chose from the wheel went on in the page: the light is on "${slow}" instead of "${quick}".`)
+    },
+  },
+]
