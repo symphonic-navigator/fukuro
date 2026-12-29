@@ -1,5 +1,5 @@
 // Counts what the graphics chip is asked to do in each scene, and whether anything stays behind when scenes change.
-//   pnpm measure [scenes|all] [--quality=medium] [--passes] [--draw=<folder for pictures>] [--leaks] [--answer]
+//   pnpm measure [scenes|all] [--quality=medium] [--passes] [--draw=<folder for pictures>] [--leaks] [--answer] [--costs]
 // Times on a machine without a graphics chip say nothing about one that has it. Counts do.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -57,6 +57,66 @@ const counter = (drawing: boolean) => `(() => {
     before('delete' + kind, (a) => { if (a[0]) C.alive[kind]-- })
   }
 })()`
+/** For `--costs`: waits for the chip before and after every draw, and writes down how long it took and what kind of shader it was. */
+const CLOCK = `(() => {
+  const P = WebGL2RenderingContext.prototype
+  const C = globalThis.__costs = { on: false, rows: new Map() }
+  let frame = null, view = [0, 0, 0, 0], program = null, empty = null, n = 0
+  const [ids, texts, parts, pixel] = [new WeakMap(), new WeakMap(), new WeakMap(), new Uint8Array(4)]
+  const id = (it) => { if (!it) return 'screen'; if (!ids.has(it)) ids.set(it, ++n); return ids.get(it) }
+  const { bindFramebuffer, readPixels } = P
+  // The stage would cut a picture that takes so long into strips. As long as it does not hear that one is done, it draws them whole.
+  P.clientWaitSync = () => 0x911b
+  const listen = (name, heard) => { const old = P[name]; P[name] = function (...a) { heard(a); return old.apply(this, a) } }
+  listen('bindFramebuffer', (a) => { if (a[0] !== 0x8ca8) frame = a[1] })
+  listen('viewport', (a) => { view = a })
+  listen('useProgram', (a) => { program = a[0] })
+  listen('shaderSource', (a) => { texts.set(a[0], a[1]) })
+  listen('attachShader', (a) => { const text = texts.get(a[1]) ?? ''; if (!text.includes('gl_Position')) parts.set(a[0], text) })
+  // Reading one point is the only thing that surely waits.
+  const wait = (gl) => {
+    const [reading, packing] = [gl.getParameter(gl.READ_FRAMEBUFFER_BINDING), gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING)]
+    if (!empty) {
+      const old = gl.getParameter(gl.RENDERBUFFER_BINDING), point = gl.createRenderbuffer()
+      empty = gl.createFramebuffer()
+      gl.bindRenderbuffer(gl.RENDERBUFFER, point)
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, 1, 1)
+      bindFramebuffer.call(gl, gl.READ_FRAMEBUFFER, empty)
+      gl.framebufferRenderbuffer(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, point)
+      gl.bindRenderbuffer(gl.RENDERBUFFER, old)
+    }
+    bindFramebuffer.call(gl, gl.READ_FRAMEBUFFER, empty)
+    if (packing) gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+    readPixels.call(gl, 0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+    if (packing) gl.bindBuffer(gl.PIXEL_PACK_BUFFER, packing)
+    bindFramebuffer.call(gl, gl.READ_FRAMEBUFFER, reading)
+  }
+  for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+    const old = P[name]
+    P[name] = function (...a) {
+      if (!C.on) return old.apply(this, a)
+      wait(this)
+      const at = performance.now()
+      old.apply(this, a)
+      wait(this)
+      const elements = name.startsWith('drawElements'), text = parts.get(program) ?? ''
+      const triangles = Math.round((elements ? a[1] * (a[4] ?? 1) : a[2] * (a[3] ?? 1)) / 3)
+      const key = [id(frame), id(program), triangles].join()
+      const row = C.rows.get(key) ?? { ms: 0, draws: 0, size: view[2] + 'x' + view[3], triangles, reads: (text.match(/texture(Lod|Grad|Bias)?\\s*\\(/g) ?? []).length, discard: /discard/.test(text) }
+      C.rows.set(key, row)
+      row.ms += performance.now() - at
+      row.draws++
+    }
+  }
+})()`
+const COSTS = `(async () => {
+  const C = __costs, from = studio.stage.frames
+  C.rows.clear(); C.on = true
+  await studio.stage.settle(4)
+  C.on = false
+  return { frames: studio.stage.frames - from, rows: [...C.rows.values()] }
+})()`
+interface Cost { ms: number; draws: number; size: string; triangles: number; reads: number; discard: boolean }
 const COUNT = `(async () => {
   const C = __count, from = studio.stage.frames
   C.passes.clear(); C.uploads = 0; C.on = true
@@ -78,7 +138,8 @@ const chrome = await browser()
 const page = await chrome.newPage({ viewport: { width: 1280, height: 720 } })
 page.on('pageerror', (error) => console.error('Error in the page:', error.message))
 const answer = args.includes('--answer')
-if (!answer) await page.addInitScript(counter(pictures !== undefined))
+const costs = args.includes('--costs')
+if (!answer) await page.addInitScript(costs ? CLOCK : counter(pictures !== undefined))
 await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?gl`)
 await page.waitForFunction('globalThis.studio?.stage', null, { timeout: 120_000 })
 await page.evaluate(`studio.set({ quality: ${JSON.stringify(quality)}, volume: 0, upscale: true })`)
@@ -112,6 +173,15 @@ if (answer) for (const scene of scenes) {
     console.log(`${scene.padEnd(22)} ${quality}, ${window ? 'behind a window' : 'nothing open   '}: the interface answers in ${it.middle.toFixed(0)} ms, at most ${it.longest.toFixed(0)}; ${it.pace.toFixed(1)} pictures a second, each in ${it.slices} ${it.slices === 1 ? 'piece' : 'slices'}`)
   }
   await page.evaluate(`document.getElementById('measured')?.remove()`)
+} else if (costs) for (const scene of scenes) {
+  await page.evaluate(open(scene))
+  await page.waitForTimeout(3000)
+  const { frames, rows } = await page.evaluate<{ frames: number; rows: Cost[] }>(COSTS)
+  const all = rows.reduce((sum, row) => sum + row.ms, 0)
+  console.log(`${scene} ${quality}, ${(all / frames).toFixed(0)} ms a picture on this machine. Only the shares say something:`)
+  for (const row of rows.sort((a, b) => b.ms - a.ms).slice(0, 16)) {
+    console.log(`  ${((row.ms / all) * 100).toFixed(1).padStart(5)} %  ${row.size.padEnd(10)} ${String(row.triangles).padStart(7)} triangles, ${String(row.reads).padStart(2)} texture reads${row.discard ? ', discard' : ''}${row.draws > frames ? `, ${(row.draws / frames).toFixed(1)} times` : ''}`)
+  }
 } else if (args.includes('--leaks')) {
   const alive = () => page.evaluate<Record<string, number>>('({ ...__count.alive })')
   const round = async () => { for (const scene of scenes) (await page.evaluate(open(scene)), await page.waitForTimeout(300)) }

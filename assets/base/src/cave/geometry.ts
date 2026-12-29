@@ -1,7 +1,7 @@
 // Shapes of the cave in meters, collected into few large meshes, and the light of the fungi baked onto them.
 import { BufferAttribute, BufferGeometry, Color, Euler, LatheGeometry, Matrix4, Quaternion, SphereGeometry, CylinderGeometry, Vector2, Vector3 } from 'three/webgpu'
 import { cells, layers, noise, random } from '@fukuro/render/land'
-import { AROUND, caveShell, ceiling, FLOOR_ROWS, ground, innerRadius, inCave, METERS, rim, rocks, SIZE } from './shape.ts'
+import { AROUND, caveShell, ceiling, cutHeight, cutPlace, FLOOR_ROWS, ground, innerRadius, inCave, METERS, rim, rocks, SIZE, toMeters } from './shape.ts'
 
 export interface Glow { at: Vector3; color: Color; power: number }
 type Triple = [number, number, number]
@@ -132,6 +132,51 @@ export function partsOf(shell: BufferGeometry): Record<Part, BufferGeometry> {
     return geometry
   }
   return { rock: cut('rock'), floor: cut('floor'), bed: cut('bed') }
+}
+/** From so many sides the shell is prepared. More of them leave out a little more, and keep more lists of corners in memory. */
+const SIDES = 12
+/** What is left of the shell (on squares) once the walls in the way are lowered. The material cuts to the point, but only after the
+ *  chip has worked on every point of the roof, which lies over the whole picture. So the roof is not even drawn. */
+export function cutShell(shell: BufferGeometry): { from(tx: number, tz: number): BufferGeometry; dispose(): void } {
+  const [p, index] = [shell.getAttribute('position'), shell.index!.array]
+  const made: BufferGeometry[] = []
+  const [angles, near, waves] = [new Float32Array(p.count), new Float32Array(p.count), new Float32Array(p.count)]
+  for (let i = 0; i < p.count; i++) {
+    const place = cutPlace(...toMeters(p.getX(i), p.getZ(i)))
+    angles[i] = place.angle
+    near[i] = place.near
+    waves[i] = place.waves
+  }
+  const make = (side: number): BufferGeometry => {
+    const angle = (side / SIDES) * Math.PI * 2
+    const below = new Uint8Array(p.count)
+    for (let i = 0; i < p.count; i++) {
+      const turn = Math.abs(angles[i]! - angle) % (Math.PI * 2)
+      // The highest cut of all the cameras that this side serves. And the edge is ragged between the corners, too.
+      const away = Math.min(Math.PI, Math.min(turn, Math.PI * 2 - turn) + Math.PI / SIDES)
+      if (p.getY(i) * METERS < cutHeight(away, near[i]!, waves[i]!) + 0.3) below[i] = 1
+    }
+    const list = new Uint32Array(index.length)
+    let count = 0
+    for (let t = 0; t < index.length; t += 3) {
+      const [a, b, c] = [index[t]!, index[t + 1]!, index[t + 2]!]
+      if (!below[a] && !below[b] && !below[c]) continue
+      list[count++] = a
+      list[count++] = b
+      list[count++] = c
+    }
+    const kept = new BufferAttribute(list.slice(0, count), 1)
+    const geometry = new BufferGeometry().setIndex(kept)
+    for (const [name, attribute] of Object.entries(shell.attributes)) geometry.setAttribute(name, attribute)
+    return geometry
+  }
+  return {
+    from(tx, tz) {
+      const side = (Math.round((Math.atan2(tx, tz) / (Math.PI * 2)) * SIDES) + SIDES) % SIDES
+      return (made[side] ??= make(side))
+    },
+    dispose() { for (const geometry of made) geometry?.dispose() },
+  }
 }
 /** Hides the underside of the floor when one looks over the near rim. */
 export function skirtGeometry(): BufferGeometry {

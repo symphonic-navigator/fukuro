@@ -5,7 +5,7 @@ import {
   sqrt, texture, time, uniform, vec2, vec3, vec4, viewportSharedTexture,
 } from 'three/tsl'
 import { BED, FLAT, type Glow, type Part } from './geometry.ts'
-import { ground, inCave, METERS, SIZE, toMeters } from './shape.ts'
+import { CUT, ground, inCave, METERS, RAGGED, SIZE, toMeters } from './shape.ts'
 import { caveTextures } from './textures.ts'
 
 type F = Node<'float'>
@@ -16,11 +16,11 @@ type V4 = Node<'vec4'>
 const here = positionWorld.sub(vec3(SIZE[0] / 2, 0, SIZE[1] / 2)).mul(METERS) as V3
 /** True while the reflection is drawn: its camera is under water. */
 const mirrored = cameraPosition.y.lessThan(0)
-/** Walls that face the camera are lowered. In the reflection the cave is whole. */
+/** Walls that face the camera are lowered, as in `cutHeight`. In the reflection the cave is whole. */
 const toCamera = normalize((cameraWorldMatrix as unknown as { element(i: number): V4 }).element(2).xz) as V2
-const facing = dot(normalize(here.xz), toCamera).mul(smoothstep(8, 15, length(here.xz))) as F
-const ragged = sin(here.x.mul(0.9)).mul(0.25).add(sin(here.z.mul(1.3).add(1)).mul(0.25)).add(sin(here.x.mul(2.7).add(here.z.mul(2.1))).mul(0.12))
-const cutAt = select(mirrored, float(1e4), mix(8.6, 1.7, smoothstep(0, 0.6, facing)).add(ragged)) as F
+const facing = dot(normalize(here.xz), toCamera).mul(smoothstep(CUT.from, CUT.to, length(here.xz))) as F
+const ragged = RAGGED.map(([a, b, by, level]) => sin(here.x.mul(a).add(here.z.mul(b)).add(by)).mul(level)).reduce((sum, wave) => sum.add(wave))
+const cutAt = select(mirrored, float(1e4), mix(CUT.high, CUT.low, smoothstep(0, CUT.turn, facing)).add(ragged)) as F
 
 /** A texture seen from three sides. Gives height and variation, and the slope in the world. */
 function threeSided(map: DataTexture, p: V3, w: V3): { level: V2; slope: V3 } {
