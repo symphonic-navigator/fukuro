@@ -58,6 +58,11 @@ describe('part-of', () => {
     expect(it.entry('friends')).toMatchObject({ partOf: 'quest.trouble' })
     expect(it.entry('trouble')).not.toHaveProperty('partOf')
   })
+  it('stand in the journal as the author has written them, not by their ids', () => {
+    const it = begin(VILLAGE.replaceAll('quest.ask', 'quest.talk'))
+    it.is('begun', 'lonely')
+    expect(it.story.journal(it.game).map((q) => q.quest)).toEqual(['quest.trouble', 'quest.talk', 'quest.friends'])
+  })
   it('the main quest goes on when an objective of it asks for a part', () => {
     const it = begin()
     it.is('begun')

@@ -721,6 +721,21 @@ describe('the map and the way to a quest', () => {
     tale.followQuest('quest.dry-cellar')
     expect(tale.pointer!.left).toBeCloseTo(pointer.left)
   })
+  it('says of several things that are open the one the arrow leads to', async () => {
+    const { tale } = await withQuest()
+    const [quest] = tale.journal.filter((q) => q.quest === 'quest.dry-cellar')
+    expect(tale.nextStep(quest!)).toBe('Get the cellar open')
+    const near = { ...quest!, quest: 'quest.near', name: 'Near', main: false, partOf: quest!.quest, objectives: [{ id: 'chat', text: 'Talk to Hedda', status: 'open' as const, optional: false, where: ['character.innkeeper'] }] }
+    const far = { ...quest!, objectives: quest!.objectives.map((o) => ({ ...o })) }
+    let journal = [far, { ...near, quest: 'quest.first', objectives: [{ ...near.objectives[0]!, id: 'none', text: 'Think', where: [] }] }, near]
+    Object.defineProperty(tale, 'journal', { get: () => journal })
+    tale.followQuest(quest!.quest)
+    expect(tale.pointer!.goal.objective).toBe('chat')
+    expect(tale.nextStep(far)).toBe('Talk to Hedda')
+    // Done, and the arrow has not looked again yet.
+    journal = [far, { ...near, objectives: [{ ...near.objectives[0]!, status: 'done' as never }] }]
+    expect(tale.nextStep(far)).toBe('Get the cellar open')
+  })
   it('everybody stands still while the map is open, and walks to what is picked', async () => {
     const { tale, ids } = await withQuest()
     tale.showMap()
