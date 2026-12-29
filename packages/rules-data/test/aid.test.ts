@@ -2,14 +2,15 @@
 import { describe, expect, it } from 'vitest'
 import { loadGame, optionsFor, saveGame, setAid, type HeroSpec } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
-import { hero, loadRules } from '../src/node.ts'
+import { hero, loadDefinitions, loadRules } from '../src/node.ts'
+import { rulesContent } from '../src/index.ts'
 
 const content = loadRules()
 const FIRST = 'action.first-aid'
 /** Somebody plain, so that Heal is +0. */
 const plain = (name: string, more: Partial<HeroSpec> = {}): HeroSpec => ({ ...hero('fighter', 1), name, scores: { str: 10, dex: 10, con: 12, int: 10, wis: 10, cha: 10 }, equipment: [], ...more })
-function scene(aid: string | null, { below = 1, kit = false, at = [3, 2] as [number, number] } = {}) {
-  const t = new Table(content)
+function scene(aid: string | null, { below = 1, kit = false, at = [3, 2] as [number, number], of = content } = {}) {
+  const t = new Table(of)
   const a = t.hero(plain('Ada', kit ? { equipment: [{ item: 'item.healers-kit' }] } : {}))
   const b = t.hero(plain('Ben'))
   const orc = t.monster('creature.orc')
@@ -84,4 +85,29 @@ it('which way it is stays in the save', () => {
   const { t } = scene(FIRST)
   const loaded = loadGame(saveGame(t.state), content)
   expect(loaded.ok && loaded.state.aid).toBe(FIRST)
+})
+
+describe('as a rule of the house it spares them the injury', () => {
+  const SPARES = 'action.kind-hands'
+  const kinder = rulesContent([...loadDefinitions(), { data: { id: SPARES, name: 'Kind Hands', text: 'Test.', target: { kind: 'creature', who: 'allies', range: 'touch' }, aid: { skill: 'skill.heal', dc: 15, spares: true }, worth: 1, glyph: 'heart' } }])
+  it('is remembered until the next wound', () => {
+    const { t, b, orc, use } = scene(SPARES, { of: kinder })
+    t.dice(15).do(use)
+    expect(t.state.creatures[b]!.tended).toBe(true)
+    t.edit((w) => w.damage({ target: b, source: orc, parts: [{ amount: 1, type: 'slashing', label: 'x' }] }))
+    expect(t.state.creatures[b]!.tended).toBeUndefined()
+  })
+  it('helps somebody who bleeds no more too, but only once', () => {
+    const { t, b, option, use } = scene(SPARES, { of: kinder })
+    t.edit((w) => { w.creature(b).stable = true })
+    expect(option()).toBeDefined()
+    t.dice(15).do(use)
+    expect(t.state.creatures[b]!.tended).toBe(true)
+    expect(option()).toBeUndefined()
+  })
+  it('is not in the rulebook', () => {
+    const { t, b, use } = scene(FIRST)
+    t.dice(15).do(use)
+    expect(t.state.creatures[b]!.tended).toBeUndefined()
+  })
 })

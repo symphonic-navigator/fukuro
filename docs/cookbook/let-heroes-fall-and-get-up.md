@@ -66,6 +66,7 @@ How the others keep somebody from bleeding to death: [help-the-dying.md](help-th
 
 - With everything but `falling: dies`, only `active` and `temporary` members of the party and their pets are safe. Allies who are not in the party, and summoned creatures, die as always.
 - Whoever is healed during the fight and stands at its end has no injury. That is what a healer is for.
+- First aid does not spare them the injury, unless the game says so: `spares` in [help-the-dying.md](help-the-dying.md).
 - Two injuries are not worse than one.
 - After a lost fight the story goes on from, the heroes get up with 1 hit point too. If their enemies still stand there, the next fight begins at once. Let the story move the party or the enemies.
 - `start-combat` on its own goes by the rulebook, and so do `pnpm sim` without a scene and `pnpm balance`.

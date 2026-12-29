@@ -45,7 +45,18 @@ Use this to say whether and how heroes keep a dying friend from bleeding to deat
    | `skill`, `dc` | The check |
    | `ends` | Conditions with these tags end with it |
    | `tools` | A thing with this `tag` gives a `bonus`. `spent`: each try uses up one charge |
-4. Nothing else has to be done. The action shows up for everybody on the side of the dying, as long as somebody lies there bleeding, and is gone afterwards. Animals and mindless creatures do not know how.
+   | `spares` | A rule of the house, see the next step |
+4. To make first aid worth it in a game where heroes always get up again, let it spare them the injury. Whoever got it, and no new wound since, gets up unhurt after the fight. It can then also be given to somebody who lies there but bleeds no more.
+
+   ```yaml
+   # content/actions/first-aid.yaml
+   change: action.first-aid
+   text: A Heal check against 15 stops the bleeding of a fallen friend beside you, and spares them the injury after the fight. A healer's kit helps. It allows an attack of opportunity.
+   aid: { spares: true }
+   ```
+
+   With `falling: second-time` it also saves whoever was injured already. The spell Stabilize only stops the bleeding.
+5. Nothing else has to be done. The action shows up for everybody on the side of the dying, as long as somebody lies there bleeding, and is gone afterwards. Animals and mindless creatures do not know how.
 
 ## Check
 
@@ -58,6 +69,6 @@ In a fight, let a hero fall below 0. The others have **First Aid** in the bar. P
 
 ## Pitfalls
 
-- With `falling: injured` or `unhurt` nobody of the party dies in a fight, with or without first aid. It then changes nothing for them, only for allies who can die.
+- With `falling: injured` or `unhurt` nobody of the party dies in a fight, with or without first aid. It then changes nothing for them, only for allies who can die, unless the action says `spares: true`.
 - `start-combat` on its own knows no first aid. `prepare` and `beginFight` with settings do; in code of your own call `setAid(w, 'action.first-aid')`.
 - Do not list the action in a class or a feat. The setting offers it to everybody.

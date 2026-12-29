@@ -31,14 +31,17 @@ export const isLost = ({ creatures }: Pick<GameState, 'creatures'>, id: string):
 /** With those who go wherever they go: wolves, dogs, horses. */
 export const withPets = (state: GameState, ids: readonly string[]): string[] => [...ids, ...Object.values(state.creatures).filter((c) => c.link?.as === 'pet' && ids.includes(c.link.to) && !ids.includes(c.id)).map((c) => c.id)]
 /** After a fight: whoever still lies on the ground gets up, and is injured until the next rest. The dead stay where they are.
- * `falling`: "unhurt" is without the injury, and with "second-time" whoever was injured already and lies there again is dead. */
+ * `falling`: "unhurt" is without the injury, and with "second-time" whoever was injured already and lies there again is dead.
+ * Whoever got first aid that spares them neither dies of that nor is injured. */
 export function helpUp(w: World, ids: readonly string[], falling: RunSettings['falling'] = 'injured'): void {
   for (const id of ids) {
     if (!w.state.creatures[id] || w.creature(id).dead) continue
-    if (falling === 'second-time' && (!w.isUp(id) || w.hp(id) < 1 || w.has(id, 'feature.collapsed')) && w.has(id, INJURED)) {
+    const { tended } = w.creature(id)
+    delete w.creature(id).tended
+    if (falling === 'second-time' && !tended && (!w.isUp(id) || w.hp(id) < 1 || w.has(id, 'feature.collapsed')) && w.has(id, INJURED)) {
       if (w.state.encounter) w.state.encounter.partyCanDie = true
       w.kill(id, id)
-    } else if (w.getUp(id) && falling !== 'unhurt' && w.content.has(INJURED)) w.applyFeature(id, INJURED, { source: id, ends: [{ on: 'rest' }] })
+    } else if (w.getUp(id) && falling !== 'unhurt' && !tended && w.content.has(INJURED)) w.applyFeature(id, INJURED, { source: id, ends: [{ on: 'rest' }] })
   }
 }
 /** Rules that say somebody is not free to act. Being weaker, blind or poisoned is something else. */

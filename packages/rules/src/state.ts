@@ -60,6 +60,8 @@ export const CreatureStateSchema = z.strictObject({
   negativeLevels: z.number().int(),
   dead: z.boolean(),
   stable: z.boolean(),
+  /** Got first aid that spares them the injury after the fight, and no new wound since. */
+  tended: z.literal(true).optional(),
   resources: z.record(z.string(), z.number()),
   spellbooks: z.record(z.string(), SpellbookState),
   side: z.string(),
