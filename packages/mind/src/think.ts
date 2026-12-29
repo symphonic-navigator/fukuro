@@ -1,6 +1,6 @@
 // How somebody decides. It gathers what can be done from where, judges it roughly, looks closely at the best,
 // throws out nonsense, and draws: first what to do, then from where. An intention holds until something happens.
-import { avoided, bestOffer, atPeace, canReach, chargePath, copyState, isNextTo, isWonOver, look, mainWeapon, nextState, operateProblem, optionsFor, smashProblem, whyNot, profile, space, weaponsOf, type AnyCommand, type Content, type Feature, type GameEvent, type GameState, type Options, type Point, type Question, type World } from '@fukuro/rules'
+import { avoided, BAG, bestOffer, atPeace, canReach, chargePath, copyState, isNextTo, isWonOver, keeperOf, look, mainWeapon, nextState, operateProblem, optionsFor, smashProblem, whyNot, profile, setsOf, space, weaponsOf, type AnyCommand, type Content, type Feature, type GameEvent, type GameState, type Options, type Point, type Question, type World } from '@fukuro/rules'
 import type { Dials } from './dials.ts'
 import { aims, attackWorth, dangerMap, isCast, merit, outputOf, placeWorth, tollOf, useProblem, useWorth, type Danger, type Deed, type Judge } from './judge.ts'
 import { compelled, intentOf, ofOwnWill, type Grip } from './compelled.ts'
@@ -226,12 +226,16 @@ function otherWeapon(j: Judge, o: Options, chosen: Candidate | null): AnyCommand
   // An archer who gets away from them does not need a sword.
   const stand = inHand.ranged && chosen ? space.squaresAt(m, chosen.at, space.sideOf(w, me)) : mine
   if (inHand.ranged ? !foes.some((id) => space.distanceOf(m, stand, space.squaresOf(w, id)) <= 5) : chosen !== null && !(chosen.deed.kind === 'go' && (apart || chosen.blocked))) return null
-  const others = Object.values(w.state.items).filter((it) => it.where.at === 'carried' && it.where.creature === me).flatMap((it) => { const { weapon } = w.content.item(it.base); return weapon ? [{ id: it.id, weapon }] : [] })
+  // What the party shares is only theirs to take if it is in one of their sets.
+  const others = Object.values(w.state.items).filter((it) => (it.where.at === 'carried' && it.where.creature === me) || (it.where.at === 'in' && it.where.container === BAG && keeperOf(w.state, it.id)?.creature === me)).flatMap((it) => { const { weapon } = w.content.item(it.base); return weapon ? [{ id: it.id, weapon }] : [] })
   const fitting = others.filter(({ weapon }) => (inHand.ranged ? weapon.melee : !weapon.melee && foes.some((id) => { const far = space.distanceOf(m, mine, space.squaresOf(w, id)); return far <= (weapon.range ?? 0) * 6 && space.hasLine(m, mine, space.squaresOf(w, id)) })))
   const mean = (dice: string) => { const [n, sides] = dice.split('d').map(Number); return (n! * ((sides ?? 1) + 1)) / 2 }
   const [best] = fitting.sort((a, b) => mean(b.weapon.damage) - mean(a.weapon.damage) || (a.id < b.id ? -1 : 1))
   if (!best) return null
-  const command: AnyCommand = { type: 'equip', actor: me, item: best.id, slot: 'main-hand' }
+  // Whoever has a set with it takes the whole set. The set they hold now stays as it is.
+  const { list } = setsOf(w, me)
+  const ready = list.findIndex((set) => set['main-hand'] === best.id)
+  const command: AnyCommand = ready < 0 ? { type: 'equip', actor: me, item: best.id, slot: 'main-hand' } : { type: 'arrange', actor: me, sets: list, active: ready, draw: true }
   return whyNot(w.state, command, w.content) === null ? command : null
 }
 function approaches(j: Judge, o: Options, danger: Danger): Candidate[] {

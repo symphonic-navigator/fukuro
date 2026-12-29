@@ -1,5 +1,5 @@
 // What lies in the bag, in a chest, on the ground or on a shelf: sorted into stacks, and moved from one to the other.
-import { BAG, bagSize, change, container, itemsIn, look, weightIn, worthOf, type Content, type GameState, type ItemSpec, type ItemState } from '@fukuro/rules'
+import { BAG, bagSize, change, container, itemsIn, keeperOf, look, takeBack, weightIn, worthOf, type Content, type GameState, type ItemSpec, type ItemState, type Keeper, type World } from '@fukuro/rules'
 import type { StoryWorld } from './story.ts'
 
 /** What the party has left at home. */
@@ -45,6 +45,8 @@ export interface Stack {
   price: number | null
   /** Of one, in pounds. */
   weight: number
+  /** Whose weapon sets need it. It lies alone then, and does not leave the bag. */
+  keeper?: Keeper
 }
 
 export const specOf = (item: ItemState): ItemSpec => ({
@@ -70,10 +72,13 @@ export function categoryOf({ content, quest }: GoodsDeps, base: string): Categor
 export const stackOf = (deps: GoodsDeps, spec: ItemSpec, count: number, items: string[] = []): Stack => ({
   key: keyOfSpec(spec), spec, name: nameOfItem(deps.content, spec), category: categoryOf(deps, spec.item), items, count, price: worthOf(deps.content, spec), weight: deps.content.item(spec.item).weight,
 })
-export function stacksOf(deps: GoodsDeps, items: readonly ItemState[]): Stack[] {
+/** `game`: things that belong to a weapon set lie on their own then, each with its keeper. */
+export function stacksOf(deps: GoodsDeps, items: readonly ItemState[], game?: GameState): Stack[] {
   const stacks = new Map<string, Stack>()
   for (const item of items) {
     const spec = specOf(item)
+    const keeper = game && keeperOf(game, item.id)
+    if (keeper) { const key = `${keyOfSpec(spec)}#${item.id}`; stacks.set(key, { ...stackOf(deps, spec, 1, [item.id]), key, keeper }); continue }
     const known = stacks.get(keyOfSpec(spec))
     if (known) { known.items.push(item.id); known.count++ } else stacks.set(keyOfSpec(spec), stackOf(deps, spec, 1, [item.id]))
   }
@@ -92,6 +97,16 @@ export function sortStacks<T extends Stack>(stacks: readonly T[], by: Sort, turn
     if (x === null || y === null) return x === y ? byName(a, b) : x === null ? 1 : -1
     return sign * (y - x) || byName(a, b)
   })
+}
+/** Weapon sets are counted in Roman numbers, from I. */
+export const roman = (index: number): string => ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][index] ?? String(index + 1)
+/** Why something of a weapon set stays where it is. */
+export const whyKept = (game: GameState, { creature, sets }: Keeper): string => `it belongs to ${sets.length > 1 ? 'the sets' : 'set'} ${sets.map(roman).join(', ').replace(/, (?=[^,]*$)/, ' and ')} of ${game.creatures[creature]?.name ?? 'somebody'}`
+/** The same as a sentence. */
+export const keptBy = (game: GameState, keeper: Keeper): string => { const why = whyKept(game, keeper); return `${why[0]!.toUpperCase()}${why.slice(1)}.` }
+/** Whoever has lost something out of their hands takes it back as soon as it lies in the bag. */
+export function allTakeBack(w: World): void {
+  if (!w.state.encounter) for (const { creature } of w.state.party) if (w.state.creatures[creature]) takeBack(w, creature)
 }
 /** Which categories have something in them. The others are shown grey. */
 export const filled = (stacks: readonly Stack[]): Set<Category> => new Set(stacks.map((s) => s.category))
@@ -131,6 +146,8 @@ export function moveItems(world: StoryWorld, deps: GoodsDeps, to: string, items:
   const moving = items.flatMap((id) => { const item = world.game.items[id]; return item?.where.at === 'in' && item.where.container !== to ? [item] : [] })
   if (moving.length === 0) return { ok: false, because: 'there is nothing to move' }
   if (to !== BAG && to !== STASH && moving.some((i) => deps.quest?.(i.base))) return { ok: false, because: 'this may still be needed' }
+  const kept = to === BAG ? null : moving.map((i) => keeperOf(world.game, i.id)).find((it) => it !== null)
+  if (kept) return { ok: false, because: whyKept(world.game, kept) }
   let room = Infinity
   if (to === BAG) { const { now, most } = load(world, deps); if (most !== null) room = most - now }
   const fitting = moving.filter((item) => {
@@ -145,6 +162,7 @@ export function moveItems(world: StoryWorld, deps: GoodsDeps, to: string, items:
     container(w, to)
     for (const { id } of fitting) w.itemState(id).where = { at: 'in', container: to }
     w.touch()
+    if (to === BAG) allTakeBack(w)
   })
   return { ok: true, world: tidy({ ...world, game: state }), left: moving.length - fitting.length }
 }

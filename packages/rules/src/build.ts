@@ -5,6 +5,7 @@ import { bareId, ABILITIES, ALIGNMENTS, PRONOUNS, SIZES, type Ability, type Choi
 import { LinkSchema, type CreatureState, type ItemState, type SpellbookState } from './state.ts'
 import { alignmentAt, freshLean, standingOn } from './leanings.ts'
 import { placeFor } from './containers.ts'
+import { notePutAway, noteTaken } from './sets.ts'
 import { bookName, highestSlot, writingLimit, writtenIn } from './prepare.ts'
 import type { Content } from './content.ts'
 import type { World } from './world.ts'
@@ -241,6 +242,7 @@ export function equip(w: World, creature: string, id: string, slot: Slot): void 
   if (slot === 'main-hand' && isTwoHanded(w, w.itemState(id))) inTheWay.push(inSlot(w, creature, 'off-hand'))
   if (slot === 'off-hand' && isTwoHanded(w, inSlot(w, creature, 'main-hand'))) inTheWay.push(inSlot(w, creature, 'main-hand'))
   for (const item of inTheWay) if (item && item.id !== id) item.where = placeFor(w, creature)
+  noteTaken(w, creature, id, slot)
   w.itemState(id).where = { at: 'worn', creature, slot }
   w.touch()
   w.log({ type: 'item', item: id, creature, change: 'equipped' })
@@ -250,6 +252,7 @@ export function unequip(w: World, id: string): void {
   if (item.where.at !== 'worn') return
   const { creature } = item.where
   item.where = placeFor(w, creature)
+  notePutAway(w, creature, id)
   w.touch()
   w.log({ type: 'item', item: id, creature, change: 'unequipped' })
 }

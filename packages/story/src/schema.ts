@@ -505,6 +505,8 @@ export const SettingsSchema = z.strictObject({
   swap: z.enum(['anywhere', 'camps', 'nowhere']).default('camps'),
   /** For the game: how many come along at once, or "any" for as many as there are. Pets do not count. */
   'party-size': z.union([z.number().int().min(1), z.literal('any')]).default(6),
+  /** For the game: how many sets of weapons and shields every hero can have ready and change as a whole. 1: none, only what they hold. */
+  'weapon-sets': z.number().int().min(1).max(8).default(4),
   /** For the game: simple creatures of one kind roll initiative once, and act one after another. Large fights go faster that way. */
   'shared-initiative': z.boolean().default(false),
   /** For the game: how much every hero sees of what goes on in the heads of enemies. 0: nothing. 1: what they are up to, and against whom. A scene can say otherwise, and heroes can see more by themselves. */

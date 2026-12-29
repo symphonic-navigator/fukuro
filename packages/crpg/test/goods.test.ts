@@ -1,6 +1,6 @@
 // Loot, chests, the shared bag and trade. Prices, weights and what one can carry come from the rulebook.
 import { describe, expect, it } from 'vitest'
-import { addItem, BAG, change, container, itemsIn, reveal } from '@fukuro/rules'
+import { addItem, BAG, change, container, execute, handsOf, itemsIn, look, reveal, setsOf } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import type { Shelf, Shop } from '@fukuro/story'
 import {
@@ -361,5 +361,51 @@ describe('wands', () => {
     expect(names(full, 'box')).toEqual([['Wand of Sleep', 2], ['Wand of Sleep (25 of 50)', 1]])
     // 750 gold pieces, and half of it.
     expect(stacksOf(deps, itemsIn(full.game, 'box')).map((s) => s.price)).toEqual([75000, 37500])
+  })
+})
+
+describe('weapon sets and the bag', () => {
+  const SMITH: Shop = { merchant: 'merchant.smith', name: 'Smith', character: null, asks: 1, ratio: 0.5, articles: [], restock: null, shelf: [] }
+  /** Brana has one of two daggers in her second set. */
+  const ready = () => {
+    const { world: before, ids } = set()
+    const brana = ids['brana']!
+    let dagger = ''
+    let world = edit(before, (w) => { dagger = addItem(w, { item: 'item.dagger' }, { at: 'in', container: BAG }); addItem(w, { item: 'item.dagger' }, { at: 'in', container: BAG }) })
+    const { list } = look(world.game, content, (w) => setsOf(w, brana))
+    const done = execute(world.game, { type: 'arrange', actor: brana, sets: [list[0]!, { 'main-hand': dagger }], active: 0 }, content)
+    if (done.status !== 'done') throw new Error('not done')
+    world = { ...world, game: done.state }
+    return { world, brana, dagger, others: itemsIn(world.game, BAG).filter((i) => i.base === 'item.dagger' && i.id !== dagger).map((i) => i.id) }
+  }
+  const WHY = 'it belongs to set II of Brana'
+  it('what is ready in a set lies on its own and does not leave the bag', () => {
+    const { world, brana, dagger, others } = ready()
+    const daggers = stacksOf(deps, itemsIn(world.game, BAG), world.game).filter((s) => s.spec.item === 'item.dagger')
+    expect(daggers.map((s) => [s.items, s.keeper])).toEqual(expect.arrayContaining([[[dagger], { creature: brana, sets: [1] }], [others, undefined]]))
+    expect(dropItems(world, deps, brana, [dagger])).toEqual({ ok: false, because: WHY })
+    expect(moveItems(world, deps, STASH, [dagger])).toEqual({ ok: false, because: WHY })
+    expect(moveItems(world, deps, STASH, others)).toMatchObject({ ok: true })
+  })
+  it('no merchant is offered it', () => {
+    const { world, dagger } = ready()
+    const all = bids(world, deps, SMITH).filter((b) => b.spec.item === 'item.dagger')
+    expect(all.find((b) => b.items.includes(dagger))).toMatchObject({ price: null, because: `I${WHY.slice(1)}.` })
+    expect(all.find((b) => !b.items.includes(dagger))!.price).toBe(100)
+  })
+  it('a story takes what nobody has ready first', () => {
+    const { world, dagger, others } = ready()
+    const host = storyHost(content)
+    const less = host.take(world, 'item.dagger', others.length)
+    expect(itemsIn(less.game, BAG).filter((i) => i.base === 'item.dagger').map((i) => i.id)).toEqual([dagger])
+  })
+  it('what somebody has lost is in their hand again once it is picked up', () => {
+    const { world, brana } = ready()
+    const held = (it: StoryWorld) => look(it.game, content, (w) => handsOf(w, brana))
+    const before = held(world)
+    const sword = before['main-hand']!
+    const lost = edit(world, (w) => { container(w, 'box'); w.itemState(sword).where = { at: 'in', container: 'box' }; w.touch() })
+    expect(held(lost)['main-hand']).toBeUndefined()
+    expect(held(takeAll(lost, deps, ['box']).world)).toEqual(before)
   })
 })
