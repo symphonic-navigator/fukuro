@@ -4,7 +4,7 @@ import { answer, currentActor, execute, goodFaces, hopedDice, look, optionsFor, 
 import { decide } from './ai.ts'
 import { throwsOf, type Throw } from './throws.ts'
 
-export interface Note { id: number; command: AnyCommand & { actor: string }; /** Not before this beat, if somebody wants it to wait. */ wish?: number }
+export interface Note { id: number; command: AnyCommand & { actor: string }; /** Not before this beat, if somebody wants it to wait. */ wish?: number; /** So many times everybody who acts together has finished their turns before it. Left out: not at all. */ bar?: number }
 /** What a deed is worth at one moment, in numbers that can be compared. */
 export interface Worth {
   /** Why it can't be done then. */
@@ -36,6 +36,37 @@ export function handOver(state: GameState, to: string, content: Content): GameSt
   const result = execute(state, { type: 'switch', actor: now, to }, content)
   return result.status === 'done' ? result.state : null
 }
+/** A turn that can be written: whose, and after how many bar lines. */
+export interface Seat { who: string; bar: number }
+/** Who can be written in here, in the order of their turns. */
+export function seats(state: GameState, content: Content, bar = 0): Seat[] {
+  if (!state.encounter || state.encounter.winner !== null) return []
+  const place = new Map(state.encounter.order.map((e, i) => [e.creature, [-e.initiative, i] as const]))
+  return look(state, content, (w) => together(w).filter((id) => w.rule(id, 'can-act'))).map((who) => ({ who, bar }))
+    .sort((a, b) => place.get(a.who)![0] - place.get(b.who)![0] || place.get(a.who)![1] - place.get(b.who)![1])
+}
+/**
+ * The bar line: everybody who acts together finishes their turn. If one of the same hand comes next, the score goes on with them,
+ * with everything that a new turn or round brings. Otherwise `who` acts first, and the paper ends here.
+ */
+export function nextBar(state: GameState, content: Content): { state: GameState | null; who: string | null } {
+  const { encounter } = state
+  const first = encounter && encounter.winner === null ? currentActor(encounter) : null
+  if (!first) return { state: null, who: null }
+  const hand = (s: GameState, id: string) => look(s, content, (w) => `${w.sideOf(id)} ${w.handOf(id)}`)
+  const ours = hand(state, first)
+  const left = new Set(look(state, content, (w) => together(w)))
+  let now = state
+  for (let actor: string | null = first; actor !== null && left.delete(actor); actor = now.encounter && currentActor(now.encounter)) {
+    let result = execute(now, { type: 'end-turn', actor }, content)
+    while (result.status === 'question') result = answer(result.state, decide(result.question, result.preview, content), content)
+    if (result.status === 'rejected') return { state: null, who: actor }
+    now = result.state
+    if (!now.encounter || now.encounter.winner !== null) return { state: null, who: null }
+  }
+  const next = now.encounter ? currentActor(now.encounter) : null
+  return next !== null && hand(now, next) === ours ? { state: now, who: null } : { state: null, who: next }
+}
 /** The same deed from where one stands by then: a walk needs another path. */
 export function refit(command: Note['command'], state: GameState, content: Content): Note['command'] {
   if (command.type !== 'move' && command.type !== 'withdraw') return command
@@ -50,8 +81,8 @@ export const wentWell = (events: GameEvent[], state: GameState, content: Content
 /** From an ordinary number to the highest one: the first that is enough. */
 const HOPES = [11, 14, 17, 19, 20]
 interface Tried { worth: Worth; state: GameState | null; wins: boolean }
+const no = (problem: string): Tried => ({ worth: { problem, die: null, good: 0, harm: 0, heal: 0 }, state: null, wins: false })
 function attempt(before: GameState, { command }: Note, content: Content): Tried {
-  const no = (problem: string): Tried => ({ worth: { problem, die: null, good: 0, harm: 0, heal: 0 }, state: null, wins: false })
   const { actor } = command
   const side = before.creatures[actor]?.side
   if (side === undefined) return no('is not there')
@@ -85,15 +116,24 @@ export class Rehearser {
   readonly content: Content
   #base: GameState | null = null
   #known = new Map<string, Tried>()
+  #lines = new Map<string, ReturnType<typeof nextBar>>()
   constructor(content: Content) { this.content = content }
 
   /** Everything before is part of the key, so a change at the end costs nothing for the beginning. */
   #run(base: GameState, notes: Note[]): Tried[] {
-    if (base !== this.#base) (this.#base = base, this.#known.clear())
+    if (base !== this.#base) (this.#base = base, this.#known.clear(), this.#lines.clear())
     let state = base
     let key = ''
     let won = false
+    let bar = 0
     return notes.map((note) => {
+      // The bar lines before it, each worked out once for the same beginning.
+      for (; bar < (note.bar ?? 0); bar++) {
+        const line = this.#line(state, key)
+        if (!line.state) return no(line.who === null ? 'the fight is over by then' : `${state.creatures[line.who]?.name ?? 'Somebody else'} acts first`)
+        ;({ state } = line)
+        key += '|'
+      }
       key += `|${JSON.stringify(note.command)}`
       let tried = this.#known.get(key)
       if (!tried) {
@@ -106,12 +146,29 @@ export class Rehearser {
       return tried
     })
   }
+  #line(state: GameState, key: string): ReturnType<typeof nextBar> {
+    let line = this.#lines.get(key)
+    if (!line) this.#lines.set(key, (line = hopeful(state, this.content)))
+    return line
+  }
+  /** How things stand at the beginning of each bar that can be written, the first one included. One more than has been written, if one of ours comes next. */
+  bars(base: GameState, notes: Note[]): GameState[] {
+    const last = Math.max(0, ...notes.map((n) => n.bar ?? 0))
+    const found: GameState[] = [base]
+    for (let bar = 0; bar <= last; bar++) {
+      const until = notes.filter((n) => (n.bar ?? 0) <= bar)
+      const line = this.#line(this.rehearse(base, until).state, `bars ${JSON.stringify(until.map((n) => [n.bar ?? 0, n.command]))}`)
+      if (!line.state) break
+      found.push(line.state)
+    }
+    return found
+  }
   rehearse(base: GameState, notes: Note[]): Rehearsal {
-    let order = notes
+    let order = [...notes].sort((a, b) => (a.bar ?? 0) - (b.bar ?? 0))
     let found = this.#look(base, order)
     // Deeds that don't need each other may change places, so that the list is in the order of the beats.
     for (let i = 0; i < 3; i++) {
-      const sorted = found.map((o, at) => ({ o, at })).sort((a, b) => a.o.beat - b.o.beat || a.at - b.at).map(({ o }) => o.note)
+      const sorted = found.map((o, at) => ({ o, at })).sort((a, b) => (a.o.note.bar ?? 0) - (b.o.note.bar ?? 0) || a.o.beat - b.o.beat || a.at - b.at).map(({ o }) => o.note)
       if (sorted.every((n, at) => n === order[at])) break
       order = sorted
       found = this.#look(base, order)
@@ -142,11 +199,77 @@ export class Rehearser {
       // One deed after the other for each of them, and nobody before what they need.
       const own = notes.slice(0, i).flatMap((n, k) => (n.command.actor === note.command.actor ? [beats[k]!] : []))
       const needed = links[i]!.map((l) => beats[at.get(l.from)!]!)
-      const beat = Math.max(note.wish ?? 0, 0, ...own.map((b) => b + 1), ...needed.map((b) => b + 1))
+      // Nor before anything of an earlier turn.
+      const earlier = notes.slice(0, i).flatMap((n, k) => ((n.bar ?? 0) < (note.bar ?? 0) ? [beats[k]!] : []))
+      const beat = Math.max(note.wish ?? 0, 0, ...own.map((b) => b + 1), ...needed.map((b) => b + 1), ...earlier.map((b) => b + 1))
       beats.push(beat)
       // Only the last step of a chain is a line: a trip helps, not the walk before it.
       const direct = links[i]!.filter((l) => !links[i]!.some((m) => m.from !== l.from && links[at.get(m.from)!]!.some((x) => x.from === l.from)))
       return { ...whole[i]!.worth, note, beat, links: direct, wins: whole[i]!.wins }
     })
   }
+  /** Puts a deed where it does the most for the others: at the end of its turn, or in front of somebody it helps. */
+  place(base: GameState, notes: Note[], note: Note): { notes: Note[]; before: number | null } {
+    const bar = note.bar ?? 0
+    const old = this.rehearse(base, notes).notes.map((o) => o.note)
+    const last = this.rehearse(base, [...old, note]).notes
+    let best = { notes: last.map((o) => o.note), before: null as number | null, worth: total(last, note.id) }
+    old.forEach((there, i) => {
+      // Never in front of what one has written for oneself before, and never into another turn.
+      if ((there.bar ?? 0) !== bar || old.slice(i).some((n) => (n.bar ?? 0) === bar && n.command.actor === note.command.actor)) return
+      const found = this.rehearse(base, [...old.slice(0, i), note, ...old.slice(i)]).notes
+      if (found.find((o) => o.note.id === note.id)!.problem !== null) return
+      const worth = total(found, note.id)
+      if (worth > best.worth + 0.01) best = { notes: found.map((o) => o.note), before: (found.find((o) => o.links.some((l) => l.from === note.id && l.helps))?.note ?? there).id, worth }
+    })
+    return { notes: best.notes, before: best.before }
+  }
+  /** Who could do something for this deed: every offer is tried in front of it. The best come first. */
+  helpers(base: GameState, notes: Note[], id: number, offers: Note['command'][], most = 5): Help[] {
+    const old = this.rehearse(base, notes).notes
+    const i = old.findIndex((o) => o.note.id === id)
+    const goal = old[i]
+    if (!goal) return []
+    const list = old.map((o) => o.note)
+    const bar = goal.note.bar === undefined ? {} : { bar: goal.note.bar }
+    const found = offers.flatMap((command): Help[] => {
+      if (command.actor === goal.note.command.actor) return []
+      // Only what is needed is tried: the deed itself first, and the rest if it is of any use.
+      const tried = this.#run(base, [...list.slice(0, i), { id: -1, command, ...bar }, ...list.slice(i)])
+      const [mine, then] = [tried[i]!.worth, tried[i + 1]!.worth]
+      if (mine.problem !== null || then.problem !== null) return []
+      // Nobody else may lose their deed for it.
+      if (tried.slice(i + 1).some((t, k) => t.worth.problem !== null && old[i + k]!.problem === null)) return []
+      const opens = goal.problem !== null
+      const [sides, harm] = opens ? [0, 0] : [then.good - goal.good, then.harm + then.heal - goal.harm - goal.heal]
+      return opens || sides > 0 || (sides === 0 && harm > 0) ? [{ command, sides, harm, opens, good: mine.good, die: mine.die !== null, at: i }] : []
+    })
+    const gain = (h: Help) => (h.opens ? 20 : h.sides + h.harm / 3) * h.good
+    return found.sort((a, b) => gain(b) - gain(a)).slice(0, most)
+  }
+}
+/** What somebody could do for a deed, tried out. */
+export interface Help {
+  command: Note['command']
+  sides: number
+  harm: number
+  opens: boolean
+  /** Its own good sides, and whether it throws at all. */
+  good: number
+  die: boolean
+  /** Where in the list it would stand. */
+  at: number
+}
+/** What a page is worth without one of its deeds, to compare two orders. */
+const total = (found: Outlook[], leave: number): number => found.filter((o) => o.note.id !== leave).reduce((n, o) => n + (o.problem !== null ? -200 : 0) + o.good * (1 + o.harm / 20) + o.harm + o.heal, 0)
+/** How often everything goes well, from 0 to 1. */
+export const chanceOf = (notes: Outlook[]): number => notes.filter((o) => o.problem === null && o.die !== null).reduce((n, o) => (n * o.good) / 20, 1)
+/** The bar line on paper: whoever is ours resists what they can, and the real dice are left alone. */
+function hopeful(state: GameState, content: Content): ReturnType<typeof nextBar> {
+  const actor = state.encounter && currentActor(state.encounter)
+  const side = actor ? state.creatures[actor]?.side : undefined
+  if (side === undefined) return { state: null, who: null }
+  const { arranged, ...rest } = state
+  const line = nextBar({ ...rest, dice: hopedDice(side, HOPES[0]!) }, content)
+  return line.state ? { ...line, state: { ...line.state, dice: state.dice, ...(arranged ? { arranged } : {}) } } : line
 }
