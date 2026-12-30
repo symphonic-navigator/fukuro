@@ -9,6 +9,7 @@ export { Key, keysIn, Told, Bar, Choice, CostMark, Float, Frame, Glyph, Heading,
 export type { Control, GlyphName, Press } from '@fukuro/ui'
 
 export { PageHosts, type LandProps, type PageHost } from './host.tsx'
+export { QuestList, QuestStory } from './quests.tsx'
 export { Scale, toneOf } from './scale.tsx'
 export { Sieve } from './sieve.tsx'
 export { Answers, Die, Reading, RollQuestion } from './talk.tsx'

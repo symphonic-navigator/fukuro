@@ -3,6 +3,7 @@ import '../own-looks.ts'
 import { fetchSkin, FLICKER_LENGTH, flickerAt, sidesOf, SKINS, skinNames, skinOf, setScenery, startLamp, stir, watchRoom, wearSkin, type Hand } from '@fukuro/ui'
 import { bytesOf } from '@fukuro/assets-heroes'
 import { leanOf, type CreatureState, type Leaning } from '@fukuro/rules'
+import { measureBook } from '../game/book.ts'
 import { content, type Studio } from '../studio.ts'
 
 /** What somebody leans to, from -1 for the low end to 1 for the high one. */
@@ -21,6 +22,7 @@ export const handOf = ({ pad }: Studio): Hand => (!pad.active ? 'mouse' : pad.ke
 /** Keeps the look in step with the game. Once, when the page begins. */
 export function followLook(studio: Studio): void {
   watchRoom()
+  measureBook(() => !/\b(narrow|tight)\b/.test(document.documentElement.dataset['room'] ?? ''))
   startLamp()
   /** Whose look is worn: another game or a loaded one gets its look without any show, and so does whoever tries one on. */
   let last: { world: object | null; skin: string } | null = null

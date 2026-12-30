@@ -87,6 +87,8 @@ export class Desk {
   page: PageId | null = null
   /** The way to the open page, if somebody has jumped there from others. game/book.ts keeps it. */
   trail: { page: PageId; who: string | null }[] = []
+  /** Map and journal are one page, and the light of a controller is in the list of quests, not on the land. */
+  inQuests = false
   /** The page that opens next time. */
   #next: PageId = 'skills'
   /** Levels somebody is still thinking about, by hero. They wait while the window is closed. */

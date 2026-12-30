@@ -2,7 +2,7 @@
 import {
   SEQUENCE_OUTCOME, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
   type Coat, type Companion, type FightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
-  coins, dropItems, forSale, isForSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, questGoals, withParts, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
+  coins, dropItems, forSale, isForSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, isStrike, tells, throwsOf, type Ability,
   isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
 } from '@fukuro/crpg'
@@ -1580,6 +1580,7 @@ export class Tale {
     if (this.fighting) return
     this.#showing?.run.tick(seconds)
     this.#sinceLook += seconds
+    this.#atPin()
     if (this.hurdle) this.hurdle.for += seconds
     const speed = this.#o.speed?.() ?? 1
     if (this.roaming) {
@@ -2347,16 +2348,41 @@ export class Tale {
     if (on) {
       this.#halt()
       const { world } = this.game
-      const storeys = storeysOf(this.scene)
       const map = playerMap(world, this.deps)
-      const marks = marksOf(map, this.questGoals, (at) => storeyAt(storeys, this.deps.ground.heightAt(at)))
-      this.map = new Atlas(map, marks, this.places[this.leader ?? ''] ?? { x: map.size[0] / 2, y: map.size[1] / 2 }, () => this.#o.changed())
-      const wanted = quest ?? this.following?.quest
+      this.map = new Atlas(map, this.#marksOn(map), this.places[this.leader ?? ''] ?? { x: map.size[0] / 2, y: map.size[1] / 2 }, () => this.#o.changed())
+      const wanted = quest ?? this.followedPin?.id ?? this.following?.quest
       if (wanted) this.showOnMap(wanted)
     } else this.map = null
     this.#o.changed()
     // What the story has made of it waits until the book is closed.
     if (!on && !turning) void this.#go()
+  }
+  #marksOn(map: PlayerMap) {
+    const storeys = storeysOf(this.scene)
+    return marksOf(map, this.questGoals, (at) => storeyAt(storeys, this.deps.ground.heightAt(at)), this.game.world.pins)
+  }
+  /** The waypoint the player follows, or null. */
+  get followedPin(): Pin | null { return pinOf(this.now.world, this.now.world.following) }
+  /** The waypoint at what is picked on the map, or null. */
+  get pinHere(): Pin | null {
+    const { map } = this
+    const at = this.#pickedAt()
+    return !map || !at ? null : map.chosen?.kind === 'pin' ? pinOf(this.game.world, map.chosen.key) : pinAt(this.game.world, at, 1)
+  }
+  /** Where the picked mark or place of the map is. */
+  #pickedAt(): Location | null {
+    const { map } = this
+    const at: { x: number; y: number; layer?: number } | null = map?.chosen?.at ?? map?.place ?? null
+    return map && at ? { x: at.x, y: at.y, layer: at.layer ?? map.map.floors[map.floor]!.squares.find((s) => s.x === Math.floor(at.x) && s.y === Math.floor(at.y))?.layer ?? 0 } : null
+  }
+  /** Sets a waypoint at what is picked on the map, and shows the way there. If there is one already, it goes. */
+  togglePin(): void {
+    const { map, pinHere: old } = this
+    const at = this.#pickedAt()
+    if (!map || !at) return
+    this.#change((world) => (old ? dropPin(world, old.id) : setPin(world, at)))
+    this.#guide = null
+    map.renew(this.#marksOn(map.map), old ? undefined : this.game.world.pins.at(-1)!.id)
   }
   /** Shows on the open map where a quest goes on, or one of its parts. */
   showOnMap(quest: string): void {
@@ -2382,7 +2408,7 @@ export class Tale {
   /** Goes to what is picked on the map: beside something, or right there. Somebody is talked to and a spot of the story is looked at, as after a click on them. */
   async goOnMap(): Promise<void> {
     const { map } = this
-    const at: { x: number; y: number; layer?: number } | null = map?.chosen?.at ?? map?.place ?? null
+    const at = this.#pickedAt()
     if (!map || !at) return
     const deed = this.mapDeed
     if (deed) {
@@ -2391,14 +2417,19 @@ export class Tale {
     }
     const { ground } = this.deps
     const from = this.places[this.leader ?? '']
-    const layer = at.layer ?? map.map.floors[map.floor]!.squares.find((s) => s.x === Math.floor(at.x) && s.y === Math.floor(at.y))?.layer ?? 0
-    const to = from && placeNear(ground, { x: at.x, y: at.y, layer }, { objects: this.game.world.objects }, WALKER, { from, within: 6 })
+    const to = from && placeNear(ground, at, { objects: this.game.world.objects }, WALKER, { from, within: 6 })
     this.showMap(false)
     if (!to) return this.#complain('No way leads there yet')
     await this.turnTo({ do: 'walk', to })
   }
-  /** Follows the quest of the goal that is picked on the map, or lets go of it. */
+  /** Follows the quest of the goal or the waypoint that is picked on the map, or lets go of it. */
   followMark(): void {
+    const { chosen } = this.map ?? {}
+    if (chosen?.kind === 'pin') {
+      this.#change((world) => (world.following === chosen.key ? leavePin(world) : followPin(world, chosen.key)))
+      this.#guide = null
+      return this.#o.changed()
+    }
     const quest = this.map?.chosen?.quest
     if (quest) this.followQuest(this.follows(quest) ? null : quest)
   }
@@ -2424,13 +2455,23 @@ export class Tale {
     if (this.#guide === null || this.#guide.leader !== leader || this.#sinceLook >= LOOK_AGAIN) {
       this.#sinceLook = 0
       const quest = this.following
-      const goals = quest ? questGoals(this.game.world, this.deps, withParts(quest, this.journal), this.#o.others) : []
+      const own = pinGoal(this.game.world)
+      const goals = own ? [own] : quest ? questGoals(this.game.world, this.deps, withParts(quest, this.journal), this.#o.others) : []
       // Nobody needs a new way as long as they walk along the old one and it still leads there.
       const about = JSON.stringify(goals.map((g) => [g.objective, Math.round(g.at.x), Math.round(g.at.y), g.at.layer]))
       const { guide: old, leader: who, about: before } = this.#guide ?? {}
       if (who !== leader || before !== about || (old && bearing(old.way, at).off > STRAYED)) this.#guide = { guide: guideTo(this.game.world, this.deps, goals), leader, about }
     }
     return this.#guide!.guide
+  }
+  /** Whoever has come to the waypoint they follow needs no way there any more. The waypoint stays until the player takes it away. */
+  #atPin(): void {
+    const pin = this.followedPin
+    const at = pin && this.places[this.leader ?? '']
+    if (!at || at.layer !== pin.at.layer || Math.hypot(at.x - pin.at.x, at.y - pin.at.y) > AT_PIN) return
+    this.#change(leavePin)
+    this.#guide = null
+    this.#o.changed()
   }
   /** The whole way to the quest, for the map. */
   get route(): Guide['way'] | null {

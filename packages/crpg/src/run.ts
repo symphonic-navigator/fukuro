@@ -17,6 +17,7 @@ import { groupOf, groupsOf, isApart, join, lead, setAlone, split, type Group } f
 import type { FightScript } from './orders.ts'
 import type { StoryWorld } from './story.ts'
 import type { LeftPlace } from './elsewhere.ts'
+import type { Pin } from './pins.ts'
 import type { Points } from './points.ts'
 import type { Preparations } from './preparing.ts'
 import { groundLies, groundRound, heldByGround, perilsOf, shutFor, standsInHarm, stepOnGround, type Peril } from './underfoot.ts'
@@ -146,7 +147,9 @@ export interface RunState {
   inside: string[]
   /** The triggers that call only once, and have. */
   passed: string[]
-  /** The quest whose way the player wants to see. Null: the first one of the journal. "none": no way at all. */
+  /** The player's own waypoints in this scene: pins.ts. */
+  pins: Pin[]
+  /** The quest whose way the player wants to see, or one of their waypoints. Null: the first one of the journal. "none": no way at all. */
   following: string | null
   /** The look of the interface that the story has chosen. Null: the one of the game. */
   skin: string | null
@@ -169,7 +172,7 @@ export interface Pile extends Place {
   /** Somebody has been through it. */
   searched: boolean
 }
-export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, sale: [], kept: [], ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null, awarded: [], visit: null, resting: null, explored: null, inside: [], passed: [], following: null, skin: null, preparations: { open: null, plan: null, nights: true }, points: {}, scene: null, left: {}, journey: null })
+export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, sale: [], kept: [], ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null, awarded: [], visit: null, resting: null, explored: null, inside: [], passed: [], pins: [], following: null, skin: null, preparations: { open: null, plan: null, nights: true }, points: {}, scene: null, left: {}, journey: null })
 
 /** Numbers a game can change. */
 export interface RunSettings {

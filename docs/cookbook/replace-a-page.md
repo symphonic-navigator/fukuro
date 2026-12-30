@@ -47,7 +47,7 @@ Use this when a game should show a page of the book its own way: the companions 
    | Page | `data` | `orders` |
    |---|---|---|
    | `journal` | `quests` (open ones first, each with `text`, `objectives`, `next`), `following`, `canShow` | `follow(quest)`, `show(quest)` on the map |
-   | `map` | `name`, `floors`, `floor`, `size`, `marks`, `picked`, `spot`, `feet` | `pick(mark)`, `point(x, y)`, `turnTo(floor)`, `walk()`, `follow()` |
+   | `map` | `name`, `floors`, `floor`, `size`, `marks`, `picked`, `spot`, `feet`, `pinned` (there is a waypoint), `journal` (what the page of the journal gets, or null) | `pick(mark)`, `point(x, y)`, `turnTo(floor)`, `walk()`, `follow()`, `pin()` sets a waypoint or takes it away, `journal.follow(quest)`, `journal.show(quest)` |
    | `bestiary` | `groups` of creatures, `now`, `beside`, `other`, how they are sorted | `choose`, `version`, `pin`, `read`, and `turnGroup`, `turnOrder`, `turnShow` |
    | `companions` | `you`, `values` (which numbers there are), `people` (each with `regards`, `learned`, `memories`), `shared` | none: which one is looked at is the business of the page, `chosen` and `choose` keep it |
    | `grounds` | `grounds` the party has met, each with its `facts`, its `changes` and what it comes `from`; `now` | None. `choose` of the part reads another one |
@@ -132,6 +132,7 @@ Use this when a game should show a page of the book its own way: the companions 
 
 ## Pitfalls
 
+- The map shows the journal beside it where there is room. A page of yours in the place of `map` or `journal` is on its own: then both have a pennant. If your map shows the journal as well, say `beside: 'journal'` and draw `data.journal` whenever it is not null, with `<QuestList>` and `<QuestStory>` or in your own way. A copy of our map does.
 - `quality` lies at the left, so that one sees the picture beside it, and is given new numbers every second.
 - `difficulty` is also shown before a game begins. There is no `game` to ask then, and no party: `example` can be null. A row with `data-about={level.id}` is looked at as soon as the light is on it.
 - A copy of `talk` keeps `Reading` and `Answers`, whatever it looks like. Without them Space and a controller do nothing there. The number keys always work.
