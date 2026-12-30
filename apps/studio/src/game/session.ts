@@ -513,10 +513,10 @@ export class Session {
 
   // ---- saving ----
 
-  /** With `find`, the pictures of the portraits are written along, so the text is complete by itself. `at`: the file of the scene. If it is `filed` there just as it is played, the save does without it. */
-  save(find: (id: string) => string | undefined = () => undefined, more: Record<string, unknown> = {}, played: PlayedGame = NO_GAME, at: { place: string | null; filed: boolean } = { place: null, filed: false }): string {
+  /** With `find`, the pictures of the portraits are written along, so the text is complete by itself. `at`: the file of the scene. If it is `filed` there just as it is played, the save does without it. `copy`: it is, but for now the save has it with it. */
+  save(find: (id: string) => string | undefined = () => undefined, more: Record<string, unknown> = {}, played: PlayedGame = NO_GAME, at: { place: string | null; filed: boolean; copy?: boolean } = { place: null, filed: false }): string {
     const pictures = packed([...Object.values(this.portraits), ...this.scene.creatures.flatMap((c) => (c.portrait ? [c.portrait] : []))], find)
-    return JSON.stringify({ format: 'fukuro-studio-save', place: at.place, ...(at.filed ? {} : { scene: this.scene }), ids: this.ids, bars: this.bars, spellLists: this.spellLists, loreRead: this.loreRead, portraits: this.portraits, pictures, log: this.#now.log.slice(-300), minds: this.#minds, game: JSON.parse(saveGame(this.#now.state)), ...stamp(played), ...more })
+    return JSON.stringify({ format: 'fukuro-studio-save', place: at.place, ...(at.filed ? {} : { scene: this.scene, ...(at.copy ? { copy: true } : {}) }), ids: this.ids, bars: this.bars, spellLists: this.spellLists, loreRead: this.loreRead, portraits: this.portraits, pictures, log: this.#now.log.slice(-300), minds: this.#minds, game: JSON.parse(saveGame(this.#now.state)), ...stamp(played), ...more })
   }
 }
 
@@ -549,9 +549,18 @@ export function withPictures(text: string, find: (id: string) => string | undefi
   return JSON.stringify({ ...save, pictures: { ...packed(portraits, find), ...save.pictures } })
 }
 
-export type LoadedSession = ({ ok: true; notes: string[]; pictures: Pictures; /** What a story has saved along. */ tale?: unknown; /** The level it is played with. */ difficulty?: unknown; /** The file of the scene, if the save knows it. */ place: string | null; /** The scene comes from the game and not from the save. */ filed: boolean; /** The folder of the story that is told. Undefined: that of the scene. */ told?: string } & Beginning) | { ok: false; problems: string[] }
+/** What one hears does not depend on the squares, so a copy of a scene sounds as the scene does today. */
+function soundingLike(scene: Scene, today: () => unknown): Scene {
+  let now: Scene | undefined
+  try { now = today() as Scene | undefined } catch { /* It sounds as it did. */ }
+  if (!now) return scene
+  const { music: _, ...rest } = scene
+  return { ...rest, ...(now.music ? { music: now.music } : {}), 'music-areas': now['music-areas'], weather: now.weather, roofs: now.roofs }
+}
+
+export type LoadedSession = ({ ok: true; notes: string[]; pictures: Pictures; /** What a story has saved along. */ tale?: unknown; /** The level it is played with. */ difficulty?: unknown; /** The file of the scene, if the save knows it. */ place: string | null; /** The scene comes from the game and not from the save. */ filed: boolean; /** It comes from the save, but is only what the game had when the fight began. */ copy: boolean; /** The folder of the story that is told. Undefined: that of the scene. */ told?: string } & Beginning) | { ok: false; problems: string[] }
 export function readSave(text: string, content: Content, played: PlayedGame = NO_GAME): LoadedSession {
-  let raw: { format?: unknown; scene?: unknown; ids?: unknown; log?: unknown; bars?: unknown; spellLists?: unknown; loreRead?: unknown; portraits?: unknown; pictures?: unknown; game?: unknown; tale?: unknown; minds?: unknown; place?: unknown; told?: unknown; difficulty?: unknown }
+  let raw: { format?: unknown; scene?: unknown; ids?: unknown; log?: unknown; bars?: unknown; spellLists?: unknown; loreRead?: unknown; portraits?: unknown; pictures?: unknown; game?: unknown; tale?: unknown; minds?: unknown; place?: unknown; told?: unknown; difficulty?: unknown; copy?: unknown }
   try {
     raw = JSON.parse(text)
   } catch {
@@ -574,10 +583,11 @@ export function readSave(text: string, content: Content, played: PlayedGame = NO
   }
   const scene = SceneSchema.safeParse(written)
   if (!scene.success) return { ok: false, problems: ['The scene inside this save cannot be read.'] }
+  const copy = !filed && place !== null && raw.copy === true
   const known = z.record(z.string(), z.string()).safeParse(raw.ids ?? {})
   const loreRead = z.record(z.string(), z.number()).safeParse(raw.loreRead ?? {})
   const portraits = z.record(z.string(), LikenessSchema).safeParse(raw.portraits ?? {})
   const game = loadGame(JSON.stringify(raw.game), content)
   if (!game.ok) return game
-  return { ok: true, place, filed, difficulty: raw.difficulty, ...(typeof raw.told === 'string' ? { told: raw.told } : {}), scene: scene.data, ids: known.data ?? {}, bars: readBars(raw.bars), spellLists: readSpellLists(raw.spellLists), loreRead: loreRead.data ?? {}, portraits: portraits.data ?? {}, pictures: readPictures(raw.pictures), state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: [...lifted.notes, ...game.notes], tale: raw.tale, minds: readMinds(raw.minds) }
+  return { ok: true, place, filed, copy, difficulty: raw.difficulty, ...(typeof raw.told === 'string' ? { told: raw.told } : {}), scene: copy ? soundingLike(scene.data, () => played.scene?.(place)) : scene.data, ids: known.data ?? {}, bars: readBars(raw.bars), spellLists: readSpellLists(raw.spellLists), loreRead: loreRead.data ?? {}, portraits: portraits.data ?? {}, pictures: readPictures(raw.pictures), state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: [...lifted.notes, ...game.notes], tale: raw.tale, minds: readMinds(raw.minds) }
 }
