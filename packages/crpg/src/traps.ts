@@ -133,9 +133,9 @@ export function guardedDoors({ game }: Pick<StoryWorld, 'game'>, { scene, ground
 
 const REACH_FEET = 5
 export interface Disarmer { who: string; /** In percent. */ chance: number; /** That it goes off instead. */ risk: number; dc: number; bonus: number }
-/** Whoever of the party has the best chance, or null if nobody can. */
-export function bestDisarmer(world: StoryWorld, { content }: Pick<RunDeps, 'content'>, key: string): Disarmer | null {
-  return look(world.game, content, (w) => marching(world, content).flatMap((who): Disarmer[] => { const odds = disarmOdds(w, who, key); return odds ? [{ who, ...odds }] : [] }))
+/** Whoever of these has the best chance, usually of the whole party, or null if nobody can. */
+export function bestDisarmer(world: StoryWorld, { content }: Pick<RunDeps, 'content'>, key: string, among = marching(world, content)): Disarmer | null {
+  return look(world.game, content, (w) => among.flatMap((who): Disarmer[] => { const odds = disarmOdds(w, who, key); return odds ? [{ who, ...odds }] : [] }))
     .reduce<Disarmer | null>((best, it) => (best === null || it.bonus > best.bonus ? it : best), null)
 }
 /** Why nobody of the party can, in one sentence. */

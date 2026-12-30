@@ -8,6 +8,7 @@ const DOWN = { x: 0, y: 1 }
 /** One of the eight places of a wheel. The first is at the top, the others follow clockwise. */
 const spoke = (i: number) => ({ x: Math.sin((i * Math.PI) / 4), y: -Math.cos((i * Math.PI) / 4) })
 const TALE = 'studio.tale'
+const HINT = `document.querySelector('.g-first')`
 /** Pushes the stick towards something, whichever way the camera looks. */
 async function towards(player: Player, spot: string): Promise<{ x: number; y: number }> {
   return player.ask(`(() => {
@@ -52,6 +53,36 @@ export const TASKS: Task[] = [
       await player.do('Choose the second answer', async (hands) => { hands.tap('down'); await player.says('a', /Say it/); hands.tap('a') }, { often: true })
     },
   },
+  // A hint stays as long as what it is about: somebody without a mouse has to get rid of it too.
+  {
+    name: 'Put a hint away while walking', scene: 'raven-bluff', run: async (player) => {
+      await player.until('a hint is there', HINT, 12)
+      await player.do('Walk', (hands) => { hands.push('left', UP); hands.wait(0.5) }, { often: true })
+      await player.do('Got it', async (hands) => { await player.says('b', /Got it/); hands.tap('b') })
+      await player.until('it is gone', `!${HINT}`, 1)
+      await player.until('it has been read', 'studio.hintsRead.length === 1', 1)
+      if (/Got it/.test((await player.deeds()).b?.words ?? '')) throw new Error('B still speaks of a hint that is gone.')
+      await player.do('Go on walking', (hands) => hands.wait(0.5))
+    },
+  },
+  {
+    name: 'Put a hint away in a fight, and have no more of them', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      await player.until('a hint is there', HINT, 12)
+      await player.do('Into the skills', (hands) => hands.tap('x'))
+      await player.do('Out again', async (hands) => { await player.says('b', /Back/); hands.tap('b') })
+      await player.until('the hint is still there', HINT, 1)
+      await player.do('The weapon sets are where they were', (hands) => { hands.hold('b'); hands.wait(0.3) })
+      await player.until('the wheel is open', 'studio.desk.wheel?.kind === "sets"', 1)
+      await player.do('Close it', (hands) => hands.release('b'))
+      await player.until('the hint is still there', HINT, 1)
+      await player.do('Got it', async (hands) => { await player.says('b', /Got it/); hands.tap('b') })
+      await player.until('it is gone', `!${HINT}`, 1)
+      await player.until('the next one comes', HINT, 12)
+      await player.do('No more of them', (hands) => hands.tap('ls', 1))
+      await player.until('they are off', `!studio.settings.hints && !${HINT}`, 1)
+    },
+  },
   {
     name: 'Look around while walking', scene: 'raven-bluff', run: async (player) => {
       await player.do('Walk', (hands) => { hands.push('left', UP); hands.wait(0.5) }, { often: true })
@@ -75,6 +106,24 @@ export const TASKS: Task[] = [
       await player.do('Sneak', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(1)); hands.release('lt') }, { often: true })
       await player.until('they sneak', `${TALE}.sneaking`)
       await player.do('Walk on', (hands) => { hands.push('left', UP); hands.wait(0.5) }, { often: true })
+    },
+  },
+  {
+    name: 'Send one hero ahead, then call the others', scene: 'raven-bluff', run: async (player) => {
+      const orders = (hands: Player['hands']) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('lt'); hands.let('left') }
+      await player.do('Split up', orders, { often: true })
+      await player.until('they have split up', `${TALE}.isSplit`)
+      await player.do('Another hero', (hands) => hands.tap('rt'), { often: true })
+      await player.do('Walk', (hands) => { hands.push('left', UP); hands.wait(0.5); hands.let('left') }, { often: true })
+      await player.do('Call the others', orders, { often: true })
+      await player.until('they are together', `!${TALE}.isSplit`)
+    },
+  },
+  {
+    name: 'Take one hero out of the group', scene: 'raven-bluff', run: async (player) => {
+      await player.do('Go alone', (hands) => { hands.hold('left'); hands.wait(0.6); hands.release('left') }, { often: true })
+      await player.until('one is alone', `${TALE}.isAlone(${TALE}.leader)`)
+      await player.do('Walk', (hands) => { hands.push('left', UP); hands.wait(0.5); hands.let('left') }, { often: true })
     },
   },
   {

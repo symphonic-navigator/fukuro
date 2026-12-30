@@ -22,6 +22,7 @@
 .g-party { display: flex; gap: calc(1 * var(--u)); align-items: flex-end; min-width: 0 } .g-party .g-hero { min-width: 0 } .g-deck[data-road] .g-ends { flex: 0 1 auto; min-width: calc(5.8 * var(--u)) }
 .g-hero { width: calc(5.3 * var(--u)); display: grid; gap: calc(0.25 * var(--u)); padding: 0; border: 0; background: none; color: inherit; text-align: center; filter: brightness(.82); transition: width .2s; cursor: pointer }
 .g-hero[data-on] { width: calc(6.9 * var(--u)); filter: none } .g-hero > .ui-frame { margin-bottom: calc(0.45 * var(--u)) } .g-hero[data-waits] { opacity: .6 }
+.g-alone { position: absolute; left: calc(-0.35 * var(--u)); bottom: calc(-0.35 * var(--u)); display: grid; place-items: center; width: calc(1.7 * var(--u)); height: calc(1.7 * var(--u)); border-radius: 50%; background: #0a1517; color: var(--lamp); box-shadow: 0 0 0 calc(0.1 * var(--u)) var(--lamp); --ui-hollow: #0a1517 }
 .g-hero[data-aimed] { filter: none } .g-hero[data-aimed] > .ui-frame { box-shadow: 0 0 0 calc(0.16 * var(--u)) var(--lamp), 0 0 calc(1.2 * var(--u)) color-mix(in srgb, var(--halo, #ffbe5a) 53.3%, transparent) }
 .g-hero-name { font-weight: 700; font-size: calc(1.05 * var(--u)); line-height: 1; text-shadow: 0 0 calc(0.4 * var(--u)) #000, 0 0 calc(0.2 * var(--u)) #000 }
 .g-hero-hp { font-size: calc(0.98 * var(--u)); line-height: 1; white-space: nowrap; text-shadow: 0 0 calc(0.4 * var(--u)) #000, 0 0 calc(0.2 * var(--u)) #000 } .g-hero-hp b { font-size: 1.15em }

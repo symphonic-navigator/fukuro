@@ -1,6 +1,6 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, beginsAt, sameAround, INJURED, breakageOf, strongest, act, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
+  SEQUENCE_OUTCOME, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, forSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, questGoals, withParts, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, isStrike, tells, throwsOf, type Ability,
@@ -8,6 +8,7 @@ import {
 } from '@fukuro/crpg'
 import type { Line } from '../game/teller.ts'
 import type { Message, MessageKind } from '../game/messages.ts'
+import { listed } from './peril.ts'
 import { knownTo, toldOf, wayShown } from './shown.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
@@ -207,7 +208,7 @@ export class Tale {
   talk: Talk<World> | null = null
   /** The rules want to know something before they roll. */
   /** A question. With "go" it is about a step that the party has not taken yet, and nobody talks. */
-  asking: { talk: Talk<World>; question: Question } | { talk: null; question: Question; go(yes: boolean): void | Promise<void> } | null = null
+  asking: { talk: Talk<World>; question: Question } | { talk: null; question: Question; go(yes: boolean, choice: string): void | Promise<void> } | null = null
   /** The thing this conversation is about, if it is one. */
   thing: { x: number; y: number } | null = null
   /** What was said in this conversation. */
@@ -936,7 +937,7 @@ export class Tale {
       return this.#fight([aim.id], this.leader ? { first: this.leader } : {})
     }
     // Whoever walks along is here already.
-    const near = aim.do === 'talk' && this.#active().includes(aim.id) && !this.isAlone(aim.id)
+    const near = aim.do === 'talk' && this.#active().includes(aim.id) && this.#withLeader().includes(aim.id)
     if (near) this.#halt()
     else if (!(await this.#walk(this.places[aim.id]!, aim.do === 'talk' ? 'talk' : true))) return
     if (aim.do === 'talk') {
@@ -984,7 +985,7 @@ export class Tale {
     this.hurdle = null
     this.offer = null
     this.#braves = null
-    const by = bestDisarmer(this.game.world, this.deps, key)
+    const by = bestDisarmer(this.game.world, this.deps, key, this.#withLeader())
     if (!by) return this.#complain('Nobody here can disarm it')
     const spot = trapSpot(this.game.world, this.deps, by.who, key)
     if (!spot) return this.#complain(`${this.nameOf(by.who)} does not get there`)
@@ -1005,8 +1006,22 @@ export class Tale {
     const { x, y, height } = this.passages.find((p) => p.key === passage.key)!.at
     if (!(await this.#walk(this.deps.ground.locate(x, y, height) ?? { x, y, layer: 0 }, true))) return
     if (!passageOpen(passage, this.game.world)) return this.#complain(this.#shut(passage))
-    this.game = { ...this.game, world: { ...this.game.world, journey: { to: passage.to, arrive: passage.arrive ?? null, through: passage.key } } }
-    await this.#go()
+    const go = async () => {
+      this.game = { ...this.game, world: { ...this.game.world, journey: { to: passage.to, arrive: passage.arrive ?? null, through: passage.key } } }
+      await this.#go()
+    }
+    const { leader } = this
+    const others = leader === null ? [] : this.#active().filter((id) => !this.#withLeader().includes(id))
+    if (leader === null || others.length === 0) return go()
+    // Nobody is left behind by accident.
+    this.#halt()
+    this.lines = []
+    const [names, all] = [listed(others.map((id) => this.nameOf(id))), this.#withLeader().filter((id) => this.#active().includes(id)).map((id) => this.nameOf(id))]
+    this.asking = { talk: null, question: { id: 'step', text: `${names} would stay behind.`, options: [{ id: 'all', text: 'Everybody comes along' }, { id: 'yes', text: `Only ${listed(all)} ${all.length === 1 ? 'goes' : 'go'}` }, { id: 'no', text: 'Stay here' }] }, go: async (yes, choice) => {
+      if (choice === 'all') this.#order({ do: 'join', who: leader })
+      if (yes || choice === 'all') return go()
+    } }
+    this.#o.changed()
   }
   /** Before a journey: the story may keep them here, and the player may think again. True: nobody minds. */
   async #letGo(journey: Journey): Promise<boolean> {
@@ -1042,6 +1057,8 @@ export class Tale {
   /** On to another scene. False: they stay here after all. */
   async #travel(journey: Journey): Promise<boolean> {
     this.#halt()
+    // Where the story sends them, all of them go. Only through a passage somebody can choose to go alone.
+    if (journey.through === undefined && this.isSplit) this.#change((world) => ({ ...world, march: { ...world.march, alone: [] } }))
     this.leaving = true
     this.#o.changed()
     const because = this.#o.travel ? await this.#o.travel(journey) : 'Nobody knows the way'
@@ -1053,7 +1070,7 @@ export class Tale {
   }
   /** The one who is best with locks. */
   #handiest(): string | null {
-    const active = this.#active()
+    const active = this.#withLeader()
     return this.#read((w) => { const good = (id: string) => (w.skillProblem(id, 'disable-device') ? -99 : w.stat(id, 'skill.disable-device').total); return active.reduce<string | null>((a, b) => (a !== null && good(a) >= good(b) ? a : b), null) })
   }
   #trapOn({ key }: SceneObject): string[] {
@@ -1069,7 +1086,7 @@ export class Tale {
   }
   /** Whoever strikes hardest goes there and does it. */
   async #smash(object: SceneObject): Promise<void> {
-    const who = strongest(this.game.world, this.deps)
+    const who = strongest(this.game.world, this.deps, this.#withLeader())
     const { x, y, height = 0 } = this.objectMiddle(object)
     if (!who || !(await this.#walk(this.deps.ground.locate(x, y, height) ?? { x, y, layer: 0 }, true, who, object))) return
     this.#face(who, { x, y })
@@ -1354,18 +1371,30 @@ export class Tale {
     this.#braves = { in: false, stick: true }
     this.#o.changed()
   }
-  /** Somebody stays where they are while the others go on, or comes along again. */
-  stay(who: string, on: boolean): void { this.#order({ do: 'stay', who, on }); this.#o.changed() }
+  /** Somebody goes on their own, or back to the others. */
+  stay(who: string, on: boolean): void { if (this.roaming) { this.#order({ do: 'stay', who, on }); this.#o.changed() } }
+  /** Everybody on their own, or all together again around the leader. */
+  split(on = !this.isSplit): void {
+    if (!this.roaming || this.leader === null) return
+    this.#order(on ? { do: 'split' } : { do: 'join', who: this.leader })
+    this.#o.changed()
+  }
+  /** Is anybody of the party on their own? */
+  get isSplit(): boolean { return this.#active().some((id) => this.isAlone(id)) }
+  /** The player has picked somebody else. While they are not all together, that changes who is meant by the party. */
+  lead(who: string): void { if (this.roaming && this.isSplit && this.game.world.march.leader !== who) this.#order({ do: 'lead', who }) }
+  /** The leader, and everybody who walks with them. */
+  #withLeader(): string[] { return this.leader === null ? [] : groupOf(this.game.world, this.#o.content, this.leader) }
   /** They wait in another scene. */
   isAway(who: string): boolean { return isElsewhere(this.now.world, who) }
   isAlone(who: string): boolean { return this.game.world.march.alone.includes(who) }
   get formation(): string { return this.game.world.march.formation }
-  /** The whole party on tiptoe, or not any more. */
+  /** The leader and whoever walks with them on tiptoe, or not any more. */
   get sneaking(): boolean { return this.leader !== null && this.game.world.sneaking.includes(this.leader) }
   sneak(on = !this.sneaking): void {
     if (!this.roaming) return
     this.#watched = null
-    this.#order({ do: 'sneak', on })
+    this.#order({ do: 'sneak', ...(this.leader === null ? {} : { who: this.leader, with: true }), on })
     this.#o.changed()
   }
   /** Round by round without a fight. */
@@ -1395,7 +1424,7 @@ export class Tale {
   steer(direction: [number, number] | null): void {
     if (direction && !this.roaming) return
     if (direction && !this.#steering) {
-      this.#arrive(false)
+      this.#arrive(false, this.leader)
       this.offer = null
       if (this.hurdle?.aim) this.hurdle = null
       if (!this.#braves?.stick) this.#braves = null
@@ -1405,7 +1434,7 @@ export class Tale {
   }
   /** Says whether they arrived. Another order in between means they did not. */
   async #walk(to: Location, near: boolean | 'talk' = false, who = this.leader, object?: SceneObject): Promise<boolean> {
-    this.#arrive(false)
+    this.#arrive(false, who)
     this.#steering = null
     const walk = ++this.#walks
     if (!who) return false
@@ -1431,11 +1460,13 @@ export class Tale {
     rememberWay(this.deps.ground, query, way)
     return true
   }
-  #arrive(arrived: boolean): void {
+  /** `next`: who has got another order. Whoever does not walk with them finishes the way, but does nothing at its end. */
+  #arrive(arrived: boolean, next: string | null = null): void {
     const journey = this.#journey
     this.#journey = null
     if (!journey) return
-    if (!arrived) this.#order({ do: 'stop' })
+    const goesOn = next !== null && !groupOf(this.game.world, this.#o.content, next).includes(journey.who)
+    if (!arrived && !goesOn) this.#order(next === null ? { do: 'stop' } : { do: 'stop', who: journey.who })
     journey.done(arrived && !this.#closed)
     this.#o.changed()
   }
@@ -1481,7 +1512,7 @@ export class Tale {
       return void this.#fight([noticed.by], noticed.ambush ? { first: noticed.by, unaware: this.#active() } : {})
     }
     const stopped = events.find((e) => e.type === 'stopped')
-    if (stopped) this.#stopBefore(stopped.who, stopped.perils, stopped.found !== undefined)
+    if (stopped && (stopped.found !== undefined || this.#journey?.who === stopped.who || this.#withLeader().includes(stopped.who))) this.#stopBefore(stopped.who, stopped.perils, stopped.found !== undefined)
     const looks = events.find((e) => e.type === 'looks')
     if (looks) this.#openGoods({ kind: 'containers', name: this.#nameOfContainer(looks.container), ids: [looks.container], ...(note === undefined ? {} : { note }) })
     const { who } = this.#journey ?? {}
@@ -1724,7 +1755,7 @@ export class Tale {
     this.asking = null
     if (asking.talk) return this.#take(this.story.answer(asking.talk, choice))
     this.#o.changed()
-    await asking.go(choice === 'yes')
+    await asking.go(choice === 'yes', choice)
   }
   /** Before the last roll of a conversation. */
   #tried: { talk: Talk<World>; game: Game<World>; lines: Said[]; thing: Tale['thing']; seen: number } | null = null

@@ -4,7 +4,7 @@ import { FORMATIONS, nameOfObject } from '@fukuro/crpg'
 import { Cap, Frame, Glyph, Heading, Plank, toUi, uiHeight, uiWidth, unitSize, type GlyphName, Key } from '@fukuro/ui'
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { openChapter } from '../game/book.ts'
-import { orderItems } from '../game/orders.ts'
+import { aloneItem, orderItems } from '../game/orders.ts'
 import { perilWords } from '../story/peril.ts'
 import { useWords, type Tale } from '../story/tale.ts'
 import { ownLayout } from '../own-looks.ts'
@@ -162,7 +162,7 @@ function RoadDeck({ studio, tale }: { studio: Studio; tale: Tale }) {
   const { leader } = tale
   const shapes = Object.keys(FORMATIONS)
   const shape = `Walk as a ${(FORMATIONS[tale.formation]?.name ?? 'Wedge').toLowerCase()}`
-  const orders = orderItems(tale, desk).filter((it) => !it.formation && (it.id !== 'wait' || desk.party.length > 1))
+  const orders = orderItems(tale, desk).filter((it) => !it.formation && (it.id !== 'split' || desk.party.length > 1)).concat(tale.isSplit ? [aloneItem(tale, desk)] : [])
   return (
     <div className="g-deck" data-road>
       <Piece studio={studio} name="party" />
