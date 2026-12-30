@@ -55,6 +55,7 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Whirlwind | An action that hurts and knocks down enemies within 5 feet, instead of a shape to take on. | `packages/rules-data/test/bestiary.test.ts` |
 | Elementals of earth and water | Earth glide, drench, vortex and water mastery: later. | |
 | Preparing spells | Ready at once after a night, until the first spell of the day. Later a slot whose spell is taken out waits for the next night, and empty slots can still be filled. It takes no time. | `packages/rules/test/prepare.test.ts` |
+| Light | The spell is cast on somebody, not on an object: the light goes with them. In a fight the squares are lit anew before each turn, wherever the bearer has stopped. | `packages/rules-data/test/content.test.ts`, `packages/crpg/test/light.test.ts` |
 | Cantrips and orisons | Whoever has any has all of their list, always, whether they prepare spells or know only a few. The rulebook lets them choose some; we leave that out. | `packages/rules/test/prepare.test.ts` |
 | Spellbooks | 3 spells and the Intelligence bonus, 2 more with each level. Copying a scroll takes no check, no money and no time, and uses it up. | `packages/rules/test/prepare.test.ts` |
 | Scrolls and wands | Anybody with the spell on a list can use them, arcane or divine, in any armor. Failing costs the action, not the thing. No mishaps. | `packages/rules-data/test/devices.test.ts` |

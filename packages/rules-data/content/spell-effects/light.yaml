@@ -1,0 +1,10 @@
+id: feature.light
+name: Light
+text: Sheds light like a torch, 20 feet far. For 20 feet more it is one step brighter than without it.
+kind: spell-effect
+tags: [light]
+rules: [{ rule: sheds-light, set: 20 }]
+look: { light: "#fff1cf" }
+on:
+  feature.applied: { as: anyone, handler: only-the-newest }
+glyph: light

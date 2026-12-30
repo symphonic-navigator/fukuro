@@ -1,6 +1,6 @@
 // Short-lived things: projectiles, bursts of light, sparks. Everything is a mesh that glows and goes.
-import { AdditiveBlending, Color, ConeGeometry, CylinderGeometry, Group, Light, Mesh, MeshBasicNodeMaterial, Object3D, SphereGeometry, Vector3 } from 'three/webgpu'
-import { float, mx_noise_float, normalView, positionGeometry, positionViewDirection, positionWorld, time, uniform, vec3 } from 'three/tsl'
+import { AdditiveBlending, Color, ConeGeometry, CylinderGeometry, Group, Light, Mesh, MeshBasicNodeMaterial, Object3D, SphereGeometry, Sprite, SpriteNodeMaterial, Vector3 } from 'three/webgpu'
+import { float, max, mx_noise_float, normalView, positionGeometry, positionViewDirection, positionWorld, pow, sin, time, uniform, uv, vec3 } from 'three/tsl'
 
 const glowing = (color: string, strength = 3) => {
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending })
@@ -86,6 +86,16 @@ export function motes(color: string): { object: Object3D; set(t: number): void }
       })
     },
   }
+}
+/** The shine around somebody who carries a light. Nothing solid: what is in front of it stays as it is. */
+export function aura(): { object: Sprite; show(color: Color, level: number): void } {
+  const [color, level] = [uniform(new Color()), uniform(0)]
+  const material = new SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending })
+  const far = uv().sub(0.5).length().mul(2)
+  material.colorNode = color.mul(pow(max(float(1).sub(far), 0), 2.4)).mul(level).mul(sin(time.mul(1.7)).mul(0.06).add(0.94))
+  const object = new Sprite(material)
+  object.renderOrder = 5
+  return { object, show(now, share) { color.value.copy(now); level.value = share; object.visible = share > 0.001 } }
 }
 export function disposeAll(object: Object3D): void {
   object.removeFromParent()

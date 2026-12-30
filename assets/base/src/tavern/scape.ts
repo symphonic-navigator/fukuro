@@ -62,6 +62,7 @@ function build(quality: Quality): LandScape {
     object,
     setParts(parts) { setDoor(parts['cellar-door'] ?? 'closed') },
     update(now, camera, _lamps, people = []) {
+      mood.carried.follow(people)
       const soft = fresh ? 1 : 1 - Math.exp(-Math.min(0.1, Math.max(0, now - last)) * 7)
       last = now
       fresh = false

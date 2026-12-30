@@ -1,4 +1,5 @@
 // The catalog: every asset by id. Today most are built by code; one day an entry loads a model, and no scene notices.
+import type { Glow } from './carried.ts'
 import type { SkyLight } from './lightning.ts'
 import type { Mover, Stance } from '@fukuro/movement'
 import type { Material, Object3D, PerspectiveCamera, PointLight } from 'three/webgpu'
@@ -97,8 +98,9 @@ export interface LandAsset extends Common {
 export interface LandScape {
   object: Object3D
   /** Called before each picture, with the lamps that stand in the scene, and with everybody on it. `leads`: whom the player is looking after
-   *  just now. A wall in front of that one makes way, a wall behind stays. `ours`: one of the party, who may bring light into a dark place. */
-  update(now: number, camera: PerspectiveCamera, lamps: PointLight[], people?: { x: number; y: number; height: number; leads?: boolean; ours?: boolean }[]): void
+   *  just now. A wall in front of that one makes way, a wall behind stays. `ours`: one of the party, who may bring light into a dark place. `light`: they carry one that the rules know, such as by a spell. The stage lights figures and ordinary
+   *  materials with it by itself; a land that paints itself uses `CarriedGlow`. */
+  update(now: number, camera: PerspectiveCamera, lamps: PointLight[], people?: { x: number; y: number; height: number; leads?: boolean; ours?: boolean; light?: Glow }[]): void
   /** How large the picture of the scene is drawn: its share of the canvas on each side. Pictures of your own, such as a reflection,
    *  need not be finer. Called once before the first picture, and whenever it changes. */
   resize?(share: number): void

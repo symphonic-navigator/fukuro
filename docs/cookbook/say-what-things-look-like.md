@@ -31,6 +31,7 @@ Use this when a weapon, spell, class, people or creature of yours shall have its
    | `item`, a weapon, armor or shield | `sounds`: what it sounds like: [make-steps-and-blows-heard.md](make-steps-and-blows-heard.md) | `{ sounds: metal }` |
    | `slot` | `picture`: what lies there if nobody has drawn the item | `{ picture: gloves }` |
    | `feature` of kind `item-property` | `glow`: the color of the weapon | `{ glow: "#ff8a3a" }` |
+   | `feature` with the rule `sheds-light` | `light`: the color of the light it gives: [let-somebody-carry-a-light.md](let-somebody-carry-a-light.md) | `{ light: "#fff1cf" }` |
    | `class` | `outfit`, `cloth`, `trim`: what people with sliders wear. `robe`, `hat`, `cloak` and the rest are for simple figures | `{ outfit: leather, cloth: "#5a3a22" }` |
    | `ancestry` | `beards`: the share of men who have one. `body`: [sliders](shape-people-from-one-body.md), each with a number, or `{ times, plus }` to push what is there. `looks`: `iris` and `pupil` that all of them have. `eyes`: the colors they come in. `choices`: `ears` and `tail`, a list each to choose from. `painted`: what a painter of portraits is told | `{ beards: 0.1, body: { height: { times: 1.06 } }, looks: { pupil: cat }, choices: { tail: [cat, fox] } }` |
    | `creature` | `asset`: the figure, and whatever that figure knows. `voice`: who calls out in a fight. `steps`: what its feet sound like, such as `paws` | `{ asset: figure.beast, kind: wolf, fur: "#2b2624" }` |

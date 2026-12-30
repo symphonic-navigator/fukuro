@@ -37,7 +37,7 @@ Use this for scenes in which one can sneak: lamps, dark corners, ambushes.
    rules: [{ rule: sheds-light, set: 20 }]
    ```
 
-   `darkvision` takes feet, `low-light-vision` takes `true`.
+   `darkvision` takes feet, `low-light-vision` takes `true`. How such a light looks, and how a spell or a story gives one: [let-somebody-carry-a-light.md](let-somebody-carry-a-light.md).
 
 5. A game changes the numbers with `settings` where it calls `act`:
 

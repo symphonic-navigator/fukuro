@@ -1,6 +1,8 @@
 // What the stage draws. It knows no rules: whoever uses it translates their world into these views.
 // One square is one unit. Scene (x, y) becomes (x, z) in 3D, and y points up.
 
+import type { CarriedLight } from './carried.ts'
+
 export interface SceneView {
   size: [number, number]
   floor: string
@@ -59,6 +61,8 @@ export interface ActorView {
   /** Which way to look, in degrees, 0 is toward greater y. */
   facing?: number
   seat?: Seat | null
+  /** The light it carries, such as a torch or a spell. */
+  light?: CarriedLight | null
 }
 /** A place to sit: its middle, its height above the ground in feet, and which way one looks, in degrees. */
 export interface Seat { at: readonly [number, number]; height: number; facing: number }
@@ -116,7 +120,7 @@ export type Cue = { sounds?: readonly CueSound[] } & (
   | { type: 'wait'; seconds: number })
 
 /** Where a figure is that somebody moves by themselves, picture by picture. `pace`: squares per second, 0 to stand. */
-export interface Pose { id: string; x: number; y: number; height: number; /** Degrees. */ facing: number; pace: number; /** Sits here. The figure goes there and back by itself. */ seat?: Seat | null; /** On tiptoe: it crouches, standing and walking. */ sneaks?: boolean }
+export interface Pose { id: string; x: number; y: number; height: number; /** Degrees. */ facing: number; pace: number; /** Sits here. The figure goes there and back by itself. */ seat?: Seat | null; /** On tiptoe: it crouches, standing and walking. */ sneaks?: boolean; /** The light it carries just now. Missing: as before. */ light?: CarriedLight | null }
 export type ThingKind = 'wall' | 'prop' | 'floor' | 'stairs' | 'object'
 
 /** What lies under the pointer. */
