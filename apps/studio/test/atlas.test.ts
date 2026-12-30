@@ -73,3 +73,19 @@ test('a quest is found on whatever floor it leads to', () => {
   atlas.climb(-1)
   expect([atlas.floor, atlas.chosen]).toEqual([0, null])
 })
+test('a waypoint stands beside whatever is there, and picked marks stay picked when the marks change', () => {
+  const pin = { id: 'pin:1', at: { x: 20, y: 10, layer: 0 }, before: null }
+  const [plain, pinned] = [marksOf(map(), [], (at) => at.layer), marksOf(map(), [], (at) => at.layer, [pin])]
+  const atlas = new Atlas(map(), plain, { x: 3, y: 3 }, () => {})
+  atlas.show('pin:1')
+  expect(atlas.chosen).toBeNull()
+  atlas.renew(pinned, 'pin:1')
+  expect(atlas.chosen).toMatchObject({ kind: 'pin', name: 'Waypoint 1' })
+  expect(atlas.stops.map((m) => m.name)).toContain('well')
+  // It is gone, and what one looks at is the place where it was.
+  atlas.renew(plain)
+  expect([atlas.chosen, atlas.place]).toEqual([null, { x: 20, y: 10 }])
+  atlas.choose(atlas.marks.find((m) => m.name === 'host')!)
+  atlas.renew(pinned)
+  expect(atlas.chosen!.name).toBe('host')
+})

@@ -3,6 +3,7 @@
 import { BAG, change, look, rest, setTrap, type Content, type GameState } from '@fukuro/rules'
 import { placeNear, type Location } from '@fukuro/world'
 import { homeCamp } from './camp.ts'
+import { leavePin } from './pins.ts'
 import { isElsewhere, NOBODY, NOTHING, type LeftPlace } from './elsewhere.ts'
 import { STASH } from './goods.ts'
 import { locationIn, standIn, statesOf } from './ground.ts'
@@ -57,7 +58,9 @@ export function travellers(world: StoryWorld, content: Content): string[] {
   return [...new Set([...groupOf(world, content, leader), ...lying])]
 }
 /** The world between two scenes: the old one is packed up, and nobody stands anywhere. */
-export function depart(world: StoryWorld, { content }: Pick<RunDeps, 'content'>): StoryWorld {
+export function depart(left: StoryWorld, { content }: Pick<RunDeps, 'content'>): StoryWorld {
+  // A waypoint leads nowhere from another scene.
+  const world = leavePin(left)
   const { game } = world
   const going = travellers(world, content)
   // Everybody of the party and of the story keeps their sheet at hand, wherever they are: the story may ask for it, or send for them.
@@ -71,8 +74,8 @@ export function depart(world: StoryWorld, { content }: Pick<RunDeps, 'content'>)
   // Those who go have no place any more, and those at home get theirs from the next camp.
   const home = new Set(game.party.filter((m) => m.as === 'reserve').flatMap((m) => [m.creature, ...Object.values(game.creatures).filter((c) => c.link?.to === m.creature).map((c) => c.id)]))
   const places = Object.fromEntries(Object.entries(world.places).filter(([id]) => !going.includes(id) && !home.has(id)))
-  const { objects, worn, piles, ids, patrols, watched, errands, spotted, explored, inside, passed, here } = world
-  const one: LeftPlace = { since: game.clock, run: { places, objects, worn, piles, ids, patrols, watched, errands, spotted, explored, inside, passed, here }, packed: { creatures: folk, items: things, containers: chests, instances: marks, zones: game.zones, secrets: game.secrets } }
+  const { objects, worn, piles, ids, patrols, watched, errands, spotted, explored, inside, passed, pins, here } = world
+  const one: LeftPlace = { since: game.clock, run: { places, objects, worn, piles, ids, patrols, watched, errands, spotted, explored, inside, passed, pins, here }, packed: { creatures: folk, items: things, containers: chests, instances: marks, zones: game.zones, secrets: game.secrets } }
   return {
     ...world, ...NOBODY, left: world.scene === null ? world.left : { ...world.left, [world.scene]: one }, scene: null, journey: null,
     walks: {}, notices: {}, rolls: {}, rounds: null, visit: null, resting: null, brawl: null, march: { ...world.march, leader: going[0] ?? null, trail: [] }, sneaking: world.sneaking.filter((id) => going.includes(id)),

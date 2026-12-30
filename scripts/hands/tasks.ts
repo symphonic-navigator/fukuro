@@ -195,6 +195,33 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Set a waypoint, and take it away', scene: 'dry-cellar-tavern', run: async (player) => {
+      await player.do('Open the map', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(0)); hands.release('lt'); hands.let('left') }, { often: true })
+      await player.until('the map is open', `${TALE}.map`)
+      await player.do('Point somewhere', (hands) => { hands.push('left', RIGHT); hands.wait(0.25); hands.let('left') }, { often: true })
+      await player.do('A waypoint', async (hands) => { await player.says('x', /^Waypoint/); hands.tap('x') }, { often: true })
+      await player.until('the way there shows', `${TALE}.followedPin`)
+      await player.do('Take it away', async (hands) => { await player.says('x', /Remove/); hands.tap('x') })
+      await player.until('it is gone', `${TALE}.game.world.pins.length === 0`)
+      await player.do('Close', (hands) => hands.tap('b'), { often: true })
+    },
+  },
+  {
+    name: 'Follow a quest beside the map', scene: 'dry-cellar-tavern', run: async (player) => {
+      await player.ask(`studio.backstage.change([{ quest: 'quest.dry-cellar', do: 'start' }])`)
+      await player.do('Open the journal', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(1)); hands.release('lt'); hands.let('left') }, { often: true })
+      await player.until('it is open beside the map', `${TALE}.map && studio.desk.inQuests && document.querySelector('.g-quests [data-pad-on]')`)
+      const before = await player.ask<boolean>(`${TALE}.following !== null`)
+      await player.do('Follow it, or not', async (hands) => { await player.says('a', /[Ff]ollow/); hands.tap('a') })
+      await player.until('it has changed', `(${TALE}.following !== null) !== ${before}`)
+      await player.do('Over to the map', (hands) => hands.tap('right'))
+      await player.until('the stick moves the pointer', '!studio.desk.inQuests && !studio.pad.hud')
+      await player.do('And back to the quests', async (hands) => { await player.says('left', /Quests/); hands.tap('left') })
+      await player.until('the light is on a quest', `document.querySelector('.g-quests [data-pad-on]')`)
+      await player.do('Close', (hands) => hands.tap('b'), { often: true })
+    },
+  },
+  {
     name: 'Walk in another shape', scene: 'dry-cellar-tavern', run: async (player) => {
       await player.do('To the shapes, with the wheel of orders', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(4)); hands.release('rt'); hands.let('left') })
       await player.until('the shapes are there', `studio.desk.wheel?.kind === 'formation'`)

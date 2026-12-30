@@ -5,7 +5,7 @@ import type { Board, Commander } from '../game/commander.ts'
 import { isGroup, opens, PLACES } from '@fukuro/crpg'
 import type { Hit, Stage } from '@fukuro/render'
 import { type Deed, DeedRunner, hintsOf, isField, keyed, KeyPad, markPlace, PadFocus, PadReader, resolve, together, wheelIndex, type Control, type Deeds, type Direction, type Layer, type PadState, type RawPad, WordWalk } from '@fukuro/ui'
-import { behind, chapters, goBack, goTo, openChapter, screenOf, toggle, turnPage, type ChapterId } from '../game/book.ts'
+import { behind, goBack, goTo, isJoined, nameOf, openChapter, screenOf, toggle, turnPage, type ChapterId } from '../game/book.ts'
 import { isBehind, STRIP, WHEEL_SIZE, type WheelKind } from '../game/desk.ts'
 import { nameOfPlace, placeNamed } from '../game/carry.ts'
 import { pickWheel } from '../game/menu.ts'
@@ -88,6 +88,8 @@ export class Pilot {
   #slot = 0
   /** X is held: what the light passes is marked, or unmarked. */
   #sweep: boolean | null = null
+  /** The pointer of the map was on its left edge before the stick was pushed. */
+  #rim = false
   /** The push that has led onto the sheet, or off it, does not go on walking there. */
   #pushed = false
   /** The light has gone a step, and the stick or the cross is held since. */
@@ -229,7 +231,8 @@ export class Pilot {
     } else {
       const { tale } = this.#studio
       if (tale?.map && !PadFocus.asked) {
-        this.#chart(tale.map, now, dt)
+        if (this.#studio.desk?.inQuests && isJoined(this.#studio)) this.#quests(now, dt)
+        else this.#chart(tale.map, now, dt)
         tale.steer(null)
       } else {
         this.#look(now, dt)
@@ -316,9 +319,19 @@ export class Pilot {
   /** The map: the left stick moves the pointer, and the view comes along. The right one comes closer. */
   #chart(map: Atlas, { left, right }: PadState, dt: number): void {
     if (right.y) map.zoomBy(Math.exp(-right.y * ZOOM * dt), map.pointer)
+    // On the edge beside the quests a new push to the left leads to them. One that has only just come there does not.
+    if (left.x > -0.6) this.#rim = map.pointer.x <= 0.5
+    else if (this.#rim && isJoined(this.#studio)) { this.#rim = false; this.#studio.desk!.inQuests = true; return }
     if (!left.x && !left.y) return
     const pace = (dt * Math.max(...map.map.size) * 0.45) / map.view.zoom
     map.move(left.x * pace, left.y * pace)
+  }
+  /** The quests beside the map. The one the light is on is read, and shows on the land. */
+  #quests(now: PadState, dt: number): void {
+    this.#look(now, dt)
+    this.#focus.keep('[data-ui-start]')
+    if (now.nav === 'right') this.#studio.desk!.inQuests = false
+    else if (now.nav) this.#focus.move(now.nav, '.g-quests')
   }
   /** What changed without the controller: a new turn, a question, a window, the end of the fight. */
   #notice(): void {
@@ -365,12 +378,12 @@ export class Pilot {
       else if (!openChapter(this.#studio) && !tale?.goods && !desk?.bestiary.looking) this.#leave()
     }
     const chapter = openChapter(this.#studio)
-    const page = tale?.goods ? 'goods' : chapter ? `${chapter}${isBehind(desk?.page) ? ` ${desk!.page}` : ''} ${desk?.selected}` : desk?.bestiary.looking ? 'look' : null
+    const page = tale?.goods ? 'goods' : chapter ? `${chapter}${isBehind(desk?.page) ? ` ${desk!.page}` : ''} ${desk?.selected}${chapter === 'map' && desk?.inQuests ? ' quests' : ''}` : desk?.bestiary.looking ? 'look' : null
     if (page !== before.page && (page === null || document.querySelector(WINDOW))) {
       const opened = before.page === null || before.page.split(' ')[0] !== page?.split(' ')[0]
       before.page = page
       // The map has a pointer of its own.
-      if (page === null || chapter === 'map') { if (!popped) this.#leave() }
+      if (page === null || (chapter === 'map' && !desk?.inQuests)) { if (!popped) this.#leave() }
       else if (!popped && (opened || !this.#focus.element?.isConnected)) this.#enter('[data-ui-start]', '.g-page', WINDOW)
     }
   }
@@ -533,21 +546,29 @@ export class Pilot {
   #mapped(tale: Tale, map: Atlas): Layer {
     const { chosen, floor, map: { floors } } = map
     const quest = chosen?.quest ?? null
+    const pin = chosen?.kind === 'pin' ? chosen.key : null
+    const desk = this.#studio.desk!
+    const joined = isJoined(this.#studio)
     const close = this.#way
     const climb = (by: 1 | -1) => ({ words: '', quiet: true, run: () => map.climb(by) })
+    if (joined && desk.inQuests) return { name: 'quests', stops: true, deeds: {
+      ...nothing, ...this.#leaves(), b: close, back: { ...close, quiet: true }, lt: { words: '', hold: this.#menu }, 'left-stick': { words: '', quiet: true }, dpad: { words: 'Choose' },
+      a: { words: '' }, right: { words: 'To the map', run: () => { desk.inQuests = false } }, ...this.#own(document.querySelector(WINDOW)),
+    } }
     return { name: 'map', stops: true, deeds: {
-      ...nothing, 'left-stick': { words: 'Point' }, 'right-stick': { words: 'Closer' }, dpad: { words: floors.length > 1 ? 'Places, floors' : '' },
+      ...nothing, 'left-stick': { words: 'Point' }, 'right-stick': { words: 'Closer' }, dpad: { words: joined ? '' : floors.length > 1 ? 'Places, floors' : '' },
       ...this.#leaves(), lt: { words: 'Places', run: () => map.step(-1), hold: this.#menu }, rt: { words: 'Places', run: () => map.step(1) },
-      left: { words: '', quiet: true, run: () => map.step(-1) }, right: { words: '', quiet: true, run: () => map.step(1) }, up: floors[floor + 1] ? climb(1) : { words: '', quiet: true }, down: floor > 0 ? climb(-1) : { words: '', quiet: true },
+      left: joined ? { words: 'Quests', run: () => { desk.inQuests = true } } : { words: '', quiet: true, run: () => map.step(-1) }, right: { words: '', quiet: true, run: () => map.step(1) }, up: floors[floor + 1] ? climb(1) : { words: '', quiet: true }, down: floor > 0 ? climb(-1) : { words: '', quiet: true },
       a: { words: tale.mapDeed ? (tale.mapDeed.do === 'talk' ? 'Go and talk' : 'Go and look') : chosen || map.place ? 'Walk there' : '', run: () => { if (this.#calm === 0) void tale.goOnMap() } },
-      y: { words: quest === null ? '' : tale.follows(quest) ? 'No arrow' : 'Show the way', run: () => tale.followMark() },
+      x: { words: tale.pinHere ? 'Remove waypoint' : chosen || map.place ? 'Waypoint' : '', run: () => tale.togglePin() },
+      y: { words: quest === null && pin === null ? '' : (quest !== null ? tale.follows(quest) : tale.followedPin?.id === pin) ? 'No arrow' : 'Show the way', run: () => tale.followMark() },
       b: close, back: { ...close, quiet: true },
     } }
   }
   /** One step back on the way one came, or out of the book. */
   get #way(): Deed {
     const to = behind(this.#studio)
-    return { words: to === null ? 'Close' : `Back: ${chapters().find((it) => it.id === to)?.name ?? to}`, run: () => goBack(this.#studio) }
+    return { words: to === null ? 'Close' : `Back: ${nameOf(this.#studio, to)}`, run: () => goBack(this.#studio) }
   }
   /** Held, the left trigger opens the menu on every page as well. */
   get #menu(): NonNullable<Deed['hold']> { return { words: '', after: WHEEL, run: () => this.#studio.desk!.setWheel({ kind: 'menu', picked: null }) } }

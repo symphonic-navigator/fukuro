@@ -16,6 +16,7 @@ export const BUTTONS: { on: Control[]; what: string }[] = [
   { on: ['lt'], what: 'Hold it: the wheel of the menu. It leads straight to a page, also from another page' },
   { on: ['rt'], what: 'Hold it: the wheel of orders for the whole party, with the shape they walk in. In a fight, the wheel of heroes' },
   { on: ['back'], what: 'The map. In a fight, what happened so far' },
+  { on: ['x'], what: 'On the map: a waypoint of your own, or take it away. LT and RT go from place to place' },
   { on: ['start'], what: 'Pause' },
   { on: ['left-stick'], what: 'Walk, point at anybody, move the light, choose from a wheel. Looking closely at an enemy: read, as the cross does' },
   { on: ['right-stick'], what: 'Turn the camera, come closer. In a window: scroll, and another kind of things' },

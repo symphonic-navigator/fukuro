@@ -25,9 +25,12 @@ export type EngineChapter = (typeof CHAPTERS)[number]['id']
 /** One of ours, or a page that the game brings. */
 export type ChapterId = EngineChapter | (string & {})
 export interface Chapter { id: ChapterId; name: string; glyph: GlyphName; key: string; screen: ScreenId }
-let own: { chapters: readonly Chapter[]; mayOpen(id: string): boolean } = { chapters: CHAPTERS, mayOpen: () => true }
+let own: { chapters: readonly Chapter[]; mayOpen(id: string): boolean; /** The page of the map shows the journal as well, if there is room. */ joins: boolean } = { chapters: CHAPTERS, mayOpen: () => true, joins: true }
+let hasRoom = (): boolean => false
+/** Whoever measures the window says whether two pages fit beside each other. */
+export const measureBook = (room: () => boolean): void => { hasRoom = room }
 /** Puts the pages of the game into the book: behind the one they name, or at the end of their screen. In the place of ours only name and symbol change. */
-export function addChapters(parts: readonly Pick<Part, 'id' | 'page'>[], mayOpen: (id: string) => boolean): void {
+export function addChapters(parts: readonly Pick<Part, 'id' | 'page' | 'beside'>[], mayOpen: (id: string) => boolean): void {
   const chapters: Chapter[] = CHAPTERS.map((it) => { const page = parts.find((part) => part.id === it.id)?.page; return page ? { ...it, name: page.name, glyph: page.glyph as GlyphName } : it })
   const waiting = parts.filter((part) => part.page && !chapters.some((it) => it.id === part.id))
   // One may stand behind another that comes later in the list.
@@ -43,13 +46,21 @@ export function addChapters(parts: readonly Pick<Part, 'id' | 'page'>[], mayOpen
       more = true
     }
   }
-  own = { chapters, mayOpen }
+  // A game whose page is made for the whole window keeps two pages.
+  const map = parts.find((part) => part.id === 'map')
+  own = { chapters, mayOpen, joins: map ? map.beside === 'journal' : !parts.some((part) => part.id === 'journal') }
 }
 export const chapters = (): readonly Chapter[] => own.chapters
 const isOurs = (id: ChapterId): boolean => CHAPTERS.some((it) => it.id === id)
 type Play = Pick<Studio, 'tale' | 'desk'>
 export const screenOf = (id: ChapterId): ScreenId => own.chapters.find((it) => it.id === id)?.screen ?? 'hero'
 
+const isCalm = ({ tale }: Play): boolean => tale !== null && !tale.fighting && (tale.roaming || tale.map !== null || tale.company)
+/** Map and journal are one page now, and the journal is no chapter of its own. */
+export const isJoined = (play: Play): boolean => own.joins && isCalm(play) && hasRoom()
+/** Where a chapter is to be found. */
+const placeOf = (play: Play, id: ChapterId): ChapterId => (id === 'journal' && isJoined(play) ? 'map' : id)
+export const nameOf = (play: Play, id: ChapterId): string => (id === 'map' && isJoined(play) ? 'Map and journal' : own.chapters.find((it) => it.id === id)?.name ?? id)
 export function openChapter({ tale, desk }: Play): ChapterId | null {
   if (tale?.map) return 'map'
   if (tale?.company) return 'camp'
@@ -59,8 +70,8 @@ export function openChapter({ tale, desk }: Play): ChapterId | null {
 /** Map and camp belong to the road: in a fight nobody opens them. The page for preparing spells is there as soon as somebody in the party does that, the one for preparations if the game or the story has opened it, that of the grounds once they have met one, and that of the companions if the story shows what people think. */
 export function chaptersOf(play: Play): ChapterId[] {
   const { tale } = play
-  const calm = tale !== null && !tale.fighting && (tale.roaming || tale.map !== null || tale.company)
-  return own.chapters.map((it) => it.id).filter((id) => (!isOurs(id) ? own.mayOpen(id) : id === 'map' || id === 'camp' || id === 'formation' ? calm : id === 'journal' ? tale !== null : id === 'spells' ? play.desk?.spells.isThere === true : id === 'preparations' ? tale !== null && !tale.fighting && play.desk?.preparing.isThere === true : id === 'grounds' ? play.desk?.hasMetGround === true : id === 'companions' ? tale?.hasCompanions === true : true))
+  const [calm, joined] = [isCalm(play), isJoined(play)]
+  return own.chapters.map((it) => it.id).filter((id) => (!isOurs(id) ? own.mayOpen(id) : id === 'map' || id === 'camp' || id === 'formation' ? calm : id === 'journal' ? tale !== null && !joined : id === 'spells' ? play.desk?.spells.isThere === true : id === 'preparations' ? tale !== null && !tale.fighting && play.desk?.preparing.isThere === true : id === 'grounds' ? play.desk?.hasMetGround === true : id === 'companions' ? tale?.hasCompanions === true : true))
 }
 /** The pages of one screen that can be read now. */
 export const leavesOf = (play: Play, screen: ScreenId): ChapterId[] => { const open = chaptersOf(play); return own.chapters.filter((it) => it.screen === screen && open.includes(it.id)).map((it) => it.id) }
@@ -76,7 +87,7 @@ export function jump(play: Play, id: ChapterId, who?: string): boolean {
   const from = openChapter(play)
   const step = { page: from, who: desk?.selected ?? null }
   if (who !== undefined && who !== desk?.selected) desk?.select(who)
-  if (from === null || id === from) return goTo(play, id)
+  if (from === null || placeOf(play, id) === from) return goTo(play, id)
   if (!turnTo(play, id)) return false
   if (desk) desk.trail = [...desk.trail, { page: from, who: step.who }]
   return true
@@ -95,9 +106,12 @@ export function goBack(play: Play, to = (play.desk?.trail.length ?? 0) - 1): voi
   desk.trail = trail.slice(0, to)
 }
 /** Changes the page. Turning it, or taking a step, leaves the way as it is. */
-export function turnTo(play: Play, id: ChapterId | null): boolean {
+export function turnTo(play: Play, wanted: ChapterId | null): boolean {
   const { tale, desk } = play
   const now = openChapter(play)
+  const id = wanted === null ? null : placeOf(play, wanted)
+  // The light of a controller begins in the list of quests if one has asked for the journal.
+  if (desk) desk.inQuests = id === 'map' && wanted === 'journal'
   if (id === now) return true
   if (id !== null && !chaptersOf(play).includes(id)) return false
   if (now === 'map') tale!.showMap(false, null, id !== null)
@@ -105,14 +119,14 @@ export function turnTo(play: Play, id: ChapterId | null): boolean {
   if (now === 'journal') tale!.showJournal(false)
   if (now !== null && now !== 'map' && now !== 'camp' && now !== 'journal') desk!.close()
   if (id === null) return tale?.bookClosed(), true
-  if (id === 'map') tale!.showMap(true)
+  if (id === 'map') { tale!.showMap(true); desk?.choose(null) }
   else if (id === 'camp') tale!.showCompany(true)
   else if (id === 'journal') { tale!.showJournal(true); desk?.choose(null) }
   else desk!.open(id)
   return openChapter(play) === id
 }
 /** For a key or a button of its own: opens it, or closes the book when it is open there. */
-export const toggle = (play: Play, id: ChapterId): boolean => goTo(play, openChapter(play) === id ? null : id)
+export const toggle = (play: Play, id: ChapterId): boolean => goTo(play, openChapter(play) === placeOf(play, id) ? null : id)
 /** What the letters do, with the book open or closed. Says whether the key was meant for it. */
 export function bookKey(play: Play, key: string): boolean {
   const { tale, desk } = play

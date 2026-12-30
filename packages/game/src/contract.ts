@@ -260,6 +260,8 @@ export interface Part<Id extends string = string> {
     /** Takes the places of these on the wheels. The eight places of the menu are taken, so something has to go. */
     wheel?: readonly (typeof WHEEL_IDS)[number][]
   }
+  /** Only for a page in the place of our map: it shows the journal as well where there is room for both, from `data.journal`. The journal then has no pennant of its own. */
+  beside?: 'journal'
   /** Places on this page where lines can stand, such as "stars.person". Show them with <Lines>. */
   places?: readonly string[]
   show: ComponentType<PartProps<Id>>

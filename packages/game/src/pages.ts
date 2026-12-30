@@ -275,7 +275,7 @@ export interface Quest {
 /** Something on the map. */
 export interface MapMark {
   id: string
-  kind: 'goal' | 'hero' | 'person' | 'object' | 'camp' | 'place' | 'secret' | 'pile' | 'story' | 'passage' | 'landmark'
+  kind: 'goal' | 'hero' | 'person' | 'object' | 'camp' | 'place' | 'secret' | 'pile' | 'story' | 'passage' | 'landmark' | 'pin'
   name: string
   /** What it is, or what there is to do. May be empty. */
   words: string
@@ -289,6 +289,8 @@ export interface MapMark {
   leads: boolean
   /** The quest that goes on there, or null. */
   quest: { id: string; name: string; followed: boolean } | null
+  /** A waypoint of the player whose way shows. */
+  followed: boolean
 }
 /** Something a creature can do or is, in words. */
 export interface Told { id: string; name: string; text: string }
@@ -776,6 +778,10 @@ export interface Pages {
       feet: number | null
       /** What `walk` does at the end of the way: talk to whoever is there, look at what is there, or nothing. */
       then: 'talk' | 'look' | null
+      /** There is a waypoint of the player at what is picked, so `pin` takes it away. */
+      pinned: boolean
+      /** The journal, if there is room for it beside the map. Then it has no page of its own. Null: it has one. Only for a page with `beside: 'journal'`. */
+      journal: Pages['journal']['data'] | null
     }
     orders: {
       /** Null: nothing. */
@@ -785,8 +791,12 @@ export interface Pages {
       turnTo(floor: number): void
       /** The party goes to what is picked, does what there is to do, and the book closes. */
       walk(): void
-      /** Follows the quest of what is picked, or no longer. */
+      /** Follows the quest or the waypoint that is picked, or no longer. */
       follow(): void
+      /** Sets a waypoint at what is picked, and the way there shows. If there is one already, it goes. */
+      pin(): void
+      /** What the journal beside the map can do. `show` moves the map to where the quest goes on. */
+      journal: Pages['journal']['orders']
     }
   }
   /** The selected hero in numbers. The pages for levels and portraits lie behind it and belong to the program. `chosen` is the ID of a figure. */

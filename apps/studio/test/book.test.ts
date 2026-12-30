@@ -1,8 +1,8 @@
 // The book: which pages there are, how one gets from one to the next, and what the letters do.
 import { afterEach, expect, test } from 'vitest'
-import { addChapters, behind, bookKey, chapters, CHAPTERS, chaptersOf, goBack, goTo, jump, leavesOf, openChapter, turnPage } from '../src/game/book.ts'
+import { addChapters, behind, bookKey, chapters, CHAPTERS, chaptersOf, goBack, goTo, isJoined, jump, leavesOf, measureBook, nameOf, openChapter, turnPage } from '../src/game/book.ts'
 
-afterEach(() => addChapters([], () => true))
+afterEach(() => { addChapters([], () => true); measureBook(() => false) })
 /** A story and a desk that only know what the book asks them. */
 function play({ fighting = false, story = true, talk = false, spells = true, preparations = true, grounds = true, companions = true } = {}) {
   const tale = {
@@ -152,4 +152,27 @@ test('pages of a game stand behind the one they name, or at the end of their scr
   expect([openChapter(book), tale.map]).toEqual(['last', null])
   goTo(book, null)
   expect(openChapter(book)).toBeNull()
+})
+test('where there is room, map and journal are one page', () => {
+  const { book, tale, desk } = play()
+  measureBook(() => true)
+  expect(round(book, 'map')).toEqual(['map', 'bestiary', 'grounds'])
+  expect(nameOf(book, 'map')).toBe('Map and journal')
+  goTo(book, null)
+  goTo(book, 'journal')
+  expect([openChapter(book), tale.journalOpen, (desk as { inQuests?: boolean }).inQuests]).toEqual(['map', false, true])
+  // The key of the journal closes it again.
+  bookKey(book, 'j')
+  expect(openChapter(book)).toBeNull()
+  goTo(book, 'map')
+  expect((desk as { inQuests?: boolean }).inQuests).toBe(false)
+  // In a fight there is no map, and the journal stands alone.
+  const fight = play({ fighting: true }).book
+  expect([isJoined(fight), goTo(fight, 'journal'), openChapter(fight)]).toEqual([false, true, 'journal'])
+})
+test('a game with a page of its own for one of them has two pages, unless its map shows the journal as well', () => {
+  const { book } = play()
+  measureBook(() => true)
+  const joined = (...parts: Parameters<typeof addChapters>[0]) => { addChapters(parts, () => true); return isJoined(book) }
+  expect([joined({ id: 'journal' }), joined({ id: 'map' }), joined({ id: 'map', beside: 'journal' }), joined({ id: 'camp' })]).toEqual([false, false, true, true])
 })
