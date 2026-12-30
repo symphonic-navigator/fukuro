@@ -3,7 +3,7 @@ import { BASE_ASSETS, heldWeapon, TWO_HANDED } from '@fukuro/assets-base'
 import { BodyFile, carriers, follow, readShape, startShape, withShape, type BodyInfo, type Start, type WornInfo } from '@fukuro/body'
 import { figureSkin, IRISES, personFigure, PUPILS, Wardrobe, type FigureAsset, type Grown, type Look, type ModelInfo, type PersonLook } from '@fukuro/render'
 import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshStandardMaterial, Vector3, type Material } from 'three/webgpu'
-import { readMoves, type Library } from '@fukuro/movement'
+import { readMoves, WRITTEN, type Library } from '@fukuro/movement'
 import { earsIn, extrasOf } from './extras.ts'
 import { MAN, shieldAt } from './figures.ts'
 import { fileBytes, hasFile } from './files.ts'
@@ -120,7 +120,7 @@ function person(id: PersonId): FigureAsset {
       const chin = BEARDS.find((it) => it.id === beard)
       return personFigure(wardrobe, { ...who, colors }, POSES, held, Number(look['height'] ?? 1), {
         ...(look['calm'] ? { calm: 0.12 } : {}), fists: { left: Boolean(shield) },
-        ...(look['moves'] ? { moves: { all: movements, uses: readMoves(look['moves']) } } : {}),
+        moves: { all: movements, uses: { ...WRITTEN, ...readMoves(look['moves']) } },
         repertoire: () => movements,
         grown: [
           ...extrasOf(look, colors.hair, who.shape['earSize']),

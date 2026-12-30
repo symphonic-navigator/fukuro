@@ -1,0 +1,42 @@
+name: Crouch
+seconds: 4
+loop: true
+keys:
+  hips:
+    height: 0s -38, 1s -39.2, 2s -38, 3s -39.2, 4s -38
+    forward: -5
+    lean: 22
+    turn: -8
+  chest:
+    lean: 0s 33, 1s 34.5, 2s 33, 3s 34.5, 4s 33
+    turn: 0s 6, 0.9s 10, 2.1s 6, 3.1s 1, 4s 6
+  head:
+    nod: 0s -41, 1s -42.5, 2s -41, 3s -42.5, 4s -41
+    turn: 0s 0, 0.8s 24, 1.5s 22, 2.3s 0, 2.9s -26, 3.5s -24, 4s 0
+  right-hand:
+    outward: 31
+    height: 0s 117, 1s 116, 2s 117, 3s 116, 4s 117
+    forward: 30
+    elbow-outward: 0.7
+    elbow-up: -0.5
+    bend: -12
+  left-hand:
+    outward: 27
+    height: 0s 122, 1s 121, 2s 122, 3s 121, 4s 122
+    forward: 36
+    elbow-outward: 0.7
+    elbow-up: -0.5
+    bend: -12
+  right-foot:
+    outward: 2
+    height: 8
+    forward: -21
+    heel-lift: 32
+    toes-outward: 12
+    toe-bend: -26
+    knee-outward: 0.45
+  left-foot:
+    outward: 2
+    forward: 17
+    toes-outward: 6
+    knee-outward: 0.4

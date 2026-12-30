@@ -92,6 +92,23 @@ describe('walking through the tavern', () => {
     expect(tale.roaming).toBe(true)
     expect(tale.moodOf(ids['odo']!)).toBeUndefined()
   })
+  it('whoever sneaks is shown crouched, and stands up to talk', async () => {
+    const game = open()
+    const { tale, ids, seen } = game
+    await tale.start()
+    const low = () => { tale.tick(0.1); return seen.poses.filter((it) => it.sneaks).map((it) => it.id) }
+    expect(low()).toEqual([])
+    tale.sneak()
+    expect(low()).toContain(ids['pell'])
+    expect(low()).not.toContain(ids['hedda'])
+    await clickOn(game, ids['hedda']!)
+    expect(tale.sneaking).toBe(true)
+    expect(low()).toEqual([])
+    await tale.leave()
+    expect(low()).toContain(ids['pell'])
+    tale.sneak()
+    expect(low()).toEqual([])
+  })
   it('between talks and fights the party can dress, and the story keeps it', async () => {
     const game = open()
     const { tale, ids, session, seen } = game

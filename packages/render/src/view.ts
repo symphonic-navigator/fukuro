@@ -114,7 +114,7 @@ export type Cue =
   | { type: 'wait'; seconds: number }
 
 /** Where a figure is that somebody moves by themselves, picture by picture. `pace`: squares per second, 0 to stand. */
-export interface Pose { id: string; x: number; y: number; height: number; /** Degrees. */ facing: number; pace: number; /** Sits here. The figure goes there and back by itself. */ seat?: Seat | null }
+export interface Pose { id: string; x: number; y: number; height: number; /** Degrees. */ facing: number; pace: number; /** Sits here. The figure goes there and back by itself. */ seat?: Seat | null; /** On tiptoe: it crouches, standing and walking. */ sneaks?: boolean }
 export type ThingKind = 'wall' | 'prop' | 'floor' | 'stairs' | 'object'
 
 /** What lies under the pointer. */

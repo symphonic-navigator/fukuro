@@ -61,7 +61,7 @@ Use this for scenes in which one can sneak: lamps, dark corners, ambushes.
 npx vitest run packages/world/test/senses.test.ts packages/crpg/test/meet.test.ts apps/studio/test/nightwatch.test.ts
 ```
 
-In the Studio, press **Sneak** (V): the squares somebody overlooks are tinted.
+In the Studio, press **Sneak** (V): the heroes crouch, and the squares somebody overlooks are tinted. How they crouch: [make-a-movement.md](make-a-movement.md).
 
 ## Pitfalls
 

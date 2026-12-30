@@ -317,7 +317,7 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
       ;[last, since] = [key, seconds]
     }
     const share = before.size === 0 ? 1 : Math.min(1, (seconds - since) / BLEND)
-    carried = MathUtils.lerp(carriedBefore, name === 'walk' || name === 'run' || (held.stands && CALM.has(name)) ? 1 : 0, share)
+    carried = MathUtils.lerp(carriedBefore, name === 'walk' || name === 'run' || name === 'sneak' || name === 'crouch' || (held.stands && CALM.has(name)) ? 1 : 0, share)
     const middle = dress.calm !== undefined && pose?.quiet ? middleOf(clip) : null
     for (const track of clip.tracks) {
       const joint = bones.get(track.bone)

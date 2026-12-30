@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { movesFor, readLibrary, readMovement, readMoves, readUses, report, use, writeMovement, writeMoves, writeUses } from '../src/index.ts'
+import { movesFor, readLibrary, readMovement, readMoves, readUses, report, use, writeMovement, writeMoves, writeUses, WRITTEN } from '../src/index.ts'
 
 const WAVE = `name: Wave
 seconds: 1.5
@@ -75,5 +75,6 @@ it('the movements of the engine can be read, and are written as the Studio write
   const { all, problems } = readLibrary(files)
   expect(problems).toEqual([])
   expect(Object.keys(all).length).toBeGreaterThan(8)
+  for (const id of Object.values(WRITTEN)) expect(all[id]?.loop, id).toBe(true)
   for (const [id, text] of Object.entries(files)) expect(writeMovement(all[id]!), id).toBe(text)
 })

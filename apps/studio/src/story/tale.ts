@@ -1573,10 +1573,12 @@ export class Tale {
   }
   #pose(): void {
     const speed = this.#o.speed?.() ?? 1
+    // Nobody talks to people on tiptoe.
+    const low = this.talk || this.showing || this.night ? [] : this.game.world.sneaking
     this.#o.screen.pose(this.people.map((id): Pose => {
       const [now, old] = [this.places[id]!, this.#before[id] ?? this.places[id]!]
       const far = Math.hypot(now.x - old.x, now.y - old.y, (now.height - old.height) / 5)
-      return { id, ...this.#between(id), facing: now.facing, pace: this.roaming && far > 0.01 && far < 1.5 ? far * BEATS * (Number.isFinite(speed) ? speed : 1) : 0, ...this.#seat(id) }
+      return { id, ...this.#between(id), facing: now.facing, pace: this.roaming && far > 0.01 && far < 1.5 ? far * BEATS * (Number.isFinite(speed) ? speed : 1) : 0, ...this.#seat(id), ...(low.includes(id) ? { sneaks: true } : {}) }
     }))
   }
   /** Where somebody is in the picture, between two beats. */

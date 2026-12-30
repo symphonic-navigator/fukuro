@@ -17,6 +17,8 @@ const DARK = new MeshStandardNodeMaterial({ color: '#2a2d35', roughness: 0.55 })
 
 /** Squares per second below which nobody runs any more, and above which they begin to. */
 const RUNS = [2.5, 2.9] as const
+/** How much of its height somebody loses who crouches. */
+const DUCKS = 0.24
 export class Actor {
   readonly object = new Group()
   view: ActorView
@@ -46,6 +48,9 @@ export class Actor {
   seat: Seat | null = null
   sits = false
   #sat = 0
+  /** On tiptoe, and how far it has crouched. */
+  sneaks = false
+  #low = 0
   #stride = 0
   #runs = false
   #lookKey: string
@@ -97,7 +102,8 @@ export class Actor {
     return figure
   }
   get center(): { x: number; y: number } { return { x: this.object.position.x, y: this.object.position.z } }
-  get height(): number { return this.figure.height }
+  get height(): number { return this.figure.height * (1 - DUCKS * this.#low) }
+  get #crouches(): boolean { return this.sneaks && !this.sits && this.view.posture === 'standing' }
   /** Puts it on a corner square. */
   place({ x, y, height, down, hangs = false }: ActorView['at']): void {
     this.object.position.set(x + this.view.space / 2, this.object.position.y, y + this.view.space / 2)
@@ -106,6 +112,7 @@ export class Actor {
     this.hangs = hangs
     this.pace = null
     this.sits = false
+    this.sneaks = false
     if (!this.view.seat) return
     this.sitOn(this.view.seat)
     this.#sat = 1
@@ -171,7 +178,7 @@ export class Actor {
   /** What does not glow is not drawn. */
   #showGlow(): void { this.#glow.visible = this.view.color !== undefined && this.#glowLevel.value > 0 }
   /** Its shadow changes from picture to picture, more than by breathing. */
-  get moving(): boolean { return this.acting !== null || this.#gesture !== null || this.walking || Boolean(this.pace) || this.talking || (this.#sat > 0.01 && this.#sat < 0.99) || Math.abs(FALLEN[this.view.posture] - this.fallen) > 0.01 || Math.abs(this.#turning) > 0.02 }
+  get moving(): boolean { return this.acting !== null || this.#gesture !== null || this.walking || Boolean(this.pace) || this.talking || (this.#sat > 0.01 && this.#sat < 0.99) || this.#low !== (this.#crouches ? 1 : 0) || Math.abs(FALLEN[this.view.posture] - this.fallen) > 0.01 || Math.abs(this.#turning) > 0.02 }
   #turning = 0
   turnTo(x: number, y: number): void {
     const { x: cx, y: cy } = this.center
@@ -194,16 +201,22 @@ export class Actor {
     this.#sat = MathUtils.clamp(this.#sat + (this.sits && this.fallen < 0.01 ? dt : -dt) * 2.5, 0, 1)
     this.#showStand()
     const sitting = this.seat && this.#sat > 0 ? { height: Math.max(0, this.seat.height * FOOT - this.body.position.y), share: MathUtils.smoothstep(this.#sat, 0, 1) } : undefined
+    const crouches = this.#crouches && this.#sat < 0.5
+    this.#low = MathUtils.clamp(this.#low + (crouches ? dt : -dt) * 4, 0, 1)
+    const { walk = 0.16, run, sneak } = this.figure.seconds ?? {}
+    // A body that cannot bend its knees is drawn lower.
+    this.body.scale.y = sneak === undefined ? 1 - DUCKS * this.#low : 1
+    const low = crouches && sneak !== undefined
     // Whatever is meant seriously goes before a gesture.
     if (this.#gesture && (this.acting || this.pace || this.walking || this.sits || this.fallen > 0.5 || (this.#gesture.gone += dt) >= this.#gesture.seconds)) this.#gesture = null
     if (this.#gesture) this.#gesture.pose(this.#gesture.gone / this.#gesture.seconds)
     else if (this.acting) this.figure.pose(this.acting.name, this.acting.t)
     else if (this.pace) {
-      const { walk = 0.16, run } = this.figure.seconds ?? {}
-      this.#runs = run !== undefined && this.pace > (this.#runs ? RUNS[0] : RUNS[1])
-      this.figure.pose(this.#runs ? 'run' : 'walk', this.#stride += dt * this.pace * (this.#runs ? run! : walk))
+      this.#runs = !crouches && run !== undefined && this.pace > (this.#runs ? RUNS[0] : RUNS[1])
+      this.figure.pose(low ? 'sneak' : this.#runs ? 'run' : 'walk', this.#stride += dt * this.pace * (low ? sneak : this.#runs ? run! : walk))
     }
     else if (this.walking) this.figure.pose('walk', now)
+    else if (low) this.figure.pose('crouch', now + this.#offset)
     else if (this.talking && this.fallen < 0.5) this.figure.pose('talk', now, sitting)
     else this.figure.pose('idle', this.fallen > 0.5 ? 0 : now + this.#offset, sitting)
   }

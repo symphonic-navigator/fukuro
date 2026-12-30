@@ -501,6 +501,7 @@ export class Stage {
     this.#scene.add(this.#land.scape.object)
   }
   setActors(views: ActorView[]): void {
+    this.#next = null
     const wanted = new Set(views.map((view) => view.id))
     for (const [id, actor] of this.#actors) {
       if (wanted.has(id)) continue
@@ -518,9 +519,13 @@ export class Stage {
     }
     this.#highlight()
   }
+  #next: readonly Pose[] | null = null
   /** Puts figures where they are at this moment, for walking that is not planned ahead. */
   pose(poses: readonly Pose[]): void {
-    for (const { id, x, y, height, facing, pace, seat = null } of poses) {
+    // A picture is on its way, strip by strip. Whoever moved now would be in two places in it, with their ears ahead of their head.
+    if (this.#turn) { this.#next = poses; return }
+    this.#next = null
+    for (const { id, x, y, height, facing, pace, seat = null, sneaks = false } of poses) {
       const actor = this.#actors.get(id)
       if (!actor) continue
       actor.settle(x, y)
@@ -530,6 +535,7 @@ export class Stage {
       actor.pace = pace
       actor.yaw = MathUtils.degToRad(facing)
       actor.sitOn(seat)
+      actor.sneaks = sneaks
       if (this.follow && id === this.#leading) this.camera.follow(x, y)
     }
   }
@@ -1259,6 +1265,7 @@ export class Stage {
     if (this.#choice === 'auto' && this.#pace.seen(raw, limit)) this.#useQuality(this.#pace.now.level, this.#pace.now.fit)
     if (half === 0) this.#calm.seen(raw)
     const dt = Math.min(0.1, raw)
+    if (this.#next) this.pose(this.#next)
     this.#run('move', () => this.#move(dt, this.#clock.getElapsed()))
     this.#renderer.updateFrame()
     const before = this.#renderer.info.render.calls
