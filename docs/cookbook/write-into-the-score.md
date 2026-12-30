@@ -46,5 +46,6 @@ Use this when you have added a command, and heroes should be able to write it in
 - Looking ahead happens in a worker, so the page follows a moment after the order. `score.trying` says so. Tests without a worker have the page at once.
 - Looking ahead runs a command many times. A handler that keeps something outside of the state breaks it.
 - The rehearsal hopes with an 11 first, then 14, 17, 19 and 20, until everything has worked. It never shows a critical hit that was not needed.
+- A blow that wins the fight on paper may still miss. So whatever is written after it, also by the other heroes, is written for that case: with the enemy on their feet, and with the action of the blow spent. If the blow lands, nobody does the rest. Only if no die can stop the victory, later deeds say "the fight is won by then". A deed that wins has to roll its own d20 or leave the enemy a save, otherwise it counts as certain.
 - Questions are answered by the simple AI while looking ahead. When the score is played, the player is asked as usual.
 - Deeds on one beat are one film. If a later one of them fells somebody or ends the fight, its film begins later, so that no die falls for the dead: `fallsLast` in `apps/studio/src/game/session.ts`.

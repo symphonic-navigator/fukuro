@@ -1,6 +1,6 @@
 // The score on the screen: a turn written down before it is played. The looking ahead is done in @fukuro/crpg,
 // this keeps the notes, plays them beat by beat, and stops when the melody breaks.
-import { apart, chanceOf, fallen, gather, gathering, handOver, keyOf, kit, needless, Rehearser, seats, steeredBy, type Ability, type Gathering, type Help, type Link, type Note, type Outlook, type Rehearsal, type Seat, type Sheet, type Shortcut, type Task } from '@fukuro/crpg'
+import { apart, chanceOf, fallen, gather, gathering, handOverOnPaper, keyOf, kit, needless, Rehearser, seats, steeredBy, type Ability, type Gathering, type Help, type Link, type Note, type Outlook, type Rehearsal, type Seat, type Sheet, type Shortcut, type Task } from '@fukuro/crpg'
 import { currentActor, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import type { Composer } from './minds.ts'
 import type { Snapshot } from './session.ts'
@@ -336,7 +336,7 @@ export class Score {
   /** How things stand for whoever writes. */
   #stand(seat: Seat | null): GameState {
     const state = this.#after(seat?.bar ?? 0)
-    return (seat && handOver(state, seat.who, this.#players.content)) || state
+    return (seat && handOverOnPaper(state, seat.who, this.#players.content)) || state
   }
   #name(id: string): string { return this.#players.real.state.creatures[id]?.name ?? 'Somebody' }
   /** Another turn is written from here on. False: nobody of ours comes next. */

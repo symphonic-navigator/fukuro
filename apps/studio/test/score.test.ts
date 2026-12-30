@@ -193,6 +193,56 @@ test('a victory on paper is no victory', async () => {
   expect(session.snapshot.state.encounter!.winner).toBeNull()
   expect(commander.actor).toBe('brana')
 })
+test('whoever comes after a victory on paper can still be written for, in case it fails', async () => {
+  // The goblin has 6 hit points. Brana hits with most of her dice, and one blow is enough. She throws a 2.
+  const { session, desk, commander, score } = await table([2, 15, 4], 'creature.goblin', { pell: [7, 5] })
+  score.begin()
+  commander.clickOn('goblin')
+  desk.select('pell')
+  expect(commander.actor).toBe('pell')
+  expect(score.writer).toEqual({ who: 'pell', bar: 0 })
+  commander.clickOn('goblin')
+  await settled()
+  // Behind her blow: only there it is written for the case that she misses.
+  score.move(score.notes.find((n) => n.note.command.actor === 'pell')!.note.id, 1)
+  expect(score.message).toBeNull()
+  expect(titles(score)).toEqual(['0 brana: Greatsword', '1 pell: Short Sword'])
+  expect(score.notes.map((n) => [n.problem, n.wins])).toEqual([[null, true], [null, false]])
+  // Only the first one has to work.
+  expect(score.chance).toBeCloseTo(score.notes[0]!.good / 20)
+  await score.play()
+  expect(session.snapshot.log.filter((l) => /hits|misses/.test(l.text)).map((l) => l.text.split(' (')[0])).toEqual(['Brana misses Goblin', 'Pell hits Goblin'])
+})
+test('whoever is not needed after the victory does nothing', async () => {
+  const { session, desk, commander, score } = await table([15, 4, 4], 'creature.goblin', { pell: [7, 5] })
+  score.begin()
+  commander.clickOn('goblin')
+  desk.select('pell')
+  commander.clickOn('goblin')
+  await settled()
+  score.move(score.notes.find((n) => n.note.command.actor === 'pell')!.note.id, 1)
+  await score.play()
+  expect(session.real.state.encounter!.winner).toBe('heroes')
+  expect(score.open).toBe(false)
+  expect(session.snapshot.log.some((l) => /^Pell (hits|misses)/.test(l.text))).toBe(false)
+})
+test('a victory that nothing can stop leaves the others their turn on paper, and says that nobody needs them', async () => {
+  const { desk, commander, score } = await table([], 'creature.goblin', { left: 1, more: [{ key: 'w', hero: hero('wizard', 3), at: [3, 6], controller: 'player' }] })
+  const wizard = commander.group.find((id) => id !== 'brana' && id !== 'pell')!
+  score.begin()
+  desk.select(wizard)
+  desk.useAbility(commander.kitOf(wizard).find((a) => a.name === 'Magic Missile')!)
+  while (commander.armed && commander.chosen.length < 5 && score.notes.length === 0) commander.clickOn('goblin')
+  await settled()
+  expect(score.notes[0]).toMatchObject({ title: 'Magic Missile', wins: true, die: null })
+  desk.select('pell')
+  expect(commander.actor).toBe('pell')
+  commander.click({ point: { x: 9.5, y: 6.5 }, square: { x: 9, y: 6 }, actor: null, thing: null })
+  await settled()
+  // On its own beat the walk comes first. Behind the missiles nobody needs it.
+  score.move(score.notes.find((n) => n.title === 'Walk')!.note.id, 1)
+  expect(score.notes.find((n) => n.title === 'Walk')!.problem).toBe('the fight is won by then')
+})
 test('a save made while writing holds the real fight', async () => {
   const { session, commander, score } = await table([])
   const before = JSON.parse(session.save()).game.state
