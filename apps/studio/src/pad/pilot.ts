@@ -4,7 +4,7 @@
 import type { Board, Commander } from '../game/commander.ts'
 import { isGroup, opens, PLACES } from '@fukuro/crpg'
 import type { Hit, Stage } from '@fukuro/render'
-import { type Deed, DeedRunner, hintsOf, isField, keyed, KeyPad, markPlace, PadFocus, PadReader, resolve, together, wheelIndex, type Control, type Deeds, type Direction, type Layer, type PadState, type RawPad } from '@fukuro/ui'
+import { type Deed, DeedRunner, hintsOf, isField, keyed, KeyPad, markPlace, PadFocus, PadReader, resolve, together, wheelIndex, type Control, type Deeds, type Direction, type Layer, type PadState, type RawPad, WordWalk } from '@fukuro/ui'
 import { goTo, openChapter, toggle, turnPage, type ChapterId } from '../game/book.ts'
 import { isBehind, STRIP, WHEEL_SIZE, type WheelKind } from '../game/desk.ts'
 import { nameOfPlace, placeNamed } from '../game/carry.ts'
@@ -66,6 +66,8 @@ export class Pilot {
   /** A key opened the wheel. Tapped, it stays open; a trigger that is let go closes it. */
   #wheelKey = false
   #focus = new PadFocus()
+  /** Reads the words of the rules, one after the other. */
+  #words = new WordWalk()
   #runner = new DeedRunner()
   #at: Spot
   /** The story, while nobody fights in it. */
@@ -107,10 +109,10 @@ export class Pilot {
     this.#at = this.#middle()
     studio.enterBar = () => this.#enterBar()
     studio.readSheet = () => this.readSheet()
-    studio.deeds = () => resolve(this.#layers())
+    studio.deeds = () => this.#deeds()
     // A press on the line of hints does what the button would do.
     studio.press = (control, hold) => {
-      const deed = resolve(this.#layers())[control]
+      const deed = this.#deeds()[control]
       this.#calm = 0
       if (hold) deed?.hold?.run()
       else deed?.run?.()
@@ -220,8 +222,11 @@ export class Pilot {
     this.#notice()
     // The first Enter only shows where one is, unless there is just one thing to do. Keys that stand in the line below mean what they say at once.
     if (fresh) this.#calm = now.pressed.has('a') && !this.#oneWay ? STARTLED : 0
+    this.#words.keep(this.#pageOfWords)
     if (wheel) this.#spin(wheel.kind, now)
-    else {
+    else if (this.#words.active) {
+      if (now.nav) this.#words.move(now.nav, this.#pageOfWords)
+    } else {
       const { tale } = this.#studio
       if (tale?.map && !PadFocus.asked) {
         this.#chart(tale.map, now, dt)
@@ -233,7 +238,7 @@ export class Pilot {
         else this.#point(now, dt)
       }
     }
-    const deeds = resolve(this.#layers())
+    const deeds = this.#deeds()
     // Whoever does something on the road is still pushing the stick. Without this it would call the way there off again.
     if (this.#roaming?.roaming && !this.#studio.pad.hud && (['a', 'x', 'y'] as const).some((it) => now.pressed.has(it) && deeds[it]?.words)) this.#carry(now)
     this.#runner.step(deeds, now, dt)
@@ -241,12 +246,12 @@ export class Pilot {
     if (now.released.has('lb') || now.released.has('rb')) this.#studio.desk?.unpeek()
     this.#show()
     // After a press other things may be possible already.
-    this.#studio.setPad({ hints: hintsOf(resolve(this.#layers())), holding: this.#runner.holding === 'y' ? 'y' : null, words: this.#studio.pad.hud && !this.#inBar() ? this.#focus.words : null })
+    this.#studio.setPad({ hints: hintsOf(this.#deeds()), holding: this.#runner.holding === 'y' ? 'y' : null, words: this.#studio.pad.hud && !this.#inBar() ? this.#focus.words : null })
   }
   /** The page has something of its own for this direction of the cross. Then only the stick moves the light. */
   #crosses(now: PadState): boolean {
     const way = WAYS.find((it) => now.held.has(it))
-    return way !== undefined && resolve(this.#layers())[way]?.run !== undefined
+    return way !== undefined && this.#deeds()[way]?.run !== undefined
   }
   /** In a conversation: something to skip, to read on, or a single answer. After a night or a fight: a single button. Or the question shows plainly what the first press does. */
   get #oneWay(): boolean {
@@ -258,12 +263,13 @@ export class Pilot {
   }
   /** Somebody took the mouse. */
   #rest(): void {
+    this.#words.close()
     this.#studio.desk?.dim()
     this.#before.lit = false
     this.#idle = PadFocus.asked
     this.#roaming?.steer(null)
     // Whoever has the mouse can press the hints of a window too.
-    this.#studio.setPad({ hints: this.opens ? hintsOf(resolve(this.#layers())) : [] })
+    this.#studio.setPad({ hints: this.opens ? hintsOf(this.#deeds()) : [] })
     if (!this.#stage.pointing) return
     this.#before.popped = null
     this.#before.page = null
@@ -424,6 +430,25 @@ export class Pilot {
 
   // ---- what the buttons do ----
 
+  /** Where words of the rules can be read: what is asked, or the window that is open. */
+  get #pageOfWords(): Element | null { return PadFocus.asked ?? document.querySelector(WINDOW) }
+  /** What every button does now. Held, the right stick tells what something is: on the road what can be used, in a window the marked words of the rules. */
+  #deeds(): Deeds {
+    if (this.#words.active) return this.#wording()
+    const deeds = resolve(this.#layers())
+    const page = this.#studio.desk?.wheel ? null : this.#pageOfWords
+    if (deeds.rs?.hold || !WordWalk.any(page)) return deeds
+    return { ...deeds, rs: { words: '', ...deeds.rs, quiet: false, hold: { words: 'Explain words', after: LONGER, run: () => this.#words.begin(page, this.#focus.element) } } }
+  }
+  /** While the words are read. */
+  #wording(): Deeds {
+    const { inside, deeper } = this.#words
+    return {
+      ...nothing, 'left-stick': { words: '', quiet: true }, dpad: { words: 'Next word' },
+      a: { words: deeper ? (inside ? 'Explain this' : 'Into the card') : '', run: () => this.#words.press() },
+      b: { words: inside ? 'Back' : 'Done', run: () => this.#words.back() }, rs: { words: '', run: () => this.#words.close() },
+    }
+  }
   #layers(): Layer[] {
     const { menu } = this.#studio
     if (!menu) return this.#play()

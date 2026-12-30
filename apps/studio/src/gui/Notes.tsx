@@ -1,10 +1,10 @@
 // Explanations for every hand. Whatever has a `title` tells it to the mouse that rests there, to the light of keyboard and controller, and to a finger that stays.
-// Words of the rules (<Told>) open a card when they are pressed, and the words on the card open the next one.
+// Words of the rules (<Told>) open a card when they are pressed, and the words on the card open the next one. With a controller one walks from word to word: packages/ui/src/words.ts.
 import { Glossaries, keysIn, Told, toUi, uiHeight, uiWidth, useHand, useKeySwaps, type Term } from '@fukuro/ui'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 interface Box { left: number; right: number; top: number; bottom: number }
-interface Note { by: 'mouse' | 'light' | 'press'; at: Box; text: string | null; terms: readonly Term[]; /** The words that were opened before this one. */ trail: readonly Term[] }
+interface Note { by: 'mouse' | 'light' | 'press'; at: Box; text: string | null; terms: readonly Term[]; /** The words that were opened before this one. */ trail: readonly Term[]; /** The word of the page a controller has opened it from. */ word?: Element | undefined }
 /** Milliseconds: for a mouse that rests, for the light, for a finger. */
 const [REST, LIT, STAY] = [450, 800, 450]
 /** This many words are explained below a note that nobody can press. */
@@ -22,6 +22,9 @@ export function placeBeside(at: Box, { width, height }: { width: number; height:
   const below = at.bottom + gap + height <= room.height || at.top < room.height - at.bottom
   return { left: Math.max(gap, Math.min(room.width - width - gap, (at.left + at.right) / 2 - width / 2)), top: Math.max(gap, Math.min(room.height - height - gap, below ? at.bottom + gap : at.top - gap - height)) }
 }
+
+/** The card that was there before this one. */
+const before = (note: Note): Note => (note.trail.length > 0 ? { ...note, terms: note.trail.slice(-1), trail: note.trail.slice(0, -1) } : note)
 
 export function Notes() {
   const glossary = useContext(Glossaries)
@@ -82,18 +85,34 @@ export function Notes() {
       swallow = false
       if (!term) return
       clearTimeout(timer)
-      const old = now.current
-      const within = inside(event.target)
-      setNote({ by: 'press', at: within ? old!.at : word.getBoundingClientRect(), text: null, terms: [term], trail: within && old ? [...old.trail, ...old.terms.slice(0, 1)] : [] })
+      open(word, term)
     }
+    const open = (word: Element, term: Term, walked = false) => {
+      const old = now.current
+      if (old && inside(word)) setNote({ ...old, text: null, terms: [term], trail: [...old.trail, ...old.terms.slice(0, 1)] })
+      else setNote({ by: 'press', at: word.getBoundingClientRect(), text: null, terms: [term], trail: [], word: walked ? word : undefined })
+    }
+    /** Somebody walks through the words with a controller. */
+    const walk = (event: Event) => {
+      const word = event.target as Element
+      const term = glossary?.term(word.getAttribute('data-term') ?? '')
+      if (term) (clearTimeout(timer), open(word, term, true))
+    }
+    const close = () => setNote((it) => (it?.word ? null : it))
+    const back = () => setNote((it) => (it ? before(it) : it))
     const menu = (event: Event) => { if (swallow) event.preventDefault() }
     const key = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || now.current?.by !== 'press') return
+      // Whoever walks through the words goes back one step with it, as with B.
+      if (event.key !== 'Escape' || now.current?.by !== 'press' || now.current.word) return
       event.stopImmediatePropagation()
       event.preventDefault()
       setNote(null)
     }
-    const scroll = (event: Event) => { if (now.current && !inside(event.target)) setNote(null) }
+    const scroll = (event: Event) => {
+      if (inside(event.target)) return
+      // Asks for the newest card: on a slow computer it may not be drawn yet.
+      setNote((it) => (it?.word ? { ...it, at: it.word.getBoundingClientRect() } : null))
+    }
     addEventListener('pointerover', over, true)
     addEventListener('pointerdown', down, true)
     addEventListener('pointermove', move, true)
@@ -103,6 +122,9 @@ export function Notes() {
     addEventListener('contextmenu', menu, true)
     addEventListener('keydown', key, true)
     addEventListener('scroll', scroll, true)
+    addEventListener('ui-word', walk, true)
+    document.addEventListener('ui-word-back', back)
+    document.addEventListener('ui-word-close', close)
     return () => {
       leave()
       removeEventListener('pointerover', over, true)
@@ -114,6 +136,9 @@ export function Notes() {
       removeEventListener('contextmenu', menu, true)
       removeEventListener('keydown', key, true)
       removeEventListener('scroll', scroll, true)
+      removeEventListener('ui-word', walk, true)
+      document.removeEventListener('ui-word-back', back)
+      document.removeEventListener('ui-word-close', close)
     }
   }, [glossary])
 
@@ -125,15 +150,17 @@ export function Notes() {
       const it = [...document.querySelectorAll('[data-pad-on]')].at(-1) ?? document.querySelector('button:focus-visible')
       if (it !== on) {
         [on, since] = [it, performance.now()]
-        if (now.current?.by === 'light') setNote(null)
+        setNote((old) => (old?.by === 'light' ? null : old))
       }
+      // Whoever has just read the words needs no card on top. The next thing the light comes to has one again.
+      if (now.current?.word) since = 0
       if (!it || now.current || since === 0 || performance.now() - since < LIT) return
       since = 0
       const title = it.getAttribute('title') ?? ''
       // The line at the bottom may say it already.
       const text = [...document.querySelectorAll('.ui-caps-words')].some((line) => line.textContent === title) ? null : noteOf(it, title)
       const terms = [...new Set([...(text ? glossary?.in(text) ?? [] : []), ...[...it.querySelectorAll(TERM)].flatMap((word) => glossary?.term(word.getAttribute('data-term')!) ?? [])])].slice(0, ALONG)
-      if (text || terms.length > 0) setNote({ by: 'light', at: it.getBoundingClientRect(), text, terms, trail: [] })
+      if (text || terms.length > 0) setNote((old) => old ?? { by: 'light', at: it.getBoundingClientRect(), text, terms, trail: [] })
     }, 150)
     return () => clearInterval(look)
   }, [hand, glossary])
@@ -154,10 +181,10 @@ export function Notes() {
   const { text, terms, trail, by } = note
   const last = trail.at(-1)
   return (
-    <div ref={card} popover="manual" className="g-note" role="tooltip" data-by={by} data-ui-skip>
+    <div ref={card} popover="manual" className="g-note" role="tooltip" data-by={by} data-words-card data-ui-skip>
       {text && <p>{keysIn(text)}</p>}
       {terms.map((it) => <div key={it.id}><h4>{it.name}</h4><p>{by === 'press' ? <Told without={[it.id]}>{it.text}</Told> : it.text}</p></div>)}
-      {last && <button type="button" tabIndex={-1} onClick={() => setNote({ ...note, terms: [last], trail: trail.slice(0, -1) })}>‹ {last.name}</button>}
+      {last && <button type="button" tabIndex={-1} data-words-back onClick={() => setNote(before(note))}>‹ {last.name}</button>}
     </div>
   )
 }

@@ -27,6 +27,7 @@ export const BUTTONS: { on: Control[]; what: string }[] = [
   { on: ['ls'], what: 'In a fight: back to whoever acts' },
   { on: ['ls'], what: 'On the page of gear: the next weapon set' },
   { on: ['rs'], what: 'Hold it on the road: show everything that can be used, or no longer' },
+  { on: ['rs'], what: 'Hold it in a window: explain the colored words. Then go from one to the next, and A leads into the card' },
   { on: ['rs'], what: 'Back to the party. In the bag: for sale' },
 ]
 const SPOTS = Object.keys(PLACES_OF_KEYS) as KeyPlace[]
