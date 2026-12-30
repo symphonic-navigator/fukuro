@@ -29,7 +29,7 @@ Use this when a game should show a page of the book its own way: the companions 
    export default definePart({
      id: 'camp',
      doc: 'Who comes along, who stays at home, and the night.',
-     show({ data: { people, wanting, noSwap, noRest, tonight, canVisit, visiting }, orders }) {
+     show({ data: { people, wanting, noSwap, noRest, tonight, rations, canVisit, visiting }, orders }) {
    ```
 
    | It gets | What it is |

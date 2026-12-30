@@ -19,7 +19,7 @@ export function sayBark<W>(draft: Draft<W>, id: string, asker: Asker): void {
   const told = filler(host, content, draft.world, speaker)
   for (const line of bark.pick === 'all' ? fitting : [bark.pick === 'first' ? fitting[0]! : next()]) {
     const gestures = Object.fromEntries(Object.entries(doersOf(line.gesture, line.who)).map(([who, movement]) => [who === 'speaker' ? speaker : who, movement]))
-    draft.log('barked', { bark: id, line: line.id, who: line.who, text: told(line.text), ...(Object.keys(gestures).length > 0 ? { gestures } : {}) })
+    draft.log('barked', { bark: id, line: line.id, who: line.who, text: told(line.text), ...(line.pause ? { pause: line.pause } : {}), ...(Object.keys(gestures).length > 0 ? { gestures } : {}) })
   }
   /** The one after the last one that was said, in the order of the file. */
   function next() {

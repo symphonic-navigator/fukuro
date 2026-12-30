@@ -120,7 +120,8 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
   companions: companionsOf,
   camp({ tale: open }, party) {
     const tale = open!
-    const { roster, supper, restProblem } = tale
+    const { roster } = tale
+    const { supper, restProblem } = tale
     const tonight = restProblem !== null ? [] : tale.tonight.map((it) => ({ id: it.id, name: tale.nameOf(it.id), words: morningWords(it) }))
     const wanting = tale.wanting.filter((w, i, all) => all.findIndex((other) => other.id === w.id) === i)
     return {

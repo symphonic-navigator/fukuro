@@ -70,3 +70,19 @@ it('the map shows how high it is, and where the cliffs are', () => {
   expect(picture).toContain('x1="14" y1="6" x2="14" y2="7" stroke="#d8b98a"')
   expect(picture).not.toContain('x1="6" y1="6" x2="6" y2="7" stroke="#d8b98a"')
 })
+
+it('a landscape that says how high it rises is walked up, and dropped from', () => {
+  // A ramp from 0 to 10 feet between 4 and 12, a ledge, and a drop at 16. A floor over the low ground behind it has a hatch.
+  const rise = (x: number) => (x > 16 ? 0 : Math.min(10, Math.max(0, (x - 4) * 1.25)))
+  const land = { blocks: () => 'none' as const, rough: () => false, rise }
+  const scene = SceneSchema.parse({ name: 'Ledge', size: [24, 8], land: 'land.ledge', floors: [{ at: [18, 4], size: [4, 4], height: 10 }], objects: [{ kind: 'trapdoor', key: 'hatch', at: [18, 4], size: [2, 2], height: 10, state: 'closed' }] })
+  const ground = groundOf(scene, footprint, () => land)
+  const at = (x: number, height?: number) => ground.heightAt(standIn(ground, { at: [x, 4], height }))
+  expect([at(1), at(14), at(20)]).toEqual([0, 10, 0])
+  expect(findWay(ground, standIn(ground, { at: [1, 4] }), standIn(ground, { at: [14, 4] }), NOW)).not.toBeNull()
+  // The same without `rise` is flat.
+  const flat = groundOf(SceneSchema.parse({ name: 'Flat', size: [24, 8], land: 'land.flat' }), footprint, () => ({ blocks: land.blocks, rough: land.rough }))
+  expect(flat.heightAt(standIn(flat, { at: [14, 4] }))).toBe(0)
+  // Both floors are there, one above the other.
+  expect([at(19, 0), at(19, 10)]).toEqual([0, 10])
+})

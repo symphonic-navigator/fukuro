@@ -302,3 +302,17 @@ describe('templates', () => {
     expect(errors(check(file!.text).problems)).toEqual([])
   })
 })
+
+// Whoever can only fall unconscious gets up again, so the search need not try what happens meanwhile, unless somebody asks.
+describe('somebody who cannot be killed', () => {
+  const story = (more: string) => `${PEOPLE.replace('name: Key,', 'name: Key, story: true,')}${talk([START, GIVE].join('\n'))}\n${quest(FETCH)}\n---\n{ id: settings, npcs-killable: false }\n${more}`
+  const [plain, asked] = [check(story('')), check(story('---\nid: reaction.down\nsummary: Ann lies on the ground.\nwhen: { fate: character.ann, is: unconscious }\neffects: [{ quest: quest.q, do: fail, because: Ann is down. }]\n'))]
+  it('makes fewer situations, and all is still proven', () => {
+    expect([errors(plain.problems), plain.quests[0]!.verdict]).toEqual([[], 'proven'])
+    expect(plain.quests[0]!.situations).toBeLessThan(asked.quests[0]!.situations)
+  })
+  it('still shows that an attack ends the quest, and how to get there', () => {
+    const silent = check(story('').replace(NEEDS, '')).problems.find((p) => ['stuck', 'silently-lost'].includes(p.code))
+    expect(silent?.message).toContain('- { attack: character.ann')
+  })
+})

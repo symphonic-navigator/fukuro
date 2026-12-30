@@ -46,6 +46,12 @@ test('a line that nobody has recorded, or nobody can hear, takes as long as read
   quiet.teller.tell(lines)
   expect(quiet.seen.log).toEqual(['wait 0.53'])
 })
+test('a line can let the others wait for it', () => {
+  const { teller, seen } = open()
+  teller.tell([lines[0]!, { ...lines[1]!, pause: 2 }])
+  seen.end()
+  expect(seen.log).toEqual(['line-come-in.mp3', 'wait 2.00'])
+})
 test('whoever does something begins together with the line', () => {
   const { teller, seen } = open()
   teller.tell([lines[0]!, { ...lines[1]!, gestures: { odo: 'curtsy', hedda: 'bow' } }])

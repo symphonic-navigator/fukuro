@@ -162,7 +162,7 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
     case 'combat-ended': return line('turn', event.outcome === 'fled' ? 'The party has got away.' : event.outcome === 'parted' ? 'The fight is over. They have lost sight of each other.' : `The fight is over. ${event.winner === 'nobody' ? 'Nobody is left standing.' : `${capital(sideName(event.winner))} win.`}`)
     case 'prepared': return line('quiet', `${name(event.who)} prepares other spells${event.waits > 0 ? `. ${event.waits === 1 ? 'One slot waits' : `${event.waits} slots wait`} for the next night` : ''}.`)
     case 'copied': return line('good', `${name(event.who)} copies ${what(event.spell)} into the spellbook.`)
-    case 'rested': return line('good', `${event.who.map(name).join(', ')} slept for eight hours.`)
+    case 'rested': return line('good', event.hours === 0 ? `${event.who.map(name).join(', ')}: as fresh as after a night's sleep.` : `${event.who.map(name).join(', ')} slept for ${event.hours ?? 'eight'} hours.`)
     case 'experience': return line(event.reached === null ? 'quiet' : 'good', `${name(event.who)} gains ${event.amount} experience.${event.reached === null ? '' : ` Level ${event.reached} is within reach.`}`)
     case 'level': return line('good', `${name(event.who)} reaches level ${event.level}: ${what(event.into)}.`)
     case 'leaning': {

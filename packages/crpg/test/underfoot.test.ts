@@ -57,7 +57,7 @@ describe('a scene with ground in it', () => {
     expect(t.world.game.encounter).toBeNull()
   })
   it('says what is wrong with it', () => {
-    const scene = SceneSchema.parse({ name: 'test', size: [30, 11], creatures: heroes, ground: [{ ground: 'ground.lava' }] })
+    const scene = SceneSchema.parse({ name: 'test', size: [30, 11], creatures: heroes, ground: [{ ground: 'ground.nowhere' }] })
     const found = inspectScene(new Atlas(scene, groundOf(scene, footprint), content, footprint)).filter((f) => f.where.startsWith('ground'))
     expect(found.map((f) => f.code)).toEqual(['unknown-ground', 'no-squares'])
   })

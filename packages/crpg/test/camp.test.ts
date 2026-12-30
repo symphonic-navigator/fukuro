@@ -161,6 +161,15 @@ describe('a night in a story', () => {
     const told = host.apply(full.w, { do: 'rest', with: {} }, null)
     expect([damage(told, brana, pell), supperOf(told, full.deps, host)!.have]).toEqual([[0, 0], 3])
   })
+  it('a blessing gives all of it at once, to those who come along, and the clock stands still', () => {
+    const { world, id } = make()
+    const story = openStory(content, { definitions: [{ data: { id: 'settings', night: 'rulebook' } }] })
+    const before = hurt(world)
+    const after = story.host.apply(before, { do: 'renew', with: {} }, null)
+    expect(damage(after, id('brana'), id('dagna'))).toEqual([0, 6])
+    expect(Object.values(after.game.instances).filter((i) => i.feature === 'feature.injured' && i.bearer.id === id('brana'))).toEqual([])
+    expect(after.game.clock).toBe(before.game.clock)
+  })
   it('the game has a word before and after, for each of them', () => {
     const { world, id } = make()
     const story = openStory(content, { definitions: [], words: { night: {

@@ -5,7 +5,7 @@ import { Mesh } from 'three/webgpu'
 import { closeness } from '../src/passing-storm.ts'
 import { PASSING_STORM, Calls, defineCode, defineShow, openCode, Shows, type GameView, type Person, type Show, type ShowStage, type Wanted } from '../src/index.ts'
 
-const person = (id: string, change: Partial<Person> = {}): Person => ({ id, key: id, character: null, name: id, side: 'monsters', mine: false, hp: 10, maxHp: 10, health: 1, up: true, ...change })
+const person = (id: string, change: Partial<Person> = {}): Person => ({ id, key: id, character: null, name: id, side: 'monsters', mine: false, hp: 10, maxHp: 10, health: 1, up: true, marks: {}, ...change })
 const view = (change: Partial<GameView> = {}): GameView => ({ scene: 'Hall', mode: 'calm', round: null, turn: null, hour: 12, day: 1, people: [person('boss')], state: () => undefined, ...change })
 const want = (show: string, given: Wanted['with'] = {}): Wanted => ({ key: '0', show, with: given })
 

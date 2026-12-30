@@ -375,7 +375,7 @@ export class Conversations<W> {
     const now = outlook.possible ? outlook.chance : 0
     const check = option.check!
     return {
-      option: id, skill: check.skill, roller, given: found.given, choice: found.best, with: chosen, notices: check.notices,
+      option: id, skill: ask([]).skill, roller, given: found.given, choice: found.best, with: chosen, notices: check.notices,
       ...(settings['show-difficulty'] ? { dc: check.dc } : {}),
       ...(settings['show-chance'] ? { chance: now, bonus: outlook.possible ? outlook.bonus : 0, best: chance(found.best) } : {}),
       ...(check.help === 'none' && check['why-no-help'] !== undefined ? { because: check['why-no-help'] } : {}),
@@ -509,7 +509,7 @@ export class Conversations<W> {
     const best = player ? able[0]! : able.reduce((a, b) => (b.chance > a.chance || (b.chance === a.chance && b.bonus > a.bonus) ? b : a))
     const show = ({ roller, chance, bonus }: { roller: string; chance: number; bonus: number }) => ({ roller, ...(settings['show-chance'] ? { chance, bonus } : {}) })
     return {
-      skill: option.check!.skill, ...(settings['show-difficulty'] ? { dc: option.check!.dc } : {}), ...show(best),
+      skill: this.#request(draft, thread, option, best.roller).skill, ...(settings['show-difficulty'] ? { dc: option.check!.dc } : {}), ...show(best),
       ...(option.check!['critical-failure'] === undefined ? {} : { one: true }), ...(option.check!['critical-success'] === undefined ? {} : { twenty: true }),
       ...(player ? { choices: all.map(({ roller, outlook }) => (outlook.possible ? show({ roller, ...outlook }) : { roller, because: outlook.because })) } : {}),
     }
@@ -523,10 +523,15 @@ export class Conversations<W> {
   }
   /** `again`: how often it was rolled before. The first roll is the one it has always been. */
   #request(draft: Draft<W>, thread: Thread, option: OptionDef, roller: string, again = 0): CheckRequest {
-    const { skill, dc, tags, help, notices } = option.check!
+    const { dc, tags, help, notices } = option.check!
     const attempt = draft.reader().index.with('check', 'check', option.id).length + 1
     const seed = this.content.settings.dice === 'fixed' ? hash(`${draft.story.seed} ${keyOf(option.id)} ${attempt}${again > 0 ? ` ${again}` : ''}`) : null
-    return { check: option.id, skill, dc, tags, one: option.check!['critical-failure'] !== undefined, twenty: option.check!['critical-success'] !== undefined, roller, against: thread.dialogue.voice ?? null, attempt, seed, ...(help === 'none' ? { help } : {}), ...(notices.length > 0 ? { notices } : {}), ...(again > 0 ? { again } : {}) }
+    const { host } = this.engine
+    const asking = (skill: string): CheckRequest => ({ check: option.id, skill, dc, tags, one: option.check!['critical-failure'] !== undefined, twenty: option.check!['critical-success'] !== undefined, roller, against: thread.dialogue.voice ?? null, attempt, seed, ...(help === 'none' ? { help } : {}), ...(notices.length > 0 ? { notices } : {}), ...(again > 0 ? { again } : {}) })
+    // Of several skills, the one with the best chance. The first one, if it makes no difference.
+    const skills = [option.check!.skill].flat()
+    if (skills.length === 1) return asking(skills[0]!)
+    return skills.map(asking).map((request) => ({ request, outlook: host.outlook(draft.world, request) })).reduce((a, b) => (b.outlook.possible && (!a.outlook.possible || b.outlook.chance > a.outlook.chance || (b.outlook.chance === a.outlook.chance && b.outlook.bonus > a.outlook.bonus)) ? b : a)).request
   }
 
   // ---- small things ----

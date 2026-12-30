@@ -1,6 +1,7 @@
-// Fire as one mesh: every jet and every bowl is an instance of the same tube, so all of them together are one thing to draw.
-import { AdditiveBlending, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, OctahedronGeometry, Vector3, type Node } from '@fukuro/game/three'
-import { attribute, float, mix, mx_noise_float, normalView, positionGeometry, pow, smoothstep, vec3, vec4, varying } from '@fukuro/game/tsl'
+// Fire for shows, imported as "@fukuro/game/fire". One mesh: every jet and every bowl is an instance of the same tube, so all of them together are one thing to draw.
+import { AdditiveBlending, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, OctahedronGeometry, Vector3, type Node } from './three.ts'
+import { attribute, float, mix, mx_noise_float, normalView, positionGeometry, pow, smoothstep, vec3, vec4, varying } from './tsl.ts'
+export { boom, whoosh } from './noises.ts'
 
 const rgb = (hex: string) => { const c = new Color(hex); return vec3(c.r, c.g, c.b) }
 const PALETTES = { fire: ['#e02a04', '#ff8c1a', '#fff0b8'], gold: ['#ff8a1e', '#ffdc8c', '#fffcf0'], blood: ['#8a0410', '#ff3038', '#ffdccc'] } as const

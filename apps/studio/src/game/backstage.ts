@@ -19,7 +19,9 @@ export function peopleOf(state: GameState, content: Content, ids: readonly strin
   return look(state, content, (w) => ids.filter((id) => state.creatures[id]).map((id) => {
     const [creature, maxHp] = [state.creatures[id]!, w.stat(id, 'hp').total]
     const hp = creature.dead ? Math.min(0, w.hp(id)) : w.hp(id)
-    return { id, key: keys.get(id) ?? null, character: characters.get(id) ?? null, name: creature.name, side: creature.side, mine: creature.side === 'heroes', hp, maxHp, health: maxHp <= 0 ? 0 : Math.max(0, Math.min(1, hp / maxHp)), up: !creature.dead && w.isUp(id) }
+    const marks: Record<string, number> = {}
+    for (const it of Object.values(state.instances)) if (it.bearer.kind === 'creature' && it.bearer.id === id && it.source !== 'build') marks[it.feature] = (marks[it.feature] ?? 0) + 1
+    return { id, key: keys.get(id) ?? null, character: characters.get(id) ?? null, name: creature.name, side: creature.side, mine: creature.side === 'heroes', hp, maxHp, health: maxHp <= 0 ? 0 : Math.max(0, Math.min(1, hp / maxHp)), up: !creature.dead && w.isUp(id), marks }
   }))
 }
 const turned = (record: Readonly<Record<string, string>>) => new Map(Object.entries(record).map(([key, id]) => [id, key]))
