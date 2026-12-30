@@ -26,6 +26,18 @@ async function awakeForMusic(): Promise<AudioContext> {
   if (own.state !== 'running' && !resting) await own.resume()
   return own
 }
+/** Asks the browser for sound. True once it plays, and false if it still wants a click or a key first. No sound at all counts as playing: nobody need wait for it. */
+export async function wakeSound(within = 500): Promise<boolean> {
+  if (typeof AudioContext === 'undefined') return true
+  try {
+    const all = [main(), forMusic ??= new AudioContext({ latencyHint: STORE })]
+    // Where it is not allowed yet the promise stays open.
+    await Promise.race([Promise.all(all.map((own) => own.resume())), new Promise((resolve) => setTimeout(resolve, within))])
+    return all.every((own) => own.state === 'running')
+  } catch {
+    return true
+  }
+}
 /** Holds every sound where it is, or lets all of them go on. Phones also stop the sound by themselves when the page is hidden. */
 export function restSound(on: boolean): void {
   resting = on

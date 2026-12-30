@@ -75,5 +75,5 @@ The check says when a screen names a scene, show or look that is not there.
 - Begin the file with `/** @jsxImportSource @fukuro/game */`, as in [add-a-panel.md](add-a-panel.md).
 - Creatures of the scene stand there as in a picture, without rings and health bars. Nobody acts.
 - Shows on a screen run with `stage.preview` true, so one that waits for a fight begins at once.
-- Browsers play no sound before the first click or key. A title is often silent at first, so do not build it on music alone.
+- Browsers play no sound before the first click or key. Where that is so, the player waits before the title with "Press any button": your title is there already, but its buttons are hidden until then (`apps/player/frame/first-press.ts`). You need do nothing for it. Use `<button>` for whatever can be chosen, or it shows too early. Some browsers do not count a controller: then the title opens all the same, silent, and says that a click or a key brings the sound.
 - The camera belongs to the screen. For a slow movement add `slow-turn`, or write a show.
