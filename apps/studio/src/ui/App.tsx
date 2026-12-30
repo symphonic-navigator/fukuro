@@ -1,4 +1,4 @@
-import { uiWidth } from '@fukuro/ui'
+import { Glossaries, uiWidth } from '@fukuro/ui'
 import { Suspense, useEffect, useState, useSyncExternalStore, type ComponentType, type CSSProperties } from 'react'
 import { GamePanels, GameStyles, ScreenView } from '@fukuro/game/view'
 import type { Dressing } from '../dressing.ts'
@@ -21,6 +21,7 @@ import { Palette } from './Palette.tsx'
 import { faultsIn, Problems } from './Problems.tsx'
 import { Insight } from './Insight.tsx'
 import { NextRoll, wishWords } from './NextRoll.tsx'
+import { Notes } from '../gui/Notes.tsx'
 import { Playing } from '../gui/Playing.tsx'
 import { LostPicture, News, Reports } from './Reports.tsx'
 import { Table } from './Table.tsx'
@@ -166,8 +167,15 @@ export function App({ studio, Project, Projects, Movements, Interface, Levels, b
     <div className="relative h-full overflow-hidden">
       <GameStyles css={code.css} />
       <Table key={studio.picture} studio={studio} />
-      {studio.leveling && <LevelsWindow studio={studio} page={studio.leveling} />}
-      {studio.making ? <Editor studio={studio} making={studio.making} /> : screens.now ? <OnScreen studio={studio} /> : <><Hud studio={studio} />
+      {(studio.leveling || studio.making) && (
+        <Glossaries value={studio.glossary}>
+          {studio.leveling && <LevelsWindow studio={studio} page={studio.leveling} />}
+          {studio.making && <Editor studio={studio} making={studio.making} />}
+          {/* While somebody plays, the game brings the card itself. */}
+          {(studio.making || mode === 'edit') && <Notes />}
+        </Glossaries>
+      )}
+      {studio.making ? null : screens.now ? <OnScreen studio={studio} /> : <><Hud studio={studio} />
       <header className="pointer-events-none absolute inset-x-0 top-0 z-[1] flex items-center gap-2 p-2 *:pointer-events-auto">
         <div className="panel flex min-w-0 items-center gap-1.5 px-2 py-1.5 sm:gap-2 sm:px-3">
           <h1 className="title hidden text-2xl sm:block">Fukuro</h1>

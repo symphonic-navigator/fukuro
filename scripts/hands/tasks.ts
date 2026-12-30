@@ -83,6 +83,48 @@ export const TASKS: Task[] = [
       await player.until('they are off', `!studio.settings.hints && !${HINT}`, 1)
     },
   },
+  // The words of the rules in a text, without a mouse.
+  ...[
+    { name: 'Have a word of the rules explained in the book of skills', scene: 'dry-cellar-tavern', open: async (player: Player) => {
+      await player.do('Another hero', async (hands) => { while (!/dagna/.test(await player.ask<string>(`${TALE}.leader`))) hands.tap('rt') })
+      await player.do('Into the skills', (hands) => hands.tap('x'))
+      await player.do('Open the book', async (hands) => { await player.says('y', /Change the bar/); hands.tap('y') })
+      await player.do('To the book', async (hands) => { await player.says('rb', /To the book/); hands.tap('rb') })
+      await player.do('Go to a skill that speaks of a word', async (hands) => { for (let i = 0; i < 30 && !(await player.deeds()).rs?.hold; i++) hands.tap('down') })
+    }, still: 'studio.desk.page' },
+    { name: 'Have a word of the rules explained on the page of a hero', scene: 'dry-cellar-tavern', open: async (player: Player) => {
+      await player.do('Open the gear with the wheel', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('rt'); hands.let('left') })
+      await player.do('Turn to the hero', async (hands) => { for (let i = 0; i < 8 && (await player.ask<string>('studio.desk.page')) !== 'hero'; i++) hands.tap('lb') })
+    }, still: 'studio.desk.page' },
+  ].map(({ name, scene, open, still }): Task => ({
+    name, scene, run: async (player) => {
+      const card = `document.querySelector('[data-words-card] h4')?.textContent`
+      const lit = `document.querySelector('.ui-term[data-word-on]')`
+      await open(player)
+      await player.says('rs', /Explain words/, true)
+      await player.do('Explain the words', (hands) => hands.tap('rs', 0.4))
+      await player.until('the first word is explained', `${card} && ${lit}`, 1)
+      const first = await player.ask<string>(card)
+      const more = await player.ask<boolean>(`new Set([...document.querySelectorAll('[data-ui-window] .ui-term')].filter((it) => it.checkVisibility()).map((it) => it.dataset.term)).size > 1`)
+      if (more) {
+        await player.do('The next words', async (hands) => { for (const way of ['right', 'down', 'left', 'up', 'down', 'right'] as const) if (await player.ask<string>(card) === first) (hands.tap(way), hands.wait(0.1)) })
+        if (await player.ask<string>(card) === first) throw new Error(`The light never left the word "${first}".`)
+      }
+      if (/Into the card/.test((await player.deeds()).a?.words ?? '')) {
+        const outside = await player.ask<string>(card)
+        await player.do('Into the card, and one word on', (hands) => { hands.tap('a'); hands.wait(0.1); hands.tap('a') })
+        await player.until('the next card is there', `${card} !== ${JSON.stringify(outside)}`, 1)
+        await player.do('Back to the card before', async (hands) => { await player.says('b', /Back/); hands.tap('b') })
+        await player.until('the card before is there', `${card} === ${JSON.stringify(outside)}`, 1)
+        await player.do('Out of the card', (hands) => hands.tap('b'))
+      }
+      await player.do('Done', async (hands) => { await player.says('b', /Done/); hands.tap('b') })
+      await player.until('the card is gone', `!${lit} && !(${card})`, 1)
+      if (!(await player.ask<boolean>(`Boolean(${still})`))) throw new Error('The window has gone with the card.')
+      await player.do('Close the window', (hands) => hands.tap('b'))
+      await player.until('the window is closed', `!(${still})`, 2)
+    },
+  })),
   {
     name: 'Look around while walking', scene: 'raven-bluff', run: async (player) => {
       await player.do('Walk', (hands) => { hands.push('left', UP); hands.wait(0.5) }, { often: true })
