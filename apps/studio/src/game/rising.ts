@@ -60,7 +60,12 @@ export class Rising implements Chooser {
   // ---- as they would be ----
 
   as(picks: LevelUp = this.picks): { state: GameState; id: string } { return { state: levelPreview(this.state, this.content, this.id, picks), id: this.id } }
-  asBefore(): void { this.plan(skillsAsBefore(this.state, this.content, this.id, this.picks)) }
+  /** Only while a skill they have already has room for a point. */
+  get asBefore(): (() => void) | undefined {
+    const { rows } = this.sheet.skills
+    if (this.sheet.open.skills === 0 || !rows.some((it) => it.had > 0 && it.now < it.most)) return undefined
+    return () => this.plan(skillsAsBefore(this.state, this.content, this.id, this.picks))
+  }
   /** Where one goes when it is taken: there is another level, there are spells to choose for the day, or neither. */
   get after(): 'level' | 'spells' | null {
     if (this.sheet.progress.ready - (this.picks.into ? 1 : 0) > 0) return 'level'

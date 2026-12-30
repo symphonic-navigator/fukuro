@@ -5,7 +5,7 @@ import { prepare, SceneSchema } from '@fukuro/crpg'
 import { describe, expect, it } from 'vitest'
 import { nextIn } from '../src/game/chapters.ts'
 import { picksOf } from '../src/game/level.ts'
-import { featCards, pressFeat, pressSkill, pressSpell, skillCards, skillsIn, type Pressed } from '../src/game/picking.ts'
+import { featCards, inPlaces, pressFeat, pressSkill, pressSpell, skillCards, skillsIn, type Pressed } from '../src/game/picking.ts'
 import { pressRaise, raiseCards, Rising } from '../src/game/rising.ts'
 
 const content = loadRules()
@@ -144,6 +144,26 @@ describe('skill points', () => {
     const { skills } = it.state.creatures[it.id]!
     // Only what they have learned already, as long as there is enough of it.
     expect(Object.keys(it.up.skills!).filter((s) => !skills[s.replace('skill.', '')])).toEqual([])
+  })
+  it('going on as before never begins a new skill: what finds no place stays open', () => {
+    // A human fighter of level 2: two points a level for the class and one for a human, no more than 2 in one skill. One is spent.
+    const it = begin('fighter', 2, 0, (hero) => { hero.skills = { climb: 1 } })
+    expect(it.now().sheet.skills.room).toBe(5)
+    it.now().asBefore!()
+    expect(it.up.skills).toEqual({ 'skill.climb': 1 })
+    expect(it.now().sheet.open.skills).toBe(4)
+    // Nothing more to go on with, so nothing is offered.
+    expect(it.now().asBefore).toBeUndefined()
+    expect(begin('fighter', 2, 0, (hero) => { hero.skills = {} }).now().asBefore).toBeUndefined()
+  })
+  it('two points in one skill are told once, with their number', () => {
+    const climb = { id: 'skill.climb', name: 'Climb' }
+    const swim = { id: 'skill.swim', name: 'Swim' }
+    expect(inPlaces([climb, swim, climb], 4)).toEqual({ told: [{ it: climb, times: 2 }, { it: swim, times: 1 }], open: 1 })
+    // The same feat for two weapons is two things.
+    const [club, bow] = ['Club', 'Longbow'].map((name) => ({ id: 'feature.weapon-focus', name: `Weapon Focus (${name})` }))
+    expect(inPlaces([club!, bow!], 2)).toEqual({ told: [{ it: club, times: 1 }, { it: bow, times: 1 }], open: 0 })
+    expect(inPlaces([climb, climb], 1).open).toBe(0)
   })
   it('the favored class brings a hit point or a skill point', () => {
     const it = begin('fighter', 3, 9000, (hero) => { hero.favored = { 'class.fighter': { hp: 3, skills: 0 } } })

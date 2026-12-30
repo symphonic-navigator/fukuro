@@ -177,11 +177,11 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
     }
   })
 }
-/** Goes on with the skills they are best at. */
+/** Goes on with the skills they are best at. It never begins a new one: points that find no place among those they have stay open. */
 export function skillsAsBefore(state: GameState, content: Content, id: string, up: LevelUp): LevelUp {
   for (let next = up; ;) {
     const { skills, open } = levelSheet(state, content, id, next)
-    const [best] = skills.rows.filter((r) => r.now < r.most).sort((a, b) => b.had + b.now - a.had - a.now || Number(b.own) - Number(a.own))
+    const [best] = skills.rows.filter((r) => r.had > 0 && r.now < r.most).sort((a, b) => b.had + b.now - a.had - a.now || Number(b.own) - Number(a.own))
     if (open.skills === 0 || !best) return next
     next = addRank(next, best.id, 1)
   }
