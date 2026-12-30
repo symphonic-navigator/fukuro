@@ -32,6 +32,8 @@ const LONGER = 0.28
 const AGAIN = 0.42
 /** A wheel that was only tapped open stays, so that nobody has to hold it. */
 const TAPPED = 0.3
+/** The middle of a wheel is no choice. Only a stick that springs back so shortly before the trigger is let go still means where it was. */
+const SPRUNG = 0.12
 /** How long X is held until it does the last thing again. */
 const ONCE_MORE = 0.32
 const BAR = '[data-pad=bar]'
@@ -63,6 +65,8 @@ export class Pilot {
   #byKeys = false
   /** How long the wheel has been open. */
   #spun = 0
+  /** How long ago the stick was still on something in the wheel. Null: it has not chosen, but perhaps the mouse or a key. */
+  #left: number | null = null
   /** A key opened the wheel. Tapped, it stays open; a trigger that is let go closes it. */
   #wheelKey = false
   #focus = new PadFocus()
@@ -207,7 +211,7 @@ export class Pilot {
     if (this.#pushed) Object.assign(now, { nav: null, left: { x: 0, y: 0 } })
     const wheel = this.#studio.desk?.wheel
     // Whoever opens a wheel while walking has not chosen anything yet.
-    if (wheel && this.#spun === 0) this.#carry(now)
+    if (wheel && this.#spun === 0) (this.#left = null, this.#carry(now))
     if (this.#carried && !carries(this.#carried, now.left)) this.#carried = null
     if (this.#carried) Object.assign(now, { left: { x: 0, y: 0 } }, WAYS.some((it) => now.held.has(it)) ? {} : { nav: null })
     this.#spun = wheel ? this.#spun + dt : 0
@@ -217,7 +221,7 @@ export class Pilot {
     if (!now.left.x && !now.left.y && !WAYS.some((it) => now.held.has(it))) this.#walking = false
     if (!wheel) this.#wheelKey = false
     if (!this.#studio.pad.active) {
-      if (wheel) this.#spin(wheel.kind, now)
+      if (wheel) this.#spin(wheel.kind, now, dt)
       return this.#rest()
     }
     this.#calm = Math.max(0, this.#calm - dt)
@@ -225,7 +229,7 @@ export class Pilot {
     // The first Enter only shows where one is, unless there is just one thing to do. Keys that stand in the line below mean what they say at once.
     if (fresh) this.#calm = now.pressed.has('a') && !this.#oneWay ? STARTLED : 0
     this.#words.keep(this.#pageOfWords)
-    if (wheel) this.#spin(wheel.kind, now)
+    if (wheel) this.#spin(wheel.kind, now, dt)
     else if (this.#words.active) {
       if (now.nav) this.#words.move(now.nav, this.#pageOfWords)
     } else {
@@ -841,10 +845,17 @@ export class Pilot {
 
   // ---- the wheel ----
 
-  #spin(kind: WheelKind, now: PadState): void {
+  #spin(kind: WheelKind, now: PadState, dt: number): void {
     const desk = this.#studio.desk!
     const picked = wheelIndex(now.left, kind === 'party' ? desk.party.length : kind === 'sets' ? setsNow(this.#studio, desk.selected!).list.length : WHEEL_SIZE)
-    if (picked !== null) desk.setWheel({ kind, picked })
+    if (picked !== null) {
+      desk.setWheel({ kind, picked })
+      // Keys have no middle to come back to: what they chose stays until B.
+      this.#left = this.#studio.pad.keys ? null : 0
+    } else if (this.#left !== null && (this.#left += dt) > SPRUNG) {
+      this.#left = null
+      desk.setWheel({ kind, picked: null })
+    }
     if (!now.released.has(HOLDS[kind])) return
     // Letting go chooses. Without a choice it closes, unless somebody only tapped a key to look at it: then what the mouse happens to lie on is no choice.
     const chosen = desk.wheel?.picked ?? null

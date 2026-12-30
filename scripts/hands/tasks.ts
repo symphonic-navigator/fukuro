@@ -490,6 +490,12 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Think again in the middle of a wheel', scene: 'dry-cellar-tavern', run: async (player) => {
+      await player.do('Look at a place on the wheel, and go back to the middle', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.wait(0.4); hands.let('left'); hands.wait(0.4); hands.release('lt'); hands.wait(0.3) })
+      if (await player.ask<boolean>(`Boolean(studio.desk.wheel || studio.desk.page || ${TALE}.map)`)) throw new Error('The middle of the wheel has chosen something.')
+    },
+  },
+  {
     name: 'Choose from a wheel without haste', scene: 'dry-cellar-tavern', run: async (player) => {
       const open = async (late: number) => {
         await player.do('Open the gear', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.wait(0.6); hands.release('lt'); hands.wait(late); hands.let('left') })

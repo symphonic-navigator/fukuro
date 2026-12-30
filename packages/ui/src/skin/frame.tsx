@@ -135,7 +135,7 @@ export function Hints({ hints, type, holding, words, onPress }: { hints: Hint[];
 
 export interface Spoke { id: string; name: string; /** Something else than a glyph, such as a face. */ picture?: ReactNode; glyph?: GlyphName | undefined; color?: string | undefined; note?: string | undefined; problem?: string | null | undefined }
 /** Eight places in a circle that never change: hold, flick, let go. Empty ones stay where they are. */
-export function SpokeWheel({ spokes, picked, title, empty = '', onPick, onHover, onTake, start, deed, className = '', children }: { spokes: readonly (Spoke | null)[]; picked: number | null; title: string; empty?: ReactNode; onPick: (index: number) => void; onHover?: ((index: number | null) => void) | undefined; /** Things can be dragged out of the places, and into them. */ onTake?: (event: PointerEvent, index: number) => void; start?: number | undefined; /** What a press does, for the line of hints. */ deed?: string | undefined; className?: string; children?: ReactNode }) {
+export function SpokeWheel({ spokes, picked, title, empty = '', onPick, onHover, onMiddle, onTake, start, deed, className = '', children }: { spokes: readonly (Spoke | null)[]; picked: number | null; title: string; empty?: ReactNode; onPick: (index: number) => void; onHover?: ((index: number | null) => void) | undefined; /** The middle is no choice: pointing there takes nothing, and a press there leaves. */ onMiddle?: (() => void) | undefined; /** Things can be dragged out of the places, and into them. */ onTake?: (event: PointerEvent, index: number) => void; start?: number | undefined; /** What a press does, for the line of hints. */ deed?: string | undefined; className?: string; children?: ReactNode }) {
   useEffect(() => stir(), [picked])
   const here = picked === null ? null : spokes[picked]
   const share = 360 / spokes.length
@@ -147,7 +147,7 @@ export function SpokeWheel({ spokes, picked, title, empty = '', onPick, onHover,
           {it && <>{it.picture ?? null}{it.glyph && <Glyph name={it.glyph} size="2.3em" color={it.color} />}<span>{it.name}</span></>}
         </button>
       ))}
-      <div className="ui-hub">{children ?? (here ? <><b>{here.name}</b>{(here.problem ?? here.note) && <span data-bad={here.problem ? '' : undefined}>{here.problem ?? here.note}</span>}</> : <span>{empty}</span>)}</div>
+      <div className="ui-hub" data-open={onMiddle ? '' : undefined} onPointerEnter={onMiddle && ((event) => { if (event.pointerType !== 'touch') onHover?.(null) })} onClick={onMiddle}>{children ?? (here ? <><b>{here.name}</b>{(here.problem ?? here.note) && <span data-bad={here.problem ? '' : undefined}>{here.problem ?? here.note}</span>}</> : <span>{empty}</span>)}</div>
     </Frame>
   )
 }
