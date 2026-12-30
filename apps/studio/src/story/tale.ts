@@ -1,6 +1,6 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit, feed, hungryAt, sleepThrough, supperOf, type Supper,
+  SEQUENCE_OUTCOME, type SequenceSound, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit, feed, hungryAt, sleepThrough, supperOf, type Supper,
   type Coat, type Companion, type FightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, forSale, isForSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, isStrike, tells, throwsOf, type Ability,
@@ -46,6 +46,8 @@ export interface TaleScreen {
   camera?(): SequenceCamera | null
   /** Somebody does a movement of the game once. Null if they cannot. Throws if there is no such movement. */
   gesture?(who: string, movement: string): Moving | null
+  /** A sound of a sequence. */
+  sound?(name: string, how: SequenceSound): void
 }
 export interface Said { id: number; /** The creature, if it is one. */ who: string | null; name: string; text: string; kind: 'said' | 'mine' | 'roll' | 'aside'; good?: boolean }
 /** What was said, one entry for each time somebody takes the word. Every roll stands for itself. */
@@ -2224,7 +2226,7 @@ export class Tale {
       const at = who !== null && this.places[who] ? this.middleOf(who) : spot ? this.spotMiddle(spot) : way ? way.at : object ? this.objectMiddle(object) : null
       return at && [at.x, at.y]
     }
-    const run = new Showing(sequence, { camera: this.#o.screen.camera?.() ?? null, with: params, placeOf, move, next: () => { next(); this.#settle() } })
+    const run = new Showing(sequence, { camera: this.#o.screen.camera?.() ?? null, with: params, placeOf, move, sound: (sound, how) => this.#o.screen.sound?.(sound, how), next: () => { next(); this.#settle() } })
     this.#showing = { run, before }
     this.#o.changed()
     const end = await run.ended

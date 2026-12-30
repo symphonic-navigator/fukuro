@@ -1,5 +1,5 @@
 // One sequence while it runs: it holds the camera, counts the time, and always gives the camera back. It never touches the game.
-import type { SequenceShot, SequenceStage, Sequence } from '@fukuro/crpg'
+import type { SequenceShot, SequenceSound, SequenceStage, Sequence } from '@fukuro/crpg'
 import type { Shot } from '@fukuro/render'
 
 /** The part of the camera a sequence needs. */
@@ -12,6 +12,7 @@ export interface ShowingTools {
   placeOf(name: string): readonly [number, number] | null
   /** Somebody does a movement. Null if they cannot. */
   move(who: string, movement: string): Moving | null
+  sound?(name: string, how: SequenceSound): void
 }
 /** A movement that has begun. */
 export interface Moving { seconds: number; stop(): void }
@@ -63,6 +64,7 @@ export class Showing {
       with: tools.with, signal: this.#signal.signal, look: async (shot, seconds) => look(shot, seconds),
       wait: (seconds) => (this.#over ? never : last(seconds, () => {})),
       move,
+      sound: (name, how = {}) => { if (!this.#over) tools.sound?.(name, how) },
       next: () => { if (!this.#over) tools.next() },
     }
     // Whatever goes wrong in there, also before the first pause, ends here.

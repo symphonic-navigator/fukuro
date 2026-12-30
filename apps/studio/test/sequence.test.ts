@@ -33,9 +33,9 @@ function open(sequences: Record<string, Sequence> = good, saved?: SavedTale) {
   camera.setBounds([16, 12])
   camera.setLimits({ near: 6, far: 30 })
   camera.look(4, 8)
-  const seen = { moves: [] as string[], states: {} as Readonly<Record<string, string>>, actors: [] as string[] }
+  const seen = { sounds: [] as unknown[], moves: [] as string[], states: {} as Readonly<Record<string, string>>, actors: [] as string[] }
   const gesture = (who: string, movement: string) => { if (movement === 'gone') throw new Error('There is no movement called "gone".'); if (who === tale.creatureOf('character.warden')) return null; seen.moves.push(movement); return { seconds: 1.6, stop: () => seen.moves.push('stop') } }
-  const screen = { gesture, setActors: (views: { label: string }[]) => { seen.actors = views.map((v) => v.label) }, play: async (steps: Cue[][]) => { for (const cue of steps.flat()) if (cue.type === 'appear') seen.actors.push(cue.actor.label) }, roll: async () => {}, skip() {}, pose() {}, setStates: (states: Readonly<Record<string, string>>) => { seen.states = states }, camera: () => camera }
+  const screen = { gesture, sound: (name: string, how: object) => { seen.sounds.push([name, how]) }, setActors: (views: { label: string }[]) => { seen.actors = views.map((v) => v.label) }, play: async (steps: Cue[][]) => { for (const cue of steps.flat()) if (cue.type === 'appear') seen.actors.push(cue.actor.label) }, roll: async () => {}, skip() {}, pose() {}, setStates: (states: Readonly<Record<string, string>>) => { seen.states = states }, camera: () => camera }
   const session = new Session(content, screen as never, { scene, ids: prepared.ids, state: prepared.state } as never)
   const tale = new Tale({ story, scene, ids: prepared.ids, ground: groundOf(scene, footprint, land), content, session, screen: screen as never, leader: () => null, changed: () => {}, random: () => 0.5, sequences, saved })
   const go = async (seconds: number) => { for (let i = 0; i < seconds * 20; i++) { tale.tick(0.05); await settle() } }
@@ -195,4 +195,18 @@ it('the camera takes the shorter way round, softly', () => {
   expect(between(a, { rotation: 10 }, 0.5)).toEqual({ ...a, rotation: 360 })
   expect(between(a, { at: [4, 8], zoom: 20 }, 1)).toEqual({ ...a, at: [4, 8], zoom: 20 })
   expect(between(a, { zoom: 20 }, 0.1).zoom).toBeLessThan(11)
+})
+it('plays a sound at its moment, and none any more once it was skipped', async () => {
+  const loud = with_({ async show(stage) { await stage.wait(1); stage.sound('gong', { loud: 0.5 }); await stage.wait(1); stage.sound('gong') } })
+  const [watched, skipped] = [open(loud), open(loud)]
+  await watched.pull()
+  await watched.go(0.5)
+  expect(watched.seen.sounds).toEqual([])
+  await watched.go(2)
+  expect(watched.seen.sounds).toEqual([['gong', { loud: 0.5 }], ['gong', {}]])
+  await skipped.pull()
+  await skipped.go(1.2)
+  skipped.tale.skip()
+  await skipped.go(2)
+  expect(skipped.seen.sounds).toEqual([['gong', { loud: 0.5 }]])
 })

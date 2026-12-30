@@ -1130,6 +1130,7 @@ export class Studio {
           setActors: (views) => this.stage?.setActors(views), play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), tell: (throws) => this.tray.tell(throws), skip: () => { this.tray.skip(); this.stage?.skip() },
           pose: (poses) => { if (!this.making) this.stage?.pose(poses) }, setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,
           gesture: (who, movement) => { const wrong = unknownMovement(movement, this.movements); if (wrong) throw new Error(wrong); return this.stage?.gesture(who, movement) ?? null },
+          sound: (name, how) => playSound(name, how),
         },
       })
       desk.road = this.tale
