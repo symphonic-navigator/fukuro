@@ -271,6 +271,22 @@ export const TASKS: Task[] = [
       await player.do('Close it and leave', (hands) => { hands.tap('b'); hands.tap('b') }, { often: true })
     },
   },
+  {
+    name: 'Change the quality and compare', scene: 'moonlit-crypt', run: async (player) => {
+      await player.ask('studio.chooseQuality()')
+      await player.until('the page is open', `document.querySelector('[data-pad-on][data-about="low"]')`)
+      await player.do('To the lines', (hands) => hands.tap('right'))
+      await player.do('To the lamps', () => lightOn(player, /^Lamps\b/, 'down'))
+      await player.do('Fewer of them', (hands) => hands.tap('left'))
+      await player.until('it counts at once', 'studio.settings.quality === "own" && studio.settings.ownQuality.own.lamps === 3')
+      await player.do('Back to the levels', async (hands) => { await player.says('b', /To the levels/); hands.tap('b') })
+      await player.do('To Low', () => lightOn(player, /^Low/, 'up'))
+      await player.do('Use it', async (hands) => { await player.says('a', /Use this/); hands.tap('a') })
+      await player.until('it is in use, and the own one is kept', 'studio.settings.quality === "low" && studio.settings.ownQuality && studio.tuning')
+      await player.do('Close', async (hands) => { await player.says('b', /Close|Back/); hands.tap('b') })
+      await player.until('the page is closed', '!studio.tuning')
+    },
+  },
   // Both thumbs work at the same time: the left one is still walking when the right one presses.
   ...[
     { name: 'Talk to somebody without letting go of the stick', to: `${TALE}.middleOf('crumb')` },

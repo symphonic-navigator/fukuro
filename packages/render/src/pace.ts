@@ -1,11 +1,12 @@
 // The automatic quality: watches how long pictures take, and says when to spend less. No graphics and no clock in here.
 
-/** What an asset has to know. `frugal` is for the stage alone: assets are built as for `low`. */
+import type { OwnQuality } from './spend.ts'
+
+/** What an asset has to know. `frugal` is for the stage alone: there assets are built as for `low`. */
 export type Quality = 'low' | 'medium' | 'high'
 export type Level = Quality | 'frugal'
-/** auto begins high and steps down whenever the picture stutters. */
-export type QualityChoice = Level | 'auto'
-export const artOf = (level: Level): Quality => (level === 'frugal' ? 'low' : level)
+/** auto begins high and steps down whenever the picture stutters. A quality of the player's own stays as it is. */
+export type QualityChoice = Level | 'auto' | OwnQuality
 
 /** One step of the automatic quality. `fit` makes the picture smaller on each side before the level itself changes, because that
  *  is seen least. `cost` is how long a picture takes compared to the first step: high, medium and low were measured on a laptop. */

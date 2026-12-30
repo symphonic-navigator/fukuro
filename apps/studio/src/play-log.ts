@@ -18,7 +18,7 @@ export interface Watched {
   readonly tray: { readonly lanes: readonly (readonly Falling[])[] }
   readonly backstage: { readonly combat: { readonly banner: { id: number; title: string; sub: string } | null } }
   readonly stage: { readonly frames: number; readonly drawn: { width: number; height: number }; readonly effort: number; readonly backend: string } | null
-  readonly quality: string
+  readonly drawnWith: string
   readonly recorder: Pick<Recorder, 'told' | 'heard'>
   subscribe(listener: () => void): () => void
   saveText(slim?: boolean): string | null
@@ -125,7 +125,7 @@ export function followPlay(studio: Watched, log: PlayLog, content: Content): () 
     if (++since < PACE || document.hidden || !studio.stage) return
     const { stage } = studio
     const [count, time] = [stage.frames, performance.now()]
-    if (frames > 0 && studio.mode === 'play' && count > frames) log.note('pace', `${(((count - frames) * 1000) / (time - at)).toFixed(1)} pictures a second, ${studio.quality}, ${stage.drawn.width} × ${stage.drawn.height}, ${stage.backend}, ${stage.effort.toFixed(1)} ms script`)
+    if (frames > 0 && studio.mode === 'play' && count > frames) log.note('pace', `${(((count - frames) * 1000) / (time - at)).toFixed(1)} pictures a second, ${studio.drawnWith}, ${stage.drawn.width} × ${stage.drawn.height}, ${stage.backend}, ${stage.effort.toFixed(1)} ms script`)
     ;[frames, at, since] = [count, time, 0]
   }, 1000)
   const leave = () => { if (document.hidden) void log.flush() }

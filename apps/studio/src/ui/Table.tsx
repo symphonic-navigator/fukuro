@@ -209,7 +209,7 @@ export function Table({ studio }: { studio: Studio }) {
         if (event.key === 'Alt' && studio.mode === 'play' && studio.tale && !closed()) { event.preventDefault(); if (!event.repeat) studio.glance(true); return }
         const bare = !event.ctrlKey && !event.metaKey && !event.altKey && !event.defaultPrevented
         // What is open has the keys: they walk through it, as a controller does. A screen of the game itself has them before that.
-        const plays = studio.mode === 'play' || studio.leave !== null || studio.making !== null || studio.leveling !== null
+        const plays = studio.mode === 'play' || studio.leave !== null || studio.making !== null || studio.choosingNow !== null
         if (plays && bare && (!studio.backstage.screens.now || document.querySelector('dialog[open]')) && pilot.type(event)) return event.preventDefault()
         if (studio.backstage.screens.now) return
         if (typing(event) || closed() || document.querySelector('dialog[open]')) return
@@ -326,7 +326,8 @@ export function Table({ studio }: { studio: Studio }) {
         // First of all, so that no error below can be the last picture.
         frame = requestAnimationFrame(walk)
         const dt = Math.min(0.1, (now - last) / 1000)
-        stage.calm = studio.settings.calm && document.querySelector(OPEN) !== null
+        // While somebody looks at what a quality costs, the whole rate counts.
+        stage.calm = studio.settings.calm && !studio.tuning && document.querySelector(OPEN) !== null
         last = now
         const axis = (plus: string[], minus: string[]) => Number(plus.some((k) => held.has(k))) - Number(minus.some((k) => held.has(k)))
         const [x, y, turn] = [axis(['d', 'arrowright'], ['a', 'arrowleft']), axis(['w', 'arrowup'], ['s', 'arrowdown']), axis(['q'], ['e'])]

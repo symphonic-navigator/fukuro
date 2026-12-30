@@ -20,7 +20,7 @@ import { withGameSettings, type CombatWords, type Settings as StorySettings, typ
 import { moodOf, sceneView } from './game/scene-view.ts'
 import { expressionNow, isPainted, pictureNow, readCard, type Card, type Likeness } from '@fukuro/portraits'
 import type { Face, Picture } from '@fukuro/ui'
-import { Catalog, Stage, withOwn, type ActorView, type Hit, type Limits, type Level, type Overlays, type Look } from '@fukuro/render'
+import { Catalog, ownWords, Stage, withOwn, type ActorView, type Hit, type Limits, type Level, type Overlays, type Look } from '@fukuro/render'
 import { Album, browserStore, type Store } from './album.ts'
 import { freeKey, placeOf } from './blocks.ts'
 import { Draft, markOf, readDraft } from './draft.ts'
@@ -35,6 +35,7 @@ import { Commander } from './game/commander.ts'
 import { Desk } from './game/desk.ts'
 import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
 import { Leveling } from './game/leveling.ts'
+import { qualityName, Tuning } from './game/quality.ts'
 import { chosenIn, Making } from './game/making.ts'
 import { missingMods, missingWords } from './game/save-steps.ts'
 import { ON_BREAK } from './game/score.ts'
@@ -53,7 +54,7 @@ import { hasTrack } from './recordings.ts'
 import { sheetsOf, type Sheet } from './maps.ts'
 import { glossaryOf } from './gui/glossary.ts'
 import { Fresh } from './game/fresh.ts'
-import { DEFAULTS, paceOf, settingsFrom, type Settings } from './settings.ts'
+import { choiceOf, DEFAULTS, paceOf, settingsFrom, type Settings } from './settings.ts'
 import { forgetMusic, playDie, playFile, playMusic, playScore, restSound, volumeOfShows } from './sound.ts'
 import { scenesIn } from './scene-check.ts'
 import { fileName, nameIn, readScene, writeScene } from './scene-file.ts'
@@ -157,6 +158,9 @@ export class Studio {
   bare = false
   /** What the automatic quality has settled on. */
   quality: Level = 'high'
+  /** For reports and measurements: "medium (automatic)", or what the player's own is made of. */
+  get drawnWith(): string { const { quality, ownQuality } = this.settings; return quality === 'own' && ownQuality ? ownWords(ownQuality) : `${this.quality}${quality === 'auto' ? ' (automatic)' : ''}` }
+  get qualityName(): string { return qualityName(this.settings.quality) }
   scenes: Record<string, string> = {}
   notice: { text: string; bad: boolean } | null = null
   seed = 1
@@ -481,7 +485,7 @@ export class Studio {
       game: game.id, engine: __ENGINE__, scene: (session?.scene ?? editor.scene).name,
       doing: this.mode === 'edit' ? 'building' : encounter && (!tale || tale.fighting) ? `fighting, round ${encounter.round}` : tale?.talk ? 'talking' : 'walking',
       seed: this.mode === 'play' ? this.seed : undefined,
-      picture: stage ? `${stage.drawn.width} × ${stage.drawn.height}, ${stage.quality}${settings.quality === 'auto' ? ' (automatic)' : ''}${settings.upscale ? ', FSR' : ''}, ${stage.backend}` : 'none',
+      picture: stage ? `${stage.drawn.width} × ${stage.drawn.height}, ${this.drawnWith}${settings.upscale ? ', FSR' : ''}, ${stage.backend}` : 'none',
       'graphics chip': this.#chip ?? undefined, window: `${innerWidth} × ${innerHeight} at ${devicePixelRatio}, interface ${Math.round(uiScale() * 100)}%`, browser: navigator.userAgent,
       memory: memory ? `${Math.round(memory.usedJSHeapSize / 2 ** 20)} MB` : undefined, 'open for': `${Math.round(performance.now() / 1000)} s`,
     }
@@ -504,7 +508,7 @@ export class Studio {
   unable = false
   async attach(element: HTMLElement): Promise<Stage> {
     const after = this.#old
-    const make = Stage.create(element, catalog, { after, onLost: (why) => this.lost(why), run: (part, work) => this.recorder.run(part, work), quality: this.settings.quality, upscale: this.settings.upscale, limit: this.settings.limit, forceWebGL: drawing.webgl, autoFrom: matchMedia('(pointer: coarse)').matches ? 'medium' : 'high', onCue: (cue) => { this.speaker.heard(cue); this.backstage.cue(cue) }, onProblem: (text) => queueMicrotask(() => this.say(text, true)), onQuality: (quality) => { this.quality = quality; this.#changed() } })
+    const make = Stage.create(element, catalog, { after, onLost: (why) => this.lost(why), run: (part, work) => this.recorder.run(part, work), quality: choiceOf(this.settings), upscale: this.settings.upscale, limit: this.settings.limit, forceWebGL: drawing.webgl, autoFrom: matchMedia('(pointer: coarse)').matches ? 'medium' : 'high', onCue: (cue) => { this.speaker.heard(cue); this.backstage.cue(cue) }, onProblem: (text) => queueMicrotask(() => this.say(text, true)), onQuality: (quality) => { this.quality = quality; this.#changed() } })
     const stage = await make.catch((error: unknown) => {
       this.guard.failed()
       this.unable = true
@@ -728,8 +732,8 @@ export class Studio {
   set(part: Partial<Settings>): void {
     this.settings = { ...this.settings, ...part }
     keep('settings', this.settings)
-    if (part.quality && this.stage) {
-      this.stage.setQuality(part.quality)
+    if ((part.quality !== undefined || (part.ownQuality !== undefined && this.settings.quality === 'own')) && this.stage) {
+      this.stage.setQuality(choiceOf(this.settings))
       this.quality = this.stage.quality
     }
     if (part.size !== undefined) setUiScale(part.size)
@@ -811,6 +815,18 @@ export class Studio {
     this.leveling = new Leveling({ start, choosing: () => ({ content: levels, rows, rules, taken: null }), changed: () => this.#changed(), say: (text) => this.say(text, true), done: () => { this.leveling = null; this.#changed() } })
     this.#changed()
   }
+  /** The page of the quality, while it is open. */
+  tuning: Tuning | null = null
+  chooseQuality(): void {
+    if (this.tuning) return
+    this.tuning = new Tuning({ taken: () => this.settings, now: () => this.quality, set: (part) => this.set(part), changed: () => this.#changed(), say: (text) => this.say(text, true), done: () => { this.tuning = null; this.#changed() } })
+    this.notice = null
+    this.#changed()
+  }
+  /** Tells everybody anew while the page of the quality shows how fast it goes. */
+  tell(): void { this.#changed() }
+  /** A page that lies above all menus, and closes by itself. */
+  get choosingNow(): Leveling | Tuning | null { return this.tuning ?? this.leveling }
   /** A new game: whatever a loaded one was played with is forgotten. */
   forgetLevel(): void { this.level = startLevel(content, game.difficulty) }
   /** The settings without any level. */

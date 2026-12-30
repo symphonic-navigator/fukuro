@@ -20,11 +20,12 @@ import { SquareOverlay } from './overlays.ts'
 import { Clearing, clearing, SEEN, type Looked } from './clearing.ts'
 import { Calm } from './calm.ts'
 import { chipDone } from './chip.ts'
-import { artOf, Pace, type Level, type Quality, type QualityChoice } from './pace.ts'
+import { Pace, type Level, type Quality, type QualityChoice } from './pace.ts'
 import { GroundPointer } from './pointer.ts'
 import { smoothWay } from './walk.ts'
 import { setOnAll } from './shared.ts'
 import { Slices, strips } from './slices.ts'
+import { isSlim, sameSpend, spendOf, type OwnQuality, type Spend } from './spend.ts'
 import { upscale, type Small } from './upscale.ts'
 import type { ActorView, Cue, Hit, Mood, Overlays, Point2, Pose, SceneView, ThingKind, WallView } from './view.ts'
 
@@ -42,15 +43,8 @@ export interface StageOptions { quality?: QualityChoice; upscale?: boolean; /** 
   /** The stage that was lost. The new one takes over its camera and whom that follows. */
   after?: Stage | null }
 
-/** What each level spends. `scale` is pixels drawn per pixel shown, at most what the screen has. With FSR 1 the canvas gets at least one
- *  pixel per pixel, and the scene is drawn at the share `upscale` of it on each side. `corners` is the same for soft corners.
- *  `every` is how many pictures a shadow of the sun serves, while somebody in the picture moves and while nobody does. `slim`: colors with half the bytes. */
-const LEVELS: Record<Level, { scale: number; lamps: number; lampShadows: number; sunShadow: number; corners: number; cornerSamples: number; bloom: boolean; upscale: number; every: [moving: number, still: number]; slim: boolean }> = {
-  frugal: { scale: 0.6, lamps: 3, lampShadows: 0, sunShadow: 1024, corners: 0.5, cornerSamples: 6, bloom: false, upscale: 0.5, every: [2, 6], slim: true },
-  low: { scale: 0.7, lamps: 5, lampShadows: 0, sunShadow: 1024, corners: 0.5, cornerSamples: 8, bloom: false, upscale: 0.59, every: [2, 4], slim: true },
-  medium: { scale: 1, lamps: 8, lampShadows: 0, sunShadow: 2048, corners: 0.5, cornerSamples: 16, bloom: false, upscale: 0.67, every: [1, 3], slim: false },
-  high: { scale: 1.5, lamps: 14, lampShadows: 2, sunShadow: 2048, corners: 0.5, cornerSamples: 16, bloom: true, upscale: 0.77, every: [1, 3], slim: false },
-}
+/** Soft corners are worked out with this share of the points on each side. */
+const CORNERS = 0.5
 /** What the renderer of three.js keeps to itself. If it is called something else one day, nothing is let go, and nothing breaks. */
 interface Drawn {
   _objects?: { _renderObjects?: Set<{ object: Object3D & { isQuadMesh?: boolean }; geometry: BufferGeometry | null; vertexBuffers: object[] | null; dispose(): void }> } | null
@@ -72,6 +66,8 @@ export class Stage {
   readonly element: HTMLElement
   #renderer: WebGPURenderer
   #catalog: Catalog
+  /** What the picture is drawn with, and the level it is, or comes from. */
+  #spend: Spend
   #quality: Level
   #choice: QualityChoice
   #autoFrom: Level
@@ -197,7 +193,9 @@ export class Stage {
     this.#choice = options.quality ?? 'auto'
     this.#autoFrom = options.autoFrom ?? 'high'
     this.#pace = new Pace(this.#autoFrom)
-    this.#quality = this.#choice === 'auto' ? this.#autoFrom : this.#choice
+    const first = this.#choice === 'auto' ? this.#autoFrom : this.#choice
+    this.#quality = levelOf(first)
+    this.#spend = spendOf(first)
     this.limit = options.limit ?? 0
     this.#onQuality = options.onQuality
     this.#onCue = options.onCue
@@ -225,10 +223,10 @@ export class Stage {
   get frames(): number { return this.#frames }
   get quality(): Level { return this.#quality }
   /** The quality for assets and guests, who only know three. */
-  get art(): Quality { return artOf(this.#quality) }
+  get art(): Quality { return this.#spend.art }
   /** How many pixels the scene is drawn with, before it is enlarged to the window. */
   get drawn(): { width: number; height: number } {
-    const share = this.#small ? LEVELS[this.#quality].upscale * this.#fit : 1
+    const share = this.#small ? this.#spend.upscale * this.#fit : 1
     const { width, height } = this.canvas
     return { width: Math.round(width * share), height: Math.round(height * share) }
   }
@@ -300,15 +298,21 @@ export class Stage {
     this.#flash.color.value.set(flash.color)
     this.#flash.level.value = flash.level
   }
-  #useQuality(quality: Level, fit: number): void {
+  #useQuality(of: Level | OwnQuality, fit: number): void {
+    const [quality, before] = [levelOf(of), this.#spend]
     const smaller = fit !== this.#fit
     this.#fit = fit
-    if (quality === this.#quality) {
-      if (smaller) this.#resize()
+    this.#spend = spendOf(of)
+    if (quality !== this.#quality) {
+      this.#quality = quality
+      this.#onQuality?.(quality)
+    }
+    // Only another number of pixels: nothing has to be built anew.
+    const { upscale, scale } = this.#spend
+    if (sameSpend({ ...before, upscale, scale }, this.#spend)) {
+      if (smaller || before.upscale !== upscale || before.scale !== scale) this.#resize()
       return
     }
-    this.#quality = quality
-    this.#onQuality?.(quality)
     this.#buildPipeline()
     this.#resize()
     if (this.#view) this.setScene(this.#view)
@@ -383,10 +387,10 @@ export class Stage {
     })
     for (const { at: [x, y], info } of [...(this.#land?.asset.lamps ?? [])].reverse()) lamps.unshift({ x, y, info })
     this.#allLamps = lamps
-    lamps.slice(0, LEVELS[this.#quality].lamps).forEach(({ x, y, info }, i) => {
+    lamps.slice(0, this.#spend.lamps).forEach(({ x, y, info }, i) => {
       const light = new PointLight(info.color, info.intensity * mood.lamps, info.distance, 1.8)
       light.position.set(x, info.height, y)
-      if (i < LEVELS[this.#quality].lampShadows) {
+      if (i < this.#spend.lampShadows) {
         light.castShadow = true
         light.shadow.mapSize.set(512, 512)
         light.shadow.autoUpdate = false
@@ -396,7 +400,7 @@ export class Stage {
       }
       this.#world.add(light)
       // Out, until the first picture knows which ones are near.
-      this.#lamps.push({ light, info, phase: i * 7.3, at: i, share: lamps.length > LEVELS[this.#quality].lamps ? 0 : 1 })
+      this.#lamps.push({ light, info, phase: i * 7.3, at: i, share: lamps.length > this.#spend.lamps ? 0 : 1 })
     })
     this.#sunny.top = Math.max(3, this.#land?.asset.top ?? 0, ...[...this.#walls, ...this.#props].map((it) => it.bottom + it.height))
     const land = this.#land?.asset
@@ -962,9 +966,9 @@ export class Stage {
     this.#sun.color.set(mood.sun)
     this.#sun.intensity = mood.sunLevel
     // In the dim light of a cave the sun hardly throws a shadow, but it costs as much as in bright day.
-    this.#sun.castShadow = this.art !== 'low' || mood.sunLevel > 0.5
+    this.#sun.castShadow = this.#spend.sunShadow > 0 && (this.art !== 'low' || mood.sunLevel > 0.5)
     this.#sun.shadow.autoUpdate = false
-    this.#sun.shadow.mapSize.setScalar(LEVELS[this.#quality].sunShadow)
+    this.#sun.shadow.mapSize.setScalar(Math.max(1, this.#spend.sunShadow))
     this.#sun.shadow.map?.dispose()
     this.#sun.shadow.map = null
     this.#sun.shadow.bias = -0.0005
@@ -1081,30 +1085,32 @@ export class Stage {
   #buildPipeline(): void {
     this.#letGo()
     const { camera } = this.camera
-    const level = LEVELS[this.#quality]
+    const level = this.#spend
     const plain = this.#look?.plain ?? false
     // Eleven, eleven and ten bits. Four samples of each pixel are a lot to carry around, and on weak chips that is what takes time.
     // Asked for by its own name: with a format that has no alpha, three.js would drop the alpha before anything is blended.
-    const picture = pass(this.#scene, camera, { samples: 4, ...(level.slim ? this.#slim : {}) } as never)
+    const picture = pass(this.#scene, camera, { samples: level.samples, ...(isSlim(level) ? this.#slim : {}) } as never)
     this.#held.push(picture)
     this.#drawScene = this.#byHand(picture)
     let corners: { resolutionScale: number } | null = null
     this.#setShare = (share) => {
       picture.setResolutionScale(share)
-      if (corners) corners.resolutionScale = level.corners * share
+      if (corners) corners.resolutionScale = CORNERS * share
     }
     const drawn = picture.getTextureNode() as unknown as Node<'vec4'>
     let color = drawn.rgb as Node<'vec3'>
     if (!plain) {
-      const occlusion = ao(picture.getTextureNode('depth') as never, null as never, camera)
-      corners = occlusion
-      this.#held.push(occlusion)
-      occlusion.radius.value = 0.6
-      occlusion.samples.value = level.cornerSamples
-      const open = (occlusion.getTextureNode() as unknown as { sample(uv: unknown): { r: Node<'float'> } }).sample(screenUV).r
-      // What shines does not get darker in a corner.
-      const shine = smoothstep(0.25, 0.9, max(drawn.r, max(drawn.g, drawn.b)))
-      color = color.mul(mix(open, float(1), shine)) as Node<'vec3'>
+      if (level.cornerSamples > 0) {
+        const occlusion = ao(picture.getTextureNode('depth') as never, null as never, camera)
+        corners = occlusion
+        this.#held.push(occlusion)
+        occlusion.radius.value = 0.6
+        occlusion.samples.value = level.cornerSamples
+        const open = (occlusion.getTextureNode() as unknown as { sample(uv: unknown): { r: Node<'float'> } }).sample(screenUV).r
+        // What shines does not get darker in a corner.
+        const shine = smoothstep(0.25, 0.9, max(drawn.r, max(drawn.g, drawn.b)))
+        color = color.mul(mix(open, float(1), shine)) as Node<'vec3'>
+      }
       if (level.bloom) {
         const shining = bloom(drawn as never, 0.35, 0.5, 1.1)
         this.#held.push(shining)
@@ -1169,7 +1175,7 @@ export class Stage {
     const width = Math.max(1, this.element.clientWidth)
     const height = Math.max(1, this.element.clientHeight)
     this.#size.set(width, height)
-    const level = LEVELS[this.#quality]
+    const level = this.#spend
     const scale = Math.min(globalThis.devicePixelRatio || 1, this.#small ? Math.max(1, level.scale) : level.scale)
     this.#renderer.setPixelRatio(this.#small ? scale : scale * this.#fit)
     const share = this.#small ? level.upscale * this.#fit : 1
@@ -1408,7 +1414,7 @@ export class Stage {
     const lights = this.#lamps.filter(({ light }) => light.castShadow).map(({ light }) => light)
     // Whoever walks out of sight throws no shadow into the picture.
     const moving = this.#tweens.size > 0 || [...this.#actors.values()].some((actor) => actor.moving && seen.intersectsSphere(room.set(actor.object.position, 4)))
-    const every = LEVELS[this.#quality].every[moving ? 0 : 1]
+    const every = this.#spend.every[moving ? 0 : 1]
     const inside = lights.map((light) => light.distance === 0 || seen.intersectsSphere(room.set(light.position, light.distance)))
     if (shade.all) {
       for (const light of [this.#sun, ...lights]) light.shadow.needsUpdate = true
@@ -1431,6 +1437,7 @@ export class Stage {
   }
 }
 
+const levelOf = (of: Level | OwnQuality): Level => (typeof of === 'string' ? of : of.from)
 const capsOf = (object: Object3D): Object3D[] => { const caps: Object3D[] = []; object.traverse((child) => { if (child.userData['cap']) caps.push(child) }); return caps }
 /** 0: shut, 1: open. A lever that is down counts as open. */
 const ajar = (state: string): number => (state === 'open' || state === 'down' ? 1 : 0)

@@ -145,6 +145,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let new code show up in error reports, and survive a lost graphics chip | [note-what-goes-wrong.md](note-what-goes-wrong.md) |
 | Write down what is played on a page of your own, and read it afterwards or while it goes on | [read-what-was-played.md](read-what-was-played.md) |
 | Find out why a scene stutters, loads slowly or fills the memory | [find-out-what-is-slow.md](find-out-what-is-slow.md) |
+| Add a setting to the page of the quality, or change what a level of quality spends | [add-a-setting-of-quality.md](add-a-setting-of-quality.md) |
 | Lead the party to another scene and back, through a gate or down a hole | [lead-to-another-scene.md](lead-to-another-scene.md) |
 | Join two scenes into one, so that the party walks across without a break | [join-scenes-without-a-seam.md](join-scenes-without-a-seam.md) |
 | Find out why an option is missing, a flag is set, or a quest is stuck | [find-out-why.md](find-out-why.md) |
