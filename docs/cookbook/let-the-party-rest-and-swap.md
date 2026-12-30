@@ -76,7 +76,7 @@ Who speaks up at the fire, and what happens before the sleep, is another recipe:
    ```
 
 6. Do it from a story: `{ do: rest }`, `{ do: bring-along, with: { who: character.iselin } }` and `{ do: send-home, with: { who: character.iselin } }`. The events are `comes-along` and `stays-home`, each with `who`.
-7. Give them all of a night at once, without sleep: `{ do: renew }`. No time passes, the event `rested` does not happen, and only those who come along get it. For a blessing or a holy spring.
+7. Give them all of a night at once, without sleep: `{ do: renew }`. No time passes, the event `rested` does not happen, and only those who come along get it. For a blessing or a holy spring. Say which with `{ do: renew, with: { words: The blessing of the spring } }`: the player reads "The blessing of the spring: The party is rested" at the side, right away, also in the middle of a conversation. `rest` takes `words` as well. The event is `renewed`.
 
 ## Check
 

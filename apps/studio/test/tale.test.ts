@@ -294,6 +294,15 @@ describe('what changes hands in a conversation', () => {
     await say(game, 'get-sausage', 'bye')
     expect(told(game)).toEqual([['Received', 'Smoked sausage'], ['Given away', 'Smoked sausage']])
   })
+  it('a blessing that is worth a night is told at once, in the words of the story, and only once', async () => {
+    const game = await withHedda([{ do: 'renew', with: { words: 'The blessing of the sausage' } }], [{ do: 'renew' }])
+    const rests = () => game.tale.news.filter((n) => n.kind === 'rested').map((n) => [n.title, n.text])
+    await say(game, 'get-sausage')
+    expect(game.tale.talk).not.toBeNull()
+    expect(rests()).toEqual([['The blessing of the sausage', 'The party is rested']])
+    await say(game, 'bye')
+    expect(rests()).toEqual([['The blessing of the sausage', 'The party is rested'], ['', 'The party is rested']])
+  })
   it('says what is given away', async () => {
     const game = await withHedda()
     await say(game, 'get-sausage', 'bye')
@@ -528,6 +537,8 @@ describe('from a conversation into a fight', () => {
     const { party, creatures } = tale.game.world.game
     const gained = party.map((m) => creatures[m.creature]!.experience - 3000)
     expect(gained[0]).toBeGreaterThan(0)
+    // What the rats had with them lies there, and the screen says so.
+    expect(session.snapshot.log.map((l) => l.text).filter((l) => l.startsWith('Left behind'))).toEqual(['Left behind: Pepper and 2 × Rat tail'])
     expect(new Set(gained).size).toBe(1)
     expect(session.snapshot.log.filter((l) => l.text.startsWith('Experience: ')).length).toBeGreaterThan(0)
   })

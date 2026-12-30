@@ -1,7 +1,7 @@
 // What the fallen leave behind, and things that lie on the ground.
 import { BAG, change, container, defaultSlot, equip, itemsIn, keeperOf, look, type Content, type GameState, type Point, type World } from '@fukuro/rules'
 import type { Ground, Location } from '@fukuro/world'
-import { allTakeBack, belongsToParty, moneyIn, moveItems, whyKept, type GoodsDeps, type Moved } from './goods.ts'
+import { allTakeBack, belongsToParty, isJunk, moneyIn, moveItems, sortStacks, stacksOf, whyKept, type GoodsDeps, type Moved, type Stack } from './goods.ts'
 import { purseOf } from './party.ts'
 import { placeAt, placeOfSquare, REACH, type Pile, type RunDeps } from './run.ts'
 import type { StoryWorld } from './story.ts'
@@ -82,6 +82,14 @@ export function layLoot(before: StoryWorld, fought: GameState, after: StoryWorld
     if (at) world = layDown(world, content, ground, at, [item.id], Infinity)
   }
   return world
+}
+
+/** What lies there to be taken since a fight: with the fallen and on the ground. What the story asks for comes first, then what is worth most. */
+export function leftBehind(before: StoryWorld, after: StoryWorld, deps: GoodsDeps): { stacks: Stack[]; money: number } {
+  const all = Object.keys(after.piles)
+  const items = all.flatMap((id) => { const known = new Set(itemsIn(before.game, id).map((i) => i.id)); return itemsIn(after.game, id).filter((i) => !known.has(i.id) && !isJunk(deps.content, i.base)) })
+  const stacks = sortStacks(stacksOf(deps, items), 'price')
+  return { stacks: [...stacks.filter((s) => s.category === 'quest'), ...stacks.filter((s) => s.category !== 'quest')], money: Math.max(0, all.reduce((sum, id) => sum + moneyIn(after, id) - moneyIn(before, id), 0)) }
 }
 
 /** Whoever got away is gone for good. What the story still needs of theirs lies where they were seen last. */

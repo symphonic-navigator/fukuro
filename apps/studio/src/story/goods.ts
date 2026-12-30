@@ -53,6 +53,11 @@ export function inWords(list: readonly { name: string; count: number }[], conten
   const all = [...(copper > 0 ? [coins(copper, content)] : []), ...things]
   return all.length < 2 ? all[0] ?? 'nothing' : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`
 }
+/** The first few by name, so that nobody has to look what "9 things" are. */
+export const firstInWords = (list: readonly { name: string; count: number }[], content: Content, copper = 0, most = 4): string => {
+  const rest = list.slice(most).reduce((n, it) => n + it.count, 0)
+  return inWords([...list.slice(0, most), ...(rest > 0 ? [{ name: `${rest} more`, count: 1 }] : [])], content, copper, most + 1)
+}
 
 interface Owner {
   readonly story: Story<World>
