@@ -2,3 +2,5 @@ id: skill.perception
 name: Perception
 text: See, hear and smell what others miss.
 ability: wis
+glyph: eye
+shelf: [Noticing]

@@ -2,3 +2,5 @@ id: skill.intimidate
 name: Intimidate
 text: Make someone cooperative by being the bigger problem.
 ability: cha
+glyph: skull
+shelf: [Talking]

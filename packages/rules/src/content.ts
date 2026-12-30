@@ -4,7 +4,7 @@ import { evalExpr, exprNames, type Expr } from './expr.ts'
 import { MOMENTS, type Moment, type Moments } from './moments.ts'
 import { RULES, STATS, TAGS, closest, lookupName, type NameInfo, type RuleInfo } from './registry.ts'
 import {
-  ABILITIES, SCHEMAS, kindOf, KINDS, type Action, type Ancestry, type Archetype, type CreatureDef, type Definition, type DifficultyDef, type DifficultyRow, type Feature,
+  ABILITIES, SCHEMAS, kindOf, KINDS, type Action, type Ancestry, type Archetype, type Background, type CreatureDef, type Definition, type DifficultyDef, type DifficultyRow, type Feature,
   type Item, type Kind, type KindDef, type Leaning, type Listener, type Progression, type Skill, type MeaningDef, type TermDef, type TraitDef, type When,
   PatternSchema, FeatureSchema, bareId, type Pattern, type NaturalAttack, type SlotDef, type DamageTypeDef, type SchoolDef, type CoinDef, type MoodDef, type ReadyHero, type HeroKind, type Reaction, type Ground, type Trap,
 } from './schema.ts'
@@ -139,6 +139,7 @@ export interface Content {
   progression(id: string): Progression
   archetype(id: string): Archetype
   ancestry(id: string): Ancestry
+  background(id: string): Background
   creature(id: string): CreatureDef
   kind(id: string): KindDef
   trait(id: string): TraitDef
@@ -170,7 +171,7 @@ export interface Content {
   kin(id: string): readonly string[]
 }
 export type DefinitionOf<K extends Kind> = K extends 'feature' ? Feature : K extends 'action' ? Action : K extends 'item' ? Item
-  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'slot' ? SlotDef : K extends 'damage-type' ? DamageTypeDef : K extends 'school' ? SchoolDef : K extends 'coin' ? CoinDef : K extends 'mood' ? MoodDef : K extends 'hero' ? ReadyHero : K extends 'hero-kind' ? HeroKind : K extends 'reaction' ? Reaction : K extends 'ground' ? Ground : K extends 'trap' ? Trap : K extends 'difficulty' ? DifficultyDef : K extends 'difficulty-row' ? DifficultyRow : K extends 'meaning' ? MeaningDef : K extends 'term' ? TermDef : CreatureDef
+  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'background' ? Background : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'slot' ? SlotDef : K extends 'damage-type' ? DamageTypeDef : K extends 'school' ? SchoolDef : K extends 'coin' ? CoinDef : K extends 'mood' ? MoodDef : K extends 'hero' ? ReadyHero : K extends 'hero-kind' ? HeroKind : K extends 'reaction' ? Reaction : K extends 'ground' ? Ground : K extends 'trap' ? Trap : K extends 'difficulty' ? DifficultyDef : K extends 'difficulty-row' ? DifficultyRow : K extends 'meaning' ? MeaningDef : K extends 'term' ? TermDef : CreatureDef
 
 export class ContentError extends Error {
   readonly issues: Issue[]
@@ -477,6 +478,11 @@ function checkMeaning(
   }
   const attacks = (list: readonly NaturalAttack[]) => list.forEach((a, i) => a.types.forEach((type) => listed('damage-type', type, `attacks.${i}.types`, 'damage type')))
 
+  /** What stands there about later levels has to belong to something. */
+  const ahead = (it: Pick<Progression, 'ahead' | 'choices'>, its?: Progression) => it.ahead.forEach(({ of }, i) => {
+    if (of !== undefined && !of.startsWith('feature.') && !it.choices[of] && !its?.choices[of]) report(`ahead.${i}.of`, `there is no choice "${of}"`)
+  })
+
   const listenersOf = (on: Partial<Record<string, Listener | Listener[]>>) => {
     for (const [moment, listeners] of Object.entries(on)) {
       if (!listeners) continue
@@ -608,7 +614,15 @@ function checkMeaning(
     case 'class':
     case 'path':
       (definition as Progression).skills.forEach((name, i) => oneOf(name, known.skills, `skills.${i}`, 'skill'))
+      ahead(definition as Progression)
       break
+    case 'archetype': {
+      const { of } = definition as Archetype
+      const its = known.definitions.get(of) as Progression | undefined
+      if (its) ahead(definition as Archetype, its)
+      for (const [i, more] of (definition as Archetype).ahead.entries()) for (const name of more.instead) if (its && !its.ahead.some((it) => it.name === name)) report(`ahead.${i}.instead`, `${its.name} has nothing ahead called "${name}"`)
+      break
+    }
     case 'creature':
       Object.keys((definition as CreatureDef).skills).forEach((name) => oneOf(name, known.skills, `skills.${name}`, 'skill'))
       attacks((definition as CreatureDef).attacks);
@@ -747,6 +761,7 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
     progression: (id) => get(id, 'class', 'path') as Progression,
     archetype: (id) => get(id, 'archetype') as Archetype,
     ancestry: (id) => get(id, 'ancestry') as Ancestry,
+    background: (id) => get(id, 'background') as Background,
     creature: (id) => get(id, 'creature') as CreatureDef,
     kind: (id) => get(id, 'kind') as KindDef,
     trait: (id) => get(id, 'trait') as TraitDef,

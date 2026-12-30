@@ -6,3 +6,4 @@ save: { type: will, effect: negates }
 apply: [{ feature: feature.dazed, duration: { rounds: 1 } }]
 spell: { lists: { wizard: 0 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
 glyph: spiral
+shelf: [Control, Mind]

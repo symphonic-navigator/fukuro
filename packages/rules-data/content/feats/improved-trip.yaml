@@ -8,3 +8,5 @@ modifiers:
   - { stat: cmb, value: 2, when: { tag: trip } }
   - { stat: cmd, value: 2, when: { tag: trip } }
 rules: [{ rule: provokes-by-maneuver, set: false, when: { tag: trip } }]
+glyph: trip
+shelf: [Melee, Maneuver, Defense]

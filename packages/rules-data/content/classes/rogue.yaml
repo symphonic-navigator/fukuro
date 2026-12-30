@@ -12,6 +12,13 @@ table:
   3: [feature.trap-sense]
   4: [feature.uncanny-dodge]
 choices:
-  talent: { at: [2, 4], tag: rogue-talent }
+  talent: { at: [2, 4], tag: rogue-talent, name: Rogue Talent, text: "A trick of your choice." }
 glyph: dagger
 look: { hat: hood, cloth: "#3f5a48" }
+# Levels to come, for the page that shows them all: docs/cookbook/show-the-levels-of-a-class.md
+ahead:
+  - { at: [3, 5, 7, 9, 11, 13, 15, 17, 19], name: "Sneak Attack {n}d6", from: 2, text: "One more die against whoever is flanked or cannot dodge.", of: feature.sneak-attack, plays: true }
+  - { at: [6, 9, 12, 15, 18], name: "Trap Sense +{n}", from: 2, text: "More on Reflex saves and armor class against traps.", of: feature.trap-sense, plays: true }
+  - { at: [6, 8, 10, 12, 14, 16, 18, 20], name: Rogue Talent, text: "A trick of your choice. From level 10 on also the advanced ones.", choice: true, of: talent }
+  - { at: [8], name: Improved Uncanny Dodge, text: "Can no longer be flanked, except by much better rogues.", of: feature.uncanny-dodge }
+  - { at: [20], name: Master Strike, text: "A sneak attack can put to sleep, paralyze or kill." }

@@ -1,0 +1,8 @@
+id: feature.background-fisher
+name: Fisher
+text: "+1 on Swim and Survival, and stands firm on wet planks: +1 to combat maneuver defense."
+kind: background
+modifiers:
+  - { stat: skill.swim, value: 1, type: trait }
+  - { stat: skill.survival, value: 1, type: trait }
+  - { stat: cmd, value: 1, type: trait }

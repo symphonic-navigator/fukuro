@@ -50,6 +50,8 @@ export function sortOut(state: GameState, content: Content): { lost: string[]; g
   for (const [id, it] of Object.entries(state.creatures)) {
     if (it.definition !== null && !known(it.definition) && !party.has(id) && !state.encounter?.order.some((o) => o.creature === id)) { gone.add(it.definition); move(state.creatures, aside.creatures, id); continue }
     for (const what of [it.definition, it.ancestry, ...it.progressions.flatMap((p) => [p.id, ...p.archetypes])]) if (what !== null && !known(what)) lost.add(what)
+    // It stays where it is and works again as soon as the game has it back.
+    if (it.background && !known(it.background)) gone.add(it.background)
     for (const feat of it.feats.filter((f) => !known(f))) { gone.add(feat); aside.feats.push({ creature: id, feat }) }
     it.feats = it.feats.filter(known)
     for (const p of it.progressions) for (const [choice, picks] of Object.entries(p.choices)) {

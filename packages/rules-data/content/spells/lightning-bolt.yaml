@@ -6,3 +6,4 @@ save: { type: ref, effect: half }
 damage: [{ dice: 1d6, times: "min(10, caster.level)", type: electricity }]
 spell: { lists: { wizard: 3 }, school: evocation, descriptors: [electricity], resistance: true }
 glyph: bolt
+shelf: [Damage, Many at once]

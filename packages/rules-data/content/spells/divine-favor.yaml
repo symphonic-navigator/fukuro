@@ -5,3 +5,4 @@ target: { kind: self }
 apply: [{ feature: feature.divine-favor, duration: { minutes: 1 } }]
 spell: { lists: { cleric: 1 }, school: evocation }
 glyph: star
+shelf: [Strength for friends]

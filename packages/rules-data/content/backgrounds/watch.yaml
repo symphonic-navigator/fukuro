@@ -1,0 +1,8 @@
+id: background.watch
+name: Watch
+text: "In the rain. You know every lie that people tell at gates."
+line: "I stood at the gate."
+group: In the streets
+order: 9
+glyph: shield
+features: [feature.background-watch]

@@ -2,3 +2,5 @@ id: skill.bluff
 name: Bluff
 text: Lie with a straight face.
 ability: cha
+glyph: speech
+shelf: [Talking]

@@ -6,3 +6,4 @@ apply:
   - { feature: feature.shield, duration: { minutes: caster.level } }
 spell: { lists: { wizard: 1 }, school: abjuration, descriptors: [force] }
 glyph: shield
+shelf: [Protection]

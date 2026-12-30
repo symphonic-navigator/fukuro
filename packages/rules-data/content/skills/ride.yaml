@@ -3,3 +3,5 @@ name: Ride
 text: Stay in the saddle when it matters.
 ability: dex
 armor: true
+glyph: charge
+shelf: [Moving]

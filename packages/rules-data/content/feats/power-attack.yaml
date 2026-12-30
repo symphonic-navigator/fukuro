@@ -5,3 +5,5 @@ kind: feat
 tags: [combat-feat]
 prerequisites: [{ value: score.str, min: 13 }, { value: bab, min: 1 }]
 actions: [action.power-attack]
+glyph: greatsword
+shelf: [Melee, Damage, Switch on and off]

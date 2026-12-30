@@ -7,3 +7,5 @@ prerequisites: [{ value: bab, min: 4 }]
 modifiers: [{ stat: attack, value: 2, when: { partner-has: feature.outflank } }]
 on:
   damage.dealt: { as: source, band: late, handler: opening-for-partners, params: { with: feature.outflank }, when: { all: [{ tag: critical }, { partner-has: feature.outflank }] } }
+glyph: flank
+shelf: [Team, Melee, Accuracy, Damage]

@@ -9,8 +9,8 @@ skillPoints: 2
 table:
   1: [feature.wizard-weapons]
 choices:
-  school: { at: [1], tag: arcane-school }
-  bonus-feat: { at: [5], tag: wizard-feat }
+  school: { at: [1], tag: arcane-school, name: Arcane School, text: "One school of magic that you know better than the others, or all of them alike." }
+  bonus-feat: { at: [5], tag: wizard-feat, name: Magic Feat, text: "A feat for magic, on top of the usual ones." }
 casting:
   list: wizard
   ability: int
@@ -25,3 +25,9 @@ casting:
     5: [4, 3, 2, 1]
 glyph: book
 look: { robe: true, hat: wizard, cloth: "#34489c", trim: "#d0ab4a", outfit: mage-coat }
+# Levels to come, for the page that shows them all: docs/cookbook/show-the-levels-of-a-class.md
+ahead:
+  - { at: [1], name: Arcane Bond, text: "A companion or a thing that magic ties to you.", choice: true }
+  - { at: [1], name: Scribe Scroll, text: "Writes spells on scrolls for later." }
+  - { at: [7, 9, 11, 13, 15, 17], name: "Spells of level {n}", from: 4, text: "The first arcane spells of this level." }
+  - { at: [10, 15, 20], name: Magic Feat, text: "A feat for magic, on top of the usual ones.", choice: true, of: bonus-feat }

@@ -3,3 +3,5 @@ name: Lightning Reflexes
 text: +2 on Reflex saves.
 kind: feat
 modifiers: [{ stat: save.ref, value: 2 }]
+glyph: withdraw
+shelf: [Defense, Saves, Movement]

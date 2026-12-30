@@ -6,3 +6,5 @@ target: { kind: burst, range: "100 + 10 * caster.level", size: 15 }
 save: { type: will, effect: negates }
 apply: [{ feature: feature.confused, duration: { rounds: caster.level } }]
 spell: { lists: { wizard: 4 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
+glyph: spiral
+shelf: [Control, Mind, Many at once]

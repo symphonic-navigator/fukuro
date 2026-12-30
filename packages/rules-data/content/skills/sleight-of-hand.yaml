@@ -4,3 +4,5 @@ text: Take, hide and palm small things without anyone noticing.
 ability: dex
 armor: true
 untrained: false
+glyph: glove
+shelf: [Hands]

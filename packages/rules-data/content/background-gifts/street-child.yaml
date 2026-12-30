@@ -1,0 +1,8 @@
+id: feature.background-street-child
+name: Street Child
+text: "+1 on Sleight of Hand and Acrobatics, +1 on Reflex saves."
+kind: background
+modifiers:
+  - { stat: skill.sleight-of-hand, value: 1, type: trait }
+  - { stat: skill.acrobatics, value: 1, type: trait }
+  - { stat: save.ref, value: 1, type: trait }

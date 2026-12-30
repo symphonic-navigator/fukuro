@@ -6,3 +6,4 @@ handler: by-side
 params: { allies: feature.prayer, enemies: feature.prayer-against, duration: { rounds: caster.level } }
 spell: { lists: { cleric: 3 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
 glyph: bless
+shelf: [Strength for friends, Many at once]

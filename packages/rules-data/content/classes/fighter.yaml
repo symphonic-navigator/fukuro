@@ -11,7 +11,15 @@ table:
   2: [feature.bravery]
   3: [feature.armor-training]
 choices:
-  bonus-feat: { at: [1, 2, 4], tag: combat-feat }
-  weapon-training: { at: [5], tag: weapon-training }
+  bonus-feat: { at: [1, 2, 4], tag: combat-feat, name: Combat Feat, text: "A feat that has to do with fighting, on top of the usual ones." }
+  weapon-training: { at: [5], tag: weapon-training, name: Weapon Training, text: "One group of weapons: +1 on attack and damage with it." }
 glyph: sword
 look: { cloth: "#8c2f2b", cloak: "#6d1f24", outfit: leather }
+# Levels to come, for the page that shows them all: docs/cookbook/show-the-levels-of-a-class.md
+ahead:
+  - { at: [6, 10, 14, 18], name: "Bravery +{n}", from: 2, text: "More on Will saves against fear.", of: feature.bravery, plays: true }
+  - { at: [7, 11, 15], name: "Armor Training {n}", from: 2, text: "Armor hinders less again and allows more Dexterity.", of: feature.armor-training, plays: true }
+  - { at: [6, 8, 10, 12, 14, 16, 18, 20], name: Combat Feat, text: "A feat that has to do with fighting, on top of the usual ones.", choice: true, of: bonus-feat }
+  - { at: [9, 13, 17], name: "Weapon Training {n}", from: 2, text: "Another group of weapons, and the earlier ones get better, too.", choice: true, of: weapon-training }
+  - { at: [19], name: Armor Mastery, text: "Armor and shield take 5 points off every blow." }
+  - { at: [20], name: Weapon Mastery, text: "With one weapon of your choice every threat is a critical hit, and it hurts more.", choice: true }

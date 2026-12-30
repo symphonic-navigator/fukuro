@@ -5,3 +5,5 @@ kind: feat
 tags: [wizard-feat]
 modifiers:
   - { stat: concentration, value: 4, when: { tag: defensive } }
+glyph: eye-spell
+shelf: [Magic, Defense]

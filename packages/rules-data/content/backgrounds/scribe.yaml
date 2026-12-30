@@ -1,0 +1,8 @@
+id: background.scribe
+name: Scribe
+text: "Eleven books by the age of fourteen. Four of them were forbidden."
+line: "I copied what others had thought."
+group: Among books
+order: 6
+glyph: scroll
+features: [feature.background-scribe]

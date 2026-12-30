@@ -2,3 +2,5 @@ id: skill.survival
 name: Survival
 text: Follow tracks, find food and the way, see the storm coming.
 ability: wis
+glyph: tree
+shelf: [Noticing]

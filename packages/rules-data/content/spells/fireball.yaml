@@ -7,3 +7,4 @@ damage:
   - { dice: 1d6, times: "min(10, caster.level)", type: fire }
 spell: { lists: { wizard: 3 }, school: evocation, descriptors: [fire], resistance: true }
 glyph: fireball
+shelf: [Damage, Fire, Many at once]
