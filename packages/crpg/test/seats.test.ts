@@ -1,7 +1,7 @@
 // Chairs, benches and who sits on them.
 import { describe, expect, it } from 'vitest'
 import { hero, loadRules } from '@fukuro/rules-data/node'
-import { groundOf, prepare, sceneFaults, SceneSchema, sceneWorld, seatFor, seatOf, seatsOf, type Footprint, type Land } from '../src/index.ts'
+import { beginFight, endFight, groundOf, prepare, sceneFaults, SceneSchema, sceneWorld, seatFor, seatOf, seatsOf, type Footprint, type Land } from '../src/index.ts'
 
 const content = loadRules()
 const bench: Footprint = { blocks: 'none', x: 0.9, y: 0.2, seats: [{ at: [-0.6, 0.1], height: 2, facing: 0 }, { at: [0.6, 0.1], height: 2, facing: 0 }] }
@@ -41,6 +41,21 @@ describe('seats', () => {
     expect(of((w) => { w.places[id]!.x += 3 })).toBeNull()
     expect(of((w) => { w.game.creatures[id]!.dead = true })).toBeNull()
     expect(of((w) => { w.game.party.push({ ...w.game.party[0]!, creature: id }) })).toBeNull()
+  })
+  it('are kept during and after a fight by whoever takes no part in it', () => {
+    const scene = inn([{ key: 'b', asset: 'bench', at: [7, 2.4] }], { on: 'b' }, [{ key: 'thug', monster: 'creature.goblin', at: [3, 7] }])
+    const deps = { scene, content, ground: groundOf(scene, footprint) }
+    const prepared = prepare(scene, content, { seed: 4 })
+    const before = sceneWorld(deps, prepared)
+    const [host, thug] = [prepared.ids['host']!, prepared.ids['thug']!]
+    const begun = beginFight(before, [thug], deps)
+    if (!begun.ok) throw new Error(begun.reason)
+    expect(begun.state.encounter!.positions[host]).toBeUndefined()
+    near(seatOf(begun.world, scene, deps.ground, host)!, 6.4, 2.5)
+    expect(seatOf({ ...begun.world, brawl: { ...begun.world.brawl!, sides: { ...begun.world.brawl!.sides, [host]: 'bystanders' } } }, scene, deps.ground, host)).toBeNull()
+    const over = structuredClone(begun.state)
+    Object.assign(over.encounter!, { winner: 'heroes', outcome: 'won' })
+    near(seatOf(endFight(begun.world, over, deps), scene, deps.ground, host)!, 6.4, 2.5)
   })
   it('that do not exist, are taken or too far away are faults', () => {
     const faults = (props: object[], sits: object, more: object[] = []) => { const scene = inn(props, sits, more); return sceneFaults(scene, groundOf(scene, footprint)).filter((it) => /sits|seat/.test(it)) }

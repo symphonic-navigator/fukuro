@@ -36,11 +36,11 @@ export function seatFor(all: readonly PlacedSeat[], { sits, at: [x, y] }: Pick<S
   return all.filter((it) => it.on === sits.on && it.number === sits.seat).sort((a, b) => far(a) - far(b))[0]
 }
 /** Where somebody sits right now. The world keeps nothing about it: whoever is where the scene has put them, and has nothing to do, sits.
- *  Whoever goes along with the party, walks or fights is on their feet. */
+ *  Whoever goes along with the party, walks or fights is on their feet. Whoever only watches a fight stays where they are. */
 export function seatOf(world: StoryWorld, scene: Scene, ground: Ground, id: string): PlacedSeat | null {
   const entry = scene.creatures.find((c) => c.sits && world.ids[c.key] === id)
   const place = world.places[id]
-  if (!entry || !place || world.walks[id] || world.brawl || !world.game.creatures[id] || world.game.creatures[id].dead) return null
+  if (!entry || !place || world.walks[id] || world.brawl?.sides[id] !== undefined || !world.game.creatures[id] || world.game.creatures[id].dead) return null
   if (world.game.party.some((m) => m.creature === id && m.as !== 'reserve')) return null
   const seat = seatFor(seatsOf(ground), entry)
   return seat && Math.hypot(place.x - seat.at[0], place.y - seat.at[1]) < 1.8 ? seat : null

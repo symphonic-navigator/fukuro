@@ -1711,7 +1711,7 @@ export class Tale {
     const [now, old] = [this.places[id]!, this.#before[id] ?? this.places[id]!]
     return { x: old.x + (now.x - old.x) * share, y: old.y + (now.y - old.y) * share, height: old.height + (now.height - old.height) * share }
   }
-  #seat(id: string): Pick<ActorView, 'seat'> { const seat = this.fighting ? null : seatOf(this.now.world, this.scene, this.deps.ground, id); return seat ? { seat } : {} }
+  #seat(id: string): Pick<ActorView, 'seat'> { const seat = this.fighting && this.session.real.state.encounter?.positions[id] ? null : seatOf(this.now.world, this.scene, this.deps.ground, id); return seat ? { seat } : {} }
   #face(id: string, to: { x: number; y: number }): void {
     this.#change((world) => { const at = world.places[id]; return at ? { ...world, places: { ...world.places, [id]: { ...at, facing: facingTo(at, to, at.facing) } as Place } } : world })
   }

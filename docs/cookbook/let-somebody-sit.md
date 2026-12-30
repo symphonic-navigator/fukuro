@@ -24,7 +24,7 @@ Use this when people shall sit in a tavern, on a throne or around a table. A thi
      - { key: smith, monster: creature.dire-rat, at: [7, 4], sits: { on: bench, seat: 3 } }
    ```
 
-   `at` is the square of the seat. Seats count from 1. They sit until somebody needs them: whoever joins the party, walks or fights is on their feet. The world keeps nothing about it, so old saves need no step.
+   `at` is the square of the seat. Seats count from 1. They sit until somebody needs them: whoever joins the party, walks or fights is on their feet. Whoever only watches a fight stays seated. The world keeps nothing about it, so old saves need no step.
 
 3. **A new thing to sit on** gets `seats` beside its `footprint`:
 
