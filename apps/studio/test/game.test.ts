@@ -254,3 +254,30 @@ test('whoever tries out a fight says what the next roll of the party shows', asy
   await session.order({ type: 'attack', actor: a, target: c })
   expect([session.snapshot.notice, thrown.find((t) => t.who === a)?.natural, session.snapshot.state.arranged]).toEqual([null, 1, undefined])
 })
+
+/** A wall with a way around its lower end. Pell stands before an orc on the right of it. */
+const divided = async (mira: [number, number], runs = true) => {
+  const { session } = open(scene({
+    size: [60, 20], walls: [{ asset: 'wall.brick', from: [30.5, 0], to: [30.5, 18], thickness: 1 }] as Scene['walls'],
+    creatures: SceneSchema.parse({ name: 'x', size: [60, 20], creatures: [{ key: 'mira', name: 'Mira', hero: hero('fighter', 3), at: mira }, { key: 'pell', name: 'Pell', hero: hero('rogue', 3), at: [38, 2] }, { key: 'orc', monster: 'creature.orc', at: [40, 2] }] }).creatures,
+  }))
+  session.around = () => []
+  session.runs = runs
+  const of = (key: string) => session.ids[key]!
+  const before = session.snapshot.state.encounter!.positions[of('mira')]
+  void session.start()
+  for (let i = 0; i < 2000 && session.snapshot.state.encounter!.round < 2 && session.snapshot.state.encounter!.winner === null; i++) {
+    const { state, busy, question } = session.snapshot
+    const actor = currentActor(state.encounter!)
+    if (!busy && !question && actor === of('mira')) await new Promise((next) => setTimeout(next, 5))
+    const now = session.snapshot
+    if (!now.busy && now.question) await session.reply(now.question.options[0]!.id)
+    else if (!now.busy && currentActor(now.state.encounter!) === actor && actor !== of('orc')) await session.order({ type: 'end-turn', actor: actor! })
+    else await new Promise((next) => setTimeout(next, 1))
+  }
+  return { moved: JSON.stringify(session.snapshot.state.encounter!.positions[of('mira')]) !== JSON.stringify(before), said: session.snapshot.log.some((l) => l.text === 'Mira is far from the fight, and runs there.') }
+}
+test('a hero who is far from the fight runs there and says why, unless the player leads them', async () => {
+  expect(await divided([16, 2])).toEqual({ moved: true, said: true })
+  expect(await divided([16, 2], false)).toEqual({ moved: false, said: false })
+})

@@ -7,6 +7,7 @@ This happens by itself:
 - Time stands still when a fight begins, and the player sees why: "Wolf has seen Mira", "Mira strikes first", "An ambush!", "No more talking". Below it how far away it was, and who is surprised. The camera shows both of them with a line between them, the squares spread over the ground from there, everybody steps onto theirs, and the initiative falls. Then the first one acts. Any press goes on at once, and players set for themselves how long it takes: with time to look, short, until they press, or not at all.
 - The reason stays below the order of turns for the first round, and in the combat log.
 - A fight that the story begins says "Combat", and whom it is against.
+- The whole party is in the fight. A hero who is further away from the friends who fight than one comes in a turn, and has no enemy near or in sight, runs there without being told, and a message says so. Everybody else waits for the player. **Lead them myself** switches it off for this fight.
 - The edge of the picture is red as long as the fight lasts.
 - "Victory" pops up at the end, or that the party got away. If the story goes on with a conversation, it stands there instead, in what was said. After a defeat the game asks what to do.
 - Words and dice never lie over each other. The words wait until the last roll has been read, 2.5 seconds at most after it lies, and go at once when a new die falls. This holds for the banner of a show, too.

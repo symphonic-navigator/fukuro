@@ -454,6 +454,8 @@ export class Session {
       const command = waits ?? (alone ? runUp(state, actor, this.content) : await this.#next(state, actor))
       // Something else has happened meanwhile: a thought about yesterday is worth nothing.
       if (!command) continue
+      // Nobody has ordered this, so the player is told why it happens.
+      if (alone && !waits && command.type === 'move') this.announce('note', '', `${state.creatures[actor]!.name} is far from the fight, and runs there.`)
       let result = this.#execute(state, command)
       // What it believed was wrong, or somebody runs into a wall: a refused order would come again and again.
       if (result.status === 'rejected') result = this.#execute(state, { type: 'end-turn', actor })
