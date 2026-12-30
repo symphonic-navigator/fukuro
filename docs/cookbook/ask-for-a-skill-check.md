@@ -69,6 +69,8 @@ Use this when a dialogue, a quest, a trap or a spell wants to know whether someb
 
    The answer shows who would roll, and with which bonus.
 
+   Nobody persuades themselves. If the party talks to one of its own, the `voice` of the dialogue, that companion never rolls with a skill of talking. For a skill without that tag, such as Sense Motive, write `who: main`.
+
 7. If anybody may roll, no line may depend on who it was: it is recorded once. So after such a roll the narrator tells what happens, in neutral words, or the other person answers without a name. The hero still says the answer that was picked. When somebody else rolls for them, the narrator says so first. That is one line for the whole game, for hired companions too:
 
    ```yaml

@@ -7,6 +7,7 @@ How it works:
 - A movement is **one text file**. It says where the hands are, how far the chest leans, where the feet go, in centimeters and degrees. It says nothing about bones, so it fits everybody with the same body, tall or small.
 - `0s 12, 0.5s 30` are **keys**: 12 at the beginning, 30 after half a second, and a soft curve between them. One number alone holds all the time.
 - Numbers are those of the plain woman of 1.70 m. Hands are counted from the ground below the hips, and the chest carries them along. Feet are counted from where they stand.
+- Somebody who sits down on the ground has hips about 80 cm lower. Kneeling takes about 45 cm.
 - **Recorded** ones have a line `recording:` with the name of a clip in the file of the body. Their keys are corrections on top: 0 leaves it as it is.
 - A **copy** has a line `follows:`. It contains only what is different. Everything else comes from its original, also later.
 - Files in the folder `movements` of the engine are for every game, those in the folder of a game only for that one. If both have the same name, the game's own goes first.

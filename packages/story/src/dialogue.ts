@@ -515,10 +515,10 @@ export class Conversations<W> {
     const rollers = who === 'main' ? [main] : who === 'speaker' ? [thread.speaker] : all.filter((p) => this.#skillsOf(thread, option, p).length > 0)
     return rollers.filter((r) => !draft.story.fates[r]).map((roller) => ({ roller, outlook: this.engine.host.outlook(draft.world, this.#request(draft, thread, option, roller)) }))
   }
-  /** What somebody may roll with. By skill, only whoever talks uses the skills of talking. */
+  /** What somebody may roll with. By skill, only whoever talks uses the skills of talking. And nobody wins themselves over: a companion the party talks to leaves those to the others. */
   #skillsOf(thread: Thread, option: OptionDef, roller: string): string[] {
     const { who = this.content.settings['who-rolls'], skill } = option.check!
-    const talking = who === 'by-skill' && roller !== thread.speaker ? this.content.vocabulary.kinds?.['talking'] ?? [] : []
+    const talking = roller !== thread.speaker && (who === 'by-skill' || roller === thread.dialogue.voice) ? this.content.vocabulary.kinds?.['talking'] ?? [] : []
     return [skill].flat().filter((s) => !talking.includes(s))
   }
   #checkView(draft: Draft<W>, thread: Thread, option: OptionDef): CheckView | { because: string } {

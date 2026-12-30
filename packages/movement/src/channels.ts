@@ -36,7 +36,7 @@ const FOOT: Row[] = [
 ]
 export const PARTS: readonly Part[] = [
   part('way', 'Way', [['sideways', 'Sideways', 'cm', -150, 150], ['height', 'Height', 'cm', 0, 150], ['forward', 'Forward', 'cm', -200, 150], ['turn', 'Turn', '°', -2200, 2200]]),
-  part('hips', 'Hips', [['sideways', 'Sideways', 'cm', -25, 25], ['height', 'Up and down', 'cm', -50, 15, -1.5], ['forward', 'Forward', 'cm', -30, 30], ['lean', 'Lean forward', '°', -70, 70], ['turn', 'Turn', '°', -70, 70], ['tilt', 'Tilt', '°', -70, 70]]),
+  part('hips', 'Hips', [['sideways', 'Sideways', 'cm', -25, 25], ['height', 'Up and down', 'cm', -90, 15, -1.5], ['forward', 'Forward', 'cm', -30, 30], ['lean', 'Lean forward', '°', -70, 70], ['turn', 'Turn', '°', -70, 70], ['tilt', 'Tilt', '°', -70, 70]]),
   part('chest', 'Chest', [['lean', 'Lean forward', '°', -70, 70], ['turn', 'Turn', '°', -70, 70], ['tilt', 'Tilt', '°', -70, 70]]),
   part('head', 'Head', [['nod', 'Nod', '°', -70, 70], ['turn', 'Turn', '°', -70, 70], ['tilt', 'Tilt', '°', -70, 70]]),
   part('right-hand', 'Right hand', HAND), part('left-hand', 'Left hand', HAND), part('right-foot', 'Right foot', FOOT), part('left-foot', 'Left foot', FOOT),
