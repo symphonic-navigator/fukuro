@@ -26,7 +26,7 @@ export function nearest(from: Box, boxes: Box[], way: Direction): number | null 
 
 const MARK = 'data-pad-on'
 const FIELD = 'input:not([type]), input[type=text], input[type=search], input[type=number], textarea'
-const WALKABLE = `button, select, summary, input[type=checkbox], input[type=range], [data-ui-turn], ${FIELD}`
+const WALKABLE = `button, select, summary, input[type=checkbox], input[type=range], [data-ui-turn], [data-ui-press], ${FIELD}`
 /** Something to write in. */
 export const isField = (it: Element | null): boolean => it?.matches(FIELD) ?? false
 /**
@@ -100,6 +100,8 @@ export class PadFocus {
     this.#on?.removeAttribute(MARK)
     this.#on = element
     element?.setAttribute(MARK, '')
+    // For whatever tells more about the thing the light is on.
+    element?.dispatchEvent(new CustomEvent('ui-light', { bubbles: true }))
     if (element) intoView(element)
     this.#box = element?.getBoundingClientRect() ?? this.#box
     if (element) this.#group = groupOf(element)
@@ -157,7 +159,9 @@ export class PadFocus {
   /** `inside`: only among what lies in there. */
   move(way: Direction, inside: string | null = null): void {
     if (!this.#on) return
-    if ((way === 'left' || way === 'right') && turn(this.#on, way === 'left' ? -1 : 1)) return
+    // Most values lie from left to right. What stands upright, such as a float on its line, goes up and down, and to the sides one walks on.
+    const upright = this.#on.dataset['uiTurn'] === 'upright'
+    if (upright === (way === 'up' || way === 'down') && turn(this.#on, way === 'left' || way === 'down' ? -1 : 1)) return
     const all = walkable(areas()).filter((it) => inside === null || it.closest(inside))
     const boxes: Box[] = all.map((it) => it.getBoundingClientRect())
     const from = boxes[all.indexOf(this.#on)]

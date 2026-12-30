@@ -27,7 +27,7 @@ import { Wheels } from './Wheels.tsx'
 import '../ui/story.css'
 
 /** Everything of a running game is drawn in here: it gives the letters, the colors and the unit. The Studio keeps a line of its own at the top. */
-export const Gui = ({ studio, children }: { studio: Studio; children: ReactNode }) => <div className="gui contents" data-bare={studio.bare || undefined} style={{ '--g-top': studio.leave ? 'var(--inset-top, 0px)' : '60px', ...(studio.dressing?.open ? { '--g-right': 'min(396px, 40vw)' } : {}) } as CSSProperties}><GameStyles css={studio.dressing?.css ?? ownLayout} />{studio.mode === 'play' && <Edge studio={studio} />}{children}{studio.mode === 'play' && <><News studio={studio} /><CombatBanner studio={studio} /></>}</div>
+export const Gui = ({ studio, children }: { studio: Studio; children: ReactNode }) => <div className="gui contents" data-bare={studio.bare || undefined} style={{ '--g-top': studio.leave || studio.making ? 'var(--inset-top, 0px)' : '60px', ...(studio.dressing?.open ? { '--g-right': 'min(396px, 40vw)' } : {}) } as CSSProperties}><GameStyles css={studio.dressing?.css ?? ownLayout} />{studio.mode === 'play' && <Edge studio={studio} />}{children}{studio.mode === 'play' && <><News studio={studio} /><CombatBanner studio={studio} /></>}</div>
 
 export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
   const desk = studio.desk!

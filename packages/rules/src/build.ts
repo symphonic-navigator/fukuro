@@ -360,12 +360,12 @@ export const raiseRoom = (creature: CreatureState): number => Math.floor(classLe
 /** The highest level somebody can reach: by their own rule, and by the game. */
 export const levelCap = (w: World, id: string): number => Math.min(Number(w.rule(id, 'level-cap')), w.content.experience['highest-level'] ?? Infinity)
 /** What one feature needs that this character lacks, in sentences. */
-export function unmet(w: World, id: string, pick: string): string[] {
-  const name = (feature: string) => w.content.feature(feature).name
-  return w.content.feature(pick).prerequisites.flatMap((needed) => {
-    if ('feature' in needed) return w.has(id, needed.feature) ? [] : [`${name(pick)} needs ${name(needed.feature)}.`]
-    return w.value(needed.value, undefined, {}, id) < needed.min ? [`${name(pick)} needs ${describeValue(String(needed.value))} ${needed.min}.`] : []
-  })
+export const unmet = (w: World, id: string, pick: string): string[] => needsOf(w, id, pick).filter((it) => !it.met).map(({ text }) => `${w.content.feature(pick).name} needs ${text}.`)
+/** Everything a feature asks for, and whether this one has it. */
+export function needsOf(w: World, id: string, pick: string): { text: string; met: boolean }[] {
+  return w.content.feature(pick).prerequisites.map((needed) => ('feature' in needed
+    ? { text: w.content.feature(needed.feature).name, met: w.has(id, needed.feature) }
+    : { text: `${describeValue(String(needed.value))} ${needed.min}`, met: w.value(needed.value, undefined, {}, id) >= needed.min }))
 }
 
 export function buildFaults(w: World, id: string): BuildFault[] {

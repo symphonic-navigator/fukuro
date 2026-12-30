@@ -605,6 +605,10 @@ export const SettingsSchema = z.strictObject({
   'scenes-at-rest': z.number().int().min(0).default(1),
   /** For the game: whether it warns before the party leaves a place, sleeps or parts with somebody, if a quest would fail by that. */
   'warn-of-failing': z.boolean().default(true),
+  /** For the game: the first day of a hero whom the player has made. "prepare": the story begins, and then the page of the spells opens for whoever prepares some. "ready": what suits the class is prepared already. */
+  'first-day': z.enum(['prepare', 'ready']).default('prepare'),
+  /** For the game: mythic paths. They cannot be chosen yet. "announced": the screen on which a hero is made has a place for them that says so. */
+  mythic: z.enum(['none', 'announced']).default('none'),
   /** For the game: how many come along at once, or "any" for as many as there are. Pets do not count. */
   'party-size': z.union([z.number().int().min(1), z.literal('any')]).default(6),
   /** For the game: how many sets of weapons and shields every hero can have ready and change as a whole. 1: none, only what they hold. */

@@ -293,13 +293,13 @@ describe('the player makes a hero', () => {
       expect([spec(making).feats, spec(making).classes[0]!.choices]).toEqual([[], { 'bonus-feat': [] }])
       feat(making, 'point-blank-shot')
       feat(making, 'precise-shot')
-      expect([spec(making).classes[0]!.choices['bonus-feat'], spec(making).feats]).toEqual([['feature.point-blank-shot'], ['feature.precise-shot']])
+      expect([spec(making).classes[0]!.choices!['bonus-feat'], spec(making).feats]).toEqual([['feature.point-blank-shot'], ['feature.precise-shot']])
       expect(pressFeat(making.made.picks, making.sheet, content, 'feature.power-attack')).toEqual({ say: 'Power Attack needs STR 13.' })
       feat(making, 'toughness')
       expect(pressFeat(making.made.picks, making.sheet, content, 'feature.iron-will')).toEqual({ say: 'All places are taken. Take one out first.' })
       // Whatever stands on it goes with it.
       feat(making, 'point-blank-shot')
-      expect([spec(making).classes[0]!.choices['bonus-feat'], spec(making).feats]).toEqual([[], ['feature.toughness']])
+      expect([spec(making).classes[0]!.choices!['bonus-feat'], spec(making).feats]).toEqual([[], ['feature.toughness']])
     })
     it('a feat of battle has no place left where only other feats go', () => {
       const { making } = start({ peoples: ['dwarf'] })
@@ -314,7 +314,7 @@ describe('the player makes a hero', () => {
       making.kind('hero-kind.fighter')
       expect(pressFeat(making.made.picks, making.sheet, content, 'feature.weapon-focus')).toEqual({ ask: 'feature.weapon-focus' })
       feat(making, 'weapon-focus', 'item.club')
-      expect([spec(making).classes[0]!.choices['bonus-feat'], chaptersOf(making).find((it) => it.id === 'feats')!.value]).toEqual([['feature.weapon-focus:item.club'], 'Weapon Focus (Club)'])
+      expect([spec(making).classes[0]!.choices!['bonus-feat'], chaptersOf(making).find((it) => it.id === 'feats')!.value]).toEqual([['feature.weapon-focus:item.club'], 'Weapon Focus (Club)'])
       expect(featCards(making.sheet, content).find((it) => it.id === 'feature.weapon-focus')!.on).toBe(true)
     })
     it('another class keeps what still fits, and what belongs to the class is open again', () => {
@@ -355,7 +355,7 @@ describe('the player makes a hero', () => {
       making.kind('hero-kind.wizard')
       const [first, second] = group('school').options
       for (const it of [first!, second!]) press(making, pressPick(making.made.picks, group('school'), content, it.id))
-      expect(spec(making).classes[0]!.choices['school']).toEqual([second!.id])
+      expect(spec(making).classes[0]!.choices!['school']).toEqual([second!.id])
       making.kind('hero-kind.cleric')
       const [a, b, c] = group('domain').options
       for (const it of [a!, b!]) press(making, pressPick(making.made.picks, group('domain'), content, it.id))

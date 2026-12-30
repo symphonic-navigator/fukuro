@@ -23,7 +23,7 @@ const one = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.
 const between = ({ step }: { step: number }, from: number, to: number) => Math.round((from + Math.random() * (to - from)) / step) * step
 
 /** The photo with these wishes, as soon as it is there. Until then the one before. */
-function usePhoto(wish: Wish | null): string | null {
+export function usePhoto(wish: Wish | null): string | null {
   const [photo, setPhoto] = useState<string | null>(null)
   const latest = useRef('')
   const key = JSON.stringify(wish)

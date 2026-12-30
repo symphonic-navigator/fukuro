@@ -434,9 +434,9 @@ export class Making {
   /** The scene with the hero as they are now, or as they would be with what is tried on. */
   get scene(): Scene { return this.#build().scene }
   get prepared(): Prepared { return this.#build().prepared }
-  /** The hero with other looks, alone: for a picture of somebody one could be. */
-  with(looks: Partial<Looks>): Prepared {
-    const scene = this.#sceneOf({ ...this.choice, looks: { ...this.choice.looks, ...looks } })
+  /** The hero alone, as chosen, or with something else: for a picture of somebody one could be, and for what one more choice would bring. */
+  with(part: Partial<Choice> = {}): Prepared {
+    const scene = this.#sceneOf({ ...this.choice, ...part })
     return prepare({ ...scene, creatures: scene.creatures.filter((c) => c.key === this.key) }, this.content)
   }
 

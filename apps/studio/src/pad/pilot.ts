@@ -288,7 +288,8 @@ export class Pilot {
     const right = this.#before.page === 'look' && !PadFocus.asked ? { x: now.right.x, y: reads(now) } : now.right
     if (this.#studio.making && PadFocus.asked?.matches('[data-page=hero]')) {
       if (right.x) this.#studio.turnHero(right.x * TURN * dt)
-      if (right.y) camera.zoom(Math.exp(right.y * ZOOM * dt))
+      // What stands beside the figure can be longer than its place.
+      if (right.y) this.#scroller(PadFocus.asked)?.scrollBy(0, right.y * dt * 900)
       return
     }
     this.#turned = Math.max(0, right.x === 0 ? 0 : this.#turned - dt)
@@ -781,7 +782,7 @@ export class Pilot {
         requestAnimationFrame(() => { if (this.#studio.pad.active) this.#enter('[data-first]', '[role=tabpanel]') })
       } })
       if (tabs.length > 1) Object.assign(deeds, { lb: turn(-1), rb: turn(1) })
-      Object.assign(deeds, asked.matches('[data-page=hero]') ? { 'right-stick': { words: 'Turn, closer' } } : this.#scroller(asked) ? { 'right-stick': { words: 'Scroll', quiet: true } } : {}, { b: { words: asked instanceof HTMLDialogElement ? 'Close' : '', run: () => { if (this.#studio.choosingNow && asked.matches('[data-ui-window]')) this.#studio.choosingNow.leave(); else if (asked instanceof HTMLDialogElement) asked.close() } } }, this.#own(asked))
+      Object.assign(deeds, asked.matches('[data-page=hero]') ? { 'right-stick': { words: 'Turn, read' } } : this.#scroller(asked) ? { 'right-stick': { words: 'Scroll', quiet: true } } : {}, { b: { words: asked instanceof HTMLDialogElement ? 'Close' : '', run: () => { if (this.#studio.choosingNow && asked.matches('[data-ui-window]')) this.#studio.choosingNow.leave(); else if (asked instanceof HTMLDialogElement) asked.close() } } }, this.#own(asked))
       return { name: 'buttons', deeds }
     }
     const inLog = this.#focus.element?.closest('.g-side') ? { back: { words: 'Close the log', quiet: true, run: () => this.#log() }, 'right-stick': { words: 'Scroll', quiet: true } } : {}
