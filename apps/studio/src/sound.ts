@@ -123,7 +123,8 @@ function build(own: BaseAudioContext, of: Room, out: AudioNode, answer: () => Au
     const [late, wall, wet] = [own.createDelay(0.3), own.createConvolver(), own.createGain()]
     late.delayTime.value = of.after
     wall.buffer = answer()
-    wet.gain.value = of.reverb
+    // The browser levels every echo to the power of noise, which is quiet beside a step.
+    wet.gain.value = of.reverb * 2
     last.connect(late).connect(wall).connect(wet).connect(out)
     ends.push(wet)
   }
