@@ -18,4 +18,4 @@ attacks:
 features: [feature.low-light-vision, feature.natural-weapons, feature.four-legs]
 skills: { perception: 4, stealth: 4 }
 traits: [trait.pack-hunter]
-look: { asset: figure.wolf, kind: wolf, size: 0.55 }
+look: { asset: figure.wolf, kind: wolf, size: 0.55, steps: paws }

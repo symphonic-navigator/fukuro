@@ -1,4 +1,5 @@
 // How creatures look: from who they are and what they wear to the options of a figure.
+import { madeOf } from './noises.ts'
 import { addMonster, canReach, change, depthOf, isWonOver, look, mainWeapon, newGame, partnersIn, profile, sees, sizeOf, SPACE, type Content, type CreatureState, type GameState, type Point, type World } from '@fukuro/rules'
 import { CLOTHES, isPerson, PEOPLE as FIGURES } from '@fukuro/assets-heroes'
 import { shownDepth, type ActorView, type Look } from '@fukuro/render'
@@ -96,6 +97,8 @@ function gear(w: World, creature: CreatureState): Partial<Look> {
     const definition = w.content.item(item.base)
     const { slot } = item.where
     if (definition.armor && definition.armor.kind !== 'shield') result['armor'] = definition.armor.kind
+    // What clinks with every step.
+    if (definition.armor && definition.armor.kind !== 'shield') { const made = madeOf(item.base, w.content); if (made !== 'leather') result['gear'] = made }
     if (definition.armor?.kind === 'heavy') result['hat'] = 'helmet'
     if (definition.armor?.kind === 'shield') result['shield'] = definition.look?.['held'] ?? 'round'
     if (slot === 'cloak') result['cloak'] = '#5a2f6a'
@@ -119,8 +122,8 @@ function drawingOf(content: Content, definition: string): Look | undefined {
 }
 /** A figure for a stat block nobody has drawn yet. */
 function guess(type: string): Look {
-  if (type === 'animal' || type === 'magical beast') return { asset: 'figure.beast', kind: 'wolf', size: 0.55, fur: '#7a6248' }
-  if (type === 'vermin') return { asset: 'figure.spider', size: 0.7 }
+  if (type === 'animal' || type === 'magical beast') return { asset: 'figure.beast', kind: 'wolf', size: 0.55, fur: '#7a6248', steps: 'paws' }
+  if (type === 'vermin') return { asset: 'figure.spider', size: 0.7, steps: 'skitter' }
   if (type === 'outsider') return { asset: HUMANOID, skin: '#9a7a8a', eyes: '#ffe08a', cloth: '#3a3444' }
   if (type === 'undead') return { asset: HUMANOID, hunch: 0.4, skin: '#93a08a', eyes: '#d6ff6a', cloth: '#4f4a40' }
   return { asset: HUMANOID, skin: '#a5836a', cloth: '#6a5a44' }
@@ -151,6 +154,7 @@ export function lookOf(w: World, id: string): Look {
     const key = base.asset === HUMANOID || base.asset === 'figure.elemental' ? 'height' : 'size'
     base[key] = Number(base[key] ?? (key === 'height' ? 1 : 0.55)) * 1.65 ** steps
   }
+  if (!('steps' in base) && SIZE_ORDER.indexOf(sizeOf(w, id)) >= SIZE_ORDER.indexOf('large')) base['steps'] = 'heavy'
   const { figure } = looksFor(creature, w.content)
   return figure ? { ...base, asset: figure } : base
 }

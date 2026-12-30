@@ -32,7 +32,7 @@ The folder is not in the repository. Whatever is missing stays silent, and the t
 
    <!-- from: packages/rules-data/content/creatures/dire-rat.yaml -->
    ```yaml
-   look: { asset: figure.rat, kind: rat, size: 0.42, fur: "#54483e", voice: rat }
+   look: { asset: figure.rat, kind: rat, size: 0.42, fur: "#54483e", voice: rat, steps: paws }
    ```
 
    A person has it in `looks`, in the scene or as a ready-made hero: `looks: { voice: brana }`.

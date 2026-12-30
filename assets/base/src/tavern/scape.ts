@@ -93,7 +93,7 @@ const flicker = (now: number) => 1 + 0.09 * Math.sin(now * 11.3 + Math.sin(now *
 
 const known = new Map<string, ReturnType<NonNullable<LandAsset['glow']>>>()
 export const TAVERN: LandAsset = {
-  id: 'land.tavern', name: 'Tavern', group: 'land', mood: 'tavern', size: SIZE, blocks, rough: () => false, height: () => 0, build,
+  id: 'land.tavern', name: 'Tavern', group: 'land', mood: 'tavern', size: SIZE, blocks, rough: () => false, height: () => 0, surface: () => 'boards', build,
   parts: { 'cellar-door': [...DOORS] },
   lamps: [{ at: [HEARTH.fire[0], HEARTH.fire[1] + 0.45], info: { color: '#ff7a2c', intensity: 9, distance: 12, height: 0.95, flicker: 0.12 } }, { at: [8, 4.3], info: { color: '#ffb060', intensity: 4, distance: 7, height: 2, flicker: 0.04 } }],
   glow(x, y) {

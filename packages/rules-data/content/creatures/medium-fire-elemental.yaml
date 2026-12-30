@@ -18,4 +18,4 @@ attacks: [{ name: Slam, damage: 1d6, types: [bludgeoning], features: [feature.gr
 features: [feature.darkvision, feature.natural-weapons, feature.elemental-traits, feature.fire-body, feature.dodge, feature.improved-initiative, feature.weapon-finesse, feature.mobility]
 skills: { perception: 7, acrobatics: 5, climb: 4 }
 kind: kind.elemental
-look: { asset: figure.elemental, kind: fire, height: 1.15 }
+look: { asset: figure.elemental, kind: fire, height: 1.15, steps: none }

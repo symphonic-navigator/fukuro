@@ -2,7 +2,7 @@
 import {
   BoxGeometry, CapsuleGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, SphereGeometry, TorusGeometry, type BufferGeometry, type Material, type Object3D,
 } from 'three/webgpu'
-import type { Figure, FigureAsset, Look, PoseName, Sitting } from '@fukuro/render'
+import type { Figure, FigureAsset, Look, PoseName, Sitting, Tread } from '@fukuro/render'
 import { shield, type ShieldShape, TWO_HANDED, weapon } from './gear.ts'
 import { paint } from './materials.ts'
 import { assemble } from './merge.ts'
@@ -63,6 +63,8 @@ export interface BeastLook extends Look {
 }
 export interface SpiderLook extends Look { asset: 'figure.spider'; size?: number; color?: string; mark?: string }
 
+/** Feet that swing with sin(t * speed) come down where they turn around. */
+export const beats = (speed: number): Tread => ({ at: [Math.PI / 2 / speed, (Math.PI * 1.5) / speed], every: (Math.PI * 2) / speed })
 export const joint = (x: number, y: number, z: number, parent: Object3D) => {
   const group = new Group()
   group.userData['joint'] = true
@@ -279,6 +281,7 @@ function humanoid(raw: Look): Figure {
   assemble(object, ghost)
   return {
     object,
+    tread: () => (ghost ? null : beats(11)),
     height: (1.19 + 0.18 * (headSize - 1)) * height - hunch * 0.12 * height,
     pose(name: PoseName, t: number, sitting?: Sitting) {
       rest()
@@ -431,6 +434,7 @@ function beast(raw: Look): Figure {
   assemble(object, false)
   return {
     object,
+    tread: () => beats(15),
     height: size * (beetle ? 1 : rat ? 0.85 : 1.35),
     falls: 'side',
     pose(name, t) {
@@ -491,6 +495,7 @@ function spider(raw: Look): Figure {
   assemble(object, false)
   return {
     object,
+    tread: () => beats(17),
     height: size * 1.25,
     pose(name, t) {
       root.position.set(0, 0, 0)

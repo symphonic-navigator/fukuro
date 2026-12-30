@@ -18,4 +18,4 @@ attacks: [{ name: Slam, damage: 1d8, types: [bludgeoning] }]
 features: [feature.darkvision, feature.natural-weapons, feature.elemental-traits, feature.earth-mastery, feature.improved-bull-rush, feature.power-attack, feature.cleave]
 skills: { perception: 7, climb: 5, stealth: 4 }
 kind: kind.elemental
-look: { asset: figure.elemental, kind: earth, height: 1.05 }
+look: { asset: figure.elemental, kind: earth, height: 1.05, steps: heavy }

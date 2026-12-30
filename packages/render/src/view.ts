@@ -65,7 +65,7 @@ export interface Seat { at: readonly [number, number]; height: number; facing: n
 /** `works`: under somebody on whom the skill in hand does all that it is made for. */
 export type SquareKind = 'works' | 'place' | 'reach' | 'far' | 'through' | 'area' | 'danger' | 'zone' | 'target' | 'hover' | 'blocked' | 'found' | 'watched' | 'glimpsed'
 /** What lies on the ground, such as water or fire. `look` is the name of a paint, `sign` another one over it. */
-export interface GroundView { look: string; /** Without it: that of the paint. */ color?: string | undefined; sign?: { look: string; color?: string | undefined } | undefined; /** As "x,y" or "x,y,layer". */ squares: readonly string[]; /** Of a hole: how deep it is, in feet. */ feet?: number | undefined }
+export interface GroundView { look: string; /** What steps in it sound like, if not like what lies under it. */ steps?: string | undefined; /** Without it: that of the paint. */ color?: string | undefined; sign?: { look: string; color?: string | undefined } | undefined; /** As "x,y" or "x,y,layer". */ squares: readonly string[]; /** Of a hole: how deep it is, in feet. */ feet?: number | undefined }
 export interface Overlays {
   /** What lies there. Those that lie higher come later. */
   ground?: readonly GroundView[]
@@ -93,7 +93,9 @@ export interface Overlays {
 }
 
 export interface Point2 { x: number; y: number; /** Feet above the ground. */ height?: number }
-export type Cue =
+/** Something to hear while a cue goes on. `at`: after this share of it, 0 is at once. `names`: the first of these that somebody has recorded. The stage only says when and where. */
+export interface CueSound { at: number; names: readonly string[]; /** 1 is as usual. */ loud?: number }
+export type Cue = { sounds?: readonly CueSound[] } & (
   /** `through` are the squares on the way. The figure rounds its corners. */
   | { type: 'move'; who: string; to: Point2 & { /** Into a hole, as in `ActorView`. */ down?: number; hangs?: boolean }; through?: Point2[]; push?: boolean }
   | { type: 'strike'; who: string; target: string; style: 'swing' | 'shoot' | 'bite' }
@@ -111,7 +113,7 @@ export type Cue =
   | { type: 'focus'; who: string }
   /** Turns around to look at a place or at somebody. */
   | { type: 'turn'; who: string; to: string | Point2 }
-  | { type: 'wait'; seconds: number }
+  | { type: 'wait'; seconds: number })
 
 /** Where a figure is that somebody moves by themselves, picture by picture. `pace`: squares per second, 0 to stand. */
 export interface Pose { id: string; x: number; y: number; height: number; /** Degrees. */ facing: number; pace: number; /** Sits here. The figure goes there and back by itself. */ seat?: Seat | null; /** On tiptoe: it crouches, standing and walking. */ sneaks?: boolean }

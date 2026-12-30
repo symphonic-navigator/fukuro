@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { Baked, Mover, Stance } from '@fukuro/movement'
 import { LASTING, type Figure, type PoseName, type Sitting } from './catalog.ts'
+import { treadOf, type Tread } from './steps.ts'
 import { dissolving, landGlow, landGlowFrom } from './shared.ts'
 
 /** Which piece of which clip a pose is, in seconds. A blow lands at `hit`, halfway through the pose. */
@@ -115,6 +116,23 @@ function standOn(scene: Object3D, clip: Sampled, at: number, { hips: name, feet 
   const middle = new Vector3()
   for (const foot of feet) middle.addScaledVector(new Vector3().setFromMatrixPosition(scene.getObjectByName(foot)!.matrixWorld), 0.5)
   return hips.position.clone().sub(hips.parent!.worldToLocal(middle))
+}
+/** When the feet of a body come down, worked out once for each of its poses. */
+const treads = new WeakMap<ModelInfo, Map<PoseName, Tread | null>>()
+const LOOKS = 40
+/** How high each foot is above the lower one, or above where the ground must be, at moments spread evenly over a piece of a clip. */
+function heightsOf(model: Model, clip: Sampled, feet: readonly [string, string], from: number, to: number): number[][] {
+  const scene = clone(model.scene)
+  const [hips, bones] = [scene.getObjectByName(model.info.bones.hips)!, feet.map((name) => scene.getObjectByName(name)!)]
+  const at = new Vector3()
+  const moments = Array.from({ length: LOOKS }, (_, i) => {
+    const t = from + ((to - from) * i) / LOOKS
+    for (const { bone, turn } of clip.tracks) scene.getObjectByName(bone)?.quaternion.fromArray(turn.evaluate(t) as unknown as number[])
+    if (clip.hips) hips.position.y = (clip.hips.evaluate(t) as unknown as number[])[1]!
+    scene.updateMatrixWorld(true)
+    return bones.map((bone) => at.setFromMatrixPosition(bone.matrixWorld).y)
+  })
+  return feet.map((_, i) => moments.map((it) => it[i]!))
 }
 /** Turned so that y goes along `up` and x as near as possible along `edge`. */
 export function upright(up: Vector3, edge: Vector3): Matrix4 {
@@ -348,6 +366,17 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
     ...(dress.mover ? { mover: { ...dress.mover, scale }, take } : {}),
     ...(info.seconds ? { seconds: info.seconds } : {}),
     ...(info.falls ? { falls: info.falls } : {}),
+    tread(name) {
+      const use = info.poses[name]
+      const { feet } = info.bones
+      if (!use || !feet || !LASTING.has(name)) return null
+      const known = treads.get(info)?.get(name)
+      if (known !== undefined) return known
+      const clip = model.clips.get(use.clip)!
+      const found = treadOf(heightsOf(model, clip, feet, use.from ?? 0, use.to ?? clip.duration), ((use.to ?? clip.duration) - (use.from ?? 0)) / (use.rate ?? 1))
+      treads.set(info, (treads.get(info) ?? new Map<PoseName, Tread | null>()).set(name, found))
+      return found
+    },
     pose(name, t, sitting) {
       const use = info.poses[name] ?? info.poses.idle
       const clip = model.clips.get(use.clip)!

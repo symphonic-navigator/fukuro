@@ -4,6 +4,7 @@ import type { Mover, Stance } from '@fukuro/movement'
 import type { Material, Object3D, PerspectiveCamera, PointLight } from 'three/webgpu'
 import { JOINED, joinedLand } from './joined.ts'
 import type { Quality } from './pace.ts'
+import type { Tread } from './steps.ts'
 import type { Look } from './view.ts'
 
 /** The room an asset takes up: how it blocks, and its half width and depth in squares. Round shapes use `x` as radius. */
@@ -28,6 +29,8 @@ export interface Figure {
   /** Poses that take another time than usual, in seconds. For walk, run and sneak it is the time for one square. Only a figure with a time for run is asked to run; the others walk faster.
    *  Only one with a time for sneak is asked to crouch and to sneak; the others are drawn lower. */
   seconds?: Partial<Record<PoseName, number>>
+  /** When its feet come down while it walks, runs or sneaks, counted as `pose` counts. Without it: two steps in 0.44 seconds. */
+  tread?(name: PoseName): Tread | null
   /** Which way it falls when it goes down. Without it: on its back. */
   falls?: 'back' | 'side'
   /** Called before each picture with how many pixels high the figure is in it, so that it can have fewer triangles from afar. */
@@ -42,14 +45,16 @@ export interface Figure {
 /** A movement for a single time. `pose` sets the joints; `t` runs from 0 to 1. */
 export interface Gesture { seconds: number; pose(t: number): void }
 interface Common { id: string; name: string; /** Words to find it by, such as "furniture" or "wood". The Studio makes filters from them. */ tags?: readonly string[] }
+/** `surface`: what steps on it sound like, such as `stone`, `boards` or `grass`. docs/cookbook/make-steps-and-blows-heard.md */
+interface Trodden { surface?: string }
 export interface WallAsset extends Common { group: 'wall' | 'door'; footprint: Footprint; build(length: number, thickness: number): Object3D }
 export interface PropAsset extends Common { group: 'prop' | 'light' | 'tree' | 'thing'; footprint: Footprint; height: number; lamp?: LampInfo; /** Whoever sits on it: one entry for each place. A chair has one, a bench has several. */ seats?: readonly SeatSpec[]; build(): Object3D }
 /** A storey or a bridge, with its top at 0. `below`: how far down the ground is. Everything in units. */
-export interface DeckAsset extends Common { group: 'deck'; build(size: [number, number], thickness: number, below: number): Object3D }
+export interface DeckAsset extends Common, Trodden { group: 'deck'; build(size: [number, number], thickness: number, below: number): Object3D }
 /** Goes up along x, from the ground at -length / 2 to the full rise at length / 2. Ladders too. */
-export interface StairsAsset extends Common { group: 'stairs'; build(length: number, width: number, rise: number): Object3D }
+export interface StairsAsset extends Common, Trodden { group: 'stairs'; build(length: number, width: number, rise: number): Object3D }
 /** `cliffs`: what the ground of hills looks like where nobody can walk up. The first such floor of the catalog counts. */
-export interface FloorAsset extends Common { group: 'floor'; cliffs?: boolean; build(): Material }
+export interface FloorAsset extends Common, Trodden { group: 'floor'; cliffs?: boolean; build(): Material }
 export interface FigureAsset extends Common {
   group: 'figure'
   build(look: Look): Figure
@@ -65,6 +70,8 @@ export interface LandAsset extends Common {
   rough(x: number, y: number): boolean
   /** Height of the ground. */
   height(x: number, y: number): number
+  /** What steps sound like there. Undefined: as on the floor of the scene. */
+  surface?(x: number, y: number): string | undefined
   /** Where it is an ordinary floor, which may have hills: walls follow that. */
   plain?(x: number, y: number): boolean
   /** How high it reaches, for the shadow of the sun. */

@@ -188,6 +188,7 @@ function build(quality: Quality): LandScape {
 }
 export const CAVE: LandAsset = {
   id: 'land.cave-lake', name: 'Cave with a Lake', group: 'land', size: SIZE, blocks, rough, height, build,
+  surface: (x, y) => (height(x, y) < 0 ? 'water' : 'stone'),
   glow(x, y) {
     const [mx, mz] = toMeters(x, y)
     const { light, from } = lightAt(new Vector3(mx, height(x, y) * METERS + 1, mz), null, glows())
