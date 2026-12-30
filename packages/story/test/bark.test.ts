@@ -22,7 +22,7 @@ summary: A short exchange.
 pick: all
 lines:
   - { id: chat-1, text: Wet in here. }
-  - { id: chat-2, voice: character.ann, text: You noticed. }
+  - { id: chat-2, voice: character.ann, text: You noticed., pause: 2 }
 ---
 id: bark.steps
 summary: Another one each time.
@@ -48,6 +48,10 @@ describe('barks', () => {
   it('leave out whoever is not there', () => {
     expect(said(new Bench(YAML).does({ say: 'bark.chat' }))).toEqual([['chat-1', 'hero']])
     expect(said(new Bench(YAML, { here: ['character.ann'] }).does({ say: 'bark.chat' }))).toEqual([['chat-1', 'hero'], ['chat-2', 'character.ann']])
+  })
+  it('can make a pause before a line', () => {
+    const b = new Bench(YAML, { here: ['character.ann'] }).does({ say: 'bark.chat' })
+    expect(b.draft.events.filter((e) => e.type === 'barked').map((e) => e['pause'])).toEqual([undefined, 2])
   })
   it('can belong to the hero of the player, whoever goes first', () => {
     const engine = createStory({ content: contentOf(`${YAML}\n---\n{ id: reaction.near, summary: Near., when: { happened: found }, again: true, effects: [{ say: bark.mine }, { say: bark.pond }] }`), host })

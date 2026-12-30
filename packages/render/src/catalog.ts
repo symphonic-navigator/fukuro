@@ -71,6 +71,9 @@ export interface LandAsset extends Common {
   rough(x: number, y: number): boolean
   /** Height of the ground. */
   height(x: number, y: number): number
+  /** The same for the rules, in feet: a square is five of them and one unit wide. Say it where one stands on a height that counts,
+   *  such as a ledge with a room below. Without it the landscape is flat for the rules, whatever `height` draws. */
+  rise?(x: number, y: number): number
   /** What steps sound like there. Undefined: as on the floor of the scene. */
   surface?(x: number, y: number): string | undefined
   /** Where it is an ordinary floor, which may have hills: walls follow that. */

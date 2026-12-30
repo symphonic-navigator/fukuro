@@ -159,3 +159,19 @@ outcomes: [{ id: ok }]
     expect(verdict('again: true')).toContain('stuck')
   })
 })
+
+describe('a roll that several skills can make', () => {
+  it('takes the one whoever rolls is best at, and says which', () => {
+    const story = createStory({ content: contentOf(D('').replace('skill: charm', 'skill: [charm, spot]')), host: plain })
+    const with_ = (skills: Record<string, number | null>) => {
+      const step = story.talk(story.start({ ...world({ here: ['character.ann'] }), skills: { hero: skills }, rolls: [10] }, { seed: 3 }).game, { with: 'character.ann' })
+      if (step.status !== 'talking') throw new Error(step.status)
+      return step.talk
+    }
+    const view = (skills: Record<string, number | null>) => { const { check } = with_(skills).view.options[0]!; return [check?.skill, check?.bonus] }
+    expect([view({ charm: 1, spot: 4 }), view({ charm: 4, spot: 1 }), view({ charm: 2, spot: 2 }), view({ charm: null, spot: 0 })]).toEqual([['spot', 4], ['charm', 4], ['charm', 2], ['spot', 0]])
+    const step = story.choose(with_({ charm: 1, spot: 4 }), 'ask')
+    if (step.status !== 'talking') throw new Error(step.status)
+    expect(step.talk.draft.story.log.filter((e) => e.type === 'check')).toMatchObject([{ skill: 'spot', bonus: 4, success: true }])
+  })
+})
