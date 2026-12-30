@@ -354,6 +354,8 @@
 /* Where the faces take the left side, the news stand on the other one, and never beside the open log, which has them all. */
 :is([data-room~=snug], [data-room~=low]) .gui:has(.g-deck) .news { left: auto; right: calc(1 * var(--u) + var(--g-right)); bottom: auto; top: calc(var(--g-top, 0px) + 1 * var(--u)); justify-items: end } [data-room~=tight] .gui:has(.g-deck) .news { top: calc(var(--g-top, 0px) + 6.4 * var(--u)); max-width: 70vw }
 :is([data-room~=snug], [data-room~=low]) .gui:has(.g-side) .news { display: none }
+/* A conversation that fills the window leaves them the portrait, never the words beside it. */
+[data-room~=snug]:not([data-room~=tight]) .gui:has(.g-talk) .news { max-width: calc(16.5 * var(--u)) }
 /* A plain word stands above the deck, at the top while something else is open there. */
 .news-words { --at: calc(17.2 * var(--u)); left: 50%; top: calc(var(--g-top, 0px) + 1.2 * var(--u)); translate: -50% 0; z-index: 21; justify-items: center; width: max-content; max-width: min(calc(46 * var(--u)), 94vw) }
 .gui:has(.g-deck):not(:has(.g-book, .g-talk)) .news-words { top: auto; bottom: calc(var(--at) + var(--g-bottom) + min(var(--g-asked, 0px), 50vh)); z-index: 8 }

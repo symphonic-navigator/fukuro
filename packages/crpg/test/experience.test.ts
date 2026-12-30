@@ -1,6 +1,6 @@
 // Experience in the running world. What a fight is worth comes from the rulebook, the shares from the settings.
 import { describe, expect, it } from 'vitest'
-import { award, change, experienceOf, hide, look, reveal } from '@fukuro/rules'
+import { award, change, experienceOf, hide, look, progressOf, reveal } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { act, beginFight, endFight, groundOf, openStory, prepare, SceneSchema, sceneWorld, storyHost, storyWorld, type StoryWorld } from '../src/index.ts'
@@ -119,4 +119,27 @@ it('a save from before has had nothing yet', () => {
   const { world } = set()
   const { awarded: _, ...old } = host.save(world) as Record<string, unknown>
   expect(host.load(old as never).awarded).toEqual([])
+})
+
+describe('somebody who joins later', () => {
+  const guide = { key: 'guide', hero: hero('rogue', 1), character: 'character.guide', at: [5, 5] }
+  const old = { key: 'old', hero: hero('cleric', 3), character: 'character.old', at: [6, 5] }
+  const joined = (newcomers?: 'own' | 'main', each = 2000) => {
+    const rules = rulesContent(loadDefinitions(), { name: 'game', definitions: [], ...(newcomers ? { experience: { newcomers } } : {}) })
+    const yard = SceneSchema.parse({ name: 'yard', size: [12, 10], creatures: [{ key: 'brana', hero: hero('fighter', 1), at: [2, 5] }, guide, old].map((c) => ('character' in c ? { ...c, as: 'neutral' } : c)) })
+    const prepared = prepare(yard, rules, { seed: 4 })
+    const host = storyHost(rules)
+    let world = sceneWorld({ scene: yard, content: rules, ground: groundOf(yard, () => ({ blocks: 'none', x: 0, y: 0 })) }, prepared)
+    world = host.apply(world, { do: 'experience', with: { each } }, null)
+    for (const character of ['character.guide', 'character.old']) world = host.apply(world, { do: 'join', with: { character } }, null)
+    return look(world.game, rules, (w) => ['brana', 'guide', 'old'].map((key) => { const { level, experience, ready } = progressOf(w, prepared.ids[key]!); return { level, experience, ready } }))
+  }
+  // By the rulebook level 2 costs 2000 and level 3 costs 5000.
+  it('brings what they have, if the game says nothing', () => {
+    for (const all of [joined(), joined('own')]) expect(all.slice(1)).toEqual([{ level: 1, experience: 0, ready: 0 }, { level: 3, experience: 5000, ready: 0 }])
+  })
+  it('catches up with the main character, and the player takes the level. Whoever has more keeps it', () => {
+    expect(joined('main')).toEqual([{ level: 1, experience: 2000, ready: 1 }, { level: 1, experience: 2000, ready: 1 }, { level: 3, experience: 5000, ready: 0 }])
+    expect(joined('main', 6000)[2]).toEqual({ level: 3, experience: 6000, ready: 0 })
+  })
 })

@@ -28,6 +28,8 @@ export const ExperienceSchema = z.strictObject({
   quests: Share.default(0.5),
   /** What those who wait at home get of what the others get. 1: the same. */
   reserve: Share.default(1),
+  /** What somebody brings who joins the party. "own": what they have. "main": as much as the main character, if they have less. */
+  newcomers: z.enum(['own', 'main']).default('own'),
 }).superRefine((settings, context) => {
   let before = 0
   for (let level = 2; level <= Math.max(LAST, ...Object.keys(settings.levels).map(Number)); level++) {
@@ -96,6 +98,17 @@ export interface Award {
   shared?: number
   /** Divided as well, and measured in fights that fit the party: 0.5 is half of one. */
   fights?: number
+}
+/** Somebody new catches up with the main character, if the game wants it. The levels wait for the player to take them. Whoever has more keeps it. */
+export function catchUp(w: World, who: string): void {
+  const main = w.state.party[0]?.creature
+  if (w.content.experience.newcomers !== 'main' || main === undefined || main === who || !w.state.creatures[main]) return
+  const [before, total] = [progressOf(w, who), experienceOf(w, main)]
+  if (before.level === 0 || total <= before.experience) return
+  w.mustWrite('catch up')
+  w.creature(who).experience = total
+  const { level, ready } = progressOf(w, who)
+  w.log({ type: 'experience', who, amount: total - before.experience, total, reason: 'joining', about: main, reached: ready > before.ready ? level + ready : null })
 }
 /** The level of the party: the average of those who are there. */
 export function partyLevel(w: World): number {

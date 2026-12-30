@@ -17,9 +17,9 @@ test('three things that have happened are seen at once, and the others wait unti
 })
 test('things of the same kind share one message, also while it waits', () => {
   const { messages } = open()
-  messages.add('item', 'You have now', 'Rope')
-  messages.add('item', 'You have now', 'Torch')
-  messages.add('item', 'You have now', 'Torch')
+  messages.add('item', 'Received', 'Rope')
+  messages.add('item', 'Received', 'Torch')
+  messages.add('item', 'Received', 'Torch')
   messages.add('item', 'Gone', 'Key')
   expect(texts(messages)).toEqual(['Rope, Torch, Torch', 'Key'])
   messages.add('quest', 'New in the journal', 'Rats')
@@ -34,7 +34,7 @@ test('things of the same kind share one message, also while it waits', () => {
 })
 test('an answer takes the place of the one before it, and nothing else', () => {
   const { messages } = open()
-  messages.add('item', 'You have now', 'Rope')
+  messages.add('item', 'Received', 'Rope')
   said(messages, 'said', 'The gate opens!')
   said(messages, 'bad', 'Too far away')
   said(messages, 'note', 'There is nothing in it')
