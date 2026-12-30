@@ -442,9 +442,10 @@ class Search<W> {
     return moves
   }
 
-  /** The main character talks, and whoever differs from them in a way that matters here. */
+  /** The main character talks, and if the game lets others do it, whoever differs from them in a way that matters here. */
   #speakers(game: Game<Sim<W>>): string[] {
     const { main, present } = this.story.host.party(game.world)
+    if (this.story.content.settings['who-talks'] === 'main' && game.story.fates[main] === undefined) return [main]
     const seen = new Map([main, ...present].filter((c) => game.story.fates[c] === undefined).reverse().map((c) => [canonical(this.#facts.map((f) => this.story.host.fact(game.world, f, c))), c]))
     return [...seen.values()].reverse()
   }

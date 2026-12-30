@@ -438,6 +438,7 @@ In `settings.yaml` of a story. All but `id`, `host`, `vocabulary`, `casts` and `
 | `held` |  | end, run-on | For the game: sleep, paralysis, webs and whatever else holds somebody of the party ends with the fight, or runs on until its time is over. What takes away their will, such as fear or charm, always ends with it. Normally "run-on". |
 | `unavailable-options` |  | hide, grey, explain | Options whose condition is not met: hidden, grey, or grey with the reason. Normally "explain". |
 | `show-reasons` |  | yes or no | Shows the label of an option. Normally true. |
+| `who-talks` |  | leader, main | For the game: who of the party does the talking. "leader": whoever goes first. "main": always the main character, whoever goes first, and the others help. If they have been left in another scene, nobody begins a conversation there; what the story begins by itself is answered by whoever is there. Normally "leader". |
 | `who-rolls` |  | main, speaker, best, player | In checks: the main character, whoever talks, the best of the party, or whom the player picks. Normally "best". |
 | `show-difficulty` |  | yes or no | Normally true. |
 | `show-chance` |  | yes or no | Normally true. |

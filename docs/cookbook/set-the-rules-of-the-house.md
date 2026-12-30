@@ -25,6 +25,7 @@ Use this to say once, for a whole game, how strict or mild it is: whether fights
      held: end                   # sleep and webs are over when the fight is
      rations: item.trail-ration  # everybody eats one in a night
      party-size: any             # everybody comes along
+     who-talks: main             # the player's own hero speaks, whoever goes first
      weapon-sets: 2              # every hero has two of them, 1 is none
      careful: false              # nobody goes around fire by themselves
      time-to-notice: 2.2         # enemies far away look for a moment before they are sure

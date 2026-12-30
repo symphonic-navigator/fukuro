@@ -16,7 +16,8 @@ export class Closeup {
       this.#on = null
       return limit()
     }
-    const [mine, other] = [talk.speaker, talk.view.voice].map((c) => (c ? tale.creatureOf(c) : null))
+    const [speaker, other] = [talk.speaker, talk.view.voice].map((c) => (c ? tale.creatureOf(c) : null))
+    const mine = tale.inFront(speaker!)
     const a = mine ? tale.middleOf(mine) : null
     const b = other && other !== mine ? tale.middleOf(other) : tale.thing
     const key = `${mine} ${b ? other ?? 'thing' : ''}`
