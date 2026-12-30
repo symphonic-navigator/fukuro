@@ -13,6 +13,8 @@ export interface Card {
   on: boolean
   /** Why it cannot be chosen now. */
   because: string | null
+  /** What it was chosen for already, such as weapons. */
+  had?: readonly string[]
   /** It is chosen, and another press adds one more. */
   more?: true
 }
@@ -87,7 +89,7 @@ export function featCards(sheet: LevelSheet, content: Content): Card[] {
   return [...all.values()].filter((it) => chosen.has(it.id) || !it.taken).map((it) => {
     const { glyph, shelf } = content.feature(it.id)
     const on = chosen.has(it.id)
-    return { id: it.id, name: it.name, text: it.text, glyph: drawn(glyph, 'rise'), ...placed(shelf), on, because: on || it.because.length === 0 ? null : briefly(it.name, it.because) }
+    return { id: it.id, name: it.name, text: it.text, glyph: drawn(glyph, 'rise'), ...placed(shelf), on, because: on || it.because.length === 0 ? null : briefly(it.name, it.because), ...(it.had.length > 0 ? { had: it.had } : {}) }
   }).sort((a, b) => (a.name < b.name ? -1 : 1))
 }
 /** What a press did: a new plan, a question that comes first, or why nothing happened. */
@@ -96,6 +98,7 @@ export type Pressed = { plan: LevelUp; say?: string } | { ask: string } | { say:
 export function pressFeat(up: LevelUp, sheet: LevelSheet, content: Content, id: string, what?: string): Pressed {
   const places = placesOf(sheet, content)
   const mine = places.find((it) => it.picked.some((f) => splitChoice(f)[0] === id))
+  if (what !== undefined && !mine?.picked.includes(`${id}:${what}`) && places.some((it) => it.options.some((o) => o.id === id && o.had.includes(what)))) return { say: `${pickName(content, `${id}:${what}`)} is there already.` }
   if (mine && what === undefined) return { plan: togglePick(up, mine.shelf, id, mine.room, content) }
   if (mine) return { plan: nameFor(up, mine.shelf, id, what!) }
   const option = places.flatMap((it) => it.options).find((it) => it.id === id)

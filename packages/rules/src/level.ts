@@ -86,11 +86,12 @@ export const isOpen = (picks: OpenPicks): boolean => picks.raises + picks.feats 
 /** Does this feature want to know what it is for, such as the weapon of a weapon feat? */
 export const asksWhatFor = (content: Content, feature: string): boolean => JSON.stringify({ ...content.feature(feature), text: '' }).includes('$choice')
 
-export interface FeatureOption { id: string; name: string; text: string; /** What is missing for it, in sentences. */ because: string[]; taken: boolean; /** Feats that open the way to it, first things first, and itself last. Only if nothing but feats is missing. */ way?: string[] }
+export interface FeatureOption { id: string; name: string; text: string; /** What is missing for it, in sentences. */ because: string[]; taken: boolean; /** What it was chosen for so far, such as the weapon of a weapon feat. Not twice for the same. */ had: string[]; /** Feats that open the way to it, first things first, and itself last. Only if nothing but feats is missing. */ way?: string[] }
 /** Everything one can pick for a choice of a class or path, or as a feat. What does not fit yet says why. */
 export function featureOptions(w: World, id: string, of: { progression: string; choice: string } | 'feat'): FeatureOption[] {
   const creature = w.creature(id)
-  const had = new Set([...creature.feats, ...creature.progressions.flatMap((p) => Object.values(p.choices).flat())].map((f) => splitChoice(f)[0]))
+  const picked = [...creature.feats, ...creature.progressions.flatMap((p) => Object.values(p.choices).flat())].map(splitChoice)
+  const had = new Set(picked.map(([feature]) => feature))
   const ids = (): string[] => {
     if (of === 'feat') return w.content.ofKind('feature').filter((f) => f.kind === 'feat').map((f) => f.id)
     const entry = creature.progressions.find((p) => p.id === of.progression)
@@ -115,7 +116,7 @@ export function featureOptions(w: World, id: string, of: { progression: string; 
     const { name, text = '' } = w.content.feature(option)
     const because = free ? [] : unmet(w, id, option)
     const way = of === 'feat' && because.length > 0 ? wayTo(option) : null
-    return { id: option, name, text, because, ...(way ? { way } : {}), taken: had.has(option) && !asksWhatFor(w.content, option) }
+    return { id: option, name, text, because, ...(way ? { way } : {}), taken: had.has(option) && !asksWhatFor(w.content, option), had: picked.flatMap(([feature, whatFor]) => (feature === option && whatFor !== null ? [whatFor] : [])) }
   }).sort((a, b) => (a.name < b.name ? -1 : 1))
 }
 
