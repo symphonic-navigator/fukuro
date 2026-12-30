@@ -13,7 +13,7 @@ import { pageStore, PictureGuard, Recorder, type PlayLog, type Report, type Stor
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
 import type { Library as Movements, Uses } from '@fukuro/movement'
-import { MixSchema, type Ducking, type Mix, begin, difficultyOf, isUnder, levelName, levelProblem, levelRows, levelsIn, readChoice, settingsOfChoice, startLevel, underSettings, type Choosing, type LevelChoice, type LevelKind, type LevelRow, type LevelRules, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type HeroBars, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { areasAround, MixSchema, type Ducking, type Mix, begin, difficultyOf, isUnder, levelName, levelProblem, levelRows, levelsIn, readChoice, settingsOfChoice, startLevel, underSettings, type Choosing, type LevelChoice, type LevelKind, type LevelRow, type LevelRules, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type HeroBars, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { type Difficulty } from '@fukuro/mind'
 import { faultsOfLines, openCode, type FirstHint, type OpenCode, type Part } from '@fukuro/game'
 import { withGameSettings, type CombatWords, type Settings as StorySettings, type Story } from '@fukuro/story'
@@ -293,9 +293,24 @@ export class Studio {
     this.surroundings.step(seconds)
     this.#turnNow()
     // The party walks into another area, or night falls, without anything else changing on the screen.
-    if (this.mode === 'play' && (this.#unheard += seconds) > 0.25) this.#sound()
+    if ((this.mode === 'play' || this.backstage.shows.names.length > 0) && (this.#unheard += seconds) > 0.25) {
+      this.#sound()
+      const before = this.#areas.join()
+      if (this.mode === 'play' && this.session?.scene.shows.some((it) => it.area !== undefined) && this.areas.join() !== before) this.#changed()
+    }
   }
   #unheard = 0
+  #areas: readonly string[] = []
+  #areasOf: Scene | null = null
+  /** The areas of the scene where the leader is, for shows that run only there. */
+  get areas(): readonly string[] {
+    const { session } = this
+    if (session?.scene !== this.#areasOf) this.#areas = []
+    this.#areasOf = session?.scene ?? null
+    const place = session && this.#whereabouts(session)
+    if (session && place) this.#areas = areasAround(session.scene['music-areas'], place, this.#areas)
+    return this.#areas
+  }
   /** Rain, lightning and thunder of the scene that is played. */
   readonly sky = new Sky({
     look: () => this.settings.lightning, strike: (it) => this.stage?.strike(it), ready: (sound) => readySounds([sound]),
@@ -465,7 +480,7 @@ export class Studio {
   #surroundings(fighting: boolean): void {
     const { session, tale, mode } = this
     const { backdrop, screens } = this.backstage
-    const scene = screens.now ? backdrop?.scene : mode === 'play' ? session?.scene : this.hearing ? this.editor.scene : undefined
+    const scene = screens.now ? backdrop?.scene : mode === 'play' ? session?.scene : this.hearing || this.backstage.trying ? this.editor.scene : undefined
     const [place, talking] = [screens.now || mode !== 'play' || !session ? null : this.#whereabouts(session), !screens.now && Boolean(tale?.talk || tale?.asking)]
     const state = tale && !tale.fighting ? tale.now.world.game : session?.snapshot.state
     const weather = this.sky.follow(scene, !scene ? null : {
@@ -477,7 +492,7 @@ export class Studio {
     })
     setRoom(this.surroundings.room)
     setDucking(this.settings.ducking ? this.mix.ducking : null)
-    playAmbience(together(weather, around))
+    playAmbience({ ...together(weather, around), ...this.sky.bedsOf(this.backstage.shows.beds) })
   }
   /** The music of the scene that is being played. It steps back while people talk. */
   #sound(): void {

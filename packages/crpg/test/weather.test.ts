@@ -73,3 +73,20 @@ test('lightning cannot be set to strike faster than every three seconds', () => 
   expect(StormSchema.safeParse({ every: [1, 5] }).success).toBe(false)
   expect(StormSchema.safeParse({ every: [30, 5] }).success).toBe(false)
 })
+test('a script says how far and how strong, and the rest is chance', () => {
+  const near = lightning(storm, dice(4), { distance: 0, strength: 1 })
+  expect([near.light, near.loud, near.delay >= 2 && near.delay < 2.5, near.sound]).toEqual([1, 1, true, 'crack'])
+  expect(lightning(storm, dice(4), { strength: 0.1 }).light).toBeLessThanOrEqual(0.1)
+  expect(lightning(storm, dice(4), { distance: 7, delay: 0.5, direction: 90, sound: 'bang' })).toMatchObject({ distance: 1, delay: 0.5, direction: 90, sound: 'bang' })
+})
+test('nobody gets two lightnings within three seconds, not from a script and a storm together either', () => {
+  const clock = new Storm(dice(5))
+  const quick = StormSchema.parse({ every: [3, 3], thunder })
+  const struck: number[] = []
+  for (let i = 0; i < 2000; i++) {
+    if (clock.step(0.05, quick).strikes.length > 0) struck.push(i * 0.05)
+    if (i % 7 === 0 && clock.strike(bolt(0.5, 1))) struck.push(i * 0.05)
+  }
+  expect(struck.length).toBeGreaterThan(20)
+  expect(Math.min(...struck.slice(1).map((at, i) => at - struck[i]!))).toBeGreaterThanOrEqual(2.99)
+})

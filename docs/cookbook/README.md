@@ -97,6 +97,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Give a weapon, feat or spell of a game a rule of its own in code | [add-a-rules-script.md](add-a-rules-script.md) |
 | Bring code of its own into a game: shaders, shows, interface, screens | [add-game-code.md](add-game-code.md) |
 | Add a show: fire to music in a boss fight, a storm, a moving camera | [add-a-show.md](add-a-show.md) |
+| Write an ambient script: lightning, sounds, beds and light directed by code, in a scene or an area | [write-an-ambient-script.md](write-an-ambient-script.md) |
 | Give the whole picture another look, such as a comic | [add-a-look.md](add-a-look.md) |
 | Add a title screen, credits, an intro or a game over | [add-a-screen.md](add-a-screen.md) |
 | Put something of your own over the picture, such as the life of a boss | [add-a-panel.md](add-a-panel.md) |

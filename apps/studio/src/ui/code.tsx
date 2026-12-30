@@ -30,6 +30,7 @@ export function ShowSection({ studio }: { studio: Studio }) {
             </div>
             <p className="text-sm text-dim">{show ? show.doc : `There is no show "${it.show}" in the code of this game.`}</p>
             <Field label="Runs"><Pick label="When it runs" value={it.during ?? ''} empty="Always" options={SHOW_MODES.map((mode) => ({ value: mode, label: WHEN[mode] }))} onPick={(mode) => change(index, (s) => { if (mode) s.during = mode as ShowMode; else delete s.during })} /></Field>
+            {scene['music-areas'].length > 0 && <Field label="Where"><Pick label="Where it runs" value={it.area ?? ''} empty="Everywhere" options={scene['music-areas'].map(({ key, name }) => ({ value: key, label: name ?? key }))} onPick={(area) => change(index, (s) => { if (area) s.area = area; else delete s.area })} /></Field>}
             {it.when && <p className="text-sm text-dim">Only while {it.when.state} is {String(it.when.is)}.</p>}
             {show && Object.entries(show.params ?? {}).map(([key, param]) => <ParamField key={key} studio={studio} param={param} value={it.with[key] ?? param.default ?? START[param.kind]} onChange={(value) => change(index, (s) => { s.with = { ...s.with, [key]: value } })} />)}
           </div>

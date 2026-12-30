@@ -1,12 +1,12 @@
 // The Studio as a host for the code of a game: what shows see and hear here, and which of them run.
 import { bytesOf } from '@fukuro/assets-heroes'
 import { beginsAt, hourOf, isOn, middleOf, prepare, SILENCE, type Scene } from '@fukuro/crpg'
-import { Calls, linesAt, Screens, Shows, type LineOnPage, type Part, type ScreenHost, type Clock, type CombatScript, type Effect, type GameView, type OpenCode, type Person, type Wanted } from '@fukuro/game'
+import { Calls, linesAt, Screens, Shows, type LineOnPage, type Part, type ScreenHost, type Clock, type CombatScript, type Effect, type GameView, type NoiseOptions, type OpenCode, type Person, type Wanted } from '@fukuro/game'
 import type { Cue } from '@fukuro/render'
 import { currentActor, look, type Content, type GameState } from '@fukuro/rules'
 import { hasTrack, trackBytes } from '../recordings.ts'
 import { Combat, type Moment } from './combat.ts'
-import { mainMusic, soundForShows } from '../sound.ts'
+import { mainMusic, playSound, soundForShows } from '../sound.ts'
 import type { Studio } from '../studio.ts'
 
 const ROUND = 6
@@ -57,7 +57,7 @@ export class Backstage {
     })
     this.combat = new Combat(combat, this.calls)
     this.shows = new Shows(code.shows, {
-      guest: () => studio.stage?.guest() ?? null, quality: () => studio.stage?.art ?? 'high', lightning: () => studio.stage?.lightning ?? 0, scene: () => this.scene, camera: () => studio.stage?.camera ?? null,
+      guest: () => studio.stage?.guest() ?? null, quality: () => studio.stage?.art ?? 'high', lightning: () => studio.stage?.lightning ?? 0, inside: () => studio.sky.inside, strike: (bolt) => studio.sky.strike(bolt), sound: (name, options) => this.#sound(name, options), scene: () => this.scene, camera: () => studio.stage?.camera ?? null,
       place: (name) => this.#place(name),
       audio: () => soundForShows(), track: (name) => (hasTrack(name) ? trackBytes(name) : null),
       file: (name) => (Object.hasOwn(files, name) ? files[name]!().then(bytesOf) : null),
@@ -149,6 +149,13 @@ export class Backstage {
     const object = objects.find((it) => it.key === name)
     return object ? { x: middleOf(object).at[0], y: middleOf(object).at[1], height: middleOf(object).height * FOOT } : null
   }
+  /** Sounds from somewhere are as loud as those of whoever stands there. */
+  #sound(name: string, { at, loud = 1, ...options }: NoiseOptions): void {
+    const from = at === undefined ? null : this.#place(at)
+    if (at !== undefined && !from) throw new Error(`nobody and nothing here is called "${at}"`)
+    const { near = 1, ...side } = (from && this.#studio.stage?.hears(from)) ?? {}
+    playSound(name, { ...options, ...side, loud: loud * near })
+  }
   /** Which shows run right now. Before the stage is drawn, and again after it. */
   follow(): void {
     const { mode, session } = this.#studio
@@ -156,9 +163,10 @@ export class Backstage {
     if (this.trying && (mode !== 'edit' || now)) this.trying = null
     const { trying } = this
     const view = this.view()
+    const areas = this.#studio.areas
     const wanted: Wanted[] = now ? (now.shows ?? []).map(({ show, with: given = {} }, i) => ({ key: `${now.name} ${i}`, show, with: given }))
       : trying ? [{ key: 'try', ...trying }]
-        : mode === 'play' && session ? session.scene.shows.map((it, i) => ({ it, key: String(i) })).filter(({ it }) => isOn(it, view.mode, view.state)).map(({ it, key }) => ({ key, show: it.show, with: it.with })) : []
+        : mode === 'play' && session ? session.scene.shows.map((it, i) => ({ it, key: String(i) })).filter(({ it }) => isOn(it, view.mode, view.state, areas)).map(({ it, key }) => ({ key, show: it.show, with: it.with })) : []
     if (wanted.length > 0 || this.shows.names.length > 0) this.shows.follow(wanted, view, trying !== null || now !== null)
     else this.shows.close()
     const playing = mode === 'play' && !now ? session : null

@@ -2,7 +2,7 @@
 import { withDefaults, type ParamValues, type Scene } from '@fukuro/crpg'
 import type { Cue, Guest, Quality, Shot } from '@fukuro/render'
 import { Calls } from './calls.ts'
-import type { GameView, Show, ShowEvents, ShowStage, Take, TakeOptions, Tempo } from './contract.ts'
+import type { Bed, Bolt, GameView, NoiseOptions, Show, ShowEvents, ShowStage, Take, TakeOptions, Tempo } from './contract.ts'
 import { between, type Happened } from './events.ts'
 import { beatAt, OwnTake } from './take.ts'
 
@@ -15,6 +15,12 @@ export interface ShowHost {
   quality(): Quality
   /** How bright the lightning of the weather is right now, 0 to 1. */
   lightning(): number
+  /** The leader is under a roof. */
+  inside(): boolean
+  /** False: too soon after the last one. */
+  strike(bolt: Bolt): boolean
+  /** A sound by its name. */
+  sound(name: string, options: NoiseOptions): void
   /** What is on the stage. */
   scene(): Scene
   camera(): ShowCamera | null
@@ -54,6 +60,7 @@ export function shotBetween(a: Required<Shot>, b: Shot, share: number): Required
 class Running {
   look: string | null = null
   edge: Edge | null = null
+  beds: Record<string, Bed> = {}
   takes = new Set<Take>()
   over = false
   get name(): string { return this.#show.name }
@@ -77,10 +84,12 @@ class Running {
   #seconds = 0
   #beat = -1
   #game: GameView
+  with: ParamValues
 
   constructor(show: Show, given: ParamValues, game: GameView, { preview, ran }: { preview: boolean; ran: number }, host: ShowHost, guest: Guest, calls: Calls) {
     this.#calls = calls
     this.#show = show
+    this.with = withDefaults(show.params ?? {}, given)
     this.#host = host
     this.#guest = guest
     this.#game = game
@@ -92,12 +101,13 @@ class Running {
       else { step(0); done() }
     }))
     const stage: ShowStage = {
-      with: withDefaults(show.params ?? {}, given), preview, ran, scene: host.scene(), quality: host.quality(), calm, signal: running.#abort.signal, group: guest.group,
+      get with() { return running.with }, preview, ran, scene: host.scene(), quality: host.quality(), calm, signal: running.#abort.signal, group: guest.group,
       get game() { return running.#game },
       get lightning() { return host.lightning() },
+      get inside() { return host.inside() },
       get audio() { return running.#sound },
       every: (step) => { running.#steps.add(step); return () => running.#steps.delete(step) },
-      wait: (seconds) => last(seconds, () => {}),
+      wait: (seconds, most = seconds) => last(seconds + (most - seconds) * Math.random(), () => {}),
       on: (event, tell) => {
         const all = running.#listeners.get(event) ?? new Set()
         running.#listeners.set(event, all.add(tell as (event: never) => void))
@@ -117,6 +127,13 @@ class Running {
         host.changed()
       },
       banner: (title, options = {}) => { if (!running.over) host.banner(title, options) },
+      strike: (bolt = {}) => !running.over && host.strike(bolt),
+      play: (name, options = {}) => { if (!running.over) host.sound(name, options) },
+      bed: (name, how) => {
+        if (running.over) return
+        const { [name]: _, ...others } = running.beds
+        running.beds = how === null ? others : { ...others, [name]: typeof how === 'number' ? { loud: how } : how }
+      },
       camera: {
         look: ({ on, ...shot }, seconds = 0) => {
           if (running.over) return never
@@ -234,6 +251,7 @@ class Running {
     this.#listeners.clear()
     this.look = null
     this.edge = null
+    this.beds = {}
     for (const take of [...this.takes]) take.stop()
     this.#release()
     const [own, sound] = [this.#own, this.#sound]
@@ -276,7 +294,8 @@ export class Shows {
   }
   /** Exactly these run from now on. One that has ended by itself stays ended as long as it is wanted. */
   follow(wanted: readonly Wanted[], game: GameView, preview = false): void {
-    const keyOf = ({ key, show, with: given }: Wanted) => JSON.stringify([key, show, given, preview])
+    const called = (name: string) => this.#shows.find((it) => it.name === name)
+    const keyOf = ({ key, show, with: given }: Wanted) => JSON.stringify([key, show, called(show)?.live ? null : given, preview])
     const keys = new Set(wanted.map(keyOf))
     for (const [key, running] of [...this.#running]) {
       if (keys.has(key)) continue
@@ -288,8 +307,8 @@ export class Shows {
     if (happened) for (const running of [...this.#running.values()]) running.follow(game, happened)
     for (const it of wanted) {
       const key = keyOf(it)
-      if (this.#running.has(key)) continue
-      const show = this.#shows.find(({ name }) => name === it.show)
+      const [show, running] = [called(it.show), this.#running.get(key)]
+      if (running) { if (show?.live) running.with = withDefaults(show.params ?? {}, it.with); continue }
       if (!show) {
         if (!this.#missing.has(it.show)) this.#calls.failed(`the show "${it.show}"`, new Error('there is none with this name'))
         this.#missing.add(it.show)
@@ -297,12 +316,12 @@ export class Shows {
       }
       const guest = this.#host.guest()
       if (!guest) return
-      const running = new Running(show, it.with, game, { preview, ran: this.#ran.get(key) ?? 0 }, this.#host, guest, this.#calls)
+      const begun = new Running(show, it.with, game, { preview, ran: this.#ran.get(key) ?? 0 }, this.#host, guest, this.#calls)
       this.#ran.delete(key)
-      running.paused = this.#paused
-      this.#running.set(key, running)
+      begun.paused = this.#paused
+      this.#running.set(key, begun)
       // It hears of the fight it was born into.
-      if (game.mode === 'fight') running.tell(['fight', { game }])
+      if (game.mode === 'fight') begun.tell(['fight', { game }])
     }
   }
   cue(cue: Cue): void { for (const running of [...this.#running.values()]) running.tell(['cue', cue]) }
@@ -327,6 +346,8 @@ export class Shows {
   get look(): string | null { return [...this.#running.values()].map((it) => it.look).filter((it) => it !== null).at(-1) ?? null }
   /** What a show wants around the edge of the picture. */
   get edge(): Edge | null { return [...this.#running.values()].map((it) => it.edge).filter((it) => it !== null).at(-1) ?? null }
+  /** What shows want to be heard all the time. The one that began last counts. */
+  get beds(): Readonly<Record<string, Bed>> { return Object.assign({}, ...[...this.#running.values()].map((it) => it.beds)) }
   get names(): string[] { return [...this.#running.values()].filter((it) => !it.over).map((it) => it.name) }
   close(): void {
     const all = [...this.#running.values()]
