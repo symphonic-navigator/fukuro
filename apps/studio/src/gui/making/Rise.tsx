@@ -1,12 +1,12 @@
 // A hero goes up a level, on the same screen on which heroes are made: who it is on the left, always, and on the right the one thing somebody is at. Nothing is chosen
-// at first. All thinking is done in game/rising.ts and game/picking.ts; the plan waits on the desk until it is taken. Recipe: docs/cookbook/set-the-pace-of-levels.md.
+// at first but the skill points, which go on as before. All thinking is done in game/rising.ts and game/picking.ts; the plan waits on the desk until it is taken. Recipe: docs/cookbook/set-the-pace-of-levels.md.
 import { Progress } from '@fukuro/game/ui'
 import type { LevelUp } from '@fukuro/rules'
 import { Cap, lightUp, Plank, Told } from '@fukuro/ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { goTo } from '../../game/book.ts'
 import { nextIn, type ChapterId } from '../../game/chapters.ts'
-import { addRaise, openWords } from '../../game/level.ts'
+import { addRaise, openWords, skillsAsBefore } from '../../game/level.ts'
 import { numbersOf } from '../../game/numbers.ts'
 import type { Card } from '../../game/picking.ts'
 import { MEANS, pickChapter, pressRaise, raiseCards, Rising } from '../../game/rising.ts'
@@ -46,8 +46,10 @@ export function LevelScreen({ studio, id }: { studio: Studio; id: string }) {
   const place = useRef<PageId>('level')
   const plan = (next: LevelUp) => { setTurned({ id, page: place.current }); setPast((before) => [...before.slice(1 - STEPS), { id, up }]); desk.plan(id, Object.keys(next).length > 0 ? next : null) }
   const rising = useMemo(() => new Rising(state, content, id, up, plan), [state, id, up])
-  useEffect(() => { if (!dialog.current!.open) { dialog.current!.showModal(); dialog.current!.focus({ preventScroll: true }) } }, [])
   const { chapters, started, sheet } = rising
+  useEffect(() => { if (!dialog.current!.open) { dialog.current!.showModal(); dialog.current!.focus({ preventScroll: true }) } }, [])
+  // What is left of an older level: the points go on as before here, too, and can be moved. With a class that is chosen now it happens by itself.
+  useEffect(() => { if (!desk.plans.has(id) && sheet.classes.length === 0 && sheet.open.skills > 0) desk.plan(id, skillsAsBefore(state, content, id, NOTHING)) }, [id])
   // A chapter can go away with the class that brought it. Whoever has a level waiting begins with the class.
   const begin: PageId = chapters.some((it) => it.id === 'class' && it.left > 0) ? 'class' : 'level'
   const wanted = turned?.id === id ? turned.page : begin

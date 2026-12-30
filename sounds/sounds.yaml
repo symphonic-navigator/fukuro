@@ -23,6 +23,9 @@ step-leaves-paws: { takes: step-leaves, loud: 0.6, pitch: 1.2 }
 gear-mail: { loud: 0.7 }
 gear-plate: { loud: 0.8 }
 
+# Somebody can go up a level. It is always the same, so that one knows it.
+level-up: { vary: 0 }
+
 # Blows: hit-<weapon>, hit-<damage>; block-<what it struck>; swing-light, swing-heavy; shoot-bow, shoot-crossbow.
 hit: { takes: hit-bludgeoning }
 hit-claw: { takes: hit-slashing, pitch: 1.1 }
