@@ -33,6 +33,7 @@ it('the arrows and W A S D move the camera, Q and E turn it: that is what the ta
 it('the line at the bottom names keys as the help does, bag and rest among them', () => {
   const at = (...places: KeyPlace[]) => new Set([...keyLines(true).filter((it) => places.includes(it.place)).map((it) => it.key), ...CHAPTERS.map((it) => it.key)])
   expect(FOOT.road.map((it) => it.key).filter((key) => !at('everywhere', 'road').has(key))).toEqual([])
+  expect([...FOOT.sight, ...FOOT.strike].map((it) => it.key).filter((key) => !at('sight').has(key))).toEqual([])
   expect(FOOT.fight.map((it) => it.key).filter((key) => !at('everywhere', 'fight').has(key))).toEqual([])
   expect(FOOT.road.map((it) => it.key)).toEqual(expect.arrayContaining(['I', 'N']))
 })

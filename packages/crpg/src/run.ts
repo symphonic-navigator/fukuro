@@ -134,11 +134,15 @@ export interface RunState {
   notices: Record<string, Record<string, Notice>>
   /** Dice are not thrown again as long as nothing has changed. */
   rolls: Record<string, { total: number; clock: number }>
+  /** Observer → how sure they are that somebody is there whom they look at, 0 to 1. See `sure` in the settings. */
+  eyes: Record<string, number>
   errands: Record<string, Errand>
   /** Heroes on tiptoe. */
   sneaking: string[]
   /** Hidden creatures the party has noticed. */
   spotted: string[]
+  /** Enemies the party has been told of when they came in sight. */
+  sighted: string[]
   /** Round by round, without a fight: how many squares each hero has gone in this round. Null: time runs freely. */
   rounds: { gone: Record<string, number> } | null
   brawl: Brawl | null
@@ -179,7 +183,7 @@ export interface Pile extends Place {
   /** Somebody has been through it. */
   searched: boolean
 }
-export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, sale: [], kept: [], ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null, awarded: [], visit: null, resting: null, explored: null, inside: [], passed: [], pins: [], following: null, skin: null, preparations: { open: null, plan: null, nights: true }, points: {}, scene: null, left: {}, journey: null })
+export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, sale: [], kept: [], ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, eyes: {}, errands: {}, sneaking: [], spotted: [], sighted: [], rounds: null, brawl: null, awarded: [], visit: null, resting: null, explored: null, inside: [], passed: [], pins: [], following: null, skin: null, preparations: { open: null, plan: null, nights: true }, points: {}, scene: null, left: {}, journey: null })
 
 /** Numbers a game can change. */
 export interface RunSettings {
@@ -187,6 +191,10 @@ export interface RunSettings {
   sight: number
   /** Outside of a fight a guard has a back: whoever is behind it is not seen. */
   backs: boolean
+  /** Seconds an enemy far away has to look at somebody until they are sure. Half of it from 10 to 30 feet, and closer they know at once. 0: they always do. */
+  sure: number
+  /** Time stops when enemies come in sight who know nothing yet, once for each group: the event `sighted`. */
+  sighting: boolean
   /** How far a fight, somebody who walks and somebody who sneaks can be heard, in feet along the ways. */
   fight: number
   steps: number
@@ -237,7 +245,7 @@ export interface RunSettings {
   /** Casting the lasting spells of the party with one press. `open`: the player has it from the beginning. `time`: the rounds it takes go by. `nights`: it may be done by itself after a night. `long`: what somebody casts on the road and lasts for minutes a level holds until the next night. */
   prepare: { open: boolean; time: boolean; nights: boolean; long: boolean; /** What is in the plan before the player has changed it. */ first: readonly string[] | 'suggestion' }
 }
-export const SETTINGS: RunSettings = { sets: SETS, sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', falling: 'dies', foesDie: false, aid: 'action.first-aid', cleverness: 1, tricks: true, odds: { rolls: 0, toughness: 1, damage: 1, criticals: 'full' }, reinforcements: false, karmic: false, held: 'run-on', careful: true, rest: 'anywhere', swap: 'camps', rations: null, calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6, prepare: { open: false, time: true, nights: true, long: false, first: [] } }
+export const SETTINGS: RunSettings = { sets: SETS, sight: 60, backs: true, sure: 0, sighting: false, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', falling: 'dies', foesDie: false, aid: 'action.first-aid', cleverness: 1, tricks: true, odds: { rolls: 0, toughness: 1, damage: 1, criticals: 'full' }, reinforcements: false, karmic: false, held: 'run-on', careful: true, rest: 'anywhere', swap: 'camps', rations: null, calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6, prepare: { open: false, time: true, nights: true, long: false, first: [] } }
 export interface RunDeps { /** Scripts of the game that have a say in what enemies do. */ scripts?: readonly FightScript[]; scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings>; /** Items the story cannot do without. Whoever flees leaves them behind. */ matters?: (item: string) => boolean }
 export type Order =
   /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. `haste`: how much faster than usual the party walks, 1 to 3. On tiptoe and round by round it does not count. */
@@ -288,8 +296,12 @@ export type RunEvent =
   | { type: 'passed'; trigger: string; who: string }
   | { type: 'fell'; who: string; feet: number }
   | { type: 'climbs'; who: string }
-  /** An enemy grows suspicious. */
-  | { type: 'suspects'; by: string; who: string }
+  /** An enemy grows suspicious. `sees`: by looking, not by hearing. */
+  | { type: 'suspects'; by: string; who: string; sees?: true }
+  /** They have found nothing, and go back to what they did. */
+  | { type: 'calms'; by: string }
+  /** Enemies the party has not seen before, and who have noticed nothing for certain. `who`: whoever is closest to them. */
+  | { type: 'sighted'; foes: string[]; who: string }
   /** An enemy knows that a hero is there. That is where a fight begins. `ambush`: they have lain in wait. */
   | { type: 'noticed'; by: string; who: string; ambush: boolean }
   /** A hero notices somebody who hides. */
@@ -442,7 +454,7 @@ export class Draft {
   readonly deps: RunDeps
   constructor(world: StoryWorld, deps: RunDeps) {
     this.world = { ...world, places: { ...world.places }, walks: { ...world.walks }, objects: { ...world.objects }, march: { ...world.march, trail: [...world.march.trail] },
-      patrols: { ...world.patrols }, notices: { ...world.notices }, rolls: { ...world.rolls }, errands: { ...world.errands }, sneaking: [...world.sneaking], spotted: [...world.spotted], ...(world.rounds ? { rounds: { gone: { ...world.rounds.gone } } } : {}) }
+      patrols: { ...world.patrols }, notices: { ...world.notices }, rolls: { ...world.rolls }, eyes: { ...world.eyes }, errands: { ...world.errands }, sneaking: [...world.sneaking], spotted: [...world.spotted], sighted: [...world.sighted], ...(world.rounds ? { rounds: { gone: { ...world.rounds.gone } } } : {}) }
     this.before = world.places
     this.deps = deps
   }
@@ -819,7 +831,7 @@ function walkInRounds(draft: Draft, order: Extract<Order, { do: 'pass' | 'steer'
     lookOut(draft)
     stepOnGround(draft, draft.before)
     explore(draft)
-    if (ids.some((id) => world.places[id] !== draft.before[id]) && watch(draft)) break
+    if (ids.some((id) => world.places[id] !== draft.before[id]) && watch(draft, 1)) break
     pass(draft)
   }
   return { ok: true, world, events: draft.events }

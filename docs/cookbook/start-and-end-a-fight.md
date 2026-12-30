@@ -18,6 +18,8 @@ Use this in code that begins fights, and in stories that have to know how one en
      const begun = beginFight(t.world, [t.ids['r2']!], deps, { first: t.ids['pell']! })
    ```
 
+   In a story the player reads why it began. `Tale` finds it out by itself, and the words stand in `apps/studio/src/story/meeting.ts`: [frame-a-fight.md](frame-a-fight.md).
+
 2. At each new round ask who else has heard it, and execute the commands. Those who come walk through the real scene, in real time.
 
    <!-- from: apps/studio/test/nightwatch.test.ts -->

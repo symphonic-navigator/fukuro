@@ -4,10 +4,11 @@ import {
   type Coat, type Companion, type FightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, forSale, isForSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, isStrike, tells, throwsOf, type Ability,
-  isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
+  eyeOf, foesInSight, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
 } from '@fukuro/crpg'
 import type { Line } from '../game/teller.ts'
 import type { Message, MessageKind } from '../game/messages.ts'
+import { groupWords, sightWords, strikeWords, whyWords, type Began, type Meeting, type Why } from './meeting.ts'
 import { listed } from './peril.ts'
 import { knownTo, toldOf, wayShown } from './shown.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
@@ -17,7 +18,7 @@ import { answersOf, dialoguesWith, EVERYONE, OWN } from '@fukuro/story'
 import type { CheckDef, CheckView, Effect, Foreseen, Game, HelpView, Json, JournalEntry, Move, OptionView, OutsideEvent, Question, Report, Verdict, Wanting, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
-import { actorOf, healthOf, lightCarriedBy, SIDE_COLORS } from '../game/looks.ts'
+import { actorOf, actorsOf, healthOf, lightCarriedBy, SIDE_COLORS } from '../game/looks.ts'
 import type { FindsWays } from '../game/minds.ts'
 import { withArranged, type Session } from '../game/session.ts'
 import { Readying } from './ready.ts'
@@ -29,7 +30,7 @@ import { Atlas, marksOf, type MapMark } from './atlas.ts'
 import { Counter, inWords, type Beside } from './goods.ts'
 
 /** How a fight begins: also with a spell, and with creatures that are no characters beside those that are. */
-interface Beginning extends Opening { also?: string[]; cast?: { what: Ability['shortcut']; command: AnyCommand } }
+interface Beginning extends Opening { /** Who has noticed whom, if that is why. */ noticed?: { by: string; who: string }; also?: string[]; cast?: { what: Ability['shortcut']; name: string; command: AnyCommand } }
 /** The part of the stage a story needs; tests use a silent one. */
 export interface TaleScreen {
   setActors(views: ActorView[]): void
@@ -163,6 +164,12 @@ export interface TaleOptions {
   ended?: (outcome: Ending, words: { title: string; sub: string }) => void
   /** Looks for long ways somewhere else, so that the picture doesn't wait. Without it they are found here. */
   ways?: FindsWays
+  /** Whether time stops when enemies come in sight. The game has to want it too. */
+  stops?: () => boolean
+  /** Shows how a fight begins: from where, and why. The first one acts when it resolves; null: at once. */
+  opens?: (why: Why, at: Point2) => Promise<void> | null
+  /** What a game calls a fight of which nobody knows why it begins. */
+  begins?: () => string
   /** For new dice after a lost fight. */
   random?: () => number
   saved?: SavedTale | undefined
@@ -423,7 +430,7 @@ export class Tale {
   /** The story has the camera. The player can only skip. */
   get showing(): boolean { return this.#showing !== null }
   /** People walk around, and nobody talks or fights. */
-  get roaming(): boolean { return !this.showing && !this.fighting && !this.talk && !this.asking && !this.busy && !this.goods && !this.map && !this.company && !this.ready.open && !this.night && !this.leaving }
+  get roaming(): boolean { return !this.showing && !this.fighting && !this.talk && !this.asking && !this.busy && !this.goods && !this.map && !this.company && !this.ready.open && !this.night && !this.leaving && !this.meeting }
   /** The squares nobody looks through, for the camera. */
   get walls(): ReadonlySet<string> { return new Set(cutSquares(this.deps.ground, { objects: this.now.world.objects }).map.walls) }
   get walking(): boolean { return this.#journey !== null }
@@ -760,6 +767,87 @@ export class Tale {
     return this.people.filter((id) => { const aim = this.aim({ actor: id, point: this.middleOf(id), square: null, thing: null }); return aim?.do === 'talk' || aim?.do === 'attack' || aim?.do === 'company' })
       .sort((a, b) => this.places[a]!.x - this.places[b]!.x || this.places[a]!.y - this.places[b]!.y)
   }
+  // ---- enemies in sight ----
+
+  /** Time stands still, and the player says what to do about the enemies ahead. */
+  meeting: Meeting | null = null
+  /** Why the fight has begun. It stays there afterwards, until the next one. */
+  begun: Why | null = null
+  /** What the player reads about it. */
+  get meetingWords(): { title: string; lines: string[] } | null {
+    const { meeting, game: { world } } = this
+    return meeting && (meeting.do === 'sight' ? sightWords(world, meeting, (id) => this.nameOf(id)) : strikeWords(world, this.deps, meeting, (id) => this.nameOf(id)))
+  }
+  /** On tiptoe from here. Nobody goes on where they were going: that way was not meant for tiptoes. */
+  sneakUp(): void {
+    if (!this.meeting) return
+    if (this.sneaking) return this.goOnWalking()
+    this.meeting = null
+    this.#halt()
+    this.sneak(true)
+    this.#o.changed()
+  }
+  /** Who strikes first, and at whom? The one who is closest is meant until the player says otherwise. */
+  planStrike(): void {
+    const { leader, meeting } = this
+    if (!leader || meeting?.do !== 'sight') return
+    // Whoever has been seen before can be struck as well.
+    const foes = [...new Set([...meeting.foes, ...foesInSight(this.game.world, this.deps)])]
+    const [at] = this.#strikable(foes, leader)
+    if (at === undefined) return this.#complain('No way leads to them yet')
+    this.meeting = { do: 'strike', foes, who: leader, at }
+    this.#o.changed()
+  }
+  #strikable(foes: readonly string[], who: string): string[] {
+    const from = this.places[who]
+    const far = (id: string) => { const at = this.places[id]!; return from ? Math.hypot(at.x - from.x, at.y - from.y) : 0 }
+    return foes.filter((id) => this.places[id] && inTouch(this.game.world, this.deps, id)).sort((a, b) => far(a) - far(b))
+  }
+  /** Somebody else strikes. */
+  nextStriker(by: 1 | -1 = 1): void {
+    const { meeting } = this
+    if (meeting?.do !== 'strike') return
+    const all = this.#active().filter((id) => !this.game.world.game.creatures[id]?.link)
+    this.meeting = { ...meeting, who: all[(all.indexOf(meeting.who) + by + all.length) % all.length] ?? meeting.who }
+    this.#o.changed()
+  }
+  /** Somebody else is struck. */
+  nextStruck(by: 1 | -1 = 1): void {
+    const { meeting } = this
+    if (meeting?.do !== 'strike') return
+    const all = this.#strikable(meeting.foes, meeting.who)
+    this.meeting = { ...meeting, at: all[(all.indexOf(meeting.at) + by + all.length) % all.length] ?? meeting.at }
+    this.#o.changed()
+  }
+  strikeNow(): void {
+    const { meeting } = this
+    if (meeting?.do !== 'strike') return
+    this.meeting = null
+    this.#calm = this.game
+    void this.#fight([meeting.at], { first: meeting.who })
+  }
+  /** One step back: from the blow to the choice, and from there on the way as before. */
+  goOnWalking(): void {
+    const { meeting } = this
+    if (!meeting) return
+    this.meeting = meeting.do === 'strike' ? { do: 'sight', foes: meeting.foes, who: meeting.who } : null
+    this.#o.changed()
+  }
+  /** The eyes over the heads of enemies: how sure each of them is, 0 to 1. Those who know nothing have theirs closed, where the game gives them time to look. */
+  get eyes(): readonly { id: string; full: number }[] {
+    if (this.fighting || this.talk || this.showing) return []
+    const { world } = this.game
+    const key = Math.floor(world.beat / 5)
+    if (this.#eyes?.of !== world.places || this.#eyes.key !== key || this.#eyes.eyes !== world.eyes || this.#eyes.notices !== world.notices) {
+      const some = settingsOf(this.deps).sure > 0
+      const seen = some || this.#eyes?.key !== key ? foesInSight(world, this.deps) : []
+      const people = this.people
+      const all = [...new Set([...seen, ...Object.keys(world.eyes), ...Object.keys(world.notices)])].filter((id) => people.includes(id)).map((id) => ({ id, full: eyeOf(world, id) })).filter((it) => some || it.full > 0)
+      this.#eyes = { of: world.places, key, eyes: world.eyes, notices: world.notices, all }
+    }
+    return this.#eyes.all
+  }
+  #eyes: { of: Places; key: number; eyes: World['eyes']; notices: World['notices']; all: { id: string; full: number }[] } | null = null
   arm(on = !this.armed): void {
     this.armed = on && this.roaming
     this.forgetDeed()
@@ -845,7 +933,7 @@ export class Tale {
     this.#sync()
     const done = doStrike(this.game.world, this.deps, who, ability, command)
     if (!done.ok) return (this.#complain(`${ability.name}: ${done.because}`), this.#o.changed())
-    if (done.against) return this.#provoke(done.against, who, { what: ability.shortcut, command })
+    if (done.against) return this.#provoke(done.against, who, { what: ability.shortcut, name: ability.name, command })
     this.did?.(who, ability.shortcut)
     const { at } = command as { at?: Point }
     if (at) this.#face(who, { x: at.x + 0.5, y: at.y + 0.5 })
@@ -1575,7 +1663,8 @@ export class Tale {
     if (changed.length > 0 || rules.some((e) => e.type === 'found')) screen.setStates(statesShown(world, this.scene))
     if (events.some((e) => e.type === 'fell')) { this.#before = world.places; screen.setActors(this.#views(this.people)) }
     for (const e of events) {
-      if (e.type === 'suspects') this.#warn(`${this.nameOf(e.by)} has heard something`)
+      if (e.type === 'suspects') this.#warn(e.sees ? `${this.nameOf(e.by)} has seen something, and comes to look` : `${this.nameOf(e.by)} has heard something`)
+      if (e.type === 'calms' && this.people.includes(e.by)) this.#mention(`${this.nameOf(e.by)} has found nothing, and goes back`)
       if (e.type === 'spotted') { this.#warn(`${this.nameOf(e.by)} notices ${this.nameOf(e.who)} lying in wait`); this.#show() }
     }
     const smashed = events.find((e) => e.type === 'smashed')
@@ -1589,9 +1678,17 @@ export class Tale {
     }
     const noticed = events.find((e) => e.type === 'noticed')
     if (noticed && this.roaming) {
-      this.#warn(noticed.ambush ? 'An ambush!' : `${this.nameOf(noticed.by)} has noticed ${this.nameOf(noticed.who)}`)
+      if (!this.#o.opens) this.#warn(noticed.ambush ? 'An ambush!' : `${this.nameOf(noticed.by)} has noticed ${this.nameOf(noticed.who)}`)
       this.#calm = this.game
-      return void this.#fight([noticed.by], noticed.ambush ? { first: noticed.by, unaware: this.#active() } : {})
+      const { by, who } = noticed
+      return void this.#fight([by], { noticed: { by, who }, ...(noticed.ambush ? { first: by, unaware: this.#active() } : {}) })
+    }
+    const sighted = events.find((e) => e.type === 'sighted')
+    if (sighted && this.roaming && this.#o.stops?.() !== false) {
+      // The stick is let go of, but a way that was chosen goes on afterwards.
+      this.#steering = null
+      this.meeting = { do: 'sight', foes: sighted.foes, who: sighted.who }
+      this.#o.changed()
     }
     const stopped = events.find((e) => e.type === 'stopped')
     if (stopped && (stopped.found !== undefined || this.#journey?.who === stopped.who || this.#withLeader().includes(stopped.who))) this.#stopBefore(stopped.who, stopped.perils, stopped.found !== undefined)
@@ -1667,8 +1764,9 @@ export class Tale {
     this.#pose()
   }
   #beat(): void {
-    // The marks of what guards see move with them.
-    if (this.sneaking && this.game.world.beat % 5 === 0) this.#o.changed()
+    // The marks of what guards see move with them, and their eyes fill up.
+    if (this.game.world.beat % 5 === 0 && (this.sneaking || this.#eyed())) this.#o.changed()
+    this.#spoke = false
     const { leader } = this
     const haste = this.#hasten()
     this.#before = this.places
@@ -1678,6 +1776,16 @@ export class Tale {
     this.#mindHurdle(leader ? this.#before[leader] : undefined)
     this.#countHalt(wanted)
   }
+  /** Somebody has another eye than when it was asked last. */
+  #eyed(): boolean {
+    const now = this.eyes.map((it) => `${it.id} ${it.full.toFixed(2)}`).join()
+    const other = now !== this.#eyesShown
+    this.#eyesShown = now
+    return other
+  }
+  #eyesShown = ''
+  /** A conversation has just ended, and no time has gone by since. */
+  #spoke = false
   /** Whoever walks gets faster little by little, and slows down at once when an enemy comes into sight, so that nobody runs into a fight. */
   #hasten(): number {
     const most = this.#o.haste?.() ?? 1
@@ -1733,6 +1841,7 @@ export class Tale {
     if (merchant && step.status === 'rejected' && step.reason.code === 'nothing-to-say') return this.#shop(merchant, false)
     this.lines = []
     this.thing = at ?? null
+    this.#spoke = true
     this.#hands.clear()
     await this.#take(step)
     return step.status !== 'rejected'
@@ -2327,20 +2436,59 @@ export class Tale {
       this.#complain(`The fight cannot begin: ${begun.reason}.`)
       return this.#report([{ type: 'action', action: 'fight', outcome: 'won' }])
     }
-    this.#entry = { game: this.game, against, opening }
     const again = this.fighting
+    if (!again || !this.begun) this.begun = this.#whyNow(begun.state, opening)
+    this.#entry = { game: this.game, against, opening }
     this.game = { ...this.game, world: begun.world }
     this.fighting = true
     this.outcome = null
     this.hit = null
+    this.meeting = null
+    const why = this.begun
+    const from = this.#middleOfFight(why)
+    // Whoever tries once more has seen it already.
+    const moment = again || !from ? null : this.#o.opens?.(why, from) ?? null
     this.session.put(begun.state, begun.events)
     // The screen still shows how the last try has ended.
     if (again) this.redraw()
+    const begin = () => {
+      const { cast, first } = opening
+      if (cast && first) this.casts?.(first, cast.what, begun.state.encounter!.first === first ? cast.command : null)
+      void this.session.start()
+    }
+    if (!moment) { changed(); return begin() }
+    this.session.hold(true)
     changed()
-    const { cast, first } = opening
-    if (cast && first) this.casts?.(first, cast.what, begun.state.encounter!.first === first ? cast.command : null)
-    void this.session.start()
+    void this.#takeSquares(begun.state)
+    void moment.then(() => {
+      if (this.#closed || !this.fighting || this.session.real.state !== begun.state) return
+      this.#o.screen.skip()
+      this.session.redraw()
+      this.session.hold(false)
+      begin()
+    })
   }
+  /** Everybody takes the last half step onto their square. */
+  #takeSquares(state: GameState): Promise<void> {
+    const steps = actorsOf(state, this.#o.content).flatMap(({ id, at }): Cue[] => {
+      const now = this.places[id]
+      return now && Math.hypot(now.x - at.x, now.y - at.y) > 0.01 ? [{ type: 'move', who: id, to: at }] : []
+    })
+    return steps.length > 0 ? this.#o.screen.play([steps]) : Promise.resolve()
+  }
+  #middleOfFight(why: Why): Point2 | null { return this.middleOf(why.by ?? '') ?? this.middleOf(why.whom ?? '') ?? this.middleOf(this.leader ?? '') }
+  #whyNow(fought: GameState, { first, noticed, cast, unaware }: Beginning): Why {
+    const { world } = this.game
+    const foes = Object.keys(fought.encounter!.positions).filter((id) => fought.creatures[id]!.side !== 'heroes' && isFoe(world, this.deps, id))
+    const { leader } = this
+    const closest = (id: string, all: readonly string[]) => [...all].sort((a, b) => this.#far(id, a) - this.#far(id, b))[0]
+    const ours = first !== undefined && this.#active().includes(first)
+    const what: Began = noticed ? { how: unaware ? 'ambush' : 'noticed', by: noticed.by, whom: noticed.who, foes }
+      : ours ? { how: 'strike', by: first, whom: closest(first, foes), foes, ...(cast ? { with: cast.name } : {}) }
+        : { how: this.#spoke ? 'talk' : 'story', by: leader ? closest(leader, foes) : undefined, whom: leader ?? undefined, foes }
+    return whyWords(world, this.deps, fought, what, (id) => this.nameOf(id), this.#o.begins?.() ?? 'Combat')
+  }
+  #far(a: string, b: string): number { const [p, q] = [this.places[a], this.places[b]]; return p && q ? Math.hypot(p.x - q.x, p.y - q.y) : Infinity }
   /** Hears of a fight that has begun with a spell: who casts it, and the order itself if it goes off before anybody else can act. */
   casts: ((who: string, what: Ability['shortcut'], atOnce: AnyCommand | null) => void) | null = null
   /** After every change of the fight: is it over? */

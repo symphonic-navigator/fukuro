@@ -22,7 +22,7 @@ export function Foot({ studio, children, plain = false, silent = plain }: { stud
   const { pad, press } = studio
   const open = pad.hud || document.querySelector('[data-ui-window]') !== null || (Boolean(studio.session?.snapshot.question?.offers) && !studio.desk?.page)
   // While somebody walks around or fights, the keyboard has keys of its own.
-  const keys = pad.active || open || studio.desk?.wheel ? null : studio.tale && !studio.tale.fighting ? FOOT.road : studio.session?.score.open ? FOOT.score : FOOT.fight
+  const keys = pad.active || open || studio.desk?.wheel ? null : studio.overture.now ? FOOT.opening : studio.tale?.meeting ? (studio.tale.meeting.do === 'sight' ? FOOT.sight : FOOT.strike) : studio.tale && !studio.tale.fighting ? FOOT.road : studio.session?.score.open ? FOOT.score : FOOT.fight
   return (
     <div className="g-foot" data-plain={plain || undefined}>
       {children}

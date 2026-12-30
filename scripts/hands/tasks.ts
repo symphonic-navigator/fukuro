@@ -53,6 +53,20 @@ export const TASKS: Task[] = [
       await player.do('Choose the second answer', async (hands) => { hands.tap('down'); await player.says('a', /Say it/); hands.tap('a') }, { often: true })
     },
   },
+  {
+    name: 'Choose what to do when enemies come in sight', scene: 'night-at-the-well', run: async (player) => {
+      await player.until('time stands still', `${TALE}.meeting`, 5)
+      await player.do('Strike first', async (hands) => { await player.says('x', /Strike first/); hands.tap('x') }, { often: true })
+      await player.do('Another hero', async (hands) => { await player.says('rt', /Other hero/); hands.tap('rt') })
+      await player.do('Another enemy', async (hands) => { await player.says('rb', /Other enemy/); hands.tap('rb') })
+      await player.do('Not yet', async (hands) => { await player.says('b', /Not yet/); hands.tap('b') })
+      await player.do('Strike first after all', (hands) => hands.tap('x'), { often: true })
+      await player.do('Begin the fight', async (hands) => { await player.says('a', /Begin the fight/); hands.tap('a') }, { often: true })
+      await player.until('it says why', 'studio.overture.now', 1)
+      await player.do('Go on at once', async (hands) => { hands.wait(0.4); await player.says('a', /Go on/); hands.tap('a') }, { often: true })
+      await player.until('the first one acts', '!studio.overture.now && studio.commander.actor', 5)
+    },
+  },
   // A hint stays as long as what it is about: somebody without a mouse has to get rid of it too.
   {
     name: 'Put a hint away while walking', scene: 'raven-bluff', run: async (player) => {

@@ -20,7 +20,7 @@ import { withGameSettings, type CombatWords, type Settings as StorySettings, typ
 import { moodOf, sceneView } from './game/scene-view.ts'
 import { expressionNow, isPainted, pictureNow, readCard, type Card, type Likeness } from '@fukuro/portraits'
 import type { Face, Picture } from '@fukuro/ui'
-import { Catalog, ownWords, Stage, withOwn, type ActorView, type Hit, type Limits, type Level, type Overlays, type Look } from '@fukuro/render'
+import { Catalog, ownWords, Stage, withOwn, type ActorView, type Hit, type Limits, type Point2, type Level, type Overlays, type Look } from '@fukuro/render'
 import { Album, browserStore, type Store } from './album.ts'
 import { freeKey, placeOf } from './blocks.ts'
 import { Draft, markOf, readDraft } from './draft.ts'
@@ -31,6 +31,9 @@ import { namesIn } from './screenplay.ts'
 import { Review } from './review.ts'
 import { Dreams } from './game/dream.ts'
 import { Backstage } from './game/backstage.ts'
+import { wordsAt } from './game/combat.ts'
+import { Overture } from './game/overture.ts'
+import type { Why } from './story/meeting.ts'
 import { addChapters, goTo } from './game/book.ts'
 import { Commander } from './game/commander.ts'
 import { Desk } from './game/desk.ts'
@@ -240,6 +243,11 @@ export class Studio {
     heard: (die) => { if (this.settings.dice > 0) playDie(die.seconds, die.percent ? 'plain' : die.natural === 20 && die.faces.at(-1) !== 'm' ? 'great' : die.natural === 1 && die.faces.startsWith('m') ? 'awful' : 'plain', this.settings.dice) },
   })
   readonly backstage: Backstage
+  /** How a fight begins, while the player sees it. */
+  readonly overture = new Overture(() => { if (!this.overture.now) this.#begun(); this.#changed() })
+  #spreads = false
+  /** Gives the camera back after it. */
+  #framed: (() => void) | null = null
   /** Pages of the book that the game brings. */
   readonly parts = code.parts as readonly Part[]
   /** Lines that the game adds to pages. */
@@ -297,6 +305,9 @@ export class Studio {
   /** Time goes by, in seconds. */
   tick(seconds: number): void {
     if (this.paused || !this.guard.ok) return
+    this.overture.tick(seconds)
+    if (this.overture.now || this.#spreads) this.stage?.spread(this.overture.ring)
+    this.#spreads = this.overture.now !== null
     for (const it of [...this.#pauses]) if ((it.left -= seconds) <= 0) (this.#pauses.delete(it), it.done())
     this.dreams.tick(seconds)
     // Nobody walks up to the party in the dark.
@@ -756,7 +767,7 @@ export class Studio {
     if (places) Object.assign(overlays, { squares: { ...overlays.squares, place: places.squares }, raised: { ...places.raised, ...overlays.raised } })
     // In a fight the grid shows only while someone plans a move.
     if (!this.settings.showTeam) Object.assign(overlays, { helps: [], pairs: [] })
-    stage.setOverlays({ ...overlays, grid: this.settings.showGrid && (commander ? commander.actor !== null : !this.leave) })
+    stage.setOverlays({ ...overlays, grid: this.settings.showGrid && (this.overture.now ? true : commander ? commander.actor !== null : !this.leave) })
     stage.hover((table ?? editor).hit?.actor ?? null)
     stage.others = this.#othersSeen()
     this.#closeup.follow(this.tale, stage, () => this.#limit())
@@ -1078,6 +1089,7 @@ export class Studio {
   }
   #open(beginning: Beginning, told: { saved?: SavedTale; renewed?: boolean; arrived?: TaleOptions['arrived'] } | null = null): void {
     this.#unwatch?.()
+    this.overture.end()
     this.tale?.close()
     this.tale = null
     this.#fighting = false
@@ -1125,7 +1137,7 @@ export class Studio {
     if (story) {
       this.tale = new Tale({
         again: (who, gold) => this.learnAgain(who, gold),
-        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1200, ending: (outcome, rounds) => this.backstage.ending(outcome, rounds), ended: (outcome, { title, sub }) => { this.backstage.combat.pop(outcome, title, sub); this.#changed() }, ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), dream: () => this.dreams.begin(), tell: (lines, after) => (after ? this.teller.add(lines) : this.teller.tell(lines)), answer: (line) => this.settings.volume > 0 && this.teller.begin(line), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { this.#settle(); desk.follow(); this.#changed() },
+        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1200, ending: (outcome, rounds) => this.backstage.ending(outcome, rounds), ended: (outcome, { title, sub }) => { this.backstage.combat.pop(outcome, title, sub); this.#changed() }, stops: () => this.settings.stops, begins: () => wordsAt(this.combatWords, beginning.scene.combat).begin, opens: (why, at) => this.#opens(why, at), ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), dream: () => this.dreams.begin(), tell: (lines, after) => (after ? this.teller.add(lines) : this.teller.tell(lines)), answer: (line) => this.settings.volume > 0 && this.teller.begin(line), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { this.#settle(); desk.follow(); this.#frameMeeting(); this.#changed() },
         screen: {
           setActors: (views) => this.stage?.setActors(views), play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), tell: (throws) => this.tray.tell(throws), skip: () => { this.tray.skip(); this.stage?.skip() },
           pose: (poses) => { if (!this.making) this.stage?.pose(poses) }, setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,
@@ -1160,6 +1172,56 @@ export class Studio {
     const who = voice ? tale!.creatureOf(voice) : null
     return new Set(who ? [who] : [])
   }
+  /** Time stands still while the player sees who has begun it, and why. Null: they do not want to, or the game does not. */
+  #opens(why: Why, at: Point2): Promise<void> | null {
+    if (!wordsAt(this.combatWords, this.session!.scene.combat).reason) return null
+    const over = this.overture.begin(this.settings.opening, why, at)
+    if (!over || !this.stage) return over
+    // The conversation gives the camera back before the fight takes it.
+    this.#closeup.follow(this.tale, this.stage, () => this.#limit())
+    this.#frame(at, (why.whom && this.tale?.middleOf(why.whom)) || at)
+    return over
+  }
+  /** Both of them are in the picture, with some air around them, until #unframe(). */
+  #frame(one: Point2, other: Point2): void {
+    this.#unframe()
+    const { camera } = this.stage!
+    this.#framed = camera.push()
+    this.stage!.still = true
+    camera.loose = true
+    camera.look((one.x + other.x) / 2, (one.y + other.y) / 2)
+    // A narrow window shows less at the sides, and a low one below.
+    const small = Math.max(1, (1.5 * uiHeight()) / uiWidth(), 560 / uiHeight())
+    camera.zoom(Math.max(camera.distance, (9 + Math.hypot(one.x - other.x, one.y - other.y) * 1.3) * small) / camera.distance)
+  }
+  #unframe(): void {
+    if (!this.#framed) return
+    this.#framed()
+    this.#framed = null
+    if (this.stage) this.stage.still = false
+  }
+  /** Whom the plate about enemies in sight speaks of. */
+  #met = ''
+  #frameMeeting(): void {
+    const { meeting } = this.tale ?? {}
+    const at = meeting && (meeting.do === 'strike' ? meeting.at : meeting.foes[0]!)
+    const key = meeting ? `${meeting.who} ${at}` : ''
+    if (key === this.#met || !this.stage) return
+    this.#met = key
+    const [one, other] = meeting ? [this.tale!.middleOf(meeting.who), this.tale!.middleOf(at!)] : []
+    if (one && other) this.#frame(one, other)
+    else if (!this.overture.now) this.#unframe()
+  }
+  /** The first one may act. */
+  #begun(): void {
+    this.backstage.combat.over()
+    this.#unframe()
+    if (this.session && this.tale?.fighting) this.#lookAtTurn()
+  }
+  /** Why the fight has begun, where the game shows it. */
+  get shownWhy(): Why | null { const { tale, session } = this; return tale?.fighting && session && wordsAt(this.combatWords, session.scene.combat).reason ? tale.begun : null }
+  /** Whether this game stops when enemies come in sight. */
+  get meets(): boolean { return this.#storyFor().content.settings['stop-for-enemies'] }
   /** A story has come to blows: the camera and the heroes take note. */
   #beginFight(session: Session): void {
     const fighting = this.tale?.fighting ?? false
@@ -1169,7 +1231,7 @@ export class Studio {
     this.#won = null
     // The conversation gives the camera back before the fight takes it.
     if (this.stage) this.#closeup.follow(this.tale, this.stage, () => this.#limit())
-    this.#lookAtTurn()
+    if (!this.overture.now) this.#lookAtTurn()
     this.#someone(session, 'start')
   }
   /** The bars this browser remembers, without those that can't be read any more. */
@@ -1181,7 +1243,7 @@ export class Studio {
   }
   /** The camera goes to whomever the player picks. It goes along with them, unless it is somebody else's turn. */
   #lookAt(id: string): void {
-    if (this.tale?.talk) return
+    if (this.tale?.talk || this.#framed) return
     this.stage?.focus(id, this.table === this.tale || this.commander?.actor === id)
   }
   /** Closer or farther. After somebody has moved the view away, coming closer leads back to the selected one. */
@@ -1410,6 +1472,7 @@ export class Studio {
     this.#unwatch?.()
     this.curtain = null
     this.dreams.end()
+    this.overture.end()
     this.tale?.close()
     this.tale = null
     this.#fighting = false

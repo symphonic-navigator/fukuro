@@ -1,0 +1,138 @@
+// Enemies come in sight, time stands still, and a fight begins that says why.
+import { BASE_ASSETS } from '@fukuro/assets-base'
+import { groundOf, openStory, prepare, SceneSchema } from '@fukuro/crpg'
+import { Catalog, type Cue } from '@fukuro/render'
+import { rulesContent } from '@fukuro/rules-data'
+import { hero, loadDefinitions } from '@fukuro/rules-data/node'
+import { withGameSettings } from '@fukuro/story'
+import { expect, it, vi } from 'vitest'
+import { Overture } from '../src/game/overture.ts'
+import { Session } from '../src/game/session.ts'
+import { taleKey } from '../src/story/keys.ts'
+import type { Why } from '../src/story/meeting.ts'
+import { Tale, type TaleOptions } from '../src/story/tale.ts'
+
+const content = rulesContent(loadDefinitions())
+const { footprint, land } = new Catalog(BASE_ASSETS)
+const slow = { 'time-to-notice': 2.2, 'stop-for-enemies': true }
+/** Two heroes, and goblins down a meadow. They look to the middle of it, so to the other side of a long one. */
+function open({ settings = slow as object, away = true, goblins = [[18, 10]] as [number, number][], more = {} as Partial<TaleOptions> } = {}) {
+  const scene = SceneSchema.parse({
+    name: 'Meadow', size: [away ? 60 : 20, 20],
+    creatures: [
+      { key: 'mira', hero: hero('fighter', 3, 'Mira'), at: [4, 10] },
+      { key: 'bram', hero: hero('fighter', 3, 'Bram'), at: [3, 10] },
+      ...goblins.map((at, i) => ({ key: `gob${i}`, monster: 'creature.goblin', at })),
+    ],
+  })
+  const { ids, state } = prepare(scene, content, { seed: 5 })
+  const cues: Cue[] = []
+  const screen = { setActors() {}, play: async (steps: Cue[][]) => { cues.push(...steps.flat()) }, roll: async () => {}, skip() {}, pose() {}, setStates() {} }
+  const session = new Session(content, screen as never, { scene: { ...scene, creatures: [] }, ids, state } as never)
+  const tale: Tale = new Tale({ story: openStory(content, { definitions: withGameSettings([], settings as never) }), scene, ids, ground: groundOf(scene, footprint, land), content, session, screen: screen as never, leader: () => ids['mira']!, changed() {}, random: () => 0.5, ...more })
+  session.subscribe(() => tale.follow())
+  const pass = async (seconds: number, until = () => false) => { for (let i = 0; i < seconds * 10 && !until(); i++) { tale.tick(0.1); for (let j = 0; j < 5; j++) await Promise.resolve() } }
+  return { tale, session, ids, cues, pass, key: (key: string) => taleKey({} as never, tale, { key, code: '', repeat: false, shiftKey: false, target: null } as never) }
+}
+const go = async (t: ReturnType<typeof open>, x: number) => { await t.tale.start(); void t.tale.click(t.tale.hitAt({ x, y: 10.5, height: 0 })); await t.pass(30, () => t.tale.meeting !== null || t.tale.fighting) }
+
+it('time stands still when enemies come in sight, once, and the walk goes on after it', async () => {
+  const t = open()
+  await go(t, 12.5)
+  expect(t.tale.meeting).toMatchObject({ do: 'sight', foes: [t.ids['gob0']] })
+  expect(t.tale.meetingWords).toMatchObject({ title: 'Goblin', lines: ['You have not been noticed', expect.stringContaining('feet away')] })
+  const { x } = t.tale.places[t.ids['mira']!]!
+  await t.pass(3)
+  expect(t.tale.places[t.ids['mira']!]!.x).toBe(x)
+  t.key('Escape')
+  await t.pass(8)
+  expect(t.tale.meeting).toBeNull()
+  expect(t.tale.places[t.ids['mira']!]!.x).toBeGreaterThan(x + 1)
+})
+it('whoever sneaks up goes on tiptoe from there, and does not walk on by themselves', async () => {
+  const t = open()
+  await go(t, 16.5)
+  t.key('Enter')
+  expect([t.tale.meeting, t.tale.sneaking]).toEqual([null, true])
+  const { x } = t.tale.places[t.ids['mira']!]!
+  await t.pass(3)
+  expect(Math.abs(t.tale.places[t.ids['mira']!]!.x - x)).toBeLessThan(1)
+})
+it('a player who does not want to be stopped is not', async () => {
+  const t = open({ more: { stops: () => false } })
+  await t.tale.start()
+  await t.pass(3)
+  expect(t.tale.meeting).toBeNull()
+})
+it('the player names who strikes first and at whom, and those who knew nothing are surprised', async () => {
+  const t = open({ goblins: [[18, 10], [18, 12]] })
+  await go(t, 12.5)
+  t.key('x')
+  expect(t.tale.meeting).toMatchObject({ do: 'strike', who: t.ids['mira'], at: t.ids['gob0'] })
+  expect(t.tale.meetingWords!.title).toBe('Mira strikes first')
+  expect(t.tale.meetingWords!.lines).toContain('They have noticed nothing: each of you has one action before they do.')
+  t.key('Tab')
+  t.key('t')
+  expect(t.tale.meeting).toMatchObject({ who: t.ids['bram'], at: t.ids['gob1'] })
+  t.key('Enter')
+  await t.pass(0.2)
+  const { encounter } = t.session.real.state
+  expect(encounter).toMatchObject({ surprise: true, first: t.ids['bram'] })
+  expect(t.tale.begun).toMatchObject({ how: 'strike', by: t.ids['bram'], title: 'Bram strikes first', line: 'They have noticed nothing: each of you has one action before they do.' })
+})
+it('one step back leads from the blow to the choice', async () => {
+  const t = open()
+  await go(t, 12.5)
+  t.key('x')
+  t.key('Escape')
+  expect(t.tale.meeting).toMatchObject({ do: 'sight' })
+})
+it('the eye over an enemy is closed, fills up, and the fight says who has seen whom', async () => {
+  const t = open({ away: false, settings: { 'time-to-notice': 2.2 }, goblins: [[14, 10]] })
+  await t.tale.start()
+  expect(t.tale.eyes).toEqual([{ id: t.ids['gob0'], full: 0 }])
+  await t.pass(5, () => t.tale.eyes[0]!.full > 0.2)
+  expect(t.tale.eyes[0]!.full).toBeGreaterThan(0.2)
+  await t.pass(30, () => t.tale.fighting)
+  expect(t.tale.begun).toMatchObject({ how: 'noticed', by: t.ids['gob0'], title: 'Goblin has seen Mira', sub: expect.stringMatching(/feet away/), line: 'Nobody is surprised.' })
+  expect(t.tale.eyes).toEqual([])
+})
+it('without the rule of the house nobody has an eye over the head, and nothing stops', async () => {
+  const t = open({ settings: {} })
+  await go(t, 8.5)
+  expect([t.tale.eyes, t.tale.meeting, t.tale.fighting]).toEqual([[], null, false])
+})
+it('nobody acts while the fight begins, everybody steps onto their square, and a press goes on', async () => {
+  const overture = new Overture(() => {})
+  const opens = vi.fn((why: Why, at: { x: number; y: number }) => overture.begin('press', why, at))
+  const t = open({ more: { opens } })
+  await go(t, 12.5)
+  t.tale.planStrike()
+  t.tale.strikeNow()
+  await t.pass(2)
+  expect(opens).toHaveBeenCalledOnce()
+  expect(t.session.snapshot.busy).toBe(true)
+  const at = t.session.real.state.encounter!
+  await t.pass(5)
+  expect(t.session.real.state.encounter).toBe(at)
+  expect(taleKey({ overture } as never, t.tale, { key: 'Enter', repeat: false } as never)).toBe(true)
+  await t.pass(0.2)
+  expect([overture.now, t.session.snapshot.busy]).toEqual([null, false])
+})
+it('the squares spread, the initiative falls, and by itself it is over', async () => {
+  const told = vi.fn()
+  const overture = new Overture(told)
+  const why: Why = { how: 'story', by: null, whom: null, title: 'Combat', sub: '', line: '' }
+  expect(overture.begin('none', why, { x: 0, y: 0 })).toBeNull()
+  let over = false
+  void overture.begin('full', why, { x: 3, y: 4 })!.then(() => { over = true })
+  const first = overture.ring!.reach
+  overture.tick(1)
+  expect(overture.ring!.reach).toBeGreaterThan(first)
+  expect(overture.now!.dice).toBe(false)
+  overture.tick(1)
+  expect(overture.now!.dice).toBe(true)
+  overture.tick(3)
+  await Promise.resolve()
+  expect([overture.now, overture.ring, over]).toEqual([null, null, true])
+})

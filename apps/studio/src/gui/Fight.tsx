@@ -20,6 +20,7 @@ import { Reacting } from './Reacting.tsx'
 import { Side } from './Side.tsx'
 import { Wheels } from './Wheels.tsx'
 import { TaleEnding } from './World.tsx'
+import { Overture } from './Meeting.tsx'
 
 export function Fight({ studio }: { studio: Studio }) {
   const commander = studio.commander!
@@ -33,6 +34,7 @@ export function Fight({ studio }: { studio: Studio }) {
   const open = openChapter(studio) !== null
   // A question about reactions waits while its settings are open.
   const reacting = Boolean(question?.offers) && !open
+  const begins = studio.overture.now !== null
   useEffect(() => {
     const cover = () => {
       const u = unitSize()
@@ -40,14 +42,14 @@ export function Fight({ studio }: { studio: Studio }) {
       const tight = document.documentElement.dataset['room']?.includes('tight')
       // The window with the question stands on the right, and on a phone at the bottom.
       if (reacting) return studio.cover(0, tight ? 0 : 33 * u, top + 6 * u, tight ? uiHeight() * 0.68 : 4 * u)
-      studio.cover(0, uiWidth() < 900 || !side ? 0 : 27 * u, writing ? top + (4 + 3.55 * session.score.voices.length) * u : top + (uiHeight() <= 500 ? 4 : 6) * u, writing ? 120 : (uiHeight() <= 500 ? 6 : 11) * u)
+      studio.cover(0, uiWidth() < 900 || !side ? 0 : 27 * u, writing ? top + (4 + 3.55 * session.score.voices.length) * u : top + (uiHeight() <= 500 ? 4 : 6) * u, writing ? 120 : begins ? 20 * u : (uiHeight() <= 500 ? 6 : 11) * u)
     }
     cover()
     // The paper takes room at the top; whoever acts comes out from under it.
     if (writing && commander.actor) studio.stage?.focus(commander.actor)
     addEventListener('resize', cover)
     return () => removeEventListener('resize', cover)
-  }, [studio, side, writing, reacting, session.score.voices.length])
+  }, [studio, side, writing, reacting, begins, session.score.voices.length])
   const hint = commander.hint()
   const at = commander.hit?.actor ?? null
   const card = hint !== null && at !== null && !over && !open && !desk.bestiary.looking
@@ -60,12 +62,13 @@ export function Fight({ studio }: { studio: Studio }) {
   return (
     <div className="g-fight contents" data-reacting={reacting || undefined}>
       {writing && !session.score.playing && <div className="g-written-dream" aria-hidden />}
-      <Piece studio={studio} name={writing ? 'score' : 'turns'} />
+      {(!studio.overture.now || studio.overture.now.dice) && <Piece studio={studio} name={writing ? 'score' : 'turns'} />}
+      {studio.overture.now && <Overture studio={studio} />}
       {!over && <Aims studio={studio} />}
       {studio.tale && !over && <FightMarks studio={studio} tale={studio.tale} />}
       <Side studio={studio} />
       {card && side === null && <AimCard studio={studio} hint={hint} id={at} />}
-      {!over && !open && <><Foot studio={studio} />{!reacting && <Deck studio={studio} />}</>}
+      {!over && !open && <><Foot studio={studio} />{!reacting && !studio.overture.now && <Deck studio={studio} />}</>}
       {!over && <Book studio={studio} />}
       {!over && !open && <LookClosely studio={studio} />}
       <PointerHint studio={studio} hint={(card && side === null) || open || desk.bestiary.looking ? null : hint} />

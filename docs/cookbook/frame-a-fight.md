@@ -4,7 +4,9 @@ Use this to change what the player sees around a fight: the large word at its be
 
 This happens by itself:
 
-- "Combat" pops up when a fight begins, with "Surprise round" below it if somebody did not see it coming. Nobody has to wait for it.
+- Time stands still when a fight begins, and the player sees why: "Wolf has seen Mira", "Mira strikes first", "An ambush!", "No more talking". Below it how far away it was, and who is surprised. The camera shows both of them with a line between them, the squares spread over the ground from there, everybody steps onto theirs, and the initiative falls. Then the first one acts. Any press goes on at once, and players set for themselves how long it takes: with time to look, short, until they press, or not at all.
+- The reason stays below the order of turns for the first round, and in the combat log.
+- A fight that the story begins says "Combat", and whom it is against.
 - The edge of the picture is red as long as the fight lasts.
 - "Victory" pops up at the end, or that the party got away. If the story goes on with a conversation, it stands there instead, in what was said. After a defeat the game asks what to do.
 - Words and dice never lie over each other. The words wait until the last roll has been read, 2.5 seconds at most after it lies, and go at once when a new die falls. This holds for the banner of a show, too.
@@ -30,7 +32,7 @@ This happens by itself:
      combat: { begin: To arms, won: The day is ours, edge: "#1e5f8c", strength: 0.4 }
    ```
 
-   `begin`, `won`, `fled` and `parted` are the words. `edge` is a color or `none`, `strength` goes from 0 to 1. A story can say it in its `settings.yaml`, too.
+   `begin`, `won`, `fled` and `parted` are the words. Words of your own under `begin` stand above the reason. `reason: false` leaves the reason out: only the words pop up, and nobody waits. `edge` is a color or `none`, `strength` goes from 0 to 1. A story can say it in its `settings.yaml`, too.
 2. A scene has the same under `combat`, such as the last fight of a chapter: `combat: { begin: The Bell Ringer, edge: "#5a1e8c" }`.
 3. If it depends on something, write a script. It runs in every fight of the game, nobody has to name it. It gives back only what it wants otherwise: `title`, `sub`, `edge`, `strength`.
 
@@ -56,6 +58,7 @@ This happens by itself:
    | `game` | `people` with their `health`, `round`, `hour`, `scene`, and `state(id)` of the story |
    | `rounds` | How many the fight has taken |
    | `usual` | What it would be without this script |
+   | `why` | Why there is a fight, or null: `how` (`noticed`, `strike`, `ambush`, `talk`, `story`), `by` and `whom` (ids in `people`), and the words `title`, `sub`, `line` |
    | `params` | What the game, the story or the scene gives it, with the defaults filled in |
 
    List it in `scripts/index.ts`: [write-a-script.md](write-a-script.md). What it is given stands under `scripts` in the same `combat`, by its name, for the whole game or for one scene. The scene changes only what it names:
@@ -64,7 +67,7 @@ This happens by itself:
    combat: { begin: To the boiler, scripts: { pressure: { below: 0.3, glow: "#ff2010" } } }
    ```
 4. For more than words and an edge, make [a show](add-a-show.md): `stage.on('fight', () => { stage.flash('#ff3010'); stage.sound('drums.mp3'); stage.banner('He wakes', { sub: 'Run' }) })`. Its banner takes the place of ours. If ours should not appear at all, set `begin: ""` in the scene. `stage.edge('#1e8c3a', 0.8)` comes above everything else, and `stage.edge(null)` gives it back.
-5. To draw the words another way, copy the piece: `pnpm new part banner`. It gets `banner` with `kind`, `title`, `sub` and `seconds`, or null. To move or hide words and edge: `banner` and `edge` in [arrange-the-screen.md](arrange-the-screen.md).
+5. To draw the words another way, copy the piece: `pnpm new part banner`. It gets `banner` with `kind`, `title`, `sub`, `line` (who is surprised) and `seconds`, or null. With `stays` it is there until the first one acts. The order of turns with the initiative is the piece `turns`. To move or hide words and edge: `banner` and `edge` in [arrange-the-screen.md](arrange-the-screen.md).
 
 ## Check
 
@@ -73,11 +76,12 @@ pnpm check   # in the folder of the game
 pnpm dev     # begin a fight, win it; then one that leads into a conversation
 ```
 
-In the engine: `npx vitest run apps/studio/test/combat.test.ts apps/studio/test/other-game.test.ts`.
+In the engine: `npx vitest run apps/studio/test/combat.test.ts apps/studio/test/meeting.test.ts apps/studio/test/other-game.test.ts`.
 
 ## Pitfalls
 
 - The order is: show, scripts, scene, story, game, default.
 - `fight` runs whenever something may have changed. Only look at `game`, and don't count anything there.
 - Text over a colored edge has to stay readable. Try a `strength` over 0.7 on a bright scene.
+- While the fight begins nobody can act and no order is taken. A show that begins with the fight runs meanwhile.
 - Loading a game in the middle of a fight shows the edge, but no banner.

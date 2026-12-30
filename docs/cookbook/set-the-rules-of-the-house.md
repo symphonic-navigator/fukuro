@@ -27,6 +27,8 @@ Use this to say once, for a whole game, how strict or mild it is: whether fights
      party-size: any             # everybody comes along
      weapon-sets: 2              # every hero has two of them, 1 is none
      careful: false              # nobody goes around fire by themselves
+     time-to-notice: 2.2         # enemies far away look for a moment before they are sure
+     stop-for-enemies: true      # time stops once when a group of them comes in sight
      noise: { sneaking: 20 }     # the other distances stay as they are
      preparations: { open: true } # one press casts all lasting spells
    ```

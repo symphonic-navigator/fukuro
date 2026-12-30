@@ -1,5 +1,5 @@
 // Colored squares on the ground: one texture pixel per square, and a shader that draws fills with soft borders.
-import { BufferGeometry, DataTexture, DoubleSide, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PlaneGeometry, CircleGeometry, RGBAFormat, UnsignedByteType, Color, Group, type Node } from 'three/webgpu'
+import { Vector2, BufferGeometry, DataTexture, DoubleSide, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PlaneGeometry, CircleGeometry, RGBAFormat, UnsignedByteType, Color, Group, type Node } from 'three/webgpu'
 import { abs, attribute, float, fract, fwidth, max, min, mix, positionWorld, smoothstep, step, texture, uniform, uv, vec2, vec4, length } from 'three/tsl'
 import { FOOT } from './actors.ts'
 import type { Overlays, Point2, SquareKind } from './view.ts'
@@ -17,6 +17,8 @@ const STEPS = 200
 const HELP = { light: '#ffd75e', rim: '#1a1206' }
 /** Runs of a charge. */
 const RUN = { light: '#9fd8ff', risky: '#ffb05a', shut: '#ff4a3a', rim: '#07121e' }
+/** Farther than any scene is large, in squares. */
+const EVERYWHERE = 1e4
 type Flat = [x: number, y: number]
 /** Flat shapes on the ground, the later ones on top. */
 function flat(shapes: { points: Flat[]; color: string }[]): BufferGeometry {
@@ -58,6 +60,9 @@ export class SquareOverlay {
   #pairsKey = ''
   /** The grid comes and goes softly. */
   #grid = uniform(0)
+  /** The squares spread from here, so far, with a bright edge. */
+  #from = uniform(new Vector2())
+  #reach = uniform(EVERYWHERE)
   #gridGoal = 0
   #lines: Mesh | null = null
   /** Squares on floors above the ground: colors, and the grid. */
@@ -164,8 +169,19 @@ export class SquareOverlay {
     const near = min(min(uv().x, float(1).sub(uv().x)), min(uv().y, float(1).sub(uv().y)))
     this.#raised = {
       fill: make([...kinds.keys()], (key) => { const c = new Color(SQUARE_COLORS[kinds.get(key)!]); return [c.r, c.g, c.b, kinds.get(key) === STRIPED ? STRIPES / 255 : FAINT.includes(kinds.get(key)!) ? 0.6 : 1] }, (tint) => vec4(tint.rgb, tint.a.mul(mix(float(0.7), float(0.24), smoothstep(0.02, 0.09, near))).mul(stripes(tint.a, uv()))), 0.04),
-      grid: make(all, () => [0.75, 0.82, 0.95, 0.14], (tint) => vec4(tint.rgb, tint.a.mul(this.#grid).mul(float(1).sub(smoothstep(0.01, 0.03, near)))), 0.03),
+      grid: make(all, () => [0.75, 0.82, 0.95, 0.14], (tint) => vec4(tint.rgb, tint.a.mul(this.#grid).mul(this.#spread()).mul(float(1).sub(smoothstep(0.01, 0.03, near)))), 0.03),
     }
+  }
+  #spread() {
+    const behind = this.#reach.sub(length(positionWorld.xz.sub(this.#from)))
+    return smoothstep(0, 0.7, behind).mul(float(1).sub(smoothstep(0.5, 7, behind)).mul(5).add(1))
+  }
+  /** How far the grid has spread, in squares from a place. Null: it is everywhere. */
+  spread(ring: { at: Point2; reach: number } | null): void {
+    this.#reach.value = Math.min(EVERYWHERE, ring?.reach ?? EVERYWHERE)
+    if (!ring) return
+    this.#from.value.set(ring.at.x, ring.at.y)
+    this.#grid.value = this.#gridGoal
   }
   #gridMesh(): Mesh {
     // At least as wide as a pixel, or the lines fall apart into dashes when few pixels are drawn. Wider means fainter.
@@ -173,7 +189,7 @@ export class SquareOverlay {
     const near = abs(fract(positionWorld.xz).sub(0.5)).oneMinus().sub(0.5).div(wide).oneMinus().clamp(0, 1).mul(float(0.02).div(wide))
     const line = max(near.x, near.y)
     const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
-    material.colorNode = vec4(0.75, 0.82, 0.95, line.mul(0.14).mul(this.#grid))
+    material.colorNode = vec4(0.75, 0.82, 0.95, line.mul(0.14).mul(this.#grid).mul(this.#spread()))
     if (this.#ground) Object.assign(material, LIFTED)
     const mesh = new Mesh(this.#plane(true), material)
     mesh.position.y = this.#ground ? 0.03 : 0.015

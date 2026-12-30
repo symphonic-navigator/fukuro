@@ -6,6 +6,7 @@ import { content, type Studio } from '../studio.ts'
 import { useRef, useState, type SyntheticEvent } from 'react'
 import { Keycap } from '@fukuro/ui'
 import { keyLines, PLACES_OF_KEYS, type KeyPlace } from '../game/key-table.ts'
+import { OVERTURES } from '../game/overture.ts'
 import { qualityName, QUALITIES } from '../game/quality.ts'
 import { LIGHTNINGS, LIMITS } from '../settings.ts'
 import { BUTTONS } from '../gui/Controls.tsx'
@@ -58,6 +59,8 @@ export function Settings({ studio, onClose, onHelp, onReports }: { studio: Studi
         <p className="text-dim">How fast the party walks outside of fights. With an enemy in sight, and on tiptoe, everybody walks at the usual pace.</p>
         <Field label="Speed"><Pick label="Speed of everything" value={String(settings.speed)} onPick={(v) => studio.set({ speed: Number(v) })} options={[{ value: '0.6', label: 'Slow' }, { value: '1', label: 'Normal' }, { value: '2', label: 'Fast' }, { value: '4', label: 'Very fast' }]} /></Field>
         <Field label="Others"><Pick label="Speed of turns you do not play" value={String(settings.others)} onPick={(v) => studio.set({ others: Number(v) })} options={[{ value: '1', label: 'Like everything' }, { value: '1.5', label: '1.5 times as fast' }, { value: '2', label: 'Twice as fast' }, { value: '4', label: '4 times as fast' }]} /></Field>
+        <Field label="Fights begin"><Pick label="How the beginning of a fight is shown" value={settings.opening} onPick={(v) => studio.set({ opening: v as typeof settings.opening })} options={OVERTURES.map(([value, label]) => ({ value, label }))} /></Field>
+        {studio.meets && <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={settings.stops} onChange={(e) => studio.set({ stops: e.target.checked })} />Stop when enemies come in sight</label>}
         <Field label="Rolls"><Pick label="Dice on the table" value={settings.rolls} onPick={(v) => studio.set({ rolls: v as typeof settings.rolls })} options={[{ value: 'all', label: 'Show all rolls' }, { value: 'mine', label: 'Show the rolls of my creatures' }, { value: 'off', label: 'Show none' }]} /></Field>
         {studio.hasLevels && <LevelPick studio={studio} onDone={onClose} />}
         <label className="flex items-start gap-3"><input id="grid" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.showGrid} onChange={(e) => studio.set({ showGrid: e.target.checked })} /><span>Show the grid<br /><span className="text-dim">In a fight it shows while you plan. Squares you can walk to or aim at light up either way.</span></span></label>
