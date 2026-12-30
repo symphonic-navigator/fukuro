@@ -24,9 +24,9 @@ export const Scroll = ({ children }: { children: ReactNode }) => <section classN
 export const Foot = () => <>{useHost().foot()}</>
 /** The action bar as one piece: both rows of twelve places, and above them its pages, the name of what is looked at and what is switched on. With the keys, and groups that open. Only for the part "bar". */
 export const Belt = () => <>{useHost().belt()}</>
-/** Everything that lies on somebody, in small signs above their picture: what helps first, then what harms. The mouse gives each its name. */
-/** From here on the rounds stand on the symbol, and from there on it asks to be seen. */
-const [COUNTED, SOON] = [10, 3]
+/** So many rounds before its end a symbol asks to be seen. */
+const SOON = 3
+/** Everything that lies on somebody, in small signs above their picture: what helps first, then what harms. Above each stands how long it still lasts, if it ends by itself. The mouse gives each its name. */
 export function Effects({ of, most = 12 }: { of: readonly Effected[]; most?: number }) {
   if (of.length === 0) return null
   // The same from two people is there once: it counts only once.
@@ -35,7 +35,7 @@ export function Effects({ of, most = 12 }: { of: readonly Effected[]; most?: num
   const shown = all.length > most ? all.slice(0, most - 1) : all
   return (
     <span className="g-effects" aria-label={all.map((it) => (it.left ? `${it.name}, ${it.left}` : it.name)).join(', ')}>
-      {shown.map((it, i) => <i key={i} data-harms={it.harms || undefined} data-ends={it.rounds != null && it.rounds <= SOON ? '' : undefined} title={it.words ?? it.name}><Glyph name={it.glyph as GlyphName} color={it.color} size="82%" />{it.rounds != null && it.rounds <= COUNTED && <small>{Math.max(1, it.rounds)}</small>}</i>)}
+      {shown.map((it, i) => <span key={i} data-harms={it.harms || undefined} data-ends={it.rounds != null && it.rounds <= SOON ? '' : undefined} title={it.words ?? it.name}>{it.brief && <small>{it.brief}</small>}<i><Glyph name={it.glyph as GlyphName} color={it.color} size="82%" /></i></span>)}
       {all.length > shown.length && <i title={all.slice(shown.length).map((it) => it.name).join(', ')}>+{all.length - shown.length}</i>}
     </span>
   )

@@ -45,7 +45,7 @@ Use this when the party, the order of turns, the action bar or the quest in the 
    ```
 
    Its styles go into `css`: `import quest, { STYLE } from './parts/quest.tsx'` and `defineCode(() => ({ parts: [quest], css: STYLE }))`.
-4. Build it from the parts of the interface, all from `@fukuro/game/ui`: `Face` (what stands between its tags lies on the picture), `Bar` with `healthColor(health)`, `Glyph`, `CostMark` for an action, `Float`, `Needle`, `Frame`. `Effects` shows what is on somebody, as at our portraits. `Belt` is both our rows as a whole, with what stands above them, for a `bar` that only changes what is around them.
+4. Build it from the parts of the interface, all from `@fukuro/game/ui`: `Face` (what stands between its tags lies on the picture), `Bar` with `healthColor(health)`, `Glyph`, `CostMark` for an action, `Float`, `Needle`, `Frame`. `Effects` shows what is on somebody, as at our portraits. Above each symbol it says how long it still lasts, from `brief` (`3r`, `5m`, `24h`: rounds, minutes, hours); what nobody counts has none. `Belt` is both our rows as a whole, with what stands above them, for a `bar` that only changes what is around them.
 5. What moves with every step, such as `way()`, is not in `data`. Ask for it in `every`, as `apps/studio/src/parts/quest.tsx` does, and write it straight onto the element.
 
 ## Check

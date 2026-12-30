@@ -7,6 +7,7 @@ import type { Person } from './contract.ts'
 /** Something that lies on somebody: a condition, a spell, a stance. */
 export interface Effected { name: string; harms: boolean; /** The name of a symbol, and its color. */ glyph: string; color: string
   /** How long it lasts, in a few words, such as "9 more rounds". */ left?: string
+  /** The same in the fewest signs, such as "9r", "5m" or "24h". Null: there is no number to tell. */ brief?: string | null
   /** Rounds until it ends by itself. Null: nobody counts them. */ rounds?: number | null
   /** The numbers it changes right now, such as "armor class +2". */ gives?: readonly string[]
   /** All of it in one line. */ words?: string }
