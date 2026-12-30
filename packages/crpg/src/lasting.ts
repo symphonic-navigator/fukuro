@@ -1,6 +1,6 @@
 // What is at work on somebody, as the player reads it: what it gives, and how long it still lasts. Nothing of it is a secret.
 import type { Content, Feature, Instance, World } from '@fukuro/rules'
-import { untilWords } from './control.ts'
+import { untilBrief, untilWords } from './control.ts'
 
 export interface Lasting {
   feature: string
@@ -11,6 +11,8 @@ export interface Lasting {
   rounds: number | null
   /** How long, in a few words. */
   left: string
+  /** The same in the fewest signs, to stand at its symbol: "3r", "5m", "24h". Null: there is no number to tell. */
+  brief: string | null
   /** The numbers it changes right now, such as "armor class +2". */
   gives: string[]
 }
@@ -48,7 +50,7 @@ export function lastingOn(w: World, id: string, held: 'end' | 'run-on' = 'end'):
     const rounds = counted.length > 0 ? Math.max(0, Math.min(...counted)) : null
     const old = found.get(feature)
     if (old && (old.rounds === null || (rounds !== null && rounds <= old.rounds))) continue
-    found.set(feature, { feature, name, text, harms: kind === 'condition', rounds, left: untilWords(w, instance, held), gives: givenBy(w, id, instance) })
+    found.set(feature, { feature, name, text, harms: kind === 'condition', rounds, left: untilWords(w, instance, held), brief: untilBrief(w, instance, held), gives: givenBy(w, id, instance) })
   }
   return [...found.values()]
 }
