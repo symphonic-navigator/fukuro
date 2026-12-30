@@ -40,6 +40,11 @@ test('the examples are fine, together and each by itself', () => {
   const { faults } = open()
   for (const file of Object.keys(texts)) expect(faults(file)).toBe('')
 })
+test('a look of the interface that belongs to a scene has to be there', () => {
+  const at = (look: string) => open({ 'mill-yard': texts['mill-yard']!.replace(/^mood: .*$/m, (line) => `${line}\ninterface-at-home: ${look}`) }).faults('mill-yard')
+  expect(at('wire-and-thorns')).toBe('')
+  expect(at('glass')).toContain('the interface has no look "glass"')
+})
 test('says what does not fit together', () => {
   const twice = open({ 'mill-wood': texts['mill-wood']!.replaceAll('gray', 'miller') })
   expect(twice.faults('mill-and-wood')).toContain('"miller"')

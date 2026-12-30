@@ -488,6 +488,8 @@ export const SceneSchema = z.strictObject({
   'mind-reading': z.number().int().min(0).max(1).optional(),
   /** How clearly the party sees the places here. Without it the settings of the story decide: faint. */
   'show-places': z.enum(['clear', 'faint', 'off']).optional(),
+  /** The look of the interface that belongs here. Where the settings say "told-interface: at-home", a look the story has put on shows only in such scenes, until a hero has a mythic tier. */
+  'interface-at-home': z.string().optional(),
   /** Things designed for this scene, ready to be handed out. */
   items: z.array(ItemSpecSchema).default([]),
 })

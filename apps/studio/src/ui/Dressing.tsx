@@ -3,6 +3,7 @@ import { PIECES, PIECE_IDS, type PieceId, type PieceLayout, type PiecePlace } fr
 import { skinCalled, skinNames, skinOf } from '@fukuro/ui'
 import { useEffect, useState } from 'react'
 import type { Dressing as Desk } from '../dressing.ts'
+import { toldIn } from '../gui/look.ts'
 import { docOf, ORIGINALS } from '../originals.ts'
 import type { Studio } from '../studio.ts'
 import { Field, Section } from './parts.tsx'
@@ -12,7 +13,7 @@ const NAMES: Record<PieceId, string> = { party: 'Party', bar: 'Action bar', acti
 
 function Looks({ studio, desk }: { studio: Studio; desk: Desk }) {
   const now = desk.look ?? desk.saved
-  const told = studio.tale?.game.world.skin
+  const told = toldIn(studio)
   return (
     <div className="grid gap-1.5" role="group" aria-label="Look">
       {skinNames().map((id) => {
@@ -24,7 +25,7 @@ function Looks({ studio, desk }: { studio: Studio; desk: Desk }) {
           </button>
         )
       })}
-      {desk.look === null && told != null && skinOf(told) !== desk.saved && <p className="text-sm text-dim">The story has put on "{skinCalled(told).name}" by now. Restart shows how the game begins.</p>}
+      {desk.look === null && told !== null && skinOf(told) !== desk.saved && <p className="text-sm text-dim">The story has put on "{skinCalled(told).name}" by now. Restart shows how the game begins.</p>}
     </div>
   )
 }

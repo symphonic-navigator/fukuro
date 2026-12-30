@@ -645,6 +645,8 @@ export const SettingsSchema = z.strictObject({
   'first-day': z.enum(['prepare', 'ready']).default('prepare'),
   /** For the game: mythic paths. They cannot be chosen yet. "announced": the screen on which a hero is made has a place for them that says so. */
   mythic: z.enum(['none', 'announced']).default('none'),
+  /** For the game: where the look shows that a story gives the interface with "set-interface". "everywhere": from then on, wherever they go. "at-home": only in scenes with that look as their "interface-at-home", and everywhere once a hero who comes along has a mythic tier. Until then the other places keep the look of the game. */
+  'told-interface': z.enum(['everywhere', 'at-home']).default('everywhere'),
   /** For the game: how many come along at once, or "any" for as many as there are. Pets do not count. */
   'party-size': z.union([z.number().int().min(1), z.literal('any')]).default(6),
   /** For the game: how many sets of weapons and shields every hero can have ready and change as a whole. 1: none, only what they hold. */
