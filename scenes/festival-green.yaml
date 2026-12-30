@@ -6,6 +6,10 @@ begins: walking
 # Two camps with music of their own, and quiet ground between them. By night both play something else.
 hour: 18
 music: { calm: silence }
+sound:
+  beds: { wind-in-trees: 0.3 }
+  noises:
+    - { sound: owl, every: [25, 70], loud: 0.3, hours: [20, 6] }
 music-areas:
   - key: west-camp
     name: The camp in the west
@@ -19,6 +23,10 @@ music-areas:
     name: By the fire
     shapes: [{ at: [18, 5], size: [5, 5], round: true }]
     music: { around: hearth }
+  - key: tent
+    name: Under the canvas
+    shapes: [{ at: [28, 5], size: [8, 6] }]
+    sound: { room: chamber }
 walls:
   - { asset: wall.palisade, from: [2, 2], to: [14, 2] }
   - { asset: wall.palisade, from: [22, 2], to: [34, 2] }

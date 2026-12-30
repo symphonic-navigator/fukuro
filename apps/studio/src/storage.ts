@@ -102,7 +102,7 @@ export async function storeMix(path: readonly [string, string], value: unknown, 
     const node = written.createNode(value)
     if (isMap(node)) node.flow = true
     written.setIn(path, node)
-    return (await fetch(at, { method: 'PUT', headers: HEADERS, body: JSON.stringify({ text: String(written), was: version }) })).ok
+    return (await fetch(at, { method: 'PUT', headers: HEADERS, body: JSON.stringify({ text: written.toString({ lineWidth: 0 }), was: version }) })).ok
   } catch { return false }
 }
 

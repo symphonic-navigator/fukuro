@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } fro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { aidFault, levelFaults, levelName, levelProblem, levelRows, levelsIn, levelSummary, levelValues, openStory, startLevel, act, begin, beginsAt, coins, groundBook, groundOf, holdsNow, mayPrepare, playOut, prepare, prepareParty, prepBoard, runSettingsOf, SceneSchema, sceneWorld, houseRulesOf, storyHost, storyWorld, suggestedPlan, type RunDeps, type Scene, type StoryWorld } from '@fukuro/crpg'
+import { roomOf, aidFault, levelFaults, levelName, levelProblem, levelRows, levelsIn, levelSummary, levelValues, openStory, startLevel, act, begin, beginsAt, coins, groundBook, groundOf, holdsNow, mayPrepare, playOut, prepare, prepareParty, prepBoard, runSettingsOf, SceneSchema, sceneWorld, houseRulesOf, storyHost, storyWorld, suggestedPlan, type RunDeps, type Scene, type StoryWorld } from '@fukuro/crpg'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog } from '@fukuro/render'
 import type { OpenScripts } from '@fukuro/game/scripts'
@@ -19,7 +19,9 @@ import { definitionsOf, laidDefinitions, loadDefinitions } from '@fukuro/rules-d
 import { withGameSettings, type CheckRequest } from '@fukuro/story'
 import { loadProject } from '@fukuro/story/node'
 import { openGame } from '../game-check.ts'
-import { ENGINE, gameFolder } from '../game-folder.ts'
+import { ENGINE, gameFolder, placesIn } from '../game-folder.ts'
+import { mixesOf } from '../sounds-folder.ts'
+import { mixOnTop } from '../src/game/place-sound.ts'
 import { sceneView } from '../src/game/scene-view.ts'
 import { Making } from '../src/game/making.ts'
 import { artOf } from '../src/game/item-looks.ts'
@@ -381,6 +383,12 @@ describe('its own people and looks', () => {
     expect(look(state, content, (w) => lookOf(w, ids['one']!))).toMatchObject({ ears: 'cat', tail: 'cat-bushy', iris: 'sunburst', pupil: 'cat' })
     making.people('ancestry.tidefolk')
     expect(making.choice.looks).toMatchObject({ ears: '', tail: '', eyes: human })
+  })
+  it('has a room of its own to sound in, and says itself who makes the music step back', () => {
+    const { rooms, ducking } = mixOnTop(mixesOf(placesIn(gameFolder(dir), 'sounds')))
+    expect(roomOf(scene.sound?.room, rooms)).toMatchObject({ low: 5, reverb: 0.4, seconds: 2 })
+    expect(Object.keys(rooms)).toContain('cave')
+    expect(ducking).toMatchObject({ voices: true, by: ['steam-whistle'], up: 2, down: 0.15 })
   })
   it('strangers of such a people have them too, always the same', () => {
     const seen = (name: string, looks: Record<string, string> = {}) => {
