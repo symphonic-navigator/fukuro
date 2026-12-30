@@ -1,5 +1,5 @@
 // What the place where the leader stands sounds like. Only the arithmetic: `sound.ts` plays it.
-import { chooseSound, DUCKING, MixSchema, OPEN_AIR, Scatter, soundAreasAt, type Ducking, type Mix, type Noise, type Room, type Rooms, type SoundingScene } from '@fukuro/crpg'
+import { chooseSound, DUCKING, LEVEL_KINDS, MixSchema, OPEN_AIR, Scatter, soundAreasAt, type Ducking, type Levels, type Mix, type Noise, type Room, type Rooms, type SoundingScene } from '@fukuro/crpg'
 import { parse } from 'yaml'
 import type { SoundOptions } from '../sound.ts'
 import type { Heard } from './weather.ts'
@@ -17,8 +17,9 @@ export function readMix(text: string): { mix: Mix; problems: string[] } {
   }
 }
 /** Several layers on top of each other. A room that a layer says anew is all new. */
-export const mixOnTop = (layers: readonly Mix[]): { rooms: Rooms; ducking: Ducking } => ({
+export const mixOnTop = (layers: readonly Mix[]): { rooms: Rooms; ducking: Ducking } & Levels => ({
   rooms: Object.assign({}, ...layers.map((it) => it.rooms)), ducking: Object.assign({}, DUCKING, ...layers.map((it) => it.ducking)),
+  ...Object.fromEntries(LEVEL_KINDS.map((kind) => [kind, Object.assign({}, ...layers.map((it) => it[kind]))])) as Levels,
 })
 
 export interface HeardAt { scene: SoundingScene; /** Where the leader is, null if nobody is on their feet. */ place: { x: number; y: number; height?: number } | null; clock: number; fighting: boolean; talking: boolean; /** While editing: the area somebody listens to. */ area?: string | undefined }

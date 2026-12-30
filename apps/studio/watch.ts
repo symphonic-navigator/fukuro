@@ -1,6 +1,6 @@
 // During development: loads the page anew when files of the game change, come or go.
-import { existsSync, watch } from 'node:fs'
-import { dirname, sep } from 'node:path'
+import { existsSync, readdirSync, watch } from 'node:fs'
+import { dirname, join, sep } from 'node:path'
 
 export interface WatchServer {
   watcher: { add(path: string): unknown; on(event: string, listener: (path: string) => void): unknown }
@@ -29,7 +29,7 @@ export function watchFolder(server: WatchServer, id: string, dir: string, counts
     waiting.close()
     server.watcher.add(dir)
     // Whatever came along with it was there before anybody looked.
-    setTimeout(() => renew(server, id), 300)
+    setTimeout(() => { if (readdirSync(dir).some((file) => counts(join(dir, file), 'add'))) renew(server, id) }, 300)
   })
 }
 /** One file. `read` takes it in, and says whether it makes sense. */

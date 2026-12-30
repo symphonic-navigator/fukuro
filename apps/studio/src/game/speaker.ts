@@ -17,7 +17,7 @@ export function momentOf(cue: Cue): { who: string; moment: Moment } | null {
 export interface SpeakerOptions {
   /** The voice of a creature, null when it has none. */
   voiceOf(id: string): string | null
-  play(file: string): void
+  play(file: string, voice: string): void
   /** Seconds. */
   now(): number
   random(): number
@@ -49,7 +49,7 @@ export class Speaker {
     const take = this.#takes.get(key) ?? 0
     this.#takes.set(key, take + 1)
     this.#last = now()
-    play(takes[take % takes.length]!)
+    play(takes[take % takes.length]!, voice)
     return true
   }
 }

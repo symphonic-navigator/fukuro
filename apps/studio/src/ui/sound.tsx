@@ -8,20 +8,20 @@ import { Dialog, Field, Pick, Section, type Choice } from './parts.tsx'
 
 const titleOf = (name: string) => name.replaceAll('-', ' ').replace(/^./, (first) => first.toUpperCase())
 const SOUNDS: Choice[] = allSounds().map((value) => ({ value, label: titleOf(value) }))
-const percent = (value: number) => `${Math.round(value * 100)} %`
+export const percent = (value: number) => `${Math.round(value * 100)} %`
 const seconds = (value: number) => `${value} s`
 const decibels = (value: number) => `${value > 0 ? '+' : ''}${value} dB`
 const hertz = (value: number) => (value >= 1000 ? `${Math.round(value / 100) / 10} kHz` : `${value} Hz`)
 
 /** A slider that counts when it is let go, so that one move is one step to take back. */
-export function Slide({ label, value, from, to, step, show = String, title, onChange }: { label: string; value: number; from: number; to: number; step: number; show?: (value: number) => string; title?: string; onChange: (value: number) => void }) {
+export function Slide({ label, value, from, to, step, show = String, title, onTry, onChange }: { label: string; value: number; from: number; to: number; step: number; show?: (value: number) => string; title?: string; /** Called while it moves. */ onTry?: (value: number) => void; onChange: (value: number) => void }) {
   const [draft, setDraft] = useState<number | null>(null)
   const now = draft ?? value
   const done = () => { if (draft !== null && draft !== value) onChange(draft); setDraft(null) }
   return (
     <label className="grid grid-cols-[6.5rem_minmax(0,1fr)_4rem] items-center gap-2" title={title}>
       <span className="text-dim">{label}</span>
-      <input type="range" className="w-full accent-jade" min={from} max={to} step={step} value={now} aria-valuetext={show(now)} onChange={(e) => setDraft(e.target.valueAsNumber)} onPointerUp={done} onKeyUp={done} onBlur={done} />
+      <input type="range" className="w-full accent-jade" min={from} max={to} step={step} value={now} aria-valuetext={show(now)} onChange={(e) => { setDraft(e.target.valueAsNumber); onTry?.(e.target.valueAsNumber) }} onPointerUp={done} onKeyUp={done} onBlur={done} />
       <span className="text-right text-sm tabular-nums text-dim">{show(now)}</span>
     </label>
   )
@@ -171,6 +171,7 @@ export function SoundSection({ studio }: { studio: Studio }) {
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn" aria-pressed={editor.tool.type === 'music'} title="Inside of it everything can sound different" onClick={() => editor.use({ type: 'music' })}>Draw an area</button>
         <button type="button" className="btn" title="Music and surroundings get quieter while somebody speaks" onClick={() => setCircuit(true)}>Ducking</button>
+        <button type="button" className="btn" aria-pressed={studio.mixerOpen} title="How loud every sound, every piece of music and every voice is, in the whole game" onClick={() => studio.showMixer(!studio.mixerOpen)}>Mixer</button>
       </div>
       {circuit && <DuckingWindow studio={studio} onClose={() => setCircuit(false)} />}
     </Section>
