@@ -25,7 +25,7 @@ export function Wheels({ studio }: { studio: Studio }) {
   const { group } = studio.commander!
   const spokes: (Spoke | null)[] = wheel.kind === 'party'
     ? desk.party.map((id) => { const p = personOf(shown, id); return { id, name: p.name, picture: <FaceOf studio={studio} person={p} />, note: group.includes(id) ? 'Can act now' : `${p.hp} of ${p.max} hit points` } })
-    : wheel.kind === 'orders' || wheel.kind === 'formation' ? (wheel.kind === 'orders' ? orderWheel : formationWheel)(studio).map((order) => { if (!order) return null; const { formation, on, ...it } = order; return { ...it, ...(on ? { color: 'var(--lamp)' } : {}), ...(formation ? { picture: <Shape formation={formation} on={on} /> } : {}) } })
+    : wheel.kind === 'orders' || wheel.kind === 'formation' ? (wheel.kind === 'orders' ? orderWheel : formationWheel)(studio).map((order) => { if (!order) return null; const { formation, on, ...it } = order; return { ...it, ...(on ? { color: 'var(--lamp)' } : {}), ...(formation ? { picture: <Shape of={order.slots ?? []} on={on} /> } : {}) } })
     : wheel.kind === 'sets' ? setSpokes(studio)
     : menuItems(studio)
   return (

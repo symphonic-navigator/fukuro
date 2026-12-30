@@ -449,6 +449,10 @@ export interface Skill {
   left: number | null
   /** "Standard action" */
   cost: string
+  /** By what one finds it: where it comes from, and what it is good for. */
+  tags: readonly string[]
+  /** Why it cannot be done now, or null. */
+  because: string | null
   /** A group that fills itself: the names of what is in it now. */
   members?: readonly string[] | undefined
   /** It has its fixed place in the lower row and cannot be taken. */
@@ -1009,12 +1013,12 @@ export interface Pages {
   /** What the hero can do, above the bar that takes it. The bar itself belongs to the program. `chosen` is the skill that is looked at. */
   skills: {
     data: {
-      /** All of them, or those of one kind, as they belong together. */
+      /** All that have the tags which are on, as they belong together. */
       chapters: readonly { title: string; skills: readonly Skill[] }[]
-      /** The kinds there are. */
-      kinds: readonly { id: string; name: string; glyph: string }[]
-      /** Only this kind shows. Null: all. */
-      kind: string | null
+      /** The tags there are, with how many skills each would leave. Several that are on mean all of them. */
+      tags: readonly { tag: string; on: boolean; left: number }[]
+      /** Those of what is looked at. */
+      words: readonly string[]
       /** What is looked at: in the hand, in the bar or in the list. */
       about: FactSheet | null
       /** A group that is looked at, one that fills itself. */
@@ -1032,7 +1036,9 @@ export interface Pages {
       dead: boolean
     }
     orders: {
-      sort(kind: string | null): void
+      /** Puts a tag on or takes it off. */
+      tag(tag: string): void
+      clearTags(): void
       /** Takes it in the hand, together with everything that is marked. Lays down what was there. */
       take(key: string): void
       /** Begins to drag it. For onPointerDown. */
@@ -1099,12 +1105,23 @@ export interface Pages {
   /** How the others follow whoever goes first. */
   formation: {
     data: {
-      shapes: readonly { id: string; name: string; on: boolean }[]
+      /** `own`: the player has made it, and can delete it. */
+      shapes: readonly { id: string; name: string; on: boolean; own: boolean }[]
       /** Who stands where in the shape that is on, whoever leads first. In squares from the leader: `back` behind them, `side` to the right. */
       people: readonly { id: string; name: string; leads: boolean; /** On their own now: they follow nobody. */ alone: boolean; back: number; side: number }[]
+      /** So far back, and so far to each side, somebody can be put. */
+      reach: { back: number; side: number }
+      /** So many shapes of their own the player can still make. */
+      room: number
     }
     orders: {
       walkAs(shape: string): void
+      /** Another place for somebody, in whole squares from whoever goes first. Whoever stands there changes places with them. A shape of the game stays as it is: a copy becomes the player's own, and is on. */
+      put(who: string, back: number, side: number): void
+      /** A copy of the shape that is on, as one of the player's own. */
+      copy(): void
+      /** Deletes one of the player's own. */
+      drop(shape: string): void
       /** Everything about this hero, one step deeper. */
       show(who: string): void
     }
@@ -1122,7 +1139,7 @@ export interface Pages {
       /** What is looked at: `chosen`, or the first cell. */
       now: string | null
       about: PrepAbout | null
-      /** This is the suggestion, and nobody has changed it. */
+      /** This is just what "Suggest" would make of it. */
       suggested: boolean
       canUndo: boolean
       said: { text: string; key: number } | null

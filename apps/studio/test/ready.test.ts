@@ -21,7 +21,7 @@ async function road(settings: Record<string, unknown> = { open: true }, at: Scen
   const seen = { cues: [] as Cue[] }
   const screen = { setActors() {}, async play(steps: Cue[][]) { seen.cues.push(...steps.flat()) }, async roll() {}, skip() {}, pose() {}, setStates() {} }
   const session = new Session(content, screen, { scene, ids, state: change(state, content, (w) => rest(w, Object.values(ids))).state } as never)
-  const story = openStory(content, { definitions: withGameSettings([], { preparations: settings } as never) })
+  const story = openStory(content, { definitions: withGameSettings([], { preparations: { 'begins-with': 'suggestion', ...settings } } as never) })
   const tale: Tale = new Tale({ story, scene, ids, ground: groundOf(scene, footprint, land), content, session, screen, leader: () => ids['fighter']!, changed: () => {}, random: () => 0.5 })
   const desk = new Desk(new Commander(session))
   desk.road = tale
@@ -100,6 +100,22 @@ test('every change of the plan can be undone, and it is saved with the story', a
   preparing.suggest()
   expect(preparing.said!.text).toBe('This is the suggestion already.')
   expect(ids['cleric']).toBeDefined()
+})
+test('the plan begins with what the game says, and the rest is made by the player or suggested on request', async () => {
+  const none = await road({ open: true, 'begins-with': [] })
+  expect(none.tale.ready.plan).toEqual({})
+  expect(preparationsOf(none.studio).data.suggested).toBe(false)
+  const { tale, desk, ids, studio } = await road({ open: true, 'begins-with': ['action.mage-armor'] })
+  const { preparing } = desk
+  const first = { 'action.mage-armor': { on: [ids['wizard']], by: null, when: null } }
+  expect(tale.ready.plan).toEqual(first)
+  preparing.suggest()
+  expect(Object.keys(tale.ready.plan).length).toBeGreaterThan(3)
+  expect(preparationsOf(studio).data.suggested).toBe(true)
+  preparing.suggest()
+  expect(preparing.said!.text).toBe('This is the suggestion already.')
+  preparing.undo()
+  expect([tale.ready.plan, tale.ready.kept.plan]).toEqual([first, null])
 })
 test('the pages get names, numbers and sentences: what is left, whom it helps, and what comes of it', async () => {
   const { tale, desk, ids, studio } = await road()

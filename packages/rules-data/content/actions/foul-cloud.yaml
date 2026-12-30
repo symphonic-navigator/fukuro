@@ -1,5 +1,6 @@
 id: action.foul-cloud
 name: Foul Cloud
+shelf: [Control, Many at once]
 text: Everyone within 10 feet needs a Fortitude save, or can only stagger about for a round. Demons think it smells of home.
 tags: [poison, nasty]
 target: { kind: burst, size: 10 }

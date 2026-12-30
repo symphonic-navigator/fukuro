@@ -37,6 +37,7 @@ Use this when a button should do something new, or when a new page or dialog nee
    | `data-ui-scroll` | The right stick, up and down, scrolls this one first |
    | `data-ui-turn` | Left and right change a value. `Choice` from `@fukuro/ui` does all of it. `data-ui-turn="upright"`: up and down change it, left and right go to the next one |
    | `data-ui-press` | The light can go to something that is no button, such as a part of a drawing. It hears a click |
+   | `data-ui-move` | It goes where the player pushes, in all four directions, and the light stays on it. The element hears `ui-move` with `up`, `down`, `left` or `right`. Only while it is being carried: otherwise nobody gets away from it |
    | `data-ui-back="To the list"` | B does this first while the light is on it. The element hears `ui-back` |
    | `data-ui-skip` | The light passes by. For what has a button of its own already |
    | `data-ui-calm` | The light gets here only when somebody walks here. For what must not be pressed by accident, and should not shine all the time: **Play** beside the score |

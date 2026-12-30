@@ -1,6 +1,6 @@
 // Between the fights: the party walks around, talks, and has a look at things.
 import { GameStyles } from '@fukuro/game/view'
-import { FORMATIONS, nameOfObject } from '@fukuro/crpg'
+import { nameOfObject } from '@fukuro/crpg'
 import { Cap, Frame, Glyph, Heading, Plank, toUi, uiHeight, uiWidth, unitSize, type GlyphName, Key } from '@fukuro/ui'
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { openChapter } from '../game/book.ts'
@@ -160,8 +160,9 @@ function Hurdle({ studio, tale }: { studio: Studio; tale: Tale }) {
 function RoadDeck({ studio, tale }: { studio: Studio; tale: Tale }) {
   const desk = studio.desk!
   const { leader } = tale
-  const shapes = Object.keys(FORMATIONS)
-  const shape = `Walk as a ${(FORMATIONS[tale.formation]?.name ?? 'Wedge').toLowerCase()}`
+  const { shapes } = tale
+  const now = shapes.findIndex((it) => it.id === tale.formation)
+  const shape = `You walk as: ${shapes[now]?.name ?? ''}`
   const orders = orderItems(tale, desk).filter((it) => it.id !== 'split' || desk.party.length > 1).concat(tale.isSplit ? [aloneItem(tale, desk)] : [])
   return (
     <div className="g-deck" data-road>
@@ -172,7 +173,7 @@ function RoadDeck({ studio, tale }: { studio: Studio; tale: Tale }) {
         <div className="g-orders" data-ui-skip role="group" aria-label="What the party can do">
           {orders.map(({ id, name, glyph, note, on, run }) => <button key={id} type="button" title={name} aria-label={name} aria-pressed={on} data-note={note} onClick={run}><Glyph name={glyph!} size={24} /></button>)}
           <button type="button" title="Show what can be used" aria-label="Show what can be used" aria-pressed={studio.settings.showUses} data-note="With its name. Alt does it for as long as you hold it" onClick={() => studio.set({ showUses: !studio.settings.showUses })}><Glyph name="eye" size={24} /></button>
-          {desk.party.length > 2 && <button type="button" title={shape} aria-label={shape} data-note="A press for the next shape" onClick={() => tale.form(shapes[(shapes.indexOf(tale.formation) + 1) % shapes.length]!)}><Shape formation={tale.formation} /></button>}
+          {desk.party.length > 2 && <button type="button" title={shape} aria-label={shape} data-note="A press for the next shape" onClick={() => tale.form(shapes[(now + 1) % shapes.length]!.id)}><Shape of={shapes[now]?.slots ?? []} /></button>}
         </div>
         {tale.inRounds && <Plank data-ui-skip title="Now everybody else has six seconds" onClick={() => tale.endRound()}>End round{leader ? `, ${tale.leftOf(leader)} ft` : ''}</Plank>}
       </div>

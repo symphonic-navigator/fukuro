@@ -27,7 +27,7 @@ export function Levels({ kind, archetype, onClose }: { kind: HeroKind; archetype
     <dialog ref={ref} className="cs-levels" aria-label={`All levels of ${kind.name}`} onClose={(event) => { event.stopPropagation(); onClose() }} onCancel={(event) => event.stopPropagation()}>
       <header>
         <h2>{kind.name}, level 1 to {most}</h2>
-        <div className="cs-pills" role="tablist" data-ui-skip>{ways.length > 1 && ways.map((it) => <button key={it ?? 'plain'} type="button" role="tab" tabIndex={-1} aria-selected={it === way} className="cs-pill" data-on={it === way || undefined} onClick={() => setWay(it)}>{it ? content.archetype(it).name : 'As written'}</button>)}</div>
+        <div className="ui-pills" role="tablist" data-ui-skip>{ways.length > 1 && ways.map((it) => <button key={it ?? 'plain'} type="button" role="tab" tabIndex={-1} aria-selected={it === way} className="ui-pill" data-on={it === way || undefined} onClick={() => setWay(it)}>{it ? content.archetype(it).name : 'As written'}</button>)}</div>
         <button type="button" className="cs-quiet" data-ui-skip onClick={onClose}>Close</button>
       </header>
       <div className="cs-ropes" role="tabpanel">{Array.from({ length: Math.ceil(most / IN_ROW) }, (_, row) => <div key={row} className="cs-rope-row">{Array.from({ length: Math.min(IN_ROW, most - row * IN_ROW) }, (_, i) => rung(row * IN_ROW + i + 1))}</div>)}</div>

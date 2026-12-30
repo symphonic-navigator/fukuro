@@ -1,5 +1,6 @@
 id: action.throw-cinders
 name: Throw Cinders
+shelf: [Damage, Ranged, Fire]
 text: A ball of fire for one enemy within 40 feet, 1d6 fire damage. A Reflex save jumps out of its way.
 target: { kind: creature, range: 40 }
 save: { type: ref, dc: "10 + floor(level / 2) + mod.dex", effect: negates }

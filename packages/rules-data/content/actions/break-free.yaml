@@ -1,5 +1,6 @@
 id: action.break-free
 name: Break Free
+shelf: [Movement]
 text: Tear loose with a combat maneuver or Escape Artist check.
 tags: [gets-loose]
 target: { kind: self }

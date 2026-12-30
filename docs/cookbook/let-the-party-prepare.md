@@ -22,7 +22,7 @@ It is off. A game switches it on, or its story gives it to the player.
    <!-- from: game.yaml -->
    ```yaml
    settings:
-     preparations: { open: true }
+     preparations: { open: true, begins-with: [action.mage-armor] }
    ```
 
    | Field | Default | What it says |
@@ -31,6 +31,7 @@ It is off. A game switches it on, or its story gives it to the player.
    | `takes-time` | `true` | The rounds it takes go by. Everybody casts at the same time, one spell a round |
    | `after-a-night` | `true` | The player may let the part for the day be done by itself in the morning |
    | `until-night` | `false` | What somebody casts on the road and lasts for minutes a level or longer holds until the next night. The rulebook does not know this |
+   | `begins-with` | `[]` | What is in the plan before the player has changed it: a list of IDs of abilities, each on whom it helps, as long as somebody can cast it. `suggestion`: everything that helps. The player makes the rest, or presses Suggest |
 
 2. Or leave `open` out and let the story give it, when somebody teaches the party, or a book is found:
 
@@ -93,5 +94,6 @@ pnpm dev     # open a scene with a cleric or a wizard, press Play, then Space
 - The plan keeps the IDs of actions and of heroes. Never use an ID again for something else.
 - What nobody has prepared today stays in the plan, grey: it is there again tomorrow.
 - Nothing here asks the player for a choice. A spell that asks takes "no" or the first answer.
+- As long as the player has changed nothing, the plan follows the party: a new companion is in it at once. Afterwards it stays as it is, and so does a suggestion somebody has asked for.
 - The suggestion spends at most half of the slots that are shared, and leaves out what has a price, such as a smaller armor class.
 - `interface/layout.yaml` hides the sign with `ready: { hide: true }`. The card still opens.

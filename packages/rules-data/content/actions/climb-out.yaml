@@ -1,5 +1,6 @@
 id: action.climb-out
 name: Climb Out
+shelf: [Movement]
 text: Climb a quarter of the speed up the wall. Whoever fails badly falls back to the bottom.
 tags: [gets-loose]
 cost: move

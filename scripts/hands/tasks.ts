@@ -243,6 +243,19 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Make a shape of your own', scene: 'dry-cellar-tavern', run: async (player) => {
+      await player.do('Open the party', (hands) => hands.tap('up'))
+      await player.until('the formation is open', `studio.desk.page === 'formation'`)
+      await player.do('To somebody behind', (hands) => hands.tap('down'))
+      await player.do('Take them in the hand', async (hands) => { await player.says('x', /Move/); hands.tap('x') })
+      await player.do('Two steps back, and let go', async (hands) => { hands.tap('down'); hands.tap('down'); await player.says('x', /Leave/); hands.tap('x') })
+      await player.until('it is a shape of their own', `${TALE}.formation === 'own:1'`)
+      await player.do('Take somebody, and put them back', async (hands) => { hands.tap('x'); hands.tap('down'); await player.says('b', /Back where/); hands.tap('b') })
+      await player.until('the page is still open', `studio.desk.page === 'formation' && !document.querySelector('.g-stands[data-hand]')`)
+      await player.do('Close', async (hands) => { await player.says('b', /Close/); hands.tap('b') })
+    },
+  },
+  {
     name: 'From one page straight to another', scene: 'dry-cellar-tavern', run: async (player) => {
       await player.do('Open the gear with the cross', (hands) => hands.tap('right'), { often: true })
       await player.until('it is open', `studio.desk.page === 'gear'`)
@@ -258,6 +271,22 @@ export const TASKS: Task[] = [
       await player.do('Into the skills', (hands) => hands.tap('x'), { often: true })
       await player.do('Find the spell', async () => { await lightOn(player, /Cure|Bless|Guidance/, 'right') }, { often: true })
       await player.do('Take it', async (hands) => { await player.says('a', /Use it|Open the group/); hands.tap('a') }, { often: true })
+    },
+  },
+  {
+    name: 'Find a skill by its tags', scene: 'dry-cellar-tavern', run: async (player) => {
+      const on = 'studio.desk.tags.join()'
+      await player.do('Straight to the skills, with the wheel', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(4)); hands.release('lt'); hands.let('left') })
+      await player.until('the skills are open', 'studio.desk.page === "skills"')
+      await player.do('To the tags', async (hands) => { await player.says('y', /Tags/); hands.tap('y') })
+      await player.do('One of them', async (hands) => { await player.says('a', /Only these/); hands.tap('a') })
+      await player.until('it is on', `${on}.length > 0`)
+      await player.do('Back to the skills', (hands) => hands.tap('y'))
+      await player.do('Take one', async (hands) => { await player.says('a', /Take/); hands.tap('a') })
+      await player.do('Put it back', (hands) => hands.tap('b'))
+      await player.do('All tags off', async (hands) => { await player.says('y', /Clear the tags/, true); hands.tap('y', 0.6) })
+      await player.until('they are off', `${on} === ""`)
+      await player.do('Close', (hands) => hands.tap('b'))
     },
   },
   {

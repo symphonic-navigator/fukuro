@@ -1,3 +1,4 @@
+import { shapesOf } from '@fukuro/crpg'
 import { expect, test } from 'vitest'
 import type { Studio } from '../src/studio.ts'
 import { WHEEL_SIZE } from '../src/game/desk.ts'
@@ -6,7 +7,7 @@ import { addChapters } from '../src/game/book.ts'
 
 const PARTS = [{ id: 'stars', page: { name: 'Stars', glyph: 'star', wheel: ['rounds', 'score'] } }, { id: 'camp', page: { name: 'Fire', glyph: 'flame' } }]
 function table(fighting: boolean, { parts = PARTS as unknown[], spells = true, preparing = true } = {}) {
-  const tale = { fighting, roaming: !fighting, map: null, company: false, leader: null, sneaking: false, inRounds: false, armed: false, isSplit: false, formation: 'line' }
+  const tale = { fighting, roaming: !fighting, map: null, company: false, leader: null, sneaking: false, inRounds: false, armed: false, isSplit: false, formation: 'line', shapes: shapesOf({ march: { formation: 'line' } } as never) }
   const desk = {
     party: ['a', 'b'], spells: { isThere: spells }, preparing: { isThere: preparing }, wheel: null as unknown, said: '', page: null as string | null, trail: [] as unknown[], bestiary: { isFoe: () => false },
     setWheel(wheel: unknown) { desk.wheel = wheel }, complain(words: string) { desk.said = words }, open(id: string) { desk.page = id },

@@ -1,5 +1,6 @@
 id: action.battle-rage
 name: Battle Rage
+shelf: [Strength for friends, Melee]
 text: A touched ally gains 1 point of melee damage per two levels for a round.
 target: { kind: creature, who: allies, range: touch }
 uses: battle-rage

@@ -1,5 +1,6 @@
 id: action.put-out-flames
 name: Put Out the Flames
+shelf: [Protection, Fire]
 text: A Reflex save against the fire puts it out.
 cost: full-round
 target: { kind: self }
