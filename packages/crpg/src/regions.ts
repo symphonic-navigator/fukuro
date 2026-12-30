@@ -109,8 +109,8 @@ function moved(scene: Scene, [dx, dy]: At, gone: ReadonlySet<string>, within: Re
   const span = <T extends { from: At; to: At }>(it: T): T => ({ ...it, from: to(it.from), to: to(it.to) })
   const here = (keys: string[]) => keys.filter((key) => !gone.has(key))
   const creatures = scene.creatures.filter((c) => !gone.has(c.key)).map(at)
-  const { music, size: [width, height] } = scene
-  const around: MusicArea[] = region && music ? [{ key: `region ${dx} ${dy}`, shapes: [{ at: [dx + width / 2, dy + height / 2], size: [width, height] }], music }] : []
+  const { music, sound, size: [width, height] } = scene
+  const around: MusicArea[] = region && (music || sound) ? [{ key: `region ${dx} ${dy}`, shapes: [{ at: [dx + width / 2, dy + height / 2], size: [width, height] }], music: music ?? {}, ...(sound ? { sound } : {}) }] : []
   return {
     ...scene, creatures,
     walls: scene.walls.map(span), stairs: scene.stairs.map(span),

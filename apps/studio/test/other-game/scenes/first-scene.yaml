@@ -4,6 +4,7 @@ story: beginning
 size: [14, 11]
 floor: floor.meadow
 mood: furnace-light
+sound: { room: boiler-room }
 walls:
   - { asset: wall.palisade, from: [0.5, 1.5], to: [4.5, 1.5] }
   - { asset: door.arch, from: [5.5, 1.5], to: [7.5, 1.5] }
