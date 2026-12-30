@@ -27,6 +27,14 @@ const HERE = import.meta.dirname
 const hash = (...parts: (string | Uint8Array)[]): string => { const sum = createHash('sha256'); for (const part of parts) sum.update(part); return sum.digest('hex').slice(0, 10) }
 export type Files = Map<string, string | Uint8Array>
 
+/** Kinds of files that every place on the web knows. Some give nothing else to visitors, although whoever put it there sees it. */
+const KNOWN = new Set(['.mp3', '.ogg', '.wav', '.webm', '.mp4', '.webp', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.woff', '.woff2', '.ttf', '.otf', '.json', '.txt', '.csv'])
+/** The name and the content that a file travels with. What not everybody knows, such as a model, becomes text in a JSON file (read by `bytesOf` in assets/heroes/src/files.ts). */
+export function forTheWeb(path: string, data: Uint8Array): { name: string; data: string | Uint8Array } {
+  const ending = extname(path)
+  const name = `files/${basename(path, ending).replace(/[^\w-]/g, '-')}-${hash(data)}${ending}`
+  return KNOWN.has(ending.toLowerCase()) ? { name, data } : { name: `${name}.base64.json`, data: JSON.stringify({ file: basename(path), base64: Buffer.from(data).toString('base64') }) }
+}
 /** Models and recordings lie beside the page and not inside of the script. The game gets their names and asks the shell for them. */
 function beside(files: Files): Plugin {
   const MEDIA = /(?<!\.css)\?inline$/
@@ -44,12 +52,12 @@ function beside(files: Files): Plugin {
       const path = id.slice('\0beside:'.length, -'.js'.length)
       const bundle = bundled(path)
       if (bundle) {
-        const name = `files/${bundle.name}-${hash(bundle.data)}.bin`
+        // Recordings one after the other are a recording again.
+        const name = `files/${bundle.name}-${hash(bundle.data)}.mp3`
         files.set(name, bundle.data)
         return `export default ${JSON.stringify(`file:${name}#${bundle.from}-${bundle.to}`)}`
       }
-      const data = readFileSync(path)
-      const name = `files/${basename(path, extname(path)).replace(/[^\w-]/g, '-')}-${hash(data)}${extname(path)}`
+      const { name, data } = forTheWeb(path, readFileSync(path))
       files.set(name, data)
       return `export default ${JSON.stringify(`file:${name}`)}`
     },

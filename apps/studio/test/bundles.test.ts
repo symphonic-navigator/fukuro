@@ -47,13 +47,13 @@ test('a finished game cuts its line out of the bundle, and fetches the bundle on
   fetchFilesWith(async (name) => { fetched.push(name); return new Uint8Array(of(first![0]!).data).buffer })
   for (const name of first!) {
     const { from, to } = of(name)
-    expect(new Uint8Array(await bytesOf(`file:files/lines-00.bin#${from}-${to}`))).toEqual(new Uint8Array(Buffer.alloc(30_000 + names.indexOf(name), names.indexOf(name) + 1)))
+    expect(new Uint8Array(await bytesOf(`file:files/lines-00.mp3#${from}-${to}`))).toEqual(new Uint8Array(Buffer.alloc(30_000 + names.indexOf(name), names.indexOf(name) + 1)))
   }
-  expect(fetched).toEqual(['files/lines-00.bin'])
+  expect(fetched).toEqual(['files/lines-00.mp3'])
 })
 test('a bundle that could not be fetched is asked for again', async () => {
   let calls = 0
   fetchFilesWith(async () => { if (++calls === 1) throw new Error('offline'); return new Uint8Array([1, 2, 3]).buffer })
-  await expect(bytesOf('file:files/lines-01.bin#0-2')).rejects.toThrow('offline')
-  expect([...new Uint8Array(await bytesOf('file:files/lines-01.bin#1-3'))]).toEqual([2, 3])
+  await expect(bytesOf('file:files/lines-01.mp3#0-2')).rejects.toThrow('offline')
+  expect([...new Uint8Array(await bytesOf('file:files/lines-01.mp3#1-3'))]).toEqual([2, 3])
 })
