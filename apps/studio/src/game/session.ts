@@ -554,8 +554,8 @@ function soundingLike(scene: Scene, today: () => unknown): Scene {
   let now: Scene | undefined
   try { now = today() as Scene | undefined } catch { /* It sounds as it did. */ }
   if (!now) return scene
-  const { music: _, ...rest } = scene
-  return { ...rest, ...(now.music ? { music: now.music } : {}), 'music-areas': now['music-areas'], weather: now.weather, roofs: now.roofs }
+  const { music: _music, sound: _sound, ...rest } = scene
+  return { ...rest, ...(now.music ? { music: now.music } : {}), ...(now.sound ? { sound: now.sound } : {}), 'music-areas': now['music-areas'], weather: now.weather, roofs: now.roofs }
 }
 
 export type LoadedSession = ({ ok: true; notes: string[]; pictures: Pictures; /** What a story has saved along. */ tale?: unknown; /** The level it is played with. */ difficulty?: unknown; /** The file of the scene, if the save knows it. */ place: string | null; /** The scene comes from the game and not from the save. */ filed: boolean; /** It comes from the save, but is only what the game had when the fight began. */ copy: boolean; /** The folder of the story that is told. Undefined: that of the scene. */ told?: string } & Beginning) | { ok: false; problems: string[] }
