@@ -6,6 +6,7 @@ import { currentActor } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
 import { Session } from '../src/game/session.ts'
+import type { Hit } from '@fukuro/render'
 import { Tale, type SavedTale, type TaleOptions } from '../src/story/tale.ts'
 
 const content = loadRules()
@@ -16,10 +17,11 @@ const yard = SceneSchema.parse({
   passages: [{ key: 'out', name: 'Out', at: [12, 5], to: 'field' }, { key: 'shut', name: 'The gate', at: [12, 8], to: 'field', through: 'gate' }],
 })
 const field = SceneSchema.parse({ name: 'Field', size: [14, 10], creatures: [{ key: 'goblin', monster: 'creature.goblin', at: [12, 2] }], passages: [{ key: 'in', name: 'In', at: [2, 5], to: 'yard' }] })
-const scenes: Record<string, Scene> = { yard, field }
+const first = yard
 
 /** A game that can go from scene to scene, like the Studio. */
-function open({ told = [], lost = false }: { told?: object[]; lost?: boolean } = {}) {
+function open({ told = [], lost = false, place: yard = first }: { told?: object[]; lost?: boolean; place?: Scene } = {}) {
+  const scenes: Record<string, Scene> = { yard, field }
   const story = openStory(content, { definitions: told.map((data) => ({ data })) })
   const all: { tale: Tale | null; session: Session | null } = { tale: null, session: null }
   const start = (place: string, { ids, state }: { ids: Record<string, string>; state: unknown }, more: Partial<TaleOptions>) => {
@@ -77,6 +79,50 @@ test('a locked gate keeps them here', async () => {
   await leave(game, 'shut')
   expect(game.all.tale!.scene.name).toBe('Yard')
   expect(game.all.tale!.roaming).toBe(true)
+})
+/** A press on something, until it is done. */
+const press = async ({ all }: ReturnType<typeof open>, run: (tale: Tale) => Promise<void>) => {
+  let over = false
+  void run(all.tale!).then(() => { over = true })
+  await until(all, () => over)
+}
+const HATCH = { kind: 'trapdoor', key: 'hatch', name: 'Trapdoor', at: [8, 5], size: [1.5, 1.5] }
+const cellarWay = (hatch: object) => ({ objects: [{ ...HATCH, ...hatch }], passages: [{ key: 'down', name: 'Down', at: [9.4, 5.7], to: 'field', through: 'hatch' }] })
+const onThing = (tale: Tale): Hit => ({ actor: null, point: tale.objectMiddle(tale.scene.objects[0]!), square: null, thing: { kind: 'object', index: 0 } })
+const onSign = (tale: Tale) => tale.turnTo(tale.aimAtWay(tale.passages[0]!.passage))
+const ways: [string, (tale: Tale) => Promise<void>][] = [
+  ['the thing', (tale) => tale.click(onThing(tale))],
+  ['the sign', onSign],
+  ['the ground under the sign', (tale) => tale.click(tale.hitAt(tale.passages[0]!.at))],
+]
+test.each(ways)('a trapdoor that leads away: %s opens it first, and then goes down', async (_, run) => {
+  const game = open({ place: SceneSchema.parse({ ...yard, ...cellarWay({ state: 'closed' }) }) })
+  await press(game, run)
+  expect(game.all.tale!.scene.name).toBe('Yard')
+  expect(game.all.tale!.game.world.objects['hatch']).toBe('open')
+  await press(game, run)
+  expect(game.all.tale!.scene.name).toBe('Field')
+})
+test.each(ways)('with the key: %s unlocks it', async (_, run) => {
+  const [brana, pell] = yard.creatures
+  const keeper = { ...brana, hero: { ...hero('fighter', 3), equipment: [...(hero('fighter', 3).equipment ?? []), { item: 'item.brass-key' }] } }
+  const game = open({ place: SceneSchema.parse({ ...yard, creatures: [keeper, pell], ...cellarWay({ state: 'locked', 'key-item': 'item.brass-key' }) }) })
+  await press(game, run)
+  expect(game.all.tale!.game.world.objects['hatch']).not.toBe('locked')
+})
+test('without the key the sign says the same as the thing', () => {
+  const tale = open({ place: SceneSchema.parse({ ...yard, ...cellarWay({ state: 'locked' }) }) }).all.tale!
+  expect(tale.aimAtWay(tale.passages[0]!.passage)).toEqual(tale.aim(onThing(tale)))
+  expect(tale.aimAtWay(tale.passages[0]!.passage)).toMatchObject({ do: 'use', uses: [] })
+})
+test('a shut way is there once for the controller, as its door, and an open one once, as the way', () => {
+  const does = (state: string) => { const tale = open({ place: SceneSchema.parse({ ...yard, ...cellarWay({ state }) }) }).all.tale!; return tale.marks().map((m) => tale.aim(m)!.do) }
+  expect(does('closed')).toEqual(['use'])
+  expect(does('open')).toEqual(['leave'])
+})
+test('a door that leads nowhere else can still be shut', () => {
+  const tale = open({ place: SceneSchema.parse({ ...yard, objects: [{ ...HATCH, state: 'open' }], passages: [] }) }).all.tale!
+  expect(tale.aim(onThing(tale))).toMatchObject({ do: 'use', uses: ['jump', 'close'] })
 })
 test('a way that cannot be taken leaves everything as it was', async () => {
   const game = open({ lost: true })
