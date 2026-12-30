@@ -41,10 +41,19 @@ Use this to say who belongs together, who hates whom, and who stands with the pa
 
    <!-- from: scenes/night-at-the-well.yaml -->
    ```yaml
-     - { key: gang, faction: raiders, members: [ulf, sten, chief, r1, r2, look1, look2], leader: chief }
+     - { key: gang, faction: raiders, members: [ulf, sten, chief, r1, r2, look1, look2], leader: chief, alarm: by-ear }
    ```
 
-   Whoever attacks one of them has all of them as enemies. Those who are further away come when they hear the fight.
+   Whoever attacks one of them has all of them as enemies. If one of them fights, or has noticed the party, all of them are in the fight from its first moment, wherever they stand, and what one sees all of them know. So nobody is left over for a second fight. Whether somebody is surprised is still decided for each of them.
+
+   Make one group of each encounter: the three at the campfire, the patrol with its dog. The player is told how many belong together before the fight begins.
+
+   | `alarm` | Who fights if one of them does |
+   |---|---|
+   | nothing, or `together` | All of them, at once |
+   | `by-ear` | Those who are close. Whoever further away hears or sees it comes and arrives later. For a camp or a castle in which the alarm spreads |
+
+   In the Studio: "Mind" of a creature, "Make a group" or "Fights with". The map joins the members with red lines, dotted if they go by ear.
 
 3. One creature may think differently: `as: neutral` in its own entry. `as` in the entry of a group comes after that, and the faction last.
 
@@ -70,6 +79,9 @@ npx vitest run packages/rules/test/sides.test.ts packages/crpg/test/meet.test.ts
 
 ## Pitfalls
 
+- Whoever is locked in, has fainted or thinks otherwise of the party stays out of the fight of their group.
+- Somebody with `away: true` is not there yet, also if they are in the group. See [direct-a-fight.md](direct-a-fight.md).
+- Two groups never pull each other in. Whoever of the other one hears the fight comes, as always.
 - A group without a faction, or with one that nobody has described, is a mistake. The check says so.
 - A truce needs `extreme` from both sides: `toward: { hungry: extreme }` of the raiders, and `as: extreme` of the dead toward the party.
 - `leader` has to be one of the `members`.

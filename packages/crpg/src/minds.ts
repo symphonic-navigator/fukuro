@@ -78,7 +78,7 @@ export function tableOf(scene: Scene, ids: Readonly<Record<string, string>>, con
     explain: (w, id) => explain(w, id, more(w, id)),
     groupOf(id) {
       const group = groups.get(keyOf.get(id) ?? '')
-      return group ? { key: `group ${group.key}`, leader: ids[group.leader ?? ''] ?? null } : null
+      return group ? { key: `group ${group.key}`, leader: ids[group.leader ?? ''] ?? null, together: group.alarm !== 'by-ear' } : null
     },
   }
 }
