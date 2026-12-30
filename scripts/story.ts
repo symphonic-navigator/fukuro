@@ -1,15 +1,17 @@
 // pnpm story …: checks, plays and explains stories. Without a folder it takes all examples.
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { checkContent, checkStory, closest, CONDITIONS, EFFECTS, EVENTS, formatProblem, INTERACTIONS, KINDS, keyOf, mindedBy, refsOf, refsOfEffect, runPlaythrough, TEMPLATES, type Kind, type Step } from '../packages/story/src/index.ts'
+import { noteSpoken, voiceInventory, type VoiceInventory } from '../packages/crpg/src/index.ts'
+import { spokenOfAll, voicesOfAll } from '../apps/studio/sounds-folder.ts'
+import { writeSpoken } from '../apps/studio/src/game/voices.ts'
 import { gameFolder, placesIn } from '../apps/studio/game-folder.ts'
 import { readScripts } from '../apps/studio/scripts-folder.ts'
 import { readStories } from '../apps/studio/stories-folder.ts'
 import { loadProject as load, stampFolder, type Project } from '../packages/story/src/node.ts'
 import { Player } from '../packages/story/src/play.ts'
-import { varies } from '../packages/story/src/fill.ts'
-import { linesOf } from '../packages/story/src/texts.ts'
 import { allDefinitions, sitesOf } from '../packages/story/src/sites.ts'
 
 const FOLDERS = process.env['FUKURO_GAME'] ? placesIn(gameFolder(), 'stories').map(({ dir }) => `${dir}/`) : ['packages/story/examples', 'packages/crpg/examples', 'stories'].map((name) => new URL(`../${name}/`, import.meta.url).pathname)
@@ -33,7 +35,9 @@ const HELP = `pnpm story <command>
   list <kind> [folder]               ${[...KINDS, 'conditions', 'effects', 'events', 'words', 'tags', 'hooks'].join(', ')}
   new <kind> <name> <folder>         write a small valid file
   stamp [folder]                     add permanent IDs, correct references
-  lines [folder] [--missing]         every line that is said aloud, by speaker, and whether it is recorded
+  lines [folder] [--missing] [--of <speaker>] [--sum] [--json]
+                                     every line that somebody has to say, by speaker: ✓ recorded, ~ the text has changed since, · missing
+  recorded [--fits <ID,ID>]          note in sounds/spoken.yaml what the recordings here say; --fits: the old recording is still right
 
 A folder is one story: settings.yaml, any other YAML, and hooks.ts if it needs code.
 Without a folder: everything in stories; in the engine also the examples of packages/story and packages/crpg.`
@@ -43,7 +47,9 @@ const RECORDINGS = new URL('../assets/heroes/files/', import.meta.url).pathname
 const json = args.includes('--json')
 /** Files that a mod lays over a story of the game. They are checked with that story. */
 const onlyChanges = (path: string): boolean => process.env['FUKURO_GAME'] !== undefined && `${gameFolder().stories}/` !== `${dirname(path)}/` && existsSync(join(gameFolder().stories, basename(path)))
-const [command, ...rest] = args.filter((a) => !a.startsWith('--'))
+/** What stands behind a flag. */
+const flag = (name: string): string | undefined => { const at = args.indexOf(name); return at < 0 ? undefined : args[at + 1] }
+const [command, ...rest] = args.filter((a, i) => !a.startsWith('--') && !['--of', '--fits'].includes(args[i - 1] ?? ''))
 const folders = (folder: string | undefined): string[] => (folder ? [resolve(folder)] : FOLDERS.filter((dir) => existsSync(dir)).flatMap((dir) => readdirSync(dir, { withFileTypes: true }).filter((it) => it.isDirectory() && it.name !== 'node_modules').map((it) => join(dir, it.name)).filter((path) => !onlyChanges(path))))
 const fail = (message: string): never => {
   console.error(message)
@@ -211,24 +217,47 @@ function create(kind: string | undefined, name: string | undefined, folder: stri
   console.log(`Wrote ${path}. Change it, then run "pnpm story check ${folder}".`)
 }
 
+/** Every line of these stories that somebody has to say, and what the notes of the game know about its recording. */
+async function inventoryOf(folder: string | undefined): Promise<VoiceInventory> {
+  const stories = await Promise.all(folders(folder).map(async (path) => ({ name: basename(path), content: (await loadProject(path)).content })))
+  const where = placesIn(gameFolder(), 'sounds')
+  return voiceInventory({ stories, voices: voicesOfAll(where), spoken: spokenOfAll(where), here: (recording) => existsSync(join(RECORDINGS, `${recording}.mp3`)) })
+}
+const MARKS = { recorded: '✓', changed: '~', missing: '·' }
 /** Speakers one after the other, because one voice is recorded in one go. */
 async function lines(folder: string | undefined): Promise<void> {
-  for (const path of folders(folder)) {
-    const { content } = await loadProject(path)
-    const all = linesOf(content).map((line) => ({ ...line, recorded: existsSync(join(RECORDINGS, `line-${line.id}.mp3`)) }))
-    const wanted = args.includes('--missing') ? all.filter((line) => !line.recorded) : all
-    if (json) { console.log(JSON.stringify(wanted, null, 2)); continue }
-    console.log(`# ${path.split('/').at(-1)}: ${all.filter((line) => line.recorded).length} of ${all.length} lines are recorded`)
-    for (const voice of new Set(wanted.map((line) => line.voice))) {
-      console.log(`\n${voice ? `${content.nameOf(voice)} (${voice})` : 'Narrator'}`)
-      for (const line of wanted) if (line.voice === voice) console.log(`  ${line.recorded ? '✓' : '·'} ${line.id}  ${line.text}${varies(line.text) ? '  (changes with the hero: one recording cannot fit everybody)' : ''}`)
-    }
-    console.log()
+  const all = await inventoryOf(folder)
+  const of = flag('--of')
+  const open = args.includes('--missing')
+  if (of !== undefined && !all.speakers.some((it) => it.speaker === of)) return fail(`Nobody here is called "${of}". There are ${all.speakers.map((it) => it.speaker).join(', ')}.`)
+  const speakers = all.speakers.filter((it) => (of === undefined || it.speaker === of) && (!open || it.changed + it.missing > 0))
+  const wanted = all.lines.filter((it) => speakers.some(({ speaker }) => speaker === it.speaker) && (!open || it.state !== 'recorded'))
+  if (json) return console.log(JSON.stringify({ speakers, lines: wanted }, null, 2))
+  if (!args.includes('--sum')) for (const { speaker, name } of speakers) {
+    console.log(`\n${name} (${speaker})`)
+    for (const it of wanted) if (it.speaker === speaker) console.log(`  ${MARKS[it.state]} ${it.id}  ${it.text}${it.varies ? '  (changes with the hero: one recording cannot fit everybody)' : ''}${it.said === undefined ? '' : `\n      recorded was: ${it.said}`}`)
   }
+  console.log()
+  for (const { speaker, name, voice, lines, recorded, changed, letters } of speakers) console.log(`${lines === recorded ? '✓' : '·'} ${`${name} (${speaker})`.padEnd(44)} ${`${recorded} of ${lines}`.padStart(11)}${changed > 0 ? `, ${changed} changed` : ''}  ${letters === 0 ? '' : `${letters} letters to record`}${voice ? `  voice: ${voice}` : ''}`)
+  const sum = (key: 'lines' | 'recorded' | 'letters') => speakers.reduce((n, it) => n + it[key], 0)
+  console.log(`\n${sum('recorded')} of ${sum('lines')} lines are recorded, ${sum('letters')} letters are to be recorded.`)
+}
+/** Notes what the recordings that lie here say, so that everybody sees it who does not have them. */
+async function recorded(): Promise<void> {
+  const { lines } = await inventoryOf(undefined)
+  const dir = gameFolder().sounds
+  const [file, before] = [join(dir, 'spoken.yaml'), spokenOfAll([{ layer: 'the game', dir }])]
+  const here = Object.fromEntries(lines.filter((it) => it.here).map(({ recording }) => [recording, createHash('sha256').update(readFileSync(join(RECORDINGS, `${recording}.mp3`))).digest('hex').slice(0, 12)]))
+  const now = noteSpoken(lines, before, here, flag('--fits')?.split(','))
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(file, writeSpoken(now))
+  const fresh = Object.keys(now).filter((it) => now[it]!.file !== before[it]?.file)
+  console.log(`${Object.keys(now).length} recordings are noted in ${file}, ${fresh.length} of them new.`)
 }
 
 switch (command) {
   case 'lines': await lines(rest[0]); break
+  case 'recorded': await recorded(); break
   case 'check': await check(rest[0]); break
   case 'play': await play(rest[0], rest[1]); break
   case 'talk': await talk(rest[0], rest[1]); break

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createStory, readContent, type Game, type RawDefinition, type Step, type Talk, type Vocabulary } from '../src/index.ts'
 import { loadFolder, parseDefinitions } from '../src/node.ts'
 import { newWorld, referenceHost, type RefWorld, type WorldInput } from '../src/testing.ts'
-import { linesOf } from '../src/texts.ts'
+import { answersOf, linesOf } from '../src/texts.ts'
 import { hooks } from '../examples/tavern/hooks.ts'
 
 const FOLDER = new URL('../examples/tavern', import.meta.url).pathname
@@ -185,5 +185,12 @@ describe('the tavern', () => {
     expect(lines.find((l) => l.text === 'Not the stew.')).toMatchObject({ voice: 'character.witness' })
     expect(lines.find((l) => l.text === 'Give away a glass eye.')).toBeUndefined()
     expect(lines.length).toBeGreaterThan(5)
+  })
+  it('what the player says is listed apart from what is a deed', () => {
+    const { content } = new Tavern().story
+    const deeds = new Set(content.all('dialogue').filter((d) => d.thing).flatMap((d) => d.nodes.flatMap((n) => n.options.map((o) => o.id))))
+    const answers = answersOf(content)
+    expect(answers.length).toBeGreaterThan(5)
+    expect(answers.filter((it) => deeds.has(it.id))).toEqual([])
   })
 })

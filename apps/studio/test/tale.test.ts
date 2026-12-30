@@ -178,6 +178,26 @@ describe('walking through the tavern', () => {
     await game.tale.leave()
     expect(told.at(-1)).toEqual([])
   })
+  it('what the hero answers is said aloud, and what follows waits for it', async () => {
+    const [said, after]: [string[], (boolean | undefined)[]] = [[], []]
+    let heard = true
+    const game = open({ tell: (_, waits) => after.push(waits), more: { answer: (line) => { said.push(`${line.who}: ${line.text}`); return heard } } })
+    await game.tale.start()
+    await clickOn(game, game.ids['hedda']!)
+    const answers = () => game.tale.talk!.view.options.filter((o) => o.state === 'open' && !o.check && !o.leave && o.id !== 'continue')
+    while (answers().length === 0) await game.tale.choose(game.tale.talk!.view.options[0]!)
+    expect(said).toEqual([])
+    const first = answers()[0]!
+    await game.tale.choose(first)
+    expect(said).toEqual([`${game.ids['pell']}: ${first.text}`])
+    expect(after.at(-1)).toBe(true)
+    expect([game.tale.isHero(game.ids['pell']!), game.tale.isHero(game.ids['hedda']!)]).toEqual([true, false])
+    // Nobody has recorded it: everything is as if there were no voice.
+    heard = false
+    while (answers().length === 0) await game.tale.choose(game.tale.talk!.view.options[0]!)
+    await game.tale.choose(answers()[0]!)
+    expect([said.length, after.at(-1)]).toEqual([2, false])
+  })
   it('whoever is selected goes first and speaks', async () => {
     const game = open({ leader: 'dagna' })
     await game.tale.start()

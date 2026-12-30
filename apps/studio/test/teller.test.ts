@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 
-vi.mock('@fukuro/assets-heroes', () => ({ lineFile: (id: string) => (id.startsWith('mute') ? null : `line-${id}.mp3`) }))
+vi.mock('@fukuro/assets-heroes', () => ({ lineFile: (id: string, voice?: string | null) => (id.startsWith('mute') ? null : `line-${id}${voice ? `.${voice}` : ''}.mp3`) }))
 const { Teller } = await import('../src/game/teller.ts')
 
 function open(silent = false) {
@@ -76,4 +76,18 @@ test('a line waits while something larger stands on the screen', () => {
   covered = false
   ends.shift()!()
   expect(log).toEqual(['line-come-in.mp3'])
+})
+test('the answer of the hero is heard first, in the voice of the hero, and what follows waits for it', () => {
+  const seen = { log: [] as string[], end: () => {} }
+  const teller = new Teller({
+    play: (file, done) => { seen.log.push(file); seen.end = done; return () => seen.log.push('stop') }, wait: (_, done) => { seen.end = done; return () => {} }, speaking() {}, gesture() {},
+    voice: (who) => (who === 'pell' ? 'hero-man' : null),
+  })
+  expect(teller.begin({ id: 'mute-one', who: 'pell', text: 'Hm.' })).toBe(false)
+  expect(teller.begin({ id: 'why', who: 'pell', text: 'Why?' })).toBe(true)
+  teller.add(lines)
+  expect(seen.log).toEqual(['line-why.hero-man.mp3'])
+  seen.end()
+  seen.end()
+  expect(seen.log).toEqual(['line-why.hero-man.mp3', 'line-come-in.mp3'])
 })

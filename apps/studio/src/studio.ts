@@ -13,7 +13,7 @@ import { pageStore, PictureGuard, Recorder, type PlayLog, type Report, type Stor
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
 import type { Library as Movements, Uses } from '@fukuro/movement'
-import { areasAround, MixSchema, type Ducking, type Mix, begin, difficultyOf, isUnder, levelName, levelProblem, levelRows, levelsIn, readChoice, settingsOfChoice, startLevel, underSettings, type Choosing, type LevelChoice, type LevelKind, type LevelRow, type LevelRules, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type HeroBars, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { areasAround, heroVoiceOf, MixSchema, type Ducking, type Mix, begin, difficultyOf, isUnder, levelName, levelProblem, levelRows, levelsIn, readChoice, settingsOfChoice, startLevel, underSettings, type Choosing, type LevelChoice, type LevelKind, type LevelRow, type LevelRules, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type HeroBars, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { type Difficulty } from '@fukuro/mind'
 import { faultsOfLines, openCode, type FirstHint, type OpenCode, type Part } from '@fukuro/game'
 import { withGameSettings, type CombatWords, type Settings as StorySettings, type Story } from '@fukuro/story'
@@ -54,7 +54,7 @@ import { Tray } from './game/tray.ts'
 import { mixOnTop, PlaceSound, readMix, together } from './game/place-sound.ts'
 import { Sky } from './game/weather.ts'
 import { IDLE_PAD, looksSame, type PadView } from './pad/view.ts'
-import { hasTrack, mixes, soundBook } from './recordings.ts'
+import { hasTrack, mixes, soundBook, voices } from './recordings.ts'
 import { sheetsOf, type Sheet } from './maps.ts'
 import { glossaryOf } from './gui/glossary.ts'
 import { Fresh } from './game/fresh.ts'
@@ -199,9 +199,16 @@ export class Studio {
   album = new Album(null)
   /** Photos for whoever has no painted portrait. */
   readonly faces = new Faces(snapshots, () => this.#changed())
+  /** The voice in which somebody says what the hero says. Null for whoever has only one. */
+  readonly heroVoice = (who: string | null): string | null => {
+    const creature = who === null ? undefined : this.session?.snapshot.shown.creatures[who]
+    return creature ? heroVoiceOf(voices, { own: voiceOf(creature, content), pronoun: creature.pronoun, hero: this.tale?.isHero(who!) ?? false }) : null
+  }
   /** What the mixer calls whoever speaks: their voice, their character, or their key in the scene. */
   #voiceOf(who: string | null): string {
     if (who === null) return 'narrator'
+    const hero = this.heroVoice(who)
+    if (hero !== null) return hero
     return voiceOf(this.session?.snapshot.shown.creatures[who], content) ?? this.session?.scene.creatures.find((it) => it.key === who)?.character?.replace(/^character\./, '') ?? who
   }
   readonly speaker = new Speaker({
@@ -209,7 +216,7 @@ export class Studio {
     play: (file, voice) => { if (this.settings.volume > 0) playFile(file, this.settings.volume, undefined, voice, 'calls') },
   })
   readonly teller = new Teller({
-    play: (file, done, who) => (this.settings.volume > 0 ? playFile(file, this.settings.volume, done, this.#voiceOf(who)) : null),
+    play: (file, done, who) => (this.settings.volume > 0 ? playFile(file, this.settings.volume, done, this.#voiceOf(who)) : null), voice: this.heroVoice,
     wait: (seconds, done) => { const it = { left: seconds, done }; this.#pauses.add(it); return () => this.#pauses.delete(it) },
     speaking: (who) => this.stage?.setTalking(who),
     gesture: (who, movement) => { const wrong = unknownMovement(movement, this.movements); if (wrong) console.warn(wrong); else this.stage?.gesture(who, movement) },
@@ -217,7 +224,7 @@ export class Studio {
   /** What somebody says in passing. The text stands over their head as long as it takes. */
   bark: Spoken | null = null
   readonly barker = new Teller({
-    play: (file, done, who) => (this.settings.volume > 0 ? playFile(file, this.settings.volume, done, this.#voiceOf(who)) : null),
+    play: (file, done, who) => (this.settings.volume > 0 ? playFile(file, this.settings.volume, done, this.#voiceOf(who)) : null), voice: this.heroVoice,
     wait: (seconds, done) => { const it = { left: seconds, done }; this.#pauses.add(it); return () => this.#pauses.delete(it) },
     speaking: (who) => this.stage?.setTalking(who),
     gesture: (who, movement) => { const wrong = unknownMovement(movement, this.movements); if (wrong) console.warn(wrong); else this.stage?.gesture(who, movement) },
@@ -1113,7 +1120,7 @@ export class Studio {
     if (story) {
       this.tale = new Tale({
         again: (who, gold) => this.learnAgain(who, gold),
-        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1200, ending: (outcome, rounds) => this.backstage.ending(outcome, rounds), ended: (outcome, { title, sub }) => { this.backstage.combat.pop(outcome, title, sub); this.#changed() }, ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), tell: (lines) => this.teller.tell(lines), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { this.#settle(); desk.follow(); this.#changed() },
+        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1200, ending: (outcome, rounds) => this.backstage.ending(outcome, rounds), ended: (outcome, { title, sub }) => { this.backstage.combat.pop(outcome, title, sub); this.#changed() }, ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), tell: (lines, after) => (after ? this.teller.add(lines) : this.teller.tell(lines)), answer: (line) => this.settings.volume > 0 && this.teller.begin(line), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { this.#settle(); desk.follow(); this.#changed() },
         screen: {
           setActors: (views) => this.stage?.setActors(views), play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), tell: (throws) => this.tray.tell(throws), skip: () => { this.tray.skip(); this.stage?.skip() },
           pose: (poses) => { if (!this.making) this.stage?.pose(poses) }, setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,

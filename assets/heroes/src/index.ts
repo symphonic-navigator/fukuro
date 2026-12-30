@@ -7,4 +7,4 @@ export { CLOTHES, EYES, isPerson, PEOPLE, PERSON_HAIR, IRIS_KINDS, PUPIL_KINDS, 
 export { EAR_KINDS, TAIL_KINDS, WING_KINDS } from './extras.ts'
 export { bytesOf, fetchFilesWith, fileBytes, hasFile } from './files.ts'
 export { BEARDS, growHair, HAIR, scalpOf, type HairStyle, type Scalp } from './hair.ts'
-export { hasVoice, heroVoices, lineFile, musicFile, musicNames, takesOf, type Moment } from './voices.ts'
+export { hasRecording, hasVoice, heroVoices, lineFile, musicFile, musicNames, takesOf, type Moment } from './voices.ts'

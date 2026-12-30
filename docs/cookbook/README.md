@@ -120,7 +120,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Start a new story, or use the story engine in a game | [start-a-story.md](start-a-story.md) |
 | Put a story into a scene and play it in the Studio | [play-a-story-in-the-studio.md](play-a-story-in-the-studio.md) |
 | Take the camera and show something: a sequence | [show-a-sequence.md](show-a-sequence.md) |
-| Let people speak their lines aloud | [give-a-story-voices.md](give-a-story-voices.md) |
+| Let people and the hero speak their lines aloud, see which lines are recorded, missing or changed | [give-a-story-voices.md](give-a-story-voices.md) |
 | Give a scene music: areas, lists of tracks, fights, day and night | [add-music-to-a-scene.md](add-music-to-a-scene.md) |
 | Add a sound, or change how one sounds | [add-a-sound.md](add-a-sound.md) |
 | Say what a ground, feet, a weapon, an armor or a spell sounds like | [make-steps-and-blows-heard.md](make-steps-and-blows-heard.md) |

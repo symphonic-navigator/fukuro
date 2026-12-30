@@ -13,7 +13,7 @@ import { knownTo, toldOf, wayShown } from './shown.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
 import { space, BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type CommandOf, type Content, type GameEvent, type GameState, type Point, type Roll, leaningShown, leanOf, type Lean } from '@fukuro/rules'
-import { dialoguesWith, EVERYONE, OWN } from '@fukuro/story'
+import { answersOf, dialoguesWith, EVERYONE, OWN } from '@fukuro/story'
 import type { CheckDef, CheckView, Effect, Foreseen, Game, HelpView, Json, JournalEntry, Move, OptionView, OutsideEvent, Question, Report, Verdict, Wanting, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
@@ -140,8 +140,10 @@ export interface TaleOptions {
   content: Content
   session: Session
   screen: TaleScreen
-  /** New lines of a conversation, to be read aloud; none when it is over. */
-  tell?: (lines: Line[]) => void
+  /** New lines of a conversation, to be read aloud; none when it is over. `after`: whoever is speaking may finish first. */
+  tell?: (lines: Line[], after?: boolean) => void
+  /** The answer that the player has picked, to be read aloud. Says whether it can be heard. */
+  answer?: (line: Line) => boolean
   /** Remarks in passing, to be shown over the head of whoever makes them and read aloud. None: be quiet, something else begins. */
   bark?: (lines: Line[]) => void
   /** Whom the player has selected. */
@@ -295,6 +297,7 @@ export class Tale {
     this.#o = { ...options, changed: () => { this.#counted(); options.changed() } }
     const { story, scene, ids, session, saved, arrived, ground, content, place = null } = options
     this.story = story
+    this.#answers = new Map(answersOf(story.content).map(({ id, text }) => [id, text]))
     this.scene = scene
     this.session = session
     const load = (text: string) => {
@@ -1706,11 +1709,17 @@ export class Tale {
     }
     await this.#pick(option, roller)
   }
+  /** What the player can say aloud, by option. */
+  #answers: ReadonlyMap<string, string>
+  /** The last answer is heard: what follows waits for it. */
+  #answering = false
   async #pick(option: OptionView, roller: string | undefined, helps: readonly string[] = []): Promise<void> {
     const talk = this.talk!
     const plain = option.id === 'continue' || option.id === 'leave'
     const step = this.story.choose(talk, option.id, { ...(roller === undefined ? {} : { roller }), with: helps })
     if (this.#refuses(step)) return
+    // A recording says what stands in the story. An option that a contribution has reworded says something else.
+    this.#answering = !plain && this.#answers.get(option.id) === option.text && (this.#o.answer?.(this.#aloud(option.id, talk.speaker, option.text)) ?? false)
     this.#helps = helps
     this.trial = null
     if (option.check) this.#tried = { talk, game: this.game, lines: this.lines, thing: this.thing, seen: this.#seen }
@@ -1912,7 +1921,7 @@ export class Tale {
       const { lines } = step.talk.view
       for (const line of lines) this.#feel(line.moods ?? {})
       this.#o.bark?.([])
-      this.#o.tell?.(lines.map(({ id, voice, text, gestures }) => this.#aloud(id, voice, text, gestures)))
+      this.#o.tell?.(lines.map(({ id, voice, text, gestures }) => this.#aloud(id, voice, text, gestures)), this.#answering)
       for (const line of lines) {
         const id = line.voice ? this.creatureOf(line.voice) : null
         this.#say({ who: id, name: line.voice ? this.story.content.nameOf(line.voice) : '', text: line.text, kind: line.voice === null ? 'aside' : 'said' })
@@ -1923,13 +1932,15 @@ export class Tale {
     this.talk = null
     this.moved = []
     this.#moods = {}
-    this.#o.tell?.([])
+    this.#o.tell?.([], this.#answering)
     this.game = step.commit.game
     this.#tell(step.commit.events)
     this.#settle()
     if (step.status === 'ended') this.lines = []
     await this.#go()
   }
+  /** Whether this creature is the hero of the player. */
+  isHero(id: string): boolean { return id === this.creatureOf(this.story.host.party(this.now.world).main) }
   /** The faces that the conversation asks for. What is said to everybody takes back what was said to one. */
   #feel(moods: Record<string, string>): void {
     if (moods[EVERYONE]) this.#moods = { [EVERYONE]: moods[EVERYONE] }
