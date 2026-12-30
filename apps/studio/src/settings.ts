@@ -5,6 +5,7 @@ import { keySwaps, type KeySwaps } from '@fukuro/ui'
 import { currentActor, type Content, type GameState } from '@fukuro/rules'
 import type { OnBreak } from './game/score.ts'
 import type { DiceShown } from './game/tray.ts'
+import type { LightningLook } from './game/weather.ts'
 
 /** What the picture is drawn with: a level, the automatic one, or the player's own. */
 export type QualityName = Level | 'auto' | 'own'
@@ -49,6 +50,8 @@ export interface Settings {
   rolls: DiceShown
   /** A look for the whole picture. Empty: what the scene says. "none": never one. */
   look: string
+  /** How lightning looks. */
+  lightning: LightningLook
   /** How large the interface is. 1: as it was drawn. */
   size: number
   /** Keys the player has moved: what is pressed, and which letter that means. */
@@ -56,7 +59,10 @@ export interface Settings {
   /** What the score does when a rope breaks. */
   onBreak: OnBreak
 }
-export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, showBlocked: false, showUses: false, hints: true, showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, effects: 0.7, showCamera: false, follow: true, rolls: 'all', look: '', size: 1, keys: {}, onBreak: 'ask' }
+/** Whoever has asked their system for less motion begins with the soft one. */
+const gentle = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+export const LIGHTNINGS: readonly (readonly [LightningLook, string])[] = [['full', 'With flicker'], ['soft', 'A soft glow'], ['off', 'None']]
+export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, showBlocked: false, showUses: false, hints: true, showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, effects: 0.7, showCamera: false, follow: true, rolls: 'all', look: '', lightning: gentle ? 'soft' : 'full', size: 1, keys: {}, onBreak: 'ask' }
 
 /** What was kept, with whatever has been added since. Whoever kept one volume for voices and dice keeps it for both. */
 export function settingsFrom(kept: Partial<Settings>): Settings {

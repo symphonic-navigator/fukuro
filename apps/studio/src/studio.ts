@@ -50,13 +50,14 @@ import { Music } from './game/music.ts'
 import { Speaker } from './game/speaker.ts'
 import { Teller, type Line as Spoken } from './game/teller.ts'
 import { Tray } from './game/tray.ts'
+import { Sky } from './game/weather.ts'
 import { IDLE_PAD, looksSame, type PadView } from './pad/view.ts'
 import { hasTrack } from './recordings.ts'
 import { sheetsOf, type Sheet } from './maps.ts'
 import { glossaryOf } from './gui/glossary.ts'
 import { Fresh } from './game/fresh.ts'
 import { choiceOf, DEFAULTS, paceOf, settingsFrom, type Settings } from './settings.ts'
-import { forgetMusic, playDie, playFile, playMusic, playScore, restSound, volumeOfEffects, volumeOfShows } from './sound.ts'
+import { forgetMusic, playAmbience, playDie, playFile, playMusic, playScore, playSound, readySounds, restSound, volumeOfEffects, volumeOfShows } from './sound.ts'
 import { scenesIn } from './scene-check.ts'
 import { fileName, nameIn, readScene, writeScene } from './scene-file.ts'
 import { Snapshots } from './snapshots.ts'
@@ -103,7 +104,7 @@ export const isOwn = (asset: string): boolean => !ENGINE_IDS.has(asset) || code.
 export const PAGE = Math.random().toString(36).slice(2, 10)
 /** For the music: when the game begins there. */
 const sounding = (scene: Scene) => ({ ...scene, hour: beginsAt(scene, content) })
-const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], ground: [], traps: [], creatures: [], secrets: [], spots: [], camps: [], landmarks: [], map: 'known', passages: [], hills: [], regions: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], places: [], fights: [], 'music-areas': [], triggers: [], shows: [] }
+const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], ground: [], traps: [], creatures: [], secrets: [], spots: [], camps: [], landmarks: [], map: 'known', passages: [], hills: [], regions: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], places: [], fights: [], 'music-areas': [], weather: [], roofs: [], triggers: [], shows: [] }
 
 /** While playing, the tilt goes along with the zoom: flat beside a figure, steep from afar. Only a part of a large scene shows. */
 const PLAYING: Limits = { near: 6, far: 40, pitch: { near: (20 * Math.PI) / 180, far: (50 * Math.PI) / 180 } }
@@ -281,11 +282,17 @@ export class Studio {
     for (const it of [...this.#pauses]) if ((it.left -= seconds) <= 0) (this.#pauses.delete(it), it.done())
     if (!this.curtain?.dark) this.tale?.tick(seconds)
     this.backstage.tick(seconds)
+    this.sky.step(seconds)
     this.#turnNow()
     // The party walks into another area, or night falls, without anything else changing on the screen.
     if (this.mode === 'play' && (this.#unheard += seconds) > 0.25) this.#sound()
   }
   #unheard = 0
+  /** Rain, lightning and thunder of the scene that is played. */
+  readonly sky = new Sky({
+    look: () => this.settings.lightning, strike: (it) => this.stage?.strike(it), ready: (sound) => readySounds([sound]),
+    thunder: (sound, { loud, muffle }) => playSound(sound, { loud, muffle }),
+  })
   /** What happens after a while. A pause holds it back. */
   #pauses = new Set<{ left: number; done(): void }>()
   readonly music = new Music(musicScripts, { has: hasTrack, warn: (text) => this.say(text, true) })
@@ -434,11 +441,22 @@ export class Studio {
       if (goTo(this, 'spells')) this.say(again ? 'Everything is new: choose the spells you have in mind.' : 'Your first day: choose the spells you have in mind.')
     })
   }
+  /** What the weather sounds like where the leader stands, or behind a screen such as the title. */
+  #weather(): void {
+    const { session, tale, mode } = this
+    const { backdrop, screens } = this.backstage
+    const scene = screens.now ? backdrop?.scene : mode === 'play' ? session?.scene : undefined
+    playAmbience(this.sky.follow(scene, !scene ? null : {
+      weather: scene.weather, roofs: scene.roofs, land: scene.land === undefined ? undefined : catalog.land(scene.land),
+      place: screens.now || !session ? null : this.#whereabouts(session), talking: !screens.now && Boolean(tale?.talk || tale?.asking), state: (id) => tale?.story.value(tale.now, id),
+    }))
+  }
   /** The music of the scene that is being played. It steps back while people talk. */
   #sound(): void {
     const { session, tale, settings } = this
     const fighting = tale ? tale.fighting && !tale.outcome : session?.snapshot.state.encounter?.winner === null
     this.#unheard = 0
+    this.#weather()
     const [volume, state] = [settings.volume * settings.music, tale && !tale.fighting ? tale.now.world.game : session?.snapshot.state]
     volumeOfShows(settings.volume, volume)
     volumeOfEffects(settings.volume * settings.effects)
