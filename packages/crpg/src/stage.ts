@@ -1,7 +1,7 @@
 // A fight of a scene with everything around it and nobody watching: for tests, for the simulator, and for whoever builds one.
 import { decide, DIFFICULTIES, goOnThinking, makeUpMinds, think, type Difficulty, type Minds, type Said as Heard, type Thought } from '@fukuro/mind'
 import { answer, currentActor, execute, type AnyCommand, type Content, type GameEvent, type GameState, type Json } from '@fukuro/rules'
-import { aroundFight, beginFight } from './brawl.ts'
+import { afterLastBlow, aroundFight, beginFight } from './brawl.ts'
 import type { Said } from './direct.ts'
 import { groundOf, type FootprintOf, type LandOf } from './ground.ts'
 import { difficultyOf, tableOf, type SceneTable } from './minds.ts'
@@ -31,6 +31,8 @@ export class Stage {
   state: GameState
   minds: Minds
   steps: Step[] = []
+  /** What the last blow brings about has happened. */
+  #closed = false
   constructor(scene: Scene, content: Content, footprintOf: FootprintOf, options: StageOptions = {}) {
     const { seed = 1, scripts = [], landOf, settings, difficulty = settings ? difficultyOf(settings) : DIFFICULTIES.normal } = options
     this.deps = { scene, content, ground: groundOf(scene, footprintOf, landOf), scripts, ...(settings ? { settings } : {}) }
@@ -82,6 +84,12 @@ export class Stage {
       }
       if (commands.length === 0) return
     }
+    if (!this.over || this.#closed) return
+    this.#closed = true
+    const { world, said, effects } = afterLastBlow(this.world, this.state, this.deps)
+    this.world = world
+    this.steps.at(-1)!.said.push(...said)
+    this.steps.at(-1)!.effects.push(...effects)
   }
   /** One command of whoever acts now: by order, or by their own mind. */
   next(order?: AnyCommand): Step {

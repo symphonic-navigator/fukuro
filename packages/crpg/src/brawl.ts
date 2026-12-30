@@ -256,6 +256,15 @@ function worldsRound(before: StoryWorld, fought: GameState, deps: RunDeps): { wo
   brawl.quiet = inContact(fought, content) || arrived.length > 0 ? 0 : brawl.quiet + 1
   return { world: { ...world, brawl }, arrived, events: draft.events, parted: brawl.quiet >= QUIET && brawl.coming.length === 0 }
 }
+/**
+ * What the scene has planned for the moment of the last blow. There is no next turn in which it could happen,
+ * so whoever ends the fight asks for it, before `endFight`. The effects are for the world after the fight.
+ */
+export function afterLastBlow(before: StoryWorld, fought: GameState, deps: RunDeps): Pick<Around, 'world' | 'said' | 'effects'> {
+  if (!before.brawl || !fought.encounter || fought.encounter.winner === null) return { world: before, said: [], effects: [] }
+  const { world, said, effects } = direct({ ...thingsAfter(before, fought, deps).world, game: fought }, fought, deps)
+  return { world: { ...world, game: before.game }, said, effects }
+}
 const sorted = (map: BattleMap) => ({ ...map, dim: [...(map.dim ?? [])], dark: [...(map.dark ?? [])], obstacles: [...map.obstacles].sort() })
 /** Does anybody see an enemy? */
 function inContact(state: GameState, content: Content): boolean {

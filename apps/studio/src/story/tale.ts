@@ -1,6 +1,6 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, type SequenceSound, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit, feed, hungryAt, sleepThrough, supperOf, type Supper,
+  SEQUENCE_OUTCOME, type SequenceSound, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, afterLastBlow, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit, feed, hungryAt, sleepThrough, supperOf, type Supper,
   type Coat, type Companion, type FightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   belongsToParty, coins, dropItems, forSale, isForSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, findsOf, isStrike, tells, throwsOf, fallTogether, type Ability,
@@ -2560,6 +2560,11 @@ export class Tale {
   /** Goes on after the fight. */
   async goOn(): Promise<void> {
     if (!this.fighting || !this.outcome) return
+    // What the last blow brings about: there was no next turn for it.
+    const last = afterLastBlow(this.game.world, this.session.real.state, this.deps)
+    this.game = { ...this.game, world: last.world }
+    this.session.narrate(last.said)
+    this.#proclaim(last.said)
     const ended = endFight(this.game.world, this.session.real.state, this.deps)
     const { world, events } = afterFight(this.game.world, ended.game, this.#o.content)
     const injured = (state: GameState) => look(state, this.#o.content, (w) => activeParty(state).filter((id) => w.has(id, INJURED)))
@@ -2575,11 +2580,26 @@ export class Tale {
     this.#entry = null
     this.#shown = this.#shown.filter((id) => ended.places[id])
     this.#closing = text && `${text}.`
-    await this.#report(events, { ...ended, game: world.game })
+    this.game = { ...this.game, world: { ...ended, game: world.game } }
+    this.#bringAbout(last.effects as Effect[])
+    await this.#report(events)
     // Somebody has begun to talk, and it stands in what was said.
     if (this.#closing === null || !words || this.#closed) return
     this.#closing = null
     if (!this.fighting && !this.talk && !this.asking) this.#o.ended?.(outcome as Ending, words)
+  }
+  /** The story does what the scene has planned for the end of a fight. A mistake in it is told, and the game goes on. */
+  #bringAbout(effects: Effect[]): void {
+    if (effects.length === 0) return
+    try {
+      const done = this.story.report(this.game, { world: this.game.world, events: [], effects })
+      const fault = done.problems.find((p) => p.severity === 'error')
+      if (fault) return this.#complain(fault.message)
+      this.game = done.game
+      this.#tell(done.events)
+    } catch (error) {
+      this.#complain((error as Error).message)
+    }
   }
   /** The same fight with other dice. */
   async again(): Promise<void> {
