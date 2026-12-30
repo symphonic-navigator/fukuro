@@ -353,11 +353,23 @@ export class Session {
     if (!this.#closed) this.#set({ shown: this.#now.state, busy: false })
     return results
   }
-  /** Everybody who acts together ends their turn, seen on the screen. Says whether somebody the player leads comes next. */
-  async finishTurns(): Promise<boolean> {
+  /** Everybody who acts together ends their turn, seen on the screen, or only `who`. Says whether somebody the player leads comes next. */
+  async finishTurns(who?: readonly string[]): Promise<boolean> {
     const acting = () => { const { encounter } = this.#now.state; return encounter && encounter.winner === null ? currentActor(encounter) : null }
-    const left = new Set(look(this.#now.state, this.content, (w) => together(w)))
-    for (let actor = acting(); actor !== null && left.delete(actor); actor = acting()) {
+    const group = () => look(this.#now.state, this.content, (w) => together(w))
+    const left = new Set(group().filter((id) => who?.includes(id) ?? true))
+    for (let actor = acting(); actor !== null && left.size > 0; actor = acting()) {
+      if (!left.delete(actor)) {
+        // Somebody has the turn who shall keep it: they wait for a moment.
+        const next = who && group().find((id) => left.has(id))
+        if (!next) break
+        const result = this.#execute(this.#now.state, { type: 'switch', actor, to: next })
+        if (result.status !== 'done') { left.delete(next); continue }
+        await this.#take(result)
+        if (this.#closed) return false
+        if (acting() !== next) left.delete(next)
+        continue
+      }
       const finished = new Promise<GameEvent[]>((resolve) => { this.#finished = resolve })
       await this.#take(this.#execute(this.#now.state, { type: 'end-turn', actor }))
       if (this.#closed) return false
@@ -365,7 +377,7 @@ export class Session {
       this.#finished = null
     }
     // The new round may bring something of its own, as whoever directs the fight wants it.
-    if (acting() !== null) for (const command of this.around?.(this.#now.state) ?? []) if (acting() !== null) await this.#take(this.#execute(this.#now.state, command))
+    if (!who && acting() !== null) for (const command of this.around?.(this.#now.state) ?? []) if (acting() !== null) await this.#take(this.#execute(this.#now.state, command))
     const next = acting()
     return next !== null && steeredBy(this.#now.state, this.content, next) === 'player'
   }

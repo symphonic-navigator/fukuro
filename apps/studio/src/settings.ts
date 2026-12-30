@@ -62,11 +62,13 @@ export interface Settings {
   keys: KeySwaps
   /** What the score does when a rope breaks. */
   onBreak: OnBreak
+  /** After a score has been played, whoever took part ends their turn. */
+  endTurns: boolean
 }
 /** Whoever has asked their system for less motion begins with the soft one. */
 const gentle = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 export const LIGHTNINGS: readonly (readonly [LightningLook, string])[] = [['full', 'With flicker'], ['soft', 'A soft glow'], ['off', 'None']]
-export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, showBlocked: false, showUses: false, hints: true, showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, talk: 0.3, ducking: true, effects: 0.7, showCamera: false, follow: true, rolls: 'all', look: '', lightning: gentle ? 'soft' : 'full', size: 1, keys: {}, onBreak: 'ask' }
+export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, showBlocked: false, showUses: false, hints: true, showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, talk: 0.3, ducking: true, effects: 0.7, showCamera: false, follow: true, rolls: 'all', look: '', lightning: gentle ? 'soft' : 'full', size: 1, keys: {}, onBreak: 'ask', endTurns: false }
 
 /** What was kept, with whatever has been added since. Whoever kept one volume for voices and dice keeps it for both. */
 export function settingsFrom(kept: Partial<Settings>): Settings {

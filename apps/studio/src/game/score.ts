@@ -1,6 +1,6 @@
 // The score on the screen: a turn written down before it is played. The looking ahead is done in @fukuro/crpg,
 // this keeps the notes, plays them beat by beat, and stops when the melody breaks.
-import { chanceOf, fallen, gather, gathering, handOver, keyOf, kit, needless, Rehearser, seats, steeredBy, type Ability, type Gathering, type Help, type Link, type Note, type Outlook, type Rehearsal, type Seat, type Sheet, type Shortcut, type Task } from '@fukuro/crpg'
+import { apart, chanceOf, fallen, gather, gathering, handOver, keyOf, kit, needless, Rehearser, seats, steeredBy, type Ability, type Gathering, type Help, type Link, type Note, type Outlook, type Rehearsal, type Seat, type Sheet, type Shortcut, type Task } from '@fukuro/crpg'
 import { currentActor, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import type { Composer } from './minds.ts'
 import type { Snapshot } from './session.ts'
@@ -11,8 +11,8 @@ export interface Players {
   readonly real: Snapshot
   /** `skip` is asked right before each deed, with how things stand by then. */
   perform(commands: Note['command'][], skip: (at: number, state: GameState) => boolean): Promise<{ well: boolean; problem: string | null; skipped?: boolean }[]>
-  /** Everybody who acts together finishes their turn. Says whether one of ours comes next. */
-  finishTurns(): Promise<boolean>
+  /** Everybody who acts together finishes their turn, or only `who`. Says whether one of ours comes next. */
+  finishTurns(who?: readonly string[]): Promise<boolean>
   /** Lets the others act. */
   goOn(): void
   /** Tells the player something the score has decided. */
@@ -55,12 +55,16 @@ export class Score {
   linger = 0
   message: string | null = null
   onBreak: OnBreak = 'ask'
+  /** Whoever took part ends their turn as soon as everything is played. */
+  endTurns = false
   /** The rope that broke, until somebody decides. */
   broken: Broken | null = null
   /** Who could help with the selected note. Null: nobody has asked. */
   offers: Offer[] | null = null
   /** Somebody asks what it means to gather everybody. */
   meeting = false
+  /** The sheet is there only for that question. */
+  #called = false
   /** Something sounds: a beat begins, a deed fails, or the last one is done. */
   heard: (what: { kind: 'beat' | 'break' | 'end'; voices: number[]; beat: number; linked: boolean }) => void = () => {}
   #players: Players
@@ -84,7 +88,7 @@ export class Score {
   #lying: ReadonlySet<string> = new Set()
   /** Who waits for whom, until everybody is together. */
   #plan: Gathering | null = null
-  #gathered: { state: GameState; found: Gathering | null } | null = null
+  #gathered: { state: GameState; found: Gathering | null; apart: string | null } | null = null
 
   /** `composer`: whoever does the trying out, on another thread. Without one it is done here, at once. */
   constructor(players: Players, changed: () => void, composer: Composer | null = null) {
@@ -284,7 +288,7 @@ export class Score {
   #empty(): void {
     this.#paper++
     this.open = false
-    this.meeting = false
+    this.meeting = this.#called = false
     this.broken = null
     this.offers = null
     this.#notes = []
@@ -299,7 +303,7 @@ export class Score {
   write(raw: AnyCommand): void {
     const command = raw as Note['command']
     this.message = null
-    this.meeting = false
+    this.meeting = this.#called = false
     this.broken = null
     this.offers = null
     const seat = this.#writer
@@ -485,7 +489,7 @@ export class Score {
     while (this.trying) await this.#queue
     if (paper !== this.#paper || !this.ready) return
     this.playing = true
-    this.meeting = false
+    this.meeting = this.#called = false
     this.message = null
     this.selected = null
     this.broken = null
@@ -545,6 +549,7 @@ export class Score {
       }
     }
     if (!this.playing) return
+    if (this.endTurns && spared.length === 0 && (this.#notes.length === 0 || (this.onBreak === 'play' && !this.message)) && await this.#rest()) return
     this.playing = false
     this.#cast = null
     this.#lay(this.#players.real.state, this.#sheet(), () => {})
@@ -566,22 +571,66 @@ export class Score {
     }
     this.#again()
   }
+  /** Everything is played: whoever took part ends their turn, and the others go on. Whoever has let go of a deed, or did nothing in this turn, keeps it. False: nobody had to. */
+  async #rest(): Promise<boolean> {
+    if (this.#players.real.state.encounter?.winner !== null) return false
+    const [from, kept] = [this.#lines.at(-1)?.beat ?? 0, new Set(this.#notes.map((n) => n.command.actor))]
+    const who = [...new Set(this.#past.filter((n) => n.beat >= from).map((n) => n.note.command.actor))].filter((id) => !kept.has(id))
+    if (who.length === 0) return false
+    this.#page = this.notes
+    this.#written = []
+    this.#changed()
+    await this.#players.finishTurns(who)
+    this.#leaf()
+    // Closed meanwhile.
+    if (!this.playing) return true
+    this.playing = false
+    this.#empty()
+    this.#again()
+    this.#players.goOn()
+    return true
+  }
+
   // ---- gathering ----
 
-  /** Who could wait for whom, so that everybody acts together. Null: nobody has to, or something is written already. */
-  get gathering(): Gathering | null {
-    if (!this.open || this.playing || this.trying || this.#notes.length > 0 || this.#past.length > 0) return null
-    const { state } = this.#players.real
-    if (this.#gathered?.state !== state) this.#gathered = { state, found: gathering(state, this.#players.content) }
-    return this.#gathered.found
+  /** Who could wait for whom, so that everybody acts together. Null: nobody has to, or it can't be done now. */
+  get gathering(): Gathering | null { return this.#torn()?.found ?? null }
+  /** Why nobody can gather now. Null: they can, there is nobody to gather, or nobody of ours has the turn. */
+  get apart(): string | null { return this.#torn()?.apart ?? null }
+  /** What is written changes nothing: it has not happened yet. */
+  #torn(): { found: Gathering | null; apart: string | null } | null {
+    const { state, busy, question } = this.#players.real
+    const actor = state.encounter && state.encounter.winner === null ? currentActor(state.encounter) : null
+    if (this.playing || busy || question || !actor || steeredBy(state, this.#players.content, actor) !== 'player') return null
+    if (this.#gathered?.state !== state) {
+      const why = apart(state, this.#players.content)
+      const words = why?.is === 'together' ? 'All of you act together already.'
+        : why?.is === 'last' ? `Nobody of yours acts after ${this.#name(why.at)} in this round. Try it at the beginning of the next one.`
+        : why?.is === 'begun' ? `${why.who.map((id) => this.#name(id)).join(' and ')} ${why.who.length === 1 ? 'has' : 'have'} done something already and can't wait any more.` : null
+      this.#gathered = { state, found: gathering(state, this.#players.content), apart: words }
+    }
+    return this.#gathered
   }
-  /** Asks first: this is who waits, and who acts before. */
+  /** Asks first: this is who waits, and who acts before. Without a sheet one opens for the question, and goes with it. If it can't be done, it says why. */
   meet(asks: boolean): void {
-    this.meeting = asks && this.gathering !== null
+    if (this.playing || this.broken) return
+    const called = this.#called
+    this.#called = false
+    this.meeting = false
     this.message = null
+    if (!asks) { if (!called || !this.close()) this.#changed(); return }
+    if (this.gathering === null) {
+      const { apart } = this
+      if (apart !== null && !this.open) this.#players.tell(apart)
+      this.message = apart
+      return this.#changed()
+    }
+    if (!this.open) { this.begin(); this.#called = this.open }
+    this.offers = null
+    this.meeting = this.open
     this.#changed()
   }
-  /** Everybody who can waits for the last one. Then the paper opens by itself. */
+  /** Everybody who can waits for the last one. What is written goes. Then the paper opens by itself. */
   gather(): void {
     const plan = this.gathering
     if (!plan) return

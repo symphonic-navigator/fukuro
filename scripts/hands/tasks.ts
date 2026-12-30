@@ -433,6 +433,22 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Gather, and end the turns after the score', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      // Whoever comes last cannot wait for anybody: then the game says why.
+      await player.do('Gather', (hands) => hands.tap('rs'))
+      await player.look(0.4)
+      await player.do('Never mind', (hands) => hands.tap('b'))
+      await player.until('nobody asks any more', '!studio.session.score.meeting && !studio.session.score.open')
+      await player.do('Open the score with the wheel', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(7)); hands.release('lt'); hands.let('left') })
+      await player.until('it is open', 'studio.session.score.open')
+      await player.do('Onto the sheet', async (hands) => { await player.says('y', /Sheet/); hands.tap('y') })
+      await player.do('To the switch', () => lightOn(player, /Afterwards/, 'right'))
+      await player.do('End their turns', (hands) => hands.tap('a'))
+      await player.until('it is kept', 'studio.settings.endTurns === true')
+    },
+  },
+  {
     name: 'Rest', scene: 'fire-at-the-ford', run: async (player) => {
       await player.do('Open the camp with the wheel of orders', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(6)); hands.release('rt'); hands.let('left') })
       await player.do('Sleep', async (hands) => { await player.says('y', /Sleep/); hands.tap('y') })
