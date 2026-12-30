@@ -499,6 +499,16 @@ export const TASKS: Task[] = [
     name: 'Rest', scene: 'fire-at-the-ford', run: async (player) => {
       await player.do('Open the camp with the wheel of orders', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(6)); hands.release('rt'); hands.let('left') })
       await player.do('Sleep', async (hands) => { await player.says('y', /Sleep/); hands.tap('y') })
+      // The pot, and whoever speaks up at the fire. Then the night.
+      for (let i = 0; i < 40 && !(await player.ask('studio.dreams.now || studio.tale.night')); i++) {
+        if (await player.ask('studio.tale.talk && !studio.tale.busy')) await player.do('Answer', (hands) => hands.tap('a'), { calm: true })
+        else await player.look(0.4)
+      }
+      await player.until('it is dark', 'studio.dreams.dark')
+      await player.do('Skip the dream', async (hands) => { await player.says('b', /Skip/); hands.tap('b') })
+      await player.until('it is morning', 'studio.tale.night && !studio.dreams.now')
+      await player.do('Get up', async (hands) => { await player.says('a', /Get up/); hands.tap('a') })
+      await player.until('the day begins', 'studio.tale.night === null')
     },
   },
   {

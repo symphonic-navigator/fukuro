@@ -5,11 +5,12 @@ import { placeOf } from './goods.ts'
 import type { Tale } from './tale.ts'
 
 /** Says whether the key meant the story. */
-export function taleKey({ desk, stage }: Studio, tale: Tale, { key: raw, code, repeat, shiftKey, target }: KeyboardEvent): boolean {
+export function taleKey({ desk, stage, dreams }: Studio, tale: Tale, { key: raw, code, repeat, shiftKey, target }: KeyboardEvent): boolean {
   const key = raw.toLowerCase()
   const once = (run: () => void) => { if (!repeat) run(); return true }
   // A sequence has the camera: one can skip it, and nothing else.
   if (tale.showing) return [' ', 'enter', 'escape'].includes(key) ? once(() => tale.skip()) : !/^(tab|shift|f\d+)$/.test(key)
+  if (dreams?.holds) return ['enter', ' ', 'escape'].includes(key) ? once(() => dreams.skip()) : !/^(f\d+)$/.test(key)
   if (tale.goods) {
     const { goods } = tale
     if (key === 'escape' || key === 'u') return once(() => goods.leave())

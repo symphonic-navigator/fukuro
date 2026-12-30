@@ -3,6 +3,7 @@ import { GameStyles } from '@fukuro/game/view'
 import { nameOfObject } from '@fukuro/crpg'
 import { Cap, Frame, Glyph, Heading, Plank, toUi, uiHeight, uiWidth, unitSize, type GlyphName, Key } from '@fukuro/ui'
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { CLOSING, OPENING } from '../game/dream.ts'
 import { openChapter } from '../game/book.ts'
 import { aloneItem, orderItems } from '../game/orders.ts'
 import { perilWords } from '../story/peril.ts'
@@ -67,7 +68,7 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
       {free && <Wants studio={studio} tale={tale} />}
       {!talking && <Book studio={studio} />}
       {tale.goods && <GoodsWindow studio={studio} goods={tale.goods} />}
-      {tale.night && <NightOver studio={studio} tale={tale} />}
+      {tale.night && !studio.dreams.holds && <NightOver studio={studio} tale={tale} />}
       {tale.ready.open && <ReadyWindow studio={studio} tale={tale} />}
       {tale.hurdle && free && <Hurdle studio={studio} tale={tale} />}
       {hint && at && <AimCard studio={studio} hint={hint} id={at} />}
@@ -103,6 +104,17 @@ function Wants({ studio, tale }: { studio: Studio; tale: Tale }) {
 export function Veil({ studio }: { studio: Studio }) {
   const { curtain } = studio
   return <div className="veil gui" data-dark={curtain?.dark || undefined} role="status" aria-live="polite">{curtain && <h2>{curtain.name}</h2>}</div>
+}
+/** From the evening to the morning: dark, with a pattern in it. The button is for whoever has seen it often enough. */
+export function Sleeping({ studio }: { studio: Studio }) {
+  const { now } = studio.dreams
+  if (!now) return null
+  return (
+    <div key={now.id} className="g-dream" data-phase={now.phase} role="status" aria-label="The party sleeps" style={{ '--closing': `${CLOSING}s`, '--opening': `${OPENING}s` } as CSSProperties} onClick={() => studio.dreams.skip()}>
+      <Piece studio={studio} name="dream" />
+      {now.phase === 'dreaming' && <span className="g-dream-skip">{studio.pad.active ? <Cap name="b" type={studio.pad.type} /> : <Key>Space</Key>} Skip</span>}
+    </div>
+  )
 }
 /** While a sequence has the camera: only the picture, and the way out. */
 function Curtain({ studio, tale }: { studio: Studio; tale: Tale }) {

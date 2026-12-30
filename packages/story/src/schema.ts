@@ -548,6 +548,13 @@ export const CombatSchema = z.strictObject({
   scripts: z.record(z.string(), z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.tuple([z.number(), z.number()])]))).optional(),
 })
 export type CombatWords = z.infer<typeof CombatSchema>
+/** What one sees between lying down and getting up. */
+const DREAM = { seconds: 4, colors: ['#6a3fd4', '#1fa58c', '#e0884a'] }
+const DreamSchema = z.union([z.literal('none'), z.strictObject({
+  seconds: z.number().min(0).max(30).default(DREAM.seconds),
+  colors: z.array(z.string().regex(/^#[0-9a-f]{6}$/i, 'a color such as "#6a3fd4"')).length(3).default(DREAM.colors),
+})]).default(DREAM)
+export type DreamLook = z.infer<typeof DreamSchema>
 const COMBAT: CombatWords = { begin: 'Combat', won: 'Victory', fled: 'You got away', parted: 'They have lost sight of you', edge: '#8c1414', strength: 0.55 }
 export const SettingsSchema = z.strictObject({
   id: z.literal('settings'),
@@ -607,6 +614,8 @@ export const SettingsSchema = z.strictObject({
   'bag-limit': z.boolean().default(true),
   /** For the game: what a night gives back. "all" is everything, "rulebook" 1 hit point per level. */
   night: z.enum(['all', 'rulebook']).default('all'),
+  /** For the game: what one sees between lying down and getting up. The picture goes dark, a pattern goes by for so many "seconds" in three "colors", and the picture comes back. Whoever plays can skip it. 0 seconds: only the dark. "none": the morning is there at once. */
+  dream: DreamSchema,
   /** For the game: what everybody who comes along eats in a night, such as item.trail-ration, one each from the bag. Whoever gets none sleeps, but gets nothing back. Those at home and animals find something by themselves, and a night that the story orders costs nothing. "none": nobody has to eat. */
   rations: z.union([z.literal('none'), idOf('item')]).default('none'),
   /** For the game: where the party can rest, and where the player chooses who comes along. A scene can say otherwise. */

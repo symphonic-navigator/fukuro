@@ -489,6 +489,8 @@ export class Pilot {
     if (!commander || !desk) return this.#studio.pad.hud || PadFocus.asked ? [common, this.#editing(), this.#buttons()] : [common, this.#editing()]
     const roaming = this.#roaming
     if (roaming?.showing) return [{ name: 'sequence', stops: true, deeds: { ...nothing, a: { words: 'Skip', run: () => { if (this.#calm === 0) roaming.skip() } }, b: { words: 'Skip', quiet: true, run: () => roaming.skip() } } }]
+    const { dreams } = this.#studio
+    if (dreams.holds) return [{ name: 'dream', stops: true, deeds: { ...nothing, a: { words: 'Skip', quiet: true, run: () => { if (this.#calm === 0) dreams.skip() } }, b: { words: 'Skip', quiet: true, run: () => dreams.skip() } } }]
     const table = [common, roaming ? this.#roam(roaming) : this.#table()]
     if (roaming?.night) return [...table, { name: 'night', stops: true, deeds: { ...nothing, 'left-stick': { words: '', quiet: true }, a: { words: 'Get up', run: () => { if (this.#calm === 0) void roaming.wake() } }, b: { words: '', run: () => void roaming.wake() } } }]
     const { asked } = PadFocus

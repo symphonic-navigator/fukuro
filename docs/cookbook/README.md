@@ -38,6 +38,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Set the rules of the house for a whole game: death, nights, size of the party, how far one sees and hears | [set-the-rules-of-the-house.md](set-the-rules-of-the-house.md) |
 | Let companions speak up at a rest, show who wants to talk, and do something before the party sleeps | [let-companions-speak-up-at-rest.md](let-companions-speak-up-at-rest.md) |
 | Change what a night heals, for one character or for all | [change-what-a-night-does.md](change-what-a-night-does.md) |
+| Change what one sees while the party falls asleep: how long, colors, a picture of your own | [change-what-one-sees-of-a-night.md](change-what-one-sees-of-a-night.md) |
 | Make nights cost food: rations, who eats, who sells them | [make-nights-cost-food.md](make-nights-cost-food.md) |
 | Make fights easier or harder: cleverer enemies, smaller wounds, more of them | [make-fights-easier-or-harder.md](make-fights-easier-or-harder.md) |
 | Make a level of difficulty, or say what players may change for a level of their own | [make-a-level-of-difficulty.md](make-a-level-of-difficulty.md) |
