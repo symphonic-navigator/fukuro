@@ -72,6 +72,8 @@ Use this when people of a story shall stand in a scene, so that one can walk aro
    done: { any: [{ in-party: character.brana }, { in-party: character.kit }] }
    ```
 
+   They walk along from the first step. If the player has split the party up, they go with those who are still together, or with the selected hero.
+
    Who can no longer be asked, needs a way out: a `lock-outs` entry of the quest says why it cannot be done any more.
 
 ## Check

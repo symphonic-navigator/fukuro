@@ -5,6 +5,7 @@ import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsO
 import { belongsToParty, STASH } from './goods.ts'
 import { earn, overcome } from './experience.ts'
 import { activeParty, isFull, joinParty, leaveParty, sleepers } from './party.ts'
+import { welcome } from './march.ts'
 import { newRun, SETTINGS, type RunSettings, type RunState } from './run.ts'
 import { helped, helpsWith, totalWithHelp } from './help.ts'
 import { pointsLeft, withPoints, type RerollRules } from './points.ts'
@@ -187,7 +188,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
       facts: docs(facts, 'kind', 'values', 'doc', 'from', 'company') as Vocabulary['facts'],
       effects: {
         ...(docs(effects, 'params', 'doc', 'tells', 'changes') as Vocabulary['effects']),
-        join: { changes: 'party', params: { character: 'character' }, doc: 'Somebody joins the party. If it is full, they wait at home.' },
+        join: { changes: 'party', params: { character: 'character' }, doc: 'Somebody joins the party and walks with it from the first step, also if it has split up. If it is full, they wait at home.' },
         'send-home': { params: { who: 'character' }, doc: 'A companion stays at home from now on, in the reserve. The last one cannot.', tells: 'stays-home' },
         'bring-along': { params: { who: 'character' }, doc: 'A companion from the reserve comes along, even if the party is full.', tells: 'comes-along' },
         ...(content.leanings.length === 0 ? {} : { lean: {
@@ -271,16 +272,19 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
       if (own) return withLost(edit(world, (w) => own.run(w, effect.with, who === null ? null : (creatureOf(world, who) ?? null))))
       const character = String(effect.with['character'] ?? effect.with['who'] ?? who)
       const creature = creatureOf(world, character)
+      // Whoever has just come along walks with the others from the first step.
+      const active = (one: StoryWorld): boolean => one.game.party.some((m) => m.creature === creature && m.as !== 'reserve')
+      const withThem = (next: StoryWorld): StoryWorld => (creature !== undefined && active(next) && !active(world) ? welcome(next, content, creature) : next)
       switch (effect.do) {
         case 'join':
           if (creature === undefined) throw new Error(`${character} cannot join: nobody has said which creature of the rules they are.`)
-          return edit({ ...fetched(world, character, creature), here: without(world.here, character) }, (w) => { joinParty(w, creature, isFull(w.state, house().party) ? 'reserve' : 'active'); w.creature(creature).side = HEROES; w.creature(creature).controller = 'player'; w.touch() })
+          return withThem(edit({ ...fetched(world, character, creature), here: without(world.here, character) }, (w) => { joinParty(w, creature, isFull(w.state, house().party) ? 'reserve' : 'active'); w.creature(creature).side = HEROES; w.creature(creature).controller = 'player'; w.touch() }))
         case 'send-home':
         case 'bring-along': {
           const as = effect.do === 'send-home' ? 'reserve' : 'active'
           const last = as === 'reserve' && party(world).present.every((c) => c === character)
           if (creature === undefined || last || !world.game.party.some((m) => m.creature === creature)) return world
-          return edit(fetched(world, character, creature), (w) => joinParty(w, creature, as))
+          return withThem(edit(fetched(world, character, creature), (w) => joinParty(w, creature, as)))
         }
         case 'lean': {
           const { present, main } = party(world)

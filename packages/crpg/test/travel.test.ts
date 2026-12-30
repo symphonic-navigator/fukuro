@@ -309,3 +309,28 @@ describe('the look of the interface', () => {
     expect(down(does(world, 'set-interface', { to: 'wire-and-thorns' })).skin).toBe('wire-and-thorns')
   })
 })
+
+describe('somebody new while the party has split up', () => {
+  const order = (world: StoryWorld, it: Parameters<typeof act>[1]): StoryWorld => { const done = act(world, it, atInn); if (!done.ok) throw new Error(done.because); return done.world }
+  const joined = (world: StoryWorld) => does(world, 'join', { character: 'character.guide' })
+  const go = (world: StoryWorld, who: string) => Array.from({ length: 10 }).reduce<StoryWorld>((now) => order(now, { do: 'pass', beats: 30 }), order(world, { do: 'go', who, to: atInn.ground.locate(6, 10, 0)! }))
+  const far = (world: StoryWorld, a: string, b: string) => Math.hypot(world.places[a]!.x - world.places[b]!.x, world.places[a]!.y - world.places[b]!.y)
+  it('everybody on their own: they walk with whoever is selected, and the others stay on their own', () => {
+    const { world, id } = begin()
+    const now = go(joined(order(order(world, { do: 'split' }), { do: 'lead', who: id('pell') })), id('pell'))
+    expect(now.march.alone).toEqual([id('brana')])
+    expect(far(now, id('guide'), id('pell'))).toBeLessThan(4)
+    expect(at(now, id('brana'))).toEqual(at(world, id('brana')))
+  })
+  it('one on their own: they walk with the others', () => {
+    const { world, id } = begin()
+    const now = go(joined(order(world, { do: 'stay', who: id('pell'), on: true })), id('brana'))
+    expect(now.march.alone).toEqual([id('pell')])
+    expect(far(now, id('guide'), id('brana'))).toBeLessThan(4)
+  })
+  it('somebody who was on their own when they left comes back to the others', () => {
+    const { world, id } = begin()
+    const alone = order(joined(world), { do: 'stay', who: id('guide'), on: true })
+    expect(joined(does(alone, 'part', { character: 'character.guide' })).march.alone).toEqual([])
+  })
+})
