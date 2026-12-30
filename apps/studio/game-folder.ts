@@ -1,4 +1,4 @@
-// The folder of a game, and those of mods that lie on top of it. A game has game.yaml, a mod has mod.yaml, and beside it "scenes", "stories", "music", "movements", "interface", "code" and "content". The repository of the engine is one too.
+// The folder of a game, and those of mods that lie on top of it. A game has game.yaml, a mod has mod.yaml, and beside it "scenes", "stories", "music", "sounds", "movements", "interface", "code" and "content". The repository of the engine is one too.
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { delimiter, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -56,6 +56,8 @@ interface Folders {
   stories: string
   /** Recordings, lists of tracks, and scripts that choose. */
   music: string
+  /** Recordings of steps, blows and weather. Those of the engine are for every game. */
+  sounds: string
   /** How people of this game move. Those of the engine are for every game. */
   movements: string
   /** Pictures of scenes from above, for the player's map. */
@@ -78,14 +80,14 @@ export interface GameFolder extends GameInfo, Folders {
   /** The definitions of the game and its mods, for the rules. */
   layers: { layer: string; content: string[]; without?: string[] | undefined }[]
 }
-type Kind = 'scenes' | 'stories' | 'music' | 'movements' | 'maps' | 'scripts' | 'code' | 'looks'
+type Kind = 'scenes' | 'stories' | 'music' | 'sounds' | 'movements' | 'maps' | 'scripts' | 'code' | 'looks'
 /** The folders of one kind, from below to above: that of the game, then those of its mods. */
 export const placesIn = <K extends Kind>(game: Pick<GameFolder, 'name' | 'mods'> & Record<K, string>, kind: K): Place[] => [{ layer: game.name, dir: game[kind] }, ...game.mods.map((mod) => ({ layer: mod.layer, dir: mod[kind] }))]
 /** The game and its mods, from below to above. */
 export const layersOf = <G extends object, M extends object>(game: G & { mods: readonly M[] }): (G | M)[] => [game, ...game.mods]
 const foldersIn = (dir: string): Folders => {
   const content = join(dir, 'content')
-  return { dir, scenes: join(dir, 'scenes'), stories: join(dir, 'stories'), music: join(dir, 'music'), movements: join(dir, 'movements'), maps: join(dir, 'maps'), looks: join(dir, 'interface'), scripts: join(dir, 'scripts'), code: join(dir, 'code'), content: existsSync(content) ? [content] : [] }
+  return { dir, scenes: join(dir, 'scenes'), stories: join(dir, 'stories'), music: join(dir, 'music'), sounds: join(dir, 'sounds'), movements: join(dir, 'movements'), maps: join(dir, 'maps'), looks: join(dir, 'interface'), scripts: join(dir, 'scripts'), code: join(dir, 'code'), content: existsSync(content) ? [content] : [] }
 }
 /** The folder of a mod. */
 export function modFolder(folder: string): ModFolder {

@@ -3,12 +3,12 @@ import type { Strike } from '@fukuro/render'
 import { expect, test } from 'vitest'
 import { bedsOf, Sky, type Around, type Heard, type LightningLook } from '../src/game/weather.ts'
 
-const rain = WeatherSchema.parse({ around: 'rain', loud: 0.8, storm: { every: [10, 20], thunder: { near: ['crack'], middle: ['boom'], far: ['rumble'] } } })
+const rain = WeatherSchema.parse({ around: 'rain', loud: 0.8, storm: { every: [10, 20], thunder: { near: 'crack', middle: 'boom', far: 'rumble' } } })
 const outside: Around = { weather: [rain], roofs: [{ at: [5, 5], size: [4, 4] }], place: { x: 20, y: 20 }, talking: false, state: () => undefined }
 const house = { ...outside, place: { x: 5, y: 5 } }
 function sky(look: LightningLook = 'full') {
   const [strikes, thunders]: [Strike[], ({ sound: string } & Required<Heard>)[]] = [[], []]
-  const it = new Sky({ strike: (one) => strikes.push(one), thunder: (sound, heard) => thunders.push({ sound, ...heard }), look: () => look }, () => 0.5)
+  const it = new Sky({ strike: (one) => strikes.push(one), ready: () => {}, thunder: (sound, heard) => thunders.push({ sound, ...heard }), look: () => look }, () => 0.5)
   return { it, strikes, thunders, run: (seconds: number) => { for (let i = 0; i < seconds * 20; i++) it.step(0.05) } }
 }
 test('rain is dull and quiet under a roof, or another recording takes over, and it steps back while people talk', () => {

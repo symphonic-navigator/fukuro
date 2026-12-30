@@ -14,6 +14,7 @@ Use this when a game shall live outside of this repository, with its own scenes,
 | `scenes/*.yaml` | The scenes: [play-a-story-in-the-studio.md](play-a-story-in-the-studio.md) |
 | `stories/<name>/` | The stories: [start-a-story.md](start-a-story.md) |
 | `music/` | Recordings, lists of tracks and scripts that choose: [add-music-to-a-scene.md](add-music-to-a-scene.md). Not needed at the beginning |
+| `sounds/` | Its own sounds, or others in place of those of the engine: [add-a-sound.md](add-a-sound.md). Not needed at the beginning |
 | `movements/` | How its figures walk, fight and dance, on top of those of the engine: [make-a-movement.md](make-a-movement.md). Not needed at the beginning |
 | `maps/` | Pictures that lie under the player's map: [show-a-map-to-the-player.md](show-a-map-to-the-player.md). Not needed: without them the map is drawn |
 | `interface/` | Its own look: frames, colors, fonts, symbols, pictures of items: [bring-your-own-look.md](bring-your-own-look.md). In `lines.yaml` lines of its own on our pages: [add-a-line-to-a-page.md](add-a-line-to-a-page.md). In `layout.yaml` where the party, the skills and the quest stand: [arrange-the-screen.md](arrange-the-screen.md). Not needed: without it everything looks as in the engine |

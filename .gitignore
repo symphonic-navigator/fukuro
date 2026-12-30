@@ -13,6 +13,9 @@ music/*
 !music/*.ts
 !music/*.md
 !music/package.json
+sounds/*
+!sounds/*.yaml
+!sounds/*.md
 assets/heroes/files/*
 !assets/heroes/files/README.md
 /player/

@@ -3,10 +3,10 @@ import { lightning, Storm, StormSchema, underRoof, WeatherSchema, weatherNow } f
 
 /** Always the same numbers for the same seed. */
 const dice = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
-const thunder = { near: ['crack'], middle: ['boom'], far: ['rumble'] }
+const thunder = { near: 'crack', middle: 'boom', far: 'rumble' }
 const storm = StormSchema.parse({ thunder })
-/** distance, strength, jitter (0.5 is none), direction, which recording */
-const bolt = (distance: number, strength: number, off = 0.5) => { const all = [distance, strength, off, 0, 0]; return lightning(storm, () => all.shift()!) }
+/** distance, strength, jitter (0.5 is none), direction */
+const bolt = (distance: number, strength: number, off = 0.5) => { const all = [distance, strength, off, 0]; return lightning(storm, () => all.shift()!) }
 
 test('thunder follows after 2 to 4.5 seconds, later from farther away, and never quite the same', () => {
   const all = Array.from({ length: 500 }, (_, i) => lightning(storm, dice(i * 7919 + 1)))
@@ -31,9 +31,9 @@ test('strength and distance together decide how bright and how loud it is', () =
 test('near ones crack, far ones rumble, and the closest recording steps in for a missing one', () => {
   expect([0.1, 0.5, 0.9].map((far) => bolt(far, 1).sound)).toEqual(['crack', 'boom', 'rumble'])
   expect(bolt(0, 1).muffle).toBeGreaterThan(bolt(1, 1).muffle)
-  const only = (thunder: object, distance: number) => { const all = [distance, 1, 0.5, 0, 0]; return lightning(StormSchema.parse({ thunder }), () => all.shift()!).sound }
-  expect(only({ far: ['rumble'] }, 0.1)).toBe('rumble')
-  expect(only({ near: ['crack'] }, 0.9)).toBe('crack')
+  const only = (thunder: object, distance: number) => { const all = [distance, 1, 0.5, 0]; return lightning(StormSchema.parse({ thunder }), () => all.shift()!).sound }
+  expect(only({ far: 'rumble' }, 0.1)).toBe('rumble')
+  expect(only({ near: 'crack' }, 0.9)).toBe('crack')
   expect(only({}, 0.5)).toBe(null)
 })
 test('a storm strikes at irregular intervals within its bounds, and each thunder comes after its own delay', () => {

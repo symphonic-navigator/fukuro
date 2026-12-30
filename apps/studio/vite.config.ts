@@ -11,6 +11,7 @@ import { looks } from './interface-plugin.ts'
 import { maps } from './maps-plugin.ts'
 import { movements } from './movements-plugin.ts'
 import { music } from './music-plugin.ts'
+import { sounds } from './sounds-plugin.ts'
 import { painter } from './painter-plugin.ts'
 import { chosenGame } from './projects-folder.ts'
 import { projects } from './projects-plugin.ts'
@@ -37,7 +38,7 @@ export default defineConfig(({ command, isPreview }) => {
     // Each game has its own, so that two of them can be open at once.
     cacheDir: `node_modules/.vite/${open.id}`,
     assetsInclude: ['**/*.glb', '**/*.body'],
-    plugins: [react(), tailwind(), game(open), rulesData(open), scenes(open.scenes, placesIn(open, 'scenes')), files(open), stories(open), music(open.music, placesIn(open, 'music')), movements(open.movements, placesIn(open, 'movements')), maps(placesIn(open, 'maps')), looks(placesIn(open, 'looks')), gameScripts(placesIn(open, 'scripts')), gameCode(placesIn(open, 'code')), painter(), projects(open)],
+    plugins: [react(), tailwind(), game(open), rulesData(open), scenes(open.scenes, placesIn(open, 'scenes')), files(open), stories(open), music(open.music, placesIn(open, 'music')), sounds(placesIn(open, 'sounds')), movements(open.movements, placesIn(open, 'movements')), maps(placesIn(open, 'maps')), looks(placesIn(open, 'looks')), gameScripts(placesIn(open, 'scripts')), gameCode(placesIn(open, 'code')), painter(), projects(open)],
     worker: { plugins: () => forWorker(open) },
     // The code of a game lives in another folder and has to get the same React.
     resolve: { dedupe: ['react', 'react-dom'] },

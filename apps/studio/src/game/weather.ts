@@ -25,7 +25,7 @@ export const thunderOf = (bolt: Lightning, inside: boolean, talking: boolean): R
   loud: bolt.loud * (inside ? ROOF.thunder : 1) * (talking ? TALKING.thunder : 1), muffle: inside ? Math.min(bolt.muffle, ROOF.muffle) : bolt.muffle,
 })
 
-export interface WeatherHands { strike(strike: Strike): void; thunder(sound: string, heard: Required<Heard>): void; look(): LightningLook }
+export interface WeatherHands { strike(strike: Strike): void; /** This one will be heard soon. */ ready(sound: string): void; thunder(sound: string, heard: Required<Heard>): void; look(): LightningLook }
 export class Sky {
   #storm: Storm
   #hands: WeatherHands
@@ -48,6 +48,7 @@ export class Sky {
     const { weather, state, talking } = this.#now
     if (weather.length === 0) return
     const { strikes, thunders } = this.#storm.step(dt, weatherNow(weather, state)?.storm ?? null)
+    for (const { sound } of strikes) if (sound) this.#hands.ready(sound)
     const look = this.#hands.look()
     if (look !== 'off') for (const { light, direction } of strikes) this.#hands.strike({ light, direction, soft: look === 'soft', inside: this.#inside })
     for (const bolt of thunders) if (bolt.sound) this.#hands.thunder(bolt.sound, thunderOf(bolt, this.#inside, talking))

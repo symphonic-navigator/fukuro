@@ -50,13 +50,14 @@ import { Music } from './game/music.ts'
 import { Speaker } from './game/speaker.ts'
 import { Teller, type Line as Spoken } from './game/teller.ts'
 import { Tray } from './game/tray.ts'
+import { Sky } from './game/weather.ts'
 import { IDLE_PAD, looksSame, type PadView } from './pad/view.ts'
 import { hasTrack } from './recordings.ts'
 import { sheetsOf, type Sheet } from './maps.ts'
 import { glossaryOf } from './gui/glossary.ts'
 import { Fresh } from './game/fresh.ts'
 import { choiceOf, DEFAULTS, paceOf, settingsFrom, type Settings } from './settings.ts'
-import { forgetMusic, playDie, playFile, playMusic, playScore, restSound, volumeOfShows } from './sound.ts'
+import { forgetMusic, playAmbience, playDie, playFile, playMusic, playScore, playSound, readySounds, restSound, volumeOfEffects, volumeOfShows } from './sound.ts'
 import { scenesIn } from './scene-check.ts'
 import { fileName, nameIn, readScene, writeScene } from './scene-file.ts'
 import { Snapshots } from './snapshots.ts'
@@ -289,7 +290,7 @@ export class Studio {
   #unheard = 0
   /** Rain, lightning and thunder of the scene that is played. */
   readonly sky = new Sky({
-    look: () => this.settings.lightning, strike: (it) => this.stage?.strike(it),
+    look: () => this.settings.lightning, strike: (it) => this.stage?.strike(it), ready: (sound) => readySounds([sound]),
     thunder: (sound, { loud, muffle }) => playSound(sound, { loud, muffle }),
   })
   /** What happens after a while. A pause holds it back. */
@@ -443,10 +444,10 @@ export class Studio {
   /** What the weather sounds like where the leader stands, or behind a screen such as the title. */
   #weather(): void {
     const { session, tale, mode } = this
-    const { backdrop, screens, silent } = this.backstage
+    const { backdrop, screens } = this.backstage
     const scene = screens.now ? backdrop?.scene : mode === 'play' ? session?.scene : undefined
     playAmbience(this.sky.follow(scene, !scene ? null : {
-      weather: silent ? [] : scene.weather, roofs: scene.roofs, land: scene.land === undefined ? undefined : catalog.land(scene.land),
+      weather: scene.weather, roofs: scene.roofs, land: scene.land === undefined ? undefined : catalog.land(scene.land),
       place: screens.now || !session ? null : this.#whereabouts(session), talking: !screens.now && Boolean(tale?.talk || tale?.asking), state: (id) => tale?.story.value(tale.now, id),
     }))
   }
@@ -458,6 +459,7 @@ export class Studio {
     this.#weather()
     const [volume, state] = [settings.volume * settings.music, tale && !tale.fighting ? tale.now.world.game : session?.snapshot.state]
     volumeOfShows(settings.volume, volume)
+    volumeOfEffects(settings.volume * settings.effects)
     const { backdrop, music, silent, screens } = this.backstage
     if (silent) return playMusic({}, this.music.box)
     if (music !== null) return playMusic({ [music]: volume }, this.music.box)

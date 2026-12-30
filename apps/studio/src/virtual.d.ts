@@ -31,6 +31,15 @@ declare module 'virtual:music' {
   }
   export default music
 }
+declare module 'virtual:sounds' {
+  const sounds: {
+    /** What sounds.yaml says, by the name of the sound. */
+    notes: Record<string, import('./game/sounds.ts').SoundNotes>
+    /** Recordings as data addresses, by take: "step-stone-1". */
+    files: Record<string, () => Promise<string>>
+  }
+  export default sounds
+}
 declare module 'virtual:movements' {
   /** The files of the folders "movements" as YAML, by name: those of the engine, and those of the game if it is another one. */
   const files: { every: Record<string, string>; game: Record<string, string> | null }

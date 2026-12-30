@@ -33,7 +33,7 @@ export function Options(all: Shown & { onReports: () => void }) {
     const at = Math.max(0, list.findIndex(([it]) => it === settings[key]))
     return <Choice name={name} data-first={first ? '' : undefined} value={list[at]![1]} note={note} turn={(by) => studio.set({ [key]: list[(at + by + list.length) % list.length]![0] })} />
   }
-  const loud = (key: 'volume' | 'dice' | 'music', name: string, first?: true) => <Choice name={name} data-first={first ? '' : undefined} aria-valuenow={Math.round(settings[key] * 100)} data-least={settings[key] === 0 || undefined} data-most={settings[key] === 1 || undefined} turn={(by) => studio.set({ [key]: stepIn(LOUD, settings[key], by) })}><span className="g-loud">{LOUD.slice(1).map((n) => <i key={n} data-on={settings[key] >= n - 0.01 || undefined} onClick={(event) => { event.stopPropagation(); studio.set({ [key]: n }) }} />)}</span></Choice>
+  const loud = (key: 'volume' | 'dice' | 'music' | 'effects', name: string, first?: true) => <Choice name={name} data-first={first ? '' : undefined} aria-valuenow={Math.round(settings[key] * 100)} data-least={settings[key] === 0 || undefined} data-most={settings[key] === 1 || undefined} turn={(by) => studio.set({ [key]: stepIn(LOUD, settings[key], by) })}><span className="g-loud">{LOUD.slice(1).map((n) => <i key={n} data-on={settings[key] >= n - 0.01 || undefined} onClick={(event) => { event.stopPropagation(); studio.set({ [key]: n }) }} />)}</span></Choice>
   return (
     <Sheet key="options" studio={studio} name="options" title="Options" wide={tab === 'Controls' ? 56 : 46} onBack={() => player.back()}>
       <div className="g-tabs" role="tablist" data-ui-skip>
@@ -48,7 +48,7 @@ export function Options(all: Shown & { onReports: () => void }) {
             {full && <Choice name="Full screen" value={full.on ? 'Yes' : 'No'} turn={full.turn} />}
           </>
         )}
-        {tab === 'Sound' && <>{loud('volume', 'Voices and sounds', true)}{loud('dice', 'Dice')}{loud('music', 'Music')}<p className="g-soft">In the background the game is silent and stands still.</p></>}
+        {tab === 'Sound' && <>{loud('volume', 'Everything, and voices', true)}{loud('effects', 'Steps, fights and weather')}{loud('music', 'Music')}{loud('dice', 'Dice')}<p className="g-soft">In the background the game is silent and stands still.</p></>}
         {tab === 'Game' && (
           <>
             {changing && <Row data-first="" onClick={() => void studio.chooseLevel()}><span className="words"><b>Difficulty: {studio.levelName}</b><small>Of this game. Look at it, or change it</small></span></Row>}

@@ -9,7 +9,7 @@ So far mods are laid on top with a command. A page where players switch them on 
 | File | What you do there |
 |---|---|
 | `mod.yaml` | Who the mod is, what games it is for, and `settings`, `without`, `experience` as in `game.yaml` |
-| `content`, `scenes`, `stories`, `scripts`, `music`, `movements`, `interface`, `code` | As in a game. Bring only what is new or different |
+| `content`, `scenes`, `stories`, `scripts`, `music`, `sounds`, `movements`, `interface`, `code` | As in a game. Bring only what is new or different |
 | `stories/<name>/` | With the name of a story of the game: laid over that story. With a new name: a story of its own |
 | `apps/studio/test/other-mod/` | The smallest one that works |
 

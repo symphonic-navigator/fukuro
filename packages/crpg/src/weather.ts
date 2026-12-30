@@ -8,7 +8,7 @@ const Sound = z.string().regex(/^[a-z0-9-]+$/, 'only small letters, digits and h
 /** From the shortest to the longest, in seconds. */
 const span = (least: number) => z.tuple([z.number().min(least), z.number()]).refine(([from, to]) => from <= to, 'the first number is the smaller one')
 
-/** How far away a stroke is, in thirds. Each has recordings of its own. */
+/** How far away a stroke is, in thirds. Each has a sound of its own. */
 export const THUNDERS = ['near', 'middle', 'far'] as const
 export const StormSchema = z.strictObject({
   /** Seconds from one lightning to the next, anywhere between the two. Not below 3, for the sake of whoever cannot bear flashes. */
@@ -19,8 +19,8 @@ export const StormSchema = z.strictObject({
   jitter: z.number().min(0).max(1).default(0.15),
   /** 0 to 1. How strong the strongest ones are, for the eye and for the ear. */
   strength: z.number().min(0).max(1).default(1),
-  /** Recordings. Where a list is empty, the next one steps in. */
-  thunder: z.strictObject({ near: z.array(Sound).default([]), middle: z.array(Sound).default([]), far: z.array(Sound).default([]) }).prefault({}),
+  /** Names of sounds, by how far away it is. Where one is not said, the closest one steps in. */
+  thunder: z.strictObject({ near: Sound.optional(), middle: Sound.optional(), far: Sound.optional() }).default({}),
 })
 export type StormOptions = z.infer<typeof StormSchema>
 export const WeatherSchema = z.strictObject({
@@ -55,7 +55,7 @@ export interface Lightning {
   delay: number
   /** Where it stands in the sky, in degrees. */
   direction: number
-  /** What it sounds like. Null: there is no recording. */
+  /** What it sounds like. Null: like nothing. */
   sound: string | null
   /** Above this many hertz the air has swallowed it. */
   muffle: number
@@ -68,12 +68,12 @@ export function lightning({ delay: [soon, late], jitter, strength: most, thunder
   const own = 0.35 + 0.65 * strength
   const from = Math.min(2, Math.floor(distance * 3))
   // The one that fits best, or else the closest to it.
-  const list = [from, from + 1, from - 1, from + 2, from - 2].map((i) => thunder[THUNDERS[i]!] ?? []).find((it) => it.length > 0) ?? []
+  const sound = [from, from + 1, from - 1, from + 2, from - 2].map((i) => thunder[THUNDERS[i]!]).find((it) => it !== undefined) ?? null
   return {
     distance, strength,
     light: most * own * (1 - LOST.light * distance), loud: most * own * (1 - LOST.sound * distance),
     delay: Math.min(late, Math.max(soon, soon + wide * (distance + off * jitter))),
-    direction: random() * 360, sound: list[Math.min(list.length - 1, Math.floor(random() * list.length))] ?? null,
+    direction: random() * 360, sound,
     muffle: Math.round(14000 * 0.07 ** distance),
   }
 }
