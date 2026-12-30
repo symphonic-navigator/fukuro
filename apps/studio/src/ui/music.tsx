@@ -1,9 +1,10 @@
 // Music while editing: what sounds where, areas with music of their own, and lists of tracks.
-import { beginsAt, MUSIC_SCRIPTS, SILENCE, type MusicArea, type MusicChoice, type MusicList, type MusicSlot, type Param, type ParamKind, type ParamValue as Value, type SceneMusic } from '@fukuro/crpg'
+import { beginsAt, MUSIC_SCRIPTS, SILENCE, type MusicArea, type MusicChoice, type MusicList, type MusicSlot, type SceneMusic } from '@fukuro/crpg'
 import { useState } from 'react'
 import { trackName } from '../game/lists.ts'
 import { allTracks, hasTrack } from '../recordings.ts'
 import { content, type Studio } from '../studio.ts'
+import { mustHave, ParamFields } from './params.tsx'
 import { Dialog, Field, Pick, Section, type Choice } from './parts.tsx'
 
 const TRACKS = allTracks()
@@ -30,16 +31,8 @@ function NamePick({ studio, label, value, empty, more = [], onPick }: { studio: 
     </div>
   )
 }
-export const START: Record<ParamKind, Value> = { music: SILENCE, text: '', number: 0, 'yes-no': false, color: '#ffffff', who: '' }
-/** A field for something that code wants to know. */
-export function ParamField({ studio, param, value, onChange }: { studio: Studio; param: Param; value: Value; onChange: (value: Value) => void }) {
-  if (param.kind === 'yes-no') return <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={value === true} onChange={(e) => onChange(e.target.checked)} />{param.doc}</label>
-  if (param.kind === 'music') return <Field label={param.doc}><NamePick studio={studio} label={param.doc} value={String(value)} onPick={onChange} /></Field>
-  if (param.kind === 'color') return <Field label={param.doc}><input type="color" className="field p-1" aria-label={param.doc} value={String(value)} onChange={(e) => onChange(e.target.value)} /></Field>
-  if (param.kind === 'who') return <Field label={param.doc}><Pick label={param.doc} value={String(value)} empty="Nobody" options={studio.editor.scene.creatures.map((c) => ({ value: c.key, label: studio.editor.prepared.state.creatures[studio.editor.prepared.ids[c.key] ?? '']?.name ?? c.key }))} onPick={onChange} /></Field>
-  const number = param.kind === 'number'
-  return <Field label={param.doc}><input key={String(value)} className="field" type={number ? 'number' : 'text'} step="any" defaultValue={String(value)} onBlur={(e) => { const now = number ? e.target.valueAsNumber : e.target.value; if (now !== value && !Number.isNaN(now)) onChange(now) }} /></Field>
-}
+/** A track, a list or silence, with a button to hear it. */
+export const MusicName = ({ studio, label, value, onPick }: { studio: Studio; label: string; value: string; onPick: (value: string) => void }) => <NamePick studio={studio} label={label} value={value} onPick={onPick} />
 /** One of the three kinds of music: a track, a list, silence, or a script with what it wants to know. */
 function MusicPick({ studio, label, choice, empty, onChange }: { studio: Studio; label: string; choice: MusicChoice | undefined; empty: string; onChange: (choice: MusicChoice | undefined) => void }) {
   const scripts = scriptsOf(studio)
@@ -48,7 +41,7 @@ function MusicPick({ studio, label, choice, empty, onChange }: { studio: Studio;
   const pick = (value: string) => {
     if (!value.startsWith('script:')) return onChange(value === '' ? undefined : value)
     const { name, params } = scripts.find((it) => `script:${it.name}` === value)!
-    onChange({ script: name, params: Object.fromEntries(Object.entries(params).map(([key, param]) => [key, param.default ?? START[param.kind]])) })
+    onChange({ script: name, params: mustHave(params) })
   }
   return (
     <>
@@ -56,7 +49,7 @@ function MusicPick({ studio, label, choice, empty, onChange }: { studio: Studio;
       {chosen && (
         <div className="grid gap-1.5 border-l-2 border-line pl-2">
           <p className="text-sm text-dim">{script ? script.doc : `There is no script "${chosen.script}" here.`}</p>
-          {script && Object.entries(script.params).map(([key, param]) => <ParamField key={key} studio={studio} param={param} value={chosen.params[key] ?? param.default ?? START[param.kind]} onChange={(value) => onChange({ ...chosen, params: { ...chosen.params, [key]: value } })} />)}
+          {script && <ParamFields studio={studio} params={script.params} given={chosen.params} onChange={(params) => onChange({ ...chosen, params })} />}
         </div>
       )}
     </>

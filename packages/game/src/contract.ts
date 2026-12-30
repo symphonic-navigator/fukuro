@@ -294,10 +294,13 @@ export interface CombatScene {
   rounds: number
   /** What it would look like without this script. */
   usual: Readonly<CombatLook>
+  /** What stands for this script under `combat: { scripts: … }`, with the defaults filled in. */
+  params: Readonly<Record<string, ParamValue>>
 }
 export interface CombatScript {
   name: string
   doc: string
+  params?: Params
   /** Says only what is different. Null: nothing. During "fight" it runs whenever something may have changed, so it has to be quick. */
   look(ctx: CombatScene): Partial<CombatLook> | null
 }

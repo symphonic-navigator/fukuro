@@ -2,10 +2,12 @@
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { joined, journeyFaults, type Finding, type Scene } from '@fukuro/crpg'
 import { faultsOfLines } from '@fukuro/game'
+import { combatFaults } from '@fukuro/game/scripts'
 import { Catalog, withOwn } from '@fukuro/render'
 import type { Cover } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { laidDefinitions } from '@fukuro/rules-data/node'
+import type { CombatWords } from '@fukuro/story'
 import { codeIn } from './code-folder.ts'
 import { placesIn, type GameFolder } from './game-folder.ts'
 import { interfaceIn, lookNames } from './interface-folder.ts'
@@ -78,10 +80,17 @@ export async function sceneProblems(game: GameFolder, hint: (text: string) => vo
   const lacks = (scene: string) => scene in sceneFiles && !(scene in finished)
   if (game.start !== undefined && lacks(game.start)) codeProblems.push(`game.yaml: the game starts in "${game.start}", which is only for trying things out (tryout) and not in the finished game.`)
   for (const screen of code.screens) if (screen.scene !== undefined && lacks(screen.scene)) codeProblems.push(`code: the screen "${screen.name}" wants the scene "${screen.scene}", which is only for trying things out (tryout) and not in the finished game.`)
+  // What frames a fight is named by nobody, so what it is given stands in the settings of the game, of a story, or of a scene.
+  const framed = (settings: unknown) => combatFaults('settings.combat', (settings as { combat?: Partial<CombatWords> } | undefined)?.combat?.scripts, more.combat)
+  const forAll = framed(game.settings)
+  codeProblems.push(...forAll.map((text) => `game.yaml: ${text}`))
+  for (const [name, { definitions }] of Object.entries(library.folders)) for (const { data } of definitions) {
+    if ((data as { id?: unknown } | null)?.id === 'settings') codeProblems.push(...framed(data).filter((text) => !forAll.includes(text)).map((text) => `stories/${name}: ${text}`))
+  }
   const own = interfaceIn(placesIn(game, 'looks'), new Set(content.ofKind('item').map((it) => it.id.slice('item.'.length))))
   for (const { dir } of placesIn(game, 'code')) for (const text of oldCopies(dir)) hint(text)
   return [...codeProblems, ...own.problems, ...lookFaults(content, catalog, Object.keys(own.items), code.grounds), ...faultsOfLines(own.lines, code), ...journeys, ...(await Promise.all(placesIn(game, 'music').map(async ({ dir }) => musicFolderProblems(dir, await scriptsIn(dir))))).flat(), ...placesIn(game, 'sounds').flatMap(({ dir }) => soundFolderProblems(dir)), ...readRepertoire(movementFiles(placesIn(game, 'movements'))).problems.map((line) => `movements/${line}`), ...Object.entries(sceneFiles).flatMap(([name, text]) => {
     const read = readScene(text, content)
-    return (read.ok ? problemsOf(read.scene, name) : [read.problem]).map((problem) => `scenes/${name}.yaml: ${problem}`)
+    return (read.ok ? [...problemsOf(read.scene, name), ...combatFaults('combat', read.scene.combat?.scripts, more.combat)] : [read.problem]).map((problem) => `scenes/${name}.yaml: ${problem}`)
   })]
 }

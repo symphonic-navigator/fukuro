@@ -20,7 +20,7 @@ Use this when a page of the interface should say one thing more, such as how clo
    export const FRIENDSHIP = defineLine({
      name: 'friendship',
      doc: 'How close two people are. For Rowan and Brana it looks at the state "state.rowan-and-brana".',
-     params: { most: { kind: 'number', doc: 'The closest they can be', default: 100 } },
+     params: { most: { kind: 'number', doc: 'The closest they can be', from: 1, default: 100 } },
      value({ source, target, params, game }) {
        if (!target) return null
    ```

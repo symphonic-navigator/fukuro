@@ -78,7 +78,7 @@ export interface MusicMoment extends Omit<MusicSituation, 'scene'> {
   moment: MusicSlot
   params: ParamValues
 }
-export type MusicParam = Param<'music' | 'number' | 'text' | 'yes-no'>
+export type MusicParam = Param<'music' | 'number' | 'share' | 'span' | 'text' | 'yes-no' | 'choice'>
 export interface MusicScript {
   name: string
   doc: string
@@ -93,7 +93,7 @@ export const MUSIC_SCRIPTS: MusicScript[] = [
     name: 'by-hour', doc: 'Another music by night than by day.',
     params: {
       day: { kind: 'music', doc: 'By day' }, night: { kind: 'music', doc: 'By night' },
-      'day-begins': { kind: 'number', doc: 'Day begins, 0 to 24', default: 6 }, 'night-begins': { kind: 'number', doc: 'Night begins, 0 to 24', default: 20 },
+      'day-begins': { kind: 'number', doc: 'The hour of the morning', from: 0, to: 24, step: 0.5, unit: 'h', default: 6 }, 'night-begins': { kind: 'number', doc: 'The hour of the evening', from: 0, to: 24, step: 0.5, unit: 'h', default: 20 },
     },
     run({ hour, params }) {
       const [day, night] = [Number(params['day-begins']), Number(params['night-begins'])]

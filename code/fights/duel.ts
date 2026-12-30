@@ -4,7 +4,7 @@ import { defineFightScript } from '@fukuro/game'
 export const DUEL = defineFightScript({
   name: 'duel',
   doc: 'Looks for the opponent with the highest level, and prefers them to everybody else.',
-  params: { points: { kind: 'number', doc: 'How much it wants this fight. 1 is as much as a good round.', default: 2 } },
+  params: { points: { kind: 'number', doc: 'How much it wants this fight. 1 is as much as a good round.', from: 0, to: 10, step: 0.5, default: 2 } },
   orders({ w, me, with: { points } }) {
     const mine = w.creature(me).side
     const others = Object.keys(w.state.encounter?.positions ?? {}).filter((id) => w.creature(id).side !== mine && !w.is(id, 'helpless'))

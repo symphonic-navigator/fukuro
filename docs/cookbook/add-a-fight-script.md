@@ -23,7 +23,7 @@ Use this when an enemy should follow an idea that no dial expresses: a duel, a t
    export const DUEL = defineFightScript({
      name: 'duel',
      doc: 'Looks for the opponent with the highest level, and prefers them to everybody else.',
-     params: { points: { kind: 'number', doc: 'How much it wants this fight. 1 is as much as a good round.', default: 2 } },
+     params: { points: { kind: 'number', doc: 'How much it wants this fight. 1 is as much as a good round.', from: 0, to: 10, step: 0.5, default: 2 } },
    ```
 
    | Answer | What happens |
@@ -39,7 +39,7 @@ Use this when an enemy should follow an idea that no dial expresses: a duel, a t
      fights: [DUEL],
    ```
 
-4. Give it to somebody, in a plan of the scene. `with` fills in the parameters, `when` says from when on.
+4. Give it to somebody, in a plan of the scene. `with` fills in the [parameters](give-a-script-parameters.md), `when` says from when on. In the Studio: the plan of the fight, **Scripts**.
 
    <!-- from: scenes/broken-fort.yaml -->
    ```yaml

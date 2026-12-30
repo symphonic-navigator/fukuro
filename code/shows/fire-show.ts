@@ -27,7 +27,7 @@ export const fireShow = (engine: Engine) => defineShow({
   doc: 'Fire to music in the fight against a boss: bowls on pillars, a breath of darkness, then jets of flame on every beat.',
   params: {
     boss: { kind: 'who', doc: 'The boss', default: '' },
-    share: { kind: 'number', doc: 'Begins at this share of life, 0 to 1', default: 0.5 },
+    share: { kind: 'share', doc: 'Begins when so much life is left', default: 0.5 },
     track: { kind: 'music', doc: 'The song', default: 'bossdark' },
     camera: { kind: 'yes-no', doc: 'The camera looks at the boss while the song holds its breath', default: true },
     quiet: { kind: 'yes-no', doc: 'Only the bowls burn, without the song', default: false },

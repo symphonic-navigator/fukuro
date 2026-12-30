@@ -1,7 +1,7 @@
 import { defineHandler, buildContent, CORE, newGame, World, type ActionContext } from '@fukuro/rules'
 import { describe, expect, test } from 'vitest'
 import { z } from 'zod'
-import { defineScript, impurities, openScripts } from '../src/scripts.ts'
+import { combatFaults, defineScript, impurities, openScripts } from '../src/scripts.ts'
 
 const push = (name: string, run: () => void = () => {}) => defineScript({ name, at: 'turn.started', doc: 'For this test.', run })
 const contentWith = (scripts: unknown) => buildContent([CORE, openScripts([{ layer: 'Mine', scripts }]).pack])
@@ -49,6 +49,31 @@ describe('the scripts of a game', () => {
     const w = new World(newGame(), buildContent([CORE, pack]))
     handler.run(w.extend<ActionContext>({ self: 'nobody', params: handler.params.parse({ times: 2 }) } as never))
     expect(seen).toEqual([4, null, []])
+  })
+  test('know how far a number goes, what there is to choose from, and that a span has two ends', () => {
+    const { pack } = openScripts([{ layer: 'Mine', scripts: [defineScript({
+      name: 'storm', at: 'action', doc: '', params: {
+        force: { kind: 'share', doc: '', default: 0.5 }, pause: { kind: 'span', doc: '', from: 1, to: 60, default: [2, 4.5] },
+        side: { kind: 'choice', doc: '', options: ['left', 'right'], default: 'left' }, bolts: { kind: 'number', doc: '', from: 1, to: 9, default: 3 },
+      },
+      run({ params }) { const [least, most]: readonly [number, number] = params.pause; const side: 'left' | 'right' = params.side; return void [least, most, side] },
+    })] }])
+    const [handler] = pack.handlers!
+    if (handler?.type !== 'action') throw new Error('no action')
+    expect(handler.params.parse({})).toEqual({ force: 0.5, pause: [2, 4.5], side: 'left', bolts: 3 })
+    for (const wrong of [{ force: 1.2 }, { pause: [5, 2] }, { pause: [0, 2] }, { side: 'up' }, { bolts: 10 }]) expect(() => handler.params.parse(wrong), JSON.stringify(wrong)).toThrow()
+  })
+  test('hear when they have declared something that no control can show', () => {
+    const wrong = defineScript({ name: 'wrong', at: 'music', doc: '', params: { side: { kind: 'choice', doc: '' }, most: { kind: 'number', doc: '', from: 1, to: 5, default: 9 } }, run: () => null })
+    const { problems } = openScripts([{ layer: 'Mine', scripts: [wrong] }])
+    expect(problems.join('\n')).toMatch(/wrong[^]*side/)
+    expect(problems.join('\n')).toMatch(/most/)
+  })
+  test('that frame fights are checked by name and by value', () => {
+    const { combat } = openScripts([{ layer: 'Mine', scripts: [defineScript({ name: 'glow', at: 'combat', doc: '', params: { below: { kind: 'share', doc: '', default: 0.5 } }, run: ({ params }) => ({ strength: params.below }) })] }])
+    expect(combatFaults('game.yaml', { glow: { below: 0.3 } }, combat)).toEqual([])
+    expect(combatFaults('game.yaml', undefined, combat)).toEqual([])
+    expect(combatFaults('game.yaml', { glow: { below: 3 }, glwo: {} }, combat)).toEqual([expect.stringContaining('below'), expect.stringContaining('no script "glwo"')])
   })
   test('say of each target why not, or what would be missing, with the same params and the same game around them', () => {
     const { pack } = openScripts([{ layer: 'Mine', scripts: [defineScript({
