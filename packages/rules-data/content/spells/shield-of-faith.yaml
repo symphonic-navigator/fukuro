@@ -6,3 +6,4 @@ save: { type: will, effect: negates, harmless: true }
 apply: [{ feature: feature.shield-of-faith, duration: { minutes: caster.level } }]
 spell: { lists: { cleric: 1 }, school: abjuration, resistance: true }
 glyph: ward
+shelf: [Protection]

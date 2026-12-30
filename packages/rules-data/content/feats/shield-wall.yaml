@@ -6,3 +6,5 @@ tags: [combat-feat, teamwork-feat]
 prerequisites: [{ feature: feature.shields }]
 when: { wearing: shield }
 aura: { feature: feature.behind-the-shield-wall, affects: allies, radius: 5, when: { all: [{ has: feature.shield-wall }, { wearing: shield }] } }
+glyph: shield
+shelf: [Team, Defense, Shield]

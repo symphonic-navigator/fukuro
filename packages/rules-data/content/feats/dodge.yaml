@@ -6,3 +6,5 @@ tags: [combat-feat]
 prerequisites: [{ value: score.dex, min: 13 }]
 modifiers:
   - { stat: ac, value: 1, type: dodge }
+glyph: step
+shelf: [Defense, Movement]

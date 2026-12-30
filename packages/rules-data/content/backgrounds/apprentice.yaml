@@ -1,0 +1,8 @@
+id: background.apprentice
+name: "Mage's Apprentice"
+text: "The broom was ordinary. You have checked."
+line: "I swept the floor of somebody who could fly."
+group: Among books
+order: 7
+glyph: book
+features: [feature.background-apprentice]

@@ -5,3 +5,4 @@ target: { kind: burst, range: "100 + 10 * caster.level", size: 5 }
 pours: { ground: ground.acid-pit, duration: { rounds: "1 + caster.level" } }
 spell: { lists: { wizard: 4 }, school: conjuration, descriptors: [creation, acid], components: VSF }
 glyph: acid-pit
+shelf: [Ground, Damage, Many at once]

@@ -5,3 +5,5 @@ tags: [knowledge]
 ability: int
 untrained: 10
 studies: [outsider]
+glyph: book
+shelf: [Knowing]

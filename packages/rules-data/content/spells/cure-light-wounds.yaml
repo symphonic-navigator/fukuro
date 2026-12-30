@@ -7,3 +7,4 @@ save: { type: will, effect: half, harmless: true }
 heal: { dice: 1d8, bonus: "min(5, caster.level)" }
 spell: { lists: { cleric: 1 }, school: conjuration, descriptors: [healing], resistance: true }
 glyph: heal
+shelf: [Healing]

@@ -5,3 +5,5 @@ tags: [knowledge]
 ability: int
 untrained: 10
 studies: [aberration, ooze]
+glyph: book
+shelf: [Knowing]

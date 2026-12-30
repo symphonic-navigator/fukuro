@@ -1,0 +1,8 @@
+id: feature.background-scribe
+name: Scribe
+text: "+1 on Linguistics, Knowledge (History) and Knowledge (Arcana)."
+kind: background
+modifiers:
+  - { stat: skill.linguistics, value: 1, type: trait }
+  - { stat: skill.knowledge-history, value: 1, type: trait }
+  - { stat: skill.knowledge-arcana, value: 1, type: trait }

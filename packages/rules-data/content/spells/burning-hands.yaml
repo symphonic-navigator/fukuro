@@ -7,3 +7,4 @@ damage:
   - { dice: 1d4, times: "min(5, caster.level)", type: fire }
 spell: { lists: { wizard: 1 }, school: evocation, descriptors: [fire], resistance: true }
 glyph: fan
+shelf: [Damage, Fire, Many at once]

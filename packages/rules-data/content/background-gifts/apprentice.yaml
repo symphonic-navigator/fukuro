@@ -1,0 +1,8 @@
+id: feature.background-apprentice
+name: "Mage's Apprentice"
+text: "+1 on Spellcraft and Use Magic Device, +1 on saves against spells."
+kind: background
+modifiers:
+  - { stat: skill.spellcraft, value: 1, type: trait }
+  - { stat: skill.use-magic-device, value: 1, type: trait }
+  - { stat: save.all, value: 1, type: trait, when: { tag: spell } }

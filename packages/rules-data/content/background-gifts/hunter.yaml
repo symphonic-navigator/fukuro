@@ -1,0 +1,8 @@
+id: feature.background-hunter
+name: Hunter
+text: "+1 on Stealth and Perception, +1 on initiative."
+kind: background
+modifiers:
+  - { stat: skill.stealth, value: 1, type: trait }
+  - { stat: skill.perception, value: 1, type: trait }
+  - { stat: initiative, value: 1, type: trait }

@@ -6,3 +6,5 @@ tags: [combat-feat]
 rules:
   - { rule: opportunity-attacks, add: "max(0, mod.dex)" }
   - { rule: opportunity-while-flat-footed, set: true }
+glyph: flurry
+shelf: [Melee, Damage]

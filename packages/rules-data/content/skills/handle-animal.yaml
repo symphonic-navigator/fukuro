@@ -3,3 +3,5 @@ name: Handle Animal
 text: Teach an animal, and get it to do what it was taught.
 ability: cha
 untrained: false
+glyph: paw
+shelf: [Trade]

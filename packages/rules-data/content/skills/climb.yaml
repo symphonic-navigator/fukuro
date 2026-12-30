@@ -3,3 +3,5 @@ name: Climb
 text: Get up a wall, and preferably down again the slow way.
 ability: str
 armor: true
+glyph: climb
+shelf: [Moving]

@@ -7,3 +7,4 @@ handler: call-spiritual-weapon
 params: { feature: feature.spiritual-weapon }
 spell: { lists: { cleric: 2 }, school: evocation, descriptors: [force], resistance: true }
 glyph: spirit
+shelf: [Damage, Calling]

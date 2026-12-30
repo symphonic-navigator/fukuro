@@ -5,3 +5,5 @@ kind: feat
 tags: [combat-feat]
 prerequisites: [{ value: score.dex, min: 13 }, { feature: feature.dodge }]
 modifiers: [{ stat: ac, value: 4, type: dodge, when: { tag: provoked-by-moving } }]
+glyph: wing
+shelf: [Defense, Movement]

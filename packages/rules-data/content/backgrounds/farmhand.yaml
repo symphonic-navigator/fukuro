@@ -1,0 +1,8 @@
+id: background.farmhand
+name: Farmhand
+text: "Whoever has carried calves is not impressed by a suit of armor."
+line: "I worked before the sun did."
+group: In the fields
+order: 3
+glyph: tree
+features: [feature.background-farmhand]

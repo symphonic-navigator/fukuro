@@ -6,3 +6,4 @@ save: { type: will, effect: negates }
 apply: [{ feature: feature.slowed, duration: { rounds: caster.level } }]
 spell: { lists: { wizard: 3 }, school: transmutation, resistance: true }
 glyph: snail
+shelf: [Control, Many at once]

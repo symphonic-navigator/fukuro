@@ -5,3 +5,5 @@ kind: feat
 tags: [wizard-feat, needs-school]
 modifiers:
   - { stat: spell-dc, value: 1, when: { tag: $choice } }
+glyph: prism
+shelf: [Magic, Accuracy]

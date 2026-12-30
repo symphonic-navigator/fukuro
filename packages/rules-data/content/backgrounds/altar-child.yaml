@@ -1,0 +1,8 @@
+id: background.altar-child
+name: Altar Child
+text: "And listened behind the curtain, where all the interesting things were said."
+line: "I lit the candles."
+group: In the temple
+order: 5
+glyph: temple
+features: [feature.background-altar-child]

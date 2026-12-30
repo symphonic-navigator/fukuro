@@ -1,0 +1,8 @@
+id: feature.background-farmhand
+name: Farmhand
+text: "+1 on Handle Animal and Climb, +1 on Fortitude saves."
+kind: background
+modifiers:
+  - { stat: skill.handle-animal, value: 1, type: trait }
+  - { stat: skill.climb, value: 1, type: trait }
+  - { stat: save.fort, value: 1, type: trait }

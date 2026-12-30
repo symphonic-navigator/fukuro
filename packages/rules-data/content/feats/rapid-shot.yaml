@@ -6,3 +6,5 @@ tags: [combat-feat, full-attack-style]
 prerequisites: [{ value: score.dex, min: 13 }, { feature: feature.point-blank-shot }]
 on:
   attacks.assembling: { handler: extra-attack, params: { penalty: -2, style: true, ranged: true } }
+glyph: volley
+shelf: [Ranged, Damage]

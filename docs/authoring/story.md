@@ -452,6 +452,8 @@ In `settings.yaml` of a story. All but `id`, `host`, `vocabulary`, `casts` and `
 | `swap` |  | anywhere, camps, nowhere | Normally "camps". |
 | `scenes-at-rest` |  | number | For the game: how many of those who want to talk ("wants-to-talk" of a dialogue) begin by themselves during one rest. The others show a sign. 0: all of them wait until the player talks to them. Normally 1. |
 | `warn-of-failing` |  | yes or no | For the game: whether it warns before the party leaves a place, sleeps or parts with somebody, if a quest would fail by that. Normally true. |
+| `first-day` |  | prepare, ready | For the game: the first day of a hero whom the player has made. "prepare": the story begins, and then the page of the spells opens for whoever prepares some. "ready": what suits the class is prepared already. Normally "prepare". |
+| `mythic` |  | none, announced | For the game: mythic paths. They cannot be chosen yet. "announced": the screen on which a hero is made has a place for them that says so. Normally "none". |
 | `party-size` |  | number or "any" | For the game: how many come along at once, or "any" for as many as there are. Pets do not count. Normally 6. |
 | `weapon-sets` |  | number | For the game: how many sets of weapons and shields every hero can have ready and change as a whole. 1: none, only what they hold. Normally 4. |
 | `shared-initiative` |  | yes or no | For the game: simple creatures of one kind roll initiative once, and act one after another. Large fights go faster that way. Normally false. |

@@ -4,3 +4,5 @@ text: Wars, realms, and who has been angry with whom since when.
 tags: [knowledge]
 ability: int
 untrained: 10
+glyph: book
+shelf: [Knowing]

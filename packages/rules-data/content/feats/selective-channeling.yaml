@@ -5,3 +5,5 @@ kind: feat
 prerequisites: [{ value: score.cha, min: 13 }, { feature: feature.channel-energy }]
 on:
   actions.listing: { handler: swap-action, params: { from: action.channel-healing, to: action.channel-healing-selective } }
+glyph: sun
+shelf: [Magic, Team]

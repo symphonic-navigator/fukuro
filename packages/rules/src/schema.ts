@@ -5,7 +5,7 @@ import { parseDice, parseExpr } from './expr.ts'
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
-export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill', 'leaning', 'kind', 'trait', 'meaning', 'term', 'slot', 'damage-type', 'school', 'coin', 'mood', 'hero', 'hero-kind', 'reaction', 'ground', 'trap', 'difficulty', 'difficulty-row'] as const
+export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'background', 'creature', 'skill', 'leaning', 'kind', 'trait', 'meaning', 'term', 'slot', 'damage-type', 'school', 'coin', 'mood', 'hero', 'hero-kind', 'reaction', 'ground', 'trap', 'difficulty', 'difficulty-row'] as const
 export type Kind = (typeof KINDS)[number]
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const
@@ -115,7 +115,7 @@ export const EndsSchema = z.discriminatedUnion('on', [
 export type Ends = z.infer<typeof EndsSchema>
 
 export const FEATURE_KINDS = [
-  'feat', 'class-feature', 'racial-trait', 'item-property', 'condition', 'spell-effect', 'mythic-ability', 'monster-ability', 'stance', 'choice',
+  'feat', 'class-feature', 'racial-trait', 'background', 'item-property', 'condition', 'spell-effect', 'mythic-ability', 'monster-ability', 'stance', 'choice',
 ] as const
 
 const PrerequisiteSchema = z.union([
@@ -129,6 +129,8 @@ const Named = { name: z.string().min(1), text: z.string().optional(), tags: z.ar
 const Look = { look: JsonRecord.optional() }
 /** The symbol it has in the interface. */
 const Sign = { glyph: z.string().optional() }
+/** Where it stands in lists that somebody chooses from: the first word is its group, and each of them is a tag to search by. The rules carry it along and never read it. */
+const Shelf = { shelf: z.array(z.string().min(1)).min(1).optional() }
 
 /** The last part of its id, such as "fire". The check knows which there are. */
 export type DamageType = string
@@ -150,7 +152,7 @@ export type NaturalAttack = z.infer<typeof NaturalAttackSchema>
 
 export const FeatureSchema = z.strictObject({
   id: idOf('feature'),
-  ...Named, ...Sign, ...Look,
+  ...Named, ...Sign, ...Look, ...Shelf,
   kind: z.enum(FEATURE_KINDS),
   /** The whole feature only works while this holds. */
   when: WhenSchema.optional(),
@@ -213,7 +215,7 @@ export type Cost = (typeof COSTS)[number]
 
 export const ActionSchema = z.strictObject({
   id: idOf('action'),
-  ...Named, ...Sign,
+  ...Named, ...Sign, ...Shelf,
   cost: z.enum(COSTS).default('standard'),
   /** With the cost "1-round": how many whole turns it takes. It works just before the turn after them. Damage can break it, unless it has the tag "steady". */
   rounds: z.number().int().min(1).default(1),
@@ -385,6 +387,9 @@ export const PatternSchema = ItemSchema.omit({ use: true, useLevel: true, price:
 export type Pattern = z.infer<typeof PatternSchema>
 
 const ChoiceSchema = z.strictObject({
+  /** What one of them is called, such as "Combat feat". Without it: the name of the choice. */
+  name: z.string().min(1).optional(),
+  text: z.string().optional(),
   /** At which levels one more pick is gained. */
   at: z.array(z.number().int()),
   /** Offers features with this tag, or exactly these. */
@@ -408,6 +413,28 @@ export const CastingSchema = z.strictObject({
 })
 export type Casting = z.infer<typeof CastingSchema>
 
+/**
+ * What a level brings that is written nowhere else: a feature that grows on its own, or something the game cannot do yet. Only for those who look ahead at all levels of a class.
+ * It never changes a hero. What a game can play belongs into the table and the choices.
+ */
+export const AheadSchema = z.strictObject({
+  at: z.array(z.number().int().min(1)).min(1),
+  /** {n} is a number that grows by 1 each time: "Bravery +{n}". */
+  name: z.string().min(1),
+  text: z.string().min(1),
+  /** The number at the first of these levels. */
+  from: z.number().int().default(1),
+  /** Something to choose, not something given. */
+  choice: z.boolean().default(false),
+  /** The feature or choice it is a part of. Without that one it goes, too. */
+  of: z.string().optional(),
+  /** The game can already play it. */
+  plays: z.boolean().default(false),
+  /** Only for archetypes: names of what the class would have there, as they are written. */
+  instead: z.array(z.string()).default([]),
+})
+export type Ahead = z.infer<typeof AheadSchema>
+
 /** A class or a mythic path: a table of levels (or tiers). */
 export const ProgressionSchema = z.strictObject({
   id: idOf('class', 'path'),
@@ -423,6 +450,7 @@ export const ProgressionSchema = z.strictObject({
   table: z.record(z.string().regex(/^\d+$/), z.array(idOf('feature'))),
   choices: z.record(z.string(), ChoiceSchema).default({}),
   casting: CastingSchema.optional(),
+  ahead: z.array(AheadSchema).default([]),
 })
 export type Progression = z.infer<typeof ProgressionSchema>
 
@@ -439,6 +467,7 @@ export const ArchetypeSchema = z.strictObject({
   extraPicks: z.record(z.string(), z.number().int()).default({}),
   /** Replaces parts of the casting; null removes it. */
   casting: CastingSchema.partial().nullable().optional(),
+  ahead: z.array(AheadSchema).default([]),
 })
 export type Archetype = z.infer<typeof ArchetypeSchema>
 
@@ -476,6 +505,20 @@ export const AncestrySchema = z.strictObject({
   favoredClasses: z.number().int().min(0).default(1),
 })
 export type Ancestry = z.infer<typeof AncestrySchema>
+
+/** What somebody did before the game began. */
+export const BackgroundSchema = z.strictObject({
+  id: idOf('background'),
+  ...Named, ...Sign,
+  /** One sentence in their own words: "I grew up in a boat." */
+  line: z.string().min(1),
+  /** Those of one group stand together. */
+  group: z.string().default(''),
+  /** Lower numbers come first. */
+  order: z.number().default(10),
+  features: z.array(idOf('feature')).default([]),
+})
+export type Background = z.infer<typeof BackgroundSchema>
 
 /** How somebody behaves, for whoever thinks for them. The rules carry it along and never read it. */
 const Manners = { traits: z.array(idOf('trait')).default([]), values: JsonRecord.default({}), /** Values that no difficulty changes. */ pinned: z.array(z.string()).default([]) }
@@ -554,7 +597,7 @@ export type TermDef = z.infer<typeof TermSchema>
 export const PASSIVE = ['shown', 'hidden'] as const
 export const SkillSchema = z.strictObject({
   id: idOf('skill'),
-  ...Named,
+  ...Named, ...Sign, ...Shelf,
   /** Added to every check. A skill can also do without one. */
   ability: z.enum(ABILITIES).optional(),
   /** Worn armor gets in the way. */
@@ -690,6 +733,7 @@ export const HeroSchema = z.strictObject({
   otherScore: z.enum(ABILITIES).optional(),
   /** Traits they have instead of the usual ones of their people. */
   traits: z.array(idOf('feature')).optional(),
+  background: idOf('background').optional(),
   /** Their class is their favored one, and this is what each of its levels brings. Without it they have none. */
   favored: z.enum(FAVORS).optional(),
   class: idOf('class'),
@@ -876,10 +920,10 @@ export const DifficultyRowSchema = z.strictObject({
 })
 export type DifficultyRow = z.infer<typeof DifficultyRowSchema>
 
-export type Definition = DifficultyDef | DifficultyRow | Ground | Trap | Reaction | Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill | Leaning | KindDef | TraitDef | MeaningDef | TermDef | SlotDef | DamageTypeDef | SchoolDef | CoinDef | MoodDef | ReadyHero | HeroKind
+export type Definition = DifficultyDef | DifficultyRow | Ground | Trap | Reaction | Feature | Action | Item | Progression | Archetype | Ancestry | Background | CreatureDef | Skill | Leaning | KindDef | TraitDef | MeaningDef | TermDef | SlotDef | DamageTypeDef | SchoolDef | CoinDef | MoodDef | ReadyHero | HeroKind
 export const SCHEMAS: Record<Kind, z.ZodType> = {
   feature: FeatureSchema, action: ActionSchema, item: ItemSchema, class: ProgressionSchema, path: ProgressionSchema,
-  archetype: ArchetypeSchema, ancestry: AncestrySchema, creature: CreatureSchema, skill: SkillSchema, leaning: LeaningSchema, kind: KindSchema, trait: TraitSchema, meaning: MeaningSchema, term: TermSchema,
+  archetype: ArchetypeSchema, ancestry: AncestrySchema, background: BackgroundSchema, creature: CreatureSchema, skill: SkillSchema, leaning: LeaningSchema, kind: KindSchema, trait: TraitSchema, meaning: MeaningSchema, term: TermSchema,
   slot: SlotSchema, 'damage-type': DamageTypeSchema, school: SchoolSchema, coin: CoinSchema, mood: MoodSchema, hero: HeroSchema, 'hero-kind': HeroKindSchema, reaction: ReactionSchema, ground: GroundSchema,
   trap: TrapSchema, difficulty: DifficultySchema, 'difficulty-row': DifficultyRowSchema,
 }

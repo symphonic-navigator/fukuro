@@ -1,0 +1,8 @@
+id: feature.background-watch
+name: Watch
+text: "+1 on Intimidate and Sense Motive, +2 on saves against fear."
+kind: background
+modifiers:
+  - { stat: skill.intimidate, value: 1, type: trait }
+  - { stat: skill.sense-motive, value: 1, type: trait }
+  - { stat: save.all, value: 2, type: trait, when: { tag: fear } }

@@ -9,7 +9,7 @@ skillPoints: 2
 table:
   1: [feature.simple-weapons, feature.light-armor, feature.medium-armor, feature.shields, feature.channel-energy, feature.spontaneous-healing, feature.domain-slots]
 choices:
-  domain: { at: [1, 1], tag: domain }
+  domain: { at: [1, 1], tag: domain, name: Domain, text: "One side of what you believe in. Each brings powers and spells of its own." }
 casting:
   list: cleric
   ability: wis
@@ -23,3 +23,7 @@ casting:
     5: [4, 3, 2, 1]
 glyph: sun
 look: { cloth: "#dccb95", trim: "#c9a13b" }
+# Levels to come, for the page that shows them all: docs/cookbook/show-the-levels-of-a-class.md
+ahead:
+  - { at: [3, 5, 7, 9, 11, 13, 15, 17, 19], name: "Channel Energy {n}d6", from: 2, text: "The wave gets stronger by one die.", of: feature.channel-energy, plays: true }
+  - { at: [7, 9, 11, 13, 15, 17], name: "Spells of level {n}", from: 4, text: "The first divine spells of this level." }

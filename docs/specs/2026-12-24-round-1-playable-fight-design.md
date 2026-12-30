@@ -111,7 +111,7 @@ type Result =
 | `item` | Weapon, armor, shield, gear; carries features |
 | `progression` | A **class** or a **mythic path**: a table of levels or tiers with features, choices, casting |
 | `archetype` | A change to a progression: which features it removes, replaces or adds, which choices it widens ("pick two bloodlines"), how it changes the spellbook. Several can be combined if they don't touch the same feature; the validator checks that |
-| `ancestry` | Race: size, speed, ability changes, features |
+| `ancestry` | Species: size, speed, ability changes, features |
 | `creature` | A monster's stat block; also usable as a template |
 
 Seven kinds, and `feature` does most of the work. "Shaken", "Power Attack", "flaming" and a mythic aura are the same kind of thing:

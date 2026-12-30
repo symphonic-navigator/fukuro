@@ -1,0 +1,8 @@
+id: feature.background-altar-child
+name: Altar Child
+text: "+1 on Knowledge (Religion) and Heal, +1 on Will saves."
+kind: background
+modifiers:
+  - { stat: skill.knowledge-religion, value: 1, type: trait }
+  - { stat: skill.heal, value: 1, type: trait }
+  - { stat: save.will, value: 1, type: trait }

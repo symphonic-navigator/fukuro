@@ -6,3 +6,4 @@ pours: { ground: ground.grease, duration: { minutes: caster.level } }
 spell: { lists: { wizard: 1 }, school: conjuration, descriptors: [creation] }
 glyph: drop
 worth: 3
+shelf: [Ground, Control, Many at once]

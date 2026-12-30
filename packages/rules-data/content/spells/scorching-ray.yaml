@@ -8,3 +8,4 @@ damage:
   - { dice: 4d6, type: fire }
 spell: { lists: { wizard: 2 }, school: evocation, descriptors: [fire], resistance: true }
 glyph: ray
+shelf: [Damage, Fire]

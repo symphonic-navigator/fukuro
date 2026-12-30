@@ -6,3 +6,4 @@ save: { type: will, effect: negates, wary: 5 }
 apply: [{ feature: feature.charmed, duration: { hours: caster.level } }]
 spell: { lists: { wizard: 1 }, school: enchantment, descriptors: [charm, mind-affecting], resistance: true }
 glyph: heart
+shelf: [Control, Mind, Lasts long]

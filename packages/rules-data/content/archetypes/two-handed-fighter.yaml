@@ -7,4 +7,10 @@ adds:
   2: [feature.shattering-strike]
   3: [feature.overhand-chop]
 choices:
-  weapon-training: { at: [5], from: [feature.two-handed-training] }
+  weapon-training: { at: [5], from: [feature.two-handed-training], name: Two-Handed Training, text: "+1 on attack and damage with two-handed weapons." }
+ahead:
+  - { at: [7], name: Backswing, text: "In a full attack every blow after the first adds double the Strength bonus." }
+  - { at: [9, 13, 17], name: "Two-Handed Training +{n}", from: 2, text: "More on attack and damage with two-handed weapons.", instead: ["Weapon Training {n}"] }
+  - { at: [11], name: Piledriver, text: "One blow, and the enemy is pushed back or falls." }
+  - { at: [15], name: Greater Power Attack, text: "Power Attack brings twice as much with two-handed weapons." }
+  - { at: [19], name: Devastating Blow, text: "One blow at -5 that counts as a critical threat if it hits.", instead: [Armor Mastery] }

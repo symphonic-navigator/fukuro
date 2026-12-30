@@ -7,3 +7,4 @@ save: { type: fort, effect: negates, harmless: true }
 apply: [{ feature: feature.enlarged, duration: { minutes: caster.level } }]
 spell: { lists: { wizard: 1 }, school: transmutation, resistance: true }
 glyph: grow
+shelf: [Strength for friends]

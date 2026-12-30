@@ -2,3 +2,5 @@ id: skill.craft
 name: Craft
 text: Make things with your hands that other people pay for.
 ability: int
+glyph: hammer
+shelf: [Trade]

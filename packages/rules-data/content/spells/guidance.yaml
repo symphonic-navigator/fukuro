@@ -6,3 +6,4 @@ save: { type: will, effect: negates, harmless: true }
 apply: [{ feature: feature.guidance, duration: { minutes: 1 } }]
 spell: { lists: { cleric: 0 }, school: divination, resistance: true }
 glyph: word
+shelf: [Strength for friends]
