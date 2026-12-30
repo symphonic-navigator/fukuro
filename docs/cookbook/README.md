@@ -49,7 +49,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Say whether fear, sleep and paralysis end with a fight | [say-what-ends-with-a-fight.md](say-what-ends-with-a-fight.md) |
 | Let somebody sit on a chair, a stool or a bench | [let-somebody-sit.md](let-somebody-sit.md) |
 | Let guards walk a round | [add-a-patrol.md](add-a-patrol.md) |
-| Say who belongs together and who hates whom, truces included | [add-a-faction.md](add-a-faction.md) |
+| Say who belongs together, who fights together, and who hates whom, truces included | [add-a-faction.md](add-a-faction.md) |
 | Light a scene, let somebody hide or lie in wait | [let-somebody-hide.md](let-somebody-hide.md) |
 | Let somebody carry a light: a torch, a spell, a blessing; and let a story give anybody a feature for a time | [let-somebody-carry-a-light.md](let-somebody-carry-a-light.md) |
 | Start a fight, let others join it, flee, and end it | [start-and-end-a-fight.md](start-and-end-a-fight.md) |

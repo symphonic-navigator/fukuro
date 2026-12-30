@@ -12,7 +12,7 @@ import { BEATS_PER_ROUND, PACE } from './beats.ts'
 import { shutFor } from './underfoot.ts'
 import type { TrapState } from './traps.ts'
 import { Draft, freePlace, marching, placeOfSquare, sideOf, walkerOf, type Brawl, type RunDeps, type RunEvent } from './run.ts'
-import { enmities, fellows, fightSide, HEROES, isFoe, isOurs, joins } from './sides.ts'
+import { alarmedWith, enmities, fellows, fightSide, HEROES, isFoe, isOurs, joins } from './sides.ts'
 import { withLost, type StoryWorld } from './story.ts'
 import { isElsewhere } from './elsewhere.ts'
 import { visible, withTheirs } from './tale.ts'
@@ -58,7 +58,7 @@ export function inTouch(world: StoryWorld, { ground, content }: RunDeps, id: str
 
 /**
  * Begins a fight where everybody stands. `against`: characters of the story or creatures. The party is in it as a whole.
- * Their enemies are in it with everybody who belongs to them; whoever else hears or sees it comes, if it is their fight.
+ * Their enemies are in it with everybody who belongs to their group; whoever else hears or sees it comes, if it is their fight.
  */
 export function beginFight(before: StoryWorld, against: readonly string[], deps: RunDeps, opening: Opening = {}): Begun {
   const { ground, content, scene } = deps
@@ -102,7 +102,7 @@ function alike(world: StoryWorld, ids: readonly string[]): string[][] {
 }
 /** The sides that are not the party's, whoever of them may still come. */
 const strangers = (world: StoryWorld, deps: RunDeps, ids: readonly string[]): string[] => [...new Set([...ids, ...Object.values(world.ids).filter((id) => world.game.creatures[id])].map((id) => fightSide(world, deps, id)))].filter((s) => s !== HEROES).sort()
-/** Who else takes part: those who are close right away, the others have to walk. */
+/** Who else takes part: those who are close and the groups of those who fight right away, the others have to walk. */
 function comers(world: StoryWorld, deps: RunDeps, known: readonly string[], fighters: readonly string[], centre: Location, attacked: string | null): { here: string[]; coming: string[] } {
   const { ground, content } = deps
   const heard = hearing(ground, centre, settingsOf(deps).fight, now(world))
@@ -118,7 +118,30 @@ function comers(world: StoryWorld, deps: RunDeps, known: readonly string[], figh
     if (isHidden(world, deps, id) && !fellows(world, deps, id).some((f) => fighters.includes(f))) continue
     ;(closeTo(world, deps, id, fighters) ? here : coming).push(id)
   }
-  return { here, coming }
+  // One alarm reaches the whole group. What it brings along may call others.
+  for (let more = true; more;) {
+    more = false
+    for (const id of others) {
+      const inside = [...fighters, ...here]
+      if (here.includes(id) || !up.has(id) || isOurs(world, id) || !called(world, deps, id, inside) || !joins(world, deps, id, inside, attacked) || !getsThere(world, deps, id, centre)) continue
+      here.push(id)
+      more = true
+    }
+  }
+  return { here, coming: coming.filter((id) => !here.includes(id)) }
+}
+/** Who would be in a fight with one of these from its first moment, without them: the rest of their groups. Whoever lies in wait is not told of. */
+export function broughtAlong(world: StoryWorld, deps: RunDeps, foes: readonly string[]): string[] {
+  const all = [...new Set(foes.flatMap((id) => alarmedWith(world, deps, id)))].filter((id) => !foes.includes(id) && world.places[id] && !isOurs(world, id) && isFoe(world, deps, id) && !isHidden(world, deps, id))
+  const up = look(world.game, deps.content, (w) => all.filter((id) => w.isUp(id) && w.rule(id, 'can-act')))
+  return up.filter((id) => getsThere(world, deps, id, world.places[foes[0]!]!))
+}
+const called = (world: StoryWorld, deps: RunDeps, id: string, fighters: readonly string[]): boolean => alarmedWith(world, deps, id).some((f) => fighters.includes(f))
+/** Whoever is locked in stays out of it: a fight with them could not be won. */
+const getsThere = (world: StoryWorld, { ground, content }: RunDeps, id: string, to: Location): boolean => {
+  if (sees(ground, world.places[id]!, to, now(world)) !== 'blocked') return true
+  const way = findWay(ground, world.places[id]!, to, now(world), walkerOf(world.game, content, id))
+  return way !== null && !way.through
 }
 const closeTo = (world: StoryWorld, { ground }: RunDeps, id: string, fighters: readonly string[]): boolean => fighters.some((f) => {
   const [a, b] = [world.places[id]!, world.places[f]]
@@ -230,7 +253,8 @@ function worldsRound(before: StoryWorld, fought: GameState, deps: RunDeps): { wo
   const late = comers(world, deps, [...inside, ...brawl.coming, ...encounter.gone], fighters, brawl.at, brawl.attacked)
   brawl.coming = [...brawl.coming, ...late.here, ...late.coming].filter((id) => world.places[id] && look(world.game, content, (w) => w.isUp(id)))
   const busy = new Set([...inside, ...brawl.coming])
-  const arrived: string[] = []
+  // Whoever has got out of a locked room, or up again, is where the others of their group are.
+  const arrived = late.here.filter((id) => brawl.coming.includes(id) && called(world, deps, id, fighters))
   const clock = world.game.clock
   for (let beat = 0; beat < BEATS_PER_ROUND; beat++) {
     // The clock of the rules has moved on already; the world walks up to it.

@@ -16,7 +16,7 @@ const content = rulesContent(loadDefinitions())
 const { footprint, land } = new Catalog(BASE_ASSETS)
 const slow = { 'time-to-notice': 2.2, 'stop-for-enemies': true }
 /** Two heroes, and goblins down a meadow. They look to the middle of it, so to the other side of a long one. */
-function open({ settings = slow as object, away = true, goblins = [[18, 10]] as [number, number][], more = {} as Partial<TaleOptions> } = {}) {
+function open({ settings = slow as object, away = true, goblins = [[18, 10]] as [number, number][], group = false, more = {} as Partial<TaleOptions> } = {}) {
   const scene = SceneSchema.parse({
     name: 'Meadow', size: [away ? 60 : 20, 20],
     creatures: [
@@ -24,6 +24,7 @@ function open({ settings = slow as object, away = true, goblins = [[18, 10]] as 
       { key: 'bram', hero: hero('fighter', 3, 'Bram'), at: [3, 10] },
       ...goblins.map((at, i) => ({ key: `gob${i}`, monster: 'creature.goblin', at })),
     ],
+    ...(group ? { groups: [{ key: 'gang', as: 'foe', members: goblins.map((_, i) => `gob${i}`) }] } : {}),
   })
   const { ids, state } = prepare(scene, content, { seed: 5 })
   const cues: Cue[] = []
@@ -79,6 +80,17 @@ it('the player names who strikes first and at whom, and those who knew nothing a
   const { encounter } = t.session.real.state
   expect(encounter).toMatchObject({ surprise: true, first: t.ids['bram'] })
   expect(t.tale.begun).toMatchObject({ how: 'strike', by: t.ids['bram'], title: 'Bram strikes first', line: 'They have noticed nothing: each of you has one action before they do.' })
+})
+it('the player hears of the whole group before the fight, and the fight is against all of them', async () => {
+  const t = open({ goblins: [[18, 10], [50, 10]], group: true })
+  await go(t, 12.5)
+  expect(t.tale.meeting).toMatchObject({ foes: [t.ids['gob0']] })
+  expect(t.tale.meetingWords!.lines).toContain('1 more belongs to it. If one fights, all do.')
+  t.key('x')
+  t.key('Enter')
+  await t.pass(0.2)
+  expect(Object.keys(t.session.real.state.encounter!.positions)).toContain(t.ids['gob1'])
+  expect(t.tale.begun!.sub).toMatch(/feet away\. Against Goblin \(2\)$/)
 })
 it('one step back leads from the blow to the choice', async () => {
   const t = open()

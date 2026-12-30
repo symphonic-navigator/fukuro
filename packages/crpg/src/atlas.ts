@@ -235,6 +235,7 @@ export function drawText(atlas: Atlas, options: { storey: number; overlay?: Over
     '', ruler, ...grid.map((row, y) => `${String(y).padStart(3)} ${row.join('').trimEnd()}`), '', ...legend,
     ...(overlay === 'places' ? [...new Set(marks.map((m) => m.about))].map((text) => `${text[0]!.toUpperCase()}${text.slice(1)}`) : []),
     ...(overlay === 'mind' ? (atlas.mind(options.of ?? '')?.considered ?? []).map((c, i) => `${i + 1} ${c.points.toFixed(2)} ${c.label} from ${c.from.x},${c.from.y}: ${c.because.map((b) => `${b.why} ${b.points.toFixed(2)}`).join(', ')}`) : []),
+    ...(overlay === 'places' ? scene.groups.filter((g) => g.members.length > 1).map((g) => `Group ${g.key}: ${g.members.join(', ')}, ${g.alarm === 'by-ear' ? 'each comes to a fight if they hear it' : 'all of them fight if one does'}`) : []),
     ...(overlay === 'places' ? scene.patrols.map((p) => { const round = roundOf(atlas.running.deps, p); return `Patrol ${p.key}: ${p.who.join(', ')}, ${round ? `once around in ${Math.round((round.beats / BEATS_PER_ROUND) * 6)} seconds` : 'cannot be walked'}` }) : []),
   ].join('\n') + '\n'
 }

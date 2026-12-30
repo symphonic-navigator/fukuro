@@ -375,7 +375,7 @@ describe('who comes to a fight', () => {
   const rooms = (state: string) => ({
     size: [40, 10], walls: [wall([12, 0], [12, 4]), wall([12, 6], [12, 10]), wall([26, 0], [26, 7]), wall([26, 9], [26, 10])],
     objects: [{ key: 'door', kind: 'door', from: [26, 7], to: [26, 9], state }],
-    creatures: [mira([4, 5]), goblin('gob', [9, 5]), goblin('far', [30, 6])], groups: [{ key: 'gang', members: ['gob', 'far'] }],
+    creatures: [mira([4, 5]), goblin('gob', [9, 5]), goblin('far', [30, 6])], groups: [{ key: 'gang', members: ['gob', 'far'], alarm: 'by-ear' }],
   })
   it('a guard three rooms away hears it and arrives later, but not through a closed door', () => {
     const t = play(rooms('open'))
@@ -390,6 +390,33 @@ describe('who comes to a fight', () => {
     const g = shut.fight(['gob'])
     for (let i = 0; i < 5; i++) g.round()
     expect(g.inside()).toEqual(['gob', 'mira'])
+  })
+  it('a group is in the fight as a whole, also if nobody could hear it so far away', () => {
+    const gang = [{ key: 'gang', members: ['gob', 'far'] }]
+    const t = play({ ...rooms('closed'), groups: gang }, { settings: { fight: 5 } })
+    const f = t.fight(['gob'])
+    expect(f.inside()).toEqual(['far', 'gob', 'mira'])
+    expect(t.world.brawl!.coming).toEqual([])
+    // Whoever does not belong to them and hears nothing stays where they are.
+    const other = play({ ...rooms('closed'), creatures: [mira([4, 5]), goblin('gob', [9, 5]), goblin('far', [30, 6]), goblin('loner', [32, 6])], groups: gang }, { settings: { fight: 5 } })
+    expect(other.fight(['gob']).inside()).toEqual(['far', 'gob', 'mira'])
+  })
+  it('whoever of a group is locked in stays out, until somebody opens the door', () => {
+    const t = play({ ...rooms('locked'), groups: [{ key: 'gang', members: ['gob', 'far'] }] })
+    const f = t.fight(['gob'])
+    expect(f.inside()).toEqual(['gob', 'mira'])
+    t.world = { ...t.world, objects: { ...t.world.objects, door: 'open' } }
+    f.round()
+    expect(f.inside()).toEqual(['far', 'gob', 'mira'])
+  })
+  it('somebody of the group who thinks otherwise of the party keeps out of it', () => {
+    const t = play({ creatures: [mira([4, 5]), goblin('gob', [9, 5]), goblin('tired', [25, 6], { as: 'neutral' })], groups: [{ key: 'gang', as: 'foe', members: ['gob', 'tired'] }] })
+    expect(t.fight(['gob']).inside()).toEqual(['gob', 'mira'])
+  })
+  it('of a group each one is surprised or not for themselves', () => {
+    const t = play({ ...rooms('open'), groups: [{ key: 'gang', members: ['gob', 'far'] }] })
+    t.world = { ...t.world, notices: { [t.id('gob')]: { [t.id('mira')]: { level: 'suspicious', at: { x: 4, y: 5, layer: 0 }, since: 0 } } } }
+    expect(t.fight(['gob'], { first: t.id('mira') }).state.encounter!.unaware).toEqual([t.id('far')])
   })
   it('the whole party is in it, wherever they stand', () => {
     const t = play({ ...rooms('open'), creatures: [mira([4, 5]), pell([38, 8]), goblin('gob', [9, 5])] })

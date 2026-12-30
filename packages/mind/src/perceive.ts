@@ -20,13 +20,13 @@ export function spots(w: World, me: string, other: string): boolean {
 const stranger = (at: Point | null, round: number): Known => ({ at, round, by: 'sight', health: 'unhurt', lost: 0, ac: [0, 99], dealt: 0, blows: 0, casts: false, heals: false })
 export const knownOf = (mind: MindState, id: string, round: number): Known => (mind.known[id] ??= stranger(null, round))
 
-/** Looks around once. `talks` says who tells whom what they see. */
-export function perceive(w: World, me: string, mind: MindState, talks: (id: string) => boolean): void {
+/** Looks around once. `talks` says who tells whom what they see, `sworn` whose eyes count as its own. */
+export function perceive(w: World, me: string, mind: MindState, talks: (id: string) => boolean, sworn: readonly string[] = []): void {
   const encounter = w.state.encounter!
   const { round, positions } = encounter
   const others = w.present().filter((id) => id !== me && !w.isOwn(id, me))
   for (const id of Object.keys(mind.known)) if (!positions[id] || w.creature(id).dead) delete mind.known[id]
-  const friends = others.length === 0 || !talks(me) ? [] : w.present().filter((id) => id !== me && w.isOwn(id, me) && w.isUp(id) && w.distance(me, id) <= EARSHOT && talks(id))
+  const friends = others.length === 0 ? [] : [...new Set([...sworn, ...(talks(me) ? w.present().filter((id) => id !== me && w.isOwn(id, me) && w.isUp(id) && w.distance(me, id) <= EARSHOT && talks(id)) : [])])]
   for (const id of others) {
     if (w.creature(id).dead) continue
     const seen = spots(w, me, id)

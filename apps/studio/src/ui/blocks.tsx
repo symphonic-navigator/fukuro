@@ -20,7 +20,7 @@ const ABOUT: Record<BlockKind, string> = {
   place: 'Good for something. Enemies whom it suits use it, nobody has to.', patrol: 'They walk this round while nothing happens.', camp: 'Where the party rests and changes who comes along.',
   trap: 'Nobody of the party knows of it before somebody notices it. Then they stop, and walk around it.',
   passage: 'The party walks there, the picture goes dark, and they arrive in the other scene.',
-  link: 'Something to climb, or to jump across.', group: 'They fight together, and know what the others know.', fight: 'What happens in the middle of a fight here.',
+  link: 'Something to climb, or to jump across.', group: 'Creatures who belong together. Below: who is in the fight when one of them is.', fight: 'What happens in the middle of a fight here.',
 }
 export function Num({ label, value, min, max, step = 1, onChange }: { label: string; value: number; min?: number; max?: number; step?: number; onChange: (value: number) => void }) {
   return <Field label={label}><input key={value} className="field" type="number" aria-label={label} min={min} max={max} step={step} defaultValue={value} onBlur={(e) => { const now = e.target.valueAsNumber; if (Number.isFinite(now) && now !== value) onChange(Math.max(min ?? -Infinity, Math.min(max ?? Infinity, now))) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} /></Field>
@@ -214,6 +214,7 @@ function Fields({ studio, kind, index, change }: { studio: Studio; kind: BlockKi
       return <>
         <Many label="Members" value={g.members} options={people(studio)} onChange={(v) => { if (v.length > 0) change((x) => { x.members = v; if (!v.includes(x.leader)) delete x.leader }) }} />
         <Field label="Leader"><Pick label="Leader" value={g.leader ?? ''} empty="Whoever can do it best" options={people(studio).filter((p) => g.members.includes(p.value))} onPick={(v) => change((x) => { if (v) x.leader = v; else delete x.leader })} /></Field>
+        <Field label="If one fights"><Pick label="If one fights" value={g.alarm ?? 'together'} options={[{ value: 'together', label: 'All of them do' }, { value: 'by-ear', label: 'Whoever hears it comes' }]} onPick={(v) => change((x) => { if (v === 'by-ear') x.alarm = v; else delete x.alarm })} /></Field>
         <Field label="Towards us"><Pick label="Towards us" value={g.as ?? ''} empty="As its faction says" options={[{ value: 'ally', label: 'Allies' }, { value: 'neutral', label: 'They do not care' }, { value: 'foe', label: 'Enemies' }, { value: 'extreme', label: 'Enemies who hate us' }]} onPick={(v) => change((x) => { if (v) x.as = v; else delete x.as })} /></Field>
         <MannersFields value={g} onChange={change} />
       </>
@@ -333,6 +334,7 @@ export function MindSection({ studio, entry }: { studio: Studio; entry: SceneCre
         <button className="btn" onClick={() => (round >= 0 ? editor.select({ kind: 'patrol', index: round }) : editor.sendOut(entry.key))}>{round >= 0 ? 'Its round' : 'Send on a round'}</button>
         <button className="btn" onClick={() => (group >= 0 ? editor.select({ kind: 'group', index: group }) : editor.makeGroup(entry.key))}>{group >= 0 ? `Group ${scene.groups[group]!.key}` : 'Make a group'}</button>
       </div>
+      {group < 0 && scene.groups.length > 0 && <Field label="Fights with"><Pick label="Fights with" value="" empty="Nobody" options={groupsOf(scene)} onPick={(v) => { if (v) editor.edit((s) => { s.groups.find((g) => g.key === v)!.members.push(entry.key) }) }} /></Field>}
       <h4 className="font-bold">Where every setting comes from</h4>
       <div className="origins">{settings.map((s) => (
         <details key={s.name} open={false}>

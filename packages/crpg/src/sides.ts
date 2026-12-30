@@ -28,6 +28,8 @@ export function fellows(world: StoryWorld, deps: Pick<RunDeps, 'scene'>, id: str
   const group = groupOf(world, deps, id)
   return group ? group.members.flatMap((key) => (world.ids[key] && world.game.creatures[world.ids[key]!] ? [world.ids[key]!] : [])) : [id]
 }
+/** Whoever is in a fight as soon as this one is, without the creature itself. Nobody if its group goes by ear. */
+export const alarmedWith = (world: StoryWorld, deps: Pick<RunDeps, 'scene'>, id: string): string[] => (groupOf(world, deps, id)?.alarm === 'by-ear' ? [] : fellows(world, deps, id).filter((it) => it !== id))
 export const factionOf = (world: StoryWorld, deps: Pick<RunDeps, 'scene'>, id: string): string | null => { const { faction } = groupOf(world, deps, id) ?? {}; return faction === undefined ? null : nameOf(faction) }
 export const isOurs = (world: StoryWorld, id: string): boolean => {
   const { party, creatures } = world.game

@@ -798,7 +798,7 @@ export class Tale {
   /** What the player reads about it. */
   get meetingWords(): { title: string; lines: string[] } | null {
     const { meeting, game: { world } } = this
-    return meeting && (meeting.do === 'sight' ? sightWords(world, meeting, (id) => this.nameOf(id)) : strikeWords(world, this.deps, meeting, (id) => this.nameOf(id)))
+    return meeting && (meeting.do === 'sight' ? sightWords(world, this.deps, meeting, (id) => this.nameOf(id)) : strikeWords(world, this.deps, meeting, (id) => this.nameOf(id)))
   }
   /** On tiptoe from here. Nobody goes on where they were going: that way was not meant for tiptoes. */
   sneakUp(): void {

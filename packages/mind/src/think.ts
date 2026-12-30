@@ -14,20 +14,22 @@ export interface Table {
   /** The finished settings of a creature. */
   dials(w: World, id: string): Dials
   /** Who belongs together, and who leads them. Without it everybody on one side does. */
-  groupOf?(id: string): { key: string; leader?: string | null } | null
+  groupOf?(id: string): Membership | null
   /** The places it may use, and the one it is bound to. */
   places?(w: World, id: string): PlaceSeen[]
   postOf?(w: World, id: string): Post | null
   /** What a script has to say, on the thread of the game. It only gets to read. */
   orders?(w: World, id: string): Orders | null
 }
+/** `together`: what one of them sees all of them know, however far away they are. */
+interface Membership { key: string; leader?: string | null; together?: boolean }
 interface Candidate { deed: Deed; how: 'stay' | 'step' | 'move'; at: Point; path: Point[]; points: number; because: Reason[]; /** There is no way to them at all. */ blocked?: boolean }
 
 const clamp = (x: number, low: number, high: number): number => Math.min(high, Math.max(low, x))
 const copy = (minds: Minds): Minds => structuredClone(minds)
 export const mindOf = (minds: Minds, id: string): MindState => (minds.by[id] ??= newMind(hash(id, minds.seed)))
 const allies = (w: World, me: string) => w.present().filter((id) => id !== me && w.isAlly(id, me) && !w.creature(id).dead)
-function membership(w: World, id: string, table: Table): { key: string; leader?: string | null } {
+function membership(w: World, id: string, table: Table): Membership {
   const side = w.sideOf(id)
   // Whoever fights for somebody else has left their own people for as long as that lasts.
   return (side === w.creature(id).side ? table.groupOf?.(id) : null) ?? { key: side }
@@ -406,7 +408,7 @@ function glance(state: GameState, me: string, minds: Minds, table: Table, ahead:
     const grip = truth.controlOf(me)
     const dials = grip ? ofOwnWill(table.dials(truth, me), grip.kind) : table.dials(truth, me)
     const mind = mindOf(minds, me)
-    perceive(truth, me, mind, talkers(truth, table))
+    perceive(truth, me, mind, talkers(truth, table), sworn(truth, me, table))
     const { state: seen, content, looks, guess } = imagine(truth.state, truth.content, me, mind)
     const w = look(seen, content, (it) => it)
     const own = w.creature(me).side
@@ -441,6 +443,8 @@ const freshTurn = (w: World, me: string): void => {
   w.state.encounter!.turns[me] = { standard: 1, move: 1, swift: 1, moved: false, stepped: false, attacks: [], hits: [], started: true }
   w.state.encounter!.current = Math.max(0, w.state.encounter!.order.findIndex((e) => e.creature === me))
 }
+/** Those who know at once what `me` knows, and the other way round. */
+const sworn = (w: World, me: string, table: Table): string[] => { const { key, together } = membership(w, me, table); return together ? w.present().filter((id) => id !== me && w.isUp(id) && membership(w, id, table).key === key) : [] }
 const talkers = (w: World, table: Table) => { const known = new Map<string, boolean>(); return (id: string) => { let t = known.get(id); if (t === undefined) known.set(id, (t = table.dials(w, id).talks)); return t } }
 
 /** How bad things look to somebody, from 0 to 1 and more. */
