@@ -6,27 +6,38 @@ import { echoOf, frontOf } from './game/place-sound.ts'
 import { goRound, type Bed } from './game/sounds.ts'
 import { giveUpOn, soundBook, takeBytes, trackBytes } from './recordings.ts'
 
+/** Everything but the music. Its buffer is the one that browsers take for playback: with the smallest one the sound has holes as soon as the machine stands still for 25 ms. */
 let context: AudioContext | null = null
+const main = (): AudioContext => context ??= new AudioContext({ latencyHint: 'playback' })
+/** The music has an output of its own. Nobody hears that it comes a little later, so it may keep enough in store to survive a tenth of a second. */
+let forMusic: AudioContext | null = null
+const STORE = 0.1
 let resting = false
 const known = new Map<string, Promise<AudioBuffer>>()
 /** The browser stays silent until somebody has clicked. */
 async function awake(): Promise<AudioContext> {
-  context ??= new AudioContext()
-  if (context.state !== 'running' && !resting) await context.resume()
-  if (waiting.size > 0) void readAhead(context)
-  return context
+  const own = main()
+  if (own.state !== 'running' && !resting) await own.resume()
+  if (waiting.size > 0) void readAhead(own)
+  return own
+}
+async function awakeForMusic(): Promise<AudioContext> {
+  const own = forMusic ??= new AudioContext({ latencyHint: STORE })
+  if (own.state !== 'running' && !resting) await own.resume()
+  return own
 }
 /** Holds every sound where it is, or lets all of them go on. Phones also stop the sound by themselves when the page is hidden. */
 export function restSound(on: boolean): void {
   resting = on
-  if (context) void (on ? context.suspend() : context.resume()).catch(() => {})
+  for (const own of [context, forMusic]) if (own) void (on ? own.suspend() : own.resume()).catch(() => {})
 }
-/** What the browser counts about its own output. Not every browser does. */
+/** What the browser counts about its own output. Not every browser does, and holes that arise behind it, in the sound system, are missing. */
 interface Output { underrunEvents: number; underrunDuration: number; averageLatency: number }
 /** How often and how long the output had nothing to play because the machine was too late, and how far it lies behind. Null: nobody counts. */
 export function soundOutput(): { gaps: number; seconds: number; behind: number } | null {
-  const stats = (context as { playbackStats?: Output } | null)?.playbackStats
-  return stats ? { gaps: stats.underrunEvents, seconds: stats.underrunDuration, behind: stats.averageLatency } : null
+  const all = [context, forMusic].flatMap((it) => (it as { playbackStats?: Output } | null)?.playbackStats ?? [])
+  const sum = (of: (it: Output) => number) => all.reduce((before, it) => before + of(it), 0)
+  return all.length > 0 ? { gaps: sum((it) => it.underrunEvents), seconds: sum((it) => it.underrunDuration), behind: Math.max(...all.map((it) => it.averageLatency)) } : null
 }
 function decoded(own: AudioContext, name: string): Promise<AudioBuffer> {
   let buffer = known.get(name)
@@ -40,9 +51,7 @@ let levels: Levels = NO_LEVELS
 /** How loud every group, sound, track and voice is. Counts at once, also for what sounds already. */
 export function setLevels(wanted: Levels): void {
   levels = soundBook.levels = wanted
-  if (!context) return
-  const now = context.currentTime
-  const to = (gain: GainNode, level: number) => { gain.gain.setTargetAtTime(level, now, 0.05) }
+  const to = (gain: GainNode, level: number) => { gain.gain.setTargetAtTime(level, gain.context.currentTime, 0.05) }
   if (voice) to(voice.gain, voice.loud * levelOfVoice(voice.who))
   for (const [name, bed] of beds) to(bed.level, soundBook.level(name))
   for (const channel of channels.values()) for (const piece of channel.playing) to(piece.level, levelOfTrack(piece.track))
@@ -83,7 +92,7 @@ export function playFile(name: string, volume: number, done?: () => void, who = 
     source = own.createBufferSource()
     source.buffer = buffer
     source.connect(gain).connect(own.destination)
-    if (circuit?.[as]) free = stepBack(own)
+    if (circuit?.[as]) free = stepBack()
     source.onended = () => {
       free()
       if (voice === speaking) voice = null
@@ -193,30 +202,34 @@ export function setRoom(wanted: Room): void {
 let circuit: Ducking | null = null
 /** Null: nobody steps back. */
 export function setDucking(wanted: Ducking | null): void { circuit = wanted }
-type Bus = 'music' | 'around'
+/** `shows` is the music that shows play. It has to keep time with their sounds, so it lies in the output of those. */
+type Bus = 'music' | 'shows' | 'around'
 const buses = new Map<Bus, GainNode>()
-/** All music goes through one of these, and all beds through the other. */
+/** All music goes through one of these, and all beds through another. */
 function busOf(own: AudioContext, name: Bus): GainNode {
   let bus = buses.get(name)
   if (!bus) {
     bus = own.createGain()
-    bus.connect(name === 'music' ? own.destination : effectsOf(own))
+    bus.connect(name === 'around' ? effectsOf(own) : own.destination)
+    // Somebody may be in front already.
+    if (inFront > 0 && circuit) bus.gain.value = leftOf(circuit, name)
     buses.set(name, bus)
   }
   return bus
 }
 let inFront = 0
+const leftOf = (said: Ducking, name: Bus): number => (name === 'around' ? said.around : said.music)
 /** Something is in front now. Gives back how to say that it is over; the last one to say so lets everything come again. */
-function stepBack(own: AudioContext): () => void {
+function stepBack(): () => void {
   const said = circuit
   if (!said) return () => {}
   // After three of these times a glide has all but arrived.
-  if (inFront++ === 0) for (const name of ['music', 'around'] as const) busOf(own, name).gain.setTargetAtTime(said[name], own.currentTime, said.down / 3)
+  if (inFront++ === 0) for (const [name, bus] of buses) bus.gain.setTargetAtTime(leftOf(said, name), bus.context.currentTime, said.down / 3)
   let over = false
   return () => {
     if (over) return
     over = true
-    if (--inFront === 0) for (const bus of buses.values()) bus.gain.setTargetAtTime(1, own.currentTime, said.up / 3)
+    if (--inFront === 0) for (const bus of buses.values()) bus.gain.setTargetAtTime(1, bus.context.currentTime, said.up / 3)
   }
 }
 const taken = new Map<string, Promise<AudioBuffer>>()
@@ -276,7 +289,7 @@ export function playSound(name: string, { loud = 1, pan = 0, pitch = 1, after = 
     if (circuit?.by.includes(name) && gain.gain.value >= FAINT) {
       // The clock of the sound stands still in the background, so a node of its own counts the time.
       const count = own.createConstantSource()
-      const free = stepBack(own)
+      const free = stepBack()
       count.onended = free
       count.start(from)
       count.stop(from + frontOf(buffer.getChannelData(0), buffer.sampleRate))
@@ -377,7 +390,7 @@ export const forgetMusic = (): void => left.clear()
 export function playMusic(mix: Record<string, number>, box: Jukebox): void {
   const wanted = Object.entries(mix).filter(([name]) => box.now(name) !== null)
   if (wanted.length === 0 && channels.size === 0) return
-  void awake().then((own) => {
+  void awakeForMusic().then((own) => {
     for (const [name, channel] of channels) if (!wanted.some(([other]) => other === name)) fade(own, name, channel, 0)
     for (const [name, level] of wanted) {
       const channel = channels.get(name) ?? begin(own, name, box)
@@ -461,7 +474,7 @@ export async function soundForShows(): Promise<{ context: AudioContext; out: Aud
   if (!forShows) {
     forShows = { context: own, out: own.createGain(), music: own.createGain() }
     forShows.out.connect(own.destination)
-    forShows.music.connect(busOf(own, 'music'))
+    forShows.music.connect(busOf(own, 'shows'))
     volumeOfShows(loudness.sound, loudness.music)
   }
   return forShows
@@ -472,10 +485,10 @@ export function volumeOfShows(sound: number, music: number): void {
   forShows.out.gain.value = sound
   forShows.music.gain.value = music
 }
-/** The loudest music of the scene, and where in it we are. */
+/** The loudest music of the scene, and where in it we are. What counts is what is heard now, not what lies in store. */
 export function mainMusic(): { track: string; time: number } | null {
   const [loudest] = [...channels.values()].filter((channel) => channel.level > 0 && channel.now).sort((a, b) => b.level - a.level)
-  return loudest?.now && context ? { track: loudest.now.track, time: context.currentTime - loudest.now.since } : null
+  return loudest?.now && forMusic ? { track: loudest.now.track, time: Math.max(0, forMusic.currentTime - (forMusic.outputLatency || 0) - loudest.now.since) } : null
 }
 
 /** Tones that are worked out on the spot. */
@@ -509,8 +522,7 @@ export function playDie(seconds: number, ending: 'plain' | 'great' | 'awful', vo
   volume *= levels.groups['dice'] ?? 1
   if (volume <= 0) return
   try {
-    context ??= new AudioContext()
-    const own = context
+    const own = main()
     if (own.state !== 'running' && !resting) void own.resume()
     if (!noise) {
       noise = own.createBuffer(1, own.sampleRate / 10, own.sampleRate)
@@ -563,8 +575,7 @@ const pitch = (voice: number, beat: number) => 220 * 2 ** ((SCALE[(voice * 2 + b
 /** The score sounds: a chord for each beat, fuller where one deed builds on another, a wrong one where it breaks. */
 export function playScore({ kind, voices, beat, linked }: { kind: 'beat' | 'break' | 'end'; voices: number[]; beat: number; linked: boolean }, volume: number): void {
   try {
-    context ??= new AudioContext()
-    const own = context
+    const own = main()
     if (own.state !== 'running' && !resting) void own.resume()
     const { start, tone } = instrument(own, volume)
     for (const [i, voice] of voices.entries()) {

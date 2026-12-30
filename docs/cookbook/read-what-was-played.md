@@ -64,8 +64,8 @@ What a line can be:
 | `question`, `refused`, `notice`, `banner` | What the screen asks and says |
 | `error` | An error with its stack. A saved game follows it |
 | `game` | A saved game was put aside, under this name |
-| `pace` | Every 15 seconds: pictures a second, quality, size. With `sound … behind` the browser counts gaps in its sound; without it a missing `sound` line says nothing |
-| `sound` | The sound broke off for a moment because the machine was too late. If music gets quieter and nothing stands here, look at the ducking |
+| `pace` | Every 15 seconds: pictures a second, quality, size. `sound … behind`: how far the sound lies behind |
+| `sound` | The browser was too late with its own sound. Holes that arise behind it, in the sound system, are not counted, so a missing line proves nothing. Every sound lies in an output with a buffer, `apps/studio/src/sound.ts`: a larger one closes holes and makes sounds later |
 
 **To write down more:** whatever the rules do is there already. For something else, leave a line where it happens: `recorder.crumb('Lamp: on')`. For something that can be seen from outside, add it to `follow` in `apps/studio/src/play-log.ts`: compare it with what it was, and call `log.note(kind, text)` once when it has changed.
 
