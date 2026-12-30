@@ -1,5 +1,5 @@
 // Handlers for what creatures are and do. None of them knows a certain creature.
-import { defineActionHandler, defineHandler, type AnyHandler, type World } from '@fukuro/rules'
+import { defineActionHandler, defineHandler, HAPPENINGS, type AnyHandler, type World } from '@fukuro/rules'
 import { z } from 'zod'
 import { Amount, FeatureId, Lasting } from './params.ts'
 
@@ -37,6 +37,16 @@ export const CREATURES: AnyHandler[] = [
       const { tags } = ctx.content.feature(feature)
       if (ctx.save(who, save, ctx.value(dc), { source: ctx.self, against: ctx.feature.name, tags })) return
       ctx.applyFeature(who, feature, { source: ctx.self, duration })
+    },
+  }),
+  defineHandler({
+    name: 'apply-to-bearer', on: HAPPENINGS,
+    doc: 'Puts a condition on the bearer. With `stacking: stack` there can be up to `max` of them, one for each round for example, so that everybody sees how far something is.',
+    params: z.strictObject({ feature: FeatureId, duration: Lasting.default('combat'), max: z.number().int().min(1).optional() }),
+    run(ctx) {
+      const { feature, duration, max } = ctx.params
+      if (!ctx.isUp(ctx.self) || (max !== undefined && stacksOf(ctx, ctx.self, feature).length >= max)) return
+      ctx.applyFeature(ctx.self, feature, { source: ctx.self, duration })
     },
   }),
   defineHandler({

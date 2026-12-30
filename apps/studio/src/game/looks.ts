@@ -155,6 +155,11 @@ export function lookOf(w: World, id: string): Look {
     base[key] = Number(base[key] ?? (key === 'height' ? 1 : 0.55)) * 1.65 ** steps
   }
   if (!('steps' in base) && SIZE_ORDER.indexOf(sizeOf(w, id)) >= SIZE_ORDER.indexOf('large')) base['steps'] = 'heavy'
+  for (const { feature, bearer } of Object.values(w.state.instances)) {
+    if (bearer.kind !== 'creature' || bearer.id !== id) continue
+    const counts = lookIn(w.content, feature)['counts']
+    if (typeof counts === 'string') base[counts] = Number(base[counts] ?? 0) + 1
+  }
   const { figure } = looksFor(creature, w.content)
   return figure ? { ...base, asset: figure } : base
 }

@@ -1,5 +1,5 @@
 // Serves the folders "sounds" as "virtual:sounds".
-import { mixesOf, takesOfAll, notesOfAll, withCommon } from './sounds-folder.ts'
+import { mixesOf, takesOfAll, notesOfAll, spokenOfAll, voicesOfAll, withCommon } from './sounds-folder.ts'
 import { dirsOf, type Where } from './layers.ts'
 import { basename } from 'node:path'
 import { forget, watchFolder, type WatchServer } from './watch.ts'
@@ -8,7 +8,7 @@ const ID = 'virtual:sounds'
 /** The program text of the module. Recordings come as text inside a script of their own, for pages that may not fetch. */
 export function soundsModule(where: Where): string {
   const files = Object.entries(takesOfAll(where)).map(([take, file]) => `${JSON.stringify(take)}: () => import(${JSON.stringify(`${file}?inline`)}).then((it) => it.default)`)
-  return `export default { notes: ${JSON.stringify(notesOfAll(where))}, mixes: ${JSON.stringify(mixesOf(where))}, files: { ${files.join(',\n')} } }`
+  return `export default { notes: ${JSON.stringify(notesOfAll(where))}, mixes: ${JSON.stringify(mixesOf(where))}, voices: ${JSON.stringify(voicesOfAll(where))}, spoken: ${JSON.stringify(spokenOfAll(where))}, files: { ${files.join(',\n')} } }`
 }
 export function sounds(where: Where) {
   return {

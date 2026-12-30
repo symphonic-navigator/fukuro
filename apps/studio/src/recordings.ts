@@ -24,3 +24,5 @@ export const allSounds = (): string[] => [...new Set([...Object.keys(sounds.file
 /** What mix.yaml says in all layers, from below to above. */
 export const mixes = sounds.mixes
 export const takeBytes = async (take: string): Promise<ArrayBuffer> => bytesOf(await sounds.files[take]!())
+/** Who speaks for whom, and what is recorded, as the game says it. */
+export const { voices, spoken } = sounds

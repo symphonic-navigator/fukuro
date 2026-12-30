@@ -24,6 +24,7 @@ import { Palette } from './Palette.tsx'
 import { faultsIn, Problems } from './Problems.tsx'
 import { Insight } from './Insight.tsx'
 import { Mixer } from './Mixer.tsx'
+import { Voices } from './Voices.tsx'
 import { NextRoll, wishWords } from './NextRoll.tsx'
 import { Notes } from '../gui/Notes.tsx'
 import { Playing } from '../gui/Playing.tsx'
@@ -79,7 +80,7 @@ function OnScreen({ studio }: { studio: Studio }) {
 /** `Project`: the window with the files. `Projects`: the one with the games on this computer. They come from outside, so that no finished game carries them along. */
 export function App({ studio, Project, Projects, Movements, Interface, Levels, begin = null }: { studio: Studio; /** The levels of difficulty, for whoever makes the game. */ Levels?: ComponentType<{ studio: Studio; desk: LevelDesk }>; /** The look, the pieces on the screen, the pages. */ Interface?: ComponentType<{ studio: Studio; desk: Dressing; live: boolean }>; Projects?: ComponentType<{ studio: Studio; onClose: () => void }> | undefined; /** The window that is open from the start. */ begin?: 'projects' | 'movements' | null; /** The workshop for movements. */ Movements?: ComponentType<{ studio: Studio; onClose: () => void }>; Project?: ComponentType<{ files: OpenFiles; stories: Readonly<Record<string, Told>>; items: readonly RawDefinition[]; names: (path: string) => (id: string) => string; usesOf: (path: string, text: string) => Use[]; scripts: (it: { uses: readonly Use[]; text: string; fixed: boolean; onText: (text: string) => void; onLine: (line: number) => void }) => ReactNode; live: boolean; onClose: () => void }> }) {
   useSyncExternalStore(studio.subscribe, studio.version)
-  const [dialog, setDialog] = useState<'files' | 'settings' | 'help' | 'reports' | 'projects' | 'movements' | null>(begin)
+  const [dialog, setDialog] = useState<'files' | 'settings' | 'help' | 'reports' | 'projects' | 'movements' | 'voices' | null>(begin)
   const [problems, setProblems] = useState(false)
   /** Everything the story remembers, while it is played. */
   const [insight, setInsight] = useState(false)
@@ -165,7 +166,7 @@ export function App({ studio, Project, Projects, Movements, Interface, Levels, b
     ...(Interface && dressing ? [{ name: 'Interface: the look, what is on the screen, the pages', act: () => void dressing.show() }] : []),
     ...(Levels && levelDesk ? [{ name: 'Difficulty: the levels, and what players may change', act: () => levelDesk.show() }] : []),
     { name: 'Select several things', keys: 'Shift + drag', act: () => studio.editor.use({ type: 'several' }) }, { name: 'Map of the scene', keys: 'M', act: () => studio.showMap(!studio.mapOpen) }, { name: 'Problems of the scene', act: () => setProblems(true) },
-    { name: 'Mixer: how loud everything is', act: () => studio.showMixer(true) }, { name: 'Settings', act: () => setDialog('settings') }, { name: 'Help and keys', act: () => setDialog('help') }, { name: 'Error reports', act: () => setDialog('reports') },
+    { name: 'Mixer: how loud everything is', act: () => studio.showMixer(true) }, { name: 'Voices: which lines are recorded', act: () => setDialog('voices') }, { name: 'Settings', act: () => setDialog('settings') }, { name: 'Help and keys', act: () => setDialog('help') }, { name: 'Error reports', act: () => setDialog('reports') },
     { name: 'Show or hide the grid', keys: 'G', act: () => studio.set({ showGrid: !studio.settings.showGrid }) }, { name: 'Camera in numbers', keys: 'C', act: () => studio.set({ showCamera: !studio.settings.showCamera }) },
   ]
   return (
@@ -213,6 +214,7 @@ export function App({ studio, Project, Projects, Movements, Interface, Levels, b
           {Projects && <button className="btn max-[1360px]:hidden" title="The games on this computer: open another one, get the newest version, send your changes" onClick={() => setDialog('projects')}>Projects</button>}
           {studio.files && <button className="btn max-sm:hidden" title="Everything the game is made of, as text (Ctrl+E)" onClick={() => { studio.files!.shelf = 'files'; void studio.files!.show() }}>Files{studio.files.unsaved.length > 0 && ' •'}</button>}
           {studio.files && library.names.length > 0 && <button className="btn max-sm:hidden" title="Every quest with its steps and ends, to look at and to change" onClick={() => studio.showQuests()}>Quests</button>}
+          {library.names.length > 0 && <button className="btn max-[1440px]:hidden" title="Every line somebody has to say, and which of them are recorded" onClick={() => setDialog('voices')}>Voices</button>}
           {Movements && studio.workshop && mode === 'edit' && <button className="btn max-[1180px]:hidden" title="How figures walk, fight and dance: to look at, to change, and to give to others" onClick={() => setDialog('movements')}>Movements{studio.workshop.dirty && ' •'}</button>}
           {Interface && dressing && <button className="btn max-lg:hidden" aria-pressed={dressing.open} title="The look of the game, what is always on the screen, and which pages are its own" onClick={() => (dressing.open ? dressing.hide() : void dressing.show())}>Interface{dressing.dirty && ' •'}</button>}
           {studio.settings.showPace && <Pace studio={studio} />}
@@ -251,6 +253,7 @@ export function App({ studio, Project, Projects, Movements, Interface, Levels, b
       )}
       {dialog === 'files' && <Files studio={studio} onClose={() => setDialog(null)} />}
       {dialog === 'settings' && <Settings studio={studio} onClose={() => setDialog(null)} onHelp={() => setDialog('help')} onReports={() => setDialog('reports')} />}
+      {dialog === 'voices' && <Voices studio={studio} onClose={() => setDialog(null)} />}
       {dialog === 'reports' && <Reports studio={studio} onClose={() => setDialog(null)} />}
       {Project && studio.files?.open && <Suspense fallback={null}><Project files={studio.files} stories={library.folders} items={storyThings} names={studio.namesFor} usesOf={(path, text) => usesOf(studio, path, text)} scripts={(it) => <FileScripts studio={studio} {...it} />} live={import.meta.env.DEV} onClose={() => studio.files!.hide()} /></Suspense>}
       {Projects && dialog === 'projects' && <Suspense fallback={null}><Projects studio={studio} onClose={() => setDialog(null)} /></Suspense>}

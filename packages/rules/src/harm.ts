@@ -2,7 +2,7 @@
 // Nothing here is kept twice. A ground says what it does, and this only looks. docs/cookbook/keep-heroes-out-of-harm.md
 import type { Content } from './content.ts'
 import { hopedDice } from './dice.ts'
-import { beginOnGround, movedOnGround } from './ground.ts'
+import { beginOnGround, movedOnGround, turnsInto } from './ground.ts'
 import { QuestionSignal, World } from './world.ts'
 import { leanOf } from './leanings.ts'
 import { copyState, type BattleMap, type CreatureState, type Point, type Encounter, type GameState, type Zone } from './state.ts'
@@ -129,7 +129,12 @@ function worked(state: GameState, content: Content, id: string, who: string): Fa
     if (all.size > 400) all.clear()
     all.set(key, tests(set, content, who, ground.avoid, ground.gives === undefined ? null : content.feature(ground.gives)))
   }
-  return all.get(key)!
+  const fate = all.get(key)!
+  // It is about to become something else, and whoever stays gets that. So a blow that is announced can be stepped out of.
+  const next = zone.trap || !effect.ends.some((e) => e.on === 'rounds' && e.left <= 1) ? undefined : content.ground(effect.feature).then
+  if (next === undefined || (fate.harm && fate.harm.damage > 0)) return fate
+  const later = worked({ ...state, instances: { ...state.instances, [effect.id]: { ...effect, feature: turnsInto(content, content.ground(effect.feature), next), ends: [] } } }, content, id, who)
+  return later.harm ? { ...fate, harm: later.harm } : fate
 }
 function tests({ state, zone }: { state: GameState; zone: Zone }, content: Content, who: string, avoid: boolean | undefined, gives: Feature | null): Fate {
   const world = new World(state, content, { readOnly: true })

@@ -7,6 +7,8 @@ export interface TellerOptions {
   play(file: string, done: () => void, who: string | null): (() => void) | null
   /** Calls `done` after some seconds. Gives back how to forget it. */
   wait(seconds: number, done: () => void): () => void
+  /** The voice of the hero in which somebody speaks, null for whoever has only one. */
+  voice?(who: string | null): string | null
   /** Who speaks right now, so that they can move. */
   speaking(who: string | null): void
   /** Somebody does a movement once. */
@@ -34,6 +36,12 @@ export class Teller {
     this.hush()
     this.#left = [...lines]
     this.#next()
+  }
+  /** Begins with this one if it can be heard. Whoever says it has decided so already, and what follows can wait for it. */
+  begin(line: Line): boolean {
+    if (lineFile(line.id, this.#o.voice?.(line.who)) === null) return false
+    this.tell([line])
+    return true
   }
   /** Says these too, after everything that waits already. */
   add(lines: Line[]): void {
@@ -63,7 +71,7 @@ export class Teller {
       this.#o.line?.(null)
       this.#stop = this.#left.length > 0 ? this.#o.wait(BREATH, () => this.#next()) : null
     }
-    const file = lineFile(line.id)
+    const file = lineFile(line.id, this.#o.voice?.(line.who))
     const stop = (file === null ? null : this.#o.play(file, done, line.who)) ?? this.#o.wait(Math.max(this.#o.least ?? 0, line.text.length / LETTERS_A_SECOND), done)
     if (!over) this.#stop = () => { over = true; stop() }
   }

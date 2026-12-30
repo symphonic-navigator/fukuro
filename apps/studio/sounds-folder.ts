@@ -4,8 +4,9 @@ import { join, resolve } from 'node:path'
 import { ENGINE } from './game-folder.ts'
 import { layFiles, placesOf, type Place, type Where } from './layers.ts'
 import { trackName } from './music-folder.ts'
-import type { Mix } from '@fukuro/crpg'
+import type { Mix, SpokenNotes, Voices } from '@fukuro/crpg'
 import { readMix } from './src/game/place-sound.ts'
+import { readSpoken, readVoices, voicesOnTop } from './src/game/voices.ts'
 import { nameOfTake, readSounds, type SoundNotes } from './src/game/sounds.ts'
 
 const SOUND = /\.(mp3|ogg|opus|m4a|flac|wav)$/i
@@ -30,6 +31,12 @@ const mixIn = (dir: string) => { const file = join(dir, 'mix.yaml'); return read
 /** What mix.yaml says in each layer, from below to above. */
 export const mixesOf = (where: Where): Mix[] => withCommon(where).map(({ dir }) => mixIn(dir).mix)
 
+const textIn = (dir: string, name: string): string => { const file = join(dir, name); return existsSync(file) ? readFileSync(file, 'utf8') : '' }
+/** What voices.yaml says in all layers. */
+export const voicesOfAll = (where: Where): Voices => voicesOnTop(placesOf(where).map(({ dir }) => readVoices(textIn(dir, 'voices.yaml')).voices))
+/** What spoken.yaml says in all layers. */
+export const spokenOfAll = (where: Where): SpokenNotes => Object.assign({}, ...placesOf(where).map(({ dir }) => readSpoken(textIn(dir, 'spoken.yaml')).spoken))
+
 /** What is wrong with the sounds of one folder. */
 export function soundFolderProblems(dir: string): string[] {
   const files = takesIn(dir)
@@ -37,6 +44,8 @@ export function soundFolderProblems(dir: string): string[] {
   return [
     ...notesIn(dir).problems.map((problem) => `sounds/sounds.yaml: ${problem}`),
     ...mixIn(dir).problems.map((problem) => `sounds/mix.yaml: ${problem}`),
+    ...readVoices(textIn(dir, 'voices.yaml')).problems.map((problem) => `sounds/voices.yaml: ${problem}`),
+    ...readSpoken(textIn(dir, 'spoken.yaml')).problems.map((problem) => `sounds/spoken.yaml: ${problem}`),
     ...files.filter((_, i) => names[i] === '').map((file) => `sounds/${file}: the name needs letters or digits`),
     ...names.flatMap((name, i) => (name !== '' && names.indexOf(name) !== i ? [`sounds/${files[i]}: another recording is called "${name}" too`] : [])),
   ]

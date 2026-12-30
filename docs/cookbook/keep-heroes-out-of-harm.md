@@ -53,6 +53,7 @@ Then in the Studio: lay a strip of fire across a room and click behind it. Leave
 
 ## Pitfalls
 
+- Ground that turns into something else in its last round counts as that already. So a blow that is announced has stripes: [announce-a-blow.md](announce-a-blow.md).
 - What is bad for one of those who walk together is shut for all of them. Otherwise whoever cannot burn leads the others into the fire.
 - Ground that is only slow is no harm.
 - A script that hurts only from the third round on is no harm before that. The copy knows how long this one has been there.
