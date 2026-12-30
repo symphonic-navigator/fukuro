@@ -1,9 +1,9 @@
 // The player's map while it is open: which part of it one looks at, and what is picked on it. Knows nothing about React and nothing about pixels.
-import type { MapSpot, PlayerMap, QuestGoal } from '@fukuro/crpg'
+import { pinName, type MapSpot, type Pin, type PlayerMap, type QuestGoal } from '@fukuro/crpg'
 import type { Location } from '@fukuro/world'
 
 export interface MapMark {
-  kind: MapSpot['kind'] | 'goal'
+  kind: MapSpot['kind'] | 'goal' | 'pin'
   key: string
   name: string
   /** What there is to do, for a goal. */
@@ -29,19 +29,20 @@ const WIDE = 72
 const DRAWN = 2.4
 export const CLOSEST = 8
 
-/** Everything on the map, floor by floor. A goal takes the place of whatever is there. */
-export function marksOf(map: PlayerMap, goals: readonly QuestGoal[], floorAt: (at: Location) => number): MapMark[][] {
+/** Everything on the map, floor by floor. A goal takes the place of whatever is there. A waypoint of the player never does. */
+export function marksOf(map: PlayerMap, goals: readonly QuestGoal[], floorAt: (at: Location) => number, pins: readonly Pin[] = []): MapMark[][] {
   return map.floors.map((floor, i) => {
     const there: MapMark[] = goals.filter((g) => floorAt(g.at) === i).map((g) => ({ kind: 'goal', key: `${g.quest} ${g.objective} ${g.at.x} ${g.at.y}`, name: g.name, note: g.text, at: g.at, sign: null, quest: g.quest, main: g.main, who: g.who }))
     const close = (at: Location) => there.some((g) => Math.hypot(g.at.x - at.x, g.at.y - at.y) < SAME)
     return [...floor.spots.filter((s) => s.kind === 'hero' || !close(s.at)).map((s): MapMark => ({ kind: s.kind, key: s.key, name: s.name, note: null, at: s.at, sign: s.sign ?? null, quest: null, main: false, who: s.kind === 'person' ? s.key : null })), ...there]
       .filter((it, _, all) => !all.some((other) => other.name === it.name && (GIVES[it.kind] ?? Infinity) < (GIVES[other.kind] ?? Infinity) && Math.hypot(other.at.x - it.at.x, other.at.y - it.at.y) < ONE))
+      .concat(pins.filter((p) => floorAt(p.at) === i).map((p): MapMark => ({ kind: 'pin', key: p.id, name: pinName(p.id), note: null, at: p.at, sign: null, quest: null, main: false, who: null })))
   })
 }
 
 export class Atlas {
   readonly map: PlayerMap
-  readonly #marks: MapMark[][]
+  #marks: MapMark[][]
   readonly #changed: () => void
   floor: number
   /** What is picked. */
@@ -70,6 +71,13 @@ export class Atlas {
   get marks(): MapMark[] { return this.#marks[this.floor]! }
   /** What one can step through: everything but the heroes and the furniture. */
   get stops(): MapMark[] { return this.marks.filter((m) => m.kind !== 'hero' && m.kind !== 'object') }
+  /** The marks have changed while the map is open. What was picked stays picked, or the place where it was. `pick`: this one is picked now. */
+  renew(marks: MapMark[][], pick: string | null = this.chosen?.key ?? null): void {
+    const { chosen, place } = this
+    this.#marks = marks
+    const found = this.marks.find((m) => m.key === pick && (chosen?.key !== pick || m.kind === chosen.kind)) ?? null
+    this.#pick(found, found ? null : chosen ? { x: chosen.at.x, y: chosen.at.y } : place)
+  }
   climb(by: 1 | -1): void { this.turnTo(this.floor + by) }
   turnTo(floor: number): void {
     if (floor === this.floor || !this.map.floors[floor]) return
@@ -87,12 +95,13 @@ export class Atlas {
     if (at) this.pointer = { x: at.x, y: at.y }
     this.#changed()
   }
-  /** Finds a goal of this quest, on whatever floor. */
+  /** Finds a goal of this quest, or a waypoint, on whatever floor. */
   show(quest: string): void {
-    const floor = [this.floor, ...this.#marks.keys()].find((i) => this.#marks[i]!.some((m) => m.quest === quest))
+    const is = (m: MapMark) => m.quest === quest || (m.kind === 'pin' && m.key === quest)
+    const floor = [this.floor, ...this.#marks.keys()].find((i) => this.#marks[i]!.some(is))
     if (floor === undefined) return
     this.floor = floor
-    const mark = this.marks.find((m) => m.quest === quest)!
+    const mark = this.marks.find(is)!
     this.#pick(mark)
     this.#pull()
   }

@@ -1,6 +1,6 @@
 // What is always on the screen, ready to be shown: the party, the order of turns, the action bar and the quest.
 // Like the pages of the book, these pieces never see the Studio: docs/cookbook/hand-a-page-over.md
-import { nameOfPage, PLACES, plightOf, plightWords, settingsOf, steeredBy, type Ability, type LogLine } from '@fukuro/crpg'
+import { nameOfPage, pinName, PLACES, plightOf, plightWords, settingsOf, steeredBy, type Ability, type LogLine } from '@fukuro/crpg'
 import type { BarPart, BarThing, Hero, LogEntry, Pages, PartyFace, PersonPlight, TurnFace } from '@fukuro/game'
 import { currentActor, isOpen, lastingPicks, look, openPicks, progressOf, type Content, type GameState, type World } from '@fukuro/rules'
 import type { JournalEntry } from '@fukuro/story'
@@ -156,11 +156,13 @@ export function newsOf(studio: Studio): Pages['news'] {
 export const questNow = (tale: Tale): JournalEntry | null => tale.following ?? tale.journal.filter((q) => q.status === 'active' && q.partOf === undefined).sort((a, b) => Number(b.main) - Number(a.main))[0] ?? null
 export function questOf(studio: Studio): Pages['quest'] {
   const { tale } = studio
+  const pin = tale?.followedPin ?? null
   const quest = tale ? questNow(tale) : null
   return {
-    data: { quest: quest && { id: quest.quest, name: quest.name, main: quest.main, next: tale!.nextStep(quest) }, followed: quest !== null && tale!.following?.quest === quest.quest },
+    // A waypoint of the player goes first: it is what the needle leads to.
+    data: pin ? { quest: { id: pin.id, name: pinName(pin.id), main: false, next: 'Your own waypoint' }, followed: true } : { quest: quest && { id: quest.quest, name: quest.name, main: quest.main, next: tale!.nextStep(quest) }, followed: quest !== null && tale!.following?.quest === quest.quest },
     orders: {
-      open() { if (quest) { goTo(studio, 'journal'); studio.desk?.choose(quest.quest) } },
+      open() { if (pin) goTo(studio, 'map'); else if (quest) { goTo(studio, 'journal'); studio.desk?.choose(quest.quest) } },
       way() {
         const [pointer, stage] = [tale?.pointer, studio.stage]
         if (!pointer || !stage) return null

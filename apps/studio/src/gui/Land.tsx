@@ -51,6 +51,9 @@ export function Land({ studio, marks, sign, children }: LandProps & { studio: St
         const edge = `${left < EDGE ? 'left' : left > width - EDGE ? 'right' : ''}${top > height - EDGE / 2 ? ' bottom' : ''}`
         if (it.dataset['edge'] !== edge) it.dataset['edge'] = edge
       }
+      // What the page lays over the land makes way for what is looked at there.
+      const { x: px0, y: py0 } = map.chosen?.at ?? map.place ?? { x: -1, y: -1 }
+      box.dataset['corner'] = String(width / 2 + (px0 - x) * px > width * 0.6 && height / 2 + (py0 - y) * px > height * 0.55)
       if (pointer.current) pointer.current.style.transform = at(map.pointer.x, map.pointer.y)
     })
     return () => cancelAnimationFrame(frame)
@@ -71,7 +74,7 @@ export function Land({ studio, marks, sign, children }: LandProps & { studio: St
   const chosenId = chosen && idOf(chosen)
   const pick = (id: string, at: { x: number; y: number }) => { const mark = map.marks.find((it) => idOf(it) === id); if (mark) map.choose(mark); else map.point(at.x, at.y) }
   return (
-    <div ref={world} className="player-map-world" {...drag}>
+    <div ref={world} className="player-map-world" {...drag} onContextMenu={(event) => { event.preventDefault(); const it = (event.target as HTMLElement).closest('button'); const at = squareAt(event.clientX, event.clientY); if (it) pick(it.dataset['id']!, at); else map.point(at.x, at.y); tale.togglePin() }}>
       <div ref={land} className="player-map-land" style={{ width: size[0] * UNIT, height: size[1] * UNIT }}>
         {children ?? <>
           {sheets && <Squares map={map} />}
@@ -82,7 +85,7 @@ export function Land({ studio, marks, sign, children }: LandProps & { studio: St
       </div>
       <div ref={signs} className="player-map-signs">
         {marks.map((mark) => (
-          <button key={mark.id} type="button" tabIndex={-1} data-kind={mark.kind} data-on={mark.id === chosenId || undefined} data-followed={mark.quest?.followed || undefined} data-leads={mark.leads ? '' : undefined} data-x={mark.at.x} data-y={mark.at.y} aria-label={mark.name}
+          <button key={mark.id} data-id={mark.id} type="button" tabIndex={-1} data-kind={mark.kind} data-on={mark.id === chosenId || undefined} data-followed={mark.quest?.followed || mark.followed || undefined} data-leads={mark.leads ? '' : undefined} data-x={mark.at.x} data-y={mark.at.y} aria-label={mark.name}
             onClick={() => pick(mark.id, mark.at)} onDoubleClick={() => { pick(mark.id, mark.at); void tale.goOnMap() }}>{sign(mark)}</button>
         ))}
       </div>

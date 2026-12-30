@@ -16,7 +16,7 @@ export const NO_QUEST = 'none'
 /** The quest the player follows: the one they have picked, or else the first that is open, main quests before the others. */
 export function followed(world: Pick<StoryWorld, 'following'>, journal: readonly JournalEntry[]): JournalEntry | null {
   const open = journal.filter((q) => q.status === 'active')
-  if (world.following === NO_QUEST) return null
+  if (world.following === NO_QUEST || world.following?.startsWith('pin:')) return null
   return open.find((q) => q.quest === world.following) ?? open.find((q) => q.main) ?? open.find((q) => q.partOf === undefined) ?? open[0] ?? null
 }
 

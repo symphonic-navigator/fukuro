@@ -4,7 +4,7 @@ import { BEAST_ORDERS, morningWords, nextOf, timesBeaten, withParts } from '@fuk
 import type { Hero, MapMark, PageOf, Pages, Person, Quest } from '@fukuro/game'
 import type { GameState } from '@fukuro/rules'
 import { isGlyph, type GlyphName } from '@fukuro/ui'
-import { jump } from '../game/book.ts'
+import { jump, isJoined } from '../game/book.ts'
 import type { MapMark as Mark } from '../story/atlas.ts'
 import { content, type Studio } from '../studio.ts'
 import { personOf } from '../ui/people.tsx'
@@ -43,8 +43,8 @@ export function partyOf({ tale, desk, session, backstage }: Studio): Hero[] {
   return ids.filter(([id]) => people.has(id) && shown.creatures[id]).map(([id, along]) => heroOf(shown, people.get(id)!, along)).sort((a, b) => Number(b.along) - Number(a.along))
 }
 
-const SIGNS: Partial<Record<Mark['kind'], GlyphName>> = { goal: 'star', person: 'person', camp: 'flame', passage: 'way', pile: 'bag', secret: 'eye' }
-const KINDS: Record<Mark['kind'], string> = { goal: 'A quest goes on here', hero: 'One of you', person: 'Somebody you know of', object: '', camp: 'A place to rest', place: '', secret: 'You have found this', pile: 'Things on the ground', story: 'Worth a look', passage: 'The way to another place', landmark: '' }
+const SIGNS: Partial<Record<Mark['kind'], GlyphName>> = { goal: 'star', person: 'person', camp: 'flame', passage: 'way', pile: 'bag', secret: 'eye', pin: 'pin' }
+const KINDS: Record<Mark['kind'], string> = { goal: 'A quest goes on here', hero: 'One of you', person: 'Somebody you know of', object: '', camp: 'A place to rest', place: '', secret: 'You have found this', pile: 'Things on the ground', story: 'Worth a look', passage: 'The way to another place', landmark: '', pin: 'Your own waypoint' }
 /** The name of a mark, for the page and for the land. */
 export const idOf = ({ kind, key }: Mark): string => `${kind} ${key}`
 
@@ -66,8 +66,8 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
       orders: { follow: (quest) => tale.followQuest(quest), show: (quest) => { if (jump(studio, 'map')) tale.showOnMap(quest) } },
     }
   },
-  map({ tale: open }) {
-    const tale = open!
+  map(studio, party) {
+    const tale = studio.tale!
     const map = tale.map!
     const { chosen, place, floor, map: { floors, size } } = map
     const { journal, leader } = tale
@@ -76,12 +76,13 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
       return {
         id: idOf(mark), kind: mark.kind, name: mark.name, words: mark.note ?? KINDS[mark.kind], glyph: mark.kind === 'landmark' ? (mark.sign && isGlyph(mark.sign) ? mark.sign : 'pin') : SIGNS[mark.kind] ?? null,
         at: { x: mark.at.x, y: mark.at.y }, hero: mark.kind === 'hero' ? mark.key : null, leads: mark.kind === 'hero' && mark.key === leader, quest: quest ? { id: quest.quest, name: quest.name, followed: tale.follows(quest.quest) } : null,
+        followed: mark.kind === 'pin' && tale.followedPin?.id === mark.key,
       }
     }
     const [to, from] = [chosen?.at ?? place, leader === null ? undefined : tale.places[leader]]
     return {
-      data: { name: tale.scene.name, floors: floors.map((f) => f.name), floor, size, marks: map.marks.map(markOf), picked: chosen && markOf(chosen), spot: place, feet: to && from ? Math.round(Math.hypot(to.x - from.x, to.y - from.y)) * 5 : null, then: tale.mapDeed ? (tale.mapDeed.do === 'talk' ? 'talk' : 'look') : null },
-      orders: { pick: (id) => map.choose(map.marks.find((it) => idOf(it) === id) ?? null), point: (x, y) => map.point(x, y), turnTo: (to) => map.turnTo(to), walk: () => void tale.goOnMap(), follow: () => tale.followMark() },
+      data: { name: tale.scene.name, floors: floors.map((f) => f.name), floor, size, marks: map.marks.map(markOf), picked: chosen && markOf(chosen), spot: place, feet: to && from ? Math.round(Math.hypot(to.x - from.x, to.y - from.y)) * 5 : null, then: tale.mapDeed ? (tale.mapDeed.do === 'talk' ? 'talk' : 'look') : null, pinned: tale.pinHere !== null, journal: isJoined(studio) ? SHEETS.journal(studio, party).data : null },
+      orders: { pick: (id) => map.choose(map.marks.find((it) => idOf(it) === id) ?? null), point: (x, y) => map.point(x, y), turnTo: (to) => map.turnTo(to), walk: () => void tale.goOnMap(), follow: () => tale.followMark(), pin: () => tale.togglePin(), journal: { follow: (quest) => tale.followQuest(quest), show: (quest) => tale.showOnMap(quest) } },
     }
   },
   hero: (studio, party) => heroPageOf(studio, oneOf(studio, party, studio.desk!.selected!)),

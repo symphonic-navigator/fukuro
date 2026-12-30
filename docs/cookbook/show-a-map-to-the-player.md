@@ -9,7 +9,7 @@ Use this to put names on the map of a scene, to say where a quest goes on, to la
 | `scenes/<scene>.yaml` | `landmarks`, `map`, `ground-name`, and `name` on floors, places and objects |
 | `stories/<name>/*.yaml` | `where` at the objectives of a quest |
 | `maps/<scene>.webp` | The picture under the map. `pnpm game . map-picture` takes it |
-| `apps/studio/src/ui/PlayerMap.tsx`, `player-map.css`, `apps/studio/src/gui/Quest.tsx`, `apps/studio/src/parts/quest.tsx` | Only for another look |
+| `apps/studio/src/parts/map.tsx`, `apps/studio/src/gui/Land.tsx`, `apps/studio/src/ui/player-map.css`, `apps/studio/src/gui/Quest.tsx`, `apps/studio/src/parts/quest.tsx` | Only for another look |
 
 ## Steps
 
@@ -56,7 +56,8 @@ Use this to put names on the map of a scene, to say where a quest goes on, to la
    ground-name: The yard
    ```
 
-6. Only for another look, or a window of your own: `playerMap` has everything that may be drawn: `floors` with `squares` (known ones, and `seen` if somebody has been there), `hidden` squares that a picture has to cover, and `spots`.
+6. The player sets waypoints of their own on the map: right mouse button, X, or the button in the note. They need nothing from you. They lie in `world.pins` of the scene and are saved with it. While `world.following` names one, such as `pin:1`, the needle leads there. A script or a page of a game can use `setPin`, `followPin`, `leavePin` and `dropPin` of `packages/crpg/src/pins.ts`.
+7. Only for another look, or a window of your own: `playerMap` has everything that may be drawn: `floors` with `squares` (known ones, and `seen` if somebody has been there), `hidden` squares that a picture has to cover, and `spots`.
 
    <!-- from: packages/crpg/test/explore.test.ts -->
    ```ts
@@ -71,7 +72,7 @@ Use this to put names on the map of a scene, to say where a quest goes on, to la
 
 ```sh
 pnpm check                    # says if a landmark has an unknown sign, or a quest a place that is in no scene
-npx vitest run packages/crpg/test/explore.test.ts packages/crpg/test/goals.test.ts apps/studio/test/atlas.test.ts
+npx vitest run packages/crpg/test/explore.test.ts packages/crpg/test/goals.test.ts packages/crpg/test/pins.test.ts apps/studio/test/atlas.test.ts
 pnpm dev                      # Play, get a quest, press M and J
 ```
 

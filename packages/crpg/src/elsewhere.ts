@@ -5,7 +5,7 @@ import type { ObjectState, ScenePassage } from './scene.ts'
 import type { StoryWorld } from './story.ts'
 
 /** What of the running game belongs to one scene. */
-export type OfScene = Pick<RunState, 'places' | 'objects' | 'worn' | 'piles' | 'ids' | 'patrols' | 'watched' | 'errands' | 'spotted' | 'explored' | 'inside' | 'passed'> & Pick<StoryWorld, 'here'>
+export type OfScene = Pick<RunState, 'places' | 'objects' | 'worn' | 'piles' | 'ids' | 'patrols' | 'watched' | 'errands' | 'spotted' | 'explored' | 'inside' | 'passed' | 'pins'> & Pick<StoryWorld, 'here'>
 /** Creatures and things that are not in the running game while nobody is there. */
 export type Packed = Pick<GameState, 'creatures' | 'items' | 'containers' | 'instances' | 'zones' | 'secrets'>
 /** A scene the party has left. */
@@ -16,7 +16,7 @@ export interface LeftPlace {
   packed: Packed
 }
 
-export const NOBODY: OfScene = { places: {}, objects: {}, worn: {}, piles: {}, ids: {}, patrols: {}, watched: 0, errands: {}, spotted: [], explored: null, inside: [], passed: [], here: [] }
+export const NOBODY: OfScene = { places: {}, objects: {}, worn: {}, piles: {}, ids: {}, patrols: {}, watched: 0, errands: {}, spotted: [], explored: null, inside: [], passed: [], pins: [], here: [] }
 export const NOTHING: Packed = { creatures: {}, items: {}, containers: {}, instances: {}, zones: {}, secrets: {} }
 
 type Known<T> = Record<string, T>
