@@ -6,7 +6,8 @@
 
 /* The way to another scene, and the dark in between. */
 
-.veil { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; background: #0b0706; opacity: 0; pointer-events: none; transition: opacity .7s ease-out; }
+/* Above everything the interface puts on the screen: what is seen is the name of the place, and nothing else. Menus are dialogs and lie above it by themselves. */
+.veil { position: absolute; inset: 0; z-index: 80; display: grid; place-items: center; background: #0b0706; opacity: 0; pointer-events: none; transition: opacity .7s ease-out; }
 .veil[data-dark] { opacity: 1; pointer-events: auto; transition: opacity .4s ease-in; }
 .veil p { padding: 0 24px; font-size: clamp(30px, 6vw, 56px); text-align: center; color: #efe2cf; }
 @media (prefers-reduced-motion: reduce) { .veil { transition: none; } }
