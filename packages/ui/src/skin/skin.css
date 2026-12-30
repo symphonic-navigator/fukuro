@@ -103,7 +103,7 @@ span.ui-frame { display: block; }
 .ui-spoke > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-width: 86%; }
 .ui-spoke[data-on] { color: #fff; } .ui-spoke[data-off] { opacity: .5; }
 .ui-spoke[data-pad-on]::before { content: ''; position: absolute; inset: -8%; border-radius: 50%; border: calc(0.18 * var(--u)) solid var(--lamp); background: color-mix(in srgb, var(--glow) 18.8%, transparent); }
-.ui-hub { position: absolute; inset: 33%; display: grid; place-content: center; justify-items: center; gap: .3em; text-align: center; line-height: 1.15; font-size: max(3.2cqw, 1em); pointer-events: none; } .ui-hub > span { max-width: 88%; text-wrap: balance; } .ui-hub b { font: 500 1.7em / 1 var(--title); } .ui-hub [data-bad] { color: var(--bad); }
+.ui-hub { position: absolute; inset: 33%; display: grid; place-content: center; justify-items: center; gap: .3em; text-align: center; line-height: 1.15; font-size: max(3.2cqw, 1em); pointer-events: none; } .ui-hub[data-open] { inset: 36%; border-radius: 50%; pointer-events: auto; cursor: pointer; } .ui-hub small { max-width: 80%; color: var(--soft); text-wrap: balance; } .ui-hub > span { max-width: 88%; text-wrap: balance; } .ui-hub b { font: 500 1.7em / 1 var(--title); } .ui-hub [data-bad] { color: var(--bad); }
 
 /* ---- the older parts, in the light of the lamp ---- */
 .gui .btn { min-height: calc(2.6 * var(--u)); padding: calc(0.3 * var(--u)) calc(1 * var(--u)); gap: calc(0.5 * var(--u)); border: 0; border-radius: calc(0.35 * var(--u)); background: #ffffff14; font-weight: 700; font-size: calc(1.1 * var(--u)); }

@@ -6,6 +6,14 @@ import type { Studio } from '../studio.ts'
 import { regardsAt } from './regards.ts'
 
 const count = (n: number): string => n.toLocaleString('en')
+/** What somebody is and has learned, in words. */
+export function whatOf(state: GameState, content: Content, id: string): { classes: string; kin: string } {
+  const creature = state.creatures[id]!
+  return {
+    classes: creature.progressions.filter((p) => p.id.startsWith('class.')).map((p) => `${content.progression(p.id).name} ${p.level}`).join(', '),
+    kin: creature.ancestry ? content.ancestry(creature.ancestry).name : creature.definition ? content.creature(creature.definition).type : '',
+  }
+}
 /** How far it is to the next level. Null: goes up no levels. */
 export function progressFor(state: GameState, content: Content, id: string): Pages['hero']['data']['progress'] {
   const { level, experience, from, next, ready } = look(state, content, (w) => progressOf(w, id))
@@ -14,7 +22,7 @@ export function progressFor(state: GameState, content: Content, id: string): Pag
 }
 /** The numbers are only counted again when something has changed. */
 const known = new WeakMap<GameState, Map<string, Numbers>>()
-function numbersFor(state: GameState, id: string, content: Content): Numbers {
+export function numbersFor(state: GameState, id: string, content: Content): Numbers {
   let all = known.get(state)
   if (!all) known.set(state, (all = new Map()))
   let numbers = all.get(id)

@@ -17,7 +17,7 @@ import { preparationsOf, readyOf } from './preparing.ts'
 import { levelsSheet } from './levels.ts'
 import { qualitySheet } from './quality.ts'
 import { reactionsSheet } from './reactions.ts'
-import { heroPageOf } from './hero.ts'
+import { heroPageOf, whatOf } from './hero.ts'
 import { bannerOf, barOf, facesOf, logOf, newsOf, questOf, turnsOf } from './screen.ts'
 import { scoreOf } from './score.ts'
 import { skillsOf } from './skills.ts'
@@ -26,13 +26,8 @@ import { talkOf } from './talk.ts'
 import { waresOf } from './wares.ts'
 
 export function heroOf(state: GameState, person: Person, along: boolean): Hero {
-  const creature = state.creatures[person.id]!
   const { dead, effects } = personOf(state, person.id)
-  return {
-    ...person, dead, along, effects,
-    classes: creature.progressions.filter((p) => p.id.startsWith('class.')).map((p) => `${content.progression(p.id).name} ${p.level}`).join(', '),
-    kin: creature.ancestry ? content.ancestry(creature.ancestry).name : creature.definition ? content.creature(creature.definition).type : '',
-  }
+  return { ...person, dead, along, effects, ...whatOf(state, content, person.id) }
 }
 /** Everybody who belongs to the player, those along first. Without a story these are the heroes of the fight. */
 export function partyOf({ tale, desk, session, backstage }: Studio): Hero[] {

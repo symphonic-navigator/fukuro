@@ -52,7 +52,7 @@ Use this for a new chapter beside Map, Journal, Gear, Formation and the others, 
    })
    ```
 
-   `Who` shows the party, for a page about one hero; LT and RT then go from hero to hero. `Plank`, `Row`, `Choice`, `Heading`, `Rule` and `Bar` are the parts most pages are made of: [add-a-ui-component.md](add-a-ui-component.md).
+   On the screen `hero` a frame on the left says on every page whom it is about: portrait, name, level, the main numbers, and the others to change to (`gui/HeroSide.tsx`; `isFramed` in `game/book.ts` says when). A press on it leads to the page Hero. So a page there says none of that again. `Who` shows the party where that frame is not, and nothing where it is, so a page can always have it; LT and RT go from hero to hero either way. `Plank`, `Row`, `Choice`, `Heading`, `Rule` and `Bar` are the parts most pages are made of: [add-a-ui-component.md](add-a-ui-component.md).
 4. Put it into `PARTS`:
 
    <!-- from: apps/studio/src/gui/Book.tsx -->

@@ -12,6 +12,11 @@ export interface Numbers {
   effects: { name: string; text: string }[]; traits: { id: string; name: string; text: string }[]
   leanings: HeroLeaning[]
 }
+/** "Wizard, level 3", or "Level 3: Fighter 2, Rogue 1". */
+export function levelWords(classes: string, level: number): string {
+  if (level === 0) return 'No class'
+  return classes.includes(',') ? `Level ${level}: ${classes}` : `${classes.replace(/ \d+$/, '')}, level ${level}`
+}
 const SAVES = [['Fortitude', 'fort', 'Against poison, illness and whatever wears down the body.'], ['Reflex', 'ref', 'Against fire, traps and falling stones.'], ['Will', 'will', 'Against fear, charms and whatever else reaches for the mind.']] as const
 const SCORES = [['str', 'Strength', 'Blows with a weapon in the hand, climbing, swimming.'], ['dex', 'Dexterity', 'Bows, dodging, soft steps.'], ['con', 'Constitution', 'Hit points, and what a body can take.'], ['int', 'Intelligence', 'Knowledge, and how many skills somebody learns.'], ['wis', 'Wisdom', 'What somebody notices, and how firm their will is.'], ['cha', 'Charisma', 'How others listen, and what they can be talked into.']] as const
 
