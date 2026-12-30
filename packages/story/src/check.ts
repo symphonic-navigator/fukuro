@@ -208,7 +208,7 @@ export function checkContent(content: StoryContent): Problem[] {
   function checkOption(def: DialogueDef | ContributionDef, o: OptionDef, path: Path, home: { dialogue: DialogueDef | null; contribution: ContributionDef | null }): void {
     inner(def, o.id, path)
     if ((o.effects.length > 0 || o.deeds?.length || o.check) && !o.summary) say(def, path, 'error', 'no-summary', `"${o.id}" changes something or asks for a roll. It needs a summary.`, 'Add one sentence about what happens.')
-    if (o.check && !vocabulary.skills.includes(o.check.skill)) unknown(def, [...path, 'check', 'skill'], 'skill', o.check.skill, vocabulary.skills)
+    for (const skill of o.check ? [o.check.skill].flat() : []) if (!vocabulary.skills.includes(skill)) unknown(def, [...path, 'check', 'skill'], 'skill', skill, vocabulary.skills)
     const refs = refsFrom(o)
     if (refs.length === 0) say(def, path, 'error', 'leads-nowhere', `"${o.id}" does not say where it leads.`, 'Add "to: some-node", "to: end" or "leave: true".')
     if (o.check?.notices.length && o.check.help !== 'none' && !definitions.some((d) => sitesOf(d).some((site) => site.is === 'condition' && asksNoticed(site.value, o.id)))) say(def, [...path, 'check', 'notices'], 'warning', 'nobody-minds', `Somebody notices what helps with "${o.id}", but nothing in the story asks for it.`, `Ask with { happened: check, with: { check: ${o.id}, noticed: true } }, or leave "notices" out.`)

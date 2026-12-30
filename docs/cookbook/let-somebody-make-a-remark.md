@@ -40,6 +40,15 @@ Use this for a bark: a line over the head of whoever says it, while the game goe
    pick: all
    ```
 
+   Two lines of the same person make a pause for effect. `pause` is the silence before a line, in seconds:
+
+   ```yaml
+   pick: all
+   lines:
+     - { id: somebody-should, text: "Perhaps somebody should have a look at…" }
+     - { id: at-it, text: "… it?", pause: 2 }
+   ```
+
 4. Let it be said. Where the party walks: `says:` of a trigger, see [react-to-where-the-party-walks.md](react-to-where-the-party-walks.md). Anywhere else with the effect, in a reaction, a dialogue, a quest or a hook:
 
    <!-- from: stories/ford/barks.yaml -->

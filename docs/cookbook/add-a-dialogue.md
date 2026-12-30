@@ -151,6 +151,14 @@ Use this when somebody has something to say, or when the player should persuade,
 
 10. `pnpm story stamp <folder>`.
 
+**Two skills for one roll.**
+
+If more than one skill could know it, name them all. Whoever rolls takes the one they are best at, and the option shows which one that is:
+
+```yaml
+check: { skill: [knowledge-planes, knowledge-religion], dc: 10, success: it-is-staff, failure: only-a-brand }
+```
+
 ## Check
 
 ```sh

@@ -95,7 +95,7 @@ describe('the fire show', () => {
   it('waits for the boss to be worn down, holds its breath, drops, and goes out with the boss', async () => {
     const guests: Guest[] = []
     const problems: string[] = []
-    const person = (id: string, health: number): Person => ({ id, key: id, character: null, name: id, side: 'monsters', mine: false, hp: health * 100, maxHp: 100, health, up: health > 0 })
+    const person = (id: string, health: number): Person => ({ id, key: id, character: null, name: id, side: 'monsters', mine: false, hp: health * 100, maxHp: 100, health, up: health > 0, marks: {} })
     const view = (health: number, mode: GameView['mode'] = 'fight'): GameView => ({ scene: 'Hall', mode, round: 1, turn: null, hour: 12, day: 1, people: [person('boss', health)], state: () => undefined })
     const show = fireShow({ version: 1, has: () => false, file: async () => new ArrayBuffer(0) })
     let stage!: ShowStage

@@ -415,11 +415,19 @@ function still(map: BattleMap): BattleMap {
   if (!Object.isFrozen(map)) for (const part of [...Object.values(map), map]) Object.freeze(part)
   return map
 }
+/** A copy of plain JSON. Several times faster than structuredClone, and a state is copied with every command. */
+function plainCopy<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(plainCopy) as T
+  if (value === null || typeof value !== 'object') return value
+  const out: Record<string, unknown> = {}
+  for (const key in value) out[key] = plainCopy(value[key])
+  return out as T
+}
 /** A copy that can be changed. What lies outside goes along. So does the map of a fight: nobody changes one, whoever opens
  * a door puts a new one there. It is by far the largest part, and what space.ts has worked out about it stays good. */
 export function copyState(state: GameState): GameState {
   const { encounter } = state
-  const copy: GameState = structuredClone(encounter ? { ...state, encounter: { ...encounter, map: null as never } } : state)
+  const copy: GameState = plainCopy(encounter ? { ...state, encounter: { ...encounter, map: null as never } } : state)
   if (encounter) copy.encounter!.map = still(encounter.map)
   return OUTSIDE in state ? Object.assign(copy, { [OUTSIDE]: state[OUTSIDE] }) : copy
 }

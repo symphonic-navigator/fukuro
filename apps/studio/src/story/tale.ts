@@ -1956,8 +1956,8 @@ export class Tale {
   }
   /** The face somebody makes at this moment of a conversation. Undefined: their own. */
   moodOf(id: string): string | undefined { const mood = this.#moods[id] ?? this.#moods[EVERYONE]; return mood === OWN ? undefined : mood }
-  #aloud(id: string, voice: string | null, text: string, gestures?: Record<string, string>): Line {
-    return { id, who: voice ? this.creatureOf(voice) : null, text, ...(gestures ? { gestures: Object.fromEntries(Object.entries(gestures).flatMap(([who, movement]) => { const one = this.creatureOf(who); return one === null ? [] : [[one, movement]] })) } : {}) }
+  #aloud(id: string, voice: string | null, text: string, gestures?: Record<string, string>, pause = 0): Line {
+    return { id, ...(pause > 0 ? { pause } : {}), who: voice ? this.creatureOf(voice) : null, text, ...(gestures ? { gestures: Object.fromEntries(Object.entries(gestures).flatMap(([who, movement]) => { const one = this.creatureOf(who); return one === null ? [] : [[one, movement]] })) } : {}) }
   }
   #throwOf(event: StoryEvent): Throw | null {
     const who = this.creatureOf(String(event['roller']))
@@ -1998,7 +1998,8 @@ export class Tale {
   #partsOf(home: CheckDef, roller: string, helps: readonly string[]): Total {
     const { settings } = this.story.content
     const { world } = this.talk ? this.talk.draft : this.game
-    const check = { skill: home.skill, dc: home.dc, tags: home.tags, roller, against: this.talk?.view.voice ?? null }
+    const checks = [home.skill].flat().map((skill) => ({ skill, dc: home.dc, tags: home.tags, roller, against: this.talk?.view.voice ?? null }))
+    const check = checks.length === 1 ? checks[0]! : checks.reduce((a, b) => (partsOfCheck(world, this.#o.content, b).total > partsOfCheck(world, this.#o.content, a).total ? b : a))
     return settings['help-with-rolls'] ? partsWithHelp(world, this.#o.content, { ...check, with: [...helps], notices: home.notices, ...(home.help === 'none' ? { help: 'none' as const } : {}) }, runSettingsOf(settings).prepare) : partsOfCheck(world, this.#o.content, check)
   }
   /** The bonus of the roll that is decided about, piece by piece. */
@@ -2581,7 +2582,7 @@ export class Tale {
     for (const { base, where } of Object.values(items)) if ('creature' in where && joined.includes(where.creature)) theirs.set(base, (theirs.get(base) ?? 0) + 1)
     const used = new Set(events.filter((e) => e.type === 'used-item' && e['gone'] === true).map((e) => String(e['item'])))
     for (const event of events) {
-      if (event.type === 'barked') this.#remarks.push(this.#aloud(String(event['line']), String(event['who']), String(event['text']), event['gestures'] as Record<string, string> | undefined))
+      if (event.type === 'barked') this.#remarks.push(this.#aloud(String(event['line']), String(event['who']), String(event['text']), event['gestures'] as Record<string, string> | undefined, Number(event['pause'] ?? 0)))
       if (event.type === 'quest' && known.has(String(event['quest']))) {
         const { name, status, because, text } = this.story.journal(this.game).find((q) => q.quest === event['quest']) ?? { name: content.nameOf(String(event['quest'])), status: '', because: null, text: '' }
         // Whoever fails reads why.

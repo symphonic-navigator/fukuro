@@ -9,7 +9,7 @@ import { seatsIn, setSeats, type SeatSpec } from './seats.ts'
 export interface Footprint { blocks: 'none' | 'movement' | 'sight'; x: number; y: number; round?: boolean; /** Feet of normal light around it, if it is a lamp. */ light?: number; seats?: readonly SeatSpec[] }
 export type FootprintOf = (asset: string) => Footprint
 /** What a landscape means for walking and fighting. The shapes can be anything; coordinates count squares. */
-export interface Land { blocks(x: number, y: number): 'none' | 'movement' | 'sight'; rough(x: number, y: number): boolean; /** Things to sit on, by name. */ seats?: Readonly<Record<string, readonly SeatSpec[]>> }
+export interface Land { blocks(x: number, y: number): 'none' | 'movement' | 'sight'; rough(x: number, y: number): boolean; /** How many feet higher than 0 one stands there. Without it everything lies at 0, whatever is drawn. */ rise?(x: number, y: number): number; /** Things to sit on, by name. */ seats?: Readonly<Record<string, readonly SeatSpec[]>> }
 export type LandOf = (id: string) => Land | undefined
 
 /** Feet from the floor to the top of a wall, and of something one can look over. */
@@ -30,7 +30,8 @@ export function planOf(scene: Scene, footprintOf: FootprintOf, landOf: LandOf = 
   const [width, height] = scene.size
   const land = scene.land === undefined ? undefined : landOf(scene.land)
   const hilly = scene.hills?.length > 0
-  const heightAt = groundHeight(scene)
+  const hills = groundHeight(scene)
+  const heightAt = (x: number, y: number): number => hills(x, y) + (land?.rise?.(x, y) ?? 0)
   const shapes: Shape[] = land || hilly ? [] : [{ kind: 'floor', area: { at: [width / 2, height / 2], size: [width, height] }, height: 0 }]
   for (const floor of scene.floors) shapes.push({ kind: 'floor', area: { at: floor.at, size: floor.size, turn: floor.turn }, height: floor.height, thickness: floor.thickness })
   // First all the holes, then the stairs through them.
@@ -73,12 +74,12 @@ export function planOf(scene: Scene, footprintOf: FootprintOf, landOf: LandOf = 
   }
   for (const key of scene.difficult) {
     const [x, y] = key.split(',').map(Number) as [number, number]
-    if (!hilly) shapes.push({ kind: 'rough', area: { at: [x + 0.5, y + 0.5], size: [1, 1] }, height: 0 })
+    if (!hilly && !land?.rise) shapes.push({ kind: 'rough', area: { at: [x + 0.5, y + 0.5], size: [1, 1] }, height: 0 })
     // On a slope each cell lies at another height.
     else for (let i = 0.5; i < CELLS; i++) for (let j = 0.5; j < CELLS; j++) { const at: [number, number] = [x + i / CELLS, y + j / CELLS]; shapes.push({ kind: 'rough', area: { at, size: [1 / CELLS, 1 / CELLS] }, height: heightAt(...at) }) }
   }
   const links = scene.links.map(({ through, ...link }): Link => ({ kind: link.kind, from: link.from, to: link.to, ...(link.oneWay ? { oneWay: true } : {}), ...(through === undefined ? {} : { needs: { object: through, states: ['open'] } }) }))
-  return { size: [width, height], shapes, ...(land || hilly ? { terrain: risen(land && sampled(land, width, height), hilly ? heightAt : null, width, height) } : {}), ...(gates.length > 0 ? { gates } : {}), ...(links.length > 0 ? { links } : {}) }
+  return { size: [width, height], shapes, ...(land || hilly ? { terrain: risen(land && sampled(land, width, height), hilly ? hills : null, width, height) } : {}), ...(gates.length > 0 ? { gates } : {}), ...(links.length > 0 ? { links } : {}) }
 }
 /** A wall without a height of its own follows the ground: in pieces of about a square, where that is uneven. */
 function piecesOf({ from, to, height, thickness }: Scene['walls'][number], heightAt: (x: number, y: number) => number): { from: [number, number]; to: [number, number]; bottom: number; longer: number }[] {
@@ -93,11 +94,11 @@ function risen(land: NonNullable<GroundPlan['terrain']> | undefined, heightAt: (
   if (land && !heightAt) return land
   const [w, h] = [width * CELLS, height * CELLS]
   const heights = new Float32Array(w * h)
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) heights[y * w + x] = heightAt!((x + 0.5) / CELLS, (y + 0.5) / CELLS)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) heights[y * w + x] = heightAt!((x + 0.5) / CELLS, (y + 0.5) / CELLS) + (land?.height[y * w + x] ?? 0)
   return { blocks: land?.blocks ?? new Uint8Array(w * h), rough: land?.rough ?? new Uint8Array(w * h), height: heights }
 }
 const samples = new WeakMap<Land, NonNullable<GroundPlan['terrain']> & { size: string }>()
-/** A landscape, cell by cell. The hills it draws by itself are only for the eye: for the rules it lies at 0. */
+/** A landscape, cell by cell. The hills it draws by itself are only for the eye: for the rules it lies at 0, unless it says `rise`. */
 function sampled(land: Land, width: number, height: number): NonNullable<GroundPlan['terrain']> {
   const size = `${width} ${height}`
   const old = samples.get(land)
@@ -109,6 +110,7 @@ function sampled(land: Land, width: number, height: number): NonNullable<GroundP
     const what = land.blocks(...at)
     terrain.blocks[y * w + x] = what === 'sight' ? 2 : what === 'movement' ? 1 : 0
     terrain.rough[y * w + x] = land.rough(...at) ? 1 : 0
+    terrain.height[y * w + x] = land.rise?.(...at) ?? 0
   }
   samples.set(land, terrain)
   return terrain

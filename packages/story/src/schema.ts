@@ -239,8 +239,8 @@ export type Line = z.infer<typeof LineSchema>
 export const doersOf = (gesture: Line['gesture'], voice: string | null | undefined): Record<string, string> =>
   typeof gesture !== 'string' ? gesture ?? {} : voice ? { [voice]: gesture } : {}
 export const CheckSchema = z.strictObject({
-  /** A word of the game. */
-  skill: z.string(), dc: z.number(), tags: z.array(z.string()).default([]),
+  /** A word of the game. Of a list, whoever rolls takes the one they are best at. */
+  skill: z.union([z.string(), z.array(z.string()).min(2)]), dc: z.number(), tags: z.array(z.string()).default([]),
   /** The node it goes on with. */
   success: z.string(),
   /** The node it goes on with. A failure has to lead somewhere too. */
@@ -416,7 +416,7 @@ export const BarkSchema = z.strictObject({
   voice: BarkVoice.default('speaker'),
   /** Of the lines whose condition is met and whose speaker is there: the first one, another one each time, or all of them as a short exchange. */
   pick: z.enum(BARK_PICKS).default('first'),
-  lines: z.array(z.strictObject({ id: Inner, /** Who says this one, if it is somebody else. */ voice: BarkVoice.optional(), text: z.string(), /** What somebody does while it is said, such as a curtsy. */ gesture: GestureSchema.optional(), when: ConditionSchema.optional() })).min(1),
+  lines: z.array(z.strictObject({ id: Inner, /** Who says this one, if it is somebody else. */ voice: BarkVoice.optional(), text: z.string(), /** Seconds of silence before it, when it follows another line: for whoever lets the end of a sentence wait. */ pause: z.number().min(0).max(10).optional(), /** What somebody does while it is said, such as a curtsy. */ gesture: GestureSchema.optional(), when: ConditionSchema.optional() })).min(1),
 })
 export type BarkDef = z.infer<typeof BarkSchema>
 

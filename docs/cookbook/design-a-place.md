@@ -33,6 +33,7 @@ A game keeps its places in its own folder: the same files under `code/assets/<pl
    | Field | Meaning |
    |---|---|
    | `size`, `blocks`, `rough`, `height` | What the rules and the feet need |
+   | `rise(x, y)` | Only if somebody stands higher or lower and it counts, such as on a ledge with a room below: how many feet above 0 the ground lies for the rules. A square is five feet and one unit wide, so `height` 1.4 is `rise` 7. Without it the place is flat for the rules, whatever `height` draws. More than 1.5 feet from one quarter of a square to the next is a step nobody takes: that is an edge one can be pushed over. A `floor` of the scene can lie above such ground, and a `trapdoor` in it lets people down: [build-on-several-floors.md](build-on-several-floors.md) |
    | `glow(x, y)` | Steady light for whoever stands there, and from where it comes |
    | `seats` | Benches and stools somebody can sit on, by name: [let-somebody-sit.md](let-somebody-sit.md) |
    | `lamps` | Real lamps for the figures. The landscape itself does not have to use them |

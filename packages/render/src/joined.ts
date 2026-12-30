@@ -46,6 +46,7 @@ export function joinedLand(id: string, catalog: Catalog): LandAsset | undefined 
     blocks: (x, y) => on(x, y, (land, i, j) => land.blocks(i, j), 'none'),
     rough: (x, y) => on(x, y, (land, i, j) => land.rough(i, j), false),
     height: (x, y) => on(x, y, (land, i, j) => land.height(i, j), unitsAt(hills, x, y)),
+    rise: (x, y) => on(x, y, (land, i, j) => land.rise?.(i, j) ?? 0, 0),
     surface: (x, y) => { const piece = pieceAt(x, y); return piece?.asset?.surface?.(x - piece.at[0], y - piece.at[1]) ?? (catalog.get(piece?.floor ?? floor, 'floor'))?.surface },
     plain: (x, y) => on(x, y, () => false, true),
     top: Math.max(0, ...hills.map((it) => it.height * FOOT)),

@@ -28,6 +28,8 @@ export interface Person {
   health: number
   /** On their feet and awake. */
   up: boolean
+  /** What is on them right now and how many of each, by ID: `person.marks['feature.prone']`. What they are by nature is not in it. */
+  marks: Readonly<Record<string, number>>
 }
 /** The game at one moment, for looking at. */
 export interface GameView {

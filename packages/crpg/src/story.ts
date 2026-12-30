@@ -4,7 +4,7 @@ import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, Set
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
 import { earn, overcome } from './experience.ts'
-import { isFull, joinParty, leaveParty, sleepers } from './party.ts'
+import { activeParty, isFull, joinParty, leaveParty, sleepers } from './party.ts'
 import { newRun, SETTINGS, type RunSettings, type RunState } from './run.ts'
 import { helped, helpsWith, totalWithHelp } from './help.ts'
 import { pointsLeft, withPoints, type RerollRules } from './points.ts'
@@ -129,6 +129,7 @@ const EFFECTS = (night: () => RestOptions): NonNullable<StoryWords['effects']> =
     run: (w, p) => award(w, { reason: 'story', fights: Number(p['fights'] ?? 0), each: Number(p['each'] ?? 0) }),
   },
   rest: { params: {}, doc: 'The party sleeps for eight hours, those at home too. One night heals everything, if nothing says otherwise.', tells: 'rested', run: (w) => rest(w, sleepers(w.state), night()) },
+  renew: { params: {}, doc: 'Everything a night gives, at once and for everybody who comes along: hit points, spells, uses, and no more injuries. No time passes, and nobody has slept: a blessing, a spring, a miracle.', run: (w) => rest(w, activeParty(w.state), { ...night(), heals: 'all', hours: 0 }) },
 })
 
 type Ask = Command & { actor: string; target?: string; tags: string[]; skill: string }

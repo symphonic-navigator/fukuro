@@ -245,7 +245,7 @@ Exactly one way on: `to`, `leave: true`, `check` or `then`.
 
 | Field | | Value | What it is |
 |---|---|---|---|
-| `skill` | needed | text | A word of the game. |
+| `skill` | needed | text or list of text | A word of the game. Of a list, whoever rolls takes the one they are best at. |
 | `dc` | needed | number |  |
 | `tags` |  | list of text |  |
 | `success` | needed | text | The node it goes on with. |
@@ -328,7 +328,7 @@ A remark in passing, over the head of whoever makes it. The effect `say` or a tr
 |---|---|---|---|
 | `voice` |  | text | Who says it. `speaker` is whoever of the party goes first, or talks right now. `main` is always the hero of the player. Normally "speaker". |
 | `pick` |  | first, in-turn, all | Of the lines whose condition is met and whose speaker is there: the first one, another one each time, or all of them as a short exchange. Normally "first". |
-| `lines` | needed | list of { id: text, voice: text, text: text, gesture: text or object, when } |  |
+| `lines` | needed | list of { id: text, voice: text, text: text, pause: number, gesture: text or object, when } |  |
 
 ## Contribution: `contribution.`
 
