@@ -2789,10 +2789,13 @@ export class Tale {
   #company(): ReadonlySet<string> { return new Set(this.game.world.game.party.map((m) => m.creature)) }
   /** What the open conversation has brought and taken so far, as the player has been told. */
   #handed: Handed = NOTHING_HANDED
+  /** What becomes of things the conversation takes: somebody has them, or they are used up on a door or the like. */
+  #gone = 'Gone'
   /** Whatever changes hands is told at once, although the story only counts it when it commits. */
   #hand(talk: Talk<World>): void {
+    this.#gone = this.story.content.get('dialogue', talk.view.dialogue).thing ? 'Gone' : 'Given away'
     const now = handedIn(talk)
-    for (const item of new Set([...now.items.keys(), ...this.#handed.items.keys()])) this.#tellItem(item, (now.items.get(item) ?? 0) - (this.#handed.items.get(item) ?? 0))
+    for (const item of new Set([...now.items.keys(), ...this.#handed.items.keys()])) this.#tellItem(item, (now.items.get(item) ?? 0) - (this.#handed.items.get(item) ?? 0), this.#gone)
     this.#tellMoney(now.money - this.#handed.money)
     this.#handed = now
   }
@@ -2800,18 +2803,18 @@ export class Tale {
   #tellTalk(events: readonly StoryEvent[], before: Game<World>): void {
     const { items, money } = this.#handed
     this.#handed = NOTHING_HANDED
-    this.#tell(events, new Map(items))
+    this.#tell(events, new Map(items), this.#gone)
     this.#tellMoney(moneyIn(this.game.world, BAG) - moneyIn(before.world, BAG) - money)
   }
   #tellItem(item: string, count: number, gone = 'Gone'): void {
     const many = Math.abs(count)
-    if (many > 0) this.#add('item', count > 0 ? 'You have now' : gone, `${this.story.content.nameOf(item)}${many > 1 ? ` × ${many}` : ''}`)
+    if (many > 0) this.#add('item', count > 0 ? 'Received' : gone, `${this.story.content.nameOf(item)}${many > 1 ? ` × ${many}` : ''}`)
   }
   #tellMoney(money: number): void {
-    if (money !== 0) this.#add('item', money > 0 ? 'You get' : 'You pay', coins(Math.abs(money), this.#o.content))
+    if (money !== 0) this.#add('item', money > 0 ? 'Received' : 'Paid', coins(Math.abs(money), this.#o.content))
   }
   /** `told`: how many of an item the player knows about already, fewer than none if they are gone. */
-  #tell(events: readonly StoryEvent[], told = new Map<string, number>()): void {
+  #tell(events: readonly StoryEvent[], told = new Map<string, number>(), gone = 'Gone'): void {
     const { content } = this.story
     const add = this.#add.bind(this)
     const known = new Set(this.story.journal(this.game).map((e) => e.quest))
@@ -2846,12 +2849,12 @@ export class Tale {
       if (event.type === 'gained' || event.type === 'lost') {
         const item = String(event['item'])
         const count = event.type === 'gained' ? Math.max(0, Number(event['count']) - (theirs.get(item) ?? 0)) : -Number(event['count'])
-        this.#tellItem(item, count - (told.get(item) ?? 0), used.has(item) ? 'Used up' : 'Gone')
+        this.#tellItem(item, count - (told.get(item) ?? 0), used.has(item) ? 'Used up' : gone)
         told.delete(item)
       }
     }
     // Given and taken back before the commit: the story knows nothing of it, but the player has been told the first half.
-    for (const [item, count] of told) this.#tellItem(item, -count)
+    for (const [item, count] of told) this.#tellItem(item, -count, gone)
   }
   /** `whole`: for the log, if the screen only has room for less. */
   #mention(text: string, whole = text): void {
