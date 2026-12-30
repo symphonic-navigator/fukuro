@@ -60,6 +60,12 @@ export const endsWithFight = (w: World, feature: string, held: 'end' | 'run-on')
 /** After a fight, for those who were in it. Only what would end by itself is ended. */
 export function freeAll(w: World, ids: readonly string[], held: 'end' | 'run-on' = 'end'): void {
   w.removeWhere((ends, { bearer, feature }) => ends.on !== 'rest' && bearer.kind === 'creature' && ids.includes(bearer.id) && endsWithFight(w, feature, held), 'the fight is over')
+  standUp(w, ids)
+}
+/** Outside of a fight nobody stays on the ground without need. Whoever cannot act stays down, and so does whoever has just slipped on bad ground: that ends by itself. */
+export function standUp(w: World, ids: readonly string[] = Object.keys(w.state.creatures)): void {
+  const down = new Set(Object.values(w.state.instances).flatMap((it) => (it.feature === 'feature.prone' && it.bearer.kind === 'creature' && it.state['$held'] !== true && ids.includes(it.bearer.id) ? [it.bearer.id] : [])))
+  for (const id of down) if (w.isUp(id) && w.rule(id, 'can-act')) w.removeFeature(id, 'feature.prone', 'stood up')
 }
 /** What it does stands in the content. */
 export const INJURED = 'feature.injured'

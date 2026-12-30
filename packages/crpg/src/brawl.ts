@@ -7,7 +7,7 @@ import { countFight } from './experience.ts'
 import { direct, expected, type Said } from './direct.ts'
 import { fixturesOf, squaresWith, squareUnder, thingsAfter } from './fixtures.ts'
 import { layLoot, letGo } from './loot.ts'
-import { freeAll, helpUp, isLost, leaveParty, staysHome, withPets } from './party.ts'
+import { freeAll, helpUp, isLost, leaveParty, standUp, staysHome, withPets } from './party.ts'
 import { BEATS_PER_ROUND, PACE } from './beats.ts'
 import { shutFor } from './underfoot.ts'
 import type { TrapState } from './traps.ts'
@@ -280,6 +280,7 @@ export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): 
     if (leftBehind === 'dead') for (const id of left) w.creature(id).dead = true
     helpUp(w, party, falling)
     freeAll(w, party, held)
+    standUp(w)
     if (leftBehind === 'captured') for (const id of left) leaveParty(w, id)
     for (const [id, side] of Object.entries(brawl?.sides ?? {})) if (w.state.creatures[id] && !party.includes(id) && !isLost(w.state, id)) w.creature(id).side = side
     w.state.pending = null

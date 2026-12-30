@@ -1503,7 +1503,8 @@ export class Tale {
     const { screen, content } = this.#o
     const { world } = this.game
     const rules = events.flatMap((e) => (e.type === 'rules' ? [e.event] : []))
-    if (rules.length > 0) void screen.play(cuesFor(rules, world.game, content).map((step) => step.filter((c) => c.type !== 'posture')))
+    // Slipping is not shown on the road, getting up is.
+    if (rules.length > 0) void screen.play(cuesFor(rules, world.game, content).map((step) => step.filter((c) => c.type !== 'posture' || c.posture === 'standing')))
     const changed = events.filter((e) => e.type === 'object')
     if (changed.length > 0 || rules.some((e) => e.type === 'found')) screen.setStates(statesShown(world, this.scene))
     if (events.some((e) => e.type === 'fell')) { this.#before = world.places; screen.setActors(this.#views(this.people)) }

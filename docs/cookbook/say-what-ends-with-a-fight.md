@@ -50,6 +50,7 @@ Use this when you write a condition that takes somebody out of a fight, or when 
 
 ## Pitfalls
 
+- `feature.prone` needs nothing from you: after a fight everybody who can act gets up, enemies too, whatever `held` says. Whoever cannot act yet follows as soon as they can. In code it is `standUp`.
 - What only weakens or hurts goes on: blindness, poison, bleeding, being entangled. So do blessings.
 - A condition without a duration stays. The story uses that: whoever it knocks out does not wake up because a fight ends.
 - It is for the party and their pets. Enemies who are left, and allies who are not in the party, sleep on.
