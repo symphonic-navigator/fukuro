@@ -53,4 +53,5 @@ Use this when something new rolls a d20 and the player should see the die: which
 
 - Never roll for the show. The number is in the event before the die moves. The die only turns so that this number ends on top.
 - Don't compute the paint a second time in the interface. Two formulas will differ one day, and then the die lies.
+- There is one table for the fight and the road, in `apps/studio/src/gui/Playing.tsx`. Do not draw a second `DiceTray` in a view: when the view changes, a die that already lies would fall again. If something large needs the place, call `studio.tray.makeRoom()`.
 - Dice wait for the player's eyes. A roll nobody has to wait for (initiative, hidden checks) should not be a throw. Initiative is in the log, with all its parts.

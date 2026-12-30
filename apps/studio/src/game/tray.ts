@@ -20,6 +20,8 @@ export interface TrayOptions {
   hurried?: () => boolean
   /** The die begins to fall. */
   heard?: (die: Falling) => void
+  /** Something new comes onto the empty table. Whatever stood in its place has to go. */
+  begins?: () => void
 }
 const FALL = 1
 /** How long everything still lies there while the fight goes on: time enough to read it. */
@@ -42,6 +44,8 @@ export class Tray {
   #last = -Infinity
   #hurry = new Set<() => void>()
   #clear: ReturnType<typeof setTimeout> | undefined
+  /** Something else wants the place, so nothing lies there longer than it takes to read it. */
+  #wanted = false
   /** Skipped: the rest of this film comes without dice. */
   #skipped = false
 
@@ -56,10 +60,10 @@ export class Tray {
 
   /** Comes back when the last die lies and its number has been seen. The dice of a lane fall one after the other, the lanes together. */
   async roll(...lanes: Throw[][]): Promise<void> {
-    const wanted = this.#wanted(lanes)
+    const wanted = this.#shown(lanes)
     this.#skipped = false
     if (wanted.length === 0) return
-    clearTimeout(this.#clear)
+    this.#begin()
     // What has just been thrown can still be read, unless several throw at once now.
     if (wanted.length > 1 || this.#lanes.length > 1) this.#lanes = []
     const old = performance.now() - READ / Math.max(0.5, this.#options.speed())
@@ -72,20 +76,37 @@ export class Tray {
   tell(...lanes: Throw[][]): void {
     if (this.#skipped) return
     const several = lanes.length > 1
-    const wanted = lanes.map((throws) => this.#wanted([throws])[0] ?? [])
+    const wanted = lanes.map((throws) => this.#shown([throws])[0] ?? [])
     if (wanted.every((throws) => throws.length === 0)) return
-    clearTimeout(this.#clear)
+    this.#begin()
     if (several !== this.#lanes.length > 1) this.#lanes = []
     wanted.forEach((throws, lane) => { for (const one of throws) this.#lay(lane, { ...one, id: ++this.#count, seconds: 0, lies: true, since: performance.now() }) })
     this.#options.changed()
     this.#linger(++this.#turn)
   }
-  #wanted(lanes: Throw[][]): Throw[][] {
+  /** Something else wants the place, such as large words across the picture. It gets it as soon as the last throw has been read. */
+  makeRoom(): void {
+    const all = this.#lanes.flat()
+    if (all.length === 0) return
+    this.#wanted = true
+    // What still falls may come to lie first.
+    if (all.some((die) => !die.lies)) return
+    const left = READ / Math.max(0.5, this.#options.speed()) - (performance.now() - Math.max(...all.map((die) => die.since ?? 0)))
+    if (left <= 0) return this.clear()
+    clearTimeout(this.#clear)
+    this.#clear = setTimeout(() => this.clear(), left)
+  }
+  #begin(): void {
+    clearTimeout(this.#clear)
+    this.#wanted = false
+    if (this.lanes.length === 0) this.#options.begins?.()
+  }
+  #shown(lanes: Throw[][]): Throw[][] {
     const { shown, isMine } = this.#options
     return lanes.map((throws) => throws.filter((t) => shown() === 'all' || (shown() === 'mine' && (isMine(t.who) || (t.target !== null && t.kind === 'damage' && isMine(t.target)))))).filter((throws) => throws.length > 0)
   }
   #linger(turn: number): void {
-    if (this.#lanes.length > 0) this.#clear = setTimeout(() => { if (this.#turn === turn) this.clear() }, (this.#options.hurried?.() ? LINGER * 0.4 : LINGER) / Math.max(0.5, this.#options.speed()))
+    if (this.#lanes.length > 0) this.#clear = setTimeout(() => { if (this.#turn === turn) this.clear() }, (this.#wanted ? READ : this.#options.hurried?.() ? LINGER * 0.4 : LINGER) / Math.max(0.5, this.#options.speed()))
   }
   /** Puts a throw at the end of its lane, or in the place of the same one. */
   #lay(lane: number, die: Falling): void {
@@ -125,6 +146,7 @@ export class Tray {
   }
   clear(): void {
     clearTimeout(this.#clear)
+    this.#wanted = false
     if (this.#lanes.length === 0) return
     this.#lanes = []
     this.#options.changed()

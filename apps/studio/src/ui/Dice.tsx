@@ -76,6 +76,9 @@ function Lane({ studio, throws, die, lane }: { studio: Studio; throws: readonly 
   // The camera may move on; the die stays where it fell.
   const { x, y, w, h, size, left, narrow, from } = useRef(placeFor(studio, die ?? throws[0]!, lane, percent !== undefined)).current
   const names = studio.session!.snapshot.shown.creatures
+  // A die that lay there already when the table was laid does not fall again.
+  const lay = useRef(new Set(throws.flatMap((t) => (t.lies ? [t.id] : [])))).current
+  const fallOf = (t: Falling) => ({ from, seconds: lay.has(t.id) ? 0 : t.seconds })
   // Little room: only the newest. The log has them all.
   const read = throws.slice(narrow ? (throws.at(-1)!.together ? -2 : -1) : h < LOW ? -2 : 0)
   // Three slips are higher than the die. They may not leave the table.
@@ -86,8 +89,8 @@ function Lane({ studio, throws, die, lane }: { studio: Studio; throws: readonly 
     : { [left > 0 ? 'left' : 'right']: die ? size * 0.6 : -SLIP.width / 2, top: middle, transform: 'translateY(-50%)' }
   return (
     <div className="pointer-events-none absolute z-20" data-die={throws.at(-1)!.lies ? 'lies' : 'falls'} style={{ left: x, top: y }}>
-      {die && <div className="absolute -translate-x-1/2 -translate-y-1/2"><Die faces={die.faces} value={die.natural} size={size} fall={{ from, seconds: die.seconds }} label={`${names[die.who]?.name ?? ''}: ${die.what}, ${die.title}`} /></div>}
-      {percent && <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ top: size * 1.02, left: narrow ? 0 : -left * size * 0.2 }}><Percent value={percent.natural} goal={percent.goal!} size={size * 0.72} fall={{ from, seconds: percent.seconds }} label={`${names[percent.who]?.name ?? ''}: ${percent.what}, ${percent.title}`} /></div>}
+      {die && <div className="absolute -translate-x-1/2 -translate-y-1/2"><Die faces={die.faces} value={die.natural} size={size} fall={fallOf(die)} label={`${names[die.who]?.name ?? ''}: ${die.what}, ${die.title}`} /></div>}
+      {percent && <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ top: size * 1.02, left: narrow ? 0 : -left * size * 0.2 }}><Percent value={percent.natural} goal={percent.goal!} size={size * 0.72} fall={fallOf(percent)} label={`${names[percent.who]?.name ?? ''}: ${percent.what}, ${percent.title}`} /></div>}
       {/* None over the log where there is little room: it stands there anyway. */}
       {!(narrow && studio.side !== null) && <div className="slips" style={{ ...at, width: SLIP.width }}>{read.map((t, i) => <Slip key={t.id} of={t} after={read[i - 1]} helps={t.kind === 'check' && t.target !== null && names[t.target]?.side === names[t.who]?.side} nameOf={(id) => names[id]?.name ?? ''} />)}</div>}
     </div>

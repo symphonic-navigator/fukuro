@@ -58,6 +58,14 @@ test('another game does not begin with the words of the last one', () => {
   combat.follow({}, at({}))
   expect(combat.banner).toBeNull()
 })
+test('words and dice never lie over each other: the words ask for room, and go when a new die falls', () => {
+  let asked = 0
+  const combat = new Combat([], calls as never, () => { asked++ })
+  combat.pop('won', 'Victory')
+  expect([asked, combat.banner?.title]).toEqual([1, 'Victory'])
+  combat.giveWay()
+  expect(combat.banner).toBeNull()
+})
 test('a script gets what the settings give it, and the scene changes only what it names', () => {
   const glow: CombatScript = {
     name: 'glow', doc: '', params: { color: { kind: 'color', doc: '', default: '#111111' }, below: { kind: 'share', doc: '', default: 0.5 } },

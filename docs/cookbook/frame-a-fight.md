@@ -7,6 +7,7 @@ This happens by itself:
 - "Combat" pops up when a fight begins, with "Surprise round" below it if somebody did not see it coming. Nobody has to wait for it.
 - The edge of the picture is red as long as the fight lasts.
 - "Victory" pops up at the end, or that the party got away. If the story goes on with a conversation, it stands there instead, in what was said. After a defeat the game asks what to do.
+- Words and dice never lie over each other. The words wait until the last roll has been read, 2.5 seconds at most after it lies, and go at once when a new die falls. This holds for the banner of a show, too.
 - The combat log keeps all of it.
 
 ## Files

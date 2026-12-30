@@ -55,7 +55,7 @@ export class Backstage {
       studio.recorder.error(error, name)
       queueMicrotask(() => studio.say(text, true))
     })
-    this.combat = new Combat(combat, this.calls)
+    this.combat = new Combat(combat, this.calls, () => studio.tray.makeRoom())
     this.shows = new Shows(code.shows, {
       guest: () => studio.stage?.guest() ?? null, quality: () => studio.stage?.art ?? 'high', lightning: () => studio.stage?.lightning ?? 0, inside: () => studio.sky.inside, strike: (bolt) => studio.sky.strike(bolt), sound: (name, options) => this.#sound(name, options), scene: () => this.scene, camera: () => studio.stage?.camera ?? null,
       place: (name) => this.#place(name),
