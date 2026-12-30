@@ -13,17 +13,19 @@ import { Table } from '../../studio/src/ui/Table.tsx'
 import { code, type Studio } from '../../studio/src/studio.ts'
 import type { GameInfo, SaveInfo } from '../wire.ts'
 import type { Around } from './main.tsx'
+import { Begin } from './Begin.tsx'
+import type { FirstPress } from './first-press.ts'
 import { Options } from './Options.tsx'
 import type { Player } from './player.ts'
 import { Saves } from './Saves.tsx'
 import { Sheet } from './Sheet.tsx'
 
-export interface Shown { studio: Studio; player: Player; around: Around; game: GameInfo }
+export interface Shown { studio: Studio; player: Player; around: Around; game: GameInfo; first: FirstPress }
 export const when = (at: string): string => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 export const saveTitle = (save: SaveInfo): string => (save.kind === 'named' ? save.name : `${save.name}, ${save.place}`)
 
 export function Screens(all: Shown) {
-  const { studio, player, around } = all
+  const { studio, player, around, first } = all
   useSyncExternalStore(studio.subscribe, studio.version)
   useSyncExternalStore(around.subscribe, around.version)
   const { notice, mode } = studio
@@ -42,7 +44,7 @@ export function Screens(all: Shown) {
   useEffect(() => { if (mode === 'edit' && !making) studio.cover(0, 0, 0, 0) }, [mode, studio, making])
   return (
     <Glossaries value={studio.glossary}>
-    <div className="game" data-playing={player.playing || undefined}>
+    <div className="game" data-playing={player.playing || undefined} data-waiting={first.waits || undefined}>
       <GameStyles css={code.css} />
       <Table key={studio.picture} studio={studio} />
       <Hud studio={studio} />
@@ -57,7 +59,8 @@ export function Screens(all: Shown) {
       {player.playing && player.kept > 0 && <span key={player.kept} className="kept-sign" role="status">Saved</span>}
       {screens.now && <ScreenView screens={screens} calls={calls} />}
       {studio.making && <CharacterScreen studio={studio} making={studio.making} />}
-      {page === 'title' && !screens.now && !studio.making && !studio.leveling && <Title {...all} onReports={showReports} />}
+      {first.waits && <Begin first={first} name={screens.now ? null : all.game.name} />}
+      {page === 'title' && !first.waits && !screens.now && !studio.making && !studio.leveling && <Title {...all} onReports={showReports} />}
       {page === 'pause' && !screens.now && <Pause {...all} />}
       {page === 'options' && <Options {...all} onReports={showReports} />}
       {page === 'saves' && <Saves {...all} />}
