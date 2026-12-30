@@ -1,5 +1,5 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
-import { addItem, ALL_KNOWN, answer, award, BAG, catchUp, change, checkKind, checkNames, container, keeperOf, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, rest, saveGame, seededDice, setTrap, skillRanks, slotsFor, standingOn, turnAgainst, whyNot, withOutside, type Command, type RestOptions, type Content, type ContentPack, type Ends, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
+import { addItem, ALL_KNOWN, answer, award, BAG, catchUp, change, checkKind, checkNames, container, keeperOf, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, unequip, rest, saveGame, seededDice, setTrap, skillRanks, slotsFor, standingOn, turnAgainst, whyNot, withOutside, type Command, type RestOptions, type Content, type ContentPack, type Ends, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
 import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, SettingsSchema, type AnyHook, type Problem, type Settings, type Story, type StoryContent } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
@@ -12,6 +12,7 @@ import { pointsLeft, withPoints, type RerollRules } from './points.ts'
 import { readPreparations } from './preparing.ts'
 import { fetched, isElsewhere, leftThere, sendElsewhere, setElsewhere, showElsewhere, TOLD } from './elsewhere.ts'
 import { around } from './script-game.ts'
+import { placeFor } from './wear.ts'
 import type { TrapState } from './traps.ts'
 import { SET_STATES, STANCES, type Faction, type ObjectState, type Stance } from './scene.ts'
 
@@ -109,6 +110,7 @@ const FACTS = (content: Content): NonNullable<StoryWords['facts']> => ({
   type: { kind: 'text', doc: 'What kind of creature, such as humanoid or undead.', read: (w, who) => w.creature(who).type },
   'party-size': { kind: 'number', company: true, doc: 'How many heroes travel together, whoever talks. Those at home do not count, nor do animals and whatever was summoned.', read: (w) => w.state.party.filter((m) => m.as !== 'reserve' && !w.state.creatures[m.creature]?.link).length },
   money: { kind: 'number', doc: 'What the party has, in gold pieces. The same for everybody in it.', read: (w) => (w.state.containers[BAG]?.money ?? 0) / COPPER },
+  wears: { kind: 'set', values: content.ofKind('item').filter((d) => d.slot).map((d) => bare(d.id)), doc: 'What somebody has on right now, weapons in their hands included.', read: (w, who) => w.worn(who).map((i) => bare(i.base)) },
   feature: { kind: 'set', values: content.ofKind('feature').map((d) => bare(d.id)), doc: 'Feats, class features, spells at work and conditions.', read: (w, who) => content.ofKind('feature').filter((f) => w.has(who, f.id)).map((f) => bare(f.id)) },
 })
 const EFFECTS = (night: () => RestOptions): NonNullable<StoryWords['effects']> => ({
@@ -203,6 +205,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
           doc: `Somebody leans more to one side: ${content.leanings.map((l) => `"${bare(l.id)}" below 0 is towards ${l.low.name}, above towards ${l.high.name}`).join('; ')}. Without a character it is whoever talks, or the main character. "party: true" is everybody.`,
         } }),
         bestow: { changes: ['feature'], params: { feature: 'any', 'character?': 'character', 'hours?': 'number', 'minutes?': 'number', 'until-rest?': 'flag' }, doc: 'Something takes hold of somebody: a blessing, a curse, light that goes with them. "feature" is its id in the rules, such as feature.bless. It lasts for "hours" and "minutes" together, or until the next night, or for good if nothing is said. Without a character it is whoever talks, or the main character. Given again it begins anew.' },
+        equip: { changes: ['wears'], params: { item: 'item', 'character?': 'character' }, doc: 'Somebody of the party takes a thing that the party has and puts it on: out of the bag, from the chest at home, or from whoever wears it, in this order. What was in its place goes into the bag. If the party does not have it, or it does not fit them, nothing happens. { fact: wears } says how it came out. Without a character it is whoever talks, or the main character.' },
         part: { params: { character: 'character' }, doc: 'Somebody leaves the party, but stays where they are.' },
         lose: { params: { character: 'character', 'berserk?': 'flag' }, doc: 'A companion is lost for good and turns against the party, with all they wear. They strike at whoever is closest; with "berserk: false" they fight with a clear head, on the side of the enemies. The main character is never lost. "join" brings somebody back.' },
         arrive: { changes: 'nothing', params: { character: 'character', 'in?': 'any' }, doc: 'Somebody comes to where the party is. With "in", the name of the file of another scene, they go there instead, and the party finds them at their place, whether it has been there or not.' },
@@ -315,6 +318,19 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
           const rounds = Math.ceil((Number(effect.with['hours'] ?? 0) * 3600 + Number(effect.with['minutes'] ?? 0) * 60) / ROUND)
           const ends: Ends[] = [...(rounds > 0 ? [{ on: 'clock' as const, at: world.game.clock + rounds }] : []), ...(effect.with['until-rest'] === true ? [{ on: 'rest' as const }] : [])]
           return withLost(edit(world, (w) => { w.applyFeature(bearer, feature, { source: bearer, ends }) }))
+        }
+        case 'equip': {
+          const wearer = creatureOf(world, String(effect.with['character'] ?? who ?? party(world).main))
+          if (wearer === undefined || !world.game.party.some((m) => m.creature === wearer)) throw new Error(`equip: ${character} does not belong to the party.`)
+          const found = owned(world).filter(({ item }) => item.base === effect.with['item'])
+          if (found.length === 0 || found.some(({ item: { where } }) => where.at === 'worn' && where.creature === wearer)) return world
+          return edit(world, (w) => {
+            const { id } = found[0]!.item
+            const slot = placeFor(w, wearer, id)
+            if (!slot) return
+            unequip(w, id)
+            equip(w, wearer, id, slot)
+          })
         }
         case 'part': {
           const next = creature === undefined ? world : edit(world, (w) => { leaveParty(w, creature); w.creature(creature).side = OTHERS; w.touch() })

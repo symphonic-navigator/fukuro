@@ -21,7 +21,7 @@ Use this when a game has to decide something that no field in YAML can say: a we
    | A moment, and the script has an `offer` | Somebody could react to that moment | `handler:` of a reaction | [add-a-reaction.md](add-a-reaction.md) |
    | `action` | An action or a spell works | `handler:` of an action | [add-a-rules-script.md](add-a-rules-script.md) |
    | `fight` | An enemy thinks about its turn | `orders:` of a fight | [add-a-fight-script.md](add-a-fight-script.md) |
-   | `options`, `chosen`, `reaction`, `stock`, `preflight` | A dialogue, a reaction or a shop asks | `hooks:` in a story | [add-a-story-hook.md](add-a-story-hook.md) |
+   | `options`, `reached`, `chosen`, `reaction`, `stock`, `preflight` | A dialogue, a reaction or a shop asks | `hooks:` in a story | [add-a-story-hook.md](add-a-story-hook.md) |
    | `music` | The scene looks for its music | `script:` in the music of a scene | [add-a-music-script.md](add-a-music-script.md) |
    | `combat` | A fight begins, goes on or ends, and the screen shows it | Nobody, it runs in every fight. `combat: { scripts: … }` gives it its params | [frame-a-fight.md](frame-a-fight.md) |
    | `line` | A page shows a value | `script:` in `interface/lines.yaml` | [add-a-line-to-a-page.md](add-a-line-to-a-page.md) |

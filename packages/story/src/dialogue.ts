@@ -229,6 +229,7 @@ export class Conversations<W> {
       return this.#enter(new Draft(this.engine, done.game), thread, node.id, home.contribution, true, done.game, done)
     }
     for (const effect of node.effects) applyEffect(draft, effect, this.#context(thread, node.id))
+    for (const use of [...node.hooks, ...this.#touching(thread.dialogue, home).filter((c) => !c.when || evaluate(c.when, draft.reader(this.#asker(thread))).met).flatMap((c) => c.hooks)]) this.#hear(draft, thread, use, 'reached', node.id)
     const { view, trace, extra } = this.#view(draft, thread, home, anew)
     const shown = (state: 'open' | 'locked') => view.options.filter((o) => o.state === state && o.id !== CONTINUE && o.id !== LEAVE).map((o) => o.id)
     draft.log('said', { dialogue: thread.dialogue.id, node: node.id, open: shown('open'), locked: shown('locked'), lines: view.lines.map((l) => l.id) })
@@ -443,7 +444,7 @@ export class Conversations<W> {
     for (const effect of option.effects) applyEffect(draft, effect, this.#context(thread, option.id))
     for (const deed of option.deeds ?? []) doDeed(draft, deed, this.#context(thread, option.id))
     const uses = [...option.hooks, ...home.node.hooks, ...this.#touching(thread.dialogue, home).filter((c) => !c.when || evaluate(c.when, new Draft(this.engine, talk.draft).reader(this.#asker(thread))).met).flatMap((c) => c.hooks)]
-    for (const use of uses) this.#hear(draft, thread, use, option.id)
+    for (const use of uses) this.#hear(draft, thread, use, 'chosen', option.id)
 
     let to = option.to
     if (option.check) {
@@ -492,11 +493,13 @@ export class Conversations<W> {
     }
     return this.#enter(draft, thread, to, from, false, talk.base)
   }
-  #hear(draft: Draft<W>, thread: Thread, use: HookUse, option: string): void {
-    const effects = runHook(draft, use, 'chosen', draft.reader(this.#asker(thread)), (hook, base) => {
-      if (hook.at !== 'chosen') return []
+  /** Code that changes something: a node has been reached, or an option was picked. `of` is its ID. */
+  #hear(draft: Draft<W>, thread: Thread, use: HookUse, at: 'reached' | 'chosen', of: string): void {
+    const effects = runHook(draft, use, at, draft.reader(this.#asker(thread)), (hook, base) => {
       const wanted: Parameters<typeof applyEffect<W>>[1][] = []
-      hook.run({ ...base, option, effect: (e) => void wanted.push(e) })
+      const effect = (e: (typeof wanted)[number]) => void wanted.push(e)
+      if (hook.at === 'reached') hook.run({ ...base, node: of, effect })
+      else if (hook.at === 'chosen') hook.run({ ...base, option: of, effect })
       mayWrite(this.content, hook, wanted)
       return wanted
     })
