@@ -16,4 +16,4 @@ naturalArmor: 1
 attacks: [{ name: Bite, damage: 1d4, types: [piercing, slashing, bludgeoning] }]
 features: [feature.low-light-vision, feature.natural-weapons, feature.four-legs]
 skills: { perception: 4 }
-look: { asset: figure.beast, kind: dog, size: 0.42, fur: "#8a5a34", belly: "#c9a679" }
+look: { asset: figure.beast, kind: dog, size: 0.42, fur: "#8a5a34", belly: "#c9a679", steps: paws }

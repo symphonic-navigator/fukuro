@@ -35,8 +35,9 @@ export function joinedLand(id: string, catalog: Catalog): LandAsset | undefined 
   const pieces = regions.map((it) => ({ ...it, asset: it.land === undefined ? undefined : catalog.land(it.land) }))
   if (pieces.some((it) => it.land !== undefined && !it.asset)) return undefined
   /** The landscape at a place, and where that is on it. Whoever builds the ground asks this for every bit of it. */
+  const pieceAt = (x: number, y: number) => pieces.find(({ at, size: [width, height] }) => x >= at[0] && y >= at[1] && x < at[0] + width && y < at[1] + height)
   const on = <T>(x: number, y: number, ask: (land: LandAsset, x: number, y: number) => T, otherwise: T): T => {
-    const piece = pieces.find(({ at, size: [width, height] }) => x >= at[0] && y >= at[1] && x < at[0] + width && y < at[1] + height)
+    const piece = pieceAt(x, y)
     return piece?.asset ? ask(piece.asset, x - piece.at[0], y - piece.at[1]) : otherwise
   }
   const parts: Record<string, string[]> = Object.assign({}, ...pieces.map((it) => it.asset?.parts ?? {}))
@@ -45,6 +46,7 @@ export function joinedLand(id: string, catalog: Catalog): LandAsset | undefined 
     blocks: (x, y) => on(x, y, (land, i, j) => land.blocks(i, j), 'none'),
     rough: (x, y) => on(x, y, (land, i, j) => land.rough(i, j), false),
     height: (x, y) => on(x, y, (land, i, j) => land.height(i, j), unitsAt(hills, x, y)),
+    surface: (x, y) => { const piece = pieceAt(x, y); return piece?.asset?.surface?.(x - piece.at[0], y - piece.at[1]) ?? (catalog.get(piece?.floor ?? floor, 'floor'))?.surface },
     plain: (x, y) => on(x, y, () => false, true),
     top: Math.max(0, ...hills.map((it) => it.height * FOOT)),
     glow: (x, y) => on(x, y, (land, i, j) => land.glow?.(i, j) ?? DARK, DARK),

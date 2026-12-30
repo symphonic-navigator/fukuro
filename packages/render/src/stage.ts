@@ -28,13 +28,16 @@ import { setOnAll } from './shared.ts'
 import { Slices, strips } from './slices.ts'
 import { isSlim, sameSpend, spendOf, type OwnQuality, type Spend } from './spend.ts'
 import { upscale, type Small } from './upscale.ts'
-import type { ActorView, Cue, Hit, Mood, Overlays, Point2, Pose, SceneView, ThingKind, WallView } from './view.ts'
+import { heardFrom, platformAt, type Heard } from './steps.ts'
+import type { ActorView, Cue, CueSound, Hit, Mood, Overlays, Point2, Pose, SceneView, ThingKind, WallView } from './view.ts'
 
 const LEVEL = [0, 0] as const
 /** A floor above the ground, or stairs: a rectangle along its own axes, with a height that may rise along the first one. */
-interface Storey { object: Object3D; at: Vector2; along: Vector2; half: [number, number]; low: number; high: number; solid: number }
+interface Storey { object: Object3D; at: Vector2; along: Vector2; half: [number, number]; low: number; high: number; solid: number; surface: string | undefined }
 
-export interface StageOptions { quality?: QualityChoice; upscale?: boolean; /** Where the automatic quality begins. High, unless the device is known to be weak. */ autoFrom?: Level; onQuality?(quality: Level): void; /** Pictures a second at most. 0 or nothing: as many as the screen shows. */ limit?: number; /** Called when a cue begins, for sounds. */ onCue?(cue: Cue): void; forceWebGL?: boolean
+/** `surface`: what it comes down on, if anybody has said so. `leads`: the player goes along with them. */
+export interface Step extends Heard { who: ActorView; gait: 'walk' | 'run' | 'sneak'; surface: string | undefined; leads: boolean }
+export interface StageOptions { quality?: QualityChoice; upscale?: boolean; /** Where the automatic quality begins. High, unless the device is known to be weak. */ autoFrom?: Level; onQuality?(quality: Level): void; /** Pictures a second at most. 0 or nothing: as many as the screen shows. */ limit?: number; /** Called when a cue begins, for sounds. */ onCue?(cue: Cue): void; /** Something to hear, where it is, see `CueSound`. */ onSound?(sound: CueSound, heard: Heard): void; /** A foot of somebody who is seen comes down. Only while time goes on. */ onStep?(step: Step): void; forceWebGL?: boolean
   /** A look or a guest went wrong. */
   onProblem?(text: string): void
   /** The browser has taken the graphics chip away. Nothing moves here any more: dispose this stage and make a new one. */
@@ -74,6 +77,10 @@ export class Stage {
   #autoFrom: Level
   #onQuality: ((quality: Level) => void) | undefined
   #onCue: ((cue: Cue) => void) | undefined
+  #onSound: StageOptions['onSound']
+  #onStep: StageOptions['onStep']
+  /** What is still to be heard, and in how many seconds. */
+  #sounds: { left: number; sound: CueSound; at: () => Vector3 }[] = []
   #pace: Pace
   /** The automatic quality makes the picture smaller by this before it takes anything away. */
   #fit = 1
@@ -202,6 +209,8 @@ export class Stage {
     this.limit = options.limit ?? 0
     this.#onQuality = options.onQuality
     this.#onCue = options.onCue
+    this.#onSound = options.onSound
+    this.#onStep = options.onStep
     this.#upscale = options.upscale ?? false
     this.#onProblem = options.onProblem
     this.#sheets.onProblem = (text) => options.onProblem?.(text)
@@ -434,7 +443,7 @@ export class Stage {
       object.rotation.y = -MathUtils.degToRad(floor.turn)
       this.#own(object, 'floor', index)
       const a = MathUtils.degToRad(floor.turn)
-      this.#storeys.push({ object, at: new Vector2(...floor.at), along: new Vector2(Math.cos(a), Math.sin(a)), half: [floor.size[0] / 2, floor.size[1] / 2], low: floor.height * FOOT, high: floor.height * FOOT, solid: 1 })
+      this.#storeys.push({ object, at: new Vector2(...floor.at), along: new Vector2(Math.cos(a), Math.sin(a)), half: [floor.size[0] / 2, floor.size[1] / 2], low: floor.height * FOOT, high: floor.height * FOOT, solid: 1, surface: asset.surface })
     })
     stairs.forEach((flight, index) => {
       const asset = this.#catalog.get(flight.asset, 'stairs')
@@ -446,7 +455,7 @@ export class Stage {
       object.position.set((from.x + to.x) / 2, flight.bottom * FOOT, (from.y + to.y) / 2)
       object.rotation.y = -Math.atan2(along.y, along.x)
       this.#own(object, 'stairs', index)
-      this.#storeys.push({ object, at: from.add(to).multiplyScalar(0.5), along, half: [long / 2, flight.width / 2], low: flight.bottom * FOOT, high: flight.top * FOOT, solid: 1 })
+      this.#storeys.push({ object, at: from.add(to).multiplyScalar(0.5), along, half: [long / 2, flight.width / 2], low: flight.bottom * FOOT, high: flight.top * FOOT, solid: 1, surface: asset.surface })
     })
   }
   #setObjects({ objects = [] }: SceneView): void {
@@ -598,10 +607,12 @@ export class Stage {
   }
   /** Ends every running animation at once. */
   skip(): void {
+    this.#sounds = []
     for (const tween of [...this.#tweens]) this.#finish(tween)
   }
   /** Everybody stops where they are right now. */
   halt(): void {
+    this.#sounds = []
     for (const tween of [...this.#tweens]) {
       this.#tweens.delete(tween)
       tween.done()
@@ -640,10 +651,30 @@ export class Stage {
     })
     if (actor.acting === pose) actor.acting = null
   }
+  /** Says when the sounds of a cue are due that takes so long, counted from now. */
+  #sound({ sounds = [] }: Cue, seconds: number, at: () => Vector3): void {
+    if (this.#onSound && Number.isFinite(this.speed)) for (const sound of sounds) this.#sounds.push({ left: sound.at * seconds, sound, at })
+  }
+  #heard(at: Vector3): Heard {
+    const { target, camera } = this.camera
+    return heardFrom(at.clone().project(camera).x, Math.hypot(at.x - target.x, at.z - target.z), camera.position.distanceTo(target))
+  }
+  /** What somebody stands on: what lies there, then a floor above the ground, then the ground. */
+  #underfoot({ center: { x, y }, lift }: Actor): string | undefined {
+    const above = lift > 0.05 ? platformAt(this.#storeys, { x, y }, lift * FOOT) : null
+    const square = `${Math.floor(x)},${Math.floor(y)}`
+    for (const { steps, squares } of [...(this.#overlays.ground ?? [])].reverse()) if (steps !== undefined && squares.some((it) => above ? it.startsWith(`${square},`) : it === square)) return steps
+    if (above) return above.surface
+    const { asset } = this.#land ?? {}
+    return asset?.surface?.(x, y) ?? this.#catalog.get(this.#view?.floor ?? '', 'floor')?.surface
+  }
   async #cue(cue: Cue): Promise<void> {
     if (Number.isFinite(this.speed)) this.#onCue?.(cue)
     if (cue.type === 'wait') return this.#tween(cue.seconds, () => {})
     if (cue.type === 'burst') {
+      const spots = cue.squares.map((it) => it.split(',').map(Number))
+      const middle = new Vector3(...([0, 1] as const).map((i) => spots.reduce((sum, spot) => sum + spot[i]! + 0.5, 0) / Math.max(1, spots.length)) as [number, number], 0)
+      this.#sound(cue, 0.75, () => new Vector3(middle.x, 0, middle.y))
       const light = burst(cue.squares, cue.color, (x, y) => Math.max((cue.height ?? 0) * FOOT, this.#height(x, y)))
       this.#effects.add(light.object)
       await this.#tween(0.75, light.set)
@@ -658,6 +689,7 @@ export class Stage {
     if (cue.type === 'projectile') return this.#shoot(cue)
     const actor = this.#actors.get(cue.who)
     if (!actor) return
+    this.#sound(cue, cue.type === 'strike' ? actor.figure.seconds?.[cue.style] ?? (cue.style === 'shoot' ? 0.55 : 0.5) : cue.type === 'cast' ? 0.8 : cue.type === 'posture' ? 0.35 : 0, () => actor.object.position)
     if (cue.type === 'move' ? !cue.push : cue.type === 'strike' || cue.type === 'cast') this.#accompany(cue.who)
     switch (cue.type) {
       case 'focus':
@@ -754,6 +786,7 @@ export class Stage {
     const to = target ? new Vector3(target.object.position.x, target.object.position.y + target.height * 0.55 * (1 - target.fallen * 0.7), target.object.position.z)
       : typeof cue.to === 'string' ? from.clone() : new Vector3(cue.to.x, 0.4 + Math.max((cue.to.height ?? 0) * FOOT, this.#height(cue.to.x, cue.to.y)), cue.to.y)
     if (cue.look === 'ray') {
+      this.#sound(cue, 0, () => to)
       const ray = beam(from, to, cue.color)
       this.#effects.add(ray.object)
       await this.#tween(0.4, (t) => ray.fade(1 - t * t))
@@ -766,7 +799,9 @@ export class Stage {
     const next = new Vector3()
     const at = (t: number, out: Vector3) => out.lerpVectors(from, to, t).setY(MathUtils.lerp(from.y, to.y, t) + Math.sin(Math.PI * t) * arc * Math.min(4, length * 0.4))
     // What burns or drips is thrown, not shot: one shall see it come.
-    await this.#tween(Math.max(0.15, length * (cue.look === 'orb' ? 0.065 : 0.035)), (t) => {
+    const seconds = Math.max(0.15, length * (cue.look === 'orb' ? 0.065 : 0.035))
+    this.#sound(cue, seconds, () => to)
+    await this.#tween(seconds, (t) => {
       at(t, thing.position)
       if (t < 0.99) thing.lookAt(at(Math.min(1, t + 0.02), next))
     })
@@ -968,6 +1003,9 @@ export class Stage {
   #addActor(view: ActorView): Actor {
     const actor = new Actor(view, this.#catalog)
     this.#actors.set(view.id, actor)
+    if (this.#onStep) actor.onStep = (gait) => {
+      if (actor.object.visible && this.speed > 0 && Number.isFinite(this.speed)) this.#onStep?.({ who: actor.view, gait, surface: this.#underfoot(actor), leads: actor === this.#actors.get(this.#leading ?? ''), ...this.#heard(actor.object.position) })
+    }
     this.#scene.add(actor.object)
     return actor
   }
@@ -1338,6 +1376,12 @@ export class Stage {
     }
   }
   #move(dt: number, now: number): void {
+    if (this.#sounds.length > 0 && Number.isFinite(this.speed)) {
+      for (const it of this.#sounds) it.left -= dt * this.speed
+      const due = this.#sounds.filter((it) => it.left <= 0)
+      this.#sounds = this.#sounds.filter((it) => it.left > 0)
+      for (const { sound, at } of due) this.#onSound?.(sound, this.#heard(at()))
+    }
     for (const tween of [...this.#tweens]) {
       tween.t += (dt * (Number.isFinite(this.speed) ? this.speed : 1000)) / Math.max(0.001, tween.length)
       if (tween.t >= 1) this.#finish(tween)

@@ -17,4 +17,4 @@ features: [feature.darkvision, feature.low-light-vision, feature.natural-weapons
 skills: { diplomacy: 5, perception: 4, sense-motive: 5, knowledge-planes: 5 }
 kind: kind.celestial
 traits: [trait.archer]
-look: { asset: figure.light, size: 0.55, color: "#ffe9a0" }
+look: { asset: figure.light, size: 0.55, color: "#ffe9a0", steps: none }

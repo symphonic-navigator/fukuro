@@ -17,4 +17,4 @@ attacks: [{ name: Claw, damage: 1d4, types: [slashing, bludgeoning], count: 2 }]
 features: [feature.darkvision, feature.natural-weapons, feature.mindless, feature.devil-traits, feature.reduction-5-good-silver]
 kind: kind.fiend
 traits: [trait.mindless]
-look: { asset: figure.humanoid, height: 0.85, bulk: 1.7, head: 0.8, hunch: 0.9, arms: 1.2, skin: "#b98a72", cloth: "#a87862", trim: "#a87862", eyes: "#f4e6b0", claws: true }
+look: { asset: figure.humanoid, height: 0.85, bulk: 1.7, head: 0.8, hunch: 0.9, arms: 1.2, skin: "#b98a72", cloth: "#a87862", trim: "#a87862", eyes: "#f4e6b0", claws: true, steps: slither }

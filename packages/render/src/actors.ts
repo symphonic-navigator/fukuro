@@ -4,6 +4,7 @@ import { time, uniform } from 'three/tsl'
 import type { Catalog, Figure, LandAsset, PoseName } from './catalog.ts'
 import { ORDER } from './hollows.ts'
 import { boundFigure } from './shared.ts'
+import { landed, USUAL } from './steps.ts'
 import type { ActorView, Seat } from './view.ts'
 
 /** A foot, where a square is one unit. */
@@ -52,6 +53,10 @@ export class Actor {
   sneaks = false
   #low = 0
   #stride = 0
+  /** Called when a foot comes down. */
+  onStep: ((gait: 'walk' | 'run' | 'sneak') => void) | null = null
+  /** What it walked like in the last picture, and how far it was in that. */
+  #trod = { gait: '', t: 0 }
   #runs = false
   #lookKey: string
   #catalog: Catalog
@@ -213,12 +218,23 @@ export class Actor {
     else if (this.acting) this.figure.pose(this.acting.name, this.acting.t)
     else if (this.pace) {
       this.#runs = !crouches && run !== undefined && this.pace > (this.#runs ? RUNS[0] : RUNS[1])
-      this.figure.pose(low ? 'sneak' : this.#runs ? 'run' : 'walk', this.#stride += dt * this.pace * (low ? sneak : this.#runs ? run! : walk))
+      const gait = low ? 'sneak' : this.#runs ? 'run' : 'walk'
+      this.figure.pose(gait, this.#stride += dt * this.pace * (low ? sneak : this.#runs ? run! : walk))
+      this.#tread(gait, this.#stride, crouches)
     }
-    else if (this.walking) this.figure.pose('walk', now)
+    else if (this.walking) {
+      this.figure.pose('walk', now)
+      this.#tread('walk', now, false)
+    }
     else if (low) this.figure.pose('crouch', now + this.#offset)
     else if (this.talking && this.fallen < 0.5) this.figure.pose('talk', now, sitting)
     else this.figure.pose('idle', this.fallen > 0.5 ? 0 : now + this.#offset, sitting)
+  }
+  #tread(gait: 'walk' | 'run' | 'sneak', t: number, crouches: boolean): void {
+    const before = this.#trod
+    this.#trod = { gait, t }
+    if (!this.onStep || this.hangs || before.gait !== gait) return
+    if (landed(this.figure.tread?.(gait) ?? USUAL, before.t, t)) this.onStep(crouches ? 'sneak' : gait)
   }
   #lit: { land: LandAsset | undefined; x: number; y: number } | null = null
   readonly #glowHere = new Vector3()

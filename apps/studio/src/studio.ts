@@ -47,16 +47,17 @@ import { brainOf, composerOf, waysOf } from './game/minds.ts'
 import { contentOf, scriptsOf, type GameRules } from './game/rules.ts'
 import { readLists, writeList } from './game/lists.ts'
 import { Music } from './game/music.ts'
+import { Marching, stepSounds } from './game/noises.ts'
 import { Speaker } from './game/speaker.ts'
 import { Teller, type Line as Spoken } from './game/teller.ts'
 import { Tray } from './game/tray.ts'
 import { IDLE_PAD, looksSame, type PadView } from './pad/view.ts'
-import { hasTrack } from './recordings.ts'
+import { hasTrack, soundBook } from './recordings.ts'
 import { sheetsOf, type Sheet } from './maps.ts'
 import { glossaryOf } from './gui/glossary.ts'
 import { Fresh } from './game/fresh.ts'
 import { choiceOf, DEFAULTS, paceOf, settingsFrom, type Settings } from './settings.ts'
-import { forgetMusic, playDie, playFile, playMusic, playScore, restSound, volumeOfEffects, volumeOfShows } from './sound.ts'
+import { forgetMusic, playDie, playFile, playMusic, playScore, playSound, restSound, volumeOfEffects, volumeOfShows } from './sound.ts'
 import { scenesIn } from './scene-check.ts'
 import { fileName, nameIn, readScene, writeScene } from './scene-file.ts'
 import { Snapshots } from './snapshots.ts'
@@ -542,7 +543,10 @@ export class Studio {
   unable = false
   async attach(element: HTMLElement): Promise<Stage> {
     const after = this.#old
-    const make = Stage.create(element, catalog, { after, onLost: (why) => this.lost(why), run: (part, work) => this.recorder.run(part, work), quality: choiceOf(this.settings), upscale: this.settings.upscale, limit: this.settings.limit, forceWebGL: drawing.webgl, autoFrom: matchMedia('(pointer: coarse)').matches ? 'medium' : 'high', onCue: (cue) => { this.speaker.heard(cue); this.backstage.cue(cue) }, onProblem: (text) => queueMicrotask(() => this.say(text, true)), onQuality: (quality) => { this.quality = quality; this.#changed() } })
+    const make = Stage.create(element, catalog, { after, onLost: (why) => this.lost(why), run: (part, work) => this.recorder.run(part, work), quality: choiceOf(this.settings), upscale: this.settings.upscale, limit: this.settings.limit, forceWebGL: drawing.webgl, autoFrom: matchMedia('(pointer: coarse)').matches ? 'medium' : 'high', onCue: (cue) => { this.speaker.heard(cue); this.backstage.cue(cue) },
+      onSound: ({ names, loud = 1 }, { near, pan }) => this.#noise(names, loud * near, pan),
+      onStep: (step) => { if (this.#marching.lets(step.leads, performance.now() / 1000)) for (const { names, loud } of stepSounds(step)) this.#noise(names, loud, step.pan) },
+      onProblem: (text) => queueMicrotask(() => this.say(text, true)), onQuality: (quality) => { this.quality = quality; this.#changed() } })
     const stage = await make.catch((error: unknown) => {
       this.guard.failed()
       this.unable = true
@@ -566,6 +570,12 @@ export class Studio {
     this.guard.built()
     for (const go of this.#waiting.splice(0)) go()
     return stage
+  }
+  readonly #marching = new Marching()
+  /** The first of these that somebody has recorded. */
+  #noise(names: readonly string[], loud: number, pan: number): void {
+    const name = soundBook.first(names)
+    if (name && loud > 0.01) playSound(name, { loud, pan })
   }
   /** The stage that knows how the ground of this game looks. */
   #painted: Stage | null = null

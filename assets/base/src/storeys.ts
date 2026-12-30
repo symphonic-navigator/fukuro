@@ -12,7 +12,7 @@ const iron = () => paint('#30343a', { metal: 0.7, rough: 0.45 })
 
 export const DECKS: DeckAsset[] = [
   {
-    id: 'deck.planks', name: 'Planks', group: 'deck',
+    id: 'deck.planks', name: 'Planks', group: 'deck', surface: 'boards',
     build([w, d], thickness, below) {
       const [boards, beam] = [soft(floorboards()), soft(wood('#4a2f1c', 'y'))]
       const result = group(box(w, thickness, d, 0, -thickness / 2, 0, boards))
@@ -22,7 +22,7 @@ export const DECKS: DeckAsset[] = [
       return mergeByMaterial(result)
     },
   },
-  { id: 'deck.stone', name: 'Stone Floor', group: 'deck', build: ([w, d], thickness) => group(box(w, thickness, d, 0, -thickness / 2, 0, soft(flagstones()))) },
+  { id: 'deck.stone', name: 'Stone Floor', group: 'deck', surface: 'stone', build: ([w, d], thickness) => group(box(w, thickness, d, 0, -thickness / 2, 0, soft(flagstones()))) },
 ]
 
 /** Steps as one body: seen from the side a saw, closed at the back. */
@@ -51,10 +51,10 @@ function steps(length: number, width: number, rise: number): BufferGeometry {
 }
 const flight = (material: () => Material) => (length: number, width: number, rise: number): Object3D => group(new Mesh(steps(length, width, rise), material()))
 export const STAIRS: StairsAsset[] = [
-  { id: 'stairs.stone', name: 'Stone Stairs', group: 'stairs', build: flight(() => soft(stoneWall())) },
-  { id: 'stairs.wood', name: 'Wooden Stairs', group: 'stairs', build: flight(() => soft(wood('#6f4a2a', 'x'))) },
+  { id: 'stairs.stone', name: 'Stone Stairs', group: 'stairs', surface: 'stone', build: flight(() => soft(stoneWall())) },
+  { id: 'stairs.wood', name: 'Wooden Stairs', group: 'stairs', surface: 'boards', build: flight(() => soft(wood('#6f4a2a', 'x'))) },
   {
-    id: 'stairs.ladder', name: 'Ladder', group: 'stairs',
+    id: 'stairs.ladder', name: 'Ladder', group: 'stairs', surface: 'boards',
     build(_length, width, rise) {
       const oak = soft(wood('#7a5433'))
       const result = group()
@@ -64,7 +64,7 @@ export const STAIRS: StairsAsset[] = [
     },
   },
   {
-    id: 'stairs.rope', name: 'Rope', group: 'stairs',
+    id: 'stairs.rope', name: 'Rope', group: 'stairs', surface: 'none',
     build(_length, _width, rise) {
       const hemp = soft(paint('#a58a5c', { rough: 1, noise: 0.4, scale: 14 }))
       const result = group(rod(0.03, rise, 0, rise / 2, 0, hemp))

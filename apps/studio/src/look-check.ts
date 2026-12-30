@@ -10,7 +10,7 @@ import { ITEM_ART } from '@fukuro/ui/item-art'
 import { HELD } from './game/held.ts'
 
 const isRecord = (it: unknown): it is Record<string, unknown> => typeof it === 'object' && it !== null && !Array.isArray(it)
-const WORDS = { feature: ['glow'], ancestry: ['beards', 'body', 'looks', 'choices', 'eyes', 'painted'], item: ['held', 'picture'], slot: ['picture'], 'hero-kind': ['outfit', 'cloth'], ground: ['like', 'color', 'sign', 'signColor'] } as const
+const WORDS = { feature: ['glow'], ancestry: ['beards', 'body', 'looks', 'choices', 'eyes', 'painted'], item: ['held', 'picture', 'sounds'], slot: ['picture'], 'hero-kind': ['outfit', 'cloth'], ground: ['like', 'color', 'sign', 'signColor', 'steps'] } as const
 /** What people can have, for all of a people or to choose from. */
 const GROWN = { ears: EAR_KINDS, tail: TAIL_KINDS, wings: WING_KINDS, iris: IRIS_KINDS, pupil: PUPIL_KINDS } as const
 const COLOR = /^#[0-9a-f]{6}$/i

@@ -20,4 +20,4 @@ skills: { perception: 4, stealth: 4 }
 kind: kind.fiend
 traits: [trait.pack-hunter]
 values: { talks: false }
-look: { asset: figure.beast, kind: wolf, size: 0.55, fur: "#3a2426", belly: "#5a2c2a", eyes: "#ff4a2a" }
+look: { asset: figure.beast, kind: wolf, size: 0.55, fur: "#3a2426", belly: "#5a2c2a", eyes: "#ff4a2a", steps: paws }
