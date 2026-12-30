@@ -25,7 +25,7 @@ Use this when the party shall leave a scene and arrive in another one: down into
      - { key: up, name: Up to the old cellar, at: [19.5, 25.5], to: old-cellar }
    ```
 
-   The player sees a golden sign there. A click, and the party walks to it, the picture goes dark, and they stand beside the way back.
+   The player sees a golden sign there. A click, and the party walks to it, the picture goes dark, and they stand beside the way back. While it is dark, only the name of the other scene is on the screen, the `name` in its file. The interface goes and comes back with the picture.
 
    | Field | Meaning |
    |---|---|
