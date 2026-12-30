@@ -38,7 +38,7 @@ It is the same for every kind: rules, fights, dialogues, shops, music, lines on 
    | Also | What for |
    |---|---|
    | `doc` | One sentence for whoever sets it. It stands below the control |
-   | `name` | What stands above it. Without it: the key, in words |
+   | `name` | What stands beside it. Without it: the key, in words |
    | `default` | Without it the parameter has to be given |
    | `from`, `to` | The least and the most. The check refuses anything beyond |
    | `step`, `unit` | How far one step of the slider goes; `s`, `ft` or whatever stands behind the number |
