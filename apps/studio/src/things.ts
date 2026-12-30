@@ -85,7 +85,7 @@ export function thingsToPlace({ content, catalog, story, level, own = () => fals
   add('Places for enemies', 'camp', 'Camp', 'Where the party rests and changes who comes along', { type: 'camp' })
   for (const [group, kind] of [['Lamps', 'light'], ['Things', 'prop'], ['Trees', 'tree']] as const) for (const a of catalog.list(kind)) asset(group, a, 'Click into the scene to place it', { type: 'prop', asset: a.id })
   add('Areas and secrets', 'rough', 'Rough ground', 'Paint squares that cost double to cross', { type: 'rough' })
-  add('Areas and secrets', 'music', 'Music area', 'Drag a rectangle: inside of it another music plays', { type: 'music' })
+  add('Areas and secrets', 'music', 'Music and sound area', 'Drag a rectangle: inside of it other music plays, and everything sounds as in another room', { type: 'music' })
   add('Areas and secrets', 'trigger:box', 'Trigger', 'Drag a rectangle: when the party comes in, somebody says something, or a script runs', { type: 'trigger', with: 'box' })
   add('Areas and secrets', 'trigger:squares', 'Trigger, square by square', 'Paint the squares it is made of', { type: 'trigger', with: 'squares' })
   add('Areas and secrets', 'trigger:outline', 'Trigger with an outline', 'Every click is another corner', { type: 'trigger', with: 'outline' })

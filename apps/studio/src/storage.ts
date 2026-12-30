@@ -1,4 +1,5 @@
 // Where scenes, saves and settings live: the folder of the repository during development and on the desktop, otherwise the browser.
+import { isMap, parseDocument } from 'yaml'
 import game from 'virtual:game'
 import music from 'virtual:music'
 import movements from 'virtual:movements'
@@ -85,6 +86,24 @@ export async function storeMusic(name: string, text: string | null): Promise<boo
     } catch { /* then the browser */ }
   }
   return keep('music', { ...recall<Record<string, string | null>>('music', {}), [name]: text })
+}
+
+/** What the browser has kept of rooms and ducking, where nothing can be written into the folder. */
+export const ownMix = (): unknown => (FOLDER ? {} : recall<unknown>('mix', {}))
+/** Writes one thing into `sounds/mix.yaml` and leaves everything else in it as it is, with its comments. `all`: everything that was changed here, for the browser. Says whether it could be kept. */
+export async function storeMix(path: readonly [string, string], value: unknown, all: unknown): Promise<boolean> {
+  if (!FOLDER) return keep('mix', all)
+  try {
+    const at = '/__files/sounds/mix.yaml'
+    const found = await fetch(at, { headers: HEADERS })
+    const { text, version } = found.ok ? (await found.json()) as { text: string; version: string } : { text: '', version: null }
+    const written = parseDocument(text)
+    if (written.contents === null) written.contents = written.createNode({}) as never
+    const node = written.createNode(value)
+    if (isMap(node)) node.flow = true
+    written.setIn(path, node)
+    return (await fetch(at, { method: 'PUT', headers: HEADERS, body: JSON.stringify({ text: String(written), was: version }) })).ok
+  } catch { return false }
 }
 
 type Kept = Record<Scope, Record<string, string | null>>

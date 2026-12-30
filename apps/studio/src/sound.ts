@@ -1,7 +1,8 @@
 // Plays recordings. Decoded by the browser itself, without the network.
 import { fileBytes } from '@fukuro/assets-heroes'
-import type { Jukebox } from '@fukuro/crpg'
+import { OPEN_AIR, type Ducking, type Jukebox, type Room } from '@fukuro/crpg'
 import { BOUNCES } from '@fukuro/ui'
+import { echoOf, frontOf } from './game/place-sound.ts'
 import { goRound, type Bed } from './game/sounds.ts'
 import { giveUpOn, soundBook, takeBytes, trackBytes } from './recordings.ts'
 
@@ -29,10 +30,11 @@ let hushed: (() => void) | null = null
 /** One voice at a time; a new line cuts off the old one. Without sound the game goes on in silence. Gives back how to stop it. */
 export function playFile(name: string, volume: number, done?: () => void): () => void {
   hushed?.()
-  let [source, over]: [AudioBufferSourceNode | null, boolean] = [null, false]
+  let [source, over, free]: [AudioBufferSourceNode | null, boolean, () => void] = [null, false, () => {}]
   const stop = () => {
     over = true
     source?.stop()
+    free()
     if (hushed === stop) hushed = null
   }
   hushed = stop
@@ -45,7 +47,9 @@ export function playFile(name: string, volume: number, done?: () => void): () =>
     source = own.createBufferSource()
     source.buffer = buffer
     source.connect(gain).connect(own.destination)
+    if (circuit?.voices) free = stepBack(own)
     source.onended = () => {
+      free()
       if (over) return
       over = true
       if (hushed === stop) hushed = null
@@ -79,8 +83,103 @@ function effectsOf(own: AudioContext): GainNode {
   Object.assign(limit.ratio, { value: 6 })
   Object.assign(limit.attack, { value: 0.002 })
   Object.assign(limit.release, { value: 0.15 })
-  effects.connect(limit).connect(own.destination)
+  limit.connect(own.destination)
+  behind = limit
+  enter(own)
   return effects
+}
+
+// ---- the room ----
+
+/** Seconds in which one room goes over into another. */
+const DOOR = 0.6
+/** What stands behind all rooms. */
+let behind: AudioNode | null = null
+let room: Room = OPEN_AIR
+let inside: { door: GainNode; leave(): void } | null = null
+const echoes = new Map<string, AudioBuffer>()
+function echo(own: AudioContext, of: Room): AudioBuffer {
+  const key = `${of.seconds} ${of.bright}`
+  const known = echoes.get(key)
+  if (known) return known
+  const [left, right] = echoOf(of, own.sampleRate)
+  const buffer = own.createBuffer(2, left.length, own.sampleRate)
+  buffer.copyToChannel(left, 0)
+  buffer.copyToChannel(right, 1)
+  // Somebody who tries out rooms for an hour shall not fill the memory.
+  if (echoes.size >= 8) echoes.delete(echoes.keys().next().value!)
+  echoes.set(key, buffer)
+  return buffer
+}
+/** An equalizer, and beside the plain sound its echo. Rooms cannot be changed while they sound, or they crackle: another one fades in. */
+function build(own: BaseAudioContext, of: Room, out: AudioNode, answer: () => AudioBuffer): { door: GainNode; leave(): void } {
+  const door = own.createGain()
+  const band = (type: BiquadFilterType, hertz: number, gain: number, q = 0.7) => { const it = own.createBiquadFilter(); it.type = type; it.frequency.value = hertz; it.gain.value = gain; it.Q.value = q; return it }
+  const bands = [...(of.low ? [band('lowshelf', 220, of.low)] : []), ...(of.mid ? [band('peaking', 1000, of.mid)] : []), ...(of.high ? [band('highshelf', 3000, of.high)] : [])]
+  const last = bands.reduce<AudioNode>((before, it) => before.connect(it), door)
+  const ends: AudioNode[] = [last]
+  last.connect(out)
+  if (of.reverb > 0) {
+    const [late, wall, wet] = [own.createDelay(0.3), own.createConvolver(), own.createGain()]
+    late.delayTime.value = of.after
+    wall.buffer = answer()
+    wet.gain.value = of.reverb
+    last.connect(late).connect(wall).connect(wet).connect(out)
+    ends.push(wet)
+  }
+  return { door, leave: () => { for (const it of ends) it.disconnect() } }
+}
+/** Goes into the room that is wanted. What still echoes in the old one may end there. */
+function enter(own: AudioContext): void {
+  if (!effects || !behind) return
+  const [old, now] = [inside, own.currentTime]
+  inside = build(own, room, behind, () => echo(own, room))
+  if (old) {
+    inside.door.gain.setValueAtTime(0, now)
+    inside.door.gain.linearRampToValueAtTime(1, now + DOOR)
+    old.door.gain.setValueAtTime(old.door.gain.value, now)
+    old.door.gain.linearRampToValueAtTime(0, now + DOOR)
+    setTimeout(() => { effects?.disconnect(old.door); old.leave() }, (DOOR + 8.5) * 1000)
+  }
+  effects.connect(inside.door)
+}
+/** What kind of room steps, blows and weather sound in. Music, voices and dice stay as they are. */
+export function setRoom(wanted: Room): void {
+  if (Object.entries(wanted).every(([key, value]) => room[key as keyof Room] === value)) return
+  room = { ...wanted }
+  if (context) enter(context)
+}
+
+// ---- who steps back for whom ----
+
+let circuit: Ducking | null = null
+/** Null: nobody steps back. */
+export function setDucking(wanted: Ducking | null): void { circuit = wanted }
+type Bus = 'music' | 'around'
+const buses = new Map<Bus, GainNode>()
+/** All music goes through one of these, and all beds through the other. */
+function busOf(own: AudioContext, name: Bus): GainNode {
+  let bus = buses.get(name)
+  if (!bus) {
+    bus = own.createGain()
+    bus.connect(name === 'music' ? own.destination : effectsOf(own))
+    buses.set(name, bus)
+  }
+  return bus
+}
+let inFront = 0
+/** Something is in front now. Gives back how to say that it is over; the last one to say so lets everything come again. */
+function stepBack(own: AudioContext): () => void {
+  const said = circuit
+  if (!said) return () => {}
+  // After three of these times a glide has all but arrived.
+  if (inFront++ === 0) for (const name of ['music', 'around'] as const) busOf(own, name).gain.setTargetAtTime(said[name], own.currentTime, said.down / 3)
+  let over = false
+  return () => {
+    if (over) return
+    over = true
+    if (--inFront === 0) for (const bus of buses.values()) bus.gain.setTargetAtTime(1, own.currentTime, said.up / 3)
+  }
 }
 const taken = new Map<string, Promise<AudioBuffer>>()
 const takeOf = (own: AudioContext, take: string): Promise<AudioBuffer> => {
@@ -102,6 +201,8 @@ export interface SoundOptions {
 }
 /** So many at once at most. Nobody can tell more of them apart. */
 const MOST = 28
+/** Below this loudness nobody steps back for a sound. */
+const FAINT = 0.25
 /** Whoever comes later than this, because the recording had to be read first, says nothing. */
 const LATE = 0.25
 let sounding = 0
@@ -128,7 +229,17 @@ export function playSound(name: string, { loud = 1, pan = 0, pitch = 1, after = 
     last.connect(effectsOf(own))
     sounding++
     source.onended = () => { sounding--; last.disconnect() }
-    source.start(Math.max(own.currentTime, due))
+    const from = Math.max(own.currentTime, due)
+    source.start(from)
+    // One that is hardly heard is not in front.
+    if (circuit?.by.includes(name) && gain.gain.value >= FAINT) {
+      // The clock of the sound stands still in the background, so a node of its own counts the time.
+      const count = own.createConstantSource()
+      const free = stepBack(own)
+      count.onended = free
+      count.start(from)
+      count.stop(from + frontOf(buffer.getChannelData(0), buffer.sampleRate))
+    }
   })().catch((reason: unknown) => console.warn(`The sound "${name}" cannot be played:`, reason))
 }
 /** Reads recordings before they are needed, so that the first step is not late. */
@@ -175,7 +286,7 @@ function glide(own: AudioContext, name: string, bed: Playing, loud: number, muff
 function lay(own: AudioContext, name: string, muffle: number): Playing {
   const bed: Playing = { gain: own.createGain(), filter: lowPass(own, muffle), source: null, loud: 0, muffle, gone: null }
   bed.gain.gain.value = 0
-  bed.gain.connect(bed.filter).connect(effectsOf(own))
+  bed.gain.connect(bed.filter).connect(busOf(own, 'around'))
   beds.set(name, bed)
   const found = soundBook.pick(name)!
   // It is long, so it is not kept once it is silent.
@@ -234,7 +345,7 @@ function fade(own: AudioContext, name: string, channel: Channel, level: number):
 function begin(own: AudioContext, name: string, box: Jukebox): Channel {
   const gain = own.createGain()
   gain.gain.value = 0
-  gain.connect(own.destination)
+  gain.connect(busOf(own, 'music'))
   const channel: Channel = { gain, level: 0, again: null, playing: [], gone: null, now: null }
   channels.set(name, channel)
   const over = () => channels.get(name) !== channel
@@ -293,7 +404,7 @@ export async function soundForShows(): Promise<{ context: AudioContext; out: Aud
   if (!forShows) {
     forShows = { context: own, out: own.createGain(), music: own.createGain() }
     forShows.out.connect(own.destination)
-    forShows.music.connect(own.destination)
+    forShows.music.connect(busOf(own, 'music'))
     volumeOfShows(loudness.sound, loudness.music)
   }
   return forShows
@@ -367,6 +478,24 @@ export function playDie(seconds: number, ending: 'plain' | 'great' | 'awful', vo
   } catch (reason) {
     console.warn('No sound:', reason)
   }
+}
+
+/** Two hands, worked out here, for whoever wants to hear a room. */
+export function clap(): void {
+  void awake().then((own) => {
+    const buffer = own.createBuffer(1, Math.round(own.sampleRate * 0.12), own.sampleRate)
+    const data = buffer.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (own.sampleRate * 0.009))
+    const [source, body, gain] = [own.createBufferSource(), own.createBiquadFilter(), own.createGain()]
+    source.buffer = buffer
+    body.type = 'bandpass'
+    body.frequency.value = 1300
+    body.Q.value = 0.8
+    gain.gain.value = 1.6
+    source.connect(body).connect(gain).connect(effectsOf(own))
+    source.onended = () => gain.disconnect()
+    source.start()
+  }).catch((reason: unknown) => console.warn('No sound:', reason))
 }
 
 /** Five tones that sound well in any combination, so every score is music. */

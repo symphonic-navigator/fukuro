@@ -13,7 +13,7 @@ import { pageStore, PictureGuard, Recorder, type PlayLog, type Report, type Stor
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
 import type { Library as Movements, Uses } from '@fukuro/movement'
-import { begin, difficultyOf, isUnder, levelName, levelProblem, levelRows, levelsIn, readChoice, settingsOfChoice, startLevel, underSettings, type Choosing, type LevelChoice, type LevelRow, type LevelRules, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type HeroBars, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { MixSchema, type Ducking, type Mix, begin, difficultyOf, isUnder, levelName, levelProblem, levelRows, levelsIn, readChoice, settingsOfChoice, startLevel, underSettings, type Choosing, type LevelChoice, type LevelRow, type LevelRules, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type HeroBars, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { type Difficulty } from '@fukuro/mind'
 import { faultsOfLines, openCode, type FirstHint, type OpenCode, type Part } from '@fukuro/game'
 import { withGameSettings, type CombatWords, type Settings as StorySettings, type Story } from '@fukuro/story'
@@ -50,18 +50,19 @@ import { Music } from './game/music.ts'
 import { Speaker } from './game/speaker.ts'
 import { Teller, type Line as Spoken } from './game/teller.ts'
 import { Tray } from './game/tray.ts'
+import { mixOnTop, PlaceSound, readMix, together } from './game/place-sound.ts'
 import { Sky } from './game/weather.ts'
 import { IDLE_PAD, looksSame, type PadView } from './pad/view.ts'
-import { hasTrack } from './recordings.ts'
+import { hasTrack, mixes } from './recordings.ts'
 import { sheetsOf, type Sheet } from './maps.ts'
 import { glossaryOf } from './gui/glossary.ts'
 import { Fresh } from './game/fresh.ts'
 import { choiceOf, DEFAULTS, paceOf, settingsFrom, type Settings } from './settings.ts'
-import { forgetMusic, playAmbience, playDie, playFile, playMusic, playScore, playSound, readySounds, restSound, volumeOfEffects, volumeOfShows } from './sound.ts'
+import { forgetMusic, playAmbience, playDie, playFile, playMusic, playScore, playSound, readySounds, restSound, setDucking, setRoom, volumeOfEffects, volumeOfShows } from './sound.ts'
 import { scenesIn } from './scene-check.ts'
 import { fileName, nameIn, readScene, writeScene } from './scene-file.ts'
 import { Snapshots } from './snapshots.ts'
-import { dropScene, keep, listMovements, listMusic, listScenes, recall, storeMusic, storeScene, storeSave } from './storage.ts'
+import { dropScene, keep, ownMix, storeMix, listMovements, listMusic, listScenes, recall, storeMusic, storeScene, storeSave } from './storage.ts'
 import { withScripts } from './code.ts'
 import { Closeup } from './story/closeup.ts'
 import { readRepertoire, setUses, unknownMovement } from './movements.ts'
@@ -283,6 +284,7 @@ export class Studio {
     if (!this.curtain?.dark) this.tale?.tick(seconds)
     this.backstage.tick(seconds)
     this.sky.step(seconds)
+    this.surroundings.step(seconds)
     this.#turnNow()
     // The party walks into another area, or night falls, without anything else changing on the screen.
     if (this.mode === 'play' && (this.#unheard += seconds) > 0.25) this.#sound()
@@ -293,6 +295,14 @@ export class Studio {
     look: () => this.settings.lightning, strike: (it) => this.stage?.strike(it), ready: (sound) => readySounds([sound]),
     thunder: (sound, { loud, muffle }) => playSound(sound, { loud, muffle }),
   })
+  /** The part of `sounds/mix.yaml` that was changed here. */
+  #ownMix: Mix = MixSchema.safeParse(ownMix()).data ?? MixSchema.parse({})
+  /** Kinds of rooms, and who steps back for whom. */
+  mix = mixOnTop([...mixes, this.#ownMix])
+  /** What the place around the leader sounds like, and its room. */
+  readonly surroundings = new PlaceSound(this.mix.rooms, (sound, options) => playSound(sound, options))
+  /** While editing: somebody listens to the scene, or to one of its areas. */
+  hearing: { area?: string } | null = null
   /** What happens after a while. A pause holds it back. */
   #pauses = new Set<{ left: number; done(): void }>()
   readonly music = new Music(musicScripts, { has: hasTrack, warn: (text) => this.say(text, true) })
@@ -308,7 +318,7 @@ export class Studio {
     write: (scene) => writeScene(scene, this.album.lasting ? () => undefined : this.album.find),
   })
   /** Everything a scene can name. */
-  readonly game = { content, library, catalog, movements: () => Object.keys(this.movements), scripts: musicScripts, code, scenes: scenesIn(() => this.scenes, (text) => { const read = readScene(text, content); return read.ok ? read.scene : null }) }
+  readonly game = { content, library, catalog, rooms: () => this.mix.rooms, movements: () => Object.keys(this.movements), scripts: musicScripts, code, scenes: scenesIn(() => this.scenes, (text) => { const read = readScene(text, content); return read.ok ? read.scene : null }) }
   /** The scene with its regions in it. */
   #whole = (scene: Scene): Scene => joined(scene, this.game.scenes.raw)
   /** The region that is being built, with its neighbours. Null: it has none, or nobody wants to see them. */
@@ -441,34 +451,42 @@ export class Studio {
       if (goTo(this, 'spells')) this.say(again ? 'Everything is new: choose the spells you have in mind.' : 'Your first day: choose the spells you have in mind.')
     })
   }
-  /** What the weather sounds like where the leader stands, or behind a screen such as the title. */
-  #weather(): void {
+  /** What the place and its weather sound like where the leader stands, or behind a screen such as the title. */
+  #surroundings(fighting: boolean): void {
     const { session, tale, mode } = this
     const { backdrop, screens } = this.backstage
-    const scene = screens.now ? backdrop?.scene : mode === 'play' ? session?.scene : undefined
-    playAmbience(this.sky.follow(scene, !scene ? null : {
+    const scene = screens.now ? backdrop?.scene : mode === 'play' ? session?.scene : this.hearing ? this.editor.scene : undefined
+    const [place, talking] = [screens.now || mode !== 'play' || !session ? null : this.#whereabouts(session), !screens.now && Boolean(tale?.talk || tale?.asking)]
+    const state = tale && !tale.fighting ? tale.now.world.game : session?.snapshot.state
+    const weather = this.sky.follow(scene, !scene ? null : {
       weather: scene.weather, roofs: scene.roofs, land: scene.land === undefined ? undefined : catalog.land(scene.land),
-      place: screens.now || !session ? null : this.#whereabouts(session), talking: !screens.now && Boolean(tale?.talk || tale?.asking), state: (id) => tale?.story.value(tale.now, id),
-    }))
+      place, talking, state: (id) => tale?.story.value(tale.now, id),
+    })
+    const around = this.surroundings.follow(scene, !scene ? null : {
+      scene: sounding(scene), place, talking, fighting: !screens.now && fighting, clock: screens.now || mode !== 'play' || !state ? 0 : state.clock * ROUND, ...(mode === 'play' ? {} : { area: this.hearing?.area }),
+    })
+    setRoom(this.surroundings.room)
+    setDucking(this.settings.ducking ? this.mix.ducking : null)
+    playAmbience(together(weather, around))
   }
   /** The music of the scene that is being played. It steps back while people talk. */
   #sound(): void {
     const { session, tale, settings } = this
     const fighting = tale ? tale.fighting && !tale.outcome : session?.snapshot.state.encounter?.winner === null
     this.#unheard = 0
-    this.#weather()
+    this.#surroundings(Boolean(fighting))
     const [volume, state] = [settings.volume * settings.music, tale && !tale.fighting ? tale.now.world.game : session?.snapshot.state]
     volumeOfShows(settings.volume, volume)
     volumeOfEffects(settings.volume * settings.effects)
     const { backdrop, music, silent, screens } = this.backstage
     if (silent) return playMusic({}, this.music.box)
     if (music !== null) return playMusic({ [music]: volume }, this.music.box)
-    if (screens.now && backdrop) return playMusic(this.music.mix({ scene: sounding(backdrop.scene), clock: 0, fighting: false, talking: false, place: null, state: () => undefined }, volume), this.music.box)
+    if (screens.now && backdrop) return playMusic(this.music.mix({ scene: sounding(backdrop.scene), clock: 0, fighting: false, talking: false, place: null, state: () => undefined }, volume, settings.talk), this.music.box)
     if (this.mode !== 'play' || !session || !state) return playMusic(this.music.mix(null, volume), this.music.box)
     playMusic(this.music.mix({
       scene: sounding(session.scene), clock: state.clock * ROUND, fighting, talking: Boolean(tale?.talk || tale?.asking), place: this.#whereabouts(session),
       state: (id) => tale?.story.value(tale.now, id),
-    }, volume), this.music.box)
+    }, volume, settings.talk), this.music.box)
   }
   /** Where the leader is. A fight without a story keeps to where its heroes began. */
   #whereabouts({ scene }: Session): { x: number; y: number; height?: number } | null {
@@ -480,6 +498,19 @@ export class Studio {
   listen(name: string | null): void {
     this.music.heard = name === this.music.heard ? null : name
     this.#changed()
+  }
+  /** While editing: lets the scene be heard as it sounds, or one of its areas. The same again, or null: silence. */
+  hear(what: { area?: string } | null): void {
+    this.hearing = what === null || (this.hearing !== null && this.hearing.area === what.area) ? null : what
+    this.#changed()
+  }
+  /** Changes a kind of room, or something about who steps back, for the whole game. */
+  async setMix<K extends 'rooms' | 'ducking'>(part: K, name: K extends 'rooms' ? string : keyof Ducking, value: K extends 'rooms' ? Mix['rooms'][string] : Ducking[keyof Ducking]): Promise<void> {
+    this.#ownMix = { ...this.#ownMix, [part]: { ...this.#ownMix[part], [name]: value } }
+    this.mix = mixOnTop([...mixes, this.#ownMix])
+    this.surroundings.rooms = this.mix.rooms
+    this.#changed()
+    if (!(await storeMix([part, name], value, this.#ownMix))) this.say('This could not be kept. It is gone when the page closes.', true)
   }
   /** Changes a list of tracks or adds one. Null deletes it. */
   async setList(name: string, list: MusicList | null): Promise<void> {
@@ -972,6 +1003,7 @@ export class Studio {
     this.tray.clear()
     this.#refit = this.mode === 'edit'
     this.music.begin()
+    this.hearing = null
     forgetMusic()
     this.mode = 'play'
     this.notice = null

@@ -1,0 +1,17 @@
+# The kinds of rooms that places can sound like, and what steps back for a voice: docs/cookbook/design-the-sound-of-a-place.md.
+# A game has a file of the same name: what it says counts, and the rest stays as it is here.
+# low, mid, high: the equalizer in decibels. reverb: how loud the echo is, 0 to 1. seconds: how long it lasts.
+# after: seconds until it begins. bright: above this many hertz the echo has nothing.
+rooms:
+  open-air: { name: Open air }
+  forest: { name: Forest, high: -1.5, reverb: 0.12, seconds: 0.9, after: 0.03, bright: 3500 }
+  chamber: { name: Small room with wood and cloth, low: 1, high: -2, reverb: 0.16, seconds: 0.45, after: 0.004, bright: 3800 }
+  stone-room: { name: Room of stone, mid: 1, reverb: 0.32, seconds: 1.3, after: 0.012, bright: 6500 }
+  hall: { name: Large hall, reverb: 0.4, seconds: 2.6, after: 0.035, bright: 5500 }
+  cellar: { name: Cellar in the earth, low: 3, mid: -2, high: -12, reverb: 0.22, seconds: 0.7, after: 0.006, bright: 1800 }
+  cave: { name: Cave, low: 1.5, high: -3, reverb: 0.5, seconds: 3.4, after: 0.045, bright: 4200 }
+  gorge: { name: Vast and burning deep, low: 4, high: -5, reverb: 0.45, seconds: 5, after: 0.09, bright: 2600 }
+  under-water: { name: Under water, low: 4, mid: -8, high: -24, reverb: 0.3, seconds: 1.6, after: 0.01, bright: 900 }
+# Who makes music and surroundings step back: voices, and sounds by their names. Only what is really in front belongs here.
+# music, around: what is left of them. down, up: seconds to step back, and to come again.
+ducking: { voices: true, by: [thunder-near], music: 0.5, around: 0.65, down: 0.15, up: 0.9 }

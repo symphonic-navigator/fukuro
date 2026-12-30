@@ -1,17 +1,17 @@
 // Which music sounds, and how loud. Only the arithmetic: `sound.ts` plays it.
 import { chooseMusic, Jukebox, musicAreaAt, type JukeboxOptions, type MusicList, type MusicScript, type MusicSituation } from '@fukuro/crpg'
 
-/** While somebody talks, music steps back to this share. */
-export const DUCKED = 0.32
+/** During a conversation music steps back to this share, if the player says nothing else. */
+export const DUCKED = 0.3
 /** Sounds of the place, such as a fire, lie under the music and hardly step back. */
 const AROUND = { alone: 0.9, talking: 0.7 }
 
 /** The tracks and lists that should sound now, each with its loudness from 0 to 1. Everything else fades out. */
-export function mixOf({ main, around }: { main: string | null; around: string | null }, { talking, volume }: { talking: boolean; volume: number }): Record<string, number> {
+export function mixOf({ main, around }: { main: string | null; around: string | null }, { talking, volume, talk = DUCKED }: { talking: boolean; volume: number; /** What is left of the music during a conversation. */ talk?: number | undefined }): Record<string, number> {
   if (volume <= 0) return {}
   return {
     ...(around ? { [around]: volume * (talking ? AROUND.talking : AROUND.alone) } : {}),
-    ...(main ? { [main]: volume * (talking ? DUCKED : 1) } : {}),
+    ...(main ? { [main]: volume * (talking ? talk : 1) } : {}),
   }
 }
 
@@ -41,7 +41,7 @@ export class Music {
     this.heard = null
   }
   /** `playing`: null while editing. */
-  mix(playing: Playing | null, volume: number): Record<string, number> {
+  mix(playing: Playing | null, volume: number, talk?: number): Record<string, number> {
     if (!playing) return mixOf({ main: this.heard, around: null }, { talking: false, volume })
     const { place, ...situation } = playing
     // A fight keeps the music it began with, wherever people run.
@@ -51,6 +51,6 @@ export class Music {
       this.#said.add(problem)
       this.#warn(problem)
     })
-    return mixOf(chosen, { talking: playing.talking, volume })
+    return mixOf(chosen, { talking: playing.talking, volume, talk })
   }
 }
