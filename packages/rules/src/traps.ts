@@ -76,7 +76,7 @@ export function layTrap(w: World, { id, trap: what, squares, area = [], side = n
     const { skill, dc, range, passive } = trap.notice
     hide(w, { id, name: trap.name, text: trap.text ?? '', at: middle, ...(seen.length > 1 ? { around: seen.map(fromKey) } : {}), side, skill, dc: notice ?? dc, range, tags: ['trap'], ...(passive === undefined ? {} : { passive }) })
     // Whoever has found it once knows of it, however often the place is set up.
-    if (known) Object.assign(w.state.secrets[id]!, { found: known.found, tried: known.tried })
+    if (known) Object.assign(w.state.secrets[id]!, { found: known.found, tried: known.tried, ...(known.rolled ? { rolled: known.rolled } : {}) })
   }
   w.touch()
   return id

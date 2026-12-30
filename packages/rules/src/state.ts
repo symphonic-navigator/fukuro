@@ -178,6 +178,8 @@ export const SecretSchema = z.strictObject({
   found: z.string().nullable(),
   /** Creature → the nearest distance at which it has already looked, in tens of feet. */
   tried: z.record(z.string(), z.number()),
+  /** Creature → its level when it last rolled, in games where everybody has one try at each level. Without it: nobody has. */
+  rolled: z.record(z.string(), z.number()).optional(),
 })
 export type Secret = z.infer<typeof SecretSchema>
 
@@ -382,6 +384,8 @@ export const GameStateSchema = z.strictObject({
   aid: z.string().optional(),
   /** The side whose enemies die with their last hit point instead of bleeding to death. Without it: none, as in the rulebook. */
   foesDie: z.string().optional(),
+  /** How hidden things are noticed in passing. Without it: whoever sees the place rolls, and again with every 10 feet they get nearer. */
+  noticing: z.enum(['once-a-level']).optional(),
   /** Rounds of 6 seconds since the game began. */
   clock: z.number(),
   counter: z.number().int(),

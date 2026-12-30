@@ -1,6 +1,6 @@
 // Hidden things: noticed in passing, found by searching, shown by a story.
 import { describe, expect, it } from 'vitest'
-import { defineHandler, hide, loadGame, reveal, saveGame, type BattleMap, type Secret } from '../src/index.ts'
+import { defineHandler, hide, loadGame, notice, reveal, saveGame, setNoticing, type BattleMap, type Secret } from '../src/index.ts'
 import { contentOf, openField, pack, Table } from '../src/testing.ts'
 import { content, definitions, handlers, soldier, table } from './fixtures.ts'
 
@@ -113,5 +113,61 @@ describe('searching', () => {
     const { a } = scene(door(3, 2, { range: 0 }), { t, hero: { feats: ['feature.curious'] } })
     t.dice(15).do({ type: 'search', actor: a })
     expect(t.happened('note')).toMatchObject([{ who: a, text: 'knew it' }])
+  })
+})
+
+describe('one try for everybody at each level', () => {
+  /** Two heroes side by side, the hidden door 30 feet from the first one and out of range for the second. */
+  const company = (dice: number[], secret: Partial<Secret> = {}, hero: object = {}, t = table()) => {
+    const [a, b] = [t.hero(soldier('A')), t.hero(soldier('B', hero))]
+    const foe = t.monster('creature.brute')
+    t.edit((w) => { hide(w, door(8, 2, { dc: 5, ...secret })); setNoticing(w, 'once-a-level') })
+    t.dice(20, 19, 1, ...dice)
+    t.do({ type: 'start-combat', map: openField(40, 20), unaware: [], positions: { [a]: { x: 2, y: 2, layer: 0 }, [b]: { x: 1, y: 2, layer: 0 }, [foe]: { x: 35, y: 18, layer: 0 } } })
+    const secretNow = () => t.state.secrets['door']!
+    return { t, a, b, secretNow, step: (...xs: number[]) => t.do({ type: 'move', actor: a, path: xs.map((x) => ({ x, y: 2, layer: 0 })) }) }
+  }
+  it('all of them roll as soon as one sees the place, and the distance does not count', () => {
+    // 30 feet away it would be DC 8 otherwise.
+    const { t, a, b, secretNow } = company([3, 5])
+    expect(secretNow().found).toBe(b)
+    expect(t.happened('found')).toMatchObject([{ who: b, check: { natural: 5, dc: 5 }, others: [{ who: a, natural: 3, success: false }] }])
+    expect(t.happened('noticed-nothing')).toEqual([])
+  })
+  it('whoever has the best total has found it', () => {
+    const { t, a, b } = company([12, 7])
+    expect(t.happened('found')).toMatchObject([{ who: a, check: { natural: 12 }, others: [{ who: b, natural: 7, success: true }] }])
+  })
+  it('nobody rolls again before the next level, however near they come', () => {
+    const { t, a, b, step, secretNow } = company([4, 4])
+    expect(secretNow()).toMatchObject({ found: null, rolled: { [a]: 1, [b]: 1 }, tried: {} })
+    expect(t.happened('noticed-nothing').map((e) => e.who)).toEqual([a, b])
+    const dice = JSON.stringify(t.state.dice)
+    step(3, 4, 5)
+    expect(JSON.stringify(t.state.dice)).toBe(dice)
+    // Only one of them has learned something, so only this one looks again.
+    t.edit((w) => { w.creature(b).progressions[0]!.level = 2 })
+    t.dice(5).edit((w) => notice(w, a))
+    expect(secretNow()).toMatchObject({ found: b, rolled: { [a]: 1, [b]: 2 } })
+  })
+  it('is remembered in a saved game, and an older one simply has a new try', () => {
+    const { t, a } = company([4, 4])
+    const loaded = loadGame(saveGame(t.state), content)
+    expect(loaded.ok && [loaded.state.secrets, loaded.state.noticing]).toEqual([t.state.secrets, 'once-a-level'])
+    t.edit((w) => { delete w.state.secrets['door']!.rolled })
+    t.dice(5, 1).edit((w) => notice(w, a))
+    expect(t.state.secrets['door']!.found).toBe(a)
+  })
+  it('keeps the rolls to itself if the thing says so', () => {
+    const { t } = company([4, 5], { passive: 'hidden' })
+    expect(t.happened('found')).toMatchObject([{ check: null }])
+    expect(t.happened('found')[0]).not.toHaveProperty('others')
+  })
+  it('goes back to the rulebook at once', () => {
+    const { t, a, secretNow } = company([4, 4])
+    t.edit((w) => setNoticing(w, null))
+    // 30 feet away: DC 5 + 3.
+    t.dice(8).edit((w) => notice(w, a))
+    expect(secretNow().found).toBe(a)
   })
 })

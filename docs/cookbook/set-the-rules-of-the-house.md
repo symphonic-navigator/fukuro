@@ -21,6 +21,7 @@ Use this to say once, for a whole game, how strict or mild it is: whether fights
    settings:
      falling: injured            # only the story lets heroes die
      enemies-falling: dies       # a beaten enemy is dead at once
+     noticing: once-a-level      # one try at each level for everybody to see a hidden thing
      first-aid: none             # only magic keeps the dying alive
      held: end                   # sleep and webs are over when the fight is
      rations: item.trail-ration  # everybody eats one in a night

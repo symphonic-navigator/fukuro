@@ -107,7 +107,10 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
     case 'found': {
       const { check } = event
       return line(helps(event.who), `${name(event.who)} finds something: ${event.name}${check ? ` (${what(check.skill)}: ${check.natural} ${signed(check.bonus)} = ${check.total} vs ${check.dc})` : ''}.`,
-        check && check.parts.length > 0 ? [{ title: `${what(check.skill)} ${signed(check.bonus)}`, parts: check.parts, die: check.natural, total: check.total }] : [],
+        check ? [
+          ...(check.parts.length > 0 ? [{ title: `${what(check.skill)} ${signed(check.bonus)}`, parts: check.parts, die: check.natural, total: check.total }] : []),
+          ...(event.others ?? []).map((o) => ({ title: `${name(o.who)}: ${what(check.skill)} ${signed(o.bonus)}`, parts: o.parts, note: `Rolled ${o.natural}, total ${o.total} vs ${check.dc}.`, die: o.natural, total: o.total })),
+        ] : [],
         check ? rolled(check, check.dc, 'DC', true, `${name(event.who)} finds something: ${event.name}`) : {})
     }
     case 'noticed-nothing': return state.creatures[event.who]?.side !== 'heroes' ? null

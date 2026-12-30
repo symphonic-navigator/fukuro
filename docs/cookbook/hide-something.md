@@ -7,6 +7,7 @@ Use this for secret doors, treasures and clues: anything the heroes must notice 
 | File | What you do there |
 |---|---|
 | `scenes/<scene>.yaml` | Add an entry to `secrets`. Or use the Studio: Things and trees, Hidden thing |
+| `game.yaml` | `noticing`, if everybody shall have only one try at each level |
 | `stories/<name>/*.yaml` | Only if a story shows it by itself: the effect `show-secret` |
 
 ## Steps
@@ -28,6 +29,20 @@ Use this for secret doors, treasures and clues: anything the heroes must notice 
    Usual DCs: 0 for something in plain view, 15 for a concealed door, 20 for a secret door.
 
 2. That is all. Each hero rolls when the thing comes into range and sight, and again each time they get 10 feet nearer. The log shows a failed roll too, but never what was missed. Searching is a move action, reaches 10 feet and can be repeated.
+
+   A find lays its rolls beside the figure and into the log. Nobody has to wait for them.
+
+   Shall everybody have one try, and another one after the next level? That is a rule for a whole game:
+
+   ```yaml
+   # game.yaml
+   settings:
+     noticing: once-a-level   # the default is every-10-feet
+   ```
+
+   As soon as one of the party sees the place from within `range`, everybody within 30 feet of them rolls, once for each thing. The best roll finds it. Whoever fails may try again after their next level, when they come by. The distance counts for nothing here: `dc` is what they roll against. It goes for traps too, and searching in a fight stays as it is.
+
+   With `dc: 5` a hero with a bonus of 1 finds a thing in 17 of 20 cases, two of them in 98 of 100. The same two find one with `dc: 15` in 58 of 100, and then have to wait for a level.
 
    Something to take goes into a chest with `hidden`. Nobody sees or opens it before the secret is found:
 
@@ -71,7 +86,7 @@ Use this for secret doors, treasures and clues: anything the heroes must notice 
 ## Check
 
 ```sh
-npx vitest run packages/crpg/test/scene.test.ts apps/studio/test/editor.test.ts   # all green
+npx vitest run packages/rules/test/secrets.test.ts packages/crpg/test/noticing.test.ts packages/crpg/test/scene.test.ts apps/studio/test/editor.test.ts   # all green
 ```
 
 In the Studio hidden things are green squares while you build. In a fight they appear once they are found; point at one to read its text.
@@ -79,6 +94,7 @@ In the Studio hidden things are green squares while you build. In a fight they a
 ## Pitfalls
 
 - For a trap write no secret: [add-a-trap.md](add-a-trap.md). It hides by itself, and it goes off.
-- Heroes notice things in passing while they walk and while they fight. Outside of a fight nobody can search: whoever fails every roll on the way there never finds it. Give things that matter a low `dc`.
+- Heroes notice things in passing while they walk and while they fight. Outside of a fight nobody can search: whoever fails every roll on the way there never finds it. Give things that matter a low `dc`. With `once-a-level` this holds even more: nothing the story needs may hang on it.
+- After changing `dc`, `range` or the text of something: saves take it over when they are loaded, as long as nobody has found it.
 - A chest that nobody has found yet is in the way all the same. Put it beside a tree or a wall, not into a passage.
 - With a skill that the game has dropped, a thing can only be shown by a story.

@@ -1,5 +1,5 @@
 // The traps of a scene while nobody fights: who notices them, who sets them off, who disarms them, and what stops the party. docs/cookbook/add-a-trap.md
-import { change, disarmOdds, disarmProblem, disarmTrap, knowsTrap, layTrap, look, perilsFor, setTrap, space, springTrap, TRAP_STATES, type GameEvent, type GameState, type Peril, type Zone } from '@fukuro/rules'
+import { change, disarmOdds, disarmProblem, disarmTrap, knowsTrap, layTrap, look, mayNotice, perilsFor, setTrap, space, springTrap, TRAP_STATES, type GameEvent, type GameState, type Peril, type Zone } from '@fukuro/rules'
 import { findWay, placeNear, type CellEffect, type Location } from '@fukuro/world'
 import { squaresWith } from './fixtures.ts'
 import { inReach, marching, middleOf, nowOf, strideOf, walkerOf, worldsTurn, type Draft, type RunDeps, type RunEvent } from './run.ts'
@@ -50,15 +50,15 @@ function halt({ world, deps }: Draft): void {
 }
 const squareOfPlace = ({ x, y, layer }: Location) => `${Math.floor(x)},${Math.floor(y)},${layer}`
 /** Is there a hidden trap whose place somebody has just come close enough to? Then nobody waits for the next look around. */
-export function trapsNear({ world, before }: Draft, who: readonly string[]): boolean {
+export function trapsNear({ world, before, deps }: Draft, who: readonly string[]): boolean {
   const hidden = Object.values(world.game.secrets).filter((s) => s.found === null && s.side === HEROES && world.game.zones[s.id]?.trap)
   if (hidden.length === 0) return false
   const moved = who.filter((id) => { const [a, b] = [before[id], world.places[id]]; return a && b && squareOfPlace(a) !== squareOfPlace(b) })
-  return moved.some((id) => hidden.some((s) => {
+  return moved.length > 0 && look(world.game, deps.content, (w) => moved.some((id) => hidden.some((s) => {
     const { x, y } = world.places[id]!
     const feet = Math.min(...[s.at, ...(s.around ?? [])].map((p) => Math.max(Math.abs(p.x - Math.floor(x)), Math.abs(p.y - Math.floor(y))))) * 5
-    return feet <= s.range && Math.floor(feet / 10) < (s.tried[id] ?? Infinity)
-  }))
+    return mayNotice(w, id, s, feet)
+  })))
 }
 /** Somebody has seen a trap that nobody knew of: all of them stop, and hear what it is. */
 export function stopAtTraps(draft: Draft, unknown: readonly string[]): void {
