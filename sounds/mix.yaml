@@ -12,6 +12,6 @@ rooms:
   cave: { name: Cave, low: 1.5, high: -3, reverb: 0.5, seconds: 3.4, after: 0.045, bright: 4200 }
   gorge: { name: Vast and burning deep, low: 4, high: -5, reverb: 0.45, seconds: 5, after: 0.09, bright: 2600 }
   under-water: { name: Under water, low: 4, mid: -8, high: -24, reverb: 0.3, seconds: 1.6, after: 0.01, bright: 900 }
-# Who makes music and surroundings step back: voices, and sounds by their names. Only what is really in front belongs here.
+# Who makes music and surroundings step back: voices, calls in a fight, and sounds by their names. Only what is really in front belongs here.
 # music, around: what is left of them. down, up: seconds to step back, and to come again.
-ducking: { voices: true, by: [thunder-near], music: 0.5, around: 0.65, down: 0.15, up: 0.9 }
+ducking: { voices: true, calls: false, by: [thunder-near], music: 0.5, around: 0.65, down: 0.15, up: 0.9 }

@@ -36,8 +36,8 @@ test('a game says only what is different', () => {
   expect(rooms['cave']).toEqual({ reverb: 0.9 })
   expect(rooms['attic']).toEqual({ high: -4 })
   expect(rooms['cellar']).toBeDefined()
-  // Those of the engine: voices, and thunder right here.
-  expect(ducking).toMatchObject({ up: 2, voices: true, by: ['thunder-near'] })
+  // Those of the engine: voices, and thunder right here. Calls in a fight would make the music pump.
+  expect(ducking).toMatchObject({ up: 2, voices: true, calls: false, by: ['thunder-near'] })
   expect(soundFolderProblems(dir)).toEqual([])
   writeFileSync(join(dir, 'mix.yaml'), 'ducking: { release: 2 }')
   expect(soundFolderProblems(dir).join()).toMatch(/mix\.yaml.*release/)
