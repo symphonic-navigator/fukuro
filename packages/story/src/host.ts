@@ -14,8 +14,8 @@ export interface Vocabulary {
   skills: string[]
   facts: Record<string, { kind: 'flag' | 'number' | 'text' | 'set'; values?: string[]; doc?: string; /** It changes with who is in the party. */ company?: boolean; /** Other facts that decide this one. The validator then sees that something moves, before this fact changes. */ from?: string[] }>
   /** `tells`: the event that is written down with it, with the same fields.
-   * `changes`: which facts it can change, besides those of the characters it names. "nothing", such as another scene or another look; "party", only who is in it; normally "world", any. The proof follows only what matters. */
-  effects: Record<string, { params: ParamsOf; doc?: string; tells?: string; changes?: 'nothing' | 'party' | 'world' }>
+   * `changes`: which facts it can change, besides those of the characters it names. "nothing", such as another scene or another look; "party", only who is in it; normally "world", any; or a list of facts, if it leaves everything else as it is, such as a blessing that lies on somebody. A roll that gets easier by it does not count. The proof follows only what matters. */
+  effects: Record<string, { params: ParamsOf; doc?: string; tells?: string; changes?: 'nothing' | 'party' | 'world' | string[] }>
   /** What takes over the screen, with the ways it can end. "fight" is required. */
   actions: Record<string, { params: ParamsOf; outcomes: string[]; /** Outcomes a dialogue does not have to mention, and the one that stands for them there. */ otherwise?: Record<string, string>; doc?: string }>
   /** Events the game reports, beyond those the engine knows. */

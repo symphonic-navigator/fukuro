@@ -24,6 +24,8 @@ Use this when there shall be something to take: a chest, money and things on an 
 
    Its things stand in `items`, in the way equipment is written: `[{ item: item.longsword, enhancement: 1 }, { item: item.potion-of-haste }]`. `turn` in degrees, `height` in feet, `state: locked` with `dc` works as with [doors](add-a-door-or-lever.md), and `key-item` is [the key](use-an-item-on-a-thing.md). A locked chest can also be [smashed](let-chests-be-smashed.md).
 
+   Once somebody has opened it, it stands there with its lid up, also in saved games. `state: open` has it open from the beginning. An own model for `asset` needs a part that swings: [draw-a-floor-or-stairs.md](draw-a-floor-or-stairs.md).
+
    `hidden: <key of a secret>` keeps it out of sight until the heroes [find that](hide-something.md).
 
 2. `stash: true` on a chest opens what the party has at home. All such chests are the same one, in every scene.

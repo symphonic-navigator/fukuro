@@ -1,10 +1,11 @@
 // What the validator must catch, and what it must let pass.
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { checkStory, createStory, KINDS, readContent, TEMPLATES, type AnyHook, type Problem } from '../src/index.ts'
+import { checkStory, createStory, KINDS, readContent, StoryContent, TEMPLATES, type AnyHook, type Problem } from '../src/index.ts'
 import { loadProject, parseDefinitions, stamp } from '../src/node.ts'
 import { newWorld, referenceHost, type RefWorld } from '../src/testing.ts'
 import { sliceOf } from '../src/slice.ts'
+import { allDefinitions } from '../src/sites.ts'
 import { contentOf, host, WORDS } from './helper.ts'
 
 const EXAMPLES = new URL('../examples/', import.meta.url).pathname
@@ -91,6 +92,18 @@ describe('played through', () => {
     // Whoever joins changes nothing about the main character, but something about "anyone".
     const joins = (of: string) => sliceOf(contentOf(`${PEOPLE}${talk('      - { id: come~joinme, text: Come along., summary: Ann joins the party., effects: [{ do: join, with: { character: character.ann } }], to: end }')}---\nid: reaction.r\nsummary: R.\nwhen: { fact: level, of: ${of}, at-least: 1 }\n`), ['reaction.r']).tokens.has('dialogue.ann')
     expect([joins('main'), joins('anyone')]).toEqual([false, true])
+  })
+  it('an effect that says which fact it changes matters only to those who ask for that fact', () => {
+    const facts = { level: { kind: 'number' as const }, blessing: { kind: 'set' as const, values: ['light'] } }
+    const pulls = (fact: string, changes?: string[]) => {
+      const base = contentOf(`${PEOPLE}${talk('      - { id: drink~drinks, text: Drink., summary: Ann shines., effects: [{ do: bless, with: { character: character.ann } }], to: end }')}---\nid: reaction.r\nsummary: R.\nwhen: ${fact}\n`)
+      const effects = { ...base.vocabulary.effects, bless: { params: { character: 'character' as const }, ...(changes ? { changes } : {}) } }
+      return sliceOf(new StoryContent(allDefinitions(base), base.settings, { ...base.vocabulary, facts: { ...base.vocabulary.facts, ...facts }, effects }, []), ['reaction.r']).tokens.has('dialogue.ann')
+    }
+    const [level, blessing] = ['{ fact: level, of: anyone, at-least: 1 }', '{ fact: blessing, of: anyone, includes: light }']
+    expect([pulls(level), pulls(level, ['blessing']), pulls(blessing, ['blessing'])]).toEqual([true, false, true])
+    // It cannot bring Ann along or send her away, so nobody who needs her cares.
+    expect(pulls('{ in-party: character.ann }', ['blessing'])).toBe(false)
   })
   it('a quest is not multiplied by another one that only adds something at the same place', () => {
     const yaml = story(FETCH)

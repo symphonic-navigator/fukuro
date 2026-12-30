@@ -7,11 +7,12 @@ import { float, max, mix, pass, perspectiveDepthToViewZ, renderOutput, screenUV,
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Actor, FOOT } from './actors.ts'
+import { Bearers, CARRIED_LIGHTS, type Glow } from './carried.ts'
 import { TableCamera, type Cover } from './camera.ts'
 import { groundSeen, lampTurns, nearestLamps, sunRound, type LampTurns, type Ray, type Round } from './nearby.ts'
 import type { Catalog, LampInfo, LandAsset, LandScape, PoseName } from './catalog.ts'
 import { BOLT, HAZE_LIGHT, NO_LIGHTNING, skyLight, type SkyLight, type Strike } from './lightning.ts'
-import { beam, burst, disposeAll, motes, projectile } from './effects.ts'
+import { aura, beam, burst, disposeAll, motes, projectile } from './effects.ts'
 import { GroundSheets, type GroundPaint } from './grounds.ts'
 import { edgeLine } from './edge.ts'
 import { Guest, GUEST_LIGHTS, together } from './guest.ts'
@@ -144,6 +145,9 @@ export class Stage {
   #land: { asset: LandAsset; quality: Quality; scape: LandScape; parts: string } | null = null
   #clock = new Timer()
   #tweens = new Set<{ t: number; length: number; step(t: number): void; done(): void }>()
+  /** Those who carry a light, and the lights they have. They stay, dark, when nobody needs them any more. */
+  #bearers = new Bearers()
+  #carried: { light: PointLight; shine: ReturnType<typeof aura> }[] = []
   #hovered: string | null = null
   #ray = new Raycaster()
   #size = new Vector2(1, 1)
@@ -574,7 +578,7 @@ export class Stage {
     // A picture is on its way, strip by strip. Whoever moved now would be in two places in it, with their ears ahead of their head.
     if (this.#turn) { this.#next = poses; return }
     this.#next = null
-    for (const { id, x, y, height, facing, pace, seat = null, sneaks = false } of poses) {
+    for (const { id, x, y, height, facing, pace, seat = null, sneaks = false, light } of poses) {
       const actor = this.#actors.get(id)
       if (!actor) continue
       actor.settle(x, y)
@@ -585,6 +589,7 @@ export class Stage {
       actor.yaw = MathUtils.degToRad(facing)
       actor.sitOn(seat)
       actor.sneaks = sneaks
+      if (light !== undefined) actor.view = { ...actor.view, light }
       if (this.follow && id === this.#leading) this.camera.follow(x, y)
     }
   }
@@ -1435,6 +1440,7 @@ export class Stage {
       const flicker = Math.sin(now * 9 + phase) * 0.5 + Math.sin(now * 17.3 + phase * 2) * 0.3 + Math.sin(now * 4.1 + phase) * 0.4
       light.intensity = info.intensity * level * share * (1 + flicker * info.flicker)
     }
+    this.#carry(dt)
     // On a hill the camera looks at the hill, not at what is inside it.
     const leading = this.#actors.get(this.#leading ?? '')
     if (leading && !this.camera.loose) this.#level = leading.lift * FOOT
@@ -1463,11 +1469,42 @@ export class Stage {
     this.#clearView(dt)
     const ours = this.#actors.get(this.#leading ?? this.#overlays.active ?? '')
     this.#land?.scape.update(now, this.camera.camera, this.#lamps.map((lamp) => lamp.light),
-      [...this.#actors.values()].map((actor) => ({ ...actor.center, height: actor.height * (1 - actor.fallen * 0.7), leads: actor === ours, ours: actor.view.ours === true })))
+      [...this.#actors.values()].map((actor) => ({ ...actor.center, height: actor.height * (1 - actor.fallen * 0.7), leads: actor === ours, ours: actor.view.ours === true, ...this.#glowOf(actor) })))
     this.#clearing.update(this.camera.camera.position, this.#lookedAfter(ours), dt)
     if (this.#left) this.#forget()
     this.#followSun()
     this.#shadows()
+  }
+  /** Lights go along with those who carry them. */
+  #carry(dt: number): void {
+    const bearers = [...this.#actors].flatMap(([id, actor]) => (actor.view.light && actor.object.visible ? [{ id, ...actor.center, light: actor.view.light }] : []))
+    this.#bearers.step(bearers, { x: this.camera.target.x, y: this.camera.target.z }, CARRIED_LIGHTS[this.art], dt)
+    this.#bearers.places.forEach((it, i) => {
+      const { light, shine } = (this.#carried[i] ??= this.#newCarried())
+      const actor = it && this.#actors.get(it.who)
+      if (!it || !actor) { light.intensity = 0; shine.show(light.color, 0); return }
+      const { x, y, z } = actor.object.position
+      const high = actor.height * (1 - actor.fallen * 0.7)
+      light.color.set(it.color)
+      light.distance = it.feet * FOOT * 2
+      light.intensity = SHINE * it.level
+      // A little towards the eye, so that one sees the face of whoever carries it.
+      light.position.set(x + Math.sin(this.camera.yaw) * 0.45, y + high + 0.9, z + Math.cos(this.camera.yaw) * 0.45)
+      shine.object.position.set(x, y + high * 0.6, z)
+      shine.object.scale.setScalar(2.6)
+      shine.show(light.color, 0.3 * it.level)
+    })
+  }
+  #newCarried(): { light: PointLight; shine: ReturnType<typeof aura> } {
+    const made = { light: new PointLight('#ffffff', 0, 8, 1), shine: aura() }
+    this.#scene.add(made.light, made.shine.object)
+    return made
+  }
+  #glowOf(actor: Actor): { light?: Glow } {
+    const it = this.#bearers.levelOf(actor.view.id)
+    if (!it) return {}
+    const { r, g, b } = tint.set(it.color)
+    return { light: { feet: it.feet, color: [r, g, b], level: it.level } }
   }
   /** Whom nothing may hide: whoever has the player's eye, then the party, then the others, those in the middle of the picture first. */
   #lookedAfter(leads: Actor | undefined): Looked[] {
@@ -1531,6 +1568,9 @@ export class Stage {
   }
 }
 
+/** How bright a carried light is, right beside it. */
+const SHINE = 9
+const tint = new Color()
 const levelOf = (of: Level | OwnQuality): Level => (typeof of === 'string' ? of : of.from)
 const capsOf = (object: Object3D): Object3D[] => { const caps: Object3D[] = []; object.traverse((child) => { if (child.userData['cap']) caps.push(child) }); return caps }
 /** 0: shut, 1: open. A lever that is down counts as open. */

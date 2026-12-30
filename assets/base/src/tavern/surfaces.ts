@@ -2,6 +2,7 @@
 // what remains to be done in a picture is the flicker, the gloss, and the long shadows that people throw away from the fire.
 import { AdditiveBlending, Color, DataTexture, DataUtils, DoubleSide, HalfFloatType, LinearFilter, MeshBasicNodeMaterial, RGBAFormat, SpriteNodeMaterial, InstancedBufferAttribute, Sprite, Vector4, type Node } from 'three/webgpu'
 import { attribute, cameraPosition, float, frontFacing, hash as noiseOf, instancedBufferAttribute, instanceIndex, int, length, max, mix, normalize, normalWorldGeometry, positionWorld, pow, reflect, select, sin, smoothstep, texture, time, uniform, uv, vec2, vec3, dot } from 'three/tsl'
+import { CarriedGlow } from '@fukuro/render/land'
 import { caveTextures } from '../cave/textures.ts'
 import { floorLight } from './light.ts'
 import { HEARTH, LIGHTS, MOON, SIZE, WINDOWS } from './shape.ts'
@@ -24,6 +25,8 @@ export class Mood {
   readonly cuts = uniform(new Vector4(9, 9, 9, 9))
   /** Who stands in the light of the fire: place and height. */
   readonly people: { at: Vector4; node: V4 }[]
+  /** The light somebody carries. */
+  readonly carried = new CarriedGlow()
   constructor(people: number) {
     this.people = Array.from({ length: people }, () => { const at = new Vector4(0, 0, 0, 0); return { at, node: uniform(at) as unknown as V4 } })
   }
@@ -83,7 +86,7 @@ export function roomMaterial(mood: Mood, options: { floor?: boolean; cut?: boole
   const candles = lit.y.mul(mood.candle).mul(LEVEL.candle).mul(options.floor ? shade.mul(0.35).add(0.65) : 1).mul(catching.mul(0.5).add(0.5))
   // The room throws back what it gets, and the more so the more of it can be seen.
   let light = vec(TINT.fire).mul(fire.add(lit.x.mul(0.1).mul(open))).add(vec(TINT.candle).mul(candles)).add(vec(TINT.moon, LEVEL.moon).mul(lit.z)).mul(open.mul(0.55).add(0.45)) as V3
-  light = light.add(vec(TINT.open, LEVEL.open).mul(open).mul(n.y.mul(0.3).add(0.85))) as V3
+  light = light.add(vec(TINT.open, LEVEL.open).mul(open).mul(n.y.mul(0.3).add(0.85))).add(mood.carried.on(positionWorld as unknown as V3, n).mul(1.1)) as V3
   let color = base.mul(light) as V3
   if (options.gloss) {
     const view = normalize(cameraPosition.sub(positionWorld))

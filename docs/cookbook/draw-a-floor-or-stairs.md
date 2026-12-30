@@ -19,7 +19,7 @@ Use this for the looks of bridges, storeys, stairs, ladders, hatches and levers.
 
 2. Stairs and ladders have the group `stairs`. They go up along x, from the ground at `-length / 2` to `rise` at `length / 2`.
 
-3. Doors that open have the group `door`, hatches and levers the group `thing`. Wrap the part that moves in `swinging(part, axis, degrees)`. The stage turns it when the object changes its state.
+3. Doors that open have the group `door`, hatches and levers the group `thing`. Wrap the part that moves in `swinging(part, axis, degrees)`. The stage turns it when the object changes its state. Furniture can do that too: the lid of `prop.chest` in `props.ts` goes up when the chest is opened, and stays up. `mergeByMaterial` keeps every swinging part apart.
 
    <!-- from: assets/base/src/storeys.ts -->
    ```ts

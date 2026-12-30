@@ -79,6 +79,8 @@ export interface Brawl {
   happened?: Record<string, number>
   /** How the traps were when the story last heard of them. */
   traps?: Record<string, TrapState>
+  /** Who carries a light, and where, when the squares were last lit. */
+  lit?: string
 }
 export interface March {
   /** Whom the player leads. */

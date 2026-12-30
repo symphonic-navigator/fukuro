@@ -420,3 +420,21 @@ describe('items and feats', () => {
     expect([falls('item.longsword'), falls('item.flail')]).toEqual([true, false])
   })
 })
+
+describe('light', () => {
+  it('a caster keeps one Light at a time, for ten minutes per level, and others keep theirs', () => {
+    const { t, a, cast } = duel(hero('cleric', 3))
+    const [b, c] = [t.hero(hero('fighter', 1)), t.hero(hero('wizard', 1))]
+    t.edit((w) => { w.state.encounter!.positions[b] = { x: 2, y: 3, layer: 0 }; w.touch() })
+    const shining = () => [a, b, c].filter((id) => t.look((w) => w.rule(id, 'sheds-light')) === 20)
+    t.edit((w) => w.applyFeature(c, 'feature.light', { source: c }))
+    cast('light', 0, [b])
+    expect(shining()).toEqual([b, c])
+    const { ends } = Object.values(t.state.instances).find((i) => i.feature === 'feature.light' && i.source === a)!
+    // 30 minutes are 300 rounds of six seconds.
+    expect(ends).toEqual([{ on: 'rounds', left: 300, creature: a }])
+    t.turnOf(a)
+    cast('light', 0, [a])
+    expect(shining()).toEqual([a, c])
+  })
+})
