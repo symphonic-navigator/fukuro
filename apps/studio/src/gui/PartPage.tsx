@@ -5,7 +5,7 @@ import { Safe } from '@fukuro/game/view'
 import { Frame } from '@fukuro/ui'
 import { useMemo, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { goTo, jump } from '../game/book.ts'
+import { goTo, isFramed, jump } from '../game/book.ts'
 import { lookOfKind } from '../game/looks.ts'
 import { content, type Studio } from '../studio.ts'
 import { Lean } from '../ui/parts.tsx'
@@ -34,7 +34,7 @@ export function hostOf(studio: Studio): PageHost {
     },
     foot: () => <Foot studio={studio} plain />,
     belt: () => null,
-    who: (keep) => <Who studio={studio} keep={keep} />,
+    who: (keep) => (isFramed(studio) ? null : <Who studio={studio} keep={keep} />),
     figure: () => <Mirror studio={studio} id={studio.desk!.selected!} {...triedOn(studio)} />,
     leaning: (of) => <Lean {...of} />,
     die(answer) {

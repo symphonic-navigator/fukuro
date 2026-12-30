@@ -7,7 +7,6 @@ import { content, type Studio } from '../studio.ts'
 import { personOf } from '../ui/people.tsx'
 import { Foot } from './parts.tsx'
 import { PhotoStudio } from './PhotoStudio.tsx'
-import { Who } from './Who.tsx'
 
 /** Milliseconds without a change until the whole party sees it. */
 const CALM = 350
@@ -35,7 +34,6 @@ export function PortraitPage({ studio, id }: { studio: Studio; id: string }) {
     <div className="g-page" data-page="portrait">
       <section>
         <PhotoStudio studio={studio} sitter={{ id, look: person.look, face: person.face }} name={person.name} kin={kinOf(shown, id, content)} back={person.back} value={draft} onChange={change} character={session.scene.creatures.find((c) => session.ids[c.key] === id)}>
-          <Who studio={studio} />
           <Heading sub="It changes the picture and nothing else">Portrait of {person.name}</Heading>
         </PhotoStudio>
       </section>

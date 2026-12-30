@@ -30,7 +30,7 @@ Use this when a game needs a page we do not have, such as a star chart, a diary 
    | `places` | Names for places where lines can stand |
 
 3. Write `show`. What it gets, and what it is made of, is in [replace-a-page.md](replace-a-page.md), steps 3 to 6; `data` and `orders` are empty here. `party` has the player's people, `game.state(…)` what the story knows, and `change([{ set: 'state.wish', to: 'rain' }])` changes it.
-4. A page about one hero begins with `<Who />`, and shows whoever is `selected`. LT, RT and Tab then change the hero. `open('hero')` leads from your page to another one, one step deeper: B comes back to it.
+4. A page about one hero begins with `<Who />`, and shows whoever is `selected`. On the screen Hero a frame on the left shows portrait, name and level already, and `Who` stays empty. LT, RT and Tab then change the hero. `open('hero')` leads from your page to another one, one step deeper: B comes back to it.
 
 ## Check
 
