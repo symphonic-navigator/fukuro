@@ -1,6 +1,8 @@
-// Where the recordings of music come from: the folder "music" of the game, and those that came with the figures.
+// Where the recordings come from: the folders "music" and "sounds" of the game, and those that came with the figures.
 import { bytesOf, fileBytes, musicFile, musicNames } from '@fukuro/assets-heroes'
 import music from 'virtual:music'
+import sounds from 'virtual:sounds'
+import { SoundBook } from './game/sounds.ts'
 
 /** Those that turned out to be unreadable. */
 const broken = new Set<string>()
@@ -14,3 +16,7 @@ export function giveUpOn(track: string, reason: unknown): void {
   console.warn(`The recording "${track}" cannot be played:`, reason)
   broken.add(track)
 }
+
+/** All sounds of the engine, the game and its mods. */
+export const soundBook = new SoundBook(Object.keys(sounds.files), sounds.notes)
+export const takeBytes = async (take: string): Promise<ArrayBuffer> => bytesOf(await sounds.files[take]!())

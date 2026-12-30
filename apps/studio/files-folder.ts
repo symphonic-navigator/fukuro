@@ -9,7 +9,7 @@ import type { Answer } from './scenes-folder.ts'
 import { hitsIn, MOST, type FileProblem, type GameFile, type Hit } from './src/project.ts'
 
 /** What belongs to a game. Everything else in its folder, such as the setup of its tools, is none of the Studio's business. */
-const FOLDERS = ['scenes', 'stories', 'content', 'code', 'music', 'movements', 'interface', 'ideas', 'docs']
+const FOLDERS = ['scenes', 'stories', 'content', 'code', 'music', 'sounds', 'movements', 'interface', 'ideas', 'docs']
 const SINGLE = ['game.yaml', 'saves.ts', 'README.md', 'CLAUDE.md']
 /** The definitions of the engine stand beside those of the game, to look things up and to copy from. */
 const SHELF = 'engine'

@@ -56,7 +56,7 @@ import { sheetsOf, type Sheet } from './maps.ts'
 import { glossaryOf } from './gui/glossary.ts'
 import { Fresh } from './game/fresh.ts'
 import { choiceOf, DEFAULTS, paceOf, settingsFrom, type Settings } from './settings.ts'
-import { forgetMusic, playDie, playFile, playMusic, playScore, restSound, volumeOfShows } from './sound.ts'
+import { forgetMusic, playDie, playFile, playMusic, playScore, restSound, volumeOfEffects, volumeOfShows } from './sound.ts'
 import { scenesIn } from './scene-check.ts'
 import { fileName, nameIn, readScene, writeScene } from './scene-file.ts'
 import { Snapshots } from './snapshots.ts'
@@ -441,6 +441,7 @@ export class Studio {
     this.#unheard = 0
     const [volume, state] = [settings.volume * settings.music, tale && !tale.fighting ? tale.now.world.game : session?.snapshot.state]
     volumeOfShows(settings.volume, volume)
+    volumeOfEffects(settings.volume * settings.effects)
     const { backdrop, music, silent, screens } = this.backstage
     if (silent) return playMusic({}, this.music.box)
     if (music !== null) return playMusic({ [music]: volume }, this.music.box)
