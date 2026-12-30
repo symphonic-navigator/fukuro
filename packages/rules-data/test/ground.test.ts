@@ -127,3 +127,16 @@ describe('water, ice and steam', () => {
     expect([lying('5,5'), lying('6,5')]).toEqual([['steam'], []])
   })
 })
+
+describe('lava', () => {
+  it('does 20d6 to whoever is in it, and water does not put it out', () => {
+    const { t, near, lay, touch, lying } = setup()
+    lay('lava', ['10,5', '11,5'])
+    t.dice(...Array.from({ length: 20 }, () => 1))
+    t.edit((w) => { w.creature(near).damage = -40; w.state.encounter!.positions[near] = at(10, 5) })
+    while (t.hp(near) >= 46 && t.state.encounter!.round < 3) t.do({ type: 'end-turn', actor: t.state.encounter!.order[t.state.encounter!.current]!.creature })
+    expect(t.state.creatures[near]!.damage).toBe(-20)
+    touch('water', ['10,5'])
+    expect(lying('10,5')).toEqual(['lava'])
+  })
+})

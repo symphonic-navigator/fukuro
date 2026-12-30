@@ -9,21 +9,21 @@ import type { Host } from './host.ts'
 import { canonical, hash, keyOf, kindOf } from './names.ts'
 import { faceFor, givenEffect, simHost, simOf, stepText, type Force, type Sim } from './play.ts'
 import type { Problem } from './problems.ts'
-import { secondsOf, type Condition, type HookUse, type PlayStep, type QuestStatus, type StateDef } from './schema.ts'
+import { secondsOf, type Condition, type HookUse, type PlayStep, type QuestDef, type QuestStatus, type StateDef } from './schema.ts'
 import { asksNoticed, Questions, sliceOf, type Slice } from './slice.ts'
-import type { Game } from './state.ts'
+import type { Game, QuestState } from './state.ts'
 import { callingOf, wantingOf } from './wanting.ts'
 import { askedOf, mayBe, partsOf, sourcesOf, zonesOf, type Source, type Whose } from './steps.ts'
 
 export interface Budget { /** Different situations per quest. */ situations: number; /** Single steps of the engine per quest. */ steps: number }
-interface Next<W> { game: Game<Sim<W>>; step: PlayStep; /** Whether it can be done depends on what was done before. */ perhaps?: boolean }
+interface Next<W> { game: Game<Sim<W>>; step: PlayStep | PlayStep[]; /** Whether it can be done depends on what was done before. */ perhaps?: boolean }
 type ToStep = (choose: string[], rolls: number[]) => PlayStep
 /** What a player can do: something that is done at once, or a conversation that begins. */
 type Move<W> = () => { next: Next<W> } | { first: Step<Sim<W>> | null; toStep: ToStep }
 /** A point in a conversation. "from" is the situation in which the conversation began. */
 interface Moment<W> { talk: Talk<Sim<W>>; choose: string[]; rolls: number[]; toStep: ToStep; from: number }
 /** Moments are part of the graph too, so that every one is played on from only once, whatever led there. */
-interface Situation<W> { game: Game<Sim<W>> | null; moment: Moment<W> | null; talking: boolean; from: number; step: PlayStep | null; to: Set<number> | null; /** Where it leads if a step were another one. Nobody knows whether it still can be. */ perhaps: Set<number>; /** Where it leads if somebody is attacked or killed. */ harsh: Set<number>; quests: Record<string, QuestStatus> }
+interface Situation<W> { game: Game<Sim<W>> | null; moment: Moment<W> | null; talking: boolean; from: number; step: PlayStep | PlayStep[] | null; to: Set<number> | null; /** Where it leads if a step were another one. Nobody knows whether it still can be. */ perhaps: Set<number>; /** Where it leads if somebody is attacked or killed. */ harsh: Set<number>; quests: Record<string, QuestStatus> }
 export interface Explored { complete: boolean; /** A hook that asked something new every time, so that nothing is proven. */ restless: string | null; situations: number; problems: Problem[]; nodes: Set<string>; options: Set<string>; samples: number; way(at: number): PlayStep[]; stuck(quest: string): Trap[]; reached(quest: string): boolean; reactions: Set<string> }
 
 /** `waits`: another step of a number would help, and nobody can count on it. */
@@ -64,6 +64,10 @@ class Search<W> {
   readonly #states
   /** Those that nobody sets yet. They may change at any time. */
   readonly #coming
+  /** Who can only fall unconscious, and nobody asks about it: after a while they are up again, and it is as if they had been attacked and beaten back. */
+  readonly #tough = new Set<string>()
+  /** All that is asked here, as one text: for finding out whether an ID is in it. */
+  readonly #askedText: string
   readonly #given: { def: StateDef; sources: Source[]; zones: number[]; whose: Whose[] }[]
   readonly #items
   readonly #characters
@@ -126,6 +130,17 @@ class Search<W> {
       }
       if ('held' in c || 'obtained' in c) for (const item of [('held' in c ? c.held : (c as { obtained: string | string[] }).obtained)].flat().flatMap((id) => content.members(id))) this.#needs.set(item, Math.max(this.#needs.get(item) ?? 1, (c as { 'at-least'?: number })['at-least'] ?? 1))
     }
+    const asksOfFate = new Set<string>()
+    const fates = (c: Condition): void => {
+      for (const head of ['all', 'any', 'none', 'count'] as const) for (const part of ((c as Record<string, Condition[] | undefined>)[head] ?? []) as Condition[]) fates(part)
+      const down = 'fate' in c && [c.is].flat().some((is) => is === 'unconscious' || is === 'alive')
+      if (down || 'here' in c) for (const id of [('fate' in c ? c.fate : (c as { here: string | string[] }).here)].flat().flatMap((id) => content.members(id))) asksOfFate.add(id)
+      if ('happened' in c && canonical(c).includes('"fate"')) this.#characters.forEach((it) => asksOfFate.add(it.id))
+    }
+    slice.conditions.forEach(fates)
+    this.#askedText = JSON.stringify(slice.conditions)
+    // What hooks have asked stands among the conditions, too.
+    for (const c of this.#characters) if (!content.killable(c.id) && !asksOfFate.has(c.id)) this.#tough.add(c.id)
     slice.conditions.forEach(visit)
     this.#chosen = [...chosen]
     this.#facts = [...facts]
@@ -168,7 +183,7 @@ class Search<W> {
       this.#states.map((s) => (s.steps.length === 0 ? 0 : owners.map((owner) => stepsOf(reader, s, owner)))),
       this.#items.map((i) => { const cap = (this.#needs.get(i.id) ?? 1) + 1; return [Math.min(held.get(i.id) ?? 0, cap), Math.min(index.most(i.id), cap - 1)] }),
       this.#characters.map((c) => { const fate = story.fates[c.id]; return [fate?.is ?? 0, fate?.is === 'unconscious' ? Math.min(host.clock(world) - fate.at, until) : 0, story.hostile.includes(c.id)] }),
-      this.#quests.map((q) => { const s = story.quests[q.id]; return s ? [s.status, s.stage, Object.entries(s.objectives).sort(), s.outcome, s.known] : 0 }),
+      this.#quests.map((q) => { const s = story.quests[q.id]; return s ? this.#questKey(q, s) : 0 }),
       this.#reactions.map((r) => [story.held.includes(r.id), r.once && index.with('reacted', 'reaction', r.id).length > 0]),
       story.staged.map((s) => [s.start, s.with]), story.running && [story.running.start, story.running.with], story.open && [story.open.node, story.open.waiting?.then ?? 0],
       this.#callers.map((d) => callingOf(reader, d)),
@@ -179,6 +194,27 @@ class Search<W> {
       this.slice.tokens.has('world') ? this.#facts.map((f) => party.present.map((p) => host.fact(world, f, p))) : 0,
     ]
     return JSON.stringify(parts)
+  }
+
+  /** Once a quest is over for good, it only matters what somebody asks about it. */
+  #questKey(quest: QuestDef, s: QuestState): unknown[] {
+    const objectives = Object.entries(s.objectives).sort()
+    if (['unknown', 'active'].includes(s.status) || quest.reopens) return [s.status, s.stage, objectives, s.outcome, s.known]
+    return [s.status, 0, objectives.filter(([o]) => this.#askedText.includes(o)), s.outcome, s.known]
+  }
+  /** What waits to begin and changes nothing here is as good as over. */
+  #settled(game: Game<Sim<W>>): Game<Sim<W>> {
+    const { story } = game
+    if (story.staged.length === 0 || story.open || story.running || this.#trail) return game
+    const staged = story.staged.filter((s) => kindOf(s.start) !== 'dialogue' || this.slice.tokens.has(s.start))
+    return staged.length === story.staged.length ? game : { ...game, story: { ...story, staged } }
+  }
+  /** A fight that nobody who matters can lose their life in, and that nobody asks about. */
+  #harmless(game: Game<Sim<W>>): Game<Sim<W>> | null {
+    const { story } = game
+    if (this.#trail || story.open || story.running || this.slice.tokens.has('event:action') || story.staged.length === 0) return null
+    if (!story.staged.every((s) => s.start === 'fight' && [s.with['against'] ?? []].flat().every((id) => this.#tough.has(String(id))))) return null
+    return { ...game, story: { ...story, staged: [] } }
   }
 
   /** The commit at the end compares with what the player had at its beginning. */
@@ -194,7 +230,8 @@ class Search<W> {
       if (!this.problems.has(key)) this.problems.set(key, { ...p, message: `${p.message}${wayText([...(this.#trail ?? this.way(from)), ...(step ? [step] : [])])}` })
     }
   }
-  #add(game: Game<Sim<W>>, from: number, step: PlayStep | null, moment: Moment<W> | null = null): number {
+  #add(before: Game<Sim<W>>, from: number, step: PlayStep | PlayStep[] | null, moment: Moment<W> | null = null): number {
+    const game = moment ? before : this.#settled(before)
     const key = moment ? this.#momentKey(moment.talk) : this.#key(game)
     const known = this.ids.get(key)
     // Another way to a known situation may have fired something else.
@@ -208,7 +245,7 @@ class Search<W> {
   }
   way(at: number): PlayStep[] {
     const steps: PlayStep[] = []
-    for (let i = at; i >= 0; i = this.list[i]!.from) if (this.list[i]!.step) steps.unshift(this.list[i]!.step!)
+    for (let i = at; i >= 0; i = this.list[i]!.from) if (this.list[i]!.step) steps.unshift(...[this.list[i]!.step!].flat())
     return steps
   }
 
@@ -230,7 +267,7 @@ class Search<W> {
         if ('next' in done) {
           const id = this.#add(done.next.game, at, done.next.step)
           ;(done.next.perhaps ? situation.perhaps : to).add(id)
-          if ('kill' in done.next.step || 'attack' in done.next.step) situation.harsh.add(id)
+          if ([done.next.step].flat().some((s) => 'kill' in s || 'attack' in s)) situation.harsh.add(id)
         }
         else this.#visit(done.first, { choose: [], rolls: [], toStep: done.toStep, from: at }).forEach((id) => to.add(id))
       }
@@ -291,7 +328,7 @@ class Search<W> {
         const next = 'next' in done ? done.next : this.#wander(done.first, done.toStep, roll)
         if (!next) continue
         game = next.game
-        this.#trail.push(next.step)
+        this.#trail.push(...[next.step].flat())
       }
       const text = this.story.save(game)
       if (canonical(JSON.parse(this.story.save(this.story.load(text).game))) !== canonical(JSON.parse(text))) this.#note([{ code: 'save-differs', severity: 'error', message: 'The game is not the same after saving and loading.' }], 0, null)
@@ -320,7 +357,7 @@ class Search<W> {
         return first.status === 'rejected' ? { next: { game: after, step: { wait: { seconds: 0 } } } } : { first, toStep: (choose, rolls) => ({ talk: action.start, choose, rolls }) }
       }]
       const main = host.party(after.world).main
-      const foes = action.start === 'fight' ? [action.with['against'] ?? []].flat().flatMap((id) => content.members(String(id))).filter((c) => fateOf(after.story, c) === 'alive' && host.here(after.world).includes(c)) : []
+      const foes = action.start === 'fight' ? [action.with['against'] ?? []].flat().flatMap((id) => content.members(String(id))).filter((c) => fateOf(after.story, c) === 'alive' && host.here(after.world).includes(c) && !this.#tough.has(c)) : []
       return (host.vocabulary.actions[action.start]?.outcomes ?? []).flatMap((outcome) => [[], ...(foes.length > 0 ? [foes] : [])].map((dead): Move<W> => () => {
         this.steps++
         const step: ToStep = (choose, rolls) => ({ finish: action.start, outcome, dead, choose, rolls })
@@ -351,8 +388,13 @@ class Search<W> {
       const others = c.groups.some((g) => content.members(g).length > 1)
       for (const seen of others ? [true, false] : [true]) {
         const event = { character: c.id, by: main, ...(seen ? {} : { witnesses: [] }) }
-        moves.push(outside({ kill: c.id, seen }, { world, events: [{ type: 'fate', is: 'dead', ...event }] }))
-        moves.push(outside({ attack: c.id, seen }, { world, events: [{ type: 'attacked', ...event }] }))
+        if (!this.#tough.has(c.id)) moves.push(outside({ kill: c.id, seen }, { world, events: [{ type: 'fate', is: 'dead', ...event }] }))
+        const attack = outside({ attack: c.id, seen }, { world, events: [{ type: 'attacked', ...event }] })
+        moves.push(() => {
+          const done = attack()
+          const over = 'next' in done && this.#tough.has(c.id) ? this.#harmless(done.next.game) : null
+          return over ? { next: { game: over, step: [{ attack: c.id, seen }, { finish: 'fight', outcome: 'won', dead: [], choose: [], rolls: [] }] } } : done
+        })
       }
     }
     for (const i of this.#items) {

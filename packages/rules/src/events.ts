@@ -101,7 +101,7 @@ export type EventBody =
   | { type: 'prepared'; who: string; book: string; waits: number }
   /** A spell from a scroll stands in a spellbook now. */
   | { type: 'copied'; who: string; book: string; spell: string }
-  | { type: 'rested'; who: string[] }
+  | { type: 'rested'; who: string[]; /** If it was not eight. 0: a blessing. */ hours?: number }
   /** `reached`: with this, a new level is there for the taking. */
   | { type: 'experience'; who: string; amount: number; total: number; reason: ExperienceReason; about: string | null; reached: number | null }
   | { type: 'level'; who: string; level: number; into: string }

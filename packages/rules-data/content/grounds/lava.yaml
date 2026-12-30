@@ -1,0 +1,12 @@
+id: ground.lava
+name: Lava
+text: 20d6 fire damage for whoever falls in or stands in it. Hardly anybody comes out again.
+touches: fire
+# It answers to them, and nothing changes.
+touched:
+  water: {}
+  cold: {}
+on:
+  ground.felt: { handler: harm-bearer, params: { dice: 20d6, type: fire } }
+glyph: flame
+look: { like: fire, color: "#ff5a14" }

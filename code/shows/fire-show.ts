@@ -2,8 +2,7 @@
 // holds its breath, and on the drop everything burns at once. From there on the jets play along, beat by beat.
 import { defineShow, personIn, type Engine, type Take } from '@fukuro/game'
 import { BOWL, FIRE_PILLAR } from '../assets/fire-pillar.ts'
-import { Flames, flame, Sparks } from './flames.ts'
-import { boom, whoosh } from './noises.ts'
+import { boom, Flames, flame, Sparks, whoosh } from '@fukuro/game/fire'
 import { JETS, LOOP, salvoOn, SONG, type Salvo } from './score.ts'
 
 /** How high the jets burn behind the fight, and between it and the camera. */

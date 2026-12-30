@@ -494,6 +494,8 @@ export type Night = Moments['rest.before']
 export interface RestOptions {
   /** Everything, or by the rulebook: 1 hit point per level and 1 point of each ability. */
   heals?: 'all' | 'rulebook'
+  /** Normally 8. 0 is no sleep but a blessing or a miracle: all that a night gives, at once, and what somebody concentrates on goes on. */
+  hours?: number
   /** The word of the game about each creature, before anything heals and after. */
   before?(w: World, who: string, night: Night): void
   after?(w: World, who: string): void
@@ -502,7 +504,7 @@ export interface RestOptions {
 const FOLLOWS = ['feature.dying', 'feature.disabled', 'feature.collapsed']
 
 /** Eight hours of sleep for the given creatures. One night heals everything but death and what is tagged "lasting". */
-export function rest(w: World, creatures: readonly string[], { heals = 'all', before, after }: RestOptions = {}): void {
+export function rest(w: World, creatures: readonly string[], { heals = 'all', hours = 8, before, after }: RestOptions = {}): void {
   w.mustWrite('rest')
   const nights = new Map<string, Night>()
   const kept = new Set<string>()
@@ -520,9 +522,9 @@ export function rest(w: World, creatures: readonly string[], { heals = 'all', be
     nights.set(id, night)
     for (const i of own) if (!night.ends.includes(i.feature)) kept.add(i.id)
   }
-  w.state.clock += 8 * 600
-  w.countDown(8 * 600, () => true)
-  w.removeWhere((ends, { id }) => (ends.on === 'rest' && !kept.has(id)) || ends.on === 'concentration' || (ends.on === 'clock' && ends.at <= w.state.clock), 'rested')
+  w.state.clock += hours * 600
+  if (hours > 0) w.countDown(hours * 600, () => true)
+  w.removeWhere((ends, { id }) => (ends.on === 'rest' && !kept.has(id)) || (hours > 0 && ends.on === 'concentration') || (ends.on === 'clock' && ends.at <= w.state.clock), 'rested')
   for (const [id, night] of nights) {
     const creature = w.creature(id)
     creature.negativeLevels = Math.max(0, creature.negativeLevels - night.levels)
@@ -546,7 +548,7 @@ export function rest(w: World, creatures: readonly string[], { heals = 'all', be
     w.emit('rest', { who: id })
     after?.(w, id)
   }
-  w.log({ type: 'rested', who: [...creatures] })
+  w.log({ type: 'rested', who: [...creatures], ...(hours === 8 ? {} : { hours }) })
 }
 function isCondition(w: World, id: string): boolean {
   const { kind, tags } = w.content.feature(id)

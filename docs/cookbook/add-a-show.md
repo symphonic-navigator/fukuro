@@ -86,7 +86,9 @@ pnpm dev    # open the scene, "Look and shows", press ▶ beside the show
 - Clean up nothing. Meshes, lights, sounds, music, camera and look go when the show ends. Only what you made without `stage`, such as a listener on the window, needs `stage.signal`.
 - Call `light` at the beginning, not later: a new light makes the picture stutter. Low quality shows one, Medium two, High four. So the first one has to do alone.
 - Do not start on `fight` only for the first time: after loading a game the show begins in the middle of it. `fight` is told then too, but look at `stage.game` for the rest.
-- A material with a `positionNode` ignores the matrices of an `InstancedMesh`. Give place and size as attributes of your own: `Flames` in `code/shows/flames.ts`.
+- A material with a `positionNode` ignores the matrices of an `InstancedMesh`. Give place and size as attributes of your own: `Flames` in `packages/game/src/fire.ts`.
+- Fire is there already: `import { Flames, flame, Sparks, boom, whoosh } from '@fukuro/game/fire'`. Flames, sparks and two noises, each in one mesh. `code/shows/fire-show.ts` uses all of them.
+- A show that follows what somebody has on them reads `marks`: `stage.game.people.find((it) => it.key === 'boss')?.marks['feature.angry'] ?? 0`. Look on `change`, and once at the start.
 - Many small things belong into one mesh. Each mesh costs time on weak graphics chips, and every one with a shadow costs it twice.
 - At most one flash in half a second is shown, and hardly any for players who asked their system for less motion.
 - `Math.random()` is fine here, because a show changes nothing in the game.

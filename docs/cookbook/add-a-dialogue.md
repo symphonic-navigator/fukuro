@@ -151,7 +151,7 @@ Use this when somebody has something to say, or when the player should persuade,
 
 10. `pnpm story stamp <folder>`.
 
-## Two skills for one roll
+**Two skills for one roll.**
 
 If more than one skill could know it, name them all. Whoever rolls takes the one they are best at, and the option shows which one that is:
 
