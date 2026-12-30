@@ -390,6 +390,23 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Next weapons on the road', scene: 'dry-cellar-tavern', run: async (player) => {
+      await player.until('walking about', TALE)
+      // Somebody with a second set: nothing in the first hand, but the weapon in the second set as well.
+      await player.ask(`(() => {
+        const { desk, session } = studio
+        const worn = Object.entries(session.snapshot.state.items).filter(([, it]) => it.where.at === 'worn' && it.where.creature === desk.selected && /hand/.test(it.where.slot))
+        const hands = Object.fromEntries(worn.map(([item, it]) => [it.where.slot, item]))
+        return studio.dress({ type: 'arrange', actor: desk.selected, active: 0, sets: [hands, {}, hands, {}] })
+      })()`)
+      const active = 'studio.session.snapshot.state.creatures[studio.desk.selected].sets.active'
+      await player.says('left', /Weapons/)
+      await player.says('right', /Gear/)
+      await player.do('The next weapons', (hands) => hands.tap('left'), { often: true })
+      await player.until('the set after the empty one is in hand', `${active} === 2`, 2)
+    },
+  },
+  {
     name: 'Change the weapons', scene: 'moonlit-crypt', run: async (player) => {
       await myTurn(player)
       await player.says('b', /Weapon sets/, true)
@@ -592,10 +609,22 @@ export const TASKS: Task[] = [
       await player.do('Begin with the first word', (hands) => hands.tap('a'))
       await chapter('sex')
       await player.do('Be a woman', (hands) => hands.tap('a'))
-      await player.do('Go on', (hands) => hands.tap('start'))
+      await player.until('the light is on the next open chapter', `document.querySelector('.cs-chapter[data-pad-on]')?.textContent.startsWith('Looks')`)
+      await player.do('Go on', (hands) => hands.tap('a'))
       await chapter('looks')
       await player.do('Take the second stranger', async (hands) => { hands.tap('right'); hands.tap('a') })
       await player.until('somebody is there', 'studio.making.has("looks")')
+      const hair = 'studio.making.choice.looks.hair'
+      await player.do('Go to the color of the hair', async (hands) => { await lightOn(player, /Color of hair/, 'down', 4) })
+      const [was, light] = [await player.ask<string>(hair), await player.light()]
+      await player.do('Press it', (hands) => { hands.tap('a'); hands.wait(0.2) })
+      if ((await player.ask<string>(hair)) !== was) throw new Error(`A press on ${light} has changed the color from ${was} to ${await player.ask(hair)}.`)
+      await player.do('Another color with the cross', (hands) => { hands.tap('right'); hands.wait(0.2) })
+      if ((await player.ask<string>(hair)) === was || (await player.light()) !== light) throw new Error('The cross has not changed the color.')
+      const now = await player.ask<string>(hair)
+      await player.do('Back to the list with the stick', (hands) => { hands.push('left', LEFT); hands.wait(0.05); hands.let('left'); hands.wait(0.2) })
+      await player.until('the light is on this chapter in the list', `document.querySelector('.cs-chapter[data-pad-on]')?.textContent.startsWith('Looks')`)
+      if ((await player.ask<string>(hair)) !== now) throw new Error('The stick has changed the color.')
       await player.do('Turn to the class', async (hands) => { for (let i = 0; i < 12 && (await player.ask('document.querySelector("dialog.cs").dataset.chapter')) !== 'class'; i++) { hands.tap('rb'); hands.wait(0.05) } })
       await chapter('class')
       await player.do('Become a wizard', async (hands) => { await lightOn(player, /Wizard/, 'down', 6); hands.tap('a') })
@@ -604,20 +633,26 @@ export const TASKS: Task[] = [
       await player.do('Close them', (hands) => hands.tap('b'))
       await player.do('Turn to the abilities', async (hands) => { for (let i = 0; i < 4 && (await player.ask('document.querySelector("dialog.cs").dataset.chapter')) !== 'scores'; i++) { hands.tap('rb'); hands.wait(0.05) } })
       await chapter('scores')
-      await player.do('Be clever', async (hands) => { for (let i = 0; i < 3; i++) hands.tap('right'); for (let i = 0; i < 5; i++) hands.tap('up'); await player.says('a', /Gift/); hands.tap('a') })
+      await player.do('Be clever', async (hands) => { for (let i = 0; i < 3; i++) hands.tap('right'); for (let i = 0; i < 5; i++) hands.tap('up'); await player.says('a', /Give/); hands.tap('a') })
       if (await player.ask<number>('studio.making.choice.scores.int') !== 15) throw new Error(`Up five times has to be 15. ${await player.where()}`)
       await player.do('Turn to the feats', (hands) => { hands.tap('rb'); hands.wait(0.05); hands.tap('rb') })
       await chapter('feats')
-      await player.do('Only what is possible', (hands) => { hands.tap('y'); hands.tap('a'); hands.tap('y') })
+      await player.until('only what is possible is there', `document.querySelector('[data-tag="Possible now"][data-on]')`)
       await player.do('Take the first feat', (hands) => hands.tap('a'))
       await player.until('it is chosen', '(studio.making.made.picks.feats ?? []).length === 1')
       await player.do('Take that back', (hands) => hands.tap('back'))
       await player.until('it is gone', '(studio.making.made.picks.feats ?? []).length === 0')
-      await player.do('Go to the story', (hands) => hands.tap('b'))
+      await player.do('Go to the story', async (hands) => { await player.says('b', /To the list/); hands.tap('b'); hands.wait(0.1); await player.says('b', /My story/); hands.tap('b') })
       await chapter('story')
+      await player.do('Press back once too often', (hands) => { hands.tap('b'); hands.wait(0.3); hands.tap('b'); hands.wait(0.3) })
+      if (await player.ask<boolean>('!studio.making')) throw new Error('Two presses have led out of the page.')
+      await player.do('Ask to leave', (hands) => { hands.tap('b'); hands.wait(0.2) })
+      await player.until('it asks', `document.querySelector('.cs-asked[open]')?.textContent.includes('waits for you') && document.querySelector('[data-pad-on]')?.textContent === 'Stay'`)
+      await player.do('Stay', (hands) => hands.tap('a'))
+      await player.until('it goes on', `studio.making && !document.querySelector('.cs-asked')`)
       await player.do('Let fate choose the rest', async (hands) => { await player.says('y', /fate/); hands.tap('y') })
       await player.until('nothing is open', 'studio.making.wrong === null')
-      await player.do('Begin', async (hands) => { await player.says('start', /Begin/).catch(() => player.says('a', /Begin|Press/)); hands.tap('start') })
+      await player.do('Begin', async (hands) => { await player.says('start', /go/).catch(() => player.says('a', /go|Press/)); hands.tap('start') })
       await player.until('the day can be prepared', 'studio.desk?.page === "spells"', 20)
     },
   },
@@ -657,14 +692,14 @@ export const TASKS: Task[] = [
       await player.until('a point is spent', `Object.keys(${plan}.skills ?? {}).length === 1`)
       await player.do('Turn to the feats', (hands) => hands.tap('rb'))
       await chapter('feats')
-      await player.do('Only what is possible', (hands) => { hands.tap('y'); hands.tap('a'); hands.tap('y') })
+      await player.until('only what is possible is there', `document.querySelector('[data-tag="Possible now"][data-on]')`)
       await player.do('Take the first feat', (hands) => hands.tap('a'))
       await player.until('it is chosen', `${plan}.choices`)
-      await player.do('See what changes', async (hands) => { await player.says('b', /What changes/); hands.tap('b') })
+      await player.do('See what changes', async (hands) => { await player.says('b', /To the list/); hands.tap('b'); hands.wait(0.1); await player.says('b', /What changes/); hands.tap('b') })
       await chapter('level')
       await player.do('Take the level', async (hands) => { await player.says('y', /Take level 4/); hands.tap('y') })
       await player.until('the next one is offered', `!${plan} && document.querySelector('dialog.cs')?.dataset.chapter === 'class'`)
-      await player.do('Leave', async (hands) => { hands.tap('b'); hands.wait(0.05); await player.says('b', /Back/); hands.tap('b') })
+      await player.do('Leave', async (hands) => { hands.tap('b'); hands.wait(0.1); await player.says('b', /What changes/); hands.tap('b'); hands.wait(0.1); await player.says('b', /Back/); hands.tap('b') })
       await player.until('the page of the hero is there', 'studio.desk.page === "hero"')
     },
   },

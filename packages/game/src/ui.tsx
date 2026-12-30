@@ -15,7 +15,7 @@ export { Sieve } from './sieve.tsx'
 export { Answers, Die, Reading, RollQuestion } from './talk.tsx'
 /** All sides of the die in a row, in the color of what each would mean. */
 export const FaceBand = ({ of }: { of: string }) => <Band faces={of} />
-export { Choose, Dial, LetterBoard, NameIt, Question } from './ask.tsx'
+export { Choose, Dial, LetterBoard, NameIt, Question, Written } from './ask.tsx'
 /** A page. `name` is what its styles ask for: [data-page=<name>]. Its children are columns: section, article, aside. */
 export const Page = ({ name, children, className, bare = false, ...rest }: { name: string; /** Without the line of buttons at the bottom. */ bare?: boolean } & ComponentProps<'div'>) => <div className={className ? `g-page ${className}` : 'g-page'} data-page={name} {...rest}>{children}{!bare && <Foot />}</div>
 /** One column over the whole page, which scrolls if there is much in it. */

@@ -1,13 +1,13 @@
 // The body, the face, the clothes, the name and the portrait. Nobody stands there already: first there are six strangers, and one of them can come closer.
 import { heroVoices, takesOf } from '@fukuro/assets-heroes'
-import { BODY, FACE, type Slider } from '@fukuro/body'
-import { LetterBoard } from '@fukuro/game/ui'
+import { BODY, EYE_SHAPES, eyesOfShape, FACE, type Slider } from '@fukuro/body'
+import { LetterBoard, Written } from '@fukuro/game/ui'
 import { look, looksOf } from '@fukuro/rules'
 import { Choice, Frame, Glyph, Plank, Portrait, Slide } from '@fukuro/ui'
 import { useMemo, useState } from 'react'
 import { chaptersOf } from '../../game/chapters.ts'
 import { lookOf, paintedAs } from '../../game/looks.ts'
-import { BEARD_STYLES, CLOTHS, HAIRS, IRIS_KINDS, LONGEST_NAME, OUTFITS, PUPIL_KINDS, SKINS, STYLES, TRIMS, type Growth, type Looks, type Making } from '../../game/making.ts'
+import { BEARD_STYLES, CLOTHS, HAIRS, LONGEST_NAME, OUTFITS, SKINS, STYLES, TRIMS, type Gaze, type Growth, type Looks, type Making } from '../../game/making.ts'
 import { faceOf } from '../../game/symbols.ts'
 import { roomFor, shotOf, sitterOf } from '../../faces.ts'
 import { playFile } from '../../sound.ts'
@@ -25,8 +25,8 @@ export function sitting({ content, key }: Making, { state, ids }: ReturnType<Mak
   return look(state, content, (w) => ({ id, look: lookOf(w, id), face: faceOf(w, id), asked: looksOf(state.creatures[id]!, content.leanings) }))
 }
 
-type Leaf = 'looks' | 'face' | 'body'
-const LEAVES = [{ id: 'looks', name: 'Looks' }, { id: 'face', name: 'Face' }, { id: 'body', name: 'Body' }] as const satisfies { id: Leaf; name: string }[]
+type Leaf = 'looks' | 'eyes' | 'face' | 'body'
+const LEAVES = [{ id: 'looks', name: 'Looks' }, { id: 'eyes', name: 'Eyes' }, { id: 'face', name: 'Face' }, { id: 'body', name: 'Body' }] as const satisfies { id: Leaf; name: string }[]
 const SOMEBODY = 6
 export function LooksPage() {
   const { studio, making } = usePage()
@@ -34,7 +34,7 @@ export function LooksPage() {
   const [others, setOthers] = useState(false)
   if (!making.has('species', 'sex')) return <><Head title="Looks">A face, a body, clothes.</Head><Missing to={making.has('species') ? 'sex' : 'species'}>{making.has('species') ? 'Say first whether you are a woman or a man.' : 'Say first what you were born as. It decides about ears, among other things.'}</Missing></>
   if (!making.has('looks') || others) return <Strangers onDone={() => setOthers(false)} />
-  const turn = (to: Leaf) => { setLeaf(to); making.lookAt(to === 'face' ? 'face' : 'body') }
+  const turn = (to: Leaf) => { setLeaf(to); making.lookAt(to === 'face' || to === 'eyes' ? 'face' : 'body') }
   const near = making.near === 'face'
   return (
     <>
@@ -42,8 +42,8 @@ export function LooksPage() {
       <div className="cs-three cs-wide">
         <div className="cs-rows">
           <Leaves leaves={LEAVES} now={leaf} type={studio.pad.type} onTurn={turn} />
-          <div className="g-sheet" role="tabpanel" key={leaf}>
-            {leaf === 'looks' ? <Outside making={making} onOthers={() => setOthers(true)} /> : leaf === 'face' ? <Face making={making} /> : <Body making={making} />}
+          <div className="g-sheet" role="tabpanel" data-ui-walk key={leaf}>
+            {leaf === 'eyes' ? <Eyes making={making} /> : leaf === 'looks' ? <Outside making={making} onOthers={() => setOthers(true)} /> : leaf === 'face' ? <Face making={making} /> : <Body making={making} />}
           </div>
         </div>
         <Stage><button type="button" className="cs-near" data-ui-key="rs" data-ui-words={near ? 'Whole figure' : 'Closer'} onClick={() => making.lookAt(near ? 'body' : 'face')}>{near ? 'Whole figure' : 'Closer'}</button></Stage>
@@ -112,30 +112,39 @@ function Slides({ making, sliders, first }: { making: Making; sliders: readonly 
   })
 }
 const AsBegun = ({ making, keys }: { making: Making; keys: readonly string[] }) => <button type="button" hidden data-ui-key="x" data-ui-words="As at first" disabled={making.begun(keys)} onClick={() => making.asBegun(keys)} />
-function EyeChoices({ making }: { making: Making }) {
+const EYES = FACE.find((it) => it.name === 'Eyes')!.sliders
+function Eyes({ making }: { making: Making }) {
   const { looks } = making.choice
-  const { eyes: colors, theirs } = making
+  const { eyes: colors, shape } = making
+  const now = eyesOfShape(shape)
+  const shapes = EYE_SHAPES.map((it) => it.name)
   const turn = (_near: Near, change: (by: 1 | -1) => void) => change
-  const irises = IRIS_KINDS.map((it) => it.id as string)
-  const pupils = PUPIL_KINDS.map((it) => it.id as string)
+  /** What all of a people have, nobody chooses. */
+  const gaze = (word: Gaze, name: string) => {
+    const all = making.gazes(word)
+    return all.length > 1 && <Choice name={name} value={all.find((it) => it.id === looks[word])?.name ?? 'As it is'} turn={(by) => making.look({ [word]: after(all.map((it) => it.id), looks[word], by) })} />
+  }
   return (
     <>
+      <Choice data-first="" name="Shape" value={now ?? 'Your own'} turn={(by) => making.slides(EYE_SHAPES.find((it) => it.name === (now === null ? shapes.at(by < 0 ? -1 : 0) : after(shapes, now, by)))!.shape)} />
       <Colors name="Color" colors={colors} value={looks.eyes} turn={turn} near="face" onPick={(eyes) => making.look({ eyes })} />
+      {gaze('iris', 'Iris')}
+      {gaze('pupil', 'Pupils')}
       {/* Nothing: like the first one. */}
       <Colors name="Other eye" colors={['', ...colors]} value={looks.otherEye} turn={turn} near="face" onPick={(otherEye) => making.look({ otherEye })} />
-      {/* What all of a species have, nobody chooses. */}
-      {theirs.looks['iris'] === undefined && <Choice name="Iris" value={IRIS_KINDS.find((it) => it.id === looks.iris)?.name} turn={(by) => making.look({ iris: after(irises, looks.iris, by) })} />}
-      {theirs.looks['pupil'] === undefined && <Choice name="Pupils" value={PUPIL_KINDS.find((it) => it.id === looks.pupil)?.name} turn={(by) => making.look({ pupil: after(pupils, looks.pupil, by) })} />}
+      <Slides making={making} sliders={EYES} />
+      <AsBegun making={making} keys={EYES.map((it) => it.key)} />
     </>
   )
 }
+const REST = FACE.filter((it) => it.sliders !== EYES)
 function Face({ making }: { making: Making }) {
   const { faces, face } = making
   return (
     <>
       <Choice data-first="" name="Kind of face" value={face ?? 'Your own'} turn={(by) => { making.face = face === null ? faces.at(by < 0 ? -1 : 0)! : after(faces, face, by) }} />
-      {FACE.map(({ name, sliders }) => <section key={name} className="g-slides"><h3>{name}</h3>{name === 'Eyes' && <EyeChoices making={making} />}<Slides making={making} sliders={making.choice.looks.ears ? sliders.filter((it) => it.key !== 'elfEars') : sliders} /></section>)}
-      <AsBegun making={making} keys={FACE.flatMap((group) => group.sliders.map((it) => it.key))} />
+      {REST.map(({ name, sliders }) => <section key={name} className="g-slides"><h3>{name}</h3><Slides making={making} sliders={making.choice.looks.ears ? sliders.filter((it) => it.key !== 'elfEars') : sliders} /></section>)}
+      <AsBegun making={making} keys={REST.flatMap((group) => group.sliders.map((it) => it.key))} />
     </>
   )
 }
@@ -183,13 +192,12 @@ function Name() {
   return (
     <>
       <div className="g-letters">
-        <input type="text" data-first={picks ? undefined : ''} data-ui-skip={picks || undefined} value={choice.name} maxLength={LONGEST_NAME} aria-label="Name" placeholder="Your name" autoComplete="off" spellCheck={false} onChange={(event) => making.set({ name: event.target.value }, 'name')} />
-        {picks && <LetterBoard large={making.begins} onLetter={(c) => making.letter(c)} onErase={() => making.erase()} />}
+        {picks ? <Written text={choice.name} empty="Your name" label="Name" /> : <input type="text" data-first="" value={choice.name} maxLength={LONGEST_NAME} aria-label="Name" placeholder="Your name" autoComplete="off" spellCheck={false} onChange={(event) => making.set({ name: event.target.value }, 'name')} />}
+        {picks && <LetterBoard large={making.begins} type={studio.pad.type} onLetter={(c) => making.letter(c)} onErase={() => making.erase()} />}
       </div>
       <button type="button" className="ui-row" onClick={() => making.anotherName()}>Suggest a name</button>
       {voices.length > 0 && <Choice name="Voice" value={capital((choice.looks.voice || voices[0]!).slice('hero-'.length))} turn={(by) => say(after(voices, choice.looks.voice, by))} />}
-      <button type="button" hidden data-ui-key="y" data-ui-words="Another name" onClick={() => making.anotherName()} />
-      {picks && <button type="button" hidden data-ui-key="x" data-ui-words="Delete" disabled={choice.name === ''} onClick={() => making.erase()} />}
+      {!picks && <button type="button" hidden data-ui-key="y" data-ui-words="Another name" onClick={() => making.anotherName()} />}
     </>
   )
 }

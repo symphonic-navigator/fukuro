@@ -16,7 +16,7 @@ export function Shape({ of, on }: { of: readonly (readonly [number, number])[]; 
 }
 
 /** With the mouse nobody presses what a stick has marked: these hints would only be in the way. */
-const forMouse = (hints: Hint[]): Hint[] => hints.filter((h) => !['a', 'left-stick', 'right-stick', 'dpad'].includes(h.controls[0]!))
+const forMouse = (hints: Hint[]): Hint[] => hints.filter((h) => !['a', 'left-stick', 'right-stick', 'dpad', 'left', 'up', 'right'].includes(h.controls[0]!))
 /** The bottom of every screen: what the buttons do, of whatever the player holds. */
 export function Foot({ studio, children, plain = false, silent = plain }: { studio: Studio; children?: ReactNode; /** Without the shade below it, inside a frame. */ plain?: boolean; /** Does not say what the light is on: that stands somewhere else already. */ silent?: boolean }) {
   const { pad, press } = studio

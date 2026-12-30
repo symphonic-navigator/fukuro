@@ -3,6 +3,9 @@
 .g-page[data-page=difficulty] { grid-template-columns: calc(17 * var(--u)) minmax(0, 1fr) calc(19 * var(--u)) }
 .g-page:is([data-page=difficulty], [data-page=quality]) > .g-levels { display: flex; flex-direction: column; gap: calc(.8 * var(--u)); overflow: hidden } .g-levels > div { min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column } .g-levels > div > * { flex: none }
 .g-levels .ui-row { min-height: calc(3.9 * var(--u)) } .g-levels .ui-row b { font: 500 calc(1.55 * var(--u)) / 1.1 var(--title) } .g-levels .ui-row small { color: var(--soft) } .g-levels .ui-row[data-on] { background: #ffffff14; box-shadow: inset calc(.25 * var(--u)) 0 0 var(--lamp) } .g-levels .ui-row[data-dim] { opacity: .55 }
+/* The light is on one side only: the other one steps back, and what is chosen there keeps no lamp of its own. */
+.g-levels > div { transition: opacity .15s } .g-page:has(> .g-level-lines [data-pad-on]) > .g-levels > div { opacity: .6 } .g-page:has(> .g-level-lines [data-pad-on]) > .g-levels .ui-row[data-on] { box-shadow: inset calc(.25 * var(--u)) 0 0 #ffffff60 } .g-page > .g-level-lines:has([data-pad-on]) { background: #ffffff0a }
+.g-levels .ui-row b { transform-origin: left; transition: scale .12s } .g-levels .ui-row[data-pad-on] b { scale: 1.12 }
 .g-levels .ui-plank { flex: none; align-self: center }
 .g-page:is([data-page=difficulty], [data-page=quality]) > .g-level-lines { overflow-y: auto; scrollbar-width: thin; border-inline: calc(.08 * var(--u)) solid var(--line); padding-inline: calc(1 * var(--u)) }
 .g-level-lines header { font-size: calc(1.2 * var(--u)); line-height: 1.35; padding: 0 calc(.9 * var(--u)) calc(.6 * var(--u)); min-height: calc(4 * var(--u)) } .g-level-lines h3, .g-level-example h3 { font: 500 calc(1.5 * var(--u)) / 1.1 var(--title); margin: 0; padding: calc(.8 * var(--u)) calc(.9 * var(--u)) calc(.2 * var(--u)) }

@@ -1,7 +1,7 @@
 /** @jsxImportSource @fukuro/game */
 // The levels of difficulty: the levels on the left, what they mean in the middle, what an enemy makes of it on the right.
 import { definePart, type LevelLine } from '@fukuro/game'
-import { Choice, Creature, Face, hears, lightUp, Page, Plank, Row } from '@fukuro/game/ui'
+import { Cap, Choice, Creature, Face, hears, lightUp, Page, Plank, Row } from '@fukuro/game/ui'
 
 const TAGS = { easier: 'easier', cleverer: 'cleverer', stricter: 'stricter', bigger: 'bigger numbers' }
 
@@ -19,7 +19,7 @@ export default definePart({
     )
     return (
       <Page name="difficulty">
-        <section className="g-levels" aria-label="Levels">
+        <section className="g-levels" data-ui-lane aria-label="Levels">
           <div>
             {levels.map((it) => (
               <Row key={it.id} data-about={it.id} data-deed={it.on && !current ? (running ? 'Change to this' : 'Begin') : ''} data-ui-start={it.on ? '' : undefined} data-first={it.on ? '' : undefined} data-on={it.on || undefined} data-dim={it.problem !== null || undefined} title={it.problem ?? undefined}
@@ -28,10 +28,10 @@ export default definePart({
               </Row>
             ))}
           </div>
-          <Plank disabled={problem !== null || current} data-ui-skip onClick={() => orders.take()}>{current ? 'You play this' : running ? 'Change to this' : 'Begin'}</Plank>
+          <Plank disabled={problem !== null || current} data-ui-skip onClick={() => orders.take()}>{current ? 'You play this' : <>{running ? 'Change to this' : 'Begin'}<Cap name="start" /></>}</Plank>
           <button type="button" hidden data-ui-key="start" data-ui-words={running ? 'Change to this' : 'Begin'} disabled={problem !== null || current} onClick={() => orders.take()} />
         </section>
-        <section className="g-level-lines" aria-label="What it means" data-ui-scroll>
+        <section className="g-level-lines" data-ui-lane aria-label="What it means" data-ui-scroll>
           <header>
             <p>{from !== null ? `Begun with ${from}.` : text} <span className="g-soft">{summary}</span></p>
             {bigger.length > 0 && <p className="g-level-bigger">Bigger numbers here: {bigger.join(', ')}.</p>}

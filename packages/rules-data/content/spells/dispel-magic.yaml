@@ -5,6 +5,7 @@ target: { kind: creature, range: "100 + 10 * caster.level" }
 worth: 0
 handler: dispel
 params: { maxBonus: 10 }
+roll: Caster level check
 spell: { lists: { wizard: 3, cleric: 3 }, school: abjuration }
 glyph: unravel
 shelf: [Protection]

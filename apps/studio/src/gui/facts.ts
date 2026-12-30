@@ -25,7 +25,6 @@ function facts(ability: Ability, state: GameState, content: Content, id: string)
   const device = ability.shortcut.kind === 'device' && ability.item ? look(state, content, (w) => ({ ...deviceOf(w, ability.item!)!, charges: content.item(state.items[ability.item!]!.base).charges === undefined ? null : chargesOf(w, ability.item!) })) : null
   const dc = ability.spell?.dc ?? device?.dc
   if (action?.save && dc !== undefined) list.push([action.save.harmless ? 'Save (harmless)' : 'Save', `${SAVES[action.save.type]} ${dc} ${EFFECTS[action.save.effect]}`])
-  if (action?.attack) list.push(['Aim', 'Touch attack'])
   if (action) {
     const casterLevel = device?.casterLevel ?? look(state, content, (w) => spellbooks(w, id).find((b) => b.id === ability.spell?.book)?.casterLevel ?? w.stat(id, 'level').total)
     list.push(...look(state, content, (w) => actionFacts(w, action, id, casterLevel)))

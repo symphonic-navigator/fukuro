@@ -13,6 +13,8 @@ const isRecord = (it: unknown): it is Record<string, unknown> => typeof it === '
 const WORDS = { feature: ['glow', 'light', 'counts'], ancestry: ['beards', 'body', 'looks', 'choices', 'eyes', 'painted'], item: ['held', 'picture', 'sounds'], slot: ['picture'], 'hero-kind': ['outfit', 'cloth'], ground: ['like', 'color', 'sign', 'signColor', 'steps', 'arrives'] } as const
 /** What people can have, for all of a people or to choose from. */
 const GROWN = { ears: EAR_KINDS, tail: TAIL_KINDS, wings: WING_KINDS, iris: IRIS_KINDS, pupil: PUPIL_KINDS } as const
+/** What a people can leave to each of them. */
+const CHOSEN = ['ears', 'tail', 'iris', 'pupil']
 const COLOR = /^#[0-9a-f]{6}$/i
 /** `pictures`: names of items the game has drawn itself. `paints`: how its own ground looks. */
 export function lookFaults(content: Content, catalog: Catalog, pictures: readonly string[] = [], paints: readonly Pick<GroundPaint, 'name'>[] = []): string[] {
@@ -50,7 +52,7 @@ export function lookFaults(content: Content, catalog: Catalog, pictures: readonl
       const { looks, choices, eyes } = look
       const ids = (word: string) => (GROWN as Record<string, readonly { id: string }[]>)[word]?.map((one) => one.id) ?? []
       if (isRecord(looks)) for (const [word, one] of Object.entries(looks)) { if (word in GROWN) oneOf(id, `look.looks.${word}`, one, ids(word), 'there is nothing called'); else if (word !== 'wingColor' && word !== 'tailColor') oneOf(id, 'look.looks', word, [...Object.keys(GROWN), 'wingColor', 'tailColor'], 'all of a people cannot share') }
-      if (isRecord(choices)) for (const [word, all] of Object.entries(choices)) { oneOf(id, 'look.choices', word, ['ears', 'tail'], 'nobody can choose'); if (word === 'ears' || word === 'tail') for (const one of [all].flat()) oneOf(id, `look.choices.${word}`, one, ids(word), 'there is nothing called') }
+      if (isRecord(choices)) for (const [word, all] of Object.entries(choices)) { oneOf(id, 'look.choices', word, CHOSEN, 'nobody can choose'); if (CHOSEN.includes(word)) for (const one of [all].flat()) oneOf(id, `look.choices.${word}`, one, ids(word), 'there is nothing called') }
       if (eyes !== undefined) for (const one of [eyes].flat()) if (!COLOR.test(String(one))) faults.push(`${id}: look.eyes: "${String(one)}" is no color. Write it like "#8fae3a".`)
     }
     if (kind === 'ancestry' && isRecord(look['body'])) for (const slider of Object.keys(look['body'])) oneOf(id, 'look.body', slider, sliders, 'there is no slider')

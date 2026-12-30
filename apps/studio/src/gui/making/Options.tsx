@@ -28,6 +28,7 @@ const WORDS: Record<Choosing, [string, string]> = {
 
 export function OptionsPage({ chapter }: { chapter: Choosing }) {
   const { making, at, onward } = usePage()
+  const { leap } = useLists()
   const { content, choice, now } = making
   const options: One[] = chapter === 'species' ? making.peoples.map(({ id, name, text = '' }) => ({ id, name, text }))
     : chapter === 'sex' ? FIGURES.map((it) => ({ id: it.id, name: it.name, text: `Everybody in the story will say "${it.pronoun}".` }))
@@ -42,6 +43,7 @@ export function OptionsPage({ chapter }: { chapter: Choosing }) {
     else if (chapter === 'background') making.background(id)
     else if (chapter === 'class') making.kind(id)
     else making.archetype(id === PLAIN ? null : id)
+    leap()
   }
   const tries = chapter === 'species' || chapter === 'sex' || chapter === 'class' ? chapter : null
   const looked = options.find((it) => it.id === at) ?? options.find((it) => it.id === chosen) ?? null
@@ -57,7 +59,7 @@ export function OptionsPage({ chapter }: { chapter: Choosing }) {
     <>
       <Head title={title}>{text}</Head>
       <div className="cs-three">
-        <div className="cs-options" role="tabpanel">
+        <div className="cs-options" role="tabpanel" data-ui-lane>
           {groups.map((group, g) => <section key={group}>{group && <h3>{group}</h3>}{options.filter((it) => (it.group ?? '') === group).map((it, i) => (
             <Option key={it.id} at={it.id} name={it.name} text={it.text} glyph={it.glyph} on={it.id === chosen} first={chosen ? it.id === chosen : g === 0 && i === 0} deed={it.id === chosen ? 'Go on' : 'Choose'} onPick={() => choose(it.id)} />
           ))}</section>)}
@@ -156,18 +158,23 @@ export function PicksPage({ choice }: { choice: string }) {
 }
 /** `stage`: whatever stands between the list and what is said about it. */
 export function PickList({ group, name, text, stage }: { group: PickGroup; name: string; text: string; stage?: ReactNode }) {
-  const { who, at } = useLists()
+  const { who, at, leap } = useLists()
   const press = usePress()
   const cards = pickCards(group, who.content)
   const looked = cards.find((it) => it.id === at) ?? cards.find((it) => it.on)
   const left = group.room - group.picked.length
-  const pick = (id: string) => void press(pressPick(who.picks, group, who.content, id))
+  const pick = (id: string) => {
+    const did = pressPick(who.picks, group, who.content, id)
+    press(did)
+    // Where there is only one to choose, that was it. Whoever takes it out again stays.
+    if ('plan' in did && group.room === 1 && !group.picked.includes(id)) leap()
+  }
   const option = (it: Card, i: number) => <Option key={it.id} at={it.id} name={it.name} text={it.text} glyph={it.glyph} on={it.on} because={it.because} first={i === 0} onPick={() => pick(it.id)} />
   return (
     <>
       <Head title={name}>{text} {group.room > 1 && <b className="cs-count">{left > 0 ? `${left} still open.` : 'All chosen.'}</b>}</Head>
       <div className={stage ? 'cs-three' : 'cs-two'}>
-        {stage ? <div className="cs-options" role="tabpanel"><section>{cards.map(option)}</section></div>
+        {stage ? <div className="cs-options" role="tabpanel" data-ui-lane><section>{cards.map(option)}</section></div>
           : <div className="cs-main"><Cards groups={[{ name: '', cards }]} empty="There is nothing to choose here." onPick={pick} /></div>}
         {stage}
         <Detail>{looked ? <><h3>{looked.name}</h3><p><Told>{looked.text}</Told></p>{looked.because && <p className="g-bad">{looked.because}</p>}</> : <p className="g-soft">Nothing is chosen for you here.</p>}</Detail>

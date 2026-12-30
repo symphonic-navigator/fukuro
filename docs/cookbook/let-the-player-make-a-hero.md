@@ -12,7 +12,7 @@ The character screen fills the whole window. Who the hero is stands on the left,
 | `content/hero-kinds/<name>.yaml` | The ways to begin: a class with scores, feats, skills, spells and gear |
 | `assets/heroes/src/person.ts` | Clothes, hairstyles, colors of eyes. See [shape-people-from-one-body.md](shape-people-from-one-body.md) |
 | `assets/heroes/src/hair.ts` | Beards, and hair for the older figures |
-| `apps/studio/src/game/anybody.ts` | Colors, and what **Surprise me** does |
+| `apps/studio/src/game/anybody.ts` | Colors, and what **Surprise me** does. How old such a hero can be: `HERO_AGES` in `making.ts` |
 | `apps/studio/src/game/making.ts` | What is chosen and what is open, what a choice takes along, undo, figures, usual names |
 | `apps/studio/src/game/chapters.ts` | The chapters: their order, and what they say on the left |
 | `apps/studio/src/game/picking.ts` | Feats, skills and spells as cards with tags |
@@ -91,7 +91,7 @@ npx vitest run packages/rules-data/test/kinds.test.ts assets/heroes apps/studio/
 pnpm dev       # open "The festival green", press "Make the hero"
 ```
 
-All of it works with a controller. LB and RB turn the chapters, LT and RT the leaves of one, A picks and puts back, B goes to the story and then out, Start goes on to what is open next, Select takes the last step back. Y is the most useful thing of a page: the tags, all levels, another six strangers. The right stick turns the hero, or scrolls what there is to read. After a change: `pnpm hands "Make a hero"`.
+All of it works with a controller. LB and RB turn the chapters, LT and RT the leaves of one, A picks and puts back, B goes to the list on the left, then to the story, and asks before it leads out, Start goes on to what is open next, Select takes the last step back. Y is the most useful thing of a page: the tags, all levels, another six strangers. The right stick turns the hero, or scrolls what there is to read. Where there is only one thing to choose, the light goes to the next open chapter on the left as soon as it is chosen: `leap()` from `useLists()` does it. The last thing in the list is always **Let’s go**: it counts what is open, and lights up when nothing is. On **Looks** the left stick leads back to the list, and only the cross changes values. Whoever writes a name with a controller makes a space with Y and deletes with X. After a change: `pnpm hands "Make a hero"`.
 
 ## Pitfalls
 

@@ -18,7 +18,8 @@ export const PERSON_HAIR = [{ id: 'tousled', name: 'Tousled crop' }, { id: 'wavy
 export const EYES = ['#5a3a20', '#7d6a2e', '#4f7a45', '#3f73a6', '#6f7f8c', '#7b56a8', '#c98a1e', '#8fc3e0', '#a8b8b0', '#2f8f86', '#2a1a12', '#b5502a', '#a32a2a'] as const
 /** What the inside of an eye looks like. The ids are those of the shader. */
 export const IRIS_KINDS = [{ id: 'plain', name: 'Plain' }, { id: 'rays', name: 'Rays' }, { id: 'ringed', name: 'Dark ring' }, { id: 'sunburst', name: 'Sunburst' }, { id: 'glowing', name: 'Glowing' }, { id: 'infernal', name: 'Infernal' }] as const satisfies readonly { id: (typeof IRISES)[number]; name: string }[]
-export const PUPIL_KINDS = [{ id: 'round', name: 'Round' }, { id: 'cat', name: 'Cat' }, { id: 'goat', name: 'Goat' }, { id: 'star', name: 'Star' }, { id: 'veiled', name: 'Veiled' }] as const satisfies readonly { id: (typeof PUPILS)[number]; name: string }[]
+/** `beast`: only peoples that say so have them. */
+export const PUPIL_KINDS = [{ id: 'round', name: 'Round' }, { id: 'cat', name: 'Cat', beast: true }, { id: 'goat', name: 'Goat', beast: true }, { id: 'star', name: 'Star' }, { id: 'veiled', name: 'Veiled' }] as const satisfies readonly { id: (typeof PUPILS)[number]; name: string; beast?: true }[]
 /** The clips that come with the body, and how long they are. Empty until its file is there. */
 export async function recordings(): Promise<Record<string, number>> {
   if (!hasFile(bodyFile)) return {}

@@ -3,12 +3,16 @@
 import { splitChoice, type Content, type Favor, type GameState, type LevelUp, type OutlookStep } from '@fukuro/rules'
 import type { Pill } from '@fukuro/ui'
 import { isGlyph, type GlyphName } from '@fukuro/ui/glyphs'
+import { howOf } from '../gui/action-facts.ts'
+import { numbersOf, signed } from './numbers.ts'
 import { addRank, addSpell, nameFor, optionsAfter, picksOf, togglePick, type LevelSheet, type Named, type PickGroup, type SpellGroup } from './level.ts'
 import { holdsFeats, pickName } from './chapters.ts'
 
 export interface Card {
   id: string; name: string; text: string; glyph: GlyphName
   group: string; tags: readonly string[]
+  /** One line more, such as how a spell gets to somebody and what is rolled for it. */
+  how?: string
   /** It is chosen. */
   on: boolean
   /** Why it cannot be chosen now. */
@@ -155,6 +159,23 @@ export function skillCards(sheet: LevelSheet, content: Content): Card[] {
     return { id: row.id, name: row.name, text: row.text, glyph: drawn(glyph, 'search'), group, tags: row.own ? [...tags, OF_CLASS] : tags, on: row.now > 0, because: row.now === 0 && row.most === 0 ? 'As well learned as their level allows.' : null, ...(row.now > 0 && canAdd(sheet, row.id) ? { more: true as const } : {}) }
   })
 }
+/** What each skill is now, and what it would be with one point more, even if none is left: whoever chooses wants to see it before. `now` is null for what nobody can do who has not learned it, `then` where no point fits. */
+export interface SkillWorth { now: string | null; then: string | null; /** What the number is made of: with the next point if there is none in it yet. */ made: { value: string; label: string }[] }
+export function skillWorths(who: Pick<Chooser, 'as' | 'picks' | 'sheet' | 'content'>): Map<string, SkillWorth> {
+  const { sheet, content } = who
+  const { state, id: hero } = who.as()
+  const creature = state.creatures[hero]!
+  // Ranks are put in right here, all at once: no plan has points for that many.
+  const skills = { ...creature.skills }
+  for (const it of sheet.skills.rows) if (it.now < it.most) skills[it.id] = (skills[it.id] ?? 0) + 1
+  const all = (from: GameState) => new Map(numbersOf(from, hero, content).skills.map((it) => [it.key, it]))
+  const [now, then] = [all(state), all({ ...state, creatures: { ...state.creatures, [hero]: { ...creature, skills } } })]
+  return new Map(sheet.skills.rows.map(({ id, had, now: spent, most }) => {
+    const [is, next] = [now.get(id)!, then.get(id)!]
+    const { parts } = had + spent === 0 && spent < most ? next : is
+    return [id, { now: is.dim ? null : is.value, then: spent < most ? next.value : null, made: parts.filter((it) => it.counts).map((it) => ({ value: signed(it.value), label: it.label })) }]
+  }))
+}
 /** A card for every point that is spent. */
 export const skillsIn = (sheet: LevelSheet, content: Content): Card[] => skillCards(sheet, content).flatMap((card) => Array.from({ length: sheet.skills.rows.find((it) => it.id === card.id)!.now }, () => card))
 /** One rank more. Where no more fit, all of the new ones are taken back. */
@@ -171,7 +192,8 @@ export function pressSkill(up: LevelUp, sheet: LevelSheet, id: string): Pressed 
 export function spellCards({ rows }: SpellGroup, content: Content): Card[] {
   return rows.map((row) => {
     const { glyph, shelf, spell } = content.action(row.id)
-    return { id: row.id, name: row.name, text: row.text, glyph: drawn(glyph ?? (spell ? content.school(spell.school)?.glyph : undefined), 'spiral'), ...placed(shelf), on: row.now > 0, because: null }
+    const { kind, roll } = howOf(content.action(row.id))
+    return { id: row.id, name: row.name, text: row.text, glyph: drawn(glyph ?? (spell ? content.school(spell.school)?.glyph : undefined), 'spiral'), ...placed(shelf), how: [kind, roll].filter(Boolean).join(', '), on: row.now > 0, because: null }
   }).sort((a, b) => (a.name < b.name ? -1 : 1))
 }
 export function pressSpell(up: LevelUp, group: SpellGroup, id: string): Pressed {

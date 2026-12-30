@@ -11,7 +11,7 @@ import { lit, usePage } from './page.ts'
 export function HeroFrame({ face, picture, back, name, open = false, lines, numbers, on, children, onPress, ...rest }: { face: Face | null; picture?: Picture | undefined; back?: string | undefined; name: string; /** The name is still to be chosen. */ open?: boolean; lines: ReactNode[]; numbers: { name: string; value: string }[]; on?: boolean; children?: ReactNode; onPress?: () => void; 'aria-label'?: string; /** As one of the pages that the shoulder buttons turn. */ role?: 'tab' }) {
   const side = useSkin().sides[0]
   return (
-    <aside className="cs-who">
+    <aside className="cs-who" data-ui-lane>
       <span className="ui-skin cs-cloth" aria-hidden><span className="ui-side" data-side={side}><i className="cloth" /></span></span><i className="cs-rope" aria-hidden />
       <button type="button" className="cs-me" data-on={on || undefined} aria-selected={rest.role ? on ?? false : undefined} {...rest} onClick={onPress}>
         <Frame kind="small" as="span" className="cs-photo">{face ? <Portrait face={face} picture={picture} name="" {...(back ? { back } : {})} /> : <span className="cs-nobody"><Glyph name="person" size="4.4em" /></span>}</Frame>
@@ -32,7 +32,7 @@ export function ChapterList({ chapters, page, go }: { chapters: readonly Chapter
   return (
     <nav className="cs-list" aria-label="What there is to decide">
       {[...new Set(chapters.map((it) => it.group))].map((group) => <section key={group}><h3>{group}</h3>{chapters.filter((it) => it.group === group).map((it) => (
-        <button key={it.id} ref={it.id === page ? now : undefined} type="button" role="tab" aria-selected={it.id === page} data-on={it.id === page || undefined} data-open={it.left > 0 || undefined} data-deed="Open" className="cs-chapter" onClick={() => go(it.id)}>
+        <button key={it.id} ref={it.id === page ? now : undefined} type="button" role="tab" aria-selected={it.id === page} data-on={it.id === page || undefined} data-ui-here={it.id === page ? '' : undefined} data-open={it.left > 0 || undefined} data-deed="Open" className="cs-chapter" onClick={() => go(it.id)}>
           <Glyph name={it.glyph} size="1.25em" /><span>{it.name}</span><em>{it.later ? 'Not there yet' : it.value ?? 'Still open'}</em>
           {it.later ? <i /> : it.left > 0 && it.value !== null ? <i className="cs-left" title={`${it.left} still open`}>{it.left}</i> : <Float on={it.left === 0} />}
         </button>
@@ -45,11 +45,11 @@ export function ChapterList({ chapters, page, go }: { chapters: readonly Chapter
 export const TagKey = ({ studio, onClear }: { studio: Studio; onClear: () => void }) => <AnyTagKey area=".cs-main" first=".cs-cards [data-at]" lit={lit(studio)} onClear={onClear} />
 
 /** One thing to choose. Why it cannot be chosen now stands on it, and it can be read all the same. */
-export function Option({ at, name, text, glyph, on, because = null, first, deed, note, onPick, className = '' }: { at: string; name: ReactNode; text?: string | undefined; glyph?: GlyphName | undefined; on: boolean; because?: string | null; first?: boolean | undefined; deed?: string; note?: ReactNode; onPick: () => void; className?: string }) {
+export function Option({ at, name, text, glyph, how, on, because = null, first, deed, note, onPick, className = '' }: { at: string; name: ReactNode; text?: string | undefined; glyph?: GlyphName | undefined; /** Stands between name and text. */ how?: string | undefined; on: boolean; because?: string | null; first?: boolean | undefined; deed?: string; note?: ReactNode; onPick: () => void; className?: string }) {
   return (
     <button type="button" className={`cs-card ${className}`} data-at={at} data-first={first ? '' : undefined} data-on={on || undefined} data-later={because ? '' : undefined} data-deed={deed ?? (because ? '' : on ? 'Take out' : 'Choose')} aria-pressed={on} onClick={onPick}>
       {glyph && <Glyph name={glyph} size="1.75em" />}
-      <span><b>{name}</b>{(because ?? text) && <small>{because ?? text}</small>}</span>
+      <span><b>{name}</b>{how && <small data-how>{how}</small>}{(because ?? text) && <small>{because ?? text}</small>}</span>
       {note !== undefined && <em>{note}</em>}
       <Float on={on} />
     </button>
@@ -57,8 +57,8 @@ export function Option({ at, name, text, glyph, on, because = null, first, deed,
 }
 export function Cards({ groups, empty, notes, deedOf, onPick }: { groups: readonly { name: string; cards: readonly Card[] }[]; empty: string; notes?: ReadonlyMap<string, ReactNode>; /** What a press does, if it is something else than choosing. */ deedOf?: (card: Card) => string; onPick: (id: string) => void }) {
   return (
-    <div className="cs-cards" role="tabpanel">
-      {groups.map(({ name, cards }, g) => <section key={name}>{name && <h3>{name}</h3>}<div>{cards.map((it, i) => <Option key={it.id} at={it.id} name={it.name} text={it.text} glyph={it.glyph} on={it.on} because={it.because} first={g === 0 && i === 0} note={notes?.get(it.id)} {...(deedOf ? { deed: deedOf(it) } : it.more ? { deed: 'One more' } : {})} onPick={() => onPick(it.id)} />)}</div></section>)}
+    <div className="cs-cards" role="tabpanel" data-ui-lane>
+      {groups.map(({ name, cards }, g) => <section key={name}>{name && <h3>{name}</h3>}<div>{cards.map((it, i) => <Option key={it.id} at={it.id} name={it.name} text={it.text} glyph={it.glyph} how={it.how} on={it.on} because={it.because} first={g === 0 && i === 0} note={notes?.get(it.id)} {...(deedOf ? { deed: deedOf(it) } : it.more ? { deed: 'One more' } : {})} onPick={() => onPick(it.id)} />)}</div></section>)}
       {groups.length === 0 && <p className="g-soft">{empty}</p>}
     </div>
   )

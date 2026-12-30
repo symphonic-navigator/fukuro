@@ -375,16 +375,18 @@ describe('its own people and looks', () => {
     const human = making.choice.looks.eyes
     making.people('ancestry.boiler-cats')
     expect([making.growths('ears').map((it) => it.id), making.growths('tail').map((it) => it.id)]).toEqual([['cat-folded', 'cat'], ['cat-bushy', 'cat']])
+    // All of them have the same iris. Of the pupils they have two, and one of those an animal's.
+    expect([making.gazes('iris').length, making.gazes('pupil').map((it) => it.id), making.choice.looks.pupil]).toEqual([0, ['cat', 'goat'], 'cat'])
     expect(making.choice.looks).toMatchObject({ ears: 'cat-folded', tail: 'cat-bushy', eyes: '#d9a02a' })
     expect(making.eyes[0]).toBe('#d9a02a')
     making.be({ ears: 'cat' })
     // Whatever somebody chose before: their people have such eyes.
-    making.look({ iris: 'plain', pupil: 'round' })
+    making.look({ iris: 'plain', pupil: 'goat' })
     making.fate(() => 0)
     making.begin()
-    expect(ends[0]!.creatures.find((c) => c.key === 'one')!.hero!.looks).toMatchObject({ ears: 'cat', tail: 'cat-bushy', iris: 'sunburst', pupil: 'cat' })
+    expect(ends[0]!.creatures.find((c) => c.key === 'one')!.hero!.looks).toMatchObject({ ears: 'cat', tail: 'cat-bushy', iris: 'sunburst', pupil: 'goat' })
     const { state, ids } = prepare(ends[0]!, content, { seed: 1 })
-    expect(look(state, content, (w) => lookOf(w, ids['one']!))).toMatchObject({ ears: 'cat', tail: 'cat-bushy', iris: 'sunburst', pupil: 'cat' })
+    expect(look(state, content, (w) => lookOf(w, ids['one']!))).toMatchObject({ ears: 'cat', tail: 'cat-bushy', iris: 'sunburst', pupil: 'goat' })
     making.people('ancestry.tidefolk')
     expect(making.choice.looks).toMatchObject({ ears: '', tail: '', eyes: human })
   })
@@ -401,7 +403,7 @@ describe('its own people and looks', () => {
     }
     const names = Array.from({ length: 30 }, (_, i) => `Cat ${i}`)
     expect(new Set(names.map((name) => seen(name)['ears']))).toEqual(new Set(['cat-folded', 'cat']))
-    expect(new Set(names.map((name) => seen(name)['pupil']))).toEqual(new Set(['cat']))
+    expect(new Set(names.map((name) => seen(name)['pupil']))).toEqual(new Set(['cat', 'goat']))
     expect(seen('Cat 1')).toEqual(seen('Cat 1'))
     // Whoever is described in part has the rest from their people.
     expect(seen('Cat 1', { figure: 'figure.person-man', ears: 'cat' })).toMatchObject({ ears: 'cat', tail: 'cat-bushy', eyes: '#d9a02a', pupil: 'cat' })

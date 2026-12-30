@@ -5,6 +5,7 @@ target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)" }
 tags: [only-dying]
 worth: 1
 handler: stabilize
+roll: No roll
 spell: { lists: { cleric: 0 }, school: conjuration }
 glyph: drop
 shelf: [Healing]
