@@ -1,5 +1,5 @@
 // Where the pointer of the left stick goes, in squares on the ground.
-export interface Spot { x: number; y: number }
+export interface Spot { x: number; y: number; /** Of the floor, in feet. Left out: whatever floor is there. */ height?: number }
 
 /** Moves by the stick as seen on the screen: up is away from the camera. */
 export function glide(at: Spot, stick: { x: number; y: number }, yaw: number, reach: number, [width, height]: [number, number]): Spot {
@@ -23,7 +23,7 @@ export function drawn<T extends Spot & { reach: number }>(at: Spot, things: read
 /** Where a pointer comes to rest: on a creature close by, on a corner between squares, or in the middle of a square. */
 export function settle(at: Spot, creatures: (Spot & { reach: number })[], corner: boolean): Spot {
   const near = drawn(at, creatures)
-  if (near) return { x: near.x, y: near.y }
+  if (near) return { x: near.x, y: near.y, ...(near.height === undefined ? {} : { height: near.height }) }
   return corner ? { x: Math.round(at.x), y: Math.round(at.y) } : { x: Math.floor(at.x) + 0.5, y: Math.floor(at.y) + 0.5 }
 }
 /** Whoever is next in a direction of the screen. What lies aside counts more than what is far. */

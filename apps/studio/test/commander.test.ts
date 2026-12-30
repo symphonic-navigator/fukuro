@@ -199,6 +199,16 @@ test('whoever has moved and is still too far away does not walk on with the acti
   expect(commander.options!.turn.standard).toBe(1)
   expect(session.snapshot.notice).toBeNull()
 })
+test('without a mouse an enemy on high ground is found, and struck, also by whoever does not know how high it is', async () => {
+  const { session } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [4, 3] }])
+  const state = structuredClone(session.snapshot.state)
+  const { map } = state.encounter!
+  map.heights = Object.fromEntries(Array.from({ length: map.width * map.height }, (_, i) => [`${i % map.width},${Math.floor(i / map.width)}`, 10]))
+  const commander = new Commander(new Session(content, quiet, { scene: session.scene, ids: session.ids, state }))
+  const hit = commander.hitAt({ x: 4.5, y: 3.5 })
+  expect(hit).toMatchObject({ actor: 'orc', point: { x: 4.5, y: 3.5, height: 10 } })
+  expect(commander.intent(hit)).toMatchObject({ command: { type: 'attack', target: 'orc' } })
+})
 test('difficult ground on the way is named, because it costs more than the distance', async () => {
   // The whole column is rough, so there is no way around it: three squares are 15 feet and cost 20.
   const { commander } = await table('brana', [{ hero: hero('fighter', 1), at: [3, 3] }, { monster: 'creature.wolf', at: [14, 9] }], Array.from({ length: 12 }, (_, y) => `5,${y}`))
