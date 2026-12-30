@@ -24,24 +24,24 @@ Use this when the party should be able to walk in a shape the engine does not ha
 
 3. Say which one the party begins with only if it has to be another one: `newRun` in `packages/crpg/src/run.ts`.
 
-## Test it
+4. Know what the player makes beside it:
+
+   - They lie in the state of the walk, `march.shapes`, and are saved with the game. At most `OWN_SHAPES`, three.
+   - Everybody has a place of their own there, by the ID of the hero. Who joins later stands where the shape it was made from would put them, or behind.
+   - Whoever leads stands in front. If somebody else leads, the two change places.
+   - A script or a page of a game gives the orders `stand`, `copy-shape`, `drop-shape` and `form`, as the page of the engine does.
+
+## Check
 
 ```sh
 npx vitest run packages/crpg/test/formations.test.ts
-pnpm hands shape formation
+pnpm --filter @fukuro/studio build && pnpm hands formation
 ```
 
 Then look: `pnpm dev`, press Play, open **Party, Formation**, choose it, walk around a corner and through a door.
-
-## What the player makes
-
-- They lie in the state of the walk, `march.shapes`, and are saved with the game. At most `OWN_SHAPES`, three.
-- Everybody has a place of their own there, by the ID of the hero. Who joins later stands where the shape it was made from would put them, or behind.
-- Whoever leads stands in front. If somebody else leads, the two change places.
-- A script or a page of a game gives the orders `stand`, `copy-shape`, `drop-shape` and `form`, as the page of the engine does.
 
 ## Pitfalls
 
 - The ID of a shape is in saved games. Never give it to another one. A shape that is gone becomes the wedge.
 - An ID must not begin with `own:`. Those are the player's.
-- The wheel holds eight entries: four of the engine, three of the player, and one place for yours. With more, the last ones are only on the page.
+- The wheel has seven places for shapes: four of the engine and three of the player fill them. With one more, the last one of the player is only on the page.

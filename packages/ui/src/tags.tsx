@@ -1,3 +1,4 @@
+/** @jsxImportSource react */
 // Tags that narrow a list down: several mean all of them. The same bar stands above feats, spells and everything a hero can do.
 import { useRef } from 'react'
 import { hears, lightUp } from './focus.ts'
