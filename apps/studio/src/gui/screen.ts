@@ -93,7 +93,9 @@ export function turnsOf(studio: Studio): Pages['turns'] {
   const commander = studio.commander!
   const { content, snapshot: { shown } } = studio.session!
   const encounter = shown.encounter
-  if (!encounter) return { data: { round: 0, surprise: false, blocks: [] }, orders: { press() {}, point() {}, look() {} } }
+  if (!encounter) return { data: { round: 0, surprise: false, why: null, blocks: [] }, orders: { press() {}, point() {}, look() {} } }
+  const overture = studio.overture.now !== null
+  const why = !overture && encounter.round <= 1 && studio.shownWhy
   const current = currentActor(encounter)
   const { group } = commander
   const entries = encounter.order.filter((e) => shown.creatures[e.creature])
@@ -104,10 +106,10 @@ export function turnsOf(studio: Studio): Pages['turns'] {
   const faceOf = (id: string): TurnFace => {
     const { name, dead, side } = shown.creatures[id]!
     const { hp, maxHp, up, color, plight } = knownOf(studio, shown, content, id)
-    return { id, name, hp, maxHp, health: Math.max(0, Math.min(1, hp / Math.max(1, maxHp))), up, dead, mine: side === 'heroes', color, plight, current: id === current, aimed: commander.aimsAt(id) }
+    return { id, name, hp, maxHp, health: Math.max(0, Math.min(1, hp / Math.max(1, maxHp))), up, dead, mine: side === 'heroes', color, plight, current: id === current && !overture, aimed: commander.aimsAt(id), initiative: overture ? encounter.order.find((e) => e.creature === id)!.initiative : null, unaware: encounter.surprise && encounter.unaware.includes(id) }
   }
   return {
-    data: { round: encounter.round, surprise: encounter.surprise, blocks: blocks.map((ids) => ids.map(faceOf)) },
+    data: { round: encounter.round, surprise: encounter.surprise, why: why || null, blocks: blocks.map((ids) => ids.map(faceOf)) },
     orders: {
       press(id) { if (commander.aimsAt(id)) commander.clickOn(id); else { studio.inspect(id); studio.stage?.focus(id) } },
       point(id) { if (id === null) commander.point(null); else commander.pointAt(id) },

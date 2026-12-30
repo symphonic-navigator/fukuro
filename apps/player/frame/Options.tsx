@@ -7,6 +7,7 @@ import { AllWords } from '../../studio/src/gui/Notes.tsx'
 import { restart } from '../../studio/src/storage.ts'
 import { qualityName } from '../../studio/src/game/quality.ts'
 import { afresh, LIGHTNINGS, type Settings } from '../../studio/src/settings.ts'
+import { OVERTURES } from '../../studio/src/game/overture.ts'
 import { HASTES } from '../../studio/src/ui/dialogs.tsx'
 import { Sheet } from './Sheet.tsx'
 import { useFullScreen, type Shown } from './Screens.tsx'
@@ -55,6 +56,8 @@ export function Options(all: Shown & { onReports: () => void }) {
             <Choice data-first={changing ? undefined : ''} name="Walking speed" aria-valuenow={Math.round(settings.haste * 100)} value={`${Math.round(settings.haste * 100)} %`} data-least={settings.haste <= HASTES[0]! || undefined} data-most={settings.haste >= HASTES.at(-1)! || undefined} note="Outside of fights. With an enemy in sight, and on tiptoe, everybody walks at the usual pace." turn={(by) => studio.set({ haste: stepIn(HASTES, settings.haste, by) })} />
             {one('speed', 'Speed of everything', [[0.6, 'Slow'], [1, 'Normal'], [2, 'Fast'], [4, 'Very fast']], 'Fights, dice and the clock of the world.')}
             {one('others', 'Turns you do not play', [[1, 'Like everything'], [1.5, '1.5 times as fast'], [2, 'Twice as fast'], [4, '4 times as fast']], 'Enemies, and heroes who play by themselves. Your own turns keep their speed.')}
+            {studio.meets && flag('stops', 'Stop when enemies come in sight', 'Time stands still, and you choose: sneak up, strike first, or walk on. Once for each group.')}
+            {one('opening', 'When a fight begins', OVERTURES, 'Who began it, why, and who is surprised. Any press goes on.')}
             {one('rolls', 'Rolls on the table', [['all', 'All of them'], ['mine', 'Mine'], ['off', 'None']], 'Each with what it is for and all that is added to it.')}
             {flag('follow', 'The camera follows', 'In a fight it goes along with whoever acts.')}
             {flag('showUses', 'Always show what can be used', 'On the road, with its name. Otherwise hold Alt, or the right stick.')}

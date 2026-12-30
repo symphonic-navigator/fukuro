@@ -4,7 +4,7 @@ import type { Studio } from '../studio.ts'
 import { chapters, goTo } from './book.ts'
 import { hasSets } from './sets.ts'
 
-export const PLACES_OF_KEYS = { everywhere: 'Everywhere', road: 'On the road', fight: 'In a fight', score: 'In the score', talk: 'In a conversation', window: 'In a window', menu: 'The game' } as const
+export const PLACES_OF_KEYS = { everywhere: 'Everywhere', road: 'On the road', sight: 'When enemies come in sight', fight: 'In a fight', score: 'In the score', talk: 'In a conversation', window: 'In a window', menu: 'The game' } as const
 export type KeyPlace = keyof typeof PLACES_OF_KEYS
 export interface KeyLine {
   /** What stands on the key. Several that belong together: 'Q, E'. */
@@ -48,6 +48,12 @@ export const KEYS: readonly KeyLine[] = [
   { key: 'Y', place: 'road', what: 'Before a chest or somebody fallen: take all' },
   { key: 'Space', codes: [' '], place: 'road', what: 'Skip what is playing. Otherwise get the party ready, if somebody can prepare something' },
   { key: 'Z', place: 'road', what: 'Take back what the party has just got ready' },
+  { key: 'Enter', place: 'sight', what: 'Sneak up on them. Or begin the fight, once it is said who strikes first' },
+  { key: 'X', place: 'sight', what: 'Strike first: choose who, and at whom' },
+  { key: 'Tab', place: 'sight', what: 'Another hero strikes first. With Shift the one before' },
+  { key: 'T', place: 'sight', what: 'Another enemy is struck. With Shift the one before' },
+  { key: 'Esc', codes: ['escape'], place: 'sight', what: 'Walk on. Or one step back' },
+  { key: 'Enter', codes: ['enter', ' ', 'escape'], place: 'fight', what: 'While a fight begins: go on. So does a click' },
   { key: 'Click', codes: [], place: 'fight', what: 'Walk there, strike them, or do what is chosen. A square beside you and nothing else is a 5-foot step' },
   { key: 'Right click', codes: [], place: 'fight', what: 'Take back the last target, or put away what is chosen' },
   { key: 'Enter', place: 'fight', what: 'Send off a spell for fewer than it could reach' },
@@ -93,7 +99,16 @@ const AGAIN: FootKey = { key: 'C', words: 'Again', does: ({ desk }) => desk?.aga
 const MENU: FootKey = { key: 'R', words: 'Menu', held: true, does: ({ desk }) => desk?.setWheel({ kind: 'menu', picked: null }) }
 const GATHER: FootKey = { key: 'T', words: 'Gather', does: ({ session }) => session?.score.meet(true), when: ({ session }) => session?.score.gathering != null }
 /** The most important first: what does not fit into the line is left out from the end. */
-export const FOOT: Readonly<Record<'road' | 'fight' | 'score', readonly FootKey[]>> = {
+export const FOOT: Readonly<Record<'road' | 'sight' | 'strike' | 'opening' | 'fight' | 'score', readonly FootKey[]>> = {
+  sight: [
+    { key: 'Enter', words: 'Sneak up', does: ({ tale }) => tale?.sneakUp(), when: ({ tale }) => !tale?.sneaking }, { key: 'Enter', words: 'Sneak on', does: ({ tale }) => tale?.sneakUp(), when: ({ tale }) => tale?.sneaking === true },
+    { key: 'X', words: 'Strike first', does: ({ tale }) => tale?.planStrike() }, { key: 'Esc', words: 'Walk on', does: ({ tale }) => tale?.goOnWalking(), when: ({ tale }) => !tale?.sneaking },
+  ],
+  strike: [
+    { key: 'Enter', words: 'Begin the fight', does: ({ tale }) => tale?.strikeNow() }, { key: 'Tab', words: 'Other hero', does: ({ tale }) => tale?.nextStriker(), when: ({ desk }) => (desk?.party.length ?? 0) > 1 },
+    { key: 'T', words: 'Other enemy', does: ({ tale }) => tale?.nextStruck(), when: ({ tale }) => (tale?.meeting?.foes.length ?? 0) > 1 }, { key: 'Esc', words: 'Not yet', does: ({ tale }) => tale?.goOnWalking() },
+  ],
+  opening: [{ key: 'Enter', words: 'Go on', does: ({ overture }) => overture.end() }],
   road: [
     { key: 'M', words: 'Map', does: (studio) => void goTo(studio, 'map') }, { key: 'J', words: 'Journal', does: (studio) => void goTo(studio, 'journal') }, { key: 'H', words: 'Hero', does: (studio) => void goTo(studio, 'hero') }, { key: 'I', words: 'Bag', does: (studio) => void goTo(studio, 'gear') },
     { key: 'N', words: 'Rest', does: (studio) => void goTo(studio, 'camp'), urgent: ({ tale }) => tale?.tired === true },

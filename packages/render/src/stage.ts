@@ -599,6 +599,8 @@ export class Stage {
   setFloors(floorAt: (x: number, y: number, near: number) => number): void { this.#overlay.floorAt = this.#sheets.floorAt = floorAt }
   /** How ground of the game's own looks. */
   setPaints(paints: readonly GroundPaint[]): void { this.#sheets.setPaints(paints) }
+  /** The squares spread from a place, in squares: a fight begins there. Null: they are everywhere. */
+  spread(ring: { at: Point2; reach: number } | null): void { this.#overlay.spread(ring) }
   setOverlays(overlays: Overlays): void {
     this.#overlays = overlays
     if (this.#view) {
@@ -631,9 +633,11 @@ export class Stage {
   }
   /** Somebody does a movement of the game once. Null if they are not there or cannot do it, see `Actor.gesture`. */
   gesture(who: string, movement: string): { seconds: number; stop(): void } | null { return this.#actors.get(who)?.gesture(movement) ?? null }
+  /** Somebody has set the picture with care: it stays, whoever moves. */
+  still = false
   /** Back to whoever has the turn, as soon as they do something. */
   #accompany(actor: string): void {
-    if (this.follow && actor === this.#leading) this.focus(actor)
+    if (this.follow && !this.still && actor === this.#leading) this.focus(actor)
   }
 
   // ---- what happens ----

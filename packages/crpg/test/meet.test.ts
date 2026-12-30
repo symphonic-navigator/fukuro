@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { change, currentActor, execute, look, rest, type AnyCommand, type GameState } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
-import { act, afterFight, BEATS_PER_ROUND, beginFight, endFight, fightRound, groundOf, isFoe, isHold, nearDanger, openStory, prepare, roundOf, SceneSchema, sceneWorld, squaresNow, stanceOf, type Footprint, type Opening, type Order, type RunDeps, type RunEvent, type StoryWorld } from '../src/index.ts'
+import { act, afterFight, BEATS_PER_ROUND, beginFight, endFight, eyeOf, fightRound, groundOf, isFoe, isHold, nearDanger, openStory, prepare, roundOf, SceneSchema, sceneWorld, squaresNow, stanceOf, unawareOf, type Footprint, type Opening, type Order, type RunDeps, type RunEvent, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()
 const footprint = (asset: string): Footprint => ({ blocks: asset === 'wall' ? 'sight' : asset === 'crate' ? 'movement' : 'none', x: 0.5, y: 0.5, ...(asset === 'lamp' ? { light: 20 } : {}) })
@@ -151,6 +151,110 @@ describe('the corner by day and by night', () => {
     const way = (sneak: boolean) => { const t = play({ creatures: [pell([2, 2])] }); t.order({ do: 'sneak', on: sneak }); t.order({ do: 'go', who: t.id('pell'), to: t.deps.ground.locate(28, 2.5, 0)! }); t.pass(60); return t.at('pell').x - 2.5 }
     expect(way(false)).toBeCloseTo(12)
     expect(way(true)).toBeCloseTo(6)
+  })
+})
+
+describe('time to notice', () => {
+  // The guard looks to the middle, so at whoever comes from there.
+  const { creatures } = { creatures: [mira([16, 10]), goblin('gob', [25, 10])] }
+  const game = (raw: object = { creatures }, more = {}) => play(raw, { settings: { sure: 2.2, ...more } })
+  const until = (t: ReturnType<typeof play>, type: RunEvent['type'], most = 100) => { let beats = 0; while (beats < most && !t.events.some((e) => e.type === type)) { t.pass(1); beats++ } return beats }
+  it('is none, as in the rulebook, unless the game asks for it', () => {
+    const t = play({ creatures })
+    expect(until(t, 'noticed')).toBeLessThanOrEqual(5)
+  })
+  it('an enemy far away is sure after about two seconds, and one closer by after half of it', () => {
+    expect(until(game(), 'noticed')).toBeGreaterThanOrEqual(18)
+    expect(until(game(), 'noticed')).toBeLessThanOrEqual(30)
+    const near = until(game({ creatures: [mira([20, 10]), goblin('gob', [25, 10])] }), 'noticed')
+    expect(near).toBeGreaterThanOrEqual(8)
+    expect(near).toBeLessThanOrEqual(16)
+  })
+  it('whoever stands within ten feet is noticed at once', () => {
+    expect(until(game({ creatures: [mira([23, 10]), goblin('gob', [25, 10])] }), 'noticed')).toBeLessThanOrEqual(5)
+  })
+  it('at half of it they come to look, and are on their guard', () => {
+    const t = game()
+    until(t, 'suspects')
+    expect(t.events).toMatchObject([{ type: 'suspects', by: t.id('gob'), who: t.id('mira'), sees: true }])
+    expect(eyeOf(t.world, t.id('gob'))).toBeGreaterThanOrEqual(0.5)
+    expect(unawareOf(t.world, [t.id('gob')])).toEqual([])
+    expect(t.world.errands[t.id('gob')]).toMatchObject({ do: 'look' })
+  })
+  it('whoever is out of sight in time was never there', () => {
+    const t = game()
+    t.pass(5)
+    const eye = eyeOf(t.world, t.id('gob'))
+    expect(eye).toBeGreaterThan(0)
+    expect(eye).toBeLessThan(0.5)
+    expect(unawareOf(t.world, [t.id('gob')])).toEqual([t.id('gob')])
+    t.world = { ...t.world, places: { ...t.world.places, [t.id('mira')]: { ...t.at('mira'), x: 0.5, y: 0.5 } } }
+    t.pass(20)
+    expect(eyeOf(t.world, t.id('gob'))).toBe(0)
+    expect(t.events).toEqual([])
+  })
+  it('whoever finds nobody goes back, and says so', () => {
+    const t = game()
+    until(t, 'suspects')
+    t.world = { ...t.world, places: { ...t.world.places, [t.id('mira')]: { ...t.at('mira'), x: 0.5, y: 0.5 } } }
+    until(t, 'calms', 600)
+    expect(t.events.at(-1)).toEqual({ type: 'calms', by: t.id('gob') })
+    expect(t.seen()).toEqual([])
+    expect(eyeOf(t.world, t.id('gob'))).toBe(0)
+  })
+  it('round by round a step counts as long as it takes', () => {
+    const t = game()
+    t.order({ do: 'rounds', on: true })
+    t.order({ do: 'go', who: t.id('mira'), to: t.deps.ground.locate(15.5, 10, 0)! })
+    t.pass(2)
+    expect(eyeOf(t.world, t.id('gob'))).toBeLessThan(0.3)
+  })
+  it('a fight begins with calm eyes, and those who jump out of hiding never look twice', () => {
+    const t = game()
+    until(t, 'noticed')
+    t.fight(['gob'])
+    expect(t.world.eyes).toEqual({})
+    const trap = game({ creatures: [mira([20, 10]), goblin('gob', [24, 10], { hides: true })] })
+    until(trap, 'noticed')
+    if (trap.seen().length > 0) expect(trap.world.eyes).toEqual({})
+  })
+})
+
+describe('enemies come in sight', () => {
+  const sighted = (t: ReturnType<typeof play>) => t.events.filter((e) => e.type === 'sighted')
+  const far = { creatures: [mira([2, 10]), goblin('gob', [22, 10]), goblin('two', [23, 12])] }
+  const walk = (t: ReturnType<typeof play>, x: number) => t.order({ do: 'go', who: t.id('mira'), to: t.deps.ground.locate(x, 10, 0)! })
+  it('stops time only if the game wants it', () => {
+    const t = play(far)
+    walk(t, 9)
+    t.pass(60)
+    expect(sighted(t)).toEqual([])
+  })
+  it('stops time once for each group, before they can notice anybody', () => {
+    const t = play(far, { settings: { sighting: true } })
+    walk(t, 9)
+    // All at once: time goes no further than that.
+    t.order({ do: 'pass', beats: 60 })
+    expect(sighted(t)).toMatchObject([{ foes: expect.arrayContaining([t.id('gob')]), who: t.id('mira') }])
+    const x = t.at('mira').x
+    expect((22.5 - x) * 5).toBeGreaterThan(60)
+    expect(t.seen()).toEqual([])
+    t.pass(60)
+    expect(t.at('mira').x).toBeGreaterThan(x)
+    expect(sighted(t).length).toBe(1)
+  })
+  it('says nothing of whoever lies in wait or stands behind a wall', () => {
+    const hides = play({ creatures: [mira([2, 10]), goblin('gob', [16, 10], { hides: true })] }, { settings: { sighting: true } })
+    hides.pass(10)
+    expect(sighted(hides)).toEqual([])
+    const walled = play({ walls: [wall([12, 0], [12, 20])], creatures: [mira([8, 10]), goblin('gob', [18, 10])] }, { settings: { sighting: true } })
+    walled.pass(10)
+    expect(sighted(walled)).toEqual([])
+  })
+  it('whoever is noticed in the same moment is only told that', () => {
+    const t = play({ creatures: [mira([16, 10]), goblin('gob', [25, 10])] }, { settings: { sighting: true } })
+    t.pass(10)
+    expect(t.events.map((e) => e.type)).toEqual(['noticed'])
   })
 })
 

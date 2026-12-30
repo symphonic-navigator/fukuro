@@ -33,7 +33,18 @@ Use this for scenes in which one can sneak: lamps, dark corners, ambushes.
      - { key: stoker, monster: creature.skeleton, at: [12, 8], looks: [12, 14], absorbed: true }
    ```
 
-5. Give a creature eyes for the dark, or a light of its own, with a rule in one of its features:
+5. By the rulebook an enemy knows at once whom they see. A game can give the party a moment to get out of sight, and stop time when enemies come in sight. Both are rules of the house, and off without these lines:
+
+   ```yaml
+   # game.yaml
+   settings:
+     time-to-notice: 2.2      # seconds from far away, half of it within 30 feet, none within 10
+     stop-for-enemies: true   # once for each group: sneak up, strike first, or walk on
+   ```
+
+   With `time-to-notice` an eye stands over the head of every enemy in sight. It is closed as long as they know nothing, and fills while they look at somebody. Half full they come to look, and are on their guard: they are no longer surprised. Full, the fight begins. `stop-for-enemies` only stops for enemies who do not know of the party. Players can switch the stop off for themselves.
+
+6. Give a creature eyes for the dark, or a light of its own, with a rule in one of its features:
 
    ```yaml
    id: feature.glowing-skin
@@ -45,13 +56,15 @@ Use this for scenes in which one can sneak: lamps, dark corners, ambushes.
 
    `darkvision` takes feet, `low-light-vision` takes `true`. How such a light looks, and how a spell or a story gives one: [let-somebody-carry-a-light.md](let-somebody-carry-a-light.md).
 
-6. A game changes the numbers with `settings` where it calls `act`:
+7. A game changes the numbers with `settings` where it calls `act`:
 
    | Setting | Usually | Meaning |
    |---|---|---|
    | `sight` | 60 | How far one sees somebody who doesn't hide, in feet. In dim light half of it |
    | `backs` | true | Outside of a fight, nobody sees behind themselves |
    | `steps`, `sneaking`, `fight` | 15, 30, 120 | How far one can be heard, along the ways and not through walls. A closed door muffles |
+   | `sure` | 0 | `time-to-notice` in the settings of a game |
+   | `sighting` | false | `stop-for-enemies` in the settings of a game |
    | `ambush` | 25 | From how far away an ambusher strikes |
 
    `sneaking` is further than `steps` because it only gives a guard the right to a roll.
@@ -64,7 +77,7 @@ Use this for scenes in which one can sneak: lamps, dark corners, ambushes.
 ```
 
 ```sh
-npx vitest run packages/world/test/senses.test.ts packages/crpg/test/meet.test.ts apps/studio/test/nightwatch.test.ts
+npx vitest run packages/world/test/senses.test.ts packages/crpg/test/meet.test.ts apps/studio/test/nightwatch.test.ts apps/studio/test/meeting.test.ts
 ```
 
 In the Studio, press **Sneak** (V): the heroes crouch, and the squares somebody overlooks are tinted. How they crouch: [make-a-movement.md](make-a-movement.md).

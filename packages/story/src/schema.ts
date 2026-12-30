@@ -540,6 +540,8 @@ export type PlaythroughDef = z.infer<typeof PlaythroughSchema>
 /** What the player sees of it that a fight begins, goes on and ends. An empty text shows nothing. */
 export const CombatSchema = z.strictObject({
   begin: z.string(), won: z.string(), fled: z.string(), parted: z.string(),
+  /** The beginning says why there is a fight, who began it and who is surprised, and time stands still for it as long as the player likes. Off: only the words above. */
+  reason: z.boolean(),
   /** The color around the edge of the picture during the fight, such as "#8c1414", or "none". */
   edge: z.union([z.literal('none'), z.string().regex(/^#[0-9a-f]{6}$/i, 'a color such as "#8c1414", or "none"')]),
   /** How strong it is, 0 to 1. */
@@ -555,7 +557,7 @@ const DreamSchema = z.union([z.literal('none'), z.strictObject({
   colors: z.array(z.string().regex(/^#[0-9a-f]{6}$/i, 'a color such as "#6a3fd4"')).length(3).default(DREAM.colors),
 })]).default(DREAM)
 export type DreamLook = z.infer<typeof DreamSchema>
-const COMBAT: CombatWords = { begin: 'Combat', won: 'Victory', fled: 'You got away', parted: 'They have lost sight of you', edge: '#8c1414', strength: 0.55 }
+const COMBAT: CombatWords = { begin: 'Combat', won: 'Victory', fled: 'You got away', parted: 'They have lost sight of you', reason: true, edge: '#8c1414', strength: 0.55 }
 export const SettingsSchema = z.strictObject({
   id: z.literal('settings'),
   /** Characters may say otherwise for themselves. */
@@ -645,6 +647,10 @@ export const SettingsSchema = z.strictObject({
   sight: z.number().min(0).default(60),
   /** For the game: outside of a fight a guard has a back, and does not see whoever is behind it. */
   backs: z.boolean().default(true),
+  /** For the game: how many seconds enemies far away have to look at somebody until they are sure of them. An eye over their head fills up meanwhile, and at half of it they come to look. From 10 to 30 feet it takes half as long, and closer they know at once. 0: they always know at once, as in the rulebook. */
+  'time-to-notice': z.number().min(0).max(30).default(0),
+  /** For the game: time stops when enemies come in sight who have noticed nothing yet, once for each group, and the player chooses: sneak up, strike first, or walk on. Every player can switch it off. */
+  'stop-for-enemies': z.boolean().default(false),
   /** For the game: from how far away one hears a fight, somebody who walks and somebody who sneaks, in feet along the ways. */
   noise: z.strictObject({ fight: z.number().min(0).default(120), steps: z.number().min(0).default(15), sneaking: z.number().min(0).default(30) }).default({ fight: 120, steps: 15, sneaking: 30 }),
   /** For the game: from how far away those who lie in wait jump out, in feet. */
@@ -653,8 +659,8 @@ export const SettingsSchema = z.strictObject({
   calm: z.number().min(0).default(60),
   /** For the game: what becomes of heroes on the ground when the others flee: carried off with an injury, captured, or dead. */
   'left-behind': z.enum(['carried', 'captured', 'dead']).default('carried'),
-  /** For the game: what pops up when a fight begins ("begin") and when it ends ("won", "fled", "parted"), and the color around the edge of the picture meanwhile ("edge", or "none", and its "strength" from 0 to 1). An empty text shows nothing. A scene can say otherwise. */
-  combat: z.strictObject({ begin: CombatSchema.shape.begin.default(COMBAT.begin), won: CombatSchema.shape.won.default(COMBAT.won), fled: CombatSchema.shape.fled.default(COMBAT.fled), parted: CombatSchema.shape.parted.default(COMBAT.parted), edge: CombatSchema.shape.edge.default(COMBAT.edge), strength: CombatSchema.shape.strength.default(COMBAT.strength), scripts: CombatSchema.shape.scripts }).default(COMBAT),
+  /** For the game: what pops up when a fight begins ("begin") and when it ends ("won", "fled", "parted"), whether the beginning says why and time stands still for it ("reason"), and the color around the edge of the picture meanwhile ("edge", or "none", and its "strength" from 0 to 1). An empty text shows nothing. A scene can say otherwise. */
+  combat: z.strictObject({ begin: CombatSchema.shape.begin.default(COMBAT.begin), won: CombatSchema.shape.won.default(COMBAT.won), fled: CombatSchema.shape.fled.default(COMBAT.fled), parted: CombatSchema.shape.parted.default(COMBAT.parted), reason: CombatSchema.shape.reason.default(COMBAT.reason), edge: CombatSchema.shape.edge.default(COMBAT.edge), strength: CombatSchema.shape.strength.default(COMBAT.strength), scripts: CombatSchema.shape.scripts }).default(COMBAT),
   /** Deeds that people can mind, with their names, such as { mercy: Mercy }. Options and effects name them, characters mind them. */
   deeds: z.record(z.string(), z.string()).default({}),
   /** To whom people hold a deed against: always the main character, or whoever of the party has done it. */

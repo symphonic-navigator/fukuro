@@ -109,7 +109,7 @@ export class Pilot {
   #reading = false
   /** Until the right stick turns something again. */
   #turned = 0
-  #before = { turn: '', armed: 'null', page: null as string | null, popped: null as Element | null, mode: '', lit: false }
+  #before = { turn: '', armed: 'null', page: null as string | null, popped: null as Element | null, mode: '', lit: false, stands: null as 'overture' | 'meeting' | null }
 
   constructor(studio: Studio, stage: Stage) {
     this.#studio = studio
@@ -266,6 +266,8 @@ export class Pilot {
   get #oneWay(): boolean {
     const tale = this.#studio.tale
     if (tale?.hurdle && tale.roaming) return true
+    // The plate says what every button does.
+    if (tale?.meeting || this.#studio.overture.now) return true
     // The note beside the map says what is picked, and what a press does.
     if (tale?.map && (tale.map.chosen || tale.map.place)) return true
     return Boolean(tale?.talk && (tale.busy || tale.readOn || tale.talk.view.options.length === 1)) || document.querySelectorAll(`${ENDING} button`).length === 1 || sure()
@@ -372,6 +374,12 @@ export class Pilot {
       else if (roaming.strike) this.#aimStrike(roaming.strike.commander)
       else if (struck && roaming.roaming && !this.#inBar()) this.#home(roaming)
       else if (roaming.deed) this.#choose(roaming.targets()[0] ?? null)
+    }
+    // Whoever was pressing something when time stopped did not mean this.
+    const stands = this.#studio.overture.now ? 'overture' : tale?.meeting ? 'meeting' : null
+    if (stands !== before.stands) {
+      before.stands = stands
+      if (stands) this.#calm = STARTLED
     }
     if (popped !== before.popped) {
       const asked = before.popped
@@ -494,8 +502,11 @@ export class Pilot {
     if (roaming?.showing) return [{ name: 'sequence', stops: true, deeds: { ...nothing, a: { words: 'Skip', run: () => { if (this.#calm === 0) roaming.skip() } }, b: { words: 'Skip', quiet: true, run: () => roaming.skip() } } }]
     const { dreams } = this.#studio
     if (dreams.holds) return [{ name: 'dream', stops: true, deeds: { ...nothing, a: { words: 'Skip', quiet: true, run: () => { if (this.#calm === 0) dreams.skip() } }, b: { words: 'Skip', quiet: true, run: () => dreams.skip() } } }]
+    const { overture } = this.#studio
+    if (overture.now) return [{ name: 'overture', stops: true, deeds: { ...nothing, a: { words: 'Go on', run: () => { if (this.#calm === 0) overture.end() } }, ...Object.fromEntries((['b', 'x', 'y'] as const).map((it) => [it, { words: '', quiet: true, run: () => { if (this.#calm === 0) overture.end() } }])) } }]
     const table = [common, roaming ? this.#roam(roaming) : this.#table()]
     if (roaming?.night) return [...table, { name: 'night', stops: true, deeds: { ...nothing, 'left-stick': { words: '', quiet: true }, a: { words: 'Get up', run: () => { if (this.#calm === 0) void roaming.wake() } }, b: { words: '', run: () => void roaming.wake() } } }]
+    if (roaming?.meeting) return [...table, this.#meeting(roaming, roaming.meeting)]
     const { asked } = PadFocus
     if (asked?.dataset['story'] && roaming) return [...table, this.#talk(roaming)]
     if (asked) return [...table, { ...this.#buttons(), stops: true }]
@@ -515,6 +526,17 @@ export class Pilot {
   }
   /** Held, the left stick wants no more hints, while one is there. What a short press does stays as it is. */
   #enough(): Pick<Deed, 'hold'> { return this.#studio.firstHint ? { hold: { words: '', after: ENOUGH, run: () => this.#studio.noMoreHints() } } : {} }
+  /** Enemies are in sight, and time stands still. */
+  #meeting(tale: Tale, { do: what, foes }: NonNullable<Tale['meeting']>): Layer {
+    const calm = (run: () => void) => () => { if (this.#calm === 0) run() }
+    const quiet = { ...nothing, 'left-stick': { words: '', quiet: true } }
+    if (what === 'sight') return { name: 'sight', stops: true, deeds: { ...quiet, a: { words: tale.sneaking ? 'Sneak on' : 'Sneak up', run: calm(() => tale.sneakUp()) }, x: { words: 'Strike first', run: calm(() => tale.planStrike()) }, b: { words: tale.sneaking ? '' : 'Walk on', run: calm(() => tale.goOnWalking()) } } }
+    const [hero, enemy] = [this.#studio.desk!.party.length > 1 ? 'Other hero' : '', foes.length > 1 ? 'Other enemy' : '']
+    return { name: 'strike-first', stops: true, deeds: {
+      ...quiet, a: { words: 'Begin the fight', run: calm(() => tale.strikeNow()) }, b: { words: 'Not yet', run: calm(() => tale.goOnWalking()) },
+      lt: { words: hero, run: () => tale.nextStriker(-1) }, rt: { words: hero, run: () => tale.nextStriker(1) }, lb: { words: enemy, run: () => tale.nextStruck(-1) }, rb: { words: enemy, run: () => tale.nextStruck(1) },
+    } }
+  }
   /** Between the fights: walk, talk, open. */
   #roam(tale: Tale): Layer {
     const desk = this.#studio.desk!
