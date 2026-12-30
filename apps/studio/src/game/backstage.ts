@@ -173,11 +173,11 @@ export class Backstage {
     else this.shows.close()
     const playing = mode === 'play' && !now ? session : null
     const banner = this.combat.follow(playing, playing && this.#moment(view))
-    if (banner) session!.write({ tone: 'turn', kind: 'message', text: [banner.title, banner.sub].filter(Boolean).join('. '), details: [] })
+    if (banner) session!.write({ tone: 'turn', kind: 'message', text: [banner.title, banner.sub, banner.line?.replace(/\.$/, '')].filter(Boolean).join('. '), details: [] })
   }
   #moment(view: GameView): Moment {
-    const { session } = this.#studio
-    return { view, words: wordsAt(this.#studio.combatWords, session!.scene.combat), surprise: session!.snapshot.shown.encounter?.surprise ?? false, edge: this.shows.edge }
+    const { session, tale, overture } = this.#studio
+    return { view, words: wordsAt(this.#studio.combatWords, session!.scene.combat), why: tale?.begun ?? null, stays: overture.now !== null, surprise: session!.snapshot.shown.encounter?.surprise ?? false, edge: this.shows.edge }
   }
   /** A fight has ended well enough. Null: the game says nothing about it. */
   ending(outcome: 'won' | 'fled' | 'parted', rounds: number): { title: string; sub: string } | null {

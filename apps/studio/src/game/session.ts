@@ -154,6 +154,8 @@ export class Session {
     this.score.close()
     this.#say(events, state)
   }
+  /** Nobody acts while the player sees how the fight begins. */
+  hold(on: boolean): void { this.#set({ busy: on }) }
   /** The story has changed something in the middle of a fight, such as the bag. Everything else goes on. */
   adopt(state: GameState): void {
     this.#set({ state, shown: state })

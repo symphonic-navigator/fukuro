@@ -5,10 +5,11 @@ import { placeOf } from './goods.ts'
 import type { Tale } from './tale.ts'
 
 /** Says whether the key meant the story. */
-export function taleKey({ desk, stage, dreams }: Studio, tale: Tale, { key: raw, code, repeat, shiftKey, target }: KeyboardEvent): boolean {
+export function taleKey({ desk, stage, dreams, overture }: Studio, tale: Tale, { key: raw, code, repeat, shiftKey, target }: KeyboardEvent): boolean {
   const key = raw.toLowerCase()
   const once = (run: () => void) => { if (!repeat) run(); return true }
   // A sequence has the camera: one can skip it, and nothing else.
+  if (overture?.now) return ['enter', ' ', 'escape'].includes(key) ? once(() => overture.end()) : !/^(f\d+)$/.test(key)
   if (tale.showing) return [' ', 'enter', 'escape'].includes(key) ? once(() => tale.skip()) : !/^(tab|shift|f\d+)$/.test(key)
   if (dreams?.holds) return ['enter', ' ', 'escape'].includes(key) ? once(() => dreams.skip()) : !/^(f\d+)$/.test(key)
   if (tale.goods) {
@@ -47,7 +48,16 @@ export function taleKey({ desk, stage, dreams }: Studio, tale: Tale, { key: raw,
   if (key === 'escape' && tale.journalOpen) return once(() => tale.showJournal(false))
   if (tale.fighting) return false
   const onButton = (target as HTMLElement | null)?.tagName === 'BUTTON' && !(target as HTMLElement).closest('.no-keys')
-  const { talk, asking } = tale
+  const { talk, asking, meeting } = tale
+  if (meeting) {
+    if (key === 'enter' && !onButton) return once(() => (meeting.do === 'strike' ? tale.strikeNow() : tale.sneakUp()))
+    if (key === 'x' && meeting.do === 'sight') return once(() => tale.planStrike())
+    if (key === 'tab' && meeting.do === 'strike') return (tale.nextStriker(shiftKey ? -1 : 1), true)
+    if (key === 't' && meeting.do === 'strike') return once(() => tale.nextStruck(shiftKey ? -1 : 1))
+    if (key === 'escape') return once(() => tale.goOnWalking())
+    // The camera still turns.
+    return !['w', 'a', 's', 'd', 'q', 'e', 'enter', ' ', 'tab', 'shift'].includes(key) && !/^(arrow|f\d)/.test(key)
+  }
   if (talk || asking) {
     const options = asking ? asking.question.options : talk!.view.options
     const pick = (index: number) => {

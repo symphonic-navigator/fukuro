@@ -223,7 +223,7 @@ export interface ScoreNote {
 /** Somebody who could help with a deed. */
 export interface ScoreOffer { who: string; name: string; title: string; glyph: string; color: string; /** "works 65% of the time" */ works: string; /** What it adds, as on a rope. */ worth: string; /** "+3 damage", if it adds both. */ more: string | null }
 /** Somebody in the order of turns. */
-export interface TurnFace { id: string; name: string; hp: number; maxHp: number; /** 0 to 1. */ health: number; up: boolean; dead: boolean; /** One of the heroes' side. */ mine: boolean; color: string; /** It is their turn. */ current: boolean; /** A press aims at them. */ aimed: boolean; plight: PersonPlight | null }
+export interface TurnFace { id: string; name: string; hp: number; maxHp: number; /** 0 to 1. */ health: number; up: boolean; dead: boolean; /** One of the heroes' side. */ mine: boolean; color: string; /** It is their turn. */ current: boolean; /** A press aims at them. */ aimed: boolean; /** While the fight begins: what they have rolled for it. Otherwise null. */ initiative: number | null; /** They have not noticed the fight yet, and wait for the first round. */ unaware: boolean; plight: PersonPlight | null }
 /** A skill in the action bar. */
 export interface BarThing {
   /** For the orders. */
@@ -1371,6 +1371,8 @@ export interface Pages {
       round: number
       /** The round before the first one, for those who knew of the fight. */
       surprise: boolean
+      /** Why there is a fight and who is surprised, while the first round lasts. Null: later, or if the game does not say. */
+      why: { title: string; line: string } | null
       /** Those in one block can act in any order they like. */
       blocks: readonly (readonly TurnFace[])[]
     }
@@ -1468,7 +1470,7 @@ export interface Pages {
   banner: {
     data: {
       /** Null: nothing now. Another `id` is another one, even with the same words. */
-      banner: { id: number; kind: 'begin' | 'won' | 'fled' | 'parted' | 'show'; title: string; /** Small, below it. May be empty. */ sub: string; /** How long it stays. */ seconds: number } | null
+      banner: { id: number; kind: 'begin' | 'won' | 'fled' | 'parted' | 'show'; title: string; /** Small, below it. May be empty. */ sub: string; /** Who is surprised, at the beginning of a fight. May be missing. */ line?: string; /** How long it stays. */ seconds: number; /** It stays until the player goes on or the first one acts, however long that is. */ stays?: boolean } | null
     }
     orders: Record<string, never>
   }

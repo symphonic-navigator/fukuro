@@ -230,6 +230,9 @@ export function Table({ studio }: { studio: Studio }) {
         if (key === 'f8' && studio.mode === 'play') { event.preventDefault(); if (!event.repeat) studio.hideAll(!studio.bare); return }
         if (key === 'escape' && studio.bare) { event.preventDefault(); return studio.hideAll(false) }
         if (studio.tale && studio.dreams.holds) { if (taleKey(studio, studio.tale, event)) event.preventDefault(); return }
+        if (studio.overture.now) { if (studio.tale && taleKey(studio, studio.tale, event)) event.preventDefault(); return }
+        // Whatever belongs to the choice comes before the keys of the road.
+        if (studio.tale?.meeting && taleKey(studio, studio.tale, event)) return event.preventDefault()
         held.add(key)
         if (key === 'z' && desk?.page === 'spells') return event.repeat ? undefined : desk.spells.undo()
         if (key === 'z' && desk?.page === 'preparations') return event.repeat ? undefined : desk.preparing.undo()

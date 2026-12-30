@@ -77,3 +77,14 @@ test('a script gets what the settings give it, and the scene changes only what i
   expect(edge(wordsAt(settings, { scripts: { glow: { below: 0.8 } } }))).toMatchObject({ edge: '#222222', strength: 0.8 })
   expect(wordsAt(settings, { begin: 'Now' })).toMatchObject({ begin: 'Now', won: words.won, scripts: settings.scripts })
 })
+test('it says why there is a fight, and own words stand above it', () => {
+  const why = { how: 'noticed' as const, by: 'a', whom: 'b', title: 'Wolf has seen Mira', sub: '30 feet away', line: 'Nobody is surprised.' }
+  const first = open()
+  expect(first.combat.follow(first.game, at(fight(1), { why, stays: true }))).toMatchObject({ title: 'Wolf has seen Mira', sub: '30 feet away', line: 'Nobody is surprised.', stays: true })
+  first.combat.over()
+  expect(first.combat.banner).toBeNull()
+  const own = open()
+  expect(own.combat.follow(own.game, at(fight(1), { why, words: { ...words, begin: 'To arms' } }))).toMatchObject({ title: 'To arms', sub: 'Wolf has seen Mira. 30 feet away' })
+  const without = open()
+  expect(without.combat.follow(without.game, at(fight(1), { why, words: { ...words, reason: false } }))).toMatchObject({ title: 'Combat', sub: '' })
+})

@@ -317,6 +317,8 @@ export interface CombatLook {
   /** 0 to 1. */
   strength: number
 }
+/** Why a fight has begun: an enemy has noticed somebody, somebody has struck first, enemies have lain in wait, words have led to it, or the story wants it. */
+export interface CombatReason { how: 'noticed' | 'strike' | 'ambush' | 'talk' | 'story'; /** Who began it, and whom it was about: ids of people. Null: nobody in particular. */ by: string | null; whom: string | null; /** What the player reads about it, if nothing says otherwise. */ title: string; sub: string; line: string }
 /** "begin" and the three ends pop up. "fight" is all the time in between, for the edge. After a defeat the game asks what to do, and nothing pops up. */
 export type CombatPhase = 'begin' | 'fight' | 'won' | 'fled' | 'parted'
 export interface CombatScene {
@@ -327,6 +329,8 @@ export interface CombatScene {
   rounds: number
   /** What it would look like without this script. */
   usual: Readonly<CombatLook>
+  /** Why the fight has begun. Null: nobody knows, as in a scene that is one fight. */
+  why?: Readonly<CombatReason> | null
   /** What stands for this script under `combat: { scripts: … }`, with the defaults filled in. */
   params: Readonly<Record<string, ParamValue>>
 }

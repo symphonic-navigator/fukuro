@@ -61,7 +61,7 @@ export function inTouch(world: StoryWorld, { ground, content }: RunDeps, id: str
 export function beginFight(before: StoryWorld, against: readonly string[], deps: RunDeps, opening: Opening = {}): Begun {
   const { ground, content, scene } = deps
   const called = withTheirs(before.game, against.flatMap((who) => before.creatures[who] ?? (before.game.creatures[who] ? who : [])))
-  const world: StoryWorld = { ...before, places: { ...before.places }, spotted: [...new Set([...before.spotted, ...called])], errands: {}, walks: {}, rounds: null }
+  const world: StoryWorld = { ...before, places: { ...before.places }, spotted: [...new Set([...before.spotted, ...called])], errands: {}, walks: {}, eyes: {}, rounds: null }
   // Whoever is attacked is an enemy from now on, whatever they were before.
   world.grudges = [...new Set([...world.grudges, ...called.filter((id) => !isFoe(world, deps, id))])]
   const alive = visible(world).filter((id) => !world.game.creatures[id]!.dead && world.places[id])
@@ -299,7 +299,7 @@ export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): 
     for (const instance of Object.values(w.state.instances)) if (instance.bearer.kind === 'zone' && !w.state.zones[instance.bearer.id]) delete w.state.instances[instance.id]
     w.touch()
   })
-  const counted: StoryWorld = countFight(fought, layLoot(before, fought, { ...before, game: state, places, walks: {}, march: { ...before.march, trail: [] }, notices: {}, errands: {}, rolls: {}, sneaking: [], brawl: null, watched: state.clock * BEATS_PER_ROUND, beat: 0 }, deps), deps)
+  const counted: StoryWorld = countFight(fought, layLoot(before, fought, { ...before, game: state, places, walks: {}, march: { ...before.march, trail: [] }, notices: {}, errands: {}, rolls: {}, eyes: {}, sneaking: [], brawl: null, watched: state.clock * BEATS_PER_ROUND, beat: 0 }, deps), deps)
   const world = letGo(counted, gone.filter((id) => state.creatures[id] && !party.includes(id) && fought.creatures[id]!.side !== HEROES), deps)
   // Somebody may have stopped on top of a hero who gets up now.
   const lay = look(fought, content, (w) => party.filter((id) => w.state.creatures[id] && !w.isUp(id)))
