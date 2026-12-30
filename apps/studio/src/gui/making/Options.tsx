@@ -1,15 +1,17 @@
 // Pages on which one thing is chosen out of a few: species, sex, background, class, archetype, and what a class lets somebody pick. Whatever the light is on is
 // worn by the figure at once, and everything about it stands beside it.
-import { ABILITY_NAMES, birthright, insteadOf, outlook, type Ability } from '@fukuro/rules'
+import { ABILITY_NAMES, birthright, insteadOf, outlook, type Ability, type Content, type OutlookStep } from '@fukuro/rules'
 import { isGlyph, Plank, Told, type GlyphName } from '@fukuro/ui'
 import { useEffect, type ReactNode } from 'react'
 import { chaptersOf, type ChapterId } from '../../game/chapters.ts'
 import { FIGURES } from '../../game/making.ts'
-import { pickCards, pressPick } from '../../game/picking.ts'
+import type { PickGroup } from '../../game/level.ts'
+import { pickCards, pressPick, type Card } from '../../game/picking.ts'
 import { symbolOfClass } from '../../game/symbols.ts'
 import { signed } from '../../ui/parts.tsx'
-import { Detail, Gifts, Head, Option, Stage } from './parts.tsx'
-import { usePage } from './page.ts'
+import { usePress } from './Lists.tsx'
+import { Cards, Detail, Gifts, Head, Option, Stage } from './parts.tsx'
+import { useLists, usePage } from './page.ts'
 
 interface One { id: string; name: string; text: string; glyph?: GlyphName | undefined; group?: string }
 export const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
@@ -113,51 +115,61 @@ function About({ chapter, one: { id, name, text } }: { chapter: Choosing; one: O
   }
   if (chapter === 'sex') return <><h3>{name}</h3><p>{text}</p>{!making.has('species') && <p className="g-soft">Without a species you are still made of clay.</p>}</>
   const kind = chapter === 'class' ? making.kinds.find((it) => it.id === id)! : making.now
-  const cls = content.progression(kind.class)
-  if (chapter === 'class') return (
-    <>
-      <h3>{name}</h3>{cls.text && <p><Told>{cls.text}</Told></p>}
-      <dl><div><dt>Hit die</dt><dd>d{cls.hitDie}</dd></div><div><dt>In a fight</dt><dd>{BAB[cls.bab]}</dd></div><div><dt>Strong saves</dt><dd>{cls.goodSaves.map((it) => SAVES[it]).join(', ')}</dd></div><div><dt>Skill points</dt><dd>{cls.skillPoints} + Intelligence</dd></div>{cls.casting && <div><dt>Spells</dt><dd>{capital(ABILITY_NAMES[cls.casting.ability])}, {cls.casting.kind}</dd></div>}</dl>
-      <Soon cls={kind.class} />
-      <All kind={id} archetype={null} />
-    </>
-  )
-  const steps = id === PLAIN ? [] : outlook(content, kind.class, [id]).filter((it) => it.by || it.out)
+  if (chapter === 'class') return <><h3>{name}</h3><ClassFacts content={content} cls={kind.class} /><Soon content={content} cls={kind.class} /><All kind={id} archetype={null} /></>
   return (
     <>
       <h3>{name}</h3>{text && <p><Told>{text}</Told></p>}
-      {steps.length > 0 && <ul className="cs-swaps">{[...new Set(steps.map((it) => it.level))].map((level) => { const mine = steps.filter((it) => it.level === level); return <li key={level}><i>{level}</i><span>{mine.filter((it) => it.out).map((it, i) => <s key={i}>{it.name}</s>)}{mine.filter((it) => it.by).map((it, i) => <span key={i}><b>{it.name}</b> <small><Told>{it.text}</Told></small></span>)}</span></li> })}</ul>}
-      {id === PLAIN && <Soon cls={kind.class} />}
+      {id === PLAIN ? <Soon content={content} cls={kind.class} /> : <Swaps content={content} cls={kind.class} archetype={id} />}
       <All kind={kind.id} archetype={id === PLAIN ? null : id} />
     </>
   )
 }
-/** What the first levels bring. */
-function Soon({ cls }: { cls: string }) {
-  const { making: { content } } = usePage()
-  const steps = outlook(content, cls, [], Math.min(5, content.experience['highest-level'] ?? 20))
-  return <ul className="cs-soon">{[...new Set(steps.map((it) => it.level))].map((level) => <li key={level}><i>{level}</i><span>{steps.filter((it) => it.level === level).map((it, i) => <span key={i} data-is={it.is}>{it.name}{it.count > 1 ? ` ×${it.count}` : ''}</span>)}</span></li>)}</ul>
+/** What a class is good at. */
+export function ClassFacts({ content, cls: id }: { content: Content; cls: string }) {
+  const cls = content.progression(id)
+  return (
+    <>
+      {cls.text && <p><Told>{cls.text}</Told></p>}
+      <dl><div><dt>Hit die</dt><dd>d{cls.hitDie}</dd></div><div><dt>In a fight</dt><dd>{BAB[cls.bab]}</dd></div><div><dt>Strong saves</dt><dd>{cls.goodSaves.map((it) => SAVES[it]).join(', ')}</dd></div><div><dt>Skill points</dt><dd>{cls.skillPoints} + Intelligence</dd></div>{cls.casting && <div><dt>Spells</dt><dd>{capital(ABILITY_NAMES[cls.casting.ability])}, {cls.casting.kind}</dd></div>}</dl>
+    </>
+  )
 }
+/** What an archetype swaps, level by level. */
+export function Swaps({ content, cls, archetype }: { content: Content; cls: string; archetype: string }) {
+  const steps = outlook(content, cls, [archetype]).filter((it) => it.by || it.out)
+  return <ul className="cs-swaps">{[...new Set(steps.map((it) => it.level))].map((level) => { const mine = steps.filter((it) => it.level === level); return <li key={level}><i>{level}</i><span>{mine.filter((it) => it.out).map((it, i) => <s key={i}>{it.name}</s>)}{mine.filter((it) => it.by).map((it, i) => <span key={i}><b>{it.name}</b> <small><Told>{it.text}</Told></small></span>)}</span></li> })}</ul>
+}
+/** What the first levels bring. */
+function Soon({ content, cls }: { content: Content; cls: string }) { return <Steps steps={outlook(content, cls, [], Math.min(5, content.experience['highest-level'] ?? 20))} /> }
+/** What comes on which level. What one chooses oneself stands out. */
+export const Steps = ({ steps }: { steps: readonly OutlookStep[] }) => <ul className="cs-soon">{[...new Set(steps.map((it) => it.level))].map((level) => <li key={level}><i>{level}</i><span>{steps.filter((it) => it.level === level).map((it, i) => <span key={i} data-is={it.is}>{it.name}{it.count > 1 ? ` ×${it.count}` : ''}</span>)}</span></li>)}</ul>
 
 /** What a class lets somebody pick and what is no feat: domains, a school. */
 export function PicksPage({ choice }: { choice: string }) {
-  const { making, at, say } = usePage()
-  const { content, sheet } = making
+  const { making } = usePage()
   const chapter = chaptersOf(making).find((it) => it.id === `pick:${choice}`)
-  const group = sheet.picks.find(({ shelf }) => shelf !== 'feat' && shelf.choice === choice)
+  const group = making.sheet.picks.find(({ shelf }) => shelf !== 'feat' && shelf.choice === choice)
   if (!group || !chapter) return null
-  const { text = '' } = content.progression((group.shelf as { progression: string }).progression).choices[choice] ?? {}
+  const { text = '' } = making.content.progression((group.shelf as { progression: string }).progression).choices[choice] ?? {}
   if (!making.known) return <><Head title={chapter.name}>{text}</Head><Missing to="species">Species and class come first.</Missing></>
-  const cards = pickCards(group, content)
+  return <PickList group={group} name={chapter.name} text={text} stage={<Stage />} />
+}
+/** `stage`: whatever stands between the list and what is said about it. */
+export function PickList({ group, name, text, stage }: { group: PickGroup; name: string; text: string; stage?: ReactNode }) {
+  const { who, at } = useLists()
+  const press = usePress()
+  const cards = pickCards(group, who.content)
   const looked = cards.find((it) => it.id === at) ?? cards.find((it) => it.on)
   const left = group.room - group.picked.length
-  const press = (id: string) => { const did = pressPick(making.made.picks, group, content, id); if ('plan' in did) making.plan(did.plan); else if ('say' in did) say(did.say) }
+  const pick = (id: string) => void press(pressPick(who.picks, group, who.content, id))
+  const option = (it: Card, i: number) => <Option key={it.id} at={it.id} name={it.name} text={it.text} glyph={it.glyph} on={it.on} because={it.because} first={i === 0} onPick={() => pick(it.id)} />
   return (
     <>
-      <Head title={chapter.name}>{text} {group.room > 1 && <b className="cs-count">{left > 0 ? `${left} still open.` : 'All chosen.'}</b>}</Head>
-      <div className="cs-three">
-        <div className="cs-options" role="tabpanel"><section>{cards.map((it, i) => <Option key={it.id} at={it.id} name={it.name} text={it.text} glyph={it.glyph} on={it.on} because={it.because} first={i === 0} onPick={() => press(it.id)} />)}</section></div>
-        <Stage />
+      <Head title={name}>{text} {group.room > 1 && <b className="cs-count">{left > 0 ? `${left} still open.` : 'All chosen.'}</b>}</Head>
+      <div className={stage ? 'cs-three' : 'cs-two'}>
+        {stage ? <div className="cs-options" role="tabpanel"><section>{cards.map(option)}</section></div>
+          : <div className="cs-main"><Cards groups={[{ name: '', cards }]} empty="There is nothing to choose here." onPick={pick} /></div>}
+        {stage}
         <Detail>{looked ? <><h3>{looked.name}</h3><p><Told>{looked.text}</Told></p>{looked.because && <p className="g-bad">{looked.because}</p>}</> : <p className="g-soft">Nothing is chosen for you here.</p>}</Detail>
       </div>
     </>

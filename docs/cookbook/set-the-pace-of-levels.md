@@ -9,6 +9,8 @@ Use this to say how much experience a level costs, what the party gets experienc
 | `game.yaml` of your game | The numbers, under `experience:` |
 | a feature in `content` | Only if some heroes learn faster or get something with each level |
 | `packages/rules-data/src/handlers` | Only for a new idea in code |
+| `apps/studio/src/game/rising.ts` | What the screen for a new level shows: chapters, what is open, and where it leads afterwards |
+| `apps/studio/src/gui/making/Rise.tsx` | The screen itself. It shares its lists with the screen on which heroes are made |
 
 ## Steps
 
@@ -65,12 +67,15 @@ Use this to say how much experience a level costs, what the party gets experienc
    })
    ```
 
-6. What there is to choose at a level stands in the class: `skillPoints`, `choices` and `table` ([the authoring guide](../authoring/README.md)). The window reads it from there and needs no change.
+6. What there is to choose at a level stands in the class: `skillPoints`, `choices` and `table` ([the authoring guide](../authoring/README.md)). The screen reads it from there and needs no change: a choice under `choices` gets a chapter with its `name`, unless it is about feats, which stand together.
+
+   Going up a level fills the window, as making a hero does: who it is on the left, the chapters of this level below, and the one thing somebody is at on the right. Nothing is chosen at first, not even the class. **What changes** shows the numbers before and after. A level can be taken while something is still open; the sign over the hero stays until it is chosen. Afterwards the next level is offered if one waits, or the page **Spells** if there are new places to prepare. How feats, skills and spells are sorted: [sort-what-players-choose-from.md](sort-what-players-choose-from.md).
 
 ## Check
 
 - `pnpm check` in your game. It says so if a level costs no more than the one before.
-- In the Studio press Play, then K: the page "Level" shows how much the next level costs.
+- In the Studio press Play, then H, and the line with the experience: it opens the screen for levels, which says how much the next one costs.
+- After a change to the screen: `npx vitest run apps/studio/test/rising.test.ts` and `pnpm hands "Go up a level"`.
 
 ## Pitfalls
 

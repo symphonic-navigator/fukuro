@@ -1,21 +1,21 @@
 // All levels of a class on two ropes, before anybody decides: what comes by itself, and what one chooses. An archetype shows on the same ropes what it swaps.
-import { outlook, type HeroKind, type OutlookStep } from '@fukuro/rules'
+import { outlook, type Content, type OutlookStep } from '@fukuro/rules'
 import { Told } from '@fukuro/ui'
 import { useEffect, useRef, useState } from 'react'
 import { Foot } from '../parts.tsx'
-import { useLight, usePage } from './page.ts'
+import type { Studio } from '../../studio.ts'
+import { useLight } from './page.ts'
 
 const IN_ROW = 10
-export function Levels({ kind, archetype, onClose }: { kind: HeroKind; archetype: string | null; onClose: () => void }) {
-  const { studio, making: { content } } = usePage()
+export function Levels({ studio, content, cls, name, archetype, onClose }: { studio: Studio; content: Content; cls: string; name: string; archetype: string | null; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [way, setWay] = useState(archetype)
   const [mine, setMine] = useState(false)
   const [at] = useLight(ref)
   useEffect(() => { ref.current!.showModal() }, [])
-  const ways = [null, ...content.ofKind('archetype').filter((it) => it.of === kind.class).map((it) => it.id)]
-  const all = outlook(content, kind.class, way ? [way] : []).filter((it) => !mine || it.is !== 'given')
-  const most = Math.max(...outlook(content, kind.class).map((it) => it.level))
+  const ways = [null, ...content.ofKind('archetype').filter((it) => it.of === cls).map((it) => it.id)]
+  const all = outlook(content, cls, way ? [way] : []).filter((it) => !mine || it.is !== 'given')
+  const most = Math.max(...outlook(content, cls).map((it) => it.level))
   const on = at === null ? undefined : all[Number(at)]
   const rung = (level: number) => (
     <div key={level} className="cs-rung"><i>{level}</i>{all.map((it, i) => ({ it, i })).filter(({ it }) => it.level === level).map(({ it, i }) => (
@@ -24,9 +24,9 @@ export function Levels({ kind, archetype, onClose }: { kind: HeroKind; archetype
   )
   const says = (it: OutlookStep) => <><b>Level {it.level}: {it.name}.</b> <Told>{it.text}</Told>{it.out && ` ${it.out} swaps this for something else.`}{!it.plays && !it.out && ' It is in the rulebook, but not in the game yet.'}</>
   return (
-    <dialog ref={ref} className="cs-levels" aria-label={`All levels of ${kind.name}`} onClose={(event) => { event.stopPropagation(); onClose() }} onCancel={(event) => event.stopPropagation()}>
+    <dialog ref={ref} className="cs-levels" aria-label={`All levels of ${name}`} onClose={(event) => { event.stopPropagation(); onClose() }} onCancel={(event) => event.stopPropagation()}>
       <header>
-        <h2>{kind.name}, level 1 to {most}</h2>
+        <h2>{name}, level 1 to {most}</h2>
         <div className="ui-pills" role="tablist" data-ui-skip>{ways.length > 1 && ways.map((it) => <button key={it ?? 'plain'} type="button" role="tab" tabIndex={-1} aria-selected={it === way} className="ui-pill" data-on={it === way || undefined} onClick={() => setWay(it)}>{it ? content.archetype(it).name : 'As written'}</button>)}</div>
         <button type="button" className="cs-quiet" data-ui-skip onClick={onClose}>Close</button>
       </header>

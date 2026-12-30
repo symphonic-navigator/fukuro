@@ -1,18 +1,18 @@
 // Feats, skills and spells: places to fill, tags that narrow things down, and cards to choose from. What there is and what a press does comes from game/picking.ts.
-import { ABILITY_NAMES, look, needsOf, outlook, splitChoice, type LevelUp } from '@fukuro/rules'
+import { ABILITY_NAMES, look, needsOf, splitChoice, type Content, type GameState } from '@fukuro/rules'
 import { TagBar, Told } from '@fukuro/ui'
 import { useMemo, useState, type ReactNode } from 'react'
 import { pickName } from '../../game/chapters.ts'
-import { optionsAfter } from '../../game/level.ts'
+import { addRank, optionsAfter } from '../../game/level.ts'
 import { numbersOf } from '../../game/numbers.ts'
-import { featCards, featPlaces, lostWith, OF_CLASS, pressFeat, pressSkill, pressSpell, sift, skillCards, spellCards, type Card, type ListName, type Pressed } from '../../game/picking.ts'
+import { featCards, featPlaces, lostWith, OF_CLASS, pressFeat, pressSkill, pressSpell, sift, skillCards, skillsIn, spellCards, type Card, type ListName, type Pressed } from '../../game/picking.ts'
 import { Asked } from './Asked.tsx'
 import { Cards, Compare, Detail, Head, Leaves, listed, Places, TagKey, TagWords, type Place } from './parts.tsx'
-import { usePage } from './page.ts'
+import { useLists } from './page.ts'
 
 /** The cards, with the tags above them. `at`: what the light is on. */
 function Shelves({ list, cards, notes, onPick }: { list: ListName; cards: readonly Card[]; notes?: ReadonlyMap<string, ReactNode>; onPick: (id: string) => void }) {
-  const { studio } = usePage()
+  const { studio } = useLists()
   const [on, setOn] = useState<readonly string[]>([])
   const { pills, groups } = sift(list, cards, on)
   const clear = () => setOn([])
@@ -26,19 +26,19 @@ function Shelves({ list, cards, notes, onPick }: { list: ListName; cards: readon
 }
 /** Nobody can say yet how much there is to choose. The cards can be read all the same. */
 function Closed({ children }: { children: ReactNode }) {
-  const { making, go } = usePage()
-  const to = making.has('class') ? 'species' : 'class'
-  return <button type="button" className="cs-closed" data-deed="Go there" onClick={() => go(to)}>You can look around already. {children} <b>{to === 'class' ? 'Class' : 'Species'} ›</b></button>
+  const { before } = useLists()
+  return <button type="button" className="cs-closed" data-deed="Go there" onClick={() => before?.go()}>You can look around already. {children} <b>{before?.name} ›</b></button>
 }
 /** Does what a press has said, and tells why if it did nothing. */
-function usePress(): (did: Pressed, id?: string) => string | null {
-  const { making, say } = usePage()
+export function usePress(): (did: Pressed, id?: string) => string | null {
+  const { who, say } = useLists()
   return (did, id) => {
     if ('ask' in did) return did.ask
     if (!('plan' in did)) { say(did.say); return null }
-    const before = making.made.picks
-    making.plan(did.plan)
-    say(did.say ?? (id ? lostWith(making.content, id, before, making.made.picks) : null))
+    const before = who.picks
+    who.plan(did.plan)
+    // Where a hero is made, what stood on it has fallen out by now.
+    say(did.say ?? (id ? lostWith(who.content, id, before, who.picks === before ? did.plan : who.picks) : null))
     return null
   }
 }
@@ -47,11 +47,10 @@ const first = 'Species and class come first: they say how many there are.'
 const unsaid = (cards: Card[], known: boolean) => (known ? cards : cards.map((it) => ({ ...it, on: false, because: null })))
 
 export function FeatsPage() {
-  const { making, at, say } = usePage()
-  const { content, sheet, known } = making
+  const { who, at, say } = useLists()
+  const { content, sheet, known, picks: plan } = who
   const press = usePress()
   const [ask, setAsk] = useState<string | null>(null)
-  const plan = making.made.picks as LevelUp
   const cards = unsaid(featCards(sheet, content), known)
   const glyphs = new Map(cards.map((it) => [it.id, it.glyph]))
   const pick = (id: string, what?: string): void => { if (!known) return say(first); setAsk(press(pressFeat(plan, sheet, content, id, what), id)) }
@@ -59,7 +58,7 @@ export function FeatsPage() {
     name: shelf === 'feat' ? 'Any feat' : content.progression(shelf.progression).choices[shelf.choice]?.name ?? 'From your class', room,
     filled: picked.map((f) => ({ id: splitChoice(f)[0], name: pickName(content, f), glyph: glyphs.get(splitChoice(f)[0]) ?? 'rise' })),
   }))
-  const later = useMemo(() => (making.has('class') ? outlook(content, making.now.class, making.choice.archetypes).filter((it) => it.level > 1 && !it.out && (it.is === 'feat' || it.is === 'choice')).slice(0, 6) : []), [making.choice])
+  const later = useMemo(() => who.ahead.slice(0, 6), [who.stamp])
   const card = cards.find((it) => it.id === at)
   return (
     <>
@@ -76,21 +75,18 @@ export function FeatsPage() {
   )
 }
 function FeatFacts({ card, cards }: { card: Card; cards: readonly Card[] }) {
-  const { making } = usePage()
-  const { content, choice, known } = making
-  const alone = useMemo(() => making.with(), [choice])
-  const id = alone.ids[making.key]!
+  const { who } = useLists()
+  const { content, known } = who
+  const alone = useMemo(() => who.as(), [who.stamp])
+  const { id } = alone
   const needs = useMemo(() => look(alone.state, content, (w) => needsOf(w, id, card.id)), [alone, card.id])
   const more = useMemo(() => {
     if (!known || card.on || card.because) return null
-    const { picks } = making.made
     // Where it has to be said what for, anything shows the same numbers, or none.
     const what = optionsAfter(content, card.id)?.[0]?.value
-    const did = pressFeat(picks, making.sheet, content, card.id, what)
+    const did = pressFeat(who.picks, who.sheet, content, card.id, what)
     if (!('plan' in did)) return null
-    const next = making.with({ picks: did.plan })
-    const [before, after] = [numbersOf(alone.state, id, content).main, numbersOf(next.state, next.ids[making.key]!, content).main]
-    return after.flatMap((it, i) => (it.value === before[i]!.value ? [] : [{ name: it.name, from: before[i]!.value, to: it.value }]))
+    return changed(alone, who.as(did.plan), content)
   }, [alone, card.id, card.on, card.because])
   const opens = cards.filter((it) => content.feature(it.id).prerequisites.some((p) => 'feature' in p && p.feature === card.id))
   return (
@@ -102,37 +98,45 @@ function FeatFacts({ card, cards }: { card: Card; cards: readonly Card[] }) {
     </>
   )
 }
+/** The basic numbers that are others with one more choice. */
+export function changed(before: { state: GameState; id: string }, after: { state: GameState; id: string }, content: Content): { name: string; from: string; to: string }[] {
+  const was = numbersOf(before.state, before.id, content).main
+  return numbersOf(after.state, after.id, content).main.flatMap((it, i) => (it.value === was[i]!.value ? [] : [{ name: it.name, from: was[i]!.value, to: it.value }]))
+}
 const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
 
 export function SkillsPage() {
-  const { making, at, say } = usePage()
-  const { content, sheet, known, choice } = making
+  const { who, at, say } = useLists()
+  const { content, sheet, known, bonus } = who
   const press = usePress()
   const cards = unsaid(skillCards(sheet, content), known)
-  const totals = useMemo(() => { if (!known) return new Map<string, string>(); const { state, ids } = making.with(); return new Map(numbersOf(state, ids[making.key]!, content).skills.map((it) => [it.key, it.value])) }, [choice])
-  const pick = (id: string) => { if (known) press(pressSkill(making.made.picks, sheet, id)); else say(first) }
+  const totals = useMemo(() => { if (!known) return new Map<string, string>(); const { state, id } = who.as(); return new Map(numbersOf(state, id, content).skills.map((it) => [it.key, it.value])) }, [who.stamp])
+  const pick = (id: string) => { if (known) press(pressSkill(who.picks, sheet, id)); else say(first) }
+  /** From its place a point comes out alone. */
+  const out = (id: string) => who.plan(addRank(who.picks, id, -1))
   const card = cards.find((it) => it.id === at)
   const ability = card && content.skill(card.id)?.ability
-  const favors = making.ancestry.favoredClasses > 0
+  const had = sheet.skills.rows.find((it) => it.id === at)
   return (
     <>
       <Head title="Skills">For everything that is not a fight. One point makes you trained, and in a skill of your class it counts for three more.</Head>
       <div className="cs-two">
         <div className="cs-main">
-          {known ? <Places places={[{ name: 'Points', room: sheet.skills.room, filled: cards.filter((it) => it.on) }]} onOut={pick}>
-            {favors && <section><h4>Your favored class brings</h4><div>{([['hp', '1 hit point more'], ['skill', '1 skill point more']] as const).map(([it, name]) => { const on = making.has('favored') && choice.favored === it; return <button key={it} type="button" className="cs-place" data-on={on || undefined} data-deed="Choose" aria-pressed={on} onClick={() => making.favor(it)}>{name}</button> })}</div></section>}
+          {known ? <Places places={[{ name: 'Points', room: sheet.skills.room, filled: skillsIn(sheet, content) }]} onOut={out}>
+            {bonus && <section><h4>Your favored class brings</h4><div>{([['hp', '1 hit point more'], ['skill', '1 skill point more']] as const).map(([it, name]) => { const on = bonus.picked === it; return <button key={it} type="button" className="cs-place" data-on={on || undefined} data-deed="Choose" aria-pressed={on} onClick={() => who.favor(it)}>{name}</button> })}</div></section>}
+            {who.asBefore && sheet.open.skills > 0 && <section><h4>No wish of your own?</h4><div><button type="button" className="cs-place" data-deed="Go on as before" title="Puts the points into the skills they are best at" onClick={() => who.asBefore!()}>Go on as before</button></div></section>}
           </Places> : <Closed>How many you may learn depends on class, species and Intelligence.</Closed>}
           <Shelves list="skills" cards={cards} notes={totals} onPick={pick} />
         </div>
-        <Detail idle={!card}>{card ? <><h3>{card.name}</h3><TagWords tags={card.tags} /><p><Told>{card.text}</Told></p>{ability && <p className="g-soft">Goes by {capital(ABILITY_NAMES[ability])}.</p>}{known && <p className="cs-total">{totals.get(card.id)}</p>}{known && totals.get(card.id) === '–' && <p className="g-soft">Only for those who have learned it.</p>}{card.tags.includes(OF_CLASS) && <p className="g-soft">A skill of your class.</p>}</> : <p className="g-soft">Put the light on a skill.</p>}</Detail>
+        <Detail idle={!card}>{card ? <><h3>{card.name}</h3><TagWords tags={card.tags} /><p><Told>{card.text}</Told></p>{ability && <p className="g-soft">Goes by {capital(ABILITY_NAMES[ability])}.</p>}{known && <p className="cs-total">{totals.get(card.id)}</p>}{known && totals.get(card.id) === '–' && <p className="g-soft">Only for those who have learned it.</p>}{known && had && had.had + had.now > 0 && <p className="g-soft">{had.had + had.now} {had.had + had.now === 1 ? 'point' : 'points'} in it{had.had > 0 && had.now > 0 ? `, ${had.now} of them new` : ''}.</p>}{card.tags.includes(OF_CLASS) && <p className="g-soft">A skill of your class.</p>}</> : <p className="g-soft">Put the light on a skill.</p>}</Detail>
       </div>
     </>
   )
 }
 
 export function SpellsPage() {
-  const { studio, making, at } = usePage()
-  const { content, sheet, known } = making
+  const { studio, who, at } = useLists()
+  const { content, sheet, known } = who
   const press = usePress()
   const [turned, setTurned] = useState('0')
   const groups = sheet.spells.filter((it) => it.kind === 'known')
@@ -140,15 +144,15 @@ export function SpellsPage() {
   if (!known || !group) return <><Head title="Spells">What you write down is yours for good.</Head><div className="cs-two"><div className="cs-main"><Closed>Which ones there are depends on class and species.</Closed></div></div></>
   const cards = spellCards(group, content)
   const count = ({ rows }: typeof group) => rows.reduce((sum, it) => sum + it.now, 0)
-  const pick = (id: string) => void press(pressSpell(making.made.picks, group, id))
+  const pick = (id: string) => void press(pressSpell(who.picks, group, id))
   const card = cards.find((it) => it.id === at)
   const action = card && content.action(card.id)
   return (
     <>
-      <Head title="Spells">What you write down is yours for good. Which of them you have in mind, you decide on your first morning.</Head>
+      <Head title="Spells">What you write down is yours for good. Which of them you have in mind, you decide {who.fresh ? 'on your first morning' : 'every morning'}.</Head>
       <div className="cs-two">
         <div className="cs-main" key={turned}>
-          {groups.length > 1 && <Leaves leaves={groups.map((it, i) => ({ id: String(i), name: it.level > 0 ? `Level ${it.level}` : it.name, left: it.room - count(it) }))} now={turned} type={studio.pad.type} onTurn={setTurned} />}
+          {groups.length > 1 && <Leaves leaves={groups.map((it, i) => ({ id: String(i), name: it.level > 0 ? `${groups.some((other) => other.book !== it.book) ? `${it.name}, level` : 'Level'} ${it.level}` : it.name, left: it.room - count(it) }))} now={turned} type={studio.pad.type} onTurn={setTurned} />}
           <Places places={[{ name: group.upTo ? 'Pages of the spellbook' : 'Places', room: group.room, filled: cards.filter((it) => it.on) }]} onOut={pick} />
           <Shelves list="spells" cards={cards} onPick={pick} />
         </div>

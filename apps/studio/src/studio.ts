@@ -415,7 +415,11 @@ export class Studio {
     if (tale !== whose || tale.fighting) { this.#dawn = null; return }
     if (!tale.roaming) return
     // The levels first. The day begins when their page is closed again.
-    if (again === 'day' && desk.page) return
+    if (again === 'day' && desk.page) {
+      // Whoever has gone on to the spells by themselves is not led there again.
+      if (desk.page === 'spells' && desk.selected === id) this.#dawn = null
+      return
+    }
     const levels = again === 'levels' && look(tale.game.world.game, content, (w) => progressOf(w, id)).ready > 0
     if (!levels && !desk.spells.people.includes(id)) { this.#dawn = null; return }
     // Not in the middle of a change, and not between two sentences of a conversation that goes on.

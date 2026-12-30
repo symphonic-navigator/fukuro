@@ -5,12 +5,13 @@ import { BEARDS, CLOTHES, EAR_KINDS, EYES, heroVoices, IRIS_KINDS, PEOPLE, PERSO
 import { FACES, FACIAL, readShape, withFace, withShape, writeShape, type Shape } from '@fukuro/body'
 import { prepare, type Prepared, type Scene, type SceneCreature } from '@fukuro/crpg'
 import type { Likeness } from '@fukuro/portraits'
-import { ABILITIES, alignmentAt, bareId, birthright, heroKinds, lastingPicks, makeHero, pointsFor, SCORE_COST, type Ability, type Ancestry, type Archetype, type Background, type Birthright, type Content, type Favor, type HeroKind, type HeroScores, type HeroSpec, isOpen, leaningShown, type Leaning, type LevelUp, type Made, type OpenPicks, type Picks, raisedAtBirth, toggleTrait, unmadeHero } from '@fukuro/rules'
+import { ABILITIES, alignmentAt, bareId, birthright, heroKinds, lastingPicks, makeHero, pointsFor, SCORE_COST, type Ability, type Ancestry, type Archetype, type Background, type Birthright, type Content, type Favor, type HeroKind, type HeroScores, type HeroSpec, isOpen, leaningShown, outlook, type OutlookStep, type GameState, type Leaning, type LevelUp, type Made, type OpenPicks, type Picks, raisedAtBirth, toggleTrait, unmadeHero } from '@fukuro/rules'
 import { asPeople, peopleLooks, type PeopleLooks } from './looks.ts'
 import { levelSheet, type LevelSheet } from './level.ts'
 import { anybody, CLOTHS, HAIRS, one, SKINS, TRIMS } from './anybody.ts'
 import { chaptersOf } from './chapters.ts'
 import type { Again } from './anew.ts'
+import type { Chooser } from './picking.ts'
 
 export { CLOTHS, HAIRS, SKINS, TRIMS }
 export { EYES, IRIS_KINDS, PUPIL_KINDS }
@@ -95,7 +96,8 @@ export interface MakingDeps {
   again?: Again | null
 }
 interface Shown { choice: Choice; tried: Partial<Choice> | null; scene: Scene; prepared: Prepared }
-export class Making {
+export class Making implements Chooser {
+  readonly fresh = true
   readonly key: string
   readonly mythic: boolean
   readonly again: Again | null
@@ -392,6 +394,11 @@ export class Making {
   }
   /** What the class has in its hands and what it has learned, for feats that are for one weapon or one skill. */
   get things(): string[] { return [...(this.again?.equipment ?? this.now.equipment).map((it) => it.item), ...Object.keys(this.made.picks.skills ?? {})] }
+  get picks(): LevelUp { return this.made.picks }
+  get stamp(): Choice { return this.choice }
+  get bonus(): Chooser['bonus'] { return this.ancestry.favoredClasses > 0 ? { picked: this.has('favored') ? this.choice.favored : null } : null }
+  get ahead(): OutlookStep[] { return this.has('class') ? outlook(this.content, this.now.class, this.choice.archetypes).filter((it) => it.level > 1 && !it.out && (it.is === 'feat' || it.is === 'choice')) : [] }
+  as(picks?: LevelUp): { state: GameState; id: string } { const { state, ids } = this.with(picks ? { picks } : {}); return { state, id: ids[this.key]! } }
   /** Other picks. */
   plan(next: LevelUp): void { this.set({ picks: this.#picksOf(next) }) }
   #picksOf({ feats = [], skills = {}, choices = {}, spells = {} }: Picks): Picks {

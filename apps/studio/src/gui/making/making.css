@@ -57,6 +57,10 @@
 .cs-words { display: flex; flex-wrap: wrap; gap: calc(0.3 * var(--u)) } .cs-words span { font-size: calc(0.95 * var(--u)); padding: calc(0.05 * var(--u)) calc(0.6 * var(--u)); border-radius: calc(1 * var(--u)); background: #ffffff14 }
 .cs-needs li { display: flex; gap: calc(0.5 * var(--u)) } .cs-needs [data-met=yes] span { color: var(--good) } .cs-needs [data-met=no] { color: var(--bad) } .cs-total { font: 500 calc(3 * var(--u)) / 1 var(--title) }
 
+/* ---- going up a level ---- */
+.cs-new { color: var(--lamp) } .cs-who > .g-who { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0; min-height: 0; gap: calc(0.1 * var(--u)) } .cs-who > .g-who > * { flex: none } .cs-who > .g-who button { padding: calc(0.2 * var(--u)) } .cs-who > .g-who .g-face { width: calc(2.4 * var(--u)) } .cs-who > .g-who button > span:last-child:not(:only-child) { display: none }
+.cs-rise { justify-content: flex-start; max-width: calc(52 * var(--u)); gap: calc(1.4 * var(--u)); padding-top: calc(0.6 * var(--u)) } .cs-rise section { display: grid; gap: calc(0.5 * var(--u)); font-size: calc(1.15 * var(--u)) } .cs-rise dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(20 * var(--u)), 1fr)); gap: calc(0.3 * var(--u)) calc(3 * var(--u)) } .cs-rise dl > div { display: flex; justify-content: space-between; gap: calc(1 * var(--u)) } .cs-rise dt { color: var(--soft) } .cs-rise > p { font-size: calc(1.2 * var(--u)) }
+
 /* ---- lists ---- */
 .cs-two { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) calc(20 * var(--u)); gap: calc(1.4 * var(--u)) } .cs-main { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: calc(0.7 * var(--u)) } .cs-main > * { flex: none }
 .cs-places { display: flex; flex-wrap: wrap; gap: calc(0.4 * var(--u)) calc(1.4 * var(--u)); max-height: calc(9.4 * var(--u)); overflow-y: auto; scrollbar-width: none; padding: calc(0.2 * var(--u)) } .cs-places h4 { margin-bottom: calc(0.25 * var(--u)) } .cs-places section > div { display: flex; flex-wrap: wrap; gap: calc(0.45 * var(--u)) }

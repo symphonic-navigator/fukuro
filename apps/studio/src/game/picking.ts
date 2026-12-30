@@ -1,6 +1,6 @@
 // Lists to choose from: feats, skills, spells and whatever a class lets somebody pick. What stands on a card, by which tags one finds it, and what a press on it does.
 // Group and tags come from `shelf` in the content: docs/cookbook/sort-what-players-choose-from.md. No window here, and nothing about a hero who is made only.
-import { splitChoice, type Content, type LevelUp } from '@fukuro/rules'
+import { splitChoice, type Content, type Favor, type GameState, type LevelUp, type OutlookStep } from '@fukuro/rules'
 import type { Pill } from '@fukuro/ui'
 import { isGlyph, type GlyphName } from '@fukuro/ui/glyphs'
 import { addRank, addSpell, nameFor, optionsAfter, picksOf, togglePick, type LevelSheet, type PickGroup, type SpellGroup } from './level.ts'
@@ -13,6 +13,31 @@ export interface Card {
   on: boolean
   /** Why it cannot be chosen now. */
   because: string | null
+  /** It is chosen, and another press adds one more. */
+  more?: true
+}
+/** Somebody for whom something is chosen from the lists: a hero who is being made (making.ts), or one who goes up a level (rising.ts). */
+export interface Chooser {
+  readonly content: Content
+  readonly sheet: LevelSheet
+  /** The rules can say how much there is to pick. */
+  readonly known: boolean
+  /** What is picked so far. */
+  readonly picks: LevelUp
+  /** Another one after every choice: what was worked out before counts no longer. */
+  readonly stamp: object
+  /** They have never been out there. */
+  readonly fresh: boolean
+  /** What the favored class brings. Null: nothing. */
+  readonly bonus: { picked: Favor | null } | null
+  /** What there is to choose on later levels. */
+  readonly ahead: OutlookStep[]
+  plan(next: LevelUp): void
+  favor(what: Favor): void
+  /** They as they would be with these picks, or as they are chosen. */
+  as(picks?: LevelUp): { state: GameState; id: string }
+  /** Puts the open points where most of them are. */
+  asBefore?(): void
 }
 export type ListName = 'feats' | 'skills' | 'spells'
 /** The groups in the order in which they are read. What a game adds comes behind them. */
@@ -113,19 +138,23 @@ export function pressPick(up: LevelUp, { shelf, room, options }: PickGroup, cont
 
 // ---- skills ----
 
-export function skillCards({ skills }: LevelSheet, content: Content): Card[] {
-  return skills.rows.map((row) => {
+const canAdd = ({ skills, open }: LevelSheet, id: string) => { const row = skills.rows.find((it) => it.id === id); return row !== undefined && open.skills > 0 && row.now < row.most }
+export function skillCards(sheet: LevelSheet, content: Content): Card[] {
+  return sheet.skills.rows.map((row) => {
     const { glyph, shelf } = content.skill(row.id)!
     const { group, tags } = placed(shelf)
-    return { id: row.id, name: row.name, text: row.text, glyph: drawn(glyph, 'search'), group, tags: row.own ? [...tags, OF_CLASS] : tags, on: row.now > 0, because: row.now === 0 && row.most === 0 ? 'As well learned as their level allows.' : null }
+    return { id: row.id, name: row.name, text: row.text, glyph: drawn(glyph, 'search'), group, tags: row.own ? [...tags, OF_CLASS] : tags, on: row.now > 0, because: row.now === 0 && row.most === 0 ? 'As well learned as their level allows.' : null, ...(row.now > 0 && canAdd(sheet, row.id) ? { more: true as const } : {}) }
   })
 }
-export function pressSkill(up: LevelUp, { skills, open }: LevelSheet, id: string): Pressed {
-  const row = skills.rows.find((it) => it.id === id)
+/** A card for every point that is spent. */
+export const skillsIn = (sheet: LevelSheet, content: Content): Card[] => skillCards(sheet, content).flatMap((card) => Array.from({ length: sheet.skills.rows.find((it) => it.id === card.id)!.now }, () => card))
+/** One rank more. Where no more fit, all of the new ones are taken back. */
+export function pressSkill(up: LevelUp, sheet: LevelSheet, id: string): Pressed {
+  const row = sheet.skills.rows.find((it) => it.id === id)
   if (!row) return { say: 'It cannot be learned here.' }
-  if (row.now > 0) return { plan: addRank(up, id, -1) }
-  if (open.skills === 0) return { say: 'All points are spent. Take one back first.' }
-  return row.most === 0 ? { say: 'As well learned as their level allows.' } : { plan: addRank(up, id, 1) }
+  if (canAdd(sheet, id)) return { plan: addRank(up, id, 1) }
+  if (row.now > 0) return { plan: addRank(up, id, -row.now) }
+  return { say: sheet.open.skills === 0 ? 'All points are spent. Take one back first.' : 'As well learned as their level allows.' }
 }
 
 // ---- spells ----

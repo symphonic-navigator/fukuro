@@ -64,7 +64,7 @@ Use this when a game should show a page of the book its own way: the companions 
    | `difficulty` | `running` (false before a new game), `levels` (each with `on`, `own`, `problem`), `text`, `summary`, `from` (the level an own one began with), `groups` of lines (`value`, `tag`, `was`, `least`, `most`, `settled`), `bigger`, `problem`, `current`, `example` | `look(id)`, `turn(line, by)`, `undo(line)`, `undoAll()`, `take()`, `leave()` |
    | `quality` | `qualities` (each with `on`, `own`, `note`), `text`, `from`, `current`, `groups` of lines (`value`, `tag`, `was`, `least`, `most`), `now` (`pace`, `pixels`, `effort`, `backend`) | `look(id)`, `turn(line, by)`, which counts at once, `undo(line)`, `undoAll()`, `take()`, `leave()` |
 
-   `reactions` lies behind the page `hero` and has no pennant. Levels and the portrait studio lie there too and belong to the program: a page of your own opens them with its orders. The bar below the page `skills` belongs to the program: it takes what is in the hand.
+   `reactions` lies behind the page `hero` and has no pennant. Levels, which fill the whole window, and the portrait studio lie there too and belong to the program: a page of your own opens them with its orders. The bar below the page `skills` belongs to the program: it takes what is in the hand.
 
    `goods`, `talk`, `ready`, `difficulty` and `quality` are no pages of the book: no pennant, no `page` in `definePart`. The frame, and what lies on its edge, belong to the program. Another place or size for a conversation: styles for `.g-talk`, with `!important`. The camera makes room for as much as it takes at the bottom.
 

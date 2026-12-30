@@ -4,13 +4,13 @@ import { Float as Knot, hears } from '@fukuro/ui'
 import { useMemo, type CSSProperties } from 'react'
 import { standsWord } from '../../game/chapters.ts'
 import { HIGHEST, LOWEST } from '../../game/making.ts'
+import { MEANS } from '../../game/rising.ts'
 import { numbersOf } from '../../game/numbers.ts'
 import { signed } from '../../ui/parts.tsx'
 import { capital } from './Options.tsx'
 import { Compare, Detail, Head } from './parts.tsx'
 import { usePage } from './page.ts'
 
-const MEANS: Record<Ability, string> = { str: 'Hits harder, climbs, carries.', dex: 'Dodges, shoots, goes first.', con: 'Takes more, and tires later.', int: 'Knows more, learns more skills.', wis: 'Notices things, and is hard to fool.', cha: 'Is listened to.' }
 const share = (score: number) => (score - LOWEST) / (HIGHEST - LOWEST)
 
 export function ScoresPage() {

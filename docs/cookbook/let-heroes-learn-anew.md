@@ -50,7 +50,7 @@ npx vitest run packages/rules-data/test/retrain.test.ts apps/studio/test/anew.te
 pnpm dev               # "The fire at the ford", Play, talk to Iselin by the fire
 ```
 
-When the conversation is over, the page for new levels opens, and after it the page on which spells are prepared.
+When the conversation is over, the screen for new levels opens, and after it the page on which spells are prepared.
 
 ## Pitfalls
 
