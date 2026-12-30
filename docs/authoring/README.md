@@ -31,7 +31,8 @@ The first part of the id says what it is. One definition per file, the file is n
 | `item.` | Weapons, armor, wondrous items, potions. With `each: spell` one for every spell, such as scrolls: [recipe](../cookbook/add-scrolls-and-wands.md) | `items/longsword`, `items/scroll` |
 | `class.` and `path.` | A table of levels (or mythic tiers) with features and choices | `classes/rogue` |
 | `archetype.` | Removes and adds features of a class or path | `archetypes/two-handed-fighter` |
-| `ancestry.` | Peoples | `ancestries/dwarf` |
+| `ancestry.` | Species | `ancestries/dwarf` |
+| `background.` | What a hero did before the game, with a small gift: [recipe](../cookbook/add-a-background.md) | `backgrounds/fisher` |
 | `creature.` | Monsters: [recipe](../cookbook/add-a-monster.md), [bosses](../cookbook/build-a-boss.md) | `creatures/ghoul`, `creatures/hell-hound` |
 | `kind.` and `trait.` | How creatures think in a fight, whom nobody leads: [recipe](../cookbook/say-how-enemies-think.md) | `kinds/goblin`, `traits/coward` |
 | `leaning.` | A number between two ends that heroes move along, such as from evil to good: [recipe](../cookbook/add-a-leaning.md) | `leanings/good-and-evil` |

@@ -1,7 +1,6 @@
 // What somebody did before the game began, what a list is sorted by, and all levels of a class.
 import { describe, expect, it } from 'vitest'
-import { heroKinds, isOpen, lastingPicks, makeHero, outlook, type Making } from '@fukuro/rules'
-import { sortOut } from '../../rules/src/aside.ts'
+import { heroKinds, isOpen, lastingPicks, loadGame, makeHero, outlook, saveGame, type Making } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { rulesContent } from '../src/index.ts'
 import { loadDefinitions, loadRules } from '../src/node.ts'
@@ -36,10 +35,10 @@ describe('backgrounds', () => {
     expect(t.state.creatures[id]!.background).toBe('background.fisher')
     const before = t.stat(id, 'skill.swim')
     const less = rulesContent(loadDefinitions().filter(({ data }) => !(data as { id: string }).id.endsWith('fisher')))
-    const { state } = t
-    for (const [key, it] of Object.entries(state.instances)) if (it.feature === 'feature.background-fisher') delete state.instances[key]
-    expect(sortOut(state, less)).toMatchObject({ lost: [], gone: ['background.fisher'] })
-    expect(new Table(less, state).stat(id, 'skill.swim')).toBe(before - 1)
+    const read = loadGame(saveGame(t.state), less)
+    if (!read.ok) throw new Error(read.problems.join(' '))
+    expect(read.notes.join(' ')).toContain('background.fisher')
+    expect(new Table(less, read.state).stat(id, 'skill.swim')).toBe(before - 1)
   })
 })
 describe('lists to choose from', () => {

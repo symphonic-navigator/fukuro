@@ -466,6 +466,8 @@ export class Pilot {
       start: { words: 'Top', quiet: true, run: () => this.#enter('header') },
       back: { words: 'Help', quiet: true, run: () => document.querySelector<HTMLElement>('[data-pad=help]')?.click() },
     } }
+    // Behind the screen on which a hero is made nothing can be reached.
+    if (this.#studio.making) return [{ name: 'making', deeds: nothing }, this.#buttons()]
     if (desk?.wheel) return [{ name: 'wheel', stops: true, deeds: { 'left-stick': { words: 'Choose' }, a: { words: 'Take it', run: () => pickWheel(this.#studio, desk.wheel?.picked ?? null) }, b: { words: 'Never mind', run: () => desk.setWheel(null) } } }]
     if (!commander || !desk) return this.#studio.pad.hud || PadFocus.asked ? [common, this.#editing(), this.#buttons()] : [common, this.#editing()]
     const roaming = this.#roaming

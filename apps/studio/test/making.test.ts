@@ -4,7 +4,7 @@ import { hero, loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
 import { faceOf } from '../src/game/symbols.ts'
 import { chaptersOf, nextOpen } from '../src/game/chapters.ts'
-import { featCards, pressFeat, pressPick, pressSkill, pressSpell, type Pressed } from '../src/game/picking.ts'
+import { featCards, POSSIBLE, pressFeat, pressPick, pressSkill, pressSpell, sift, type Card, type Pressed } from '../src/game/picking.ts'
 import { lookOf, voiceOf } from '../src/game/looks.ts'
 import { CLOTHS, chosenIn, Making, type MakingDeps } from '../src/game/making.ts'
 import { readScene, writeScene } from '../src/scene-file.ts'
@@ -285,6 +285,33 @@ describe('the player makes a hero', () => {
     making.cancel()
     expect(ends).toEqual([null])
   })
+  describe('tags', () => {
+    const card = (id: string, tags: string[], because: string | null = null): Card => ({ id, name: id, text: '', glyph: 'star', group: tags[0]!, tags, on: false, because })
+    const cards = [card('cleave', ['Melee', 'Damage'], 'Needs STR 13.'), card('dodge', ['Defense']), card('reflexes', ['Melee', 'Defense']), card('aim', ['Ranged', 'Damage'])]
+    const left = (on: string[]) => sift('feats', cards, on)
+    it('several tags mean all of them, and each says how much would be left', () => {
+      expect(left([]).count).toBe(4)
+      expect(left(['Melee']).groups.map((it) => [it.name, it.cards.map((c) => c.id)])).toEqual([['Melee', ['reflexes', 'cleave']]])
+      expect(Object.fromEntries(left(['Melee']).pills.map((it) => [it.tag, it.left]))).toEqual({ [POSSIBLE]: 1, Melee: 2, Ranged: 0, Defense: 1, Damage: 1 })
+      expect(left(['Melee', 'Defense']).groups.flatMap((it) => it.cards.map((c) => c.id))).toEqual(['reflexes'])
+      expect(left(['Melee', 'Ranged']).groups).toEqual([])
+    })
+    it('what cannot be chosen stays in sight, behind the others, unless somebody wants only what can', () => {
+      expect(left([]).groups[0]!.cards.map((it) => it.id)).toEqual(['reflexes', 'cleave'])
+      expect(left([POSSIBLE]).count).toBe(3)
+    })
+    it('a card says shortly what is missing', () => {
+      const { making } = start()
+      making.kind('hero-kind.fighter')
+      expect(featCards(making.sheet, content).find((it) => it.id === 'feature.cleave')!.because).toBe('Needs STR 13, Power Attack.')
+    })
+    it('everything there is to choose has a group', () => {
+      const { making } = start()
+      making.kind('hero-kind.wizard')
+      expect(featCards(making.sheet, content).filter((it) => it.group === 'Other').map((it) => it.id)).toEqual([])
+    })
+  })
+
   describe('feats, skills and spells', () => {
     const spec = (making: Making) => making.made.spec
     it('a feat goes into the narrowest place, and what needs more says so', () => {

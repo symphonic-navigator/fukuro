@@ -46,15 +46,17 @@ Use this when heroes shall come from a people of your own, when a people shall o
 
 2. What is no feature has a field: `freeScore: true` (2 more on one score of the player's choice), `bonusFeats`, `bonusSkills` (points with every level).
 
+   On screen the word is always **species**. In files it is `ancestry` and `peoples`.
+
 3. `alternates` are traits one can have **instead** of others. `instead` names what goes: features of the people, or `free-score`, `bonus-feats`, `bonus-skills`. Two that take the place of the same thing never go together; the editor swaps them. `freeScores: 2` lets a trait raise two scores by 2. Humans have six of them: `packages/rules-data/content/ancestries/human.yaml`. To give one more to a people of the engine, see [change-what-the-engine-brings.md](change-what-the-engine-brings.md).
 
 4. Favored classes come with the people. `favoredClasses: 1` is the rule of the book and the default: each level in the class a hero begins with brings one more hit point or skill point. 0 leaves it out of your game. Ready-made heroes have it only if they say `favored: hp` or `favored: skill`.
 
-5. Let the player choose: `chosen: { peoples: [human, marshfolk] }`. Without `peoples` the hero of the scene says it, and the page **People** only shows the traits. Traits of a hero written out in a scene: `traits: [feature.bog-lungs]`.
+5. Let the player choose: `chosen: { peoples: [human, marshfolk] }`. Without `peoples` the hero of the scene says it, and the page **Species** only shows the traits. Traits of a hero written out in a scene: `traits: [feature.bog-lungs]`.
 
 6. How they look, from the height to pointed ears: [shape-people-from-one-body.md](shape-people-from-one-body.md). The editor puts it on the hero as soon as the people is chosen, and leaves the sliders alone that somebody has moved.
 
-7. Ears, a tail and eyes that only they have. `looks` is the same for all of them, and the editor does not ask about it. Of each list in `choices` the player takes one; the first is where the editor begins, and strangers have one of them. `eyes` are the colors they come in.
+7. Ears, a tail and eyes that only they have. `looks` is the same for all of them, and the editor does not ask about it. Of each list in `choices` the player takes one; strangers have one of them. `eyes` are the colors they come in.
 
    ```yaml
    look:
@@ -100,7 +102,7 @@ Use this when heroes shall come from a people of your own, when a people shall o
 ```sh
 pnpm validate
 npx vitest run packages/rules-data/test/humans.test.ts apps/studio/test/making.test.ts    # in the engine
-pnpm dev       # open the scene, press "Make the hero", and turn to "People"
+pnpm dev       # open the scene, press "Make the hero", and turn to "Species"
 ```
 
 ## Pitfalls

@@ -35,13 +35,16 @@ Use this when a button should do something new, or when a new page or dialog nee
    | `data-ui-group="bag"` | A list the light does not leave on its own when the thing under it goes away. Shift and a click mark a range in it |
    | `data-ui-stick` | The right stick, left and right, turns this one from wherever the light is |
    | `data-ui-scroll` | The right stick, up and down, scrolls this one first |
-   | `data-ui-turn` | Left and right change a value. `Choice` from `@fukuro/ui` does all of it |
+   | `data-ui-turn` | Left and right change a value. `Choice` from `@fukuro/ui` does all of it. `data-ui-turn="upright"`: up and down change it, left and right go to the next one |
+   | `data-ui-press` | The light can go to something that is no button, such as a part of a drawing. It hears a click |
    | `data-ui-back="To the list"` | B does this first while the light is on it. The element hears `ui-back` |
    | `data-ui-skip` | The light passes by. For what has a button of its own already |
    | `data-ui-calm` | The light gets here only when somebody walks here. For what must not be pressed by accident, and should not shine all the time: **Play** beside the score |
    | `data-ui-window="…"` | On the outermost element: this window is open, and only its buttons count |
    | `data-ui-sure` | On a question that shows plainly what a press does: the first press counts, also for whoever just had a mouse in the hand |
    | `data-ui-beside` | On something outside of it that may be reached as well |
+
+   When the light comes to something, that element hears `ui-light`, and so does everything around it. The character screen uses it to tell more about a card.
 
    In React `ref={hears({ 'ui-mark': (on) => … })}` listens to them, and `{...picking}` with `if (picks(event)) return` in the click lets the mouse (right button, Ctrl, Shift) and a finger (long touch) mark too. `ItemSlot` does all of it with `onMark` and `onMany`. `packages/game/src/sieve.tsx` is the line for kinds and order, `packages/game/src/ask.tsx` has the questions `Choose`, `Dial` and `NameIt`, where a name is written with keys or picked letter by letter.
 

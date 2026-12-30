@@ -122,7 +122,7 @@ export const InstanceSchema = z.strictObject({
   id: z.string(),
   feature: z.string(),
   bearer: z.strictObject({ kind: z.enum(['creature', 'item', 'zone']), id: z.string() }),
-  /** "build" for everything that comes from class, race, feats and equipment; otherwise the creature that caused it. */
+  /** "build" for everything that comes from class, species, feats and equipment; otherwise the creature that caused it. */
   source: z.string(),
   ends: z.array(EndsSchema),
   state: Data,

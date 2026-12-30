@@ -38,7 +38,9 @@ export function CharacterScreen({ studio, making }: { studio: Studio; making: Ma
   const onward = () => go(next && next.id !== here ? next.id : 'story')
   const shared: Page = { studio, making, page: here, at, go, onward, say: setSaid, levels: (kind, archetype) => setLevels({ kind, archetype }) }
   // A new page: the light goes to its first thing, and the camera steps back.
-  useEffect(() => { making.lookAt('body'); lightUp(work.current!.querySelector<HTMLElement>('[data-first]') ?? work.current!.querySelector<HTMLElement>('[role=tabpanel] button'), lit(studio)) }, [here])
+  useEffect(() => { making.lookAt('body'); lightUp(work.current!.querySelector<HTMLElement>('[data-first]') ?? work.current!.querySelector<HTMLElement>('[role=tabpanel] button'), lit(studio))
+    // Whoever has no light reads a page from its beginning.
+    if (!lit(studio)) for (const it of [work.current!, ...work.current!.querySelectorAll<HTMLElement>('.cs-told')]) it.scrollTop = 0 }, [here])
   useEffect(() => { setSaid(null) }, [choice.kind, choice.ancestry])
   const back = () => (here === 'story' ? making.cancel() : go('story'))
   const { canUndo } = making

@@ -66,10 +66,10 @@ export function FeatsPage() {
       <Head title="Feats">What you can do that others cannot.{known ? ' The list is empty until you fill it.' : ''}</Head>
       <div className="cs-two">
         <div className="cs-main">
-          {known ? <Places places={places} onOut={(id) => pick(id)}>{later.length > 0 && <section><h4>Later</h4><div>{later.map((it, i) => <span key={i} className="cs-later"><i>{it.level}</i>{it.name}</span>)}</div></section>}</Places> : <Closed>How many you may choose depends on class and species.</Closed>}
+          {known ? <Places places={places} onOut={(id) => pick(id)} /> : <Closed>How many you may choose depends on class and species.</Closed>}
           <Shelves list="feats" cards={cards} onPick={(id) => pick(id)} />
         </div>
-        <Detail>{card ? <FeatFacts card={card} cards={cards} /> : <p className="g-soft">Put the light on a feat.</p>}</Detail>
+        <Detail idle={!card}>{card ? <FeatFacts card={card} cards={cards} /> : <><p className="g-soft">Put the light on a feat.</p>{later.length > 0 && <><h4>You learn more on level</h4><ul className="cs-soon">{later.map((it, i) => <li key={i}><i>{it.level}</i>{it.name}</li>)}</ul></>}</>}</Detail>
       </div>
       {ask && <Asked title={`${content.feature(ask).name}: for what?`} options={optionsAfter(content, ask)!} onPick={(what) => pick(ask, what)} onClose={() => setAsk(null)} />}
     </>
@@ -124,7 +124,7 @@ export function SkillsPage() {
           </Places> : <Closed>How many you may learn depends on class, species and Intelligence.</Closed>}
           <Shelves list="skills" cards={cards} notes={totals} onPick={pick} />
         </div>
-        <Detail>{card ? <><h3>{card.name}</h3><TagWords tags={card.tags} /><p><Told>{card.text}</Told></p>{ability && <p className="g-soft">Goes by {capital(ABILITY_NAMES[ability])}.</p>}{known && <p className="cs-total">{totals.get(card.id)}</p>}{known && totals.get(card.id) === '–' && <p className="g-soft">Only for those who have learned it.</p>}{card.tags.includes(OF_CLASS) && <p className="g-soft">A skill of your class.</p>}</> : <p className="g-soft">Put the light on a skill.</p>}</Detail>
+        <Detail idle={!card}>{card ? <><h3>{card.name}</h3><TagWords tags={card.tags} /><p><Told>{card.text}</Told></p>{ability && <p className="g-soft">Goes by {capital(ABILITY_NAMES[ability])}.</p>}{known && <p className="cs-total">{totals.get(card.id)}</p>}{known && totals.get(card.id) === '–' && <p className="g-soft">Only for those who have learned it.</p>}{card.tags.includes(OF_CLASS) && <p className="g-soft">A skill of your class.</p>}</> : <p className="g-soft">Put the light on a skill.</p>}</Detail>
       </div>
     </>
   )
@@ -152,7 +152,7 @@ export function SpellsPage() {
           <Places places={[{ name: group.upTo ? 'Pages of the spellbook' : 'Places', room: group.room, filled: cards.filter((it) => it.on) }]} onOut={pick} />
           <Shelves list="spells" cards={cards} onPick={pick} />
         </div>
-        <Detail>{card && action ? <><h3>{card.name}</h3><TagWords tags={card.tags} /><p><Told>{card.text}</Told></p>{action.spell && <dl><div><dt>School</dt><dd>{content.school(action.spell.school)?.name ?? capital(action.spell.school)}</dd></div></dl>}</> : <p className="g-soft">Put the light on a spell.</p>}</Detail>
+        <Detail idle={!card}>{card && action ? <><h3>{card.name}</h3><TagWords tags={card.tags} /><p><Told>{card.text}</Told></p>{action.spell && <dl><div><dt>School</dt><dd>{content.school(action.spell.school)?.name ?? capital(action.spell.school)}</dd></div></dl>}</> : <p className="g-soft">Put the light on a spell.</p>}</Detail>
       </div>
     </>
   )

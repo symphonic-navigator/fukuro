@@ -82,7 +82,8 @@ export const Places = ({ places, onOut, children }: { places: readonly Place[]; 
 
 export const Head = ({ title, children }: { title: string; children: ReactNode }) => <header className="cs-head"><h2>{title}</h2><p>{children}</p></header>
 /** What stands beside a list: more about the thing one looks at. The right stick scrolls it. */
-export const Detail = ({ children, className = '' }: { children: ReactNode; className?: string }) => <aside className={`cs-detail ${className}`} data-ui-scroll>{children}</aside>
+/** `idle`: the light is on nothing, so where there is little room it steps aside. */
+export const Detail = ({ children, className = '', idle = false }: { children: ReactNode; className?: string; idle?: boolean }) => <aside className={`cs-detail ${className}`} data-idle={idle || undefined} data-ui-scroll>{children}</aside>
 export const TagWords = ({ tags }: { tags: readonly string[] }) => (tags.length > 0 ? <p className="cs-words">{tags.map((it) => <span key={it}>{it}</span>)}</p> : null)
 export const Gifts = ({ list }: { list: readonly { by?: string; bad?: boolean; name: string; text?: ReactNode }[] }) => <ul className="cs-gifts">{list.map((it) => <li key={it.name} data-bad={it.bad || undefined}>{it.by && <b>{it.by}</b>} <span><b>{it.name}</b> {typeof it.text === 'string' ? <Told>{it.text}</Told> : it.text}</span></li>)}</ul>
 /** What a choice changes about the numbers. */

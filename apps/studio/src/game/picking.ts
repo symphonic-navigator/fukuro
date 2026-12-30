@@ -29,6 +29,11 @@ export const OF_CLASS = 'Of your class'
 
 export interface Pill { tag: string; on: boolean; /** So many cards would be left with it. */ left: number }
 export interface Sifted { pills: Pill[]; groups: { name: string; cards: Card[] }[]; count: number }
+/** What is missing, on a card that has the name already: "Needs STR 13 and Power Attack". */
+function briefly(name: string, because: readonly string[]): string {
+  const begins = `${name} needs `
+  return because.length > 0 && because.every((it) => it.startsWith(begins)) ? `Needs ${because.map((it) => it.slice(begins.length).replace(/\.$/, '')).join(', ')}.` : because.join(' ')
+}
 const has = (card: Card, tag: string) => (tag === POSSIBLE ? card.because === null : card.tags.includes(tag))
 /** Several tags mean: all of them. What can be chosen now stands first in its group. */
 export function sift(list: ListName, cards: readonly Card[], on: readonly string[]): Sifted {
@@ -57,7 +62,7 @@ export function featCards(sheet: LevelSheet, content: Content): Card[] {
   return [...all.values()].filter((it) => chosen.has(it.id) || !it.taken).map((it) => {
     const { glyph, shelf } = content.feature(it.id)
     const on = chosen.has(it.id)
-    return { id: it.id, name: it.name, text: it.text, glyph: drawn(glyph, 'rise'), ...placed(shelf), on, because: on || it.because.length === 0 ? null : it.because.join(' ') }
+    return { id: it.id, name: it.name, text: it.text, glyph: drawn(glyph, 'rise'), ...placed(shelf), on, because: on || it.because.length === 0 ? null : briefly(it.name, it.because) }
   }).sort((a, b) => (a.name < b.name ? -1 : 1))
 }
 /** What a press did: a new plan, a question that comes first, or why nothing happened. */
