@@ -11,6 +11,7 @@ import { placesIn, type GameFolder } from './game-folder.ts'
 import { interfaceIn, lookNames } from './interface-folder.ts'
 import { layFiles } from './layers.ts'
 import { musicFolderProblems, recordingsIn, scriptsIn } from './music-folder.ts'
+import { soundFolderProblems } from './sounds-folder.ts'
 import { movementFiles } from './movements-plugin.ts'
 import { oldCopies } from './parts-folder.ts'
 import { readRepertoire } from './src/movements.ts'
@@ -79,7 +80,7 @@ export async function sceneProblems(game: GameFolder, hint: (text: string) => vo
   for (const screen of code.screens) if (screen.scene !== undefined && lacks(screen.scene)) codeProblems.push(`code: the screen "${screen.name}" wants the scene "${screen.scene}", which is only for trying things out (tryout) and not in the finished game.`)
   const own = interfaceIn(placesIn(game, 'looks'), new Set(content.ofKind('item').map((it) => it.id.slice('item.'.length))))
   for (const { dir } of placesIn(game, 'code')) for (const text of oldCopies(dir)) hint(text)
-  return [...codeProblems, ...own.problems, ...lookFaults(content, catalog, Object.keys(own.items), code.grounds), ...faultsOfLines(own.lines, code), ...journeys, ...(await Promise.all(placesIn(game, 'music').map(async ({ dir }) => musicFolderProblems(dir, await scriptsIn(dir))))).flat(), ...readRepertoire(movementFiles(placesIn(game, 'movements'))).problems.map((line) => `movements/${line}`), ...Object.entries(sceneFiles).flatMap(([name, text]) => {
+  return [...codeProblems, ...own.problems, ...lookFaults(content, catalog, Object.keys(own.items), code.grounds), ...faultsOfLines(own.lines, code), ...journeys, ...(await Promise.all(placesIn(game, 'music').map(async ({ dir }) => musicFolderProblems(dir, await scriptsIn(dir))))).flat(), ...placesIn(game, 'sounds').flatMap(({ dir }) => soundFolderProblems(dir)), ...readRepertoire(movementFiles(placesIn(game, 'movements'))).problems.map((line) => `movements/${line}`), ...Object.entries(sceneFiles).flatMap(([name, text]) => {
     const read = readScene(text, content)
     return (read.ok ? problemsOf(read.scene, name) : [read.problem]).map((problem) => `scenes/${name}.yaml: ${problem}`)
   })]

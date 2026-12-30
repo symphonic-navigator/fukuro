@@ -2,7 +2,8 @@
 import { fileBytes } from '@fukuro/assets-heroes'
 import type { Jukebox } from '@fukuro/crpg'
 import { BOUNCES } from '@fukuro/ui'
-import { giveUpOn, trackBytes } from './recordings.ts'
+import { goRound, type Bed } from './game/sounds.ts'
+import { giveUpOn, soundBook, takeBytes, trackBytes } from './recordings.ts'
 
 let context: AudioContext | null = null
 let resting = false
@@ -57,6 +58,143 @@ export function playFile(name: string, volume: number, done?: () => void): () =>
   })
   return stop
 }
+
+// ---- steps, blows and weather ----
+
+let effects: GainNode | null = null
+let effectsLoud = 0
+/** How loud steps, blows and weather are together. */
+export function volumeOfEffects(volume: number): void {
+  if (volume === effectsLoud) return
+  effectsLoud = volume
+  if (effects && context) effects.gain.setTargetAtTime(volume, context.currentTime, 0.05)
+}
+function effectsOf(own: AudioContext): GainNode {
+  if (effects) return effects
+  effects = own.createGain()
+  effects.gain.value = effectsLoud
+  // Ten blows at once are as loud as three, and do not crackle.
+  const limit = own.createDynamicsCompressor()
+  Object.assign(limit.threshold, { value: -12 })
+  Object.assign(limit.ratio, { value: 6 })
+  Object.assign(limit.attack, { value: 0.002 })
+  Object.assign(limit.release, { value: 0.15 })
+  effects.connect(limit).connect(own.destination)
+  return effects
+}
+const taken = new Map<string, Promise<AudioBuffer>>()
+const takeOf = (own: AudioContext, take: string): Promise<AudioBuffer> => {
+  let buffer = taken.get(take)
+  if (!buffer) taken.set(take, buffer = takeBytes(take).then((bytes) => own.decodeAudioData(bytes)))
+  return buffer
+}
+export interface SoundOptions {
+  /** 1 is as `sounds.yaml` says. */
+  loud?: number
+  /** -1 is left, 1 is right. */
+  pan?: number
+  /** 2 is twice as fast and an octave higher. */
+  pitch?: number
+  /** Begins so many seconds from now. The pause in the background holds it. */
+  after?: number
+  /** What is higher does not get through, in Hz: a wall, or a long way. */
+  muffle?: number
+}
+/** So many at once at most. Nobody can tell more of them apart. */
+const MOST = 28
+/** Whoever comes later than this, because the recording had to be read first, says nothing. */
+const LATE = 0.25
+let sounding = 0
+/** Plays a sound by its name, one of its takes. As many as there are can sound together. Without a recording nothing happens. */
+export function playSound(name: string, { loud = 1, pan = 0, pitch = 1, after = 0, muffle }: SoundOptions = {}): void {
+  if (effectsLoud <= 0 || resting || sounding >= MOST) return
+  const found = soundBook.pick(name)
+  if (!found || found.loud * loud < 0.004) return
+  const asked = performance.now()
+  void (async () => {
+    const own = await awake()
+    // The browser has waited for the first click, and all that was to sound until then is over.
+    if (performance.now() - asked > LATE * 1000) return
+    const due = own.currentTime + after
+    const buffer = await takeOf(own, found.take)
+    if (own.currentTime > due + LATE || sounding >= MOST) return
+    const [source, gain] = [own.createBufferSource(), own.createGain()]
+    source.buffer = buffer
+    source.playbackRate.value = found.pitch * pitch
+    gain.gain.value = found.loud * loud
+    let last: AudioNode = source.connect(gain)
+    if (muffle !== undefined) last = last.connect(lowPass(own, muffle))
+    if (pan !== 0) { const side = own.createStereoPanner(); side.pan.value = Math.max(-1, Math.min(1, pan)); last = last.connect(side) }
+    last.connect(effectsOf(own))
+    sounding++
+    source.onended = () => { sounding--; last.disconnect() }
+    source.start(Math.max(own.currentTime, due))
+  })().catch((reason: unknown) => console.warn(`The sound "${name}" cannot be played:`, reason))
+}
+/** Reads recordings before they are needed, so that the first step is not late. */
+export function readySounds(names: Iterable<string>): void {
+  if (effectsLoud <= 0 || !context) return
+  for (const name of names) for (const take of soundBook.takesOf(name)) takeOf(context, take).catch(() => {})
+}
+const OPEN = 20000
+function lowPass(own: AudioContext, hertz: number): BiquadFilterNode {
+  const filter = own.createBiquadFilter()
+  filter.type = 'lowpass'
+  filter.frequency.value = Math.min(OPEN, hertz)
+  return filter
+}
+
+/** Seconds in which a bed changes, and those that its end lies over its beginning. */
+const GLIDE = 1
+const SEAM = 2
+interface Playing { gain: GainNode; filter: BiquadFilterNode; source: AudioBufferSourceNode | null; loud: number; muffle: number; gone: ReturnType<typeof setTimeout> | null }
+const beds = new Map<string, Playing>()
+/** Lets exactly these sounds go on and on, such as rain, each as loud as said. What is not named fades out. Loudness and muffle glide over. */
+export function playAmbience(wanted: Readonly<Record<string, Bed>>): void {
+  const all = Object.entries(wanted).flatMap(([name, bed]) => { const { loud, muffle = OPEN } = typeof bed === 'number' ? { loud: bed } : bed; return loud > 0 && soundBook.has(name) ? [{ name, loud, muffle }] : [] })
+  if (all.length === 0 && beds.size === 0) return
+  void awake().then((own) => {
+    for (const [name, bed] of beds) if (bed.loud > 0 && !all.some((it) => it.name === name)) glide(own, name, bed, 0, bed.muffle)
+    for (const { name, loud, muffle } of all) {
+      const bed = beds.get(name) ?? lay(own, name, muffle)
+      if (bed.loud !== loud || bed.muffle !== muffle) glide(own, name, bed, loud, muffle)
+    }
+  }).catch((reason: unknown) => console.warn('No ambience:', reason))
+}
+function glide(own: AudioContext, name: string, bed: Playing, loud: number, muffle: number): void {
+  Object.assign(bed, { loud, muffle })
+  bed.gain.gain.setTargetAtTime(loud, own.currentTime, GLIDE / 3)
+  bed.filter.frequency.setTargetAtTime(Math.min(OPEN, muffle), own.currentTime, GLIDE / 3)
+  if (bed.gone) clearTimeout(bed.gone)
+  bed.gone = loud > 0 ? null : setTimeout(() => {
+    bed.source?.stop()
+    bed.filter.disconnect()
+    beds.delete(name)
+  }, GLIDE * 2500)
+}
+function lay(own: AudioContext, name: string, muffle: number): Playing {
+  const bed: Playing = { gain: own.createGain(), filter: lowPass(own, muffle), source: null, loud: 0, muffle, gone: null }
+  bed.gain.gain.value = 0
+  bed.gain.connect(bed.filter).connect(effectsOf(own))
+  beds.set(name, bed)
+  const found = soundBook.pick(name)!
+  // It is long, so it is not kept once it is silent.
+  void takeBytes(found.take).then((bytes) => own.decodeAudioData(bytes)).then((buffer) => {
+    if (beds.get(name) !== bed) return
+    const overlap = Math.round(Math.min(SEAM, buffer.duration / 4) * buffer.sampleRate)
+    const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) => goRound(buffer.getChannelData(i), overlap))
+    const round = own.createBuffer(channels.length, channels[0]!.length, buffer.sampleRate)
+    channels.forEach((channel, i) => round.copyToChannel(channel, i))
+    const [source, level] = [own.createBufferSource(), own.createGain()]
+    level.gain.value = found.loud
+    bed.source = Object.assign(source, { buffer: round, loop: true })
+    source.connect(level).connect(bed.gain)
+    source.start()
+  }).catch((reason: unknown) => { beds.delete(name); console.warn(`The sound "${name}" cannot be played:`, reason) })
+  return bed
+}
+
+// ---- music ----
 
 /** Seconds in which one music goes over into another, and the end of a piece into the beginning of the next. */
 const FADE = 1.4

@@ -35,12 +35,14 @@ export interface Settings {
   showTeam: boolean
   upscale: boolean
   showPace: boolean
-  /** Voices, and all that is heard in the world. */
+  /** Voices, and how loud everything is together: music, steps and fights go by it. The dice alone do not. */
   volume: number
   /** Dice, and the sounds of the score. */
   dice: number
   /** How loud music is, compared to voices. */
   music: number
+  /** How loud steps, blows and weather are, compared to voices. */
+  effects: number
   showCamera: boolean
   follow: boolean
   /** Whose rolls are explained on the table. */
@@ -54,7 +56,7 @@ export interface Settings {
   /** What the score does when a rope breaks. */
   onBreak: OnBreak
 }
-export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, showBlocked: false, showUses: false, hints: true, showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, showCamera: false, follow: true, rolls: 'all', look: '', size: 1, keys: {}, onBreak: 'ask' }
+export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, showBlocked: false, showUses: false, hints: true, showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, effects: 0.7, showCamera: false, follow: true, rolls: 'all', look: '', size: 1, keys: {}, onBreak: 'ask' }
 
 /** What was kept, with whatever has been added since. Whoever kept one volume for voices and dice keeps it for both. */
 export function settingsFrom(kept: Partial<Settings>): Settings {
