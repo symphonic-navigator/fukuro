@@ -39,7 +39,10 @@ Use this to say how much experience a level costs, what the party gets experienc
      discoveries: 0.1 # something hidden that is found, a lock that is picked
      quests: 0.5      # a completed quest
      reserve: 1       # those who wait at home: 1 is as much as the others, 0 nothing
+     newcomers: own   # who joins later: own is what they bring, main is as much as the main character
    ```
+
+   With `newcomers: main` whoever joins by the effect `do: join` catches up with the main character, and keeps what they have if it is more. Nobody goes up by themselves: the levels wait, with the sign over the hero, and the player chooses.
 
    Single quests and checks can be worth more or less, and a story can give experience itself: [give-experience.md](give-experience.md).
 

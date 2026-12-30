@@ -1,5 +1,5 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
-import { addItem, ALL_KNOWN, answer, award, BAG, change, checkKind, checkNames, container, keeperOf, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, rest, saveGame, seededDice, setTrap, skillRanks, slotsFor, standingOn, turnAgainst, whyNot, withOutside, type Command, type RestOptions, type Content, type ContentPack, type Ends, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
+import { addItem, ALL_KNOWN, answer, award, BAG, catchUp, change, checkKind, checkNames, container, keeperOf, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, rest, saveGame, seededDice, setTrap, skillRanks, slotsFor, standingOn, turnAgainst, whyNot, withOutside, type Command, type RestOptions, type Content, type ContentPack, type Ends, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
 import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, SettingsSchema, type AnyHook, type Problem, type Settings, type Story, type StoryContent } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
@@ -285,7 +285,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
       switch (effect.do) {
         case 'join':
           if (creature === undefined) throw new Error(`${character} cannot join: nobody has said which creature of the rules they are.`)
-          return withThem(edit({ ...fetched(world, character, creature), here: without(world.here, character) }, (w) => { joinParty(w, creature, isFull(w.state, house().party) ? 'reserve' : 'active'); w.creature(creature).side = HEROES; w.creature(creature).controller = 'player'; w.touch() }))
+          return withThem(edit({ ...fetched(world, character, creature), here: without(world.here, character) }, (w) => { joinParty(w, creature, isFull(w.state, house().party) ? 'reserve' : 'active'); catchUp(w, creature); w.creature(creature).side = HEROES; w.creature(creature).controller = 'player'; w.touch() }))
         case 'send-home':
         case 'bring-along': {
           const as = effect.do === 'send-home' ? 'reserve' : 'active'

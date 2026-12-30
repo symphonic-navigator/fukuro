@@ -109,7 +109,7 @@ export type EventBody =
   | { type: 'copied'; who: string; book: string; spell: string }
   | { type: 'rested'; who: string[]; /** If it was not eight. 0: a blessing. */ hours?: number }
   /** `reached`: with this, a new level is there for the taking. */
-  | { type: 'experience'; who: string; amount: number; total: number; reason: ExperienceReason; about: string | null; reached: number | null }
+  | { type: 'experience'; who: string; amount: number; total: number; reason: ExperienceReason | 'joining'; about: string | null; reached: number | null }
   | { type: 'level'; who: string; level: number; into: string }
   | { type: 'leaning'; who: string; source: string; leaning: string; by: number; value: number; entered: string[]; left: string[]
       /** Only if it is another one now. */
