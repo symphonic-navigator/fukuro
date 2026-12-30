@@ -10,7 +10,7 @@ Use this to say where the party can sleep, where the player decides who comes al
 | `game.yaml`, under `settings`, or `stories/<name>/settings.yaml` | The same for all scenes of the game or of a story, and the size of the party |
 | `stories/<name>/*.yaml` | Reactions to a night, and who refuses to stay behind |
 
-Who speaks up at the fire, and what happens before the sleep, is another recipe: [let-companions-speak-up-at-rest.md](let-companions-speak-up-at-rest.md). What a night heals, too: [change-what-a-night-does.md](change-what-a-night-does.md). What becomes of heroes who fall in a fight, too: [let-heroes-fall-and-get-up.md](let-heroes-fall-and-get-up.md).
+Who speaks up at the fire, and what happens before the sleep, is another recipe: [let-companions-speak-up-at-rest.md](let-companions-speak-up-at-rest.md). What a night heals, too: [change-what-a-night-does.md](change-what-a-night-does.md). What it costs, too: [make-nights-cost-food.md](make-nights-cost-food.md). What becomes of heroes who fall in a fight, too: [let-heroes-fall-and-get-up.md](let-heroes-fall-and-get-up.md).
 
 ## Steps
 

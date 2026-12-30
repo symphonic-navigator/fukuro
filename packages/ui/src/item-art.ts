@@ -192,6 +192,8 @@ export const ITEM_ART = {
   salt: { pieces: sack('white', 'linen', "'1.6 white- M24 19L26 17M32 14L34 16M38 21L40 19M29 23L31 21") },
   pepper: { pieces: sack('black', 'hide', `black+ ${disc(24, 20, 2.2)}${disc(31, 14, 2.2)}${disc(38, 20, 2.2)}${disc(31, 22, 2.2)}`) },
   saffron: { pieces: sack('red', 'leather', "'1.6 amber M20 22Q24 16 27 20M28 13Q32 16 30 22M36 13Q34 18 40 20M42 23Q40 18 44 18") },
+  // A loaf and a piece of cheese on a cloth
+  'trail-ration': { pieces: ['linen M8 46L30 36L58 44L36 58Z', 'linen- M36 58L58 44L56 49L36 61L8 49V46Z', 'wood M12 38Q10 22 26 18Q42 14 46 26Q48 38 34 43Q18 47 12 38Z', 'wood- M46 26Q48 38 34 43Q18 47 12 38Q30 42 46 26Z', "'1.8 linen M19 25L25 33M27 21L33 30M35 20L40 27", 'amber+ M34 44L54 34V44L38 52Z', 'amber M34 44L54 34L46 31L30 40Z', `'1.2 amber- ${disc(44, 44, 1.6)}${disc(49, 40, 1.2)}`] },
   // What stands for things nobody has drawn yet
   helmet: { pieces: ['steel M12 34Q12 8 32 8Q52 8 52 34V50L42 56V38H34V44H30V38H22V56L12 50Z', 'steel- M32 8Q52 8 52 34V50L42 56V38H34V44H32Z', 'gold M29.500 6H34.500V40H29.500Z', 'gold M12 30H52V35H12Z'] },
   gloves: { pieces: ['leather M18 58V38L10 28Q9 23 14 24L20 30V10Q23 6 26 10V24V7Q29 3 32 7V24V8Q35 5 38 9V25V13Q41 10 44 14V36L40 46V58Z', 'dark M16.500 48H41.500V54H16.500Z', "'1.2 leather- M26 24V32M32 24V32M38 25V32"] },

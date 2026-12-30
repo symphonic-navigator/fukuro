@@ -449,6 +449,7 @@ In `settings.yaml` of a story. All but `id`, `host`, `vocabulary`, `casts` and `
 | `breakage` |  | number | For the game: how likely something in a chest breaks if the chest is smashed open, 0 to 1. A chest, and a single thing in it, can say otherwise. Normally 0.35. |
 | `bag-limit` |  | yes or no | For the game: whether the party can carry only so much. Normally true. |
 | `night` |  | all, rulebook | For the game: what a night gives back. "all" is everything, "rulebook" 1 hit point per level. Normally "all". |
+| `rations` |  | "none" or item.… | For the game: what everybody who comes along eats in a night, such as item.trail-ration, one each from the bag. Whoever gets none sleeps, but gets nothing back. Those at home and animals find something by themselves, and a night that the story orders costs nothing. "none": nobody has to eat. Normally "none". |
 | `rest` |  | anywhere, camps, nowhere | For the game: where the party can rest, and where the player chooses who comes along. A scene can say otherwise. Normally "anywhere". |
 | `swap` |  | anywhere, camps, nowhere | Normally "camps". |
 | `scenes-at-rest` |  | number | For the game: how many of those who want to talk ("wants-to-talk" of a dialogue) begin by themselves during one rest. The others show a sign. 0: all of them wait until the player talks to them. Normally 1. |

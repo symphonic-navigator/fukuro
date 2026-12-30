@@ -38,6 +38,14 @@ describe('a night', () => {
     // Eight hours, ten rounds a minute.
     expect(t.state.clock - before).toBe(4800)
   })
+  it('gives nothing back to whoever has not eaten, but the time goes by and what ails them stays', () => {
+    const { t, mira, c, night } = wounded()
+    const before = t.state.clock
+    night({ hungry: [mira] })
+    expect([c().damage, c().negativeLevels, c().abilityDamage]).toEqual([14, 1, { str: 5, dex: 2 }])
+    expect(['feature.shaky', 'feature.bruise', 'feature.curse'].map((f) => t.has(mira, f))).toEqual([true, true, true])
+    expect(t.state.clock - before).toBe(4800)
+  })
   it('gets somebody up who lies there dying, and wakes nobody who is dead', () => {
     const { t, mira, c, night } = wounded()
     t.edit((w) => { Object.assign(w.creature(mira), { damage: 0, temporary: 0 }); w.damage({ target: mira, source: mira, parts: [{ amount: w.stat(mira, 'hp').total + 2, type: 'fire', label: 'x' }] }) })

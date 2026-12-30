@@ -497,12 +497,14 @@ export interface RestOptions {
   /** The word of the game about each creature, before anything heals and after. */
   before?(w: World, who: string, night: Night): void
   after?(w: World, who: string): void
+  /** They sleep like the others, but get nothing back: no hit points, no spells, no daily uses, and what ails them stays. */
+  hungry?: readonly string[]
 }
 /** They come and go with the hit points and the scores. */
 const FOLLOWS = ['feature.dying', 'feature.disabled', 'feature.collapsed']
 
 /** Eight hours of sleep for the given creatures. One night heals everything but death and what is tagged "lasting". */
-export function rest(w: World, creatures: readonly string[], { heals = 'all', before, after }: RestOptions = {}): void {
+export function rest(w: World, creatures: readonly string[], { heals = 'all', before, after, hungry = [] }: RestOptions = {}): void {
   w.mustWrite('rest')
   const nights = new Map<string, Night>()
   const kept = new Set<string>()
@@ -510,11 +512,12 @@ export function rest(w: World, creatures: readonly string[], { heals = 'all', be
     const creature = w.creature(id)
     if (creature.dead) continue
     const all = heals === 'all'
+    const fed = !hungry.includes(id)
     const own = Object.values(w.state.instances).filter((i) => i.bearer.kind === 'creature' && i.bearer.id === id && i.source !== 'build' && !i.id.includes('>') && !FOLLOWS.includes(i.feature))
     const ending = own.filter((i) => i.ends.some((e) => e.on === 'rest') || (all && isCondition(w, i.feature)))
     const night = w.emit('rest.before', {
-      who: id, hp: all ? creature.damage : Math.max(1, w.stat(id, 'level').total), ability: all ? Math.max(0, ...Object.values(creature.abilityDamage)) : 1,
-      levels: all ? creature.negativeLevels : 0, ends: [...new Set(ending.map((i) => i.feature))], spells: true, uses: true,
+      who: id, hp: !fed ? 0 : all ? creature.damage : Math.max(1, w.stat(id, 'level').total), ability: !fed ? 0 : all ? Math.max(0, ...Object.values(creature.abilityDamage)) : 1,
+      levels: all && fed ? creature.negativeLevels : 0, ends: [...new Set(ending.filter((i) => fed || !isCondition(w, i.feature)).map((i) => i.feature))], spells: fed, uses: fed,
     })
     before?.(w, id, night)
     nights.set(id, night)

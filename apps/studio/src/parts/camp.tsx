@@ -9,7 +9,7 @@ type Somebody = Pages['camp']['data']['people'][number]
 export default definePart({
   id: 'camp',
   doc: 'Who comes along, who stays at home, and the night.',
-  show({ data: { people, wanting, noSwap, noRest, tonight, canVisit, visiting }, orders }) {
+  show({ data: { people, wanting, noSwap, noRest, tonight, rations, canVisit, visiting }, orders }) {
     const card = (p: Somebody) => {
       const why = noSwap !== null ? null : p.because
       const fixed = noSwap !== null || p.because !== null
@@ -25,6 +25,9 @@ export default definePart({
         </button>
       )
     }
+    // Whoever eats something shows with it what the night brings. The others, such as animals, stay in the list below.
+    const others = tonight.filter((it) => !rations?.people.some((p) => p.id === it.id))
+    const hungry = rations ? rations.people.filter((p) => !p.eats).length : 0
     return (
       <Page name="camp">
         <section>
@@ -34,7 +37,21 @@ export default definePart({
         <aside className="g-rest">
           <Heading>The night</Heading>
           <p>{noRest === null ? 'Eight hours of sleep. Wounds close, and spells come back.' : `No rest now: ${noRest}.`}</p>
-          {tonight.length > 0 && <ul className="g-tonight">{tonight.map((it) => <li key={it.id}><b>{it.name}</b><span>{it.words}</span></li>)}</ul>}
+          {rations && (
+            <div className="g-rations">
+              <p data-short={hungry > 0 || rations.have === 0 || undefined}><b>{rations.name}: {rations.have} left</b><small className="g-soft">{rations.have === 0 ? 'Nobody gets anything back from a night without food.' : 'Everybody eats one a night. Whoever goes without gets nothing back.'}</small></p>
+              {rations.people.length > 0 && (
+                <ul>{rations.people.map((p) => (
+                  <li key={p.id}>
+                    <button type="button" data-eats={p.eats || undefined} aria-pressed={p.eats} aria-disabled={rations.have === 0 || undefined} data-deed={rations.have === 0 ? '' : p.eats ? 'Go without' : 'Eat'} title={rations.have === 0 ? 'There is nothing to eat' : `${p.name} ${p.eats ? 'eats. Press to go without' : 'goes without. Press to eat'}`} onClick={() => { if (rations.have > 0) orders.feed(p.id) }}>
+                      <i>{p.eats && <Glyph name="done" size={14} />}</i><b>{p.name}</b><span>{p.words || (p.eats ? 'Sleeps well' : 'Goes without')}</span>
+                    </button>
+                  </li>
+                ))}</ul>
+              )}
+            </div>
+          )}
+          {others.length > 0 && <ul className="g-tonight">{others.map((it) => <li key={it.id}><b>{it.name}</b><span>{it.words}</span></li>)}</ul>}
           {wanting.length > 0 && (
             <ul className="g-wanting">
               {wanting.map((w) => (
