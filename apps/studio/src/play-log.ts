@@ -15,6 +15,8 @@ export interface Watched {
   readonly bark: { who: string | null; text: string } | null
   readonly session: { readonly real: { state: GameState; log: readonly LogLine[]; question: { decider: string; prompt: string; kind: string; options: readonly { id: string }[] } | null }; readonly messages: { readonly all: readonly Message[] } } | null
   readonly tale: { readonly fighting: boolean; readonly talk: unknown; readonly asking: unknown; readonly showing: boolean; readonly lines: readonly Said[]; readonly goods: unknown; readonly map: unknown; readonly company: unknown; readonly night: unknown } | null
+  /** What the browser counts about its sound output, null if it does not. */
+  readonly soundOutput: { gaps: number; seconds: number; behind: number } | null
   readonly tray: { readonly lanes: readonly (readonly Falling[])[] }
   readonly backstage: { readonly combat: { readonly banner: { id: number; title: string; sub: string } | null } }
   readonly stage: { readonly frames: number; readonly drawn: { width: number; height: number }; readonly effort: number; readonly backend: string } | null
@@ -120,12 +122,16 @@ export function followPlay(studio: Watched, log: PlayLog, content: Content): () 
   const end = studio.subscribe(() => safely(follow))
   safely(follow)
   let [frames, at, since] = [0, performance.now(), 0]
+  let heard = { gaps: 0, seconds: 0 }
   const timer = setInterval(() => {
     log.tick()
+    const output = studio.soundOutput
+    if (output && output.gaps > heard.gaps) log.note('sound', `${output.gaps - heard.gaps} gaps in the sound, ${((output.seconds - heard.seconds) * 1000).toFixed(0)} ms together: the machine was too late`)
+    if (output) heard = output
     if (++since < PACE || document.hidden || !studio.stage) return
     const { stage } = studio
     const [count, time] = [stage.frames, performance.now()]
-    if (frames > 0 && studio.mode === 'play' && count > frames) log.note('pace', `${(((count - frames) * 1000) / (time - at)).toFixed(1)} pictures a second, ${studio.drawnWith}, ${stage.drawn.width} × ${stage.drawn.height}, ${stage.backend}, ${stage.effort.toFixed(1)} ms script`)
+    if (frames > 0 && studio.mode === 'play' && count > frames) log.note('pace', `${(((count - frames) * 1000) / (time - at)).toFixed(1)} pictures a second, ${studio.drawnWith}, ${stage.drawn.width} × ${stage.drawn.height}, ${stage.backend}, ${stage.effort.toFixed(1)} ms script${output ? `, sound ${(output.behind * 1000).toFixed(0)} ms behind` : ''}`)
     ;[frames, at, since] = [count, time, 0]
   }, 1000)
   const leave = () => { if (document.hidden) void log.flush() }

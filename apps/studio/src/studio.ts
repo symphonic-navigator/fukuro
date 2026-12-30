@@ -59,7 +59,7 @@ import { sheetsOf, type Sheet } from './maps.ts'
 import { glossaryOf } from './gui/glossary.ts'
 import { Fresh } from './game/fresh.ts'
 import { choiceOf, DEFAULTS, paceOf, settingsFrom, type Settings } from './settings.ts'
-import { forgetMusic, playAmbience, playDie, playFile, playMusic, playScore, playSound, readySounds, restSound, setDucking, setLevels, setRoom, volumeOfEffects, volumeOfShows } from './sound.ts'
+import { forgetMusic, playAmbience, playDie, playFile, playMusic, playScore, playSound, readySounds, restSound, setDucking, setLevels, setRoom, soundOutput, volumeOfEffects, volumeOfShows } from './sound.ts'
 import { scenesIn } from './scene-check.ts'
 import { fileName, nameIn, readScene, writeScene } from './scene-file.ts'
 import { Snapshots } from './snapshots.ts'
@@ -206,7 +206,7 @@ export class Studio {
   }
   readonly speaker = new Speaker({
     voiceOf: (id) => voiceOf(this.session?.snapshot.shown.creatures[id], content), now: () => performance.now() / 1000, random: Math.random,
-    play: (file, voice) => { if (this.settings.volume > 0) playFile(file, this.settings.volume, undefined, voice) },
+    play: (file, voice) => { if (this.settings.volume > 0) playFile(file, this.settings.volume, undefined, voice, 'calls') },
   })
   readonly teller = new Teller({
     play: (file, done, who) => (this.settings.volume > 0 ? playFile(file, this.settings.volume, done, this.#voiceOf(who)) : null),
@@ -847,6 +847,7 @@ export class Studio {
     if (order) this.#dawn = { key: id, id, tale, again: 'levels' }
     return order
   }
+  get soundOutput() { return soundOutput() }
   /** How fast everything goes right now. */
   get pace(): number { return paceOf(this.settings, this.session?.snapshot.shown, content) }
   /** Puts the interface out of the way, or brings it back. */

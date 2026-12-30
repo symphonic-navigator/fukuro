@@ -185,6 +185,7 @@ function DuckingWindow({ studio, onClose }: { studio: Studio; onClose: () => voi
       <div className="grid gap-3">
         <p className="text-dim">While one of these is heard, music and surroundings step back. It counts for the whole game. Put only here what is really in front: with steps and blows the music would pump.</p>
         <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={ducking.voices} onChange={(e) => set('voices', e.target.checked)} />Voices</label>
+        <label className="flex items-center gap-2" title="They come with every other blow, so the music pumps"><input type="checkbox" className="size-5 accent-jade" checked={ducking.calls} onChange={(e) => set('calls', e.target.checked)} />Calls in a fight</label>
         {ducking.by.map((name) => <Head key={name} name={name}><Listen sound={name} /><button type="button" className="btn px-2" aria-label={`Take ${titleOf(name)} out`} onClick={() => set('by', ducking.by.filter((it) => it !== name))}>Remove</button></Head>)}
         <Pick label="Add a sound that the others step back for" value="" empty="Add a sound" options={SOUNDS.filter((it) => !ducking.by.includes(it.value))} onPick={(name) => { if (name) set('by', [...ducking.by, name]) }} />
         <Slide label="Music" value={ducking.music} from={0} to={1} step={0.05} show={percent} title="What is left of the music" onChange={(value) => set('music', value)} />

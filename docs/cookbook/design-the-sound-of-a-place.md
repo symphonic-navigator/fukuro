@@ -73,7 +73,8 @@ Use this when a scene, or a part of it, shall sound like the place it is: wind, 
 
    | Field of `ducking` | What it means | Engine |
    |---|---|---|
-   | `voices` | Spoken lines make the others step back | `true` |
+   | `voices` | Spoken lines in conversations and remarks make the others step back | `true` |
+   | `calls` | Calls in a fight do it too. They come with every other blow, so the music pumps | `false` |
    | `by` | Sounds, by name, that do the same | `[thunder-near]` |
    | `music`, `around` | What is left of the music, and of everything that never stops | 0.5, 0.65 |
    | `down`, `up` | Seconds to step back, and to come again | 0.15, 0.9 |

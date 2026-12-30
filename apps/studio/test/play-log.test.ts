@@ -23,7 +23,7 @@ function setup() {
   const listeners = new Set<() => void>()
   const changed = () => { for (const listener of listeners) listener() }
   const recorder = new Recorder({ store: { get: () => null, set() {}, drop() {}, keys: () => [] }, id: 'x', now: () => 0, date: () => new Date(0) })
-  const table = { mode: 'play' as const, paused: false, notice: null as Watched['notice'], bark: null as Watched['bark'], session: null as Session | null, tale: null, tray: { lanes: [] as Watched['tray']['lanes'] }, backstage: { combat: { banner: null as Watched['backstage']['combat']['banner'] } }, stage: null, drawnWith: 'low', recorder, subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }, saveText: () => table.session?.save() ?? null }
+  const table = { mode: 'play' as const, paused: false, notice: null as Watched['notice'], bark: null as Watched['bark'], soundOutput: null as Watched['soundOutput'], session: null as Session | null, tale: null, tray: { lanes: [] as Watched['tray']['lanes'] }, backstage: { combat: { banner: null as Watched['backstage']['combat']['banner'] } }, stage: null, drawnWith: 'low', recorder, subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }, saveText: () => table.session?.save() ?? null }
   let die = 0
   const session = new Session(content, { setActors() {}, play: async () => {}, skip() {}, roll: async (...lanes) => { table.tray.lanes = lanes.map((throws) => throws.map((it) => ({ ...it, id: ++die, seconds: 0, lies: true }))); changed() } }, { scene, ids: prepared.ids, state: begun.state, events: begun.events })
   session.watch = (command, work) => { if (command.type !== 'think') recorder.crumb('short', JSON.stringify(command)); return work() }
@@ -55,6 +55,19 @@ test('a whole fight can be read afterwards, and what falls after its end', async
   // The roll after the end stands after it.
   expect(lines.at(-1)).toMatchObject({ kind: 'die', text: expect.stringContaining('Late roll') })
   expect(lines.findIndex((it) => it.text.startsWith('The fight is over'))).toBeLessThan(lines.length - 1)
+})
+test('gaps in the sound are noted when they happen', async () => {
+  vi.useFakeTimers()
+  try {
+    const { table, log, lines, end } = setup()
+    table.soundOutput = { gaps: 0, seconds: 0, behind: 0.04 }
+    vi.advanceTimersByTime(3000)
+    table.soundOutput = { gaps: 2, seconds: 0.05, behind: 0.04 }
+    vi.advanceTimersByTime(3000)
+    await log.flush()
+    end()
+    expect(lines.filter((it) => it.kind === 'sound').map((it) => it.text)).toEqual(['2 gaps in the sound, 50 ms together: the machine was too late'])
+  } finally { vi.useRealTimers() }
 })
 test('the saved game and the orders after it play the same fight again', async () => {
   const { session, log, lines, packed, open } = setup()

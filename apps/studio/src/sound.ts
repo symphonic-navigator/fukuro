@@ -21,6 +21,13 @@ export function restSound(on: boolean): void {
   resting = on
   if (context) void (on ? context.suspend() : context.resume()).catch(() => {})
 }
+/** What the browser counts about its own output. Not every browser does. */
+interface Output { underrunEvents: number; underrunDuration: number; averageLatency: number }
+/** How often and how long the output had nothing to play because the machine was too late, and how far it lies behind. Null: nobody counts. */
+export function soundOutput(): { gaps: number; seconds: number; behind: number } | null {
+  const stats = (context as { playbackStats?: Output } | null)?.playbackStats
+  return stats ? { gaps: stats.underrunEvents, seconds: stats.underrunDuration, behind: stats.averageLatency } : null
+}
 function decoded(own: AudioContext, name: string): Promise<AudioBuffer> {
   let buffer = known.get(name)
   if (!buffer) known.set(name, buffer = fileBytes(name).then((bytes) => own.decodeAudioData(bytes)))
@@ -56,7 +63,7 @@ export function heardLately(): Heard[] {
 let voice: { who: string; loud: number; gain: GainNode } | null = null
 let hushed: (() => void) | null = null
 /** One voice at a time; a new line cuts off the old one. Without sound the game goes on in silence. Gives back how to stop it. */
-export function playFile(name: string, volume: number, done?: () => void, who = 'narrator'): () => void {
+export function playFile(name: string, volume: number, done?: () => void, who = 'narrator', as: 'voices' | 'calls' = 'voices'): () => void {
   hushed?.()
   let [source, over, free]: [AudioBufferSourceNode | null, boolean, () => void] = [null, false, () => {}]
   const stop = () => {
@@ -76,7 +83,7 @@ export function playFile(name: string, volume: number, done?: () => void, who = 
     source = own.createBufferSource()
     source.buffer = buffer
     source.connect(gain).connect(own.destination)
-    if (circuit?.voices) free = stepBack(own)
+    if (circuit?.[as]) free = stepBack(own)
     source.onended = () => {
       free()
       if (voice === speaking) voice = null

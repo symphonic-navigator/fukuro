@@ -58,7 +58,10 @@ export type Soundscape = z.infer<typeof SoundscapeSchema>
 
 /** The control circuit: while one of these is heard, music and what never stops step back. Steps and blows never belong here by themselves, or the music would pump. */
 export const DuckingSchema = z.strictObject({
+  /** Whoever speaks to somebody: conversations and remarks. */
   voices: z.boolean(),
+  /** Calls in a fight too. They come with every other blow, so the music pumps. */
+  calls: z.boolean(),
   /** Sounds by name that do the same. */
   by: z.array(Name),
   /** What is left of music, and of what never stops around. */
@@ -67,7 +70,7 @@ export const DuckingSchema = z.strictObject({
   down: z.number().min(0.02).max(3), up: z.number().min(0.05).max(6),
 })
 export type Ducking = z.infer<typeof DuckingSchema>
-export const DUCKING: Ducking = { voices: true, by: [], music: 0.5, around: 0.65, down: 0.15, up: 0.9 }
+export const DUCKING: Ducking = { voices: true, calls: false, by: [], music: 0.5, around: 0.65, down: 0.15, up: 0.9 }
 /** What can be made louder or quieter as a whole. `places` is everything that is none of the others: weather, beds and noises. */
 export const SOUND_GROUPS = ['voices', 'music', 'places', 'steps', 'fights', 'magic', 'dice'] as const
 export type SoundGroup = (typeof SOUND_GROUPS)[number]
