@@ -8,6 +8,7 @@ import { newWorld, referenceHost, type RefWorld, type WorldInput } from '../src/
 
 export const WORDS: Partial<Vocabulary> = {
   skills: ['charm', 'spot'],
+  kinds: { talking: ['charm'] },
   facts: { level: { kind: 'number' }, body: { kind: 'text', values: ['human', 'swarm'] }, traits: { kind: 'set', values: ['kind', 'cruel'] } },
   events: { found: { params: { what: 'text' } } },
 }

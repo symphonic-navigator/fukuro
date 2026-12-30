@@ -179,6 +179,9 @@ export const StateSchema = z.strictObject({
 })
 export type StateDef = z.infer<typeof StateSchema>
 
+/** Told by the narrator. Once written, a line serves for all rolls. */
+const StepsInSchema = z.array(z.strictObject({ id: Inner, text: z.string(), /** Skills or kinds of skills, such as "talking" or "knowledge". Without it: wherever none is made for the skill. */ for: z.array(z.string()).min(1).optional() })).default([])
+export type StepsIn = z.infer<typeof StepsInSchema>
 export const CharacterSchema = z.strictObject({
   id: idOf('character'), ...Common, name: z.string(),
   groups: z.array(idOf('group')).default([]),
@@ -188,6 +191,8 @@ export const CharacterSchema = z.strictObject({
   minds: z.record(idOf('state'), z.record(z.string(), z.number())).default({}),
   /** What begins when somebody talks to them. */
   dialogue: idOf('dialogue').optional(),
+  /** What the narrator tells when they roll in a conversation in place of whoever talks, such as "Ann steps in to help.". It goes before the setting steps-in, which serves for everybody. */
+  'steps-in': StepsInSchema,
 })
 export type CharacterDef = z.infer<typeof CharacterSchema>
 /** What a group thinks of the party or of another group. The game decides what that means in a fight. */
@@ -233,7 +238,7 @@ export const EVERYONE = 'everyone'
 export const OWN = 'own'
 /** A face of the game: only for the eyes, never for the state. By its name alone whoever says the line makes it; otherwise it says who makes which. It stays until another one, or the end of the conversation. */
 const MoodSchema = z.union([z.string().min(1), z.record(z.string().regex(/^(everyone|speaker|character\.[a-z0-9][a-z0-9-]*)$/, 'must look like character.some-name, or be speaker or everyone'), z.string().min(1))])
-const LineSchema = z.strictObject({ id: Inner, voice: Voice.optional(), text: z.string(), /** What somebody does while it is said, such as a curtsy. */ gesture: GestureSchema.optional(), /** The face they make, on portraits. */ mood: MoodSchema.optional(), when: ConditionSchema.optional() })
+const LineSchema = z.strictObject({ id: Inner, voice: Voice.optional(), text: z.string(), /** After a roll that anybody may make: this line is right whoever has rolled, so the check does not warn about it. */ 'whoever-rolled': z.boolean().optional(), /** What somebody does while it is said, such as a curtsy. */ gesture: GestureSchema.optional(), /** The face they make, on portraits. */ mood: MoodSchema.optional(), when: ConditionSchema.optional() })
 export type Line = z.infer<typeof LineSchema>
 /** Who does what, or makes which face. `voice`: who says it. Nothing, if nobody says it and nobody else is named. */
 export const doersOf = (gesture: Line['gesture'], voice: string | null | undefined): Record<string, string> =>
@@ -250,7 +255,7 @@ export const CheckSchema = z.strictObject({
   /** The node it goes on with after a natural 1, which then always fails. Without it, a 1 is only a low roll. */
   'critical-failure': z.string().optional(),
   /** Who rolls. Without it, the setting who-rolls decides. */
-  who: z.enum(['main', 'speaker', 'best', 'player']).optional(),
+  who: z.enum(['main', 'speaker', 'best', 'player', 'by-skill']).optional(),
   /** What a success is worth to the game, such as in experience. 1 is the usual, 0 nothing. */
   worth: z.number().min(0).default(1),
   /** Whether spells, things and companions can help with it, if the game has that at all. */
@@ -424,7 +429,7 @@ export const BarkSchema = z.strictObject({
   voice: BarkVoice.default('speaker'),
   /** Of the lines whose condition is met and whose speaker is there: the first one, another one each time, or all of them as a short exchange. */
   pick: z.enum(BARK_PICKS).default('first'),
-  lines: z.array(z.strictObject({ id: Inner, /** Who says this one, if it is somebody else. */ voice: BarkVoice.optional(), text: z.string(), /** Seconds of silence before it, when it follows another line: for whoever lets the end of a sentence wait. */ pause: z.number().min(0).max(10).optional(), /** What somebody does while it is said, such as a curtsy. */ gesture: GestureSchema.optional(), when: ConditionSchema.optional() })).min(1),
+  lines: z.array(z.strictObject({ id: Inner, /** Who says this one, if it is somebody else. */ voice: BarkVoice.optional(), text: z.string(), /** After a roll that anybody may make: this line is right whoever has rolled, so the check does not warn about it. */ 'whoever-rolled': z.boolean().optional(), /** Seconds of silence before it, when it follows another line: for whoever lets the end of a sentence wait. */ pause: z.number().min(0).max(10).optional(), /** What somebody does while it is said, such as a curtsy. */ gesture: GestureSchema.optional(), when: ConditionSchema.optional() })).min(1),
 })
 export type BarkDef = z.infer<typeof BarkSchema>
 
@@ -599,8 +604,10 @@ export const SettingsSchema = z.strictObject({
   'show-reasons': z.boolean().default(true),
   /** For the game: who of the party does the talking. "leader": whoever goes first. "main": always the main character, whoever goes first, and the others help. If they have been left in another scene, nobody begins a conversation there; what the story begins by itself is answered by whoever is there. */
   'who-talks': z.enum(['leader', 'main']).default('leader'),
-  /** In checks: the main character, whoever talks, the best of the party, or whom the player picks. */
-  'who-rolls': z.enum(['main', 'speaker', 'best', 'player']).default('best'),
+  /** In checks: the main character, whoever talks, the best of the party, or whom the player picks. "by-skill": whoever talks rolls for skills with the tag "talking", and the best of the party who is there for all others. */
+  'who-rolls': z.enum(['main', 'speaker', 'best', 'player', 'by-skill']).default('best'),
+  /** For the game: what the narrator tells when somebody else rolls in place of whoever talks, such as "Your companion steps in to help.". It serves for everybody who has no line of their own, see `steps-in` of a character. */
+  'steps-in': StepsInSchema,
   'show-difficulty': z.boolean().default(true),
   'show-chance': z.boolean().default(true),
   /** fixed: the same check gives the same result after loading. */

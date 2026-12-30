@@ -50,9 +50,13 @@ export interface VoiceSources { stories: readonly { name: string; content: Story
 export function voiceInventory({ stories, voices, spoken, here }: VoiceSources): VoiceInventory {
   const heroes = Object.keys(voices.hero)
   const names = new Map<string, string>([['narrator', 'Narrator'], ['main', 'The hero'], ['speaker', 'Whoever goes first'], ...heroes.map((it) => [it, `The hero (${voices.hero[it]!.for ?? it.slice('hero-'.length)})`] as const)])
+  // What the game says for all its stories, such as who steps in, is recorded once.
+  const met = new Set<string>()
   const lines = stories.flatMap(({ name: story, content }) => {
     const all = [...linesOf(content).map((it) => ({ ...it, voice: it.voice ?? 'narrator' })), ...(heroes.length > 0 ? answersOf(content).map((it) => ({ ...it, voice: 'main', kind: 'answer' as const })) : [])]
     return all.flatMap(({ id, text, voice, kind, in: at }): VoiceLine[] => {
+      if (at === 'settings' && met.has(id)) return []
+      met.add(id)
       if (!names.has(voice)) names.set(voice, content.nameOf(voice))
       const byHero = (voice === 'main' || voice === 'speaker') && heroes.length > 0
       return (byHero ? heroes : [voice]).map((speaker) => {

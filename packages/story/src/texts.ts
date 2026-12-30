@@ -12,6 +12,7 @@ export function textsOf(content: StoryContent): { id: string; text: string; voic
     n.options.forEach(option)
   }
   for (const kind of ['character', 'group', 'item', 'place', 'state'] as const) for (const def of content.all(kind)) { add(`${def.id}.name`, def.name); if ('hint' in def && def.secret) add(`${def.id}.hint`, def.hint) }
+  for (const it of [content.settings, ...content.all('character')]) for (const l of it['steps-in']) add(l.id, l.text)
   for (const d of content.all('dialogue')) for (const n of d.nodes) node(n, d.voice)
   for (const c of content.all('contribution')) {
     ;[...c.add, ...c.replace.map((r) => r.by)].forEach(option)
@@ -44,6 +45,7 @@ export function linesOf(content: StoryContent): Spoken[] {
     for (const n of def.nodes) for (const { id } of [n, ...n.lines]) where.set(id, { kind: 'line', in: def.id })
     if ('lines' in def) for (const { id } of def.lines) where.set(id, { kind: 'line', in: def.id })
   }
+  for (const it of [content.settings, ...content.all('character')]) for (const { id } of it['steps-in']) where.set(id, { kind: 'line', in: it.id })
   for (const b of content.all('bark')) for (const { id } of b.lines) where.set(id, { kind: 'remark', in: b.id })
   return textsOf(content).flatMap((text) => { const it = where.get(text.id); return it ? [{ ...text, ...it }] : [] })
 }

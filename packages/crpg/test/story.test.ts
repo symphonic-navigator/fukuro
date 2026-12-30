@@ -67,6 +67,9 @@ describe('real heroes', () => {
     expect(host.outlook(casts.blunt, ask({ roller: 'brana', skill: 'strength', dc: 18, against: null }))).toEqual({ possible: true, bonus: 4, chance: 7 / 20 })
     expect(host.check({ ...casts.blunt, game: { ...casts.blunt.game, dice: scriptedDice([14]) } }, ask({ roller: 'brana', skill: 'strength', dc: 18, against: null }), [])).toMatchObject({ status: 'rolled', total: 18, success: true })
     expect(host.vocabulary.skills).toContain('strength')
+    expect([...host.vocabulary.kinds!['talking']!].sort()).toEqual(['bluff', 'diplomacy', 'intimidate'])
+    expect(host.vocabulary.kinds!['knowledge']).toHaveLength(10)
+    expect(host.vocabulary.kinds!['ability-check']).toHaveLength(6)
   })
   it('a natural 20 and a natural 1 decide where the story gave them an outcome of their own', () => {
     // Brana has Strength 18, so +4: DC 25 is out of reach without a natural 20, and DC 4 cannot fail without a natural 1.

@@ -622,6 +622,8 @@ export interface Answer {
   /** "80%", with everything that can help and is worth it. Null: nothing helps, or the game has no help with rolls. */
   best: string | null
   odds: Odds | null
+  /** Who would roll now, and their bonus, such as "+4". The bonus is null if the player is not told. Null: no roll. */
+  by: { name: string; bonus: string | null } | null
   /** Who would mind it, as far as the player can know. Empty unless the game shows it. */
   minded: readonly { id: string; name: string; what: string; good: Good }[]
   /** Everybody who could roll, the best first. Empty: there is nothing to choose. `who`: for <Face>. */

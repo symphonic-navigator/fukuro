@@ -12,6 +12,8 @@ export type ParamsOf = Record<string, ParamKind>
 /** The words of a game, as plain data. The validator needs nothing else to read content. */
 export interface Vocabulary {
   skills: string[]
+  /** Skills by kind, such as "knowledge". Those of the kind "talking" win somebody over: with "who-rolls: by-skill" whoever talks rolls for them. */
+  kinds?: Record<string, string[]>
   facts: Record<string, { kind: 'flag' | 'number' | 'text' | 'set'; values?: string[]; doc?: string; /** It changes with who is in the party. */ company?: boolean; /** Other facts that decide this one. The validator then sees that something moves, before this fact changes. */ from?: string[] }>
   /** `tells`: the event that is written down with it, with the same fields.
    * `changes`: which facts it can change, besides those of the characters it names. "nothing", such as another scene or another look; "party", only who is in it; normally "world", any; or a list of facts, if it leaves everything else as it is, such as a blessing that lies on somebody. A roll that gets easier by it does not count. The proof follows only what matters. */

@@ -253,6 +253,58 @@ describe('checks', () => {
     expect(talkOf(step).draft.story.log.find((e) => e.type === 'check')).toMatchObject({ roller: 'friend', success: true, natural: 7, total: 12 })
     expect(story.choose(talkOf(talk()), 'c', { roller: 'character.ann' })).toMatchObject({ status: 'rejected' })
   })
+  it('on equal chances whoever talks rolls, whatever the bonus', () => {
+    const at = (hero: number, friend: number) => talkOf(play(CHECK(), { skills: { hero: { charm: hero }, friend: { charm: friend } } }).talk()).view.options[0]!.check!.roller
+    expect([at(5, 5), at(5, 6), at(40, 50)]).toEqual(['hero', 'friend', 'hero'])
+  })
+  describe('a companion steps in', () => {
+    const FRIEND = `\n---\n{ id: character.friend, summary: F., name: Fay, steps-in: [{ id: any~ggggg1, text: Fay steps in. }, { id: sweet~ggggg2, for: [talking], text: Fay smiles. }] }`
+    const told = CHECK().replace('id: well, ', "id: well, text: 'All right.', ")
+    const after = (yaml: string, roller: 'friend' | 'hero') => {
+      const { story, talk } = play(yaml + FRIEND, { party: ['hero', 'character.friend'], skills: { hero: { charm: roller === 'hero' ? 9 : 1 }, 'character.friend': { charm: 5 } }, rolls: [19] })
+      return talkOf(story.choose(talkOf(talk()), 'c')).view.lines
+    }
+    it('and the narrator says so before the answer', () => {
+      expect(after(told, 'friend').map(({ voice, text }) => [voice, text])).toEqual([[null, 'Fay smiles.'], ['character.ann', 'All right.']])
+      expect(after(told, 'hero').map((l) => l.text)).toEqual(['All right.'])
+    })
+    it('with the general line where none is made for the skill', () => {
+      const { story, talk } = play(told.replace('skill: charm', 'skill: spot') + FRIEND, { party: ['hero', 'character.friend'], skills: { 'character.friend': { spot: 5 } }, rolls: [19] })
+      expect(talkOf(story.choose(talkOf(talk()), 'c')).view.lines[0]).toMatchObject({ id: 'any~ggggg1', voice: null, text: 'Fay steps in.' })
+    })
+    it('with what the game says for everybody, hired companions too, if they have no line of their own', () => {
+      const house = `${told}\n---\n{ id: settings, steps-in: [{ id: all~ggggg3, text: Your companion steps in to help. }] }`
+      const first = (who: string, more = '') => {
+        const { story, talk } = play(house + more, { party: ['hero', who], skills: { [who]: { charm: 5 } }, rolls: [19] })
+        return talkOf(story.choose(talkOf(talk()), 'c')).view.lines[0]!.text
+      }
+      expect(first('hired')).toBe('Your companion steps in to help.')
+      expect(first('character.friend', FRIEND)).toBe('Fay smiles.')
+      expect(linesOf(contentOf(house)).find((l) => l.in === 'settings')).toMatchObject({ id: 'all~ggggg3', kind: 'line' })
+    })
+    it('and it is recorded like everything the narrator tells', () => {
+      expect(linesOf(contentOf(told + FRIEND)).filter((l) => l.in === 'character.friend')).toEqual([{ id: 'any~ggggg1', text: 'Fay steps in.', kind: 'line', in: 'character.friend' }, { id: 'sweet~ggggg2', text: 'Fay smiles.', kind: 'line', in: 'character.friend' }])
+    })
+  })
+  describe('by skill', () => {
+    const view = (skill: string, more: string, input: WorldInput) => talkOf(play(`${CHECK(more).replace('skill: charm', `skill: ${skill}`)}\n---\n{ id: settings, who-rolls: by-skill }`, input).talk()).view.options[0]!
+    const able = { hero: { charm: 1, lift: 0 }, friend: { charm: 5, lift: 4 } }
+    it('whoever talks persuades, and the best of the party does everything else', () => {
+      expect(view('charm', '', { skills: able }).check).toMatchObject({ roller: 'hero', bonus: 1 })
+      expect(view('lift', '', { skills: able }).check).toMatchObject({ roller: 'friend', bonus: 4 })
+    })
+    it('the author has the last word', () => {
+      expect(view('charm', ', who: best', { skills: able }).check).toMatchObject({ roller: 'friend', bonus: 5 })
+      expect(view('lift', ', who: speaker', { skills: able }).check).toMatchObject({ roller: 'hero', bonus: 0 })
+    })
+    it('of several skills, companions only use those that do not persuade', () => {
+      expect(view('[charm, lift]', '', { skills: able }).check).toMatchObject({ roller: 'friend', skill: 'lift', bonus: 4 })
+      expect(view('[charm, lift]', '', { skills: { ...able, hero: { charm: 6, lift: 0 } } }).check).toMatchObject({ roller: 'hero', skill: 'charm', bonus: 6 })
+    })
+    it('nobody steps in for a hero who cannot persuade', () => {
+      expect(view('charm', '', { skills: { ...able, hero: { charm: null } } })).toMatchObject({ state: 'locked', because: 'needs training in charm' })
+    })
+  })
   describe('with an outcome of its own for a natural 20 and a natural 1', () => {
     const BOTH = ', critical-success: wow, critical-failure: ouch'
     const more = `\n  - { id: wow, to: end, effects: [{ change: state.x, by: 5 }], text: Wow. }\n  - { id: ouch, to: end, text: Ouch. }`

@@ -380,11 +380,11 @@ describe('the window of a conversation', () => {
     await clickSpot(game, 'cellar-door')
     const kick = () => page(tale).data.answers.find((it) => it.id.startsWith('kick-door'))!
     // Brana has Strength 18, Pell 10. A locked door of good wood holds up to 18: Brana needs a 14, Pell an 18.
-    expect(kick()).toMatchObject({ skill: 'Strength', chance: '35%', odds: { roller: 'Brana' } })
+    expect(kick()).toMatchObject({ skill: 'Strength', chance: '35%', odds: { roller: 'Brana' }, by: { name: 'Brana', bonus: '+4' } })
     expect(kick().rollers[0]).toMatchObject({ who: ids['brana'], chosen: true })
     const { orders, data: { moment } } = page(tale)
     orders.hand(kick().id, kick().rollers.find((it) => it.who === ids['pell'])!.id)
-    expect(kick()).toMatchObject({ chance: '15%', odds: { roller: 'Pell' } })
+    expect(kick()).toMatchObject({ chance: '15%', odds: { roller: 'Pell' }, by: { name: 'Pell', bonus: '+0' } })
     orders.say('nothing-like-that')
     expect(page(tale).data.moment).toBe(moment)
     // A door is kicked, not talked to.

@@ -49,6 +49,8 @@ The folder `files` is not in the repository, `sounds/*.yaml` is. Whatever is mis
    pnpm -s story lines --missing --json        # for a program: { speakers, lines }
    ```
 
+   What the narrator tells when a companion rolls for the hero ([`steps-in`](ask-for-a-skill-check.md)) is on the list too, once for all stories.
+
    `state` of a line is `recorded`, `changed` (the text was another one when it was recorded, `said` is the old one) or `missing`. `recording` is the name of the file without `.mp3`.
 
 5. Record each voice in one go, one file per line. Cut the silence off both ends, bring all of them to the same loudness, and use mono:

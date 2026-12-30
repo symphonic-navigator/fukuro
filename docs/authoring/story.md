@@ -153,6 +153,7 @@ What `happened:` and `since:` can ask for. `with:` compares fields; a group stan
 | `killable` |  | yes or no | Without it, the setting npcs-killable decides. |
 | `minds` |  | object | State → deed → by how much it moves them, such as { state.approval: { mercy: 6, theft: -8 } }. The state is a number of characters, or one from them to somebody else. |
 | `dialogue` |  | dialogue.… | What begins when somebody talks to them. |
+| `steps-in` |  | list of { id: text, text: text, for: list of text } | What the narrator tells when they roll in a conversation in place of whoever talks, such as "Ann steps in to help.". It goes before the setting steps-in, which serves for everybody. |
 
 ## Group: `group.`
 
@@ -253,7 +254,7 @@ Exactly one way on: `to`, `leave: true`, `check` or `then`.
 | `failure` | needed | text | The node it goes on with. A failure has to lead somewhere too. |
 | `critical-success` |  | text | The node it goes on with after a natural 20, which then always succeeds. Without it, a 20 is only a high roll. |
 | `critical-failure` |  | text | The node it goes on with after a natural 1, which then always fails. Without it, a 1 is only a low roll. |
-| `who` |  | main, speaker, best, player | Who rolls. Without it, the setting who-rolls decides. |
+| `who` |  | main, speaker, best, player, by-skill | Who rolls. Without it, the setting who-rolls decides. |
 | `worth` |  | number | What a success is worth to the game, such as in experience. 1 is the usual, 0 nothing. Normally 1. |
 | `help` |  | all, none | Whether spells, things and companions can help with it, if the game has that at all. Normally "all". |
 | `why-no-help` |  | text | What the player reads if nothing can help. |
@@ -330,7 +331,7 @@ A remark in passing, over the head of whoever makes it. The effect `say` or a tr
 |---|---|---|---|
 | `voice` |  | text | Who says it. `speaker` is whoever of the party goes first, or talks right now. `main` is always the hero of the player. Normally "speaker". |
 | `pick` |  | first, in-turn, all | Of the lines whose condition is met and whose speaker is there: the first one, another one each time, or all of them as a short exchange. Normally "first". |
-| `lines` | needed | list of { id: text, voice: text, text: text, pause: number, gesture: text or object, when } |  |
+| `lines` | needed | list of { id: text, voice: text, text: text, whoever-rolled: yes or no, pause: number, gesture: text or object, when } |  |
 
 ## Contribution: `contribution.`
 
@@ -341,7 +342,7 @@ Changes dialogues without touching their files, or decides whether an interactio
 | `when` |  | condition |  |
 | `to` |  | { node: text } or { tag: text } | Where the options go: one node, or every node (or dialogue) with a tag. |
 | `priority` |  | number | The highest has the last word. Normally 0. |
-| `lines` |  | list of { id: text, voice: character.… or narrator, text: text, gesture: text or object, mood: text or object, when } | What is said there as well, after the lines of the node. |
+| `lines` |  | list of { id: text, voice: character.… or narrator, text: text, whoever-rolled: yes or no, gesture: text or object, mood: text or object, when } | What is said there as well, after the lines of the node. |
 | `add` |  | list of options | New options. They come before the way out. |
 | `remove` |  | list of text |  |
 | `lock` |  | list of { option: text, because: text } |  |
@@ -440,7 +441,8 @@ In `settings.yaml` of a story. All but `id`, `host`, `vocabulary`, `casts` and `
 | `unavailable-options` |  | hide, grey, explain | Options whose condition is not met: hidden, grey, or grey with the reason. Normally "explain". |
 | `show-reasons` |  | yes or no | Shows the label of an option. Normally true. |
 | `who-talks` |  | leader, main | For the game: who of the party does the talking. "leader": whoever goes first. "main": always the main character, whoever goes first, and the others help. If they have been left in another scene, nobody begins a conversation there; what the story begins by itself is answered by whoever is there. Normally "leader". |
-| `who-rolls` |  | main, speaker, best, player | In checks: the main character, whoever talks, the best of the party, or whom the player picks. Normally "best". |
+| `who-rolls` |  | main, speaker, best, player, by-skill | In checks: the main character, whoever talks, the best of the party, or whom the player picks. "by-skill": whoever talks rolls for skills with the tag "talking", and the best of the party who is there for all others. Normally "best". |
+| `steps-in` |  | list of { id: text, text: text, for: list of text } | For the game: what the narrator tells when somebody else rolls in place of whoever talks, such as "Your companion steps in to help.". It serves for everybody who has no line of their own, see `steps-in` of a character. |
 | `show-difficulty` |  | yes or no | Normally true. |
 | `show-chance` |  | yes or no | Normally true. |
 | `dice` |  | fixed, fresh | fixed: the same check gives the same result after loading. Normally "fixed". |
