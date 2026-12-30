@@ -97,3 +97,35 @@ test('dice that belong together fall at the same time', async () => {
   await vi.advanceTimersByTimeAsync(1000)
   await rolling
 })
+test('whoever needs the place gets it as soon as the last throw has been read', async () => {
+  const { tray } = made()
+  const rolling = tray.roll([one('me')])
+  // The die still falls: it may come to lie, and can be read.
+  tray.makeRoom()
+  await vi.advanceTimersByTimeAsync(2000)
+  await rolling
+  expect(tray.dice).toMatchObject([{ lies: true }])
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(tray.dice).toEqual([])
+  // One that has been read already goes at once, and the next one stays as long as ever.
+  await Promise.all([tray.roll([one('me')]), vi.advanceTimersByTimeAsync(2000)])
+  await vi.advanceTimersByTimeAsync(2500)
+  expect(tray.dice).toHaveLength(1)
+  tray.makeRoom()
+  expect(tray.dice).toEqual([])
+  await Promise.all([tray.roll([one('me')]), vi.advanceTimersByTimeAsync(2000)])
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(tray.dice).toHaveLength(1)
+})
+test('it says when something new comes onto an empty table', async () => {
+  let begins = 0
+  const tray = new Tray({ shown: () => 'mine', speed: () => 1, isMine: (id) => id === 'me', changed: () => undefined, begins: () => { begins++ } })
+  await Promise.all([tray.roll([one('orc')]), vi.advanceTimersByTimeAsync(100)])
+  expect(begins).toBe(0)
+  await Promise.all([tray.roll([one('me')]), vi.advanceTimersByTimeAsync(2000)])
+  tray.tell([harm('me')])
+  expect(begins).toBe(1)
+  tray.clear()
+  tray.tell([harm('me')])
+  expect(begins).toBe(2)
+})

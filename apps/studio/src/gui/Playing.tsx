@@ -1,6 +1,7 @@
 // A game while it is played. The Studio and the finished game both draw it with this, so that nothing is seen in only one of them.
 import { Glossaries } from '@fukuro/ui'
 import type { Studio } from '../studio.ts'
+import { DiceTray } from '../ui/Dice.tsx'
 import { Bark } from './Bark.tsx'
 import { FirstHint } from './FirstHint.tsx'
 import { Notes } from './Notes.tsx'
@@ -12,6 +13,8 @@ export function Playing({ studio }: { studio: Studio }) {
   return (
     <Glossaries value={studio.glossary}>
     <Gui studio={studio}>
+      {/* One table for the fight and the road: with one for each, the dice of the last blow would fall again when the fight is over. */}
+      {(!tale?.showing || tale.fighting) && <DiceTray studio={studio} />}
       {tale && !tale.fighting ? <World studio={studio} tale={tale} /> : <Fight studio={studio} />}
       <FirstHint studio={studio} />
       <Bark studio={studio} />

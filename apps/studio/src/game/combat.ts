@@ -21,13 +21,15 @@ export class Combat {
   edge: Edge | null = null
   #scripts: readonly CombatScript[]
   #calls: Pick<Calls, 'run'>
+  #room: () => void
   #count = 0
   #playing: object | null = null
   #fighting = false
 
-  constructor(scripts: readonly CombatScript[], calls: Pick<Calls, 'run'>) {
+  constructor(scripts: readonly CombatScript[], calls: Pick<Calls, 'run'>, /** Asks the dice for their place. */ room: () => void = () => undefined) {
     this.#scripts = scripts
     this.#calls = calls
+    this.#room = room
   }
   /** What it looks like at this moment, all things considered. */
   look(phase: CombatPhase, { view, words, surprise }: Omit<Moment, 'edge'>, rounds = view.round ?? 0): CombatLook {
@@ -56,7 +58,10 @@ export class Combat {
     return title ? this.pop('begin', title, sub) : null
   }
   pop(kind: Banner['kind'], title: string, sub = '', seconds = SECONDS): Banner {
+    this.#room()
     return (this.banner = { id: ++this.#count, kind, title, sub, seconds })
   }
+  /** A die falls where the words stand. Whoever fights has to read it, and the log has the words. */
+  giveWay(): void { this.banner = null }
   clear(id: number): void { if (this.banner?.id === id) this.banner = null }
 }

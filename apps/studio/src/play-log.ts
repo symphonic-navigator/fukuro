@@ -104,7 +104,8 @@ export function followPlay(studio: Watched, log: PlayLog, content: Content): () 
     const passing = studio.bark ? `${studio.bark.who ?? ''}: ${studio.bark.text}` : ''
     if (passing !== bark && (bark = passing)) log.note('bark', passing)
     const large = studio.backstage.combat.banner
-    if (large && large.id !== banner) { banner = large.id; log.note('banner', [large.title, large.sub].filter(Boolean).join('. ')) }
+    // It waits until the dice are gone.
+    if (large && tray.lanes.length === 0 && large.id !== banner) { banner = large.id; log.note('banner', [large.title, large.sub].filter(Boolean).join('. ')) }
   }
   /** A fault in here is worth a line, and never worth the game. */
   const troubles = new Set<string>()

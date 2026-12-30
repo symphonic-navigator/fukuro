@@ -9,7 +9,6 @@ import { perilWords } from '../story/peril.ts'
 import { useWords, type Tale } from '../story/tale.ts'
 import { ownLayout } from '../own-looks.ts'
 import type { Studio } from '../studio.ts'
-import { DiceTray } from '../ui/Dice.tsx'
 import { PlaceMarks } from '../ui/Directed.tsx'
 import { CombatBanner, Edge } from './Banner.tsx'
 import { Book } from './Book.tsx'
@@ -73,7 +72,6 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
       {hint && at && <AimCard studio={studio} hint={hint} id={at} />}
       {free && <PointerHint studio={studio} hint={at ? null : hint} />}
       {talking && <TalkWindow studio={studio} tale={tale} />}
-      <DiceTray studio={studio} />
       <Wheels studio={studio} />
       <Asking above={open}>{tale.offer && !talking && <Offer tale={tale} />}</Asking>
     </>

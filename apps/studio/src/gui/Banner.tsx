@@ -6,7 +6,8 @@ import { Piece } from './Pieces.tsx'
 export function CombatBanner({ studio }: { studio: Studio }) {
   const { combat } = studio.backstage
   const { banner } = combat
-  const waits = Boolean(studio.tale?.showing)
+  // Never over dice that still lie there, nor over a scene that plays like a film.
+  const waits = Boolean(studio.tale?.showing) || studio.tray.lanes.length > 0
   useEffect(() => {
     if (!banner || waits) return
     const timer = setTimeout(() => { combat.clear(banner.id); studio.refreshPicture() }, banner.seconds * 1000)

@@ -6,7 +6,6 @@ import { Cap, Die, Frame, Glyph, Heading, Plank, uiHeight, uiWidth, unitSize } f
 import { useEffect } from 'react'
 import { goTo, openChapter } from '../game/book.ts'
 import type { Studio } from '../studio.ts'
-import { DiceTray } from '../ui/Dice.tsx'
 import { Aims, FightMarks } from '../ui/Directed.tsx'
 import { personOf } from '../ui/people.tsx'
 import { content } from '../studio.ts'
@@ -70,7 +69,6 @@ export function Fight({ studio }: { studio: Studio }) {
       {!over && <Book studio={studio} />}
       {!over && !open && <LookClosely studio={studio} />}
       <PointerHint studio={studio} hint={(card && side === null) || open || desk.bestiary.looking ? null : hint} />
-      <DiceTray studio={studio} />
       <Wheels studio={studio} />
       <EndRing studio={studio} />
       {reacting && <Reacting key={question!.id} studio={studio} question={question!} />}
