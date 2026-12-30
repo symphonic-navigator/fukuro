@@ -31,6 +31,20 @@ export function groupOf(world: StoryWorld, content: Content, id: string): string
   const { main, lone } = groupsOf(world, content)
   return [main, ...lone].find((group) => group?.members.includes(id))?.members ?? [id]
 }
+/** Somebody new never stands about alone: they go with those who go together. If everybody is on their own, they go with whoever is selected. */
+export function welcome(world: StoryWorld, content: Content, creature: string): StoryWorld {
+  const { march } = world
+  if (march.alone.length === 0) return world
+  const others = march.alone.filter((id) => id !== creature)
+  const own = { ...world, march: { ...march, alone: others } }
+  const { main, lone } = groupsOf(own, content)
+  if (main?.members.some((id) => id !== creature && masterOf(own, id) !== creature)) return own
+  const guide = lone.find(({ members }) => march.leader !== null && members.includes(march.leader)) ?? lone[0]
+  if (!guide) return own
+  const host = masterOf(own, guide.head)
+  const { [host]: _, ...trails } = march.trails ?? {}
+  return { ...own, march: { ...march, alone: others.filter((id) => id !== host), ahead: guide.head, trail: march.trails?.[host] ?? [], trails } }
+}
 /** From now on the player leads this one. Whoever belongs to them follows; the others go on with what they do. */
 export function lead(draft: Draft, who: string): void {
   const { world, deps: { content } } = draft
