@@ -6,7 +6,7 @@ import { Bark } from './Bark.tsx'
 import { FirstHint } from './FirstHint.tsx'
 import { Notes } from './Notes.tsx'
 import { Fight } from './Fight.tsx'
-import { Gui, Veil, World } from './World.tsx'
+import { Gui, Sleeping, Veil, World } from './World.tsx'
 
 export function Playing({ studio }: { studio: Studio }) {
   const { tale } = studio
@@ -18,6 +18,7 @@ export function Playing({ studio }: { studio: Studio }) {
       {tale && !tale.fighting ? <World studio={studio} tale={tale} /> : <Fight studio={studio} />}
       <FirstHint studio={studio} />
       <Bark studio={studio} />
+      <Sleeping studio={studio} />
       <Veil studio={studio} />
       {/* A finished game has them above its menus as well. */}
       {!studio.leave && <Notes />}

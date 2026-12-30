@@ -11,3 +11,13 @@
 .veil[data-dark] { opacity: 1; pointer-events: auto; transition: opacity .4s ease-in; }
 .veil p { padding: 0 24px; font-size: clamp(30px, 6vw, 56px); text-align: center; color: #efe2cf; }
 @media (prefers-reduced-motion: reduce) { .veil { transition: none; } }
+
+/* The way into sleep and out of it. */
+.g-dream { position: absolute; inset: 0; z-index: 79; background: #050308; pointer-events: auto; animation: g-eyes-close var(--closing) ease-in both; }
+.g-dream[data-phase=dreaming] { animation: none; }
+.g-dream[data-phase=opening] { pointer-events: none; animation: g-eyes-open var(--opening) ease-out both; }
+.g-dream-pattern, .g-dream-pattern canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.g-dream-skip { position: absolute; right: calc(1.5 * var(--u)); bottom: calc(1.2 * var(--u)); display: flex; align-items: center; gap: calc(0.5 * var(--u)); color: var(--soft); opacity: 0; animation: g-dream-skip .8s 1s ease-out forwards; }
+@keyframes g-eyes-close { from { opacity: 0; } }
+@keyframes g-eyes-open { to { opacity: 0; } }
+@keyframes g-dream-skip { to { opacity: .6; } }

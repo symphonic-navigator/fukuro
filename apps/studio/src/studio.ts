@@ -29,6 +29,7 @@ import { CREATURE_FRAME, creatureShot, FACE_FRAME, Faces, roomFor, shotOf, sitte
 import type { OpenFiles } from './open-files.ts'
 import { namesIn } from './screenplay.ts'
 import { Review } from './review.ts'
+import { Dreams } from './game/dream.ts'
 import { Backstage } from './game/backstage.ts'
 import { addChapters, goTo } from './game/book.ts'
 import { Commander } from './game/commander.ts'
@@ -157,6 +158,8 @@ export class Studio {
   told: string | undefined
   /** The picture goes dark while the party is on the way to another scene. */
   curtain: { name: string; dark: boolean } | null = null
+  /** From the evening to the morning. */
+  readonly dreams = new Dreams(() => this.#storyFor().content.settings.dream, () => this.#changed())
   settings: Settings = settingsFrom(recall<Partial<Settings>>('settings', {}))
   /** The interface is out of the way, for a look at the picture. What asks something is there all the same. */
   bare = false
@@ -295,7 +298,9 @@ export class Studio {
   tick(seconds: number): void {
     if (this.paused || !this.guard.ok) return
     for (const it of [...this.#pauses]) if ((it.left -= seconds) <= 0) (this.#pauses.delete(it), it.done())
-    if (!this.curtain?.dark) this.tale?.tick(seconds)
+    this.dreams.tick(seconds)
+    // Nobody walks up to the party in the dark.
+    if (!this.curtain?.dark && !this.dreams.holds) this.tale?.tick(seconds)
     this.backstage.tick(seconds)
     this.sky.step(seconds)
     this.surroundings.step(seconds)
@@ -1120,7 +1125,7 @@ export class Studio {
     if (story) {
       this.tale = new Tale({
         again: (who, gold) => this.learnAgain(who, gold),
-        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1200, ending: (outcome, rounds) => this.backstage.ending(outcome, rounds), ended: (outcome, { title, sub }) => { this.backstage.combat.pop(outcome, title, sub); this.#changed() }, ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), tell: (lines, after) => (after ? this.teller.add(lines) : this.teller.tell(lines)), answer: (line) => this.settings.volume > 0 && this.teller.begin(line), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { this.#settle(); desk.follow(); this.#changed() },
+        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1200, ending: (outcome, rounds) => this.backstage.ending(outcome, rounds), ended: (outcome, { title, sub }) => { this.backstage.combat.pop(outcome, title, sub); this.#changed() }, ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), dream: () => this.dreams.begin(), tell: (lines, after) => (after ? this.teller.add(lines) : this.teller.tell(lines)), answer: (line) => this.settings.volume > 0 && this.teller.begin(line), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { this.#settle(); desk.follow(); this.#changed() },
         screen: {
           setActors: (views) => this.stage?.setActors(views), play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), tell: (throws) => this.tray.tell(throws), skip: () => { this.tray.skip(); this.stage?.skip() },
           pose: (poses) => { if (!this.making) this.stage?.pose(poses) }, setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,
@@ -1269,6 +1274,7 @@ export class Studio {
     this.place = this.editor.shown === scene ? this.editor.file : this.#fileOf(scene)
     this.told = scene.story
     this.curtain = null
+    this.dreams.end()
   }
   /** The only file with a scene of this name, or null. */
   #fileOf({ name }: Scene): string | null {
@@ -1402,6 +1408,7 @@ export class Studio {
   edit(): void {
     this.#unwatch?.()
     this.curtain = null
+    this.dreams.end()
     this.tale?.close()
     this.tale = null
     this.#fighting = false
@@ -1481,6 +1488,7 @@ export class Studio {
       this.place = save.place ?? this.#fileOf(save.scene)
       this.told = told
       this.curtain = null
+      this.dreams.end()
       this.#copy = save.copy ? save.scene : null
       this.#open(save, saved ? { saved, renewed: save.filed && !saved.fighting } : null)
       if (save.notes.length > 0) this.say(save.notes.join(' '))

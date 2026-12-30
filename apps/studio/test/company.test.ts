@@ -52,7 +52,7 @@ nodes: [{ id: hello, text: Good evening., to: end }]
 const definitions = loadDefinitions()
 const content: Content = rulesContent(definitions)
 const { footprint } = new Catalog(BASE_ASSETS)
-function open(more: Record<string, unknown> = {}, text = ROAD, first: string | null = null, saved?: SavedTale) {
+function open(more: Record<string, unknown> = {}, text = ROAD, first: string | null = null, saved?: SavedTale, options: Partial<ConstructorParameters<typeof Tale>[0]> = {}) {
   const folder = { definitions: parseAllDocuments(text).map((d) => ({ data: d.toJS() })) }
   const story = openStory(content, folder)
   const scene = SceneSchema.parse({
@@ -64,7 +64,7 @@ function open(more: Record<string, unknown> = {}, text = ROAD, first: string | n
   const prepared = prepare(scene, content, { seed: 5 })
   const screen: TaleScreen = { setActors() {}, play: async () => {}, roll: async () => {}, skip() {}, pose() {}, setStates() {} }
   const session = new Session(content, screen as never, { scene: { ...scene, creatures: [] }, ids: prepared.ids, state: prepared.state } as never)
-  const tale = new Tale({ story, scene, ids: prepared.ids, ground: groundOf(scene, footprint), content, session, screen, leader: () => (first === null ? null : prepared.ids[first]!), ...(saved ? { saved } : {}), changed: () => {}, random: () => 0.5 })
+  const tale = new Tale({ story, scene, ids: prepared.ids, ground: groundOf(scene, footprint), content, session, screen, leader: () => (first === null ? null : prepared.ids[first]!), ...(saved ? { saved } : {}), changed: () => {}, random: () => 0.5, ...options })
   session.subscribe(() => tale.follow())
   return { tale, session, ids: prepared.ids }
 }
@@ -168,6 +168,24 @@ describe('a night', () => {
       expect(tale.roaming).toBe(true)
       expect(value(tale, 'state.nights')).toBe(nights)
     }
+  })
+  it('changes nothing before the picture is dark, and nobody can do anything meanwhile', async () => {
+    let dark = () => {}
+    const game = open({}, undefined, undefined, undefined, { dream: () => new Promise<void>((done) => { dark = done }) })
+    const { tale, ids } = game
+    await tale.start()
+    hurt(game, ids['brana']!, 7)
+    press(tale, 'n')
+    tale.rest()
+    await settle()
+    expect([tale.night, tale.busy, tale.roaming, value(tale, 'state.nights') ?? 0]).toEqual([null, true, false, 0])
+    expect(tale.game.world.game.creatures[ids['brana']!]!.damage).toBe(7)
+    dark()
+    await settle()
+    expect([tale.night?.length, tale.busy, value(tale, 'state.nights')]).toEqual([2, false, 1])
+    expect(tale.game.world.game.creatures[ids['brana']!]!.damage).toBe(0)
+    await tale.wake()
+    expect([tale.roaming, value(tale, 'state.nights')]).toEqual([true, 1])
   })
   it('goes to the camp and back where a scene wants that', async () => {
     const { tale, ids } = open({ rest: 'camps', camps: [{ key: 'fire', name: 'The fire', at: [25, 5] }] })

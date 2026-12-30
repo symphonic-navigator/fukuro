@@ -43,7 +43,7 @@ export function tableOf(studio: Studio, between: Between): Table {
     },
     pause: (on) => studio.pause(on),
     place: () => studio.session?.scene.name ?? '',
-    moment: () => (studio.tale ? (studio.tale.fighting ? 'fight' : studio.tale.talk || studio.tale.asking || studio.tale.showing || studio.curtain?.dark ? 'talk' : 'walk') : studio.session?.snapshot.state.encounter?.winner === null ? 'fight' : 'walk'),
+    moment: () => (studio.tale ? (studio.tale.fighting ? 'fight' : studio.tale.talk || studio.tale.asking || studio.tale.showing || studio.curtain?.dark || studio.dreams.holds ? 'talk' : 'walk') : studio.session?.snapshot.state.encounter?.winner === null ? 'fight' : 'walk'),
     say: (text, bad) => studio.say(text, bad),
   }
 }

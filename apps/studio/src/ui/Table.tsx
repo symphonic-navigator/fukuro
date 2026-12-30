@@ -229,6 +229,7 @@ export function Table({ studio }: { studio: Studio }) {
         }
         if (key === 'f8' && studio.mode === 'play') { event.preventDefault(); if (!event.repeat) studio.hideAll(!studio.bare); return }
         if (key === 'escape' && studio.bare) { event.preventDefault(); return studio.hideAll(false) }
+        if (studio.tale && studio.dreams.holds) { if (taleKey(studio, studio.tale, event)) event.preventDefault(); return }
         held.add(key)
         if (key === 'z' && desk?.page === 'spells') return event.repeat ? undefined : desk.spells.undo()
         if (key === 'z' && desk?.page === 'preparations') return event.repeat ? undefined : desk.preparing.undo()
@@ -329,6 +330,8 @@ export function Table({ studio }: { studio: Studio }) {
         const dt = Math.min(0.1, (now - last) / 1000)
         // While somebody looks at what a quality costs, the whole rate counts.
         stage.calm = studio.settings.calm && !studio.tuning && document.querySelector(OPEN) !== null
+        // In the dark of a night the graphics chip has nothing else to do.
+        stage.covered = studio.dreams.dark
         last = now
         const axis = (plus: string[], minus: string[]) => Number(plus.some((k) => held.has(k))) - Number(minus.some((k) => held.has(k)))
         const [x, y, turn] = [axis(['d', 'arrowright'], ['a', 'arrowleft']), axis(['w', 'arrowup'], ['s', 'arrowdown']), axis(['q'], ['e'])]

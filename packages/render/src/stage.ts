@@ -91,6 +91,8 @@ export class Stage {
   limit: number
   /** A window or a conversation is open: half as many pictures as usual are enough. */
   calm = false
+  /** Something dark lies over all of it: nothing is drawn, and nobody moves. */
+  covered = false
   #calm = new Calm()
   #drawnAt = -Infinity
   #slices = new Slices()
@@ -1352,7 +1354,7 @@ export class Stage {
     this.#drawnAt = start
     this.#clock.update()
     // Without a picture nothing goes on: nobody would see it.
-    if (this.#lost) return
+    if (this.#lost || this.covered) return
     const raw = this.#clock.getDelta()
     if (this.#choice === 'auto' && this.#pace.seen(raw, limit)) this.#useQuality(this.#pace.now.level, this.#pace.now.fit)
     if (half === 0) this.#calm.seen(raw)

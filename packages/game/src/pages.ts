@@ -1471,6 +1471,14 @@ export interface Pages {
     }
     orders: Record<string, never>
   }
+  /** The way into sleep and out of it: what goes by in the dark. The program makes it dark and light again around it. */
+  dream: {
+    data: {
+      /** Null: nobody sleeps. `closing`: it gets dark. `dreaming`: it is dark, for so many `seconds`, unless somebody skips it. `opening`: it gets light. Another `id` is another night. */
+      dream: { id: number; phase: 'closing' | 'dreaming' | 'opening'; seconds: number; /** Three of them, such as "#7a4fd0". */ colors: readonly string[] } | null
+    }
+    orders: { skip(): void }
+  }
   /** What has just happened. The program knows how long it takes to read a message. */
   news: {
     data: {
