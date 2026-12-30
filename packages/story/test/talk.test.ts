@@ -32,6 +32,41 @@ const endOf = (step: Step<RefWorld>) => {
   return step.commit.game
 }
 
+describe('coming back to answers', () => {
+  const HUB = (node = '') => D(`
+  - id: a
+    ${node}
+    text: A gate.
+    lines: [{ id: once-told, text: It is shut. }, { id: later, text: Still shut., when: { option: knock, was: chosen } }]
+    options: [{ id: knock, text: Knock., to: b }, { id: shout, text: Hello?, aloud: true, to: b }, { id: go, text: Go., leave: true }]
+  - { id: b, text: Nobody answers., to: a }`, 'thing: true\n')
+  const QUIET = '---\n{ id: settings, coming-back: quiet }'
+  const round = (yaml: string) => {
+    const { story, game, talk } = play(yaml)
+    const said = (step: Step<RefWorld>) => talkOf(step).view.lines.map((l) => l.text)
+    const steps: Step<RefWorld>[] = [talk()]
+    for (const id of ['knock', 'continue', 'knock', 'continue']) steps.push(story.choose(talkOf(steps.at(-1)!), id))
+    const over = endOf(story.leave(talkOf(steps.at(-1)!)))
+    return { story, game, all: steps.map(said), next: said(story.talk(over, { with: 'character.ann' })), options: talkOf(steps.at(-1)!).view.options }
+  }
+  it('says everything again, as long as nobody wants it otherwise', () => {
+    expect(round(HUB()).all[2]).toEqual(['A gate.', 'It is shut.', 'Still shut.'])
+  })
+  it('quiet: only what is new, but what somebody asks for again is told again, and the next conversation begins anew', () => {
+    const { all, next, options } = round(`${HUB()}\n${QUIET}`)
+    expect(all).toEqual([['A gate.', 'It is shut.'], ['Nobody answers.'], ['Still shut.'], ['Nobody answers.'], []])
+    expect(options.map((o) => o.id)).toEqual(['knock', 'shout', 'go'])
+    expect(next).toEqual(['A gate.', 'It is shut.', 'Still shut.'])
+  })
+  it('a node can say otherwise', () => {
+    expect(round(`${HUB('coming-back: again')}\n${QUIET}`).all[4]).toEqual(['A gate.', 'It is shut.', 'Still shut.'])
+    expect(round(HUB('coming-back: quiet')).all[4]).toEqual([])
+  })
+  it('says which answers are deeds', () => {
+    expect(round(HUB()).options.map((o) => o.deed ?? false)).toEqual([true, false, true])
+    expect(talkOf(play(D('\n  - { id: a, text: Yes?, options: [{ id: ask, text: Why?, to: end }, { id: nod, text: Nod., aloud: false, to: end }] }')).talk()).view.options.map((o) => o.deed ?? false)).toEqual([false, true])
+  })
+})
 describe('who says it', () => {
   const TOLD = D(`
   - id: a

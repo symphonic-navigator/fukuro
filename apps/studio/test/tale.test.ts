@@ -387,8 +387,11 @@ describe('the window of a conversation', () => {
     expect(kick()).toMatchObject({ chance: '15%', odds: { roller: 'Pell' } })
     orders.say('nothing-like-that')
     expect(page(tale).data.moment).toBe(moment)
+    // A door is kicked, not talked to.
+    expect(kick().deed).toBe(true)
     orders.say(kick().id)
-    expect(tale.lines.at(-1)).toMatchObject({ kind: 'mine' })
+    expect(tale.lines.at(-1)).toMatchObject({ kind: 'mine', deed: true })
+    expect(page(tale).data.turns.at(-1)!.lines.at(-1)).toMatchObject({ deed: true })
   })
   it('shows what the last answer has done to people, and does not tell it twice', async () => {
     const game = open()

@@ -615,6 +615,8 @@ export interface Answer {
   because: string | null
   /** Only "go on" or "leave". */
   plain: boolean
+  /** The hero does it, and does not say it. */
+  deed: boolean
   /** "65%", for whoever would roll now. */
   chance: string | null
   /** "80%", with everything that can help and is worth it. Null: nothing helps, or the game has no help with rolls. */
@@ -978,7 +980,7 @@ export interface Pages {
       /** What the last answer has done to people, if the game shows it. */
       reactions: readonly Reaction[]
       /** What was said, one entry for each time somebody takes the word. Nobody says an "aside", so it has no name. `good`: how a roll went. */
-      turns: readonly { id: number; name: string | null; kind: 'said' | 'mine' | 'roll' | 'aside'; good: boolean | null; lines: readonly { id: number; text: string }[] }[]
+      turns: readonly { id: number; name: string | null; kind: 'said' | 'mine' | 'roll' | 'aside'; good: boolean | null; lines: readonly { id: number; text: string; /** Nobody says it: the hero does it. */ deed?: true }[] }[]
       /** So many lines were said, for <Reading>. */
       count: number
       /** Something is asked in between, and there are no `answers` until it is settled. */

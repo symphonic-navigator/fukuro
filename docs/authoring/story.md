@@ -217,6 +217,7 @@ Either `options`, or `to` with one way on. `end` ends the conversation.
 | `options` |  | list of options |  |
 | `hooks` |  | list of { hook, params } |  |
 | `to` |  | text |  |
+| `coming-back` |  | again, quiet | Overrules the setting `coming-back` here: `again` for what has to be heard every time, such as a countdown. |
 | `commit` |  | yes or no | Everything before this node is committed when it is entered. Normally false. |
 
 ### Option
@@ -474,6 +475,7 @@ In `settings.yaml` of a story. All but `id`, `host`, `vocabulary`, `casts` and `
 | `left-behind` |  | carried, captured, dead | For the game: what becomes of heroes on the ground when the others flee: carried off with an injury, captured, or dead. Normally "carried". |
 | `combat` |  | { begin: text, won: text, fled: text, parted: text, reason: yes or no, edge: "none" or text, strength: number, scripts: object } | For the game: what pops up when a fight begins ("begin") and when it ends ("won", "fled", "parted"), whether the beginning says why and time stands still for it ("reason"), and the color around the edge of the picture meanwhile ("edge", or "none", and its "strength" from 0 to 1). An empty text shows nothing. A scene can say otherwise. Normally {"begin":"Combat","won":"Victory","fled":"You got away","parted":"They have lost sight of you","reason":true,"edge":"#8c1414","strength":0.55}. |
 | `deeds` |  | object | Deeds that people can mind, with their names, such as { mercy: Mercy }. Options and effects name them, characters mind them. |
+| `coming-back` |  | again, quiet | What is said when a conversation comes back to answers it has offered before: all of it "again", or only what was not said yet in this conversation ("quiet"). A node can say otherwise. Normally "again". |
 | `blame` |  | main, doer | To whom people hold a deed against: always the main character, or whoever of the party has done it. Normally "main". |
 | `priorities` |  | object | Contribution → priority. Overrules what the contribution says itself. |
 | `host` |  | text | A module that exports "host" and "casts". Without it the reference host is used. |
