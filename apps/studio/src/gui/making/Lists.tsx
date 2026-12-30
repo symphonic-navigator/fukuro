@@ -70,7 +70,7 @@ export function FeatsPage() {
         </div>
         <Detail idle={!card}>{card ? <FeatFacts card={card} cards={cards} /> : <><p className="g-soft">Put the light on a feat.</p>{later.length > 0 && <><h4>You learn more on level</h4><ul className="cs-soon">{later.map((it, i) => <li key={i}><i>{it.level}</i>{it.name}</li>)}</ul></>}</>}</Detail>
       </div>
-      {ask && <Asked title={`${content.feature(ask).name}: for what?`} options={optionsAfter(content, ask)!} onPick={(what) => pick(ask, what)} onClose={() => setAsk(null)} />}
+      {ask && <Asked title={`${content.feature(ask).name}: for what?`} options={optionsAfter(content, ask)!} had={cards.find((it) => it.id === ask)?.had} onPick={(what) => pick(ask, what)} onClose={() => setAsk(null)} />}
     </>
   )
 }
@@ -83,15 +83,17 @@ function FeatFacts({ card, cards }: { card: Card; cards: readonly Card[] }) {
   const more = useMemo(() => {
     if (!known || card.on || card.because) return null
     // Where it has to be said what for, anything shows the same numbers, or none.
-    const what = optionsAfter(content, card.id)?.[0]?.value
+    const what = optionsAfter(content, card.id)?.find((it) => !card.had?.includes(it.value))?.value
     const did = pressFeat(who.picks, who.sheet, content, card.id, what)
     if (!('plan' in did)) return null
     return changed(alone, who.as(did.plan), content)
   }, [alone, card.id, card.on, card.because])
+  const had = card.on ? [] : (card.had ?? []).map((what) => optionsAfter(content, card.id)?.find((it) => it.value === what)?.label ?? what)
   const opens = cards.filter((it) => content.feature(it.id).prerequisites.some((p) => 'feature' in p && p.feature === card.id))
   return (
     <>
       <h3>{card.name}</h3><TagWords tags={card.tags} /><p><Told>{card.text}</Told></p>
+      {had.length > 0 && <p className="g-soft">There already for: {listed(had)}.</p>}
       {more && (more.length > 0 ? <Compare list={more} /> : <p className="g-soft">Your basic numbers stay the same. It counts when the moment comes.</p>)}
       {needs.length > 0 && <><h4>It needs</h4><ul className="cs-needs">{needs.map((it) => <li key={it.text} data-met={known ? (it.met ? 'yes' : 'no') : undefined}>{known && <span aria-hidden>{it.met ? '✓' : '✗'}</span>}{capital(it.text)}</li>)}</ul></>}
       {opens.length > 0 && <><h4>It opens the way to</h4><p>{listed(opens.map((it) => it.name))}</p></>}
