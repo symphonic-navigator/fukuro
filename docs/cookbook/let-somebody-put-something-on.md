@@ -78,3 +78,5 @@ npx vitest run packages/crpg/test/story.test.ts packages/story/test/hook-questio
 - A thing that goes into no slot, such as a potion, cannot be put on. Then nothing happens, too.
 - A script on a node runs each time the node is reached, also when the conversation comes back to it.
 - The player may take everything off again. If a story needs it to stay on, that is another rule.
+- An answer that asks for `held` and `wears` lies at the end of a long way, and the check of the story may search for many minutes until it finds one. Where a playthrough has picked it, nobody has to search: write one for each such answer, with `{ get: item.smiths-hammer }` before it.
+- Somebody who joins only for a while, or who has gone home, is not in the party. Ask for `{ in-party: character.smith }` as well, or the effect is refused.
