@@ -67,6 +67,11 @@
 
 /* The dock at the bottom of a fight: who, what they can do, and the party. */
 
+/* The dice that say how much. */
+.pool { display: grid; justify-items: center; gap: 3px; transition: opacity .25s; }
+.pool > span { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.pool[data-wasted] > span { opacity: .35; }
+.die-word { padding: 1px 9px 2px; border-radius: 8px; background: #17100fe8; color: var(--ui-ink); font: 700 16px/1.25 var(--font-title); white-space: nowrap; }
 /* What the dice say, on slips beside them: what for, what is added, what it comes to. */
 .slips { position: absolute; display: grid; gap: 4px; }
 .slip { padding: 4px 10px 5px; border-radius: 8px; background: #17100fe8; font-size: 16px; line-height: 1.25; animation: slip-in .18s ease-out; }

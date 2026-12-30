@@ -34,6 +34,9 @@ const KEPT = 3
 /** Dice one sees falling: a d20, or two for a number up to 100. */
 export const falls = (one: Throw): boolean => one.faces !== '' || one.percent === true
 
+/** How long the dice take that say how much. Nobody waits for them. */
+const TOLD = 0.6
+
 export class Tray {
   /** One die for each lane: several deeds at once have several dice. */
   #lanes: Falling[][] = []
@@ -80,7 +83,14 @@ export class Tray {
     if (wanted.every((throws) => throws.length === 0)) return
     this.#begin()
     if (several !== this.#lanes.length > 1) this.#lanes = []
-    wanted.forEach((throws, lane) => { for (const one of throws) this.#lay(lane, { ...one, id: ++this.#count, seconds: 0, lies: true, since: performance.now() }) })
+    wanted.forEach((throws, lane) => {
+      for (const one of throws) {
+        const told: Falling = { ...one, id: ++this.#count, seconds: one.dice ? TOLD / Math.max(0.1, this.#options.speed()) : 0, lies: true, since: performance.now() }
+        this.#lay(lane, told)
+        // Many at once would only be a rattle.
+        if (one.dice && lane === 0) this.#options.heard?.(told)
+      }
+    })
     this.#options.changed()
     this.#linger(++this.#turn)
   }

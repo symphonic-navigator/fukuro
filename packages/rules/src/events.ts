@@ -36,7 +36,9 @@ export type EventBody =
       /** It would have hit, but the target is hard to see: a d100 has to show more than `chance`. */
       veil?: Veil & { rolled: number }
       /** What every face of the die would have meant. */
-      faces: Faces }
+      faces: Faces
+      /** What the weapon does if it hits, such as "2d6". Nobody has rolled it when it misses. */
+      dice?: string }
   | { type: 'damage'; target: string; source: string; amount: number; taken: number; hp: number; parts: { label: string; type: string; rolled: number; taken: number; note?: string; work?: DamageWork; plus?: CountedPart[] }[]; critical: boolean
       /** The difficulty has changed it: `from` is what the rulebook says. */
       eased?: { from: number; to: number } }
@@ -67,6 +69,8 @@ export type EventBody =
   | { type: 'operated'; who: string; thing: string; name: string; from: string; to: string }
   /** A blow against a thing. */
   | { type: 'smashed'; who: string; thing: string; name: string; label: string; ranged: boolean; natural: number; bonus: number; total: number; ac: number; hit: boolean; amount: number; left: number; broken: boolean; parts: CountedPart[]; faces: Faces
+      /** What the weapon does if it hits. */
+      dice?: string
       /** How the damage came to be, before the hardness of the thing. */
       work?: DamageWork }
   | { type: 'broken'; thing: string; name: string; from: string; by: string }

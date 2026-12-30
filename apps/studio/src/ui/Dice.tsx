@@ -1,7 +1,7 @@
 // The painted die: in the hint before a roll, and on the table when it falls.
-import type { Coat } from '@fukuro/crpg'
+import { tells, type Coat } from '@fukuro/crpg'
 import { goodFaces } from '@fukuro/rules'
-import { Die, FaceBand, Percent, toUi, uiHeight, uiWidth, unitSize } from '@fukuro/ui'
+import { Die, FaceBand, Percent, solid, toUi, uiHeight, uiWidth, unitSize } from '@fukuro/ui'
 import { useEffect, useRef, useState } from 'react'
 import { falls, type Falling } from '../game/tray.ts'
 import type { Studio } from '../studio.ts'
@@ -37,6 +37,27 @@ export function CoatedDie({ coats, chance, certain = false }: { coats: Coat[]; /
 
 /** The same place for what needs no die to strike. Less than 100 is what stops it on the way, and the lines beside it say what. */
 export const SureChance = ({ chance }: { chance: number }) => <div className="g-odds"><p><b>{chance}%</b><span>{chance === 100 ? 'Always works' : 'Works if it gets through'}</span></p></div>
+
+/** More dice than these are no picture any more. The slip has them all. */
+const MOST = 20
+interface Thrown { key: string; sides: number; value: number; seconds: number }
+/** How large each of them is, and how wide a row. */
+function rowOf(count: number, size: number): { each: number; wide: number } {
+  const each = Math.round(size * (count > 8 ? 0.36 : count > 4 ? 0.46 : 0.6))
+  return { each, wide: Math.min(count, count > 8 ? 5 : 4) * (each + 4) }
+}
+/** The dice for the damage, in rows, with a word below them: nobody has to guess which die is for what. */
+function Pool({ dice, size, from, word, wasted }: { dice: readonly Thrown[]; size: number; from: { x: number; y: number }; word: string; /** It has missed: they do not count. */ wasted: boolean }) {
+  const { each, wide } = rowOf(dice.length, size)
+  return (
+    <div className="pool" data-wasted={wasted || undefined}>
+      <span style={{ width: wide }}>
+        {dice.map(({ key, sides, value, seconds }, i) => <Die key={key} sides={sides} value={value} size={each} fall={{ from: { x: from.x * (1 + 0.06 * (i % 3)), y: from.y }, seconds }} />)}
+      </span>
+      <b className="die-word">{word}</b>
+    </div>
+  )
+}
 
 /** How wide a slip is, and about how high. */
 const SLIP = { width: 330, height: 74 }
@@ -77,8 +98,19 @@ function Lane({ studio, throws, die, lane }: { studio: Studio; throws: readonly 
   const { x, y, w, h, size, left, narrow, from } = useRef(placeFor(studio, die ?? throws[0]!, lane, percent !== undefined)).current
   const names = studio.session!.snapshot.shown.creatures
   // A die that lay there already when the table was laid does not fall again.
-  const lay = useRef(new Set(throws.flatMap((t) => (t.lies ? [t.id] : [])))).current
+  const lay = useRef(new Set(throws.flatMap((t) => (t.lies && !(tells(t) && performance.now() - (t.since ?? 0) < t.seconds * 1000) ? [t.id] : [])))).current
   const fallOf = (t: Falling) => ({ from, seconds: lay.has(t.id) ? 0 : t.seconds })
+  // The dice for the damage lie under the d20 they belong to, or above it where the panels begin. A second d20 for a critical hit belongs to the same blow.
+  const at20 = die ? throws.indexOf(die) : 0
+  const blow = throws.slice(die?.kind === 'confirm' ? Math.max(0, throws.findLastIndex((t, i) => i < at20 && t.kind === 'attack')) : at20)
+  const all = blow.flatMap((t) => [...(t.harm?.dice ?? []), ...(t.dice ?? [])].map((d, i): Thrown => ({ ...d, key: `${t.id} ${i}`, seconds: lay.has(t.id) ? 0 : t.seconds * (1 - 0.05 * (i % 4)) })))
+  const pool = all.length <= MOST && all.every((d) => solid(d.sides)) ? all : []
+  // None of them may leave the picture at the side.
+  const reach = Math.max(rowOf(pool.length, size).wide, 170) / 2 + 6
+  const aside = Math.max(reach, Math.min(w - reach, x)) - x
+  const wasted = blow.some((t) => t.harm?.wasted && t.lies)
+  const amount = blow.find((t) => t.dice && t.kind === 'roll')
+  const word = wasted ? 'Damage: not needed' : blow.some((t) => t.harm || t.kind === 'damage') ? 'Damage' : amount?.what ?? ''
   // Little room: only the newest. The log has them all.
   const read = throws.slice(narrow ? (throws.at(-1)!.together ? -2 : -1) : h < LOW ? -2 : 0)
   // Three slips are higher than the die. They may not leave the table.
@@ -87,10 +119,14 @@ function Lane({ studio, throws, die, lane }: { studio: Studio; throws: readonly 
   const at = narrow
     ? { left: Math.max(SLIP.width / 2 + 6, Math.min(w - SLIP.width / 2 - 6, x)) - x, top: TOP - y, transform: 'translateX(-50%)' }
     : { [left > 0 ? 'left' : 'right']: die ? size * 0.6 : -SLIP.width / 2, top: middle, transform: 'translateY(-50%)' }
+  const under = die ? size * (percent ? 1.45 : 0.66) : middle + half + 8
+  const below = !die || percent !== undefined || y + under + size * 0.7 < h - 190
   return (
     <div className="pointer-events-none absolute z-20" data-die={throws.at(-1)!.lies ? 'lies' : 'falls'} style={{ left: x, top: y }}>
       {die && <div className="absolute -translate-x-1/2 -translate-y-1/2"><Die faces={die.faces} value={die.natural} size={size} fall={fallOf(die)} label={`${names[die.who]?.name ?? ''}: ${die.what}, ${die.title}`} /></div>}
       {percent && <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ top: size * 1.02, left: narrow ? 0 : -left * size * 0.2 }}><Percent value={percent.natural} goal={percent.goal!} size={size * 0.72} fall={fallOf(percent)} label={`${names[percent.who]?.name ?? ''}: ${percent.what}, ${percent.title}`} /></div>}
+      {pool.length > 0 && <div className="absolute -translate-x-1/2" style={below ? { top: under, left: aside } : { bottom: size * 0.62, left: aside }}><Pool dice={pool} size={size} from={from} word={word} wasted={wasted} /></div>}
+      {die && pool.length > 0 && <b className="die-word absolute" style={{ top: size * 0.4, left: 0, transform: 'translateX(-50%)' }}>{die.kind === 'confirm' ? 'Critical?' : die.kind === 'attack' ? 'To hit' : die.what}</b>}
       {/* None over the log where there is little room: it stands there anyway. */}
       {!(narrow && studio.side !== null) && <div className="slips" style={{ ...at, width: SLIP.width }}>{read.map((t, i) => <Slip key={t.id} of={t} after={read[i - 1]} helps={t.kind === 'check' && t.target !== null && names[t.target]?.side === names[t.who]?.side} nameOf={(id) => names[id]?.name ?? ''} />)}</div>}
     </div>
