@@ -186,6 +186,15 @@ describe('movement', () => {
       expect(turn()).toMatchObject({ standard: 1, move: 1, stepped: true, moved: false })
       expect(whyNot(t.state, { type: 'full-attack', actor: mira, target: brute }, t.content)).toBeNull()
     })
+    it('is none for whoever lies on the ground: they crawl 5 feet with a move action, and that provokes', () => {
+      const { t, mira, go, turn, moves } = beside()
+      t.edit((w) => { w.applyFeature(mira, 'feature.prone', { source: mira }) })
+      expect(moves().filter((m) => m.actions < 1)).toEqual([])
+      expect(whyNot(t.state, go([4, 5], [3, 5], [2, 5]), t.content)).not.toBeNull()
+      t.dice(1).do(go([4, 5]), 'yes')
+      expect(t.happened('attack')).toMatchObject([{ opportunity: true }])
+      expect(turn()).toMatchObject({ standard: 1, move: 0, stepped: false })
+    })
     it('goes to all eight squares, and says so before', () => {
       const { t, moves, go } = beside()
       const free = moves().filter((m) => m.actions === 0)

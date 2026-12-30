@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { change, currentActor, execute, look, rest, type AnyCommand, type GameState } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
-import { act, beginFight, endFight, fightRound, groundOf, isFoe, isHold, nearDanger, openStory, prepare, roundOf, SceneSchema, sceneWorld, squaresNow, stanceOf, type Footprint, type Opening, type Order, type RunDeps, type RunEvent, type StoryWorld } from '../src/index.ts'
+import { act, afterFight, BEATS_PER_ROUND, beginFight, endFight, fightRound, groundOf, isFoe, isHold, nearDanger, openStory, prepare, roundOf, SceneSchema, sceneWorld, squaresNow, stanceOf, type Footprint, type Opening, type Order, type RunDeps, type RunEvent, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()
 const footprint = (asset: string): Footprint => ({ blocks: asset === 'wall' ? 'sight' : asset === 'crate' ? 'movement' : 'none', x: 0.5, y: 0.5, ...(asset === 'lamp' ? { light: 20 } : {}) })
@@ -437,6 +437,30 @@ describe('what holds somebody after a fight', () => {
     const t = play(cast, short)
     const { game } = endFight(t.world, under(t, t.fight(['gob']).state, { mira: ['feature.blinded', 'feature.entangled', 'feature.bless'] }), t.deps)
     expect(has(t, game, 'mira', 'feature.blinded', 'feature.entangled', 'feature.bless')).toHaveLength(3)
+  })
+  it('whoever was thrown to the ground gets up: heroes, pets, and enemies who are left', () => {
+    const t = play(cast)
+    const down = ['mira', 'dog', 'gob']
+    const fought = under(t, t.fight(['gob']).state, Object.fromEntries(down.map((key) => [key, ['feature.prone']])), {})
+    expect(down.map((key) => has(t, fought, key, 'feature.prone').length)).toEqual([1, 1, 1])
+    const { game } = endFight(t.world, fought, t.deps)
+    expect(down.map((key) => has(t, game, key, 'feature.prone').length)).toEqual([0, 0, 0])
+  })
+  it('whoever cannot act yet stays down, and gets up as soon as they can', () => {
+    const t = play(cast)
+    const dead = change(t.fight(['gob']).state, content, (w) => { w.creature(t.id('gob')).dead = true }).state
+    const fought = under(t, dead, { mira: ['feature.prone'] }, {})
+    const world = endFight(t.world, under(t, fought, { mira: ['feature.paralyzed'] }, { duration: { rounds: 2 } }), t.deps)
+    expect(has(t, world.game, 'mira', 'feature.prone', 'feature.paralyzed')).toHaveLength(2)
+    t.world = afterFight(world, world.game, content).world
+    t.pass(BEATS_PER_ROUND * 2)
+    expect(has(t, t.world.game, 'mira', 'feature.prone', 'feature.paralyzed')).toEqual([])
+  })
+  it('a save in which somebody still lies there: they get up within a round', () => {
+    const t = play({ creatures: [mira([4, 5])] })
+    t.world = { ...t.world, game: change(t.world.game, content, (w) => { w.applyFeature(t.id('mira'), 'feature.prone', { source: t.id('mira') }) }).state }
+    t.pass(BEATS_PER_ROUND)
+    expect(has(t, t.world.game, 'mira', 'feature.prone')).toEqual([])
   })
   it('what has no end of its own stays, and an enemy who is left sleeps on', () => {
     const t = play(cast, short)

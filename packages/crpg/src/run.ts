@@ -21,6 +21,7 @@ import { copyShape, dropShape, FORMATIONS, ownShape, standAt, standing, type Own
 import type { Pin } from './pins.ts'
 import type { Points } from './points.ts'
 import type { Preparations } from './preparing.ts'
+import { standUp } from './party.ts'
 import { groundLies, groundRound, heldByGround, perilsOf, shutFor, standsInHarm, stepOnGround, type Peril } from './underfoot.ts'
 
 /** How close one has to be to talk to somebody or to use something, in squares between the middles. */
@@ -538,6 +539,7 @@ export class Draft {
       w.state.clock++
       w.countDown(1, () => true)
       w.removeWhere((ends) => ends.on === 'clock' && ends.at <= w.state.clock, 'over')
+      standUp(w)
     }
     if (groundLies(this.world)) return groundRound(this, tick)
     const { state, events } = change(this.world.game, this.deps.content, tick)

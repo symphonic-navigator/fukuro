@@ -471,6 +471,14 @@ describe('from a conversation into a fight', () => {
     expect(tale.game.story.fates).toEqual({})
     expect(tale.news.filter((n) => n.kind === 'injury').map((n) => n.text)).toEqual(['Pell'])
   })
+  it('whoever lies on the ground in a saved game gets up, and the screen shows it', () => {
+    const { tale, session, ids, seen } = open()
+    const pell = ids['pell']!
+    session.put(change(session.real.state, content, (w) => { w.applyFeature(pell, 'feature.prone', { source: pell }) }).state)
+    for (let i = 0; i < 80; i++) tale.tick(0.1)
+    expect(look(tale.game.world.game, content, (w) => w.has(pell, 'feature.prone'))).toBe(false)
+    expect(seen.cues).toContainEqual({ type: 'posture', who: pell, posture: 'standing' })
+  })
   it('the end of a fight stands in the conversation that follows, and in the log', async () => {
     const ended: unknown[] = []
     const game = open({ more: { ending: (outcome, rounds) => ({ title: outcome === 'won' ? 'Victory' : 'Away', sub: `After ${rounds} rounds` }), ended: (...all) => { ended.push(all) } } })
