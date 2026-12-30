@@ -259,6 +259,49 @@ describe('talking', () => {
     expect(game.tale.news.at(-1)).toMatchObject({ title: 'You have now', text: 'Cellar key' })
   })
 })
+describe('what changes hands in a conversation', () => {
+  /** Hedda gives a sausage, and says something after it. `more`: what else the answer brings. */
+  const withHedda = async (more: object[] = [], leaving: object[] = []) => {
+    const definitions = folders.tavern.definitions.map((d) => ({ ...d, data: structuredClone(d.data) }))
+    const all = definitions.flatMap(({ data }) => (data as { nodes?: { options?: { id: string; leave?: boolean; effects?: object[] }[] }[] }).nodes ?? []).flatMap((node) => node.options ?? [])
+    all.find((o) => o.id.startsWith('get-sausage'))!.effects!.push(...more)
+    all.find((o) => o.id.startsWith('bye'))!.effects = leaving
+    const game = open({ more: { story: openStory(content, { definitions }) } })
+    await game.tale.start()
+    await clickOn(game, game.ids['hedda']!)
+    return game
+  }
+  const told = ({ tale }: Game) => tale.news.filter((n) => n.kind === 'item').map((n) => [n.title, n.text])
+
+  it('is told at once, while they still talk, and not a second time when they part', async () => {
+    const game = await withHedda()
+    await say(game, 'get-sausage')
+    expect(game.tale.talk).not.toBeNull()
+    expect(told(game)).toEqual([['You have now', 'Smoked sausage']])
+    await say(game, 'bye')
+    expect(game.tale.talk).toBeNull()
+    expect(told(game)).toEqual([['You have now', 'Smoked sausage']])
+  })
+  it('counts money as well, both ways', async () => {
+    const game = await withHedda([{ do: 'earn', with: { gold: 5 } }], [{ do: 'pay', with: { gold: 2 } }])
+    await say(game, 'get-sausage')
+    expect(told(game)).toEqual([['You have now', 'Smoked sausage'], ['You get', '5 gp']])
+    await say(game, 'bye')
+    expect(told(game)).toEqual([['You have now', 'Smoked sausage'], ['You get', '5 gp'], ['You pay', '2 gp']])
+  })
+  it('tells both halves of what is taken back while they part', async () => {
+    const game = await withHedda([], [{ take: 'item.sausage', count: 1 }])
+    await say(game, 'get-sausage', 'bye')
+    expect(told(game)).toEqual([['You have now', 'Smoked sausage'], ['Gone', 'Smoked sausage']])
+  })
+  it('says what is given away', async () => {
+    const game = await withHedda()
+    await say(game, 'get-sausage', 'bye')
+    await clickOn(game, game.ids['crumb']!)
+    await say(game, 'give-sausage')
+    expect(told(game)).toEqual([['You have now', 'Smoked sausage'], ['Gone', 'Smoked sausage']])
+  })
+})
 describe('trying out rolls', () => {
   const goodOf = (tale: Tale, name: string) => Math.round(tale.talk!.view.options.find((o) => o.id.startsWith(name))!.check!.chance! * 20)
   /** In front of Odo, with the answer that needs a roll. */

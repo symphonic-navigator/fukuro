@@ -2,7 +2,7 @@
 import {
   SEQUENCE_OUTCOME, type SequenceSound, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit, feed, hungryAt, sleepThrough, supperOf, type Supper,
   type Coat, type Companion, type FightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
-  coins, dropItems, forSale, isForSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
+  belongsToParty, coins, dropItems, forSale, isForSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, findsOf, isStrike, tells, throwsOf, fallTogether, type Ability,
   eyeOf, foesInSight, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
 } from '@fukuro/crpg'
@@ -354,7 +354,8 @@ export class Tale {
   #told = 0
   #movesOf(game: Game<World>): Move[] {
     const all = this.story.moves(game, this.#told).filter((it) => wayShown(this.story, it.state, 'after-answer') !== null)
-    this.#told = game.story.log.at(-1)?.n ?? 0
+    // A commit in the middle of a conversation is older than what the last answer has shown.
+    this.#told = Math.max(this.#told, game.story.log.at(-1)?.n ?? 0)
     return all
   }
   readonly #foreseen = new WeakMap<Talk<World>, Record<string, Foreseen[]>>()
@@ -2017,6 +2018,7 @@ export class Tale {
     this.#change((world) => ({ ...world, game: withArranged(world.game, arranged) }))
     this.talk = { ...tried.talk, draft: this.now, base: this.game }
     this.#leant = this.#leanings()
+    this.#handed = handedIn(this.talk)
     this.moved = []
     this.#moods = {}
     this.#told = this.now.story.log.at(-1)?.n ?? 0
@@ -2107,9 +2109,11 @@ export class Tale {
     }
     if (step.status === 'talking') {
       this.moved = this.#movesOf(step.talk.draft)
-      if (step.commit) this.#tell(step.commit.events)
+      const before = this.game
       this.game = step.talk.base
       this.talk = step.talk
+      if (step.commit) this.#tellTalk(step.commit.events, before)
+      this.#hand(step.talk)
       const { lines } = step.talk.view
       for (const line of lines) this.#feel(line.moods ?? {})
       this.#o.bark?.([])
@@ -2125,8 +2129,9 @@ export class Tale {
     this.moved = []
     this.#moods = {}
     this.#o.tell?.([], this.#answering)
+    const before = this.game
     this.game = step.commit.game
-    this.#tell(step.commit.events)
+    this.#tellTalk(step.commit.events, before)
     this.#settle()
     if (step.status === 'ended') this.lines = []
     await this.#go()
@@ -2782,7 +2787,31 @@ export class Tale {
     if (risen.length > 0) this.#add('level', 'A new level', risen.map((id) => this.nameOf(id)).join(', '))
   }
   #company(): ReadonlySet<string> { return new Set(this.game.world.game.party.map((m) => m.creature)) }
-  #tell(events: readonly StoryEvent[]): void {
+  /** What the open conversation has brought and taken so far, as the player has been told. */
+  #handed: Handed = NOTHING_HANDED
+  /** Whatever changes hands is told at once, although the story only counts it when it commits. */
+  #hand(talk: Talk<World>): void {
+    const now = handedIn(talk)
+    for (const item of new Set([...now.items.keys(), ...this.#handed.items.keys()])) this.#tellItem(item, (now.items.get(item) ?? 0) - (this.#handed.items.get(item) ?? 0))
+    this.#tellMoney(now.money - this.#handed.money)
+    this.#handed = now
+  }
+  /** After a commit of a conversation. `before`: the game at the one before it. */
+  #tellTalk(events: readonly StoryEvent[], before: Game<World>): void {
+    const { items, money } = this.#handed
+    this.#handed = NOTHING_HANDED
+    this.#tell(events, new Map(items))
+    this.#tellMoney(moneyIn(this.game.world, BAG) - moneyIn(before.world, BAG) - money)
+  }
+  #tellItem(item: string, count: number, gone = 'Gone'): void {
+    const many = Math.abs(count)
+    if (many > 0) this.#add('item', count > 0 ? 'You have now' : gone, `${this.story.content.nameOf(item)}${many > 1 ? ` × ${many}` : ''}`)
+  }
+  #tellMoney(money: number): void {
+    if (money !== 0) this.#add('item', money > 0 ? 'You get' : 'You pay', coins(Math.abs(money), this.#o.content))
+  }
+  /** `told`: how many of an item the player knows about already, fewer than none if they are gone. */
+  #tell(events: readonly StoryEvent[], told = new Map<string, number>()): void {
     const { content } = this.story
     const add = this.#add.bind(this)
     const known = new Set(this.story.journal(this.game).map((e) => e.quest))
@@ -2816,10 +2845,13 @@ export class Tale {
       if (objective && known.has(objective.quest.id)) add('done', 'Done', objective.objective.text)
       if (event.type === 'gained' || event.type === 'lost') {
         const item = String(event['item'])
-        const count = Number(event['count']) - (event.type === 'gained' ? theirs.get(item) ?? 0 : 0)
-        if (count > 0) add('item', event.type === 'gained' ? 'You have now' : used.has(item) ? 'Used up' : 'Gone', `${content.nameOf(item)}${count > 1 ? ` × ${count}` : ''}`)
+        const count = event.type === 'gained' ? Math.max(0, Number(event['count']) - (theirs.get(item) ?? 0)) : -Number(event['count'])
+        this.#tellItem(item, count - (told.get(item) ?? 0), used.has(item) ? 'Used up' : 'Gone')
+        told.delete(item)
       }
     }
+    // Given and taken back before the commit: the story knows nothing of it, but the player has been told the first half.
+    for (const [item, count] of told) this.#tellItem(item, -count)
   }
   /** `whole`: for the log, if the screen only has room for less. */
   #mention(text: string, whole = text): void {
@@ -2867,6 +2899,22 @@ export class Tale {
     const [calm, entry] = this.fighting ? [this.#calm, this.#entry] : [null, null]
     return { story: this.story.save(this.game), fighting: this.fighting, calm: calm && { story: this.story.save(calm) }, ...(entry ? { entry: { story: this.story.save(entry.game), against: entry.against, opening: entry.opening } } : {}) }
   }
+}
+/** How many of each item came, or went if it is less than none, and how much money. */
+interface Handed { items: ReadonlyMap<string, number>; money: number }
+const NOTHING_HANDED: Handed = { items: new Map(), money: 0 }
+/** Since the last commit. What somebody wears who has joined or left meanwhile is theirs. */
+function handedIn({ base, draft }: Talk<World>): Handed {
+  const items = new Map<string, number>()
+  const count = (of: World, other: World, by: number) => {
+    const both = new Set(other.game.party.map((m) => m.creature))
+    for (const item of Object.values(of.game.items)) if (belongsToParty(of.game, item) && !('creature' in item.where && !both.has(item.where.creature))) items.set(item.base, (items.get(item.base) ?? 0) + by)
+  }
+  if (draft.world.game.items !== base.world.game.items) {
+    count(draft.world, base.world, 1)
+    count(base.world, draft.world, -1)
+  }
+  return { items, money: moneyIn(draft.world, BAG) - moneyIn(base.world, BAG) }
 }
 const wordsOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 const QUEST_WORDS: Record<string, string> = { abandoned: 'Quest over', active: 'New in the journal', completed: 'Quest completed', failed: 'Quest failed', missed: 'Quest missed' }
