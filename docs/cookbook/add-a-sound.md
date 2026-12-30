@@ -30,6 +30,8 @@ The folder `sounds` of the engine is for every game. A game and its mods have a 
    | `vary` | So much each time differs, 0.1 is a tenth up and down | 0.06 |
    | `takes` | Sounds like this other one, with the rest of the line on top | its own recordings |
 
+   With your ears instead: the **Mixer** of the Studio, in [design-the-sound-of-a-place.md](design-the-sound-of-a-place.md). It comes on top of this file.
+
 3. Code of the Studio plays it by its name:
 
    ```ts

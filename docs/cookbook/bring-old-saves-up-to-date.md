@@ -18,7 +18,7 @@ Use this before you release a version of a game in which something has another n
    | An ID has another name | `rename('state.old', 'state.new')`. It goes through the whole save: the story, the bags, the scene |
    | The file of a scene has another name | `if (save.place === 'old') save.place = 'new'`, and the same for `to` in passages of other scenes. What was left behind there lies in `save.tale.story.world.left` under the old name |
    | A state of a character became one from them to somebody else (`owner: pair`) | Move the values, see below |
-   | A scene in a save from before 2026-12-27 shall look as it does now | `save.scene = scene('first-scene')`, with the name of the file. Only those saves always carry their scene. Later ones carry `place`, and take the scene from its file by themselves |
+   | A scene in a save from before 2026-12-27 shall look as it does now | `save.scene = scene('first-scene')`, with the name of the file. Only those saves always carry their scene. Later ones carry `place`, and take the scene from its file by themselves, also where the player has made the hero. A fight that was saved goes on in the scene of its day, with the music and the weather of today, and the first save after it lets go of that |
    | Something else has to be different | Change the save itself |
 
 2. Write the step at the **end** of the list:

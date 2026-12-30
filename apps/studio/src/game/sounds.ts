@@ -1,4 +1,5 @@
 // Which recording sounds, how loud and how high. Only the arithmetic: `sound.ts` plays it. Recordings may be missing; then nothing sounds.
+import { NO_LEVELS, type Levels, type SoundGroup } from '@fukuro/crpg'
 import { parse } from 'yaml'
 import { z } from 'zod'
 
@@ -32,11 +33,21 @@ export function readSounds(text: string): { notes: Record<string, SoundNotes>; p
   return { notes, problems }
 }
 
+const FIRST_WORDS: Readonly<Record<string, SoundGroup>> = {
+  step: 'steps', gear: 'steps',
+  hit: 'fights', swing: 'fights', block: 'fights', shoot: 'fights', fall: 'fights', break: 'fights', smash: 'fights', trap: 'fights',
+  cast: 'magic', magic: 'magic',
+}
+/** The first word of a name says what it belongs to, as make-steps-and-blows-heard.md has it. */
+export const groupOf = (name: string): SoundGroup => { const word = name.split('-')[0]!; return Object.hasOwn(FIRST_WORDS, word) ? FIRST_WORDS[word]! : 'places' }
+
 export interface Take { take: string; loud: number; pitch: number }
 export class SoundBook {
   readonly #takes = new Map<string, string[]>()
   readonly #notes: Readonly<Record<string, SoundNotes>>
   readonly #random: () => number
+  /** How loud the mixer has everything. */
+  levels: Levels = NO_LEVELS
   #last = new Map<string, string>()
   constructor(takes: readonly string[], notes: Readonly<Record<string, SoundNotes>> = {}, random: () => number = Math.random) {
     for (const take of takes) this.#takes.set(nameOfTake(take), [...(this.#takes.get(nameOfTake(take)) ?? []), take])
@@ -56,6 +67,17 @@ export class SoundBook {
       now = notes.takes
     }
     return null
+  }
+  /** What the mixer says about a sound: about its group, about itself, and about what it borrows its recordings from. */
+  level(name: string): number {
+    let level = this.levels.groups[groupOf(name)] ?? 1
+    for (let [now, steps]: [string | undefined, number] = [name, 0]; now !== undefined && steps < 8; steps++) {
+      level *= this.levels.sounds[now] ?? 1
+      const notes: SoundNotes = Object.hasOwn(this.#notes, now) ? this.#notes[now]! : {}
+      if (notes.takes === now || (notes.takes === undefined && this.#takes.has(now))) break
+      now = notes.takes
+    }
+    return level
   }
   /** Every sound that has recordings of its own. */
   get names(): string[] { return [...this.#takes.keys()] }

@@ -65,3 +65,9 @@ test('it follows the leader, steps back while people talk, and is silent while n
 test('of the same sound the louder one counts', () => {
   expect(together({ rain: { loud: 0.2 } }, { rain: { loud: 0.6, muffle: 700 }, wind: { loud: 0.1 } })).toEqual({ rain: { loud: 0.6, muffle: 700 }, wind: { loud: 0.1 } })
 })
+test('the mixer of a game lies on top of that of the engine, name by name', () => {
+  const [engine, game] = [readMix('groups: { steps: 0.5 }\nsounds: { rain: 0.8, owl: 0.5 }').mix, readMix('sounds: { rain: 1.5 }\ntracks: { tavern: 0.7 }\nvoices: { hedda: 1.2 }').mix]
+  expect(mixOnTop([engine, game])).toMatchObject({ groups: { steps: 0.5 }, sounds: { rain: 1.5, owl: 0.5 }, tracks: { tavern: 0.7 }, voices: { hedda: 1.2 } })
+  expect(readMix('groups: { drums: 1 }').problems.join()).toMatch(/drums/)
+  expect(readMix('sounds: { rain: 9 }').problems).toHaveLength(1)
+})

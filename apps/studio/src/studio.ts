@@ -13,7 +13,7 @@ import { pageStore, PictureGuard, Recorder, type PlayLog, type Report, type Stor
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
 import type { Library as Movements, Uses } from '@fukuro/movement'
-import { areasAround, MixSchema, type Ducking, type Mix, begin, difficultyOf, isUnder, levelName, levelProblem, levelRows, levelsIn, readChoice, settingsOfChoice, startLevel, underSettings, type Choosing, type LevelChoice, type LevelRow, type LevelRules, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type HeroBars, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { areasAround, MixSchema, type Ducking, type Mix, begin, difficultyOf, isUnder, levelName, levelProblem, levelRows, levelsIn, readChoice, settingsOfChoice, startLevel, underSettings, type Choosing, type LevelChoice, type LevelKind, type LevelRow, type LevelRules, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type HeroBars, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { type Difficulty } from '@fukuro/mind'
 import { faultsOfLines, openCode, type FirstHint, type OpenCode, type Part } from '@fukuro/game'
 import { withGameSettings, type CombatWords, type Settings as StorySettings, type Story } from '@fukuro/story'
@@ -38,7 +38,7 @@ import { Leveling } from './game/leveling.ts'
 import { qualityName, Tuning } from './game/quality.ts'
 import { againFor, orderAgain, sceneAgain } from './game/anew.ts'
 import { chosenIn, Making, type Choice } from './game/making.ts'
-import { missingMods, missingWords } from './game/save-steps.ts'
+import { missingMods, missingWords, withMade } from './game/save-steps.ts'
 import { ON_BREAK } from './game/score.ts'
 import { readSave, Session, withPictures, type Beginning } from './game/session.ts'
 import { helper, type Helper, type Line } from './game/helper.ts'
@@ -59,7 +59,7 @@ import { sheetsOf, type Sheet } from './maps.ts'
 import { glossaryOf } from './gui/glossary.ts'
 import { Fresh } from './game/fresh.ts'
 import { choiceOf, DEFAULTS, paceOf, settingsFrom, type Settings } from './settings.ts'
-import { forgetMusic, playAmbience, playDie, playFile, playMusic, playScore, playSound, readySounds, restSound, setDucking, setRoom, volumeOfEffects, volumeOfShows } from './sound.ts'
+import { forgetMusic, playAmbience, playDie, playFile, playMusic, playScore, playSound, readySounds, restSound, setDucking, setLevels, setRoom, volumeOfEffects, volumeOfShows } from './sound.ts'
 import { scenesIn } from './scene-check.ts'
 import { fileName, nameIn, readScene, writeScene } from './scene-file.ts'
 import { Snapshots } from './snapshots.ts'
@@ -199,12 +199,17 @@ export class Studio {
   album = new Album(null)
   /** Photos for whoever has no painted portrait. */
   readonly faces = new Faces(snapshots, () => this.#changed())
+  /** What the mixer calls whoever speaks: their voice, their character, or their key in the scene. */
+  #voiceOf(who: string | null): string {
+    if (who === null) return 'narrator'
+    return voiceOf(this.session?.snapshot.shown.creatures[who], content) ?? this.session?.scene.creatures.find((it) => it.key === who)?.character?.replace(/^character\./, '') ?? who
+  }
   readonly speaker = new Speaker({
     voiceOf: (id) => voiceOf(this.session?.snapshot.shown.creatures[id], content), now: () => performance.now() / 1000, random: Math.random,
-    play: (file) => { if (this.settings.volume > 0) playFile(file, this.settings.volume) },
+    play: (file, voice) => { if (this.settings.volume > 0) playFile(file, this.settings.volume, undefined, voice) },
   })
   readonly teller = new Teller({
-    play: (file, done) => (this.settings.volume > 0 ? playFile(file, this.settings.volume, done) : null),
+    play: (file, done, who) => (this.settings.volume > 0 ? playFile(file, this.settings.volume, done, this.#voiceOf(who)) : null),
     wait: (seconds, done) => { const it = { left: seconds, done }; this.#pauses.add(it); return () => this.#pauses.delete(it) },
     speaking: (who) => this.stage?.setTalking(who),
     gesture: (who, movement) => { const wrong = unknownMovement(movement, this.movements); if (wrong) console.warn(wrong); else this.stage?.gesture(who, movement) },
@@ -212,7 +217,7 @@ export class Studio {
   /** What somebody says in passing. The text stands over their head as long as it takes. */
   bark: Spoken | null = null
   readonly barker = new Teller({
-    play: (file, done) => (this.settings.volume > 0 ? playFile(file, this.settings.volume, done) : null),
+    play: (file, done, who) => (this.settings.volume > 0 ? playFile(file, this.settings.volume, done, this.#voiceOf(who)) : null),
     wait: (seconds, done) => { const it = { left: seconds, done }; this.#pauses.add(it); return () => this.#pauses.delete(it) },
     speaking: (who) => this.stage?.setTalking(who),
     gesture: (who, movement) => { const wrong = unknownMovement(movement, this.movements); if (wrong) console.warn(wrong); else this.stage?.gesture(who, movement) },
@@ -315,6 +320,9 @@ export class Studio {
   #ownMix: Mix = MixSchema.safeParse(ownMix()).data ?? MixSchema.parse({})
   /** Kinds of rooms, and who steps back for whom. */
   mix = mixOnTop([...mixes, this.#ownMix])
+  /** The window in which everything one hears can be made louder or quieter. */
+  mixerOpen = false
+  showMixer(open: boolean): void { this.mixerOpen = open; this.#changed() }
   /** What the place around the leader sounds like, and its room. */
   readonly surroundings = new PlaceSound(this.mix.rooms, (sound, options) => playSound(sound, options))
   /** While editing: somebody listens to the scene, or to one of its areas. */
@@ -360,6 +368,7 @@ export class Studio {
   constructor({ notes = pageStore, about }: { notes?: Notes; about?(): Record<string, unknown> } = {}) {
     this.recorder = new Recorder({ store: notes, id: PAGE, now: () => performance.now(), date: () => new Date(), about: this.about = () => ({ ...this.#about(), ...about?.() }), game: () => this.#opened()?.text ?? null })
     this.backstage = new Backstage(this, content, code, Object.assign({}, ...gameCode.map((it) => it.files)), scripts.combat)
+    setLevels(this.mix)
     setKeySwaps(this.settings.keys)
     translateKeys(() => this.mode === 'play' || this.leave !== null)
     addChapters(this.parts, (id) => this.backstage.mayOpen(id))
@@ -521,12 +530,26 @@ export class Studio {
     this.#changed()
   }
   /** Changes a kind of room, or something about who steps back, for the whole game. */
-  async setMix<K extends 'rooms' | 'ducking'>(part: K, name: K extends 'rooms' ? string : keyof Ducking, value: K extends 'rooms' ? Mix['rooms'][string] : Ducking[keyof Ducking]): Promise<void> {
+  setMix<K extends 'rooms' | 'ducking'>(part: K, name: K extends 'rooms' ? string : keyof Ducking, value: K extends 'rooms' ? Mix['rooms'][string] : Ducking[keyof Ducking]): Promise<void> { return this.#mixing(part, name, value) }
+  /** Makes a group, a sound, a track or a voice louder or quieter. `keep`: writes it down; without it one only hears it. */
+  setLoudness(kind: LevelKind, name: string, level: number, keep = true): Promise<void> {
+    if (keep) return this.#mixing(kind, name, level)
+    setLevels({ ...this.mix, [kind]: { ...this.mix[kind], [name]: level } })
+    return Promise.resolve()
+  }
+  /** Everything that was changed here, for a page that cannot write into the folder of the game. */
+  get changedMix(): Partial<Mix> { return Object.fromEntries(Object.entries(this.#ownMix).filter(([, said]) => Object.keys(said).length > 0)) }
+  /** One after the other, or they would write over each other. */
+  #writing: Promise<unknown> = Promise.resolve()
+  async #mixing(part: keyof Mix, name: string, value: unknown): Promise<void> {
     this.#ownMix = { ...this.#ownMix, [part]: { ...this.#ownMix[part], [name]: value } }
     this.mix = mixOnTop([...mixes, this.#ownMix])
     this.surroundings.rooms = this.mix.rooms
+    setLevels(this.mix)
     this.#changed()
-    if (!(await storeMix([part, name], value, this.#ownMix))) this.say('This could not be kept. It is gone when the page closes.', true)
+    const written = this.#writing.then(() => storeMix([part, name], value, this.#ownMix))
+    this.#writing = written
+    if (!(await written)) this.say('This could not be kept. It is gone when the page closes.', true)
   }
   /** Changes a list of tracks or adds one. Null deletes it. */
   async setList(name: string, list: MusicList | null): Promise<void> {
@@ -1386,21 +1409,25 @@ export class Studio {
     const { session, tale, told, place } = this
     const kept = before ? tale?.saveBefore() ?? null : tale?.save()
     if (kept === null) return null
-    return session?.save(slim ? undefined : this.album.find, { ...(this.level ? { difficulty: this.level } : {}), ...(tale ? { tale: kept, ...(told === undefined ? {} : { told }) } : {}) }, PLAYED, { place, filed: this.#filed() }) ?? null
+    return session?.save(slim ? undefined : this.album.find, { ...(this.level ? { difficulty: this.level } : {}), ...(tale ? { tale: kept, ...(told === undefined ? {} : { told }) } : {}) }, PLAYED, this.#filed(kept?.fighting ?? false)) ?? null
   }
-  /** Whether the scene that is being played lies in its file just like that. During a fight the save keeps it anyway: every square counts. */
-  #filed(): boolean {
+  /** Whether the scene that is being played lies in its file just like that. During a fight the save has a copy anyway: every square counts. */
+  #filed(fighting: boolean): { place: string | null; filed: boolean; copy: boolean } {
     const { session, place, tale } = this
-    if (!session || place === null || !tale || tale.fighting) return false
+    if (!session || place === null || !tale) return { place, filed: false, copy: false }
     const text = this.scenes[place]
     if (this.#compared?.scene !== session.scene || this.#compared.text !== text) {
       let filed: Scene | null = null
       // A file that cannot be read any more, or that has lost a region, is not the one that is being played.
       try { filed = this.#sceneOf(place) } catch { /* The save keeps the scene itself. */ }
-      this.#compared = { scene: session.scene, text, same: filed !== null && writeScene(filed, () => undefined) === writeScene(session.scene, () => undefined) }
+      const same = filed !== null && (this.#copy === session.scene || writeScene(withMade(filed, session.scene), () => undefined) === writeScene(session.scene, () => undefined))
+      this.#compared = { scene: session.scene, text, same }
     }
-    return this.#compared.same
+    const { same } = this.#compared
+    return { place, filed: same && !fighting, copy: same && fighting }
   }
+  /** The scene of a fight that was saved, as the game had it then. After the fight the one of today takes its place. */
+  #copy: Scene | null = null
   #compared: { scene: Scene; text: string | undefined; same: boolean } | null = null
   /** A stored save with its pictures, to be taken elsewhere. */
   completeSave(text: string): string { return withPictures(text, this.album.find) }
@@ -1443,6 +1470,7 @@ export class Studio {
       this.place = save.place ?? this.#fileOf(save.scene)
       this.told = told
       this.curtain = null
+      this.#copy = save.copy ? save.scene : null
       this.#open(save, saved ? { saved, renewed: save.filed && !saved.fighting } : null)
       if (save.notes.length > 0) this.say(save.notes.join(' '))
       return true

@@ -6,7 +6,7 @@ import { allTracks, hasTrack } from '../recordings.ts'
 import { content, type Studio } from '../studio.ts'
 import { mustHave, ParamFields } from './params.tsx'
 import { Dialog, Field, Pick, Section, type Choice } from './parts.tsx'
-import { SoundFields } from './sound.tsx'
+import { percent, Slide, SoundFields } from './sound.tsx'
 
 const TRACKS = allTracks()
 const titleOf = (name: string) => name.replaceAll('-', ' ').replace(/^./, (first) => first.toUpperCase())
@@ -75,6 +75,7 @@ export function MusicSection({ studio }: { studio: Studio }) {
         if (Object.keys(music).length > 0) s.music = music
         else delete s.music
       })} />
+      <Slide label="Loudness" title="How loud the music of this scene is" value={scene.music?.loud ?? 1} from={0} to={2} step={0.05} show={percent} onChange={(loud) => editor.edit((s) => { s.music = { ...s.music, loud } })} />
       <Field label="Begins at"><input id="scene-hour" key={scene.hour ?? 'none'} className="field" type="number" min={0} max={24} step={0.5} placeholder={String(beginsAt({ mood: scene.mood }, content))} defaultValue={scene.hour} title="What time it is when the game begins, 0 to 24" onBlur={(e) => {
         const hour = e.target.value === '' ? undefined : e.target.valueAsNumber
         if (hour === scene.hour || (hour !== undefined && !(hour >= 0 && hour <= 24))) return
@@ -84,6 +85,7 @@ export function MusicSection({ studio }: { studio: Studio }) {
       <div className="flex flex-wrap gap-2">
         <button className="btn" aria-pressed={editor.tool.type === 'music'} onClick={() => editor.use({ type: 'music' })}>Draw an area</button>
         <button className="btn" onClick={() => setLists(true)}>Lists of tracks</button>
+        <button className="btn" aria-pressed={studio.mixerOpen} title="How loud each track is, in the whole game" onClick={() => studio.showMixer(!studio.mixerOpen)}>Mixer</button>
       </div>
       {lists && <MusicLists studio={studio} onClose={() => setLists(false)} />}
     </Section>
@@ -99,6 +101,7 @@ export function AreaSheet({ studio, area, index }: { studio: Studio; area: Music
       <p className="text-dim">What is said here counts while the leader of the party is inside. Where areas overlap, the smallest one counts. Drag it to move it, drag a corner to stretch it.</p>
       <Field label="Name"><input id="area-name" key={area.name} className="field" placeholder={titleOf(area.key)} defaultValue={area.name} onBlur={(e) => { const name = e.target.value.trim(); if (name !== (area.name ?? '')) change((it) => { if (name) it.name = name; else delete it.name }) }} /></Field>
       <MusicFields studio={studio} music={area.music} empty="As in the scene" onChange={(slot, choice) => change((it) => { if (choice === undefined) delete it.music[slot]; else it.music[slot] = choice })} />
+      <Slide label="Loudness" title="How loud the music is in here. Until it is moved, as in the scene" value={area.music.loud ?? editor.scene.music?.loud ?? 1} from={0} to={2} step={0.05} show={percent} onChange={(loud) => change((it) => { it.music.loud = loud })} />
       <Section title="Sound"><SoundFields studio={studio} sound={area.sound} area={area.key} onChange={(sound) => change((it) => { if (sound) it.sound = sound; else delete it.sound })} /></Section>
       <Section title={`Pieces (${area.shapes.length})`}>
         {area.shapes.map((shape, i) => (

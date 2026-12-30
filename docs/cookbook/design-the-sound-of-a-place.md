@@ -85,6 +85,27 @@ Use this when a scene, or a part of it, shall sound like the place it is: wind, 
    - **Keep** makes a room that you have turned yourself a kind for the whole game.
    - **Ducking** says who makes music and surroundings step back, how far, and how fast they return.
 
+6. How loud everything is, in the whole game, is in the same file. The **Mixer** of the Studio writes it, below. 1 is as it is, 2 twice as loud, and at most 4:
+
+   ```yaml
+   # sounds/mix.yaml
+   groups: { steps: 0.7, voices: 1.2 }
+   sounds: { rain-evening: 0.6 }
+   tracks: { tavern: 0.8 }
+   voices: { hedda: 1.3 }
+   ```
+
+   | Field | Names |
+   |---|---|
+   | `groups` | `voices`, `music`, `places` (weather, beds, noises), `steps`, `fights`, `magic`, `dice` |
+   | `sounds` | Sounds. What borrows its recordings from another one changes with it |
+   | `tracks` | Tracks, not lists |
+   | `voices` | The voice of a hero, or else the character without `character.`, or `narrator` |
+
+   Group and name count together, on top of what `sounds.yaml`, the scene and the player say. For one place only: `loud` beside `calm`, `fight` and `around` in the `music` of a scene or an area, and `loud` of each bed and noise.
+
+7. Press **Mixer** at the top while you play, or in the sections Music and Sound while you edit. **Heard just now** has whatever sounds, the newest first, each with a slider: play until something is too loud, and turn it down where you stand. It counts while you move it, and is written into `sounds/mix.yaml` of the game when you let go. A page on the web cannot write there; it keeps the changes in the browser, and **Copy what I have changed** gives you the text.
+
 ## Check
 
 ```sh

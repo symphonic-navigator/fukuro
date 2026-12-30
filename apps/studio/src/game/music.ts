@@ -7,11 +7,11 @@ export const DUCKED = 0.3
 const AROUND = { alone: 0.9, talking: 0.7 }
 
 /** The tracks and lists that should sound now, each with its loudness from 0 to 1. Everything else fades out. */
-export function mixOf({ main, around }: { main: string | null; around: string | null }, { talking, volume, talk = DUCKED }: { talking: boolean; volume: number; /** What is left of the music during a conversation. */ talk?: number | undefined }): Record<string, number> {
+export function mixOf({ main, around, loud = 1 }: { main: string | null; around: string | null; loud?: number }, { talking, volume, talk = DUCKED }: { talking: boolean; volume: number; /** What is left of the music during a conversation. */ talk?: number | undefined }): Record<string, number> {
   if (volume <= 0) return {}
   return {
-    ...(around ? { [around]: volume * (talking ? AROUND.talking : AROUND.alone) } : {}),
-    ...(main ? { [main]: volume * (talking ? talk : 1) } : {}),
+    ...(around ? { [around]: volume * loud * (talking ? AROUND.talking : AROUND.alone) } : {}),
+    ...(main ? { [main]: volume * loud * (talking ? talk : 1) } : {}),
   }
 }
 
