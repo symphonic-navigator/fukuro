@@ -1,7 +1,9 @@
 // Who uses which movement, and for what. In a look it is one line of plain text: "idle look-around, walk stroll".
 
 /** What figures do. They are the names of poses in `packages/render`. */
-export const POSES: readonly string[] = ['idle', 'walk', 'run', 'talk', 'swing', 'shoot', 'cast', 'hurt', 'dodge']
+export const POSES: readonly string[] = ['idle', 'walk', 'run', 'talk', 'crouch', 'sneak', 'swing', 'shoot', 'cast', 'hurt', 'dodge']
+/** What no body has a recording for. Whoever has been given nothing else takes the movement of the same name. */
+export const WRITTEN: Moves = { crouch: 'crouch', sneak: 'sneak' }
 /** What figures do, and which movement is for it. */
 export type Moves = Readonly<Record<string, string>>
 /** For everybody, for all figures of a kind, or for one person, by name. */

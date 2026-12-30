@@ -472,7 +472,7 @@ function withMoves<T extends Pick<ModelInfo, 'poses' | 'seconds'>>(info: T, clip
     if (!baked) continue
     clips.set(`movement:${id}`, sampledOf(baked))
     poses[pose] = { clip: `movement:${id}`, ...(baked.hit === undefined ? {} : { hit: baked.hit }) }
-    if (pose === 'walk' || pose === 'run') {
+    if (pose === 'walk' || pose === 'run' || pose === 'sneak') {
       // So that the feet do not slide: the time for one square is that in which they go so far.
       const square = 1 / (baked.speed * scale)
       if (square > 0.1 && square < 4) seconds[pose] = square

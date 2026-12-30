@@ -90,11 +90,13 @@ figure.person-man: { idle: look-around }
 Mira: { walk: walk-with-a-tail }
 ```
 
-The words are `idle`, `walk`, `run`, `talk`, `swing`, `shoot`, `cast`, `hurt`, `dodge`. For one figure in one scene there is `moves` in its looks, and wings and a tail stand there too:
+The words are `idle`, `walk`, `run`, `talk`, `crouch`, `sneak`, `swing`, `shoot`, `cast`, `hurt`, `dodge`. For one figure in one scene there is `moves` in its looks, and wings and a tail stand there too:
 
 ```yaml
 looks: { figure: figure.person-woman, moves: 'idle look-around, walk walk-with-a-tail', tail: cat, tailColor: '#2a2320', wings: feather }
 ```
+
+**Sneaking.** `crouch` is for whoever stands on tiptoe, `sneak` for whoever walks so. Nobody has a recording of them, so everybody takes `movements/crouch.yaml` and `movements/sneak.yaml`, unless `uses.yaml` says otherwise. A game changes them for everybody with files of the same name in its own folder. Figures that take no movements, such as a wolf, are drawn lower while they sneak.
 
 **Another kind of tail, wings or ears.** Add an id and a name to the list in `assets/heroes/src/extras.ts`, and draw it in `tailOn`, `wingsOn` or `ear`. For ears a line of numbers in `EAR_FORMS` is often enough: how high and wide, how far they fold, how long the tufts are. The bones are called `Tail0` to `Tail7`, `WingLeft` and `WingRight`, `EarLeft` and `EarRight`. The Studio offers it, and [a people](add-a-people.md) can offer it to players. Ears turn and flick by themselves (`earsAlone` in `packages/movement/src/extras.ts`).
 

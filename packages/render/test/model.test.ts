@@ -252,3 +252,43 @@ test('an actor does a gesture once, and whatever is meant seriously ends it', ()
   expect(run(1)).toBe('walk')
   expect(actor.gesture('nod')).toBeNull()
 })
+
+test('whoever sneaks crouches, standing and walking, and never runs', () => {
+  const asked: string[] = []
+  const actorWith = (seconds: Figure['seconds']) => {
+    const figure: Figure = { object: new Group(), height: 1, seconds: seconds!, pose: (name) => { asked.push(name) } }
+    const asset: FigureAsset = { id: 'figure.test', name: 'Test', group: 'figure', build: () => figure }
+    return new Actor({ id: 'a', look: { asset: 'figure.test' }, at: { x: 0, y: 0 }, space: 1, color: '#fff', label: 'A', posture: 'standing' }, new Catalog([asset]))
+  }
+  const after = (actor: Actor, seconds = 0.5) => { for (let t = 0; t < seconds; t += 0.05) actor.update(0.05, t); return asked.at(-1) }
+  const hero = actorWith({ walk: 0.32, run: 0.22, sneak: 0.5 })
+  expect(after(hero)).toBe('idle')
+  hero.sneaks = true
+  // The shadow has to follow while it goes down.
+  expect(hero.moving).toBe(true)
+  expect(after(hero)).toBe('crouch')
+  expect(hero.moving).toBe(false)
+  expect(hero.height).toBeLessThan(0.8)
+  expect(hero.body.scale.y).toBe(1)
+  hero.talking = true
+  expect(after(hero)).toBe('crouch')
+  hero.pace = 4
+  expect(after(hero)).toBe('sneak')
+  hero.sneaks = false
+  expect(after(hero)).toBe('run')
+  expect(hero.height).toBe(1)
+  // A fight puts everybody in their place, upright.
+  hero.sneaks = true
+  hero.place({ x: 1, y: 1 })
+  hero.talking = false
+  expect(after(hero)).toBe('idle')
+  // A wolf has no such movement. It walks, only lower.
+  const wolf = actorWith({ walk: 0.32 })
+  wolf.sneaks = true
+  wolf.pace = 1
+  expect(after(wolf)).toBe('walk')
+  expect(wolf.body.scale.y).toBeLessThan(0.8)
+  wolf.sneaks = false
+  after(wolf)
+  expect(wolf.body.scale.y).toBe(1)
+})
