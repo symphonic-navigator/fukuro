@@ -29,8 +29,15 @@ export interface Link {
   helps: boolean
 }
 export interface Outlook extends Worth { note: Note; beat: number; links: Link[]; /** It would decide the fight. */ wins: boolean }
-export interface Rehearsal { notes: Outlook[]; beats: number; /** How things stand if everything goes well. */ state: GameState }
+export interface Rehearsal { notes: Outlook[]; beats: number; /** How things stand if everything goes well, except for a blow that would win the fight: what comes after it is only needed if it fails. */ state: GameState }
 
+/** On paper the fight goes on after a victory, so that the rest can still be written. */
+const undecided = (state: GameState): GameState => (state.encounter ? { ...state, encounter: { ...state.encounter, winner: null } } : state)
+/** The same on paper: a victory that is only hoped for does not end anything. */
+export function handOverOnPaper(state: GameState, to: string, content: Content): GameState | null {
+  const next = handOver(state, to, content)
+  return next && next !== state ? undecided(next) : next
+}
 /** Whoever has the turn hands it over if somebody else is meant. */
 export function handOver(state: GameState, to: string, content: Content): GameState | null {
   const now = state.encounter && currentActor(state.encounter)
@@ -109,23 +116,30 @@ export const wentWell = (events: GameEvent[], state: GameState, content: Content
 
 /** From an ordinary number to the highest one: the first that is enough. */
 const HOPES = [11, 14, 17, 19, 20]
-interface Tried { worth: Worth; state: GameState | null; wins: boolean; /** Damage to our own side. */ hurts: number }
-const no = (problem: string): Tried => ({ worth: { problem, die: null, sure: false, good: 0, harm: 0, heal: 0 }, state: null, wins: false, hurts: 0 })
+/** Our die and theirs, if it goes wrong. */
+const FEARS = [[1, 2], [1, 20]] as const
+interface Tried { worth: Worth; state: GameState | null; wins: boolean; /** It would win the fight: how things stand if the dice go against us instead. Null: it wins anyway. */ missed: GameState | null; /** Damage to our own side. */ hurts: number }
+const no = (problem: string): Tried => ({ worth: { problem, die: null, sure: false, good: 0, harm: 0, heal: 0 }, state: null, wins: false, missed: null, hurts: 0 })
 function attempt(before: GameState, { command }: Note, content: Content): Tried {
   const { actor } = command
   const side = before.creatures[actor]?.side
   if (side === undefined) return no('is not there')
-  const ready = handOver(before, actor, content)
+  const ready = handOverOnPaper(before, actor, content)
   if (!ready) return no('does not act now')
   const fitting = refit(command, ready, content)
   const reason = whyNot(ready, fitting, content)
   if (reason) return no(reason)
   // Whoever tries out the game has a wish for the real roll, not for looking ahead.
   const { arranged: _, ...unarranged } = ready
+  const run = (us: number, them?: number) => {
+    let result = execute({ ...unarranged, dice: hopedDice(side, us, them) }, fitting, content)
+    while (result.status === 'question') result = answer(result.state, decide(result.question, result.preview, content), content)
+    return result
+  }
+  const onward = (state: GameState): GameState => ({ ...state, dice: before.dice, ...(before.arranged ? { arranged: before.arranged } : {}) })
   let last: Tried | null = null
   for (const us of HOPES) {
-    let result = execute({ ...unarranged, dice: hopedDice(side, us) }, fitting, content)
-    while (result.status === 'question') result = answer(result.state, decide(result.question, result.preview, content), content)
+    const result = run(us)
     if (result.status === 'rejected') return no(result.reason)
     const { state, events } = result
     // Getting through spell resistance comes before the die of the deed itself.
@@ -135,9 +149,16 @@ function attempt(before: GameState, { command }: Note, content: Content): Tried 
     const sum = (type: 'damage' | 'heal') => events.reduce((total, e) => total + (e.type === type && (state.creatures[e.target]?.side === side) === (type === 'heal') ? e.amount : 0), 0)
     const winner = state.encounter?.winner ?? null
     // The look ahead goes on after a victory, so that the rest can still be written.
-    const next = { ...state, dice: before.dice, ...(before.arranged ? { arranged: before.arranged } : {}), ...(state.encounter ? { encounter: { ...state.encounter, winner: null } } : {}) }
-    last = { worth: { problem: null, die, sure: die === null && !events.some((e) => e.type === 'check' || (e.type === 'roll' && e.use === 'chance')), good: die ? (own ? goodFaces(die.faces) : 20 - goodFaces(die.faces)) : 20, harm: sum('damage'), heal: sum('heal') }, state: next, wins: winner === side, hurts: events.reduce((n, e) => n + (e.type === 'damage' && state.creatures[e.target]?.side === side ? e.amount : 0), 0) }
+    const next = undecided(onward(state))
+    last = { worth: { problem: null, die, sure: die === null && !events.some((e) => e.type === 'check' || (e.type === 'roll' && e.use === 'chance')), good: die ? (own ? goodFaces(die.faces) : 20 - goodFaces(die.faces)) : 20, harm: sum('damage'), heal: sum('heal') }, state: next, wins: winner === side, missed: null, hurts: events.reduce((n, e) => n + (e.type === 'damage' && state.creatures[e.target]?.side === side ? e.amount : 0), 0) }
     if (wentWell(events, state, content, side)) break
+  }
+  // What comes after a victory on paper is only needed if it fails. First only our own die goes wrong, then theirs go well, too.
+  if (last!.wins) for (const [us, them] of FEARS) {
+    const result = run(us, them)
+    if (result.status !== 'done' || result.state.encounter?.winner !== null) continue
+    last!.missed = onward(result.state)
+    break
   }
   return last!
 }
@@ -171,8 +192,9 @@ export class Rehearser {
         this.#known.set(key, tried)
       }
       if (won) tried = { ...tried, worth: { ...tried.worth, problem: 'the fight is won by then' } }
-      won ||= tried.wins
-      if (tried.state) ({ state } = tried)
+      won ||= tried.wins && tried.missed === null
+      // Whatever is written after the last blow is for the case that it fails.
+      state = tried.missed ?? tried.state ?? state
       return tried
     })
   }
@@ -204,7 +226,7 @@ export class Rehearser {
       found = this.#look(base, order)
     }
     const tried = this.#run(base, order)
-    return { notes: found, beats: Math.max(0, ...found.map((o) => o.beat + 1)), state: tried.findLast((t) => t.state !== null)?.state ?? base }
+    return { notes: found, beats: Math.max(0, ...found.map((o) => o.beat + 1)), state: tried.reduce((state, t) => t.missed ?? t.state ?? state, base) }
   }
   #look(base: GameState, notes: Note[]): Outlook[] {
     const whole = this.#run(base, notes)
@@ -338,8 +360,8 @@ export interface Sheet {
 }
 /** What a page is worth without one of its deeds, to compare two orders. */
 const total = (found: readonly (Worth & { note: Note })[], leave: number): number => found.filter((o) => o.note.id !== leave).reduce((n, o) => n + (o.problem !== null ? -200 : 0) + o.good * (1 + o.harm / 20) + o.harm + o.heal, 0)
-/** How often everything goes well, from 0 to 1. */
-export const chanceOf = (notes: Outlook[]): number => notes.filter((o) => o.problem === null && o.die !== null).reduce((n, o) => (n * o.good) / 20, 1)
+/** How often everything goes well, from 0 to 1. What stands behind a victory is not needed for it. */
+export const chanceOf = (notes: Outlook[]): number => notes.slice(0, notes.findIndex((o) => o.wins) + 1 || notes.length).filter((o) => o.problem === null && o.die !== null).reduce((n, o) => (n * o.good) / 20, 1)
 /** The bar line on paper: whoever is ours resists what they can, and the real dice are left alone. */
 function hopeful(state: GameState, content: Content): ReturnType<typeof nextBar> {
   const actor = state.encounter && currentActor(state.encounter)
