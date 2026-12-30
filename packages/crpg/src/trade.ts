@@ -1,7 +1,7 @@
 // Buying and selling. The story says what is on the shelf and by which numbers, the rules say what things are worth.
 import { addItem, BAG, change, container, COPPER, itemsIn, ItemSpecSchema, worthOf, type ItemSpec } from '@fukuro/rules'
 import { termsFor, type OutsideEvent, type Shelf, type Shop } from '@fukuro/story'
-import { burden, fits, keeping, keptBy, keyOfSpec, load, moneyIn, stackOf, stacksOf, untag, type GoodsDeps, type Stack } from './goods.ts'
+import { burden, fits, keeping, keptBy, keyOfSpec, load, moneyIn, mustStay, stackOf, stacksOf, untag, type GoodsDeps, type Stack } from './goods.ts'
 import type { StoryWorld } from './story.ts'
 
 const ROUND = 6
@@ -76,7 +76,7 @@ export function wares(world: StoryWorld, deps: GoodsDeps, shop: Shop): Ware[] {
 export function bids(world: StoryWorld, deps: GoodsDeps, shop: Shop): Bid[] {
   return stacksOf(deps, itemsIn(world.game, BAG), keeping(world.game)).map((stack): Bid => {
     if (stack.keeper) return { ...stack, price: null, because: keptBy(world.game, stack.keeper) }
-    if (deps.quest?.(stack.spec.item)) return { ...stack, price: null, because: 'This may still be needed.' }
+    if (mustStay(deps, stack.spec.item)) return { ...stack, price: null, because: 'This may still be needed.' }
     if (deps.content.item(stack.spec.item).fits !== undefined) return { ...stack, price: null, because: NOBODY }
     const { refuses } = termsFor(shop, stack.spec.item)
     if (refuses !== null) return { ...stack, price: null, because: refuses }

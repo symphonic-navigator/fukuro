@@ -1,6 +1,6 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
 import { addItem, ALL_KNOWN, answer, award, BAG, catchUp, change, checkKind, checkNames, container, keeperOf, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, unequip, rest, saveGame, seededDice, setTrap, skillRanks, slotsFor, standingOn, turnAgainst, whyNot, withOutside, type Command, type RestOptions, type Content, type ContentPack, type Ends, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
-import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, SettingsSchema, type AnyHook, type Problem, type Settings, type Story, type StoryContent } from '@fukuro/story'
+import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, SettingsSchema, withKnown, type AnyHook, type Problem, type Settings, type Story, type StoryContent } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
 import { earn, overcome } from './experience.ts'
@@ -505,15 +505,16 @@ export function itemsThatMatter(story: { content: StoryContent }): Set<string> {
 
 /** All items of the rules for a story, so that it can give away a longsword without describing it. For readContent(). */
 export const itemsForStory = (content: Content): { data: Json }[] =>
-  content.ofKind('item').map((item) => ({ data: { id: item.id, name: item.name, summary: item.text || item.name, ...(item.goods ? { goods: true } : {}), ...(item.note ? { note: true } : {}), ...(item.price === undefined ? {} : { price: item.price }), weight: item.weight, ...(item.fits === undefined ? {} : { fits: item.fits }) } }))
+  content.ofKind('item').map((item) => ({ data: { id: item.id, name: item.name, summary: item.text || item.name, ...(item.goods ? { goods: true } : {}), ...(item.note ? { note: true } : {}), ...(item.quest ? { quest: item.quest } : {}), ...(item.price === undefined ? {} : { price: item.price }), weight: item.weight, ...(item.fits === undefined ? {} : { fits: item.fits }) } }))
 
 /** Items of a story as items of the rules, for buildContent(). Those the rules know already stay as they are. */
 export const storyItems = (definitions: readonly { data: unknown; source?: string }[], known: Pick<Content, 'has'>): ContentPack => ({
   name: 'story', handlers: [],
   definitions: definitions.flatMap(({ data, source }) => {
-    const item = data as { id?: unknown; name?: unknown; summary?: unknown; price?: unknown; weight?: unknown; fits?: unknown; goods?: unknown; note?: unknown } | null
+    const item = data as { id?: unknown; name?: unknown; summary?: unknown; price?: unknown; weight?: unknown; fits?: unknown; goods?: unknown; note?: unknown; quest?: unknown; story?: unknown } | null
     if (typeof item?.id !== 'string' || kindOf(item.id) !== 'item' || known.has(item.id)) return []
-    return [{ data: { id: item.id, name: item.name, text: item.summary, slot: 'none', ...(item.goods === undefined ? {} : { goods: item.goods }), ...(item.note === undefined ? {} : { note: item.note }), ...(item.price === undefined ? {} : { price: item.price }), ...(item.weight === undefined ? {} : { weight: item.weight }), ...(item.fits === undefined ? {} : { fits: item.fits }) }, ...(source === undefined ? {} : { source }) }]
+    const quest = item.quest ?? (item.story === true ? true : undefined)
+    return [{ data: { id: item.id, name: item.name, text: item.summary, slot: 'none', ...(item.goods === undefined ? {} : { goods: item.goods }), ...(item.note === undefined ? {} : { note: item.note }), ...(quest === undefined ? {} : { quest }), ...(item.price === undefined ? {} : { price: item.price }), ...(item.weight === undefined ? {} : { weight: item.weight }), ...(item.fits === undefined ? {} : { fits: item.fits }) }, ...(source === undefined ? {} : { source }) }]
   }),
 })
 
@@ -522,10 +523,7 @@ function readStory(rules: Content, { definitions, hooks = [], words = {} }: Stor
   const said = houseRulesOf(definitions)
   let opened: StoryContent | null = null
   const host = storyHost(rules, words, () => (opened ? houseRulesOf([{ data: opened.settings }]) : said))
-  // The folder may say more about an item than the rules do.
-  const mine = new Set(definitions.map((d) => (d.data as { id?: string } | null)?.id))
-  const known = itemsForStory(rules).filter((d) => !mine.has((d.data as { id: string }).id))
-  const read = readContent({ definitions: [...known, ...definitions], vocabulary: host.vocabulary, hooks })
+  const read = readContent({ definitions: withKnown(itemsForStory(rules), definitions), vocabulary: host.vocabulary, hooks })
   opened = read.content
   return { host, ...read }
 }

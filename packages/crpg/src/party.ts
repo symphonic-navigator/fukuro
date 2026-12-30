@@ -23,7 +23,9 @@ export function joinParty(w: World, creature: string, as: PartyRole = 'active'):
   const purse = w.state.containers[purseOf(creature)]
   if (purse) { container(w, BAG).money += purse.money; delete w.state.containers[purseOf(creature)] }
 }
+/** Quest items they wear stay with the party. */
 export function leaveParty(w: World, creature: string): void {
+  if (w.state.party.some((m) => m.creature === creature)) for (const item of Object.values(w.state.items)) if ((item.where.at === 'worn' || item.where.at === 'carried') && item.where.creature === creature && w.content.item(item.base).quest === true) item.where = { at: 'in', container: BAG }
   w.state.party = w.state.party.filter((m) => m.creature !== creature)
 }
 /** Has turned against the party for good, or belongs to somebody who has. */

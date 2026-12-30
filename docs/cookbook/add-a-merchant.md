@@ -100,6 +100,6 @@ pnpm dev                            # open the scene, press Play, talk to them
 - `pays-too-much`: with a `ratio` above 1 one can sell a thing for more than it costs, again and again.
 - `count` holds for the whole game, not for a visit. Without `restock` what is sold out stays so.
 - What the party sells stays on the shelf, for the usual price. Merchants never run out of money.
-- Items with `story: true` cannot be sold.
+- Items with `story: true` or `quest: true` cannot be sold: [make-a-quest-item.md](make-a-quest-item.md).
 - Dead, gone or hostile merchants sell nothing. `preflight` with `on: trade` can forbid it for other reasons.
 - Something a quest needs, on sale without end, gives the validator many more situations. Keep such things off the shelf, or `count` them.

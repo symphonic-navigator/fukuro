@@ -50,6 +50,8 @@ export interface ItemPlace {
 
 /** What heroes can do while nobody fights. */
 export interface Road {
+  /** The player looks at something on a page. What is new in the bag is not new any more then. */
+  lookAt(key: string): void
   /** Time goes by in rounds, as in a fight. */
   readonly rounds?: boolean
   /** Why they cannot do it now, or null. */
@@ -855,6 +857,7 @@ export class Desk {
   open(page: PageId = this.#next, chosen: string | null = null): void {
     this.page = page
     this.chosen = chosen
+    if (chosen !== null) this.road?.lookAt(chosen)
     this.marked = null
     this.everybody = false
     this.pack = { ...this.pack, picks: [], asking: null, more: false, ask: null }
@@ -935,6 +938,7 @@ export class Desk {
   #show(key: string | null): void {
     if (this.chosen === key) return
     this.chosen = key
+    if (key !== null) this.road?.lookAt(key)
     this.#changed()
   }
 

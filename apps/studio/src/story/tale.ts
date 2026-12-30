@@ -2,7 +2,7 @@
 import {
   SEQUENCE_OUTCOME, type SequenceSound, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, afterLastBlow, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit, feed, hungryAt, sleepThrough, supperOf, type Supper,
   type Coat, type Companion, type FightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
-  belongsToParty, leftBehind, coins, dropItems, forSale, isForSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
+  belongsToParty, leftBehind, coins, dropItems, forSale, isForSale, keeping, load, lookedAt, markNew, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, findsOf, isStrike, tells, throwsOf, fallTogether, type Ability,
   eyeOf, foesInSight, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
   fileNotes, notesOf, readNote,
@@ -29,7 +29,7 @@ import { groundsOf } from '../game/grounds.ts'
 import { Showing, type Moving, type SequenceCamera } from './showing.ts'
 import { againProblem } from '../game/anew.ts'
 import { Atlas, marksOf, type MapMark } from './atlas.ts'
-import { Counter, firstInWords, inWords, type Beside } from './goods.ts'
+import { Counter, firstInWords, goodsDepsOf, inWords, placeOf, type Beside } from './goods.ts'
 
 /** How a fight begins: also with a spell, and with creatures that are no characters beside those that are. */
 interface Beginning extends Opening { /** Who has noticed whom, if that is why. */ noticed?: { by: string; who: string }; also?: string[]; cast?: { what: Ability['shortcut']; name: string; command: AnyCommand } }
@@ -226,8 +226,26 @@ export class Tale {
   #game!: Game<World>
   /** The last commit of the story. */
   get game(): Game<World> { return this.#game }
-  /** Whatever is a note goes from the bag into the journal, however it has come there. */
-  set game(next: Game<World>) { this.#game = this.#filed(next, this.scene.name) }
+  /** Whatever is a note goes from the bag into the journal, however it has come there. Whatever else comes into the bag is new. */
+  set game(next: Game<World>) {
+    const game = this.#filed(next, this.scene.name)
+    const world = this.#game ? markNew(this.#game.world, game.world) : game.world
+    this.#game = world === game.world ? game : { ...game, world }
+  }
+  /** A game from before. What the player has looked at since stays looked at, and nothing in it is new only because it was gone for a while. */
+  #goBack(game: Game<World>): void {
+    const { fresh } = this.#game.world
+    this.#game = { ...game, world: { ...game.world, fresh: game.world.fresh.filter((id) => fresh.includes(id)) } }
+  }
+  /** The player looks at something in the bag, by its ID or its place in a window: it is not new any more, and nor is what lies on the same pile. */
+  lookAt(key: string): void {
+    const { world } = this.game
+    if (world.fresh.length === 0) return
+    const at = placeOf(key)
+    const items = at ? (at.side === 'bag' ? this.goods?.line('bag', at.id)?.items : undefined) : stacksOf(this.goodsDeps, itemsIn(world.game, BAG), keeping(world.game)).find((s) => s.items.includes(key))?.items
+    const seen = lookedAt(world, items ?? [])
+    if (seen !== world) this.#game = { ...this.game, world: seen }
+  }
   /** `place`: where the party has found it. Null: in a save from before there were notes. */
   #filed(game: Game<World>, place: string | null): Game<World> {
     if (game.world.game.items === this.#known) return game
@@ -1300,14 +1318,14 @@ export class Tale {
   /** What is for sale in the bag, by the keys of the stacks: what the player has marked, and trade goods. */
   get sale(): readonly string[] {
     const { game } = this
-    if (this.#sale?.game !== game) this.#sale = { game, keys: stacksOf(this.#goodsDeps, itemsIn(game.world.game, BAG)).filter((s) => isForSale(game.world, this.#goodsDeps, s)).map((s) => s.key) }
+    if (this.#sale?.game !== game) this.#sale = { game, keys: stacksOf(this.goodsDeps, itemsIn(game.world.game, BAG)).filter((s) => isForSale(game.world, this.goodsDeps, s)).map((s) => s.key) }
     return this.#sale.keys
   }
   #sale: { game: Game<StoryWorld>; keys: string[] } | null = null
-  get #goodsDeps(): GoodsDeps { return { content: this.deps.content, quest: (base) => !this.story.mayLose(this.game, base) } }
+  get goodsDeps(): GoodsDeps { return goodsDepsOf(this.story, this.deps.content, this.game) }
   /** Marks things for the next merchant, or takes the marks away if all of them have one. Says what is in the way. */
   forSale(keys: readonly string[], on = !keys.every((key) => this.sale.includes(key))): string | null {
-    const deps = this.#goodsDeps
+    const deps = this.goodsDeps
     const stacks = stacksOf(deps, itemsIn(this.game.world.game, BAG)).filter((s) => keys.includes(s.key))
     const can = stacks.filter((s) => !on || unsellable(deps, s.spec) === null)
     if (can.length === 0) return stacks[0] ? unsellable(deps, stacks[0].spec) : 'nothing to sell'
@@ -1316,14 +1334,14 @@ export class Tale {
     return null
   }
   /** What the party has in its purse and its bag. */
-  get purse(): { money: string; now: number; most: number | null } { return { money: coins(moneyIn(this.game.world, BAG), this.deps.content), ...load(this.game.world, { content: this.deps.content, limit: this.story.content.settings['bag-limit'] }) } }
+  get purse(): { money: string; now: number; most: number | null } { return { money: coins(moneyIn(this.game.world, BAG), this.deps.content), ...load(this.game.world, this.goodsDeps) } }
   /** Why something may not be put down, or null. */
   keeps(base: string): string | null { return this.fighting ? 'not in a fight' : this.story.mayLose(this.game, base) ? null : 'this may still be needed' }
   /** Lays things from the bag on the ground, where whoever goes first stands. */
   putDown(items: readonly string[]): string | null {
     const { leader } = this
     if (leader === null || this.fighting) return 'not now'
-    const deps = { content: this.deps.content, limit: this.story.content.settings['bag-limit'], quest: (base: string) => !this.story.mayLose(this.game, base), ground: this.deps.ground }
+    const deps = { ...this.goodsDeps, ground: this.deps.ground }
     const done = dropItems(this.game.world, deps, leader, items)
     if (!done.ok) return done.because
     this.#hear([], done.world)
@@ -1334,7 +1352,7 @@ export class Tale {
     const tale = this
     this.goods = new Counter({
       story: this.story, deps: this.deps, get game() { return tale.game }, get leader() { return tale.leader },
-      tell: (events, world) => this.#hear(events, world), put: (game) => { this.game = game; this.#settle() },
+      tell: (events, world) => this.#hear(events, world), put: (game) => { this.#goBack(game); this.#settle() },
       complain: (because) => this.#complain(because), say: (text, whole) => this.#mention(text, whole), forSale: (keys, on) => this.forSale(keys, on), changed: () => this.#o.changed(), closed: (it) => void this.#closeGoods(it),
     }, beside)
     this.#o.changed()
@@ -2596,7 +2614,7 @@ export class Tale {
     const text = words && [words.title, words.sub].filter(Boolean).join('. ')
     if (text) this.session.write({ tone: 'turn', kind: 'message', text, details: [] })
     if (outcome === 'won') {
-      const { stacks, money } = leftBehind(this.game.world, ended, this.#goodsDeps)
+      const { stacks, money } = leftBehind(this.game.world, ended, this.goodsDeps)
       if (stacks.length > 0 || money > 0) this.#add('item', 'Left behind', firstInWords(stacks, this.deps.content, money))
     }
     this.fighting = false
@@ -2630,7 +2648,7 @@ export class Tale {
     if (!this.fighting) return
     const game = this.#entry?.game ?? this.game
     const dice = seededDice(Math.floor((this.#o.random ?? Math.random)() * 1e9))
-    this.game = { ...game, world: { ...game.world, game: underSettings({ ...game.world.game, dice }, settingsOf(this.deps), this.#o.content) } }
+    this.#goBack({ ...game, world: { ...game.world, game: underSettings({ ...game.world.game, dice }, settingsOf(this.deps), this.#o.content) } })
     // What the story has said during the last try has not been said yet.
     this.#seen = this.#told = this.game.story.log.at(-1)?.n ?? 0
     this.#leant = this.#leanings()
@@ -2642,7 +2660,7 @@ export class Tale {
   /** Back to before the word or the blow that led to this fight. */
   async back(): Promise<void> {
     if (!this.fighting || !this.#calm) return
-    this.game = this.#calm
+    this.#goBack(this.#calm)
     this.#seen = this.game.story.log.at(-1)?.n ?? 0
     this.fighting = false
     this.outcome = null

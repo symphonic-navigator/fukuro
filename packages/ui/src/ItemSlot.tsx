@@ -48,6 +48,10 @@ export interface ItemSlotProps {
   onMany?: (() => void) | undefined
   /** What holding the button does instead, in words. */
   manyWords?: string | undefined
+  /** The player has not looked at it yet: its edge glows. */
+  isNew?: boolean | undefined
+  /** A quest item, with its mark. */
+  quest?: boolean | undefined
   /** Small signs on top of the picture: `ItemSigns`. */
   children?: ReactNode
   onPress?: (press: Press) => void
@@ -55,24 +59,25 @@ export interface ItemSlotProps {
   onLook?: (on: boolean) => void
 }
 /** A place for an item, with its picture. The frame says how good it is. */
-export function ItemSlot({ art, aura, sign, quality = 'plain', name, count, mark, hint, label, place, about, deed, chosen, wanting, shade, skip, problem, start, size, marked, onMark, onMany, manyWords, children, onPress, onTake, onLook }: ItemSlotProps) {
+export function ItemSlot({ art, aura, sign, quality = 'plain', name, count, mark, hint, label, place, about, deed, chosen, wanting, shade, skip, problem, start, size, marked, onMark, onMany, manyWords, isNew, quest, children, onPress, onTake, onLook }: ItemSlotProps) {
   const Tag = onPress ? 'button' : 'span'
   return (
     <Tag
-      {...(Tag === 'button' ? { type: 'button' as const } : {})} className="ui-item-slot" data-quality={art ? quality : undefined} data-empty={art ? undefined : ''} data-chosen={chosen || undefined} data-wanting={wanting || undefined} data-shade={shade || undefined} data-ui-skip={skip ? '' : undefined} data-out={skip || undefined} data-off={problem ? '' : undefined} data-item-place={place} data-about={about} data-deed={deed} data-ui-start={start ? '' : undefined}
-      style={size ? ({ '--ui-item': sized(size) } as CSSProperties) : undefined} aria-label={[label, name, count && count > 1 ? `${count} of them` : '', problem].filter(Boolean).join(', ')} aria-pressed={Tag === 'button' ? Boolean(chosen) : undefined}
+      {...(Tag === 'button' ? { type: 'button' as const } : {})} className="ui-item-slot" data-quality={art ? quality : undefined} data-empty={art ? undefined : ''} data-chosen={chosen || undefined} data-wanting={wanting || undefined} data-shade={shade || undefined} data-new={isNew || undefined} data-ui-skip={skip ? '' : undefined} data-out={skip || undefined} data-off={problem ? '' : undefined} data-item-place={place} data-about={about} data-deed={deed} data-ui-start={start ? '' : undefined}
+      style={size ? ({ '--ui-item': sized(size) } as CSSProperties) : undefined} aria-label={[label, name, count && count > 1 ? `${count} of them` : '', isNew && 'new', quest && 'quest item', problem].filter(Boolean).join(', ')} aria-pressed={Tag === 'button' ? Boolean(chosen) : undefined}
       data-ui-mark={onMark ? String(marked ?? false) : undefined} data-ui-many={onMany ? '' : undefined} data-ui-many-words={onMany && manyWords} {...(onMark ? picking : {})} ref={(onMark || onMany ? hears({ 'ui-mark': onMark, 'ui-many': onMany }) : undefined) as never}
       data-holds={onMark || onTake ? '' : undefined} onClick={(e) => { if (!onMark || !picks(e as never)) onPress?.(pressOf(e.nativeEvent as globalThis.PointerEvent)) }} onPointerDown={(e) => { if (onMark) picking.onPointerDown(e as never); onTake?.(e) }} onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook?.(true) }} onPointerLeave={(e) => { if (e.pointerType !== 'touch') onLook?.(false) }} onDragStart={(e) => e.preventDefault()}
     >
       {art ? <ItemIcon art={art} aura={aura} sign={sign} worn={quality === 'broken'} size="88%" /> : hint && <Glyph name={hint} size="52%" />}
       {mark && <span className="ui-item-mark">{mark}</span>}
       {count !== undefined && count > 1 && <span className="ui-item-count">{count}</span>}
+      {quest && <ItemSigns quest />}
       {children}
     </Tag>
   )
 }
-/** What the player has to see of a thing without reading: it goes along, it is better than what is worn, it is for sale. */
-export const ItemSigns = ({ marked, better, sale }: { marked?: boolean | undefined; better?: boolean | undefined; sale?: boolean | undefined }) => <>{marked && <i className="ui-item-tick"><Glyph name="done" size="70%" /></i>}{better && <i className="ui-item-better" title="Better than what they wear">▲</i>}{sale && <i className="ui-item-sale">sell</i>}</>
+/** What the player has to see of a thing without reading: it goes along, it is better than what is worn, it is for sale, a quest needs it. */
+export const ItemSigns = ({ marked, better, sale, quest }: { quest?: boolean | undefined; marked?: boolean | undefined; better?: boolean | undefined; sale?: boolean | undefined }) => <>{marked && <i className="ui-item-tick"><Glyph name="done" size="70%" /></i>}{better && <i className="ui-item-better" title="Better than what they wear">▲</i>}{sale && <i className="ui-item-sale">sell</i>}{quest && <i className="ui-item-quest" title="Quest item">!</i>}</>
 export interface Change { name: string; was: string; now: string; better: boolean }
 /** What would be different: the old number, the new one, and whether that is good. */
 export const Changes = ({ title, changes, none }: { title: string; changes: Change[]; none: string }) => (

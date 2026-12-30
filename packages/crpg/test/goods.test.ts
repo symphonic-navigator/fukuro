@@ -1,10 +1,11 @@
 // Loot, chests, the shared bag and trade. Prices, weights and what one can carry come from the rulebook.
 import { describe, expect, it } from 'vitest'
-import { addItem, BAG, change, container, execute, handsOf, itemsIn, look, reveal, setsOf } from '@fukuro/rules'
-import { hero, loadRules } from '@fukuro/rules-data/node'
+import { addItem, BAG, change, container, execute, handsOf, itemsIn, look, reveal, setsOf, type ItemState } from '@fukuro/rules'
+import { rulesContent } from '@fukuro/rules-data'
+import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import type { Shelf, Shop } from '@fukuro/story'
 import {
-  act, arrivals, Atlas, beginFight, bids, buy, chestOf, coins, dropItems, endFight, filled, fits, forSale, groundOf, inspectScene, isForSale, kindsOf, showsAs, joinParty, keeping, load, lootState, measures, moneyIn, moveItems, pileInReach, pilesWith, playOut, prepare, quote, SceneSchema, sceneWorld, searched, sell,
+  act, arrivals, Atlas, beginFight, bids, buy, categoryOf, chestOf, leaveParty, lookedAt, markNew, mustStay, storyItems, unsellable, coins, dropItems, endFight, filled, fits, forSale, groundOf, inspectScene, isForSale, kindsOf, showsAs, joinParty, keeping, load, lootState, measures, moneyIn, moveItems, pileInReach, pilesWith, playOut, prepare, quote, SceneSchema, sceneWorld, searched, sell,
   settlePlaces, sortStacks, STASH, stacksOf, statesShown, storyHost, takeAll, trade, tryOn, usesOf, wares, type StoryWorld,
 } from '../src/index.ts'
 
@@ -57,10 +58,40 @@ describe('the shared bag', () => {
     const { world } = set()
     const with_ = edit(world, (w) => { addItem(w, { item: 'item.dagger' }, { at: 'in', container: BAG }) })
     const [dagger] = itemsIn(with_.game, BAG).filter((i) => i.base === 'item.dagger')
-    const quest = { ...deps, quest: (base: string) => base === 'item.dagger' }
+    const quest = { ...deps, quest: (base: string) => base === 'item.dagger', stays: (base: string) => base === 'item.dagger' }
     expect(moveItems(with_, quest, chestOf('strongbox'), [dagger!.id]).ok).toBe(false)
     expect(moveItems(with_, quest, STASH, [dagger!.id]).ok).toBe(true)
     expect(stacksOf(quest, [dagger!])[0]!.category).toBe('quest')
+    // One that may go is a quest item all the same.
+    const loose = { ...quest, stays: () => false }
+    expect([moveItems(with_, loose, chestOf('strongbox'), [dagger!.id]).ok, stacksOf(loose, [dagger!])[0]!.category, unsellable(loose, { item: 'item.dagger' })]).toEqual([true, 'quest', null])
+    expect(unsellable(quest, { item: 'item.dagger' })).toBe('This may still be needed.')
+  })
+  it('the rules themselves can say that something is a quest item, and it stays when its bearer leaves', () => {
+    const items = [{ id: 'item.vow-ring', quest: true }, { id: 'item.odd-ring', quest: 'may-go' }].map((it) => ({ data: { ...it, name: it.id, summary: 'A ring.' } }))
+    const own = rulesContent(loadDefinitions(), storyItems(items, content))
+    const mine = { ...deps, content: own }
+    expect(items.map(({ data: { id } }) => [categoryOf(mine, id), mustStay(mine, id)])).toEqual([['quest', true], ['quest', false]])
+    const { world, ids } = set()
+    const pell = ids['pell']!
+    const { state } = change(world.game, own, (w) => { for (const { data: { id } } of items) addItem(w, { item: id }, { at: 'carried', creature: pell }); leaveParty(w, pell) })
+    expect(Object.values(state.items).filter((i) => i.base.endsWith('-ring')).map((i) => [i.base, i.where.at])).toEqual([['item.vow-ring', 'in'], ['item.odd-ring', 'carried']])
+  })
+  it('knows what is new in it until the player has looked at it', () => {
+    const { world, ids } = set()
+    const put = (w: StoryWorld, where: ItemState['where']) => edit(w, (it) => { addItem(it, { item: 'item.greataxe' }, where) })
+    const axe = (w: StoryWorld) => Object.values(w.game.items).find((i) => i.base === 'item.greataxe')!.id
+    const to = (w: StoryWorld, where: ItemState['where']) => markNew(w, edit(w, (it) => { it.itemState(axe(w)).where = where }))
+    const bag = { at: 'in' as const, container: BAG }
+    // Out of a chest, or out of nowhere.
+    const found = to(put(world, { at: 'in', container: chestOf('strongbox') }), bag)
+    expect([found.fresh, markNew(world, put(world, bag)).fresh.length]).toEqual([[axe(found)], 1])
+    expect(lookedAt(found, [axe(found)]).fresh).toEqual([])
+    // What somebody of the party takes off, or what lay at home, is not new.
+    expect([to(put(world, { at: 'carried', creature: ids['brana']! }), bag).fresh, to(put(world, { at: 'in', container: STASH }), bag).fresh]).toEqual([[], []])
+    // Whatever leaves the bag is not new any more.
+    expect(to(found, { at: 'in', container: chestOf('strongbox') }).fresh).toEqual([])
+    expect(world.fresh).toEqual([])
   })
 })
 
@@ -342,7 +373,7 @@ describe('trade', () => {
     })
     it('stay with the party if the story needs them', () => {
       const world = bagWith('item.salt')
-      const quest = { ...deps, quest: (base: string) => base === 'item.salt' }
+      const quest = { ...deps, quest: (base: string) => base === 'item.salt', stays: (base: string) => base === 'item.salt' }
       const salt = stackIn(world, 'Salt', quest)
       expect([salt.category, isForSale(world, quest, salt)]).toEqual(['quest', false])
     })
@@ -370,7 +401,7 @@ describe('trade', () => {
   it('refuses what cannot be paid, carried or sold', () => {
     const { world } = set()
     expect(buy(world, deps, shop(), { key: wares(world, deps, shop())[1]!.key, entry: 'fine' })).toEqual({ ok: false, because: 'there is not enough money' })
-    const quest = { ...deps, quest: () => true }
+    const quest = { ...deps, stays: () => true }
     const with_ = edit(world, (w) => { addItem(w, { item: 'item.longsword' }, { at: 'in', container: BAG }) })
     expect(bids(with_, quest, shop()).every((b) => b.price === null)).toBe(true)
   })
@@ -390,8 +421,10 @@ describe('the story and money', () => {
     const old = { ...(host.save(world) as Record<string, unknown>), stash: { 'item.greatsword': 2 } }
     delete old['sale' as never]
     delete old['kept' as never]
+    delete old['fresh' as never]
     const loaded = host.load(old as never)
-    expect([loaded.sale, loaded.kept]).toEqual([[], []])
+    // Nothing an old save holds is new.
+    expect([loaded.sale, loaded.kept, loaded.fresh]).toEqual([[], [], []])
     expect(itemsIn(loaded.game, STASH)).toHaveLength(2)
     expect('stash' in loaded).toBe(false)
   })

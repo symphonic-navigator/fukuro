@@ -11,7 +11,7 @@ import { closest, kindOf, type Json } from './names.ts'
 import { decide, type Interaction, type Verdict } from './preflight.ts'
 import type { Problem } from './problems.ts'
 import { loadGame, saveGame } from './save.ts'
-import { FATES, type Effect, type FateName, type ShowPlace } from './schema.ts'
+import { FATES, isQuestItem, mustStay, type Effect, type FateName, type ShowPlace } from './schema.ts'
 import { textsOf } from './texts.ts'
 import { openShop, type Shop } from './shop.ts'
 import { learnedOf, movesOf, regardsOf, type Foreseen, type Learned, type Move, type Regard } from './shown.ts'
@@ -76,6 +76,8 @@ export interface Story<W> {
   mayDie(game: Game<W>, character: string): boolean
   /** False: it cannot be sold, dropped or destroyed. */
   mayLose(game: Game<W>, item: string): boolean
+  /** Whether players see it as a quest item, with a mark and among its kind. */
+  isQuestItem(item: string): boolean
   journal(game: Game<W>): JournalEntry[]
   /** Every text a player can read, by its permanent ID. */
   texts(): { id: string; text: string; voice?: string }[]
@@ -150,8 +152,9 @@ export function createStory<W>({ content, host, asked }: Engine<W>): Story<W> {
       draft.world = world
       draft.by = by ?? null
       const count = (w: W, item: string) => host.holdings(w).reduce((sum, h) => sum + (h.item === item ? h.count : 0), 0)
-      for (const { id, story } of content.all('item')) {
-        if (story && !spent.includes(id) && count(world, id) < count(game.world, id)) draft.problem('story-item-lost', `${id} must not get lost, but the game took it away. Ask mayLose() before.`, id)
+      for (const item of content.all('item')) {
+        const { id } = item
+        if (mustStay(item) && !spent.includes(id) && count(world, id) < count(game.world, id)) draft.problem('story-item-lost', `${id} must not get lost, but the game took it away. Ask mayLose() before.`, id)
       }
       for (const event of events) hear(draft, event)
       for (const effect of effects) applyEffect(draft, effect, { source: 'report', asker: {} })
@@ -213,7 +216,8 @@ export function createStory<W>({ content, host, asked }: Engine<W>): Story<W> {
     foreseen: (talk) => talks.foreseen(talk),
     why: (talk) => talk.trace,
     mayDie: (_, character) => content.killable(character),
-    mayLose: (_, item) => !(content.find('item', item)?.story ?? false),
+    mayLose: (_, item) => !mustStay(content.find('item', item)),
+    isQuestItem: (item) => isQuestItem(content.find('item', item)),
     journal: (game) => journal(readerOf(engine, game)),
     texts: () => textsOf(content),
     save: (game) => saveGame(game, host),

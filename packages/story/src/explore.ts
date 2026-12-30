@@ -9,7 +9,7 @@ import type { Host } from './host.ts'
 import { canonical, hash, keyOf, kindOf } from './names.ts'
 import { faceFor, givenEffect, simHost, simOf, stepText, type Force, type Sim } from './play.ts'
 import type { Problem } from './problems.ts'
-import { secondsOf, type Condition, type HookUse, type PlayStep, type QuestDef, type QuestStatus, type StateDef } from './schema.ts'
+import { mustStay, secondsOf, type Condition, type HookUse, type PlayStep, type QuestDef, type QuestStatus, type StateDef } from './schema.ts'
 import { asksNoticed, Questions, sliceOf, type Slice } from './slice.ts'
 import type { Game, QuestState } from './state.ts'
 import { callingOf, wantingOf } from './wanting.ts'
@@ -402,7 +402,7 @@ class Search<W> {
       if (has <= (this.#needs.get(i.id) ?? 1) && i.sources.some((s) => (s.again || reader.index.most(i.id) === 0) && (!s.when || evaluate(s.when, reader).met))) {
         moves.push(outside({ get: i.id, count: 1, into: 'carried' }, { world: host.give(world, i.id, 1), events: [] }))
       }
-      if (has > 0 && !i.story) moves.push(outside({ lose: i.id, count: 1 }, { world: host.take(world, i.id, 1), events: [] }))
+      if (has > 0 && !mustStay(i)) moves.push(outside({ lose: i.id, count: 1 }, { world: host.take(world, i.id, 1), events: [] }))
     }
     const wantedItems = new Set(this.#items.map((i) => i.id))
     if (this.#sold.some((id) => wantedItems.has(id))) for (const m of content.all('merchant')) {
