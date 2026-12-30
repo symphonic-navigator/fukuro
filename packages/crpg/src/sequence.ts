@@ -11,6 +11,8 @@ export interface SequenceShot {
   /** How far away, in squares. */
   zoom?: number
 }
+/** How a sound plays: `loud` 1 is as recorded, `pitch` 2 an octave higher, `muffle` lets nothing higher through, in Hz. */
+export interface SequenceSound { loud?: number; pitch?: number; muffle?: number }
 /** What a sequence can do while it has the camera. Once it is over, also by a skip, nothing here answers any more. */
 export interface SequenceStage {
   /** What the story said with "start". */
@@ -21,6 +23,8 @@ export interface SequenceStage {
   /** Somebody does a movement of the game once: a character of the story, or "speaker" for whoever leads the party. It goes on until the movement is over.
    *  Whoever cannot do it, because they are not there, sit, or are no figure that takes movements, leaves it out. */
   move(who: string, movement: string): Promise<void>
+  /** A sound of the game or of the engine, by its name. Nothing waits for it. One that nobody has recorded is silent. */
+  sound(name: string, how?: SequenceSound): void
   /** Now the next one of the effects happens. */
   next(): void
   /** For sounds and other things of your own: it aborts when the sequence is over, however it ended. */
