@@ -378,11 +378,23 @@ export const raiseRoom = (creature: CreatureState): number => Math.floor(classLe
 /** The highest level somebody can reach: by their own rule, and by the game. */
 export const levelCap = (w: World, id: string): number => Math.min(Number(w.rule(id, 'level-cap')), w.content.experience['highest-level'] ?? Infinity)
 /** What one feature needs that this character lacks, in sentences. */
-export const unmet = (w: World, id: string, pick: string): string[] => needsOf(w, id, pick).filter((it) => !it.met).map(({ text }) => `${w.content.feature(pick).name} needs ${text}.`)
-/** Everything a feature asks for, and whether this one has it. */
+export const unmet = (w: World, id: string, pick: string): string[] => needsOf(w, id, pick).filter((it) => !it.met).map(({ text }) => `${w.content.feature(splitChoice(pick)[0]).name} needs ${text}.`)
+/** What a weapon, a school or a skill that a feature was chosen for is called. */
+const choiceCalled = (content: Content, choice: string): string => (content.find(choice) ?? content.school(choice))?.name ?? choice
+/** What somebody has this feature for, such as weapons. */
+const chosenFor = (w: World, id: string, feature: string): string[] => w.actives(id).flatMap((it) => (it.feature.id === feature && typeof it.instance.state['choice'] === 'string' ? [it.instance.state['choice']] : []))
+/** What a feature can be for, if it asks for others with the same choice. Null: anything. */
+export function onlyFor(w: World, id: string, feature: string): string[] | null {
+  const lists = w.content.feature(feature).prerequisites.flatMap((it) => ('feature' in it && it.same ? [chosenFor(w, id, it.feature)] : []))
+  return lists.length === 0 ? null : [...new Set(lists[0]!)].filter((it) => lists.every((list) => list.includes(it)))
+}
+/** Everything a feature asks for, and whether this one has it. `pick`: with what it is chosen for, if that is said already. */
 export function needsOf(w: World, id: string, pick: string): { text: string; met: boolean }[] {
-  return w.content.feature(pick).prerequisites.map((needed) => ('feature' in needed
-    ? { text: w.content.feature(needed.feature).name, met: w.has(id, needed.feature) }
+  const [feature, whatFor] = splitChoice(pick)
+  return w.content.feature(feature).prerequisites.map((needed) => ('feature' in needed
+    ? !needed.same ? { text: w.content.feature(needed.feature).name, met: w.has(id, needed.feature) }
+      : whatFor === null ? { text: `${w.content.feature(needed.feature).name} for the same choice`, met: w.has(id, needed.feature) }
+      : { text: `${w.content.feature(needed.feature).name} (${choiceCalled(w.content, whatFor)})`, met: chosenFor(w, id, needed.feature).includes(whatFor) }
     : { text: `${describeValue(String(needed.value))} ${needed.min}`, met: w.value(needed.value, undefined, {}, id) >= needed.min }))
 }
 
@@ -444,8 +456,8 @@ export function buildFaults(w: World, id: string): BuildFault[] {
   }
 
   if (!w.rule(id, 'ignores-prerequisites')) {
-    const picks = [...creature.feats, ...creature.progressions.flatMap((p) => Object.values(p.choices).flat())].map((f) => splitChoice(f)[0])
-    for (const pick of new Set(picks)) for (const text of unmet(w, id, pick)) fault(text, text)
+    const picks = [...creature.feats, ...creature.progressions.flatMap((p) => Object.values(p.choices).flat())]
+    for (const text of new Set(picks.flatMap((pick) => unmet(w, id, pick)))) fault(text, text)
   }
 
   const books = spellbooks(w, id)

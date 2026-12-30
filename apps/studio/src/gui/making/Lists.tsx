@@ -3,9 +3,9 @@ import { ABILITY_NAMES, look, needsOf, splitChoice, type Content, type GameState
 import { TagBar, Told } from '@fukuro/ui'
 import { useMemo, useState, type ReactNode } from 'react'
 import { pickName } from '../../game/chapters.ts'
-import { addRank, optionsAfter } from '../../game/level.ts'
+import { addRank } from '../../game/level.ts'
 import { numbersOf } from '../../game/numbers.ts'
-import { featCards, featPlaces, lostWith, OF_CLASS, pressFeat, pressSkill, pressSpell, sift, skillCards, skillsIn, spellCards, type Card, type ListName, type Pressed } from '../../game/picking.ts'
+import { featCards, featPlaces, forWhat, lostWith, OF_CLASS, pressFeat, pressSkill, pressSpell, sift, skillCards, skillsIn, spellCards, type Card, type ListName, type Pressed } from '../../game/picking.ts'
 import { Asked } from './Asked.tsx'
 import { Cards, Compare, Detail, Head, Leaves, listed, Places, TagKey, TagWords, type Place } from './parts.tsx'
 import { useLists } from './page.ts'
@@ -60,6 +60,7 @@ export function FeatsPage() {
   }))
   const later = useMemo(() => who.ahead.slice(0, 6), [who.stamp])
   const card = cards.find((it) => it.id === at)
+  const asked = cards.find((it) => it.id === ask)
   return (
     <>
       <Head title="Feats">What you can do that others cannot.{known ? ' The list is empty until you fill it.' : ''}</Head>
@@ -70,7 +71,7 @@ export function FeatsPage() {
         </div>
         <Detail idle={!card}>{card ? <FeatFacts card={card} cards={cards} /> : <><p className="g-soft">Put the light on a feat.</p>{later.length > 0 && <><h4>You learn more on level</h4><ul className="cs-soon">{later.map((it, i) => <li key={i}><i>{it.level}</i>{it.name}</li>)}</ul></>}</>}</Detail>
       </div>
-      {ask && <Asked title={`${content.feature(ask).name}: for what?`} options={optionsAfter(content, ask)!} had={cards.find((it) => it.id === ask)?.had} onPick={(what) => pick(ask, what)} onClose={() => setAsk(null)} />}
+      {asked && <Asked title={`${asked.name}: for what?`} options={forWhat(content, asked)!} onPick={(what) => pick(asked.id, what)} onClose={() => setAsk(null)} />}
     </>
   )
 }
@@ -83,12 +84,12 @@ function FeatFacts({ card, cards }: { card: Card; cards: readonly Card[] }) {
   const more = useMemo(() => {
     if (!known || card.on || card.because) return null
     // Where it has to be said what for, anything shows the same numbers, or none.
-    const what = optionsAfter(content, card.id)?.find((it) => !card.had?.includes(it.value))?.value
+    const what = forWhat(content, card)?.find((it) => !it.there)?.value
     const did = pressFeat(who.picks, who.sheet, content, card.id, what)
     if (!('plan' in did)) return null
     return changed(alone, who.as(did.plan), content)
   }, [alone, card.id, card.on, card.because])
-  const had = card.on ? [] : (card.had ?? []).map((what) => optionsAfter(content, card.id)?.find((it) => it.value === what)?.label ?? what)
+  const had = card.on ? [] : (forWhat(content, card) ?? []).filter((it) => it.there).map((it) => it.label)
   const opens = cards.filter((it) => content.feature(it.id).prerequisites.some((p) => 'feature' in p && p.feature === card.id))
   return (
     <>

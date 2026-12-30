@@ -1,9 +1,9 @@
 id: feature.weapon-specialization
 name: Weapon Specialization
-text: +2 on damage rolls with one kind of weapon.
+text: +2 on damage rolls with one kind of weapon for which you have Weapon Focus.
 kind: feat
 tags: [combat-feat, needs-weapon]
-prerequisites: [{ feature: feature.weapon-focus }, { value: class.fighter, min: 4 }]
+prerequisites: [{ feature: feature.weapon-focus, same: true }, { value: class.fighter, min: 4 }]
 modifiers:
   - { stat: damage.weapon, value: 2, when: { tag: $choice } }
 glyph: sword
