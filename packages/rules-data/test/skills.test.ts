@@ -38,6 +38,8 @@ describe('the condensed list', () => {
   const short = rulesContent(loadDefinitions(), CONDENSED_SKILLS)
   it('has ten skills, and every old one is part of one of them or gone', () => {
     expect(short.ofKind('skill').map((s) => bare(s.id)).sort()).toEqual(['acrobatics', 'athletics', 'lore', 'perception', 'persuasion', 'sense-motive', 'sorcery', 'stealth', 'thievery', 'wilderness'])
+    // Of the merged skill it has to be said again that whoever talks rolls for it.
+    expect(short.skill('bluff')!.tags).toContain('talking')
     const gone = content.ofKind('skill').map((s) => bare(s.id)).filter((name) => !short.skill(name))
     expect(gone.sort()).toEqual(['appraise', 'craft', 'perform', 'profession'])
   })

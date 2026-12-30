@@ -78,3 +78,8 @@ test('the voice of the hero: the chosen one, or the one for the pronoun', () => 
   expect(heroVoiceOf(two, { own: null, pronoun: undefined, hero: true })).toBe('hero-woman')
   expect(heroVoiceOf(none, { own: null, pronoun: undefined, hero: true })).toBeNull()
 })
+test('what the narrator tells when somebody steps in is told for all stories, and recorded once', () => {
+  const steps = parseDefinitions('{ id: settings, steps-in: [{ id: steps-in~aaaac1, text: Your companion steps in to help. }] }', 'settings.yaml')
+  const both = ['pond', 'lake'].map((name) => ({ name, content: openStory(loadRules(), { definitions: [...definitions, ...steps] }).content }))
+  expect(voiceInventory({ stories: both, voices: none, spoken: {}, here: () => false }).lines.filter((it) => it.in === 'settings')).toMatchObject([{ speaker: 'narrator', recording: 'line-steps-in~aaaac1' }])
+})

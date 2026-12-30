@@ -9,8 +9,10 @@ import type { ParamsOf } from './host.ts'
 import { INTERACTIONS } from './preflight.ts'
 import type { Problem } from './problems.ts'
 import { refsOf, refsOfEffect, type Ref } from './refs.ts'
-import { EVERYONE, OWN, saidBy, type BarkDef, type Condition, type ContributionDef, type Definition, type DialogueDef, type Effect, type Line, type MerchantDef, type NodeDef, type OptionDef, type QuestDef, type StateDef, type Test } from './schema.ts'
+import { anybodyRolls, companionsOf, stepsInWith, tiedLines } from './rolled.ts'
+import { EVERYONE, OWN, saidBy, type BarkDef, type Condition, type ContributionDef, type Definition, type DialogueDef, type Effect, type Line, type MerchantDef, type NodeDef, type OptionDef, type QuestDef, type StateDef, type StepsIn, type Test } from './schema.ts'
 import { allDefinitions, sitesOf, type Where } from './sites.ts'
+import { isDeed } from './texts.ts'
 import { asksNoticed, queriesOf } from './slice.ts'
 import { askedOf, boundsOf, sourcesOf, type Whose } from './steps.ts'
 
@@ -29,7 +31,7 @@ export function checkContent(content: StoryContent): Problem[] {
       ...(raw?.source === undefined ? {} : { file: raw.source }), ...(line === undefined ? {} : { line }), ...(fix === undefined ? {} : { fix }),
     })
   }
-  const unknown = (def: Definition, path: Path, what: string, id: string, among: Iterable<string>) => {
+  const unknown = (def: { id: string }, path: Path, what: string, id: string, among: Iterable<string>) => {
     const guess = closest(id, among)
     say(def, path, 'error', `unknown-${what}`, `There is no ${what} "${id}".`, guess ? `Did you mean "${guess}"?` : undefined)
   }
@@ -197,11 +199,49 @@ export function checkContent(content: StoryContent): Problem[] {
 
   // ---- permanent IDs ----
   const stamps = new Map<string, string>()
-  const inner = (def: Definition, id: string, path: Path) => {
+  const inner = (def: { id: string }, id: string, path: Path) => {
     if (!PERMANENT.test(id)) return say(def, [...path, 'id'], 'error', 'no-stamp', `"${id}" has no permanent ID yet.`, 'Run "pnpm story stamp".')
     const other = stamps.get(keyOf(id))
     if (other !== undefined) say(def, [...path, 'id'], 'error', 'same-stamp', `"${id}" has the same permanent ID as "${other}".`, 'Take the stamp off the newer one and run "pnpm story stamp".')
     stamps.set(keyOf(id), id)
+  }
+
+  // ---- after a roll ----
+  const companions = companionsOf(content)
+  const told = new Set<string>()
+  let unbridged = false
+  /** Each line once, also if several rolls lead there. */
+  function checkRolled(def: Definition, path: Path, o: OptionDef, { dialogue, contribution }: { dialogue: DialogueDef | null; contribution: ContributionDef | null }): void {
+    if (!anybodyRolls(content, o)) return
+    // With "leader" anybody of the party may be the one who talks, and then nobody steps in.
+    if (content.settings['who-talks'] === 'main' && !unbridged && !isDeed(o, dialogue?.thing ?? false)) {
+      // Whom nobody names may be hired.
+      const known = [...companions].filter((id) => id !== dialogue?.voice).map((id) => content.find('character', id))
+      const silent = (known.length > 0 ? known : [undefined]).filter((it) => [o.check!.skill].flat().some((skill) => stepsInWith(content, it, skill).length === 0))
+      if (silent.length > 0) {
+        unbridged = true
+        say(def, path, 'warning', 'nobody-steps-in', `${silent[0]?.name ?? 'A companion'} may roll for "${o.id}", but nothing tells the player that they step in for the main character.`, 'Add to the settings of the game: steps-in: [{ id: steps-in~aaaaaa, text: "Your companion steps in to help." }]. One line serves for all.')
+      }
+    }
+    const { success, failure, 'critical-success': best, 'critical-failure': worst } = o.check!
+    for (const ref of [success, failure, best, worst]) {
+      const home = ref === undefined ? null : targetOf(content, dialogue, contribution, ref)
+      if (home === null || home === 'end') continue
+      for (const { def: teller, path: at, line, by, who } of tiedLines(content, home, companions)) {
+        const key = `${teller.id} ${at.join('.')}`
+        if (told.has(key)) continue
+        told.add(key)
+        const whom = who === 'main' ? 'the main character' : who === 'speaker' ? 'whoever talks' : content.nameOf(who)
+        say(teller, at, 'warning', 'anybody-rolled', `Anybody of the party may roll for "${o.id}", but "${line}" ${by === 'voice' ? `is said by ${whom}` : `names ${whom}`}.`, `Let the narrator tell it in neutral words${dialogue?.thing ? '' : ', with "voice: narrator"'}. If it is right whoever has rolled, add "whoever-rolled: true" to the line.`)
+      }
+    }
+  }
+
+  function checkStepsIn(def: { id: string }, lines: StepsIn): void {
+    lines.forEach((l, i) => {
+      inner(def, l.id, ['steps-in', i])
+      l.for?.forEach((it, j) => { if (!vocabulary.skills.includes(it) && !vocabulary.kinds?.[it]) unknown(def, ['steps-in', i, 'for', j], 'skill', it, [...vocabulary.skills, ...Object.keys(vocabulary.kinds ?? {})]) })
+    })
   }
 
   // ---- dialogues ----
@@ -209,6 +249,7 @@ export function checkContent(content: StoryContent): Problem[] {
     inner(def, o.id, path)
     if ((o.effects.length > 0 || o.deeds?.length || o.check) && !o.summary) say(def, path, 'error', 'no-summary', `"${o.id}" changes something or asks for a roll. It needs a summary.`, 'Add one sentence about what happens.')
     for (const skill of o.check ? [o.check.skill].flat() : []) if (!vocabulary.skills.includes(skill)) unknown(def, [...path, 'check', 'skill'], 'skill', skill, vocabulary.skills)
+    checkRolled(def, path, o, home)
     const refs = refsFrom(o)
     if (refs.length === 0) say(def, path, 'error', 'leads-nowhere', `"${o.id}" does not say where it leads.`, 'Add "to: some-node", "to: end" or "leave: true".')
     if (o.check?.notices.length && o.check.help !== 'none' && !definitions.some((d) => sitesOf(d).some((site) => site.is === 'condition' && asksNoticed(site.value, o.id)))) say(def, [...path, 'check', 'notices'], 'warning', 'nobody-minds', `Somebody notices what helps with "${o.id}", but nothing in the story asks for it.`, `Ask with { happened: check, with: { check: ${o.id}, noticed: true } }, or leave "notices" out.`)
@@ -445,6 +486,7 @@ export function checkContent(content: StoryContent): Problem[] {
   }
 
   // ---- everything ----
+  checkStepsIn(content.settings, content.settings['steps-in'])
   for (const def of definitions) {
     checkTexts(def, def, [])
     for (const site of sitesOf(def)) {
@@ -484,6 +526,7 @@ export function checkContent(content: StoryContent): Problem[] {
           if (state && (state.kind !== 'number' || state.when || !['pair', 'character'].includes(state.owner))) say(def, ['minds', id], 'error', 'cannot-mind', `${id} is no number of a character, so no deed can move it.`, 'Use a state with "kind: number" and "owner: pair" or "owner: character".')
           for (const deed of Object.keys(deeds)) checkDeed(def, deed, ['minds', id, deed])
         }
+        if ('steps-in' in def) checkStepsIn(def, def['steps-in'])
         if ('dialogue' in def && typeof def.dialogue === 'string') checkRef(def, { kind: 'dialogue', id: def.dialogue, path: ['dialogue'], writes: false }, [])
         break
       default:

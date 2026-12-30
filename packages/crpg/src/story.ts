@@ -147,6 +147,12 @@ export const commandOf = (world: StoryWorld, check: Pick<CheckRequest, 'skill' |
   const target = check.against === null ? undefined : creatureIn(world, check.against)
   return { type: 'check', actor: creatureIn(world, check.roller) ?? check.roller, skill: check.skill, dc: check.dc, tags: [...new Set(['dialogue', ...check.tags])], ...(target === undefined ? {} : { target }) }
 }
+/** The names of all skills and bare abilities by their own tags, such as "knowledge" or "ability-check". */
+export function kindsOfSkills(content: Content): Record<string, string[]> {
+  const kinds: Record<string, string[]> = {}
+  for (const name of checkNames(content)) for (const tag of checkKind(content, name)!.tags) if (!/^skill(\.|$)|^ability-check\./.test(tag)) (kinds[tag] ??= []).push(name)
+  return kinds
+}
 /** What the bonus of a check is made of, for whoever wants to show it. */
 export const partsOfCheck = (world: StoryWorld, content: Content, check: Pick<CheckRequest, 'skill' | 'dc' | 'tags' | 'roller' | 'against'>): Total => numbersOf(commandOf(world, check), world.game, content)
 
@@ -185,6 +191,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
   const host: Host<StoryWorld> = {
     vocabulary: {
       skills: checkNames(content),
+      kinds: kindsOfSkills(content),
       facts: docs(facts, 'kind', 'values', 'doc', 'from', 'company') as Vocabulary['facts'],
       effects: {
         ...(docs(effects, 'params', 'doc', 'tells', 'changes') as Vocabulary['effects']),

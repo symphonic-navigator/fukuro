@@ -58,6 +58,48 @@ Use this when a dialogue, a quest, a trap or a spell wants to know whether someb
    tags: [dialogue]    # some definition has to have a tag before others may ask for it
    ```
 
+6. In a conversation the game decides who rolls, with `who-rolls` in `game.yaml`. One option can decide otherwise with `who` in its `check`.
+
+   | `who-rolls` | Who rolls |
+   |---|---|
+   | `best`, the default | Whoever of the party is there and has the best chance. On equal chances whoever talks |
+   | `by-skill` | Whoever talks, for skills with the tag `talking`: Bluff, Diplomacy, Intimidate. The best one for all others and for bare abilities |
+   | `speaker`, `main` | Whoever talks; the main character |
+   | `player` | Whom the player picks |
+
+   The answer shows who would roll, and with which bonus.
+
+7. If anybody may roll, no line may depend on who it was: it is recorded once. So after such a roll the narrator tells what happens, in neutral words, or the other person answers without a name. The hero still says the answer that was picked. When somebody else rolls for them, the narrator says so first. That is one line for the whole game, for hired companions too:
+
+   ```yaml
+   # game.yaml
+   settings:
+     who-talks: main
+     who-rolls: best
+     steps-in: [{ id: steps-in~k3v8qa, text: "Your companion steps in to help." }]
+   ```
+
+   A companion can have lines of their own, which go before it. `for` names skills or kinds of skills: the tags of skills such as `talking` and `knowledge`, or `ability-check`. `pnpm story stamp` gives them their IDs in the files of a story. In `game.yaml` write six letters or digits of your own after the `~`, and never change them.
+
+   <!-- story: tavern -->
+   ```yaml
+   id: character.ann
+   summary: Ann, who comes along.
+   name: Ann
+   steps-in:
+     - { id: ann-steps-in, text: "Ann steps in to help." }
+     - { id: ann-smiles, for: [bluff, diplomacy], text: "Ann smiles, and takes over." }
+   ```
+
+   Nobody has to remember this. `pnpm story check` and the Studio warn:
+
+   | Warning | What to do |
+   |---|---|
+   | `anybody-rolled` | A line right after the roll is said by the hero or a companion, or names one of them. Give it to the narrator. If it is right whoever has rolled, write `whoever-rolled: true` on the line. A line whose `when` asks for the `roller` is left alone |
+   | `nobody-steps-in` | Somebody else may roll for the main character, and nothing says so. Add `steps-in` |
+
+   Companions are those who join in the story, and those whom a condition asks for with `in-party`. The check looks at the node the roll leads to, and at what this node lets somebody call out with `say`. What comes after that is up to you.
+
 | Hook | What it is for |
 |---|---|
 | command `check`, event `check` | Ask for a check; know how it went. `check` in the event is the id of the skill, or `ability-check.str` |

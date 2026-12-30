@@ -10,6 +10,7 @@ import { hash, keyOf, kindOf, nameOf, sameId } from './names.ts'
 import { decide } from './preflight.ts'
 import type { Problem } from './problems.ts'
 import { mayWrite, runHook } from './run-hook.ts'
+import { stepsInWith } from './rolled.ts'
 import { doersOf, saidBy, type ContributionDef, type DialogueDef, type HookUse, type Line, type OptionDef } from './schema.ts'
 import { foreseenOf, type Foreseen } from './shown.ts'
 import type { Game } from './state.ts'
@@ -110,7 +111,7 @@ export type Step<W> =
   | { status: 'rejected'; reason: Explanation; because: string }
 
 /** What stays the same within a conversation, and what it carries along. */
-interface Thread { dialogue: DialogueDef; speaker: string; player: string; picked: string[]; roller: string | null }
+interface Thread { dialogue: DialogueDef; speaker: string; player: string; picked: string[]; roller: string | null; /** What the narrator tells first, because somebody else has rolled. */ bridge?: { id: string; text: string } | undefined }
 type Extra = Talk<unknown>['extra'][number]
 
 const CONTINUE = 'continue'
@@ -332,7 +333,7 @@ export class Conversations<W> {
     const quiet = !anew && list.length > 0 && (node['coming-back'] ?? settings['coming-back']) === 'quiet'
     const since = quiet ? reader.index.ofType('talk').at(-1)?.n ?? 0 : 0
     const fresh = (id: string) => !quiet || !reader.index.with('said', 'lines', id).some((e) => e.n > since)
-    const lines = [...(node.text === undefined || !fresh(node.id) ? [] : [line(node.id, by(), node.text, node)]), ...said.filter((l) => fresh(l.id) && (!l.when || evaluate(l.when, reader).met)).map((l) => line(l.id, by(l.voice), l.text, l))]
+    const lines = [...(thread.bridge ? [line(thread.bridge.id, null, thread.bridge.text, {})] : []), ...(node.text === undefined || !fresh(node.id) ? [] : [line(node.id, by(), node.text, node)]), ...said.filter((l) => fresh(l.id) && (!l.when || evaluate(l.when, reader).met)).map((l) => line(l.id, by(l.voice), l.text, l))]
     return {
       view: { dialogue: dialogue.id, node: node.id, speaker: thread.speaker, voice, lines, options }, trace,
       extra: list.filter((c) => c.generated || c.contribution).map((c) => ({ option: c.option, contribution: c.contribution?.id ?? null })),
@@ -457,6 +458,9 @@ export class Conversations<W> {
       if (result.status === 'question') return { status: 'question', question: result.question, talk: { ...talk, pending: { option: option.id, roller, answers, with: roll.with, rolls: roll.rolls } } }
       const rolls = stands || result.natural === null ? roll.rolls : [...roll.rolls, result.natural]
       thread.roller = who
+      const bridges = who === thread.speaker ? [] : stepsInWith(this.content, this.content.find('character', who), request.skill)
+      // The same roll always has the same one.
+      thread.bridge = bridges[hash(keyOf(option.id)) % Math.max(1, bridges.length)]
       const { success, natural, bonus, total } = result
       // The host has the last word: whoever may turn a 1 into a success has simply succeeded.
       const critical = request.twenty && natural === 20 && success ? 'success' : request.one && natural === 1 && !success ? 'failure' : null
@@ -504,8 +508,15 @@ export class Conversations<W> {
   #outlooks(draft: Draft<W>, thread: Thread, option: OptionDef): { roller: string; outlook: Outlook }[] {
     const { main, present } = this.engine.host.party(draft.world)
     const who = option.check!.who ?? this.content.settings['who-rolls']
-    const rollers = who === 'main' ? [main] : who === 'speaker' ? [thread.speaker] : [thread.speaker, ...present.filter((p) => p !== thread.speaker)]
+    const all = [thread.speaker, ...present.filter((p) => p !== thread.speaker)]
+    const rollers = who === 'main' ? [main] : who === 'speaker' ? [thread.speaker] : all.filter((p) => this.#skillsOf(thread, option, p).length > 0)
     return rollers.filter((r) => !draft.story.fates[r]).map((roller) => ({ roller, outlook: this.engine.host.outlook(draft.world, this.#request(draft, thread, option, roller)) }))
+  }
+  /** What somebody may roll with. By skill, only whoever talks uses the skills of talking. */
+  #skillsOf(thread: Thread, option: OptionDef, roller: string): string[] {
+    const { who = this.content.settings['who-rolls'], skill } = option.check!
+    const talking = who === 'by-skill' && roller !== thread.speaker ? this.content.vocabulary.kinds?.['talking'] ?? [] : []
+    return [skill].flat().filter((s) => !talking.includes(s))
   }
   #checkView(draft: Draft<W>, thread: Thread, option: OptionDef): CheckView | { because: string } {
     const { settings } = this.content
@@ -514,7 +525,8 @@ export class Conversations<W> {
     const refused = all.find(({ outlook }) => !outlook.possible)?.outlook
     if (able.length === 0) return { because: refused && !refused.possible ? refused.because : 'Nobody can try this.' }
     const player = (option.check!.who ?? settings['who-rolls']) === 'player'
-    const best = player ? able[0]! : able.reduce((a, b) => (b.chance > a.chance || (b.chance === a.chance && b.bonus > a.bonus) ? b : a))
+    // On equal chances whoever talks does it.
+    const best = player ? able[0]! : able.reduce((a, b) => (b.chance > a.chance || (b.chance === a.chance && b.bonus > a.bonus && a.roller !== thread.speaker) ? b : a))
     const show = ({ roller, chance, bonus }: { roller: string; chance: number; bonus: number }) => ({ roller, ...(settings['show-chance'] ? { chance, bonus } : {}) })
     return {
       skill: this.#request(draft, thread, option, best.roller).skill, ...(settings['show-difficulty'] ? { dc: option.check!.dc } : {}), ...show(best),
@@ -537,7 +549,7 @@ export class Conversations<W> {
     const { host } = this.engine
     const asking = (skill: string): CheckRequest => ({ check: option.id, skill, dc, tags, one: option.check!['critical-failure'] !== undefined, twenty: option.check!['critical-success'] !== undefined, roller, against: thread.dialogue.voice ?? null, attempt, seed, ...(help === 'none' ? { help } : {}), ...(notices.length > 0 ? { notices } : {}), ...(again > 0 ? { again } : {}) })
     // Of several skills, the one with the best chance. The first one, if it makes no difference.
-    const skills = [option.check!.skill].flat()
+    const skills = this.#skillsOf(thread, option, roller)
     if (skills.length === 1) return asking(skills[0]!)
     return skills.map(asking).map((request) => ({ request, outlook: host.outlook(draft.world, request) })).reduce((a, b) => (b.outlook.possible && (!a.outlook.possible || b.outlook.chance > a.outlook.chance || (b.outlook.chance === a.outlook.chance && b.outlook.bonus > a.outlook.bonus)) ? b : a)).request
   }

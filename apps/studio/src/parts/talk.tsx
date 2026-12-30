@@ -111,7 +111,7 @@ const Help = ({ of: { id, name, who, by, gain, lasts, price, cost, left, on, spe
 )
 const Points = ({ of: { name, left, most }, spend = false }: { of: NonNullable<RollAhead['points']>; spend?: boolean }) => <span className="g-help-points" role="img" aria-label={`${left} of ${most} ${name.toLowerCase()}`}>{Array.from({ length: Math.max(most, left) }, (_, i) => <i key={i} data-full={i < left || undefined} data-goes={(spend && i === left - 1) || undefined} />)}</span>
 
-function Option({ of: { id, text, skill, label, locked, because, plain, deed, chance, best, minded, rollers }, at, busy, orders, onLook }: { of: Answer; at: number; busy: boolean; orders: PartProps<'talk'>['orders']; onLook: (on: boolean) => void }) {
+function Option({ of: { id, text, skill, label, locked, because, plain, deed, chance, best, by, minded, rollers }, at, busy, orders, onLook }: { of: Answer; at: number; busy: boolean; orders: PartProps<'talk'>['orders']; onLook: (on: boolean) => void }) {
   return (
     <div className="g-option" onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook(true) }} onPointerLeave={() => onLook(false)} onFocus={() => onLook(true)}>
       <Row data-option={id} data-plain={plain || undefined} aria-disabled={locked || busy || undefined} title={locked ? because ?? 'Not possible now' : text} onClick={() => orders.say(id)}>
@@ -121,6 +121,7 @@ function Option({ of: { id, text, skill, label, locked, because, plain, deed, ch
           {label && <b className="g-soft">{label} </b>}
           {deed ? <i>{text}</i> : text}
           {because && <small className="g-bad">{because}</small>}
+          {by && <small className="by">{by.name} rolls{by.bonus && `, ${by.bonus}`}</small>}
         </span>
         {minded.length > 0 && <span className="g-minded">{minded.map((it, i) => { const words = `${it.name}: ${it.what}, ${it.good === null ? 'changes' : it.good ? 'for the better' : 'for the worse'}`; return <span key={i} role="img" aria-label={words} title={words} data-tone={toneOf(it.good)}><Face id={it.id} /><svg viewBox="0 0 12 12" aria-hidden><path d={it.good === false ? 'M6 10.5 1.5 4h9Z' : 'M6 1.5 10.5 8h-9Z'} /></svg></span> })}</span>}
         {chance && <b className="chance">{chance}{best && <small> up to {best}</small>}</b>}

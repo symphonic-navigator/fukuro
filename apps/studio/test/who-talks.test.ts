@@ -17,7 +17,7 @@ const yard = SceneSchema.parse({
 const field = SceneSchema.parse({ name: 'Field', size: [14, 10], creatures: [{ ...mayor, key: 'olga', character: 'character.olga', name: 'Olga', at: [9, 5] }] })
 const talk = (id: string, voice: string | null) => ({
   id: `dialogue.${id}`, summary: 'Somebody is asked.', ...(voice === null ? { thing: true } : { voice: `character.${voice}` }), start: [{ to: 'well' }],
-  nodes: [{ id: 'well~aaaaa1', text: 'Well?', options: [{ id: `report~${id === 'grate' ? 'bbbbb3' : id === 'olga' ? 'bbbbb2' : 'bbbbb1'}`, text: 'Pell lifted the grate.', check: { skill: 'diplomacy', dc: 10, success: 'end', failure: 'end' } }, { id: 'bye~aaaaa3', text: 'Bye.', leave: true }] }],
+  nodes: [{ id: 'well~aaaaa1', text: 'Well?', options: [{ id: `report~${id === 'grate' ? 'bbbbb3' : id === 'olga' ? 'bbbbb2' : 'bbbbb1'}`, text: 'Pell lifted the grate.', check: { skill: 'diplomacy', dc: 10, success: 'end', failure: 'end' } }, { id: `pick~${id === 'grate' ? 'ccccc3' : id === 'olga' ? 'ccccc2' : 'ccccc1'}`, text: 'Pick the lock.', aloud: false, summary: 'Somebody picks the lock.', check: { skill: 'disable-device', dc: 10, success: 'end', failure: 'end' } }, { id: 'bye~aaaaa3', text: 'Bye.', leave: true }] }],
 })
 const told = [
   { id: 'character.pell', summary: 'Comes along.', name: 'Pell', dialogue: 'dialogue.pell' }, { id: 'character.lenna', summary: 'The mayor.', name: 'Lenna', dialogue: 'dialogue.lenna' }, { id: 'character.olga', summary: 'Lives in the field.', name: 'Olga', dialogue: 'dialogue.olga' },
@@ -100,4 +100,14 @@ test('the main character waits in another scene: nobody begins a conversation, a
   await t.click(olga)
   expect(t.tale.talk).toBeNull()
   expect(t.tale.complaint).toBe('Ada does the talking, and is not here')
+})
+test('by skill the main character persuades, and the best one of those who are there does the rest', async () => {
+  const t = open({ 'who-talks': 'main', 'who-rolls': 'by-skill' })
+  await t.click(t.ids['lenna']!)
+  const [persuade, pick] = t.tale.talk!.view.options
+  expect(t.tale.creatureOf(persuade!.check!.roller)).toBe(t.ids['ada'])
+  expect(t.tale.creatureOf(pick!.check!.roller)).toBe(t.ids['pell'])
+  await t.tale.choose(pick!)
+  await t.until(() => !t.tale.talk)
+  expect(t.tale.game.story.log.find((e) => e.type === 'check')).toMatchObject({ roller: 'character.pell' })
 })

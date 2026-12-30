@@ -25,6 +25,7 @@ Use this when a game needs a skill of its own, or wants fewer or other skills th
    untrained: false    # true: everyone may try; a number: up to this DC
    passive: shown      # hidden: players don't see the rolls made in passing
    studies: [fey]      # heroes recognise creatures of these types with it
+   tags: [talking]     # it wins people over: with "who-rolls: by-skill" whoever talks rolls for it
    ```
 
 2. Everywhere else the skill is called `dreaming`, without `skill.`: in the `skills` of classes, heroes and monsters, and in the command `check`. Only as a stat (`stat: skill.dreaming`) and as a tag (`tag: skill.dreaming`) it keeps the full name. A bonus from a feature:
@@ -98,5 +99,6 @@ In the Studio the new skill is on every sheet under Numbers, Skills.
 - A skill has no memory. Its code must not write to `ctx.instance.state`; that throws. Let it apply a feature that has a `state`.
 - A natural 20 is no automatic success with skills, and a 1 no automatic failure.
 - `without` only drops what an earlier pack has defined.
+- A skill that takes the place of Bluff, Diplomacy or Intimidate needs `tags: [talking]` of its own.
 - Code of a skill that is merged into another one no longer runs. Give the new skill its own `on:`.
 - `ctx.skillCheck()` with a dropped skill just fails, without a roll. Ask `ctx.content.skill('name')` first if your handler should do something else then.

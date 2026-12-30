@@ -60,11 +60,11 @@ export async function loadProject(folder: string, game?: GameSettings, laid?: { 
 }
 
 const randomStamp = (): string => keyOf(stamped('', randomInt))
-const STAMPED = ['nodes', 'options', 'lines', 'objectives', 'stages', 'lock-outs', 'add', 'by', 'stock']
+const STAMPED = ['nodes', 'options', 'lines', 'objectives', 'stages', 'lock-outs', 'add', 'by', 'stock', 'steps-in']
 const REFERS = ['option', 'objective', 'node', 'remove', 'choose']
 
 /**
- * Gives every node, option, line, objective, stage, lock-out and entry in a stock its permanent ID, and corrects references to them:
+ * Gives every node, option, line, objective, stage, lock-out, entry in a stock and line of whoever steps in its permanent ID, and corrects references to them:
  * those without a stamp, if the name is unique, and those whose name is out of date. Leaves everything else as it is.
  */
 export function stamp(files: TextFile[], random: () => string = randomStamp): TextFile[] {

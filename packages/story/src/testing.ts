@@ -58,7 +58,7 @@ export function referenceHost(words: Partial<Vocabulary> = {}): Host<RefWorld> {
   }
   return {
     vocabulary: {
-      skills: words.skills ?? [], facts: { ...REFERENCE_WORDS.facts, ...words.facts }, events: words.events ?? {}, interactions: words.interactions ?? [], ...(words.gestures ? { gestures: words.gestures } : {}), ...(words.moods ? { moods: words.moods } : {}),
+      skills: words.skills ?? [], ...(words.kinds ? { kinds: words.kinds } : {}), facts: { ...REFERENCE_WORDS.facts, ...words.facts }, events: words.events ?? {}, interactions: words.interactions ?? [], ...(words.gestures ? { gestures: words.gestures } : {}), ...(words.moods ? { moods: words.moods } : {}),
       effects: { ...REFERENCE_WORDS.effects, ...words.effects }, actions: { ...REFERENCE_WORDS.actions, ...words.actions },
     },
     party: (world) => ({ main: world.main, present: world.party, reserve: world.reserve }),
