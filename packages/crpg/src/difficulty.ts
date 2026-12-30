@@ -5,7 +5,7 @@ import { GameSettingsSchema, type GameSettings } from '@fukuro/story'
 import { z } from 'zod'
 import { SETTINGS, type RunSettings } from './run.ts'
 import { bendOdds } from './scene.ts'
-import { aidFault } from './story.ts'
+import { aidFault, rationFault } from './story.ts'
 
 const PREFIX = 'difficulty.'
 const full = (id: string): string => (id.startsWith(PREFIX) ? id : PREFIX + id)
@@ -198,6 +198,8 @@ export function levelFaults(content: Content, rules: LevelRules = LEVEL_RULES): 
     wrong(level.id, level.settings)
     const aid = aidFault(content, level.settings['first-aid'])
     if (aid) faults.push(`${level.id} → first-aid: ${aid}`)
+    const food = rationFault(content, level.settings['rations'])
+    if (food) faults.push(`${level.id} → rations: ${food}`)
   }
   for (const row of rows) {
     for (const { value } of row.options) wrong(row.id, { [row.setting]: value })

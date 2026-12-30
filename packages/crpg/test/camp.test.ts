@@ -2,7 +2,7 @@
 import { change } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
-import { act, activeParty, beginFight, campOf, groundOf, homeCamp, houseRulesOf, leaveCamp, nightBetween, openStory, prepare, roster, sceneFaults, SceneSchema, sceneWorld, sleepers, swap, visible, visitCamp, whyNoRest, whyNoSwap, whyNoVisit, type RunDeps, type StoryWorld } from '../src/index.ts'
+import { act, activeParty, beginFight, campOf, groundOf, homeCamp, houseRulesOf, leaveCamp, nightBetween, openStory, prepare, roster, sceneFaults, SceneSchema, sceneWorld, sleepers, swap, visible, visitCamp, feed, hungryAt, morningWords, sleepThrough, supperOf, whyNoRest, whyNoSwap, whyNoVisit, type RunDeps, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()
 const make = (more: object = {}, settings: RunDeps['settings'] = {}) => {
@@ -128,6 +128,38 @@ describe('a night in a story', () => {
     const after = story.host.apply(before, { do: 'rest', with: {} }, null)
     expect(damage(after, id('brana'), id('dagna'), id('dog'), id('orc'))).toEqual([0, 0, 0, 0])
     expect(nightBetween(before.game, after.game, content)).toEqual([id('brana'), id('pell')].map((who) => ({ id: who, healed: 6, gone: ['Injured'], left: [], ends: [], back: [], spells: false })))
+  })
+  it('costs everybody who comes along a ration, if the game wants it, and whoever has none gets nothing back', () => {
+    const RATION = 'item.trail-ration'
+    const { host } = openStory(content, { definitions: [] })
+    const { world, deps, id } = make()
+    const table = (count: number) => { const w = host.give(hurt(world), RATION, count); return { w, deps: { ...deps, settings: { rations: RATION } } } }
+    const [brana, pell, dagna, dog] = ['brana', 'pell', 'dagna', 'dog'].map(id) as [string, string, string, string]
+    const eats = (s: ReturnType<typeof supperOf>) => s!.people.map((p) => [p.id, p.eats])
+    // Off, unless the game says so.
+    expect(supperOf(hurt(world), deps, host)).toBeNull()
+    // Dagna is at home, and the dog finds something by himself.
+    const full = table(3)
+    const supper = supperOf(full.w, full.deps, host)
+    expect([supper!.have, eats(supper)]).toEqual([3, [[brana, true], [pell, true]]])
+    const after = sleepThrough(full.w, content, host, supper)
+    expect([damage(after, brana, pell, dagna, dog), supperOf(after, full.deps, host)!.have]).toEqual([[0, 0, 0, 0], 1])
+    // One for two: whoever needs it comes first, and the player can give it to the other one or keep it.
+    const short = table(1)
+    const well = { ...short.w, game: change(short.w.game, content, (w) => { w.creature(brana).damage = 0; w.removeFeature(brana, 'feature.injured', 'x') }).state }
+    expect(eats(supperOf(well, short.deps, host))).toEqual([[brana, false], [pell, true]])
+    const first = supperOf(short.w, short.deps, host)!
+    expect(eats(first)).toEqual([[brana, true], [pell, false]])
+    expect([feed(first, pell), feed(first, brana)]).toEqual([[pell], []])
+    const chosen = supperOf(short.w, short.deps, host, feed(first, pell))
+    const night = sleepThrough(short.w, content, host, chosen)
+    expect([damage(night, brana, pell, dagna), supperOf(night, short.deps, host)!.have]).toEqual([[6, 0, 0], 0])
+    expect(nightBetween(short.w.game, night.game, content, hungryAt(chosen)).map(morningWords)).toEqual(['Nothing to eat, still injured', '6 hit points, no longer injured'])
+    // Nothing at all: they sleep, and nobody gets anything. A night that the story orders costs nothing.
+    const none = table(0)
+    expect(damage(sleepThrough(none.w, content, host, supperOf(none.w, none.deps, host)), brana, pell)).toEqual([6, 6])
+    const told = host.apply(full.w, { do: 'rest', with: {} }, null)
+    expect([damage(told, brana, pell), supperOf(told, full.deps, host)!.have]).toEqual([[0, 0], 3])
   })
   it('a blessing gives all of it at once, to those who come along, and the clock stands still', () => {
     const { world, id } = make()

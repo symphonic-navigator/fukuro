@@ -23,6 +23,7 @@ Use this to say once, for a whole game, how strict or mild it is: whether fights
      enemies-falling: dies       # a beaten enemy is dead at once
      first-aid: none             # only magic keeps the dying alive
      held: end                   # sleep and webs are over when the fight is
+     rations: item.trail-ration  # everybody eats one in a night
      party-size: any             # everybody comes along
      weapon-sets: 2              # every hero has two of them, 1 is none
      careful: false              # nobody goes around fire by themselves

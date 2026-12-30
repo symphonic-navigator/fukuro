@@ -69,10 +69,12 @@ export function aidFault(content: Content, said: unknown): string | null {
   if (!content.has(said)) return `there is no action "${said}"`
   return content.action(said).aid ? null : `${said} has no "aid", see docs/cookbook/help-the-dying.md`
 }
+/** What is wrong with the rations a game or a level names, or null. */
+export const rationFault = (content: Content, said: unknown): string | null => (typeof said !== 'string' || said === 'none' || content.has(said) ? null : `there is no item "${said}"`)
 /** The settings of a story, as those who walk and fight ask for them. */
 export const runSettingsOf = (s: Settings): RunSettings => ({
   sight: s.sight, backs: s.backs, ...s.noise, ambush: s.ambush, calm: s.calm, leftBehind: s['left-behind'], falling: s.falling, foesDie: s['enemies-falling'] === 'dies', aid: aidOf(s['first-aid']), cleverness: s.cleverness, tricks: s.tricks, reinforcements: s.reinforcements, karmic: s['karmic-dice'],
-  odds: { rolls: s['enemy-rolls'], toughness: s['enemy-hit-points'], damage: s['damage-to-party'], criticals: s['critical-hits'] }, held: s.held, careful: s.careful, rest: s.rest, swap: s.swap, sets: s['weapon-sets'],
+  odds: { rolls: s['enemy-rolls'], toughness: s['enemy-hit-points'], damage: s['damage-to-party'], criticals: s['critical-hits'] }, held: s.held, careful: s.careful, rest: s.rest, swap: s.swap, rations: s.rations === 'none' ? null : s.rations, sets: s['weapon-sets'],
   reading: s['mind-reading'], places: s['show-places'], together: s['shared-initiative'], breakage: s.breakage, party: s['party-size'] === 'any' ? null : s['party-size'],
   prepare: prepareOf(s),
 })
@@ -128,7 +130,7 @@ const EFFECTS = (night: () => RestOptions): NonNullable<StoryWords['effects']> =
     params: { 'fights?': 'number', 'each?': 'number' }, doc: 'The party gets experience. "fights": as much as for so many fights that fit it, such as 0.5. "each": so many points for every hero.',
     run: (w, p) => award(w, { reason: 'story', fights: Number(p['fights'] ?? 0), each: Number(p['each'] ?? 0) }),
   },
-  rest: { params: {}, doc: 'The party sleeps for eight hours, those at home too. One night heals everything, if nothing says otherwise.', tells: 'rested', run: (w) => rest(w, sleepers(w.state), night()) },
+  rest: { params: { 'hungry?': 'any' }, doc: 'The party sleeps for eight hours, those at home too. One night heals everything, if nothing says otherwise, and it costs no rations. "hungry" is for the game: the creatures that get nothing back.', tells: 'rested', run: (w, p) => rest(w, sleepers(w.state), { ...night(), hungry: Array.isArray(p['hungry']) ? p['hungry'].map(String) : [] }) },
   renew: { params: {}, doc: 'Everything a night gives, at once and for everybody who comes along: hit points, spells, uses, and no more injuries. No time passes, and nobody has slept: a blessing, a spring, a miracle.', run: (w) => rest(w, activeParty(w.state), { ...night(), heals: 'all', hours: 0 }) },
 })
 

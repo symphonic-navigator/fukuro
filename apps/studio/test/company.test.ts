@@ -441,6 +441,31 @@ describe('the beginning of a rest', () => {
     await rest(tale)
     expect(tale.night).toHaveLength(2)
   })
+  it('costs food, if the game wants it: the player says who eats, and that still counts after a talk in the evening', async () => {
+    const it = open({}, `${TALKERS}---\nid: settings\nrations: item.trail-ration\n`)
+    const { tale, ids } = it
+    const [brana, pell] = [ids['brana']!, ids['pell']!]
+    await tale.start()
+    hurt(it, brana, 20)
+    hurt(it, pell, 5)
+    // Nothing to eat: nobody is told to sleep, and pressing on a name says why.
+    expect([tale.supper!.have, tale.tired]).toEqual([0, false])
+    tale.game = { ...tale.game, world: tale.story.host.give(tale.game.world, 'item.trail-ration', 1) }
+    it.session.put(tale.game.world.game)
+    expect(tale.tired).toBe(true)
+    set(tale, 'state.seen-star')
+    press(tale, 'n')
+    expect(tale.supper!.people).toEqual([{ id: brana, eats: true }, { id: pell, eats: false }])
+    tale.feed(pell)
+    expect(tale.supper!.people).toEqual([{ id: brana, eats: false }, { id: pell, eats: true }])
+    expect(tale.tonight.map((m) => [m.id, m.healed, m.hungry ?? false])).toEqual([[brana, 0, true], [pell, 5, false]])
+    tale.rest()
+    await settle()
+    expect(talking(tale)).toBe('dialogue.star')
+    await say(tale)
+    expect(tale.night!.map((m) => [m.id, m.healed, m.hungry ?? false])).toEqual([[brana, 0, true], [pell, 5, false]])
+    expect([tale.supper!.have, tale.game.world.game.creatures[brana]!.damage]).toEqual([0, 20])
+  })
   it('goes on after a save in the middle of it', async () => {
     const first = open({}, TALKERS)
     await first.tale.start()

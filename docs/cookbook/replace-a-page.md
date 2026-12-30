@@ -29,13 +29,13 @@ Use this when a game should show a page of the book its own way: the companions 
    export default definePart({
      id: 'camp',
      doc: 'Who comes along, who stays at home, and the night.',
-     show({ data: { people, wanting, noSwap, noRest, tonight, canVisit, visiting }, orders }) {
+     show({ data: { people, wanting, noSwap, noRest, tonight, rations, canVisit, visiting }, orders }) {
    ```
 
    | It gets | What it is |
    |---|---|
-   | `data` | What this page shows. For `camp`: `people` (those along first, each with `along` and `because`, why they cannot change places), `wanting` (who has something to say; a press is `talk(key)`), `noSwap`, `noRest`, `canVisit`, `visiting` |
-   | `orders` | What it can do. For `camp`: `swap(id)`, `rest()`, `visit(on)` |
+   | `data` | What this page shows. For `camp`: `people` (those along first, each with `along` and `because`, why they cannot change places), `wanting` (who has something to say; a press is `talk(key)`), `noSwap`, `noRest`, `rations` (what is eaten tonight and by whom, or null), `canVisit`, `visiting` |
+   | `orders` | What it can do. For `camp`: `swap(id)`, `rest()`, `feed(id)`, `visit(on)` |
    | `party` | Everybody who belongs to the player: `id`, `name`, `classes`, `kin`, `hp`, `maxHp`, `health` (0 to 1), `dead`, `along`, `effects` (each with `name`, `harms`, `glyph`, `left`, `rounds`, `gives` and `words`, so that nobody has to guess how long a spell lasts), `character` |
    | `selected`, `select(id)` | The hero the player has selected |
    | `chosen`, `choose(key)` | What is picked on this page. It is forgotten when the page closes |
