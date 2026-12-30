@@ -98,10 +98,11 @@ export default definePart({
         <div className="g-paper" aria-busy={data.trying || undefined} data-lines={lines.length > 0 || undefined}>
           <header>
             <p role="status" data-news={data.message !== null || undefined}>{data.message ?? (notes.length === 0 ? 'Order as always. Nothing happens until you play.' : data.later ? `Round ${lines.findLast((l) => l.round !== null)?.round ?? data.round} is written now.` : '')}</p>
-            {data.gather && <button type="button" className="g-written-way" title={`Everybody waits, and acts right after ${data.gather.at}`} onClick={() => orders.meet(true)}><Glyph name="hourglass" size="1.1em" />Gather</button>}
+            {(data.gather || data.apart) && <button type="button" className="g-written-way" data-not={data.gather === null || undefined} title={data.gather ? `Everybody waits, and acts right after ${data.gather.at}` : data.apart!} onClick={() => orders.meet(true)}><Glyph name="hourglass" size="1.1em" />Gather</button>}
             {data.next && notes.length > 0 && <button type="button" className="g-written-way" title="No enemy acts before that, so it can be written as well" onClick={orders.goOn}>{data.next.round === null ? `Write ${data.next.name}, too` : `Write round ${data.next.round}`}<Glyph name="way" size="1.1em" /></button>}
             {data.chance !== null && <span className="g-luck">All of it works <b>{data.chance}%</b></span>}
             <button type="button" className="g-written-way" data-break={onBreak} title={`If a rope breaks: ${TELLS[onBreak]}`} onClick={() => orders.setOnBreak(NEXT[onBreak])}><span>If a rope breaks</span><b>{WAYS[onBreak]}</b></button>
+            <button type="button" className="g-written-way" data-after aria-pressed={data.endTurns} title={data.endTurns ? 'As soon as everything is played, whoever took part ends their turn' : 'After playing everybody can still act'} onClick={() => orders.setEndTurns(!data.endTurns)}><span>Afterwards</span><b>{data.endTurns ? 'End their turns' : 'Go on'}</b></button>
             {!playing && <button type="button" className="g-written-close" data-ui-skip aria-label="Put the score away" title="Put the score away (P)" onClick={orders.close}>×</button>}
           </header>
           <div className="g-voices" data-ui-skip>
@@ -137,6 +138,7 @@ export default definePart({
           <p><b>{names(data.gather.waits)}</b> {data.gather.waits.length === 1 ? 'waits' : 'wait'}, with a whole turn left, and {data.gather.waits.length === 1 ? 'acts' : 'act'} together with <b>{data.gather.at}</b> from then on.</p>
           <p className="g-bad">{names(data.gather.first)} {data.gather.first.length === 1 ? 'acts' : 'act'} before that.</p>
           {data.gather.late.length > 0 && <p className="g-soft">{names(data.gather.late)} {data.gather.late.length === 1 ? 'has' : 'have'} acted already and can't wait.</p>}
+          {notes.some((n) => n.fate === 'open') && <p className="g-soft">What is written is taken off the sheet. Nobody has done it yet.</p>}
           <div><Plank data-first glyph="hourglass" onClick={orders.gather}>Gather</Plank><Plank data-ui-key="b" data-ui-words="Never mind" onClick={() => orders.meet(false)}>Never mind</Plank></div>
       </Frame>}
       </>

@@ -931,6 +931,7 @@ export class Studio {
     if (part.upscale !== undefined) this.stage?.setUpscale(part.upscale)
     if (part.follow !== undefined && this.stage) this.stage.follow = part.follow
     if (part.onBreak !== undefined && this.session) this.session.score.onBreak = part.onBreak
+    if (part.endTurns !== undefined && this.session) this.session.score.endTurns = part.endTurns
     this.#changed()
   }
   say(text: string | null, bad = false): void {
@@ -1075,6 +1076,7 @@ export class Studio {
     session.difficulty = this.difficulty()
     session.score.linger = 900
     session.score.onBreak = ON_BREAK.includes(this.settings.onBreak) ? this.settings.onBreak : 'ask'
+    session.score.endTurns = this.settings.endTurns
     session.score.heard = (what) => { if (this.settings.dice > 0) playScore(what, this.settings.dice) }
     const desk = new Desk(this.commander, () => this.#changed(), (bars) => keep('bars', { ...this.#oldBars(), ...bars, ...Object.fromEntries(desk.party.filter((id) => !bars[id]).map((id) => [id, undefined])) }))
     this.desk = desk

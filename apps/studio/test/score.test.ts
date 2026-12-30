@@ -371,6 +371,117 @@ test('gathering: whoever comes first waits, the enemy acts, and then the sheet o
   expect(score.gathering).toBeNull()
 })
 
+/** Brana has the turn, then come the ogre and Pell. */
+async function torn(dice: number[]) {
+  const it = await late(dice)
+  it.session.adopt(change(it.session.real.state, content, (w) => { const e = w.state.encounter!; e.current = 0; e.turns['brana'] = structuredClone(e.turns['pell']!) }).state)
+  return it
+}
+test('Gather can be asked for without a sheet, and also when something is written already', async () => {
+  const { score, commander } = await torn([2, 2, 2, 2])
+  expect(score.open).toBe(false)
+  expect(score.gathering).toMatchObject({ at: 'pell', waits: ['brana'] })
+  // The sheet opens for the question, and goes with it.
+  score.meet(true)
+  expect(score).toMatchObject({ open: true, meeting: true })
+  score.meet(false)
+  expect(score).toMatchObject({ open: false, meeting: false })
+  // A sheet somebody writes on stays.
+  score.begin()
+  commander.clickOn('ogre')
+  await settled()
+  expect(score.gathering).toMatchObject({ at: 'pell' })
+  score.meet(true)
+  score.meet(false)
+  expect(score.open).toBe(true)
+  expect(titles(score)).toEqual(['0 brana: Greatsword'])
+  // Gathering takes off what is written: nobody has done it yet.
+  score.gather()
+  expect(score.notes).toEqual([])
+  for (let i = 0; i < 100 && !score.open; i++) await settled()
+  expect(score.seats.filter((s) => s.bar === 0).map((s) => s.who)).toEqual(['pell', 'brana'])
+})
+test('whoever asks for Gather when it is not possible hears why', async () => {
+  const { score, session } = await late([])
+  expect(score.gathering).toBeNull()
+  expect(score.apart).toBe('Nobody of yours acts after Pell in this round. Try it at the beginning of the next one.')
+  score.meet(true)
+  expect(score).toMatchObject({ open: false, meeting: false })
+  expect(session.messages.all.at(-1)!.text).toBe(score.apart)
+  // On the sheet it stands where the sheet speaks.
+  score.begin()
+  score.meet(true)
+  expect(score.message).toBe(score.apart)
+})
+const acting = (session: Session) => currentActor(session.real.state.encounter!)
+test('if the player wants it, everybody who took part ends their turn after the score', async () => {
+  const { session, commander, desk, score } = await table([], 'creature.ogre')
+  const { round } = session.real.state.encounter!
+  score.endTurns = true
+  score.begin()
+  for (const who of ['brana', 'pell']) { desk.select(who); commander.order({ type: 'total-defense', actor: who }) }
+  await settled()
+  const ended: string[] = []
+  session.watch = (command, work) => { if (command.type === 'end-turn') ended.push(command.actor!); return work() }
+  await score.play()
+  expect(score.open).toBe(false)
+  expect(ended.slice(0, 2).sort()).toEqual(['brana', 'pell'])
+  // Then the others act, and it goes on by itself until one of ours has the turn again.
+  for (let i = 0; i < 100 && (session.real.busy || session.real.state.encounter!.round === round); i++) await settled()
+  expect(session.real.state.encounter!.round).toBe(round + 1)
+})
+test('whoever did not take part keeps their turn, whoever has the turn just then', async () => {
+  for (const who of ['brana', 'pell']) {
+    const { session, commander, desk, score } = await table([])
+    const other = who === 'brana' ? 'pell' : 'brana'
+    score.endTurns = true
+    score.begin()
+    desk.select(who)
+    commander.order({ type: 'total-defense', actor: who })
+    // The other one is looked at last, and does nothing.
+    desk.select(other)
+    await settled()
+    await score.play()
+    await settled()
+    expect(score.open, who).toBe(false)
+    expect(acting(session), who).toBe(other)
+    expect(session.real.state.encounter!.turns[other] ?? { standard: 1 }, who).toMatchObject({ standard: 1 })
+    expect(session.real.state.encounter!.waiting, who).not.toContain(who)
+  }
+})
+test('without that wish nobody ends a turn, and a score that stops ends none either', async () => {
+  const calm = await table([])
+  expect(calm.score.endTurns).toBe(false)
+  calm.score.begin()
+  calm.commander.order({ type: 'total-defense', actor: 'brana' })
+  await calm.score.play()
+  expect(acting(calm.session)).toBe('brana')
+  // The trip fails, and the player is asked.
+  const { session, commander, desk, score } = await table([2, 2])
+  score.endTurns = true
+  score.begin()
+  commander.arm({ kind: 'trip' })
+  commander.clickOn('ogre')
+  desk.select('pell')
+  commander.clickOn('ogre')
+  await settled()
+  await score.play()
+  expect(score.broken).not.toBeNull()
+  expect(session.real.state.encounter!.order.slice(session.real.state.encounter!.current).map((e) => e.creature)).toEqual(expect.arrayContaining(['brana', 'pell']))
+})
+test('whoever kept their action because the enemy fell keeps the turn as well', async () => {
+  const { session, desk, commander, score } = await weak([15, 6, 6])
+  score.endTurns = true
+  score.begin()
+  commander.clickOn('ogre')
+  desk.select('pell')
+  commander.clickOn('ogre')
+  await settled()
+  await score.play()
+  expect(score).toMatchObject({ open: true, writer: { who: 'pell' } })
+  expect(session.real.state.encounter!.order.slice(session.real.state.encounter!.current).map((e) => e.creature)).toEqual(expect.arrayContaining(['pell']))
+})
+
 test('the blow that ends the fight is seen last, even if a longer film runs beside it', async () => {
   // Brana charges past the ogre's club and misses: her run is seen before the dice. Pell stands there already and fells it on the same beat.
   const { session, rolls, films } = await table([2, 3, 19, 19, 4, 4], 'creature.ogre', { left: 8, frail: true, brana: [1, 4], pell: [8, 4] })

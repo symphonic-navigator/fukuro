@@ -139,7 +139,9 @@ test('the score is plain data: cards, ropes in percent, and orders by the number
   const { score } = session
   score.begin()
   const page = () => scoreOf(studio)
-  expect(page().data).toMatchObject({ notes: [], ropes: [], lines: [], chance: null, playing: false, onBreak: 'ask', broken: null })
+  expect(page().data).toMatchObject({ notes: [], ropes: [], lines: [], chance: null, playing: false, onBreak: 'ask', endTurns: false, broken: null })
+  // Either somebody can gather, or it says why not.
+  expect(page().data.gather === null).toBe(page().data.apart !== null)
   commander.clickOn('orc')
   await new Promise((resolve) => setTimeout(resolve, 20))
   const [strike] = page().data.notes

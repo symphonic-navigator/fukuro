@@ -18,8 +18,19 @@ function mayWait({ encounter }: GameState, id: string): boolean {
   const turn = encounter!.turns[id]
   return turn !== undefined && turn.standard >= 1 && !turn.moved && !turn.stepped
 }
+/** Why nobody can gather now: there is only one of them, they act together already, `at` is the last one in this round, or whoever could wait has done something in their turn. */
+export type Apart = { is: 'alone' } | { is: 'together' } | { is: 'last'; at: string } | { is: 'begun'; who: string[] }
 /** The best way to bring everybody together who still acts this round. Null: nobody is torn apart from here on, or nobody can wait. */
 export function gathering(state: GameState, content: Content): Gathering | null {
+  const found = read(state, content)
+  return found && 'waits' in found ? found : null
+}
+/** Why there is nothing to gather. Null: there is, or nobody has the turn. */
+export function apart(state: GameState, content: Content): Apart | null {
+  const found = read(state, content)
+  return found && 'is' in found ? found : null
+}
+function read(state: GameState, content: Content): Gathering | Apart | null {
   const { encounter, creatures } = state
   const actor = encounter && encounter.winner === null ? currentActor(encounter) : null
   if (!encounter || !actor) return null
@@ -30,13 +41,21 @@ export function gathering(state: GameState, content: Content): Gathering | null 
     const order = encounter.order.map((e) => e.creature)
     const still = order.slice(encounter.current).filter((id) => ours(id) && acts(id))
     const at = still.at(-1)
-    if (at === undefined || together(w).includes(at)) return null
+    if (at === undefined) return null
+    const all = order.filter((id) => ours(id) && acts(id))
+    if (all.length < 2) return { is: 'alone' }
+    if (together(w).includes(at)) {
+      // Whoever stands right in front has only acted earlier.
+      let first = encounter.current
+      while (first > 0 && (ours(order[first - 1]!) || !there(order[first - 1]!))) first--
+      return all.every((id) => order.indexOf(id) >= first) ? { is: 'together' } : { is: 'last', at }
+    }
     // Those right in front of the last one act together with them anyway.
     const last = order.indexOf(at)
     let begins = last
     while (begins > encounter.current && (ours(order[begins - 1]!) || !there(order[begins - 1]!))) begins--
     const waits = still.filter((id) => order.indexOf(id) < begins && mayWait(state, id))
-    if (waits.length === 0) return null
+    if (waits.length === 0) return { is: 'begun', who: still.filter((id) => order.indexOf(id) < begins) }
     return {
       at, waits, first: order.slice(encounter.current, last).filter((id) => !ours(id) && there(id)),
       late: order.slice(0, begins).filter((id) => ours(id) && acts(id) && !waits.includes(id)),

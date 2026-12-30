@@ -284,6 +284,7 @@ export function Table({ studio }: { studio: Studio }) {
           if (key === 'l' && !event.repeat) studio.showSide(studio.side === 'log' ? null : 'log')
           const { score } = commander.session
           if (key === 'p' && !event.repeat) score.toggle()
+          if (key === 't' && !event.repeat) score.meet(!score.meeting)
           if ((key === 'delete' || key === 'backspace') && score.selected !== null) score.remove(score.selected)
           if (key === 'enter') commander.confirm()
           // A button that was clicked keeps the focus, but only whoever walks with the Tab key means it.
