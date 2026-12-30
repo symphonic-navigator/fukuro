@@ -6,6 +6,7 @@ import {
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, findsOf, isStrike, tells, throwsOf, fallTogether, type Ability,
   eyeOf, foesInSight, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
 } from '@fukuro/crpg'
+import { Rises } from '../game/rises.ts'
 import type { Line } from '../game/teller.ts'
 import type { Message, MessageKind } from '../game/messages.ts'
 import { groupWords, sightWords, strikeWords, whyWords, type Began, type Meeting, type Why } from './meeting.ts'
@@ -246,6 +247,8 @@ export class Tale {
   readOn: (() => void) | null = null
   /** The window with the bag, a chest or a shop. */
   goods: Counter | null = null
+  /** Who has just got a level, until the player has heard of it. */
+  readonly rises = new Rises()
   /** The map, while it is open. */
   map: Atlas | null = null
   /** The window in which one rests and says who comes along. */
@@ -2778,8 +2781,11 @@ export class Tale {
     const known = party.map((m) => m.creature).filter((id) => before[id])
     const most = Math.max(0, ...known.map((id) => of[id]!.experience - before[id]!.experience))
     if (most > 0) this.#add('experience', 'Experience', `+${most.toLocaleString('en')}`)
-    const risen = known.filter((id) => of[id]!.ready > before[id]!.ready)
-    if (risen.length > 0) this.#add('level', 'A new level', risen.map((id) => this.nameOf(id)).join(', '))
+    // Whoever joins can bring a level along that waits.
+    const risen = party.map((m) => m.creature).filter((id) => of[id]!.ready > (before[id]?.ready ?? 0))
+    if (risen.length === 0) return
+    this.rises.add(risen)
+    this.#add('level', 'A new level', risen.map((id) => this.nameOf(id)).join(', '))
   }
   #company(): ReadonlySet<string> { return new Set(this.game.world.game.party.map((m) => m.creature)) }
   #tell(events: readonly StoryEvent[]): void {

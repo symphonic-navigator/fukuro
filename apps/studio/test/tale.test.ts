@@ -730,6 +730,8 @@ describe('a scene without a story', () => {
     tale.session.put(tale.game.world.game)
     tale.showJournal(false)
     expect(tale.news.map((n) => [n.kind, n.text])).toEqual([['experience', '+1'], ['level', tale.nameOf(id)]])
+    // The player hears of it as soon as nothing else is going on.
+    expect(tale.rises.waiting).toEqual([id])
     expect(tale.dress({ type: 'level-up', actor: id, into: state.creatures[id]!.progressions[0]!.id })).toBeNull()
     expect(look(tale.game.world.game, content, (w) => progressOf(w, id))).toMatchObject({ level: level + 1, ready: 0 })
   })

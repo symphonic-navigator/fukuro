@@ -36,7 +36,7 @@ export function readSounds(text: string): { notes: Record<string, SoundNotes>; p
 const FIRST_WORDS: Readonly<Record<string, SoundGroup>> = {
   step: 'steps', gear: 'steps',
   hit: 'fights', swing: 'fights', block: 'fights', shoot: 'fights', fall: 'fights', break: 'fights', smash: 'fights', trap: 'fights',
-  cast: 'magic', magic: 'magic',
+  cast: 'magic', magic: 'magic', level: 'magic',
 }
 /** The first word of a name says what it belongs to, as make-steps-and-blows-heard.md has it. */
 export const groupOf = (name: string): SoundGroup => { const word = name.split('-')[0]!; return Object.hasOwn(FIRST_WORDS, word) ? FIRST_WORDS[word]! : 'places' }

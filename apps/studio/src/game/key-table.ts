@@ -44,6 +44,7 @@ export const KEYS: readonly KeyLine[] = [
   { key: 'O', place: 'road', what: 'Orders for the whole party on a wheel, and the shape they walk in', held: true },
   { key: 'V', place: 'road', what: 'Sneak, or walk upright again' },
   { key: 'P', place: 'road', what: 'Split up, so that everybody walks on their own, or call them together. With Shift only the selected hero. So does Ctrl and a click on a face' },
+  { key: 'Shift H', codes: ['h'], place: 'road', what: 'A new level, if somebody has one to take' },
   { key: 'T', place: 'road', what: 'Walk in rounds, as in a fight. Enter ends a round' },
   { key: 'Y', place: 'road', what: 'Before a chest or somebody fallen: take all' },
   { key: 'Space', codes: [' '], place: 'road', what: 'Skip what is playing. Otherwise get the party ready, if somebody can prepare something' },
