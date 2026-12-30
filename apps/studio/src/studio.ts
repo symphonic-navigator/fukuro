@@ -47,7 +47,7 @@ import { brainOf, composerOf, waysOf } from './game/minds.ts'
 import { contentOf, scriptsOf, type GameRules } from './game/rules.ts'
 import { readLists, writeList } from './game/lists.ts'
 import { Music } from './game/music.ts'
-import { Marching, stepSounds } from './game/noises.ts'
+import { isQuick, Marching, stepSounds } from './game/noises.ts'
 import { Speaker } from './game/speaker.ts'
 import { Teller, type Line as Spoken } from './game/teller.ts'
 import { Tray } from './game/tray.ts'
@@ -577,6 +577,7 @@ export class Studio {
     this.#shownScene = null
     this.backstage.rebuild()
     stage.setCover(this.#covered)
+    readySounds(soundBook.names.filter(isQuick))
     if (this.#resting) stage.rest(true)
     this.#limit()
     stage.follow = this.settings.follow

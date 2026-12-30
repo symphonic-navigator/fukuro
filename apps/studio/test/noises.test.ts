@@ -4,7 +4,7 @@ import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
 import { cuesFor } from '../src/game/cues.ts'
 import { lookOf } from '../src/game/looks.ts'
-import { madeOf, Marching, stepSounds } from '../src/game/noises.ts'
+import { isQuick, madeOf, Marching, stepSounds } from '../src/game/noises.ts'
 
 const content = loadRules()
 type Attack = Extract<GameEvent, { type: 'attack' }>
@@ -69,6 +69,9 @@ test('feet, ground and gait make the step', () => {
   expect(step(id['hero']!, { gait: 'run' })[0]!.loud).toBeGreaterThan(boots!.loud)
   expect(step(id['hero']!, { surface: 'none' })).toEqual([])
   expect(step(id['hero']!, { surface: undefined })[0]!.names).toEqual(['step'])
+})
+test('steps and blows are read before they are wanted, beds and thunder are not', () => {
+  expect(['step-stone', 'fall', 'fall-metal', 'magic-fire', 'rain-evening', 'thunder-near', 'stepmother'].map(isQuick)).toEqual([true, true, true, true, false, false, false])
 })
 test('a crowd does not sound like a drum roll', () => {
   const march = new Marching()
