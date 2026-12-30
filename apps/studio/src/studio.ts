@@ -38,7 +38,7 @@ import { Leveling } from './game/leveling.ts'
 import { qualityName, Tuning } from './game/quality.ts'
 import { againFor, orderAgain, sceneAgain } from './game/anew.ts'
 import { chosenIn, Making, type Choice } from './game/making.ts'
-import { missingMods, missingWords } from './game/save-steps.ts'
+import { missingMods, missingWords, withMade } from './game/save-steps.ts'
 import { ON_BREAK } from './game/score.ts'
 import { readSave, Session, withPictures, type Beginning } from './game/session.ts'
 import { helper, type Helper, type Line } from './game/helper.ts'
@@ -1368,21 +1368,25 @@ export class Studio {
     const { session, tale, told, place } = this
     const kept = before ? tale?.saveBefore() ?? null : tale?.save()
     if (kept === null) return null
-    return session?.save(slim ? undefined : this.album.find, { ...(this.level ? { difficulty: this.level } : {}), ...(tale ? { tale: kept, ...(told === undefined ? {} : { told }) } : {}) }, PLAYED, { place, filed: this.#filed() }) ?? null
+    return session?.save(slim ? undefined : this.album.find, { ...(this.level ? { difficulty: this.level } : {}), ...(tale ? { tale: kept, ...(told === undefined ? {} : { told }) } : {}) }, PLAYED, this.#filed(kept?.fighting ?? false)) ?? null
   }
-  /** Whether the scene that is being played lies in its file just like that. During a fight the save keeps it anyway: every square counts. */
-  #filed(): boolean {
+  /** Whether the scene that is being played lies in its file just like that. During a fight the save has a copy anyway: every square counts. */
+  #filed(fighting: boolean): { place: string | null; filed: boolean; copy: boolean } {
     const { session, place, tale } = this
-    if (!session || place === null || !tale || tale.fighting) return false
+    if (!session || place === null || !tale) return { place, filed: false, copy: false }
     const text = this.scenes[place]
     if (this.#compared?.scene !== session.scene || this.#compared.text !== text) {
       let filed: Scene | null = null
       // A file that cannot be read any more, or that has lost a region, is not the one that is being played.
       try { filed = this.#sceneOf(place) } catch { /* The save keeps the scene itself. */ }
-      this.#compared = { scene: session.scene, text, same: filed !== null && writeScene(filed, () => undefined) === writeScene(session.scene, () => undefined) }
+      const same = filed !== null && (this.#copy === session.scene || writeScene(withMade(filed, session.scene), () => undefined) === writeScene(session.scene, () => undefined))
+      this.#compared = { scene: session.scene, text, same }
     }
-    return this.#compared.same
+    const { same } = this.#compared
+    return { place, filed: same && !fighting, copy: same && fighting }
   }
+  /** The scene of a fight that was saved, as the game had it then. After the fight the one of today takes its place. */
+  #copy: Scene | null = null
   #compared: { scene: Scene; text: string | undefined; same: boolean } | null = null
   /** A stored save with its pictures, to be taken elsewhere. */
   completeSave(text: string): string { return withPictures(text, this.album.find) }
@@ -1425,6 +1429,7 @@ export class Studio {
       this.place = save.place ?? this.#fileOf(save.scene)
       this.told = told
       this.curtain = null
+      this.#copy = save.copy ? save.scene : null
       this.#open(save, saved ? { saved, renewed: save.filed && !saved.fighting } : null)
       if (save.notes.length > 0) this.say(save.notes.join(' '))
       return true

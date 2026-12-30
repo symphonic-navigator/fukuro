@@ -1,4 +1,5 @@
 // The envelope of a save: scene, bars, portraits, and which game it belongs to. The rules and the story inside of it have versions of their own.
+import type { Scene, SceneCreature } from '@fukuro/crpg'
 import type { SaveStep, StepTools } from '@fukuro/game'
 
 export type { SaveStep, StepTools }
@@ -12,7 +13,35 @@ const ENVELOPE: SaveStep[] = [
   (save) => save,
   // A save names the scene the party is in, and carries it only where the game has another one, or none. Older ones have it with them.
   (save) => save,
+  // A hero whom the player has made does not make another scene. Until then such a save carried the scene of its day for good, and nothing that is new in the game came into it.
+  (save, { scene }) => {
+    if (typeof save['place'] !== 'string' || !save['scene']) return save
+    let now: Scene
+    // Whoever plays a scene that the game does not have keeps their own.
+    try { now = scene(save['place']) as Scene } catch { return save }
+    if (madeIn(save['scene'], now) === null) return save
+    // In a fight every square counts, so it goes on in the old one until it is over.
+    if (save['tale']?.fighting) return { ...save, copy: true }
+    const { scene: _, ...rest } = save
+    return rest
+  },
 ]
+/** The entry of the hero whom the player has made for this scene, or null. The file has somebody else there. */
+function madeIn(played: Scene, file: Scene): SceneCreature | null {
+  const open = file.creatures.find((c) => c.hero && c.chosen)
+  const made = open && played.creatures?.find((c) => c.key === open.key && c.hero && c.chosen)
+  return made && JSON.stringify([made.hero, made.portrait]) !== JSON.stringify([open.hero, open.portrait]) ? made : null
+}
+/** The scene as it is in the file, with the hero whom the player has made. If this is what is being played, a save can do without its own copy. */
+export function withMade(file: Scene, played: Scene): Scene {
+  const made = madeIn(played, file)
+  if (!made) return file
+  return { ...file, creatures: file.creatures.map((c) => {
+    if (c.key !== made.key) return c
+    const { name: _name, portrait: _portrait, ...rest } = c
+    return { ...rest, hero: made.hero, ...(made.portrait ? { portrait: made.portrait } : {}) }
+  }) }
+}
 export const NO_GAME: PlayedGame = { id: '', version: '', steps: [] }
 
 /** What goes into a save beside the rest. */
