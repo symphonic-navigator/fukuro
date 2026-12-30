@@ -57,8 +57,8 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
     const first = (a: Quest, b: Quest) => Number(b.status === 'active') - Number(a.status === 'active') || Number(b.main) - Number(a.main)
     const behind = (it: Quest): Quest[] => [it, ...quests.filter((q) => q.partOf === it.id).sort(first).flatMap(behind)]
     return {
-      data: { quests: quests.filter((q) => q.partOf === null).sort(first).flatMap(behind), following: following?.quest ?? null, canShow: !tale.fighting },
-      orders: { follow: (quest) => tale.followQuest(quest), show: (quest) => { if (jump(studio, 'map')) tale.showOnMap(quest) } },
+      data: { quests: quests.filter((q) => q.partOf === null).sort(first).flatMap(behind), notes: tale.notes.map(({ item, name, text, place, day, read, held }) => ({ id: item, name, text, place, day, read, held })), following: following?.quest ?? null, canShow: !tale.fighting },
+      orders: { follow: (quest) => tale.followQuest(quest), show: (quest) => { if (jump(studio, 'map')) tale.showOnMap(quest) }, read: (note) => tale.readNote(note) },
     }
   },
   map(studio, party) {
@@ -77,7 +77,7 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
     const [to, from] = [chosen?.at ?? place, leader === null ? undefined : tale.places[leader]]
     return {
       data: { name: tale.scene.name, floors: floors.map((f) => f.name), floor, size, marks: map.marks.map(markOf), picked: chosen && markOf(chosen), spot: place, feet: to && from ? Math.round(Math.hypot(to.x - from.x, to.y - from.y)) * 5 : null, then: tale.mapDeed ? (tale.mapDeed.do === 'talk' ? 'talk' : 'look') : null, pinned: tale.pinHere !== null, journal: isJoined(studio) ? SHEETS.journal(studio, party).data : null },
-      orders: { pick: (id) => map.choose(map.marks.find((it) => idOf(it) === id) ?? null), point: (x, y) => map.point(x, y), turnTo: (to) => map.turnTo(to), walk: () => void tale.goOnMap(), follow: () => tale.followMark(), pin: () => tale.togglePin(), journal: { follow: (quest) => tale.followQuest(quest), show: (quest) => tale.showOnMap(quest) } },
+      orders: { pick: (id) => map.choose(map.marks.find((it) => idOf(it) === id) ?? null), point: (x, y) => map.point(x, y), turnTo: (to) => map.turnTo(to), walk: () => void tale.goOnMap(), follow: () => tale.followMark(), pin: () => tale.togglePin(), journal: { follow: (quest) => tale.followQuest(quest), show: (quest) => tale.showOnMap(quest), read: (note) => tale.readNote(note) } },
     }
   },
   hero: (studio, party) => heroPageOf(studio, oneOf(studio, party, studio.desk!.selected!)),

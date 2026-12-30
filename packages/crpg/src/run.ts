@@ -6,6 +6,7 @@ import { along, CELLS, cutWay, findWay, placeNear, sees, shutAt, steer, WALKER, 
 import { BEATS_PER_ROUND, MOST_HASTE, PACE } from './beats.ts'
 import { statesOf } from './ground.ts'
 import { belongsToParty, containerOf } from './goods.ts'
+import type { FoundNote } from './notes.ts'
 import { keepWatch, lookOut, looksNow, watch } from './meet.ts'
 import { disarm, isSceneTrap, putTrap, touchGuarded, trapNews, type TrapState } from './traps.ts'
 import { countDiscoveries, earn, keyHere } from './experience.ts'
@@ -120,6 +121,8 @@ export interface RunState {
   sale: string[]
   /** Trade goods the player wants to keep, by the same keys. All others are for sale by themselves. */
   kept: string[]
+  /** What the party has found to read, the oldest first: notes.ts. */
+  notes: FoundNote[]
   /** Entry of the scene → creature. */
   ids: Record<string, string>
   /** What the story has made of a faction. */
@@ -183,7 +186,7 @@ export interface Pile extends Place {
   /** Somebody has been through it. */
   searched: boolean
 }
-export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, sale: [], kept: [], ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, eyes: {}, errands: {}, sneaking: [], spotted: [], sighted: [], rounds: null, brawl: null, awarded: [], visit: null, resting: null, explored: null, inside: [], passed: [], pins: [], following: null, skin: null, preparations: { open: null, plan: null, nights: true }, points: {}, scene: null, left: {}, journey: null })
+export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, sale: [], kept: [], notes: [], ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, eyes: {}, errands: {}, sneaking: [], spotted: [], sighted: [], rounds: null, brawl: null, awarded: [], visit: null, resting: null, explored: null, inside: [], passed: [], pins: [], following: null, skin: null, preparations: { open: null, plan: null, nights: true }, points: {}, scene: null, left: {}, journey: null })
 
 /** Numbers a game can change. */
 export interface RunSettings {

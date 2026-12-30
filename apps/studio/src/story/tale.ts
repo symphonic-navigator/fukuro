@@ -5,6 +5,7 @@ import {
   belongsToParty, leftBehind, coins, dropItems, forSale, isForSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, findsOf, isStrike, tells, throwsOf, fallTogether, type Ability,
   eyeOf, foesInSight, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
+  fileNotes, notesOf, readNote,
 } from '@fukuro/crpg'
 import { Rises } from '../game/rises.ts'
 import type { Line } from '../game/teller.ts'
@@ -222,8 +223,20 @@ export class Tale {
   readonly scene: Scene
   readonly session: Session
   readonly deps: RunDeps
+  #game!: Game<World>
   /** The last commit of the story. */
-  game: Game<World>
+  get game(): Game<World> { return this.#game }
+  /** Whatever is a note goes from the bag into the journal, however it has come there. */
+  set game(next: Game<World>) { this.#game = this.#filed(next, this.scene.name) }
+  /** `place`: where the party has found it. Null: in a save from before there were notes. */
+  #filed(game: Game<World>, place: string | null): Game<World> {
+    if (game.world.game.items === this.#known) return game
+    const world = fileNotes(game.world, this.#o.content, place)
+    this.#known = world.game.items
+    return world === game.world ? game : { ...game, world }
+  }
+  /** The things of the game when they were last looked through for notes. */
+  #known: GameState['items'] | null = null
   talk: Talk<World> | null = null
   /** The rules want to know something before they roll. */
   /** A question. With "go" it is about a step that the party has not taken yet, and nobody talks. */
@@ -317,7 +330,8 @@ export class Tale {
     this.scene = scene
     this.session = session
     const load = (text: string) => {
-      const { game } = story.load(text)
+      const loaded = story.load(text).game
+      const game = { ...loaded, world: fileNotes(loaded.world, content, null) }
       const old = Object.entries(saved?.places ?? {}).filter(([id]) => !game.world.places[id] && game.world.game.creatures[id])
       const places = Object.fromEntries(old.map(([id, { x, y }]) => { const half = sideOf(game.world.game, content, id) / 2; return [id, { x: x + half, y: y + half, layer: 0, height: 0, facing: 0 }] }))
       const world = settlePlaces(namedWorld({ ...game.world, ids: { ...ids, ...game.world.ids }, places: { ...game.world.places, ...places } }, place), this.deps)
@@ -1339,7 +1353,7 @@ export class Tale {
   #hear(events: Parameters<Story<World>['report']>[1]['events'], world: World): void {
     const done = this.story.report(this.game, { world, events })
     this.game = done.game
-    this.#tell(this.goods ? done.events.filter((e) => e.type !== 'gained' && e.type !== 'lost') : done.events)
+    this.#tell(this.goods ? done.events.filter((e) => (e.type !== 'gained' && e.type !== 'lost') || this.#isNote(String(e['item']))) : done.events)
     this.#settle()
   }
   async #closeGoods(beside: Beside): Promise<void> {
@@ -2643,6 +2657,16 @@ export class Tale {
   // ---- journal and news ----
 
   get journal(): JournalEntry[] { return this.story.journal(this.now) }
+  /** What the party has found to read. */
+  get notes(): ReturnType<typeof notesOf> { return notesOf(this.now.world, this.#o.content) }
+  /** How many of them nobody has read. */
+  get unread(): number { return this.notes.filter((it) => !it.read).length }
+  readNote(item: string): void {
+    const world = readNote(this.game.world, item)
+    if (world === this.game.world) return
+    this.game = { ...this.game, world }
+    this.#o.changed()
+  }
   showJournal(on = !this.journalOpen): void {
     this.journalOpen = on
     this.#o.changed()
@@ -2839,8 +2863,11 @@ export class Tale {
     this.#tell(events, new Map(items), this.#gone)
     this.#tellMoney(moneyIn(this.game.world, BAG) - moneyIn(before.world, BAG) - money)
   }
+  #isNote(item: string): boolean { const { content } = this.#o; return content.has(item) && content.item(item).note }
   #tellItem(item: string, count: number, gone = 'Gone'): void {
     const many = Math.abs(count)
+    // The bag has nothing to show for it, so it says where to look.
+    if (count > 0 && this.#isNote(item)) return this.#add('item', 'New in the journal', this.story.content.nameOf(item))
     if (many > 0) this.#add('item', count > 0 ? 'Received' : gone, `${this.story.content.nameOf(item)}${many > 1 ? ` × ${many}` : ''}`)
   }
   /** Those the player has been told of. A conversation tells of them before it commits. */

@@ -180,7 +180,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
     return Object.values(world.game.items).flatMap((item): { item: ItemState; where: Holding['where'] }[] => {
       if (!belongsToParty(world.game, item)) return []
       const { where } = item
-      if (where.at === 'in') return [{ item, where: where.container === BAG ? 'carried' : 'stored' }]
+      if (where.at === 'in') return [{ item, where: where.container === STASH ? 'stored' : 'carried' }]
       return [{ item, where: 'creature' in where && role.get(where.creature) === 'reserve' ? 'stored' : 'equipped' }]
       // What nobody has ready in a weapon set goes first.
     }).sort((a, b) => order.indexOf(a.where) - order.indexOf(b.where) || Number(keeperOf(world.game, a.item.id) !== null) - Number(keeperOf(world.game, b.item.id) !== null))
@@ -489,15 +489,15 @@ export function itemsThatMatter(story: { content: StoryContent }): Set<string> {
 
 /** All items of the rules for a story, so that it can give away a longsword without describing it. For readContent(). */
 export const itemsForStory = (content: Content): { data: Json }[] =>
-  content.ofKind('item').map((item) => ({ data: { id: item.id, name: item.name, summary: item.text || item.name, ...(item.goods ? { goods: true } : {}), ...(item.price === undefined ? {} : { price: item.price }), weight: item.weight, ...(item.fits === undefined ? {} : { fits: item.fits }) } }))
+  content.ofKind('item').map((item) => ({ data: { id: item.id, name: item.name, summary: item.text || item.name, ...(item.goods ? { goods: true } : {}), ...(item.note ? { note: true } : {}), ...(item.price === undefined ? {} : { price: item.price }), weight: item.weight, ...(item.fits === undefined ? {} : { fits: item.fits }) } }))
 
 /** Items of a story as items of the rules, for buildContent(). Those the rules know already stay as they are. */
 export const storyItems = (definitions: readonly { data: unknown; source?: string }[], known: Pick<Content, 'has'>): ContentPack => ({
   name: 'story', handlers: [],
   definitions: definitions.flatMap(({ data, source }) => {
-    const item = data as { id?: unknown; name?: unknown; summary?: unknown; price?: unknown; weight?: unknown; fits?: unknown; goods?: unknown } | null
+    const item = data as { id?: unknown; name?: unknown; summary?: unknown; price?: unknown; weight?: unknown; fits?: unknown; goods?: unknown; note?: unknown } | null
     if (typeof item?.id !== 'string' || kindOf(item.id) !== 'item' || known.has(item.id)) return []
-    return [{ data: { id: item.id, name: item.name, text: item.summary, slot: 'none', ...(item.goods === undefined ? {} : { goods: item.goods }), ...(item.price === undefined ? {} : { price: item.price }), ...(item.weight === undefined ? {} : { weight: item.weight }), ...(item.fits === undefined ? {} : { fits: item.fits }) }, ...(source === undefined ? {} : { source }) }]
+    return [{ data: { id: item.id, name: item.name, text: item.summary, slot: 'none', ...(item.goods === undefined ? {} : { goods: item.goods }), ...(item.note === undefined ? {} : { note: item.note }), ...(item.price === undefined ? {} : { price: item.price }), ...(item.weight === undefined ? {} : { weight: item.weight }), ...(item.fits === undefined ? {} : { fits: item.fits }) }, ...(source === undefined ? {} : { source }) }]
   }),
 })
 

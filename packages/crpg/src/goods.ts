@@ -1,5 +1,5 @@
 // What lies in the bag, in a chest, on the ground or on a shelf: sorted into stacks, and moved from one to the other.
-import { BAG, bagSize, change, container, itemsIn, keeperOf, look, takeBack, weightIn, worthOf, type Content, type GameState, type ItemSpec, type ItemState, type Keeper, type World } from '@fukuro/rules'
+import { BAG, NOTES, bagSize, change, container, itemsIn, keeperOf, look, takeBack, weightIn, worthOf, type Content, type GameState, type ItemSpec, type ItemState, type Keeper, type World } from '@fukuro/rules'
 import type { StoryWorld } from './story.ts'
 
 /** What the party has left at home. */
@@ -8,9 +8,9 @@ export const chestOf = (key: string): string => `chest:${key}`
 /** The container behind a chest of the scene. */
 export const containerOf = (chest: { key: string; stash?: boolean }): string => (chest.stash ? STASH : chestOf(chest.key))
 
-/** In the bag, at home, or on somebody of the party. */
+/** In the bag, in the journal, at home, or on somebody of the party. */
 export const belongsToParty = (game: GameState, { where }: ItemState): boolean =>
-  where.at === 'in' ? where.container === BAG || where.container === STASH : where.at !== 'ground' && game.party.some((m) => m.creature === where.creature)
+  where.at === 'in' ? where.container === BAG || where.container === NOTES || where.container === STASH : where.at !== 'ground' && game.party.some((m) => m.creature === where.creature)
 
 export interface GoodsDeps {
   content: Content
@@ -148,6 +148,8 @@ export function fits(world: StoryWorld, deps: GoodsDeps, weight: number): number
 
 export type Moved = { ok: true; world: StoryWorld; /** What did not fit. */ left: number } | { ok: false; because: string }
 
+/** What something adds to the bag. Notes go on into the journal: notes.ts. */
+export const burden = (content: Content, base: string): number => { const { note, weight } = content.item(base); return note ? 0 : weight }
 /** From one container into another. What does not fit into the bag any more stays where it is. */
 export function moveItems(world: StoryWorld, deps: GoodsDeps, to: string, items: readonly string[]): Moved {
   const moving = items.flatMap((id) => { const item = world.game.items[id]; return item?.where.at === 'in' && item.where.container !== to ? [item] : [] })
@@ -158,7 +160,7 @@ export function moveItems(world: StoryWorld, deps: GoodsDeps, to: string, items:
   let room = Infinity
   if (to === BAG) { const { now, most } = load(world, deps); if (most !== null) room = most - now }
   const fitting = moving.filter((item) => {
-    const { weight } = deps.content.item(item.base)
+    const weight = burden(deps.content, item.base)
     // A story may have put more into the bag than fits. What weighs nothing still finds room.
     if (weight > 0 && weight > room + 1e-9) return false
     room -= weight

@@ -177,6 +177,7 @@ A name for several characters or items, which list it in their `groups`.
 | `weight` |  | number | For the game. |
 | `fits` |  | one, many | For the game. It belongs to something in the world, such as a key. "one": to one thing, which uses it up. "many": it stays, for the next lock. No merchant buys either of them. |
 | `goods` |  | yes or no | For the game. It is only there to be sold: in the bag it is for sale by itself, and merchants pay all it is worth. It needs a price. Normally false. |
+| `note` |  | yes or no | For the game. Something to read, such as a letter: the summary is what stands on it, unless the rules have the item too. The party finds it in the journal and not in the bag. Normally false. |
 | `sources` |  | list of { where: text, when, again: yes or no } | Ways to get it in the world, other than by an effect. The simulation uses them. |
 
 ## Place: `place.`
