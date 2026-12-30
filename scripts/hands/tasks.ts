@@ -28,13 +28,13 @@ async function lightOn(player: Player, words: RegExp, way: 'up' | 'down' | 'left
 }
 const myTurn = (player: Player) => player.until('a hero acts', 'studio.commander?.actor && !studio.session.snapshot.busy && studio.deeds().a?.words === "Go or strike"', 40)
 
-/** Opens the gear and marks three things that lie beside each other. */
+/** Opens the gear and marks three things that lie beside each other: down one, and back to the left. What is in a weapon set cannot be marked. */
 async function markRow(player: Player): Promise<void> {
   await player.do('Open the gear with the wheel', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('lt'); hands.let('left') }, { often: true })
   await player.until('the page is open', 'studio.desk.page === "gear"')
   await player.do('Go to something in the bag', async (hands) => { for (let i = 0; i < 14 && !(await player.deeds()).x?.words.match(/Mark/); i++) { hands.push('left', i % 4 === 3 ? DOWN : RIGHT); hands.let('left') } }, { often: true })
-  await player.do('Mark a row', async (hands) => { await player.says('x', /Mark a row/, true); hands.hold('x'); hands.wait(0.35); for (let i = 0; i < 2; i++) { hands.push('left', RIGHT); hands.let('left') } hands.release('x') })
-  await player.until('things are marked', 'studio.desk.pack.picks.length > 1')
+  await player.do('Mark a row', async (hands) => { await player.says('x', /Mark a row/, true); hands.hold('x'); hands.wait(0.35); for (const way of [DOWN, LEFT]) { hands.push('left', way); hands.let('left') } hands.release('x') })
+  await player.until('things are marked', 'studio.desk.pack.picks.length === 3')
 }
 
 export const TASKS: Task[] = [
