@@ -48,7 +48,7 @@ export function scoreOf(studio: Studio): Pages['score'] {
       notes: written.map(noteOf), ropes, lines: lines.map((l) => ({ beat: l.beat, round: l.turns ? l.round : null, idle: l.idle.map(nameOf) })), round: round - past,
       later: (writer?.bar ?? 0) > 0,
       next: later && { who: later.who, name: nameOf(later.who), round: score.roundAt(later.bar) },
-      beats: score.beats, chance: chance === null ? null : Math.round(chance * 100), playing: score.playing,
+      beats: score.beats, chance: chance === null ? null : Math.round(chance * 100), playing: score.playing, trying: score.trying,
       picked: score.looking ? score.selected : null, fresh: score.looking ? null : score.selected, message: score.message, offers,
       broken: broken && `${broken.by ? `${tell(broken.by)} failed. ` : ''}${tell(broken.who)} ${broken.now.problem !== null ? `is not possible any more: ${broken.now.problem}.` : broken.now.die && broken.now.good !== broken.who.good ? `now works ${broken.now.good * SIDE}% of the time instead of ${broken.who.good * SIDE}%.` : 'is worth less now.'}`,
       onBreak: score.onBreak,

@@ -95,7 +95,7 @@ export default definePart({
     return (
       <>
       <Frame kind="small" role="region" className="g-written" aria-label="Score" data-pad="score" data-asks={offers !== null || undefined} data-picked={about !== undefined || undefined} style={{ '--voices': voices.length } as CSSProperties}>
-        <div className="g-paper" data-lines={lines.length > 0 || undefined}>
+        <div className="g-paper" aria-busy={data.trying || undefined} data-lines={lines.length > 0 || undefined}>
           <header>
             <p role="status" data-news={data.message !== null || undefined}>{data.message ?? (notes.length === 0 ? 'Order as always. Nothing happens until you play.' : data.later ? `Round ${lines.findLast((l) => l.round !== null)?.round ?? data.round} is written now.` : '')}</p>
             {data.gather && <button type="button" className="g-written-way" title={`Everybody waits, and acts right after ${data.gather.at}`} onClick={() => orders.meet(true)}><Glyph name="hourglass" size="1.1em" />Gather</button>}

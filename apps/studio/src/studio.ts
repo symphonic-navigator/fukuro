@@ -41,7 +41,7 @@ import { ON_BREAK } from './game/score.ts'
 import { readSave, Session, withPictures, type Beginning } from './game/session.ts'
 import { helper, type Helper, type Line } from './game/helper.ts'
 import MindWorker from './game/mind-worker.ts?worker&inline'
-import { brainOf, waysOf } from './game/minds.ts'
+import { brainOf, composerOf, waysOf } from './game/minds.ts'
 import { contentOf, scriptsOf, type GameRules } from './game/rules.ts'
 import { readLists, writeList } from './game/lists.ts'
 import { Music } from './game/music.ts'
@@ -867,7 +867,7 @@ export class Studio {
     this.#shownScene = null
     const session = new Session(content, {
       setActors: (views) => this.stage?.setActors([...views, ...(this.tale?.watchers() ?? [])]), play: (steps) => this.#film(steps), skip: () => { this.tray.skip(); this.stage?.skip() }, roll: (...lanes) => this.#dice(() => this.tray.roll(...lanes)), tell: (...lanes) => this.tray.tell(...lanes),
-    }, { brain: brainOf(helping(), content), ...beginning })
+    }, { brain: brainOf(helping(), content), composer: composerOf(helping()), ...beginning })
     session.watch = (command, work) => {
       if (command.type !== 'think') {
         const words = JSON.stringify(command)

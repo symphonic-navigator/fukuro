@@ -12,6 +12,7 @@ import { cuesFor } from './cues.ts'
 import { actorsOf } from './looks.ts'
 import { Messages, type MessageKind } from './messages.ts'
 import { lift, NO_GAME, stamp, type PlayedGame } from './save-steps.ts'
+import type { Composer } from './minds.ts'
 import { Score } from './score.ts'
 
 /** The same game with another wish for the next roll, or without one. */
@@ -44,7 +45,7 @@ const LONGEST = 5000
 const TONES: Partial<Record<MessageKind, LogLine['tone']>> = { quest: 'turn', done: 'good', level: 'good', injury: 'bad', bad: 'bad' }
 interface Film { events: GameEvent[]; after: GameState }
 
-export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, HeroBars>; spellLists?: SpellList[]; loreRead?: Record<string, number>; portraits?: Record<string, Likeness>; /** What those think whom nobody leads, from a saved fight. */ minds?: Minds | null; /** Where they think: in a worker, or here. */ brain?: Brain }
+export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, HeroBars>; spellLists?: SpellList[]; loreRead?: Record<string, number>; portraits?: Record<string, Likeness>; /** What those think whom nobody leads, from a saved fight. */ minds?: Minds | null; /** Where they think: in a worker, or here. */ brain?: Brain; /** Where the score is worked out, if not here and at once. */ composer?: Composer }
 
 /** A piece of the film: the dice that fall before it, and what is told beside it. */
 interface Take { throws: Throw[]; told: Throw[]; events: GameEvent[] }
@@ -97,7 +98,7 @@ export class Session {
   /** Waits for the end of an action that asks the player something. */
   #finished: ((events: GameEvent[]) => void) | null = null
 
-  constructor(content: Content, screen: Screen, { scene, ids, state, events = [], log = [], bars = {}, spellLists = [], loreRead = {}, portraits = {}, minds = null, brain = brainHere(content) }: Beginning) {
+  constructor(content: Content, screen: Screen, { scene, ids, state, events = [], log = [], bars = {}, spellLists = [], loreRead = {}, portraits = {}, minds = null, brain = brainHere(content), composer }: Beginning) {
     // What it does on this thread can be traced as well.
     this.#brain = { muse: (seen) => this.watch({ type: 'think', actor: seen.me }, () => brain.muse(seen)) }
     this.#minds = minds
@@ -117,7 +118,7 @@ export class Session {
       const { shown } = this.snapshot
       if (!this.#now.busy) this.#screen.setActors(actorsOf(shown, this.content))
       this.#tell()
-    })
+    }, composer)
     this.#say(events, state)
   }
   /** Lets the first creature act, or puts the open question of a loaded game. */
