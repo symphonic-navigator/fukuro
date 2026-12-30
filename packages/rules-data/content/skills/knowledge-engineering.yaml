@@ -4,3 +4,5 @@ text: Buildings, bridges, fortifications, and where their weak spots are.
 tags: [knowledge]
 ability: int
 untrained: 10
+glyph: book
+shelf: [Knowing]

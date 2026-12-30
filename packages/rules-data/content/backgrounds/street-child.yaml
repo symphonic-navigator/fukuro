@@ -1,0 +1,8 @@
+id: background.street-child
+name: Street Child
+text: "Every roof is a road, and every pocket is a question."
+line: "I was nobody, and fast."
+group: In the streets
+order: 8
+glyph: dagger
+features: [feature.background-street-child]

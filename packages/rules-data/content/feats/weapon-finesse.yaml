@@ -4,3 +4,5 @@ text: Light weapons, rapiers and natural attacks use Dexterity instead of Streng
 kind: feat
 tags: [combat-feat]
 rules: [{ rule: finesse, set: true }]
+glyph: dagger
+shelf: [Melee, Accuracy]

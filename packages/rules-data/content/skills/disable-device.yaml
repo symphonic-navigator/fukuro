@@ -4,3 +4,5 @@ text: Open locks and disarm traps. Failure is usually audible.
 ability: dex
 armor: true
 untrained: false
+glyph: lock
+shelf: [Hands]

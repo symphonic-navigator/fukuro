@@ -5,3 +5,5 @@ kind: feat
 tags: [combat-feat]
 prerequisites: [{ feature: feature.point-blank-shot }]
 rules: [{ rule: into-melee-penalty, set: 0 }]
+glyph: aim
+shelf: [Ranged, Accuracy]

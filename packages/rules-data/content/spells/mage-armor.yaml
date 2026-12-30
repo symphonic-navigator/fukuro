@@ -7,3 +7,4 @@ apply:
   - { feature: feature.mage-armor, duration: { hours: caster.level } }
 spell: { lists: { wizard: 1 }, school: conjuration, descriptors: [creation, force] }
 glyph: armor
+shelf: [Protection, Lasts long]

@@ -37,6 +37,8 @@ export const HeroSpecSchema = z.strictObject({
   otherScore: z.enum(ABILITIES).optional(),
   /** Traits they have instead of the usual ones of their people. */
   traits: z.array(z.string().regex(/^feature\.[a-z0-9-]+$/)).optional(),
+  /** What they did before: background.fisher. */
+  background: z.string().optional(),
   /** Favored class → what its levels have brought so far: { class.fighter: { hp: 2, skills: 1 } }. Without it they have none. */
   favored: z.record(z.string().regex(/^class\.[a-z0-9-]+$/), z.strictObject({ hp: z.number().int().min(0).optional(), skills: z.number().int().min(0).optional() })).optional(),
   classes: z.array(z.strictObject({
@@ -98,7 +100,7 @@ export function addHero(w: World, spec: HeroSpec, taken?: Taken): string {
     progressions: spec.classes.map((c) => ({ id: c.id, level: c.level, archetypes: [...(c.archetypes ?? [])], choices: structuredClone(c.choices ?? {}) })),
     feats: [...(spec.feats ?? [])], skills: { ...spec.skills }, raised: [...(spec.raised ?? [])], experience: spec.experience ?? 0, spellbooks: {}, side: spec.side ?? 'heroes', controller: spec.controller ?? 'player', link: spec.link ?? null,
     leanings: Object.fromEntries(leanings.map(([leaning, value]) => [leaning.id, freshLean(leaning, value)])),
-    ...(spec.traits?.length ? { traits: [...spec.traits] } : {}),
+    ...(spec.traits?.length ? { traits: [...spec.traits] } : {}), ...(spec.background ? { background: w.content.background(spec.background).id } : {}),
     ...(spec.favored ? { favored: Object.fromEntries(Object.entries(spec.favored).map(([it, { hp = 0, skills = 0 }]) => [it, { hp, skills }])) } : {}),
     ...(spec.pronoun ? { pronoun: spec.pronoun } : {}), ...(spec.looks ? { looks: { ...spec.looks } } : {}),
   }
@@ -166,6 +168,8 @@ function wantedFeatures(w: World, id: string): { feature: string; state: Record<
     block.attacks.forEach((attack, index) => attack.features.forEach((f) => want(f, { $weapon: `natural:${index}` })))
   }
   birthrightOf(w.content, creature)?.features.forEach((f) => want(f))
+  // One that the game no longer has counts for nothing.
+  if (creature.background && w.content.has(creature.background)) w.content.background(creature.background).features.forEach((f) => want(f))
   for (const entry of creature.progressions) {
     const { table } = assembleProgression(w, id, entry)
     for (const [level, features] of Object.entries(table)) if (Number(level) <= entry.level) features.forEach((f) => want(f))
@@ -328,6 +332,10 @@ export const checkBuild = (w: World, id: string): string[] => buildFaults(w, id)
 
 /** The levels of all classes together. Unlike the stat "level", negative levels and hit dice don't count. */
 export const classLevel = (creature: CreatureState): number => creature.progressions.reduce((sum, p) => sum + (p.id.startsWith('class.') ? p.level : 0), 0)
+/** Does this level bring a feat? Every second one does, beginning with the first. */
+export const featLevel = (level: number): boolean => level % 2 === 1
+/** One ability score goes up with every so many levels. */
+export const RAISE_EVERY = 4
 /** How many feats a character has room for. Creatures without a class are not counted. */
 export function featRoom(w: World, creature: CreatureState): number {
   const level = classLevel(creature)
@@ -348,16 +356,16 @@ export function favorRoom(creature: CreatureState, only?: string): number {
   return Object.entries(creature.favored ?? {}).reduce((sum, [id, { hp, skills }]) => sum + (only === undefined || only === id ? Math.max(0, (creature.progressions.find((p) => p.id === id)?.level ?? 0) - hp - skills) : 0), 0)
 }
 /** One ability score goes up by 1 every four levels. */
-export const raiseRoom = (creature: CreatureState): number => Math.floor(classLevel(creature) / 4)
+export const raiseRoom = (creature: CreatureState): number => Math.floor(classLevel(creature) / RAISE_EVERY)
 /** The highest level somebody can reach: by their own rule, and by the game. */
 export const levelCap = (w: World, id: string): number => Math.min(Number(w.rule(id, 'level-cap')), w.content.experience['highest-level'] ?? Infinity)
 /** What one feature needs that this character lacks, in sentences. */
-export function unmet(w: World, id: string, pick: string): string[] {
-  const name = (feature: string) => w.content.feature(feature).name
-  return w.content.feature(pick).prerequisites.flatMap((needed) => {
-    if ('feature' in needed) return w.has(id, needed.feature) ? [] : [`${name(pick)} needs ${name(needed.feature)}.`]
-    return w.value(needed.value, undefined, {}, id) < needed.min ? [`${name(pick)} needs ${describeValue(String(needed.value))} ${needed.min}.`] : []
-  })
+export const unmet = (w: World, id: string, pick: string): string[] => needsOf(w, id, pick).filter((it) => !it.met).map(({ text }) => `${w.content.feature(pick).name} needs ${text}.`)
+/** Everything a feature asks for, and whether this one has it. */
+export function needsOf(w: World, id: string, pick: string): { text: string; met: boolean }[] {
+  return w.content.feature(pick).prerequisites.map((needed) => ('feature' in needed
+    ? { text: w.content.feature(needed.feature).name, met: w.has(id, needed.feature) }
+    : { text: `${describeValue(String(needed.value))} ${needed.min}`, met: w.value(needed.value, undefined, {}, id) >= needed.min }))
 }
 
 export function buildFaults(w: World, id: string): BuildFault[] {

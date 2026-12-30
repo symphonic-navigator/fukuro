@@ -5,3 +5,5 @@ kind: feat
 tags: [combat-feat]
 prerequisites: [{ value: score.dex, min: 13 }, { value: bab, min: 1 }]
 actions: [action.deadly-aim]
+glyph: crossbow
+shelf: [Ranged, Damage, Switch on and off]

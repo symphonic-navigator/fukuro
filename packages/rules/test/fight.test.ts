@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkBuild, currentActor, defineActionHandler, defineHandler, equip, fullAttack, giveItem, optionsFor, outcomeFor, space, spellbooks, takeImmediate, together, whoMayStrike, whyNot } from '../src/index.ts'
+import { checkBuild, needsOf, currentActor, defineActionHandler, defineHandler, equip, fullAttack, giveItem, optionsFor, outcomeFor, space, spellbooks, takeImmediate, together, whoMayStrike, whyNot } from '../src/index.ts'
 import { contentOf, openField, pack, Table } from '../src/testing.ts'
 import { content, definitions, handlers, soldier, table } from './fixtures.ts'
 
@@ -29,6 +29,7 @@ describe('characters', () => {
     const t = table()
     const weak = t.hero(soldier('Weak', { scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, classes: [{ id: 'class.soldier', level: 1, choices: { trick: ['feature.trick-b'] } }] }))
     expect(t.look((w) => checkBuild(w, weak))).toEqual(['Trick B needs STR 15.'])
+    expect(t.look((w) => needsOf(w, weak, 'feature.trick-b'))).toEqual([{ text: 'STR 15', met: false }])
   })
   it('put things in the way into the backpack', () => {
     const t = table()

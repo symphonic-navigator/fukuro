@@ -5,3 +5,5 @@ kind: feat
 tags: [needs-skill]
 modifiers:
   - { stat: skill.all, value: "3 + 3 * floor(min(ranks, 10) / 10)", when: { tag: $choice } }
+glyph: search
+shelf: [Everybody, Skills]

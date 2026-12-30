@@ -26,7 +26,7 @@ export function heroAt(it: ReadyHero, level: number, name = it.name): HeroSpec {
   const count = slots[Math.max(...Object.keys(slots).map(Number).filter((at) => at <= level))] ?? []
   return {
     name, ancestry: it.ancestry, scores: it.scores, ...(it.alignment ? { alignment: it.alignment } : {}), ...(it.pronoun ? { pronoun: it.pronoun } : {}), ...(it.freeScore ? { freeScore: it.freeScore } : {}),
-    ...(it.otherScore ? { otherScore: it.otherScore } : {}), ...(it.traits ? { traits: it.traits } : {}), ...(it.favored ? { favored: { [it.class]: it.favored === 'hp' ? { hp: level } : { skills: level } } } : {}),
+    ...(it.otherScore ? { otherScore: it.otherScore } : {}), ...(it.traits ? { traits: it.traits } : {}), ...(it.background ? { background: it.background } : {}), ...(it.favored ? { favored: { [it.class]: it.favored === 'hp' ? { hp: level } : { skills: level } } } : {}),
     classes: [{ id: it.class, level, ...(it.archetypes.length > 0 ? { archetypes: it.archetypes } : {}), choices: Object.fromEntries(Object.entries(it.choices).map(([choice, picks]) => [choice, upTo(picks)])) }],
     feats: upTo(it.feats), raised: upTo(it.raised), skills: Object.fromEntries(it.skills.map((skill) => [skill, level])),
     ...(it.spells ? { spells: { [it.class]: {
@@ -56,8 +56,11 @@ export interface Making {
   otherScore?: Ability
   /** Traits instead of the usual ones of their people. */
   traits?: string[]
-  /** What the first level brings for the favored class, which is that of the kind. A hit point, if nothing is said. */
-  favored?: Favor
+  /** What they did before the game began. */
+  background?: string
+  archetypes?: string[]
+  /** What the first level brings for the favored class, which is that of the kind. A hit point, if nothing is said. Null: still open. */
+  favored?: Favor | null
   alignment?: HeroSpec['alignment']
   pronoun?: HeroSpec['pronoun']
   looks?: HeroSpec['looks']
@@ -73,8 +76,8 @@ export interface Made {
   faults: string[]
 }
 
-const blank = (content: Content, kind: HeroKind, { picks: _, favored = 'hp', scores = kind.scores, freeScore = kind.freeScore, ...who }: Making) =>
-  ({ ...who, scores, freeScore, ...(content.ancestry(who.ancestry).favoredClasses > 0 ? { favored: { [kind.class]: favored === 'hp' ? { hp: 1 } : { skills: 1 } } } : {}), classes: [{ id: kind.class, level: 1, choices: {} as Record<string, string[]> }], feats: [] as string[], skills: {} as Record<string, number>, equipment: kind.equipment }) satisfies HeroSpec
+const blank = (content: Content, kind: HeroKind, { picks: _, favored = 'hp', archetypes = [], scores = kind.scores, freeScore = kind.freeScore, ...who }: Making) =>
+  ({ ...who, scores, freeScore, ...(content.ancestry(who.ancestry).favoredClasses > 0 ? { favored: { [kind.class]: favored === null ? {} : favored === 'hp' ? { hp: 1 } : { skills: 1 } } } : {}), classes: [{ id: kind.class, level: 1, ...(archetypes.length > 0 ? { archetypes } : {}), choices: {} as Record<string, string[]> }], feats: [] as string[], skills: {} as Record<string, number>, equipment: kind.equipment }) satisfies HeroSpec
 /** The hero before anything is picked, for a window in which somebody picks. */
 export function unmadeHero(content: Content, kind: HeroKind, making: Making): { state: GameState; id: string } {
   const { state, result: id } = change(newGame({ fingerprint: content.fingerprint }), content, (w) => addHero(w, blank(content, kind, making)))

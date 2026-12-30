@@ -5,3 +5,5 @@ kind: feat
 tags: [combat-feat]
 prerequisites: [{ value: score.str, min: 13 }, { feature: feature.power-attack }, { value: bab, min: 1 }]
 actions: [action.cleave]
+glyph: cleave
+shelf: [Melee, Damage]

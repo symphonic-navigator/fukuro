@@ -5,3 +5,5 @@ tags: [knowledge]
 ability: int
 untrained: 10
 studies: [construct, dragon, magical beast]
+glyph: book
+shelf: [Knowing]

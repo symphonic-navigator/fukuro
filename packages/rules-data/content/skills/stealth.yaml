@@ -3,3 +3,5 @@ name: Stealth
 text: Be neither seen nor heard.
 ability: dex
 armor: true
+glyph: unseen
+shelf: [Moving]

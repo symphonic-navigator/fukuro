@@ -5,3 +5,4 @@ target: { kind: burst, size: 50, who: allies }
 apply: [{ feature: feature.bless, duration: { minutes: caster.level } }]
 spell: { lists: { cleric: 1 }, school: enchantment, descriptors: [compulsion, mind-affecting] }
 glyph: bless
+shelf: [Strength for friends, Many at once]

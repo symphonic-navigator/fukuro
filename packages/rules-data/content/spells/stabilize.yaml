@@ -7,3 +7,4 @@ worth: 1
 handler: stabilize
 spell: { lists: { cleric: 0 }, school: conjuration }
 glyph: drop
+shelf: [Healing]

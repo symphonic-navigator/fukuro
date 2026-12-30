@@ -54,6 +54,8 @@ export const CreatureStateSchema = z.strictObject({
   experience: z.number().min(0).default(0),
   /** Traits they have instead of the usual ones of their people. */
   traits: z.array(z.string()).optional(),
+  /** What they did before. */
+  background: z.string().optional(),
   /** Their favored classes, and what the levels in them have brought. Whoever has none, as in older saves, has nothing to choose there. */
   favored: z.record(z.string(), z.strictObject({ hp: z.number().int().min(0).default(0), skills: z.number().int().min(0).default(0) })).optional(),
   /** Ability scores raised by levels, in order. The scores above hold them already. */
@@ -120,7 +122,7 @@ export const InstanceSchema = z.strictObject({
   id: z.string(),
   feature: z.string(),
   bearer: z.strictObject({ kind: z.enum(['creature', 'item', 'zone']), id: z.string() }),
-  /** "build" for everything that comes from class, race, feats and equipment; otherwise the creature that caused it. */
+  /** "build" for everything that comes from class, species, feats and equipment; otherwise the creature that caused it. */
   source: z.string(),
   ends: z.array(EndsSchema),
   state: Data,

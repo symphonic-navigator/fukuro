@@ -30,13 +30,13 @@ import type { OpenFiles } from './open-files.ts'
 import { namesIn } from './screenplay.ts'
 import { Review } from './review.ts'
 import { Backstage } from './game/backstage.ts'
-import { addChapters } from './game/book.ts'
+import { addChapters, goTo } from './game/book.ts'
 import { Commander } from './game/commander.ts'
 import { Desk } from './game/desk.ts'
 import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
 import { Leveling } from './game/leveling.ts'
 import { qualityName, Tuning } from './game/quality.ts'
-import { chosenIn, Making } from './game/making.ts'
+import { chosenIn, Making, type Choice } from './game/making.ts'
 import { missingMods, missingWords } from './game/save-steps.ts'
 import { ON_BREAK } from './game/score.ts'
 import { readSave, Session, withPictures, type Beginning } from './game/session.ts'
@@ -168,6 +168,10 @@ export class Studio {
   inspected: string | null = null
   /** The player is making a hero for this scene. */
   making: Making | null = null
+  /** Somebody who was left half done. They wait until the player comes back to them. */
+  #half: { key: string; scene: string; choice: Choice } | null = null
+  /** A hero who has just been made, and whose first day is still to be prepared. */
+  #dawn: { key: string; id?: string; tale?: Tale } | null = null
   /** The camera at the hero who is being made, and how to give it back. */
   #portrayed: { stage: Stage; near: string; back: () => void } | null = null
   /** The camera has no limits for now. */
@@ -400,6 +404,23 @@ export class Studio {
     this.backstage.follow()
     this.#sound()
     for (const listener of this.#listeners) listener()
+    this.#prepareDay()
+  }
+  /** The first day of a new hero: as soon as nobody talks or fights any more, the page opens on which they choose their spells. */
+  #prepareDay(): void {
+    const { tale, desk } = this
+    const { id, tale: whose } = this.#dawn ?? {}
+    if (!id || !tale || !desk || this.curtain) return
+    if (tale !== whose || tale.fighting) { this.#dawn = null; return }
+    if (!tale.roaming) return
+    this.#dawn = null
+    if (!desk.spells.people.includes(id)) return
+    // Not in the middle of a change.
+    queueMicrotask(() => {
+      if (this.tale !== tale || !tale.roaming) return
+      desk.select(id)
+      if (goTo(this, 'spells')) this.say('Your first day: choose the spells you have in mind.')
+    })
   }
   /** The music of the scene that is being played. It steps back while people talk. */
   #sound(): void {
@@ -556,7 +577,8 @@ export class Studio {
       stage.setFloors((x, y, near) => { const ground = groundOf(scene, catalog.footprint, catalog.land); const at = ground.locate(x, y, near); return at ? ground.heightAt(at) : near })
       if (!commander || backdrop) {
         const { state, ids } = backdrop ?? making?.prepared ?? editor.prepared
-        stage.setActors(look(state, content, (w) => scene.creatures.map((entry) => {
+        // Whoever is made stands there alone.
+        stage.setActors(look(state, content, (w) => scene.creatures.filter((entry) => !making || entry.key === making.key).map((entry) => {
           const actor: ActorView = { ...actorOf(w, ids[entry.key]!, { x: 0, y: 0 }), at: { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]), height: entry.height ?? 0 }, seat: seatFor(seatsOf(groundOf(scene, catalog.footprint, catalog.land)), entry) ?? null }
           if (entry.key === making?.key) Object.assign(actor, { look: { ...actor.look, calm: true }, facing: 20 })
           if (!backdrop && !making && !this.leave) return actor
@@ -642,13 +664,19 @@ export class Studio {
     const { shown: scene } = this.editor
     if (this.making || !chosenIn(scene)) return Promise.resolve(this.making ? null : scene)
     return new Promise((resolve) => {
+      const { settings } = this.#storyFor(scene.story).content
+      const daybreak = this.walks(scene) && settings['first-day'] === 'prepare'
       const done = (made: Scene | null) => {
+        const { key, choice, untouched } = this.making!
+        this.#half = made || untouched ? null : { key, scene: scene.name, choice }
+        this.#dawn = made && daybreak ? { key } : null
         this.making = null
         this.#shownScene = null
         this.#changed()
         resolve(made)
       }
-      this.making = new Making(scene, { content, changed: () => this.#changed(), done })
+      const from = this.#half?.scene === scene.name && this.#half.key === chosenIn(scene)!.key ? this.#half.choice : null
+      this.making = new Making(scene, { content, changed: () => this.#changed(), done, from, daybreak, mythic: settings.mythic === 'announced' })
       this.#shownScene = null
       this.#changed()
     })
@@ -1010,6 +1038,7 @@ export class Studio {
     if (!this.walks(scene) && !isDirected(scene) && scene.passages.length === 0) return this.#begin(prepared, scene)
     this.#at(scene)
     this.#open({ scene, ids: prepared.ids, state: prepared.state, portraits: portraitsOf(scene, prepared.ids) }, {})
+    if (this.#dawn) this.#dawn = this.tale && prepared.ids[this.#dawn.key] ? { ...this.#dawn, id: prepared.ids[this.#dawn.key]!, tale: this.tale } : null
   }
   /** Plays once more from where Play began, with new dice, also when the party is in another scene by now. The hero whom the player has made stays. */
   replay(): void {

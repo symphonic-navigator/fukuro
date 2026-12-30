@@ -354,6 +354,9 @@ describe('its own people and looks', () => {
     const ends: (Scene | null)[] = []
     const making = new Making(chosen, { content, changed: () => {}, done: (it) => ends.push(it) })
     expect(making.kinds.map((it) => it.name)).toEqual(['Stoker'])
+    // There is only one species and one class, so nobody has to choose those. Whatever the game does not have is not asked for.
+    expect(making.wrong).toBe('Still open: Sex, Looks, Name, portrait, Abilities, Skills, Feats.')
+    making.fate(() => 0)
     expect([making.left, making.wrong]).toEqual([0, null])
     making.begin()
     expect(ends[0]!.creatures.find((c) => c.key === 'one')!.hero).toMatchObject({ ancestry: 'ancestry.tidefolk', classes: [{ id: 'class.stoker', level: 1 }], looks: { outfit: 'leather', cloth: '#5a3a22' } })
@@ -368,9 +371,10 @@ describe('its own people and looks', () => {
     expect([making.growths('ears').map((it) => it.id), making.growths('tail').map((it) => it.id)]).toEqual([['cat-folded', 'cat'], ['cat-bushy', 'cat']])
     expect(making.choice.looks).toMatchObject({ ears: 'cat-folded', tail: 'cat-bushy', eyes: '#d9a02a' })
     expect(making.eyes[0]).toBe('#d9a02a')
-    making.look({ ears: 'cat' })
+    making.be({ ears: 'cat' })
     // Whatever somebody chose before: their people have such eyes.
     making.look({ iris: 'plain', pupil: 'round' })
+    making.fate(() => 0)
     making.begin()
     expect(ends[0]!.creatures.find((c) => c.key === 'one')!.hero!.looks).toMatchObject({ ears: 'cat', tail: 'cat-bushy', iris: 'sunburst', pupil: 'cat' })
     const { state, ids } = prepare(ends[0]!, content, { seed: 1 })

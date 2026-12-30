@@ -8,3 +8,4 @@ handler: end-features
 params: { features: [feature.shaken, feature.frightened, feature.panicked, feature.cowering], reason: courage }
 spell: { lists: { cleric: 1 }, school: abjuration, resistance: true }
 glyph: heart
+shelf: [Protection, Strength for friends]

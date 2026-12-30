@@ -446,4 +446,44 @@ export const TASKS: Task[] = [
       if (quick !== slow) throw new Error(`The stick that chose from the wheel went on in the page: the light is on "${slow}" instead of "${quick}".`)
     },
   },
+  {
+    name: 'Make a hero', scene: 'festival-green', run: async (player) => {
+      const chapter = (id: string) => player.until(`the chapter "${id}"`, `document.querySelector('dialog.cs')?.dataset.chapter === '${id}'`)
+      await player.ask('(studio.edit(), void studio.make().then((scene) => scene && studio.play(7, scene)), true)')
+      await chapter('story')
+      await player.until('the light is there', 'document.querySelector("dialog.cs [data-pad-on]")')
+      await player.look()
+      // There is only one species, so that one is said already.
+      await player.do('Begin with the first word', (hands) => hands.tap('a'))
+      await chapter('sex')
+      await player.do('Be a woman', (hands) => hands.tap('a'))
+      await player.do('Go on', (hands) => hands.tap('start'))
+      await chapter('looks')
+      await player.do('Take the second stranger', async (hands) => { hands.tap('right'); hands.tap('a') })
+      await player.until('somebody is there', 'studio.making.has("looks")')
+      await player.do('Turn to the class', async (hands) => { for (let i = 0; i < 12 && (await player.ask('document.querySelector("dialog.cs").dataset.chapter')) !== 'class'; i++) { hands.tap('rb'); hands.wait(0.05) } })
+      await chapter('class')
+      await player.do('Become a wizard', async (hands) => { await lightOn(player, /Wizard/, 'down', 6); hands.tap('a') })
+      await player.do('See all levels', async (hands) => { await player.says('y', /All levels/); hands.tap('y') })
+      await player.until('the levels are there', 'document.querySelector(".cs-levels")')
+      await player.do('Close them', (hands) => hands.tap('b'))
+      await player.do('Turn to the abilities', async (hands) => { for (let i = 0; i < 4 && (await player.ask('document.querySelector("dialog.cs").dataset.chapter')) !== 'scores'; i++) { hands.tap('rb'); hands.wait(0.05) } })
+      await chapter('scores')
+      await player.do('Be clever', async (hands) => { for (let i = 0; i < 3; i++) hands.tap('right'); for (let i = 0; i < 5; i++) hands.tap('up'); await player.says('a', /Gift/); hands.tap('a') })
+      if (await player.ask<number>('studio.making.choice.scores.int') !== 15) throw new Error(`Up five times has to be 15. ${await player.where()}`)
+      await player.do('Turn to the feats', (hands) => { hands.tap('rb'); hands.wait(0.05); hands.tap('rb') })
+      await chapter('feats')
+      await player.do('Only what is possible', (hands) => { hands.tap('y'); hands.tap('a'); hands.tap('y') })
+      await player.do('Take the first feat', (hands) => hands.tap('a'))
+      await player.until('it is chosen', '(studio.making.made.picks.feats ?? []).length === 1')
+      await player.do('Take that back', (hands) => hands.tap('back'))
+      await player.until('it is gone', '(studio.making.made.picks.feats ?? []).length === 0')
+      await player.do('Go to the story', (hands) => hands.tap('b'))
+      await chapter('story')
+      await player.do('Let fate choose the rest', async (hands) => { await player.says('y', /fate/); hands.tap('y') })
+      await player.until('nothing is open', 'studio.making.wrong === null')
+      await player.do('Begin', async (hands) => { await player.says('start', /Begin/).catch(() => player.says('a', /Begin|Press/)); hands.tap('start') })
+      await player.until('the day can be prepared', 'studio.desk?.page === "spells"', 20)
+    },
+  },
 ]

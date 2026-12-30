@@ -5,3 +5,5 @@ kind: feat
 tags: [combat-feat]
 prerequisites: [{ value: score.int, min: 13 }]
 actions: [action.combat-expertise]
+glyph: guard
+shelf: [Defense, Melee, Switch on and off]

@@ -7,3 +7,4 @@ apply:
   - { feature: feature.haste, duration: { rounds: caster.level } }
 spell: { lists: { wizard: 3 }, school: transmutation, resistance: true }
 glyph: wing
+shelf: [Strength for friends, Many at once]

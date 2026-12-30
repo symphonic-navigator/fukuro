@@ -5,3 +5,4 @@ target: { kind: self }
 apply: [{ feature: feature.mirror-image, duration: { minutes: caster.level } }]
 spell: { lists: { wizard: 2 }, school: illusion }
 glyph: mirror
+shelf: [Protection]

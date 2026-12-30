@@ -8,3 +8,4 @@ handler: summon
 params: { creatures: [creature.dog, creature.dire-rat, creature.fire-beetle], rounds: caster.level }
 spell: { lists: { wizard: 1, cleric: 1 }, school: conjuration, descriptors: [summoning] }
 glyph: paw
+shelf: [Calling]

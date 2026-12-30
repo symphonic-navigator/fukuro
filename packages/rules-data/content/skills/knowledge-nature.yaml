@@ -5,3 +5,5 @@ tags: [knowledge]
 ability: int
 untrained: 10
 studies: [animal, fey, monstrous humanoid, plant, vermin]
+glyph: book
+shelf: [Knowing]

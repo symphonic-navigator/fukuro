@@ -8,3 +8,4 @@ save: { type: will, effect: negates }
 apply: [{ feature: feature.dominated, duration: { hours: "24 * caster.level" } }]
 spell: { lists: { wizard: 5 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
 glyph: eye-spell
+shelf: [Control, Mind, Lasts long]

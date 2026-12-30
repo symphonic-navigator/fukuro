@@ -6,3 +6,5 @@ tags: [combat-feat, needs-weapon]
 prerequisites: [{ feature: feature.weapon-focus }, { value: class.fighter, min: 4 }]
 modifiers:
   - { stat: damage.weapon, value: 2, when: { tag: $choice } }
+glyph: sword
+shelf: [Melee, Ranged, Damage]

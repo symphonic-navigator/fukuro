@@ -1,0 +1,8 @@
+id: feature.background-smuggler
+name: Smuggler
+text: "+1 on Bluff, Sleight of Hand and Diplomacy."
+kind: background
+modifiers:
+  - { stat: skill.bluff, value: 1, type: trait }
+  - { stat: skill.sleight-of-hand, value: 1, type: trait }
+  - { stat: skill.diplomacy, value: 1, type: trait }

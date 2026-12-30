@@ -7,3 +7,4 @@ save: { type: will, effect: negates }
 apply: [{ feature: feature.held, duration: { rounds: caster.level } }]
 spell: { lists: { cleric: 2, wizard: 3 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
 glyph: lock
+shelf: [Control, Mind]

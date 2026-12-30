@@ -5,3 +5,5 @@ kind: feat
 tags: [combat-feat]
 prerequisites: [{ value: score.dex, min: 15 }]
 rules: [{ rule: two-weapon-penalty-reduction, set: 1 }]
+glyph: blades
+shelf: [Melee, Damage, Accuracy]

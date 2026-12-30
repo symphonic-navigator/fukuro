@@ -3,3 +3,5 @@ name: Great Fortitude
 text: +2 on Fortitude saves.
 kind: feat
 modifiers: [{ stat: save.fort, value: 2 }]
+glyph: drop
+shelf: [Defense, Saves]

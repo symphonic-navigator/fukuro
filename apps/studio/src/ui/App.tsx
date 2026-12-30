@@ -12,7 +12,7 @@ import { Help, Settings } from './dialogs.tsx'
 import { Conflict, Files, Lacking, Leaving } from './Files.tsx'
 import { chosenIn } from '../game/making.ts'
 import { Finder } from './Finder.tsx'
-import { Editor } from '../gui/Editor.tsx'
+import { CharacterScreen } from '../gui/making/Screen.tsx'
 import { LevelsWindow } from '../gui/LevelsWindow.tsx'
 import { QualityWindow } from '../gui/QualityWindow.tsx'
 import { MapWindow } from './MapWindow.tsx'
@@ -172,7 +172,7 @@ export function App({ studio, Project, Projects, Movements, Interface, Levels, b
         <Glossaries value={studio.glossary}>
           {studio.leveling && <LevelsWindow studio={studio} page={studio.leveling} />}
           {studio.tuning && <QualityWindow studio={studio} />}
-          {studio.making && <Editor studio={studio} making={studio.making} />}
+          {studio.making && <CharacterScreen studio={studio} making={studio.making} />}
           {/* While somebody plays, the game brings the card itself. */}
           {(studio.making || mode === 'edit') && <Notes />}
         </Glossaries>

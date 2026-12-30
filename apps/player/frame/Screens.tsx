@@ -5,7 +5,7 @@ import { GameStyles, ScreenView } from '@fukuro/game/view'
 import { Hud, Pace } from '../../studio/src/ui/App.tsx'
 import { LevelsWindow } from '../../studio/src/gui/LevelsWindow.tsx'
 import { QualityWindow } from '../../studio/src/gui/QualityWindow.tsx'
-import { Editor } from '../../studio/src/gui/Editor.tsx'
+import { CharacterScreen } from '../../studio/src/gui/making/Screen.tsx'
 import { Notes } from '../../studio/src/gui/Notes.tsx'
 import { Playing } from '../../studio/src/gui/Playing.tsx'
 import { LostPicture, News, Reports } from '../../studio/src/ui/Reports.tsx'
@@ -56,7 +56,7 @@ export function Screens(all: Shown) {
       {/* A new key begins the little film anew. */}
       {player.playing && player.kept > 0 && <span key={player.kept} className="kept-sign" role="status">Saved</span>}
       {screens.now && <ScreenView screens={screens} calls={calls} />}
-      {studio.making && <Editor studio={studio} making={studio.making} />}
+      {studio.making && <CharacterScreen studio={studio} making={studio.making} />}
       {page === 'title' && !screens.now && !studio.making && !studio.leveling && <Title {...all} onReports={showReports} />}
       {page === 'pause' && !screens.now && <Pause {...all} />}
       {page === 'options' && <Options {...all} onReports={showReports} />}

@@ -1,0 +1,8 @@
+id: background.smuggler
+name: Smuggler
+text: "It was only salt. Mostly. The boat had two floors."
+line: "I carried things that nobody was to see."
+group: By the water
+order: 2
+glyph: bag
+features: [feature.background-smuggler]

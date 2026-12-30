@@ -6,3 +6,4 @@ save: { type: will, effect: negates, harmless: true }
 apply: [{ feature: feature.invisible, duration: { minutes: caster.level } }]
 spell: { lists: { wizard: 2 }, school: illusion, resistance: true }
 glyph: unseen
+shelf: [Protection]

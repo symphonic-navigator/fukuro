@@ -1,0 +1,8 @@
+id: background.fisher
+name: Fisher
+text: "Nets before breakfast, and a feeling for weather that nobody could ever explain."
+line: "I grew up in a boat."
+group: By the water
+order: 1
+glyph: boat
+features: [feature.background-fisher]
