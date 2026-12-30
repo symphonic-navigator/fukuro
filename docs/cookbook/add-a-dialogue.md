@@ -192,6 +192,7 @@ The people who are present in the terminal and in the check are those listed in 
 - `speaker` in a condition is the character of the player who talks. Who talks to them is the `voice`.
 - An option with a check can be tried once in the whole game. `once: no` changes that; then the player can roll until it works.
 - What follows from a success goes into the `effects` of the node it leads to, not into those of the option: those happen in any case.
+- Items and money that change hands are told by the game at once, at the side: "Received: Cellar key", "Given away: Beer", "Paid: 5 gp". In a dialogue with `thing: true` nobody is given anything, so what it takes is "Gone". So no line has to say it for the sake of the player. Before the conversation is over the game is not saved yet, and quests notice it only then, or at a node with `commit: true`.
 - A node without options shows a lone "Continue". In a playthrough it is picked by itself; writing `continue` is allowed.
 - Somebody with `killable: false` can still be knocked out or become hostile, and then nobody can talk to them.
 - A node with `options` has no `to`, and the other way round.

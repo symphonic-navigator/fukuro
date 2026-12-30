@@ -22,7 +22,7 @@ const SHARDS = Array.from({ length: COLUMNS * ROWS }, (_, i): CSSProperties => {
     transformOrigin: `${((x + 0.5) / COLUMNS) * 100}% ${((y + 0.5) / ROWS) * 100}%`,
   } as CSSProperties
 })
-const Words = ({ of: { title, text } }: { of: Notice }) => <>{title && <span>{title}</span>}<b>{text}</b></>
+const Words = ({ of: { kind, title, text } }: { of: Notice }) => <>{title && <span>{title}{kind === 'item' && ':'}</span>}<b>{text}</b></>
 
 /** A plain word belongs to what the player is doing, so it stands where they look. */
 const isWord = ({ kind }: Notice) => kind === 'note' || kind === 'bad' || kind === 'said'
