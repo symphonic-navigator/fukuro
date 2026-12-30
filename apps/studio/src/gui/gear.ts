@@ -1,7 +1,7 @@
 // The page of gear, ready to be shown: what a hero wears, what lies in the bag, and what can be done with it.
 // Pointing at a thing in the bag tries it on: the figure wears it and the numbers move, before anything is done.
 // Several things of the bag can go together, as in a chest: X or the right mouse button marks them, Y says what else can be done.
-import { categoryOf, keptBy, kindsOf, measures, placeFor, roman, showsAs, sortStacks, stacksOf, whyKept, type Measure, type Stack } from '@fukuro/crpg'
+import { categoryOf, keptBy, kindsOf, measures, placeFor, roman, showsAs, sortStacks, stacksOf, whyKept, type Ability, type Measure, type Stack } from '@fukuro/crpg'
 import type { Pages, Thing, ThingAct } from '@fukuro/game'
 import { BAG, bareId, handSlots, look, setCount, slotsFor, whyNot, withoutPiece, type HandSets, type AnyCommand, type GameState, type ItemState, type Slot } from '@fukuro/rules'
 import type { Desk, Held } from '../game/desk.ts'
@@ -117,9 +117,25 @@ export function gearOf(studio: Studio): Pages['gear'] {
   }
   const handProblem = (i: ItemState, slot: Slot | null = null) => (others(i) ? null : whyNot(state, arranging(id, afterPress(i, slot, null)), content))
   const handWords = (i: ItemState) => { const keeper = others(i); return keeper ? `Take it from ${keeperName(keeper.creature)}…` : holds(mine!.list[mine!.active]!, i.id) ? `Out of set ${inUse}` : `Into set ${inUse}` }
-  const problemHere = (i: ItemState) => (isHand(i) ? handProblem(i) : problemOf(commandFor(i)))
-  const wordsHere = (i: ItemState) => (isHand(i) ? handWords(i) : wordsFor(i))
-  const pressThing = (i: ItemState) => { if (isHand(i)) intoSet(i); else run(commandFor(i)) }
+  /** A potion, a scroll or a wand in the hands of this hero, or null. */
+  const usesOf = (i: ItemState, who = id) => (inBag(i) ? studio.commander!.kitOf(who).find((a) => (a.shortcut.kind === 'potion' || a.shortcut.kind === 'device') && a.shortcut.base === i.base) ?? null : null)
+  /** What cannot be worn is there to be used, and the same press does that. */
+  const usedAt = (i: ItemState) => (isHand(i) || commandFor(i) ? null : usesOf(i))
+  const useWords = ({ shortcut }: Ability) => (shortcut.kind === 'potion' ? 'Drink it' : 'Use it')
+  const useProblem = (a: Ability) => a.problem ?? a.nobody
+  const using = (who: string, ability: Ability) => () => {
+    desk.setPack({ more: false })
+    desk.useThing(who, ability)
+  }
+  const problemHere = (i: ItemState) => { const used = usedAt(i); return isHand(i) ? handProblem(i) : used ? useProblem(used) : problemOf(commandFor(i)) }
+  const wordsHere = (i: ItemState) => { const used = usedAt(i); return isHand(i) ? handWords(i) : used ? useWords(used) : wordsFor(i) }
+  const pressThing = (i: ItemState) => {
+    const used = usedAt(i)
+    if (isHand(i)) intoSet(i)
+    else if (!used) run(commandFor(i))
+    else if (useProblem(used)) desk.complain(`Not possible: ${useProblem(used)}.`)
+    else using(id, used)()
+  }
   const inPlaceOf = item && isHand(item) && !others(item) ? replaceable(studio, id, item.id) : []
   const askEverywhere = (it: string) => { if (state.items[it] && replaceable(studio, id, it).length > 0) desk.setPack({ more: false, ask: { is: 'replace', item: it } }) }
   const setsAsk = ((): { title: string; note: string; rows: { id: string; words: string; run(): void }[] } | null => {
@@ -161,16 +177,10 @@ export function gearOf(studio: Studio): Pages['gear'] {
   // ---- in the story, together with others, or this one alone ----
 
   const command = item && commandFor(item)
-  /** A potion is drunk where one sees it, a scroll or a wand is used from here too. Whoever has to aim it gets the world back. */
-  const drinks = (who: string) => item && inBag(item) ? studio.commander!.kitOf(who).find((a) => (a.shortcut.kind === 'potion' || a.shortcut.kind === 'device') && a.shortcut.base === item.base) ?? null : null
-  const drink = drinks(id)
-  const drinking = (who: string, ability: NonNullable<typeof drink>) => () => {
-    if (who !== id) desk.select(who)
-    desk.setPack({ more: false })
-    desk.useAbility(ability)
-  }
+  const drink = item && usesOf(item)
   const use: (ThingAct & { run(): void })[] = [
-    ...(drink ? [{ id: 'drink', words: drink.shortcut.kind === 'potion' ? 'Drink it' : 'Use it', note: null, problem: drink.problem ?? drink.nobody, on: null, run: drinking(id, drink) }] : []),
+    // The deed of the press is always "use". Something that can be worn as well keeps this beside it.
+    ...(drink ? [{ id: command ? 'drink' : 'use', words: useWords(drink), note: null, problem: useProblem(drink), on: null, run: using(id, drink) }] : []),
     ...(item && command ? [{ id: 'use', words: wordsHere(item), note: null, problem: problemHere(item), on: null, run: () => pressThing(item) }] : []),
     ...(item && other ? [{ id: 'second', words: second(other), note: null, problem: isHand(item) ? handProblem(item, other) : problemOf(commandFor(item, other)), on: null, run: () => { if (isHand(item)) intoSet(item, other); else run(commandFor(item, other)) } }] : []),
     ...(item && inPlaceOf.length > 0 ? [{ id: 'everywhere', words: 'In all sets…', note: 'It takes the place of another piece wherever that one is', problem: null, on: null, run: () => askEverywhere(item.id) }] : []),
@@ -184,7 +194,7 @@ export function gearOf(studio: Studio): Pages['gear'] {
   const together: typeof use = [
     ...(picked.length === 0 ? use.map((act) => ({ ...act, run: () => { desk.setPack({ more: false }); act.run() } })) : []),
     // The bag belongs to all of them.
-    ...(picked.length === 0 && calm && drink?.shortcut.kind === 'potion' ? state.party.map((m) => m.creature).filter((who) => who !== id && state.creatures[who]).flatMap((who) => { const theirs = drinks(who); return theirs ? [{ id: `drink-${who}`, words: `${keeperName(who)} drinks it`, note: null, problem: theirs.problem ?? theirs.nobody, on: null, run: drinking(who, theirs) }] : [] }) : []),
+    ...(picked.length === 0 && calm && drink?.shortcut.kind === 'potion' ? state.party.map((m) => m.creature).filter((who) => who !== id && state.creatures[who]).flatMap((who) => { const theirs = usesOf(item!, who); return theirs ? [{ id: `drink-${who}`, words: `${keeperName(who)} drinks it`, note: null, problem: useProblem(theirs), on: null, run: using(who, theirs) }] : [] }) : []),
     // The other sets, without taking them in hand first.
     ...(picked.length === 0 && item && isHand(item) && !others(item) ? mine!.list.flatMap((set, i) => (i === mine!.active ? [] : [{ id: `set-${i}`, words: `${holds(set, item.id) ? 'Out of' : 'Into'} set ${roman(i)}`, note: null, problem: null, on: holds(set, item.id), run: () => intoSet(item, null, i) }])) : []),
     ...(calm && meant.length > 0 && meant.every((s) => !s.keeper) ? [
@@ -268,7 +278,7 @@ export function gearOf(studio: Studio): Pages['gear'] {
       }),
       now: item?.id ?? (empty === null ? null : `${SLOT}${empty}`), about: item && sheetOfThing(likeOf(item), content, { state, who: id, result: changed }),
       lies: !item ? null : inWorn !== null ? `${state.creatures[id]!.name} ${inWorn.endsWith('hand') ? 'holds' : 'wears'} it: ${nameOfSlot(inWorn, content).toLowerCase()}.` : item.where.at === 'ground' ? 'On the ground, close by.' : lies?.keeper ? keptBy(state, lies.keeper) : ours ? 'In the bag of the party.' : 'In the backpack.',
-      acts: bare([...use, ...alone]), costs: command && state.encounter && !(sets && item && isHand(item)) ? 'Takes a move action.' : null,
+      acts: bare([...use, ...alone]), costs: !state.encounter ? null : command ? (sets && item && isHand(item) ? null : 'Takes a move action.') : drink?.cost === 'standard' ? 'Takes a standard action.' : null,
       empty: empty === null ? null : { name: nameOfSlot(empty, content), fits: all.map((s) => state.items[s.items[0]!]!).filter((i) => slotsOf(i).includes(empty)).map((i) => nameOfThing(likeOf(i), content)), takes: bag.filter((it) => slotsOf(it.item).includes(empty)).map((it) => it.item.id) },
       marked: picked.length, together: together.length > 0 && meant.length > 0 && (calm || other || sets) ? { title: picked.length > 1 ? `With these ${picked.length}` : meant[0]!.name, words: these, acts: bare(together) } : null, open: more && meant.length > 0,
       asking: asking && asked ? { name: asked.name, n: asking.n, most: asking.most } : null, purse: purse && ours ? { money: purse.money, weight: pounds(purse.now), most: purse.most === null ? null : pounds(purse.most) } : null,

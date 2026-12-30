@@ -225,3 +225,48 @@ test('a piece in the sets of somebody else is asked for first', async () => {
   page().orders.answerSets('leave')
   expect([page().data.setsAsk, find('Heavy Shield').ready!.who]).toEqual([null, who])
 })
+
+// ---- potions and scrolls ----
+
+/** The same page while a story is played: whoever drinks does it at once. */
+function onTheRoad(...things: string[]) {
+  const all = packed(...things)
+  const used: string[] = []
+  const road = { aims: false, problemOf: (_: string, a: { problem: string | null }) => a.problem, begin: (who: string, a: { name: string }) => { used.push(`${who}: ${a.name}`); return null } }
+  Object.assign(all.desk, { road })
+  all.desk.open('gear')
+  return { ...all, road, used }
+}
+
+test('a press on a potion drinks it, and the bag stays open for the next one', () => {
+  const { page, find, desk, used, who } = onTheRoad('item.potion-of-cure-light-wounds', 'item.potion-of-haste')
+  const potion = find('Potion of Cure Light Wounds')
+  expect([potion.deed, potion.problem]).toEqual(['Drink it', null])
+  press(desk, page, potion.id)
+  expect([used, desk.page, desk.complaint]).toEqual([[`${who}: Potion of Cure Light Wounds`], 'gear', null])
+  // The big button of the card is the same deed, and it is there only once.
+  desk.mark(find('Potion of Haste').id)
+  expect(page().data.acts.filter((it) => it.words === 'Drink it').map((it) => it.id)).toEqual(['use'])
+  page().orders.act('use')
+  expect([used.length, desk.page]).toEqual([2, 'gear'])
+})
+test('what has to be aimed gives the world back', () => {
+  const { page, find, desk, road } = onTheRoad('item.potion-of-haste')
+  road.aims = true
+  press(desk, page, find('Potion of Haste').id)
+  expect(desk.page).toBeNull()
+})
+test('whoever cannot read a scroll is told why, and nothing is used', () => {
+  const { page, find, desk, used } = onTheRoad('item.scroll-of-lightning-bolt')
+  const scroll = find('Scroll of Lightning Bolt')
+  expect(scroll.deed).toBe('Use it')
+  expect(scroll.problem).not.toBeNull()
+  press(desk, page, scroll.id)
+  expect([used, desk.page]).toEqual([[], 'gear'])
+  expect(desk.complaint).toContain(scroll.problem!)
+})
+test('what is only carried still cannot be worn', () => {
+  const { page, find, desk, used } = onTheRoad('item.salt')
+  press(desk, page, find('Salt').id)
+  expect([used, find('Salt').problem]).toEqual([[], 'nothing to wear'])
+})
