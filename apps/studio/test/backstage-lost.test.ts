@@ -9,6 +9,7 @@ import { Backstage } from '../src/game/backstage.ts'
 
 // Vite makes this module. There are no recordings here.
 vi.mock('virtual:music', () => ({ default: { files: {}, lists: {} } }))
+vi.mock('virtual:sounds', () => ({ default: { files: {}, notes: {} } }))
 const scene = SceneSchema.parse({ name: 'Hall', size: [20, 20] })
 const files = { has: () => false, file: async () => new ArrayBuffer(0) }
 function backstage() {
