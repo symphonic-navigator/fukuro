@@ -156,6 +156,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Bring options into dialogues from outside, or decide who talks to whom | [change-a-dialogue-from-outside.md](change-a-dialogue-from-outside.md) |
 | Call something when the party comes to a place: a remark, a script | [react-to-where-the-party-walks.md](react-to-where-the-party-walks.md) |
 | Let somebody make a remark in passing, as text over their head and with a voice | [let-somebody-make-a-remark.md](let-somebody-make-a-remark.md) |
+| Let somebody take a thing in a conversation and put it on; run a script when a line or an answer comes | [let-somebody-put-something-on.md](let-somebody-put-something-on.md) |
 | Add a story hook in code | [add-a-story-hook.md](add-a-story-hook.md) |
 | Add an effect, fact, event or action of your game to stories | [add-a-story-effect.md](add-a-story-effect.md) |
 | Connect a story to the heroes, items and skills of the rules | [connect-a-story-to-real-heroes.md](connect-a-story-to-real-heroes.md) |

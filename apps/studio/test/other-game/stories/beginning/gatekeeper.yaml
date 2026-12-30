@@ -14,7 +14,10 @@ nodes:
         to: asked
       - { id: later~g3c9nx, text: "So it is. Good night.", leave: true }
   - id: asked~g4d2py
-    text: "You are the first to ask. The others all climb over."
+    lines:
+      - { id: first-to-ask~g6f4ra, text: "You are the first to ask. The others all climb over." }
+      - { id: good-glove~g7h5sb, text: "And that is a good glove. Keep it on in there.", when: { fact: wears, of: main, includes: storm-glove } }
+    hooks: [{ hook: dress-for-work, params: { most: 1 } }]
     effects: [{ set: state.gate-open, to: true }]
     to: end
   - { id: open~g5e3qz, text: "It is open. The rest of the story you have to write yourself.", to: end }

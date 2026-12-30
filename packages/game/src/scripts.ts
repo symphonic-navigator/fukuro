@@ -2,7 +2,7 @@
 // page, in the worker with the minds, and in Node. So nothing here may bring React or three.js along.
 import { boundsOf, declarationFaults, gameOf, paramFaults, type FightScript, type FightView, type MusicMoment, type MusicScript, type Param, type Params, type ParamValues, type ScriptGame, type Span } from '@fukuro/crpg'
 import { closest, defineActionHandler, defineHandler, defineReaction, layNames, MOMENTS, type ActionContext, type AnyHandler, type ContentPack, type Cover, type HandlerContext, type Moment, type Moments, type Offer, type ReactionContext as RulesReaction, type Telling } from '@fukuro/rules'
-import type { AnyHook, ChosenContext, HookReader, OptionsContext, PreflightContext, ReactionContext, StockContext, VerdictInput } from '@fukuro/story'
+import type { AnyHook, ChosenContext, HookReader, OptionsContext, PreflightContext, ReachedContext, ReactionContext, StockContext, VerdictInput } from '@fukuro/story'
 import { z } from 'zod'
 import type { CombatLook, CombatScene, CombatScript, LineScene, LineScript, LineValue } from './contract.ts'
 
@@ -17,13 +17,13 @@ export type HookGame = Pick<HookReader<unknown>, 'test' | 'state' | 'held' | 'na
 type InRules<C> = C & { /** The whole game: the rules as they are now, the story as it was before this command. */ readonly game: ScriptGame }
 type InStory<C> = C & { readonly game: HookGame }
 
-const STORY = ['options', 'chosen', 'reaction', 'stock', 'preflight'] as const
+const STORY = ['options', 'reached', 'chosen', 'reaction', 'stock', 'preflight'] as const
 /** Kinds that are planned. A script for one of them is refused, so that nobody waits for it in vain. */
 const LATER = ['world', 'rest', 'window'] as const
 
 interface Base<At, P> { /** Unique among all scripts. Content names it. */ name: string; /** When it runs. */ at: At; /** One sentence for whoever uses it. */ doc: string; params?: P }
 interface StoryBase<At, P> extends Base<At, P> { /** States, items, groups, facts, options and quests it asks for. */ reads?: string[]; /** What it changes. */ writes?: string[] }
-type Contexts<P> = { options: OptionsContext<P>; chosen: ChosenContext<P>; reaction: ReactionContext<P>; stock: StockContext<P>; preflight: PreflightContext<P> }
+type Contexts<P> = { options: OptionsContext<P>; reached: ReachedContext<P>; chosen: ChosenContext<P>; reaction: ReactionContext<P>; stock: StockContext<P>; preflight: PreflightContext<P> }
 
 /** Where a script goes. */
 type Made =

@@ -72,7 +72,7 @@ const written = (content: StoryContent, effects: readonly Effect[]): string[] =>
 
 export function sliceOf(content: StoryContent, wanted: readonly string[], asked = new Questions()): Slice {
   const hookTokens = (uses: readonly HookUse[], write: boolean) => uses.flatMap((u) => { const h = content.hooks.get(u.hook); return h ? [...h.reads, ...h.writes] : [] })
-    .flatMap((id) => (kindOf(id) ? content.members(id) : write ? [] : [...WORLD, `option:${keyOf(id)}`]))
+    .flatMap((id) => (kindOf(id) ? content.members(id) : write ? (content.vocabulary.effects[id] ? tokensOf(content, { kind: 'effect', id, path: [], writes: true }) : []) : [...WORLD, `option:${keyOf(id)}`]))
   const units: Unit[] = []
   const graphs = new Map(content.all('dialogue').map((d) => [d.id, edgesOf(content, d)]))
   for (const d of content.all('dialogue')) {
