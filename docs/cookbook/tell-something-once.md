@@ -2,6 +2,8 @@
 
 Use this when a game wants to explain something of its own, say one of our hints in another way, or leave one out. A hint is a small card at the side. It comes once, holds nothing up, and can be read again under "Controls" in the options. The player can switch all of them off.
 
+With a controller B puts it away as soon as B has nothing else to do, and the left stick held down wants no more of them. The card shows both by itself. A new hint needs nothing for that.
+
 ## Files
 
 | File | What you do there |
@@ -28,6 +30,7 @@ Use this when a game wants to explain something of its own, say one of our hints
 
 ```sh
 npx vitest run packages/game/test/hints.test.ts
+pnpm hands hint    # puts one away with a controller, on the road and in a fight
 pnpm dev    # Settings of the browser forget what was read: options, Game, "Show the hints again"
 ```
 

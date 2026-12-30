@@ -15,7 +15,7 @@ import { bytesOf, HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
 import type { Library as Movements, Uses } from '@fukuro/movement'
 import { begin, difficultyOf, isUnder, levelName, levelProblem, levelRows, levelsIn, readChoice, settingsOfChoice, startLevel, underSettings, type Choosing, type LevelChoice, type LevelRow, type LevelRules, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type HeroBars, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { type Difficulty } from '@fukuro/mind'
-import { faultsOfLines, openCode, type OpenCode, type Part } from '@fukuro/game'
+import { faultsOfLines, openCode, type FirstHint, type OpenCode, type Part } from '@fukuro/game'
 import { withGameSettings, type CombatWords, type Settings as StorySettings, type Story } from '@fukuro/story'
 import { moodOf, sceneView } from './game/scene-view.ts'
 import { expressionNow, isPainted, pictureNow, readCard, type Card, type Likeness } from '@fukuro/portraits'
@@ -700,6 +700,19 @@ export class Studio {
     keep('hints', this.hintsRead)
     this.#changed()
   }
+  /** The small card that is on the screen now: gui/FirstHint.tsx. */
+  firstHint: FirstHint | null = null
+  showHint(hint: FirstHint | null): void {
+    if (this.firstHint === hint) return
+    this.firstHint = hint
+    this.#changed()
+  }
+  /** Whoever has read it does not get it again. */
+  readHint(): void {
+    if (this.firstHint) this.setHintsRead([...this.hintsRead, this.firstHint.id])
+    this.showHint(null)
+  }
+  noMoreHints(): void { this.readHint(); this.set({ hints: false }) }
   /** Somebody holds the key that shows what can be used. With the setting on, it hides them. */
   glancing = false
   glance(on: boolean): void {
@@ -888,7 +901,7 @@ export class Studio {
     session.score.heard = (what) => { if (this.settings.dice > 0) playScore(what, this.settings.dice) }
     const desk = new Desk(this.commander, () => this.#changed(), (bars) => keep('bars', { ...this.#oldBars(), ...bars, ...Object.fromEntries(desk.party.filter((id) => !bars[id]).map((id) => [id, undefined])) }))
     this.desk = desk
-    desk.picked = (id) => this.#lookAt(id)
+    desk.picked = (id) => { this.tale?.lead(id); this.#lookAt(id) }
     this.#unwatch = this.commander.subscribe(() => {
       this.tale?.follow()
       desk.follow()
