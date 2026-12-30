@@ -84,7 +84,7 @@ export function facesOf(studio: Studio, heroes: readonly Hero[]): Pages['party']
         else desk.select(id)
       },
       part(id) { if (road && heroes.length > 1 && !road.isAway(id)) road.stay(id, !road.isAlone(id)) },
-      open(id) { if (road ? !road.deed && !road.strike : !aimedAt(id)) { if (id !== desk.selected) desk.select(id); desk.open('hero') } },
+      open(id) { if (road ? !road.deed && !road.strike : !aimedAt(id)) { if (id !== desk.selected) desk.select(id); goTo(studio, 'hero') } },
     },
   }
 }

@@ -11,13 +11,13 @@ import { BestiaryDesk } from './bestiary.ts'
 import { PrepDesk, type PrepRoad } from './preparing.ts'
 import { SpellDesk } from './spells.ts'
 
-export const PAGES = ['hero', 'level', 'portrait', 'reactions', 'gear', 'skills', 'spells', 'preparations', 'bestiary', 'grounds', 'companions'] as const
+export const PAGES = ['hero', 'level', 'portrait', 'reactions', 'gear', 'skills', 'spells', 'formation', 'preparations', 'bestiary', 'grounds', 'companions'] as const
 /** One of ours, or a page that the game brings. */
 export type PageId = (typeof PAGES)[number] | (string & {})
 /** Pages behind the one of the hero. From there a step back leads to it. */
 export const isBehind = (page: PageId | null | undefined): boolean => page === 'level' || page === 'portrait' || page === 'reactions'
-/** `party` chooses a hero, `orders` tells all of them what to do, `sets` changes what the hero holds. */
-export type WheelKind = 'party' | 'orders' | 'menu' | 'sets'
+/** `party` chooses a hero, `orders` tells all of them what to do, `formation` how they walk, `sets` changes what the hero holds. */
+export type WheelKind = 'party' | 'orders' | 'formation' | 'menu' | 'sets'
 /** So many places a wheel has. */
 export const WHEEL_SIZE = 8
 /** What lies in a place of the bar. `front` is what one sees, and what is done first. */
@@ -85,6 +85,8 @@ export class Desk {
   /** Hears whom the player has picked, not who was selected because their turn began. */
   picked: ((id: string) => void) | null = null
   page: PageId | null = null
+  /** The way to the open page, if somebody has jumped there from others. game/book.ts keeps it. */
+  trail: { page: PageId; who: string | null }[] = []
   /** The page that opens next time. */
   #next: PageId = 'skills'
   /** Levels somebody is still thinking about, by hero. They wait while the window is closed. */

@@ -1,5 +1,4 @@
-// What the whole party can be told to do on the road: eight places of a wheel that never move, so that the thumb learns them.
-// The buttons at the bottom of the screen and two places of the menu are made from the same list.
+// What the whole party can be told to do on the road. The buttons at the bottom of the screen and the wheel of orders are made from the same list.
 import { FORMATIONS } from '@fukuro/crpg'
 import type { Spoke } from '@fukuro/ui'
 import type { Tale } from '../story/tale.ts'
@@ -26,11 +25,15 @@ export function orderItems(tale: Tale, desk: Pick<Desk, 'party'>): PartyOrder[] 
     { id: 'sneak', name: sneaking ? 'Walk upright' : 'Sneak', glyph: 'unseen', note: `${lone ? `${tale.nameOf(leader!)} alone` : 'Everybody'}${sneaking ? ', at full pace' : ' on tiptoe, at half the pace'}`, on: sneaking, problem: busy, run: () => tale.sneak() },
     { id: 'rounds', name: inRounds ? 'Let time run again' : 'Round by round', glyph: 'hourglass', note: inRounds ? 'No more rounds' : 'Hero by hero, six seconds at a time', on: inRounds, problem: busy, run: () => tale.setRounds() },
     { id: 'split', name: split ? 'All together again' : 'Split up', glyph: split ? 'together' : 'apart', note: split ? `Everybody comes to ${leader ? tale.nameOf(leader) : 'the leader'}` : 'Everybody walks on their own', on: split, problem: company, run: () => tale.split() },
-    ...Object.entries(FORMATIONS).map(([formation, { name }]): PartyOrder => {
-      const on = tale.formation === formation
-      return { id: formation, formation, name, note: on ? 'As you walk now' : 'How the others follow', on, problem: company, run: () => tale.form(formation) }
-    }),
   ]
+}
+/** The shapes the others can follow in. */
+export function formationItems(tale: Tale, desk: Pick<Desk, 'party'>): PartyOrder[] {
+  const problem = !tale.roaming ? 'Not now' : desk.party.length > 1 ? null : NOBODY
+  return Object.entries(FORMATIONS).map(([formation, { name }]) => {
+    const on = tale.formation === formation
+    return { id: `walk ${formation}`, formation, name, note: on ? 'As you walk now' : 'How the others follow', on, problem, run: () => tale.form(formation) }
+  })
 }
 /** One hero on their own, or back to the others: Shift and P, Ctrl and a click on the face, the cross held to the left. */
 export function aloneItem(tale: Tale, desk: Pick<Desk, 'party'>): PartyOrder {

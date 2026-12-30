@@ -10,8 +10,8 @@ Use this when a button should do something new, or when a new page or dialog nee
 | `apps/studio/src/pad/pilot.ts` | Buttons on the road and in a fight: the deed, in the layer where it counts |
 | `apps/studio/src/gui/Controls.tsx` | Its line in `BUTTONS`, if it means something new for the whole game |
 | `apps/studio/src/game/key-table.ts` | A key of the keyboard: its line in `KEYS`, and in `FOOT` if it belongs into the line at the bottom |
-| `apps/studio/src/game/menu.ts` | Or: a place on the wheel of the menu |
-| `apps/studio/src/game/orders.ts` | Or: an order for the whole party, on the wheel of LT |
+| `apps/studio/src/game/menu.ts` | Or: a place on the wheel of the menu (LT), or one on the wheel of orders that is no order, such as Formation and Camp |
+| `apps/studio/src/game/orders.ts` | Or: an order for the whole party, on the wheel of RT and at the bottom of the screen |
 
 ## Steps
 
@@ -64,8 +64,8 @@ Use this when a button should do something new, or when a new page or dialog nee
    ```
 5. To take a button away in an upper layer, give it a deed without `run`: `x: { words: '' }`. To keep one out of the line, add `quiet: true`. The line has room for about six.
 6. A letter of the keyboard for the road is a line in `apps/studio/src/story/keys.ts`, for a fight in `apps/studio/src/ui/Table.tsx`. Then tell the player: a line in `KEYS` of `game/key-table.ts`, from which the page "Controls" and the help of the Studio are made, and one in `FOOT` if it is used often. `apps/studio/test/key-table.test.ts` fails as long as it is missing. In windows, `packages/ui/src/keypad.ts` says which key is which button.
-7. A place on the wheel of the menu is an entry in `menuItems`. There are eight, and a place never moves, because the thumb learns where it is. Whatever cannot be used now stays there with a `problem`.
-8. An order for the whole party is an entry in `orderItems`. The buttons at the bottom of the screen come from the same list. `on` lights it up while it holds. These are eight places too, and all taken: whoever wants another one replaces one. What is about one hero, such as going alone, is not there: `aloneItem` in the same file. The four shapes come from `FORMATIONS` in `packages/crpg/src/run.ts`.
+7. A place on the wheel of the menu is an entry in `menuItems`. Every one leads straight to a page, and never to another menu. There are eight, and a place never moves, because the thumb learns where it is. Whatever cannot be used now stays there with a `problem`.
+8. An order for the whole party is an entry in `orderItems`. The buttons at the bottom of the screen come from the same list. `on` lights it up while it holds. `orderWheel` in `game/menu.ts` puts Formation, Get ready and Camp behind them and leaves the last of its eight places empty: a fifth order takes that one. What is about one hero, such as going alone, is not there: `aloneItem` in the same file. The shapes come from `FORMATIONS` in `packages/crpg/src/run.ts`, and stand on a wheel of their own, `formationWheel`. A wheel that leads to another one calls `desk.setWheel` in its `run`; the next one waits for A, because nothing is held any more.
 
    <!-- from: apps/studio/src/game/orders.ts -->
    ```ts
@@ -77,11 +77,11 @@ Use this when a button should do something new, or when a new page or dialog nee
 - `npx vitest run packages/ui/test/deeds.test.ts packages/ui/test/keypad.test.ts apps/studio/test/pad.test.ts apps/studio/test/orders.test.ts` passes: layers, long presses, hints, keys, orders.
 - `pnpm hands` plays it with two simulated hands and says what is hard on them. Add your button to a task: [test-the-controls-with-two-hands.md](test-the-controls-with-two-hands.md).
 - In the Studio, press the button. The line at the bottom must show its words before you press it.
-- Without a controller: arrows move the light, Enter is A, Esc is B, X and Y are themselves, C is the right stick, Q and E are LB and RB, Tab is RT, page up and page down are up and down on the cross, comma and full stop left and right. Shift with the arrows marks, N asks how many, Z takes a deal back, or a change of the spells. On the road O held is LT held.
+- Without a controller: arrows move the light, Enter is A, Esc is B, X and Y are themselves, C is the right stick, Q and E are LB and RB, Tab is RT, page up and page down are up and down on the cross, comma and full stop left and right. Shift with the arrows marks, N asks how many, Z takes a deal back, or a change of the spells. R held is LT held, and on the road O held is RT held.
 
 ## Pitfalls
 
-- A button means the same everywhere: A does, B goes back, X is the second deed, in a list "this one as well", Y ends or sends off, in a list "all of it together" or the next order, and pressed shortly in a fight looks closely at an enemy, X opens the action bar and held does the last skill again, on the road down on the cross sneaks, left points and held takes the hero out of the group or back into it, in a fight the cross goes to the target that way, shoulders go to the next one, turn pages, those of the bar too, triggers go from hero to hero, and held they open a wheel: left the party, right the menu. Don't break that for a single screen.
+- A button means the same everywhere: A does, B goes back, X is the second deed, in a list "this one as well", Y ends or sends off, in a list "all of it together" or the next order, and pressed shortly in a fight looks closely at an enemy, X opens the action bar and held does the last skill again, on the road down on the cross sneaks, right opens the gear, up the party, left points and held takes the hero out of the group or back into it, in a fight the cross goes to the target that way, shoulders go to the next one, turn pages, those of the bar too, triggers go from hero to hero, and held they open a wheel: left the menu, right the orders, or the heroes in a fight. Don't break that for a single screen.
 - The right stick held explains the marked words, in every window that shows some. Give a page only its short press: [explain-a-word.md](explain-a-word.md).
 - `run` and `hold` on the same button must not harm each other: whoever lets go too early gets `run`.
 - The tables are built anew in every frame. Keep them free of slow work.

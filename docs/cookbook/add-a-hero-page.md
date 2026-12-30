@@ -1,6 +1,6 @@
 # Add a page to the book
 
-Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells, Bestiary, Grounds, Companions and Camp, such as a diary, or to put something new on a page that is there. This is for the engine, for all games. A page of one game needs nothing in here: [add-a-page-to-a-game.md](add-a-page-to-a-game.md).
+Use this for a new chapter beside Map, Journal, Gear, Formation and the others, such as a diary, or to put something new on a page that is there. This is for the engine, for all games. A page of one game needs nothing in here: [add-a-page-to-a-game.md](add-a-page-to-a-game.md).
 
 ## Files
 
@@ -16,20 +16,20 @@ Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells, Best
 
 ## Steps
 
-1. Add a line to `CHAPTERS`. The order there is the order of the pennants, and of LB and RB. The letter opens and closes the page. No letter is free any more: M, J, H, I, K, U and N open pages, and the others do something on the road or in a fight. Without a letter of its own, let `key` be empty, as for the bestiary, the grounds and the companions; the page is still there with its pennant, LB and RB.
+1. Add a line to `CHAPTERS`. `screen` says on which of the three screens it stands: `world` for what is out there, `hero` for one of them, `party` for all of you. The order there is the order of the pennants, and of LB and RB, which turn the pages of one screen. The letter opens and closes the page. No letter is free any more: M, J, H, I, K, U and N open pages, and the others do something on the road or in a fight. Without a letter of its own, let `key` be empty, as for the bestiary, the grounds and the companions; the page is still there with its pennant, LB and RB.
 
    <!-- from: apps/studio/src/game/book.ts -->
    ```ts
-   { id: 'gear', name: 'Gear', glyph: 'bag', key: 'I' },
+   { id: 'gear', name: 'Gear', glyph: 'bag', key: 'I', screen: 'hero' },
    ```
-2. Say who keeps it open. A page about one hero belongs to the desk: add its id to `PAGES`, and `openChapter`, `goTo` and the keys know it. In `goTo`, the line with `desk!.close()` names the pages of the desk; add yours.
+2. Say who keeps it open. A page about one hero belongs to the desk: add its id to `PAGES`, and `openChapter`, `goTo` and the keys know it. In `turnTo`, the line with `desk!.close()` names the pages of the desk; add yours.
 
    <!-- from: apps/studio/src/game/desk.ts -->
    ```ts
-   export const PAGES = ['hero', 'level', 'portrait', 'reactions', 'gear', 'skills', 'spells', 'preparations', 'bestiary', 'grounds', 'companions'] as const
+   export const PAGES = ['hero', 'level', 'portrait', 'reactions', 'gear', 'skills', 'spells', 'formation', 'preparations', 'bestiary', 'grounds', 'companions'] as const
    ```
 
-   Something of the story, such as a list of rumors, is kept by `Tale`, as `journalOpen` is. Then add a line to `openChapter`, one for closing and one for opening to `goTo`. If it cannot be read at any time, or is of no use to every party, say when in `chaptersOf`: Spells is there only if somebody prepares spells, Grounds only once the party has met some, Companions only if the story shows what people think.
+   Something of the story, such as a list of rumors, is kept by `Tale`, as `journalOpen` is. Then add a line to `openChapter`, one for closing and one for opening to `turnTo`. If it cannot be read at any time, or is of no use to every party, say when in `chaptersOf`: Spells is there only if somebody prepares spells, Grounds only once the party has met some, Companions only if the story shows what people think.
 3. Say what the page gets, in `Pages` and in `SHEETS`, then write it. Steps 1 to 5 of [hand-a-page-over.md](hand-a-page-over.md) say how.
 
    ```tsx
@@ -57,12 +57,13 @@ Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells, Best
 
    <!-- from: apps/studio/src/gui/Book.tsx -->
    ```tsx
-   const PARTS: Record<EngineChapter | 'reactions', unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, skills: SKILLS, spells: SPELLS, preparations: PREPARATIONS, bestiary: BESTIARY, grounds: GROUNDS, companions: COMPANIONS, camp: CAMP, reactions: REACTIONS }
+   const PARTS: Record<EngineChapter | 'reactions', unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, skills: SKILLS, spells: SPELLS, formation: FORMATION, preparations: PREPARATIONS, bestiary: BESTIARY, grounds: GROUNDS, companions: COMPANIONS, camp: CAMP, reactions: REACTIONS }
    ```
 5. Say what the buttons of a controller do, in the markup of the page: `data-deed` for A, `data-ui-key` for X and Y. The keyboard then has them too, and the line at the bottom names them. How: [add-a-controller-button.md](add-a-controller-button.md).
 6. Lay it out in `gui.css` with `[data-page=diary]`, in units: `calc(2 * var(--u))` and no `px`. For small screens and large letters add rules with `[data-room~=narrow]` (one column) and `[data-room~=low]`.
 7. In `sheets.ts` orders go through the commander, never into the state: `studio.commander!.order({ type: 'stand-up', actor: id })`. Putting something on and taking it off works between fights too, with `studio.dress(command)`; more in [show-items.md](show-items.md). Whether somebody may act is `studio.commander!.actor === id`.
-8. The wheel of the menu has eight fixed places, and they are all taken on the road. Pages that people open often may take one, in `menuItems` of `game/menu.ts`. The others are one press of LB or RB away.
+8. The wheel of the menu has eight fixed places, and they are all taken on the road. Pages that people open often may take one, in `menuItems` of `game/menu.ts`. The others are a press of LB or RB away.
+9. A page that leads to another one uses `jump(studio, 'hero', id)` from `game/book.ts`: B then goes back to where one came from, and to the hero who was selected there. `goTo` is for wheels, keys and pennants, and begins the way anew.
 
 ## Check
 

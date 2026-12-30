@@ -5,7 +5,7 @@ import type { Board, Commander } from '../game/commander.ts'
 import { isGroup, opens, PLACES } from '@fukuro/crpg'
 import type { Hit, Stage } from '@fukuro/render'
 import { type Deed, DeedRunner, hintsOf, isField, keyed, KeyPad, markPlace, PadFocus, PadReader, resolve, together, wheelIndex, type Control, type Deeds, type Direction, type Layer, type PadState, type RawPad, WordWalk } from '@fukuro/ui'
-import { goTo, openChapter, toggle, turnPage, type ChapterId } from '../game/book.ts'
+import { behind, chapters, goBack, goTo, openChapter, screenOf, toggle, turnPage, type ChapterId } from '../game/book.ts'
 import { isBehind, STRIP, WHEEL_SIZE, type WheelKind } from '../game/desk.ts'
 import { nameOfPlace, placeNamed } from '../game/carry.ts'
 import { pickWheel } from '../game/menu.ts'
@@ -47,7 +47,7 @@ const CLIMB = 0.25
 const ENDING = '[data-pad=ending]'
 const WAYS = ['up', 'down', 'left', 'right'] as const
 /** What opens a wheel also closes it, by letting go. */
-const HOLDS = { party: 'lt', orders: 'lt', menu: 'rt', sets: 'b' } as const satisfies Record<WheelKind, Control>
+const HOLDS = { menu: 'lt', orders: 'rt', formation: 'rt', party: 'rt', sets: 'b' } as const satisfies Record<WheelKind, Control>
 /** Whatever can be aimed: in a fight, or a spell on the road. */
 type Aiming = Commander<Board>
 /** The question shows plainly what the first press does, so it counts at once. */
@@ -496,7 +496,8 @@ export class Pilot {
   /** Between the fights: walk, talk, open. */
   #roam(tale: Tale): Layer {
     const desk = this.#studio.desk!
-    const enter = { words: '', quiet: true, run: () => desk.enterBar() }
+    /** The cross leads straight to a page. While something is aimed it leads back to the skills. */
+    const straight = (id: ChapterId) => ({ words: '', quiet: true, run: () => { if (tale.aims) desk.enterBar(); else goTo(this.#studio, id) } })
     const { deed, strike } = tale
     const wheel = (kind: WheelKind) => () => desk.setWheel({ kind, picked: null })
     const aim = tale.aim(this.#hit)
@@ -522,11 +523,11 @@ export class Pilot {
       a: hurdle ? { words: hurdle.found ? 'Go on' : tale.guarded ? 'Open it anyway' : 'Walk through', run: () => { if (this.#calm === 0) void tale.goThrough() } } : { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : aim.do === 'cast' ? (aim.because === null ? strike!.ability.name : '') : aim.do === 'aid' ? deed!.ability.name : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'trap' ? 'Disarm' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
       b: hurdle ? { words: 'Stay here', run: () => tale.decline() } : { words: tale.aims ? 'Back' : this.#picked ? 'Never mind' : firstHint ? GOT_IT : '', run: () => { if (!tale.aims && !this.#picked && firstHint) return this.#studio.readHint(); desk.unaim(true); if (!tale.deed && !tale.strike) this.#home(tale) }, ...(tale.aims || this.#picked ? {} : this.#sets('')) },
       x: disarmable ? { words: `Disarm (${tale.disarmWords(disarmable)})`, run: () => { if (this.#calm === 0) void tale.disarm(disarmable.key) } } : tale.aims ? { words: '', run: () => desk.backToBar() } : this.#skills(),
-      left: { words: '', quiet: true, run: () => this.#changeStick(tale), ...(desk.party.length > 1 ? { hold: { words: '', keys: 'Shift P', run: () => aloneItem(tale, desk).run() } } : {}) }, up: enter, right: enter, down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', quiet: full, run: () => tale.sneak() },
+      left: { words: '', quiet: true, run: () => this.#changeStick(tale), ...(desk.party.length > 1 ? { hold: { words: '', keys: 'Shift P', run: () => aloneItem(tale, desk).run() } } : {}) }, up: straight('formation'), right: straight('gear'), down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', quiet: full, run: () => tale.sneak() },
       y: tale.chosen > 0 ? { words: 'Do it', run: () => tale.confirm() } : tale.inRounds ? { words: 'End round', run: () => tale.endRound(), ...ready } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: tale.canTakeAll(this.#hit) ? 'Take all' : '', run: () => { const hit = this.#hit; this.#picked = null; void tale.takeAll(hit) }, ...ready },
       lb: next(-1), rb: next(1),
-      lt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(-1), hold: { words: 'Orders', after: WHEEL, run: wheel('orders') } },
-      rt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
+      lt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(-1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
+      rt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(1), hold: { words: 'Orders', after: WHEEL, run: wheel('orders') } },
       ls: { words: this.#stick === 'move' ? 'Pointer' : 'Move', quiet: this.#stick === 'move', run: () => this.#changeStick(tale), ...this.#enough() },
       rs: { words: 'Back to the party', quiet: true, run: () => this.#home(tale), hold: { words: '', keys: 'Alt', run: () => this.#studio.set({ showUses: !this.#studio.settings.showUses }) } },
     } }
@@ -535,18 +536,25 @@ export class Pilot {
   #mapped(tale: Tale, map: Atlas): Layer {
     const { chosen, floor, map: { floors } } = map
     const quest = chosen?.quest ?? null
-    const close = () => void goTo(this.#studio, null)
+    const close = this.#way
     const climb = (by: 1 | -1) => ({ words: '', quiet: true, run: () => map.climb(by) })
     return { name: 'map', stops: true, deeds: {
       ...nothing, 'left-stick': { words: 'Point' }, 'right-stick': { words: 'Closer' }, dpad: { words: floors.length > 1 ? 'Places, floors' : '' },
-      ...this.#leaves(), lt: { words: 'Places', run: () => map.step(-1) }, rt: { words: 'Places', run: () => map.step(1) },
+      ...this.#leaves(), lt: { words: 'Places', run: () => map.step(-1), hold: this.#menu }, rt: { words: 'Places', run: () => map.step(1) },
       left: { words: '', quiet: true, run: () => map.step(-1) }, right: { words: '', quiet: true, run: () => map.step(1) }, up: floors[floor + 1] ? climb(1) : { words: '', quiet: true }, down: floor > 0 ? climb(-1) : { words: '', quiet: true },
       a: { words: tale.mapDeed ? (tale.mapDeed.do === 'talk' ? 'Go and talk' : 'Go and look') : chosen || map.place ? 'Walk there' : '', run: () => { if (this.#calm === 0) void tale.goOnMap() } },
       y: { words: quest === null ? '' : tale.follows(quest) ? 'No arrow' : 'Show the way', run: () => tale.followMark() },
-      b: { words: 'Close', run: close }, back: { words: 'Close', quiet: true, run: close },
+      b: close, back: { ...close, quiet: true },
     } }
   }
-  /** Left and right through the book. */
+  /** One step back on the way one came, or out of the book. */
+  get #way(): Deed {
+    const to = behind(this.#studio)
+    return { words: to === null ? 'Close' : `Back: ${chapters().find((it) => it.id === to)?.name ?? to}`, run: () => goBack(this.#studio) }
+  }
+  /** Held, the left trigger opens the menu on every page as well. */
+  get #menu(): NonNullable<Deed['hold']> { return { words: '', after: WHEEL, run: () => this.#studio.desk!.setWheel({ kind: 'menu', picked: null }) } }
+  /** Left and right through the pages of this screen. */
   #leaves(): Deeds { return { lb: { words: 'Page', run: () => turnPage(this.#studio, -1) }, rb: { words: 'Page', run: () => turnPage(this.#studio, 1) } } }
   /** What the markup of the open window wants for buttons of its own, and what the marked thing says about itself. */
   #own(area: ParentNode | null): Deeds {
@@ -584,15 +592,16 @@ export class Pilot {
   /** A page of the book. */
   #page(chapter: ChapterId): Layer {
     const desk = this.#studio.desk!
-    const people = chapter === 'hero' || chapter === 'gear' || chapter === 'skills' || chapter === 'spells' || document.querySelector(`${WINDOW} .g-who`) !== null
+    const people = screenOf(chapter) === 'hero' || document.querySelector(`${WINDOW} .g-who`) !== null
     const close = () => void goTo(this.#studio, null)
     const deeds: Deeds = {
       ...nothing, 'left-stick': { words: '', quiet: true }, 'right-stick': { words: 'Scroll', quiet: true }, dpad: { words: 'Choose' },
       a: { words: 'Press', run: () => { if (this.#calm === 0) this.#focus.press() } }, x: { words: '' }, y: { words: '' }, ls: { words: '' }, rs: { words: '' },
       ...this.#leaves(), ...(people && desk.party.length > 1 ? { lt: { words: 'Hero', run: () => desk.next(-1) }, rt: { words: 'Hero', run: () => desk.next(1) } } : { lt: { words: '' }, rt: { words: '' } }),
-      back: { words: 'Map', quiet: true, run: () => void toggle(this.#studio, 'map') }, b: { words: 'Close', run: close },
+      back: { words: 'Map', quiet: true, run: () => void toggle(this.#studio, 'map') }, b: this.#way,
       ...this.#own(document.querySelector(WINDOW)),
     }
+    if (!desk.changing) deeds['lt'] = { words: '', ...deeds['lt'], hold: deeds['lt']?.hold ?? this.#menu }
     if (chapter === 'skills') return { name: 'skills', stops: true, deeds: { ...deeds, ...this.#changing() } }
     if (chapter === 'gear' && desk.pack.picks.length > 0) deeds['b'] = { words: 'Drop the marks', run: () => desk.setPack({ picks: [] }) }
     else if (isBehind(desk.page)) deeds['b'] = {
@@ -661,8 +670,8 @@ export class Pilot {
     const wheel = (kind: WheelKind) => () => desk!.setWheel({ kind, picked: null })
     const closely = { words: desk!.bestiary.foes.length > 0 ? 'Look closely' : '', run: () => void this.#studio.lookClosely(this.#hit?.actor) }
     const panels: Deeds = {
-      lt: { words: desk!.party.length > 1 ? 'Other hero' : '', quiet: true, run: () => desk!.next(-1), hold: { words: '', after: WHEEL, run: wheel('party') } },
-      rt: { words: desk!.party.length > 1 ? 'Other hero' : '', quiet: true, run: () => desk!.next(1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
+      lt: { words: desk!.party.length > 1 ? 'Other hero' : '', quiet: true, run: () => desk!.next(-1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
+      rt: { words: desk!.party.length > 1 ? 'Other hero' : '', quiet: true, run: () => desk!.next(1), hold: { words: '', after: WHEEL, run: wheel('party') } },
       x: this.#skills(), ...nothing,
       back: { words: 'Combat log', quiet: true, run: () => this.#log() },
       ls: { words: 'Back to the acting one', quiet: true, run: () => { if (actor) (this.#at = commander!.middleOf(actor) ?? this.#at, this.#stage.camera.look(this.#at.x, this.#at.y)) }, ...this.#enough() },
@@ -767,8 +776,8 @@ export class Pilot {
       b: { words: inside ? 'Close the group' : 'Back', run: () => { if (!desk.closeGroup()) desk.leaveBar() } },
       x: { words: '', run: () => void desk.leaveBar() }, y: { words: 'Change the bar', run: () => desk.change(), ...this.#ends() },
       lb: page(-1), rb: page(1),
-      lt: { words: many ? 'Other hero' : '', run: () => desk.next(-1), hold: this.#roaming ? { words: '', after: WHEEL, run: wheel('orders') } : { words: '', after: WHEEL, run: wheel('party') } },
-      rt: { words: many ? 'Other hero' : '', run: () => desk.next(1), hold: { words: '', after: WHEEL, run: wheel('menu') } },
+      lt: { words: many ? 'Other hero' : '', run: () => desk.next(-1), hold: { words: '', after: WHEEL, run: wheel('menu') } },
+      rt: { words: many ? 'Other hero' : '', run: () => desk.next(1), hold: { words: '', after: WHEEL, run: wheel(this.#roaming ? 'orders' : 'party') } },
     } }
   }
   /** Any other buttons on the screen: a question, a dialog, a page of the menus. Tabs are turned with the shoulder buttons. */
@@ -819,7 +828,10 @@ export class Pilot {
     const chosen = desk.wheel?.picked ?? null
     if (chosen === null) this.#carried = null
     else this.#carry(now)
+    const { wheel } = desk
     if (picked !== null || this.#spun > TAPPED || !this.#wheelKey) pickWheel(this.#studio, chosen)
+    // One wheel has led to the next. Nothing is held any more, so it waits.
+    if (desk.wheel && desk.wheel !== wheel) this.#spun = 0
   }
 
   // ---- buttons on the screen ----

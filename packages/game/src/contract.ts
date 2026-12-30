@@ -225,7 +225,7 @@ export interface PartProps<Id extends string = string> {
   /** The ID of the hero who is selected. */
   selected: string
   select(id: string): void
-  /** Opens another page of the book by its id. Null closes the book. False: not possible now. */
+  /** Opens another page of the book by its id, one step deeper: B leads back here. Null closes the book. False: not possible now. */
   open(page: string | null): boolean
   /** What the player has picked on this page, or null. It is forgotten when the page closes. */
   chosen: string | null
@@ -234,11 +234,14 @@ export interface PartProps<Id extends string = string> {
   every: Clock
 }
 /** Pages of the engine's book. A part with one of these names takes its place. */
-export const PAGE_IDS = ['map', 'journal', 'hero', 'gear', 'skills', 'spells', 'preparations', 'bestiary', 'grounds', 'companions', 'camp'] as const
+export const PAGE_IDS = ['map', 'journal', 'bestiary', 'grounds', 'hero', 'gear', 'skills', 'spells', 'formation', 'preparations', 'companions', 'camp'] as const
+/** The three screens the pages stand on: what is out there, one hero, and all of you. */
+export const SCREEN_IDS = ['world', 'hero', 'party'] as const
+export type ScreenId = (typeof SCREEN_IDS)[number]
 /** What a part can replace outside the pages with a pennant: windows, a page behind that of a hero, the levels of difficulty, the quality of the picture, and what is always on the screen. */
 export const WINDOW_IDS = ['goods', 'talk', 'reactions', 'ready', 'difficulty', 'quality', 'party', 'turns', 'quest', 'bar', 'log', 'news', 'banner', 'score'] as const
-/** What stands in the wheel of the menu, on the road and in a fight. */
-export const WHEEL_IDS = ['map', 'journal', 'hero', 'gear', 'skills', 'camp', 'sneak', 'rounds', 'numbers', 'log', 'camera', 'score'] as const
+/** What stands on the wheel of the menu, on the road and in a fight, and what a page can take the place of on the wheel of orders. */
+export const WHEEL_IDS = ['map', 'journal', 'hero', 'gear', 'skills', 'spells', 'preparations', 'formation', 'camp', 'sneak', 'rounds', 'numbers', 'log', 'camera', 'score'] as const
 export interface Part<Id extends string = string> {
   /** One of PAGE_IDS or WINDOW_IDS takes the place of ours: its pennant, its key and its buttons stay. Any other name is a page more. */
   id: Id
@@ -248,11 +251,13 @@ export interface Part<Id extends string = string> {
     name: string
     /** The name of a symbol. */
     glyph: string
-    /** A page more stands behind this one. Without it: at the end. */
+    /** A page more stands behind this one, on the same screen. Without it: at the end of its screen. */
     after?: string
+    /** The screen of a page more. Without it, that of the page in `after`, or `world`. */
+    screen?: ScreenId
     /** Whether it can be opened now. Without it: always. */
     when?(game: GameView): boolean
-    /** Takes the places of these in the wheel of the menu. All eight places are taken, so something has to go. */
+    /** Takes the places of these on the wheels. The eight places of the menu are taken, so something has to go. */
     wheel?: readonly (typeof WHEEL_IDS)[number][]
   }
   /** Places on this page where lines can stand, such as "stars.person". Show them with <Lines>. */

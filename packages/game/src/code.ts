@@ -1,6 +1,6 @@
 // Opens the code of a game: runs it once, adds what is always there, and says what is wrong with it.
 import { GLYPHS, isGlyph } from '@fukuro/ui/glyphs'
-import { ENGINE_VERSION, PAGE_IDS, WHEEL_IDS, WINDOW_IDS, type Part, type CodeOfGame, type Engine, type GameCode } from './contract.ts'
+import { ENGINE_VERSION, PAGE_IDS, SCREEN_IDS, WHEEL_IDS, WINDOW_IDS, type Part, type CodeOfGame, type Engine, type GameCode } from './contract.ts'
 import { HINT_MOMENTS } from './hints.ts'
 import { LOOKS } from './looks/index.ts'
 
@@ -53,6 +53,7 @@ export function openCode(make: unknown, files: Pick<Engine, 'file' | 'has'> = { 
     if (!page) { if (!isOurs(id)) problems.push(`code: the part "${id}" takes the place of no page of ours, so it needs "page" with a name and a symbol. Ours are: ${[...PAGE_IDS, ...WINDOW_IDS].join(', ')}.`); continue }
     if (!isGlyph(page.glyph)) problems.push(`code: the part "${id}" has the symbol "${page.glyph}", which nobody has drawn. There are: ${Object.keys(GLYPHS).join(', ')}.`)
     if (page.after !== undefined && !(PAGE_IDS as readonly string[]).includes(page.after) && !open.parts.some((it) => it.id as string === page.after)) problems.push(`code: the part "${id}" stands behind "${page.after}", which is no page.`)
+    if (page.screen !== undefined && !(SCREEN_IDS as readonly string[]).includes(page.screen)) problems.push(`code: the part "${id}" wants to stand on the screen "${page.screen}". There are: ${SCREEN_IDS.join(', ')}.`)
     for (const place of page.wheel ?? []) if (!(WHEEL_IDS as readonly string[]).includes(place)) problems.push(`code: the part "${id}" wants the place of "${place}" in the wheel. There are: ${WHEEL_IDS.join(', ')}.`)
   }
   return open
