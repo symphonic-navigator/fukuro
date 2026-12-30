@@ -80,3 +80,9 @@ test('a crowd does not sound like a drum roll', () => {
 function lookArmor(): string {
   return change(state, content, (w) => w.worn(id['hero']!).map((it) => (content.item(it.base).armor?.kind === 'shield' ? null : madeOf(it.base, content))).find((it) => it !== null) ?? 'leather').result
 }
+test('ground is heard when it appears, if its look says so', () => {
+  const zone = { id: 'z', squares: ['5,5'] }
+  const withGround = (look: object) => cuesFor([{ seq: 1, type: 'zone', zone: 'z', squares: ['5,5'], gone: false } as unknown as GameEvent], { ...state, zones: { z: zone }, instances: { ...state.instances, 'z/effect': { feature: 'ground.fire' } } } as unknown as GameState, { ...content, ground: (id: string) => ({ ...content.ground(id), look }), feature: content.feature.bind(content) } as unknown as typeof content).flat().flatMap((it) => it.sounds ?? []).flatMap((it) => it.names)
+  expect(withGround({ like: 'fire', arrives: 'signs' })).toEqual(['ground-signs', 'ground'])
+  expect(withGround({ like: 'fire' })).toEqual([])
+})

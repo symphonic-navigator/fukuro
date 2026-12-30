@@ -1,5 +1,5 @@
 // Handlers for what lies on the ground. The bearer is whoever stands on it.
-import { defineHandler, HAPPENINGS, holdOn, knockProne, roundSince, stampOf, type AnyHandler } from '@fukuro/rules'
+import { defineHandler, HAPPENINGS, holdOn, knockProne, roundSince, space, stampOf, type AnyHandler } from '@fukuro/rules'
 import { z } from 'zod'
 import { Amount, FeatureId } from './params.ts'
 
@@ -13,6 +13,8 @@ export const GROUND: AnyHandler[] = [
       const { self, instance, feature: { name } } = ctx
       if (ctx.state.creatures[self]?.dead !== false) return
       const source = ctx.state.creatures[instance.source] ? instance.source : self
+      // Nobody rolls for what cannot hurt them.
+      if (ctx.rule(self, `immune.${type}`)) return
       const trap = ctx.zone !== null && ctx.state.zones[ctx.zone]?.trap !== undefined
       const amount = ctx.roll(dice, source, name, 1, { use: 'damage' })
       const half = save !== undefined && ctx.save(self, save.type, ctx.value(save.dc), { source, against: name, ...(trap ? { tags: ['trap'] } : {}) })
@@ -23,6 +25,30 @@ export const GROUND: AnyHandler[] = [
   defineHandler({
     name: 'lose-feature', on: HAPPENINGS, doc: 'Takes a feature off the bearer, such as flames when they step into water.', params: z.strictObject({ feature: FeatureId, reason: z.string().default('over') }),
     run(ctx) { if (ctx.state.creatures[ctx.self]) ctx.removeFeature(ctx.self, ctx.params.feature, ctx.params.reason) },
+  }),
+  defineHandler({
+    name: 'pour-around', on: HAPPENINGS,
+    doc: 'Pours a ground out around the bearer, or around every enemy it has a line to: `size` 5 is one square on every side. With a ground that has `lasts: 1` and `then`, it announces a blow. `dc` is handed to the ground as state.dc.',
+    params: z.strictObject({ ground: z.string().regex(/^ground\./), around: z.enum(['enemies', 'bearer']).default('enemies'), feet: Amount.default(60), size: Amount.default(5), dc: Amount.optional() }),
+    run(ctx) {
+      const { ground, around, feet, size, dc } = ctx.params
+      const { self } = ctx
+      if (!ctx.state.encounter?.positions[self] || !ctx.isUp(self)) return
+      const m = space.map(ctx)
+      const own = space.squaresOf(ctx, self)
+      const reach = ctx.value(feet)
+      const middle = around === 'bearer' ? [self] : ctx.present().filter((id) => !ctx.isAlly(self, id) && ctx.isUp(id) && ctx.distance(self, id) <= reach && space.hasLine(m, own, space.squaresOf(ctx, id)))
+      const squares = [...new Set(middle.flatMap((id) => space.burstAround(ctx, id, ctx.value(size)).map(space.keyOf)))]
+      if (squares.length > 0) ctx.ground.pour(ground, squares, dc === undefined ? {} : { state: { dc: ctx.value(dc) } })
+    },
+  }),
+  defineHandler({
+    name: 'take-back-ground', on: HAPPENINGS, doc: 'All of a ground that the bearer has made is gone, such as when they fall.', params: z.strictObject({ ground: z.string().regex(/^ground\./) }),
+    run(ctx) {
+      const mine = Object.values(ctx.state.zones).filter(({ id }) => { const it = ctx.state.instances[`${id}/effect`]; return it?.feature === ctx.params.ground && it.source === ctx.self })
+      const layer = ctx.content.ground(ctx.params.ground).in
+      for (const { squares } of mine) ctx.ground.clear([...squares], layer)
+    },
   }),
   defineHandler({
     name: 'hold-on', on: ['damage.dealt'],
