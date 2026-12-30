@@ -84,10 +84,10 @@ function there(world: StoryWorld, scene: Scene, file: string, where: string): bo
   if (folder !== null && folder !== file) return false
   if (!key.startsWith('character.')) return goalKeys(scene).includes(key) || scene.spots.some((s) => s.opens === key)
   const left = world.left[file]
-  if (left && left.since !== null) return left.run.here.includes(key)
+  if (left && (left.since !== null || left.run.here.includes(key))) return left.run.here.includes(key)
   // Nobody has been there yet, so everybody is where the scene puts them, unless the party has met them somewhere else.
   const id = world.creatures[key]
-  const elsewhere = world.here.includes(key) || (id !== undefined && (isOurs(world, id) || (whereabouts(world, id) ?? file) !== file))
+  const elsewhere = world.here.includes(key) || Object.values(world.left).some((l) => l.run.here.includes(key)) || (id !== undefined && (isOurs(world, id) || (whereabouts(world, id) ?? file) !== file))
   return !elsewhere && scene.creatures.some((c) => c.character === key && !c.away)
 }
 /** The way out of here that leads to it, over as few scenes as possible. */

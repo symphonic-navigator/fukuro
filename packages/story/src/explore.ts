@@ -1,5 +1,5 @@
 // Plays everything a player can do, and remembers which situations lead where.
-import { evaluate, eventsLike, fateOf, ownersOf, stepsOf, totals, valueOf, type Reader } from './conditions.ts'
+import { evaluate, eventsLike, fateOf, ownersOf, startOf, stepsOf, totals, valueOf, type Reader } from './conditions.ts'
 import type { StoryContent } from './content.ts'
 import type { CheckView, OptionView, Step, Talk } from './dialogue.ts'
 import { readerOf } from './draft.ts'
@@ -30,12 +30,12 @@ export interface Explored { complete: boolean; /** A hook that asked something n
 export interface Trap { situation: number; status: QuestStatus; waits: boolean }
 /** Nodes, options and reactions somebody is looking for. */
 export interface Wanted { nodes: string[]; options: string[]; reactions: string[] }
-/** With a goal, a quest, it goes no further where that quest is over for good. If something is wanted, it stops once it is found. */
-export function explore<W>(content: StoryContent, host: Host<W>, world: W, tokens: readonly string[], asked: Questions, budget: Budget, goal?: string, wanted?: Wanted): Explored {
+/** With a goal, a quest, it goes no further where that quest is over for good. If something is wanted, it stops once it is found. `coming`: states that nobody sets yet, and that may change at any time. */
+export function explore<W>(content: StoryContent, host: Host<W>, world: W, tokens: readonly string[], asked: Questions, budget: Budget, goal?: string, wanted?: Wanted, coming: readonly string[] = []): Explored {
   // What a hook asks shows only when it runs. With a new question the search has told too few situations apart, so it begins again.
   for (let round = 1; ; round++) {
     // The first rounds stop at a new question at once. Later ones collect all they can find.
-    const result = new Search(content, host, sliceOf(content, tokens, asked), budget, asked, round <= ROUNDS / 2).run(world, goal, wanted, round === ROUNDS)
+    const result = new Search(content, host, sliceOf(content, tokens, asked), budget, asked, round <= ROUNDS / 2, coming).run(world, goal, wanted, round === ROUNDS)
     if (result) return result
   }
 }
@@ -62,6 +62,8 @@ class Search<W> {
   readonly ids = new Map<string, number>()
   readonly #needs = new Map<string, number>()
   readonly #states
+  /** Those that nobody sets yet. They may change at any time. */
+  readonly #coming
   readonly #given: { def: StateDef; sources: Source[]; zones: number[]; whose: Whose[] }[]
   readonly #items
   readonly #characters
@@ -82,7 +84,7 @@ class Search<W> {
   /** The hook that asked something new that matters here. */
   #restless: string | null = null
 
-  constructor(content: StoryContent, host: Host<W>, slice: Slice, budget: Budget, asked: Questions, hasty: boolean) {
+  constructor(content: StoryContent, host: Host<W>, slice: Slice, budget: Budget, asked: Questions, hasty: boolean, coming: readonly string[] = []) {
     this.content = content
     this.#hasty = hasty
     const hear = (use: HookUse, condition: Condition) => {
@@ -95,6 +97,7 @@ class Search<W> {
     const { tokens } = slice
     const kept = <T extends { id: string }>(all: T[]) => all.filter((d) => tokens.has(d.id))
     this.#states = kept(content.all('state')).filter((s) => !s.when && !slice.given.has(s.id))
+    this.#coming = this.#states.filter((s) => coming.includes(s.id))
     const asks = slice.conditions.flatMap(askedOf)
     this.#given = [...slice.given].map((id) => {
       const [def, sources] = [content.get('state', id), sourcesOf(content, id)]
@@ -383,6 +386,11 @@ class Search<W> {
           return { next: { game: done.game, step, perhaps: !sure } }
         })
       }
+    }
+    for (const def of this.#coming) {
+      const now = valueOf(reader, def, 'world')
+      if (now !== startOf(reader, def, 'world')) continue
+      for (const is of def.kind === 'flag' ? [now !== true] : def.values ?? []) if (is !== now) moves.push(outside({ given: def.id, is }, { world, events: [], effects: [givenEffect({ given: def.id, is })] }))
     }
     const sleeping = Object.values(game.story.fates).some((f) => f.is === 'unconscious')
     const running = this.#timed.some((c) => { const e = evaluate(c, reader); return !e.met && e.values['passed'] !== null })

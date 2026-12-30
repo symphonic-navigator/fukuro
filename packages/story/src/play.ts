@@ -6,7 +6,7 @@ import type { Step } from './dialogue.ts'
 import { createStory, type Story } from './engine.ts'
 import type { StoryContent } from './content.ts'
 import { beats, type Host } from './host.ts'
-import { kindOf, type Json } from './names.ts'
+import { keyOf, kindOf, type Json } from './names.ts'
 import type { Problem } from './problems.ts'
 import { secondsOf, type Effect, type PlaythroughDef, type PlayStep } from './schema.ts'
 import type { Game } from './state.ts'
@@ -181,7 +181,7 @@ export class Player<W> {
   }
 }
 
-export interface PlaythroughReport { playthrough: string; ok: boolean; because: string | null; problems: Problem[]; heard: string[]; /** Quests that had an objective done before they began. */ early: string[]; killed: string[] }
+export interface PlaythroughReport { playthrough: string; ok: boolean; because: string | null; problems: Problem[]; heard: string[]; /** Quests that had an objective done before they began. */ early: string[]; killed: string[]; /** What it has led to. */ reached: { nodes: string[]; options: string[]; reactions: string[] } }
 export function runPlaythrough<W>(content: StoryContent, host: Host<W>, world: W, def: PlaythroughDef): PlaythroughReport {
   const player = Player.begin(content, host, world, def.seed)
   let because: string | null = null
@@ -197,7 +197,10 @@ export function runPlaythrough<W>(content: StoryContent, host: Host<W>, world: W
       return false
     }
   })
-  return { playthrough: def.id, ok: because === null, because, problems: player.problems, heard: player.heard, early: [...player.early], killed: def.do.flatMap((s) => ('kill' in s ? [s.kill] : 'finish' in s ? s.dead : [])) }
+  const { log } = player.game.story
+  const said = log.filter((r) => r.type === 'said')
+  const reached = { nodes: said.map((r) => keyOf(String(r['node']))), options: said.flatMap((r) => (r['open'] as string[]).map(keyOf)), reactions: log.filter((r) => r.type === 'reacted').map((r) => String(r['reaction'])) }
+  return { playthrough: def.id, ok: because === null, because, problems: player.problems, heard: player.heard, early: [...player.early], killed: def.do.flatMap((s) => ('kill' in s ? [s.kill] : 'finish' in s ? s.dead : [])), reached }
 }
 
 /** A step as one would write it in YAML. */

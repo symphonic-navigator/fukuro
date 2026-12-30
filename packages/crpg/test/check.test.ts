@@ -60,6 +60,14 @@ it('effects of a story know the scenes and what stands there', () => {
   const effects = [{ do: 'travel', with: { to: 'cave' } }, { options: [{ effects: [{ do: 'travel', with: { to: 'moon' } }, { do: 'set-object', with: { object: 'cave/lever', state: 'on' } }, { do: 'set-object', with: { object: 'cave/gate', state: 'open' } }] }] }]
   expect(journeyFaults(effects, others, 'x')).toEqual(['x: the journey leads to the scene "moon", which is not there. There are: inn, cave, sea, broken.', 'x: the scene "cave" has no object "gate".'])
 })
+it('a scene that somebody is sent to has a place for them', () => {
+  const others = { names: ['inn', 'moon'], find: (name: string) => (name === 'inn' ? scene('Inn', { creatures: [{ key: 'tam', monster: 'creature.goblin', character: 'character.tam', at: [1, 1], away: true }] }) : null) }
+  const send = (character: string, to: string) => ({ do: 'arrive', with: { character, in: to } })
+  expect(journeyFaults([send('character.tam', 'inn'), send('character.host', 'inn'), send('character.tam', 'sea'), { do: 'arrive', with: { character: 'character.host' } }], others, 'x')).toEqual([
+    'x: character.host is sent to the scene "inn", which has no place for them. Add a creature with this character there, with "away: true" if they are not there from the beginning.',
+    'x: character.tam is sent to the scene "sea", which is not there.',
+  ])
+})
 it('a hidden thing in another scene has to be there', () => {
   const effects = [{ do: 'show-secret', with: { secret: 'cave/niche' } }, { do: 'show-secret', with: { secret: 'cave/crack' } }, { do: 'show-secret', with: { secret: 'moon/crack' } }]
   expect(journeyFaults(effects, others, 'x')).toEqual(['x: the scene "cave" has no hidden thing "crack".', 'x: "moon/crack" lies in the scene "moon", which is not there.'])
