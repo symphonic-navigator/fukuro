@@ -15,16 +15,33 @@ const meshesIn = (object: Object3D): Mesh[] => {
   object.traverse((child) => { if (child instanceof Mesh) found.push(child) })
   return found
 }
-
+/** Puts everything of one material into one mesh. What turns when the thing is opened stays a part of its own, on its own hinge. */
 export function mergeByMaterial(object: Object3D): Object3D {
   object.updateMatrixWorld(true)
-  const groups = new Map<Material, BufferGeometry[]>()
-  for (const mesh of meshesIn(object)) {
-    const material = mesh.material as Material
-    groups.set(material, [...(groups.get(material) ?? []), plain(mesh, mesh.matrixWorld)])
-    mesh.geometry.dispose()
-  }
+  // The place of the thing itself goes into its meshes.
+  return fuse(object, new Matrix4())
+}
+/** Into a group whose own place is `space`. */
+function fuse(object: Object3D, space: Matrix4): Object3D {
   const result = new Group()
+  const back = space.clone().invert()
+  const groups = new Map<Material, BufferGeometry[]>()
+  const visit = (it: Object3D): void => {
+    if (it !== object && it.userData['swing']) {
+      const part = fuse(it, it.matrixWorld)
+      back.clone().multiply(it.matrixWorld).decompose(part.position, part.quaternion, part.scale)
+      part.userData['swing'] = it.userData['swing']
+      result.add(part)
+      return
+    }
+    if (it instanceof Mesh) {
+      const material = it.material as Material
+      groups.set(material, [...(groups.get(material) ?? []), plain(it, back.clone().multiply(it.matrixWorld))])
+      it.geometry.dispose()
+    }
+    it.children.forEach(visit)
+  }
+  visit(object)
   for (const [material, geometries] of groups) result.add(new Mesh(mergeGeometries(geometries)!, material))
   return result
 }
