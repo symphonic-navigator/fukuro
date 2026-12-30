@@ -32,7 +32,7 @@ Use this when somebody shall play a game without the Studio: in the browser, on 
    pnpm play 5000     # at another port
    ```
 
-4. Pack it and put the folder `player` online as it is. Any place for static files with `https` does: a page of a repository, a place for browser games, your own server. It may lie in a subfolder. Some places take a thousand files at most: spoken lines travel in bundles (`files/lines-*.bin`), so a game with many of them stays far below.
+4. Pack it and put the folder `player` online as it is. Any place for static files with `https` does: a page of a repository, a place for browser games, your own server. It may lie in a subfolder. Some places take a thousand files at most: spoken lines travel in bundles (`files/lines-*.mp3`), so a game with many of them stays far below. Some places give visitors only kinds of files that every browser knows, although the owner sees everything: so models travel as text (`files/*.base64.json`). To let another kind of file through as it is, add its ending to `KNOWN` in `apps/player/build.ts`. Before you share an address, open it once as a stranger would, in a private window.
 
    ```sh
    pnpm player

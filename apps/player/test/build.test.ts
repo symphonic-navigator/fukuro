@@ -2,10 +2,11 @@ import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { bytesOf, fetchFilesWith } from '@fukuro/assets-heroes'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { idOf, newGame } from '../../../scripts/new-game.ts'
 import { ENGINE, gameFolder } from '../../studio/game-folder.ts'
-import { pack, write, type Built } from '../build.ts'
+import { forTheWeb, pack, write, type Built } from '../build.ts'
 import { drawIcon, sizeOf } from '../icon.ts'
 
 const place = mkdtempSync(join(tmpdir(), 'fukuro-'))
@@ -44,9 +45,20 @@ test('an ID can be made from any name with letters', () => {
 test('the player is one script, one style, and names that change with what is in them', () => {
   const names = [...built.files.keys()]
   expect(names.filter((name) => /^game-.*\.js$/.test(name))).toHaveLength(1)
-  for (const name of names) if (!['index.html', 'sw.js'].includes(name)) expect(name).toMatch(/-[0-9a-f]{10}\.\w+$|^manifest\.webmanifest$/)
+  for (const name of names) if (!['index.html', 'sw.js'].includes(name)) expect(name).toMatch(/-[0-9a-f]{10}(\.\w+)+$|^manifest\.webmanifest$/)
   const { code, style, files } = manifest()
   for (const name of [code, style, ...files]) expect(names).toContain(name)
+})
+test('what not every place on the web gives to visitors travels as text, and comes back as it was', async () => {
+  const bytes = Uint8Array.from({ length: 1000 }, (_, i) => i % 256)
+  for (const [path, name] of [['a/man.glb', 'man'], ['a/person-wavy.body', 'person-wavy']] as const) {
+    const packed = forTheWeb(path, bytes)
+    expect(packed.name).toMatch(new RegExp(`^files/${name}-[0-9a-f]{10}\\.\\w+\\.base64\\.json$`))
+    fetchFilesWith(async () => new TextEncoder().encode(String(packed.data)).buffer)
+    expect(new Uint8Array(await bytesOf(`file:${packed.name}`))).toEqual(bytes)
+  }
+  expect(forTheWeb('a/music-hearth.mp3', bytes)).toEqual({ name: expect.stringMatching(/^files\/music-hearth-[0-9a-f]{10}\.mp3$/), data: bytes })
+  for (const name of built.files.keys()) expect(name).toMatch(/\.(html|css|js|json|webmanifest|txt|png|jpe?g|webp|svg|woff2?|mp3)$/)
 })
 test('the look a game brings lies beside the page as files, so that it costs nothing until it shows', () => {
   const names = [...built.files.keys()]
