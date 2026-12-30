@@ -1332,6 +1332,8 @@ export interface Pages {
       noRest: string | null
       /** What a night would bring, for everybody who comes along and gets something from it. Empty while nobody can sleep. */
       tonight: readonly { id: string; name: string; words: string }[]
+      /** What the game makes everybody eat in a night: its name, how many are left, who gets one, and what the night would do for them. Null: nobody has to eat in this game. No people while nobody can sleep. */
+      rations: { name: string; have: number; people: readonly { id: string; name: string; eats: boolean; words: string }[] } | null
       /** There is a camp to go to. */
       canVisit: boolean
       /** The party is in the camp and can go back. */
@@ -1341,6 +1343,8 @@ export interface Pages {
       /** Brings somebody along, or sends them home. */
       swap(id: string): void
       rest(): void
+      /** Gives somebody of `rations` one, or lets them go without. If none is left, somebody else gives theirs. */
+      feed(id: string): void
       /** Closes the book and listens to somebody of `wanting`. */
       talk(key: string): void
       /** To the camp, or back from it. */

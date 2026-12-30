@@ -1,6 +1,6 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
+  SEQUENCE_OUTCOME, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit, feed, hungryAt, sleepThrough, supperOf, type Supper,
   type Coat, type Companion, type FightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, forSale, isForSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, isStrike, tells, throwsOf, type Ability,
@@ -1234,6 +1234,7 @@ export class Tale {
     if (on === this.company || (on && !this.roaming)) return
     if (on) this.#halt()
     this.company = on
+    this.#fed = null
     this.#o.changed()
     // What the story has made of it waits until the book is closed.
     if (!on && !turning) void this.#go()
@@ -1248,11 +1249,24 @@ export class Tale {
   /** Why nobody can lie down here, or null. */
   /** What a night would do now for everybody who comes along. Nothing happens yet. */
   get tonight(): Morning[] {
-    const world = this.game.world
-    return nightBetween(world.game, this.story.host.apply(world, { do: 'rest', with: {} }, null).game, this.#o.content)
+    const { world } = this.game
+    const { supper } = this
+    return nightBetween(world.game, sleepThrough(world, this.#o.content, this.story.host, supper).game, this.#o.content, hungryAt(supper))
   }
-  /** Somebody would have a good reason to sleep: badly hurt, or without a point of an ability. */
-  get tired(): boolean { return this.restProblem === null && look(this.game.world.game, this.#o.content, (w) => activeParty(w.state).some((id) => !w.creature(id).dead && (healthOf(w, id) <= 0.5 || Object.keys(w.creature(id).abilityDamage).length > 0))) }
+  /** What there is to eat tonight, and who gets it. Null: nobody has to eat in this game. */
+  get supper(): Supper | null { return supperOf(this.game.world, this.deps, this.story.host, this.#fed) }
+  /** Whom the player wants to have a ration. Null: whoever needs it most. */
+  #fed: readonly string[] | null = null
+  /** On the page Camp: somebody gets a ration, or goes without. */
+  feed(id: string): void {
+    const { supper } = this
+    if (!this.company || !supper) return
+    if (supper.have === 0) return this.#complain('there is nothing to eat')
+    this.#fed = feed(supper, id)
+    this.#o.changed()
+  }
+  /** Somebody would have a good reason to sleep: badly hurt, or without a point of an ability. Not without anything to eat. */
+  get tired(): boolean { return this.restProblem === null && this.supper?.have !== 0 && look(this.game.world.game, this.#o.content, (w) => activeParty(w.state).some((id) => !w.creature(id).dead && (healthOf(w, id) <= 0.5 || Object.keys(w.creature(id).abilityDamage).length > 0))) }
   get restProblem(): string | null { return whyNoRest(this.game.world, this.deps) }
   /** Whether there is a camp to go to for the night. */
   get mayVisit(): boolean { return whyNoVisit(this.game.world, this.deps) === null }
@@ -1342,11 +1356,13 @@ export class Tale {
     if (verdict.verdict === 'forbid') return this.#complain(verdict.because)
     this.company = false
     if (verdict.verdict === 'redirect') return void this.#talkWith(verdict.dialogue)
+    const { supper } = this
+    const fed = this.#fed === null ? {} : { fed: this.#fed }
     const lieDown = () => {
-      this.#hear([{ type: 'rest-begins', kind: 'night', ...(camp === undefined ? {} : { camp }) }], { ...this.game.world, resting: { kind: 'night', phase: 'evening', since: this.game.story.log.at(-1)?.n ?? 0 } })
+      this.#hear([{ type: 'rest-begins', kind: 'night', ...(camp === undefined ? {} : { camp }) }], { ...this.game.world, resting: { kind: 'night', phase: 'evening', since: this.game.story.log.at(-1)?.n ?? 0, ...fed } })
       void this.#go()
     }
-    const slept = { world: morning(this.story.host.apply(this.game.world, { do: 'rest', with: {} }, null)), events: [{ type: 'rested', kind: 'night', ...(camp === undefined ? {} : { camp }) }] }
+    const slept = { world: sleepThrough(this.game.world, this.#o.content, this.story.host, supper), events: [{ type: 'rested', kind: 'night', ...(camp === undefined ? {} : { camp }) }] }
     if (!this.#ask(verdict, slept, (yes) => { if (yes) lieDown() })) lieDown()
   }
   /** Nothing of the story is left to do, and the party is at rest: somebody speaks up, or everybody sleeps, or it is over. */
@@ -1370,8 +1386,10 @@ export class Tale {
       return this.#complain(because)
     }
     const camp = campOf(before, this.deps)?.key
-    const world = morning(this.story.host.apply(before, { do: 'rest', with: {} }, null))
-    this.night = nightBetween(before.game, world.game, this.#o.content)
+    // The evening may have changed who is there and what is in the bag.
+    const supper = supperOf(before, this.deps, this.story.host, before.resting?.fed ?? null)
+    const world = sleepThrough(before, this.#o.content, this.story.host, supper)
+    this.night = nightBetween(before.game, world.game, this.#o.content, hungryAt(supper))
     this.#watched = null
     this.#hear([{ type: 'rested', kind: 'night', ...(camp === undefined ? {} : { camp }) }], { ...world, resting: before.resting && { ...before.resting, phase: 'morning' } })
   }
