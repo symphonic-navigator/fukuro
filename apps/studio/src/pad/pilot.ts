@@ -781,7 +781,7 @@ export class Pilot {
         requestAnimationFrame(() => { if (this.#studio.pad.active) this.#enter('[data-first]', '[role=tabpanel]') })
       } })
       if (tabs.length > 1) Object.assign(deeds, { lb: turn(-1), rb: turn(1) })
-      Object.assign(deeds, asked.matches('[data-page=hero]') ? { 'right-stick': { words: 'Turn, closer' } } : this.#scroller(asked) ? { 'right-stick': { words: 'Scroll', quiet: true } } : {}, { b: { words: asked instanceof HTMLDialogElement ? 'Close' : '', run: () => { if (asked instanceof HTMLDialogElement) asked.close() } } }, this.#own(asked))
+      Object.assign(deeds, asked.matches('[data-page=hero]') ? { 'right-stick': { words: 'Turn, closer' } } : this.#scroller(asked) ? { 'right-stick': { words: 'Scroll', quiet: true } } : {}, { b: { words: asked instanceof HTMLDialogElement ? 'Close' : '', run: () => { if (this.#studio.choosingNow && asked.matches('[data-ui-window]')) this.#studio.choosingNow.leave(); else if (asked instanceof HTMLDialogElement) asked.close() } } }, this.#own(asked))
       return { name: 'buttons', deeds }
     }
     const inLog = this.#focus.element?.closest('.g-side') ? { back: { words: 'Close the log', quiet: true, run: () => this.#log() }, 'right-stick': { words: 'Scroll', quiet: true } } : {}
@@ -893,7 +893,7 @@ export class Pilot {
     }
     this.#write()
     const about = this.#focus.element?.dataset['ability'] ?? this.#focus.element?.dataset['about']
-    if (about && this.#studio.leveling) this.#studio.leveling.lightOn(about)
+    if (about && this.#studio.choosingNow) this.#studio.choosingNow.lightOn(about)
     else if (about) this.#studio.desk?.choose(about)
   }
   /** With the keyboard one writes in a field as soon as the light is on it, and no longer when it is gone. */

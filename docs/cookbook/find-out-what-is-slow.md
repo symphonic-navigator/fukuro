@@ -7,7 +7,8 @@ Use this when a scene stutters, takes long to open, or when you have built somet
 | File | What to do there |
 |---|---|
 | `scripts/measure.ts` | Counts draws, triangles, uploads and memory for each scene, and finds what is never thrown away |
-| `packages/render/src/stage.ts` | `LEVELS`: what each level of quality spends. `#shadows`: which shadows are drawn anew |
+| `packages/render/src/spend.ts` | `LEVELS`: what each level of quality spends: [add-a-setting-of-quality.md](add-a-setting-of-quality.md) |
+| `packages/render/src/stage.ts` | `#shadows`: which shadows are drawn anew |
 | `packages/render/src/nearby.ts` | What a large scene does only near the camera: the round piece of ground on which the sun throws shadows, which lamps shine, and whose turn it is to draw shadows (`lampTurns`) |
 | `packages/render/src/pace.ts` | `RUNGS`: the steps of the automatic quality |
 | `packages/render/src/calm.ts` | How many pictures the scene gets while a window or a conversation is open: half as many as in the last minute at full speed, at least `LEAST` |
@@ -16,7 +17,7 @@ Use this when a scene stutters, takes long to open, or when you have built somet
 
 ## Steps
 
-1. Look at the numbers of the real device first. Settings, **Show pictures per second**. They tell where the time goes: is "ms for scripts" near the time of a picture, it is the program. Otherwise it is the graphics chip.
+1. Look at the numbers of the real device first. Settings, **Show pictures per second**. The page **Quality** has them too, beside single settings for resolution, lamps, shadows and effects: change one, wait two seconds, and you see what it costs there. They tell where the time goes: is "ms for scripts" near the time of a picture, it is the program. Otherwise it is the graphics chip.
 2. Count. Playwright and its Chromium are needed and not part of the repository.
 
    ```sh
@@ -30,6 +31,7 @@ Use this when a scene stutters, takes long to open, or when you have built somet
 
    ```sh
    pnpm measure cave-lake --costs
+   pnpm measure cave-lake --costs --quality=high --with=lamps:5,bloom:false   # High, with single settings changed
    ```
 
    It works on a machine without a graphics chip. The times say nothing there, the shares do. Look for a mesh whose share is far larger than what one sees of it.

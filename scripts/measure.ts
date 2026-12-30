@@ -1,9 +1,10 @@
 // Counts what the graphics chip is asked to do in each scene, and whether anything stays behind when scenes change.
-//   pnpm measure [scenes|all] [--quality=medium] [--passes] [--draw=<folder for pictures>] [--leaks] [--answer] [--costs]
+//   pnpm measure [scenes|all] [--quality=medium] [--with=lamps:5,bloom:false] [--passes] [--draw=<folder for pictures>] [--leaks] [--answer] [--costs]
 // Times on a machine without a graphics chip say nothing about one that has it. Counts do.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, join, resolve } from 'node:path'
+import { LEVELS, ownQualityFrom, SPEND_LINES } from '../packages/render/src/spend.ts'
 import { browser } from './browser.ts'
 
 interface Count { draws: number; triangles: number }
@@ -12,6 +13,13 @@ const args = process.argv.slice(2)
 const option = (name: string): string | undefined => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3)
 const named = args.find((arg) => !arg.startsWith('--')) ?? 'all'
 const quality = option('quality') ?? 'medium'
+/** Single settings on top of the level: docs/cookbook/add-a-setting-of-quality.md */
+const own = Object.fromEntries((option('with')?.split(/,(?![^[]*\])/) ?? []).map((it) => { const [id, value] = [it.slice(0, it.indexOf(':')), it.slice(it.indexOf(':') + 1)]; try { return [id, JSON.parse(value)] } catch { return [id, value] } }))
+const ownQuality = ownQualityFrom({ from: quality, own })
+for (const [id, value] of Object.entries(own)) {
+  const line = SPEND_LINES.find((it) => it.id === id)
+  if (!line?.options.some((it) => JSON.stringify(it.value) === JSON.stringify(value))) stop(line ? `"${id}" can be: ${line.options.map((it) => JSON.stringify(it.value)).join(', ')}.` : `There is no setting "${id}". There are: ${Object.keys(LEVELS.high).join(', ')}.`)
+}
 const pictures = option('draw')
 const dist = resolve(option('dist') ?? 'apps/studio/dist')
 if (!existsSync(join(dist, 'index.html'))) stop(`There is no build in ${dist}. First: pnpm --filter @fukuro/studio build`)
@@ -142,7 +150,7 @@ const costs = args.includes('--costs')
 if (!answer) await page.addInitScript(costs ? CLOCK : counter(pictures !== undefined))
 await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?gl`)
 await page.waitForFunction('globalThis.studio?.stage', null, { timeout: 120_000 })
-await page.evaluate(`studio.set({ quality: ${JSON.stringify(quality)}, volume: 0, upscale: true })`)
+await page.evaluate(`studio.set({ ${ownQuality ? `quality: 'own', ownQuality: ${JSON.stringify(ownQuality)}` : `quality: ${JSON.stringify(quality)}`}, volume: 0, upscale: true })`)
 const known = await page.evaluate<string[]>('Object.keys(studio.scenes)')
 const scenes = named === 'all' ? known : named.split(',')
 for (const scene of scenes) if (!known.includes(scene)) stop(`There is no scene "${scene}". There are: ${known.join(', ')}.`)

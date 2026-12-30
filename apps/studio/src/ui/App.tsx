@@ -14,6 +14,7 @@ import { chosenIn } from '../game/making.ts'
 import { Finder } from './Finder.tsx'
 import { Editor } from '../gui/Editor.tsx'
 import { LevelsWindow } from '../gui/LevelsWindow.tsx'
+import { QualityWindow } from '../gui/QualityWindow.tsx'
 import { MapWindow } from './MapWindow.tsx'
 import { Inspector } from './Inspector.tsx'
 import { PadBar } from './PadBar.tsx'
@@ -39,7 +40,7 @@ export function Pace({ studio }: { studio: Studio }) {
     return () => clearInterval(timer)
   }, [studio])
   const { stage } = studio
-  return <span className="whitespace-nowrap px-1 text-sm tabular-nums text-dim">{pace === null ? '…' : pace < 10 ? pace.toFixed(1) : Math.round(pace)} fps, {studio.quality}{stage && <span className="max-sm:hidden">, {stage.drawn.width} × {stage.drawn.height}{studio.settings.upscale && ' with FSR'}, {stage.backend}, {stage.effort.toFixed(1)} ms script</span>}</span>
+  return <span className="whitespace-nowrap px-1 text-sm tabular-nums text-dim">{pace === null ? '…' : pace < 10 ? pace.toFixed(1) : Math.round(pace)} fps, {studio.settings.quality === 'own' ? 'custom' : studio.quality}{stage && <span className="max-sm:hidden">, {stage.drawn.width} × {stage.drawn.height}{studio.settings.upscale && ' with FSR'}, {stage.backend}, {stage.effort.toFixed(1)} ms script</span>}</span>
 }
 /** What the game itself puts over the picture while somebody plays. */
 export function Hud({ studio }: { studio: Studio }) {
@@ -167,9 +168,10 @@ export function App({ studio, Project, Projects, Movements, Interface, Levels, b
     <div className="relative h-full overflow-hidden">
       <GameStyles css={code.css} />
       <Table key={studio.picture} studio={studio} />
-      {(studio.leveling || studio.making) && (
+      {(studio.leveling || studio.tuning || studio.making) && (
         <Glossaries value={studio.glossary}>
           {studio.leveling && <LevelsWindow studio={studio} page={studio.leveling} />}
+          {studio.tuning && <QualityWindow studio={studio} />}
           {studio.making && <Editor studio={studio} making={studio.making} />}
           {/* While somebody plays, the game brings the card itself. */}
           {(studio.making || mode === 'edit') && <Notes />}

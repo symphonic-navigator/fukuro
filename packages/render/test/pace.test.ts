@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { artOf, Pace, RUNGS } from '../src/pace.ts'
+import { Pace, RUNGS } from '../src/pace.ts'
 
 /** Lets a machine draw for a while that needs `full` seconds for the best picture. */
 function play(pace: Pace, full: number, seconds: number, limit = 0): string[] {
@@ -37,7 +37,6 @@ test('fewer pictures on purpose are not a stutter', () => {
   expect(play(new Pace(), 1 / 60, 60, 30)).toEqual([])
   expect(play(new Pace(), 1 / 12, 60, 30)).not.toEqual([])
 })
-test('every step costs less than the one before, and assets know three qualities', () => {
+test('every step costs less than the one before', () => {
   for (const [i, rung] of RUNGS.slice(1).entries()) expect(rung.cost).toBeLessThan(RUNGS[i]!.cost)
-  expect([artOf('frugal'), artOf('high')]).toEqual(['low', 'high'])
 })
