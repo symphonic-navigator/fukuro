@@ -274,6 +274,22 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Find a skill by its tags', scene: 'dry-cellar-tavern', run: async (player) => {
+      const on = 'studio.desk.tags.join()'
+      await player.do('Straight to the skills, with the wheel', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(4)); hands.release('lt'); hands.let('left') })
+      await player.until('the skills are open', 'studio.desk.page === "skills"')
+      await player.do('To the tags', async (hands) => { await player.says('y', /Tags/); hands.tap('y') })
+      await player.do('One of them', async (hands) => { await player.says('a', /Only these/); hands.tap('a') })
+      await player.until('it is on', `${on}.length > 0`)
+      await player.do('Back to the skills', (hands) => hands.tap('y'))
+      await player.do('Take one', async (hands) => { await player.says('a', /Take/); hands.tap('a') })
+      await player.do('Put it back', (hands) => hands.tap('b'))
+      await player.do('All tags off', async (hands) => { await player.says('y', /Clear the tags/, true); hands.tap('y', 0.6) })
+      await player.until('they are off', `${on} === ""`)
+      await player.do('Close', (hands) => hands.tap('b'))
+    },
+  },
+  {
     name: 'Strike the next enemy', scene: 'moonlit-crypt', run: async (player) => {
       await myTurn(player)
       await player.do('The next target', (hands) => hands.tap('rb'), { often: true })

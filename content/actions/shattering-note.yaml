@@ -1,5 +1,6 @@
 id: action.shattering-note
 name: Shattering Note
+shelf: [Damage, Many at once]
 text: 2d6 sonic damage in a 15-foot cone, half after a Fortitude save. Glasses and eardrums go first.
 target: { kind: cone, size: 15 }
 uses: shattering

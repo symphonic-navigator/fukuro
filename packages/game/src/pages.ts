@@ -449,6 +449,10 @@ export interface Skill {
   left: number | null
   /** "Standard action" */
   cost: string
+  /** By what one finds it: where it comes from, and what it is good for. */
+  tags: readonly string[]
+  /** Why it cannot be done now, or null. */
+  because: string | null
   /** A group that fills itself: the names of what is in it now. */
   members?: readonly string[] | undefined
   /** It has its fixed place in the lower row and cannot be taken. */
@@ -1009,12 +1013,12 @@ export interface Pages {
   /** What the hero can do, above the bar that takes it. The bar itself belongs to the program. `chosen` is the skill that is looked at. */
   skills: {
     data: {
-      /** All of them, or those of one kind, as they belong together. */
+      /** All that have the tags which are on, as they belong together. */
       chapters: readonly { title: string; skills: readonly Skill[] }[]
-      /** The kinds there are. */
-      kinds: readonly { id: string; name: string; glyph: string }[]
-      /** Only this kind shows. Null: all. */
-      kind: string | null
+      /** The tags there are, with how many skills each would leave. Several that are on mean all of them. */
+      tags: readonly { tag: string; on: boolean; left: number }[]
+      /** Those of what is looked at. */
+      words: readonly string[]
       /** What is looked at: in the hand, in the bar or in the list. */
       about: FactSheet | null
       /** A group that is looked at, one that fills itself. */
@@ -1032,7 +1036,9 @@ export interface Pages {
       dead: boolean
     }
     orders: {
-      sort(kind: string | null): void
+      /** Puts a tag on or takes it off. */
+      tag(tag: string): void
+      clearTags(): void
       /** Takes it in the hand, together with everything that is marked. Lays down what was there. */
       take(key: string): void
       /** Begins to drag it. For onPointerDown. */

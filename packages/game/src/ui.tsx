@@ -1,6 +1,6 @@
 // What pages are made of. Everything here wears the look of the game, and keyboard, mouse and controller know it already.
 import type { ComponentProps, ReactNode } from 'react'
-import { Bar, Cap as AnyCap, Changes, Glyph, FaceBand as Band, Facts as AnyFacts, ItemFacts, ItemIcon, ItemSlot, type AuraName, type Control, type GlyphName, type ItemArtName, type ItemSlotProps, type Mark, type Quality } from '@fukuro/ui'
+import { TagBar, TagKey, useHand, type Pill, Bar, Cap as AnyCap, Changes, Glyph, FaceBand as Band, Facts as AnyFacts, ItemFacts, ItemIcon, ItemSlot, type AuraName, type Control, type GlyphName, type ItemArtName, type ItemSlotProps, type Mark, type Quality } from '@fukuro/ui'
 import { useHost, type LandProps } from './host.tsx'
 import type { LineOnPage } from './lines.ts'
 import type { Effected, FactSheet, HeroLeaning, LevelProgress, Thing, ThingPicture, ThingReady, ThingSheet } from './pages.ts'
@@ -61,6 +61,11 @@ export const Leaning = ({ of }: { of: HeroLeaning }) => <>{useHost().leaning(of)
 export const Creature = ({ of }: { of: string }) => <>{useHost().creature(of)}</>
 /** The scene from above, with what nobody has seen yet in the dark, the way to the quest, and marks. Only for the page "map". */
 export const Land = (props: LandProps) => <>{useHost().land(props)}</>
+/** Tags that narrow a list down: several mean all of them. Y leads there and back, held it takes them off. `area` and `first`: what holds both tags and list, and the first thing in the list, as selectors. */
+export const Tags = ({ of, area = '.g-page', first, onTag, onClear }: { of: readonly Pill[]; area?: string; first: string; onTag: (tag: string) => void; onClear: () => void }) => {
+  const lit = useHand() !== 'mouse'
+  return <><TagBar rows={[{ pills: of }]} type={useHost().pad} onTag={onTag} onClear={onClear} />{of.length > 0 && <TagKey area={area} first={first} lit={lit} onClear={onClear} />}</>
+}
 /** A button of whatever the player holds right now. */
 export const Cap = ({ name }: { name: Control }) => <AnyCap name={name} type={useHost().pad} />
 /** Facts about a skill, a spell or anything else: its symbol, its name, what it does. Children stand below. */

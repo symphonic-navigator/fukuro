@@ -1,7 +1,7 @@
 // The parts of the character screen. The frame of the hero, the tags and the cards know nothing about somebody who is made, so other screens use them too.
-import { Cap, Float, Frame, Glyph, Portrait, Told, hears, lightUp, toUi, useSkin, type Control, type Face, type GlyphName, type PadType, type Picture } from '@fukuro/ui'
+import { Cap, Float, Frame, Glyph, Portrait, Told, hears, lightUp, TagKey as AnyTagKey, toUi, useSkin, type Control, type Face, type GlyphName, type PadType, type Picture } from '@fukuro/ui'
 import { Fragment, useEffect, useRef, type PointerEvent, type ReactNode } from 'react'
-import type { Card, Pill } from '../../game/picking.ts'
+import type { Card } from '../../game/picking.ts'
 import type { Studio } from '../../studio.ts'
 import { lit, usePage } from './page.ts'
 
@@ -21,33 +21,8 @@ export function HeroFrame({ face, picture, back, name, open = false, lines, numb
   )
 }
 
-/** Tags to narrow a list down: several mean all of them. Each row can have a name in front, such as where a skill comes from. */
-export function TagBar({ rows, type, onTag, onClear }: { rows: { name?: string; pills: readonly Pill[] }[]; type: PadType; onTag: (tag: string) => void; onClear: () => void }) {
-  const some = rows.some((row) => row.pills.some((it) => it.on))
-  return (
-    <div className="cs-tags" data-ui-group="tags">
-      {rows.map(({ name, pills }, i) => (
-        <div key={name ?? i} className="cs-pills" role="group" aria-label={name ?? 'Tags'}>
-          {i === 0 && <Cap name="y" type={type} />}{name && <b>{name}</b>}
-          {pills.map(({ tag, on, left }) => <button key={tag} type="button" className="cs-pill" data-tag={tag} data-on={on || undefined} data-deed={on ? 'Take the tag off' : left > 0 ? 'Only these' : ''} aria-pressed={on} aria-disabled={(!on && left === 0) || undefined} onClick={() => { if (on || left > 0) onTag(tag) }}>{tag}{!on && <small>{left}</small>}</button>)}
-          {i === rows.length - 1 && some && <button type="button" className="cs-clear" data-ui-skip tabIndex={-1} onClick={onClear}>Clear all</button>}
-        </div>
-      ))}
-    </div>
-  )
-}
 /** Y leads to the tags and back to where one was. Held, it takes all of them off. */
-export function TagKey({ studio, onClear }: { studio: Studio; onClear: () => void }) {
-  const from = useRef<HTMLElement | null>(null)
-  const cross = (it: HTMLElement) => {
-    const area = it.closest('.cs-main') ?? document
-    const now = document.querySelector<HTMLElement>('[data-pad-on]')
-    if (now?.dataset['tag'] !== undefined) return lightUp(from.current?.isConnected ? from.current : area.querySelector<HTMLElement>('.cs-cards [data-at]'), lit(studio))
-    from.current = now
-    lightUp(area.querySelector<HTMLElement>('[data-tag][data-on]') ?? area.querySelector<HTMLElement>('[data-tag]'), lit(studio))
-  }
-  return <button type="button" hidden data-ui-key="y" data-ui-words="Tags" data-ui-hold="Clear the tags" ref={hears({ 'ui-hold': onClear })} onClick={(event) => cross(event.currentTarget)} />
-}
+export const TagKey = ({ studio, onClear }: { studio: Studio; onClear: () => void }) => <AnyTagKey area=".cs-main" first=".cs-cards [data-at]" lit={lit(studio)} onClear={onClear} />
 
 /** One thing to choose. Why it cannot be chosen now stands on it, and it can be read all the same. */
 export function Option({ at, name, text, glyph, on, because = null, first, deed, note, onPick, className = '' }: { at: string; name: ReactNode; text?: string | undefined; glyph?: GlyphName | undefined; on: boolean; because?: string | null; first?: boolean | undefined; deed?: string; note?: ReactNode; onPick: () => void; className?: string }) {

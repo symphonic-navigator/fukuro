@@ -1,5 +1,6 @@
 id: action.smite
 name: Smite
+shelf: [Damage, Melee]
 text: Until the end of the fight, adds its Charisma to attacks and its hit dice to damage. Heavenly creatures smite the evil, hellish ones the good.
 cost: swift
 target: { kind: self }

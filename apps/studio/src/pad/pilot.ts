@@ -643,7 +643,8 @@ export class Pilot {
       : inside ? { words: 'Close the group', run: () => void desk.closeGroup() }
       : marks.length > 0 ? { words: 'Drop the marks', run: () => void desk.dropMarks() }
       : { words: 'Done', run: () => desk.done() }
-    const deeds: Deeds = { b: back, y: { words: '', run: () => desk.done() }, back: { words: desk.canUndo ? 'Undo' : '', run: () => desk.undo() } }
+    // In the book Y leads to the tags, which the markup says.
+    const deeds: Deeds = { b: back, ...(light ? { y: { words: '', run: () => desk.done() } } : {}), back: { words: desk.canUndo ? 'Undo' : '', run: () => desk.undo() } }
     // Whoever came from the bar stays with it: these buttons go to and fro. In the book they turn the page, as everywhere.
     if (carried && light) for (const [control, by] of [['lb', -1], ['rb', 1]] as const) deeds[control] = { words: 'Page', run: () => desk.turnPage(by) }
     else if (changing) for (const control of ['lb', 'rb'] as const) deeds[control] = { words: light ? 'To the book' : 'To the bar', run: () => { if (light) desk.setLight(null); else desk.enterBar({ slot: this.#slot >= PLACES && this.#slot < STRIP ? this.#slot : PLACES }) } }

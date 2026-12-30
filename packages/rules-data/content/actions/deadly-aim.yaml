@@ -1,5 +1,6 @@
 id: action.deadly-aim
 name: Deadly Aim
+shelf: [Damage, Ranged]
 text: "-1 on ranged attack rolls, +2 on damage; more with a higher base attack bonus."
 cost: free
 target: { kind: self }

@@ -1,5 +1,6 @@
 id: action.strength-surge
 name: Strength Surge
+shelf: [Strength for friends, Melee]
 text: A touched ally gains 1 per two levels on melee attacks and combat maneuvers for a round.
 target: { kind: creature, who: allies, range: touch }
 uses: strength-surge

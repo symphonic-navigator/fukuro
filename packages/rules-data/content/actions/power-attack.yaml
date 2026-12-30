@@ -1,5 +1,6 @@
 id: action.power-attack
 name: Power Attack
+shelf: [Damage, Melee]
 text: "-1 on melee attack rolls, +2 on damage; more with a higher base attack bonus."
 cost: free
 target: { kind: self }

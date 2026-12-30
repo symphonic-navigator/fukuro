@@ -117,8 +117,8 @@ export class Desk {
   carried: { what: What; from: BarPlace | null } | null = null
   /** Skills marked in the book to become a group, by their keys. */
   marks: readonly string[] = []
-  /** The book shows only one kind of skills, or all. */
-  sort: string | null = null
+  /** The book shows only the skills that have all of these. */
+  tags: readonly string[] = []
   /** The item in the hand, and where it was taken from. */
   held: Held | null = null
   /** What takes items, by the first part of its name: "worn" for "worn:armor". Every window brings its own. */
@@ -614,9 +614,9 @@ export class Desk {
     if (this.party.includes(was.id)) this.selected = was.id
     this.#setPages(was.id, was.pages, true)
   }
-  /** Shows only one kind of skills in the book. */
-  setSort(sort: string | null): void {
-    this.sort = sort
+  /** Shows only the skills that have all of these tags. */
+  setTags(tags: readonly string[]): void {
+    this.tags = tags
     this.#changed()
   }
   /** Marks a skill in the book to go into a group with others, or lets it go. */

@@ -1,5 +1,6 @@
 id: action.first-aid
 name: First Aid
+shelf: [Healing]
 text: A Heal check against 15 keeps a dying friend beside you from bleeding to death. A healer's kit helps. It allows an attack of opportunity.
 target: { kind: creature, who: allies, range: touch }
 provokes: true
