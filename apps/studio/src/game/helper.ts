@@ -25,8 +25,8 @@ export function serve(line: Line, tasks: Record<string, (data: any) => unknown>)
 export interface Helper {
   /** "starting" and "gone": everything is done here. */
   readonly state: 'starting' | 'there' | 'gone'
-  /** `here` does the same on this thread. */
-  ask<T>(task: string, data: unknown, here: () => T): Promise<T>
+  /** `here` does the same on this thread. `limit`: another patience than usual, for work that may take long on a slow machine. */
+  ask<T>(task: string, data: unknown, here: () => T, limit?: number): Promise<T>
   close(): void
 }
 /**
@@ -76,9 +76,9 @@ export function helper(call: () => Line, open: unknown, { patience = 4000, gone 
   }
   return {
     get state() { return state },
-    ask(task, data, here) {
+    ask(task, data, here, limit = patience) {
       if (state !== 'there') return new Promise((done) => done(here()))
-      return new Promise((done, fail) => send(task, data, { answer: done, here: () => { try { done(here()) } catch (error) { fail(error) } } }, patience))
+      return new Promise((done, fail) => send(task, data, { answer: done, here: () => { try { done(here()) } catch (error) { fail(error) } } }, limit))
     },
     close: () => hangUp('closed'),
   }

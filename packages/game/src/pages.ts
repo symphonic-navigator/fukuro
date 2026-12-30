@@ -1311,6 +1311,8 @@ export interface Pages {
       /** How often everything that is left works, in percent. Null: nothing is left to chance. */
       chance: number | null
       playing: boolean
+      /** The last order is still being tried out. The page follows in a moment. */
+      trying: boolean
       /** The note that is looked at, or null. */
       picked: number | null
       /** The note that was written last. */

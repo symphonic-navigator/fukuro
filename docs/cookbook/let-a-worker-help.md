@@ -8,7 +8,7 @@ Use this when something takes long enough to make the picture stutter, and doesn
 |---|---|
 | `apps/studio/src/game/minds.ts` | What the worker can do, by name, and the function that asks for it |
 | `apps/studio/src/game/helper.ts` | The line between the threads. You only read this one |
-| `apps/studio/test/helper.test.ts` | The proof that both places come to the same |
+| `apps/studio/test/helper.test.ts`, `score-worker.test.ts` | The proof that both places come to the same |
 
 ## Steps
 
@@ -25,12 +25,14 @@ Use this when something takes long enough to make the picture stutter, and doesn
 
    <!-- from: apps/studio/src/game/minds.ts -->
    ```ts
-   return helper.ask('muse', { seen, around: around && { ...around, story: { ...around.story, log: log.slice(known) } }, known } satisfies Sent & { seen: Glance }, () => muse(seen, content))
+   muse: (seen) => helper.ask('muse', { seen, ...sentWith(helper, seen.state) } satisfies Sent & { seen: Glance }, () => muse(seen, content)),
    ```
 
 4. After the `await` the world may have changed. Compare the state with the one you asked about, and throw an outdated answer away. `Session` and `Tale` both do.
 
-5. Add a test that does the same with a worker and without, and compares everything.
+5. If the player can go on while it works, take the orders in a line, one after the other, and throw away what belongs to a page that is closed by now. `#try` in `apps/studio/src/game/score.ts` does it: it asks what is to be done only when it is its turn, and asks again if the fight has changed meanwhile.
+
+6. Add a test that does the same with a worker and without, and compares everything.
 
 ## Check
 
@@ -41,6 +43,8 @@ Use this when something takes long enough to make the picture stutter, and doesn
 
 - Everything that goes over is copied. A class loses its methods, and a function cannot go at all. Send what it was made from, such as `ground.plan`.
 - Send only what is needed. An enemy gets a glance: its own picture of the fight, about 30 kB, and never the true state.
+- A state that comes back is a copy. Give it the map of the fight you have, and what lies around it, as `composerOf` does: what has been worked out about a map hangs on that very map.
+- After four seconds without an answer the worker counts as lost. Work that may take longer on a slow tablet says so with the last argument of `ask`.
 - The worker can be missing, break, or be too slow. Then `here` runs, now and from then on. So `here` must not be a poorer version.
 - Of what only grows, such as the log of the story, send what is new. The worker keeps the rest.
 - The rules reach the worker with the first message, so they lie in the program only once. Scripts are code and cannot be sent: the worker imports them and the stories itself.

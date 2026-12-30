@@ -1,7 +1,8 @@
 // The score on the screen: a turn written down before it is played. The looking ahead is done in @fukuro/crpg,
 // this keeps the notes, plays them beat by beat, and stops when the melody breaks.
-import { chanceOf, fallen, gather, gathering, handOver, keyOf, kit, needless, offersOf, Rehearser, seats, steeredBy, type Ability, type Gathering, type Help, type Link, type Note, type Outlook, type Rehearsal, type Seat, type Shortcut } from '@fukuro/crpg'
+import { chanceOf, fallen, gather, gathering, handOver, keyOf, kit, needless, Rehearser, seats, steeredBy, type Ability, type Gathering, type Help, type Link, type Note, type Outlook, type Rehearsal, type Seat, type Sheet, type Shortcut, type Task } from '@fukuro/crpg'
 import { currentActor, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
+import type { Composer } from './minds.ts'
 import type { Snapshot } from './session.ts'
 
 /** What the score needs from the fight. */
@@ -40,6 +41,9 @@ const LAST = ['delay', 'ready']
 /** As many as fit on the paper. */
 export const LONGEST_SCORE = 16
 
+/** An empty page is no work, so nobody has to wait for it. */
+const isEmpty = (task: Task): boolean => task.notes.length === 0 && !task.place
+
 export class Score {
   /** Somebody writes. Orders become notes. */
   open = false
@@ -63,14 +67,13 @@ export class Score {
   #changed: () => void
   #rehearser: Rehearser
   #notes: Note[] = []
-  #known: { base: GameState; found: Rehearsal } | null = null
+  #known: { base: GameState; notes: Note[]; sheet: Sheet } | null = null
   #view: { now: Snapshot; snapshot: Snapshot } | null = null
   /** Whose turn it is on the paper. */
   #writer: Seat | null = null
   #past: Written[] = []
   /** Bar lines that have been played. */
   #lines: BarLine[] = []
-  #bars: { base: GameState; notes: Note[]; found: GameState[] } | null = null
   #now: number[] = []
   /** The page as it is while a beat plays. The fight changes under it, the writing doesn't. */
   #page: Written[] | null = null
@@ -83,7 +86,9 @@ export class Score {
   #plan: Gathering | null = null
   #gathered: { state: GameState; found: Gathering | null } | null = null
 
-  constructor(players: Players, changed: () => void) {
+  /** `composer`: whoever does the trying out, on another thread. Without one it is done here, at once. */
+  constructor(players: Players, changed: () => void, composer: Composer | null = null) {
+    this.#composer = composer
     this.#players = players
     this.#changed = changed
     this.#rehearser = new Rehearser(players.content)
@@ -91,41 +96,34 @@ export class Score {
 
   // ---- what is seen ----
 
-  #found(): Rehearsal {
+  /** The page with all that belongs to it. Whoever has a composer finds it here already. */
+  #sheet(): Sheet {
     const base = this.#players.real.state
-    if (this.#known?.base !== base) this.#known = { base, found: this.#rehearser.rehearse(base, this.#notes) }
-    return this.#known.found
+    if (this.#known?.base !== base || this.#known.notes !== this.#notes) this.#known = { base, notes: this.#notes, sheet: this.#rehearser.work(base, { notes: this.#notes }) }
+    return this.#known.sheet
   }
+  #found(): Rehearsal { return this.#sheet().found }
   /** How things stand at the beginning of each turn that can be written. */
-  #starts(): GameState[] {
-    const base = this.#players.real.state
-    if (this.#bars?.base !== base || this.#bars.notes !== this.#notes) this.#bars = { base, notes: this.#notes, found: this.#rehearser.bars(base, this.#notes) }
-    return this.#bars.found
-  }
+  #starts(): GameState[] { return this.#sheet().starts }
   /** Every turn that can be written, in their order. */
   get seats(): Seat[] { return this.open ? this.#starts().flatMap((state, bar) => seats(state, this.#players.content, bar)) : [] }
   /** Whose turn is being written. */
   get writer(): Seat | null { return this.open ? this.#writer : null }
   /** How things stand after everything that is written for a turn. */
-  #after(bar: number): GameState {
-    if (!this.#notes.some((n) => (n.bar ?? 0) > bar)) {
-      if (bar === 0 || this.#notes.some((n) => (n.bar ?? 0) === bar)) return this.#found().state
-    } else if (this.#notes.some((n) => (n.bar ?? 0) === bar)) return this.#rehearser.rehearse(this.#players.real.state, this.#notes.filter((n) => (n.bar ?? 0) <= bar)).state
-    return this.#starts()[bar] ?? this.#found().state
-  }
+  #after(bar: number): GameState { const { ends, starts, found } = this.#sheet(); return ends[bar] ?? starts[bar] ?? found.state }
   /** While somebody writes, everything on the screen shows how things would stand after the last note. */
   view(now: Snapshot): Snapshot {
     if (this.playing) return now.busy || now.question ? now : { ...now, busy: true }
     if (!this.open || now.busy || now.question) return now
     if (this.#view?.now !== now) {
-      const state = this.#after(this.#writer?.bar ?? 0)
-      const hoped = (this.#writer && handOver(state, this.#writer.who, this.#players.content)) || state
+      const hoped = this.#stand(this.#writer)
       this.#view = { now, snapshot: { ...now, state: hoped, shown: hoped } }
     }
     return this.#view.snapshot
   }
   /** Who has a line. */
   get voices(): string[] {
+    if (this.playing && this.#cast) return this.#cast
     const { state } = this.#players.real
     const ids = [...new Set([...this.#past.map((n) => n.note.command.actor), ...this.seats.map((s) => s.who), ...this.#notes.map((n) => n.command.actor)])]
     return ids.sort((a, b) => (state.encounter?.order.find((e) => e.creature === b)?.initiative ?? 0) - (state.encounter?.order.find((e) => e.creature === a)?.initiative ?? 0) || a.localeCompare(b))
@@ -144,6 +142,7 @@ export class Score {
   }
   /** The open ones, as they were when the beat began. */
   #written: BarLine[] = []
+  #cast: string[] | null = null
   #openLines(): BarLine[] {
     const starts = this.#starts()
     const notes = this.#found().notes
@@ -169,7 +168,7 @@ export class Score {
   get beats(): number { return Math.max(0, ...this.notes.map((n) => n.beat + 1)) }
   get #played(): number { return Math.max(0, ...this.#past.map((n) => n.beat + 1)) }
   /** Is there anything left to play? */
-  get ready(): boolean { return this.open && !this.playing && this.#found().notes.some((o) => o.problem === null) }
+  get ready(): boolean { return this.open && !this.playing && (this.trying || this.#found().notes.some((o) => o.problem === null)) }
   /** Lines between heroes. What one does for oneself is no secret. */
   static between(notes: Written[], note: Written): (Link & { note: Written })[] {
     return note.links.flatMap((link) => { const from = notes.find((n) => n.note.id === link.from); return from && from.note.command.actor !== note.note.command.actor ? [{ ...link, note: from }] : [] })
@@ -196,6 +195,64 @@ export class Score {
     const ability = shortcut && (this.#kit(state, c.actor).find((a) => a.key === keyOf(shortcut)) ?? null)
     const title = ability?.name ?? ({ move: 'Walk', 'stand-up': 'Stand up', equip: 'Draw', arrange: 'Change weapons', stow: 'Put away', 'pick-up': 'Pick up' } as Record<string, string>)[c.type] ?? c.type
     return { title, ability, target }
+  }
+
+  // ---- trying out ----
+
+  /** Something is being tried out, and the page is not yet what it will be. */
+  get trying(): boolean { return this.#waiting > 0 }
+  #composer: Composer | null
+  #waiting = 0
+  #queue: Promise<void> = Promise.resolve()
+  /** Another one when the paper is put away: nobody waits any more for what was asked before. */
+  #paper = 0
+  /** One change of the page after the other. `prepare` is asked when it is its turn, and says what has to be tried out. Null: nothing. */
+  #try(prepare: () => Task | null, then: (sheet: Sheet) => void): void {
+    if (!this.#composer) {
+      const task = prepare()
+      if (task) this.#lay(this.#players.real.state, this.#rehearser.work(this.#players.real.state, task), then)
+      return this.#again()
+    }
+    const paper = this.#paper
+    const run = async () => {
+      try {
+        while (paper === this.#paper && !this.playing) {
+          const task = prepare()
+          if (!task) break
+          const base = this.#players.real.state
+          const sheet = isEmpty(task) ? this.#rehearser.work(base, task) : await this.#ask(base, task)
+          if (paper !== this.#paper || this.playing) break
+          // The world has changed meanwhile: what was found is worth nothing.
+          if (base !== this.#players.real.state) continue
+          this.#lay(base, sheet, then)
+          break
+        }
+      } finally {
+        this.#waiting--
+        if (paper === this.#paper) this.#again()
+      }
+    }
+    // Who waits for nobody begins at once. An error is heard of, and the next one goes on anyway.
+    const done = this.#waiting++ === 0 ? run() : this.#queue.then(run)
+    this.#queue = done.catch((error: unknown) => queueMicrotask(() => { throw error }))
+    if (this.#waiting > 0) this.#again()
+  }
+  async #ask(base: GameState, task: Task): Promise<Sheet> {
+    const here = () => this.#rehearser.work(base, task)
+    return this.#composer && !isEmpty(task) ? this.#composer(base, task, here) : here()
+  }
+  #lay(base: GameState, sheet: Sheet, then: (sheet: Sheet) => void): void {
+    this.#notes = sheet.notes
+    this.#known = { base, notes: sheet.notes, sheet }
+    then(sheet)
+  }
+  /** While it plays: the rest of the page as things stand now, before anybody looks at it. */
+  async #look(): Promise<void> {
+    while (this.playing) {
+      const base = this.#players.real.state
+      const sheet = await this.#ask(base, { notes: this.#notes })
+      if (base === this.#players.real.state) return this.#lay(base, sheet, () => {})
+    }
   }
 
   // ---- writing ----
@@ -225,6 +282,7 @@ export class Score {
     return true
   }
   #empty(): void {
+    this.#paper++
     this.open = false
     this.meeting = false
     this.broken = null
@@ -234,7 +292,6 @@ export class Score {
     this.#lines = []
   }
   #again(): void {
-    this.#known = null
     this.#view = null
     this.#changed()
   }
@@ -245,29 +302,38 @@ export class Score {
     this.meeting = false
     this.broken = null
     this.offers = null
-    const bar = this.#writer?.bar ?? 0
-    if (command.type === 'switch') this.#writer = { who: String(command['to']), bar }
-    else if (command.type === 'end-turn') { if (!this.#step(1)) this.message = 'That ends the turn. Play the score first.' }
-    else if (LAST.includes(command.type)) this.message = 'That changes the order of turns. Play the score first.'
-    else if (this.#notes.length >= LONGEST_SCORE) this.message = 'The paper is full.'
-    else {
-      const problem = whyNot(this.view(this.#players.real).state, command, this.#players.content)
-      if (problem) this.message = `Not possible: ${problem}.`
+    const seat = this.#writer
+    const bar = seat?.bar ?? 0
+    /** The player may be writing for somebody else by now. */
+    const goOn = (to: Seat) => { if (this.#writer === seat) this.#writer = to }
+    let id = 0
+    this.#try(() => {
+      if (command.type === 'switch') goOn({ who: String(command['to']), bar })
+      else if (command.type === 'end-turn') { if (!this.#step(1)) this.message = 'That ends the turn. Play the score first.' }
+      else if (LAST.includes(command.type)) this.message = 'That changes the order of turns. Play the score first.'
+      else if (this.#notes.length >= LONGEST_SCORE) this.message = 'The paper is full.'
       else {
-        const note: Note = { id: ++this.#count, command, ...(bar > 0 ? { bar } : {}) }
-        const { notes, before } = this.#rehearser.place(this.#players.real.state, this.#notes, note)
-        this.#notes = notes
-        this.selected = note.id
-        this.looking = false
-        this.#writer = { who: command.actor, bar }
-        const helped = before === null ? null : notes.find((n) => n.id === before)
-        if (helped) this.message = `Written in front of ${this.#name(helped.command.actor)}: ${this.#words(helped.command).title}, because it helps.`
+        const problem = whyNot(this.#stand(seat), command, this.#players.content)
+        if (problem) this.message = `Not possible: ${problem}.`
+        else {
+          goOn({ who: command.actor, bar })
+          const note: Note = { id: id ||= ++this.#count, command, ...(bar > 0 ? { bar } : {}) }
+          return { notes: this.#notes, place: note }
+        }
       }
-    }
-    this.#again()
+      return null
+    }, ({ notes, before }) => {
+      this.selected = id
+      this.looking = false
+      const helped = before === null ? null : notes.find((n) => n.id === before)
+      if (helped) this.message = `Written in front of ${this.#name(helped.command.actor)}: ${this.#words(helped.command).title}, because it helps.`
+    })
   }
-  /** The list keeps the order in which the beats fall. */
-  #sort(): void { this.#notes = this.#rehearser.rehearse(this.#players.real.state, this.#notes).notes.map((o) => o.note) }
+  /** How things stand for whoever writes. */
+  #stand(seat: Seat | null): GameState {
+    const state = this.#after(seat?.bar ?? 0)
+    return (seat && handOver(state, seat.who, this.#players.content)) || state
+  }
   #name(id: string): string { return this.#players.real.state.creatures[id]?.name ?? 'Somebody' }
   /** Another turn is written from here on. False: nobody of ours comes next. */
   #step(by: 1 | -1): boolean {
@@ -309,38 +375,33 @@ export class Score {
   }
   /** Who could help with this note? Everybody tries everything on paper. */
   ask(id: number | null = this.selected): void {
-    const { state } = this.#players.real
-    const { content } = this.#players
     const goal = this.#found().notes.find((o) => o.note.id === id)?.note
     if (this.playing || !goal) return
     this.selected = goal.id
     this.looking = true
     this.message = null
-    const bar = goal.bar ?? 0
-    const order = this.#found().notes.map((o) => o.note)
-    const before = order.slice(0, order.indexOf(goal))
-    // As it stands right before the deed.
-    const stand = before.some((n) => (n.bar ?? 0) === bar) || bar === 0 ? this.#rehearser.rehearse(state, before).state : this.#starts()[bar]
-    const offers = stand ? seats(stand, content).flatMap(({ who }) => { const ready = who === goal.command.actor ? null : handOver(stand, who, content); return ready ? offersOf(ready, content, who, goal.command) : [] }) : []
-    const found = this.#rehearser.helpers(state, this.#notes, goal.id, offers).map((help): Offer => ({ ...help, ...this.#words(help.command) }))
-    this.offers = found.length > 0 ? found : null
-    if (!this.offers) this.message = 'Nobody has anything left that would help here.'
-    this.#changed()
+    this.#try(() => (this.selected === goal.id && this.looking && this.#notes.some((n) => n.id === goal.id) ? { notes: this.#notes, help: goal.id } : null), ({ helps }) => {
+      // Somebody looks at another note by now.
+      if (this.selected !== goal.id || !this.looking) return
+      const found = helps!.map((help): Offer => ({ ...help, ...this.#words(help.command) }))
+      this.offers = found.length > 0 ? found : null
+      if (!this.offers) this.message = 'Nobody has anything left that would help here.'
+    })
   }
   /** Takes one of the offers: it is written in front of the deed it helps. */
   accept(index: number): void {
     const offer = this.offers?.[index]
     const goal = this.#notes.find((n) => n.id === this.selected)
     if (!offer || !goal || this.playing) return
-    if (this.#notes.length >= LONGEST_SCORE) this.message = 'The paper is full.'
-    else {
-      const list = this.#found().notes.map((o) => o.note)
-      const note: Note = { id: ++this.#count, command: offer.command, ...(goal.bar === undefined ? {} : { bar: goal.bar }) }
-      this.#notes = [...list.slice(0, offer.at), note, ...list.slice(offer.at)]
-      this.#sort()
-    }
     this.offers = null
-    this.#again()
+    this.#try(() => {
+      const list = this.#notes
+      const at = list.findIndex((n) => n.id === goal.id)
+      if (at < 0) return null
+      if (list.length >= LONGEST_SCORE) { this.message = 'The paper is full.'; return null }
+      const note: Note = { id: ++this.#count, command: offer.command, ...(goal.bar === undefined ? {} : { bar: goal.bar }) }
+      return { notes: [...list.slice(0, at), note, ...list.slice(at)] }
+    }, () => {})
   }
   /** Asks nobody any more. Says whether there was a question. */
   forget(): boolean {
@@ -365,15 +426,12 @@ export class Score {
   }
   remove(id: number): void {
     if (this.playing || !this.#notes.some((n) => n.id === id)) return
-    this.#notes = this.#notes.filter((n) => n.id !== id)
     this.selected = null
     this.message = null
     this.broken = null
     this.offers = null
     // Whoever has nothing left in a later turn that is gone writes in the last one there is.
-    this.#sort()
-    this.#seat()
-    this.#again()
+    this.#try(() => ({ notes: this.#notes.filter((n) => n.id !== id) }), () => this.#seat())
   }
   /** The turn that was being written may be gone: an enemy who was held no longer is. */
   #seat(): void {
@@ -382,29 +440,39 @@ export class Score {
   }
   /** Takes the last note back. Says whether there was one. */
   undo(): boolean {
-    const last = this.#notes.reduce<Note | null>((a, b) => (a && a.id > b.id ? a : b), null)
-    if (!this.open || this.playing || !last) return false
-    this.remove(last.id)
-    return true
+    if (!this.open || this.playing) return false
+    // What is still being tried out is written as well, so it is the first to go.
+    if (this.trying) {
+      this.selected = null
+      this.message = null
+      this.offers = null
+      this.#try(() => { const last = this.#newest(); return last && { notes: this.#notes.filter((n) => n !== last) } }, () => { this.selected = null; this.#seat() })
+      return true
+    }
+    const last = this.#newest()
+    if (last) this.remove(last.id)
+    return last !== null
   }
+  #newest(): Note | null { return this.#notes.reduce<Note | null>((a, b) => (a && a.id > b.id ? a : b), null) }
   /** Puts a note on another beat, as the screen counts them. Whoever needs something still waits for it. */
   move(id: number, beat: number): void {
-    const note = this.#notes.find((n) => n.id === id)
-    if (this.playing || !note) return
-    const to = Math.max(0, Math.min(beat - this.#played, LONGEST_SCORE - 1))
-    const found = this.#found().notes
-    const old = found.find((o) => o.note.id === id)!.beat
-    // Never across a bar line.
-    const others = found.filter((o) => o.note.id !== id)
-    // Later: behind everything on that beat. Earlier: in front of it.
-    const bar = note.bar ?? 0
-    const index = others.filter((o) => { const b = o.note.bar ?? 0; return b < bar || (b === bar && (to > old ? o.beat <= to : o.beat < to)) }).length
-    const moved: Note = { id, command: note.command, wish: to, ...(bar > 0 ? { bar } : {}) }
-    this.#notes = [...others.slice(0, index).map((o) => o.note), moved, ...others.slice(index).map((o) => o.note)]
+    if (this.playing || !this.#notes.some((n) => n.id === id)) return
     this.message = null
     this.selected = id
-    this.#sort()
-    this.#again()
+    const to = Math.max(0, Math.min(beat - this.#played, LONGEST_SCORE - 1))
+    this.#try(() => {
+      const found = this.#found().notes
+      const mine = found.find((o) => o.note.id === id)
+      if (!mine) return null
+      const { note, beat: old } = mine
+      // Never across a bar line.
+      const others = found.filter((o) => o !== mine)
+      // Later: behind everything on that beat. Earlier: in front of it.
+      const bar = note.bar ?? 0
+      const index = others.filter((o) => { const b = o.note.bar ?? 0; return b < bar || (b === bar && (to > old ? o.beat <= to : o.beat < to)) }).length
+      const moved: Note = { id, command: note.command, wish: to, ...(bar > 0 ? { bar } : {}) }
+      return { notes: [...others.slice(0, index).map((o) => o.note), moved, ...others.slice(index).map((o) => o.note)] }
+    }, () => {})
   }
 
   // ---- playing ----
@@ -412,7 +480,10 @@ export class Score {
   /** The turn is over, or the fight is closed. */
   stop(): void { this.playing = false }
   async play(): Promise<void> {
-    if (!this.ready) return
+    // Whoever has just written something plays it too.
+    const paper = this.#paper
+    while (this.trying) await this.#queue
+    if (paper !== this.#paper || !this.ready) return
     this.playing = true
     this.meeting = false
     this.message = null
@@ -439,14 +510,13 @@ export class Score {
       this.#page = this.notes
       this.#written = this.#openLines()
       this.#now = group.map((n) => n.note.id)
-      const voices = this.voices
+      const voices = this.#cast ??= this.voices
       const rows = (list: Written[]) => list.map((n) => voices.indexOf(n.note.command.actor))
       this.heard({ kind: 'beat', voices: rows(group), beat, linked: group.some((n) => Score.between(this.notes, n).some((l) => l.helps)) })
       this.#changed()
       const results = await this.#players.perform(group.map((n) => n.note.command), (at, state) => needless(before, state, this.#players.content, known).has(group[at]!.note.id))
       this.#now = []
-      this.#page = null
-      if (!this.playing) return
+      if (!this.playing) return this.#leaf()
       const done = group.map((n, i): Written => ({ ...n, fate: results[i]?.skipped ? 'spared' : results[i]?.well ? 'well' : 'badly', problem: results[i]?.problem ?? null }))
       // What has lost its enemy is not played, and whoever wanted to do it keeps what it costs. After a victory nobody needs anything.
       const { state } = this.#players.real
@@ -459,7 +529,10 @@ export class Score {
         this.#ties.set(n.note.id, kept)
       }
       this.#notes = this.#notes.filter((n) => !done.some((d) => d.note.id === n.id)).map(({ wish: _, ...n }) => n)
-      this.#known = null
+      this.#page = this.#page?.map((n) => done.find((d) => d.note.id === n.note.id) ?? n) ?? null
+      await this.#look()
+      this.#leaf()
+      if (!this.playing) return
       const broken = this.#breaks(before, done)
       const failed = done.filter((n) => n.fate === 'badly')
       if (failed.length > 0) this.heard({ kind: 'break', voices: rows(failed), beat, linked: broken !== null })
@@ -473,7 +546,8 @@ export class Score {
     }
     if (!this.playing) return
     this.playing = false
-    this.#sort()
+    this.#cast = null
+    this.#lay(this.#players.real.state, this.#sheet(), () => {})
     const over = this.#players.real.state.encounter?.winner !== null
     // Whoever plays on lets go of what has become impossible.
     if (this.onBreak === 'play' && !this.message) this.#notes = []
@@ -483,13 +557,11 @@ export class Score {
       const { note } = spared.find((n) => n.target !== null) ?? spared[0]!
       this.message = this.#thanks(spared)
       this.#writer = { who: note.command.actor, bar: note.bar ?? 0 }
-      this.#known = null
       this.#seat()
     } else {
       this.message = [this.message ?? 'The rest cannot be played as it is written.', ...(spared.length > 0 ? [this.#thanks(spared)] : [])].join(' ')
       const { encounter } = this.#players.real.state
       this.#writer = { who: this.#notes[0]?.command.actor ?? (encounter && currentActor(encounter)) ?? '', bar: this.#notes[0]?.bar ?? 0 }
-      this.#known = null
       this.#seat()
     }
     this.#again()
@@ -498,7 +570,7 @@ export class Score {
 
   /** Who could wait for whom, so that everybody acts together. Null: nobody has to, or something is written already. */
   get gathering(): Gathering | null {
-    if (!this.open || this.playing || this.#notes.length > 0 || this.#past.length > 0) return null
+    if (!this.open || this.playing || this.trying || this.#notes.length > 0 || this.#past.length > 0) return null
     const { state } = this.#players.real
     if (this.#gathered?.state !== state) this.#gathered = { state, found: gathering(state, this.#players.content) }
     return this.#gathered.found
@@ -535,7 +607,7 @@ export class Score {
     const { real, content } = this.#players
     const [line] = this.#openLines()
     // Nobody ends a turn for a score that can't go on.
-    const next = this.#rehearser.bars(real.state, [])[1]
+    const next = this.#starts()[1]
     if (!next || !line) {
       const first = this.#found().notes.find((o) => (o.note.bar ?? 0) > 0)
       this.message = `The rest is not possible: ${first?.problem ?? 'an enemy acts first'}.`
@@ -545,11 +617,11 @@ export class Score {
     this.#written = this.#openLines()
     this.#changed()
     const ours = await this.#players.finishTurns()
-    this.#page = null
-    if (!this.playing) return false
+    if (!this.playing) { this.#leaf(); return false }
     if (!ours || seats(this.#players.real.state, content).length === 0) {
       // Somebody has shaken off what held them. They act now, and the paper is worth nothing any more.
       this.playing = false
+      this.#leaf()
       this.#empty()
       this.heard({ kind: 'break', voices: [], beat: line.beat, linked: true })
       this.#again()
@@ -559,9 +631,12 @@ export class Score {
     this.#lines = [...this.#lines, line]
     this.#notes = this.#notes.filter((n) => (n.bar ?? 0) > 0).map(({ bar, ...n }) => (bar! > 1 ? { ...n, bar: bar! - 1 } : n))
     this.#writer = seats(this.#players.real.state, content)[0]!
-    this.#known = null
-    return true
+    await this.#look()
+    this.#leaf()
+    return this.playing
   }
+  /** The page that was kept while something played is put away. */
+  #leaf(): void { this.#page = null; this.#cast = null }
   /** Says what has broken, and whether the music stops for it. */
   #stops(broken: Broken | null): boolean {
     const stops = broken !== null && this.onBreak !== 'play'

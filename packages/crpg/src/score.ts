@@ -2,6 +2,7 @@
 // It looks ahead with the real rules and dice that show what one hopes for. Nothing here changes the game.
 import { answer, currentActor, execute, goodFaces, hopedDice, look, movesOf, together, whyNot, type AnyCommand, type Content, type GameEvent, type GameState } from '@fukuro/rules'
 import { decide } from './ai.ts'
+import { offersOf } from './offers.ts'
 import { decides, throwsOf, type Throw } from './throws.ts'
 
 export interface Note { id: number; command: AnyCommand & { actor: string }; /** Not before this beat, if somebody wants it to wait. */ wish?: number; /** So many times everybody who acts together has finished their turns before it. Left out: not at all. */ bar?: number }
@@ -257,6 +258,28 @@ export class Rehearser {
     })
     return { notes: best.notes, before: best.before }
   }
+  /** Everything a page needs, at once. */
+  work(base: GameState, { notes: list, place, help }: Task): Sheet {
+    const placed = place ? this.place(base, list, place) : null
+    const notes = placed?.notes ?? this.rehearse(base, list).notes.map((o) => o.note)
+    const found = this.rehearse(base, notes)
+    const barsOf = [...new Set(notes.map((n) => n.bar ?? 0))]
+    const ends = Object.fromEntries(barsOf.map((bar) => [bar, bar === Math.max(...barsOf) ? found.state : this.rehearse(base, notes.filter((n) => (n.bar ?? 0) <= bar)).state]))
+    const starts = this.bars(base, notes)
+    return { notes, found, starts, ends, before: placed?.before ?? null, helps: help === undefined ? null : this.#helps(base, found, starts, help) }
+  }
+  /** Everybody else tries everything they can on paper. */
+  #helps(base: GameState, { notes }: Rehearsal, starts: GameState[], id: number): Help[] {
+    const at = notes.findIndex((o) => o.note.id === id)
+    if (at < 0) return []
+    const goal = notes[at]!.note
+    const bar = goal.bar ?? 0
+    const before = notes.slice(0, at).map((o) => o.note)
+    // As it stands right before the deed.
+    const stand = before.some((n) => (n.bar ?? 0) === bar) || bar === 0 ? this.rehearse(base, before).state : starts[bar]
+    const offers = stand ? seats(stand, this.content).flatMap(({ who }) => { const ready = who === goal.command.actor ? null : handOver(stand, who, this.content); return ready ? offersOf(ready, this.content, who, goal.command) : [] }) : []
+    return this.helpers(base, notes.map((o) => o.note), id, offers)
+  }
   /** Who could do something for this deed: every offer is tried in front of it. The best come first. */
   helpers(base: GameState, notes: Note[], id: number, offers: Note['command'][], most = 5): Help[] {
     const old = this.rehearse(base, notes).notes
@@ -297,6 +320,21 @@ export interface Help {
   sure: boolean
   /** Where in the list it would stand. */
   at: number
+}
+/** Something to work out on paper, as plain data, so that another thread can do it as well. `place`: this note is written where it does the most. `help`: who could do something for the note with this number? */
+export interface Task { notes: Note[]; place?: Note; help?: number }
+/** A page with everything that has to be worked out for it. */
+export interface Sheet {
+  /** In the order of their beats. */
+  notes: Note[]
+  found: Rehearsal
+  /** How things stand at the beginning of each bar that can be written. */
+  starts: GameState[]
+  /** How things stand at the end of each bar that has something written in it. */
+  ends: Record<number, GameState>
+  /** The note in front of which `place` was written, because it helps there. */
+  before: number | null
+  helps: Help[] | null
 }
 /** What a page is worth without one of its deeds, to compare two orders. */
 const total = (found: readonly (Worth & { note: Note })[], leave: number): number => found.filter((o) => o.note.id !== leave).reduce((n, o) => n + (o.problem !== null ? -200 : 0) + o.good * (1 + o.harm / 20) + o.harm + o.heal, 0)
