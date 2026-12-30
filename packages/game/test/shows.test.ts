@@ -2,7 +2,8 @@ import { SceneSchema } from '@fukuro/crpg'
 import { Guest } from '@fukuro/render'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { Mesh } from 'three/webgpu'
-import { Calls, defineCode, defineShow, openCode, Shows, type GameView, type Person, type Show, type ShowStage, type Wanted } from '../src/index.ts'
+import { closeness } from '../src/passing-storm.ts'
+import { PASSING_STORM, Calls, defineCode, defineShow, openCode, Shows, type GameView, type Person, type Show, type ShowStage, type Wanted } from '../src/index.ts'
 
 const person = (id: string, change: Partial<Person> = {}): Person => ({ id, key: id, character: null, name: id, side: 'monsters', mine: false, hp: 10, maxHp: 10, health: 1, up: true, ...change })
 const view = (change: Partial<GameView> = {}): GameView => ({ scene: 'Hall', mode: 'calm', round: null, turn: null, hour: 12, day: 1, people: [person('boss')], state: () => undefined, ...change })
@@ -15,17 +16,18 @@ function open(show: Show, { calm = false, playing = () => null as { track: strin
   const calls = new Calls((text) => problems.push(text))
   const said: unknown[] = []
   let changes = 0
-  const weather = { lightning: 0 }
+  const weather = { lightning: 0, inside: false }
+  const sky: unknown[] = []
   const shows = new Shows([show], {
     banner: (title, options) => { said.push([title, options]) },
     guest: () => { const guest: Guest = new Guest({ left: () => guests.splice(guests.indexOf(guest), 1), lights: () => true }); guests.push(guest); return guest },
-    quality: () => 'high', lightning: () => weather.lightning, scene: () => SceneSchema.parse({ name: 'Hall', size: [20, 16] }),
+    quality: () => 'high', lightning: () => weather.lightning, inside: () => weather.inside, strike: (bolt) => { sky.push(bolt); return sky.length < 3 }, sound: (...all) => { sky.push(all) }, scene: () => SceneSchema.parse({ name: 'Hall', size: [20, 16] }),
     camera: () => ({ push: () => { camera.held++; return () => { camera.held-- } }, put: (shot) => Object.assign(camera.at, shot), shown: () => structuredClone(camera.at) }),
     place: (name) => (name === 'boss' ? { x: 4, y: 6, height: 0 } : null),
     audio: async () => null, track: () => null, file: () => null, playing, tempos: { march: { bpm: 120, first: 1 } }, calm: () => calm, changed: () => { changes++ },
   }, calls)
   const go = async (seconds: number) => { for (let t = 0; t < seconds - 1e-9; t += 0.05) { for (const guest of [...guests]) guest.step(0.05, t); await Promise.resolve(); await Promise.resolve() } }
-  return { shows, guests, problems, camera, go, calls, said, weather, changes: () => changes }
+  return { shows, guests, problems, camera, go, calls, said, weather, sky, changes: () => changes }
 }
 let complained: ReturnType<typeof vi.spyOn>
 beforeEach(() => { complained = vi.spyOn(console, 'error').mockImplementation(() => {}) })
@@ -60,6 +62,72 @@ test('a show with a sky of its own sees the lightning of the weather', async () 
   weather.lightning = 0.7
   await go(0.05)
   expect(seen).toEqual([0, 0.7])
+})
+test('an ambient script lets it strike, plays sounds, and holds beds only for as long as it runs', async () => {
+  let stage!: ShowStage
+  const { shows, sky, weather } = open({ name: 'storm', doc: '', run(it) { stage = it } })
+  shows.follow([want('storm')], view())
+  expect(stage.strike({ distance: 0.2 })).toBe(true)
+  stage.play('bell', { at: 'boss', loud: 0.5 })
+  expect(stage.strike()).toBe(false)
+  expect(sky).toEqual([{ distance: 0.2 }, ['bell', { at: 'boss', loud: 0.5 }], {}])
+  weather.inside = true
+  expect(stage.inside).toBe(true)
+  stage.bed('rain', { loud: 0.6, outside: true })
+  stage.bed('owl', 0)
+  expect(shows.beds).toEqual({ rain: { loud: 0.6, outside: true }, owl: { loud: 0 } })
+  stage.bed('owl', null)
+  expect(shows.beds).toEqual({ rain: { loud: 0.6, outside: true } })
+  shows.follow([], view())
+  expect(shows.beds).toEqual({})
+  stage.strike()
+  stage.bed('rain', 1)
+  stage.play('bell')
+  expect([sky.length, shows.beds]).toEqual([3, {}])
+})
+test('it waits some time between two numbers, another one each time', async () => {
+  const rung: number[] = []
+  const { shows, go } = open({ name: 'bell', doc: '', async run(stage) {
+    let now = 0
+    stage.every((dt) => { now += dt })
+    for (let last = 0; ; last = now) { await stage.wait(2, 5); rung.push(now - last) }
+  } })
+  shows.follow([want('bell')], view())
+  await go(120)
+  expect(rung.length).toBeGreaterThan(20)
+  expect(Math.min(...rung)).toBeGreaterThan(1.9)
+  expect(Math.max(...rung)).toBeLessThan(5.2)
+  expect(new Set(rung.map((it) => it.toFixed(1))).size).toBeGreaterThan(8)
+})
+test('a live show goes on when somebody turns a parameter, any other begins anew', () => {
+  const [begun, stages]: [string[], ShowStage[]] = [[], []]
+  const params = { loud: { kind: 'number', doc: '', default: 1 } } as const
+  const run = (name: string) => (stage: ShowStage) => { begun.push(name); stages.push(stage) }
+  for (const it of [{ name: 'live', doc: '', params, live: true, run: run('live') }, { name: 'plain', doc: '', params, run: run('plain') }] as Show[]) {
+    const { shows } = open(it)
+    shows.follow([want(it.name)], view())
+    shows.follow([want(it.name, { loud: 0.3 })], view())
+  }
+  expect(begun).toEqual(['live', 'plain', 'plain'])
+  expect(stages.map((it) => it.with['loud'])).toEqual([0.3, 1, 0.3])
+})
+test('the storm of the engine comes closer and moves on, and the rain with it', async () => {
+  expect([closeness(0, 100, 50), closeness(50, 100, 50), closeness(120, 100, 50), closeness(200, 100, 50)]).toEqual([0, 1, 0, 1])
+  const { shows, go, sky, problems } = open(PASSING_STORM)
+  shows.follow([want('passing-storm', { minutes: 6, pause: 1, rain: 'drizzle', loud: 1 })], view())
+  const rain: number[] = []
+  for (let i = 0; i < 40; i++) { await go(9); rain.push(shows.beds['drizzle']!.loud) }
+  expect(Math.max(...rain)).toBeGreaterThan(0.95)
+  expect(Math.min(...rain)).toBeCloseTo(0.2)
+  const far = sky.map((it) => (it as { distance: number }).distance)
+  expect(far.length).toBeGreaterThan(6)
+  expect(Math.min(...far)).toBeLessThan(0.4)
+  expect(problems).toEqual([])
+})
+test('every game has that storm, and may say it anew', () => {
+  const mine = defineShow({ name: 'passing-storm', doc: 'Mine', run() {} })
+  expect(openCode(defineCode(() => ({}))).shows).toEqual([PASSING_STORM])
+  expect(openCode(defineCode(() => ({ shows: [mine] }))).shows).toEqual([mine])
 })
 test('it hears what happens in the game', () => {
   const heard: unknown[] = []

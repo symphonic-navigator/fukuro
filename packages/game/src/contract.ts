@@ -1,13 +1,13 @@
 // What the code of a game may contain, and what it gets to work with. It names neither the Studio nor any other host.
 import type { FirstHint } from './hints.ts'
-import type { FightScript, MusicList, Params, ParamValue, Scene, ShowMode } from '@fukuro/crpg'
+import type { Bolt, FightScript, MusicList, Params, ParamValue, Scene, ShowMode } from '@fukuro/crpg'
 import type { Asset, Cue, GroundPaint, PictureLook, Quality, Shot } from '@fukuro/render'
 import type { Effect, Json } from '@fukuro/story'
 import type { ComponentType } from 'react'
 import type { Group, PointLight } from 'three/webgpu'
 import type { Hero, PageOf } from './pages.ts'
 
-export type { Asset, Effect, GroundPaint, MusicList, Params, ParamValue, PictureLook, Shot, ShowMode }
+export type { Asset, Bolt, Effect, GroundPaint, MusicList, Params, ParamValue, PictureLook, Shot, ShowMode }
 
 // ---- what everybody sees ----
 
@@ -93,6 +93,26 @@ export interface ShowEvents {
   /** Anything may have changed. */
   change: { game: GameView; before: GameView | null }
 }
+/** A sound that never stops, as a show wants it. */
+export interface Bed {
+  /** 0 to 1. */
+  loud: number
+  /** What is higher does not get through, in Hz: a wall, or a long way. */
+  muffle?: number
+  /** It is out there, like rain: under a roof it is dull and quiet. A name: this sound takes its place there. */
+  outside?: boolean | string
+}
+export interface NoiseOptions {
+  /** 1 is as recorded. */
+  loud?: number
+  /** Where it comes from: a creature, a spot or an object of the scene by its key. Farther away is quieter. */
+  at?: string
+  /** Without `at`: -1 is left, 1 is right. */
+  pan?: number
+  /** 2 is twice as fast and an octave higher. */
+  pitch?: number
+  muffle?: number
+}
 /** What a show has while it runs. Whatever it does here is undone when it ends. */
 export interface ShowStage {
   /** The parameters, with the defaults filled in. */
@@ -110,13 +130,16 @@ export interface ShowStage {
   readonly calm: boolean
   /** How bright the lightning of the weather is right now, 0 to 1. Lights and figures get it by themselves; ask in `every` for a sky of your own. */
   readonly lightning: number
+  /** The leader of the party is under a roof. */
+  readonly inside: boolean
   /** It aborts when the show ends. For everything of your own that is not made here. */
   readonly signal: AbortSignal
   /** Your meshes. Squares as units: scene (x, y) is (x, z) here, and y points up. */
   readonly group: Group
   /** Before every picture. Gives back how to stop it. */
   every(step: (dt: number, now: number) => void): () => void
-  wait(seconds: number): Promise<void>
+  /** With a second number: some time between the two, another one each time. */
+  wait(seconds: number, most?: number): Promise<void>
   on<Name extends keyof ShowEvents>(event: Name, tell: (event: ShowEvents[Name]) => void): () => void
   /** Where somebody or something is at this moment: a creature, a spot or an object of the scene by its key. In squares, height in squares too. */
   place(name: string): { x: number; y: number; height: number } | null
@@ -131,6 +154,12 @@ export interface ShowStage {
   look(name: string | null): void
   /** Another color around the edge of the picture, such as "#1e8c3a", also when nobody fights. "none": none. Null: as before. `strength` is 0 to 1. */
   edge(color: string | null, strength?: number): void
+  /** Lightning, and its thunder a while later. What is not said is left to chance: `distance` and `strength` from 0 to 1, together they decide how bright and how loud it is. The player's setting for lightning holds, and so does the pause of 3 seconds between two. False: it did not strike, because the last one was only just there. */
+  strike(bolt?: Bolt): boolean
+  /** One of the sounds of the game by its name, in the room where the party is. Nothing happens without a recording. */
+  play(sound: string, options?: NoiseOptions): void
+  /** A sound that never stops, for as long as the show runs. It glides from one loudness to the next, so it may be called often. What a show says counts more than what the scene says of the same sound: 0 silences it, null gives it back. */
+  bed(sound: string, how: number | Bed | null): void
   /** Large words across the picture, the way a fight begins. */
   banner(title: string, options?: { /** Small, below it. */ sub?: string; /** How long it stays. 2.6 without it. */ seconds?: number }): void
   /** Holds the camera until release(), or until the show ends. Without seconds it is a cut. */
@@ -151,6 +180,8 @@ export interface Show {
   name: string
   doc: string
   params?: Params
+  /** It reads `stage.with` anew each time, so it goes on when somebody turns a parameter. Without it, the show begins anew then. */
+  live?: true
   /** Sets everything up. The show runs until it is not wanted any more, or until it calls end(). */
   run(stage: ShowStage): void | Promise<void>
 }

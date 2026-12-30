@@ -3,6 +3,7 @@ import { GLYPHS, isGlyph } from '@fukuro/ui/glyphs'
 import { ENGINE_VERSION, PAGE_IDS, SCREEN_IDS, WHEEL_IDS, WINDOW_IDS, type Part, type CodeOfGame, type Engine, type GameCode } from './contract.ts'
 import { HINT_MOMENTS } from './hints.ts'
 import { LOOKS } from './looks/index.ts'
+import { PASSING_STORM } from './passing-storm.ts'
 
 export type OpenCode = Required<GameCode> & { problems: string[] }
 const PARTS = ['assets', 'shows', 'panels', 'looks', 'grounds', 'screens', 'parts', 'lines', 'fights', 'hints', 'tempos', 'css'] as const
@@ -11,7 +12,7 @@ const EMPTY: Required<GameCode> = { assets: [], shows: [], panels: [], looks: []
 const isOurs = (id: string) => [...PAGE_IDS, ...WINDOW_IDS].some((it) => it === id)
 /** Never throws. Code that cannot run counts as none. `below`: the code this one lies on, and the mod this one belongs to, if it is one. The upper one wins at the same name. */
 export function openCode(make: unknown, files: Pick<Engine, 'file' | 'has'> = { file: async (name) => { throw new Error(`there is no file "${name}"`) }, has: () => false }, below?: { code: OpenCode; mod: string | null }): OpenCode {
-  const under: OpenCode = below?.code ?? { ...EMPTY, looks: LOOKS, problems: [] }
+  const under: OpenCode = below?.code ?? { ...EMPTY, looks: LOOKS, shows: [PASSING_STORM], problems: [] }
   const nothing = (problem?: string): OpenCode => ({ ...under, problems: [...under.problems, ...(problem ? [problem] : [])] })
   if (make === undefined || make === null) return nothing()
   if (typeof make !== 'function') return nothing('code/index.ts: it has to export defineCode(…) as its default.')

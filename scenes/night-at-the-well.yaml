@@ -5,6 +5,13 @@ mood: night
 # A dry storm. The recordings are not in the repository: docs/cookbook/make-weather.md.
 weather:
   - storm: { every: [25, 70], strength: 0.7, thunder: { near: thunder-near, middle: thunder-middle, far: thunder-far } }
+# In the hut the wind makes the lamps duck: docs/cookbook/write-an-ambient-script.md.
+roofs:
+  - { at: [33.5, 6], size: [7, 4] }
+music-areas:
+  - { key: hut, name: The hut, shapes: [{ at: [33.5, 6], size: [7, 4] }], sound: { room: chamber } }
+shows:
+  - { show: drafty-house, area: hut, with: { at: hut } }
 factions:
   raiders: { name: The raiders, as: foe, toward: { hungry: extreme } }
   hungry: { name: The hungry dead, as: extreme }

@@ -7,6 +7,7 @@ export { faultsOfLines, LineFileSchema, linesAt, somebody, type Line, type LineO
 export { between } from './events.ts'
 export { LayoutSchema, layLayouts, layoutCss, PIECE_IDS, PIECE_PLACES, PIECES, type Layout, type PieceId, type PieceLayout, type PiecePlace } from './layout.ts'
 export { HAND_DRAWN, LOOKS } from './looks/index.ts'
+export { PASSING_STORM } from './passing-storm.ts'
 export type { SaveStep, StepTools } from './saves.ts'
 export { Screens, type ScreenHost } from './screens.ts'
 export { Shows, shotBetween, type Edge, type ShowCamera, type ShowHost, type Wanted } from './shows.ts'

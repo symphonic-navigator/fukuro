@@ -26,6 +26,8 @@ Use this when a game has to decide something that no field in YAML can say: a we
    | `combat` | A fight begins, goes on or ends, and the screen shows it | Nobody, it runs in every fight | [frame-a-fight.md](frame-a-fight.md) |
    | `line` | A page shows a value | `script:` in `interface/lines.yaml` | [add-a-line-to-a-page.md](add-a-line-to-a-page.md) |
 
+   Lightning, sounds and light decide nothing, so an ambient script is no kind of its own here. It is a show: [write-an-ambient-script.md](write-an-ambient-script.md).
+
 2. Write it. This one lets a guard hear about a glove:
 
    <!-- from: apps/studio/test/other-game/scripts/gatekeeper.ts -->

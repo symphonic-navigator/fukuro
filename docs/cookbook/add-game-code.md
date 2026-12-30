@@ -34,7 +34,7 @@ Use this first when a game needs something the engine does not have for the eyes
    ```ts
    export default defineCode((engine) => ({
      assets: [firePillar],
-     shows: [fireShow(engine), SLOW_TURN],
+     shows: [fireShow(engine), SLOW_TURN, DRAFTY_HOUSE],
      looks: [OLD_FILM],
      fights: [DUEL],
      panels: [BOSS_BAR],
