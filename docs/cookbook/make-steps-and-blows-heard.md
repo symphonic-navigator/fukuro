@@ -74,6 +74,7 @@ Nobody plays a sound here. A thing says what it is, the engine makes names of th
 | Ground appears whose look says `arrives` | `ground-<arrives>`, `ground` |
 | Somebody falls | `fall-<armor>`, `fall` |
 | A chest is struck, something breaks, a trap goes off | `smash`, `break`, `trap` |
+| Somebody can go up a level | `level-up`. When it is played: [set-the-pace-of-levels.md](set-the-pace-of-levels.md) |
 
 A cue of the stage carries its sounds along: `sounds: [{ at: 0.5, names: ['hit-bite', 'hit'] }]`, where `at` is a share of the time the cue takes. So they keep time with the movement at every pace, and stop with it.
 

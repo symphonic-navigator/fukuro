@@ -29,7 +29,7 @@ function growth(w: World, id: string): string | null {
   if (creature.dead || creature.progressions.length === 0 || !w.state.party.some((m) => m.creature === id)) return null
   return progressOf(w, id).ready > 0 ? 'a level is ready' : isOpen(lastingPicks(openPicks(w, id))) ? 'something is still to be chosen' : null
 }
-interface Known { hp: number; maxHp: number; up: boolean; color: string; growth: string | null; plight: PersonPlight | null }
+interface Known { hp: number; maxHp: number; up: boolean; color: string; growth: string | null; rises: boolean; plight: PersonPlight | null }
 /** Reading a creature costs a little, and the pieces are drawn often. They are only read again when something has changed. */
 const known = new WeakMap<GameState, Map<string, Known>>()
 function knownOf({ tale }: Studio, state: GameState, content: Content, id: string): Known {
@@ -39,7 +39,7 @@ function knownOf({ tale }: Studio, state: GameState, content: Content, id: strin
   if (!it) all.set(id, (it = look(state, content, (w): Known => {
     const plight = plightOf(w, id, tale ? settingsOf(tale.deps).held : undefined)
     return {
-      hp: w.hp(id), maxHp: w.stat(id, 'hp').total, up: w.isUp(id), color: colorOf(w, w.state.creatures[id]!), growth: growthOf(w, id),
+      hp: w.hp(id), maxHp: w.stat(id, 'hp').total, up: w.isUp(id), color: colorOf(w, w.state.creatures[id]!), growth: growthOf(w, id), rises: growthOf(w, id) !== null && progressOf(w, id).ready > 0,
       plight: plight && { kind: plight.kind ?? 'confused', name: plight.name, text: plight.text, left: plight.left, words: plightWords(w, plight), ...symbolOfEffect(plight.feature, true, content) },
     }
   })))
@@ -58,7 +58,7 @@ export function facesOf(studio: Studio, heroes: readonly Hero[]): Pages['party']
   const aimedAt = (id: string): boolean => (road ? wanted.includes(id) : commander.aimsAt(id))
   const faceOf = (hero: Hero): PartyFace => {
     const { id } = hero
-    const { plight, growth } = knownOf(studio, shown, content, id)
+    const { plight, growth, rises } = knownOf(studio, shown, content, id)
     const aimed = aimedAt(id)
     const ready = !road && group.includes(id) && id !== actor
     const waits = road !== null && road.isAway(id)
@@ -71,7 +71,7 @@ export function facesOf(studio: Studio, heroes: readonly Hero[]): Pages['party']
       ...hero, wants, aimed, ready, waits, alone, leads: leading, selected: id === desk.selected, acting: !road && busy && id === current,
       note: road ? (aimed ? `${road.deed!.ability.name} for ${hero.name}` : waits ? 'Waits somewhere else' : wants ? 'Wants to talk to you' : alone ? 'Is on their own' : leading ? 'Goes first, and does the talking' : null) : aimed ? 'Aim at them' : ready ? 'Can act now' : null,
       left: road || !group.includes(id) ? null : ACTIONS.map(([cost, name]) => ({ cost, name, spent: begun && turn !== undefined && turn[cost] < 1 })),
-      plight, growth,
+      plight, growth, rises, risen: tale?.rises.now.includes(id) ?? false,
     }
   }
   return {
@@ -145,7 +145,9 @@ export function newsNow(studio: Studio): readonly Message[] {
   const covered = Boolean(curtain) || (small && studio.tray.lanes.length > 0) || openChapter(studio) !== null || Boolean(tale && (tale.goods || tale.night || tale.ready.open))
   const { all } = session!.messages
   // One after the other where three would fill the picture.
-  const news = covered ? [] : all.filter((it) => !isWord(it.kind)).slice(0, small ? 1 : undefined)
+  // A new level is told together with its sound.
+  const later = (tale?.rises.waiting.length ?? 0) > 0
+  const news = covered ? [] : all.filter((it) => !isWord(it.kind) && !(later && it.kind === 'level')).slice(0, small ? 1 : undefined)
   return all.filter((it) => isWord(it.kind) || news.includes(it))
 }
 export function newsOf(studio: Studio): Pages['news'] {

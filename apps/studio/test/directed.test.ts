@@ -4,7 +4,7 @@ import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog, type Hit } from '@fukuro/render'
 import { currentActor } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { readSave, Session } from '../src/game/session.ts'
 import { readSavedTale, Tale, type SavedTale, type TaleScreen } from '../src/story/tale.ts'
@@ -153,4 +153,36 @@ it('without permission nobody reads thoughts; with it one reads what and whom, a
   expect(sentenceText(thoughts[reading.ids['orc']!]!.now!)).toMatch(/!$/)
   expect(thoughts[reading.ids['ann']!]).toBeUndefined()
   expect(JSON.stringify(thoughts)).not.toContain('Brana')
+})
+
+describe('what waits for the last enemy to fall happens, though the fight is over with the same blow', () => {
+  const plan = (when: object, more: object = {}) => yard({
+    creatures: [{ key: 'ann', hero: hero('fighter', 5), at: [3, 8] }, { key: 'orc', monster: 'creature.orc', at: [20, 8] }, { key: 'other', monster: 'creature.orc', at: [20, 12] }],
+    objects: [{ kind: 'door', key: 'door', name: 'Door', asset: 'door.wood', from: [12, 2], to: [12, 3] }],
+    fights: [{ key: 'last', events: [{ key: 'quiet', when, do: [{ say: 'It is quiet.' }, { who: 'orc', say: 'I say nothing any more.' }, { set: 'door', to: 'open' }, { effects: [{ do: 'earn', with: { gold: 7 } }] }] }], ...more }],
+  })
+  const beat = async (when: object) => {
+    const game = open(plan(when))
+    const { tale, session, ids } = game
+    await tale.start()
+    await wait(game, () => session.snapshot.state.creatures[currentActor(session.snapshot.state.encounter!)!]!.controller === 'player')
+    for (const key of ['orc', 'other']) while (!session.real.state.creatures[ids[key]!]!.dead) await session.order({ type: 'fall', actor: ids[key]!, feet: 200 })
+    for (let i = 0; i < 200 && !tale.outcome; i++) { await new Promise((done) => setTimeout(done)); tale.follow() }
+    expect(tale.outcome).toBe('won')
+    await tale.goOn()
+    expect(tale.complaint).toBeNull()
+    return { tale, texts: session.snapshot.log.map((l) => l.text) }
+  }
+  it('words, things and the story: once each, and nobody speaks who has fallen', async () => {
+    const { tale, texts } = await beat({ fallen: ['orc', 'other'] })
+    expect(texts.filter((t) => t === 'It is quiet.')).toHaveLength(1)
+    expect(texts.some((t) => t.includes('nothing any more'))).toBe(false)
+    expect(tale.game.world.objects['door']).toBe('open')
+    expect(tale.game.world.game.containers['bag']?.money).toBe(700)
+  })
+  it('nothing happens that has not come true', async () => {
+    const { tale, texts } = await beat({ round: 9 })
+    expect(texts).not.toContain('It is quiet.')
+    expect(tale.game.world.objects['door']).toBe('closed')
+  })
 })

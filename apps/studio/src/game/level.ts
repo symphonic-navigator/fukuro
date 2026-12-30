@@ -177,14 +177,18 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
     }
   })
 }
-/** Goes on with the skills they are best at. It never begins a new one: points that find no place among those they have stay open. */
+/** Goes on with the skills they are best at: the open points go there. It never begins a new one: what finds no place among those they have stays open. */
 export function skillsAsBefore(state: GameState, content: Content, id: string, up: LevelUp): LevelUp {
-  for (let next = up; ;) {
-    const { skills, open } = levelSheet(state, content, id, next)
-    const [best] = skills.rows.filter((r) => r.had > 0 && r.now < r.most).sort((a, b) => b.had + b.now - a.had - a.now || Number(b.own) - Number(a.own))
-    if (open.skills === 0 || !best) return next
+  const { skills, open } = levelSheet(state, content, id, up)
+  const now = new Map(skills.rows.map((r) => [r.id, r.now]))
+  let next = up
+  for (let left = open.skills; left > 0; left--) {
+    const [best] = skills.rows.filter((r) => r.had > 0 && now.get(r.id)! < r.most).sort((a, b) => b.had + now.get(b.id)! - a.had - now.get(a.id)! || Number(b.own) - Number(a.own))
+    if (!best) break
+    now.set(best.id, now.get(best.id)! + 1)
     next = addRank(next, best.id, 1)
   }
+  return next
 }
 /** What is left to choose, in words. */
 export function openWords({ raises, feats, skills, favored, choices, spells }: OpenPicks): string[] {

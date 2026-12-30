@@ -44,8 +44,10 @@ export interface Chooser {
   favor(what: Favor): void
   /** They as they would be with these picks, or as they are chosen. */
   as(picks?: LevelUp): { state: GameState; id: string }
-  /** Puts the open points into the skills they have already, the best one first. Not there if none of those has room. */
-  asBefore?: (() => void) | undefined
+  /** Puts the points into the skills they have already, the best one first, or gives them all back. */
+  asBefore?(on?: boolean): void
+  /** The points are there now. */
+  readonly goesOn?: boolean
 }
 export type ListName = 'feats' | 'skills' | 'spells'
 /** The groups in the order in which they are read. What a game adds comes behind them. */
@@ -178,6 +180,8 @@ export function skillWorths(who: Pick<Chooser, 'as' | 'picks' | 'sheet' | 'conte
 }
 /** A card for every point that is spent. */
 export const skillsIn = (sheet: LevelSheet, content: Content): Card[] => skillCards(sheet, content).flatMap((card) => Array.from({ length: sheet.skills.rows.find((it) => it.id === card.id)!.now }, () => card))
+/** Whether a skill they have already has room for a point of this level. Without one there is nothing to go on with. */
+export const canGoOn = ({ skills }: LevelSheet): boolean => skills.room > 0 && skills.rows.some((it) => it.had > 0 && it.most > 0)
 /** What stands in the places: the same thing twice is told once, with its number. `open`: how many places are left. */
 export function inPlaces<T extends { id: string; name: string }>(filled: readonly T[], room: number): { told: { it: T; times: number }[]; open: number } {
   const told: { it: T; times: number }[] = []

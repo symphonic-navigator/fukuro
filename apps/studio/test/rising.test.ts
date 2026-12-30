@@ -5,7 +5,7 @@ import { prepare, SceneSchema } from '@fukuro/crpg'
 import { describe, expect, it } from 'vitest'
 import { nextIn } from '../src/game/chapters.ts'
 import { picksOf } from '../src/game/level.ts'
-import { featCards, inPlaces, pressFeat, pressSkill, pressSpell, skillCards, skillsIn, type Pressed } from '../src/game/picking.ts'
+import { canGoOn, featCards, inPlaces, pressFeat, pressSkill, pressSpell, skillCards, skillsIn, type Pressed } from '../src/game/picking.ts'
 import { pressRaise, raiseCards, Rising } from '../src/game/rising.ts'
 
 const content = loadRules()
@@ -36,8 +36,9 @@ describe('a level', () => {
     const { chapters } = it.now()
     expect(chapters.map((c) => c.id)).toEqual(['class', 'scores', 'skills', 'feats'])
     expect(chapters[0]).toMatchObject({ value: 'Fighter 4', left: 0 })
-    // Two skill points for the class, and one for a human.
-    expect(left(it.now())).toEqual({ class: 0, scores: 1, skills: 3, feats: 1 })
+    // Two skill points for the class, and one for a human. They go on as before by themselves.
+    expect(left(it.now())).toEqual({ class: 0, scores: 1, skills: 0, feats: 1 })
+    expect(it.now().sheet.skills.room).toBe(3)
     expect(nextIn(chapters, 'class')!.id).toBe('scores')
     expect(nextIn(chapters, 'feats')!.id).toBe('scores')
     // Pressed again, the class is let go of, and everything with it.
@@ -51,7 +52,7 @@ describe('a level', () => {
     expect(raiseCards(it.now().sheet).find((c) => c.id === 'str')).toMatchObject({ name: 'Strength', on: true })
     expect(pressRaise(it.up, it.now().sheet, 'dex')).toEqual({ say: 'All points are spent. Take one back first.' })
     it.press(pressRaise(it.up, it.now().sheet, 'str'))
-    expect(it.up).toEqual({ into: 'class.fighter' })
+    expect(it.up.raise).toBeUndefined()
   })
   it('keeps the feats they have off the list, and fills the place of the class', () => {
     const it = begin('fighter', 3, 9000)
@@ -69,7 +70,8 @@ describe('a level', () => {
     const it = begin('rogue', 3, 9000)
     it.now().rise('class.rogue')
     // The fourth level of a rogue: 8 skill points and one for Intelligence 12.
-    expect(left(it.now())).toEqual({ class: 0, 'pick:class.rogue/talent': 1, scores: 1, skills: 9 })
+    expect(left(it.now())).toEqual({ class: 0, 'pick:class.rogue/talent': 1, scores: 1, skills: 0 })
+    expect(it.now().sheet.skills.room).toBe(9)
     expect(it.now().chapters[1]!.name).toBe('Rogue Talent')
     expect(it.now().brings(it.now().cls!).map((step) => step.name)).toEqual(['Uncanny Dodge', 'Rogue Talent', 'Ability +1'])
   })
@@ -82,7 +84,7 @@ describe('a level', () => {
     it.now().archetype('archetype.two-handed-fighter')
     expect([it.up.archetypes, it.now().chapters.find((c) => c.id === 'archetype')!.value]).toEqual([['archetype.two-handed-fighter'], 'Two-Handed Fighter'])
     it.now().archetype(null)
-    expect(it.up).toEqual({ into: 'class.fighter' })
+    expect(it.up.archetypes).toBeUndefined()
   })
   it('says what comes afterwards: another level, the spells of the day, or nothing', () => {
     // Experience for level 3, taken from level 1.
@@ -136,11 +138,19 @@ describe('skill points', () => {
     press()
     expect(up).toEqual({})
   })
-  it('go on as before with one press', () => {
+  it('go on as before by themselves, and can be chosen by hand', () => {
     const it = begin('fighter', 3, 9000)
     it.now().rise('class.fighter')
-    it.now().asBefore!()
-    expect(it.now().sheet.open.skills).toBe(0)
+    expect([it.now().sheet.open.skills, it.now().goesOn]).toEqual([0, true])
+    const usual = it.up.skills
+    it.now().asBefore(false)
+    expect([it.now().sheet.open.skills, it.now().goesOn, it.up.skills]).toEqual([3, false, undefined])
+    // Whoever chooses by hand is left alone, whatever else they choose.
+    it.press(pressSkill(it.up, it.now().sheet, 'skill.fly'))
+    it.now().plan({ ...it.up, raise: ['str'] })
+    expect(it.up.skills).toEqual({ 'skill.fly': 1 })
+    it.now().asBefore()
+    expect(it.up.skills).toEqual(usual)
     const { skills } = it.state.creatures[it.id]!
     // Only what they have learned already, as long as there is enough of it.
     expect(Object.keys(it.up.skills!).filter((s) => !skills[s.replace('skill.', '')])).toEqual([])
@@ -152,9 +162,9 @@ describe('skill points', () => {
     it.now().asBefore!()
     expect(it.up.skills).toEqual({ 'skill.climb': 1 })
     expect(it.now().sheet.open.skills).toBe(4)
-    // Nothing more to go on with, so nothing is offered.
-    expect(it.now().asBefore).toBeUndefined()
-    expect(begin('fighter', 2, 0, (hero) => { hero.skills = {} }).now().asBefore).toBeUndefined()
+    expect([it.now().goesOn, canGoOn(it.now().sheet)]).toEqual([true, true])
+    // Without a skill that has room there is nothing to go on with, so the button is not there.
+    for (const skills of [{}, { climb: 2 }] as Record<string, number>[]) expect(canGoOn(begin('fighter', 2, 0, (hero) => { hero.skills = skills }).now().sheet)).toBe(false)
   })
   it('two points in one skill are told once, with their number', () => {
     const climb = { id: 'skill.climb', name: 'Climb' }
@@ -166,14 +176,17 @@ describe('skill points', () => {
     expect(inPlaces([climb, climb], 1).open).toBe(0)
   })
   it('the favored class brings a hit point or a skill point', () => {
-    const it = begin('fighter', 3, 9000, (hero) => { hero.favored = { 'class.fighter': { hp: 3, skills: 0 } } })
+    const it = begin('fighter', 3, 9000, (hero) => { hero.favored = { 'class.fighter': { hp: 3, skills: 0 } }; hero.skills = { climb: 3, intimidate: 3, swim: 2, ride: 1 } })
     it.now().rise('class.fighter')
     const { room } = it.now().sheet.skills
-    expect(left(it.now())['skills']).toBe(room + 1)
+    // Only the gift of the class is still open.
+    expect(left(it.now())['skills']).toBe(1)
     expect(it.now().bonus).toMatchObject({ name: 'Fighter', picked: null })
     it.now().favor('skill')
-    expect(it.now().sheet.skills.room).toBe(room + 1)
+    // The point more goes on as before, too, and comes back out with the gift.
+    expect([it.now().sheet.skills.room, it.now().sheet.open.skills]).toEqual([room + 1, 0])
     it.now().favor('hp')
     expect([it.now().sheet.skills.room, it.now().bonus!.picked]).toEqual([room, 'hp'])
+    expect([it.now().sheet.open.skills, it.now().sheet.problem]).toEqual([0, null])
   })
 })

@@ -52,6 +52,7 @@ import { contentOf, scriptsOf, type GameRules } from './game/rules.ts'
 import { readLists, writeList } from './game/lists.ts'
 import { Music } from './game/music.ts'
 import { isQuick, Marching, stepSounds } from './game/noises.ts'
+import { isFree, RISE_SOUND, whoRises } from './game/rises.ts'
 import { Speaker } from './game/speaker.ts'
 import { Teller, type Line as Spoken } from './game/teller.ts'
 import { Tray } from './game/tray.ts'
@@ -139,6 +140,8 @@ export interface Menu { /** One of them is on the screen. */ readonly showing: b
 /** WebGL even where WebGPU could draw: with "?gl" in the address. */
 export const drawing = { webgl: new URLSearchParams(location.search).has('gl') }
 
+/** The light around somebody with a new level. Dark, because light adds up: they have to be seen through it. */
+const LIFT = '#4a3208'
 export class Studio {
   /** In a finished game nothing can be edited. This leads out of the play, back to the title. */
   leave: (() => void) | null = null
@@ -315,6 +318,7 @@ export class Studio {
     this.backstage.tick(seconds)
     this.sky.step(seconds)
     this.surroundings.step(seconds)
+    this.#riseNow(seconds)
     this.#turnNow()
     // The party walks into another area, or night falls, without anything else changing on the screen.
     if ((this.mode === 'play' || this.backstage.shows.names.length > 0) && (this.#unheard += seconds) > 0.25) {
@@ -700,6 +704,21 @@ export class Studio {
     this.guard.built()
     for (const go of this.#waiting.splice(0)) go()
     return stage
+  }
+  /** Somebody can go up a level. It is told as soon as nothing else has the player's eyes. */
+  #riseNow(seconds: number): void {
+    const { tale, stage, session } = this
+    const did = tale?.rises.step(seconds, () => isFree(this, tale), () => whoRises(this))
+    if (!tale || !session || !did) return
+    if (did === 'missed') for (const it of session.messages.all.filter((m) => m.kind === 'level')) session.messages.forget(it.id)
+    if (did === 'begins') {
+      this.#noise([RISE_SOUND], 1, 0)
+      for (const id of tale.rises.now) {
+        const at = stage?.where(id)
+        if (at) void stage!.play([[{ type: 'flash', who: id, color: '#ffcf7a' }, { type: 'burst', squares: [`${at.x - 0.5},${at.y - 0.5}`], color: LIFT, height: at.height ?? 0 }]])
+      }
+    }
+    this.#changed()
   }
   readonly #marching = new Marching()
   /** The first of these that somebody has recorded. */

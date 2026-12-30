@@ -11,6 +11,8 @@ Use this to say how much experience a level costs, what the party gets experienc
 | `packages/rules-data/src/handlers` | Only for a new idea in code |
 | `apps/studio/src/game/rising.ts` | What the screen for a new level shows: chapters, what is open, and where it leads afterwards |
 | `apps/studio/src/gui/making/Rise.tsx` | The screen itself. It shares its lists with the screen on which heroes are made |
+| `apps/studio/src/game/rises.ts` | The moment in which the player hears of a new level: when it comes, how long it lasts, and the way to the screen |
+| `sounds/level-up-1.mp3` | How it sounds: [add-a-sound.md](add-a-sound.md). Without a recording it stays silent |
 
 ## Steps
 
@@ -72,13 +74,17 @@ Use this to say how much experience a level costs, what the party gets experienc
 
 6. What there is to choose at a level stands in the class: `skillPoints`, `choices` and `table` ([the authoring guide](../authoring/README.md)). The screen reads it from there and needs no change: a choice under `choices` gets a chapter with its `name`, unless it is about feats, which stand together.
 
-   Going up a level fills the window, as making a hero does: who it is on the left, the chapters of this level below, and the one thing somebody is at on the right. Nothing is chosen at first, not even the class. **What changes** shows the numbers before and after. A level can be taken while something is still open; the sign over the hero stays until it is chosen. Afterwards the next level is offered if one waits, or the page **Spells** if there are new places to prepare. **Go on as before** puts skill points into the skills a hero has already, the best one first. It never begins a new skill: what finds no place there stays open for the player, and without such a skill the button is not there. How feats, skills and spells are sorted: [sort-what-players-choose-from.md](sort-what-players-choose-from.md).
+   Going up a level fills the window, as making a hero does: who it is on the left, the chapters of this level below, and the one thing somebody is at on the right. Nothing is chosen at first, not even the class. Only the skill points go on as before: they are in the skills this hero is best at as soon as the class is chosen, and **Go on as before** on the page Skills takes them out again, to choose by hand. That never begins a new skill: what finds no place among those they have stays open for the player, and without such a skill the button is not there. **What changes** shows the numbers before and after. A level can be taken while something is still open; the sign over the hero stays until it is chosen. Afterwards the next level is offered if one waits, or the page **Spells** if there are new places to prepare. How feats, skills and spells are sorted: [sort-what-players-choose-from.md](sort-what-players-choose-from.md).
+7. The player hears of a new level by itself, and a game need not do anything for it. As soon as nothing else has their eyes (a fight and its last word, dice, a conversation, a page), the sound `level-up` plays, sparks circle the hero, and the face flashes. Afterwards the arrow on the face goes on blinking and **New level** stands at the bottom, until the level is taken. A press on it leads straight to the screen, and so do Shift H, and the cross held up on a controller. To change it:
+
+   - Another sound: a recording `level-up-1.mp3` in `sounds/` of the game. How loud: `level-up` in its `sounds/sounds.yaml`.
+   - Another look of the face: the piece `party` gets `rises` (a level waits) and `risen` (the player hears of it right now) for everybody: [replace-a-piece-of-the-screen.md](replace-a-piece-of-the-screen.md).
 
 ## Check
 
 - `pnpm check` in your game. It says so if a level costs no more than the one before.
 - In the Studio press Play, then H, and the line with the experience: it opens the screen for levels, which says how much the next one costs.
-- After a change to the screen: `npx vitest run apps/studio/test/rising.test.ts` and `pnpm hands "Go up a level"`.
+- After a change to the screen or the moment: `npx vitest run apps/studio/test/rising.test.ts apps/studio/test/rises.test.ts` and `pnpm hands "Go up a level"`.
 
 ## Pitfalls
 

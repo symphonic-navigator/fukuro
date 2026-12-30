@@ -6,6 +6,7 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { CLOSING, OPENING } from '../game/dream.ts'
 import { openChapter } from '../game/book.ts'
 import { aloneItem, orderItems } from '../game/orders.ts'
+import { openLevel, whoRises } from '../game/rises.ts'
 import { perilWords } from '../story/peril.ts'
 import { useWords, type Tale } from '../story/tale.ts'
 import { ownLayout } from '../own-looks.ts'
@@ -184,6 +185,7 @@ function RoadDeck({ studio, tale }: { studio: Studio; tale: Tale }) {
       <Piece studio={studio} name="party" />
       {desk.selected && <ActionBar studio={studio} />}
       <div className="g-ends">
+        <LevelChip studio={studio} tale={tale} />
         <ReadyChip studio={studio} tale={tale} />
         <div className="g-orders" data-ui-skip role="group" aria-label="What the party can do">
           {orders.map(({ id, name, glyph, note, on, run }) => <button key={id} type="button" title={name} aria-label={name} aria-pressed={on} data-note={note} onClick={run}><Glyph name={glyph!} size={24} /></button>)}
@@ -192,6 +194,20 @@ function RoadDeck({ studio, tale }: { studio: Studio; tale: Tale }) {
         </div>
       </div>
     </div>
+  )
+}
+/** Stays as long as somebody has a level to take, and leads there. */
+function LevelChip({ studio, tale }: { studio: Studio; tale: Tale }) {
+  const all = whoRises(studio)
+  // The sound comes first.
+  if (all.length === 0 || tale.rises.waiting.length > 0) return null
+  const { pad } = studio
+  const names = all.map((id) => tale.nameOf(id))
+  return (
+    <button type="button" className="g-level-chip" tabIndex={-1} data-ui-skip title={`${names.join(', ')}: a new level (Shift H)`} onClick={() => void openLevel(studio)}>
+      <Glyph name="grow" size={18} /><b>New level</b><span>{names.length > 2 ? `${names[0]} and ${names.length - 1} more` : names.join(', ')}</span>
+      {pad.active && !pad.keys ? <i>Hold <Cap name="up" type={pad.type} /></i> : <Key>Shift H</Key>}
+    </button>
   )
 }
 /** Places on the table that can be opened, gone to or searched: a mark that stays with them while the camera moves. The one the light is on says its name. */

@@ -77,5 +77,5 @@ test('the mixer counts the group, the sound, and what it borrows its recordings 
   expect(book.level('rain')).toBe(2)
   // What was recorded stays what it is: the mixer comes on top.
   expect(book.pick('step-straw')!.loud).toBeCloseTo(0.5)
-  expect(['step-ice', 'gear-mail', 'hit-bite', 'cast-1', 'thunder-near'].map(groupOf)).toEqual(['steps', 'steps', 'fights', 'magic', 'places'])
+  expect(['step-ice', 'gear-mail', 'hit-bite', 'cast-1', 'level-up', 'thunder-near'].map(groupOf)).toEqual(['steps', 'steps', 'fights', 'magic', 'magic', 'places'])
 })

@@ -178,6 +178,10 @@ export interface PartyFace extends Hero {
   plight: PersonPlight | null
   /** "a level is ready", "something is still to be chosen", or null. An empty slot for a spell is not meant. */
   growth: string | null
+  /** A level waits, and not only something that is left of one. */
+  rises: boolean
+  /** The player hears of that level right now, for a few seconds. */
+  risen: boolean
 }
 /** What one deed on the score does for another. */
 export interface ScoreRope {

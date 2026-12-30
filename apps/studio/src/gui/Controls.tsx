@@ -26,6 +26,7 @@ export const BUTTONS: { on: Control[]; what: string }[] = [
   { on: ['left'], what: 'Hold it on the road: the selected hero goes alone, or back to the others. The whole party splits up on the wheel of orders' },
   { on: ['right'], what: 'On the road: the gear' },
   { on: ['up'], what: 'On the road: the party, how it walks and who comes along' },
+  { on: ['up'], what: 'Hold it on the road: take a new level, if somebody has one' },
   { on: ['dpad'], what: 'In a fight: the target in that direction. In the skills: up opens a group. In the bestiary: left and right for what is shown, up and down for the version' },
   { on: ['ls'], what: 'In a fight: back to whoever acts' },
   { on: ['ls'], what: 'On the page of gear: the next weapon set' },
