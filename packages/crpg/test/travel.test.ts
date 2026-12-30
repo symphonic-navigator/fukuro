@@ -224,6 +224,27 @@ describe('the story reaches everywhere', () => {
     expect(joined.game.party.map((m) => m.creature)).toContain(id('guide'))
     expect(up(joined).here).toEqual(['character.host'])
   })
+  it('somebody goes to another scene, also where nobody has been yet, and is found at their place there', () => {
+    const { world, id } = begin()
+    const sent = does(world, 'arrive', { character: 'character.host', in: 'cave' })
+    expect(sent.here).toEqual(['character.guide'])
+    expect(visible(sent)).not.toContain(id('host'))
+    const now = down(sent)
+    expect(now.here).toEqual(['character.host', 'character.hermit'])
+    expect(now.places[id('host')]).toMatchObject({ x: 10.5, y: 8.5 })
+    // Whoever only comes later in that scene is there, too.
+    const later = travel(does(world, 'arrive', { character: 'character.host', in: 'cave' }), atInn, deps({ ...cave, creatures: cave.creatures.map((c) => (c.key === 'host' ? { ...c, away: true } : c)) }), there)
+    expect(later.here).toEqual(['character.host', 'character.hermit'])
+    expect(later.places[id('host')]).toMatchObject({ x: 10.5, y: 8.5 })
+    // Back again, before the party.
+    const ahead = does(now, 'arrive', { character: 'character.host', in: 'inn' })
+    expect(ahead.here).toEqual(['character.hermit'])
+    expect(up(ahead).here).toEqual(['character.guide', 'character.host'])
+    expect(up(ahead).places[id('host')]).toMatchObject({ x: 10.5, y: 3.5 })
+    // The scene where the party is, is no other one. Without a running scene there is only one place.
+    expect(does(now, 'arrive', { character: 'character.host', in: 'cave' }).here).toContain('character.host')
+    expect(does({ ...world, scene: null }, 'arrive', { character: 'character.host', in: 'cave' }).here).toContain('character.host')
+  })
   it('a thing somewhere else changes, also where nobody has been yet', () => {
     const { world } = begin()
     const pulled = does(world, 'set-object', { object: 'cave/lever', to: 'down' })

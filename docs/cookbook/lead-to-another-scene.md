@@ -52,7 +52,13 @@ Use this when the party shall leave a scene and arrive in another one: down into
    ```
 
    ```yaml
-   effects: [{ set-object: { object: old-cellar/gate, to: open } }]
+   effects: [{ do: set-object, with: { object: old-cellar/gate, to: open } }]
+   ```
+
+   Somebody can go to another scene while the party is elsewhere, and is found there at the place of their entry, also if the party has never been there. The scene needs a creature with this character. `away: true` keeps it empty until then. The proof of a quest tries every event that a reaction waits for, so this is much cheaper than a reaction to `travelled` that lets somebody arrive:
+
+   ```yaml
+   effects: [{ do: arrive, with: { character: character.tam, in: old-cellar } }]
    ```
 
    To ask the player before they go, and let them turn back: [ask-before-a-step.md](ask-before-a-step.md). `anyway: true` beside `to` carries them off without a question.

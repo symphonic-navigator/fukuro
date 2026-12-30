@@ -137,11 +137,13 @@ export function arriveAt(world: StoryWorld, deps: RunDeps, journey: Journey, fro
   /** People are where they were seen last. */
   const absent = (character: string, id: string) => members.has(id) || state.creatures[id]?.dead === true || fates[character]?.is === 'departed' || Object.values(left).some((l) => l.run.here.includes(character))
   const come = fresh.filter((c) => !c.away && !(c.character !== undefined && absent(c.character, result[c.key]!)))
+  // Whoever the story has sent here has a place, also if they only come later.
+  const sent = scene.creatures.filter((c) => c.character !== undefined && one.run.here.includes(c.character) && result[c.key] !== undefined)
   let next: StoryWorld = {
     ...world, ...NOBODY, ...one.run, scene: journey.to, left, journey: null, game: state, ids: result, creatures: { ...world.creatures, ...cast },
-    here: [...one.run.here, ...come.flatMap((c) => c.character ?? [])], objects: { ...(statesOf(scene) as Record<string, ObjectState>), ...one.run.objects },
+    here: [...one.run.here, ...come.flatMap((c) => (c.character === undefined || one.run.here.includes(c.character) ? [] : [c.character]))], objects: { ...(statesOf(scene) as Record<string, ObjectState>), ...one.run.objects },
   }
-  next = arrivals(settlePlaces(next, deps), deps, result, come.map((c) => c.key))
+  next = arrivals(settlePlaces(next, deps), deps, result, [...come, ...sent].map((c) => c.key))
   const withWishes = (it: StoryWorld): StoryWorld => {
     const told = Object.entries(one.run.objects).filter(([key, state]) => it.game.zones[key]?.trap && it.game.zones[key]!.trap!.is !== state)
     return told.length === 0 ? it : { ...it, game: change(it.game, content, (w) => { for (const [key, state] of told) setTrap(w, key, state as 'armed') }).state }

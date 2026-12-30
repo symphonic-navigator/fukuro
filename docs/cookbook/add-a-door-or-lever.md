@@ -38,7 +38,7 @@ Use this for everything in a scene that has a state and changes the way: doors, 
 
    ```yaml
    do:
-     - { set-object: { object: gate, to: open } }
+     - { do: set-object, with: { object: gate, to: open } }
    ```
 
 6. In code: `act(world, { do: 'use', who, object: 'gate', how: 'close' }, deps)`. `usesOf(world, scene, 'gate')` lists what works right now.

@@ -44,6 +44,12 @@ export function fetched(world: StoryWorld, character: string, creature: string |
 /** A companion who waits in another scene is somebody of that scene from now on. */
 export const leftThere = (world: StoryWorld, character: string, creature: string): StoryWorld =>
   ({ ...world, left: mapped(world.left, (one) => (one.run.places[creature] ? { ...one, run: { ...one.run, here: [...one.run.here.filter((c) => c !== character), character] } } : one)) })
+/** The story sends somebody to another scene, whether the party has been there or not. They have the place there that the scene gives them. */
+export function sendElsewhere(world: StoryWorld, scene: string, character: string, creature: string | undefined): StoryWorld {
+  const sent = fetched(world, character, creature)
+  const old = sent.left[scene] ?? { since: null, run: NOBODY, packed: NOTHING }
+  return { ...sent, here: sent.here.filter((c) => c !== character), left: { ...sent.left, [scene]: { ...old, run: { ...old.run, here: [...old.run.here, character] } } } }
+}
 /** The story changes a thing in another scene, whether the party has been there or not. */
 export function setElsewhere(world: StoryWorld, scene: string, key: string, to: ObjectState): StoryWorld {
   const old = world.left[scene] ?? { since: null, run: NOBODY, packed: NOTHING }

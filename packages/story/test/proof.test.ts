@@ -239,6 +239,12 @@ describe('read', () => {
     expect(errors(check(planned).problems)).toEqual([])
     expect(check(planned).problems.map((p) => p.severity)).toContain('note')
   })
+  it('finds the way to what waits for a state that nobody sets yet', () => {
+    const waits = (more: string) => `${PEOPLE}---\n{ id: state.home, summary: Home., owner: world${more} }\n${talk('      - { id: a~bbbbbb, text: A, when: { state: state.home }, to: hello }')}`
+    const never = (yaml: string) => check(yaml).problems.filter((p) => p.code === 'never-reached').length
+    expect(never(waits(''))).toBe(1)
+    expect(never(waits(', not-built-yet: true'))).toBe(0)
+  })
   it('takes a planned quest that cannot be finished as a note as well', () => {
     const planned = option('to: hello').concat(quest('not-built-yet: true\nstages: [{ id: s~stage1, objectives: [{ id: o~objec1, text: O, done: { state: state.w } }] }]\noutcomes: [{ id: ok }]\n'), '---\n{ id: state.w, summary: W., owner: world }')
     const mine = (yaml: string) => check(yaml).problems.filter((p) => p.code === 'silently-lost').map((p) => p.severity)

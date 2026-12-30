@@ -122,6 +122,13 @@ export function journeyFaults(value: unknown, others: OtherScenes, of: string): 
     const fault = wayFault(others, given['to'], typeof given['arrive'] === 'string' ? given['arrive'] : null, null)
     if (fault) own.push(`${of}: the journey ${fault}`)
   }
+  const to = does === 'arrive' ? given['in'] : undefined
+  if (typeof to === 'string') {
+    const who = String(given['character'])
+    if (!others.names.includes(to)) own.push(`${of}: ${who} is sent to the scene "${to}", which is not there.`)
+    else if (others.within?.(to)) own.push(`${of}: "${to}" is a part of the scene "${others.within(to)}". Write "${others.within(to)}".`)
+    else if (others.find(to)?.creatures.every((c) => c.character !== who)) own.push(`${of}: ${who} is sent to the scene "${to}", which has no place for them. Add a creature with this character there, with "away: true" if they are not there from the beginning.`)
+  }
   const [thing, kind, list] = does === 'show-secret' ? [given['secret'], 'hidden thing', 'secrets'] as const : [does === 'set-object' ? given['object'] : undefined, 'object', 'objects'] as const
   if (typeof thing === 'string' && thing.includes('/')) {
     const [file, key] = thing.split('/', 2) as [string, string]

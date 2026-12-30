@@ -25,6 +25,8 @@ export const DEFAULT_BUDGET: Budget = { situations: 20_000, steps: 400_000 }
 
 /** So many situations of a quest that is not built yet. */
 const PLANNED = 60
+/** So many of what waits for a state that is not built yet. */
+const COMING = 3000
 
 export function checkStory<W>(content: StoryContent, { host, casts, budget = DEFAULT_BUDGET }: CheckOptions<W>): StoryReport {
   const problems = checkContent(content)
@@ -48,8 +50,8 @@ export function checkStory<W>(content: StoryContent, { host, casts, budget = DEF
   /** What hooks have asked. Whoever comes later knows it from the beginning. */
   const asked = new Questions()
   const needs = (quest: string) => [...sliceOf(playable, [quest], asked).tokens].filter((t) => t !== quest && ['quest', 'state', 'item', 'character'].includes(kindOf(t) ?? '')).sort()
-  const play = (cast: string, world: W, tokens: readonly string[], goal?: string, wanted?: Wanted, limit = budget): Explored => {
-    const result = explore(playable, host, world, tokens, asked, limit, goal, wanted)
+  const play = (cast: string, world: W, tokens: readonly string[], goal?: string, wanted?: Wanted, limit = budget, coming: readonly string[] = []): Explored => {
+    const result = explore(playable, host, world, tokens, asked, limit, goal, wanted, coming)
     for (const [mine, theirs] of [[nodes, result.nodes], [options, result.options], [reactions, result.reactions]] as const) theirs.forEach((x) => mine.add(x))
     for (const p of result.problems) add({ ...p, message: `${p.message}\n    (cast: ${cast})` })
     return result
@@ -78,23 +80,6 @@ export function checkStory<W>(content: StoryContent, { host, casts, budget = DEF
     const outset = outsetOf(playable, host, world, [quest.id], asked, budget)
     if (outset !== null) alike.set(`${quest.id} ${outset}`, found)
   }
-  // The rest of the story, as far as no quest has led there.
-  for (const [cast, world] of Object.entries(casts)) {
-    for (const d of playable.all('dialogue')) {
-      const lost = { nodes: d.nodes.map((n) => keyOf(n.id)).filter((k) => !nodes.has(k)), options: d.nodes.flatMap((n) => n.options).map((o) => keyOf(o.id)).filter((k) => !options.has(k)), reactions: [] }
-      if (lost.nodes.length + lost.options.length > 0) play(cast, world, [...lost.nodes.map((k) => `node:${k}`), ...lost.options.map((k) => `option:${k}`)], undefined, lost)
-    }
-    for (const c of playable.all('contribution')) {
-      const lost = { nodes: c.nodes.map((n) => keyOf(n.id)).filter((k) => !nodes.has(k)), options: [...c.add, ...c.replace.map((r) => r.by), ...c.nodes.flatMap((n) => n.options)].map((o) => keyOf(o.id)).filter((k) => !options.has(k)), reactions: [] }
-      if (lost.nodes.length + lost.options.length > 0) play(cast, world, [...lost.nodes.map((k) => `node:${k}`), ...lost.options.map((k) => `option:${k}`)], undefined, lost)
-    }
-    for (const r of playable.all('reaction')) if (!reactions.has(r.id)) play(cast, world, [r.id], undefined, { nodes: [], options: [], reactions: [r.id] })
-  }
-  const never = (id: string, what: string) => problems.push({ code: 'never-reached', severity: 'warning', id, message: `No way leads to ${what}.`, ...(content.sources.get(id)?.source === undefined ? {} : { file: content.sources.get(id)!.source! }) })
-  for (const { node, dialogue, contribution } of playable.nodes()) if (!nodes.has(keyOf(node.id))) never((dialogue ?? contribution)!.id, `the node ${node.id}`)
-  for (const id of playable.optionIds()) if (!options.has(keyOf(id))) { const home = playable.option(id)!; if (!home.node || nodes.has(keyOf(home.node.id))) never((home.dialogue ?? home.contribution)!.id, `the option ${id}`) }
-  for (const r of playable.all('reaction')) if (!reactions.has(r.id)) never(r.id, r.id)
-
   // ---- playthroughs ----
   for (const def of playable.all('playthrough')) {
     const cast = def.cast ?? Object.keys(casts)[0]!
@@ -107,6 +92,37 @@ export function checkStory<W>(content: StoryContent, { host, casts, budget = DEF
     report.playthroughs.push(result)
     if (!result.ok) add({ code: 'playthrough-failed', severity: 'error', id: def.id, message: result.because! })
   }
+
+  // The rest of the story, as far as no quest has led there. A state that is not built yet and that nobody sets is taken to come some day, at any time.
+  const coming = playable.all('state').filter((s) => later.has(s.id) && s.owner === 'world' && !s.when && problems.some((p) => p.code === 'never-written' && p.id === s.id)).map((s) => s.id)
+  /** What hangs on such a state may lie at the end of a long story. There the playthroughs say that it can be reached, one party is enough, and the search is a short one. What it does not find is only a note. */
+  const waiting = new Set<string>()
+  const played = { nodes: new Set(report.playthroughs.flatMap((p) => p.reached.nodes)), options: new Set(report.playthroughs.flatMap((p) => p.reached.options)), reactions: new Set(report.playthroughs.flatMap((p) => p.reached.reactions)) }
+  const search = (cast: string, world: W, id: string, tokens: (lost: Wanted) => string[], lost: Wanted): void => {
+    if (waiting.has(id)) return
+    if (coming.length > 0) { const slice = sliceOf(playable, tokens(lost), asked).tokens; if (coming.some((state) => slice.has(state))) waiting.add(id) }
+    if (!waiting.has(id)) return void play(cast, world, tokens(lost), undefined, lost)
+    const left: Wanted = { nodes: lost.nodes.filter((k) => !played.nodes.has(k)), options: lost.options.filter((k) => !played.options.has(k)), reactions: lost.reactions.filter((k) => !played.reactions.has(k)) }
+    for (const [mine, was, now] of [[nodes, lost.nodes, left.nodes], [options, lost.options, left.options], [reactions, lost.reactions, left.reactions]] as const) was.filter((k) => !now.includes(k)).forEach((k) => mine.add(k))
+    if (left.nodes.length + left.options.length + left.reactions.length > 0) play(cast, world, tokens(left), undefined, left, { situations: Math.min(budget.situations, COMING), steps: budget.steps }, coming)
+  }
+  const talks = (lost: Wanted) => [...lost.nodes.map((k) => `node:${k}`), ...lost.options.map((k) => `option:${k}`)]
+  for (const [cast, world] of Object.entries(casts)) {
+    for (const d of playable.all('dialogue')) {
+      const lost = { nodes: d.nodes.map((n) => keyOf(n.id)).filter((k) => !nodes.has(k)), options: d.nodes.flatMap((n) => n.options).map((o) => keyOf(o.id)).filter((k) => !options.has(k)), reactions: [] }
+      if (lost.nodes.length + lost.options.length > 0) search(cast, world, d.id, talks, lost)
+    }
+    for (const c of playable.all('contribution')) {
+      const lost = { nodes: c.nodes.map((n) => keyOf(n.id)).filter((k) => !nodes.has(k)), options: [...c.add, ...c.replace.map((r) => r.by), ...c.nodes.flatMap((n) => n.options)].map((o) => keyOf(o.id)).filter((k) => !options.has(k)), reactions: [] }
+      if (lost.nodes.length + lost.options.length > 0) search(cast, world, c.id, talks, lost)
+    }
+    for (const r of playable.all('reaction')) if (!reactions.has(r.id)) search(cast, world, r.id, () => [r.id], { nodes: [], options: [], reactions: [r.id] })
+  }
+  const never = (id: string, what: string) => problems.push({ code: 'never-reached', severity: waiting.has(id) ? 'note' : 'warning', id, message: `No way leads to ${what}.`, ...(content.sources.get(id)?.source === undefined ? {} : { file: content.sources.get(id)!.source! }) })
+  for (const { node, dialogue, contribution } of playable.nodes()) if (!nodes.has(keyOf(node.id))) never((dialogue ?? contribution)!.id, `the node ${node.id}`)
+  for (const id of playable.optionIds()) if (!options.has(keyOf(id))) { const home = playable.option(id)!; if (!home.node || nodes.has(keyOf(home.node.id))) never((home.dialogue ?? home.contribution)!.id, `the option ${id}`) }
+  for (const r of playable.all('reaction')) if (!reactions.has(r.id)) never(r.id, r.id)
+
   for (const quest of playable.all('quest')) {
     const mine = report.playthroughs.filter((p) => { const def = playable.get('playthrough', p.playthrough); return sitesOf(def).some((s) => s.is === 'condition' && refsOf(s.value).some((r) => r.id === quest.id || (r.kind === 'objective' && playable.objective(r.id)?.quest.id === quest.id))) })
     if (mine.length === 0) add({ code: 'untested', severity: 'warning', id: quest.id, message: 'No playthrough says what should come of this quest.', fix: 'Add a "playthrough." that expects something of it.' })
