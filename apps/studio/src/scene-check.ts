@@ -1,5 +1,5 @@
 // Does a scene fit its game, and can one play it? The Studio asks this while somebody builds, and "pnpm check" asks it for every scene.
-import { Atlas, factionsOf, groundOf, inspectScene, joined, lifted, journeyFaults, goalKeys, mannerFaults, musicFaults, ownParty, passageFaults, regionFaults, runaways, sceneFaults, showFaults, squareAt, standIn, statesOf, type Faction, type FightScript, type Finding, type MusicScript, type OtherScenes, type Scene } from '@fukuro/crpg'
+import { Atlas, factionsOf, groundOf, inspectScene, joined, lifted, journeyFaults, goalKeys, mannerFaults, musicFaults, ownParty, passageFaults, regionFaults, runaways, sceneFaults, showFaults, soundFaults, squareAt, standIn, statesOf, type Faction, type FightScript, type Finding, type MusicScript, type OtherScenes, type Rooms, type Scene } from '@fukuro/crpg'
 import { skinNames } from '@fukuro/ui/skins'
 import type { Catalog } from '@fukuro/render'
 import { GLYPHS, isGlyph } from '@fukuro/ui/glyphs'
@@ -18,6 +18,8 @@ export interface Game {
   catalog: Catalog
   /** Scripts that choose the music. */
   scripts: readonly MusicScript[]
+  /** Kinds of rooms, for the echo. Without them nobody looks. */
+  rooms?: () => Rooms
   /** The other scenes, for ways that lead there. Without them nobody looks. */
   scenes?: GameScenes
   /** The movements figures know. Without them nobody looks for typos in "gesture". */
@@ -111,11 +113,11 @@ function goalFaults(story: string, quests: readonly QuestDef[], scenes: GameScen
     return there.includes(key) ? [] : [`the objective ${objective.id} of ${quest.id} is at "${where}", and no scene of this story has that key.${among([...new Set(there)])}`]
   }))))
 }
-function checkOne(scene: Scene, { content, library, catalog, scripts, code, scenes }: Game, file: string | null): SceneProblem[] {
+function checkOne(scene: Scene, { content, library, catalog, scripts, code, scenes, rooms }: Game, file: string | null): SceneProblem[] {
   const problems: SceneProblem[] = []
   const say = (text: string, where = '') => problems.push({ severity: 'fault', code: 'other', where, text, line: text })
 
-  for (const text of [...musicFaults(scene, scripts), ...showFaults(scene, code)]) say(text)
+  for (const text of [...musicFaults(scene, scripts), ...showFaults(scene, code), ...(rooms ? soundFaults(scene, rooms()) : [])]) say(text)
   if (scene.story === undefined) for (const { show, when } of scene.shows) if (when) say(`the show "${show}" asks for "${when.state}", but the scene has no story.`)
   if (scene.story === undefined) for (const { key, says } of scene.triggers) if (says !== undefined) say(`the trigger ${key} says "${says}", but the scene has no story.`, `triggers.${key}`)
   if (scene.hills.length > 0 && scene.land !== undefined && !scene.land.startsWith('joined ')) say(`it has hills, but the landscape "${scene.land}" brings its own ground. Take one of them out.`)

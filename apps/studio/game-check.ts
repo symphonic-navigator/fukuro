@@ -13,7 +13,8 @@ import { placesIn, type GameFolder } from './game-folder.ts'
 import { interfaceIn, lookNames } from './interface-folder.ts'
 import { layFiles } from './layers.ts'
 import { musicFolderProblems, recordingsIn, scriptsIn } from './music-folder.ts'
-import { soundFolderProblems } from './sounds-folder.ts'
+import { mixOnTop } from './src/game/place-sound.ts'
+import { mixesOf, soundFolderProblems } from './sounds-folder.ts'
 import { movementFiles } from './movements-plugin.ts'
 import { oldCopies } from './parts-folder.ts'
 import { readRepertoire } from './src/movements.ts'
@@ -67,7 +68,8 @@ export async function sceneProblems(game: GameFolder, hint: (text: string) => vo
 
   const others = scenesIn(() => sceneFiles, (text) => { const read = readScene(text, content); return read.ok ? read.scene : null }, lookNames(placesIn(game, 'looks')))
   const journeys = Object.entries(library.folders).flatMap(([name, { definitions }]) => definitions.flatMap(({ data, source }) => journeyFaults(data, others, source ? `stories/${source.replaceAll('\\', '/')}` : `stories/${name}`)))
-  const problemsOf = (scene: Scene, name: string): string[] => checkScene(scene, { content, library, catalog, scripts, code, scenes: others }, name).flatMap(({ line: text, ...it }) => {
+  const { rooms } = mixOnTop(mixesOf(placesIn(game, 'sounds')))
+  const problemsOf = (scene: Scene, name: string): string[] => checkScene(scene, { content, library, catalog, scripts, code, rooms: () => rooms, scenes: others }, name).flatMap(({ line: text, ...it }) => {
     const line = `scenes/${name}.yaml: ${text}`
     if (it.code !== 'other') found({ ...it, scene: name, line })
     if (it.severity === 'fault') return [text]

@@ -7,9 +7,13 @@ export interface WatchServer {
   moduleGraph: { getModuleById(id: string): unknown; invalidateModule(module: any): void }
   ws: { send(message: { type: 'full-reload' }): void }
 }
-function renew(server: WatchServer, id: string): void {
+/** The module is made anew when somebody asks for it again. */
+export function forget(server: WatchServer, id: string): void {
   const module = server.moduleGraph.getModuleById(`\0${id}`)
   if (module) server.moduleGraph.invalidateModule(module)
+}
+function renew(server: WatchServer, id: string): void {
+  forget(server, id)
   server.ws.send({ type: 'full-reload' })
 }
 /** `id`: the virtual module made from the folder. `counts`: whether a file matters for it. */

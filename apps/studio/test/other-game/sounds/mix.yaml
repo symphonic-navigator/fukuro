@@ -1,0 +1,4 @@
+# A kind of room of its own, and somebody else who makes the music step back. The rest stays as in the engine.
+rooms:
+  boiler-room: { name: Boiler room, low: 5, high: -4, reverb: 0.4, seconds: 2, after: 0.02, bright: 3000 }
+ducking: { by: [steam-whistle], up: 2 }

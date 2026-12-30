@@ -3,6 +3,7 @@
 import type { Content } from '@fukuro/rules'
 import { coverOf, type Area } from '@fukuro/world'
 import { z } from 'zod'
+import { SoundscapeSchema } from './soundscape.ts'
 import { paramFaults, ParamValuesSchema, withDefaults, type Param, type ParamValues } from './params.ts'
 
 const Name = z.string().regex(/^[a-z0-9-]+$/, 'only small letters, digits and hyphens')
@@ -29,6 +30,8 @@ export const MusicAreaSchema = z.strictObject({
   heights: Pair.optional(),
   /** What is not said here is as in the rest of the scene. */
   music: SceneMusicSchema.default({}),
+  /** What it sounds like there, and in what kind of room: soundscape.ts. */
+  sound: z.lazy(() => SoundscapeSchema).optional(),
 })
 export type MusicArea = z.infer<typeof MusicAreaSchema>
 
@@ -41,11 +44,12 @@ export const inMusicArea = (area: MusicArea, x: number, y: number, more = 0): bo
 const surface = (area: MusicArea) => area.shapes.reduce((sum, { size: [w, h], round }) => sum + (round ? (Math.PI * w * w) / 4 : w * h), 0)
 /** How far one has to be outside before an area is left, in squares. Without it the music would flicker along the edge. */
 const EDGE = 0.75
-/** The key of the area whose music counts at a place. `before`: the one that counted until now. */
-export function musicAreaAt(areas: readonly MusicArea[], { x, y, height = 0 }: { x: number; y: number; height?: number }, before: string | null): string | null {
-  const around = areas.filter((area) => (!area.heights || (height >= area.heights[0] && height <= area.heights[1])) && inMusicArea(area, x, y, area.key === before ? 2 * EDGE : 0))
-  return around.sort((a, b) => surface(a) - surface(b))[0]?.key ?? null
-}
+/** The keys of the areas around a place, the smallest first. `before`: those that counted until now. */
+export const areasAround = (areas: readonly MusicArea[], { x, y, height = 0 }: { x: number; y: number; height?: number }, before: readonly string[]): string[] =>
+  areas.filter((area) => (!area.heights || (height >= area.heights[0] && height <= area.heights[1])) && inMusicArea(area, x, y, before.includes(area.key) ? 2 * EDGE : 0)).sort((a, b) => surface(a) - surface(b)).map((area) => area.key)
+/** The key of the area whose music counts at a place. `before`: the one that counted until now. One that only says how it sounds does not count. */
+export const musicAreaAt = (areas: readonly MusicArea[], place: { x: number; y: number; height?: number }, before: string | null): string | null =>
+  areasAround(areas.filter((area) => area.sound === undefined || Object.keys(area.music).length > 0), place, before === null ? [] : [before])[0] ?? null
 
 const DAY = 86400
 /** What time it is when a scene begins: what it says itself, or else its light, or else noon. */

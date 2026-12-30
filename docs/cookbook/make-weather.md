@@ -1,6 +1,6 @@
 # Give a scene weather: rain one hears, lightning and thunder
 
-Use this when it shall rain, blow or thunder in a scene, or when a landscape of your own shall light up with the lightning. How rain looks is the business of the landscape: `rainfall` in [design-a-place.md](design-a-place.md).
+Use this when it shall rain, blow or thunder in a scene, or when a landscape of your own shall light up with the lightning. What else a place sounds like, and its echo: [design-the-sound-of-a-place.md](design-the-sound-of-a-place.md). How rain looks is the business of the landscape: `rainfall` in [design-a-place.md](design-a-place.md).
 
 ## Files
 

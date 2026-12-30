@@ -35,6 +35,8 @@ declare module 'virtual:sounds' {
   const sounds: {
     /** What sounds.yaml says, by the name of the sound. */
     notes: Record<string, import('./game/sounds.ts').SoundNotes>
+    /** What mix.yaml says, from below to above. */
+    mixes: import('@fukuro/crpg').Mix[]
     /** Recordings as data addresses, by take: "step-stone-1". */
     files: Record<string, () => Promise<string>>
   }
