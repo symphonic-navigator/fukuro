@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { DIE, falling, showing, TEN, tenthFaces, tenths, turned } from '../src/die.ts'
+import { DIE, falling, showing, solid, TEN, tenthFaces, tenths, turned } from '../src/die.ts'
 
 const numbers = Array.from({ length: 20 }, (_, i) => i + 1)
 const top = (matrix: Parameters<typeof turned>[0]) => DIE.map((s) => ({ number: s.number, z: turned(matrix, s.out)[2] })).sort((a, b) => b.z - a.z)[0]!
@@ -47,4 +47,23 @@ test('two of them show every number up to 100, and their paint never lies about 
     const [top, faces] = [tenths(value), tenthFaces(value, 21)]
     expect([faces.tens[top.tens], faces.ones[top.ones]]).toEqual(Array(2).fill(value >= 21 ? 'h' : 'm'))
   }
+})
+test('dice for damage: flat sides, every number, and the one that was rolled lies on top', () => {
+  for (const [sides, count] of [[2, 6], [3, 6], [4, 4], [6, 6], [8, 8], [10, 10], [12, 12], [20, 20]] as const) {
+    const die = solid(sides)!
+    expect(die).toHaveLength(count)
+    expect([...new Set(die.map((s) => s.number))].sort((a, b) => a - b)).toEqual(Array.from({ length: sides }, (_, i) => i + (sides === 10 ? 0 : 1)))
+    for (const side of die) {
+      const far = side.corners.map((c) => c.reduce((sum, v, k) => sum + v * side.out[k]!, 0))
+      for (const it of far) expect(it).toBeCloseTo(far[0]!, 9)
+      expect(far[0]).toBeGreaterThan(0)
+      const other = die.find((o) => o.out.every((v, k) => Math.abs(v + side.out[k]!) < 1e-9))
+      if (sides >= 6 && sides !== 10) expect(side.number + other!.number).toBe(sides + 1)
+      for (const matrix of [showing(side.number, die), falling(side.number, 1, { x: 2, y: 1 }, die).matrix]) {
+        const seen = die.map((s) => ({ number: s.number, z: turned(matrix, s.out)[2] })).sort((a, b) => b.z - a.z)[0]!
+        expect(seen.number).toBe(side.number)
+      }
+    }
+  }
+  expect(solid(100)).toBeNull()
 })

@@ -3,7 +3,7 @@ import {
   SEQUENCE_OUTCOME, type SequenceSound, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit, feed, hungryAt, sleepThrough, supperOf, type Supper,
   type Coat, type Companion, type FightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, forSale, isForSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
-  partsWithHelp, deedAim, deedProblem, doDeed, doStrike, isStrike, tells, throwsOf, type Ability,
+  partsWithHelp, deedAim, deedProblem, doDeed, doStrike, isStrike, tells, throwsOf, fallTogether, type Ability,
   eyeOf, foesInSight, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
 } from '@fukuro/crpg'
 import type { Line } from '../game/teller.ts'
@@ -961,7 +961,7 @@ export class Tale {
     const { screen, content, changed } = this.#o
     // The dice fall before anybody knows what came of it.
     const all = events.flatMap((e) => throwsOf(e, shown, content))
-    const throws = all.filter((t) => !tells(t))
+    const { throws, told } = fallTogether(all.filter((t) => !tells(t)), all.filter(tells))
     if (throws.length > 0) {
       this.busy = true
       changed()
@@ -973,7 +973,7 @@ export class Tale {
     this.session.put(world.game, events)
     screen.setStates(statesShown(world, this.scene))
     changed()
-    screen.tell?.(all.filter(tells))
+    screen.tell?.(told)
     await screen.play(cuesFor(events, shown, content))
     if (!this.#closed && !this.fighting) screen.setActors(this.#views(this.people))
   }

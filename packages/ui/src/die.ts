@@ -60,6 +60,40 @@ export const TEN: Side[] = (() => {
     return [side, { number: 9 - number, corners: corners.map(away), out: away(out), up: away(up), right: cross(away(up), away(out)) }]
   })
 })()
+/** Any even body: `outs` says where its sides look, and the corners that lie farthest that way belong to the side. */
+function body(corners: readonly V[], outs: readonly V[], numbers: (side: number) => number, square = false): Side[] {
+  return outs.map((to, i) => {
+    const out = unit(to)
+    const far = Math.max(...corners.map((c) => dot(c, out)))
+    const own = corners.filter((c) => dot(c, out) > far - 1e-6)
+    const middle = own.reduce<V>((sum, c) => [sum[0] + c[0] / own.length, sum[1] + c[1] / own.length, sum[2] + c[2] / own.length], [0, 0, 0])
+    const [x0, y0, z0] = [own[0]![0] - middle[0], own[0]![1] - middle[1], own[0]![2] - middle[2]]
+    const first = unit([x0, y0, z0])
+    const beside = cross(out, first)
+    const angle = (c: V) => { const a = Math.atan2(dot(c, beside), dot(c, first)); return a < -1e-6 ? a + 2 * Math.PI : a }
+    const round = own.toSorted((a, b) => angle(a) - angle(b))
+    // A number stands under a corner, but in a square it stands along the edge.
+    const up = square ? unit([first[0] + beside[0], first[1] + beside[1], first[2] + beside[2]]) : first
+    return { number: numbers(i), corners: round, out, up, right: cross(up, out) }
+  })
+}
+const AXES: V[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]
+const EIGHT: V[] = [[1, 1, 1], [-1, -1, -1], [-1, 1, 1], [1, -1, -1], [1, -1, 1], [-1, 1, -1], [1, 1, -1], [-1, -1, 1]]
+const FOUR: V[] = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]]
+/** Sides in pairs that lie opposite each other: together they are one more than there are numbers. */
+const paired = (most: number) => (i: number): number => { const low = (i >> 1) + 1; return i % 2 ? most + 1 - low : low }
+const cube = (numbers: (side: number) => number): Side[] => body(EIGHT.map(unit), AXES, numbers, true)
+const SOLIDS: Record<number, Side[]> = {
+  // There is no body with two or three sides: a cube has each number several times.
+  2: cube((i) => (i % 2) + 1), 3: cube((i) => { const n = paired(6)(i); return n > 3 ? 7 - n : n }),
+  4: body(FOUR.map(unit), FOUR.map(([x, y, z]): V => [-x, -y, -z]), (i) => i + 1),
+  6: cube(paired(6)), 8: body(AXES, EIGHT, paired(8)), 10: TEN,
+  // Its corners lie where the twenty-sided die has its sides.
+  12: body(DIE.map((s) => s.out), CORNERS.flatMap((c, i) => (CORNERS.findIndex((o) => dot(o, c) < -0.99) > i ? [c, [-c[0], -c[1], -c[2]] satisfies V] : [])), paired(12)),
+  20: DIE,
+}
+/** The die with so many sides, or null if there is none. A ten-sided one has 0 where the ten is. */
+export const solid = (sides: number): Side[] | null => SOLIDS[sides] ?? null
 /** What two ten-sided dice show for a number from 1 to 100: "00" and "0" are the hundred. */
 export const tenths = (number: number): { tens: number; ones: number } => ({ tens: Math.floor(number / 10) % 10, ones: number % 10 })
 /** The paint for both of them, one letter for each side from 0 to 9, if `goal` or more is needed. A ten is painted by most of its numbers; the side that ends on top says what came of it. */
@@ -72,10 +106,11 @@ export function tenthFaces(number: number, goal: number): { tens: string; ones: 
     ones: sides.map((i) => (i === top.ones ? letter(number >= goal) : ' ')).join(''),
   }
 }
-/** The die with a number towards the viewer, upright. */
+/** The die with a number towards the viewer, upright. One with few sides leans a little: straight from above it would be a flat square. */
 export function showing(number: number, sides: Side[] = DIE): M {
   const side = sides.find((s) => s.number === number)!
-  return [side.right, side.up, side.out]
+  const upright: M = [side.right, side.up, side.out]
+  return sides.length > 6 ? upright : times(around([-1, 0.7, 0], sides.length === 4 ? 0.42 : 0.38), upright)
 }
 
 /** When it touches the table, as shares of the whole fall. */
@@ -141,7 +176,7 @@ export function drawDie(g: CanvasRenderingContext2D, matrix: M, paint: (number: 
     g.globalAlpha = Math.min(1, n[2] * 1.7) * (0.45 + 0.55 * dark)
     const text = options.write?.(number) ?? (number === 6 || number === 9 ? `${number}.` : String(number))
     // A kite has more room than a triangle.
-    g.font = `700 ${(text.length > 1 && !text.endsWith('.') ? 33 : 37) * (sides === DIE ? 1 : 1.45)}px ${options.font}`
+    g.font = `700 ${(text.length > 1 && !text.endsWith('.') ? 33 : 37) * (sides === DIE ? 1 : sides.length === 6 ? 2 : 1.45)}px ${options.font}`
     g.textAlign = 'center'
     g.textBaseline = 'middle'
     g.fillStyle = ink
