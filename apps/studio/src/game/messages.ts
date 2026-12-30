@@ -1,6 +1,6 @@
 // What the player is told in passing. Nothing of it may cover the picture: what has happened stands at the side, three at once, and the others wait
 // for their turn. A plain word, such as why something does not work, stands in the middle, and the next one takes its place.
-export type MessageKind = 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'ended' | 'said' | 'note' | 'bad'
+export type MessageKind = 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'rested' | 'ended' | 'said' | 'note' | 'bad'
 export interface Message { id: number; kind: MessageKind; title: string; text: string; /** It has been read and is bursting. */ going: boolean; /** Counts up when the same is said again while it is still there. */ again: number }
 
 /** So many of what has happened are seen at once. More wait, so that nothing goes unread. */

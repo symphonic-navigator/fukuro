@@ -741,7 +741,7 @@ export interface LogEntry {
 export interface Notice {
   id: number
   /** "note" is a plain word, "bad" says why something does not work, "said" was called out in a fight. */
-  kind: 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'ended' | 'said' | 'note' | 'bad'
+  kind: 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'rested' | 'ended' | 'said' | 'note' | 'bad'
   /** Empty for a plain word. */
   title: string
   text: string

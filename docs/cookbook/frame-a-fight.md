@@ -9,7 +9,7 @@ This happens by itself:
 - A fight that the story begins says "Combat", and whom it is against.
 - The whole party is in the fight. A hero who is further away from the friends who fight than one comes in a turn, and has no enemy near or in sight, runs there without being told, and a message says so. Everybody else waits for the player. **Lead them myself** switches it off for this fight.
 - The edge of the picture is red as long as the fight lasts.
-- "Victory" pops up at the end, or that the party got away. If the story goes on with a conversation, it stands there instead, in what was said. After a defeat the game asks what to do.
+- "Victory" pops up at the end, or that the party got away. If the story goes on with a conversation, it stands there instead, in what was said. After a defeat the game asks what to do. Other messages, such as experience and what the enemies have left behind, wait until these words are gone.
 - Words and dice never lie over each other. The words wait until the last roll has been read, 2.5 seconds at most after it lies, and go at once when a new die falls. This holds for the banner of a show, too.
 - The combat log keeps all of it.
 

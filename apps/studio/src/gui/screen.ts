@@ -142,7 +142,9 @@ export function newsNow(studio: Studio): readonly Message[] {
   const { tale, curtain, session } = studio
   // Where there is little room, the dice need the same place.
   const small = /snug|low/.test(globalThis.document?.documentElement.dataset['room'] ?? '')
-  const covered = Boolean(curtain) || (small && studio.tray.lanes.length > 0) || openChapter(studio) !== null || Boolean(tale && (tale.goods || tale.night || tale.ready.open))
+  // How the fight has ended is read first.
+  const { banner } = studio.backstage.combat
+  const covered = Boolean(curtain) || (banner !== null && banner.kind !== 'begin' && banner.kind !== 'show') || (small && studio.tray.lanes.length > 0) || openChapter(studio) !== null || Boolean(tale && (tale.goods || tale.night || tale.ready.open))
   const { all } = session!.messages
   // One after the other where three would fill the picture.
   const news = covered ? [] : all.filter((it) => !isWord(it.kind)).slice(0, small ? 1 : undefined)

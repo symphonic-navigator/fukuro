@@ -4,6 +4,7 @@ import type { Hero } from '@fukuro/game'
 import { change, currentActor } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test, vi } from 'vitest'
+import { Combat } from '../src/game/combat.ts'
 import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
@@ -28,7 +29,7 @@ async function fight() {
   const desk = new Desk(commander)
   desk.select('brana')
   const seen: string[] = []
-  const studio = { desk, session, commander, tale: null, overture: { now: null }, shownWhy: null, inspect: (id: string) => seen.push(`inspect ${id}`), stage: { focus: (id: string) => seen.push(`focus ${id}`) }, lookClosely: (id: string) => seen.push(`look ${id}`) } as unknown as Studio
+  const studio = { desk, session, commander, tale: null, backstage: { combat: new Combat([], { run: () => undefined } as never) }, overture: { now: null }, shownWhy: null, inspect: (id: string) => seen.push(`inspect ${id}`), stage: { focus: (id: string) => seen.push(`focus ${id}`) }, lookClosely: (id: string) => seen.push(`look ${id}`) } as unknown as Studio
   const one = (id: string) => ({ id, name: session.snapshot.shown.creatures[id]!.name, hp: 1, maxHp: 1, health: 1, effects: [], dead: false }) as unknown as Hero
   return { studio, session, desk, commander, seen, one, faces: () => facesOf(studio, desk.party.map(one)), turns: () => turnsOf(studio), bar: () => barOf(studio, one(desk.selected!)) }
 }
@@ -112,6 +113,16 @@ test('what happens is told and stays in the log, a refusal is only told', async 
   desk.close()
   orders.dismiss(data.messages[0]!.id)
   expect(newsOf(studio).data.messages[0]!.going).toBe(true)
+})
+test('what a fight has brought waits until the words at its end are gone', async () => {
+  const { studio, session } = await fight()
+  const { combat } = studio.backstage
+  session.announce('item', 'Left behind', 'Rope')
+  const seen = () => newsOf(studio).data.messages.map((it) => it.text)
+  const { id } = combat.pop('won', 'Victory')
+  expect(seen()).toEqual([])
+  combat.clear(id)
+  expect(seen()).toEqual(['Rope'])
 })
 test('in a small window, what has happened comes one after the other, and not while dice lie there', async () => {
   const { studio, session } = await fight()
