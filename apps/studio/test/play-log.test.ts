@@ -23,7 +23,7 @@ function setup() {
   const listeners = new Set<() => void>()
   const changed = () => { for (const listener of listeners) listener() }
   const recorder = new Recorder({ store: { get: () => null, set() {}, drop() {}, keys: () => [] }, id: 'x', now: () => 0, date: () => new Date(0) })
-  const table = { mode: 'play' as const, paused: false, notice: null as Watched['notice'], bark: null as Watched['bark'], session: null as Session | null, tale: null, tray: { lanes: [] as Watched['tray']['lanes'] }, backstage: { combat: { banner: null as Watched['backstage']['combat']['banner'] } }, stage: null, quality: 'low', recorder, subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }, saveText: () => table.session?.save() ?? null }
+  const table = { mode: 'play' as const, paused: false, notice: null as Watched['notice'], bark: null as Watched['bark'], session: null as Session | null, tale: null, tray: { lanes: [] as Watched['tray']['lanes'] }, backstage: { combat: { banner: null as Watched['backstage']['combat']['banner'] } }, stage: null, drawnWith: 'low', recorder, subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }, saveText: () => table.session?.save() ?? null }
   let die = 0
   const session = new Session(content, { setActors() {}, play: async () => {}, skip() {}, roll: async (...lanes) => { table.tray.lanes = lanes.map((throws) => throws.map((it) => ({ ...it, id: ++die, seconds: 0, lies: true }))); changed() } }, { scene, ids: prepared.ids, state: begun.state, events: begun.events })
   session.watch = (command, work) => { if (command.type !== 'think') recorder.crumb('short', JSON.stringify(command)); return work() }

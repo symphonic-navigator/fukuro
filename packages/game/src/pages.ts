@@ -53,6 +53,20 @@ export interface LevelLine {
   /** The game leaves no choice here. */
   settled: boolean
 }
+/** A setting of the picture, and what it is set to. */
+export interface QualityLine {
+  id: string
+  name: string
+  value: string
+  text: string
+  /** Whether it spends less or more than the level the player's own began with, or null: the same. */
+  tag: 'less' | 'more' | null
+  /** What that level says, if it is something else. */
+  was: string | null
+  /** There is nothing cheaper, or nothing dearer. */
+  least: boolean
+  most: boolean
+}
 /** One enemy against one hero, by the numbers of the level. `usual`: by those of the game as it was written. */
 export interface LevelExample { hero: { id: string; name: string }; /** For <Creature of={foe.key} />. */ foe: { key: string; name: string }; rows: readonly { name: string; value: string; usual: string }[] }
 /** How far it is to the next level, for <Progress of={it}>. */
@@ -1213,6 +1227,35 @@ export interface Pages {
       undo(setting: string): void
       undoAll(): void
       /** Begins with this level, or goes on with it. */
+      take(): void
+      leave(): void
+    }
+  }
+  /** The quality of the picture. It also opens while nobody plays, so `party` may be empty. */
+  quality: {
+    data: {
+      /** The automatic one, then from the dearest to the cheapest, the player's own at the end. */
+      qualities: readonly { id: string; name: string; /** "In use", what it is for, or empty. */ note: string; on: boolean; own: boolean }[]
+      /** About the one that is looked at. Empty for the player's own. */
+      text: string
+      /** The picture is drawn with this one. */
+      current: boolean
+      /** For the player's own: the name of the level it began with. */
+      from: string | null
+      /** The last group counts at every level: turning its lines makes no quality of one's own. */
+      groups: readonly { name: string; rows: readonly QualityLine[] }[]
+      /** What comes of it right now, or null: nothing is drawn. `pace`: pictures a second, null right after a change. `effort`: milliseconds of the program for each. */
+      now: { pace: number | null; pixels: string; effort: number; backend: string } | null
+    }
+    orders: {
+      /** Looks at one. The picture stays as it is. */
+      look(quality: string): void
+      /** One option cheaper or dearer. It counts at once, and makes it the player's own. */
+      turn(line: string, by: 1 | -1): void
+      /** Puts one line back to the level it began with, or all of them. */
+      undo(line: string): void
+      undoAll(): void
+      /** Draws with the one that is looked at. The page stays open. */
       take(): void
       leave(): void
     }

@@ -1,13 +1,19 @@
 // What a player sets for themselves, once for every game. It is kept in the browser. The page for it: apps/player/frame/Options.tsx, and in the Studio ui/dialogs.tsx.
 import { steeredBy } from '@fukuro/crpg'
-import type { QualityChoice } from '@fukuro/render'
+import { ownQualityFrom, type Level, type OwnQuality, type QualityChoice } from '@fukuro/render'
 import { keySwaps, type KeySwaps } from '@fukuro/ui'
 import { currentActor, type Content, type GameState } from '@fukuro/rules'
 import type { OnBreak } from './game/score.ts'
 import type { DiceShown } from './game/tray.ts'
 
+/** What the picture is drawn with: a level, the automatic one, or the player's own. */
+export type QualityName = Level | 'auto' | 'own'
+/** Pictures a second at most. */
+export const LIMITS = [{ value: '0', label: 'As many as the screen shows' }, { value: '60', label: '60 a second' }, { value: '30', label: '30 a second, quiet and cool' }]
 export interface Settings {
-  quality: QualityChoice
+  quality: QualityName
+  /** The player's own quality. It is kept while another one is used. */
+  ownQuality: OwnQuality | null
   /** Pictures a second at most. 0: as many as the screen shows. */
   limit: number
   /** Half as many pictures while a window or a conversation is open. */
@@ -48,10 +54,18 @@ export interface Settings {
   /** What the score does when a rope breaks. */
   onBreak: OnBreak
 }
-export const DEFAULTS: Settings = { quality: 'auto', limit: 0, calm: true, speed: 1, others: 1, haste: 2, showBlocked: false, showUses: false, hints: true, showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, showCamera: false, follow: true, rolls: 'all', look: '', size: 1, keys: {}, onBreak: 'ask' }
+export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, showBlocked: false, showUses: false, hints: true, showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, showCamera: false, follow: true, rolls: 'all', look: '', size: 1, keys: {}, onBreak: 'ask' }
 
 /** What was kept, with whatever has been added since. Whoever kept one volume for voices and dice keeps it for both. */
-export const settingsFrom = (kept: Partial<Settings>): Settings => ({ ...DEFAULTS, ...(kept.volume === undefined ? {} : { dice: kept.volume }), ...kept, keys: keySwaps(kept.keys) })
+export function settingsFrom(kept: Partial<Settings>): Settings {
+  const ownQuality = ownQualityFrom(kept.ownQuality)
+  const all = { ...DEFAULTS, ...(kept.volume === undefined ? {} : { dice: kept.volume }), ...kept, keys: keySwaps(kept.keys), ownQuality }
+  return all.quality === 'own' && !ownQuality ? { ...all, quality: DEFAULTS.quality } : all
+}
+/** For the stage. */
+export const choiceOf = ({ quality, ownQuality }: Pick<Settings, 'quality' | 'ownQuality'>): QualityChoice => (quality === 'own' ? ownQuality ?? 'auto' : quality)
+/** The defaults again. What the player has put together with care stays: their keys, and their own quality. */
+export const afresh = ({ keys, ownQuality }: Settings): Settings => ({ ...DEFAULTS, keys, ownQuality })
 
 /** How fast everything goes right now. Turns that nobody steers by hand may have a speed of their own. */
 export function paceOf({ speed, others }: Pick<Settings, 'speed' | 'others'>, state: GameState | undefined, content: Content): number {
