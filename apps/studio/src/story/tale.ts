@@ -50,7 +50,7 @@ export interface TaleScreen {
   /** A sound of a sequence. */
   sound?(name: string, how: SequenceSound): void
 }
-export interface Said { id: number; /** The creature, if it is one. */ who: string | null; name: string; text: string; kind: 'said' | 'mine' | 'roll' | 'aside'; good?: boolean }
+export interface Said { id: number; /** The creature, if it is one. */ who: string | null; name: string; text: string; kind: 'said' | 'mine' | 'roll' | 'aside'; good?: boolean; /** What the hero has done, not said. */ deed?: true }
 /** What was said, one entry for each time somebody takes the word. Every roll stands for itself. */
 export function turnsOf(lines: readonly Said[]): [Said, ...Said[]][] {
   const turns: [Said, ...Said[]][] = []
@@ -1913,7 +1913,7 @@ export class Tale {
     this.#helps = helps
     this.trial = null
     if (option.check) this.#tried = { talk, game: this.game, lines: this.lines, thing: this.thing, seen: this.#seen }
-    if (!plain) this.#say({ who: this.creatureOf(talk.speaker), name: this.nameOf(this.creatureOf(talk.speaker) ?? talk.speaker), text: option.text, kind: 'mine' })
+    if (!plain) this.#say({ who: this.creatureOf(talk.speaker), name: this.nameOf(this.creatureOf(talk.speaker) ?? talk.speaker), text: option.text, kind: 'mine', ...(option.deed ? { deed: true as const } : {}) })
     await this.#take(step)
   }
   /** A help that cannot be given after all: nothing has happened, and the window says why. */

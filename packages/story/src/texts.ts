@@ -47,11 +47,13 @@ export function linesOf(content: StoryContent): Spoken[] {
   for (const b of content.all('bark')) for (const { id } of b.lines) where.set(id, { kind: 'remark', in: b.id })
   return textsOf(content).flatMap((text) => { const it = where.get(text.id); return it ? [{ ...text, ...it }] : [] })
 }
+/** Whether an option is something the hero does, not something they say. `thing`: the conversation is about a thing, not with a person. */
+export const isDeed = ({ aloud }: Pick<OptionDef, 'aloud'>, thing: boolean): boolean => !(aloud ?? !thing)
 /** The answers of the player that are words and no deeds. In a conversation with a person that is every option that does not say otherwise, at a thing none. */
 export function answersOf(content: StoryContent): Omit<Spoken, 'voice' | 'kind'>[] {
   const out: Omit<Spoken, 'voice' | 'kind'>[] = []
   const dialogues = content.all('dialogue')
-  const add = (at: string, deeds: boolean, options: readonly OptionDef[]) => { for (const { id, text, aloud } of options) if (aloud ?? !deeds) out.push({ id, text, in: at }) }
+  const add = (at: string, deeds: boolean, options: readonly OptionDef[]) => { for (const option of options) if (!isDeed(option, deeds)) out.push({ id: option.id, text: option.text, in: at }) }
   for (const d of dialogues) for (const n of d.nodes) add(d.id, d.thing, n.options)
   for (const c of content.all('contribution')) {
     const { to } = c
