@@ -134,6 +134,18 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Walk round by round, come to a halt, and let time run again', scene: 'raven-bluff', run: async (player) => {
+      const rounds = (hands: Player['hands']) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(2)); hands.release('rt'); hands.let('left') }
+      await player.do('Round by round, with the wheel of orders', rounds)
+      await player.until('the sign is there', `${TALE}.inRounds && document.querySelector('.g-still')`, 1)
+      await player.do('Walk until nothing is left', async (hands) => { hands.push('left', UP); await player.until('the sign says so', `document.querySelector('.g-still[data-pushed][data-halted]')`, 15); hands.let('left') }, { often: true })
+      await player.do('End the round', async (hands) => { await player.says('y', /End round/); hands.tap('y') }, { often: true })
+      await player.until('there is a way left again', `!document.querySelector('.g-still[data-halted]')`, 1)
+      await player.do('Let time run', rounds)
+      await player.until('the sign is gone', `!${TALE}.inRounds && !document.querySelector('.g-still')`, 1)
+    },
+  },
+  {
     name: 'Sneak on the way', scene: 'raven-bluff', easier: 'Sneak on the way, with the wheel of orders', run: async (player) => {
       await player.do('Walk', (hands) => { hands.push('left', UP); hands.wait(0.5) }, { often: true })
       await player.says('down', /Sneak/)

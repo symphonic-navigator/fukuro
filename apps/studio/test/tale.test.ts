@@ -792,6 +792,44 @@ describe('a scene without a story', () => {
   })
 })
 
+describe('round by round', () => {
+  const field = SceneSchema.parse({ name: 'field', size: [60, 12], creatures: [{ key: 'brana', hero: hero('fighter', 3), at: [2, 6] }] })
+  const seconds = (game: ReturnType<typeof open>, n: number) => { for (let i = 0; i < n * 10; i++) game.tale.tick(0.1) }
+  it('says once for every try that nobody gets any further, by hand and by a click', async () => {
+    const game = open({ scene: field })
+    await game.tale.start()
+    const id = game.ids['brana']!
+    game.tale.setRounds()
+    game.tale.steer([1, 0])
+    seconds(game, 2)
+    expect([game.tale.halts, game.tale.leftOf(id) > 0]).toEqual([0, true])
+    // Two moves of 30 feet are 12 squares, at two squares in a second.
+    seconds(game, 8)
+    expect([game.tale.halts, game.tale.leftOf(id)]).toEqual([1, 0])
+    game.tale.steer(null)
+    seconds(game, 1)
+    expect(game.tale.halts).toBe(1)
+    game.tale.steer([1, 0])
+    seconds(game, 1)
+    expect(game.tale.halts).toBe(2)
+    game.tale.steer(null)
+    void clickAt(game, 30, 6)
+    seconds(game, 1)
+    expect(game.tale.halts).toBe(3)
+    game.tale.endRound()
+    game.tale.steer([1, 0])
+    seconds(game, 1)
+    expect(game.tale.halts).toBe(3)
+  })
+  it('says nothing while time runs', async () => {
+    const game = open({ scene: field })
+    await game.tale.start()
+    game.tale.steer([1, 0])
+    seconds(game, 10)
+    expect(game.tale.halts).toBe(0)
+  })
+})
+
 describe('walking faster, as the player likes', () => {
   const field = (...more: object[]) => SceneSchema.parse({ name: 'field', size: [60, 12], creatures: [{ key: 'brana', hero: hero('fighter', 3), at: [2, 6] }, ...more] })
   async function walked(scene: Scene, haste: number, seconds: number) {

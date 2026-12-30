@@ -1456,6 +1456,7 @@ export class Tale {
     if (!this.roaming) return
     this.#arrive(false)
     this.#order({ do: 'rounds', on })
+    this.halts = 0
     this.#o.changed()
   }
   endRound(): void {
@@ -1463,6 +1464,16 @@ export class Tale {
     this.#arrive(false)
     this.#before = this.places
     this.#order({ do: 'end-round' })
+    this.#o.changed()
+  }
+  /** So often somebody wanted to go on round by round and had no way left. It counts up, so that the screen can say so every time. */
+  halts = 0
+  /** This try has been counted. */
+  #halted = false
+  #countHalt(wanted: boolean): void {
+    if (!wanted || this.#halted || !this.inRounds || !this.leader || this.leftOf(this.leader) > 0) return
+    this.#halted = true
+    this.halts++
     this.#o.changed()
   }
   /** Feet a hero has left in this round. */
@@ -1486,6 +1497,7 @@ export class Tale {
       if (this.hurdle?.aim) this.hurdle = null
       if (!this.#braves?.stick) this.#braves = null
     }
+    if (!direction || !this.#steering) this.#halted = false
     if (direction) this.#walks++
     this.#steering = direction
   }
@@ -1493,6 +1505,7 @@ export class Tale {
   async #walk(to: Location, near: boolean | 'talk' = false, who = this.leader, object?: SceneObject): Promise<boolean> {
     this.#arrive(false, who)
     this.#steering = null
+    this.#halted = false
     const walk = ++this.#walks
     if (!who) return false
     this.#sync()
@@ -1648,9 +1661,11 @@ export class Tale {
     const { leader } = this
     const haste = this.#hasten()
     this.#before = this.places
+    const wanted = this.#steering !== null || (leader !== null && this.game.world.walks[leader] !== undefined)
     if (this.#steering && leader) this.#order({ do: 'steer', who: leader, direction: this.#steering, beats: 1, haste, through: this.#braves !== null })
     else this.#order({ do: 'pass', beats: 1, haste })
     this.#mindHurdle(leader ? this.#before[leader] : undefined)
+    this.#countHalt(wanted)
   }
   /** Whoever walks gets faster little by little, and slows down at once when an enemy comes into sight, so that nobody runs into a fight. */
   #hasten(): number {

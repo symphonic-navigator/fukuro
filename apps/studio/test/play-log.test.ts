@@ -69,6 +69,23 @@ test('gaps in the sound are noted when they happen', async () => {
     expect(lines.filter((it) => it.kind === 'sound').map((it) => it.text)).toEqual(['2 gaps in the sound, 50 ms together: the machine was too late'])
   } finally { vi.useRealTimers() }
 })
+test('it says that time stands still, and that somebody wanted to walk nevertheless', async () => {
+  const { table, session, changed, log, lines, end } = setup()
+  const tale = { fighting: false, talk: null, asking: null, showing: false, lines: [], goods: null, map: null, company: null, night: null, inRounds: false, halts: 0 }
+  Object.assign(table, { tale, session })
+  changed()
+  tale.inRounds = true
+  changed()
+  tale.halts = 1
+  changed()
+  changed()
+  tale.inRounds = false
+  table.paused = true
+  changed()
+  await log.flush()
+  end()
+  expect(lines.filter((it) => it.kind === 'now' || it.kind === 'note').map((it) => it.text)).toEqual(['nothing', 'walking', 'walking, round by round', 'Nobody gets any further in this round', 'walking, paused'])
+})
 test('the saved game and the orders after it play the same fight again', async () => {
   const { session, log, lines, packed, open } = setup()
   open()
