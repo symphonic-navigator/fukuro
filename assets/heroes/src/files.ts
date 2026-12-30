@@ -14,9 +14,23 @@ export async function fileBytes(name: string): Promise<ArrayBuffer> {
 /** A finished game has its files beside the page and not inside of scripts. Their addresses begin with "file:", and this says how to get them. */
 let fetchBytes: (name: string) => Promise<ArrayBuffer> = (name) => Promise.reject(new Error(`nobody can fetch "${name}"`))
 export const fetchFilesWith = (get: typeof fetchBytes): void => { fetchBytes = get }
-/** The bytes in a data address, or those of a file. */
+/** Small files lie together in bundles. The last few stay here, because who has said one line will soon say another. */
+const bundles = new Map<string, Promise<ArrayBuffer>>()
+const KEPT = 12
+function bundle(name: string): Promise<ArrayBuffer> {
+  const all = bundles.get(name) ?? fetchBytes(name)
+  bundles.delete(name)
+  bundles.set(name, all)
+  all.catch(() => { if (bundles.get(name) === all) bundles.delete(name) })
+  if (bundles.size > KEPT) bundles.delete(bundles.keys().next().value!)
+  return all
+}
+/** The bytes in a data address, or those of a file. "file:name#from-to" is a piece of a bundle. */
 export async function bytesOf(text: string): Promise<ArrayBuffer> {
-  if (text.startsWith('file:')) return fetchBytes(text.slice(5))
+  if (text.startsWith('file:')) {
+    const [, name = '', from, to] = /^file:([^#]*)(?:#(\d+)-(\d+))?$/.exec(text) ?? []
+    return from === undefined ? fetchBytes(name) : (await bundle(name)).slice(Number(from), Number(to))
+  }
   const raw = atob(text.slice(text.indexOf(',') + 1))
   return Uint8Array.from(raw, (char) => char.charCodeAt(0)).buffer
 }
