@@ -3,10 +3,12 @@ import { checkContent } from './check.ts'
 import { StoryContent } from './content.ts'
 import { explore, outsetOf, wayText, type Budget, type Explored, type Wanted } from './explore.ts'
 import type { Host } from './host.ts'
+import type { Game } from './state.ts'
 import { keyOf, kindOf } from './names.ts'
-import { runPlaythrough, type PlaythroughReport } from './play.ts'
+import { endOf, runPlaythrough, type PlaythroughReport, type Sim } from './play.ts'
 import type { Problem } from './problems.ts'
 import { refsOf } from './refs.ts'
+import type { QuestDef } from './schema.ts'
 import { Questions, sliceOf } from './slice.ts'
 import { allDefinitions, sitesOf } from './sites.ts'
 
@@ -50,24 +52,37 @@ export function checkStory<W>(content: StoryContent, { host, casts, budget = DEF
   /** What hooks have asked. Whoever comes later knows it from the beginning. */
   const asked = new Questions()
   const needs = (quest: string) => [...sliceOf(playable, [quest], asked).tokens].filter((t) => t !== quest && ['quest', 'state', 'item', 'character'].includes(kindOf(t) ?? '')).sort()
-  const play = (cast: string, world: W, tokens: readonly string[], goal?: string, wanted?: Wanted, limit = budget, coming: readonly string[] = []): Explored => {
-    const result = explore(playable, host, world, tokens, asked, limit, goal, wanted, coming)
+  const play = (cast: string, world: W, tokens: readonly string[], goal?: string, wanted?: Wanted, limit = budget, coming: readonly string[] = [], begin?: Game<Sim<W>>): Explored => {
+    const result = explore(playable, host, world, tokens, asked, limit, goal, wanted, coming, begin)
     for (const [mine, theirs] of [[nodes, result.nodes], [options, result.options], [reactions, result.reactions]] as const) theirs.forEach((x) => mine.add(x))
     for (const p of result.problems) add({ ...p, message: `${p.message}\n    (cast: ${cast})` })
     return result
   }
   /** What was found out for one party holds for every other one that makes no difference to the quest. */
   const alike = new Map<string, QuestReport>()
-  for (const quest of playable.all('quest')) for (const [cast, world] of Object.entries(casts)) {
-    const before = outsetOf(playable, host, world, [quest.id], asked, budget)
+  /** Where the proof of a quest begins: with every cast at the beginning of the game, or where its playthroughs end. */
+  const beginnings = (quest: QuestDef): { cast: string; world: W; begin?: Game<Sim<W>>; after?: string }[] => {
+    const all = Object.entries(casts).map(([cast, world]) => ({ cast, world }))
+    if (quest['proof-begins-after'].length === 0) return all
+    return quest['proof-begins-after'].flatMap((id) => {
+      const def = playable.find('playthrough', id)
+      const cast = def?.cast ?? Object.keys(casts)[0]!
+      const world = casts[cast]
+      // A playthrough that fails is reported below, as one.
+      if (!def || world === undefined || !runPlaythrough(playable, host, world, def).ok) return []
+      return [{ cast: `${cast}, after ${id}`, world, begin: endOf(playable, host, world, def), after: id }]
+    })
+  }
+  for (const quest of playable.all('quest')) for (const { cast, world, begin, after } of beginnings(quest)) {
+    const before = begin ? null : outsetOf(playable, host, world, [quest.id], asked, budget)
     const same = before === null ? undefined : alike.get(`${quest.id} ${before}`)
     if (same) { report.quests.push({ ...same, cast }); continue }
     // One that nobody can end yet would lead through the whole story, and everything found is only a note.
     const planned = later.has(quest.id)
-    const result = play(cast, world, [quest.id], quest.id, undefined, planned ? { situations: Math.min(budget.situations, PLANNED), steps: budget.steps } : budget)
+    const result = play(cast, world, [quest.id], quest.id, undefined, planned ? { situations: Math.min(budget.situations, PLANNED), steps: budget.steps } : budget, [], begin)
     const stuck = result.stuck(quest.id)
     for (const { situation, status, waits } of stuck) {
-      const way = `${wayText(result.way(situation))}\n    (cast: ${cast})`
+      const way = `${after === undefined ? '' : `\n    It begins where ${after} ends.`}${wayText(result.way(situation))}\n    (cast: ${cast})`
       if (waits) add({ code: 'waits-for-step', severity: 'error', id: quest.id, message: `The quest has begun, and here it can only be completed on another step of ${[...sliceOf(playable, [quest.id], asked).given].map((id) => playable.nameOf(id)).join(' or ')}. Nobody knows whether the player can still get there.${way}`, fix: 'Give another way, or say with "lock-outs" when it is over. A quest that is only for one step can ask for it in "start".' })
       else if (status === 'active') add({ code: 'stuck', severity: 'error', id: quest.id, message: `The quest can no longer be completed, but it stays open.${way}`, fix: 'Give another way, make the item "story: true", or say with "needs" or "lock-outs" when it is over.' })
       else add({ code: 'silently-lost', severity: 'error', id: quest.id, message: `The quest can no longer be completed or even begun, and nobody says so.${way}`, fix: 'Say with "needs" or "lock-outs" when it is too late.' })
@@ -77,7 +92,7 @@ export function checkStory<W>(content: StoryContent, { host, casts, budget = DEF
     const found: QuestReport = { quest: quest.id, cast, verdict: result.complete ? 'proven' : 'sampled', situations: result.situations, samples: result.samples, problems: stuck.length }
     report.quests.push(found)
     // A hook shows what it asks only on the way.
-    const outset = outsetOf(playable, host, world, [quest.id], asked, budget)
+    const outset = begin ? null : outsetOf(playable, host, world, [quest.id], asked, budget)
     if (outset !== null) alike.set(`${quest.id} ${outset}`, found)
   }
   // ---- playthroughs ----
@@ -101,10 +116,12 @@ export function checkStory<W>(content: StoryContent, { host, casts, budget = DEF
   const search = (cast: string, world: W, id: string, tokens: (lost: Wanted) => string[], lost: Wanted): void => {
     if (waiting.has(id)) return
     if (coming.length > 0) { const slice = sliceOf(playable, tokens(lost), asked).tokens; if (coming.some((state) => slice.has(state))) waiting.add(id) }
-    if (!waiting.has(id)) return void play(cast, world, tokens(lost), undefined, lost)
+    // Where a playthrough has been, nobody has to look for a way.
     const left: Wanted = { nodes: lost.nodes.filter((k) => !played.nodes.has(k)), options: lost.options.filter((k) => !played.options.has(k)), reactions: lost.reactions.filter((k) => !played.reactions.has(k)) }
     for (const [mine, was, now] of [[nodes, lost.nodes, left.nodes], [options, lost.options, left.options], [reactions, lost.reactions, left.reactions]] as const) was.filter((k) => !now.includes(k)).forEach((k) => mine.add(k))
-    if (left.nodes.length + left.options.length + left.reactions.length > 0) play(cast, world, tokens(left), undefined, left, { situations: Math.min(budget.situations, COMING), steps: budget.steps }, coming)
+    if (left.nodes.length + left.options.length + left.reactions.length === 0) return
+    if (waiting.has(id)) play(cast, world, tokens(left), undefined, left, { situations: Math.min(budget.situations, COMING), steps: budget.steps }, coming)
+    else play(cast, world, tokens(left), undefined, left)
   }
   const talks = (lost: Wanted) => [...lost.nodes.map((k) => `node:${k}`), ...lost.options.map((k) => `option:${k}`)]
   for (const [cast, world] of Object.entries(casts)) {

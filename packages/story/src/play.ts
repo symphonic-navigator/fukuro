@@ -182,6 +182,12 @@ export class Player<W> {
 }
 
 export interface PlaythroughReport { playthrough: string; ok: boolean; because: string | null; problems: Problem[]; heard: string[]; /** Quests that had an objective done before they began. */ early: string[]; killed: string[]; /** What it has led to. */ reached: { nodes: string[]; options: string[]; reactions: string[] } }
+/** The game at the end of a playthrough. */
+export function endOf<W>(content: StoryContent, host: Host<W>, world: W, def: PlaythroughDef): Game<Sim<W>> {
+  const player = Player.begin(content, host, world, def.seed)
+  for (const step of def.do) player.perform(step)
+  return player.game
+}
 export function runPlaythrough<W>(content: StoryContent, host: Host<W>, world: W, def: PlaythroughDef): PlaythroughReport {
   const player = Player.begin(content, host, world, def.seed)
   let because: string | null = null

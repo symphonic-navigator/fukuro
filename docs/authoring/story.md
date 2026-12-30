@@ -268,6 +268,7 @@ Exactly one way on: `to`, `leave: true`, `check` or `then`.
 | `part-of` |  | quest.… | * The quest this one is a part of. The journal shows it there, and whoever follows the main quest is led to the open goals of its parts.    * A part begins by itself only while the main quest is running, and is over with it. The main quest does not wait for its parts, unless an objective asks for them. |
 | `main` |  | yes or no | Must stay possible, whoever dies. The validator insists. Normally false. |
 | `visibility` |  | normal, surprise, secret | surprise: shows itself when it is completed. secret: only when an effect reveals it. Normally "normal". |
+| `proof-begins-after` |  | list of playthrough.… | * For a quest at the end of a long story. Its proof begins where these playthroughs end, and not at the beginning of the game: one for each state of the world    * that makes a difference to it. How the player gets there is proven by the quests before it. Changes nothing in the game. |
 | `start` |  | condition | The quest begins by itself. Otherwise an effect starts it. |
 | `needs` |  | list of { character: character.…, because: text, otherwise: text, even-if: list of hostile } | Characters it cannot do without. Dead, departed or hostile ends the quest, unless there is another way. |
 | `stages` | needed | list of stages |  |

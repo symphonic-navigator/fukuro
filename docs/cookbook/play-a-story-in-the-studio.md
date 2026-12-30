@@ -22,7 +22,7 @@ Use this when people of a story shall stand in a scene, so that one can walk aro
    who-rolls: player
    ```
 
-2. `host.ts` names the scene. `parties` are other groups of heroes that the validator plays the story with. The story has to be solvable for each of them.
+2. `host.ts` names the scene. `parties` are other groups of heroes that the validator plays the story with. The story has to be solvable for each of them. If the story goes on in other scenes, name them in `also: ['mill']`: then the validator meets their people too.
 
    <!-- from: stories/tavern/host.ts -->
    ```ts
