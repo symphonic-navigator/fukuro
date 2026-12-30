@@ -98,7 +98,7 @@ function bridge() {
     middleOf: (id: string) => ({ x: places[id]!.x + 0.5, y: places[id]!.y + 0.5, ...(heights[id] ? { height: heights[id] } : {}) }),
     hitAt(point: { x: number; y: number; height?: number }) { asked.push(point); return { point, square: { x: Math.floor(point.x), y: Math.floor(point.y) }, actor: null, thing: null } },
   }
-  Object.assign(studio, { commander, table: commander, mode: 'play', point(hit: never) { commander.hit = hit }, session: commander.session, settings: {} })
+  Object.assign(studio, { dreams: { holds: false }, commander, table: commander, mode: 'play', point(hit: never) { commander.hit = hit }, session: commander.session, settings: {} })
   Object.assign(studio.desk, { unpeek() {}, bestiary: { looking: null, foes: [] } })
   Object.assign(stage.camera, { yaw: 0, target: { x: 5.5, y: 0, z: 2.5 }, loose: false, moving: false })
   stage.toScreen = (() => ({ x: 0, y: 0 })) as never
