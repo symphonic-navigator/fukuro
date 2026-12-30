@@ -268,6 +268,27 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Drink two potions out of the bag', scene: 'old-watchtower', run: async (player) => {
+      const potions = `Object.values(studio.session.snapshot.state.items).filter((it) => it.id.startsWith('drink-') || it.base === 'item.potion-of-cure-light-wounds').length`
+      // Pell brings one. Here is another.
+      await player.ask(`(() => {
+        const { game } = ${TALE}, { items } = game.world.game
+        const one = Object.values(items).find((it) => it.base === 'item.potion-of-cure-light-wounds')
+        ${TALE}.game = { ...game, world: { ...game.world, game: { ...game.world.game, items: { ...items, 'drink-2': { ...one, id: 'drink-2' } } } } }
+        studio.session.put(${TALE}.game.world.game, [])
+      })()`)
+      const before = await player.ask<number>(potions)
+      await player.do('Open the gear with the cross', (hands) => hands.tap('right'), { often: true })
+      await player.until('it is open', `studio.desk.page === 'gear'`)
+      await player.do('Go to the potion', () => lightOn(player, /^Potion/, 'down'), { often: true })
+      for (const [n, words] of ['Drink it', 'Drink the next one'].entries()) {
+        await player.do(words, async (hands) => { await player.says('a', /Drink it/); hands.tap('a') }, { often: true })
+        await player.until('it is gone, and the bag is still open', `${potions} === ${before - n - 1} && studio.desk.page === 'gear' && !${TALE}.busy`)
+      }
+      await player.do('Close', (hands) => hands.tap('b'), { often: true })
+    },
+  },
+  {
     name: 'From one page straight to another', scene: 'dry-cellar-tavern', run: async (player) => {
       await player.do('Open the gear with the cross', (hands) => hands.tap('right'), { often: true })
       await player.until('it is open', `studio.desk.page === 'gear'`)

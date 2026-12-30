@@ -67,6 +67,8 @@ The action bar is always on the screen. What only works in a fight is grey, and 
 
    Whatever helps and lasts can also be cast on everybody with one press: [let-the-party-prepare.md](let-the-party-prepare.md).
 
+6. A potion, a scroll or a wand is used out of the bag as well, with the press that puts other things on. It needs nothing in the item but `use`: whatever goes on no slot is there to be used, and the button says **Drink it** or **Use it**. On the road the bag stays open for the next one, unless the thing has to be aimed. In a fight it closes. `useThing` in `apps/studio/src/game/desk.ts` does it, for whichever hero is named.
+
 ## Check
 
 ```sh

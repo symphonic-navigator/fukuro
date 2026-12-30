@@ -812,6 +812,20 @@ export class Desk {
   }
   /** Picks a stack of the bag to go with others, or lets it go. */
   pick(key: string, on = !this.pack.picks.includes(key)): void { this.setPack({ picks: on ? [...new Set([...this.pack.picks, key])] : this.pack.picks.filter((it) => it !== key) }) }
+  /** Uses a thing out of the bag. Between fights the bag stays open for the next one, unless it has to be aimed at somebody. */
+  useThing(who: string, ability: Ability): boolean {
+    const { road } = this
+    if (!this.onTheRoad || !road) {
+      if (who !== this.selected) this.select(who)
+      return this.useAbility(ability)
+    }
+    const problem = road.begin(who, ability)
+    if (problem) return this.complain(`${ability.name}: ${problem}.`), false
+    this.complaint = null
+    if (road.aims) this.#shutPage()
+    this.#changed()
+    return true
+  }
   useAbility(ability: Ability, lock = false): boolean {
     const { commander, selected } = this
     const name = (id: string) => commander.session.snapshot.state.creatures[id]!.name
