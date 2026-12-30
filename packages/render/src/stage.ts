@@ -10,6 +10,7 @@ import { Actor, FOOT } from './actors.ts'
 import { TableCamera, type Cover } from './camera.ts'
 import { groundSeen, lampTurns, nearestLamps, sunRound, type LampTurns, type Ray, type Round } from './nearby.ts'
 import type { Catalog, LampInfo, LandAsset, LandScape, PoseName } from './catalog.ts'
+import { BOLT, HAZE_LIGHT, NO_LIGHTNING, skyLight, type SkyLight, type Strike } from './lightning.ts'
 import { beam, burst, disposeAll, motes, projectile } from './effects.ts'
 import { GroundSheets, type GroundPaint } from './grounds.ts'
 import { edgeLine } from './edge.ts'
@@ -57,6 +58,7 @@ const corner = new Vector3()
 /** For the shadows: what the camera sees. */
 const [seen, sight, room] = [new Frustum(), new Matrix4(), new Sphere()]
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
+const BLUE = new Color(BOLT)
 
 export class Stage {
   readonly camera: TableCamera
@@ -285,17 +287,46 @@ export class Stage {
     this.#scene.add(guest.group)
     return guest
   }
+  #bolt: { strike: Strike; seconds: number } | null = null
+  /** Lightning, now. One that comes while another one still shines takes its place. */
+  strike(strike: Strike): void { this.#bolt = { strike, seconds: 0 } }
+  #storm(dt: number): SkyLight {
+    const bolt = this.#bolt
+    if (!bolt) return NO_LIGHTNING
+    bolt.seconds += dt
+    const light = skyLight(bolt.seconds, bolt.strike)
+    if (light.level === 0) this.#bolt = null
+    return light
+  }
+  /** Lands paint themselves, so they are told. Lamps, people and built things get it from the lights of the scene. */
+  #lighten(light: SkyLight, inside: boolean): void {
+    const mood = this.#view?.mood
+    if (!mood || (light.level === 0 && !this.#bright)) return
+    this.#bright = light.level > 0
+    this.#land?.scape.setSky?.(light)
+    const here = light.level * (inside ? 0.15 : 1)
+    this.#sky.color.set(mood.sky).lerp(BLUE, Math.min(1, here * 1.5))
+    this.#sky.intensity += here * 2.2
+    this.#sun.color.set(mood.sun).lerp(BLUE, Math.min(1, here * 1.5))
+    this.#sun.intensity += here * 1.6
+    ;(this.#scene.background as Color).set(mood.fog).lerp(BLUE, light.level * HAZE_LIGHT)
+    this.#scene.fog!.color.copy(this.#scene.background as Color)
+  }
+  #bright = false
   /** What guests do to the lights and to the picture. */
   #host(dt: number, now: number): void {
     for (const guest of [...this.#guests]) guest.step(dt, now)
     const { house, shake, flash } = together(this.#guests)
     const mood = this.#view?.mood ?? null
-    if (mood && (house !== 1 || this.#house !== 1)) {
+    const inside = this.#bolt?.strike.inside ?? false
+    const light = this.#storm(dt)
+    if (mood && (house !== 1 || this.#house !== 1 || light.level > 0 || this.#bright)) {
       this.#sun.intensity = mood.sunLevel * house
       this.#sky.intensity = mood.ambient * house
       this.#scene.environmentIntensity = 0.45 * house
     }
     this.#house = house
+    this.#lighten(light, inside)
     const throw_ = shake * shake * this.#size.y * 0.02
     this.camera.jolt.set(Math.sin(now * 71) * throw_, Math.sin(now * 83 + 1.3) * throw_)
     this.#flash.color.value.set(flash.color)

@@ -1,4 +1,5 @@
 // The catalog: every asset by id. Today most are built by code; one day an entry loads a model, and no scene notices.
+import type { SkyLight } from './lightning.ts'
 import type { Mover, Stance } from '@fukuro/movement'
 import type { Material, Object3D, PerspectiveCamera, PointLight } from 'three/webgpu'
 import { JOINED, joinedLand } from './joined.ts'
@@ -72,6 +73,8 @@ export interface LandAsset extends Common {
   glow?(x: number, y: number): { light: [number, number, number]; from: [number, number, number] }
   /** The name of the light that belongs to it. Without it the scene decides. */
   mood?: string
+  /** Where one is under a roof: the rain sounds dull there, and lightning does not fall on anybody. */
+  shelter?(x: number, y: number): boolean
   /** Lamps for whoever stands on it. The land itself may bring its light along in its materials. */
   lamps?: { at: [number, number]; info: LampInfo }[]
   /** Things on it that can look different, and how: a door is closed, open or broken. The first one is how it begins. */
@@ -94,6 +97,8 @@ export interface LandScape {
   resize?(share: number): void
   /** How its parts look from now on. */
   setParts?(parts: Record<string, string>): void
+  /** Lightning: called for every picture while there is some, and once with level 0 when it is over. For materials that paint themselves. */
+  setSky?(light: SkyLight): void
   dispose(): void
 }
 export type Asset = LandAsset | DeckAsset | StairsAsset | WallAsset | PropAsset | FloorAsset | FigureAsset

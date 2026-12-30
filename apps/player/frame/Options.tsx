@@ -6,7 +6,7 @@ import { AllHints } from '../../studio/src/gui/FirstHint.tsx'
 import { AllWords } from '../../studio/src/gui/Notes.tsx'
 import { restart } from '../../studio/src/storage.ts'
 import { qualityName } from '../../studio/src/game/quality.ts'
-import { afresh, type Settings } from '../../studio/src/settings.ts'
+import { afresh, LIGHTNINGS, type Settings } from '../../studio/src/settings.ts'
 import { HASTES } from '../../studio/src/ui/dialogs.tsx'
 import { Sheet } from './Sheet.tsx'
 import { useFullScreen, type Shown } from './Screens.tsx'
@@ -44,6 +44,7 @@ export function Options(all: Shown & { onReports: () => void }) {
           <>
             <Choice data-first="" name="Size of the interface" aria-valuenow={Math.round(settings.size * 100)} value={`${Math.round(settings.size * 100)} %`} data-least={settings.size <= SIZES[0]! || undefined} data-most={settings.size >= SIZES.at(-1)! || undefined} note="Everything grows with it, letters and frames." turn={(by) => studio.set({ size: stepIn(SIZES, settings.size, by) })} />
             <Row onClick={() => studio.chooseQuality()}><span className="words"><b>Quality: {studio.qualityName}{settings.quality === 'auto' && `, now ${qualityName(quality)}`}</b><small>What the picture spends, and pictures per second. Look at it, or change it</small></span></Row>
+            {one('lightning', 'Lightning', LIGHTNINGS, 'For eyes that do not like flashes. Thunder is heard either way.')}
             {full && <Choice name="Full screen" value={full.on ? 'Yes' : 'No'} turn={full.turn} />}
           </>
         )}
