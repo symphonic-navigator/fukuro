@@ -5,3 +5,4 @@ slot: armor
 armor: { kind: light, bonus: 2, maxDex: 4, checkPenalty: -4, spellFailure: 20 }
 price: 50
 weight: 25
+look: { sounds: mail }

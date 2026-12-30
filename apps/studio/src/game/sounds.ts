@@ -57,6 +57,8 @@ export class SoundBook {
     }
     return null
   }
+  /** Every sound that has recordings of its own. */
+  get names(): string[] { return [...this.#takes.keys()] }
   has(name: string): boolean { return this.#find(name) !== null }
   /** The first one of these that somebody has recorded. */
   first(names: readonly string[]): string | null { return names.find((name) => this.has(name)) ?? null }

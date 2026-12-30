@@ -11,4 +11,4 @@ on:
   ground.felt: { handler: slip, params: { dc: 5, feature: feature.off-balance } }
   movement.entered-square: { handler: slip, params: { dc: 5, feature: feature.off-balance } }
 glyph: frost
-look: { like: ice, color: "#a9d3e6" }
+look: { like: ice, color: "#a9d3e6", steps: ice }

@@ -1,4 +1,52 @@
 # How recordings sound: docs/cookbook/add-a-sound.md. Whoever is not named here plays as it was recorded.
 # loud: 1 is as recorded. pitch: 2 is twice as fast and an octave higher. vary: so much each time differs, 0.1 is a tenth.
 # takes: sounds like another one.
-{}
+# Which names steps, blows and spells ask for: docs/cookbook/make-steps-and-blows-heard.md.
+
+# Steps: step-<ground>, step-<ground>-<feet>, step-<feet>.
+step: { takes: step-earth }
+step-paws: { loud: 0.45 }
+step-skitter: { loud: 0.45 }
+step-slither: { loud: 0.6 }
+step-heavy: { loud: 1.5 }
+step-sand: { loud: 0.8 }
+step-grass: { loud: 0.8 }
+step-straw: { takes: step-grass, pitch: 0.9 }
+step-rug: { takes: step-boards, loud: 0.35, pitch: 0.85 }
+# Water, snow and leaves tell more than the foot that is in them.
+step-water-paws: { takes: step-water, loud: 0.6, pitch: 1.3 }
+step-water-skitter: { takes: step-water, loud: 0.4, pitch: 1.6 }
+step-water-heavy: { takes: step-water, loud: 1.6, pitch: 0.7 }
+step-mud-heavy: { takes: step-mud, loud: 1.5, pitch: 0.75 }
+step-leaves-paws: { takes: step-leaves, loud: 0.6, pitch: 1.2 }
+# What clinks on whoever walks.
+gear-mail: { loud: 0.7 }
+gear-plate: { loud: 0.8 }
+
+# Blows: hit-<weapon>, hit-<damage>; block-<what it struck>; swing-light, swing-heavy; shoot-bow, shoot-crossbow.
+hit: { takes: hit-bludgeoning }
+hit-claw: { takes: hit-slashing, pitch: 1.1 }
+hit-sting: { takes: hit-piercing, pitch: 1.2 }
+hit-incorporeal-touch: { takes: magic-negative, loud: 0.6, pitch: 1.3 }
+hit-critical: { loud: 0.8 }
+swing-light: { loud: 0.7 }
+swing-heavy: { loud: 0.8 }
+shoot-crossbow: { loud: 0.8 }
+block: { takes: block-wood }
+block-mail: { takes: block-metal, loud: 0.8, pitch: 1.08 }
+block-plate: { takes: block-metal }
+block-leather: { takes: hit-bludgeoning, loud: 0.45, pitch: 1.3 }
+block-hide: { takes: hit-bludgeoning, loud: 0.45, pitch: 1.15 }
+fall-mail: { takes: fall-metal, loud: 0.8, pitch: 1.08 }
+fall-plate: { takes: fall-metal }
+smash: { takes: block-wood, loud: 1.2, pitch: 0.8 }
+
+# Magic: cast-<school>, magic-<damage, healing, a word of the spell or its school>.
+cast: { loud: 0.8 }
+magic: { takes: cast, loud: 0.8, pitch: 1.35 }
+magic-sonic: { takes: magic-force, pitch: 0.8 }
+magic-positive: { takes: magic-healing }
+magic-holy: { takes: magic-healing }
+magic-unholy: { takes: magic-negative }
+magic-fear: { takes: magic-negative, pitch: 0.9 }
+magic-necromancy: { takes: magic-negative, loud: 0.8 }

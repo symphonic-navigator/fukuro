@@ -12,6 +12,7 @@ const known = new Map<string, Promise<AudioBuffer>>()
 async function awake(): Promise<AudioContext> {
   context ??= new AudioContext()
   if (context.state !== 'running' && !resting) await context.resume()
+  if (waiting.size > 0) void readAhead(context)
   return context
 }
 /** Holds every sound where it is, or lets all of them go on. Phones also stop the sound by themselves when the page is hidden. */
@@ -133,8 +134,22 @@ export function playSound(name: string, { loud = 1, pan = 0, pitch = 1, after = 
 }
 /** Reads recordings before they are needed, so that the first step is not late. */
 export function readySounds(names: Iterable<string>): void {
-  if (effectsLoud <= 0 || !context) return
-  for (const name of names) for (const take of soundBook.takesOf(name)) takeOf(context, take).catch(() => {})
+  for (const name of names) for (const take of soundBook.takesOf(name)) if (!taken.has(take)) waiting.add(take)
+  if (context?.state === 'running') void readAhead(context)
+}
+/** Takes that are wanted soon. Before the first click there is nothing that could read them. */
+const waiting = new Set<string>()
+let reading = false
+/** A few at a time, so that they do not stand in the way of the pictures and voices. */
+async function readAhead(own: AudioContext): Promise<void> {
+  if (reading || effectsLoud <= 0) return
+  reading = true
+  while (waiting.size > 0) {
+    const some = [...waiting].slice(0, 6)
+    for (const take of some) waiting.delete(take)
+    await Promise.all(some.map((take) => takeOf(own, take).catch(() => {})))
+  }
+  reading = false
 }
 const OPEN = 20000
 function lowPass(own: AudioContext, hertz: number): BiquadFilterNode {

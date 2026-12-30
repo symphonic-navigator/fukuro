@@ -24,8 +24,8 @@ export function groundsOf({ zones, instances, secrets }: Pick<GameState, 'zones'
     if (!feature?.startsWith('ground.') || !content.has(feature)) { rest.push(...zone.squares); continue }
     const ground = content.ground(feature)
     const look = (ground.look ?? {}) as Record<string, unknown>
-    const sign = word(look, 'sign')
-    views.push({ look: word(look, 'like') ?? 'film', color: word(look, 'color'), ...(sign ? { sign: { look: sign, color: word(look, 'signColor') } } : {}), ...(ground.deep ? { feet: depthOf({ instance: instances[`${zone.id}/effect`]! }) } : {}), squares: zone.squares, air: ground.in === 'air' })
+    const [sign, steps] = [word(look, 'sign'), word(look, 'steps')]
+    views.push({ look: word(look, 'like') ?? 'film', color: word(look, 'color'), ...(steps ? { steps } : {}), ...(sign ? { sign: { look: sign, color: word(look, 'signColor') } } : {}), ...(ground.deep ? { feet: depthOf({ instance: instances[`${zone.id}/effect`]! }) } : {}), squares: zone.squares, air: ground.in === 'air' })
   }
   return { views: views.sort((a, b) => Number(a.air) - Number(b.air)).map(({ air: _, ...view }) => view), zones: rest }
 }

@@ -62,8 +62,8 @@ export const WALLS: WallAsset[] = [
   },
 ]
 export const FLOORS: FloorAsset[] = [
-  { id: 'floor.flagstones', name: 'Flagstones', group: 'floor', build: flagstones },
-  { id: 'floor.boards', name: 'Floorboards', group: 'floor', build: floorboards },
-  { id: 'floor.meadow', name: 'Meadow', group: 'floor', build: meadow },
-  { id: 'floor.rock', name: 'Bare rock', group: 'floor', cliffs: true, build: rock },
+  { id: 'floor.flagstones', name: 'Flagstones', group: 'floor', surface: 'stone', build: flagstones },
+  { id: 'floor.boards', name: 'Floorboards', group: 'floor', surface: 'boards', build: floorboards },
+  { id: 'floor.meadow', name: 'Meadow', group: 'floor', surface: 'grass', build: meadow },
+  { id: 'floor.rock', name: 'Bare rock', group: 'floor', cliffs: true, surface: 'stone', build: rock },
 ]

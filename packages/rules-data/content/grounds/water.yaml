@@ -9,4 +9,4 @@ touched:
 on:
   ground.felt: { handler: lose-feature, params: { feature: feature.burning, reason: put out } }
 glyph: drop
-look: { like: water, color: "#1d5a72" }
+look: { like: water, color: "#1d5a72", steps: water }

@@ -1,7 +1,7 @@
 // Figures without flesh: elementals, and creatures that are only light.
 import { ConeGeometry, DodecahedronGeometry, Group, IcosahedronGeometry, SphereGeometry, TorusGeometry, type Object3D } from 'three/webgpu'
 import { LASTING, type Figure, type FigureAsset, type Look } from '@fukuro/render'
-import { joint, keys, put } from './figures.ts'
+import { beats, joint, keys, put } from './figures.ts'
 import { paint } from './materials.ts'
 import { assemble } from './merge.ts'
 
@@ -80,6 +80,7 @@ function elemental(raw: Look): Figure {
 
   return {
     object,
+    tread: () => beats(kind === 'earth' ? 7 : 10),
     height: 1.2 * height,
     pose(name, t) {
       root.position.set(0, kind === 'air' ? 0.06 : 0, 0)

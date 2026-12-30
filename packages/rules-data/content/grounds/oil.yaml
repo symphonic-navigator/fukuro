@@ -8,4 +8,4 @@ on:
   ground.felt: { handler: slip, params: { dc: 10, feature: feature.off-balance } }
   movement.entered-square: { handler: slip, params: { dc: 10, feature: feature.off-balance } }
 glyph: drop
-look: { like: oil, color: "#3a2a12" }
+look: { like: oil, color: "#3a2a12", steps: mud }
