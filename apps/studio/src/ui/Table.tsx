@@ -7,7 +7,8 @@ import type { RawPad } from '@fukuro/ui'
 import type { Picked } from '../several.ts'
 import type { Studio } from '../studio.ts'
 import { hasSets, replaceable, resetSets, takeSet } from '../game/sets.ts'
-import { bookKey } from '../game/book.ts'
+import { bookKey, openChapter } from '../game/book.ts'
+import { openLevel } from '../game/rises.ts'
 import { LOCK } from '../game/desk.ts'
 import { taleKey } from '../story/keys.ts'
 
@@ -243,6 +244,7 @@ export function Table({ studio }: { studio: Studio }) {
           if (key === 'z') return resetSets(studio)
           if (key === 'n' && desk.chosen && replaceable(studio, desk.selected!, desk.chosen).length > 0) return desk.setPack({ ask: { is: 'replace', item: desk.chosen } })
         }
+        if (key === 'h' && event.shiftKey && !event.repeat && openChapter(studio) === null && openLevel(studio)) return event.preventDefault()
         if (commander && !event.repeat && bookKey(studio, key)) return event.preventDefault()
         // Held, as with a trigger: a wheel lies open, and letting go picks.
         if (commander && !event.repeat && !studio.tale?.talk && !studio.tale?.asking) {

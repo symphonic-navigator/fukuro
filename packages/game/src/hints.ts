@@ -49,7 +49,7 @@ export const HINTS: readonly FirstHint[] = [
     keys: 'Potions and spells heal, and a night’s rest does too. N opens the camp.',
     pad: 'Potions and spells heal, and a night’s rest does too. The camp is a page of the book: hold the right trigger.',
     touch: 'Potions and spells heal, and a night’s rest does too. The camp is a page of the book.' } },
-  { id: 'level', at: 'level', title: 'A new level', text: 'The arrow on a portrait means that this hero can learn something new. Open their page and go to the levels. It can wait, and nothing is lost.' },
+  { id: 'level', at: 'level', title: 'A new level', text: 'The arrow that blinks on a portrait means that this hero can learn something new. Press New level to choose. It can wait, and nothing is lost.' },
 ]
 /** The hint that is due: one for these moments that nobody has read yet. */
 export const hintFor = (hints: readonly FirstHint[], moments: ReadonlySet<HintMoment>, seen: readonly string[]): FirstHint | null => hints.find((it) => it.text !== null && moments.has(it.at) && !seen.includes(it.id)) ?? null
