@@ -177,6 +177,8 @@ A name for several characters or items, which list it in their `groups`.
 | `weight` |  | number | For the game. |
 | `fits` |  | one, many | For the game. It belongs to something in the world, such as a key. "one": to one thing, which uses it up. "many": it stays, for the next lock. No merchant buys either of them. |
 | `goods` |  | yes or no | For the game. It is only there to be sold: in the bag it is for sale by itself, and merchants pay all it is worth. It needs a price. Normally false. |
+| `quest` |  | yes or no or "may-go" | A quest item. The game shows it with a mark, in a category of its own, and it must not get lost, as with "story". "may-go": it is marked, but the player may sell it or leave it lying. Without it, what is "story: true" is a quest item, and so is what the rules call one. False: it is none, whatever they say. |
+| `note` |  | yes or no | For the game. Something to read, such as a letter: the summary is what stands on it, unless the rules have the item too. The party finds it in the journal and not in the bag. Normally false. |
 | `sources` |  | list of { where: text, when, again: yes or no } | Ways to get it in the world, other than by an effect. The simulation uses them. |
 
 ## Place: `place.`

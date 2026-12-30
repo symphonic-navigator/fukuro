@@ -54,10 +54,11 @@ test('what is looked at is tried on, and the numbers move before anything is don
 test('the bag shows what is for sale as goods, whoever has marked it', () => {
   const { page, find, desk, studio } = packed('item.greataxe', 'item.salt')
   const keys = stacksOf({ content }, Object.values(studio.session!.snapshot.state.items)).filter((s) => ['Greataxe', 'Salt'].includes(s.name)).map((s) => s.key)
-  Object.assign(studio, { tale: { sale: keys, keeps: () => null, fighting: false, purse: { money: '0 gp', now: 0, most: null } } })
+  Object.assign(studio, { tale: { sale: keys, goodsDeps: { content }, game: { world: { fresh: [find('Salt').id] } }, keeps: () => null, fighting: false, purse: { money: '0 gp', now: 0, most: null } } })
   desk.sift('goods')
   expect(page().data.sifting.kind).toBe('goods')
   expect(page().data.bag.filter((it) => !it.out).map((it) => it.name).sort()).toEqual(['Greataxe', 'Salt'])
+  expect(page().data.bag.filter((it) => it.isNew).map((it) => it.name)).toEqual(['Salt'])
   desk.mark(find('Salt').id)
   expect(page().data.about!.line).toBe('Trade goods')
 })
@@ -232,7 +233,7 @@ test('a piece in the sets of somebody else is asked for first', async () => {
 function onTheRoad(...things: string[]) {
   const all = packed(...things)
   const used: string[] = []
-  const road = { aims: false, problemOf: (_: string, a: { problem: string | null }) => a.problem, begin: (who: string, a: { name: string }) => { used.push(`${who}: ${a.name}`); return null } }
+  const road = { aims: false, lookAt() {}, problemOf: (_: string, a: { problem: string | null }) => a.problem, begin: (who: string, a: { name: string }) => { used.push(`${who}: ${a.name}`); return null } }
   Object.assign(all.desk, { road })
   all.desk.open('gear')
   return { ...all, road, used }

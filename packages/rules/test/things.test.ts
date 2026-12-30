@@ -195,3 +195,10 @@ it('goods need a price, and are no keys', () => {
   expect(faults({})).toEqual([['item.fur', 'price']])
   expect(faults({ price: 3, fits: 'one' })).toEqual([['item.fur', 'goods']])
 })
+
+it('a note has words on it, and is only there to be read', () => {
+  const faults = (item: object) => checkContent([CORE, pack('test', [...definitions, { id: 'item.letter', name: 'Letter', slot: 'none', note: true, ...item }], handlers)]).issues.map((i) => [i.id, i.path])
+  expect(faults({ text: 'Come alone.' })).toEqual([])
+  expect(faults({})).toEqual([['item.letter', 'text']])
+  expect(faults({ text: 'Come alone.', goods: true, price: 1 })).toEqual([['item.letter', 'note']])
+})

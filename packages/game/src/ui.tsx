@@ -9,7 +9,7 @@ export { Key, keysIn, Told, Bar, Choice, CostMark, Float, Frame, Glyph, Heading,
 export type { Control, GlyphName, Press } from '@fukuro/ui'
 
 export { PageHosts, type LandProps, type PageHost } from './host.tsx'
-export { QuestList, QuestStory } from './quests.tsx'
+export { NoteList, NoteText, QuestList, QuestStory } from './quests.tsx'
 export { Scale, toneOf } from './scale.tsx'
 export { Sieve } from './sieve.tsx'
 export { Answers, Die, Reading, RollQuestion } from './talk.tsx'
@@ -75,7 +75,7 @@ const seen = ({ art, aura, sign, quality }: ThingPicture) => ({ art: art as Item
 /** The picture of a thing, without a frame. */
 export const ItemPicture = ({ of, size }: { of: ThingPicture; size?: string | number }) => { const { quality: _, ...picture } = seen(of); return <ItemIcon {...picture} {...(size === undefined ? {} : { size })} /> }
 /** A thing in its frame, or an empty place (null). `place` is where it lies: things that are dragged land there. */
-export const ItemTile = ({ of, name = of?.name ?? 'empty', ...rest }: { of: Thing | null; name?: string } & Omit<ItemSlotProps, 'name' | 'art' | 'aura' | 'sign' | 'quality' | 'mark'>) => <ItemSlot {...(of ? { ...seen(of.picture), mark: of.corner ?? undefined } : {})} name={name} {...rest} />
+export const ItemTile = ({ of, name = of?.name ?? 'empty', ...rest }: { of: Thing | null; name?: string } & Omit<ItemSlotProps, 'name' | 'art' | 'aura' | 'sign' | 'quality' | 'mark' | 'isNew' | 'quest'>) => <ItemSlot {...(of ? { ...seen(of.picture), mark: of.corner ?? undefined, isNew: of.isNew, quest: of.quest } : {})} name={name} {...rest} />
 /** On a tile: it is ready in weapon sets of this hero. What is held right now is lit. */
 export const SetTag = ({ of }: { of: ThingReady | null }) => of && (
   <span className="g-set-tag" data-other={!of.mine || undefined} title={`Ready in set ${of.sets.map((it) => it.name).join(', ')} of ${of.name}`}><Face id={of.who} />{of.sets.map(({ name, held }) => <b key={name} data-held={held || undefined}>{name}</b>)}</span>

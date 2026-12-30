@@ -1,6 +1,7 @@
-// What the journal shows of quests: the list, and one of them to read. The page of the map uses both as well.
+// What the journal shows: the list of quests and of what the party has found to read, and one of them to read. The page of the map uses both as well.
 import { Float, Glyph, Heading, hears, Row, Rule, useHand } from '@fukuro/ui'
-import type { Quest } from './pages.ts'
+import { Fragment, useEffect, type ReactNode } from 'react'
+import type { FoundNote, Quest } from './pages.ts'
 
 const OVER = { active: '', completed: 'Done', failed: 'Failed', missed: 'Missed', abandoned: 'Over' }
 /** A part stays with its main quest, whatever has become of it. */
@@ -19,10 +20,10 @@ function Line({ q, on, followed, read, follow }: { q: Quest; on: boolean; follow
   )
 }
 /** All quests, the open ones first. A click reads one, and so does the light of a controller. A double click, or a press where one reads already, follows it. */
-export function QuestList({ quests, shown, following, read, follow }: { quests: readonly Quest[]; shown: string | null; following: string | null; read(id: string): void; follow(quest: string | null): void }) {
+export function QuestList({ quests, shown, following, read, follow, children }: { /** What stands below them, such as <NoteList>. */ children?: ReactNode; quests: readonly Quest[]; shown: string | null; following: string | null; read(id: string): void; follow(quest: string | null): void }) {
   const [open, over] = [quests.filter((q) => above(q, quests).status === 'active'), quests.filter((q) => above(q, quests).status !== 'active')]
   const line = (q: Quest) => <Line key={q.id} q={q} on={q.id === shown} followed={following === q.id} read={read} follow={follow} />
-  return <section className="g-list">{open.length > 0 && <h3>Open</h3>}{open.map(line)}{over.length > 0 && <h3>Over</h3>}{over.map(line)}</section>
+  return <section className="g-list">{open.length > 0 && <h3>Open</h3>}{open.map(line)}{over.length > 0 && <h3>Over</h3>}{over.map(line)}{children}</section>
 }
 /** One quest to read: what the journal says, what there is to do, and its parts. */
 export function QuestStory({ quest: shown, quests }: { quest: Quest; quests: readonly Quest[] }) {
@@ -46,6 +47,31 @@ export function QuestStory({ quest: shown, quests }: { quest: Quest; quests: rea
           {q.status === 'active' && goals(q)}
         </section>
       ))}
+    </>
+  )
+}
+/** What the party has found to read, under the names of the places where it lay. A dot is on what nobody has read. It belongs into a <QuestList>. */
+export function NoteList({ notes, shown, read }: { notes: readonly FoundNote[]; shown: string | null; read(id: string): void }) {
+  return notes.map((it, i) => (
+    <Fragment key={it.id}>
+      {(i === 0 || notes[i - 1]!.place !== it.place) && <h3>{it.place === null ? 'Notes' : `Notes: ${it.place}`}</h3>}
+      <Row ref={hears({ 'ui-light': () => read(it.id) })} on={it.id === shown} data-about={it.id} data-new={!it.read || undefined} data-ui-start={it.id === shown ? '' : undefined} onClick={() => read(it.id)}>
+        <span className="g-sign"><Glyph name="scroll" size={24} /></span>
+        <span className="words"><b>{it.name}</b><small>{[it.day === null ? '' : `Day ${it.day}`, it.read ? '' : 'Not read yet'].filter(Boolean).join('. ')}</small></span>
+      </Row>
+    </Fragment>
+  ))
+}
+/** One note to read. As soon as it shows it counts as read. */
+export function NoteText({ note, read }: { note: FoundNote; read(id: string): void }) {
+  const { id, name, text, place, day, held } = note
+  useEffect(() => { if (!note.read) read(id) })
+  const found = [place, day === null ? '' : `day ${day}`].filter(Boolean).join(', ')
+  return (
+    <>
+      <Heading sub={found && `Found: ${found}`}>{name}</Heading>
+      <p className="entry g-note-words">{text}</p>
+      {!held && <p className="g-soft">You no longer have it, but you remember what it said.</p>}
     </>
   )
 }

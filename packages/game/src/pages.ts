@@ -277,6 +277,21 @@ export interface Quest {
   /** Somebody knows where it goes on. */
   placed: boolean
 }
+/** Something to read that the party has found, such as a letter. */
+export interface FoundNote {
+  /** The ID of the item. */
+  id: string
+  name: string
+  /** What stands on it. */
+  text: string
+  /** Where and when it was found. Null: nobody knows any more. */
+  place: string | null
+  day: number | null
+  /** The player has read it. */
+  read: boolean
+  /** The party still has it. */
+  held: boolean
+}
 /** Something on the map. */
 export interface MapMark {
   id: string
@@ -516,6 +531,10 @@ export interface Thing {
   marked: boolean
   /** The next merchant is shown it: the player has said so, or it is only there to be sold. */
   forSale: boolean
+  /** It has come into the bag, and the player has not looked at it yet: its edge glows. Looking at it is enough to end that. */
+  isNew: boolean
+  /** A quest item: it has a mark. */
+  quest: boolean
   /** Of another kind than the one that shows. */
   out: boolean
   /** Whose weapon sets need it, for <SetTag of={it.ready}>. It does not leave the bag then. Null: nobody's. */
@@ -753,11 +772,13 @@ export interface Notice {
   going: boolean
 }
 export interface Pages {
-  /** What one knows of quests. `chosen` is the quest that is read. */
+  /** What one knows of quests. `chosen` is the quest or the note that is read. */
   journal: {
     data: {
       /** Open ones first, and of those the main ones first. */
       quests: readonly Quest[]
+      /** What the party has found to read, by place, the newest first. */
+      notes: readonly FoundNote[]
       /** The ID of the quest the player follows, or null. */
       following: string | null
       /** The map can be opened now. */
@@ -768,6 +789,8 @@ export interface Pages {
       follow(quest: string | null): void
       /** Opens the map where it goes on. */
       show(quest: string): void
+      /** This note has been read from now on. */
+      read(note: string): void
     }
   }
   /** The land from above. <Land> draws it, and moves it with mouse, fingers and controller. */

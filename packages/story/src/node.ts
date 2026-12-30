@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isMap, isScalar, isSeq, parseAllDocuments, type ParsedNode, type Scalar } from 'yaml'
-import { readContent, withGameSettings, type RawDefinition, type StoryContent } from './content.ts'
+import { readContent, withGameSettings, withKnown, type RawDefinition, type StoryContent } from './content.ts'
 import type { AnyHook } from './hooks.ts'
 import type { Host, Vocabulary } from './host.ts'
 import { keyOf, nameOf, PERMANENT, stamped } from './names.ts'
@@ -49,13 +49,12 @@ export async function loadProject(folder: string, game?: GameSettings, laid?: { 
     host = code['host'] as Host<any>
     casts = code['casts'] as Record<string, any>
     // What the game brings along, such as the items of its rules. The folder may say more about one of them.
-    const mine = new Set(definitions.map((d) => (d.data as { id?: string } | null)?.id))
-    known = ((code['definitions'] ?? []) as RawDefinition[]).filter((d) => !mine.has((d.data as { id?: string }).id))
+    known = (code['definitions'] ?? []) as RawDefinition[]
   } else {
     host = referenceHost(settings?.vocabulary)
     casts = Object.fromEntries(Object.entries(settings?.casts ?? { default: {} }).map(([name, input]) => [name, newWorld(input)]))
   }
-  const { content, problems } = readContent({ definitions: [...known, ...definitions], vocabulary: host.vocabulary, hooks })
+  const { content, problems } = readContent({ definitions: withKnown(known, definitions), vocabulary: host.vocabulary, hooks })
   return { folder, content, problems, host, casts }
 }
 

@@ -46,7 +46,7 @@ Use this when a game should show a page of the book its own way: the companions 
 
    | Page | `data` | `orders` |
    |---|---|---|
-   | `journal` | `quests` (open ones first, each with `text`, `objectives`, `next`), `following`, `canShow` | `follow(quest)`, `show(quest)` on the map |
+   | `journal` | `quests` (open ones first, each with `text`, `objectives`, `next`), `notes` (what the party has found to read, by place, the newest first; `read` is false until somebody has read it), `following`, `canShow` | `follow(quest)`, `show(quest)` on the map, `read(note)`. `<NoteList>` inside `<QuestList>` and `<NoteText>` do all of it |
    | `map` | `name`, `floors`, `floor`, `size`, `marks`, `picked`, `spot`, `feet`, `pinned` (there is a waypoint), `journal` (what the page of the journal gets, or null) | `pick(mark)`, `point(x, y)`, `turnTo(floor)`, `walk()`, `follow()`, `pin()` sets a waypoint or takes it away, `journal.follow(quest)`, `journal.show(quest)` |
    | `bestiary` | `groups` of creatures, `now`, `beside`, `other`, how they are sorted | `choose`, `version`, `pin`, `read`, and `turnGroup`, `turnOrder`, `turnShow` |
    | `companions` | `you`, `values` (which numbers there are), `people` (each with `regards`, `learned`, `memories`), `shared` | none: which one is looked at is the business of the page, `chosen` and `choose` keep it |
@@ -83,7 +83,7 @@ Use this when a game should show a page of the book its own way: the companions 
    | `Heading`, `Plank`, `Row`, `Choice`, `Bar`, `Glyph`, `Frame`, `Rule`, `Float` | Heading, button, row of a list, a value to change, bar, symbol, frame, line, the float of a quest that is followed |
    | `Facts` | Everything about a skill or a spell: `<Facts of={data.about} />` |
    | `ItemTile`, `ItemCard` | A thing as a tile, and everything about it: `<ItemTile of={it} />`, `<ItemCard of={data.about} />`. More: [show-items.md](show-items.md) |
-   | `ItemPicture`, `ItemSigns` | Only the picture of a thing, and the small signs on it: marked, better, for sale |
+   | `ItemPicture`, `ItemSigns` | Only the picture of a thing, and the small signs on it: marked, better, for sale, quest item |
    | `SetTag` | On a tile: whose weapon sets the thing is in. `<SetTag of={it.ready} />` |
    | `Sieve` | Which kinds of things show, and in which order: `<Sieve of={data.sifting} orders={orders} />` |
    | `Reading`, `Answers`, `Die` | For `talk`. `Reading` scrolls to what is new and lets the player read on; each line in it needs `data-line={line.id}`. `Answers` holds everything one can answer, so that a controller stays there; each answer needs `data-option={it.id}`, and `key={data.moment}` on `Answers`. `<Die of={it.id} />` is the die before it falls |

@@ -73,7 +73,7 @@ function Counter({ counter: { get, give, there, bag, pays, purse, empty, problem
     <section data-ui-group={`counter-${side}`}><p><span>{words}</span><b>{sum}</b></p>
       <div>{laid.map((it) => (
         <button key={it.id} type="button" className="g-priced" data-about={it.id} data-deed="Take back" aria-label={`On the counter: ${it.laid} × ${it.name}`} onClick={() => orders.lay(it.id, it.laid - 1)} onContextMenu={(e) => { e.preventDefault(); orders.lay(it.id, 0) }} {...pointing(it.id)}>
-          <Frame kind="slot" as="span" data-quality={it.picture.quality}><ItemPicture of={it.picture} size="80%" />{it.laid > 1 && <em>{it.laid}</em>}</Frame>
+          <Frame kind="slot" as="span" data-quality={it.picture.quality}><ItemPicture of={it.picture} size="80%" />{it.laid > 1 && <em>{it.laid}</em>}<ItemSigns quest={it.quest} /></Frame>
         </button>
       ))}{laid.length === 0 && <span className="g-soft">nothing yet</span>}</div>
     </section>
@@ -116,18 +116,18 @@ function Shelf({ data, orders, side, choose }: Both & { side: Side; choose: (id:
         {lit.length === 0 && !money && <button type="button" role="listitem" className="g-priced" data-bare data-about="" data-deed="" data-ui-start={start(true) ? '' : undefined} tabIndex={-1} aria-label={empty}><Frame kind="slot" as="span" /><span>{empty}</span></button>}
         {money && <Tile {...tile} id={money.id} name={`Money, ${money.words}`} deed="Take" marked={money.marked} start={start(true)} below={money.words}><ItemIcon art="coins" size="80%" /><ItemSigns marked={money.marked} /></Tile>}
         {wares.map((it) => (
-          <Tile key={it.id} {...tile} id={it.id} name={`${it.name}${it.count > 1 ? `, ${it.count} of them` : ''}${trades && it.price !== null ? `, ${it.price}` : ''}${it.laid > 0 ? `, ${it.laid} on the counter` : ''}`} deed={it.deed} marked={it.marked} because={it.problem} out={it.out} start={start(it === lit[0] && !money)}
+          <Tile key={it.id} {...tile} id={it.id} name={`${it.name}${it.count > 1 ? `, ${it.count} of them` : ''}${trades && it.price !== null ? `, ${it.price}` : ''}${it.laid > 0 ? `, ${it.laid} on the counter` : ''}${it.isNew ? ', new' : ''}${it.quest ? ', quest item' : ''}`} isNew={it.isNew} deed={it.deed} marked={it.marked} because={it.problem} out={it.out} start={start(it === lit[0] && !money)}
             quality={it.picture.quality} words={it.also ?? undefined} many={it.most > 1} laid={it.laid > 0} below={trades ? it.price ?? '–' : undefined}>
             <ItemPicture of={it.picture} size="80%" />{(it.count > 1 || it.laid > 1) && <em>{it.laid > 0 && it.count > 1 ? `${it.laid}/${it.count}` : Math.max(it.count, it.laid)}</em>}
-            <SetTag of={it.ready} /><ItemSigns marked={it.marked || it.laid > 0} better={it.better} sale={it.forSale} />
+            <SetTag of={it.ready} /><ItemSigns marked={it.marked || it.laid > 0} better={it.better} sale={it.forSale} quest={it.quest} />
           </Tile>
         ))}
       </div>
     </section>
   )
 }
-function Tile({ orders, now, choose, id, name, deed, marked, because = null, out = false, start, quality, words, many = false, laid = false, below, children }: {
-  orders: Orders; now: string | null; choose: (id: string) => void; id: string; name: string; deed: string; marked: boolean; because?: string | null; out?: boolean; start: boolean; quality?: string; words?: string | undefined; many?: boolean; laid?: boolean; below?: string | undefined; children: ReactNode
+function Tile({ orders, now, choose, id, name, deed, marked, because = null, out = false, start, quality, words, many = false, laid = false, isNew = false, below, children }: {
+  orders: Orders; now: string | null; choose: (id: string) => void; id: string; name: string; deed: string; marked: boolean; because?: string | null; out?: boolean; start: boolean; quality?: string; words?: string | undefined; many?: boolean; laid?: boolean; isNew?: boolean; below?: string | undefined; children: ReactNode
 }) {
   const pointing = usePointing(choose)
   return (
@@ -135,7 +135,7 @@ function Tile({ orders, now, choose, id, name, deed, marked, because = null, out
       data-ui-mark={because === null ? String(marked) : undefined} data-ui-mark-words={words} data-ui-many={many ? '' : undefined} aria-disabled={because !== null || undefined} aria-pressed={marked} title={because ?? undefined} aria-label={name}
       ref={hears({ 'ui-mark': (on?: boolean) => orders.mark(id, on), 'ui-many': () => orders.ask(id) })} {...(picking as object)} {...pointing(id)}
       onClick={(e: MouseEvent<HTMLElement>) => { if (picks(e)) return; if (e.detail > 0) choose(id); orders.press(id) }}>
-      <Frame kind="slot" as="span" data-quality={quality}>{children}</Frame>
+      <Frame kind="slot" as="span" data-quality={quality} data-new={isNew || undefined}>{children}</Frame>
       {below !== undefined && <b>{below}</b>}
     </button>
   )

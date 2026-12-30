@@ -3,7 +3,7 @@ import { Cap, Float, Frame, Glyph, Portrait, Told, hears, lightUp, TagKey as Any
 import { Fragment, useEffect, useRef, type PointerEvent, type ReactNode } from 'react'
 import type { Chapter, ChapterId } from '../../game/chapters.ts'
 import type { Figure } from '../../game/numbers.ts'
-import type { Card } from '../../game/picking.ts'
+import { inPlaces, type Card } from '../../game/picking.ts'
 import type { Studio } from '../../studio.ts'
 import { lit, usePage } from './page.ts'
 
@@ -67,10 +67,13 @@ export interface Place { name: string; room: number; filled: { id: string; name:
 /** How many there are to choose, and what stands in them already. */
 export const Places = ({ places, onOut, children }: { places: readonly Place[]; onOut: (id: string) => void; children?: ReactNode }) => (
   <div className="cs-places">
-    {places.map(({ name, room, filled }, p) => <section key={`${name} ${p}`}><h4>{name}</h4><div>{Array.from({ length: Math.max(room, filled.length) }, (_, i) => {
-      const it = filled[i]
-      return it ? <button type="button" key={i} className="cs-place" data-at={it.id} data-on data-deed="Take out" title="Take out" onClick={() => onOut(it.id)}><Glyph name={it.glyph} size="1.35em" />{it.name}</button> : <span key={i} className="cs-place"><Float on={false} />Still open</span>
-    })}</div></section>)}
+    {places.map(({ name, room, filled }, p) => {
+      const { told, open } = inPlaces(filled, room)
+      return <section key={`${name} ${p}`}><h4>{name}</h4><div>
+        {told.map(({ it, times }) => <button type="button" key={`${it.id} ${it.name}`} className="cs-place" data-at={it.id} data-on data-deed="Take out" title={times > 1 ? 'Take one out' : 'Take out'} aria-label={times > 1 ? `${it.name}, ${times} points` : undefined} onClick={() => onOut(it.id)}><Glyph name={it.glyph} size="1.35em" />{it.name}{times > 1 && <small>× {times}</small>}</button>)}
+        {Array.from({ length: open }, (_, i) => <span key={i} className="cs-place"><Float on={false} />Still open</span>)}
+      </div></section>
+    })}
     {children}
   </div>
 )

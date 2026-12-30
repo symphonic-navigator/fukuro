@@ -22,7 +22,7 @@ function road({ scrolls = [] as string[] } = {}) {
   const desk = new Desk(new Commander(session))
   const now = () => session.snapshot.state
   const put = (state: GameState) => { session.put(state); return null }
-  desk.road = { problemOf: () => null, begin: () => null, isReady: () => false, aims: false, cancel: () => false, forgetDeed() {}, restore: put, dress(command: AnyCommand) { const done = execute(now(), command, content); return done.status === 'done' ? put(done.state) : done.status === 'rejected' ? done.reason : 'not now' } }
+  desk.road = { problemOf: () => null, begin: () => null, isReady: () => false, aims: false, cancel: () => false, forgetDeed() {}, lookAt() {}, restore: put, dress(command: AnyCommand) { const done = execute(now(), command, content); return done.status === 'done' ? put(done.state) : done.status === 'rejected' ? done.reason : 'not now' } }
   desk.select(iselin)
   const { spells } = desk
   const count = (spell: string) => spells.page!.lines.flat().find((l) => l.spell === a(spell))!.count

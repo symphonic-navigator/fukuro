@@ -32,6 +32,7 @@ Use this for every window with things in it: a chest, a shop, a reward. It has t
    ```tsx
    <ItemCard of={data.about}><Plank data-ui-key="x">Buy</Plank></ItemCard>
    ```
+   `ItemTile` shows by itself that something is a quest item (`quest`, which follows from `kind: 'quest'`) and that it is new in the bag (`isNew`). A tile you draw yourself takes `<ItemSigns quest={it.quest} />` and `data-new={it.isNew || undefined}` on a `.ui-frame` or `.ui-item-slot`. `world.fresh` holds the IDs of what is new. Whatever `desk.choose`, `mark` or `glance` gets, by its ID, is not new any more, so your window has nothing to do for it.
 4. To let things be dragged, give the tile `onTake={(e) => orders.drag(thing.id, 'chest', e)}`. The order calls `takeItem(desk, event, { item, id, count, from })`.
 5. To let things land, mark the place with `data-item-place="chest"`, or with something after a colon for one of many, such as `worn:armor`. An `ItemTile` does it with `place`. Then say what it takes, in the order `drag` before `takeItem`. The part before the colon is the name in `itemPlaces`:
 

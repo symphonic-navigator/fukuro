@@ -31,7 +31,9 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let a key open something and vanish, or let an item be put to a thing | [use-an-item-on-a-thing.md](use-an-item-on-a-thing.md) |
 | Add a chest, loot on an enemy, or the stash at home | [add-loot.md](add-loot.md) |
 | Say how risky it is to smash a chest, for the game, a chest or a thing in it | [let-chests-be-smashed.md](let-chests-be-smashed.md) |
+| Add something to read: a letter, a note, a diary the party finds | [add-something-to-read.md](add-something-to-read.md) |
 | Add something that is only there to be sold, such as a pelt or a pound of saffron | [add-trade-goods.md](add-trade-goods.md) |
+| Make something a quest item, with a mark of its own, that nobody can sell or lose | [make-a-quest-item.md](make-a-quest-item.md) |
 | Add a merchant, with prices and goods that depend on the story | [add-a-merchant.md](add-a-merchant.md) |
 | Let the party rest, set up a camp, and swap companions | [let-the-party-rest-and-swap.md](let-the-party-rest-and-swap.md) |
 | Say how many weapon sets a hero has, and deal with them in scripts and pages | [let-heroes-change-weapon-sets.md](let-heroes-change-weapon-sets.md) |
@@ -155,6 +157,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Bring options into dialogues from outside, or decide who talks to whom | [change-a-dialogue-from-outside.md](change-a-dialogue-from-outside.md) |
 | Call something when the party comes to a place: a remark, a script | [react-to-where-the-party-walks.md](react-to-where-the-party-walks.md) |
 | Let somebody make a remark in passing, as text over their head and with a voice | [let-somebody-make-a-remark.md](let-somebody-make-a-remark.md) |
+| Let somebody take a thing in a conversation and put it on; run a script when a line or an answer comes | [let-somebody-put-something-on.md](let-somebody-put-something-on.md) |
 | Add a story hook in code | [add-a-story-hook.md](add-a-story-hook.md) |
 | Add an effect, fact, event or action of your game to stories | [add-a-story-effect.md](add-a-story-effect.md) |
 | Connect a story to the heroes, items and skills of the rules | [connect-a-story-to-real-heroes.md](connect-a-story-to-real-heroes.md) |

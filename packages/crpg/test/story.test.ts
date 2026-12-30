@@ -151,6 +151,32 @@ describe('the world of the rules', () => {
     expect([later.game.clock - casts.smooth.game.clock, host.clock(later)]).toEqual([600, 3600])
     expect(host.clock(host.apply(later, { do: 'rest', with: {} }, null))).toBe(9 * 3600)
   })
+  it('somebody puts on what the party has, wherever it is, and what was there goes into the bag', () => {
+    const wears = (world: StoryWorld, who: string) => host.fact(world, 'wears', who) as string[]
+    const put = (world: StoryWorld, item: string, character?: string) => host.apply(world, { do: 'equip', with: { item, ...(character ? { character } : {}) } }, null)
+    const two = party(3, 'rogue', 'cleric')
+    const [first, second] = two.game.party.map((m) => m.creature) as [string, string]
+    const before = wears(two, second)
+    expect(before).not.toContain('full-plate')
+    const given = host.give(two, 'item.full-plate', 1)
+    // Without a character it is the main one.
+    expect(wears(put(given, 'item.full-plate'), first)).toContain('full-plate')
+    const on = put(given, 'item.full-plate', second)
+    expect(wears(on, second)).toContain('full-plate')
+    // Nothing is lost by it, and nothing doubled.
+    expect(Object.keys(on.game.items).sort()).toEqual(Object.keys(given.game.items).sort())
+    const armor = before.find((b) => rules.item(`item.${b}`).slot === 'armor')!
+    expect(Object.values(on.game.items).some((i) => i.base === `item.${armor}` && i.where.at === 'in' && i.where.container === 'bag')).toBe(true)
+    // From somebody else's back, and only once.
+    const moved = put(on, 'item.full-plate', first)
+    expect([wears(moved, first).includes('full-plate'), wears(moved, second).includes('full-plate')]).toEqual([true, false])
+    expect(put(moved, 'item.full-plate', first)).toBe(moved)
+    // Nobody has it, or it is nothing to wear.
+    expect(put(two, 'item.full-plate', second)).toBe(two)
+    const potion = host.give(two, 'item.potion-of-haste', 1)
+    expect(wears(put(potion, 'item.potion-of-haste', second), second)).toEqual(before)
+    expect(() => put(casts.blunt, 'item.greatsword', WARDEN)).toThrow('does not belong to the party')
+  })
   it('bestows a feature for a time, or until the next night', () => {
     const id = casts.smooth.game.party[0]!.creature
     const has = (world: StoryWorld) => look(world.game, rules, (w) => w.has(id, 'feature.light'))

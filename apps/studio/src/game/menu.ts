@@ -15,7 +15,7 @@ export function menuItems(studio: Studio, pointed: string | null = studio.comman
   const busy = calm && tale.roaming ? null : 'Not now'
   const page = (id: Parameters<typeof goTo>[1], name: string, glyph: MenuItem['glyph'], note: string, problem: string | null = null): MenuItem => ({ id: id!, name, glyph, note, problem, run: () => { goTo(studio, id) } })
   const pages = [
-    page('journal', 'Journal', 'scroll', 'What there is to do', tale ? null : 'Only in a story'), page('hero', 'Hero', 'person', 'Numbers and levels'),
+    page('journal', 'Journal', 'scroll', tale?.unread ? (tale.unread > 1 ? `${tale.unread} notes to read` : 'A note to read') : 'What there is to do', tale ? null : 'Only in a story'), page('hero', 'Hero', 'person', 'Numbers and levels'),
     page('gear', 'Gear', 'bag', 'What you wear and carry'), page('skills', 'Skills', 'book', 'What you can do'),
   ]
   if (calm) return placed(studio, [

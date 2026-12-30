@@ -298,6 +298,7 @@ describe('violence', () => {
     const p = new Play(NOTHING).get('item.gem')
     expect([p.story.mayLose(p.game, 'item.gem'), p.story.mayLose(p.game, 'item.key')]).toEqual([false, true])
     expect(p.lose('item.gem').last.problems).toMatchObject([{ code: 'story-item-lost', id: 'item.gem' }])
+    expect([p.story.isQuestItem('item.gem'), p.story.isQuestItem('item.key')]).toEqual([true, false])
     // Unless it was used for what it is there for, such as a key in its lock.
     const q = new Play(NOTHING).get('item.gem')
     const done = q.story.report(q.game, { world: q.story.host.take(q.game.world, 'item.gem', 1), events: [], spent: ['item.gem'] })

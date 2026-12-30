@@ -1,7 +1,7 @@
 // The window with two sides: the bag, and what lies beside it. A chest, a fallen enemy, the shelf of a merchant.
 // Things of a chest move at once. In a shop they lie on the counter first, and only a handshake makes a deal of it.
 import {
-  CATEGORIES, bids, coins, isForSale, isJunk, kindsOf, keeping, keptBy, load, moneyIn, moveItems, moveMoney, quote, SORTS, sortStacks, stacksOf, trade, wares, filled,
+  CATEGORIES, bids, coins, isForSale, isJunk, kindsOf, keeping, keptBy, load, moneyIn, moveItems, moveMoney, mustStay, quote, SORTS, sortStacks, stacksOf, trade, wares, filled,
   type Category, type GoodsDeps, type Offer, type Quote, type RunDeps, type Sort, type Stack, type StoryWorld,
 } from '@fukuro/crpg'
 import { BAG, itemsIn, type Content } from '@fukuro/rules'
@@ -59,6 +59,9 @@ export const firstInWords = (list: readonly { name: string; count: number }[], c
   return inWords([...list.slice(0, most), ...(rest > 0 ? [{ name: `${rest} more`, count: 1 }] : [])], content, copper, most + 1)
 }
 
+/** What the rules about goods have to know of the story. */
+export const goodsDepsOf = (story: Story<World>, content: Content, game: Game<World>): GoodsDeps => ({ content, limit: story.content.settings['bag-limit'], quest: (base) => story.isQuestItem(base), stays: (base) => !story.mayLose(game, base) })
+
 interface Owner {
   readonly story: Story<World>
   readonly deps: RunDeps
@@ -102,7 +105,7 @@ export class Counter {
   get #world(): World { return this.#owner.game.world }
   get deps(): GoodsDeps {
     const { story, deps, game } = this.#owner
-    return { content: deps.content, limit: story.content.settings['bag-limit'], quest: (base) => !story.mayLose(game, base) }
+    return goodsDepsOf(story, deps.content, game)
   }
   get trades(): boolean { return this.beside.kind === 'shop' }
   /** What the merchant has right now. It is asked anew after each deal. */
@@ -116,6 +119,7 @@ export class Counter {
     return this.#shop.shop
   }
   get name(): string { return this.beside.kind === 'containers' ? this.beside.name : (this.shop?.name ?? '') }
+  isNew(line: Pick<Line, 'items'>): boolean { return line.items.some((id) => this.#world.fresh.includes(id)) }
   /** In copper pieces. */
   get purse(): number { return moneyIn(this.#world, BAG) }
   /** Money that lies on the other side. */
@@ -135,7 +139,7 @@ export class Counter {
   #bag(): Line[] {
     const { deps, shop } = this
     if (this.trades) return shop ? bids(this.#world, deps, shop).map((bid) => ({ ...bid, id: bid.key, most: bid.count })) : []
-    return stacksOf(deps, itemsIn(this.#world.game, BAG), keeping(this.#world.game)).map((stack) => ({ ...stack, id: stack.key, most: stack.count, because: stack.keeper ? keptBy(this.#world.game, stack.keeper) : stack.category === 'quest' ? 'This may still be needed.' : null }))
+    return stacksOf(deps, itemsIn(this.#world.game, BAG), keeping(this.#world.game)).map((stack) => ({ ...stack, id: stack.key, most: stack.count, because: stack.keeper ? keptBy(this.#world.game, stack.keeper) : mustStay(deps, stack.spec.item) ? 'This may still be needed.' : null }))
   }
   #there(): Line[] {
     const { beside, deps, shop } = this

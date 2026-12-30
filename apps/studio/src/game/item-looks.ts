@@ -21,7 +21,7 @@ export function artOf(base: string, content: Content): ItemArtName {
   if (!item) return 'bag'
   if (item.weapon) { const shape = shapeOf(base, content); return SHAPES[shape] ?? (known(shape) ? shape : 'longsword') }
   if (item.armor) return ARMOR[item.armor.kind]!
-  if (item.tags.includes('scroll')) return 'scroll'
+  if (item.note || item.tags.includes('scroll')) return 'scroll'
   if (item.tags.includes('wand')) return 'wand'
   if (item.tags.includes('potion')) {
     // A drink of a game looks like one of ours that does the same.

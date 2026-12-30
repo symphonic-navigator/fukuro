@@ -1,7 +1,7 @@
 // Collects definitions, checks their shape and answers questions about them. What they mean together is checked in check.ts.
 import type { Vocabulary } from './host.ts'
 import type { AnyHook } from './hooks.ts'
-import { canonical, closest, hash, keyOf, kindOf, KINDS, nameOf, type Kind } from './names.ts'
+import { canonical, closest, hash, keyOf, kindOf, KINDS, nameOf, type Json, type Kind } from './names.ts'
 import type { Problem } from './problems.ts'
 import { SCHEMAS, SettingsSchema, type BarkDef, type CharacterDef, type ContributionDef, type Definition, type DialogueDef, type GameSettings, type GroupDef, type ItemDef, type MerchantDef, type NodeDef, type ObjectiveDef, type OptionDef, type PlaceDef, type PlaythroughDef, type QuestDef, type ReactionDef, type Settings, type StageDef, type StateDef } from './schema.ts'
 
@@ -152,6 +152,17 @@ export function withGameSettings(definitions: RawDefinition[], game: GameSetting
 }
 
 export interface ContentInput { definitions: RawDefinition[]; vocabulary: Vocabulary; hooks?: AnyHook[] }
+/** What a game brings along, such as the items of its rules, and the definitions of a folder. The folder may say more about one of them. Whether something is a quest item is taken over if the folder says nothing about it. */
+export function withKnown(known: readonly RawDefinition[], definitions: readonly RawDefinition[]): RawDefinition[] {
+  type Said = { id?: string; quest?: Json; story?: Json } | null
+  const theirs = new Map(known.map((d) => [(d.data as Said)?.id, d.data as Said]))
+  const mine = new Set(definitions.map((d) => (d.data as Said)?.id))
+  return [...known.filter((d) => !mine.has((d.data as Said)?.id)), ...definitions.map((d) => {
+    const said = d.data as Said
+    const quest = said?.id === undefined ? undefined : theirs.get(said.id)?.quest
+    return quest === undefined || said!.quest !== undefined || said!.story !== undefined ? d : { ...d, data: { ...said, quest } as Json }
+  })]
+}
 /** Reads the raw definitions. Whatever has the wrong shape is left out and reported. */
 export function readContent({ definitions, vocabulary, hooks = [] }: ContentInput): { content: StoryContent; problems: Problem[] } {
   const problems: Problem[] = []

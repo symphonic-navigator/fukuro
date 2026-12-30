@@ -9,12 +9,12 @@ export type Where = 'talk' | 'derived' | 'world'
 export type Site =
   | { is: 'condition'; value: Condition; path: Path; where: Where }
   | { is: 'effect'; value: Effect; path: Path; where: Where }
-  | { is: 'hook'; value: HookUse; path: Path; at: 'options' | 'preflight' | 'stock' | 'reaction' }
+  | { is: 'hook'; value: HookUse; path: Path; at: 'options' | 'chosen' | 'preflight' | 'stock' | 'reaction' }
 
 const condition = (value: Condition | undefined, path: Path, where: Where): Site[] => (value === undefined ? [] : [{ is: 'condition', value, path, where }])
 const effects = (list: readonly Effect[], path: Path, where: Where): Site[] => list.map((value, i) => ({ is: 'effect', value, path: [...path, i], where }))
-const hooks = (list: readonly HookUse[], path: Path): Site[] => list.map((value, i) => ({ is: 'hook', value, path: [...path, i], at: 'options' }))
-export const optionSites = (o: OptionDef, path: Path): Site[] => [...condition(o.when, [...path, 'when'], 'talk'), ...effects(o.effects, [...path, 'effects'], 'talk'), ...(o.deeds ?? []).map((deed, i): Site => ({ is: 'effect', value: { deed }, path: [...path, 'deeds', i], where: 'talk' })), ...hooks(o.hooks, [...path, 'hooks'])]
+const hooks = (list: readonly HookUse[], path: Path, at: 'options' | 'chosen' = 'options'): Site[] => list.map((value, i) => ({ is: 'hook', value, path: [...path, i], at }))
+export const optionSites = (o: OptionDef, path: Path): Site[] => [...condition(o.when, [...path, 'when'], 'talk'), ...effects(o.effects, [...path, 'effects'], 'talk'), ...(o.deeds ?? []).map((deed, i): Site => ({ is: 'effect', value: { deed }, path: [...path, 'deeds', i], where: 'talk' })), ...hooks(o.hooks, [...path, 'hooks'], 'chosen')]
 export const nodeSites = (n: NodeDef, path: Path): Site[] => [
   ...effects(n.effects, [...path, 'effects'], 'talk'), ...hooks(n.hooks, [...path, 'hooks']),
   ...n.lines.flatMap((l, i) => condition(l.when, [...path, 'lines', i, 'when'], 'talk')),
