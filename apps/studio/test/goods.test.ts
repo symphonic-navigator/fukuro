@@ -11,7 +11,7 @@ import { Session } from '../src/game/session.ts'
 import { bookKey } from '../src/game/book.ts'
 import { waresOf } from '../src/gui/wares.ts'
 import { taleKey } from '../src/story/keys.ts'
-import { MONEY } from '../src/story/goods.ts'
+import { MONEY, placeName } from '../src/story/goods.ts'
 import { itemsOfStories } from '../src/story/library.ts'
 import { Tale, type SavedTale, type TaleScreen } from '../src/story/tale.ts'
 
@@ -38,6 +38,18 @@ story: true
 id: item.glass-eye
 summary: It looks back.
 name: Glass eye
+---
+id: item.torn-map
+summary: Half of it is missing.
+name: Torn map
+price: 2
+quest: true
+---
+id: item.old-ring
+summary: A quest asks for it, and any jeweller would.
+name: Old ring
+price: 10
+quest: may-go
 ---
 id: item.fox-pelt
 summary: Somebody will want it.
@@ -312,6 +324,63 @@ describe('a chest', () => {
     expect(tale.offer!.uses).toEqual(['pick', 'smash'])
   })
   it('can be the one at home', () => expect(scene.objects.map((o) => o.kind === 'chest' && containerOf(o))).toEqual(['chest:box', 'stash', 'chest:safe', false]))
+})
+
+describe('what is new', () => {
+  it('is new until the player looks at it, also in a saved game', async () => {
+    const game = open()
+    const { tale } = game
+    await tale.start()
+    expect(tale.game.world.fresh).toEqual([])
+    await while_(tale, tale.click(tale.hitAt({ x: 5, y: 9, height: 0 })))
+    const page = windowOf(game)
+    const isNew = () => page().data.bag.filter((it) => it.isNew).map((it) => it.name).sort()
+    expect([isNew(), page().data.there.some((it) => it.isNew)]).toEqual([[], false])
+    tale.goods!.press('there', id(tale, 'there', 'Leather Armor'))
+    tale.goods!.press('there', id(tale, 'there', '+1 Dagger'))
+    expect(isNew()).toEqual(['+1 Dagger', 'Leather Armor'])
+    expect(open(tale.save()).tale.game.world.fresh).toHaveLength(2)
+    // The mouse, a finger and a controller all choose, and that is what counts.
+    tale.lookAt(placeName('bag', id(tale, 'bag', '+1 Dagger')))
+    expect(isNew()).toEqual(['Leather Armor'])
+    // The page of gear knows things by their IDs.
+    tale.lookAt(line(tale, 'bag', 'Leather Armor').items[0]!)
+    expect(isNew()).toEqual([])
+  })
+  it('stays looked at after a deal is taken back', async () => {
+    const game = open()
+    const { tale, ids } = game
+    await tale.start()
+    give(game, 'item.greataxe')
+    give(game, 'item.saffron')
+    await click(tale, ids['smith']!)
+    await tale.choose(tale.talk!.view.options[0]!)
+    tale.goods!.press('bag', id(tale, 'bag', 'Greataxe'))
+    tale.goods!.together()
+    tale.lookAt(placeName('bag', id(tale, 'bag', 'Saffron')))
+    tale.goods!.undo()
+    expect(names(tale, BAG)).toContain('Greataxe')
+    expect(tale.game.world.fresh).toEqual([])
+  })
+})
+
+describe('quest items', () => {
+  it('have a kind and a mark of their own, and no merchant gets them unless the game lets them go', async () => {
+    const game = open()
+    const { tale, ids } = game
+    await tale.start()
+    for (const item of ['item.torn-map', 'item.old-ring', 'item.box-key']) give(game, item)
+    expect([tale.keeps('item.torn-map'), tale.keeps('item.old-ring')]).toEqual(['this may still be needed', null])
+    await click(tale, ids['smith']!)
+    await tale.choose(tale.talk!.view.options[0]!)
+    const page = windowOf(game)
+    page().orders.sift('quest')
+    // The key says "story: true", which means the same.
+    expect(page().data.bag.filter((it) => !it.out).map((it) => [it.name, it.quest, it.problem]).sort()).toEqual([['Box key', true, 'This may still be needed.'], ['Old ring', true, null], ['Torn map', true, 'This may still be needed.']])
+    expect(page().data.bag.filter((it) => it.out).some((it) => it.quest)).toBe(false)
+    page().orders.press(placeName('bag', id(tale, 'bag', 'Torn map')))
+    expect(tale.complaint).toBe('This may still be needed.')
+  })
 })
 
 describe('a thing that waits for an item', () => {

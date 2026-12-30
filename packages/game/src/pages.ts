@@ -512,6 +512,10 @@ export interface Thing {
   marked: boolean
   /** The next merchant is shown it: the player has said so, or it is only there to be sold. */
   forSale: boolean
+  /** It has come into the bag, and the player has not looked at it yet: its edge glows. Looking at it is enough to end that. */
+  isNew: boolean
+  /** A quest item: it has a mark. */
+  quest: boolean
   /** Of another kind than the one that shows. */
   out: boolean
   /** Whose weapon sets need it, for <SetTag of={it.ready}>. It does not leave the bag then. Null: nobody's. */

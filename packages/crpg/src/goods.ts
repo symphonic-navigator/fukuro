@@ -16,9 +16,14 @@ export interface GoodsDeps {
   content: Content
   /** False: the bag holds everything. */
   limit?: boolean
-  /** What matters for the story. It has a category of its own, and does not leave the party. */
+  /** What players see as a quest item: it has a category and a mark of its own. Without it, what the rules say. */
   quest?: (base: string) => boolean
+  /** What does not leave the party. Without it, what the rules say. */
+  stays?: (base: string) => boolean
 }
+export const isQuest = ({ content, quest }: GoodsDeps, base: string): boolean => (quest ? quest(base) : content.item(base).quest !== false)
+/** Whether something can neither be sold nor put down. */
+export const mustStay = ({ content, stays }: GoodsDeps, base: string): boolean => (stays ? stays(base) : content.item(base).quest === true)
 
 // ---- stacks ----
 
@@ -61,9 +66,9 @@ export function nameOfItem(content: Content, spec: ItemSpec): string {
   const words = (spec.properties ?? []).map((p) => { const [id, choice] = p.split(':'); return content.feature(id!).name + (choice ? ` (${choice})` : '') })
   return [spec.enhancement ? `+${spec.enhancement}` : spec.masterwork ? 'Masterwork' : '', ...words, content.item(spec.item).name].filter(Boolean).join(' ') + left
 }
-export function categoryOf({ content, quest }: GoodsDeps, base: string): Category {
-  const item = content.item(base)
-  if (quest?.(base)) return 'quest'
+export function categoryOf(deps: GoodsDeps, base: string): Category {
+  const item = deps.content.item(base)
+  if (isQuest(deps, base)) return 'quest'
   if (item.goods) return 'goods'
   if (item.weapon) return 'weapons'
   if (item.armor || item.slot === 'armor' || item.slot === 'shield') return 'armor'
@@ -152,7 +157,7 @@ export type Moved = { ok: true; world: StoryWorld; /** What did not fit. */ left
 export function moveItems(world: StoryWorld, deps: GoodsDeps, to: string, items: readonly string[]): Moved {
   const moving = items.flatMap((id) => { const item = world.game.items[id]; return item?.where.at === 'in' && item.where.container !== to ? [item] : [] })
   if (moving.length === 0) return { ok: false, because: 'there is nothing to move' }
-  if (to !== BAG && to !== STASH && moving.some((i) => deps.quest?.(i.base))) return { ok: false, because: 'this may still be needed' }
+  if (to !== BAG && to !== STASH && moving.some((i) => mustStay(deps, i.base))) return { ok: false, because: 'this may still be needed' }
   const kept = to === BAG ? null : moving.map((i) => keeperOf(world.game, i.id)).find((it) => it !== null)
   if (kept) return { ok: false, because: whyKept(world.game, kept) }
   let room = Infinity
@@ -200,8 +205,9 @@ export function forSale(world: StoryWorld, { content }: GoodsDeps, keys: readonl
 export const isForSale = (world: StoryWorld, deps: GoodsDeps, { key, spec }: Pick<Stack, 'key' | 'spec'>): boolean =>
   world.sale.includes(key) || (deps.content.item(spec.item).goods && !world.kept.includes(key) && unsellable(deps, spec) === null)
 /** Why no merchant would take something, or null. */
-export function unsellable({ content, quest }: GoodsDeps, spec: ItemSpec): string | null {
-  if (quest?.(spec.item)) return 'This may still be needed.'
+export function unsellable(deps: GoodsDeps, spec: ItemSpec): string | null {
+  const { content } = deps
+  if (mustStay(deps, spec.item)) return 'This may still be needed.'
   return content.item(spec.item).fits !== undefined || !worthOf(content, spec) ? 'Nobody would pay for this.' : null
 }
 /** What is no longer in the bag is not for sale either. */
@@ -209,6 +215,23 @@ export function untag(world: StoryWorld): StoryWorld {
   if (world.sale.length === 0) return world
   const there = new Set(itemsIn(world.game, BAG).map((item) => keyOfSpec(specOf(item))))
   return world.sale.every((key) => there.has(key)) ? world : { ...world, sale: world.sale.filter((key) => there.has(key)) }
+}
+
+// ---- new things ----
+
+/** Whatever has come into the bag since `before` is new, until the player has looked at it. What the party had already, on somebody or at home, is not. */
+export function markNew(before: StoryWorld, after: StoryWorld): StoryWorld {
+  if (before.game.items === after.game.items) return after
+  const bag = itemsIn(after.game, BAG).map(({ id }) => id)
+  const known = new Set(after.fresh)
+  const came = bag.filter((id) => { const was = before.game.items[id]; return !known.has(id) && !(was && belongsToParty(before.game, was)) })
+  const there = new Set(bag)
+  const still = after.fresh.filter((id) => there.has(id))
+  return came.length === 0 && still.length === after.fresh.length ? after : { ...after, fresh: [...still, ...came] }
+}
+/** The player has looked at these. */
+export function lookedAt(world: StoryWorld, items: readonly string[]): StoryWorld {
+  return world.fresh.some((id) => items.includes(id)) ? { ...world, fresh: world.fresh.filter((id) => !items.includes(id)) } : world
 }
 /** Piles with nothing in them are gone. Bodies stay. */
 function tidy(before: StoryWorld): StoryWorld {

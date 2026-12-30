@@ -211,10 +211,16 @@ export const ItemSchema = z.strictObject({
   fits: z.enum(['one', 'many']).optional(),
   /** For the game. It is only there to be sold: in the bag it is for sale by itself, and merchants pay all it is worth. It needs a price. */
   goods: z.boolean().default(false),
+  /** A quest item. The game shows it with a mark, in a category of its own, and it must not get lost, as with "story". "may-go": it is marked, but the player may sell it or leave it lying. Without it, what is "story: true" is a quest item, and so is what the rules call one. False: it is none, whatever they say. */
+  quest: z.union([z.boolean(), z.literal('may-go')]).optional(),
   /** Ways to get it in the world, other than by an effect. The simulation uses them. */
   sources: z.array(z.strictObject({ where: z.string(), when: ConditionSchema.optional(), again: z.boolean().default(false) })).default([]),
 })
 export type ItemDef = z.infer<typeof ItemSchema>
+/** Whether only an effect may take it away. */
+export const mustStay = (item: Pick<ItemDef, 'story' | 'quest'> | undefined): boolean => item !== undefined && (item.story || item.quest === true)
+/** Whether players see it as a quest item. */
+export const isQuestItem = (item: Pick<ItemDef, 'story' | 'quest'> | undefined): boolean => item !== undefined && Boolean(item.quest ?? item.story)
 export const PlaceSchema = z.strictObject({ id: idOf('place'), ...Common, name: z.string(), /** When it can be entered at all; for the simulation. */ when: ConditionSchema.optional() })
 export type PlaceDef = z.infer<typeof PlaceSchema>
 

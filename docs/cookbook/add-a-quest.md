@@ -78,7 +78,7 @@ A story is a folder with a `settings.yaml`. These recipes use `packages/story/ex
 
    `where` puts a star on the map and lets a small arrow show the way: [show-a-map-to-the-player.md](show-a-map-to-the-player.md). Leave it out if the player shall search. A quest that belongs to a bigger one has `part-of`: [make-a-quest-of-parts.md](make-a-quest-of-parts.md).
 
-3. Think about how it can become impossible. The item can be sold, unless it is `story: true`. People can die: `needs` ends the quest with a reason, `otherwise: some-stage` goes on another way. Everything else is a lock-out: [close-a-quest.md](close-a-quest.md).
+3. Think about how it can become impossible. The item can be sold, unless it is `story: true`. That makes it a [quest item](make-a-quest-item.md) as well, with a mark in the bag. People can die: `needs` ends the quest with a reason, `otherwise: some-stage` goes on another way. Everything else is a lock-out: [close-a-quest.md](close-a-quest.md).
 
    <!-- story: tavern -->
    ```yaml

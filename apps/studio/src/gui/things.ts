@@ -23,7 +23,7 @@ export const pictureOfThing = (item: ItemLike, content: Content): ThingPicture =
 /** A thing as a tile. What can be done with it is said by whoever shows it. */
 export const thingOf = (item: ItemLike, content: Content, more: Pick<Thing, 'id'> & Partial<Thing>): Thing => ({
   base: item.base, name: nameOfThing(item, content), kind: 'other', count: 1, picture: pictureOfThing(item, content), corner: item.enhancement ? `+${item.enhancement}` : (item.charges ?? content.item(item.base).charges)?.toString() ?? null,
-  deed: '', problem: null, marked: false, forSale: false, out: false, ready: null, ...more,
+  deed: '', problem: null, marked: false, forSale: false, isNew: false, quest: more.kind === 'quest', out: false, ready: null, ...more,
 })
 export const nameOfSlot = (slot: string, content: Content): string => content.slots.find((it) => it.id === `slot.${slot}`)?.name ?? slot
 export const pounds = (n: number): string => `${Math.round(n * 10) / 10}`
@@ -82,13 +82,13 @@ export function isBetter(state: GameState, content: Content, who: string | null,
   return known.get(name)!
 }
 /** Everything about a thing. With `who` it says what it would do for that hero. */
-export function sheetOfThing(item: ItemLike, content: Content, compare: { state: GameState; who: string; result: Changed | null } | null, facts: Fact[] = []): ThingSheet {
+export function sheetOfThing(item: ItemLike, content: Content, compare: { state: GameState; who: string; result: Changed | null } | null, facts: Fact[] = [], quest = false): ThingSheet {
   const base = content.item(item.base)
   const magic = [...new Set([...base.features, ...(item.properties ?? [])])].flatMap((p) => { const [feature, choice] = p.split(':'); const it = content.feature(feature!); return it.text && it.text !== base.text ? [{ name: `${it.name}${choice ? ` (${choice})` : ''}`, text: it.text }] : [] })
   const who = compare && compare.state.creatures[compare.who]!.name
   const result = compare?.result
   return {
-    name: nameOfThing(item, content), line: [lineOf(base, content), item.masterwork && !item.enhancement ? 'masterwork' : ''].filter(Boolean).join(', '), text: base.text ?? '', picture: pictureOfThing(item, content), magic,
+    name: nameOfThing(item, content), line: [lineOf(base, content), item.masterwork && !item.enhancement ? 'masterwork' : '', quest ? 'quest item' : ''].filter(Boolean).join(', '), text: base.text ?? '', picture: pictureOfThing(item, content), magic,
     facts: [...factsOf(base, item.charges), ...facts].map(([name, value]) => ({ name, value })),
     changes: result ? { title: result.worn ? `${who} without it` : `If ${who} wears it`, all: result.changes.map((d) => ({ name: d.name, was: d.was.text, now: d.text, better: d.better })) } : null,
   }

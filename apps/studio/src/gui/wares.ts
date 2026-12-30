@@ -24,7 +24,7 @@ export function waresOf(studio: Studio): Pages['goods'] {
     const [marked, out] = [goods.isMarked(side, line.id), !showsAs(line, view.kind, forSale)]
     const together = !trades && marked && marks.ids.length > 1 ? ` these ${marks.ids.length}` : ''
     return {
-      ...thingOf(item, content, { id: placeName(side, line.id), name: line.name, kind: line.category, count: all, problem: line.because, marked, out, ready: line.keeper ? readyOf(studio, who, state.items[line.items[0]!]!) : null, forSale }),
+      ...thingOf(item, content, { id: placeName(side, line.id), name: line.name, kind: line.category, count: all, problem: line.because, marked, out, ready: line.keeper ? readyOf(studio, who, state.items[line.items[0]!]!) : null, forSale, isNew: side === 'bag' && goods.isNew(line) }),
       deed: line.because !== null ? '' : trades ? (marked && laid >= line.most ? 'Take back' : line.most > 1 ? 'One on the counter' : 'On the counter') : `${side === 'there' ? 'Take' : 'Put in'}${together || (all > 1 ? ` all ${all}` : '')}`,
       also: !trades ? null : marked ? (all > 1 ? `All ${all} back` : 'Take back') : all > 1 ? `All ${all}` : 'On the counter',
       price: line.price === null ? null : say(line.price), most: line.because === null ? line.most : 0, laid, better: side === 'there' && !out && isBetter(state, content, who, line.key, item),
@@ -54,7 +54,7 @@ export function waresOf(studio: Studio): Pages['goods'] {
       name: goods.name, trades, note: goods.beside.kind === 'containers' ? goods.beside.note ?? null : null, keeper: keeper && state.creatures[keeper] ? keeper : null,
       there: goods.lines('there').map((it) => wareOf('there', it)), bag: goods.lines('bag').map((it) => wareOf('bag', it)), money: money > 0 ? { id: placeName('there', MONEY), words: say(money), marked: goods.isMarked('there', MONEY) } : null,
       side: goods.side, sifting: siftingOf(kinds, view), purse: say(goods.purse), weight: { now: pounds(load), most: weight.most === null ? null : pounds(weight.most), tooMuch: weight.most !== null && load > weight.most },
-      now: line || onMoney ? desk.chosen : null, about: line && sheetOfThing(likeOf(line), content, compare, factsOf(at.side, line)), canAsk: line !== null && line.most > 1 && line.because === null,
+      now: line || onMoney ? desk.chosen : null, about: line && sheetOfThing(likeOf(line), content, compare, factsOf(at.side, line), line.category === 'quest'), canAsk: line !== null && line.most > 1 && line.because === null,
       marked: { side: marks.side, count: marks.ids.length }, canTakeAll: goods.canTakeAll, waiting: goods.waiting,
       counter: !sum ? null : {
         get: say(sum.get), give: say(sum.give), there: goods.laid('there').map((it) => wareOf('there', it.line)), bag: goods.laid('bag').map((it) => wareOf('bag', it.line)),

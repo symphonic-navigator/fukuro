@@ -32,6 +32,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add a chest, loot on an enemy, or the stash at home | [add-loot.md](add-loot.md) |
 | Say how risky it is to smash a chest, for the game, a chest or a thing in it | [let-chests-be-smashed.md](let-chests-be-smashed.md) |
 | Add something that is only there to be sold, such as a pelt or a pound of saffron | [add-trade-goods.md](add-trade-goods.md) |
+| Make something a quest item, with a mark of its own, that nobody can sell or lose | [make-a-quest-item.md](make-a-quest-item.md) |
 | Add a merchant, with prices and goods that depend on the story | [add-a-merchant.md](add-a-merchant.md) |
 | Let the party rest, set up a camp, and swap companions | [let-the-party-rest-and-swap.md](let-the-party-rest-and-swap.md) |
 | Say how many weapon sets a hero has, and deal with them in scripts and pages | [let-heroes-change-weapon-sets.md](let-heroes-change-weapon-sets.md) |

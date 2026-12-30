@@ -10,7 +10,7 @@ import { INTERACTIONS } from './preflight.ts'
 import type { Problem } from './problems.ts'
 import { refsOf, refsOfEffect, type Ref } from './refs.ts'
 import { anybodyRolls, companionsOf, stepsInWith, tiedLines } from './rolled.ts'
-import { EVERYONE, OWN, saidBy, type BarkDef, type Condition, type ContributionDef, type Definition, type DialogueDef, type Effect, type Line, type MerchantDef, type NodeDef, type OptionDef, type QuestDef, type StateDef, type StepsIn, type Test } from './schema.ts'
+import { EVERYONE, mustStay, OWN, saidBy, type BarkDef, type Condition, type ContributionDef, type Definition, type DialogueDef, type Effect, type Line, type MerchantDef, type NodeDef, type OptionDef, type QuestDef, type StateDef, type StepsIn, type Test } from './schema.ts'
 import { allDefinitions, sitesOf, type Where } from './sites.ts'
 import { isDeed } from './texts.ts'
 import { asksNoticed, queriesOf } from './slice.ts'
@@ -423,7 +423,7 @@ export function checkContent(content: StoryContent): Problem[] {
       if (s.as && vocabulary.goods) checkParams(m, ['stock', i, 'as'], s.as, vocabulary.goods, [], false)
       const item = content.find('item', s.item)
       if (!item) return
-      if (item.story && s.count !== 1) say(m, ['stock', i], 'warning', 'story-item-twice', `${s.item} matters for the story, but there is more than one of it to buy.`, 'Add "count: 1".')
+      if (mustStay(item) && s.count !== 1) say(m, ['stock', i], 'warning', 'story-item-twice', `${s.item} matters for the story, but there is more than one of it to buy.`, 'Add "count: 1".')
       if (s.price === undefined && priceOf(s.item) === undefined) say(m, ['stock', i], 'error', 'no-price', `Nobody says what ${s.item} costs.`, 'Add "price:" here or to the item.')
     })
     m.articles.forEach((a, i) => checkRef(m, { kind: kindOf(a.of) as Ref['kind'], id: a.of, path: ['of'], writes: false }, ['articles', i]))

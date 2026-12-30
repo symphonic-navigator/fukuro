@@ -1,7 +1,7 @@
 // The page of gear, ready to be shown: what a hero wears, what lies in the bag, and what can be done with it.
 // Pointing at a thing in the bag tries it on: the figure wears it and the numbers move, before anything is done.
 // Several things of the bag can go together, as in a chest: X or the right mouse button marks them, Y says what else can be done.
-import { categoryOf, keptBy, kindsOf, measures, placeFor, roman, showsAs, sortStacks, stacksOf, whyKept, type Ability, type Measure, type Stack } from '@fukuro/crpg'
+import { categoryOf, isQuest, keptBy, kindsOf, measures, placeFor, roman, showsAs, sortStacks, stacksOf, whyKept, type Ability, type Measure, type Stack } from '@fukuro/crpg'
 import type { Pages, Thing, ThingAct } from '@fukuro/game'
 import { BAG, bareId, handSlots, look, setCount, slotsFor, whyNot, withoutPiece, type HandSets, type AnyCommand, type GameState, type ItemState, type Slot } from '@fukuro/rules'
 import type { Desk, Held } from '../game/desk.ts'
@@ -34,8 +34,9 @@ function tableOf(studio: Studio) {
   // With weapon sets, what is in the hands shows in the bag as well: a press puts it into the set or takes it out, wherever it is.
   const sets = hasSets(studio, id)
   const hands = handSlots(content)
+  const goods = tale?.goodsDeps ?? { content }
   const held = (i: ItemState) => sets && i.where.at === 'worn' && i.where.creature === id && hands.includes(i.where.slot)
-  const all = stacksOf({ content, ...(tale ? { quest: (base: string) => tale.keeps(base) !== null && !tale.fighting } : {}) }, items.filter((i) => inBag(i) || held(i)), (i) => keeperIn(studio, id, i) ?? null)
+  const all = stacksOf(goods, items.filter((i) => inBag(i) || held(i)), (i) => keeperIn(studio, id, i) ?? null)
   const sale = tale?.sale ?? []
   const kinds = kindsOf(all, (s) => sale.includes(s.key))
   const kind = desk.kind !== null && kinds.has(desk.kind) ? desk.kind : null
@@ -47,7 +48,7 @@ function tableOf(studio: Studio) {
   // What is pointed at: an item by its id, or an empty place.
   const item = [...worn.values(), ...bag.map((it) => it.item), ...near].find((i) => i.id === desk.chosen) ?? null
   const changed: Changed | null = item && once(state, `changes ${id} ${item.id}`, () => changesFor(state, content, id, likeOf(item), item.id))
-  return { desk, id, content, state, tale, worn, ours, inBag, sets, hands, held, all, stacks, bag, near, item, changed, view: { kind, sort, turned }, kinds, sale }
+  return { desk, id, content, state, tale, worn, ours, inBag, sets, hands, held, all, stacks, bag, near, item, changed, view: { kind, sort, turned }, kinds, sale, goods, fresh: tale?.game.world.fresh ?? [] }
 }
 /** The hero in what is tried on, and the name of it. */
 export function triedOn(studio: Studio): { state: GameState; trying: string | null } {
@@ -55,7 +56,7 @@ export function triedOn(studio: Studio): { state: GameState; trying: string | nu
   return changed && !changed.worn ? { state: changed.state, trying: nameOfThing(likeOf(item!), content) } : { state, trying: null }
 }
 export function gearOf(studio: Studio): Pages['gear'] {
-  const { desk, id, content, state, tale, worn, ours, inBag, sets, hands, held, all, stacks, bag, near, item, changed, view, kinds, sale } = tableOf(studio)
+  const { desk, id, content, state, tale, worn, ours, inBag, sets, hands, held, all, stacks, bag, near, item, changed, view, kinds, sale, goods, fresh } = tableOf(studio)
   const { asking, more, ask } = desk.pack
   if (sets && !desk.outset.has(id)) desk.outset.set(id, setsNow(studio, id))
   // Things may have gone since they were marked.
@@ -187,7 +188,7 @@ export function gearOf(studio: Studio): Pages['gear'] {
   ]
   const kept = lies?.keeper && inBag(state.items[lies.items[0]!]!) ? whyKept(state, lies.keeper) : null
   const alone: typeof use = calm && item && lies && inBag(item) ? [
-    { id: 'sale', words: sale.includes(lies.key) ? 'Not for sale' : 'For sale', note: 'The next merchant is shown it with one press', problem: kept, on: sale.includes(lies.key), run: () => { const no = calm.forSale([lies.key]); if (no) desk.complain(no) } },
+    { id: 'sale', words: sale.includes(lies.key) ? 'Not for sale' : 'For sale', note: 'The next merchant is shown it with one press', problem: kept ?? calm.keeps(item.base), on: sale.includes(lies.key), run: () => { const no = calm.forSale([lies.key]); if (no) desk.complain(no) } },
     { id: 'down', words: `Put down${lies.count > 1 ? '…' : ''}`, note: 'It stays here on the ground', problem: kept ?? calm.keeps(item.base), on: null, run: () => (lies.count > 1 ? desk.setPack({ asking: askDown(lies) }) : putDown(lies.items)) },
   ] : []
   const many = picked.length === 0 && meant.length === 1 && meant[0]!.count > 1
@@ -238,7 +239,7 @@ export function gearOf(studio: Studio): Pages['gear'] {
     desk.itemPlaces.set('worn', place).set('set', place).set('bag', { problem: (held, to) => { if (dropped(held, to)) return place.problem(held, to); const it = commandTo(held, to); return it && problemOf(it) }, put: place.put })
   }
 
-  const tile = (i: ItemState, more: Partial<Thing> = {}): Thing => thingOf(likeOf(i), content, { id: i.id, kind: categoryOf({ content }, i.base), deed: wordsHere(i), problem: problemHere(i), ready: sets ? readyOf(studio, id, i) : null, ...more })
+  const tile = (i: ItemState, more: Partial<Thing> = {}): Thing => thingOf(likeOf(i), content, { id: i.id, kind: categoryOf(goods, i.base), deed: wordsHere(i), problem: problemHere(i), ready: sets ? readyOf(studio, id, i) : null, ...more })
   const main = worn.get('main-hand')
   const both = main && content.item(main.base).weapon?.hands === 'two' ? main : null
   const now = once(state, `measures ${id}`, () => measures(state, content, id))
@@ -270,13 +271,13 @@ export function gearOf(studio: Studio): Pages['gear'] {
         return { id: slot, name: nameOfSlot(slot, content), glyph: glyphOfSlot(slot, content), side, thing: there ? tile(there) : twice ? { ...tile(both!), problem: null } : null, both: twice, wanted: desk.welcomes(`worn:${slot}`), hand: hands.includes(slot) }
       }),
       sets: sets ? setsOfPage() : null, setsAsk: setsAsk && { ...setsAsk, rows: setsAsk.rows.map(({ id: row, words }) => ({ id: row, words })) },
-      bag: bag.map(({ stack, item: i }) => tile(i, { kind: stack.category, count: stack.count, marked: picked.includes(stack), forSale: sale.includes(stack.key), out: !showsAs(stack, view.kind, sale.includes(stack.key)), ...(picked.length > 1 && picked.includes(stack) ? { deed: these } : {}) })),
+      bag: bag.map(({ stack, item: i }) => tile(i, { kind: stack.category, count: stack.count, marked: picked.includes(stack), forSale: sale.includes(stack.key), isNew: stack.items.some((it) => fresh.includes(it)), out: !showsAs(stack, view.kind, sale.includes(stack.key)), ...(picked.length > 1 && picked.includes(stack) ? { deed: these } : {}) })),
       near: near.map((i) => tile(i)), bagWanted: desk.welcomes('bag'), dragged: desk.held?.id ?? null, sifting: siftingOf(kinds, view),
       numbers: SHOWN.flatMap((key) => {
         const [a, b] = [now, then].map((list) => list.find((m: Measure) => m.key === key))
         return a && b ? [{ id: key, name: key === 'ac' ? 'Armor' : a.name, now: a.text, then: b.text, change: a.text === b.text ? null : b.value > a.value ? 'up' as const : 'down' as const }] : []
       }),
-      now: item?.id ?? (empty === null ? null : `${SLOT}${empty}`), about: item && sheetOfThing(likeOf(item), content, { state, who: id, result: changed }),
+      now: item?.id ?? (empty === null ? null : `${SLOT}${empty}`), about: item && sheetOfThing(likeOf(item), content, { state, who: id, result: changed }, [], isQuest(goods, item.base)),
       lies: !item ? null : inWorn !== null ? `${state.creatures[id]!.name} ${inWorn.endsWith('hand') ? 'holds' : 'wears'} it: ${nameOfSlot(inWorn, content).toLowerCase()}.` : item.where.at === 'ground' ? 'On the ground, close by.' : lies?.keeper ? keptBy(state, lies.keeper) : ours ? 'In the bag of the party.' : 'In the backpack.',
       acts: bare([...use, ...alone]), costs: !state.encounter ? null : command ? (sets && item && isHand(item) ? null : 'Takes a move action.') : drink?.cost === 'standard' ? 'Takes a standard action.' : null,
       empty: empty === null ? null : { name: nameOfSlot(empty, content), fits: all.map((s) => state.items[s.items[0]!]!).filter((i) => slotsOf(i).includes(empty)).map((i) => nameOfThing(likeOf(i), content)), takes: bag.filter((it) => slotsOf(it.item).includes(empty)).map((it) => it.item.id) },
