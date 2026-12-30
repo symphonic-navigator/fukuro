@@ -7,6 +7,7 @@ import { rulesData } from '@fukuro/rules-data/vite'
 import tailwind from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { build as bundle, type InlineConfig, type Plugin } from 'vite'
+import { bundled, forgetBundles } from '../studio/bundles.ts'
 import { gameCode } from '../studio/code-plugin.ts'
 import { ENGINE, placesIn, type GameFolder } from '../studio/game-folder.ts'
 import { game as gameModule } from '../studio/game-plugin.ts'
@@ -32,6 +33,7 @@ function beside(files: Files): Plugin {
   return {
     name: 'fukuro-beside',
     enforce: 'pre',
+    buildStart: forgetBundles,
     async resolveId(id, from) {
       if (!MEDIA.test(id)) return null
       const found = await this.resolve(id.slice(0, -'?inline'.length), from, { skipSelf: true })
@@ -40,6 +42,12 @@ function beside(files: Files): Plugin {
     load(id) {
       if (!id.startsWith('\0beside:')) return null
       const path = id.slice('\0beside:'.length, -'.js'.length)
+      const bundle = bundled(path)
+      if (bundle) {
+        const name = `files/${bundle.name}-${hash(bundle.data)}.bin`
+        files.set(name, bundle.data)
+        return `export default ${JSON.stringify(`file:${name}#${bundle.from}-${bundle.to}`)}`
+      }
       const data = readFileSync(path)
       const name = `files/${basename(path, extname(path)).replace(/[^\w-]/g, '-')}-${hash(data)}${extname(path)}`
       files.set(name, data)
