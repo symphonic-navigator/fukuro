@@ -43,6 +43,8 @@ Use this when a place, or only a part of it, shall have its own music, another o
 
    Each of them is a track, a list, `silence`, or a script.
 
+   `loud: 0.7` beside them makes all music of this scene quieter; an area says its own. How loud one track is everywhere: the **Mixer**, in [design-the-sound-of-a-place.md](design-the-sound-of-a-place.md).
+
 4. For a part of the scene, draw an area: **Music and sound area** in the palette of the Studio, or **Draw an area** in the panel of the scene. In the file:
 
    <!-- from: scenes/festival-green.yaml -->

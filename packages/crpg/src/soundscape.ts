@@ -68,10 +68,24 @@ export const DuckingSchema = z.strictObject({
 })
 export type Ducking = z.infer<typeof DuckingSchema>
 export const DUCKING: Ducking = { voices: true, by: [], music: 0.5, around: 0.65, down: 0.15, up: 0.9 }
+/** What can be made louder or quieter as a whole. `places` is everything that is none of the others: weather, beds and noises. */
+export const SOUND_GROUPS = ['voices', 'music', 'places', 'steps', 'fights', 'magic', 'dice'] as const
+export type SoundGroup = (typeof SOUND_GROUPS)[number]
+/** 1 is as it is, 2 twice as loud. */
+const LevelSchema = z.number().min(0).max(4)
+/** Loudness by group, and by the name of a sound, a track or a voice. All of them count together. */
+export const LEVEL_KINDS = ['groups', 'sounds', 'tracks', 'voices'] as const
+export type LevelKind = (typeof LEVEL_KINDS)[number]
+export type Levels = Record<LevelKind, Readonly<Record<string, number>>>
+export const NO_LEVELS: Levels = { groups: {}, sounds: {}, tracks: {}, voices: {} }
 /** The file `sounds/mix.yaml`. */
 export const MixSchema = z.strictObject({
   rooms: z.record(Name, SaidRoomSchema.extend({ name: z.string().optional() })).default({}),
   ducking: DuckingSchema.partial().default({}),
+  groups: z.partialRecord(z.enum(SOUND_GROUPS), LevelSchema).default({}),
+  sounds: z.record(z.string(), LevelSchema).default({}),
+  tracks: z.record(z.string(), LevelSchema).default({}),
+  voices: z.record(z.string(), LevelSchema).default({}),
 })
 export type Mix = z.infer<typeof MixSchema>
 export type Rooms = Mix['rooms']

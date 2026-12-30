@@ -21,6 +21,7 @@ import { PadBar } from './PadBar.tsx'
 import { Palette } from './Palette.tsx'
 import { faultsIn, Problems } from './Problems.tsx'
 import { Insight } from './Insight.tsx'
+import { Mixer } from './Mixer.tsx'
 import { NextRoll, wishWords } from './NextRoll.tsx'
 import { Notes } from '../gui/Notes.tsx'
 import { Playing } from '../gui/Playing.tsx'
@@ -161,7 +162,7 @@ export function App({ studio, Project, Projects, Movements, Interface, Levels, b
     ...(Interface && dressing ? [{ name: 'Interface: the look, what is on the screen, the pages', act: () => void dressing.show() }] : []),
     ...(Levels && levelDesk ? [{ name: 'Difficulty: the levels, and what players may change', act: () => levelDesk.show() }] : []),
     { name: 'Select several things', keys: 'Shift + drag', act: () => studio.editor.use({ type: 'several' }) }, { name: 'Map of the scene', keys: 'M', act: () => studio.showMap(!studio.mapOpen) }, { name: 'Problems of the scene', act: () => setProblems(true) },
-    { name: 'Settings', act: () => setDialog('settings') }, { name: 'Help and keys', act: () => setDialog('help') }, { name: 'Error reports', act: () => setDialog('reports') },
+    { name: 'Mixer: how loud everything is', act: () => studio.showMixer(true) }, { name: 'Settings', act: () => setDialog('settings') }, { name: 'Help and keys', act: () => setDialog('help') }, { name: 'Error reports', act: () => setDialog('reports') },
     { name: 'Show or hide the grid', keys: 'G', act: () => studio.set({ showGrid: !studio.settings.showGrid }) }, { name: 'Camera in numbers', keys: 'C', act: () => studio.set({ showCamera: !studio.settings.showCamera }) },
   ]
   return (
@@ -198,6 +199,7 @@ export function App({ studio, Project, Projects, Movements, Interface, Levels, b
           )}
           {mode === 'play' && studio.tale && <button className="btn" aria-pressed={insight} title="Everything the story remembers, and how to change it (F2)" onClick={() => setInsight(!insight)}>Story</button>}
           {mode === 'play' && <button className="btn whitespace-nowrap" aria-pressed={rolling} title="Choose what the next die of the party shows (F4)" onClick={() => setRolling(!rolling)}>{wishWords(studio)}</button>}
+          {mode === 'play' && <button className="btn" aria-pressed={studio.mixerOpen} title="How loud everything is that you hear" onClick={() => studio.showMixer(!studio.mixerOpen)}>Mixer</button>}
           {mode === 'edit' && <button className="btn" aria-pressed={studio.mapOpen} title="The scene from above, floor by floor (M)" onClick={() => studio.showMap(!studio.mapOpen)}>Map</button>}
           {mode === 'edit' && <button className="btn max-xl:hidden" aria-pressed={editor.tool.type === 'several'} title="Draw a frame around several things, to move or remove them together (Shift + drag)" onClick={() => editor.use({ type: 'several' })}>Select several</button>}
           {mode === 'edit' && <button className="btn max-sm:hidden" title="Find anything (Ctrl+K)" onClick={() => setFinding(true)}>Find</button>}
@@ -231,6 +233,7 @@ export function App({ studio, Project, Projects, Movements, Interface, Levels, b
         </>
       ) : <Playing studio={studio} />}
       {mode === 'play' && studio.tale && insight && <Insight studio={studio} tale={studio.tale} onClose={() => setInsight(false)} />}
+      {studio.mixerOpen && <Mixer studio={studio} />}
       {mode === 'play' && rolling && <NextRoll studio={studio} onClose={() => setRolling(false)} />}
       {Interface && dressing?.open && <Suspense fallback={null}><Interface studio={studio} desk={dressing} live={import.meta.env.DEV} /></Suspense>}
       {Levels && levelDesk?.open && <Suspense fallback={null}><Levels studio={studio} desk={levelDesk} /></Suspense>}

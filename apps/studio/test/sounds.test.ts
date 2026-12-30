@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { notesOfAll, soundFolderProblems, takesOfAll } from '../sounds-folder.ts'
 import { soundsModule } from '../sounds-plugin.ts'
-import { goRound, readSounds, SoundBook } from '../src/game/sounds.ts'
+import { goRound, groupOf, readSounds, SoundBook } from '../src/game/sounds.ts'
 
 test('a sound takes turns with its takes, and never plays the same one twice', () => {
   const book = new SoundBook(['step-stone-1', 'step-stone-2', 'step-stone-3', 'thunder'])
@@ -54,4 +54,15 @@ test('a bed goes round without a seam', () => {
   // Where it begins again it goes on from its own end.
   const rising = goRound(Float32Array.from({ length: 1000 }, (_, i) => i / 1000), 100)
   expect(Math.abs(rising[0]! - rising.at(-1)!)).toBeLessThan(0.02)
+})
+test('the mixer counts the group, the sound, and what it borrows its recordings from', () => {
+  const book = new SoundBook(['step-grass-1', 'rain-1'], { 'step-straw': { takes: 'step-grass', loud: 0.5 } }, () => 0.5)
+  expect(book.level('step-straw')).toBe(1)
+  book.levels = { groups: { steps: 0.5, places: 2 }, sounds: { 'step-grass': 0.6, 'step-straw': 0.5 }, tracks: {}, voices: {} }
+  expect(book.level('step-grass')).toBeCloseTo(0.3)
+  expect(book.level('step-straw')).toBeCloseTo(0.15)
+  expect(book.level('rain')).toBe(2)
+  // What was recorded stays what it is: the mixer comes on top.
+  expect(book.pick('step-straw')!.loud).toBeCloseTo(0.5)
+  expect(['step-ice', 'gear-mail', 'hit-bite', 'cast-1', 'thunder-near'].map(groupOf)).toEqual(['steps', 'steps', 'fights', 'magic', 'places'])
 })

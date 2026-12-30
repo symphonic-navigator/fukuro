@@ -1,6 +1,6 @@
 // Plays recordings. Decoded by the browser itself, without the network.
 import { fileBytes } from '@fukuro/assets-heroes'
-import { OPEN_AIR, type Ducking, type Jukebox, type Room } from '@fukuro/crpg'
+import { NO_LEVELS, OPEN_AIR, type Ducking, type Jukebox, type Levels, type Room } from '@fukuro/crpg'
 import { BOUNCES } from '@fukuro/ui'
 import { echoOf, frontOf } from './game/place-sound.ts'
 import { goRound, type Bed } from './game/sounds.ts'
@@ -27,9 +27,36 @@ function decoded(own: AudioContext, name: string): Promise<AudioBuffer> {
   return buffer
 }
 
+// ---- the mixer ----
+
+let levels: Levels = NO_LEVELS
+/** How loud every group, sound, track and voice is. Counts at once, also for what sounds already. */
+export function setLevels(wanted: Levels): void {
+  levels = soundBook.levels = wanted
+  if (!context) return
+  const now = context.currentTime
+  const to = (gain: GainNode, level: number) => { gain.gain.setTargetAtTime(level, now, 0.05) }
+  if (voice) to(voice.gain, voice.loud * levelOfVoice(voice.who))
+  for (const [name, bed] of beds) to(bed.level, soundBook.level(name))
+  for (const channel of channels.values()) for (const piece of channel.playing) to(piece.level, levelOfTrack(piece.track))
+}
+const levelOfVoice = (who: string): number => (levels.groups['voices'] ?? 1) * (levels.voices[who] ?? 1)
+const levelOfTrack = (track: string): number => (levels.groups['music'] ?? 1) * (levels.tracks[track] ?? 1)
+export interface Heard { kind: 'sounds' | 'tracks' | 'voices'; name: string; /** It still sounds. */ now: boolean }
+const lately = new Map<string, { kind: Heard['kind']; name: string; at: number }>()
+const note = (kind: Heard['kind'], name: string) => { const key = `${kind} ${name}`; lately.delete(key); lately.set(key, { kind, name, at: performance.now() }); if (lately.size > 40) lately.delete(lately.keys().next().value!) }
+/** What was heard, the newest first, for whoever wants to change its loudness. */
+export function heardLately(): Heard[] {
+  if (voice) note('voices', voice.who)
+  for (const channel of channels.values()) if (channel.level > 0) for (const piece of channel.playing) note('tracks', piece.track)
+  for (const [name, bed] of beds) if (bed.loud > 0) note('sounds', name)
+  return [...lately.values()].reverse().map(({ kind, name, at }) => ({ kind, name, now: performance.now() - at < 700 }))
+}
+
+let voice: { who: string; loud: number; gain: GainNode } | null = null
 let hushed: (() => void) | null = null
 /** One voice at a time; a new line cuts off the old one. Without sound the game goes on in silence. Gives back how to stop it. */
-export function playFile(name: string, volume: number, done?: () => void): () => void {
+export function playFile(name: string, volume: number, done?: () => void, who = 'narrator'): () => void {
   hushed?.()
   let [source, over, free]: [AudioBufferSourceNode | null, boolean, () => void] = [null, false, () => {}]
   const stop = () => {
@@ -44,13 +71,15 @@ export function playFile(name: string, volume: number, done?: () => void): () =>
     const buffer = await decoded(own, name)
     if (over) return
     const gain = own.createGain()
-    gain.gain.value = volume
+    gain.gain.value = volume * levelOfVoice(who)
+    const speaking = voice = { who, loud: volume, gain }
     source = own.createBufferSource()
     source.buffer = buffer
     source.connect(gain).connect(own.destination)
     if (circuit?.voices) free = stepBack(own)
     source.onended = () => {
       free()
+      if (voice === speaking) voice = null
       if (over) return
       over = true
       if (hushed === stop) hushed = null
@@ -212,7 +241,10 @@ let sounding = 0
 export function playSound(name: string, { loud = 1, pan = 0, pitch = 1, after = 0, muffle }: SoundOptions = {}): void {
   if (effectsLoud <= 0 || resting || sounding >= MOST) return
   const found = soundBook.pick(name)
-  if (!found || found.loud * loud < 0.004) return
+  if (!found) return
+  loud *= soundBook.level(name)
+  if (found.loud * loud < 0.004) return
+  if (after < 1) note('sounds', name)
   const asked = performance.now()
   void (async () => {
     const own = await awake()
@@ -274,7 +306,7 @@ function lowPass(own: AudioContext, hertz: number): BiquadFilterNode {
 /** Seconds in which a bed changes, and those that its end lies over its beginning. */
 const GLIDE = 1
 const SEAM = 2
-interface Playing { gain: GainNode; filter: BiquadFilterNode; source: AudioBufferSourceNode | null; loud: number; muffle: number; gone: ReturnType<typeof setTimeout> | null }
+interface Playing { gain: GainNode; /** The mixer. */ level: GainNode; filter: BiquadFilterNode; source: AudioBufferSourceNode | null; loud: number; muffle: number; gone: ReturnType<typeof setTimeout> | null }
 const beds = new Map<string, Playing>()
 /** Lets exactly these sounds go on and on, such as rain, each as loud as said. What is not named fades out. Loudness and muffle glide over. */
 export function playAmbience(wanted: Readonly<Record<string, Bed>>): void {
@@ -295,14 +327,15 @@ function glide(own: AudioContext, name: string, bed: Playing, loud: number, muff
   if (bed.gone) clearTimeout(bed.gone)
   bed.gone = loud > 0 ? null : setTimeout(() => {
     bed.source?.stop()
-    bed.filter.disconnect()
+    bed.level.disconnect()
     beds.delete(name)
   }, GLIDE * 2500)
 }
 function lay(own: AudioContext, name: string, muffle: number): Playing {
-  const bed: Playing = { gain: own.createGain(), filter: lowPass(own, muffle), source: null, loud: 0, muffle, gone: null }
+  const bed: Playing = { gain: own.createGain(), level: own.createGain(), filter: lowPass(own, muffle), source: null, loud: 0, muffle, gone: null }
   bed.gain.gain.value = 0
-  bed.gain.connect(bed.filter).connect(busOf(own, 'around'))
+  bed.level.gain.value = soundBook.level(name)
+  bed.gain.connect(bed.filter).connect(bed.level).connect(busOf(own, 'around'))
   beds.set(name, bed)
   const found = soundBook.pick(name)!
   // It is long, so it is not kept once it is silent.
@@ -328,7 +361,7 @@ const FADE = 1.4
 const LOOP = 2.5
 /** The next piece is made ready this many seconds before it is needed. */
 const AHEAD = 15
-interface Channel { gain: GainNode; level: number; again: ReturnType<typeof setTimeout> | null; playing: AudioBufferSourceNode[]; gone: ReturnType<typeof setTimeout> | null; /** What plays, and when its first note was or would have been. */ now: { track: string; since: number } | null }
+interface Channel { gain: GainNode; level: number; again: ReturnType<typeof setTimeout> | null; playing: { source: AudioBufferSourceNode; track: string; /** The mixer. */ level: GainNode }[]; gone: ReturnType<typeof setTimeout> | null; /** What plays, and when its first note was or would have been. */ now: { track: string; since: number } | null }
 const channels = new Map<string, Channel>()
 /** Where a music was when it went silent. It goes on there. */
 const left = new Map<string, { track: string; at: number }>()
@@ -353,7 +386,7 @@ function fade(own: AudioContext, name: string, channel: Channel, level: number):
   channel.gone = level > 0 ? null : setTimeout(() => {
     if (channel.again) clearTimeout(channel.again)
     if (channel.now) left.set(name, { track: channel.now.track, at: own.currentTime - channel.now.since })
-    for (const source of channel.playing) source.stop()
+    for (const { source } of channel.playing) source.stop()
     channel.gain.disconnect()
     channels.delete(name)
   }, FADE * 1600)
@@ -381,7 +414,8 @@ function begin(own: AudioContext, name: string, box: Jukebox): Channel {
   const round = (piece: { track: string; buffer: AudioBuffer }, first: boolean, from = 0) => {
     if (over()) return
     const { track, buffer } = piece
-    const [source, own1, now] = [own.createBufferSource(), own.createGain(), own.currentTime]
+    const [source, own1, level, now] = [own.createBufferSource(), own.createGain(), own.createGain(), own.currentTime]
+    level.gain.value = levelOfTrack(track)
     const loop = Math.min(LOOP, buffer.duration / 4)
     const end = now + buffer.duration - from
     source.buffer = buffer
@@ -389,10 +423,10 @@ function begin(own: AudioContext, name: string, box: Jukebox): Channel {
     if (!first) own1.gain.linearRampToValueAtTime(1, now + loop)
     own1.gain.setValueAtTime(1, end - loop)
     own1.gain.linearRampToValueAtTime(0, end)
-    source.connect(own1).connect(gain)
-    source.onended = () => { channel.playing = channel.playing.filter((other) => other !== source) }
+    source.connect(own1).connect(level).connect(gain)
+    source.onended = () => { level.disconnect(); channel.playing = channel.playing.filter((other) => other.source !== source) }
     source.start(0, from)
-    channel.playing.push(source)
+    channel.playing.push({ source, track, level })
     channel.now = { track, since: now - from }
     wait(end - loop - AHEAD - now, () => {
       const coming = ready(() => box.peek(name), piece)
@@ -465,6 +499,8 @@ function instrument(own: AudioContext, volume: number) {
 let noise: AudioBuffer | null = null
 /** A die on wood, worked out here: one knock for each bounce, and an ending for the two numbers that count more than others. */
 export function playDie(seconds: number, ending: 'plain' | 'great' | 'awful', volume: number): void {
+  volume *= levels.groups['dice'] ?? 1
+  if (volume <= 0) return
   try {
     context ??= new AudioContext()
     const own = context

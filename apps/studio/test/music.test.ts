@@ -90,3 +90,11 @@ test('the lists and scripts of the engine are fine', async () => {
   const at = (day: number, hour: number) => scripts[0]!.run({ scene: '', area: null, clock: 0, fighting: false, talking: false, state: () => undefined, moment: 'calm', day, hour, params: { market: 'm', usual: 'u', every: 7 } })
   expect([at(7, 12), at(7, 21), at(8, 12), at(14, 6)]).toEqual(['m', 'u', 'u', 'm'])
 })
+test('a place says how loud its music is, and an area says it for itself', () => {
+  const area = (more: object) => ({ key: 'den', shapes: [{ at: [5, 5], size: [4, 4] }], ...more })
+  const loud = (sceneMusic: object, areaMusic: object, x: number) => new Music([]).mix({ ...calm, scene: SceneSchema.parse({ name: 'Wood', size: [20, 20], music: { calm: 'tavern', ...sceneMusic }, 'music-areas': [area({ music: areaMusic })] }), place: { x, y: 5 } }, 1)['tavern']
+  expect(loud({}, {}, 5)).toBe(1)
+  expect(loud({ loud: 0.4 }, {}, 5)).toBe(0.4)
+  expect(loud({ loud: 0.4 }, { loud: 1.2 }, 5)).toBe(1.2)
+  expect(loud({ loud: 0.4 }, { loud: 1.2 }, 15)).toBe(0.4)
+})

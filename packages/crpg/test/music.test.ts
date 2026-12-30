@@ -31,12 +31,12 @@ test('an area can be on one floor only', () => {
 
 test('an area comes before the scene, and leaves to it what it does not say', () => {
   const scene = make({ music: { calm: 'birds', fight: 'war', around: 'wind' }, 'music-areas': areas })
-  expect(chooseMusic(now(scene))).toEqual({ main: 'birds', around: 'wind' })
-  expect(chooseMusic(now(scene, { area: 'fair' }))).toEqual({ main: 'pipes', around: 'wind' })
+  expect(chooseMusic(now(scene))).toEqual({ main: 'birds', around: 'wind', loud: 1 })
+  expect(chooseMusic(now(scene, { area: 'fair' }))).toEqual({ main: 'pipes', around: 'wind', loud: 1 })
   expect(chooseMusic(now(scene, { area: 'fair', fighting: true })).main).toBe('war')
   expect(chooseMusic(now(scene, { area: 'tent', fighting: true })).main).toBe('brawl')
   expect(chooseMusic(now(make({ 'music-areas': [areas[0]] }), { area: 'fair', fighting: true })).main).toBe('pipes')
-  expect(chooseMusic(now(make()))).toEqual({ main: null, around: null })
+  expect(chooseMusic(now(make()))).toEqual({ main: null, around: null, loud: 1 })
 })
 test('silence is a choice', () => {
   const scene = make({ music: { calm: 'birds' }, 'music-areas': [{ ...areas[0], music: { calm: 'silence' } }] })

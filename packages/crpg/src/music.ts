@@ -13,7 +13,9 @@ export const SILENCE = 'silence'
 export const MusicChoiceSchema = z.union([Name, z.strictObject({ script: z.string(), params: ParamValuesSchema })])
 export type MusicChoice = z.infer<typeof MusicChoiceSchema>
 /** While nobody fights, in a fight, and what the place itself sounds like. */
-export const SceneMusicSchema = z.strictObject({ calm: MusicChoiceSchema.optional(), fight: MusicChoiceSchema.optional(), around: MusicChoiceSchema.optional() })
+export const SceneMusicSchema = z.strictObject({ calm: MusicChoiceSchema.optional(), fight: MusicChoiceSchema.optional(), around: MusicChoiceSchema.optional(),
+  /** How loud all of it is here. 1 is as it is, an area counts more than its scene. */
+  loud: z.number().min(0).max(4).optional() })
 export type SceneMusic = z.infer<typeof SceneMusicSchema>
 export const MOMENTS_OF_MUSIC = ['calm', 'fight', 'around'] as const
 export type MusicSlot = (typeof MOMENTS_OF_MUSIC)[number]
@@ -110,7 +112,7 @@ export const MUSIC_SCRIPTS: MusicScript[] = [
 const findScript = (name: string, own: readonly MusicScript[]) => [...own, ...MUSIC_SCRIPTS].find((script) => script.name === name)
 
 /** The music of this moment by name: the piece itself, and the sound of the place under it. Null is silence. */
-export function chooseMusic(situation: MusicSituation, scripts: readonly MusicScript[] = [], problem: (text: string) => void = () => {}): { main: string | null; around: string | null } {
+export function chooseMusic(situation: MusicSituation, scripts: readonly MusicScript[] = [], problem: (text: string) => void = () => {}): { main: string | null; around: string | null; loud: number } {
   const { scene, area: key, clock, fighting } = situation
   const area = scene['music-areas'].find((it) => it.key === key)?.music
   const named = (from: SceneMusic | undefined, moment: MusicSlot): string | null => {
@@ -127,7 +129,7 @@ export function chooseMusic(situation: MusicSituation, scripts: readonly MusicSc
   const calm = () => named(area, 'calm') ?? named(scene.music, 'calm')
   const main = fighting ? named(area, 'fight') ?? named(scene.music, 'fight') ?? calm() : calm()
   const around = named(area, 'around') ?? named(scene.music, 'around')
-  return { main: main === SILENCE ? null : main, around: around === SILENCE ? null : around }
+  return { main: main === SILENCE ? null : main, around: around === SILENCE ? null : around, loud: area?.loud ?? scene.music?.loud ?? 1 }
 }
 
 /** Mistakes in the music of a scene, as sentences. A recording that is missing is none: then it stays silent. */
