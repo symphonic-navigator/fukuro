@@ -1,6 +1,6 @@
 // The beginning and the end of making a hero: one sentence after the other, with gaps. Every gap leads to the page on which it is filled.
 import { ABILITIES, ABILITY_NAMES } from '@fukuro/rules'
-import { Plank, Told } from '@fukuro/ui'
+import { Cap, Plank, Told } from '@fukuro/ui'
 import { useMemo, type ReactNode } from 'react'
 import { chaptersOf, nextOpen, type ChapterId } from '../../game/chapters.ts'
 import { numbersOf } from '../../game/numbers.ts'
@@ -16,7 +16,8 @@ const a = (word: string) => `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word}`
 const SOME = 8
 
 export function StoryPage() {
-  const { making, onward } = usePage()
+  const { studio, making, onward } = usePage()
+  const pad = studio.pad.active && !studio.pad.keys
   const { choice, content } = making
   const all = chaptersOf(making)
   const get = (id: ChapterId) => all.find((it) => it.id === id)
@@ -41,7 +42,7 @@ export function StoryPage() {
           {stands && <>{' '}What I stand for is <Gap to="stands" open={!stands.value}>{stands.value?.toLowerCase() ?? 'nobody’s business so far'}</Gap>.</>}
         </p>
         <div className="cs-planks">
-          {open === 0 && !making.wrong ? <Plank data-first="" onClick={() => making.begin()}>Begin</Plank> : next && <Plank data-first="" onClick={onward}>{nothing ? 'Begin with the first word' : `Go on: ${next.name}`}</Plank>}
+          {open === 0 && !making.wrong ? <Plank data-first="" onClick={() => making.begin()}>Let’s go{pad && <Cap name="start" type={studio.pad.type} />}</Plank> : next && <Plank data-first="" onClick={onward}>{nothing ? 'Begin with the first word' : `Go on: ${next.name}`}</Plank>}
           {open > 0 && <Plank onClick={() => making.fate(Math.random)}>Let fate choose the rest</Plank>}
           {!nothing && <button type="button" className="cs-quiet" onClick={() => making.anew()}>Begin anew</button>}
         </div>

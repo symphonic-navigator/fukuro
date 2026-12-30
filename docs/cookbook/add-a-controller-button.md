@@ -33,9 +33,12 @@ Use this when a button should do something new, or when a new page or dialog nee
    | `data-ui-mark="false"`, `"true"` | X marks it or takes the mark away, X held and a direction marks all it passes. The element hears `ui-mark` with `true`, `false`, or nothing for "the other way". `data-ui-mark-words` says it differently |
    | `data-ui-many` | A held asks how many. The element hears `ui-many` |
    | `data-ui-group="bag"` | A list the light does not leave on its own when the thing under it goes away. Shift and a click mark a range in it |
+   | `data-ui-lane` | A list that stands beside others: up and down stay in it, and leave it only for what lies straight above or below. Without it the end of a list throws the light over to a longer one beside it |
+   | `data-ui-here` | In such a list: whoever comes from the side lands here, for example on the chapter that is open |
    | `data-ui-stick` | The right stick, left and right, turns this one from wherever the light is |
    | `data-ui-scroll` | The right stick, up and down, scrolls this one first |
    | `data-ui-turn` | Left and right change a value. `Choice` from `@fukuro/ui` does all of it. `data-ui-turn="upright"`: up and down change it, left and right go to the next one |
+   | `data-ui-walk` | On what holds such rows: the left stick walks on to the sides, and only the cross changes values. For a page with a list beside it, so that the stick leads back to the list |
    | `data-ui-press` | The light can go to something that is no button, such as a part of a drawing. It hears a click |
    | `data-ui-move` | It goes where the player pushes, in all four directions, and the light stays on it. The element hears `ui-move` with `up`, `down`, `left` or `right`. Only while it is being carried: otherwise nobody gets away from it |
    | `data-ui-back="To the list"` | B does this first while the light is on it. The element hears `ui-back` |
@@ -82,6 +85,7 @@ Use this when a button should do something new, or when a new page or dialog nee
 
 ## Pitfalls
 
+- Two or more directions of the cross that have words share one sign in the line of hints. Keep the words short, or the last hints fall off a small screen.
 - A button means the same everywhere: A does, B goes back, X is the second deed, in a list "this one as well", Y ends or sends off, in a list "all of it together" or the next order, and pressed shortly in a fight looks closely at an enemy, X opens the action bar and held does the last skill again, on the road down on the cross sneaks, right opens the gear, up the party, left points and held takes the hero out of the group or back into it, in a fight the cross goes to the target that way, shoulders go to the next one, turn pages, those of the bar too, triggers go from hero to hero, and held they open a wheel: left the menu, right the orders, or the heroes in a fight. Don't break that for a single screen.
 - The right stick held explains the marked words, in every window that shows some. Give a page only its short press: [explain-a-word.md](explain-a-word.md).
 - `run` and `hold` on the same button must not harm each other: whoever lets go too early gets `run`.

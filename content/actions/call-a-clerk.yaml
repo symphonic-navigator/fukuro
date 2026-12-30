@@ -8,3 +8,4 @@ uses: clerks
 handler: summon
 params: { creatures: [creature.lemure], rounds: 20 }
 worth: 12
+roll: No roll

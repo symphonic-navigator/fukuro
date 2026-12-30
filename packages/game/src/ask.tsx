@@ -1,6 +1,6 @@
 // Small questions above a window: how many of a stack, and what to do with something. The buttons stand in the markup, as docs/cookbook/add-a-controller-button.md says.
 import { useState, type ReactNode } from 'react'
-import { Frame, hears, Plank, Row, useHand } from '@fukuro/ui'
+import { Cap, Frame, hears, Plank, Row, useHand, type PadType } from '@fukuro/ui'
 import { useHost } from './host.tsx'
 
 /** Lies above everything until it is answered. A click beside it is a no. */
@@ -38,28 +38,30 @@ export function Dial({ name, n, least, most, deed, onTurn, onDone, children }: {
   )
 }
 const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ-']
-/** For whoever has no keys: the letters are picked one by one. `large`: the next one begins a word. */
-export const LetterBoard = ({ large, onLetter, onErase }: { large: boolean; onLetter: (c: string) => void; onErase: () => void }) => (
+/** For whoever has no keys: the letters are picked one by one. X deletes and Y makes a space from anywhere, as on the boards of consoles. `large`: the next one begins a word. */
+export const LetterBoard = ({ large, type, onLetter, onErase }: { large: boolean; /** Whose signs stand on the keys. */ type: PadType; onLetter: (c: string) => void; onErase: () => void }) => (
   <div className="g-board">
     {LETTERS.map((c, i) => <button type="button" key={c} data-first={i === 0 ? '' : undefined} data-deed="Write" onClick={() => onLetter(c)}>{large ? c : c.toLowerCase()}</button>)}
-    <button type="button" className="wide" data-deed="Write" onClick={() => onLetter(' ')}>Space</button>
-    <button type="button" className="wide" data-deed="Delete" onClick={onErase}>Delete</button>
+    <button type="button" className="wide" data-deed="Write" data-ui-key="y" data-ui-words="Space" onClick={() => onLetter(' ')}>Space <Cap name="y" type={type} /></button>
+    <button type="button" className="wide" data-deed="Delete" data-ui-key="x" data-ui-words="Delete" onClick={onErase}>Delete <Cap name="x" type={type} /></button>
   </div>
 )
+/** What is written so far, and where the next letter goes. A space at the end would not be seen otherwise. */
+export const Written = ({ text, empty = '', label }: { text: string; /** Stands there as long as there is nothing. */ empty?: string; label: string }) => <p className="g-typed" role="status" aria-label={label}>{text}<i aria-hidden />{text === '' && <span>{empty}</span>}</p>
 /** What shall it be called? Null: as before. */
 export function NameIt({ title, value, most, onDone }: { title: string; value: string; most: number; onDone: (name: string | null) => void }) {
   const [name, setName] = useState(value)
   const picks = useHand() === 'pad'
+  const { pad: type } = useHost()
   const large = /(^|[ '-])$/.test(name)
   const erase = () => setName((it) => it.slice(0, -1))
   return (
     <Question title={title} onClose={() => onDone(null)}>
       <form className="g-letters" onSubmit={(event) => { event.preventDefault(); onDone(name) }}>
-        <input type="text" autoFocus={!picks} data-first={picks ? undefined : ''} data-ui-skip={picks || undefined} value={name} maxLength={most} aria-label={title} autoComplete="off" spellCheck={false} onFocus={(event) => event.target.select()} onChange={(event) => setName(event.target.value)} />
-        {picks && <LetterBoard large={large} onLetter={(c) => setName((it) => (it.length < most ? `${it}${large ? c : c.toLowerCase()}` : it))} onErase={erase} />}
+        {picks ? <Written text={name} label={title} /> : <input type="text" autoFocus data-first="" value={name} maxLength={most} aria-label={title} autoComplete="off" spellCheck={false} onFocus={(event) => event.target.select()} onChange={(event) => setName(event.target.value)} />}
+        {picks && <LetterBoard large={large} type={type} onLetter={(c) => setName((it) => (it.length < most ? `${it}${large ? c : c.toLowerCase()}` : it))} onErase={erase} />}
       </form>
-      <Plank data-ui-skip data-ui-key="y" data-ui-words={picks ? 'Done' : ''} onClick={() => onDone(name)}>Done</Plank>
-      {picks && <button type="button" hidden data-ui-key="x" data-ui-words="Delete" disabled={name === ''} onClick={erase} />}
+      <Plank data-ui-skip data-ui-key="start" data-ui-words={picks ? 'Done' : ''} onClick={() => onDone(name)}>Done{picks && <Cap name="start" type={type} />}</Plank>
     </Question>
   )
 }

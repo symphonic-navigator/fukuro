@@ -4,7 +4,7 @@ import { hero, loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
 import { faceOf } from '../src/game/symbols.ts'
 import { chaptersOf, nextOpen } from '../src/game/chapters.ts'
-import { featCards, POSSIBLE, pressFeat, pressPick, pressSkill, pressSpell, sift, type Card, type Pressed } from '../src/game/picking.ts'
+import { featCards, POSSIBLE, pressFeat, pressPick, pressSkill, pressSpell, sift, skillWorths, type Card, type Pressed } from '../src/game/picking.ts'
 import { lookOf, voiceOf } from '../src/game/looks.ts'
 import { CLOTHS, chosenIn, Making, type MakingDeps } from '../src/game/making.ts'
 import { readScene, writeScene } from '../src/scene-file.ts'
@@ -34,6 +34,31 @@ const press = (making: Making, pressed: Pressed) => { if (!('plan' in pressed)) 
 const feat = (making: Making, id: string, what?: string) => press(making, pressFeat(making.made.picks, making.sheet, content, `feature.${id}`, what))
 
 describe('the player makes a hero', () => {
+  it('a skill says what a point would make of it, even when all points are spent', () => {
+    // Apprentice: +1 to Spellcraft. Intelligence 16 gives +3, the rank +1, a skill of the class +3.
+    const { making } = start()
+    making.kind('hero-kind.wizard')
+    making.set({ scores: { ...making.choice.scores, int: 16 } })
+    expect(skillWorths(making).get('skill.spellcraft')).toMatchObject({ now: null, then: '+7' })
+    expect(skillWorths(making).get('skill.spellcraft')!.made.map((it) => it.value).sort()).toEqual(['+1', '+3', '+3'])
+    // Not of the class, and nobody has to learn it first: only the rank is added.
+    expect(skillWorths(making).get('skill.stealth')).toMatchObject({ now: '+0', then: '+1' })
+    for (const id of ['spellcraft', 'knowledge-arcana', 'knowledge-religion', 'climb', 'swim', 'bluff'].map((it) => `skill.${it}`)) { const pressed = pressSkill(making.picks, making.sheet, id); if ('plan' in pressed) making.plan(pressed.plan) }
+    expect(skillWorths(making).get('skill.spellcraft')).toMatchObject({ now: '+7', then: null })
+    expect(skillWorths(making).get('skill.stealth')).toMatchObject({ now: '+0', then: '+1' })
+  })
+  it('whom chance makes is between 25 and 35, and nobody gets the eyes of an animal by it', () => {
+    const { making } = start()
+    const random = dice(3)
+    for (let i = 0; i < 200; i++) {
+      making.surprise(random)
+      expect(making.shape['age']).toBeGreaterThanOrEqual(25)
+      expect(making.shape['age']).toBeLessThanOrEqual(35)
+      expect(['cat', 'goat']).not.toContain(making.choice.looks.pupil)
+    }
+    expect(making.gazes('pupil').map((it) => it.id)).toEqual(['round', 'star', 'veiled'])
+    expect(making.gazes('iris').map((it) => it.id)).toContain('rays')
+  })
   it('finds the hero who is left to the player', () => {
     expect(chosenIn(scene())?.key).toBe('me')
     expect(chosenIn(scene(false))).toBeNull()

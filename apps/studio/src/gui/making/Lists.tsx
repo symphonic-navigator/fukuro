@@ -1,19 +1,23 @@
 // Feats, skills and spells: places to fill, tags that narrow things down, and cards to choose from. What there is and what a press does comes from game/picking.ts.
-import { ABILITY_NAMES, look, needsOf, splitChoice, type Content, type GameState } from '@fukuro/rules'
+import { ABILITY_NAMES, look, needsOf, spellbooks, splitChoice, type Content, type GameState } from '@fukuro/rules'
 import { TagBar, Told } from '@fukuro/ui'
 import { useMemo, useState, type ReactNode } from 'react'
 import { pickName } from '../../game/chapters.ts'
 import { addRank } from '../../game/level.ts'
 import { numbersOf } from '../../game/numbers.ts'
-import { featCards, featPlaces, forWhat, lostWith, OF_CLASS, pressFeat, pressSkill, pressSpell, sift, skillCards, skillsIn, spellCards, type Card, type ListName, type Pressed } from '../../game/picking.ts'
+import { featCards, featPlaces, forWhat, lostWith, OF_CLASS, POSSIBLE, pressFeat, pressSkill, pressSpell, sift, skillCards, skillsIn, skillWorths, spellCards, type Card, type ListName, type Pressed, type SkillWorth } from '../../game/picking.ts'
+import { actionFacts, saveWords } from '../action-facts.ts'
 import { Asked } from './Asked.tsx'
 import { Cards, Compare, Detail, Head, Leaves, listed, Places, TagKey, TagWords, type Place } from './parts.tsx'
 import { useLists } from './page.ts'
 
+const NONE: readonly string[] = []
+/** Most feats need others first: whoever comes to choose sees what they can take. */
+const FEASIBLE: readonly string[] = [POSSIBLE]
 /** The cards, with the tags above them. `at`: what the light is on. */
-function Shelves({ list, cards, notes, onPick }: { list: ListName; cards: readonly Card[]; notes?: ReadonlyMap<string, ReactNode>; onPick: (id: string) => void }) {
+function Shelves({ list, cards, begin = NONE, notes, onPick }: { list: ListName; /** The tags that are on at first. */ begin?: readonly string[]; cards: readonly Card[]; notes?: ReadonlyMap<string, ReactNode>; onPick: (id: string) => void }) {
   const { studio } = useLists()
-  const [on, setOn] = useState<readonly string[]>([])
+  const [on, setOn] = useState<readonly string[]>(begin)
   const { pills, groups } = sift(list, cards, on)
   const clear = () => setOn([])
   return (
@@ -67,7 +71,7 @@ export function FeatsPage() {
       <div className="cs-two">
         <div className="cs-main">
           {known ? <Places places={places} onOut={(id) => pick(id)} /> : <Closed>How many you may choose depends on class and species.</Closed>}
-          <Shelves list="feats" cards={cards} onPick={(id) => pick(id)} />
+          <Shelves list="feats" cards={cards} begin={known ? FEASIBLE : NONE} onPick={(id) => pick(id)} />
         </div>
         <Detail idle={!card}>{card ? <FeatFacts card={card} cards={cards} /> : <><p className="g-soft">Put the light on a feat.</p>{later.length > 0 && <><h4>You learn more on level</h4><ul className="cs-soon">{later.map((it, i) => <li key={i}><i>{it.level}</i>{it.name}</li>)}</ul></>}</>}</Detail>
       </div>
@@ -108,18 +112,22 @@ export function changed(before: { state: GameState; id: string }, after: { state
 }
 const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
 
+/** On the card: what it is, and below it in brackets what a point would make of it. */
+const Worth = ({ now, then }: SkillWorth) => <span className="cs-worth" title={now === null ? 'Needs a point before anybody can try it' : undefined}>{now ?? <small>needs training</small>}{then && <small>({then})</small>}</span>
 export function SkillsPage() {
   const { who, at, say } = useLists()
   const { content, sheet, known, bonus } = who
   const press = usePress()
   const cards = unsaid(skillCards(sheet, content), known)
-  const totals = useMemo(() => { if (!known) return new Map<string, string>(); const { state, id } = who.as(); return new Map(numbersOf(state, id, content).skills.map((it) => [it.key, it.value])) }, [who.stamp])
+  const worths = useMemo(() => (known ? skillWorths(who) : new Map<string, SkillWorth>()), [who.stamp])
+  const notes = useMemo(() => new Map([...worths].map(([id, it]) => [id, <Worth key={id} {...it} />])), [worths])
   const pick = (id: string) => { if (known) press(pressSkill(who.picks, sheet, id)); else say(first) }
   /** From its place a point comes out alone. */
   const out = (id: string) => who.plan(addRank(who.picks, id, -1))
   const card = cards.find((it) => it.id === at)
   const ability = card && content.skill(card.id)?.ability
   const had = sheet.skills.rows.find((it) => it.id === at)
+  const worth = card && worths.get(card.id)
   return (
     <>
       <Head title="Skills">For everything that is not a fight. One point makes you trained, and in a skill of your class it counts for three more.</Head>
@@ -129,9 +137,9 @@ export function SkillsPage() {
             {bonus && <section><h4>Your favored class brings</h4><div>{([['hp', '1 hit point more'], ['skill', '1 skill point more']] as const).map(([it, name]) => { const on = bonus.picked === it; return <button key={it} type="button" className="cs-place" data-on={on || undefined} data-deed="Choose" aria-pressed={on} onClick={() => who.favor(it)}>{name}</button> })}</div></section>}
             {who.asBefore && sheet.open.skills > 0 && <section><h4>No wish of your own?</h4><div><button type="button" className="cs-place" data-deed="Go on as before" title="Puts the points into the skills they are best at" onClick={() => who.asBefore!()}>Go on as before</button></div></section>}
           </Places> : <Closed>How many you may learn depends on class, species and Intelligence.</Closed>}
-          <Shelves list="skills" cards={cards} notes={totals} onPick={pick} />
+          <Shelves list="skills" cards={cards} notes={notes} onPick={pick} />
         </div>
-        <Detail idle={!card}>{card ? <><h3>{card.name}</h3><TagWords tags={card.tags} /><p><Told>{card.text}</Told></p>{ability && <p className="g-soft">Goes by {capital(ABILITY_NAMES[ability])}.</p>}{known && <p className="cs-total">{totals.get(card.id)}</p>}{known && totals.get(card.id) === '–' && <p className="g-soft">Only for those who have learned it.</p>}{known && had && had.had + had.now > 0 && <p className="g-soft">{had.had + had.now} {had.had + had.now === 1 ? 'point' : 'points'} in it{had.had > 0 && had.now > 0 ? `, ${had.now} of them new` : ''}.</p>}{card.tags.includes(OF_CLASS) && <p className="g-soft">A skill of your class.</p>}</> : <p className="g-soft">Put the light on a skill.</p>}</Detail>
+        <Detail idle={!card}>{card ? <><h3>{card.name}</h3><TagWords tags={card.tags} /><p><Told>{card.text}</Told></p>{ability && <p className="g-soft">Goes by {capital(ABILITY_NAMES[ability])}.</p>}{worth && <><p className="cs-total">{worth.now ?? '–'}{worth.then && <small> ({worth.then} with a point)</small>}</p>{worth.now === null && <p className="g-soft">Without a point in it nobody can even try.</p>}{worth.made.length > 0 && <><h4>{had && had.had + had.now === 0 && worth.then ? `What makes the ${worth.then}` : 'What it is made of'}</h4><ul className="cs-made">{worth.made.map((it) => <li key={it.label}><b>{it.value}</b> {capital(it.label)}</li>)}</ul></>}</>}{known && had && had.had + had.now > 0 && <p className="g-soft">{had.had + had.now} {had.had + had.now === 1 ? 'point' : 'points'} in it{had.had > 0 && had.now > 0 ? `, ${had.now} of them new` : ''}.</p>}{card.tags.includes(OF_CLASS) && <p className="g-soft">A skill of your class.</p>}</> : <p className="g-soft">Put the light on a skill.</p>}</Detail>
       </div>
     </>
   )
@@ -144,12 +152,19 @@ export function SpellsPage() {
   const [turned, setTurned] = useState('0')
   const groups = sheet.spells.filter((it) => it.kind === 'known')
   const group = groups[Number(turned)] ?? groups[0]
-  if (!known || !group) return <><Head title="Spells">What you write down is yours for good.</Head><div className="cs-two"><div className="cs-main"><Closed>Which ones there are depends on class and species.</Closed></div></div></>
-  const cards = spellCards(group, content)
-  const count = ({ rows }: typeof group) => rows.reduce((sum, it) => sum + it.now, 0)
-  const pick = (id: string) => void press(pressSpell(who.picks, group, id))
+  const cards = group ? spellCards(group, content) : []
   const card = cards.find((it) => it.id === at)
   const action = card && content.action(card.id)
+  const facts = useMemo((): [string, string][] => {
+    if (!action) return []
+    const { state, id } = who.as()
+    const { save, spell } = action
+    return [...(spell ? [['School', content.school(spell.school)?.name ?? capital(spell.school)] as [string, string]] : []),
+      ...look(state, content, (w) => actionFacts(w, action, id, Math.max(1, spellbooks(w, id).find((it) => it.id === group!.book)?.casterLevel ?? 1))), ...(save && !save.harmless ? [['Save', saveWords(save)] as [string, string]] : [])]
+  }, [action?.id, who.stamp])
+  if (!known || !group) return <><Head title="Spells">What you write down is yours for good.</Head><div className="cs-two"><div className="cs-main"><Closed>Which ones there are depends on class and species.</Closed></div></div></>
+  const count = ({ rows }: NonNullable<typeof group>) => rows.reduce((sum, it) => sum + it.now, 0)
+  const pick = (id: string) => void press(pressSpell(who.picks, group, id))
   return (
     <>
       <Head title="Spells">What you write down is yours for good. Which of them you have in mind, you decide {who.fresh ? 'on your first morning' : 'every morning'}.</Head>
@@ -159,7 +174,7 @@ export function SpellsPage() {
           <Places places={[{ name: group.upTo ? 'Pages of the spellbook' : 'Places', room: group.room, filled: cards.filter((it) => it.on) }]} onOut={pick} />
           <Shelves list="spells" cards={cards} onPick={pick} />
         </div>
-        <Detail idle={!card}>{card && action ? <><h3>{card.name}</h3><TagWords tags={card.tags} /><p><Told>{card.text}</Told></p>{action.spell && <dl><div><dt>School</dt><dd>{content.school(action.spell.school)?.name ?? capital(action.spell.school)}</dd></div></dl>}</> : <p className="g-soft">Put the light on a spell.</p>}</Detail>
+        <Detail idle={!card}>{card && action ? <><h3>{card.name}</h3><TagWords tags={card.tags} /><p><Told>{card.text}</Told></p><dl>{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl></> : <p className="g-soft">Put the light on a spell.</p>}</Detail>
       </div>
     </>
   )

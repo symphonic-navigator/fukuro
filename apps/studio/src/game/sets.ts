@@ -46,6 +46,14 @@ export function takeSet(studio: Studio, index: number): void {
 }
 export const nextSet = (studio: Studio, by: 1 | -1 = 1): void => { const { list, active } = setsNow(studio, studio.desk!.selected!); takeSet(studio, (active + by + list.length) % list.length) }
 
+/** Outside of a fight, with one press: the next set that has something in it. */
+export function nextFilledSet(studio: Studio): void {
+  const { list, active } = setsNow(studio, studio.desk!.selected!)
+  const next = list.map((_, i) => (active + 1 + i) % list.length).find((i) => i !== active && Object.keys(list[i]!).length > 0)
+  if (next === undefined) studio.desk!.complain('There is only one weapon set. The others are filled on the page Gear.')
+  else takeSet(studio, next)
+}
+
 /** The sets with this piece in the one in use, or without it if it is there already. */
 export function toggled(studio: Studio, id: string, item: string, slot: Slot, index?: number): HandSets {
   const { list, active } = setsNow(studio, id)

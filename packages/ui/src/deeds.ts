@@ -30,7 +30,7 @@ export function resolve(layers: Layer[]): Deeds {
   }
   return result
 }
-const ORDER: Control[] = ['left-stick', 'dpad', 'a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'rs', 'ls', 'start', 'back', 'right-stick', 'up', 'down', 'left', 'right']
+const ORDER: Control[] = ['left-stick', 'dpad', 'a', 'b', 'x', 'y', 'up', 'down', 'left', 'right', 'lb', 'rb', 'lt', 'rt', 'rs', 'ls', 'start', 'back', 'right-stick']
 /** Controls that do the same share their words. */
 export function hintsOf(deeds: Deeds): Hint[] {
   const hints: Hint[] = []

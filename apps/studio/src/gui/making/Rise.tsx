@@ -19,7 +19,7 @@ import { Who } from '../Who.tsx'
 import { Levels } from './Levels.tsx'
 import { changed, FeatsPage, SkillsPage, SpellsPage, usePress } from './Lists.tsx'
 import { ClassFacts, PickList, Steps, Swaps } from './Options.tsx'
-import { ListContext, lit, useLight, useLists, type Choosing } from './page.ts'
+import { leapIn, ListContext, lit, useLight, useStepBack, useLists, type Choosing } from './page.ts'
 import { basics, Cards, ChapterList, Compare, Detail, Gifts, Head, HeroFrame, Places } from './parts.tsx'
 import './making.css'
 
@@ -91,10 +91,12 @@ export function LevelScreen({ studio, id }: { studio: Studio; id: string }) {
     desk.plan(id, Object.keys(last.up).length > 0 ? last.up : null)
   }
   // Whoever came from a question goes back to it.
-  const back = () => (here !== 'level' ? go('level') : question ? goTo(studio, null) : desk.open('hero'))
+  const { inside, toList } = useStepBack(dialog)
+  const near = here !== 'level' && inside && lit(studio)
+  const back = () => (near ? toList() : here !== 'level' ? go('level') : question ? goTo(studio, null) : desk.open('hero'))
   const pad = studio.pad.active && !studio.pad.keys
   const many = desk.party.length > 1
-  const lists: Choosing = { studio, who: rising, at, say: setSaid }
+  const lists: Choosing = { studio, who: rising, at, say: setSaid, leap: leapIn(dialog, studio) }
   const after = useMemo(() => (started ? rising.as().state : state), [rising])
   const numbers = useMemo(() => numbersOf(after, id, content).main, [after])
   const classes = after.creatures[id]!.progressions.filter((it) => it.id.startsWith('class.')).map((it) => `${content.progression(it.id).name} ${it.level}`).join(', ')
@@ -127,7 +129,7 @@ export function LevelScreen({ studio, id }: { studio: Studio; id: string }) {
           </div>
           <Foot studio={studio} plain />
         </footer>
-        <button type="button" hidden data-ui-key="b" data-ui-words={here === 'level' ? 'Back' : 'What changes'} onClick={back} />
+        <button type="button" hidden data-ui-key="b" data-ui-words={here === 'level' ? 'Back' : near ? 'To the list' : 'What changes'} onClick={back} />
         {/* The spells of several levels turn with the same two buttons. */}
         {many && here !== 'spells' && <><button type="button" hidden data-ui-key="lt" data-ui-words="Other hero" onClick={() => desk.next(-1)} /><button type="button" hidden data-ui-key="rt" data-ui-words="Other hero" onClick={() => desk.next(1)} /></>}
         {levels && <Levels studio={studio} content={content} name={content.progression(levels.cls).name} cls={levels.cls} archetype={levels.archetype} onClose={() => setLevels(null)} />}
@@ -167,7 +169,7 @@ function Overview({ rising, name, next, wrong, label, onward, take, again }: { r
 
 /** In which class. Theirs come first, and none is chosen for them. */
 function ClassPage({ rising, onward, levels }: { rising: Rising; onward: () => void; levels: (cls: string) => void }) {
-  const { at, say } = useLists()
+  const { at, say, leap } = useLists()
   const { sheet: { classes }, picks, content } = rising
   const cards = classes.map((it): Card => ({ id: it.id, name: it.name, text: it.text, glyph: symbolOfClass(it.id, content), group: it.level > 1 ? 'Go on' : 'Something new', tags: [], on: picks.into === it.id, because: null }))
   const looked = classes.find((it) => it.id === at) ?? rising.cls
@@ -175,7 +177,7 @@ function ClassPage({ rising, onward, levels }: { rising: Rising; onward: () => v
     <>
       <Head title="Class">What this level is spent on. Another class begins at its first level.</Head>
       <div className="cs-two">
-        <div className="cs-main"><Cards groups={['Go on', 'Something new'].map((name) => ({ name, cards: cards.filter((it) => it.group === name) })).filter((it) => it.cards.length > 0)} empty="" notes={new Map(classes.map((it) => [it.id, `Level ${it.level}`]))} deedOf={(it) => (it.on ? 'Go on' : 'Choose')} onPick={(id) => (picks.into === id ? onward() : rising.rise(id))} /></div>
+        <div className="cs-main"><Cards groups={['Go on', 'Something new'].map((name) => ({ name, cards: cards.filter((it) => it.group === name) })).filter((it) => it.cards.length > 0)} empty="" notes={new Map(classes.map((it) => [it.id, `Level ${it.level}`]))} deedOf={(it) => (it.on ? 'Go on' : 'Choose')} onPick={(id) => { if (picks.into === id) return onward(); rising.rise(id); leap() }} /></div>
         <Detail idle={!looked}>{looked ? <><h3>{looked.name}, level {looked.level}</h3><Brings rising={rising} cls={looked.id} /><ClassFacts content={content} cls={looked.id} /><Plank data-ui-skip className="cs-all" onClick={() => levels(looked.id)}>All levels</Plank></> : <p className="g-soft">Nothing is chosen for you here.</p>}</Detail>
       </div>
       <button type="button" hidden data-ui-key="y" data-ui-words="All levels" onClick={() => (looked ? levels(looked.id) : say('Put the light on a class first.'))} />
@@ -188,7 +190,7 @@ function Brings({ rising, cls }: { rising: Rising; cls: string }) {
   return <><h4>This level brings</h4><Steps steps={steps} /></>
 }
 function ArchetypePage({ rising, levels }: { rising: Rising; levels: (archetype: string | null) => void }) {
-  const { at } = useLists()
+  const { at, leap } = useLists()
   const { archetypes, picks, content } = rising
   const cls = rising.cls!
   const chosen = picks.archetypes ?? []
@@ -200,7 +202,7 @@ function ArchetypePage({ rising, levels }: { rising: Rising; levels: (archetype:
     <>
       <Head title="Archetype">A class with some of its abilities swapped for others. Nobody needs one.</Head>
       <div className="cs-two">
-        <div className="cs-main"><Cards groups={[{ name: '', cards }]} empty="" onPick={(id) => rising.archetype(id === PLAIN ? null : id)} /></div>
+        <div className="cs-main"><Cards groups={[{ name: '', cards }]} empty="" onPick={(id) => { rising.archetype(id === PLAIN ? null : id); leap() }} /></div>
         <Detail><h3>{looked.name}</h3><p><Told>{looked.text}</Told></p>{which && <Swaps content={content} cls={cls.id} archetype={which} />}<Plank data-ui-skip className="cs-all" onClick={() => levels(which)}>All levels</Plank></Detail>
       </div>
       <button type="button" hidden data-ui-key="y" data-ui-words="All levels" onClick={() => levels(which)} />

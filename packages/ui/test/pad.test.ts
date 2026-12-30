@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { edge, isPlayStationPad, nearest, PadReader, type Box, type RawPad } from '../src/index.ts'
+import { along, edge, isPlayStationPad, nearest, PadReader, type Box, type RawPad } from '../src/index.ts'
 
 const pad = (down: number[] = [], axes = [0, 0, 0, 0], more: Partial<RawPad> = {}): RawPad => ({ id: 'Pad', index: 0, connected: true, mapping: 'standard', axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), value: down.includes(i) ? 1 : 0 })), ...more })
 const dongle = (down: number[] = [], axes = [0, 0]) => pad(down, axes, { id: 'Keychron Link', mapping: '' })
@@ -60,6 +60,20 @@ test('the next button is the one in that direction, in the same row before other
   expect(nearest(boxes[1]!, boxes, 'right')).toBe(2)
   expect(nearest(boxes[1]!, boxes, 'down')).toBe(3)
   expect(nearest(boxes[0]!, boxes, 'left')).toBeNull()
+})
+
+test('up and down stay in their list, and leave it only straight', () => {
+  const box = (left: number, top: number, right: number): Box => ({ left, top, right, bottom: top + 20 })
+  // A list on the left that goes further down, a list on the right, and a button right below it.
+  const [far, one, two, below] = [box(0, 200, 100), box(120, 0, 220), box(120, 30, 220), box(150, 90, 200)]
+  const mine = [false, true, true, false]
+  expect(along(one, [far, one, two, below], mine, 'down')).toBe(2)
+  expect(along(two, [far, one, two, below], mine, 'down')).toBe(3)
+  expect(along(two, [far, one, two], mine, 'down')).toBeNull()
+  expect(nearest(two, [far, one, two], 'down')).toBe(0)
+  // Two columns with a last row that is not full: still the same list.
+  const right = box(240, 0, 340)
+  expect(along(right, [right, box(120, 30, 220)], [true, true], 'down')).toBe(1)
 })
 
 test('the first and the last button of a list show what stands beyond them, unless they would leave the view for it', () => {
