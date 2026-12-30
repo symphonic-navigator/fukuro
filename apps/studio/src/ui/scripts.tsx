@@ -69,9 +69,9 @@ function playingIn(studio: Studio, scene: Scene): Playing[] {
     } }]
   })
   return [
-    ...scene.shows.flatMap(({ show: name, with: given, during }, i): Playing[] => {
+    ...scene.shows.flatMap(({ show: name, with: given, during, area }, i): Playing[] => {
       const show = code.shows.find((it) => it.name === name)
-      return show?.params ? [{ key: `show ${i}`, name, doc: show.doc, about: during ? { calm: 'while nobody fights', fight: 'in a fight', talk: 'while people talk' }[during] : 'always', params: show.params, given, put(it, params) {
+      return show?.params ? [{ key: `show ${i}`, name, doc: show.doc, about: [during ? { calm: 'while nobody fights', fight: 'in a fight', talk: 'while people talk' }[during] : area ? '' : 'always', scene['music-areas'].find((it) => it.key === area)?.name ?? area].filter(Boolean).join(', '), params: show.params, given, put(it, params) {
         if (it.shows[i]?.show !== name) return false
         it.shows[i]!.with = params
         return true

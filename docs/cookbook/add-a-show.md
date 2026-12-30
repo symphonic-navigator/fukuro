@@ -32,7 +32,7 @@ Use this for something that runs beside the game without changing it: fire to mu
        rotation += (360 / Math.max(5, Number(seconds))) * dt
    ```
 
-2. `params` become controls in the Studio, with `from` and `to` a slider: [give-a-script-parameters.md](give-a-script-parameters.md). Changed while the scene is played, they start the show anew with the new values.
+2. `params` become controls in the Studio, with `from` and `to` a slider: [give-a-script-parameters.md](give-a-script-parameters.md). When one of them is changed, the show begins anew. One that reads `stage.with` each time can say `live: true` and goes on.
 
 3. `stage` is everything a show has:
 
@@ -44,6 +44,7 @@ Use this for something that runs beside the game without changing it: fire to mu
    | `on(event, …)` | `fight`, `peace`, `round`, `turn`, `health`, `down`, `cue`, `beat`, `pause`, `resume`, `change` |
    | `game`, `personIn(stage.game, 'boss')` | Who is there, how much life they have, states of the story |
    | `scene`, `place('boss')` | Size, walls and props; where somebody stands right now |
+   | `strike()`, `play(sound)`, `bed(sound, loud)`, `wait(3, 12)`, `inside` | Lightning, sounds by name, sounds that never stop, a wait by chance, whether one is under a roof: [write-an-ambient-script.md](write-an-ambient-script.md) |
    | `light(color, reach)`, `dim(level, seconds)` | Lights of your own; those of the scene |
    | `flash()`, `shake()` | The whole picture once |
    | `camera.look(shot, seconds)`, `camera.release()` | Takes the camera and gives it back |
@@ -63,7 +64,7 @@ Use this for something that runs beside the game without changing it: fire to mu
 
    Then `stage.on('beat', ({ beat, bar, of }) => …)`. Beat 0 is the first one; before it they are negative. Without the recording the beats come all the same.
 
-5. Put it into a scene. `during` is `calm`, `fight` or `talk`, `when` asks for a state of the story. Without both it always runs.
+5. Put it into a scene. `during` is `calm`, `fight` or `talk`, `when` asks for a state of the story, `area` for an area of the scene. Without them it always runs.
 
    ```yaml
    shows:

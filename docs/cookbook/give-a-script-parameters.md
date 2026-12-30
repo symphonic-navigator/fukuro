@@ -73,7 +73,7 @@ npx vitest run packages/crpg/test/params.test.ts packages/game/test/scripts.test
 
 - Give a number `from` and `to` if there is any sense in it. Without both there is no slider.
 - `from` and `to` are for the check, too. Making them narrower later can break scenes that are there already.
-- A show that gets a new value while it runs begins anew.
+- A show that gets a new value while it runs begins anew, unless it says `live: true` and reads `stage.with` each time: [write-an-ambient-script.md](write-an-ambient-script.md).
 - Plans of fights count from the next Play. Content and stories count as soon as they are saved and loaded again.
 - If another scene than the one in the editor is played, what you set there is gone when you stop. The window says so.
 - A formula or a list in the place of a value has no control. It is shown, and changed in the text.

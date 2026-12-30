@@ -43,19 +43,20 @@ export default defineCode((engine) => ({
     const dir = gameWith(CODE)
     const code = await codeIn(join(dir, 'code'))
     expect(code.problems).toEqual([])
-    expect([code.shows, code.panels, code.screens].map((all) => all.map((one) => one.name))).toEqual([['bells'], ['sign'], ['title']])
+    expect([code.shows, code.panels, code.screens].map((all) => all.map((one) => one.name))).toEqual([['bells', 'passing-storm'], ['sign'], ['title']])
     expect(Object.keys(filesOfCode(join(dir, 'code')))).toEqual(['sounds/bell.mp3'])
     expect(codeModule(join(dir, 'code'))).toContain('"sounds/bell.mp3": () => import(')
   })
   it('a game without code is fine', async () => {
     const code = await codeIn(join(tmpdir(), 'nowhere'))
-    expect([code.problems, code.shows, code.looks.map((look) => look.name)]).toEqual([[], [], ['hand-drawn']])
+    expect([code.problems, [code.shows, code.looks].map((all) => all.map((one) => one.name))]).toEqual([[], [['passing-storm'], ['hand-drawn']]])
     expect(codeModule(join(tmpdir(), 'nowhere'))).toContain('code: undefined')
   })
   it('the check says what is wrong', async () => {
     const said = async (scene: string, code = CODE) => (await sceneProblems(gameFolder(gameWith(code, HALL + scene)))).join('\n')
     expect(await said('')).toMatch(/the screen "title" wants the scene "moon", which is not there. There are: hall/)
-    expect(await said('shows: [{ show: drums }]')).toMatch(/there is no show "drums". There are: bells/)
+    expect(await said('shows: [{ show: drums }]')).toMatch(/there is no show "drums". There are: bells, passing-storm/)
+    expect(await said('shows: [{ show: bells, with: { loud: 1 }, area: attic }]')).toMatch(/runs in the area "attic", which is not in "music-areas". There are none/)
     expect(await said('shows: [{ show: bells }]')).toMatch(/"bells" needs "loud": How loud/)
     expect(await said('shows: [{ show: bells, with: { loud: 1 }, when: { state: state.night } }]')).toMatch(/asks for "state.night", but the scene has no story/)
     expect(await said('look: painted')).toMatch(/no look "painted". There are: hand-drawn/)
@@ -68,6 +69,8 @@ describe('shows in a scene', () => {
     const [it] = SceneSchema.parse({ name: 'Hall', size: [10, 10], shows: [{ show: 'bells', during: 'fight', when: { state: 'state.night' } }] }).shows
     const night = (value: unknown) => () => value
     expect([isOn(it!, 'fight', night(true)), isOn(it!, 'calm', night(true)), isOn(it!, 'fight', night(false)), isOn(it!, 'fight', night(undefined))]).toEqual([true, false, false, false])
+    const inside = { show: 'bells', area: 'hut', with: {} }
+    expect([isOn(inside, 'calm', night(true), ['yard', 'hut']), isOn(inside, 'calm', night(true), ['yard']), isOn(inside, 'calm', night(true))]).toEqual([true, false, false])
   })
   it('get what fits their parameters', () => {
     const params = { who: { kind: 'who', doc: '' }, glow: { kind: 'color', doc: '', default: '#ffffff' } } as const
@@ -99,7 +102,7 @@ describe('the fire show', () => {
     const shows = new Shows([{ ...show, run: (it) => { stage = it; return show.run(it) } }], {
       banner() {},
       guest: () => { const guest: Guest = new Guest({ left: () => guests.splice(guests.indexOf(guest), 1), lights: () => true }); guests.push(guest); return guest },
-      quality: () => 'low', lightning: () => 0, scene: () => SceneSchema.parse({ name: 'Hall', size: [24, 20], props: [{ asset: 'prop.fire-pillar', at: [5, 5] }] }),
+      quality: () => 'low', lightning: () => 0, inside: () => false, strike: () => true, sound() {}, scene: () => SceneSchema.parse({ name: 'Hall', size: [24, 20], props: [{ asset: 'prop.fire-pillar', at: [5, 5] }] }),
       camera: () => null, place: () => ({ x: 12, y: 8, height: 0 }), audio: async () => null, track: () => null, file: () => null, playing: () => null, tempos: {}, calm: () => false, changed: () => {},
     }, new Calls((text) => problems.push(text)))
     const wanted: Wanted[] = [{ key: '0', show: 'fire-show', with: { boss: 'boss', share: 0.5 } }]
