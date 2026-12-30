@@ -1,11 +1,12 @@
 import { prepare, SceneSchema, type Scene, type SceneCreature } from '@fukuro/crpg'
-import { isOpen, look, openPicks, skillRanks } from '@fukuro/rules'
+import { isOpen, lastingPicks, look, openPicks, skillRanks, spellbooks } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
 import { faceOf } from '../src/game/symbols.ts'
-import { addRank, addSpell, togglePick } from '../src/game/level.ts'
+import { chaptersOf, nextOpen } from '../src/game/chapters.ts'
+import { featCards, pressFeat, pressPick, pressSkill, pressSpell, type Pressed } from '../src/game/picking.ts'
 import { lookOf, voiceOf } from '../src/game/looks.ts'
-import { CLOTHS, chosenIn, Making } from '../src/game/making.ts'
+import { CLOTHS, chosenIn, Making, type MakingDeps } from '../src/game/making.ts'
 import { readScene, writeScene } from '../src/scene-file.ts'
 
 const content = loadRules()
@@ -13,39 +14,126 @@ const scene = (chosen: SceneCreature['chosen'] = true): Scene => SceneSchema.par
   { key: 'guard', hero: hero('fighter', 2, 'Guard'), side: 'bystanders', at: [1, 1] },
   { key: 'me', hero: { ...hero('fighter', 1, 'Nobody'), ancestry: 'ancestry.human' }, chosen, at: [3, 3], money: 5 },
 ] })
-function start(chosen?: SceneCreature['chosen'], from = scene(chosen)) {
+function start(chosen?: SceneCreature['chosen'], from = scene(chosen), more: Partial<MakingDeps> = {}) {
   const ends: (Scene | null)[] = []
-  const making = new Making(from, { content, changed: () => {}, done: (it) => ends.push(it) })
+  const making = new Making(from, { content, changed: () => {}, done: (it) => ends.push(it), ...more })
   return { making, ends }
 }
+/** Numbers that look like chance and are always the same. */
+function dice(seed = 7) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647 }
+/** Somebody complete of this class: the rest is up to fate. */
+function whole(kind: string, chosen?: SceneCreature['chosen']) {
+  const it = start(chosen)
+  it.making.kind(kind)
+  it.making.archetype(null)
+  it.making.fate(dice())
+  return it
+}
+const open = (making: Making) => chaptersOf(making).filter((it) => it.left > 0).map((it) => it.id)
+const press = (making: Making, pressed: Pressed) => { if (!('plan' in pressed)) throw new Error(JSON.stringify(pressed)); making.plan(pressed.plan) }
+const feat = (making: Making, id: string, what?: string) => press(making, pressFeat(making.made.picks, making.sheet, content, `feature.${id}`, what))
 
 describe('the player makes a hero', () => {
   it('finds the hero who is left to the player', () => {
     expect(chosenIn(scene())?.key).toBe('me')
     expect(chosenIn(scene(false))).toBeNull()
   })
-  it('begins with a complete hero, so that nobody has to choose anything', () => {
-    const { making, ends } = start()
-    expect([making.choice.name, making.choice.kind, making.left, making.wrong]).toEqual(['Nobody', 'hero-kind.fighter', 0, null])
+  it('begins with nobody: everything is open, and the game does not begin like this', () => {
+    const { making, ends } = start({ peoples: ['human', 'dwarf'] })
+    expect([making.choice.said, making.choice.name, making.stage, making.untouched]).toEqual([[], '', 'shadow', true])
+    expect(open(making)).toEqual(['species', 'sex', 'looks', 'background', 'stands', 'name', 'class', 'archetype', 'scores', 'skills', 'feats'])
+    expect(chaptersOf(making).map((it) => it.value).filter((it) => it !== null)).toEqual([])
+    expect([making.left, making.total('str'), making.wrong]).toEqual([20, 10, expect.stringContaining('Still open: Species, Sex')])
     making.begin()
-    const me = ends[0]!.creatures.find((c) => c.key === 'me')!
-    // What the scene says about them stays.
-    expect(me).toMatchObject({ at: [3, 3], money: 5, hero: { name: 'Nobody', looks: { figure: 'figure.person-woman' } } })
-    expect(ends[0]!.creatures[0]).toEqual(scene().creatures[0])
+    expect(ends).toEqual([])
   })
-  it('stands for something: the letters come from the content, and stop at the ends', () => {
-    const { making, ends } = start()
-    const [good, law] = making.stands
-    expect([making.choice.alignment, good!.name, law!.name]).toEqual(['NG', 'Good and evil', 'Law and chaos'])
-    making.stand(good!, 1)
-    making.stand(law!, 1)
-    expect(making.choice.alignment).toBe('LG')
-    for (const _ of [1, 2, 3]) making.stand(good!, -1)
-    making.begin()
-    expect(ends[0]!.creatures.find((c) => c.key === 'me')!.hero!.alignment).toBe('LE')
+  it('nobody has to choose where there is only one', () => {
+    expect(start().making.has('species')).toBe(true)
+    expect(start(['rogue']).making.has('class')).toBe(true)
+  })
+  it('knows how much there is to pick as soon as species and class are known', () => {
+    const { making } = start({ peoples: ['human', 'dwarf'] })
+    making.kind('hero-kind.fighter')
+    const left = () => Object.fromEntries(chaptersOf(making).map((it) => [it.id, it.left]))
+    expect(left()).toMatchObject({ feats: 1, skills: 1 })
+    making.people('ancestry.human')
+    // Feats: one of the first level, one as a human, one of the class. Skills: 2 points, 1 as a human, and what the favored class brings.
+    expect(left()).toMatchObject({ feats: 3, skills: 4, scores: 21 })
+    making.people('ancestry.dwarf')
+    expect(left()).toMatchObject({ feats: 2, skills: 3, scores: 20 })
+    // A cleric has two domains and no list to learn; a wizard writes a book: 3 spells, and none more with Intelligence 10.
+    making.kind('hero-kind.cleric')
+    expect([left()['pick:domain'], left()['spells']]).toEqual([2, undefined])
+    making.kind('hero-kind.wizard')
+    expect([left()['pick:school'], left()['spells']]).toEqual([1, 3])
+  })
+  it('goes on with the next open chapter, and around', () => {
+    const { making } = start()
+    expect([nextOpen(making)?.id, nextOpen(making, 'sex')?.id, nextOpen(making, 'feats')?.id]).toEqual(['sex', 'looks', 'sex'])
+    making.fate(dice())
+    expect(nextOpen(making)).toBeNull()
+  })
+  it('fate chooses the rest, leaves what is chosen, and is one step back', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const { making, ends } = start({ peoples: ['human', 'dwarf'] })
+      making.kind('hero-kind.wizard')
+      making.set({ name: 'Mira' })
+      for (const _ of [1, 2]) making.step('con', 1)
+      const before = making.choice
+      making.fate(dice(seed))
+      expect([making.wrong, making.left, making.choice.kind, making.choice.name]).toEqual([null, 0, 'hero-kind.wizard', 'Mira'])
+      expect(making.choice.scores.con).toBeGreaterThanOrEqual(12)
+      making.undo()
+      expect(making.choice).toBe(before)
+      making.fate(dice(seed))
+      making.begin()
+      const me = ends[0]!.creatures.find((c) => c.key === 'me')!
+      // What the scene says about them stays.
+      expect(me).toMatchObject({ at: [3, 3], money: 5, hero: { name: 'Mira', background: expect.stringMatching(/^background\./) } })
+      expect(ends[0]!.creatures[0]).toEqual(scene().creatures[0])
+    }
+  })
+  it('takes steps back, and all small steps of one slider at once', () => {
+    const { making } = start()
+    making.background('background.fisher')
+    for (const age of [40, 45, 50]) making.slide('age', age)
+    making.undo()
+    expect([making.shape['age'] === 50, making.choice.background]).toEqual([false, 'background.fisher'])
+    making.undo()
+    expect([making.choice.background, making.has('background'), making.canUndo]).toEqual([null, false, false])
+  })
+  it('goes on with somebody who was left half done', () => {
+    const { making } = start()
+    making.set({ name: 'Mira' })
+    const again = start(true, scene(), { from: making.choice }).making
+    expect([again.choice.name, again.untouched]).toEqual(['Mira', false])
+    again.anew()
+    expect(again.untouched).toBe(true)
+  })
+  it('is a shadow, then of clay, then a person, and tries things on', () => {
+    const { making } = start({ peoples: ['human', 'dwarf'] })
+    const skin = () => making.scene.creatures.find((c) => c.key === 'me')!.hero!.looks!['skin']
+    const [dark] = [skin()]
+    making.try('class', 'hero-kind.wizard')
+    expect([making.scene.creatures.find((c) => c.key === 'me')!.hero!.classes[0]!.id, making.has('class'), making.canUndo]).toEqual(['class.wizard', false, false])
+    making.try(null)
+    expect(skin()).toBe(dark)
+    making.people('ancestry.dwarf')
+    expect([making.stage, skin() === dark]).toEqual(['clay', false])
+    making.be({ skin: '#553322' })
+    expect([making.stage, skin()]).toEqual(['person', '#553322'])
+  })
+  it('stands for something: the letters come from the content', () => {
+    const { making } = start()
+    expect([making.compass, chaptersOf(making).find((it) => it.id === 'stands')!.value]).toEqual([[['LG', 'NG', 'CG'], ['LN', 'N', 'CN'], ['LE', 'NE', 'CE']], null])
+    making.align('CG')
+    expect(chaptersOf(making).find((it) => it.id === 'stands')!.value).toBe('Chaotic good')
+    making.align('N')
+    expect(chaptersOf(making).find((it) => it.id === 'stands')!.value).toBe('Neutral')
   })
   it('knows names, and writes one letter after the other', () => {
     const { making } = start()
+    making.figure('figure.person-woman')
     making.anotherName()
     expect(making.choice.name).toBe('Marit')
     making.figure('figure.person-man')
@@ -60,10 +148,10 @@ describe('the player makes a hero', () => {
     for (const name of ['Ada', 'Bea', 'Ada']) { own.anotherName(); expect(own.choice.name).toBe(name) }
   })
   it('puts name, words, class and looks into the scene, and they come back from its file', () => {
-    const { making, ends } = start()
+    const { making, ends } = whole('hero-kind.wizard')
     making.set({ name: '  Mira ' })
-    making.kind('hero-kind.wizard')
-    making.look({ skin: '#553322', hair: '#16110f', style: 'topknot', eyes: '#3f73a6', outfit: 'leather', trim: '#c9a13b' })
+    making.figure('figure.person-woman')
+    making.be({ shape: '', skin: '#553322', hair: '#16110f', style: 'topknot', beard: 'none', eyes: '#3f73a6', outfit: 'leather', trim: '#c9a13b' })
     making.look({ otherEye: '#c98a1e', iris: 'rays', pupil: 'cat' })
     making.slide('weight', 0.35)
     making.slide('height', 172)
@@ -104,6 +192,9 @@ describe('the player makes a hero', () => {
   it('clothes change with the class until somebody chooses others', () => {
     const { making } = start()
     making.kind('hero-kind.rogue')
+    expect(making.choice.looks.cloth).toBe('#2f4f43')
+    // A wizard's coat is not chosen as long as somebody only looks at it.
+    making.try('class', 'hero-kind.wizard')
     expect(making.choice.looks.cloth).toBe('#2f4f43')
     making.look({ cloth: CLOTHS[7]! })
     making.kind('hero-kind.cleric')
@@ -146,8 +237,7 @@ describe('the player makes a hero', () => {
     expect([making.shape['build'], making.shape['height'], making.shape['weight'], making.choice.looks.style]).toEqual([1, 182, 0.5, 'tousled'])
   })
   it('any hero by chance comes back from the save as they were', () => {
-    let seed = 7
-    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    const random = dice()
     for (let i = 0; i < 30; i++) {
       const { making } = start()
       if (i % 2) making.figure('figure.person-man')
@@ -163,107 +253,142 @@ describe('the player makes a hero', () => {
     const { making } = start(true, old)
     expect(making.choice.looks).toMatchObject({ figure: 'figure.person-man', style: 'tousled', hair: '#16110f', skin: '#553322', shape: '' })
   })
-  it('scores cost points, and there are only 20', () => {
+  it('scores cost points, there are only 20, and all begin at 10', () => {
     const { making } = start()
-    // Fighter: Strength 16, and 18 with the choice of a human. 17 would cost 3 more points.
-    expect([making.total('str'), making.canStep('str', 1)]).toEqual([18, false])
-    making.step('dex', -1)
-    expect(making.left).toBe(2)
-    making.step('dex', -1)
-    expect([making.left, making.canStep('str', 1)]).toEqual([3, true])
-    making.step('str', 1)
-    expect([making.left, making.total('str')]).toEqual([0, 19])
-    making.usual()
-    expect([making.left, making.total('str')]).toEqual([0, 18])
+    // 16 costs 10 points, 17 costs 13, 18 costs 17.
+    for (let i = 0; i < 6; i++) making.step('str', 1)
+    expect([making.total('str'), making.left, making.priceOf('str')]).toEqual([16, 10, 3])
+    making.gift('str')
+    expect([making.total('str'), making.gifted]).toEqual([18, ['str']])
+    making.gift('dex')
+    expect([making.total('str'), making.total('dex')]).toEqual([16, 12])
+    making.gift('dex')
+    expect(making.gifted).toEqual([])
+    for (let i = 0; i < 9; i++) making.step('cha', -1)
+    // 7 gives 4 points back, and lower does not go.
+    expect([making.choice.scores.cha, making.left, making.canStep('cha', -1)]).toEqual([7, 14, false])
+  })
+  it('a score that nobody has said to be gifted counts as it is', () => {
+    const { making } = start()
+    making.kind('hero-kind.fighter')
+    const strength = () => { const { state, ids } = making.prepared; return look(state, content, (w) => w.stat(ids['me']!, 'score.str').total) }
+    expect(strength()).toBe(10)
+    making.gift('str')
+    expect(strength()).toBe(12)
   })
   it('does not begin without a name', () => {
-    const { making, ends } = start()
+    const { making, ends } = whole('hero-kind.fighter')
     making.set({ name: ' ' })
-    expect(making.wrong).toContain('name')
+    expect(making.wrong).toBe('Still open: Name, portrait.')
     making.begin()
     expect(ends).toEqual([])
     making.cancel()
     expect(ends).toEqual([null])
   })
   describe('feats, skills and spells', () => {
-    const shelf = (making: Making) => making.sheet.picks.find((g) => g.shelf === 'feat')!
-    const feat = (making: Making, id: string) => {
-      const { room, options } = shelf(making)
-      const { way } = options.find((o) => o.id === `feature.${id}`)!
-      making.plan(togglePick(making.made.picks, 'feat', `feature.${id}`, room, content, { way, prefer: making.things }))
-      return making.made.spec.feats
-    }
-    it('one press on Precise Shot is enough for a human wizard, and the game begins with it', () => {
-      const { making, ends } = start()
-      making.kind('hero-kind.wizard')
-      expect(feat(making, 'precise-shot')).toEqual(['feature.point-blank-shot', 'feature.precise-shot'])
-      making.begin()
-      expect(ends[0]!.creatures.find((c) => c.key === 'me')!.hero!.feats).toEqual(['feature.point-blank-shot', 'feature.precise-shot'])
-    })
-    it('begins only with a hero who has nothing left to choose, whatever the class', () => {
+    const spec = (making: Making) => making.made.spec
+    it('a feat goes into the narrowest place, and what needs more says so', () => {
       const { making } = start()
-      for (const { id } of making.kinds) {
-        making.kind(id)
-        const { state, ids } = making.prepared
-        expect(look(state, content, (w) => isOpen(openPicks(w, ids['me']!))), id).toBe(false)
-      }
-      feat(making, 'toughness')
-      making.empty('feats')
-      expect(making.wrong).toContain('Still to choose: ')
-      making.fillUp()
-      expect(making.wrong).toBeNull()
-    })
-    it('a new feat takes the place of the oldest one, but never of one that another stands on', () => {
-      const { making } = start()
-      making.kind('hero-kind.wizard')
-      expect(feat(making, 'point-blank-shot')).toEqual(['feature.dodge', 'feature.point-blank-shot'])
-      expect(feat(making, 'rapid-shot')).toEqual(['feature.point-blank-shot', 'feature.rapid-shot'])
-      expect(feat(making, 'precise-shot')).toEqual(['feature.point-blank-shot', 'feature.precise-shot'])
-      // Without the first the second is not possible, either.
-      feat(making, 'point-blank-shot')
-      expect([making.made.spec.feats, making.made.open.feats]).toEqual([[], 2])
-    })
-    it('what was picked by hand stays when the scores change, and the rest follows them', () => {
-      const { making } = start()
-      making.kind('hero-kind.wizard')
-      feat(making, 'precise-shot')
-      for (const _ of [1, 2]) making.step('int', -1)
-      expect(making.made.spec.feats).toEqual(['feature.point-blank-shot', 'feature.precise-shot'])
-      // Intelligence 16 now: 2 skill points, 3, and 1 as a human.
-      expect([Object.keys(making.made.spec.skills!).length, making.wrong]).toEqual([6, null])
-      making.suggest('feats')
-      expect(making.made.spec.feats).toEqual(['feature.improved-initiative', 'feature.dodge'])
       making.kind('hero-kind.fighter')
-      expect([making.suggested('feats'), making.wrong]).toEqual([true, null])
+      expect([spec(making).feats, spec(making).classes[0]!.choices]).toEqual([[], { 'bonus-feat': [] }])
+      feat(making, 'point-blank-shot')
+      feat(making, 'precise-shot')
+      expect([spec(making).classes[0]!.choices['bonus-feat'], spec(making).feats]).toEqual([['feature.point-blank-shot'], ['feature.precise-shot']])
+      expect(pressFeat(making.made.picks, making.sheet, content, 'feature.power-attack')).toEqual({ say: 'Power Attack needs STR 13.' })
+      feat(making, 'toughness')
+      expect(pressFeat(making.made.picks, making.sheet, content, 'feature.iron-will')).toEqual({ say: 'All places are taken. Take one out first.' })
+      // Whatever stands on it goes with it.
+      feat(making, 'point-blank-shot')
+      expect([spec(making).classes[0]!.choices['bonus-feat'], spec(making).feats]).toEqual([[], ['feature.toughness']])
     })
-    it('a feat for one weapon is for the one the class carries', () => {
-      const { making } = start()
-      feat(making, 'weapon-focus')
-      expect(making.made.open.feats).toBe(1)
-      expect(feat(making, 'weapon-focus')).toContain('feature.weapon-focus:item.greatsword')
+    it('a feat of battle has no place left where only other feats go', () => {
+      const { making } = start({ peoples: ['dwarf'] })
+      making.kind('hero-kind.fighter')
+      feat(making, 'toughness')
+      expect(pressFeat(making.made.picks, making.sheet, content, 'feature.iron-will')).toEqual({ say: 'The place that is left is for other feats.' })
+      feat(making, 'improved-initiative')
+      expect(making.open.feats + making.open.choices.length).toBe(0)
     })
-    it('another spell in the book, and the slots fill themselves from it', () => {
+    it('a feat for one weapon asks for which', () => {
       const { making } = start()
+      making.kind('hero-kind.fighter')
+      expect(pressFeat(making.made.picks, making.sheet, content, 'feature.weapon-focus')).toEqual({ ask: 'feature.weapon-focus' })
+      feat(making, 'weapon-focus', 'item.club')
+      expect([spec(making).classes[0]!.choices['bonus-feat'], chaptersOf(making).find((it) => it.id === 'feats')!.value]).toEqual([['feature.weapon-focus:item.club'], 'Weapon Focus (Club)'])
+      expect(featCards(making.sheet, content).find((it) => it.id === 'feature.weapon-focus')!.on).toBe(true)
+    })
+    it('another class keeps what still fits, and what belongs to the class is open again', () => {
+      const { making } = start()
+      making.kind('hero-kind.fighter')
+      feat(making, 'improved-initiative')
+      feat(making, 'toughness')
+      press(making, pressSkill(making.made.picks, making.sheet, 'skill.climb'))
+      making.archetype('archetype.two-handed-fighter')
+      expect(spec(making).classes[0]!.archetypes).toEqual(['archetype.two-handed-fighter'])
       making.kind('hero-kind.wizard')
-      const written = () => making.sheet.spells.find((g) => g.upTo)!
-      making.plan(addSpell(making.made.picks, written(), 'action.magic-missile', -1))
-      expect(making.wrong).toBe('Still to choose: 1 spell.')
-      making.plan(addSpell(making.made.picks, written(), 'action.grease', 1))
-      const { known, prepared } = making.made.spec.spells!['class.wizard']!
-      expect([known!.includes('action.grease'), prepared!.some((p) => p.spell === 'action.magic-missile'), prepared!.length, making.wrong]).toEqual([true, false, 6, null])
+      expect([spec(making).feats, spec(making).skills, making.has('archetype'), spec(making).classes[0]!.archetypes]).toEqual([['feature.toughness'], { climb: 1 }, false, undefined])
     })
-    it('skills are put back and chosen anew', () => {
+    it('skills cost a point each, and there are no more than there are', () => {
       const { making } = start()
-      making.empty('skills')
-      const { room } = making.sheet.skills
-      // A fighter with Intelligence 10: 2 points, and 1 as a human.
-      expect([making.made.open.skills, room]).toEqual([3, 3])
-      making.plan(addRank(making.made.picks, 'skill.stealth', 1))
-      making.fillUp()
-      expect([Object.keys(making.made.spec.skills!), making.wrong]).toEqual([['stealth', 'climb', 'intimidate'], null])
+      making.kind('hero-kind.fighter')
+      for (const id of ['climb', 'swim', 'stealth']) press(making, pressSkill(making.made.picks, making.sheet, `skill.${id}`))
+      expect(pressSkill(making.made.picks, making.sheet, 'skill.ride')).toEqual({ say: 'All points are spent. Take one back first.' })
+      // The first level brings a hit point or a skill point for the favored class.
+      making.favor('skill')
+      press(making, pressSkill(making.made.picks, making.sheet, 'skill.intimidate'))
+      expect(open(making)).not.toContain('skills')
       const { state, ids } = making.prepared
-      // Intimidate is a skill of the class: 1 rank and 3, and Charisma 8.
-      expect(look(state, content, (w) => [w.stat(ids['me']!, 'skill.intimidate').total, skillRanks(w, ids['me']!, 'climb')])).toEqual([3, 1])
+      // Intimidate is a skill of the class: 1 rank and 3.
+      expect(look(state, content, (w) => [w.stat(ids['me']!, 'skill.intimidate').total, skillRanks(w, ids['me']!, 'climb')])).toEqual([4, 1])
+    })
+    it('a favored class brings a hit point, if they say so', () => {
+      const { making } = start()
+      making.kind('hero-kind.fighter')
+      const hp = () => { const { state, ids } = making.prepared; return look(state, content, (w) => w.stat(ids['me']!, 'hp').total) }
+      expect(hp()).toBe(10)
+      making.favor('hp')
+      expect(hp()).toBe(11)
+    })
+    it('a school changes hands, two domains do not', () => {
+      const { making } = start()
+      const group = (choice: string) => making.sheet.picks.find((it) => it.shelf !== 'feat' && it.shelf.choice === choice)!
+      making.kind('hero-kind.wizard')
+      const [first, second] = group('school').options
+      for (const it of [first!, second!]) press(making, pressPick(making.made.picks, group('school'), content, it.id))
+      expect(spec(making).classes[0]!.choices['school']).toEqual([second!.id])
+      making.kind('hero-kind.cleric')
+      const [a, b, c] = group('domain').options
+      for (const it of [a!, b!]) press(making, pressPick(making.made.picks, group('domain'), content, it.id))
+      expect(pressPick(making.made.picks, group('domain'), content, c!.id)).toEqual({ say: 'All places are taken. Take one out first.' })
+    })
+    it('a wizard writes a book, and nothing is asked about cantrips or the first day', () => {
+      const { making, ends } = whole('hero-kind.wizard')
+      expect(making.sheet.spells.map((it) => [it.kind, it.upTo])).toEqual([['known', true]])
+      const [mine] = making.sheet.spells[0]!.rows.filter((it) => it.now > 0)
+      press(making, pressSpell(making.made.picks, making.sheet.spells[0]!, mine!.id))
+      expect(making.wrong).toBe('Still open: Spells.')
+      press(making, pressSpell(making.made.picks, making.sheet.spells[0]!, mine!.id))
+      making.begin()
+      const { state, ids } = prepare(ends[0]!, content)
+      const id = ids['me']!
+      // The day is still to be prepared, and every slot can be filled at once.
+      expect(state.creatures[id]!.spellbooks['class.wizard']).toMatchObject({ prepared: [], fresh: true })
+      expect(look(state, content, (w) => [isOpen(lastingPicks(openPicks(w, id))), isOpen(openPicks(w, id))])).toEqual([false, true])
+    })
+    it('where the scene begins with a fight, the day is prepared for them', () => {
+      const { making, ends } = start(true, scene(), { daybreak: false })
+      making.kind('hero-kind.cleric')
+      making.fate(dice())
+      making.begin()
+      const { state, ids } = prepare(ends[0]!, content)
+      expect(look(state, content, (w) => [isOpen(openPicks(w, ids['me']!)), spellbooks(w, ids['me']!).length])).toEqual([false, 1])
+    })
+    it('nobody is left with something to choose, whatever the class', () => {
+      for (const kind of ['fighter', 'rogue', 'cleric', 'wizard']) {
+        const { making } = whole(`hero-kind.${kind}`)
+        const { state, ids } = making.prepared
+        expect([making.wrong, look(state, content, (w) => isOpen(lastingPicks(openPicks(w, ids['me']!))))], kind).toEqual([null, false])
+      }
     })
   })
   it('what the scene gives them is in their hands, and the things of the class are there too', () => {
@@ -277,7 +402,7 @@ describe('the player makes a hero', () => {
       for (const { item } of equipment) expect(items.map((it) => it.base)).toContain(item)
     }
   })
-  describe('the people they come from', () => {
+  describe('the species they are born as', () => {
     it('is that of the scene, and there is nothing to choose if the scene names no other', () => {
       const { making } = start()
       expect([making.peoples.map((it) => it.name), making.choice.ancestry, making.birth]).toEqual([['Human'], 'ancestry.human', { freeScores: 1, bonusFeats: 1, bonusSkills: 1, features: [] }])
@@ -286,49 +411,35 @@ describe('the player makes a hero', () => {
       const { making, ends } = start({ peoples: ['human', 'dwarf'] })
       making.slide('muscle', 0.4)
       making.people('ancestry.dwarf')
-      // A dwarf: Constitution and Wisdom 2 higher, Charisma 2 lower, one feat, 20 feet.
-      const { scores } = making.choice
-      expect([making.total('con') - scores.con, making.total('cha') - scores.cha, making.total('str') - scores.str, making.made.spec.feats!.length, making.wrong]).toEqual([2, -2, 0, 1, null])
+      // A dwarf: Constitution and Wisdom 2 higher, Charisma 2 lower.
+      expect([making.total('con'), making.total('wis'), making.total('cha'), making.total('str')]).toEqual([12, 12, 8, 10])
       expect([making.shape['legs'], making.shape['muscle'], making.face]).toEqual([0.64, 0.4, 'Classic'])
       making.figure('figure.person-man')
       expect(making.shape['height']).toBeCloseTo(182 * 0.76, 0)
       making.face = making.faces[1]!
       expect(making.face).toBe(making.faces[1])
+      making.fate(dice())
       making.begin()
       expect(ends[0]!.creatures.find((c) => c.key === 'me')!.hero).toMatchObject({ ancestry: 'ancestry.dwarf' })
-      making.people('ancestry.human')
-      expect([making.shape['legs'], making.shape['height'], making.shape['muscle']]).toEqual([1, 182, 0.4])
       making.people('ancestry.elf')
-      expect(making.choice.ancestry).toBe('ancestry.human')
+      expect(making.choice.ancestry).toBe('ancestry.dwarf')
     })
     it('a trait instead of others: Dual Talent raises two scores and costs a feat and the skill points', () => {
       const { making } = start()
       making.kind('hero-kind.wizard')
       making.trait('feature.dual-talent')
-      const { scores, freeScore, otherScore } = making.choice
-      expect(freeScore).not.toBe(otherScore)
-      expect([making.total(freeScore) - scores[freeScore], making.total(otherScore) - scores[otherScore], making.made.spec.feats!.length, making.wrong]).toEqual([2, 2, 1, null])
-      // The same score twice: they change places.
-      making.raise('otherScore', freeScore)
-      expect([making.choice.freeScore, making.choice.otherScore]).toEqual([otherScore, freeScore])
+      const left = () => Object.fromEntries(chaptersOf(making).map((it) => [it.id, it.left]))
+      expect(left()).toMatchObject({ scores: 22, feats: 1, skills: 3 })
+      making.gift('int')
+      making.gift('con')
+      expect([making.total('int'), making.total('con'), left()['scores']]).toEqual([12, 12, 20])
+      // A third one takes the place of the last.
+      making.gift('dex')
+      expect(new Set(making.gifted)).toEqual(new Set(['int', 'dex']))
       making.trait('feature.silver-tongued')
       expect(making.choice.traits).toEqual(['feature.silver-tongued'])
       making.trait('feature.silver-tongued')
-      expect([making.choice.traits, making.made.spec.feats!.length]).toEqual([[], 2])
-    })
-    it('the first level brings a hit point or a skill point for the favored class', () => {
-      const { making } = start()
-      const hp = () => { const { state, ids } = making.prepared; return look(state, content, (w) => w.stat(ids['me']!, 'hp').total) }
-      const [before, skills] = [hp(), Object.keys(making.made.spec.skills!).length]
-      making.set({ favored: 'skill' })
-      expect([hp() - before, Object.keys(making.made.spec.skills!).length - skills, making.wrong]).toEqual([-1, 1, null])
-    })
-    it('Skill Focus is for a skill they have learned', () => {
-      const { making } = start()
-      const shelf = making.sheet.picks.find((g) => g.shelf === 'feat')!
-      making.plan(togglePick(making.made.picks, 'feat', 'feature.skill-focus', shelf.room, content, { prefer: making.things }))
-      const focus = making.made.spec.feats!.find((f) => f.startsWith('feature.skill-focus'))!
-      expect(Object.keys(making.made.spec.skills!)).toContain(focus.split(':')[1]!.slice('skill.'.length))
+      expect([making.choice.traits, left()['feats']]).toEqual([[], 2])
     })
   })
   it('a scene can allow only some classes', () => {

@@ -1,0 +1,140 @@
+// Lists to choose from: feats, skills, spells and whatever a class lets somebody pick. What stands on a card, by which tags one finds it, and what a press on it does.
+// Group and tags come from `shelf` in the content: docs/cookbook/sort-what-players-choose-from.md. No window here, and nothing about a hero who is made only.
+import { splitChoice, type Content, type LevelUp } from '@fukuro/rules'
+import { isGlyph, type GlyphName } from '@fukuro/ui/glyphs'
+import { addRank, addSpell, nameFor, optionsAfter, picksOf, togglePick, type LevelSheet, type PickGroup, type SpellGroup } from './level.ts'
+import { holdsFeats, pickName } from './chapters.ts'
+
+export interface Card {
+  id: string; name: string; text: string; glyph: GlyphName
+  group: string; tags: readonly string[]
+  /** It is chosen. */
+  on: boolean
+  /** Why it cannot be chosen now. */
+  because: string | null
+}
+export type ListName = 'feats' | 'skills' | 'spells'
+/** The groups in the order in which they are read. What a game adds comes behind them. */
+const ORDER: Record<ListName, readonly string[]> = {
+  feats: ['Melee', 'Ranged', 'Defense', 'Team', 'Magic', 'Everybody'],
+  spells: ['Damage', 'Control', 'Protection', 'Strength for friends', 'Healing', 'Ground', 'Calling'],
+  skills: ['Talking', 'Noticing', 'Hands', 'Moving', 'Knowing', 'Trade'],
+}
+/** For whatever has no `shelf`. */
+export const OTHER = 'Other'
+/** The first pill: only what can be chosen now. It is no tag of the content. */
+export const POSSIBLE = 'Possible now'
+/** Skills of the class, which count for three more. */
+export const OF_CLASS = 'Of your class'
+
+export interface Pill { tag: string; on: boolean; /** So many cards would be left with it. */ left: number }
+export interface Sifted { pills: Pill[]; groups: { name: string; cards: Card[] }[]; count: number }
+const has = (card: Card, tag: string) => (tag === POSSIBLE ? card.because === null : card.tags.includes(tag))
+/** Several tags mean: all of them. What can be chosen now stands first in its group. */
+export function sift(list: ListName, cards: readonly Card[], on: readonly string[]): Sifted {
+  const inOrder = (names: Iterable<string>) => { const all = [...new Set(names)]; return [...ORDER[list].filter((it) => all.includes(it)), ...all.filter((it) => !ORDER[list].includes(it) && it !== OTHER), ...(all.includes(OTHER) ? [OTHER] : [])] }
+  const shown = cards.filter((card) => on.every((tag) => has(card, tag)))
+  const tags = [...(cards.some((it) => it.because !== null) || on.includes(POSSIBLE) ? [POSSIBLE] : []), ...(cards.some((it) => it.tags.includes(OF_CLASS)) ? [OF_CLASS] : []), ...inOrder(cards.flatMap((it) => it.tags.filter((tag) => tag !== OF_CLASS)))]
+  return {
+    count: shown.length,
+    pills: tags.map((tag) => ({ tag, on: on.includes(tag), left: shown.filter((it) => has(it, tag)).length })),
+    groups: inOrder(shown.map((it) => it.group)).map((name) => ({ name, cards: shown.filter((it) => it.group === name).sort((a, b) => Number(a.because !== null) - Number(b.because !== null)) })),
+  }
+}
+
+const drawn = (name: string | undefined, usual: GlyphName): GlyphName => (name !== undefined && isGlyph(name) ? name : usual)
+const placed = (shelf: readonly string[] | undefined): Pick<Card, 'group' | 'tags'> => ({ group: shelf?.[0] ?? OTHER, tags: shelf ?? [] })
+
+// ---- feats ----
+
+const placesOf = (sheet: LevelSheet, content: Content): PickGroup[] => sheet.picks.filter((it) => it.room > 0 && holdsFeats(it, content)).sort((a, b) => a.options.length - b.options.length)
+/** Where feats go, the narrowest place first. */
+export const featPlaces = placesOf
+export function featCards(sheet: LevelSheet, content: Content): Card[] {
+  const places = placesOf(sheet, content)
+  const all = new Map(places.flatMap((it) => it.options).map((it) => [it.id, it]))
+  const chosen = new Set(places.flatMap((it) => it.picked.map((f) => splitChoice(f)[0])))
+  return [...all.values()].filter((it) => chosen.has(it.id) || !it.taken).map((it) => {
+    const { glyph, shelf } = content.feature(it.id)
+    const on = chosen.has(it.id)
+    return { id: it.id, name: it.name, text: it.text, glyph: drawn(glyph, 'rise'), ...placed(shelf), on, because: on || it.because.length === 0 ? null : it.because.join(' ') }
+  }).sort((a, b) => (a.name < b.name ? -1 : 1))
+}
+/** What a press did: a new plan, a question that comes first, or why nothing happened. */
+export type Pressed = { plan: LevelUp; say?: string } | { ask: string } | { say: string }
+/** Takes a feat, or puts it back. It goes into the narrowest place where it fits, so that the wide ones stay free. */
+export function pressFeat(up: LevelUp, sheet: LevelSheet, content: Content, id: string, what?: string): Pressed {
+  const places = placesOf(sheet, content)
+  const mine = places.find((it) => it.picked.some((f) => splitChoice(f)[0] === id))
+  if (mine && what === undefined) return { plan: togglePick(up, mine.shelf, id, mine.room, content) }
+  if (mine) return { plan: nameFor(up, mine.shelf, id, what!) }
+  const option = places.flatMap((it) => it.options).find((it) => it.id === id)
+  if (!option) return { say: 'It cannot be learned here.' }
+  if (option.because.length > 0) return { say: option.because.join(' ') }
+  const free = places.filter((it) => it.picked.length < it.room)
+  if (free.length === 0) return { say: 'All places are taken. Take one out first.' }
+  const place = free.find((it) => it.options.some((o) => o.id === id))
+  if (!place) return { say: 'The place that is left is for other feats.' }
+  if (what === undefined && optionsAfter(content, id)) return { ask: id }
+  const plan = togglePick(up, place.shelf, id, place.room, content)
+  return { plan: what === undefined ? plan : nameFor(plan, place.shelf, id, what) }
+}
+/** What stood on a feat goes with it. */
+export function lostWith(content: Content, id: string, before: LevelUp, after: LevelUp): string | null {
+  const all = (up: LevelUp) => [...(up.feats ?? []), ...Object.values(up.choices ?? {}).flatMap((it) => Object.values(it).flat())]
+  const still = new Set(all(after))
+  const lost = all(before).filter((f) => !still.has(f) && splitChoice(f)[0] !== id)
+  return lost.length === 0 ? null : `${lost.map((f) => pickName(content, f)).join(' and ')} ${lost.length === 1 ? 'goes' : 'go'} with it.`
+}
+
+// ---- one or a few of a kind: domains, a school ----
+
+export function pickCards({ picked, options, room }: PickGroup, content: Content): Card[] {
+  return options.map((it) => {
+    const { glyph, shelf } = content.feature(it.id)
+    const on = picked.some((f) => splitChoice(f)[0] === it.id)
+    return { id: it.id, name: it.name, text: it.text, glyph: drawn(glyph, 'prism'), ...placed(shelf), on, because: on || (it.because.length === 0 && !(it.taken && room > 0)) ? null : it.because.join(' ') || 'It is chosen already.' }
+  })
+}
+/** The only place there is changes hands. Of several, one has to be taken out first. */
+export function pressPick(up: LevelUp, { shelf, room, options }: PickGroup, content: Content, id: string): Pressed {
+  const mine = picksOf(up, shelf)
+  const on = mine.some((f) => splitChoice(f)[0] === id)
+  const because = options.find((it) => it.id === id)?.because ?? []
+  if (!on && because.length > 0) return { say: because.join(' ') }
+  if (!on && mine.length >= room && room > 1) return { say: 'All places are taken. Take one out first.' }
+  return { plan: togglePick(up, shelf, id, room, content) }
+}
+
+// ---- skills ----
+
+export function skillCards({ skills }: LevelSheet, content: Content): Card[] {
+  return skills.rows.map((row) => {
+    const { glyph, shelf } = content.skill(row.id)!
+    const { group, tags } = placed(shelf)
+    return { id: row.id, name: row.name, text: row.text, glyph: drawn(glyph, 'search'), group, tags: row.own ? [...tags, OF_CLASS] : tags, on: row.now > 0, because: row.now === 0 && row.most === 0 ? 'As well learned as their level allows.' : null }
+  })
+}
+export function pressSkill(up: LevelUp, { skills, open }: LevelSheet, id: string): Pressed {
+  const row = skills.rows.find((it) => it.id === id)
+  if (!row) return { say: 'It cannot be learned here.' }
+  if (row.now > 0) return { plan: addRank(up, id, -1) }
+  if (open.skills === 0) return { say: 'All points are spent. Take one back first.' }
+  return row.most === 0 ? { say: 'As well learned as their level allows.' } : { plan: addRank(up, id, 1) }
+}
+
+// ---- spells ----
+
+export function spellCards({ rows }: SpellGroup, content: Content): Card[] {
+  return rows.map((row) => {
+    const { glyph, shelf, spell } = content.action(row.id)
+    return { id: row.id, name: row.name, text: row.text, glyph: drawn(glyph ?? (spell ? content.school(spell.school)?.glyph : undefined), 'spiral'), ...placed(shelf), on: row.now > 0, because: null }
+  }).sort((a, b) => (a.name < b.name ? -1 : 1))
+}
+export function pressSpell(up: LevelUp, group: SpellGroup, id: string): Pressed {
+  const row = group.rows.find((it) => it.id === id)
+  if (!row) return { say: 'It cannot be learned here.' }
+  if (row.now > 0) return { plan: addSpell(up, group, id, -1) }
+  if (group.rows.reduce((sum, it) => sum + it.now, 0) >= group.room) return { say: 'All places are taken. Take one out first.' }
+  return { plan: addSpell(up, group, id, 1) }
+}

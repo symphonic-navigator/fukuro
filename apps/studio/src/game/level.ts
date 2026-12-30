@@ -4,6 +4,7 @@ import { ABILITIES, bareId, featureOptions, highestSlot, lastingPicks, levelPrev
 /** Where a feature is picked: as a feat, or for a choice of a class. */
 export type Shelf = 'feat' | { progression: string; choice: string }
 export const shelfName = (shelf: Shelf): string => (shelf === 'feat' ? 'Feats' : shelf.choice.charAt(0).toUpperCase() + shelf.choice.slice(1).replaceAll('-', ' '))
+export const ABILITY_SHORT: Record<Ability, string> = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' }
 export interface Named { value: string; label: string }
 
 /** What has to be named for a feature, such as the weapon of a weapon feat. Null: nothing. */
