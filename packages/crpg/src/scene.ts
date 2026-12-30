@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { cutSquares, LIGHTS } from '@fukuro/world'
 import { groundOf, layerSecrets, squareAt, statesOf, type FootprintOf, type LandOf } from './ground.ts'
 import { MusicAreaSchema, SceneMusicSchema } from './music.ts'
+import { SoundscapeSchema } from './soundscape.ts'
 import { RoofSchema, WeatherSchema } from './weather.ts'
 import { TriggerSchema } from './triggers.ts'
 import { ParamValuesSchema } from './params.ts'
@@ -423,7 +424,9 @@ export const SceneSchema = z.strictObject({
   parts: z.record(z.string(), z.array(z.strictObject({ state: z.string(), is: z.union([z.boolean(), z.number(), z.string()]).default(true), shows: z.string() }))).optional(),
   /** Tracks, lists of tracks or scripts: while nobody fights, in a fight, and what the place itself sounds like. */
   music: SceneMusicSchema.optional(),
-  /** Places inside the scene with music of their own. */
+  /** What it sounds like: what never stops, what is heard now and then, and the room it sounds in, with equalizer and echo. */
+  sound: SoundscapeSchema.optional(),
+  /** Places inside the scene with music or a sound of their own. */
   'music-areas': z.array(MusicAreaSchema).default([]),
   /** What the weather sounds like, with lightning and thunder. The first one that holds counts. How rain looks is the business of the landscape. */
   weather: z.array(WeatherSchema).default([]),

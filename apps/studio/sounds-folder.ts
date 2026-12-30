@@ -4,6 +4,8 @@ import { join, resolve } from 'node:path'
 import { ENGINE } from './game-folder.ts'
 import { layFiles, placesOf, type Place, type Where } from './layers.ts'
 import { trackName } from './music-folder.ts'
+import type { Mix } from '@fukuro/crpg'
+import { readMix } from './src/game/place-sound.ts'
 import { nameOfTake, readSounds, type SoundNotes } from './src/game/sounds.ts'
 
 const SOUND = /\.(mp3|ogg|opus|m4a|flac|wav)$/i
@@ -24,12 +26,17 @@ const notesIn = (dir: string) => { const file = join(dir, 'sounds.yaml'); return
 /** What sounds.yaml says in all layers. */
 export const notesOfAll = (where: Where): Record<string, SoundNotes> => Object.assign({}, ...withCommon(where).map(({ dir }) => notesIn(dir).notes))
 
+const mixIn = (dir: string) => { const file = join(dir, 'mix.yaml'); return readMix(existsSync(file) ? readFileSync(file, 'utf8') : '') }
+/** What mix.yaml says in each layer, from below to above. */
+export const mixesOf = (where: Where): Mix[] => withCommon(where).map(({ dir }) => mixIn(dir).mix)
+
 /** What is wrong with the sounds of one folder. */
 export function soundFolderProblems(dir: string): string[] {
   const files = takesIn(dir)
   const names = files.map(trackName)
   return [
     ...notesIn(dir).problems.map((problem) => `sounds/sounds.yaml: ${problem}`),
+    ...mixIn(dir).problems.map((problem) => `sounds/mix.yaml: ${problem}`),
     ...files.filter((_, i) => names[i] === '').map((file) => `sounds/${file}: the name needs letters or digits`),
     ...names.flatMap((name, i) => (name !== '' && names.indexOf(name) !== i ? [`sounds/${files[i]}: another recording is called "${name}" too`] : [])),
   ]

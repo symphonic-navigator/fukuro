@@ -37,13 +37,13 @@ Use this when a place, or only a part of it, shall have its own music, another o
 
    | Field | When it sounds |
    |---|---|
-   | `calm` | While nobody fights. During a conversation it steps back to a third |
+   | `calm` | While nobody fights. During a conversation it steps back to what the player has chosen, a third unless changed |
    | `fight` | From the first blow to the last. Without it the calm music goes on |
    | `around` | All the time, under the music |
 
    Each of them is a track, a list, `silence`, or a script.
 
-4. For a part of the scene, draw an area: **Music area** in the palette of the Studio, or **Draw an area** in the panel of the scene. In the file:
+4. For a part of the scene, draw an area: **Music and sound area** in the palette of the Studio, or **Draw an area** in the panel of the scene. In the file:
 
    <!-- from: scenes/festival-green.yaml -->
    ```yaml

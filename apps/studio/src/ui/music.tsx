@@ -5,6 +5,7 @@ import { trackName } from '../game/lists.ts'
 import { allTracks, hasTrack } from '../recordings.ts'
 import { content, type Studio } from '../studio.ts'
 import { Dialog, Field, Pick, Section, type Choice } from './parts.tsx'
+import { SoundFields } from './sound.tsx'
 
 const TRACKS = allTracks()
 const titleOf = (name: string) => name.replaceAll('-', ' ').replace(/^./, (first) => first.toUpperCase())
@@ -101,10 +102,11 @@ export function AreaSheet({ studio, area, index }: { studio: Studio; area: Music
   const change = (edit: (it: MusicArea) => void) => editor.edit((s) => edit(s['music-areas'][index]!))
   return (
     <div className="grid gap-2">
-      <h2 className="title text-2xl">Music area</h2>
-      <p className="text-dim">This music sounds while the leader of the party is inside. Where areas overlap, the smallest one counts. Drag it to move it, drag a corner to stretch it.</p>
+      <h2 className="title text-2xl">Music and sound area</h2>
+      <p className="text-dim">What is said here counts while the leader of the party is inside. Where areas overlap, the smallest one counts. Drag it to move it, drag a corner to stretch it.</p>
       <Field label="Name"><input id="area-name" key={area.name} className="field" placeholder={titleOf(area.key)} defaultValue={area.name} onBlur={(e) => { const name = e.target.value.trim(); if (name !== (area.name ?? '')) change((it) => { if (name) it.name = name; else delete it.name }) }} /></Field>
       <MusicFields studio={studio} music={area.music} empty="As in the scene" onChange={(slot, choice) => change((it) => { if (choice === undefined) delete it.music[slot]; else it.music[slot] = choice })} />
+      <Section title="Sound"><SoundFields studio={studio} sound={area.sound} area={area.key} onChange={(sound) => change((it) => { if (sound) it.sound = sound; else delete it.sound })} /></Section>
       <Section title={`Pieces (${area.shapes.length})`}>
         {area.shapes.map((shape, i) => (
           <div key={i} className="flex items-center justify-between gap-2">

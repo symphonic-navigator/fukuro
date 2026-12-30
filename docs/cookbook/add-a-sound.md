@@ -1,6 +1,6 @@
 # Add a sound, or change how one sounds
 
-Use this when a game shall have a sound of its own, when one of the engine shall sound different, louder or not at all, or when code shall play one. Steps, blows and spells have names of their own: [make-steps-and-blows-heard.md](make-steps-and-blows-heard.md). Music is something else: [add-music-to-a-scene.md](add-music-to-a-scene.md).
+Use this when a game shall have a sound of its own, when one of the engine shall sound different, louder or not at all, or when code shall play one. Steps, blows and spells have names of their own: [make-steps-and-blows-heard.md](make-steps-and-blows-heard.md). Music is something else: [add-music-to-a-scene.md](add-music-to-a-scene.md). To let a place sound of something, no code is needed: [design-the-sound-of-a-place.md](design-the-sound-of-a-place.md).
 
 ## Files
 
