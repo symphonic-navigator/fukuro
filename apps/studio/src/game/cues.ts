@@ -111,6 +111,12 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
         case 'operated': add({ type: 'turn', who: event.who, to: placeOf(event.thing) }, word(event.who, event.name, 'info')); break
         case 'smashed': add({ type: 'turn', who: event.who, to: placeOf(event.thing) }); add(heard({ type: 'cast', who: event.who, color: '#d8c7a0', at: placeOf(event.thing) }, [{ at: 0.5, names: [event.hit ? 'smash' : 'swing-heavy'] }]), word(event.who, event.hit ? event.amount > 0 ? `${event.amount}` : 'no scratch' : 'miss', event.hit && event.amount > 0 ? 'good' : 'miss')); break
         case 'broken': add(heard({ type: 'burst', squares: after.encounter?.fixtures[event.thing]?.squares ?? [], color: '#c9a36a', ...high(after.encounter?.fixtures[event.thing]?.squares ?? []) }, [{ at: 0, names: ['break'] }])); break
+        case 'zone': {
+          const kind = event.gone ? undefined : after.instances[`${event.zone}/effect`]?.feature
+          const look = kind?.startsWith('ground.') ? (content.ground(kind) as { look?: Record<string, unknown> }).look : undefined
+          if (typeof look?.['arrives'] === 'string') add(heard({ type: 'burst', squares: event.squares, color: String(look['color'] ?? '#ff9e30'), ...high(event.squares) }, [{ at: 0, names: [`ground-${look['arrives']}`, 'ground'] }]))
+          break
+        }
         case 'trap':
           if (event.change === 'sprung') add(heard({ type: 'burst', squares: event.squares, color: '#e0602c', ...high(event.squares) }, [{ at: 0, names: ['trap'] }]))
           if (event.who && event.change !== 'armed') add(word(event.who, event.change === 'sprung' ? `sets off: ${event.name}` : `disarms: ${event.name}`, event.change === 'sprung' ? 'harm' : 'good'))

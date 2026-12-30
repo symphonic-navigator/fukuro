@@ -43,7 +43,7 @@ A ground is content. The rules keep where it lies, tell it who comes and goes, l
    | Field | What it says |
    |---|---|
    | `in` | `floor` or `air`. A square has one of each. Whoever has the rule `flies` feels only the air |
-   | `lasts`, `then` | How many rounds, and what is there afterwards. Without `lasts` it stays |
+   | `lasts`, `then` | How many rounds, and what is there afterwards. Without `lasts` it stays. In its last round it counts as harmful as what comes next: [announce-a-blow.md](announce-a-blow.md) |
    | `difficult`, `free` | Every step costs double, or nothing |
    | `touched` | What becomes of it, by what touches it: every kind of damage, and every word that some ground has under `touches`. `becomes`: another ground or `nothing`. `runs`: all of it that hangs together. `hurts`: whoever stands on it, dice or `half` of what touched it |
    | `touches` | With what it touches others itself |

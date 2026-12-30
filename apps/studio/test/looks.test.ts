@@ -1,6 +1,7 @@
 import { prepare, SceneSchema } from '@fukuro/crpg'
-import { look, newGame, type HeroSpec } from '@fukuro/rules'
-import { rulesContent } from '@fukuro/rules-data'
+import { buildContent, change, CORE, look, newGame, type HeroSpec } from '@fukuro/rules'
+import { pack } from '@fukuro/rules/testing'
+import { rulesContent, rulesPack } from '@fukuro/rules-data'
 import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { expect, it } from 'vitest'
 import { anybody, chanceFrom, HAIRS } from '../src/game/anybody.ts'
@@ -72,4 +73,12 @@ it('another version of a creature looks like its kin, and the bestiary can draw 
   const [ghoul, elder] = ['creature.ghoul', 'creature.old-ghoul'].map((key) => lookOfKind(more, newGame(), key))
   expect(elder).toEqual(ghoul)
   expect(lookOfKind(more, newGame(), 'somebody-who-left')).toBeNull()
+})
+it('a figure learns how many of something it has', () => {
+  const own = buildContent([CORE, rulesPack(loadDefinitions()), pack('samples', [{ id: 'feature.candle', name: 'Candle', kind: 'spell-effect', stacking: 'stack', look: { counts: 'candles' } }])])
+  const { state, ids } = prepare(SceneSchema.parse({ name: 'T', size: [8, 8], creatures: [{ key: 'orc', monster: 'creature.orc', at: [1, 1] }] }), own)
+  const orc = ids['orc']!
+  expect(look(state, own, (w) => lookOf(w, orc))).not.toHaveProperty('candles')
+  const lit = change(state, own, (w) => { for (let i = 0; i < 3; i++) w.applyFeature(orc, 'feature.candle', { source: orc }) })
+  expect(look(lit.state, own, (w) => lookOf(w, orc))).toMatchObject({ candles: 3 })
 })

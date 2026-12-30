@@ -25,6 +25,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Show players what enemies have in mind | [let-heroes-read-minds.md](let-heroes-read-minds.md) |
 | Put names on the players' map, show the way to a quest, lay a picture under the map | [show-a-map-to-the-player.md](show-a-map-to-the-player.md) |
 | Build a boss | [build-a-boss.md](build-a-boss.md) |
+| Announce a terrible blow a round before, with a countdown everybody sees | [announce-a-blow.md](announce-a-blow.md) |
 | Say what the party knows about its enemies: skills, rare creatures, versions of one kind, a book that tells of them | [let-heroes-know-their-enemies.md](let-heroes-know-their-enemies.md) |
 | Sort or group the bestiary another way, or show more in its entries | [sort-the-bestiary.md](sort-the-bestiary.md) |
 | Let a key open something and vanish, or let an item be put to a thing | [use-an-item-on-a-thing.md](use-an-item-on-a-thing.md) |
