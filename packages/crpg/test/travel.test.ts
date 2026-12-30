@@ -2,7 +2,7 @@
 import { addItem, BAG, change, container, itemsIn, look } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
-import { act, arrivalIn, containerOf, countDiscoveries, depart, groundOf, isElsewhere, layBodies, namedWorld, openStory, passageOpen, passageShown, prepare, SceneSchema, sceneWorld, travel, travellers, visible, whereabouts, whyNoSwap, type Journey, type RunDeps, type Scene, type StoryWorld } from '../src/index.ts'
+import { act, arrivalIn, containerOf, countDiscoveries, depart, groundOf, interfaceTold, isElsewhere, layBodies, namedWorld, openStory, passageOpen, passageShown, prepare, SceneSchema, sceneWorld, travel, travellers, visible, whereabouts, whyNoSwap, type Journey, type RunDeps, type Scene, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()
 const story = openStory(content, { definitions: [
@@ -307,6 +307,23 @@ describe('the look of the interface', () => {
     const { world } = begin()
     expect(world.skin).toBeNull()
     expect(down(does(world, 'set-interface', { to: 'wire-and-thorns' })).skin).toBe('wire-and-thorns')
+  })
+  it('can stay where it is at home, until a hero who comes along has a mythic tier', () => {
+    const told = does(begin().world, 'set-interface', { to: 'wire-and-thorns' })
+    const home = { ...cave, 'interface-at-home': 'wire-and-thorns' }
+    const mythic = (as: 'active' | 'reserve' | 'temporary'): StoryWorld => {
+      const world = structuredClone(told)
+      world.game.party[0]!.as = as
+      world.game.creatures[world.game.party[0]!.creature]!.progressions.push({ ...world.game.creatures[world.game.party[0]!.creature]!.progressions[0]!, id: 'path.anything', level: 1 })
+      return world
+    }
+    expect([interfaceTold(told, inn, 'everywhere'), interfaceTold(told, inn, 'at-home'), interfaceTold(told, home, 'at-home')]).toEqual(['wire-and-thorns', null, 'wire-and-thorns'])
+    expect(interfaceTold(told, { ...cave, 'interface-at-home': 'ice' }, 'at-home')).toBeNull()
+    expect((['active', 'reserve', 'temporary'] as const).map((as) => interfaceTold(mythic(as), inn, 'at-home'))).toEqual(['wire-and-thorns', null, null])
+    // Before the story has changed anything, no place and no tier does.
+    expect(interfaceTold(begin().world, home, 'at-home')).toBeNull()
+    // It is only held back: the story still knows of it.
+    expect(told.skin).toBe('wire-and-thorns')
   })
 })
 

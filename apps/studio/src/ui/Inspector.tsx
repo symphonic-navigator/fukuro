@@ -2,6 +2,7 @@
 import type { SceneCreature, SceneSecret } from '@fukuro/crpg'
 import { bareId, look, looksOf, type ItemSpec, type Slot } from '@fukuro/rules'
 import { Portrait } from '@fukuro/ui'
+import { skinCalled, skinNames } from '@fukuro/ui'
 import { useState } from 'react'
 import { kinOf } from '../game/kin.ts'
 import { isBlock } from '../blocks.ts'
@@ -75,6 +76,7 @@ function SceneSheet({ studio }: { studio: Studio }) {
       {scene.story && studio.files && <div className="grid grid-cols-2 gap-1.5"><button className="btn" onClick={() => studio.showQuests()}>Quests</button><button className="btn" onClick={() => { studio.files!.shelf = 'files'; void studio.files!.show(`stories/${scene.story}/settings.yaml`) }}>Files of the story</button></div>}
       <Field label="Thoughts"><Pick label="Thoughts" value={scene['mind-reading'] === undefined ? '' : String(scene['mind-reading'])} empty="As the story says" onPick={(v) => editor.edit((s) => { if (v === '') delete s['mind-reading']; else s['mind-reading'] = Number(v) })} options={[{ value: '0', label: 'Nobody can read them' }, { value: '1', label: 'Heroes read what and whom' }]} /></Field>
       <Field label="Places"><Pick label="Places" value={scene['show-places'] ?? ''} empty="As the story says" onPick={(v) => editor.edit((s) => { if (v === '') delete s['show-places']; else s['show-places'] = v as 'faint' })} options={[{ value: 'clear', label: 'Shown clearly' }, { value: 'faint', label: 'Shown faintly' }, { value: 'off', label: 'Not shown' }]} /></Field>
+      <Field label="Interface"><Pick label="Interface" value={scene['interface-at-home'] ?? ''} empty="None belongs here" onPick={(v) => editor.edit((s) => { if (v === '') delete s['interface-at-home']; else s['interface-at-home'] = v })} options={skinNames().map((value) => ({ value, label: skinCalled(value).name }))} /></Field>
       <RegionSection studio={studio} />
       <MusicSection studio={studio} />
       <SoundSection studio={studio} />
