@@ -1,5 +1,6 @@
 id: action.whirlwind
 name: Whirlwind
+shelf: [Damage, Control, Many at once]
 text: Every enemy within 5 feet needs a Reflex save, or takes 1d6 and more and lands on the ground.
 target: { kind: burst, size: 5, who: enemies }
 uses: whirlwind

@@ -1,5 +1,6 @@
 id: action.mending-note
 name: Mending Note
+shelf: [Healing]
 text: A friend within 30 feet regains 1d8+3 hit points.
 tags: [positive]
 target: { kind: creature, range: 30, except: [undead, construct] }

@@ -1,5 +1,6 @@
 id: action.call-a-clerk
 name: Call a Clerk
+shelf: [Calling]
 text: A lemure appears within 30 feet. It has brought no pen.
 cost: swift
 target: { kind: square, range: 30 }

@@ -1,5 +1,6 @@
 id: action.channel-destruction
 name: "Channel: Burn the Undead"
+shelf: [Damage, Many at once]
 text: Undead within 30 feet take 1d6 damage per two levels, half after a Will save.
 tags: [channel, positive]
 target: { kind: burst, size: 30, only: [undead] }

@@ -1,5 +1,6 @@
 id: action.force-missile
 name: Force Missile
+shelf: [Damage, Ranged, Never misses]
 text: A missile of force strikes without fail.
 target: { kind: creature, range: 100 }
 uses: force-missile

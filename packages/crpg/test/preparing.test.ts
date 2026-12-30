@@ -9,7 +9,7 @@ const rules = loadRules()
 /** Brana in plate, Dagna the cleric, Pell with light armor, and Iselin the wizard without any, all of level 5. */
 const setup = ({ content = rules, ready = {}, prepare: said = {}, far = [] }: { content?: Content; /** What the two casters have prepared. */ ready?: Record<string, string[]>; prepare?: Partial<RunSettings['prepare']>; far?: string[] } = {}) => {
   const scene = SceneSchema.parse({ name: 'T', size: [60, 12], creatures: ['fighter', 'cleric', 'rogue', 'wizard'].map((kind, i) => ({ key: kind, hero: hero(kind, 5), at: [far.includes(kind) ? 50 : 4 + i, 4] })) })
-  const deps: RunDeps = { scene, ground: groundOf(scene, () => ({ blocks: 'none', x: 0, y: 0 })), content, settings: { prepare: { open: true, time: true, nights: true, long: false, ...said } } }
+  const deps: RunDeps = { scene, ground: groundOf(scene, () => ({ blocks: 'none', x: 0, y: 0 })), content, settings: { prepare: { open: true, time: true, nights: true, long: false, first: [], ...said } } }
   const world = structuredClone(sceneWorld(deps, prepare(scene, content, { seed: 3 }))) as StoryWorld
   for (const [who, spells] of Object.entries(ready)) {
     const book = Object.values(world.game.creatures[who]!.spellbooks)[0]!

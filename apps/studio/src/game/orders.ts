@@ -1,5 +1,4 @@
 // What the whole party can be told to do on the road. The buttons at the bottom of the screen and the wheel of orders are made from the same list.
-import { FORMATIONS } from '@fukuro/crpg'
 import type { Spoke } from '@fukuro/ui'
 import type { Tale } from '../story/tale.ts'
 import type { Desk } from './desk.ts'
@@ -8,8 +7,10 @@ export interface PartyOrder extends Spoke {
   run: () => void
   /** Is it like that right now? */
   on: boolean
-  /** The shape they walk in, if the order is about that. */
+  /** The shape they walk in, if the order is about that: its ID, and its places. */
   formation?: string
+  slots?: readonly (readonly [number, number])[]
+  own?: boolean
 }
 const NOBODY = 'Nobody else is here'
 /** To add or change one: docs/cookbook/add-a-controller-button.md. */
@@ -30,9 +31,9 @@ export function orderItems(tale: Tale, desk: Pick<Desk, 'party'>): PartyOrder[] 
 /** The shapes the others can follow in. */
 export function formationItems(tale: Tale, desk: Pick<Desk, 'party'>): PartyOrder[] {
   const problem = !tale.roaming ? 'Not now' : desk.party.length > 1 ? null : NOBODY
-  return Object.entries(FORMATIONS).map(([formation, { name }]) => {
+  return tale.shapes.map(({ id: formation, name, own, slots }) => {
     const on = tale.formation === formation
-    return { id: `walk ${formation}`, formation, name, note: on ? 'As you walk now' : 'How the others follow', on, problem, run: () => tale.form(formation) }
+    return { id: `walk ${formation}`, formation, slots, own, name, note: on ? 'As you walk now' : own ? 'Your own' : 'How the others follow', on, problem, run: () => tale.form(formation) }
   })
 }
 /** One hero on their own, or back to the others: Shift and P, Ctrl and a click on the face, the cross held to the left. */

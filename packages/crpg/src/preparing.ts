@@ -14,7 +14,7 @@ export type PrepPart = (typeof PREP_PARTS)[number]
 export interface PrepLine { on: string[]; by: string | null; when: PrepPart | null }
 /** By the id of the spell or ability. */
 export type PrepPlan = Record<string, PrepLine>
-/** What the game remembers of it. `open`: what the story has said; null is as the game says. `plan`: null for the suggestion. `nights`: the part for the day is done by itself after a night. */
+/** What the game remembers of it. `open`: what the story has said; null is as the game says. `plan`: null as long as the player has not made one, see `firstPlan`. `nights`: the part for the day is done by itself after a night. */
 export interface Preparations { open: boolean | null; plan: PrepPlan | null; nights: boolean }
 export const NO_PREPARATIONS: Preparations = { open: null, plan: null, nights: true }
 
@@ -315,12 +315,13 @@ export function prepSums(board: PrepBoard, plan: PrepPlan, part: PrepPart | null
   return look({ ...calm, instances: { ...calm.instances, ...Object.fromEntries(on.map((it) => [it.id, it])) } }, content, (w) => Object.fromEntries(people.map((p) => [p, { ac: w.stat(p, 'ac').total, attack: w.stat(p, 'attack').total, fort: w.stat(p, 'save.fort').total, ref: w.stat(p, 'save.ref').total, will: w.stat(p, 'save.will').total }])))
 }
 
-/** A plan for whoever does not want to make one. It wastes nothing: only what helps, on whom it helps most, and at most half of what a level has. */
-export function suggestedPlan(board: PrepBoard): PrepPlan {
+/** A plan for whoever does not want to make one. It wastes nothing: only what helps, on whom it helps most, and at most half of what a level has. `only`: out of these. */
+export function suggestedPlan(board: PrepBoard, only?: readonly string[]): PrepPlan {
   const plan: PrepPlan = {}
   const spent: Stock = {}
   const left = (w: PrepWay) => (w.kind === 'cantrip' ? Infinity : (w.kind === 'prepared' ? w.of : Math.max(1, Math.floor(w.of / 2)) * Math.sign(w.of)) - (spent[w.pool] ?? 0))
   for (const part of PREP_PARTS) for (const buff of prepLines(board, {}, part)) {
+    if (only && !only.includes(buff.id)) continue
     const worth = new Map(buff.whom.map((p) => [p, prepWorth(board, plan, buff, p)]))
     const gains = (p: string) => worth.get(p)!.gains
     // What has a price, and what is no number, is for the player to decide. What one casts on oneself is always meant to help.
@@ -340,6 +341,8 @@ export function suggestedPlan(board: PrepBoard): PrepPlan {
   }
   return plan
 }
+/** What is there before the player has changed anything: what the game says. It goes along with the party. */
+export const firstPlan = (board: PrepBoard, deps: Pick<RunDeps, 'settings'>): PrepPlan => { const { first } = settingsOf(deps); return first === 'suggestion' ? suggestedPlan(board) : suggestedPlan(board, first) }
 
 // ---- what is to be done ----
 

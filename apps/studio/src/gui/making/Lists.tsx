@@ -1,13 +1,13 @@
 // Feats, skills and spells: places to fill, tags that narrow things down, and cards to choose from. What there is and what a press does comes from game/picking.ts.
 import { ABILITY_NAMES, look, needsOf, splitChoice, type Content, type GameState } from '@fukuro/rules'
-import { Told } from '@fukuro/ui'
+import { TagBar, Told } from '@fukuro/ui'
 import { useMemo, useState, type ReactNode } from 'react'
 import { pickName } from '../../game/chapters.ts'
 import { addRank, optionsAfter } from '../../game/level.ts'
 import { numbersOf } from '../../game/numbers.ts'
 import { featCards, featPlaces, lostWith, OF_CLASS, pressFeat, pressSkill, pressSpell, sift, skillCards, skillsIn, spellCards, type Card, type ListName, type Pressed } from '../../game/picking.ts'
 import { Asked } from './Asked.tsx'
-import { Cards, Compare, Detail, Head, Leaves, listed, Places, TagBar, TagKey, TagWords, type Place } from './parts.tsx'
+import { Cards, Compare, Detail, Head, Leaves, listed, Places, TagKey, TagWords, type Place } from './parts.tsx'
 import { useLists } from './page.ts'
 
 /** The cards, with the tags above them. `at`: what the light is on. */

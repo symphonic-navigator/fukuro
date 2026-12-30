@@ -95,7 +95,7 @@ export function preparationsOf(studio: Studio): Pages['preparations'] {
         const short = all.misses.filter((m) => ids.has(m.buff)).length
         return { id, name: PART_NAMES[id], rows: buffs.map(rowOf), casts, counted: countedIn(board, casts), short, fights: id !== 'fight' || casts === 0 || short > 0 ? null : fights >= MANY_FIGHTS ? `${MANY_FIGHTS} fights and more` : count(fights, 'fight') }
       }),
-      part, nights: settings.nights ? own.nights : null, now, about: at ? about(at) : null, suggested: own.plan === null, canUndo: preparing.canUndo, said: preparing.said,
+      part, nights: settings.nights ? own.nights : null, now, about: at ? about(at) : null, suggested: preparing.isSuggested, canUndo: preparing.canUndo, said: preparing.said,
     },
     orders: {
       toggle: (id, person) => preparing.toggle(id, person), toggleAll: (id) => preparing.toggleAll(id), turnCaster: (id, by) => preparing.turnCaster(id, by), turnPart: (id, by) => preparing.turnPart(id, by),

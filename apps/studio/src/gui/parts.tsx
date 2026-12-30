@@ -1,5 +1,4 @@
 // What several screens of the game are made of: the face of somebody, and the line at the bottom that says what the buttons do.
-import { FORMATIONS } from '@fukuro/crpg'
 import { Hints, Portrait, type Control, type Hint, Key } from '@fukuro/ui'
 import type { ReactNode } from 'react'
 import { FOOT } from '../game/key-table.ts'
@@ -10,9 +9,9 @@ import { pictureOf, type Person } from '../ui/people.tsx'
 export const FaceOf = ({ studio, person, whole = false }: { studio: Studio; person: Person; whole?: boolean }) => <span className="g-face" data-down={!person.up || undefined}><Portrait face={person.face} picture={pictureOf(studio, person, whole)} name="" back={person.back} /></span>
 
 /** How the others walk behind whoever goes first, who is the big dot. */
-export function Shape({ formation, on }: { formation: string; on?: boolean }) {
-  const slots = (FORMATIONS[formation] ?? FORMATIONS['wedge']!).slots.slice(0, 5)
-  const deep = Math.max(...slots.map(([back]) => back)) / 2
+export function Shape({ of, on }: { of: readonly (readonly [number, number])[]; on?: boolean }) {
+  const slots = of.slice(0, 5)
+  const deep = Math.max(0, ...slots.map(([back]) => back)) / 2
   return <svg className="g-shape" data-on={on || undefined} viewBox="-3.4 -3.4 6.8 6.8" aria-hidden><circle cy={-deep} r="0.75" />{slots.map(([back, side], i) => <circle key={i} cx={side} cy={back - deep} r="0.45" />)}</svg>
 }
 

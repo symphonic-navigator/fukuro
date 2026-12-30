@@ -1,5 +1,6 @@
 id: action.channel-healing
 name: "Channel: Heal the Living"
+shelf: [Healing, Many at once]
 text: Everyone living within 30 feet regains 1d6 hit points per two levels, friend or foe.
 tags: [channel, positive]
 target: { kind: burst, size: 30, except: [undead, construct] }

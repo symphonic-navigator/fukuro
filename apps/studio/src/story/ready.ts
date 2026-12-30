@@ -1,5 +1,5 @@
 // Preparations while a story is played: the card that gets the party ready, doing it, and taking it back. What is cast by whom is up to the rules, packages/crpg/src/preparing.ts.
-import { mayPrepare, prepBoard, prepareParty, SETTINGS, suggestedPlan, type PrepBoard, type PrepMiss, type PrepPart, type PrepPlan, type Preparations, type RunDeps, type StoryWorld } from '@fukuro/crpg'
+import { firstPlan, mayPrepare, prepBoard, prepareParty, SETTINGS, suggestedPlan, type PrepBoard, type PrepMiss, type PrepPart, type PrepPlan, type Preparations, type RunDeps, type StoryWorld } from '@fukuro/crpg'
 import type { Cue } from '@fukuro/render'
 import type { GameEvent } from '@fukuro/rules'
 import type { Game } from '@fukuro/story'
@@ -34,7 +34,7 @@ export class Readying implements PrepRoad {
   #host: ReadyHost
   #kept: Kept | null = null
   #looked: { world: StoryWorld; can: boolean } | null = null
-  #board: { game: StoryWorld['game']; places: StoryWorld['places']; board: PrepBoard; plan: PrepPlan | null; suggested: PrepPlan | null } | null = null
+  #board: { game: StoryWorld['game']; places: StoryWorld['places']; board: PrepBoard; first: PrepPlan | null; suggested: PrepPlan | null } | null = null
 
   constructor(host: ReadyHost) { this.#host = host }
   get #world(): StoryWorld { return this.#host.game.world }
@@ -46,13 +46,18 @@ export class Readying implements PrepRoad {
   get kept(): Preparations { return this.#world.preparations }
   get board(): PrepBoard {
     const { game, places } = this.#world
-    if (this.#board?.game !== game) this.#board = { game, places, board: prepBoard(this.#world, this.#host.deps), plan: null, suggested: null }
+    if (this.#board?.game !== game) this.#board = { game, places, board: prepBoard(this.#world, this.#host.deps), first: null, suggested: null }
     return this.#board.board
   }
-  /** The one the player has made, or the suggestion. */
+  /** The one the player has made, or what the game begins with. */
   get plan(): PrepPlan {
     const { plan } = this.kept
     if (plan) return plan
+    const { board } = this
+    return (this.#board!.first ??= firstPlan(board, this.#host.deps))
+  }
+  /** What would help most, if the player asks for it. */
+  get suggestion(): PrepPlan {
     const { board } = this
     return (this.#board!.suggested ??= suggestedPlan(board))
   }

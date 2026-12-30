@@ -1,6 +1,7 @@
 // Lists to choose from: feats, skills, spells and whatever a class lets somebody pick. What stands on a card, by which tags one finds it, and what a press on it does.
 // Group and tags come from `shelf` in the content: docs/cookbook/sort-what-players-choose-from.md. No window here, and nothing about a hero who is made only.
 import { splitChoice, type Content, type Favor, type GameState, type LevelUp, type OutlookStep } from '@fukuro/rules'
+import type { Pill } from '@fukuro/ui'
 import { isGlyph, type GlyphName } from '@fukuro/ui/glyphs'
 import { addRank, addSpell, nameFor, optionsAfter, picksOf, togglePick, type LevelSheet, type PickGroup, type SpellGroup } from './level.ts'
 import { holdsFeats, pickName } from './chapters.ts'
@@ -52,7 +53,6 @@ export const POSSIBLE = 'Possible now'
 /** Skills of the class, which count for three more. */
 export const OF_CLASS = 'Of your class'
 
-export interface Pill { tag: string; on: boolean; /** So many cards would be left with it. */ left: number }
 export interface Sifted { pills: Pill[]; groups: { name: string; cards: Card[] }[]; count: number }
 /** What is missing, on a card that has the name already: "Needs STR 13 and Power Attack". */
 function briefly(name: string, because: readonly string[]): string {

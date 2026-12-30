@@ -1,5 +1,6 @@
 id: action.wake
 name: Wake Up
+shelf: [Healing]
 text: Shakes a sleeper awake.
 target: { kind: creature, range: touch }
 handler: end-features

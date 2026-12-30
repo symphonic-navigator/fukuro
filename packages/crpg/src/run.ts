@@ -17,6 +17,7 @@ import { groupOf, groupsOf, isApart, join, lead, setAlone, split, type Group } f
 import type { FightScript } from './orders.ts'
 import type { StoryWorld } from './story.ts'
 import type { LeftPlace } from './elsewhere.ts'
+import { copyShape, dropShape, FORMATIONS, ownShape, standAt, standing, type OwnShape, type Slot } from './formations.ts'
 import type { Pin } from './pins.ts'
 import type { Points } from './points.ts'
 import type { Preparations } from './preparing.ts'
@@ -85,7 +86,10 @@ export interface March {
   ahead?: string
   /** Where the first of those who walk together came along. The latest place is the last one. */
   trail: Location[]
+  /** One of FORMATIONS, or one of `shapes`. */
   formation: string
+  /** Shapes the player has made. */
+  shapes?: OwnShape[]
   /** Heroes on their own: they follow nobody, and nobody but their animals follows them. */
   alone: string[]
   /** Where heroes on their own came along, for their animals. */
@@ -226,9 +230,9 @@ export interface RunSettings {
   /** How many can come along, those who belong to them not counted. Null: as many as they like. */
   party: number | null
   /** Casting the lasting spells of the party with one press. `open`: the player has it from the beginning. `time`: the rounds it takes go by. `nights`: it may be done by itself after a night. `long`: what somebody casts on the road and lasts for minutes a level holds until the next night. */
-  prepare: { open: boolean; time: boolean; nights: boolean; long: boolean }
+  prepare: { open: boolean; time: boolean; nights: boolean; long: boolean; /** What is in the plan before the player has changed it. */ first: readonly string[] | 'suggestion' }
 }
-export const SETTINGS: RunSettings = { sets: SETS, sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', falling: 'dies', foesDie: false, aid: 'action.first-aid', cleverness: 1, tricks: true, odds: { rolls: 0, toughness: 1, damage: 1, criticals: 'full' }, reinforcements: false, karmic: false, held: 'run-on', careful: true, rest: 'anywhere', swap: 'camps', calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6, prepare: { open: false, time: true, nights: true, long: false } }
+export const SETTINGS: RunSettings = { sets: SETS, sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', falling: 'dies', foesDie: false, aid: 'action.first-aid', cleverness: 1, tricks: true, odds: { rolls: 0, toughness: 1, damage: 1, criticals: 'full' }, reinforcements: false, karmic: false, held: 'run-on', careful: true, rest: 'anywhere', swap: 'camps', calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6, prepare: { open: false, time: true, nights: true, long: false, first: [] } }
 export interface RunDeps { /** Scripts of the game that have a say in what enemies do. */ scripts?: readonly FightScript[]; scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings>; /** Items the story cannot do without. Whoever flees leaves them behind. */ matters?: (item: string) => boolean }
 export type Order =
   /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. `haste`: how much faster than usual the party walks, 1 to 3. On tiptoe and round by round it does not count. */
@@ -250,7 +254,13 @@ export type Order =
   | { do: 'join'; who: string }
   /** The player leads this one from now on. Nobody takes a step for it. */
   | { do: 'lead'; who: string }
+  /** They walk in another shape from now on. */
   | { do: 'form'; formation: string }
+  /** Somebody gets another place in the shape: formations.ts. */
+  | { do: 'stand'; who: string; at: Slot }
+  /** A copy of the shape that is on, for the player to change. */
+  | { do: 'copy-shape' }
+  | { do: 'drop-shape'; formation: string }
   /** On tiptoe, at half the pace. Without `who`: the whole party. `with`: and everybody who walks with them. */
   | { do: 'sneak'; who?: string; with?: true; on: boolean }
   /** Round by round without a fight: the heroes go one after the other, and then the world has its six seconds. */
@@ -284,19 +294,6 @@ export type RunEvent =
   /** Something the rules have done, such as a check or damage. */
   | { type: 'rules'; event: GameEvent }
 export type Acted = { ok: true; world: StoryWorld; events: RunEvent[] } | { ok: false; because: string }
-
-/** Places behind the leader for the others: how far back on the trail, and how far to the right of it, in squares. */
-export const FORMATIONS: Record<string, { name: string; slots: readonly (readonly [number, number])[] }> = {
-  wedge: { name: 'Wedge', slots: [[1.1, -0.9], [1.1, 0.9], [2.2, 0], [2.4, -1.5], [2.4, 1.5], [3.4, -0.8], [3.4, 0.8]] },
-  column: { name: 'Column', slots: [[1.1, 0], [2.2, 0], [3.3, 0], [4.4, 0], [5.5, 0], [6.6, 0], [7.7, 0]] },
-  line: { name: 'Line', slots: [[0.3, -1.1], [0.3, 1.1], [0.6, -2.2], [0.6, 2.2], [1.2, -3.2], [1.2, 3.2], [2, 0]] },
-  guard: { name: 'Guard', slots: [[0.9, -1], [0.9, 1], [1.4, 0], [2.3, -1.1], [2.3, 1.1], [2.8, 0], [3.4, 0]] },
-}
-/** Where the others stand in a shape, one after the other. More of them than it has places for go on behind. */
-export const placesIn = (formation: string, count: number): [back: number, side: number][] => {
-  const { slots } = FORMATIONS[formation] ?? FORMATIONS['wedge']!
-  return Array.from({ length: count }, (_, i) => { const [back, side] = slots[i % slots.length]!; return [back + 3.5 * Math.floor(i / slots.length), side] })
-}
 
 export const placeAt = (ground: Ground, at: Location, facing = 0): Place => ({ x: at.x, y: at.y, layer: at.layer, height: ground.heightAt(at), facing })
 export const sideOf = (game: GameState, content: Content, id: string): number => look(game, content, (w) => SPACE[sizeOf(w, id)])
@@ -649,7 +646,7 @@ export class Draft {
       if (trail.length > 48) trail.shift()
     }
     const others = ids.slice(1)
-    const slots = placesIn(march.formation, others.length)
+    const slots = standing(world, ids).slice(1)
     const now: Now = nowOf(world, this.deps, ids, others)
     const through = main && march.through === true
     // All on the same side again: from now on everybody keeps off it as before.
@@ -943,9 +940,15 @@ function carryOut(world: StoryWorld, order: Order, deps: RunDeps): Acted {
     case 'join': join(draft, order.who); return done()
     case 'lead': if (marching(world, content).includes(order.who)) lead(draft, order.who); return done()
     case 'form':
-      if (!FORMATIONS[order.formation]) return no('there is no such formation')
+      if (!FORMATIONS[order.formation] && !ownShape(draft.world, order.formation)) return no('there is no such formation')
       draft.world.march.formation = order.formation
       return done()
+    case 'stand': case 'copy-shape': case 'drop-shape': {
+      const next = order.do === 'stand' ? standAt(draft.world, content, order.who, order.at) : order.do === 'copy-shape' ? copyShape(draft.world, content) : dropShape(draft.world, order.formation)
+      if (typeof next === 'string') return no(next)
+      draft.world.march = next.march
+      return done()
+    }
     case 'use': return use(draft, order, done, no)
     case 'disarm': {
       const because = disarm(draft, order.who, order.trap)

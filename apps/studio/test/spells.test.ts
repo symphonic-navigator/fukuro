@@ -112,11 +112,21 @@ test('a page gets plain data and orders, and needs nothing else', () => {
   // What a game gets can be written down: no part of the program hides in it.
   expect(JSON.parse(JSON.stringify(page().data))).toEqual(page().data)
 })
-test('the page of skills shows one kind, and takes one in the hand', () => {
+test('the page of skills narrows down by tags, and takes one in the hand', () => {
   const { studio, desk } = road()
   const page = () => skillsOf(studio)
-  expect(page().data.kinds.map((it) => it.id)).toContain('spell')
-  page().orders.sort('spell')
+  const all = () => page().data.chapters.flatMap((it) => it.skills).filter((it) => it.kind !== 'group')
+  const before = all().length
+  expect(page().data.tags.map((it) => it.tag)).toEqual(expect.arrayContaining(['Spells', 'Everybody', 'Possible now', 'Control']))
+  page().orders.tag('Control')
+  const control = all().length
+  page().orders.tag('Ground')
+  // Several tags mean all of them.
+  expect(all().every((it) => it.tags.includes('Ground') && it.tags.includes('Control'))).toBe(true)
+  expect([control < before, all().length < control, all().length > 0]).toEqual([true, true, true])
+  page().orders.clearTags()
+  expect(all().length).toBe(before)
+  page().orders.tag('Spells')
   // Groups that fill themselves have no level of their own.
   const shown = page().data.chapters.flatMap((it) => it.skills).filter((it) => it.kind !== 'group')
   expect(shown.every((it) => it.level !== null)).toBe(true)
