@@ -6,6 +6,8 @@ import { personOf } from '../ui/people.tsx'
 import { openChapter } from './book.ts'
 import type { Studio } from '../studio.ts'
 
+/** On the card, and beside the button of the controller that puts it away. */
+export const GOT_IT = 'Got it'
 export const hintsOfGame = (studio: Studio): readonly FirstHint[] => [...studio.backstage.code.hints, ...HINTS.filter((it) => !studio.backstage.code.hints.some((o) => o.id === it.id))]
 
 export function momentsNow(studio: Studio): ReadonlySet<HintMoment> {
