@@ -1,6 +1,8 @@
 // The parts of the character screen. The frame of the hero, the tags and the cards know nothing about somebody who is made, so other screens use them too.
 import { Cap, Float, Frame, Glyph, Portrait, Told, hears, lightUp, toUi, useSkin, type Control, type Face, type GlyphName, type PadType, type Picture } from '@fukuro/ui'
 import { Fragment, useEffect, useRef, type PointerEvent, type ReactNode } from 'react'
+import type { Chapter, ChapterId } from '../../game/chapters.ts'
+import type { Figure } from '../../game/numbers.ts'
 import type { Card, Pill } from '../../game/picking.ts'
 import type { Studio } from '../../studio.ts'
 import { lit, usePage } from './page.ts'
@@ -18,6 +20,24 @@ export function HeroFrame({ face, picture, back, name, open = false, lines, numb
       <dl className="cs-numbers">{numbers.map((it) => <div key={it.name}><dt>{it.name}</dt><dd>{it.value}</dd></div>)}</dl>
       {children}
     </aside>
+  )
+}
+/** The six numbers under the portrait. */
+const NUMBERS = [['hp', 'Hit points'], ['ac', 'Armor'], ['attack', 'Attack'], ['fort', 'Fortitude'], ['ref', 'Reflex'], ['will', 'Will']] as const
+export const basics = (main: readonly Figure[] | null) => NUMBERS.map(([key, name]) => ({ name, value: main?.find((it) => it.key === key)?.value.split(' / ').at(-1) ?? '–' }))
+/** Everything there is to decide, with what is chosen and what is open. The shoulder buttons turn it. */
+export function ChapterList({ chapters, page, go }: { chapters: readonly Chapter[]; page: string; go: (to: ChapterId) => void }) {
+  const now = useRef<HTMLButtonElement>(null)
+  useEffect(() => { now.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [page])
+  return (
+    <nav className="cs-list" aria-label="What there is to decide">
+      {[...new Set(chapters.map((it) => it.group))].map((group) => <section key={group}><h3>{group}</h3>{chapters.filter((it) => it.group === group).map((it) => (
+        <button key={it.id} ref={it.id === page ? now : undefined} type="button" role="tab" aria-selected={it.id === page} data-on={it.id === page || undefined} data-open={it.left > 0 || undefined} data-deed="Open" className="cs-chapter" onClick={() => go(it.id)}>
+          <Glyph name={it.glyph} size="1.25em" /><span>{it.name}</span><em>{it.later ? 'Not there yet' : it.value ?? 'Still open'}</em>
+          {it.later ? <i /> : it.left > 0 && it.value !== null ? <i className="cs-left" title={`${it.left} still open`}>{it.left}</i> : <Float on={it.left === 0} />}
+        </button>
+      ))}</section>)}
+    </nav>
   )
 }
 
@@ -60,10 +80,10 @@ export function Option({ at, name, text, glyph, on, because = null, first, deed,
     </button>
   )
 }
-export function Cards({ groups, empty, notes, onPick }: { groups: readonly { name: string; cards: readonly Card[] }[]; empty: string; notes?: ReadonlyMap<string, ReactNode>; onPick: (id: string) => void }) {
+export function Cards({ groups, empty, notes, deedOf, onPick }: { groups: readonly { name: string; cards: readonly Card[] }[]; empty: string; notes?: ReadonlyMap<string, ReactNode>; /** What a press does, if it is something else than choosing. */ deedOf?: (card: Card) => string; onPick: (id: string) => void }) {
   return (
     <div className="cs-cards" role="tabpanel">
-      {groups.map(({ name, cards }, g) => <section key={name}><h3>{name}</h3><div>{cards.map((it, i) => <Option key={it.id} at={it.id} name={it.name} text={it.text} glyph={it.glyph} on={it.on} because={it.because} first={g === 0 && i === 0} note={notes?.get(it.id)} onPick={() => onPick(it.id)} />)}</div></section>)}
+      {groups.map(({ name, cards }, g) => <section key={name}>{name && <h3>{name}</h3>}<div>{cards.map((it, i) => <Option key={it.id} at={it.id} name={it.name} text={it.text} glyph={it.glyph} on={it.on} because={it.because} first={g === 0 && i === 0} note={notes?.get(it.id)} {...(deedOf ? { deed: deedOf(it) } : it.more ? { deed: 'One more' } : {})} onPick={() => onPick(it.id)} />)}</div></section>)}
       {groups.length === 0 && <p className="g-soft">{empty}</p>}
     </div>
   )

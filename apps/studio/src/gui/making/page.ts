@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ChapterId } from '../../game/chapters.ts'
 import type { Making } from '../../game/making.ts'
+import type { Chooser } from '../../game/picking.ts'
 import type { Studio } from '../../studio.ts'
 
 export type PageId = ChapterId | 'story'
@@ -20,6 +21,18 @@ export interface Page {
 const Now = createContext<Page | null>(null)
 export const PageContext = Now.Provider
 export const usePage = (): Page => useContext(Now)!
+
+/** What the lists need: for whom one chooses, whether they are made or go up a level. */
+export interface Choosing {
+  studio: Studio; who: Chooser
+  at: string | null
+  say(text: string | null): void
+  /** Where to go first, as long as nobody can say how much there is to choose. */
+  before?: { name: string; go: () => void }
+}
+const Lists = createContext<Choosing | null>(null)
+export const ListContext = Lists.Provider
+export const useLists = (): Choosing => useContext(Lists)!
 
 /** What somebody looks at in there, with whatever they hold. */
 export function useLight(root: { current: HTMLElement | null }): [string | null, (at: string | null) => void] {

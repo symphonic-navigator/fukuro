@@ -199,7 +199,7 @@ How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/
 
 **Slots, kinds of damage, schools, coins and light:** every game begins with those of the rulebook, and adds, changes or drops some: a bandolier, damage by steam, company scrip. A thing in the bag can make room for more: [recipe](docs/cookbook/add-to-the-lists.md).
 
-**Experience and levels:** fights, quests, checks and discoveries give experience, and a page in the heroes' window takes the choices, with a tab each for class, scores, feats, skills and spells. The curve has one dial, or takes your own numbers: [recipe](docs/cookbook/set-the-pace-of-levels.md), [design](docs/specs/2026-12-26-experience-and-levels-design.md).
+**Experience and levels:** fights, quests, checks and discoveries give experience, and a screen like the one on which heroes are made takes the choices: a chapter each for class, abilities, skills, feats and spells, nothing chosen at first, and every number before and after. The curve has one dial, or takes your own numbers: [recipe](docs/cookbook/set-the-pace-of-levels.md), [design](docs/specs/2026-12-26-experience-and-levels-design.md).
 
 Where the rules are ambiguous, [docs/rulings](docs/rulings/README.md) says what we chose.
 

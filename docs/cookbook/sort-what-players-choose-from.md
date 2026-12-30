@@ -7,7 +7,7 @@ Use this when a feat, spell, skill, class feature or item stands under "Other" o
 | File | What you do there |
 |---|---|
 | The definition itself, such as `content/feats/<name>.yaml` | One line: `shelf` |
-| `apps/studio/src/game/picking.ts` | The order of the groups, in `ORDER` |
+| `apps/studio/src/game/picking.ts` | The order of the groups, in `ORDER`. New heroes and new levels use the same lists |
 
 ## Steps
 

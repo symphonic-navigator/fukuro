@@ -21,7 +21,7 @@ import SKILLS from '../parts/skills.tsx'
 import SPELLS from '../parts/spells.tsx'
 import { HeldItem } from '../ui/item.tsx'
 import { personOf } from '../ui/people.tsx'
-import { LevelPage } from './LevelPage.tsx'
+import { LevelScreen } from './making/Rise.tsx'
 import { PartPage } from './PartPage.tsx'
 import { PortraitPage } from './PortraitPage.tsx'
 import { SkillsBar } from './SkillsBar.tsx'
@@ -30,7 +30,7 @@ export interface PageProps { studio: Studio; /** The hero the page is about. */ 
 /** Our own pages that a game can copy: they know no more than a page of a game does. */
 const PARTS: Record<EngineChapter | 'reactions', unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, skills: SKILLS, spells: SPELLS, formation: FORMATION, preparations: PREPARATIONS, bestiary: BESTIARY, grounds: GROUNDS, companions: COMPANIONS, camp: CAMP, reactions: REACTIONS }
 /** Pages behind the one of the hero: tools of the program. */
-const VIEWS: Record<string, ComponentType<PageProps>> = { level: LevelPage, portrait: PortraitPage }
+const VIEWS: Record<string, ComponentType<PageProps>> = { level: LevelScreen, portrait: PortraitPage }
 
 /** Where one is, and how one came here. Every step before the last leads back. */
 function Way({ studio, chapter }: { studio: Studio; chapter: ChapterId }) {
@@ -62,6 +62,8 @@ export function Book({ studio }: { studio: Studio }) {
   const ours = PARTS[page as EngineChapter] as Part | undefined
   const View = VIEWS[page]
   const usual = ours ? <PartPage studio={studio} id={id} part={ours} /> : View && <View key={page === 'portrait' ? id : undefined} studio={studio} id={id} />
+  // Going up a level fills the window, as making a hero does.
+  if (page === 'level' && !own) return usual
   const key = `${chapter} ${desk.page}`
   return (
     <div className="g-book" role="dialog" aria-label={nameOf(studio, chapter)} data-ui-window={chapter} data-screen={screen} data-changing={desk.changing || undefined} onPointerDown={(event) => { if (event.target === event.currentTarget) goTo(studio, null) }}>

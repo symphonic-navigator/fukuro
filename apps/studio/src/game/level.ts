@@ -3,7 +3,6 @@ import { ABILITIES, bareId, featureOptions, highestSlot, lastingPicks, levelPrev
 
 /** Where a feature is picked: as a feat, or for a choice of a class. */
 export type Shelf = 'feat' | { progression: string; choice: string }
-export const shelfName = (shelf: Shelf): string => (shelf === 'feat' ? 'Feats' : shelf.choice.charAt(0).toUpperCase() + shelf.choice.slice(1).replaceAll('-', ' '))
 export const ABILITY_SHORT: Record<Ability, string> = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' }
 export interface Named { value: string; label: string }
 
@@ -187,11 +186,6 @@ export function skillsAsBefore(state: GameState, content: Content, id: string, u
     next = addRank(next, best.id, 1)
   }
 }
-/** Where something is picked. */
-export type PickPage = 'class' | 'scores' | 'feats' | 'skills' | 'spells'
-/** How much is left to choose on each page. */
-export const openOn = ({ raises, feats, skills, favored, choices, spells }: OpenPicks): Record<PickPage, number> =>
-  ({ class: favored, scores: raises, feats: feats + choices.reduce((sum, c) => sum + c.count, 0), skills, spells: spells.reduce((sum, s) => sum + s.count, 0) })
 /** What is left to choose, in words. */
 export function openWords({ raises, feats, skills, favored, choices, spells }: OpenPicks): string[] {
   const many = (n: number, one: string, more = `${one}s`) => (n > 0 ? [`${n} ${n === 1 ? one : more}`] : [])

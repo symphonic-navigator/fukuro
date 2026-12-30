@@ -1,0 +1,159 @@
+// Going up a level on the character screen: which chapters there are, what a press does, and where one goes afterwards. Numbers from the rulebook.
+import { change, execute, look, progressOf, type GameState, type LevelUp } from '@fukuro/rules'
+import { hero, loadRules } from '@fukuro/rules-data/node'
+import { prepare, SceneSchema } from '@fukuro/crpg'
+import { describe, expect, it } from 'vitest'
+import { nextIn } from '../src/game/chapters.ts'
+import { picksOf } from '../src/game/level.ts'
+import { featCards, pressFeat, pressSkill, pressSpell, skillCards, skillsIn, type Pressed } from '../src/game/picking.ts'
+import { pressRaise, raiseCards, Rising } from '../src/game/rising.ts'
+
+const content = loadRules()
+function game(kind: Parameters<typeof hero>[0], level: number, experience: number, and: (hero: GameState['creatures'][string]) => void = () => {}): GameState {
+  const { state } = prepare(SceneSchema.parse({ name: 'T', size: [8, 8], creatures: [{ key: 'a', hero: hero(kind, level), at: [1, 1], controller: 'player' }] }), content, { seed: 1 })
+  return change(state, content, (w) => { const hero = w.creature(state.party[0]!.creature); hero.experience = experience; and(hero) }).state
+}
+function begin(...how: Parameters<typeof game>) {
+  const state = game(...how)
+  const id = state.party[0]!.creature
+  let up: LevelUp = {}
+  const now = () => new Rising(state, content, id, up, (next) => { up = next })
+  const press = (did: Pressed) => { if (!('plan' in did)) throw new Error(JSON.stringify(did)); up = did.plan }
+  return { state, id, now, press, get up() { return up }, set up(next: LevelUp) { up = next } }
+}
+const left = (rising: Rising) => Object.fromEntries(rising.chapters.map((it) => [it.id, it.left]))
+
+describe('a level', () => {
+  it('begins with nothing chosen, not even the class they have', () => {
+    const it = begin('fighter', 3, 9000)
+    expect(left(it.now())).toEqual({ class: 1 })
+    expect(it.now().chapters[0]!.value).toBeNull()
+    expect([it.now().started, it.now().after]).toEqual([false, 'level'])
+  })
+  it('shows what the fourth level of a fighter leaves open: an ability point, a bonus feat, and skill points', () => {
+    const it = begin('fighter', 3, 9000)
+    it.now().rise('class.fighter')
+    const { chapters } = it.now()
+    expect(chapters.map((c) => c.id)).toEqual(['class', 'scores', 'skills', 'feats'])
+    expect(chapters[0]).toMatchObject({ value: 'Fighter 4', left: 0 })
+    // Two skill points for the class, and one for a human.
+    expect(left(it.now())).toEqual({ class: 0, scores: 1, skills: 3, feats: 1 })
+    expect(nextIn(chapters, 'class')!.id).toBe('scores')
+    expect(nextIn(chapters, 'feats')!.id).toBe('scores')
+    // Pressed again, the class is let go of, and everything with it.
+    it.now().rise('class.fighter')
+    expect(it.up).toEqual({})
+  })
+  it('raises an ability with one press, and takes it back with the next', () => {
+    const it = begin('fighter', 3, 9000)
+    it.now().rise('class.fighter')
+    it.press(pressRaise(it.up, it.now().sheet, 'str'))
+    expect(raiseCards(it.now().sheet).find((c) => c.id === 'str')).toMatchObject({ name: 'Strength', on: true })
+    expect(pressRaise(it.up, it.now().sheet, 'dex')).toEqual({ say: 'All points are spent. Take one back first.' })
+    it.press(pressRaise(it.up, it.now().sheet, 'str'))
+    expect(it.up).toEqual({ into: 'class.fighter' })
+  })
+  it('keeps the feats they have off the list, and fills the place of the class', () => {
+    const it = begin('fighter', 3, 9000)
+    it.now().rise('class.fighter')
+    const had = new Set(it.state.creatures[it.id]!.feats)
+    const cards = featCards(it.now().sheet, content)
+    expect(cards.filter((c) => had.has(c.id))).toEqual([])
+    const free = cards.find((c) => c.because === null)!
+    const did = pressFeat(it.up, it.now().sheet, content, free.id)
+    it.press('ask' in did ? pressFeat(it.up, it.now().sheet, content, free.id, 'item.club') : did)
+    expect(left(it.now())['feats']).toBe(0)
+    expect(picksOf(it.up, { progression: 'class.fighter', choice: 'bonus-feat' })).toHaveLength(1)
+  })
+  it('has a chapter for each choice of a class, under its own name', () => {
+    const it = begin('rogue', 3, 9000)
+    it.now().rise('class.rogue')
+    // The fourth level of a rogue: 8 skill points and one for Intelligence 12.
+    expect(left(it.now())).toEqual({ class: 0, 'pick:class.rogue/talent': 1, scores: 1, skills: 9 })
+    expect(it.now().chapters[1]!.name).toBe('Rogue Talent')
+    expect(it.now().brings(it.now().cls!).map((step) => step.name)).toEqual(['Uncanny Dodge', 'Rogue Talent', 'Ability +1'])
+  })
+  it('has archetypes for a class that is new', () => {
+    const it = begin('rogue', 3, 9000)
+    it.now().rise('class.rogue')
+    expect(it.now().archetypes).toEqual([])
+    it.now().rise('class.fighter')
+    expect(it.now().chapters.map((c) => c.id)).toContain('archetype')
+    it.now().archetype('archetype.two-handed-fighter')
+    expect([it.up.archetypes, it.now().chapters.find((c) => c.id === 'archetype')!.value]).toEqual([['archetype.two-handed-fighter'], 'Two-Handed Fighter'])
+    it.now().archetype(null)
+    expect(it.up).toEqual({ into: 'class.fighter' })
+  })
+  it('says what comes afterwards: another level, the spells of the day, or nothing', () => {
+    // Experience for level 3, taken from level 1.
+    const two = begin('fighter', 1, 5000)
+    two.now().rise('class.fighter')
+    expect(two.now().after).toBe('level')
+    const cleric = begin('cleric', 1, 2000)
+    cleric.now().rise('class.cleric')
+    // Which spells they have in mind is chosen on the page of the spells.
+    expect([cleric.now().after, cleric.now().chapters.map((c) => c.id).includes('spells')]).toEqual(['spells', false])
+    const fighter = begin('fighter', 3, 9000)
+    fighter.now().rise('class.fighter')
+    expect(fighter.now().after).toBeNull()
+  })
+  it('lets a wizard write spells down, and can be taken as a whole', () => {
+    const it = begin('wizard', 2, 5000)
+    it.now().rise('class.wizard')
+    const group = () => it.now().sheet.spells[0]!
+    expect(it.now().sheet.spells.map((s) => s.kind)).toEqual(['known'])
+    it.press(pressSpell(it.up, group(), 'action.web'))
+    expect(it.now().chapters.find((c) => c.id === 'spells')!.value).toBe('Web')
+    // The rest can wait.
+    const done = execute(it.state, { type: 'level-up', actor: it.id, ...it.up }, content)
+    if (done.status !== 'done') throw new Error('not done')
+    expect(look(done.state, content, (w) => progressOf(w, it.id).level)).toBe(3)
+  })
+  it('knows what they would be like, and leaves the game alone', () => {
+    const it = begin('fighter', 3, 9000)
+    const before = JSON.stringify(it.state)
+    it.now().rise('class.fighter')
+    expect(it.now().as().state.creatures[it.id]!.progressions).toMatchObject([{ id: 'class.fighter', level: 4 }])
+    expect(JSON.stringify(it.state)).toBe(before)
+  })
+})
+describe('skill points', () => {
+  it('a press adds a rank as long as more fit, and then takes them back', () => {
+    // Somebody whose skills were left behind: level 3, and no rank anywhere.
+    const it = begin('rogue', 3, 6000)
+    const bare = change(it.state, content, (w) => { w.creature(it.id).skills = {} }).state
+    let up: LevelUp = {}
+    const now = () => new Rising(bare, content, it.id, up, (next) => { up = next })
+    const press = () => { const did = pressSkill(up, now().sheet, 'skill.climb'); if ('plan' in did) up = did.plan }
+    press(); press()
+    expect(up.skills).toEqual({ 'skill.climb': 2 })
+    expect(skillCards(now().sheet, content).find((c) => c.id === 'skill.climb')).toMatchObject({ on: true, more: true })
+    press()
+    expect(up.skills).toEqual({ 'skill.climb': 3 })
+    expect(skillCards(now().sheet, content).find((c) => c.id === 'skill.climb')!.more).toBeUndefined()
+    // Each point has a place of its own.
+    expect(skillsIn(now().sheet, content).map((c) => c.id)).toEqual(['skill.climb', 'skill.climb', 'skill.climb'])
+    press()
+    expect(up).toEqual({})
+  })
+  it('go on as before with one press', () => {
+    const it = begin('fighter', 3, 9000)
+    it.now().rise('class.fighter')
+    it.now().asBefore!()
+    expect(it.now().sheet.open.skills).toBe(0)
+    const { skills } = it.state.creatures[it.id]!
+    // Only what they have learned already, as long as there is enough of it.
+    expect(Object.keys(it.up.skills!).filter((s) => !skills[s.replace('skill.', '')])).toEqual([])
+  })
+  it('the favored class brings a hit point or a skill point', () => {
+    const it = begin('fighter', 3, 9000, (hero) => { hero.favored = { 'class.fighter': { hp: 3, skills: 0 } } })
+    it.now().rise('class.fighter')
+    const { room } = it.now().sheet.skills
+    expect(left(it.now())['skills']).toBe(room + 1)
+    expect(it.now().bonus).toMatchObject({ name: 'Fighter', picked: null })
+    it.now().favor('skill')
+    expect(it.now().sheet.skills.room).toBe(room + 1)
+    it.now().favor('hp')
+    expect([it.now().sheet.skills.room, it.now().bonus!.picked]).toEqual([room, 'hp'])
+  })
+})

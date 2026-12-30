@@ -25,7 +25,7 @@ export function pickName(content: Content, pick: string): string {
   const [feature, what] = splitChoice(pick)
   return `${content.feature(feature).name}${what ? ` (${optionsAfter(content, feature)?.find((it) => it.value === what)?.label ?? what})` : ''}`
 }
-const few = (names: string[]): string | null => (names.length === 0 ? null : names.length > 2 ? `${names[0]}, ${names[1]} +${names.length - 2}` : names.join(', '))
+export const few = (names: string[]): string | null => (names.length === 0 ? null : names.length > 2 ? `${names[0]}, ${names[1]} +${names.length - 2}` : names.join(', '))
 /** "Lawful good", or what the leanings of the game call it. */
 export function standsWord({ stands }: Pick<Making, 'stands'>, alignment: string): string {
   const words = [...stands].reverse().flatMap((l) => alignmentWord(l, alignment)?.toLowerCase() ?? []).filter((it) => it !== 'neutral')
@@ -77,8 +77,8 @@ export function chaptersOf(making: Making): Chapter[] {
   return mine
 }
 /** The next one with something open, behind `after` and then from the beginning. */
-export function nextOpen(making: Making, after: ChapterId | 'story' = 'story'): Chapter | null {
-  const all = chaptersOf(making)
+export function nextIn(all: readonly Chapter[], after: string = ''): Chapter | null {
   const at = all.findIndex((it) => it.id === after) + 1
   return [...all.slice(at), ...all.slice(0, at)].find((it) => it.left > 0) ?? null
 }
+export const nextOpen = (making: Making, after: ChapterId | 'story' = 'story'): Chapter | null => nextIn(chaptersOf(making), after)

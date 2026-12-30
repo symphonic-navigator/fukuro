@@ -513,4 +513,51 @@ export const TASKS: Task[] = [
       await player.until('the day can be prepared', 'studio.desk?.page === "spells"', 20)
     },
   },
+  {
+    name: 'Go up a level', scene: 'fire-at-the-ford', run: async (player) => {
+      const chapter = (id: string) => player.until(`the chapter "${id}"`, `document.querySelector('dialog.cs')?.dataset.chapter === '${id}'`)
+      const plan = 'studio.desk.plans.get(studio.desk.selected)'
+      // Enough for level 5, so another level waits behind the first.
+      await player.ask(`(() => {
+        const tale = ${TALE}, game = structuredClone(tale.game.world.game)
+        for (const { creature } of game.party) game.creatures[creature].experience = 15000
+        tale.game = { ...tale.game, world: { ...tale.game.world, game } }
+        tale.session.put(game)
+        studio.desk.select(game.party[0].creature)
+        studio.desk.open('hero'); studio.desk.open('level')
+        return true
+      })()`)
+      await chapter('class')
+      await player.look(0.6)
+      await player.do('See what the other hero has', (hands) => hands.tap('rt'))
+      await player.until('it is about them', 'studio.desk.selected !== studio.desk.party[0]')
+      await player.look()
+      await player.do('Back to the first', (hands) => hands.tap('lt'))
+      await player.until('it is about the fighter', 'studio.desk.selected === studio.desk.party[0]')
+      await player.look()
+      await player.do('Stay a fighter', async (hands) => { await lightOn(player, /Fighter/, 'up', 4); hands.tap('a') })
+      await player.until('the class is chosen', `${plan}?.into === 'class.fighter'`)
+      await player.do('Go on', (hands) => hands.tap('start'))
+      await chapter('scores')
+      await player.do('Raise an ability', (hands) => hands.tap('a'))
+      await player.until('it is raised', `${plan}.raise?.length === 1`)
+      await player.do('Take that back, and choose the next one', (hands) => { hands.tap('back'); hands.wait(0.05); hands.tap('right'); hands.tap('a') })
+      await player.until('another one is raised', `${plan}.raise?.length === 1`)
+      await player.do('Go on', (hands) => hands.tap('start'))
+      await chapter('skills')
+      await player.do('Learn the first skill', (hands) => hands.tap('a'))
+      await player.until('a point is spent', `Object.keys(${plan}.skills ?? {}).length === 1`)
+      await player.do('Turn to the feats', (hands) => hands.tap('rb'))
+      await chapter('feats')
+      await player.do('Only what is possible', (hands) => { hands.tap('y'); hands.tap('a'); hands.tap('y') })
+      await player.do('Take the first feat', (hands) => hands.tap('a'))
+      await player.until('it is chosen', `${plan}.choices`)
+      await player.do('See what changes', async (hands) => { await player.says('b', /What changes/); hands.tap('b') })
+      await chapter('level')
+      await player.do('Take the level', async (hands) => { await player.says('y', /Take level 4/); hands.tap('y') })
+      await player.until('the next one is offered', `!${plan} && document.querySelector('dialog.cs')?.dataset.chapter === 'class'`)
+      await player.do('Leave', async (hands) => { hands.tap('b'); hands.wait(0.05); await player.says('b', /Back/); hands.tap('b') })
+      await player.until('the page of the hero is there', 'studio.desk.page === "hero"')
+    },
+  },
 ]
