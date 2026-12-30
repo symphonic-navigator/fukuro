@@ -98,7 +98,7 @@ export function Notes() {
       const term = glossary?.term(word.getAttribute('data-term') ?? '')
       if (term) (clearTimeout(timer), open(word, term, true))
     }
-    const close = () => { if (now.current?.word) setNote(null) }
+    const close = () => setNote((it) => (it?.word ? null : it))
     const back = () => setNote((it) => (it ? before(it) : it))
     const menu = (event: Event) => { if (swallow) event.preventDefault() }
     const key = (event: KeyboardEvent) => {
@@ -109,9 +109,9 @@ export function Notes() {
       setNote(null)
     }
     const scroll = (event: Event) => {
-      const old = now.current
-      if (!old || inside(event.target)) return
-      setNote(old.word ? { ...old, at: old.word.getBoundingClientRect() } : null)
+      if (inside(event.target)) return
+      // Asks for the newest card: on a slow computer it may not be drawn yet.
+      setNote((it) => (it?.word ? { ...it, at: it.word.getBoundingClientRect() } : null))
     }
     addEventListener('pointerover', over, true)
     addEventListener('pointerdown', down, true)
@@ -150,7 +150,7 @@ export function Notes() {
       const it = [...document.querySelectorAll('[data-pad-on]')].at(-1) ?? document.querySelector('button:focus-visible')
       if (it !== on) {
         [on, since] = [it, performance.now()]
-        if (now.current?.by === 'light') setNote(null)
+        setNote((old) => (old?.by === 'light' ? null : old))
       }
       // Whoever has just read the words needs no card on top. The next thing the light comes to has one again.
       if (now.current?.word) since = 0
@@ -160,7 +160,7 @@ export function Notes() {
       // The line at the bottom may say it already.
       const text = [...document.querySelectorAll('.ui-caps-words')].some((line) => line.textContent === title) ? null : noteOf(it, title)
       const terms = [...new Set([...(text ? glossary?.in(text) ?? [] : []), ...[...it.querySelectorAll(TERM)].flatMap((word) => glossary?.term(word.getAttribute('data-term')!) ?? [])])].slice(0, ALONG)
-      if (text || terms.length > 0) setNote({ by: 'light', at: it.getBoundingClientRect(), text, terms, trail: [] })
+      if (text || terms.length > 0) setNote((old) => old ?? { by: 'light', at: it.getBoundingClientRect(), text, terms, trail: [] })
     }, 150)
     return () => clearInterval(look)
   }, [hand, glossary])
