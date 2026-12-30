@@ -20,7 +20,7 @@ Use this when a game should show a page of the book its own way: the companions 
    export default defineCode(() => ({ parts: [camp] }))
    ```
 
-   Every page of the book can be copied: `map`, `journal`, `hero`, `gear`, `skills`, `spells`, `preparations`, `bestiary`, `grounds`, `companions` and `camp`. So can five windows outside the book: `goods`, the bag beside a chest, somebody who has fallen, or a merchant, `talk`, a conversation, `ready`, the card that gets the party ready, `difficulty`, the levels of difficulty, and `quality`, that of the picture. What is always on the screen, such as the party and the action bar: [replace-a-piece-of-the-screen.md](replace-a-piece-of-the-screen.md).
+   Every page of the book can be copied: `map`, `journal`, `hero`, `gear`, `skills`, `spells`, `formation`, `preparations`, `bestiary`, `grounds`, `companions` and `camp`. So can five windows outside the book: `goods`, the bag beside a chest, somebody who has fallen, or a merchant, `talk`, a conversation, `ready`, the card that gets the party ready, `difficulty`, the levels of difficulty, and `quality`, that of the picture. What is always on the screen, such as the party and the action bar: [replace-a-piece-of-the-screen.md](replace-a-piece-of-the-screen.md).
 2. `pnpm dev`, press Play, press N. It looks as before, but it is yours now.
 3. Change it. The page gets everything ready-made:
 
@@ -53,6 +53,7 @@ Use this when a game should show a page of the book its own way: the companions 
    | `grounds` | `grounds` the party has met, each with its `facts`, its `changes` and what it comes `from`; `now` | None. `choose` of the part reads another one |
    | `skills` | `chapters` of skills, `kinds`, `kind`, `about` (facts to show), `carrying`, `onBar`, `defensive` | `take(key)` in the hand, `drag`, `mark`, `sort(kind)`, `reset()`, `done()`, `castDefensively(on)` |
    | `spells` | `book`, `slots` and `levels` (highest first), `scrolls`, `about`, `problem`, `said`, `plans` | `press(id)`, `more`, `less`, `undo()`, and for the lists `openPlans`, `take`, `keep`, `name`, `rename`, `remove` |
+   | `formation` | `shapes`, `people` (each with `leads`, `alone`, and the place `back` and `side` of whoever leads) | `walkAs(shape)`, `show(who)`: their page, one step deeper |
    | `preparations` | `people`, `parts` (each with `rows`; a row has `supply`, what is left of it, and `cells`, one for each hero), `about`, `nights`, `suggested`, `canUndo`, `said` | `toggle(spell, who)`, `toggleAll`, `turnCaster`, `turnPart`, `setNights(on)`, `suggest()`, `undo()`, `prepare(part)` |
    | `hero` | `hero`, `main`, `scores`, `skills` (figures with `value` and `parts`), `about` (the one that is looked at), `progress`, `effects`, `abilities`, `leanings`, `regards`, `computer` | `leaveToComputer(on)`, `openLevels()`, `openReactions()`, `openPortrait()` |
    | `reactions` | `who` (null: everybody), `name`, `reactions` (each with `when`, `costs`, `mode`, `limit`, `own`, `usual`, `apart`), `now` | `about(who)`, `turnWho(by)`, `set(id, mode)`, `turnMode`, `turnLimit`, `reset(id)` |

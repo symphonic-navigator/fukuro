@@ -1,15 +1,14 @@
 // The wheels: held open with a trigger or a key, picked with a flick, and done by letting go. What stands on them: game/menu.ts.
 import { ItemPicture } from '@fukuro/game/ui'
 import { Glyph, SpokeWheel, type Spoke } from '@fukuro/ui'
-import { menuItems, pickWheel } from '../game/menu.ts'
-import { orderItems } from '../game/orders.ts'
+import { formationWheel, menuItems, orderWheel, pickWheel } from '../game/menu.ts'
 import type { Studio } from '../studio.ts'
 import { personOf } from '../ui/people.tsx'
 import { FaceOf, Shape } from './parts.tsx'
 import { setsShown } from './weapon-sets.ts'
 
-const TITLES = { party: 'Party', orders: 'Orders for the party', menu: 'Menu', sets: 'Weapon sets' }
-const EMPTY = { party: 'Who goes on?', orders: 'What now, all of you?', menu: 'Where to?', sets: 'What to fight with?' }
+const TITLES = { party: 'Party', orders: 'Orders for the party', formation: 'How you walk', menu: 'Menu', sets: 'Weapon sets' }
+const EMPTY = { party: 'Who goes on?', orders: 'What now, all of you?', formation: 'How shall the others follow?', menu: 'Where to?', sets: 'What to fight with?' }
 /** Every set in its place, with what is in it, how it strikes, and what taking it costs. */
 function setSpokes(studio: Studio): Spoke[] {
   return setsShown(studio, studio.desk!.selected!).map((set, i) => ({
@@ -26,7 +25,7 @@ export function Wheels({ studio }: { studio: Studio }) {
   const { group } = studio.commander!
   const spokes: (Spoke | null)[] = wheel.kind === 'party'
     ? desk.party.map((id) => { const p = personOf(shown, id); return { id, name: p.name, picture: <FaceOf studio={studio} person={p} />, note: group.includes(id) ? 'Can act now' : `${p.hp} of ${p.max} hit points` } })
-    : wheel.kind === 'orders' ? orderItems(studio.tale!, desk).map(({ formation, on, ...it }) => ({ ...it, ...(on ? { color: 'var(--lamp)' } : {}), ...(formation ? { picture: <Shape formation={formation} on={on} /> } : {}) }))
+    : wheel.kind === 'orders' || wheel.kind === 'formation' ? (wheel.kind === 'orders' ? orderWheel : formationWheel)(studio).map((order) => { if (!order) return null; const { formation, on, ...it } = order; return { ...it, ...(on ? { color: 'var(--lamp)' } : {}), ...(formation ? { picture: <Shape formation={formation} on={on} /> } : {}) } })
     : wheel.kind === 'sets' ? setSpokes(studio)
     : menuItems(studio)
   return (

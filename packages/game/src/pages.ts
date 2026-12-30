@@ -1086,6 +1086,19 @@ export interface Pages {
       remove(plan: number): void
     }
   }
+  /** How the others follow whoever goes first. */
+  formation: {
+    data: {
+      shapes: readonly { id: string; name: string; on: boolean }[]
+      /** Who stands where in the shape that is on, whoever leads first. In squares from the leader: `back` behind them, `side` to the right. */
+      people: readonly { id: string; name: string; leads: boolean; /** On their own now: they follow nobody. */ alone: boolean; back: number; side: number }[]
+    }
+    orders: {
+      walkAs(shape: string): void
+      /** Everything about this hero, one step deeper. */
+      show(who: string): void
+    }
+  }
   /** What the party casts on itself, planned once. `chosen` is "<spell> <hero>", "<spell> *" for what reaches all, or "nights". */
   preparations: {
     data: {

@@ -11,6 +11,7 @@ test('a page in the place of ours needs nothing, a page more a name and a symbol
   expect(said(part('Stars!', { name: 'Stars', glyph: 'star' }))).toMatch(/small letters/)
   expect(said(part('stars', { name: 'Stars', glyph: 'stern' }))).toMatch(/"stern", which nobody has drawn/)
   expect(said(part('stars', { name: 'Stars', glyph: 'star', after: 'herro' }))).toMatch(/behind "herro", which is no page/)
+  expect(said(part('stars', { name: 'Stars', glyph: 'star', screen: 'sky' }))).toMatch(/on the screen "sky"\. There are: world, hero, party/)
   expect(said(part('stars', { name: 'Stars', glyph: 'star', wheel: ['top'] }))).toMatch(/place of "top" in the wheel/)
   // The window with a chest or a merchant is no page of the book.
   expect(said(part('goods'), part('talk'))).toBe('')

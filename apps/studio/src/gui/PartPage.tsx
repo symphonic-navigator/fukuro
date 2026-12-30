@@ -5,7 +5,7 @@ import { Safe } from '@fukuro/game/view'
 import { Frame } from '@fukuro/ui'
 import { useMemo, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { goTo } from '../game/book.ts'
+import { goTo, jump } from '../game/book.ts'
 import { lookOfKind } from '../game/looks.ts'
 import { content, type Studio } from '../studio.ts'
 import { Lean } from '../ui/parts.tsx'
@@ -74,7 +74,7 @@ export function PartPage({ studio, id, part, instead, picked, host: more }: Part
   return (
     <PageHosts value={host}>
       <Safe name={`the part "${part.id}"`} calls={studio.backstage.calls} instead={under ?? <div className="g-page" data-page="broken"><section className="g-scroll"><p>This page has broken off. The game goes on without it.</p></section><Foot studio={studio} plain /></div>}>
-        <Show data={data} orders={orders} game={studio.backstage.view()} party={party} selected={id} select={(to) => desk?.select(to)} open={(page) => goTo(studio, page)} chosen={picked ? picked.chosen : desk?.chosen ?? null} choose={picked?.choose ?? ((key) => desk?.choose(key))} change={studio.backstage.change} every={studio.backstage.every} />
+        <Show data={data} orders={orders} game={studio.backstage.view()} party={party} selected={id} select={(to) => desk?.select(to)} open={(page) => (page === null ? goTo(studio, null) : jump(studio, page))} chosen={picked ? picked.chosen : desk?.chosen ?? null} choose={picked?.choose ?? ((key) => desk?.choose(key))} change={studio.backstage.change} every={studio.backstage.every} />
       </Safe>
     </PageHosts>
   )

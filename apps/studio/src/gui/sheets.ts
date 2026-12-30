@@ -4,12 +4,13 @@ import { BEAST_ORDERS, morningWords, nextOf, timesBeaten, withParts } from '@fuk
 import type { Hero, MapMark, PageOf, Pages, Person, Quest } from '@fukuro/game'
 import type { GameState } from '@fukuro/rules'
 import { isGlyph, type GlyphName } from '@fukuro/ui'
-import { goTo } from '../game/book.ts'
+import { jump } from '../game/book.ts'
 import type { MapMark as Mark } from '../story/atlas.ts'
 import { content, type Studio } from '../studio.ts'
 import { personOf } from '../ui/people.tsx'
 import { beastOf } from './beast.ts'
 import { companionsOf } from './companions.ts'
+import { formationOf } from './formation.ts'
 import { gearOf } from './gear.ts'
 import { groundsPageOf } from './grounds.ts'
 import { preparationsOf, readyOf } from './preparing.ts'
@@ -62,7 +63,7 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
     const behind = (it: Quest): Quest[] => [it, ...quests.filter((q) => q.partOf === it.id).sort(first).flatMap(behind)]
     return {
       data: { quests: quests.filter((q) => q.partOf === null).sort(first).flatMap(behind), following: following?.quest ?? null, canShow: !tale.fighting },
-      orders: { follow: (quest) => tale.followQuest(quest), show: (quest) => { if (goTo(studio, 'map')) tale.showOnMap(quest) } },
+      orders: { follow: (quest) => tale.followQuest(quest), show: (quest) => { if (jump(studio, 'map')) tale.showOnMap(quest) } },
     }
   },
   map({ tale: open }) {
@@ -119,6 +120,7 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
     }
   },
   grounds: groundsPageOf,
+  formation: formationOf,
   companions: companionsOf,
   camp({ tale: open }, party) {
     const tale = open!
