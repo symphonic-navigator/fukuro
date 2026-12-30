@@ -538,6 +538,10 @@ function checkMeaning(
         condition(change.when, `rules.${i}.when`)
       })
       feature.reductions.forEach((reduction, i) => value(reduction.amount, `reductions.${i}.amount`))
+      feature.prerequisites.forEach((needed, i) => {
+        const other = 'feature' in needed && needed.same ? known.definitions.get(needed.feature) as Feature | undefined : undefined
+        if (other && !JSON.stringify({ ...other, text: '' }).includes('$choice')) report(`prerequisites.${i}.same`, `nobody says what ${other.name} is for`)
+      })
       for (const [name, resource] of Object.entries(feature.resources)) value(resource.max, `resources.${name}.max`)
       if (feature.aura) {
         value(feature.aura.radius, 'aura.radius')

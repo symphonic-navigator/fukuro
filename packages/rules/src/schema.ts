@@ -119,7 +119,8 @@ export const FEATURE_KINDS = [
 ] as const
 
 const PrerequisiteSchema = z.union([
-  z.strictObject({ feature: idOf('feature') }),
+  /** `same`: chosen for the same thing, such as the same weapon. */
+  z.strictObject({ feature: idOf('feature'), same: z.literal(true).optional() }),
   z.strictObject({ value: ExprSchema, min: z.number() }),
 ])
 export type Prerequisite = z.infer<typeof PrerequisiteSchema>

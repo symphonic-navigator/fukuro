@@ -63,6 +63,7 @@ describe('the validator', () => {
     ['a handler at the wrong moment', { ...feature, on: { rest: { handler: 'count', params: { key: 'n' } } } }, 'works at creature.dropped, attack.hit, not at rest'],
     ['missing handler parameters', { ...feature, on: { 'attack.hit': { handler: 'count' } } }, 'on.attack.hit.handler.params.key'],
     ['a reference to nothing', { ...feature, features: ['feature.shakey'] }, 'did you mean "feature.shaky"'],
+    ['the same choice where there is none', { ...feature, prerequisites: [{ feature: 'feature.shaky', same: true }] }, 'nobody says what Shaky is for'],
     ['an unknown value', { ...feature, modifiers: [{ stat: 'attack', value: 'mod.strength' }] }, 'the value "mod.strength" is not known'],
   ])('explains %s', (_, definition, message) => expect(problems(definition).join('\n')).toContain(message))
 })
