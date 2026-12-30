@@ -31,7 +31,7 @@ Use this when the party shall leave a scene and arrive in another one: down into
    |---|---|
    | `to` | The file of the other scene, without `.yaml` |
    | `arrive` | The key of a passage, spot or camp over there. Without it: the passage that leads back |
-   | `through` | The key of a door or trapdoor. The way is open only while that is open. `state: locked` without a `dc` and without a key is a gate that only the story opens |
+   | `through` | The key of a door or trapdoor. The way is open only while that is open. `state: locked` without a `dc` and without a key is a gate that only the story opens. The sign and the door are one to the player: a press on either opens it first, with the key if they have it, and the next press goes. While it is open, a press on it goes through and never shuts it |
    | `secret` | The key of a secret. Nobody sees the way before it is found |
    | `height` | On which floor, in feet |
 
