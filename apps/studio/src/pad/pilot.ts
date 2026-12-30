@@ -87,6 +87,8 @@ export class Pilot {
   #stick: 'move' | 'pointer' = 'move'
   /** How high the ground below the pointer is: on a bridge or below it. */
   #height = 0
+  /** Where the pointer is, and on which floor. */
+  get #spot(): Spot { return { x: this.#at.x, y: this.#at.y, height: this.#height } }
   #dragging = false
   /** The place of the bar one was at last, for coming back from the book. */
   #slot = 0
@@ -437,6 +439,7 @@ export class Pilot {
     this.#jump(point)
   }
   #jump(to: Spot): void {
+    this.#height = to.height ?? 0
     this.#at = { ...to }
     this.#pull()
   }
@@ -707,7 +710,7 @@ export class Pilot {
     if (!actor) return { name: 'watching', deeds: { ...panels, y: session.snapshot.busy ? { words: 'Skip', run: () => session.skip() } : closely } }
     const seen = (at: Parameters<Stage['toScreen']>[0]) => this.#stage.toScreen(at)
     const target = (way: 1 | -1) => ({ words: 'Next one', run: () => {
-      const next = neighbour(commander!.targetsAcross((at) => seen(at).x), commander!.hitAt(this.#at).actor, way)
+      const next = neighbour(commander!.targetsAcross((at) => seen(at).x), commander!.hitAt(this.#spot).actor, way)
       const at = next && commander!.middleOf(next)
       if (at) this.#jump(at)
     } })
@@ -987,8 +990,8 @@ export class Pilot {
       const around = Object.keys(encounter?.positions ?? {}).filter((id) => creatures[id] && !creatures[id].dead).flatMap((id) => {
         const at = aiming.middleOf(id)
         const corner = encounter!.positions[id]!
-        return at ? [{ ...at, reach: at.x - corner.x + 0.3 }] : []
-      })
+        return at ? [{ ...at, height: at.height ?? 0, reach: at.x - corner.x + 0.3 }] : []
+      }).sort((a, b) => Math.abs(a.height - this.#height) - Math.abs(b.height - this.#height))
       if (!this.#picked) this.#settleOn(this.#nearestTarget(aiming) ?? settle(this.#at, around, aiming.aimsAtCorner()), dt)
     }
     if (roaming) return this.#aimAt(roaming)
@@ -999,7 +1002,7 @@ export class Pilot {
     const aim = commander.aiming()
     if (aim ? aim.option.kind !== 'creatures' : !AT_SOMEBODY.includes(commander.armed?.kind ?? '')) return null
     const far = (it: Spot) => Math.hypot(it.x - this.#at.x, it.y - this.#at.y)
-    return commander.reachable().flatMap((id) => commander.middleOf(id) ?? []).reduce<Spot | null>((best, it) => (best && far(best) <= far(it) ? best : it), null)
+    return commander.reachable().flatMap((id) => { const at = commander.middleOf(id); return at ? [{ ...at, height: at.height ?? 0 }] : [] }).reduce<Spot | null>((best, it) => (best && far(best) <= far(it) ? best : it), null)
   }
   /** The pointer between the fights. It stays on its floor, and goes up a stair with it. */
   #aimAt(tale: Tale): void {
@@ -1042,23 +1045,29 @@ export class Pilot {
     if (JSON.stringify(tale.hit) !== JSON.stringify(this.#hit)) this.#studio.point(this.#hit)
   }
   #settleOn(goal: Spot, dt: number): void {
+    // Somebody stands on a floor. The empty ground says nothing about it.
+    if (goal.height !== undefined) this.#height = goal.height
     const f = 1 - Math.exp(-dt * 14)
     const near = Math.hypot(goal.x - this.#at.x, goal.y - this.#at.y) < 0.01
     this.#at = near ? goal : { x: this.#at.x + (goal.x - this.#at.x) * f, y: this.#at.y + (goal.y - this.#at.y) * f }
   }
   #pick(): void {
     const { table } = this.#studio
-    const seen = [this.#at.x, this.#at.y, this.#studio.session?.snapshot.state, this.#studio.mode, table ? null : this.#stage.camera.camera.position.length()]
+    const seen = [this.#at.x, this.#at.y, this.#height, this.#studio.session?.snapshot.state, this.#studio.mode, table ? null : this.#stage.camera.camera.position.length()]
     if (this.#hit && seen.every((value, i) => value === this.#seen[i])) {
       if (table && table.hit !== this.#hit) table.point(this.#hit)
       return
     }
-    this.#seen = seen
-    if (table) this.#hit = table.hitAt(this.#at)
-    else {
+    if (table) {
+      this.#hit = table.hitAt(this.#spot)
+      // The pointer stays on its floor, and goes up a stair with it.
+      this.#height = this.#hit.point?.height ?? 0
+      seen[2] = this.#height
+    } else {
       const { x, y } = this.#stage.toScreen(this.#at)
       this.#hit = this.#stage.pick(x, y, true)
     }
+    this.#seen = seen
     this.#studio.point(this.#hit)
   }
   #drop(): void {

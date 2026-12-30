@@ -13,7 +13,7 @@ function table() {
   const studio = { desk, pad: { ...IDLE_PAD }, setPad(next: object) { Object.assign(this.pad, next) }, tale: null, session: null, commander: null, editor: { scene: {}, tool: {} }, walks: () => false }
   const stage = { camera: { target: { x: 0, y: 0, z: 0 }, distance: 10, look() {} }, pointing: false, setPointer() {}, toScreen: () => null }
   const pilot = new Pilot(studio as unknown as Studio, stage as unknown as Stage)
-  return { pilot, desk, studio, window }
+  return { pilot, desk, studio, window, stage }
 }
 beforeEach(() => { vi.unstubAllGlobals() })
 
@@ -83,4 +83,38 @@ test('whoever opened a page with a key and goes on with the mouse keeps the mous
   studio.setPad({ active: false })
   pilot.step([], 0.05)
   expect(studio.pad.active).toBe(false)
+})
+
+/** A fight above and below a bridge: the pointer of the controller, and what it points at. */
+function bridge() {
+  const { pilot, studio, stage } = table()
+  const heights: Record<string, number | undefined> = { hero: undefined, above: 10, below: undefined }
+  const places: Record<string, { x: number; y: number }> = { hero: { x: 2, y: 2 }, above: { x: 5, y: 2 }, below: { x: 5, y: 2 } }
+  const creatures = { hero: { items: [], feats: [] }, above: { items: [] }, below: { items: [] } }
+  const asked: { x: number; y: number; height?: number }[] = []
+  const commander = {
+    actor: 'hero', armed: null, chosen: [], session: { snapshot: { state: { party: [], encounter: { positions: places }, creatures } }, scene: { size: [12, 12] }, score: { open: false, notes: [], undo: () => false } },
+    aiming: () => null, aimsAtCorner: () => false, targets: () => ['above', 'below'], targetsAcross: () => ['above', 'below'], hit: null,
+    middleOf: (id: string) => ({ x: places[id]!.x + 0.5, y: places[id]!.y + 0.5, ...(heights[id] ? { height: heights[id] } : {}) }),
+    hitAt(point: { x: number; y: number; height?: number }) { asked.push(point); return { point, square: { x: Math.floor(point.x), y: Math.floor(point.y) }, actor: null, thing: null } },
+  }
+  Object.assign(studio, { dreams: { holds: false }, commander, table: commander, mode: 'play', point(hit: never) { commander.hit = hit }, session: commander.session, settings: {} })
+  Object.assign(studio.desk, { unpeek() {}, bestiary: { looking: null, foes: [] } })
+  Object.assign(stage.camera, { yaw: 0, target: { x: 5.5, y: 0, z: 2.5 }, loose: false, moving: false })
+  stage.toScreen = (() => ({ x: 0, y: 0 })) as never
+  return { pilot, asked }
+}
+test('in a fight the pointer knows the floor of whoever it goes to, above or below, and stays on it', () => {
+  const { pilot, asked } = bridge()
+  const press = (...buttons: number[]) => { const it = pad(false) as unknown as { buttons: { pressed: boolean; value: number }[] }[]; for (const i of buttons) Object.assign(it[0]!.buttons[i]!, { pressed: true, value: 1 }); return it as unknown as Parameters<Pilot['step']>[0] }
+  pilot.step(press(), 0.05)
+  // From nobody to the first one, who stands on the bridge.
+  pilot.step(press(5), 0.05)
+  for (let i = 0; i < 5; i++) pilot.step(press(), 0.05)
+  expect(asked.at(-1)).toMatchObject({ x: 5.5, y: 2.5, height: 10 })
+  // The stick moves it to the next square: it is still up there.
+  pilot.step(pad(false, 1, 0), 0.2)
+  for (let i = 0; i < 8; i++) pilot.step(press(), 0.05)
+  expect(asked.at(-1)!.x).toBeGreaterThan(5.5)
+  expect(asked.at(-1)).toMatchObject({ height: 10 })
 })

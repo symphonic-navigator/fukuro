@@ -427,6 +427,12 @@ export class Commander<B extends Board = Session> {
     const square = target.kind === 'square' ? hit.square : (under ?? hit.square)
     return square ? { x: square.x, y: square.y, layer: under && square === under ? under.layer : this.#layerAt(hit, square) } : null
   }
+  /** How high the floor of a square is that is closest to a height. */
+  #floorNear(x: number, y: number, height: number): number {
+    const map = this.session.snapshot.state.encounter?.map
+    const at = map && space.floorsAt(map, x, y).find((p) => p.layer === this.#layerAt({ point: { x, y, height }, square: null, actor: null, thing: null }, { x, y }))
+    return at ? space.heightOf(map, at) : height
+  }
   /** The floor that is meant: the one closest in height to where the pointer is. */
   #layerAt({ point }: Hit, { x, y }: { x: number; y: number }): number {
     const map = this.session.snapshot.state.encounter?.map
@@ -467,11 +473,14 @@ export class Commander<B extends Board = Session> {
   // ---- pointing without a mouse ----
 
   /** What stands on a place on the ground. Whoever is on their feet comes before the fallen. */
-  hitAt(point: Point2): Hit {
-    const [x, y] = [Math.floor(point.x), Math.floor(point.y)]
+  hitAt(spot: Point2): Hit {
+    const [x, y] = [Math.floor(spot.x), Math.floor(spot.y)]
+    // The floor that is closest: whoever points without a mouse knows where, but not always how high.
+    const floor = this.#floorNear(x, y, spot.height ?? 0)
+    const point: Point2 = { x: spot.x, y: spot.y, ...(floor ? { height: floor } : {}) }
     const [width, height] = this.session.scene.size
     const inside = x >= 0 && y >= 0 && x < width && y < height
-    const there = this.#read((w) => w.present().filter((id) => space.squaresOf(w, id).some((s) => s.x === x && s.y === y && Math.abs(space.heightOf(space.map(w), space.surface(s)) - (point.height ?? 0)) < 4)).sort((a, b) => Number(w.isUp(b)) - Number(w.isUp(a))))
+    const there = this.#read((w) => w.present().filter((id) => space.squaresOf(w, id).some((s) => s.x === x && s.y === y && Math.abs(space.heightOf(space.map(w), space.surface(s)) - floor) < 4)).sort((a, b) => Number(w.isUp(b)) - Number(w.isUp(a))))
     return this.#meant({ point, square: inside ? { x, y } : null, actor: there[0] ?? null, thing: null })!
   }
   middleOf(id: string): Point2 | null {
