@@ -7,6 +7,7 @@ import { locationIn, standIn } from './ground.ts'
 import { isHidden, settingsOf, watchers } from './meet.ts'
 import { activeParty, isFull, sleepers, staysHome } from './party.ts'
 import { facingTo, freePlace, marching, type Place, type RunDeps } from './run.ts'
+import { groupOf } from './march.ts'
 import type { Scene, SceneCamp, Whereabouts } from './scene.ts'
 import { entryOf } from './sides.ts'
 import type { StoryWorld } from './story.ts'
@@ -32,7 +33,7 @@ const FIRESIDE = 30
 export function isBeside(world: StoryWorld, deps: RunDeps, id: string): boolean {
   if (world.game.creatures[id]?.dead) return false
   const party = marching(world, deps.content)
-  if (party.includes(id) && !world.march.alone.includes(id)) return true
+  if (party[0] !== undefined && groupOf(world, deps.content, party[0]).includes(id)) return true
   const [at, leader] = [world.places[id], world.places[party[0] ?? '']]
   // Whoever of the party lies on the ground tells nobody anything.
   if (!at || !leader || (activeParty(world.game).includes(id) && !party.includes(id))) return false

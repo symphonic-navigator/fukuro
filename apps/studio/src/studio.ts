@@ -885,7 +885,7 @@ export class Studio {
     session.score.heard = (what) => { if (this.settings.dice > 0) playScore(what, this.settings.dice) }
     const desk = new Desk(this.commander, () => this.#changed(), (bars) => keep('bars', { ...this.#oldBars(), ...bars, ...Object.fromEntries(desk.party.filter((id) => !bars[id]).map((id) => [id, undefined])) }))
     this.desk = desk
-    desk.picked = (id) => this.#lookAt(id)
+    desk.picked = (id) => { this.tale?.lead(id); this.#lookAt(id) }
     this.#unwatch = this.commander.subscribe(() => {
       this.tale?.follow()
       desk.follow()

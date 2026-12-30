@@ -13,6 +13,7 @@ import { passing } from './triggers.ts'
 import type { Faction, ObjectState, Scene, SceneObject, Stance, Whereabouts } from './scene.ts'
 import { explore, type Explored } from './explore.ts'
 import { smashChest } from './smash.ts'
+import { groupOf, groupsOf, isApart, join, lead, setAlone, split, type Group } from './march.ts'
 import type { FightScript } from './orders.ts'
 import type { StoryWorld } from './story.ts'
 import type { LeftPlace } from './elsewhere.ts'
@@ -77,12 +78,17 @@ export interface Brawl {
   traps?: Record<string, TrapState>
 }
 export interface March {
-  /** Who goes ahead, and where they came along. The latest place is the last one. */
+  /** Whom the player leads. */
   leader: string | null
+  /** Who goes ahead of those who walk together, while the player leads somebody on their own. */
+  ahead?: string
+  /** Where the first of those who walk together came along. The latest place is the last one. */
   trail: Location[]
   formation: string
-  /** Heroes who stay where they were told to. */
+  /** Heroes on their own: they follow nobody, and nobody but their animals follows them. */
   alone: string[]
+  /** Where heroes on their own came along, for their animals. */
+  trails?: Record<string, Location[]>
   /** The leader has been sent through something that hurts, and the others follow. Until all of them are on the same side again. */
   through?: true
 }
@@ -231,10 +237,17 @@ export type Order =
   | { do: 'use'; who: string; object: string; how: Use; through?: boolean }
   /** Somebody beside a trap they know of tries to make it harmless. */
   | { do: 'disarm'; who: string; trap: string }
+  /** Somebody goes on their own, or back to the others. */
   | { do: 'stay'; who: string; on: boolean }
+  /** Everybody goes on their own. */
+  | { do: 'split' }
+  /** All together again, around `who`. */
+  | { do: 'join'; who: string }
+  /** The player leads this one from now on. Nobody takes a step for it. */
+  | { do: 'lead'; who: string }
   | { do: 'form'; formation: string }
-  /** On tiptoe, at half the pace. Without `who`: the whole party. */
-  | { do: 'sneak'; who?: string; on: boolean }
+  /** On tiptoe, at half the pace. Without `who`: the whole party. `with`: and everybody who walks with them. */
+  | { do: 'sneak'; who?: string; with?: true; on: boolean }
   /** Round by round without a fight: the heroes go one after the other, and then the world has its six seconds. */
   | { do: 'rounds'; on: boolean }
   | { do: 'end-round' }
@@ -285,7 +298,7 @@ export function walkerOf(game: GameState, content: Content, id: string, more: Pa
 const heldOf = (world: StoryWorld, base: string): string | undefined =>
   (itemsIn(world.game, BAG).find((i) => i.base === base) ?? Object.values(world.game.items).find((i) => i.base === base && belongsToParty(world.game, i)))?.id
 /** Doors the party has the key for. */
-const keysOf = (world: StoryWorld, scene: Scene): string[] => scene.objects.filter((o) => o['key-item'] !== undefined && heldOf(world, o['key-item']) !== undefined).map((o) => o.key)
+export const keysOf = (world: StoryWorld, scene: Scene): string[] => scene.objects.filter((o) => o['key-item'] !== undefined && heldOf(world, o['key-item']) !== undefined).map((o) => o.key)
 
 /** What the scene still has to do with an item: a lock it opens, or a thing it can be put to. */
 export function waitsFor(world: Pick<StoryWorld, 'objects'>, object: SceneObject, item: string): boolean {
@@ -556,9 +569,7 @@ export class Draft {
   }
   /** Who has to be thought of when this one walks: everybody who comes along. */
   together(id: string): string[] {
-    const { world, deps: { content } } = this
-    const ids = marching(world, content).filter((it) => !world.march.alone.includes(it))
-    return ids.includes(id) ? ids : [id]
+    return groupOf(this.world, this.deps.content, id)
   }
   /** Something bad has come up ahead: another way, or up to its edge. */
   #lookOut(id: string): void {
@@ -568,11 +579,11 @@ export class Draft {
     const place = world.places[id]
     if (!walk || !place || walk.through || !groundLies(world)) return
     const ids = this.together(id)
-    const now = nowOf(world, deps, ids.includes(id) && ids.length > 1 ? marching(world, content) : [id], ids)
+    const now = nowOf(world, deps, ids)
     if (!now.effects || shutAt(ground, place, now).length > 0) return
     if (![0.35, 0.7, 1.05].some((far) => shutAt(ground, along(walk.way, walk.spent + far).at, now).length > 0)) return
     const { x, y, layer } = walk.way.points.at(-1)!
-    const way = findWay(ground, place, { x, y, layer }, now, walkerOf(world.game, content, id, { keys: ids.length > 1 ? keysOf(world, deps.scene) : [] }))
+    const way = findWay(ground, place, { x, y, layer }, now, walkerOf(world.game, content, id, { keys: marching(world, content).includes(id) ? keysOf(world, deps.scene) : [] }))
     if (way && !way.through) { world.walks[id] = { ...walk, way, spent: 0 }; return }
     this.stopBefore(id, way, walk)
   }
@@ -604,31 +615,42 @@ export class Draft {
   haste = 1
   /** Squares per beat for one of the party. On tiptoe it is half of it, and nobody hurries. */
   paceOf(id: string): number { return this.world.sneaking.includes(id) ? PACE / 2 : PACE * this.haste }
-  /** The others go where the leader went. */
-  follow(ids: string[], keys: readonly string[], unseen: ReadonlySet<string>): void {
+  /** The others go where the first of them went. Whoever is on their own is followed by their animals only. */
+  follow(keys: readonly string[], unseen: ReadonlySet<string>): void {
+    const { world, deps: { content } } = this
+    const { march } = world
+    const { main, lone } = groupsOf(world, content)
+    if (main) {
+      if (march.ahead !== main.head) { if (march.ahead !== undefined) march.trail = []; march.ahead = main.head }
+      this.#comeAfter(main, march.trail, keys, unseen, true)
+    }
+    const led = lone.filter((group) => group.members.length > 1)
+    if (led.length === 0) return
+    march.trails = Object.fromEntries(led.map(({ head }) => [head, [...(march.trails?.[head] ?? [])]]))
+    for (const group of led) this.#comeAfter(group, march.trails[group.head]!, keys, unseen, false)
+  }
+  #comeAfter({ head: leader, members: ids }: Group, trail: Location[], keys: readonly string[], unseen: ReadonlySet<string>, main: boolean): void {
     const { world, deps: { ground, content } } = this
-    const [leader, ...rest] = ids
-    if (!leader) return
     const { march, places } = world
-    if (march.leader !== leader) Object.assign(march, { leader, trail: [] })
     const ahead = places[leader]!
-    const last = march.trail.at(-1)
+    const last = trail.at(-1)
     if (!last || Math.hypot(last.x - ahead.x, last.y - ahead.y) >= 0.5 || (last.layer !== ahead.layer && Math.hypot(last.x - ahead.x, last.y - ahead.y) >= 0.2)) {
-      march.trail.push({ x: ahead.x, y: ahead.y, layer: ahead.layer })
-      if (march.trail.length > 48) march.trail.shift()
+      trail.push({ x: ahead.x, y: ahead.y, layer: ahead.layer })
+      if (trail.length > 48) trail.shift()
     }
     const slots = (FORMATIONS[march.formation] ?? FORMATIONS['wedge']!).slots
-    const others = rest.filter((id) => !march.alone.includes(id))
+    const others = ids.slice(1)
     const now: Now = nowOf(world, this.deps, ids, others)
+    const through = main && march.through === true
     // All on the same side again: from now on everybody keeps off it as before.
-    if (march.through && world.beat % 15 === 0 && !world.walks[leader]?.through && now.effects && [leader, ...others].every((id) => shutAt(ground, places[id]!, now).length === 0) && others.every((id) => !findWay(ground, places[id]!, ahead, now, walkerOf(world.game, content, id, { keys }))?.through)) delete march.through
+    if (through && world.beat % 15 === 0 && !world.walks[leader]?.through && now.effects && ids.every((id) => shutAt(ground, places[id]!, now).length === 0) && others.every((id) => !findWay(ground, places[id]!, ahead, now, walkerOf(world.game, content, id, { keys }))?.through)) delete march.through
     others.forEach((id, i) => {
       if (heldByGround(world, id)) return
       const place = places[id]!
       const walk = world.walks[id]
       if (walk && !walk.follows) return this.walkOn(id, this.paceOf(id), keys)
       const [back, side] = slots[i % slots.length]!
-      const goal = this.#behind(ahead, back + 3.5 * Math.floor(i / slots.length), side, now)
+      const goal = this.#behind(trail, ahead, back + 3.5 * Math.floor(i / slots.length), side, now)
       if (!goal) return
       const far = Math.hypot(goal.x - place.x, goal.y - place.y) + (Math.abs(ground.heightAt(goal) - place.height) > 3 ? 100 : 0)
       if (far < 0.12) { delete world.walks[id]; return }
@@ -655,7 +677,7 @@ export class Draft {
       if (!walk || !end || Math.hypot(end.x - goal.x, end.y - goal.y) > 1 || end.layer !== goal.layer) {
         const way = findWay(ground, place, goal, now, walker)
         if (!way) { delete world.walks[id]; return }
-        if (way.through && !march.through) {
+        if (way.through && !(main && march.through)) {
           // On the other side of it they wait, as close as they can.
           if (way.through.spent > 0.5) world.walks[id] = { way: cutWay(way, way.through.spent - 0.2), spent: 0, follows: true }
           else { delete world.walks[id]; return }
@@ -665,8 +687,7 @@ export class Draft {
     })
   }
   /** A place so far behind on the trail, and beside it as far as the ground allows. In a corridor that is single file. */
-  #behind(ahead: Location, back: number, side: number, now: Now): Location | null {
-    const { trail } = this.world.march
+  #behind(trail: readonly Location[], ahead: Location, back: number, side: number, now: Now): Location | null {
     let [here, left] = [{ x: ahead.x, y: ahead.y, layer: ahead.layer }, back]
     for (let i = trail.length - 1; i >= 0; i--) {
       const next = trail[i]!
@@ -730,7 +751,7 @@ type Go = Extract<Order, { do: 'go' }>
 function errandOf(world: StoryWorld, order: Go, deps: RunDeps, ids: string[]): Omit<WayQuery, 'to'> & { to: Location | null } {
   const { scene, ground, content } = deps
   const mine = ids.includes(order.who)
-  const now = nowOf(world, deps, mine ? ids : [order.who], mine && !world.march.alone.includes(order.who) ? ids.filter((id) => !world.march.alone.includes(id)) : [order.who])
+  const now = nowOf(world, deps, mine ? groupOf(world, content, order.who) : [order.who])
   const walker = walkerOf(world.game, content, order.who, { keys: mine ? keysOf(world, scene) : [], drops: order.drop ?? false })
   const from = world.places[order.who]!
   // To talk to somebody one stands beside the fire. Whoever points into it means it.
@@ -828,14 +849,13 @@ function carryOut(world: StoryWorld, order: Order, deps: RunDeps): Acted {
         draft.world.places = { ...draft.world.places }
         draft.beat()
         keepWatch(draft)
-        if (order.do === 'steer' && order.through && groundLies(draft.world)) draft.world.march.through = true
+        if (order.do === 'steer' && order.through && groundLies(draft.world) && !isApart(draft.world, order.who)) draft.world.march.through = true
         if (order.do === 'steer' && !heldByGround(draft.world, order.who)) {
           delete draft.world.walks[order.who]
-          draft.world.march.leader === order.who || Object.assign(draft.world.march, { leader: order.who, trail: [] })
-          const ids = marching(draft.world, content)
+          lead(draft, order.who)
           const from = draft.world.places[order.who]!
           const walker = walkerOf(draft.world.game, content, order.who, { keys })
-          const now = nowOf(draft.world, deps, ids, draft.together(order.who))
+          const now = nowOf(draft.world, deps, draft.together(order.who))
           const strength = Math.min(1, Math.hypot(...order.direction))
           const to = steer(ground, from, order.direction, draft.paceOf(order.who) * strength, order.through ? harmless(now) : nowAt(ground, from, now), walker)
           const long = Math.hypot(...order.direction) || 1
@@ -850,10 +870,11 @@ function carryOut(world: StoryWorld, order: Order, deps: RunDeps): Acted {
           if (moved < 1e-6) draft.world.places[order.who]!.height = from.height
         }
         const ids = marching(draft.world, content)
-        const [leader] = ids
-        if (steered === null) draft.stepOut(ids)
-        for (const id of Object.keys(draft.world.walks).sort()) if (id !== steered && (id === leader || !ids.includes(id) || draft.world.march.alone.includes(id)) && !draft.world.errands[id]) draft.walkOn(id, ids.includes(id) ? draft.paceOf(id) : PACE, keys)
-        draft.follow(ids, keys, unseen)
+        const { main, lone } = groupsOf(draft.world, content)
+        const heads = new Set([main, ...lone].map((group) => group?.head))
+        draft.stepOut(steered === null ? ids : ids.filter((id) => !draft.together(steered).includes(id)))
+        for (const id of Object.keys(draft.world.walks).sort()) if (id !== steered && (heads.has(id) || !ids.includes(id)) && !draft.world.errands[id]) draft.walkOn(id, ids.includes(id) ? draft.paceOf(id) : PACE, keys)
+        draft.follow(keys, unseen)
         lookOut(draft)
         stepOnGround(draft, draft.before)
         // Whatever happens after somebody was noticed belongs to the fight.
@@ -866,6 +887,7 @@ function carryOut(world: StoryWorld, order: Order, deps: RunDeps): Acted {
     case 'go': {
       const ids = marching(world, content)
       const mine = ids.includes(order.who)
+      if (mine) lead(draft, order.who)
       const { from, to, now, walker } = errandOf(world, order, deps, ids)
       if (!to) return no('there is no way')
       if (order.near && Math.hypot(from.x - order.to.x, from.y - order.to.y) <= REACH && Math.abs(ground.heightAt(from) - ground.heightAt(order.to)) < 5 && sees(ground, from, order.to, now) !== 'blocked') {
@@ -877,14 +899,13 @@ function carryOut(world: StoryWorld, order: Order, deps: RunDeps): Acted {
       const over = order.near === 'talk' ? across(deps, from, order.to, now, walker) : null
       if (over && over.cost + 3 < (way?.cost ?? Infinity)) way = over
       if (!way) return no('there is no way')
-      if (mine && !world.march.alone.includes(order.who) && world.march.leader !== order.who) Object.assign(draft.world.march, { leader: order.who, trail: [] })
       if (way.through && !order.through) { draft.stopBefore(order.who, way, {}); return done() }
-      if (way.through && mine && !world.march.alone.includes(order.who)) draft.world.march.through = true
+      if (way.through && mine && !isApart(world, order.who)) draft.world.march.through = true
       draft.world.walks[order.who] = { way, spent: 0, ...(way.through ? { through: true as const } : {}) }
       return done()
     }
     case 'sneak': {
-      const who = order.who === undefined ? marching(world, content) : [order.who]
+      const who = order.who === undefined ? marching(world, content) : order.with ? draft.together(order.who) : [order.who]
       const others = world.sneaking.filter((id) => !who.includes(id))
       draft.world.sneaking = order.on ? [...others, ...who] : others
       return done()
@@ -907,12 +928,10 @@ function carryOut(world: StoryWorld, order: Order, deps: RunDeps): Acted {
     case 'stop':
       for (const id of Object.keys(draft.world.walks)) if (order.who === undefined || order.who === id) delete draft.world.walks[id]
       return done()
-    case 'stay': {
-      const { alone } = draft.world.march
-      draft.world.march.alone = order.on ? [...new Set([...alone, order.who])] : alone.filter((id) => id !== order.who)
-      delete draft.world.walks[order.who]
-      return done()
-    }
+    case 'stay': setAlone(draft, order.who, order.on); return done()
+    case 'split': split(draft); return done()
+    case 'join': join(draft, order.who); return done()
+    case 'lead': if (marching(world, content).includes(order.who)) lead(draft, order.who); return done()
     case 'form':
       if (!FORMATIONS[order.formation]) return no('there is no such formation')
       draft.world.march.formation = order.formation

@@ -64,7 +64,7 @@ Use this when the party shall leave a scene and arrive in another one: down into
    - Who is dead stays dead, what was taken is gone, doors stand as they stood.
    - Spells run out, guards stand where their round has taken them, merchants have new goods.
    - After 8 hours the wounded are well again.
-   - Whoever was told to **Wait here** waits there. The page Camp of the book says so.
+   - A hero who goes through a passage without the others is asked first: everybody comes along, or only they go. Whoever stays behind waits there. The page Camp of the book says so. Where the story sends the party with `travel`, everybody goes, also those who were on their own.
 
 5. A scene that is only for trying things out gets `tryout: true` at its top. The Studio opens it, and ways lead there while you work. The finished game (`pnpm player`) has neither the scene nor any passage to it. Nothing that a quest or a dialogue needs may lie in such a scene.
 

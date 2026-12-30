@@ -1,5 +1,6 @@
 // What the keys do while a story is played. Whatever is not in here goes on to the fight.
 import type { Studio } from '../studio.ts'
+import { aloneItem, orderItems } from '../game/orders.ts'
 import { placeOf } from './goods.ts'
 import type { Tale } from './tale.ts'
 
@@ -65,6 +66,7 @@ export function taleKey({ desk, stage }: Studio, tale: Tale, { key: raw, code, r
   if (key === 'y') return once(() => void tale.takeAll(tale.hit))
   if (key === 'v') return once(() => tale.sneak())
   if (key === 't') return once(() => tale.setRounds())
+  if (key === 'p') return once(() => { if (desk) (shiftKey ? aloneItem(tale, desk) : orderItems(tale, desk).find((it) => it.id === 'split')!).run() })
   if (tale.hurdle && key === 'enter' && !onButton) return once(() => void tale.goThrough())
   if (tale.hurdle && key === 'x' && tale.disarmable) return once(() => void tale.disarm(tale.disarmable!.key))
   if (tale.hurdle && key === 'escape') return once(() => tale.decline())
