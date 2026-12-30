@@ -28,15 +28,31 @@ const LONG = 10
 /** Who steers somebody right now: usually whoever plays them, but not while something else has got hold of them. */
 export const steeredBy = (state: GameState, content: Content, id: string): 'player' | 'ai' => (state.creatures[id] ? look(state, content, (w) => w.handOf(id)) : 'ai')
 
-/** How long something lasts, as the player reads it. `held`: whether what holds somebody ends with the fight, see the settings of a scene. */
-export function untilWords(w: World, { ends, feature }: Pick<Instance, 'ends' | 'feature'>, held: 'end' | 'run-on' = 'end'): string {
+/** Rounds as a number and the largest unit that still says enough: up to twenty rounds, up to a hundred minutes, then hours. */
+function spanOf(rounds: number): [many: number, unit: 'round' | 'minute' | 'hour'] {
+  if (rounds <= LONG * 2) return [Math.max(1, rounds), 'round']
+  const minutes = Math.round(rounds / LONG)
+  return minutes < 100 ? [minutes, 'minute'] : [Math.round(minutes / 60), 'hour']
+}
+/** The rounds until something ends by itself. Infinity: nobody counts them, or the fight ends it before. */
+function countedFor(w: World, { ends, feature }: Pick<Instance, 'ends' | 'feature'>, held: 'end' | 'run-on'): { rounds: number; over: boolean } {
   const rounds = Math.min(...ends.flatMap((e) => (e.on === 'rounds' ? [e.left] : e.on === 'clock' ? [e.at - w.state.clock] : [])))
   const over = w.state.encounter !== null && (ends.some((e) => e.on === 'combat-end') || endsWithFight(w, feature, held))
-  if (rounds <= LONG || (rounds < Infinity && !over)) {
-    if (rounds <= 1) return 'one more round'
-    if (rounds <= LONG * 2) return `${rounds} more rounds`
-    const minutes = Math.round(rounds / LONG)
-    return minutes < 100 ? `${minutes} more minutes` : `${Math.round(minutes / 60)} more hours`
+  return { rounds: rounds > LONG && over ? Infinity : rounds, over }
+}
+/** The same as `untilWords` in the fewest signs, to stand at a symbol: "3r", "5m", "24h". Null: there is no number to tell. */
+export function untilBrief(w: World, instance: Pick<Instance, 'ends' | 'feature'>, held: 'end' | 'run-on' = 'end'): string | null {
+  const { rounds } = countedFor(w, instance, held)
+  if (rounds === Infinity) return null
+  const [many, unit] = spanOf(rounds)
+  return `${many}${unit[0]}`
+}
+/** How long something lasts, as the player reads it. `held`: whether what holds somebody ends with the fight, see the settings of a scene. */
+export function untilWords(w: World, { ends, feature }: Pick<Instance, 'ends' | 'feature'>, held: 'end' | 'run-on' = 'end'): string {
+  const { rounds, over } = countedFor(w, { ends, feature }, held)
+  if (rounds < Infinity) {
+    const [many, unit] = spanOf(rounds)
+    return many === 1 ? `one more ${unit}` : `${many} more ${unit}s`
   }
   if (over) return 'until the fight ends'
   const focus = ends.find((e) => e.on === 'concentration')

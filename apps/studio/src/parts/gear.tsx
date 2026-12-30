@@ -89,7 +89,7 @@ export default definePart({
               {use && (use.problem ? <p className="g-bad">Not possible: {use.problem}.</p> : costs && <p className="g-soft">{costs}</p>)}
             </ItemCard>
           ) : <><h3>{empty ? empty.name : 'Gear'}</h3><p>{empty ? (empty.fits.length > 0 ? `Nothing there. In the bag: ${empty.fits.join(', ')}.` : 'Nothing there, and nothing in the bag that fits.')
-            : mouse ? 'Point at something from the bag to try it on. A click keeps it in view. A double click puts it on, or drag it to its place.' : 'Choose something from the bag to try it on.'}</p></>}
+            : mouse ? 'Point at something from the bag to try it on. A click keeps it in view. A double click puts it on or drinks it. Or drag it to its place.' : 'Choose something from the bag to try it on.'}</p></>}
         </aside>
         {together && <button type="button" hidden data-ui-key="y" data-ui-words={together.words} onClick={() => orders.openTogether(true)} />}
         {sets && sets.all.length > 1 && <button type="button" hidden data-ui-key="ls" data-ui-keys={`1 to ${sets.all.length}`} data-ui-words="Next set" onClick={() => orders.nextSet()} />}

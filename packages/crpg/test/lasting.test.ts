@@ -18,6 +18,16 @@ it('says what a spell gives and how long it lasts', () => {
   expect(ward).toMatchObject({ name: 'Shield of Faith', harms: false, rounds: 10, left: '10 more rounds', gives: ['armor class +2'] })
   expect(lastingWords(ward!)).toBe('Shield of Faith: armor class +2, 10 more rounds. A deflection bonus to AC.')
 })
+it('says the time in the fewest signs, in the same unit as in words', () => {
+  const world = sceneWorld(deps, { ids, ...prepared }).game
+  const both = (rounds?: number) => on(put(world, 'feature.bless', rounds)).map((it) => [it.brief, it.left])[0]
+  // A round is six seconds: ten to the minute, six hundred to the hour.
+  expect(both(1)).toEqual(['1r', 'one more round'])
+  expect(both(3)).toEqual(['3r', '3 more rounds'])
+  expect(both(50)).toEqual(['5m', '5 more minutes'])
+  expect(both(24 * 600)).toEqual(['24h', '24 more hours'])
+  expect(both()![0]).toBeNull()
+})
 it('keeps to its text what counts only against something', () => {
   expect(on(put(sceneWorld(deps, { ids, ...prepared }).game, 'feature.bless', 5))[0]!.gives).toEqual(['attack +1'])
 })

@@ -1,7 +1,8 @@
 // Choosing a level, before it is taken. Numbers from the rulebook.
-import { change, execute, look, openPicks, isOpen, skillRanks, type GameState, type LevelUp } from '@fukuro/rules'
+import { change, execute, look, openPicks, isOpen, skillRanks, syncFeatures, type GameState, type LevelUp } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { prepare, SceneSchema } from '@fukuro/crpg'
+import { featCards, forWhat, pressFeat } from '../src/game/picking.ts'
 import { describe, expect, it } from 'vitest'
 import { growthOf } from '../src/gui/screen.ts'
 import { addRaise, addRank, addSpell, levelSheet, openWords, picksOf, skillsAsBefore, togglePick, withClass } from '../src/game/level.ts'
@@ -44,6 +45,57 @@ it('walks a fighter from level 3 to 4: an ability point, a bonus feat, and skill
   expect(look(done.state, content, (w) => isOpen(openPicks(w, id)))).toBe(false)
   // New ranks count, whatever the window calls the skill.
   for (const [skill, ranks] of Object.entries(up.skills!)) expect(look(done.state, content, (w) => skillRanks(w, id, skill))).toBe(look(state, content, (w) => skillRanks(w, id, skill)) + ranks)
+})
+it('does not take a weapon feat for the same weapon twice, and says so at the choice', () => {
+  const state = game('fighter', 1, 2000)
+  const id = state.party[0]!.creature
+  const up = withClass({}, 'class.fighter')
+  const sheet = levelSheet(state, content, id, up)
+  const focus = 'feature.weapon-focus'
+  expect(featCards(sheet, content).find((it) => it.id === focus)).toMatchObject({ on: false, because: null, had: ['item.greatsword'] })
+  expect(pressFeat(up, sheet, content, focus)).toEqual({ ask: focus })
+  expect(pressFeat(up, sheet, content, focus, 'item.greatsword')).toEqual({ say: 'Weapon Focus (Greatsword) is there already.' })
+  // Another weapon is another feat.
+  const did = pressFeat(up, sheet, content, focus, 'item.club')
+  if (!('plan' in did)) throw new Error('no plan')
+  const next = levelSheet(state, content, id, did.plan)
+  expect(next.problem).toBeNull()
+  // Taken out again, the club is free again.
+  const back = pressFeat(did.plan, next, content, focus)
+  expect(back).toEqual({ plan: up })
+})
+describe('a feat that stands on another one for the same weapon', () => {
+  const special = 'feature.weapon-specialization'
+  const fighter = (level: number, experience: number, focus: string[] = ['item.greatsword']) => {
+    const state = game('fighter', level, experience)
+    const id = state.party[0]!.creature
+    return { id, state: change(state, content, (w) => { const c = w.creature(id); c.feats = [...c.feats.filter((f) => !f.startsWith('feature.weapon-focus')), ...focus.map((it) => `feature.weapon-focus:${it}`)]; w.touch(); syncFeatures(w, id) }).state }
+  }
+  const up = withClass({}, 'class.fighter')
+  it('is offered for that weapon only', () => {
+    const { state, id } = fighter(3, 9000)
+    const sheet = levelSheet(state, content, id, up)
+    const card = featCards(sheet, content).find((it) => it.id === special)!
+    expect(card).toMatchObject({ because: null, only: ['item.greatsword'] })
+    expect(forWhat(content, card)).toEqual([{ value: 'item.greatsword', label: 'Greatsword', there: false }])
+    expect(pressFeat(up, sheet, content, special, 'item.club')).toEqual({ say: 'Weapon Specialization needs Weapon Focus (Club).' })
+    const did = pressFeat(up, sheet, content, special, 'item.greatsword')
+    if (!('plan' in did)) throw new Error('no plan')
+    expect(levelSheet(state, content, id, did.plan).problem).toBeNull()
+    // Whoever comes around the page is stopped by the rules.
+    expect(levelSheet(state, content, id, { ...up, choices: { 'class.fighter': { 'bonus-feat': [`${special}:item.club`] } } }).problem).toBe('Weapon Specialization needs Weapon Focus (Club).')
+  })
+  it('says what is missing to somebody without the other one', () => {
+    const { state, id } = fighter(3, 9000, [])
+    expect(featCards(levelSheet(state, content, id, up), content).find((it) => it.id === special)!.because).toBe('Needs Weapon Focus for the same choice.')
+  })
+  it('is no longer offered when it is there for every such weapon', () => {
+    const { state, id } = fighter(4, 15000)
+    const offered = (it: GameState) => featCards(levelSheet(it, content, id, up), content).some((card) => card.id === special)
+    expect(offered(state)).toBe(false)
+    const second = change(state, content, (w) => { const c = w.creature(id); c.feats = c.feats.map((f) => (f === 'feature.toughness' ? 'feature.weapon-focus:item.club' : f)); w.touch(); syncFeatures(w, id) }).state
+    expect(offered(second)).toBe(true)
+  })
 })
 it('gives a cleric new slots to fill, and takes a spell back', () => {
   const state = game('cleric', 1, 2000)

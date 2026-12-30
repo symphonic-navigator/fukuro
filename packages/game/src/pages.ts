@@ -7,6 +7,7 @@ import type { Person } from './contract.ts'
 /** Something that lies on somebody: a condition, a spell, a stance. */
 export interface Effected { name: string; harms: boolean; /** The name of a symbol, and its color. */ glyph: string; color: string
   /** How long it lasts, in a few words, such as "9 more rounds". */ left?: string
+  /** The same in the fewest signs, such as "9r", "5m" or "24h". Null: there is no number to tell. */ brief?: string | null
   /** Rounds until it ends by itself. Null: nobody counts them. */ rounds?: number | null
   /** The numbers it changes right now, such as "armor class +2". */ gives?: readonly string[]
   /** All of it in one line. */ words?: string }
@@ -1470,6 +1471,14 @@ export interface Pages {
       banner: { id: number; kind: 'begin' | 'won' | 'fled' | 'parted' | 'show'; title: string; /** Small, below it. May be empty. */ sub: string; /** How long it stays. */ seconds: number } | null
     }
     orders: Record<string, never>
+  }
+  /** The way into sleep and out of it: what goes by in the dark. The program makes it dark and light again around it. */
+  dream: {
+    data: {
+      /** Null: nobody sleeps. `closing`: it gets dark. `dreaming`: it is dark, for so many `seconds`, unless somebody skips it. `opening`: it gets light. Another `id` is another night. */
+      dream: { id: number; phase: 'closing' | 'dreaming' | 'opening'; seconds: number; /** Three of them, such as "#7a4fd0". */ colors: readonly string[] } | null
+    }
+    orders: { skip(): void }
   }
   /** What has just happened. The program knows how long it takes to read a message. */
   news: {

@@ -11,7 +11,7 @@ Use this when the party, the order of turns, the action bar or the quest in the 
 
 ## Steps
 
-1. Copy ours: `pnpm new part party`. The others are `turns`, `quest`, `bar`, `log`, `news`, `banner` and `score`. It works like [a page](replace-a-page.md): the copy is yours, the program tells you when ours has changed, and if yours breaks, ours shows in its place.
+1. Copy ours: `pnpm new part party`. The others are `turns`, `quest`, `bar`, `log`, `news`, `banner`, `score` and `dream`. It works like [a page](replace-a-page.md): the copy is yours, the program tells you when ours has changed, and if yours breaks, ours shows in its place.
 2. Change it. Each piece gets everything ready-made:
 
    | Piece | `data` | `orders` |
@@ -23,6 +23,7 @@ Use this when the party, the order of turns, the action bar or the quest in the 
    | `log` | `lines`, the newest last: each with `text`, `tone`, `kind` (`round`, `message`), `short`, `roll` (`natural`, `total`, `goal`, `against`, `good`), `because` ("flanking +2") and `details`, every number taken apart | `close()` |
    | `news` | `messages`, the newest last: each with `kind` (`quest`, `item`, `said`, `bad` and so on), `title`, `text`, `going`. Three things that have happened at most, one in a small window; more wait. Beside them the plain words `note`, `bad` and `said` | `dismiss(id)`, `hold(true)` as long as somebody reads |
    | `banner` | `banner`, or null: `id`, `kind` (`begin`, `won`, `fled`, `parted`, `show`), `title`, `sub`, `seconds` | |
+   | `dream` | `dream`, or null: `id`, `phase` (`closing`, `dreaming`, `opening`), `seconds`, `colors`. More: [change-what-one-sees-of-a-night.md](change-what-one-sees-of-a-night.md) | `skip()` |
    | `score` | `voices` (who has a line, `writes`), `notes` (each with `who`, `title`, `beat`, `good`, `problem`, `fate`), `ropes` (`from`, `to`, `worth`, `helps`, `state`), `lines` (where a new turn begins, with its `round`), `next` (whose turn could be written as well), `chance`, `picked`, `offers`, `broken`, `onBreak`, `endTurns`, `gather` (who could wait for whom, and who acts before), `apart` (why nobody can gather now), `meeting` (somebody has asked for it), `message` | `pick(id)`, `move(id, beat)`, `remove(id)`, `ask(id)` who can help, `accept(index)`, `forget()`, `turnTo(who)`, `goOn()` writes beyond the line, `play()`, `change()`, `setOnBreak(way)`, `setEndTurns(on)`, `meet(true)` asks whether to gather, `gather()`, `close()` |
 
    Each field is explained in `packages/game/src/pages.ts`, in `Pages`.
@@ -45,7 +46,7 @@ Use this when the party, the order of turns, the action bar or the quest in the 
    ```
 
    Its styles go into `css`: `import quest, { STYLE } from './parts/quest.tsx'` and `defineCode(() => ({ parts: [quest], css: STYLE }))`.
-4. Build it from the parts of the interface, all from `@fukuro/game/ui`: `Face` (what stands between its tags lies on the picture), `Bar` with `healthColor(health)`, `Glyph`, `CostMark` for an action, `Float`, `Needle`, `Frame`. `Effects` shows what is on somebody, as at our portraits. `Belt` is both our rows as a whole, with what stands above them, for a `bar` that only changes what is around them.
+4. Build it from the parts of the interface, all from `@fukuro/game/ui`: `Face` (what stands between its tags lies on the picture), `Bar` with `healthColor(health)`, `Glyph`, `CostMark` for an action, `Float`, `Needle`, `Frame`. `Effects` shows what is on somebody, as at our portraits. Above each symbol it says how long it still lasts, from `brief` (`3r`, `5m`, `24h`: rounds, minutes, hours); what nobody counts has none. `Belt` is both our rows as a whole, with what stands above them, for a `bar` that only changes what is around them.
 5. What moves with every step, such as `way()`, is not in `data`. Ask for it in `every`, as `apps/studio/src/parts/quest.tsx` does, and write it straight onto the element.
 
 ## Check

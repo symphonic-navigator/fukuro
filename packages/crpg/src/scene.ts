@@ -68,6 +68,10 @@ export const SceneCreatureSchema = z.strictObject({
   as: z.enum(STANCES).optional(),
   /** Lies in wait. The heroes can notice it; if they don't, it jumps out when they are close. */
   hides: z.boolean().optional(),
+  /** The point it looks at. Without it, a creature looks at the middle of the scene. */
+  looks: Where.optional(),
+  /** Has eyes and ears only for what it does: steps, loud or soft, do not make it turn round. What is plainly in front of it, it sees. */
+  absorbed: z.boolean().optional(),
   ...Manners,
   /** Stays at home at the beginning, in the reserve of the party. It stands where `at` says. */
   reserve: z.boolean().optional(),

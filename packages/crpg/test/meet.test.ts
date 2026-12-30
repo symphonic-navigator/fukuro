@@ -85,6 +85,23 @@ describe('noticing', () => {
     strict.pass(10)
     expect(strict.seen().length).toBe(1)
   })
+  it('looks where the scene says', () => {
+    const t = play({ creatures: [pell([1, 10]), orc('guard', [9, 10], { looks: [1, 10] })] })
+    t.pass(10)
+    expect(t.seen().length).toBe(1)
+  })
+  it('somebody who is absorbed hears nobody, on tiptoe or not, but sees who comes round to the front', () => {
+    const t = play({ creatures: [mira([2, 10]), orc('guard', [9, 10], { absorbed: true })] })
+    const post = { ...t.at('guard') }
+    t.order({ do: 'go', who: t.id('mira'), to: t.deps.ground.locate(7.6, 10, 0)! })
+    t.pass(80)
+    expect(t.at('mira').x).toBeGreaterThan(7)
+    expect(t.events.filter((e) => e.type === 'suspects' || e.type === 'noticed')).toEqual([])
+    expect(t.at('guard')).toEqual(post)
+    t.order({ do: 'go', who: t.id('mira'), to: t.deps.ground.locate(13, 10, 0)! })
+    t.pass(80)
+    expect(t.seen().length).toBe(1)
+  })
   it('steps are heard close by, and the guard goes to look and calms down again', () => {
     const t = play({ creatures: [mira([2, 10]), orc('guard', [9, 10])] })
     const post = { ...t.at('guard') }

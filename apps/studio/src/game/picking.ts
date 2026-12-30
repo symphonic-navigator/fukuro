@@ -3,7 +3,7 @@
 import { splitChoice, type Content, type Favor, type GameState, type LevelUp, type OutlookStep } from '@fukuro/rules'
 import type { Pill } from '@fukuro/ui'
 import { isGlyph, type GlyphName } from '@fukuro/ui/glyphs'
-import { addRank, addSpell, nameFor, optionsAfter, picksOf, togglePick, type LevelSheet, type PickGroup, type SpellGroup } from './level.ts'
+import { addRank, addSpell, nameFor, optionsAfter, picksOf, togglePick, type LevelSheet, type Named, type PickGroup, type SpellGroup } from './level.ts'
 import { holdsFeats, pickName } from './chapters.ts'
 
 export interface Card {
@@ -13,6 +13,10 @@ export interface Card {
   on: boolean
   /** Why it cannot be chosen now. */
   because: string | null
+  /** What it was chosen for already, such as weapons. */
+  had?: readonly string[]
+  /** All it can be chosen for, if it stands on another one for the same thing. */
+  only?: readonly string[]
   /** It is chosen, and another press adds one more. */
   more?: true
 }
@@ -87,15 +91,19 @@ export function featCards(sheet: LevelSheet, content: Content): Card[] {
   return [...all.values()].filter((it) => chosen.has(it.id) || !it.taken).map((it) => {
     const { glyph, shelf } = content.feature(it.id)
     const on = chosen.has(it.id)
-    return { id: it.id, name: it.name, text: it.text, glyph: drawn(glyph, 'rise'), ...placed(shelf), on, because: on || it.because.length === 0 ? null : briefly(it.name, it.because) }
+    return { id: it.id, name: it.name, text: it.text, glyph: drawn(glyph, 'rise'), ...placed(shelf), on, because: on || it.because.length === 0 ? null : briefly(it.name, it.because), ...(it.had.length > 0 ? { had: it.had } : {}), ...(it.only ? { only: it.only } : {}) }
   }).sort((a, b) => (a.name < b.name ? -1 : 1))
 }
+/** What a feat can be chosen for, such as weapons, and which of it is `there` already. Null: nothing has to be said. */
+export const forWhat = (content: Content, { id, had = [], only }: Pick<Card, 'id' | 'had' | 'only'>): (Named & { there: boolean })[] | null =>
+  optionsAfter(content, id)?.filter((it) => only === undefined || only.includes(it.value)).map((it) => ({ ...it, there: had.includes(it.value) })) ?? null
 /** What a press did: a new plan, a question that comes first, or why nothing happened. */
 export type Pressed = { plan: LevelUp; say?: string } | { ask: string } | { say: string }
 /** Takes a feat, or puts it back. It goes into the narrowest place where it fits, so that the wide ones stay free. */
 export function pressFeat(up: LevelUp, sheet: LevelSheet, content: Content, id: string, what?: string): Pressed {
   const places = placesOf(sheet, content)
   const mine = places.find((it) => it.picked.some((f) => splitChoice(f)[0] === id))
+  if (what !== undefined && !mine?.picked.includes(`${id}:${what}`) && places.some((it) => it.options.some((o) => o.id === id && o.had.includes(what)))) return { say: `${pickName(content, `${id}:${what}`)} is there already.` }
   if (mine && what === undefined) return { plan: togglePick(up, mine.shelf, id, mine.room, content) }
   if (mine) return { plan: nameFor(up, mine.shelf, id, what!) }
   const option = places.flatMap((it) => it.options).find((it) => it.id === id)
@@ -105,6 +113,7 @@ export function pressFeat(up: LevelUp, sheet: LevelSheet, content: Content, id: 
   if (free.length === 0) return { say: 'All places are taken. Take one out first.' }
   const place = free.find((it) => it.options.some((o) => o.id === id))
   if (!place) return { say: 'The place that is left is for other feats.' }
+  if (what !== undefined && option.only?.includes(what) === false) return { say: `${option.name} needs ${content.feature(id).prerequisites.flatMap((it) => ('feature' in it && it.same ? [pickName(content, `${it.feature}:${what}`)] : [])).join(' and ')}.` }
   if (what === undefined && optionsAfter(content, id)) return { ask: id }
   const plan = togglePick(up, place.shelf, id, place.room, content)
   return { plan: what === undefined ? plan : nameFor(plan, place.shelf, id, what) }

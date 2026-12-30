@@ -1,0 +1,66 @@
+// Spoken lines are many and small. A story of three hours has thousands, and some places that take a game allow only a thousand files. So they travel in bundles.
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { basename, dirname, join, resolve } from 'node:path'
+
+const LINE = /^line-.*\.mp3$/
+/** Bytes a bundle has at most, on average. It is fetched as a whole before its first line is heard. */
+const ROOM = 400_000
+const known = new Map<string, string[][]>()
+
+/** The lines of a folder, sorted into bundles by their names alone: a new line changes one bundle and leaves the others as they are. */
+export function bundlesIn(dir: string): string[][] {
+  let bundles = known.get(dir)
+  if (!bundles) {
+    const names = readdirSync(dir).filter((name) => LINE.test(name)).sort()
+    const size = names.reduce((sum, name) => sum + statSync(join(dir, name)).size, 0)
+    let count = 1
+    while (count * ROOM < size) count *= 2
+    bundles = Array.from({ length: count }, () => [])
+    for (const name of names) bundles[createHash('sha256').update(name).digest().readUInt32BE(0) % count]!.push(name)
+    known.set(dir, bundles)
+  }
+  return bundles
+}
+/** The bundle a file belongs to, or null if it travels alone. */
+export function bundleOf(path: string): { name: string; files: string[] } | null {
+  if (!LINE.test(basename(path))) return null
+  const at = bundlesIn(dirname(path)).findIndex((names) => names.includes(basename(path)))
+  return at < 0 ? null : { name: `lines-${String(at).padStart(2, '0')}`, files: bundlesIn(dirname(path))[at]! }
+}
+/** All of a bundle in one piece, and from where to where this file lies in it. */
+export function bundled(path: string): { name: string; data: Uint8Array; from: number; to: number } | null {
+  const bundle = bundleOf(path)
+  if (!bundle) return null
+  const parts = bundle.files.map((name) => readFileSync(join(dirname(path), name)))
+  const at = bundle.files.indexOf(basename(path))
+  const from = parts.slice(0, at).reduce((sum, it) => sum + it.length, 0)
+  return { name: bundle.name, data: Buffer.concat(parts), from, to: from + parts[at]!.length }
+}
+/** Forgets what lies where. For a program that runs on while files come and go. */
+export const forgetBundles = (): void => known.clear()
+const ASKS = /import\((["'])([^"']*\/line-[^"'/]*\.mp3)\?inline\1\)/g
+const ID = 'virtual:lines/'
+/** The same for a build of the Studio, where files travel as text inside of scripts: one script for each bundle. */
+export function bundles(): { name: string; apply: 'build'; enforce: 'post'; buildStart: () => void; transform: (code: string, id: string) => { code: string; map: null } | null; resolveId: (id: string) => string | undefined; load: (id: string) => string | undefined } {
+  return {
+    name: 'fukuro-bundles', apply: 'build', enforce: 'post', buildStart: forgetBundles,
+    transform(code, id) {
+      if (!code.includes('.mp3?inline')) return null
+      const own = code.replace(ASKS, (ask, _, path: string) => {
+        const file = resolve(dirname(id.replace(/\?.*$/, '')), path)
+        const bundle = existsSync(file) && bundleOf(file)
+        return bundle ? `import(${JSON.stringify(`${ID}${dirname(file)}/${bundle.name}`)}).then((all) => ({ default: all.default[${JSON.stringify(basename(file))}] }))` : ask
+      })
+      return own === code ? null : { code: own, map: null }
+    },
+    resolveId: (id) => (id.startsWith(ID) ? `\0${id}` : undefined),
+    load(id) {
+      if (!id.startsWith(`\0${ID}`)) return undefined
+      const path = id.slice(ID.length + 1)
+      const [dir, at] = [dirname(path), Number(basename(path).slice('lines-'.length))]
+      const files = bundlesIn(dir)[at]!
+      return `export default ${JSON.stringify(Object.fromEntries(files.map((file) => [file, `data:audio/mpeg;base64,${readFileSync(join(dir, file)).toString('base64')}`])))}`
+    },
+  }
+}

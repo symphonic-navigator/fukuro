@@ -268,6 +268,27 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Drink two potions out of the bag', scene: 'old-watchtower', run: async (player) => {
+      const potions = `Object.values(studio.session.snapshot.state.items).filter((it) => it.id.startsWith('drink-') || it.base === 'item.potion-of-cure-light-wounds').length`
+      // Pell brings one. Here is another.
+      await player.ask(`(() => {
+        const { game } = ${TALE}, { items } = game.world.game
+        const one = Object.values(items).find((it) => it.base === 'item.potion-of-cure-light-wounds')
+        ${TALE}.game = { ...game, world: { ...game.world, game: { ...game.world.game, items: { ...items, 'drink-2': { ...one, id: 'drink-2' } } } } }
+        studio.session.put(${TALE}.game.world.game, [])
+      })()`)
+      const before = await player.ask<number>(potions)
+      await player.do('Open the gear with the cross', (hands) => hands.tap('right'), { often: true })
+      await player.until('it is open', `studio.desk.page === 'gear'`)
+      await player.do('Go to the potion', () => lightOn(player, /^Potion/, 'down'), { often: true })
+      for (const [n, words] of ['Drink it', 'Drink the next one'].entries()) {
+        await player.do(words, async (hands) => { await player.says('a', /Drink it/); hands.tap('a') }, { often: true })
+        await player.until('it is gone, and the bag is still open', `${potions} === ${before - n - 1} && studio.desk.page === 'gear' && !${TALE}.busy`)
+      }
+      await player.do('Close', (hands) => hands.tap('b'), { often: true })
+    },
+  },
+  {
     name: 'From one page straight to another', scene: 'dry-cellar-tavern', run: async (player) => {
       await player.do('Open the gear with the cross', (hands) => hands.tap('right'), { often: true })
       await player.until('it is open', `studio.desk.page === 'gear'`)
@@ -478,6 +499,16 @@ export const TASKS: Task[] = [
     name: 'Rest', scene: 'fire-at-the-ford', run: async (player) => {
       await player.do('Open the camp with the wheel of orders', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(6)); hands.release('rt'); hands.let('left') })
       await player.do('Sleep', async (hands) => { await player.says('y', /Sleep/); hands.tap('y') })
+      // The pot, and whoever speaks up at the fire. Then the night.
+      for (let i = 0; i < 40 && !(await player.ask('studio.dreams.now || studio.tale.night')); i++) {
+        if (await player.ask('studio.tale.talk && !studio.tale.busy')) await player.do('Answer', (hands) => hands.tap('a'), { calm: true })
+        else await player.look(0.4)
+      }
+      await player.until('it is dark', 'studio.dreams.dark')
+      await player.do('Skip the dream', async (hands) => { await player.says('b', /Skip/); hands.tap('b') })
+      await player.until('it is morning', 'studio.tale.night && !studio.dreams.now')
+      await player.do('Get up', async (hands) => { await player.says('a', /Get up/); hands.tap('a') })
+      await player.until('the day begins', 'studio.tale.night === null')
     },
   },
   {

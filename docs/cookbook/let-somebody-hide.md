@@ -27,7 +27,13 @@ Use this for scenes in which one can sneak: lamps, dark corners, ambushes.
      - { key: look1, name: Lookout, hero: rogue 1, side: monsters, at: [8, 10], hides: true }
    ```
 
-4. Give a creature eyes for the dark, or a light of its own, with a rule in one of its features:
+4. Let the party sneak up on somebody. `looks` is the point a creature looks at; without it, that is the middle of the scene. `absorbed: true` hears no steps, neither loud ones nor soft ones. Whoever stays behind its back can walk right up to it and strike first. What comes round to the front is seen.
+
+   ```yaml
+     - { key: stoker, monster: creature.skeleton, at: [12, 8], looks: [12, 14], absorbed: true }
+   ```
+
+5. Give a creature eyes for the dark, or a light of its own, with a rule in one of its features:
 
    ```yaml
    id: feature.glowing-skin
@@ -39,7 +45,7 @@ Use this for scenes in which one can sneak: lamps, dark corners, ambushes.
 
    `darkvision` takes feet, `low-light-vision` takes `true`. How such a light looks, and how a spell or a story gives one: [let-somebody-carry-a-light.md](let-somebody-carry-a-light.md).
 
-5. A game changes the numbers with `settings` where it calls `act`:
+6. A game changes the numbers with `settings` where it calls `act`:
 
    | Setting | Usually | Meaning |
    |---|---|---|

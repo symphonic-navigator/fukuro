@@ -133,6 +133,7 @@ const linesOf = (log: readonly LogLine[]): LogEntry[] => log.slice(-LINES).map((
   return entry
 })
 
+export const dreamOf = ({ dreams }: Studio): Pages['dream'] => ({ data: { dream: dreams.now }, orders: { skip: () => dreams.skip() } })
 export const bannerOf = (studio: Studio): Pages['banner'] => ({ data: { banner: studio.backstage.combat.banner }, orders: {} })
 /** What can be seen of the messages now. While a window lies over the world, or a scene has not begun yet, what has happened waits, and its time with it. */
 export function newsNow(studio: Studio): readonly Message[] {

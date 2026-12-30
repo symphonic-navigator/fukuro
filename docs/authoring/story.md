@@ -450,6 +450,7 @@ In `settings.yaml` of a story. All but `id`, `host`, `vocabulary`, `casts` and `
 | `breakage` |  | number | For the game: how likely something in a chest breaks if the chest is smashed open, 0 to 1. A chest, and a single thing in it, can say otherwise. Normally 0.35. |
 | `bag-limit` |  | yes or no | For the game: whether the party can carry only so much. Normally true. |
 | `night` |  | all, rulebook | For the game: what a night gives back. "all" is everything, "rulebook" 1 hit point per level. Normally "all". |
+| `dream` |  | "none" or { seconds: number, colors: list of text } | For the game: what one sees between lying down and getting up. The picture goes dark, a pattern goes by for so many "seconds" in three "colors", and the picture comes back. Whoever plays can skip it. 0 seconds: only the dark. "none": the morning is there at once. Normally {"seconds":4,"colors":["#6a3fd4","#1fa58c","#e0884a"]}. |
 | `rations` |  | "none" or item.… | For the game: what everybody who comes along eats in a night, such as item.trail-ration, one each from the bag. Whoever gets none sleeps, but gets nothing back. Those at home and animals find something by themselves, and a night that the story orders costs nothing. "none": nobody has to eat. Normally "none". |
 | `rest` |  | anywhere, camps, nowhere | For the game: where the party can rest, and where the player chooses who comes along. A scene can say otherwise. Normally "anywhere". |
 | `swap` |  | anywhere, camps, nowhere | Normally "camps". |

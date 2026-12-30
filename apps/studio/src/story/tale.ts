@@ -172,6 +172,8 @@ export interface TaleOptions {
   arrived?: { game: Game<World>; from: string | null } | undefined
   /** Takes the party to another scene. This tale is over then, and another one goes on. Says why it cannot be done, or null. */
   travel?: (journey: Journey) => Promise<string | null>
+  /** The party falls asleep. It resolves when the picture is dark; then it is morning, and the picture comes back by itself. Without it the morning is there at once. */
+  dream?: () => Promise<void>
   /** Somebody learns everything anew, on a screen of their own. Gives the order for the rules, or null if they leave. Without it nobody can. */
   again?: (who: string, gold: number) => Promise<CommandOf<'retrain'> | null>
   /** What the story can show, by the name it starts it with. */
@@ -1378,13 +1380,20 @@ export class Tale {
     this.game = { ...this.game, world: { ...this.game.world, resting: null } }
   }
   /** What the story makes of the night comes when somebody gets up. */
-  #sleep(): void {
-    const before = this.game.world
+  async #sleep(): Promise<void> {
     const because = this.restProblem
     if (because !== null) {
-      this.game = { ...this.game, world: { ...before, resting: null } }
+      this.game = { ...this.game, world: { ...this.game.world, resting: null } }
       return this.#complain(because)
     }
+    // Nothing changes before it is dark.
+    if (this.#o.dream) {
+      this.busy = true
+      await this.#o.dream()
+      this.busy = false
+      if (this.#closed) return
+    }
+    const before = this.game.world
     const camp = campOf(before, this.deps)?.key
     // The evening may have changed who is there and what is in the bag.
     const supper = supperOf(before, this.deps, this.story.host, before.resting?.fed ?? null)
