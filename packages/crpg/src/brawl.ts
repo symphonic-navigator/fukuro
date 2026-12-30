@@ -1,5 +1,5 @@
 // A fight inside the running world: who takes part, who comes later, what everybody else does meanwhile, and what is left afterwards.
-import { change, execute, look, space, type AnyCommand, type BattleMap, type Content, type GameEvent, type GameState, type Json, type Point, type World } from '@fukuro/rules'
+import { change, execute, look, moveSpeed, space, type AnyCommand, type BattleMap, type Content, type GameEvent, type GameState, type Json, type Point, type World } from '@fukuro/rules'
 import { type Squares, findWay, hearing, LIGHTS, lightAt, sees, WALKER, type Location } from '@fukuro/world'
 import { ambientOf, layerSecrets, standIn } from './ground.ts'
 import { goAndSee, isHidden, keepWatch, lightOf, settingsOf, unawareOf } from './meet.ts'
@@ -19,6 +19,8 @@ import { visible, withTheirs } from './tale.ts'
 
 /** Whoever is this close is in it right away, in feet. */
 const CLOSE = 30
+/** Whoever is this close to a friend stands with them, in feet. */
+const BESIDE = 10
 /** A fight without anybody in sight of an enemy ends after so many rounds. */
 const QUIET = 3
 
@@ -264,11 +266,23 @@ function inContact(state: GameState, content: Content): boolean {
 }
 const trapStates = ({ zones }: GameState): Record<string, TrapState> => Object.fromEntries(Object.values(zones).flatMap((z) => (z.trap ? [[z.id, z.trap.is]] : [])))
 const inView = (w: World, a: string, b: string): boolean => space.hasLine(w.state.encounter!.map, space.squaresOf(w, a), space.squaresOf(w, b))
-/** A hero who is far from the fight and sees no enemy runs there by itself. Null: the player decides. */
+/**
+ * A hero who is far from the fight runs there by itself: no enemy near or in sight, and a friend fights further away than
+ * one comes in a turn. Where nobody fights at a distance the player decides, also if the next enemy is out of sight.
+ */
 export function onTheWay(state: GameState, actor: string, content: Content): boolean {
   return look(state, content, (w) => {
-    const foes = w.present().filter((id) => w.isUp(id) && !w.isAlly(actor, id))
-    return w.isUp(actor) && foes.length > 0 && foes.every((id) => space.distanceBetween(w, actor, id) > CLOSE && !inView(w, actor, id))
+    if (!w.isUp(actor)) return false
+    const up = w.present().filter((id) => w.isUp(id))
+    const foes = up.filter((id) => !w.isAlly(actor, id))
+    const fights = (who: string) => foes.some((id) => space.distanceBetween(w, who, id) <= CLOSE || inView(w, who, id))
+    if (foes.length === 0 || fights(actor)) return false
+    const fighting = up.filter((id) => id !== actor && w.isAlly(actor, id) && fights(id)).map((id) => space.squaresOf(w, id))
+    if (fighting.length === 0) return false
+    const m = space.map(w)
+    const side = space.sideOf(w, actor)
+    const ways = [...space.reachable(w, actor, 2 * moveSpeed(w, actor)).values()].filter((r) => r.canStop)
+    return !ways.some(({ at }) => fighting.some((friend) => space.distanceOf(m, space.squaresAt(m, at, side), friend) <= BESIDE))
   })
 }
 
