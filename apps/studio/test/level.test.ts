@@ -2,6 +2,7 @@
 import { change, execute, look, openPicks, isOpen, skillRanks, type GameState, type LevelUp } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { prepare, SceneSchema } from '@fukuro/crpg'
+import { featCards, pressFeat } from '../src/game/picking.ts'
 import { describe, expect, it } from 'vitest'
 import { growthOf } from '../src/gui/screen.ts'
 import { addRaise, addRank, addSpell, levelSheet, openWords, picksOf, skillsAsBefore, togglePick, withClass } from '../src/game/level.ts'
@@ -44,6 +45,24 @@ it('walks a fighter from level 3 to 4: an ability point, a bonus feat, and skill
   expect(look(done.state, content, (w) => isOpen(openPicks(w, id)))).toBe(false)
   // New ranks count, whatever the window calls the skill.
   for (const [skill, ranks] of Object.entries(up.skills!)) expect(look(done.state, content, (w) => skillRanks(w, id, skill))).toBe(look(state, content, (w) => skillRanks(w, id, skill)) + ranks)
+})
+it('does not take a weapon feat for the same weapon twice, and says so at the choice', () => {
+  const state = game('fighter', 1, 2000)
+  const id = state.party[0]!.creature
+  const up = withClass({}, 'class.fighter')
+  const sheet = levelSheet(state, content, id, up)
+  const focus = 'feature.weapon-focus'
+  expect(featCards(sheet, content).find((it) => it.id === focus)).toMatchObject({ on: false, because: null, had: ['item.greatsword'] })
+  expect(pressFeat(up, sheet, content, focus)).toEqual({ ask: focus })
+  expect(pressFeat(up, sheet, content, focus, 'item.greatsword')).toEqual({ say: 'Weapon Focus (Greatsword) is there already.' })
+  // Another weapon is another feat.
+  const did = pressFeat(up, sheet, content, focus, 'item.club')
+  if (!('plan' in did)) throw new Error('no plan')
+  const next = levelSheet(state, content, id, did.plan)
+  expect(next.problem).toBeNull()
+  // Taken out again, the club is free again.
+  const back = pressFeat(did.plan, next, content, focus)
+  expect(back).toEqual({ plan: up })
 })
 it('gives a cleric new slots to fill, and takes a spell back', () => {
   const state = game('cleric', 1, 2000)

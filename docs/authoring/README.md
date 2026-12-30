@@ -73,7 +73,7 @@ on:
 
 **Stances** are features switched on by a free action with `toggle: feature.x`. **Auras** lend another feature to those nearby (`aura`). **Item properties** need `using: this-item`, or they would also work for the other hand.
 
-**Choices**: `feature.weapon-focus:item.longsword` is Weapon Focus for the longsword. Inside the feature the choice is `$choice`. Tag the feature `needs-weapon`, `needs-school` or `needs-skill`: then the pages where feats are chosen ask for one.
+**Choices**: `feature.weapon-focus:item.longsword` is Weapon Focus for the longsword. Inside the feature the choice is `$choice`. Tag the feature `needs-weapon`, `needs-school` or `needs-skill`: then the pages where feats are chosen ask for one. What somebody has it for already stands there too, but cannot be chosen again.
 
 **Active only for a while**: whoever applies a feature says how long: `duration: { rounds: 3 }`, `{ minutes: caster.level }`, `combat`, `rest`, `concentration`, `permanent`.
 
