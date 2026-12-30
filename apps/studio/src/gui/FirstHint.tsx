@@ -2,7 +2,8 @@
 import { hintText } from '@fukuro/game'
 import { Cap, Glyph, keysIn } from '@fukuro/ui'
 import { useEffect, useRef } from 'react'
-import { dueHint, GOT_IT, hintsOfGame, momentsNow } from '../game/first-hints.ts'
+import { dueHint, hintsOfGame, momentsNow } from '../game/first-hints.ts'
+import { GOT_IT } from '../pad/view.ts'
 import type { Studio } from '../studio.ts'
 
 /** Milliseconds between two looks, how long a hint stays at least, and how long nothing comes after one. */

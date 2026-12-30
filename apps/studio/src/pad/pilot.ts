@@ -8,13 +8,13 @@ import { type Deed, DeedRunner, hintsOf, isField, keyed, KeyPad, markPlace, PadF
 import { goTo, openChapter, toggle, turnPage, type ChapterId } from '../game/book.ts'
 import { isBehind, STRIP, WHEEL_SIZE, type WheelKind } from '../game/desk.ts'
 import { nameOfPlace, placeNamed } from '../game/carry.ts'
-import { GOT_IT } from '../game/first-hints.ts'
 import { pickWheel } from '../game/menu.ts'
 import { hasSets, setsNow } from '../game/sets.ts'
 import type { Studio } from '../studio.ts'
 import type { Atlas } from '../story/atlas.ts'
 import type { Counter } from '../story/goods.ts'
 import { useWords, type Tale } from '../story/tale.ts'
+import { GOT_IT } from './view.ts'
 import { carries, drawn, follow, glide, neighbour, reads, settle, towards, type Spot } from './steer.ts'
 
 const TURN = 2.4
