@@ -84,6 +84,7 @@ export const isHidden = (world: StoryWorld, { scene }: Pick<RunDeps, 'scene'>, i
   if (world.spotted.includes(id)) return false
   return scene.creatures.some((c) => c.hides && world.ids[c.key] === id)
 }
+const isAbsorbed = (world: StoryWorld, { scene }: Pick<RunDeps, 'scene'>, id: string): boolean => scene.creatures.some((c) => c.absorbed && world.ids[c.key] === id)
 /** Those who know nothing at all of the party. */
 export const unawareOf = (world: StoryWorld, ids: readonly string[]): string[] => ids.filter((id) => Object.keys(world.notices[id] ?? {}).length === 0)
 
@@ -121,7 +122,7 @@ export function watch(draft: Draft): boolean {
         }
         if (seen === 'none' || feet > ambush) continue
       }
-      const ears = heard(world.places[id]!) < Infinity
+      const ears = !isAbsorbed(world, deps, id) && heard(world.places[id]!) < Infinity
       let level: 'suspicious' | 'aware' | null = null
       if (seen === 'plain') level = 'aware'
       else if (!tiptoe) level = seen === 'hidden' ? 'aware' : ears && (moves(draft, hero) || known) ? 'suspicious' : null
