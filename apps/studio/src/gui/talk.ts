@@ -71,7 +71,7 @@ export function talkOf({ tale: open }: Studio): Pages['talk'] {
     const best = view?.best !== undefined && Math.round(view.best * 100) > Math.round((view.chance ?? 0) * 100) ? percent(view.best) : null
     const odds: Odds | null = check && !locked && hand !== null && check.bonus !== undefined ? { goal: check.dc ?? null, roller: nameOf(tale, hand), twenty: Boolean(check.twenty), one: Boolean(check.one) } : null
     return {
-      id: option.id, text: option.text, skill: check ? tale.skillName(check.skill) : null, label: option.label ?? null, locked, because: locked ? option.because : null, plain: option.id === 'continue' || option.id === 'leave', chance: percent(chosen?.chance), best, odds,
+      id: option.id, text: option.text, skill: check ? tale.skillName(check.skill) : null, label: option.label ?? null, locked, because: locked ? option.because : null, plain: option.id === 'continue' || option.id === 'leave', deed: option.deed ?? false, chance: percent(chosen?.chance), best, odds,
       rollers: locked ? [] : rollersOf(tale, option, hand),
       minded: (minded[option.id] ?? []).flatMap(({ who, state, good }) => { const id = tale.creatureOf(who); return id ? [{ id, name: nameOf(tale, who), what: tale.story.content.find('state', state)?.name ?? '', good }] : [] }),
     }
@@ -79,7 +79,7 @@ export function talkOf({ tale: open }: Studio): Pages['talk'] {
   return {
     data: {
       moment: momentOf(tale), speaker: speaker && { ...speaker, regards: regardsAt(tale, 'talk', speaker.id) }, reactions: reactionsOf(tale), busy, count: tale.lines.length,
-      turns: turnsOf(tale.lines).map((lines) => ({ id: lines[0].id, name: lines[0].kind === 'aside' ? null : lines[0].name, kind: lines[0].kind, good: lines[0].good ?? null, lines: lines.map(({ id, text }) => ({ id, text })) })),
+      turns: turnsOf(tale.lines).map((lines) => ({ id: lines[0].id, name: lines[0].kind === 'aside' ? null : lines[0].name, kind: lines[0].kind, good: lines[0].good ?? null, lines: lines.map(({ id, text, deed }) => ({ id, text, ...(deed ? { deed } : {}) })) })),
       question: asking && { text: asking.question.text, options: asking.question.options.map(({ id, text }) => ({ id, text })) },
       answers: asking ? [] : options.map(answerOf), roll: busy ? null : rollOf(tale),
     },

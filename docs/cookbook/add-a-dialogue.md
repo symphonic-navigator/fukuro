@@ -151,6 +151,16 @@ Use this when somebody has something to say, or when the player should persuade,
 
 10. `pnpm story stamp <folder>`.
 
+**Coming back to the same answers.**
+
+A node with answers is often the place a conversation comes back to: ask, listen, ask the next thing. Normally its lines are said each time. With `coming-back: quiet` in the [rules of the house](set-the-rules-of-the-house.md) each line is said once in a conversation, and only the answers come back. A line whose `when` is met only later is said then. The next conversation begins anew. What stands in a node without answers is always said, because the player has asked for it.
+
+A node can say otherwise with `coming-back: again` or `coming-back: quiet`. `again` is for what has to be heard every time, such as "Time is running out."
+
+**What the hero does.**
+
+An answer at a thing (`thing: true`) is a deed, such as "Knock.", and stands in italics, among the answers and in what was said. In a conversation with a person an answer is speech. `aloud: true` or `aloud: false` on the option says otherwise. The same word decides what is [recorded](give-a-story-voices.md).
+
 **Two skills for one roll.**
 
 If more than one skill could know it, name them all. Whoever rolls takes the one they are best at, and the option shows which one that is:

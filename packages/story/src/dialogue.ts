@@ -13,6 +13,7 @@ import { mayWrite, runHook } from './run-hook.ts'
 import { doersOf, saidBy, type ContributionDef, type DialogueDef, type HookUse, type Line, type OptionDef } from './schema.ts'
 import { foreseenOf, type Foreseen } from './shown.ts'
 import type { Game } from './state.ts'
+import { isDeed } from './texts.ts'
 import { wantingOf } from './wanting.ts'
 
 export interface CheckView {
@@ -36,6 +37,8 @@ export interface OptionView {
   label?: string
   /** It ends the conversation. */
   leave: boolean
+  /** The hero does it, and does not say it. */
+  deed?: true
   check?: CheckView
 }
 export interface DialogueView {
@@ -168,7 +171,7 @@ export class Conversations<W> {
     if (!open || open.waiting) return null
     const dialogue = this.content.find('dialogue', open.dialogue)
     if (!dialogue) return null
-    return this.#enter(new Draft(this.engine, game), { dialogue, speaker: open.speaker, player: open.player, picked: open.picked, roller: open.roller }, open.node, null, true)
+    return this.#enter(new Draft(this.engine, game), { dialogue, speaker: open.speaker, player: open.player, picked: open.picked, roller: open.roller }, open.node, null, true, undefined, undefined, true)
   }
   leave(talk: Talk<W>): Step<W> {
     return this.#end(new Draft(this.engine, talk.draft), this.#thread(talk), true, talk)
@@ -211,7 +214,7 @@ export class Conversations<W> {
     const node = pick(dialogue.nodes, ref)
     return node ? { node, dialogue, contribution: null } : this.content.node(ref)
   }
-  #enter(draft: Draft<W>, thread: Thread, ref: string, from: ContributionDef | null, resuming = false, base: Game<W> = draft.base, before?: Commit<W>): Step<W> {
+  #enter(draft: Draft<W>, thread: Thread, ref: string, from: ContributionDef | null, resuming = false, base: Game<W> = draft.base, before?: Commit<W>, anew = false): Step<W> {
     if (ref === 'end') return this.#end(draft, thread, false, { base })
     const home = this.#find(thread.dialogue, from, ref)
     if (!home) {
@@ -225,7 +228,7 @@ export class Conversations<W> {
       return this.#enter(new Draft(this.engine, done.game), thread, node.id, home.contribution, true, done.game, done)
     }
     for (const effect of node.effects) applyEffect(draft, effect, this.#context(thread, node.id))
-    const { view, trace, extra } = this.#view(draft, thread, home)
+    const { view, trace, extra } = this.#view(draft, thread, home, anew)
     const shown = (state: 'open' | 'locked') => view.options.filter((o) => o.state === state && o.id !== CONTINUE && o.id !== LEAVE).map((o) => o.id)
     draft.log('said', { dialogue: thread.dialogue.id, node: node.id, open: shown('open'), locked: shown('locked'), lines: view.lines.map((l) => l.id) })
     const { problems } = draft
@@ -235,7 +238,8 @@ export class Conversations<W> {
     }
   }
 
-  #view(draft: Draft<W>, thread: Thread, home: NodeHome): { view: DialogueView; trace: OptionTrace[]; extra: Extra[] } {
+  /** `anew`: it goes on after a break, and whoever plays has nothing before their eyes any more. */
+  #view(draft: Draft<W>, thread: Thread, home: NodeHome, anew: boolean): { view: DialogueView; trace: OptionTrace[]; extra: Extra[] } {
     const { node } = home
     const { dialogue } = thread
     const { settings } = this.content
@@ -304,7 +308,7 @@ export class Conversations<W> {
       if (failed.length > 0 && how === 'hide') { note('hidden', ...reasons); continue }
       note(failed.length > 0 ? 'locked' : 'open', ...reasons)
       options.push({
-        id: option.id, text: told(text), state: failed.length > 0 ? 'locked' : 'open', leave: option.leave,
+        id: option.id, text: told(text), state: failed.length > 0 ? 'locked' : 'open', leave: option.leave, ...(isDeed(option, dialogue.thing) ? { deed: true as const } : {}),
         because: failed.length > 0 && how === 'explain' ? told(failed.map((f) => say(f, this.content)).join(', and ')) : null,
         ...(option.label !== undefined && settings['show-reasons'] ? { label: told(option.label) } : {}),
         ...(check && !('because' in check) ? { check } : {}),
@@ -324,7 +328,11 @@ export class Conversations<W> {
       return { id, voice, text: told(text), ...(Object.keys(gestures).length > 0 ? { gestures } : {}), ...(Object.keys(moods).length > 0 ? { moods } : {}) }
     }
     const said = [...node.lines, ...this.#touching(dialogue, home).filter((c) => c.lines.length > 0 && (!c.when || evaluate(c.when, reader).met)).flatMap((c) => c.lines)]
-    const lines = [...(node.text === undefined ? [] : [line(node.id, by(), node.text, node)]), ...said.filter((l) => !l.when || evaluate(l.when, reader).met).map((l) => line(l.id, by(l.voice), l.text, l))]
+    // Where there is something to answer, one comes back to. A node that only leads on is what somebody has asked for.
+    const quiet = !anew && list.length > 0 && (node['coming-back'] ?? settings['coming-back']) === 'quiet'
+    const since = quiet ? reader.index.ofType('talk').at(-1)?.n ?? 0 : 0
+    const fresh = (id: string) => !quiet || !reader.index.with('said', 'lines', id).some((e) => e.n > since)
+    const lines = [...(node.text === undefined || !fresh(node.id) ? [] : [line(node.id, by(), node.text, node)]), ...said.filter((l) => fresh(l.id) && (!l.when || evaluate(l.when, reader).met)).map((l) => line(l.id, by(l.voice), l.text, l))]
     return {
       view: { dialogue: dialogue.id, node: node.id, speaker: thread.speaker, voice, lines, options }, trace,
       extra: list.filter((c) => c.generated || c.contribution).map((c) => ({ option: c.option, contribution: c.contribution?.id ?? null })),
