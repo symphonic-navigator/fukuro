@@ -35,9 +35,29 @@ export function textsOf(content: StoryContent): { id: string; text: string; voic
   return out
 }
 
+/** Something that can be heard. `voice` as the story says it: a character, `main`, `speaker`, or nothing for the narrator. `in`: the definition it stands in. */
+export interface Spoken { id: string; text: string; voice?: string; kind: 'line' | 'remark'; in: string }
 /** Everything that is said aloud: what people say, and what the narrator tells. Without a `voice` it is the narrator. */
-export function linesOf(content: StoryContent): { id: string; text: string; voice?: string }[] {
-  const nodes = [...content.all('dialogue'), ...content.all('contribution')].flatMap((def) => [...def.nodes.flatMap((n) => [n.id, ...n.lines.map((l) => l.id)]), ...('lines' in def ? def.lines.map((l) => l.id) : [])])
-  const spoken = new Set([...nodes, ...content.all('bark').flatMap((b) => b.lines.map((l) => l.id))])
-  return textsOf(content).filter((text) => spoken.has(text.id))
+export function linesOf(content: StoryContent): Spoken[] {
+  const where = new Map<string, Pick<Spoken, 'kind' | 'in'>>()
+  for (const def of [...content.all('dialogue'), ...content.all('contribution')]) {
+    for (const n of def.nodes) for (const { id } of [n, ...n.lines]) where.set(id, { kind: 'line', in: def.id })
+    if ('lines' in def) for (const { id } of def.lines) where.set(id, { kind: 'line', in: def.id })
+  }
+  for (const b of content.all('bark')) for (const { id } of b.lines) where.set(id, { kind: 'remark', in: b.id })
+  return textsOf(content).flatMap((text) => { const it = where.get(text.id); return it ? [{ ...text, ...it }] : [] })
+}
+/** The answers of the player that are words and no deeds. In a conversation with a person that is every option that does not say otherwise, at a thing none. */
+export function answersOf(content: StoryContent): Omit<Spoken, 'voice' | 'kind'>[] {
+  const out: Omit<Spoken, 'voice' | 'kind'>[] = []
+  const dialogues = content.all('dialogue')
+  const add = (at: string, deeds: boolean, options: readonly OptionDef[]) => { for (const { id, text, aloud } of options) if (aloud ?? !deeds) out.push({ id, text, in: at }) }
+  for (const d of dialogues) for (const n of d.nodes) add(d.id, d.thing, n.options)
+  for (const c of content.all('contribution')) {
+    const { to } = c
+    const at = to === undefined ? [] : dialogues.filter((d) => ('node' in to ? d.nodes.some((n) => n.id === to.node) : d.tags.includes(to.tag) || d.nodes.some((n) => n.tags.includes(to.tag))))
+    const deeds = at.length > 0 && at.every((d) => d.thing)
+    add(c.id, deeds, [...c.add, ...c.replace.map((r) => r.by), ...c.nodes.flatMap((n) => n.options)])
+  }
+  return out
 }

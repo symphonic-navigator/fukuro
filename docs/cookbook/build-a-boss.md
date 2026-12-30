@@ -19,6 +19,8 @@ Use this for an enemy that takes on a whole party alone. One big creature acts o
    damage.dealt: { handler: apply-to-attacker, params: { feature: feature.in-debt, duration: combat, max: 3 } }
    ```
 
+   Another idea that works: a blow that is announced a round before. [announce-a-blow.md](announce-a-blow.md) has all of it.
+
    Give a way out that costs something. Here the condition itself brings an action:
 
    <!-- from: content/conditions/in-debt.yaml -->

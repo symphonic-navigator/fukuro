@@ -273,6 +273,8 @@ export const OptionSchema = z.strictObject({
   unavailable: z.enum(UNAVAILABLE).optional(),
   /** A word shown with the option, such as "Lawful". */
   label: z.string().optional(),
+  /** Whether the hero says it aloud, so that it can be recorded. Without it: yes in a conversation with a person, no at a thing, where options are deeds. */
+  aloud: z.boolean().optional(),
   /** Can be picked once per conversation, or once in the whole game. Without it: options with a check once ever, others as often as one likes. */
   once: z.enum(['talk', 'ever', 'no']).optional(),
   check: CheckSchema.optional(),

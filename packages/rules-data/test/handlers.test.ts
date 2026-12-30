@@ -18,6 +18,12 @@ const content = buildContent([CORE, rulesPack(loadDefinitions()), pack('samples'
   { id: 'reaction.second-try', name: 'Second try', cue: 'You roll badly', on: 'roll.after', cost: 'free', uses: 'tries', handler: 'reroll', params: { purpose: 'attack' } },
   feature('gift', { on: { 'spellbooks.assembling': { handler: 'book-spells', params: { spells: { 'action.cure-everything': 1, 'action.much-later': 9 } } } } }),
   feature('haunted', { on: { 'rest.before': { handler: 'change-night', params: { heals: 0.5, keeps: ['feature.injured'], ends: ['feature.haunted'], spells: false } } } }),
+  feature('mark', { stacking: 'stack' }),
+  feature('stamper', { on: {
+    'turn.started': [{ handler: 'apply-to-bearer', params: { feature: 'feature.mark', max: 2 } }, { handler: 'pour-around', params: { ground: 'ground.mark', feet: 30, dc: '10 + level' } }],
+    'creature.dropped': { handler: 'take-back-ground', params: { ground: 'ground.mark' } },
+  } }),
+  { id: 'ground.mark', name: 'Mark', state: { dc: 5 } },
   feature('sweeper', { resources: { sweep: { max: 1, per: 'rest' } }, actions: ['action.sweep', 'action.shoo'] }),
   { id: 'action.sweep', name: 'Sweep', cost: 'swift', target: { kind: 'creature', who: 'enemies', range: 'touch' }, uses: 'sweep', save: { type: 'ref', dc: '10 + floor(level / 2) + mod.dex', effect: 'negates' }, handler: 'push' },
   { id: 'action.shoo', name: 'Shoo', target: { kind: 'creature', who: 'enemies', range: 'touch' }, handler: 'push', params: { feet: 10 } },
@@ -36,6 +42,20 @@ const setup = (kind: string, ...features: string[]) => {
 }
 
 describe('shared handlers', () => {
+  it('pour-around, apply-to-bearer, take-back-ground: signs under every enemy in reach, a count that ends, and all of it gone with whoever made it', () => {
+    const { t, a, orc } = setup('fighter', 'stamper')
+    const far = t.monster('creature.orc')
+    t.edit((w) => { w.state.encounter!.positions[orc] = { x: 6, y: 6, layer: 0 }; w.state.encounter!.positions[far] = { x: 15, y: 6, layer: 0 } })
+    const marks = () => t.look((w) => w.actives(a).filter((it) => it.feature.id === 'feature.mark').length)
+    const squares = () => t.look((w) => ['6,6', '5,5', '7,7', '4,6', '2,2', '15,6'].filter((at) => w.ground.at(at).length > 0))
+    t.edit((w) => w.emit('turn.started', { who: a }))
+    expect([marks(), squares()]).toEqual([1, ['6,6', '5,5', '7,7']])
+    expect(Object.values(t.state.instances).find((it) => it.feature === 'ground.mark')!.state).toMatchObject({ dc: 11 })
+    for (let i = 0; i < 3; i++) t.edit((w) => w.emit('turn.started', { who: a }))
+    expect(marks()).toBe(2)
+    t.edit((w) => w.kill(a, orc))
+    expect(squares()).toEqual([])
+  })
   it('then-apply: one feature follows another', () => {
     const { t, a } = setup('fighter', 'fury')
     t.edit((w) => w.removeFeature(a, 'feature.fury', 'over'))

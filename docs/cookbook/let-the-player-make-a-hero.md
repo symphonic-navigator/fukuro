@@ -66,7 +66,7 @@ The character screen fills the whole window. Who the hero is stands on the left,
      { id: 'short', name: 'Short beard', locks: 170, long: 0.2, wide: 0.1, lift: 0.025, flow: (at, out) => out.set(at.x * 0.2, -1, at.z * 0.3), line: beardline },
    ```
 
-6. Voices are recordings named `hero-<name>-<moment>-<n>.mp3`, with the moments `start`, `move`, `strike`, `hurt`, `won` and `down`. As soon as one is there, the page **Name, portrait** has a choice of voices.
+6. Voices are recordings named `hero-<name>-<moment>-<n>.mp3`, with the moments `start`, `move`, `strike`, `hurt`, `won` and `down`. As soon as one is there, the page **Name, portrait** has a choice of voices. What the hero answers in conversations can have the same voices: [give-a-story-voices.md](give-a-story-voices.md).
 
 7. The looks can be written for any hero of a scene, made by a player or not. They are a field of `hero` where it is written out:
 

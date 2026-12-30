@@ -77,7 +77,7 @@ export function stepSounds({ who: { look }, gait, surface, leads, near }: Pick<S
   return [{ names, loud }, ...(gear ? [{ names: [`gear-${gear}`], loud: loud * 0.6 }] : [])]
 }
 /** Sounds that have to be there the moment they are wanted. */
-export const isQuick = (name: string): boolean => /^(step|gear|swing|hit|block|shoot|cast|magic|fall|break|smash|trap)(-|$)/.test(name)
+export const isQuick = (name: string): boolean => /^(step|gear|swing|hit|block|shoot|cast|magic|fall|break|smash|trap|ground)(-|$)/.test(name)
 /** A whole party would sound like a drum roll: whoever comes too soon after another is left out, except the one the player leads. */
 export class Marching {
   #last = -Infinity

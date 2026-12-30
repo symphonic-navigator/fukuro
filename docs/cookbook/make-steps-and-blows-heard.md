@@ -71,6 +71,7 @@ Nobody plays a sound here. A thing says what it is, the engine makes names of th
 | A blow misses by more | nothing but the swing |
 | A spell is cast | `cast-<school>`, `cast` |
 | It arrives | `magic-<damage, word of the spell, healing, school>`, `magic` |
+| Ground appears whose look says `arrives` | `ground-<arrives>`, `ground` |
 | Somebody falls | `fall-<armor>`, `fall` |
 | A chest is struck, something breaks, a trap goes off | `smash`, `break`, `trap` |
 

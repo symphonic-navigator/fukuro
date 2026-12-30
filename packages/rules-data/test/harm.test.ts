@@ -1,8 +1,9 @@
 // What ground is likely to do to somebody, without rolling. Fire 1d6: 4 on average, rounded up. Oil burns for 1d3: 2. Grease: DC 10 Acrobatics, then Reflex.
 import { describe, expect, it } from 'vitest'
-import { Table } from '@fukuro/rules/testing'
-import { harmOf, perilsFor } from '@fukuro/rules'
-import { hero, loadRules } from '../src/node.ts'
+import { pack, Table } from '@fukuro/rules/testing'
+import { buildContent, CORE, harmOf, perilsFor } from '@fukuro/rules'
+import { rulesPack } from '../src/index.ts'
+import { hero, loadDefinitions, loadRules } from '../src/node.ts'
 
 const content = loadRules()
 function setup() {
@@ -49,4 +50,21 @@ describe('what ground does to somebody', () => {
     lay('water'); lay('fire', ['3,3', '4,3'])
     expect(perilsFor(t.state, content, [orc, iselin])).toMatchObject([{ name: 'Fire', squares: ['3,3', '4,3'], harms: { [orc]: { damage: 4 }, [iselin]: { damage: 4 } } }])
   })
+})
+describe('a blow that is announced', () => {
+  const ground = (id: string, more: object) => ({ id: `ground.${id}`, name: id, ...more })
+  const own = buildContent([CORE, rulesPack(loadDefinitions()), pack('samples', [
+    ground('soon', { lasts: 1, then: 'ground.now' }), ground('later', { lasts: 3, then: 'ground.now' }),
+    ground('now', { lasts: 1, on: { 'ground.felt': { handler: 'harm-bearer', params: { dice: '1d6', type: 'fire' } } } }),
+  ])])
+  const harm = (name: string, traits = false) => {
+    const t = new Table(own)
+    const [a, orc] = [t.hero(hero('fighter', 1)), t.monster('creature.orc')]
+    t.fight({ [a]: [2, 5], [orc]: [9, 5] })
+    let zone = ''
+    t.edit((w) => { if (traits) w.applyFeature(a, 'feature.devil-traits', { source: a }); zone = w.ground.lay(`ground.${name}`, ['5,5'])! })
+    return harmOf(t.state, own, zone, a)
+  }
+  it('is as bad in its last round as what comes out of it', () => expect(harm('soon')).toMatchObject({ damage: 4, types: ['fire'], chance: 1 }))
+  it('is no harm before that, and never for whoever cannot be hurt by it', () => expect([harm('later'), harm('soon', true)]).toEqual([null, null]))
 })
