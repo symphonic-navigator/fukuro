@@ -48,7 +48,7 @@ Use this when there shall be something to take: a chest, money and things on an 
    when: { happened: looted, with: { who: character.thief } }
    ```
 
-5. In code: `takeAll(world, deps, ['chest:war-chest'])`, `moveItems(world, deps, 'bag', ids)`, `lootState(world, 'body:goblin-1')`. Containers are `bag`, `stash`, `chest:<key>`, `body:<creature>`, `pile:<number>` and `merchant.<name>`. They all live in `game.containers`, and an item in one of them is `{ at: 'in', container }`. `forSale(world, deps, keys, on)` marks stacks of the bag for the next merchant, or takes the mark away, and `isForSale(world, deps, stack)` asks for it. The marks are `world.sale` and go with the last thing of the stack. [Trade goods](add-trade-goods.md) need no mark; those the player wants to keep are `world.kept`.
+5. In code: `takeAll(world, deps, ['chest:war-chest'])`, `moveItems(world, deps, 'bag', ids)`, `lootState(world, 'body:goblin-1')`. Containers are `bag`, `notes` ([what there is to read](add-something-to-read.md)), `stash`, `chest:<key>`, `body:<creature>`, `pile:<number>` and `merchant.<name>`. They all live in `game.containers`, and an item in one of them is `{ at: 'in', container }`. `forSale(world, deps, keys, on)` marks stacks of the bag for the next merchant, or takes the mark away, and `isForSale(world, deps, stack)` asks for it. The marks are `world.sale` and go with the last thing of the stack. [Trade goods](add-trade-goods.md) need no mark; those the player wants to keep are `world.kept`.
 
 ## Check
 

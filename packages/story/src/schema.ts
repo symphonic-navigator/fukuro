@@ -211,6 +211,8 @@ export const ItemSchema = z.strictObject({
   fits: z.enum(['one', 'many']).optional(),
   /** For the game. It is only there to be sold: in the bag it is for sale by itself, and merchants pay all it is worth. It needs a price. */
   goods: z.boolean().default(false),
+  /** For the game. Something to read, such as a letter: the summary is what stands on it, unless the rules have the item too. The party finds it in the journal and not in the bag. */
+  note: z.boolean().default(false),
   /** Ways to get it in the world, other than by an effect. The simulation uses them. */
   sources: z.array(z.strictObject({ where: z.string(), when: ConditionSchema.optional(), again: z.boolean().default(false) })).default([]),
 })

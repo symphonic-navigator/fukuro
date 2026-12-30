@@ -273,6 +273,21 @@ export interface Quest {
   /** Somebody knows where it goes on. */
   placed: boolean
 }
+/** Something to read that the party has found, such as a letter. */
+export interface FoundNote {
+  /** The ID of the item. */
+  id: string
+  name: string
+  /** What stands on it. */
+  text: string
+  /** Where and when it was found. Null: nobody knows any more. */
+  place: string | null
+  day: number | null
+  /** The player has read it. */
+  read: boolean
+  /** The party still has it. */
+  held: boolean
+}
 /** Something on the map. */
 export interface MapMark {
   id: string
@@ -749,11 +764,13 @@ export interface Notice {
   going: boolean
 }
 export interface Pages {
-  /** What one knows of quests. `chosen` is the quest that is read. */
+  /** What one knows of quests. `chosen` is the quest or the note that is read. */
   journal: {
     data: {
       /** Open ones first, and of those the main ones first. */
       quests: readonly Quest[]
+      /** What the party has found to read, by place, the newest first. */
+      notes: readonly FoundNote[]
       /** The ID of the quest the player follows, or null. */
       following: string | null
       /** The map can be opened now. */
@@ -764,6 +781,8 @@ export interface Pages {
       follow(quest: string | null): void
       /** Opens the map where it goes on. */
       show(quest: string): void
+      /** This note has been read from now on. */
+      read(note: string): void
     }
   }
   /** The land from above. <Land> draws it, and moves it with mouse, fingers and controller. */
