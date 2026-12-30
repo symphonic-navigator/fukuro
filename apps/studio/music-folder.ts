@@ -2,7 +2,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { MusicScript } from '@fukuro/crpg'
+import { declarationFaults, type MusicScript } from '@fukuro/crpg'
 import { layFiles, placesOf, type Where } from './layers.ts'
 import { readScenes } from './scenes-folder.ts'
 import { readLists, trackName as simple } from './src/game/lists.ts'
@@ -35,6 +35,7 @@ export function musicFolderProblems(dir: string, scripts: readonly MusicScript[]
     ...tracks.filter((_, i) => names[i] === '').map((file) => `music/${file}: the name needs letters or digits`),
     ...names.flatMap((name, i) => (name !== '' && names.indexOf(name) !== i ? [`music/${tracks[i]}: another recording is called "${name}" too`] : [])),
     ...Object.keys(lists).filter((name) => names.includes(name)).map((name) => `music/${name}.yaml: a recording is called "${name}" too. The list would hide it`),
+    ...scripts.flatMap(({ name, params }) => declarationFaults(`music/scripts.ts: the music script "${name}"`, params)),
     ...all.flatMap((name, i) => (all.indexOf(name) !== i ? [`music/scripts.ts: there are two scripts "${name}"`] : [])),
   ]
 }

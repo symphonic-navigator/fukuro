@@ -9,6 +9,6 @@ base: nothing
 # and nobody waits with an attack.
 without: [coin.*, reaction.readied-attack]
 # The rules of the house, for every story and for scenes without one.
-settings: { night: rulebook, party-size: any, falling: injured, first-aid: action.clamp-the-leak, noise: { steps: 5 }, preparations: { open: true, takes-time: false }, help-with-rolls: true, rerolls: { name: Favours, most: 2, begin: 2, each-level: 0 }, combat: { begin: Man the valves, edge: "#c8641e" } }
+settings: { night: rulebook, party-size: any, falling: injured, first-aid: action.clamp-the-leak, noise: { steps: 5 }, preparations: { open: true, takes-time: false }, help-with-rolls: true, rerolls: { name: Favours, most: 2, begin: 2, each-level: 0 }, combat: { begin: Man the valves, edge: "#c8641e", scripts: { pressure: { below: 0.4 } } } }
 # Whoever begins here takes the easy shift, and a shift only ever gets easier.
 difficulty: { start: easy-shift, change-while-playing: easier }

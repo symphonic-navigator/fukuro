@@ -53,6 +53,7 @@ export const KEYS: readonly KeyLine[] = [
   { key: 'Enter', place: 'fight', what: 'Send off a spell for fewer than it could reach' },
   { key: 'Space', codes: [' '], place: 'fight', what: 'End the turn, or skip what is playing' },
   { key: 'P', place: 'fight', what: 'Score: write the turn down, then play it' },
+  { key: 'T', place: 'fight', what: 'Gather: wait for the last of you, and act together from then on. Also in the score' },
   { key: 'O', place: 'fight', what: 'Another hero, on a wheel', held: true },
   { key: 'Space', codes: [' '], place: 'score', what: 'Play it' },
   { key: 'Delete', codes: ['delete', 'backspace'], place: 'score', what: 'Take away the chosen note. Esc takes the last one back' },
@@ -90,6 +91,7 @@ const isThere = ({ desk }: Studio): boolean => desk?.preparing.isThere === true
 const SKILLS: FootKey = { key: 'X', words: 'Skills', does: (studio) => studio.enterBar() }
 const AGAIN: FootKey = { key: 'C', words: 'Again', does: ({ desk }) => desk?.again() }
 const MENU: FootKey = { key: 'R', words: 'Menu', held: true, does: ({ desk }) => desk?.setWheel({ kind: 'menu', picked: null }) }
+const GATHER: FootKey = { key: 'T', words: 'Gather', does: ({ session }) => session?.score.meet(true), when: ({ session }) => session?.score.gathering != null }
 /** The most important first: what does not fit into the line is left out from the end. */
 export const FOOT: Readonly<Record<'road' | 'fight' | 'score', readonly FootKey[]>> = {
   road: [
@@ -104,10 +106,10 @@ export const FOOT: Readonly<Record<'road' | 'fight' | 'score', readonly FootKey[
   fight: [
     { key: 'Space', words: 'End turn', does: ({ commander }) => { if (commander?.actor) commander.order({ type: 'end-turn', actor: commander.actor }) } }, SKILLS, AGAIN, { key: 'I', words: 'Bag', does: (studio) => void goTo(studio, 'gear') },
     { key: 'Z', words: 'Weapon sets', held: true, does: ({ desk }) => desk?.setWheel({ kind: 'sets', picked: null }), when: hasSets },
-    { key: 'Y', words: 'Look closely', does: (studio) => void studio.lookClosely() }, { key: 'P', words: 'Score', does: ({ session }) => session?.score.toggle() }, { key: 'L', words: 'Combat log', does: (studio) => studio.showSide(studio.side === 'log' ? null : 'log') }, MENU,
+    { key: 'Y', words: 'Look closely', does: (studio) => void studio.lookClosely() }, { key: 'P', words: 'Score', does: ({ session }) => session?.score.toggle() }, GATHER, { key: 'L', words: 'Combat log', does: (studio) => studio.showSide(studio.side === 'log' ? null : 'log') }, MENU,
   ],
   score: [
-    SKILLS, { key: 'Tab', words: 'Next hero', does: ({ desk }) => desk?.next(1) }, { key: 'Y', words: 'Sheet', does: (studio) => studio.readSheet() }, { key: 'P', words: 'Put it away', does: ({ session }) => session?.score.close() },
+    SKILLS, { key: 'Tab', words: 'Next hero', does: ({ desk }) => desk?.next(1) }, { key: 'Y', words: 'Sheet', does: (studio) => studio.readSheet() }, { key: 'P', words: 'Put it away', does: ({ session }) => session?.score.close() }, GATHER,
     { key: 'Space', words: 'Play', does: ({ session }) => void session?.score.play(), when: ({ session }) => session?.score.ready === true },
   ],
 }

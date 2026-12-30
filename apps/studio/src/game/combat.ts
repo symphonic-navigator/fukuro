@@ -1,11 +1,18 @@
 // What the player sees of it that a fight begins, goes on and ends: large words, and a color around the edge of the picture.
 // Below lies what the settings say, above it the scene, then the scripts of the game, then a show.
 import type { Calls, CombatLook, CombatPhase, CombatScript, Edge, GameView, Pages } from '@fukuro/game'
+import { withDefaults } from '@fukuro/crpg'
 import type { CombatWords } from '@fukuro/story'
 
 export type Banner = NonNullable<Pages['banner']['data']['banner']>
 export interface Moment { view: GameView; /** Settings and scene, one on the other. */ words: CombatWords; /** Some of them did not see it coming. */ surprise: boolean; /** What a show wants. */ edge: Edge | null }
 const SECONDS = 2.6
+/** The scene above the settings. What a script wants to know is laid over one by one. */
+export function wordsAt(settings: CombatWords, scene: Partial<CombatWords> = {}): CombatWords {
+  const scripts = { ...settings.scripts }
+  for (const [name, given] of Object.entries(scene.scripts ?? {})) scripts[name] = { ...scripts[name], ...given }
+  return { ...settings, ...scene, scripts }
+}
 const inRounds = (rounds: number): string => `After ${rounds} ${rounds === 1 ? 'round' : 'rounds'}`
 
 export class Combat {
@@ -27,7 +34,7 @@ export class Combat {
     const usual: CombatLook = { title: phase === 'fight' ? '' : words[phase], sub: phase === 'begin' ? (surprise ? 'Surprise round' : '') : phase === 'fight' ? '' : inRounds(rounds), edge: words.edge, strength: words.strength }
     return this.#scripts.reduce((below, script) => {
       let said: Partial<CombatLook> | null = null
-      this.#calls.run(`the script "${script.name}"`, () => { said = script.look({ phase, game: view, rounds, usual: below }) })
+      this.#calls.run(`the script "${script.name}"`, () => { said = script.look({ phase, game: view, rounds, usual: below, params: withDefaults(script.params ?? {}, words.scripts?.[script.name] ?? {}) }) })
       return { ...below, ...(said as Partial<CombatLook> | null) }
     }, usual)
   }

@@ -7,7 +7,7 @@ export const scripts = [
     params: {
       market: { kind: 'music', doc: 'On a market day' },
       usual: { kind: 'music', doc: 'At any other time' },
-      every: { kind: 'number', doc: 'Every how many days', default: 7 },
+      every: { kind: 'number', doc: 'From one market day to the next', from: 1, to: 30, unit: 'days', default: 7 },
     },
     run({ day, hour, params }) {
       const market = day % Number(params['every']) === 0 && hour >= 6 && hour < 20

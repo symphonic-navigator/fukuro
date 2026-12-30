@@ -509,7 +509,7 @@ export class Studio {
     if (screens.now && backdrop) return playMusic(this.music.mix({ scene: sounding(backdrop.scene), clock: 0, fighting: false, talking: false, place: null, state: () => undefined }, volume, settings.talk), this.music.box)
     if (this.mode !== 'play' || !session || !state) return playMusic(this.music.mix(null, volume), this.music.box)
     playMusic(this.music.mix({
-      scene: sounding(session.scene), clock: state.clock * ROUND, fighting, talking: Boolean(tale?.talk || tale?.asking), place: this.#whereabouts(session),
+      scene: sounding(this.played!), clock: state.clock * ROUND, fighting, talking: Boolean(tale?.talk || tale?.asking), place: this.#whereabouts(session),
       state: (id) => tale?.story.value(tale.now, id),
     }, volume, settings.talk), this.music.box)
   }
@@ -558,6 +558,24 @@ export class Studio {
     if (!list && this.music.heard === name) this.music.heard = null
     this.#changed()
     if (!(await storeMusic(name, list && writeList(list)))) this.say('This browser keeps nothing here. The list is gone when the page closes.', true)
+  }
+  /** The scene that is being played, with what somebody has given its scripts meanwhile. */
+  get played(): Scene | null {
+    const scene = this.session?.scene ?? null
+    return scene && this.#tuned?.of === scene ? this.#tuned.scene : scene
+  }
+  #tuned: { of: Scene; scene: Scene } | null = null
+  /** The scene that is being played is the one in the editor. */
+  get tunesFile(): boolean { return this.session !== null && !this.leave && this.place === this.editor.file && this.session.scene.name === this.editor.scene.name }
+  /** Changes what the scripts of the played scene are given, and the scene in the editor along with it. `change` says whether it has found its place. */
+  tune(change: (scene: Scene) => boolean): void {
+    const { session, played } = this
+    if (!session || !played) return
+    const scene = structuredClone(played)
+    if (!change(scene)) return
+    this.#tuned = { of: session.scene, scene }
+    if (this.tunesFile && change(structuredClone(this.editor.scene))) this.editor.edit((it) => { change(it) })
+    else this.#changed()
   }
   get session(): Session | null { return this.commander?.session ?? null }
   showMap(open: boolean): void {
@@ -932,6 +950,7 @@ export class Studio {
     if (part.upscale !== undefined) this.stage?.setUpscale(part.upscale)
     if (part.follow !== undefined && this.stage) this.stage.follow = part.follow
     if (part.onBreak !== undefined && this.session) this.session.score.onBreak = part.onBreak
+    if (part.endTurns !== undefined && this.session) this.session.score.endTurns = part.endTurns
     this.#changed()
   }
   say(text: string | null, bad = false): void {
@@ -1076,6 +1095,7 @@ export class Studio {
     session.difficulty = this.difficulty()
     session.score.linger = 900
     session.score.onBreak = ON_BREAK.includes(this.settings.onBreak) ? this.settings.onBreak : 'ask'
+    session.score.endTurns = this.settings.endTurns
     session.score.heard = (what) => { if (this.settings.dice > 0) playScore(what, this.settings.dice) }
     const desk = new Desk(this.commander, () => this.#changed(), (bars) => keep('bars', { ...this.#oldBars(), ...bars, ...Object.fromEntries(desk.party.filter((id) => !bars[id]).map((id) => [id, undefined])) }))
     this.desk = desk

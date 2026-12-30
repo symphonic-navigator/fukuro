@@ -1,6 +1,7 @@
 import { Glossaries, uiWidth } from '@fukuro/ui'
-import { Suspense, useEffect, useState, useSyncExternalStore, type ComponentType, type CSSProperties } from 'react'
+import { Suspense, useEffect, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type ReactNode } from 'react'
 import { GamePanels, GameStyles, ScreenView } from '@fukuro/game/view'
+import type { Use } from '../controls.ts'
 import type { Dressing } from '../dressing.ts'
 import type { LevelDesk } from '../level-desk.ts'
 import type { OpenFiles } from '../open-files.ts'
@@ -17,6 +18,7 @@ import { LevelsWindow } from '../gui/LevelsWindow.tsx'
 import { QualityWindow } from '../gui/QualityWindow.tsx'
 import { MapWindow } from './MapWindow.tsx'
 import { Inspector } from './Inspector.tsx'
+import { FileScripts, SceneScripts, usesOf } from './scripts.tsx'
 import { PadBar } from './PadBar.tsx'
 import { Palette } from './Palette.tsx'
 import { faultsIn, Problems } from './Problems.tsx'
@@ -75,12 +77,13 @@ function OnScreen({ studio }: { studio: Studio }) {
   )
 }
 /** `Project`: the window with the files. `Projects`: the one with the games on this computer. They come from outside, so that no finished game carries them along. */
-export function App({ studio, Project, Projects, Movements, Interface, Levels, begin = null }: { studio: Studio; /** The levels of difficulty, for whoever makes the game. */ Levels?: ComponentType<{ studio: Studio; desk: LevelDesk }>; /** The look, the pieces on the screen, the pages. */ Interface?: ComponentType<{ studio: Studio; desk: Dressing; live: boolean }>; Projects?: ComponentType<{ studio: Studio; onClose: () => void }> | undefined; /** The window that is open from the start. */ begin?: 'projects' | 'movements' | null; /** The workshop for movements. */ Movements?: ComponentType<{ studio: Studio; onClose: () => void }>; Project?: ComponentType<{ files: OpenFiles; stories: Readonly<Record<string, Told>>; items: readonly RawDefinition[]; names: (path: string) => (id: string) => string; live: boolean; onClose: () => void }> }) {
+export function App({ studio, Project, Projects, Movements, Interface, Levels, begin = null }: { studio: Studio; /** The levels of difficulty, for whoever makes the game. */ Levels?: ComponentType<{ studio: Studio; desk: LevelDesk }>; /** The look, the pieces on the screen, the pages. */ Interface?: ComponentType<{ studio: Studio; desk: Dressing; live: boolean }>; Projects?: ComponentType<{ studio: Studio; onClose: () => void }> | undefined; /** The window that is open from the start. */ begin?: 'projects' | 'movements' | null; /** The workshop for movements. */ Movements?: ComponentType<{ studio: Studio; onClose: () => void }>; Project?: ComponentType<{ files: OpenFiles; stories: Readonly<Record<string, Told>>; items: readonly RawDefinition[]; names: (path: string) => (id: string) => string; usesOf: (path: string, text: string) => Use[]; scripts: (it: { uses: readonly Use[]; text: string; fixed: boolean; onText: (text: string) => void; onLine: (line: number) => void }) => ReactNode; live: boolean; onClose: () => void }> }) {
   useSyncExternalStore(studio.subscribe, studio.version)
   const [dialog, setDialog] = useState<'files' | 'settings' | 'help' | 'reports' | 'projects' | 'movements' | null>(begin)
   const [problems, setProblems] = useState(false)
   /** Everything the story remembers, while it is played. */
   const [insight, setInsight] = useState(false)
+  const [tuning, setTuning] = useState(false)
   /** What the next die shall show, while somebody tries out the game. */
   const [rolling, setRolling] = useState(false)
   const [finding, setFinding] = useState(false)
@@ -199,6 +202,7 @@ export function App({ studio, Project, Projects, Movements, Interface, Levels, b
           )}
           {mode === 'play' && studio.tale && <button className="btn" aria-pressed={insight} title="Everything the story remembers, and how to change it (F2)" onClick={() => setInsight(!insight)}>Story</button>}
           {mode === 'play' && <button className="btn whitespace-nowrap" aria-pressed={rolling} title="Choose what the next die of the party shows (F4)" onClick={() => setRolling(!rolling)}>{wishWords(studio)}</button>}
+          {mode === 'play' && <button className="btn max-lg:hidden" aria-pressed={tuning && !studio.mixerOpen} title="What the shows and the music of this scene can be told, while they run" onClick={() => { setTuning(!tuning || studio.mixerOpen); studio.showMixer(false) }}>Scripts</button>}
           {mode === 'play' && <button className="btn" aria-pressed={studio.mixerOpen} title="How loud everything is that you hear" onClick={() => studio.showMixer(!studio.mixerOpen)}>Mixer</button>}
           {mode === 'edit' && <button className="btn" aria-pressed={studio.mapOpen} title="The scene from above, floor by floor (M)" onClick={() => studio.showMap(!studio.mapOpen)}>Map</button>}
           {mode === 'edit' && <button className="btn max-xl:hidden" aria-pressed={editor.tool.type === 'several'} title="Draw a frame around several things, to move or remove them together (Shift + drag)" onClick={() => editor.use({ type: 'several' })}>Select several</button>}
@@ -233,6 +237,8 @@ export function App({ studio, Project, Projects, Movements, Interface, Levels, b
         </>
       ) : <Playing studio={studio} />}
       {mode === 'play' && studio.tale && insight && <Insight studio={studio} tale={studio.tale} onClose={() => setInsight(false)} />}
+      {/* It has the place of the mixer. */}
+      {mode === 'play' && tuning && !studio.mixerOpen && <SceneScripts studio={studio} onClose={() => setTuning(false)} />}
       {studio.mixerOpen && <Mixer studio={studio} />}
       {mode === 'play' && rolling && <NextRoll studio={studio} onClose={() => setRolling(false)} />}
       {Interface && dressing?.open && <Suspense fallback={null}><Interface studio={studio} desk={dressing} live={import.meta.env.DEV} /></Suspense>}
@@ -246,7 +252,7 @@ export function App({ studio, Project, Projects, Movements, Interface, Levels, b
       {dialog === 'files' && <Files studio={studio} onClose={() => setDialog(null)} />}
       {dialog === 'settings' && <Settings studio={studio} onClose={() => setDialog(null)} onHelp={() => setDialog('help')} onReports={() => setDialog('reports')} />}
       {dialog === 'reports' && <Reports studio={studio} onClose={() => setDialog(null)} />}
-      {Project && studio.files?.open && <Suspense fallback={null}><Project files={studio.files} stories={library.folders} items={storyThings} names={studio.namesFor} live={import.meta.env.DEV} onClose={() => studio.files!.hide()} /></Suspense>}
+      {Project && studio.files?.open && <Suspense fallback={null}><Project files={studio.files} stories={library.folders} items={storyThings} names={studio.namesFor} usesOf={(path, text) => usesOf(studio, path, text)} scripts={(it) => <FileScripts studio={studio} {...it} />} live={import.meta.env.DEV} onClose={() => studio.files!.hide()} /></Suspense>}
       {Projects && dialog === 'projects' && <Suspense fallback={null}><Projects studio={studio} onClose={() => setDialog(null)} /></Suspense>}
       {Movements && dialog === 'movements' && <Suspense fallback={null}><Movements studio={studio} onClose={() => setDialog(null)} /></Suspense>}
       {finding && editing && <Finder studio={studio} commands={commands} onClose={() => setFinding(false)} />}

@@ -32,7 +32,7 @@ export const defineFightScript = (script: FightScript): FightScript => script
 export const FIGHT_SCRIPTS: readonly FightScript[] = [
   {
     name: 'use', doc: 'Uses an ability as soon as it can, from a round on, and only so many times.',
-    params: { action: { kind: 'text', doc: 'The ability, such as action.battle-cry.' }, from: { kind: 'number', doc: 'The first round.', default: 1 }, until: { kind: 'number', doc: 'The last round.', default: 99 }, on: { kind: 'who', doc: 'The target. Without one it is for itself or for an area around it.', default: '' } },
+    params: { action: { kind: 'text', doc: 'The ability, such as action.battle-cry.' }, from: { kind: 'number', doc: 'The first round.', from: 1, step: 1, default: 1 }, until: { kind: 'number', doc: 'The last round.', from: 1, step: 1, default: 99 }, on: { kind: 'who', doc: 'The target. Without one it is for itself or for an area around it.', default: '' } },
     orders({ w, me, round, creature, with: p }) {
       const [action, target] = [String(p['action']), creature(String(p['on']))]
       const { encounter } = w.state
@@ -42,7 +42,7 @@ export const FIGHT_SCRIPTS: readonly FightScript[] = [
   },
   {
     name: 'prefer', doc: 'Likes something better or less than it would by itself. It still thinks.',
-    params: { what: { kind: 'text', doc: 'A kind of deed ("cast"), the id of a spell or action, the key of a creature, an object or a place.' }, points: { kind: 'number', doc: '1 is as much as a good round. Below 0 it avoids it.', default: 1 } },
+    params: { what: { kind: 'text', doc: 'A kind of deed ("cast"), the id of a spell or action, the key of a creature, an object or a place.' }, points: { kind: 'number', doc: '1 is as much as a good round. Below 0 it avoids it.', from: -10, to: 10, step: 0.5, default: 1 } },
     orders({ creature, with: p }) {
       const what = String(p['what'])
       return { points: { [creature(what) ?? what]: Number(p['points']) } }

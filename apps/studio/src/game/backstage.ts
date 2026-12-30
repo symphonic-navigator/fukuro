@@ -5,7 +5,7 @@ import { Calls, linesAt, Screens, Shows, type LineOnPage, type Part, type Screen
 import type { Cue } from '@fukuro/render'
 import { currentActor, look, type Content, type GameState } from '@fukuro/rules'
 import { hasTrack, trackBytes } from '../recordings.ts'
-import { Combat, type Moment } from './combat.ts'
+import { Combat, wordsAt, type Moment } from './combat.ts'
 import { mainMusic, playSound, soundForShows } from '../sound.ts'
 import type { Studio } from '../studio.ts'
 
@@ -166,7 +166,7 @@ export class Backstage {
     const areas = this.#studio.areas
     const wanted: Wanted[] = now ? (now.shows ?? []).map(({ show, with: given = {} }, i) => ({ key: `${now.name} ${i}`, show, with: given }))
       : trying ? [{ key: 'try', ...trying }]
-        : mode === 'play' && session ? session.scene.shows.map((it, i) => ({ it, key: String(i) })).filter(({ it }) => isOn(it, view.mode, view.state, areas)).map(({ it, key }) => ({ key, show: it.show, with: it.with })) : []
+        : mode === 'play' && session ? this.#studio.played!.shows.map((it, i) => ({ it, key: String(i) })).filter(({ it }) => isOn(it, view.mode, view.state, areas)).map(({ it, key }) => ({ key, show: it.show, with: it.with })) : []
     if (wanted.length > 0 || this.shows.names.length > 0) this.shows.follow(wanted, view, trying !== null || now !== null)
     else this.shows.close()
     const playing = mode === 'play' && !now ? session : null
@@ -175,7 +175,7 @@ export class Backstage {
   }
   #moment(view: GameView): Moment {
     const { session } = this.#studio
-    return { view, words: { ...this.#studio.combatWords, ...session!.scene.combat }, surprise: session!.snapshot.shown.encounter?.surprise ?? false, edge: this.shows.edge }
+    return { view, words: wordsAt(this.#studio.combatWords, session!.scene.combat), surprise: session!.snapshot.shown.encounter?.surprise ?? false, edge: this.shows.edge }
   }
   /** A fight has ended well enough. Null: the game says nothing about it. */
   ending(outcome: 'won' | 'fled' | 'parted', rounds: number): { title: string; sub: string } | null {
@@ -186,6 +186,12 @@ export class Backstage {
   /** Tries a show out. The same one again, or null: enough. */
   try(it: Trying | null): void {
     this.trying = it && this.trying?.show === it.show ? null : it
+    this.#studio.refreshPicture()
+  }
+  /** The show that is being tried out gets other values. */
+  tune(it: Trying): void {
+    if (this.trying?.show !== it.show) return
+    this.trying = it
     this.#studio.refreshPicture()
   }
   /** Another screen may have another scene behind it. True: the stage has to be set anew. */

@@ -37,10 +37,14 @@ This happens by itself:
    ```ts
    export const pressure = defineScript({
      name: 'pressure', at: 'combat', doc: 'The edge of the picture glows as soon as one of the crew is hurt badly.',
-     run({ phase, game }) {
+     params: {
+       below: { kind: 'share', doc: 'Hurt badly means that less life than this is left', default: 0.5 },
+       glow: { kind: 'color', doc: 'The color of hot iron', default: '#ff7a1a' },
+     },
+     run({ phase, game, params }) {
        if (phase === 'won' && game.state('state.gate-open') === true) return { sub: 'And the gate is open' }
        if (phase !== 'fight') return null
-       return game.people.some((p) => p.mine && p.health < 0.5) ? { edge: '#ff7a1a', strength: 0.9 } : null
+       return game.people.some((p) => p.mine && p.health < params.below) ? { edge: params.glow, strength: 0.9 } : null
      },
    })
    ```
@@ -51,8 +55,13 @@ This happens by itself:
    | `game` | `people` with their `health`, `round`, `hour`, `scene`, and `state(id)` of the story |
    | `rounds` | How many the fight has taken |
    | `usual` | What it would be without this script |
+   | `params` | What the game, the story or the scene gives it, with the defaults filled in |
 
-   List it in `scripts/index.ts`: [write-a-script.md](write-a-script.md).
+   List it in `scripts/index.ts`: [write-a-script.md](write-a-script.md). What it is given stands under `scripts` in the same `combat`, by its name, for the whole game or for one scene. The scene changes only what it names:
+
+   ```yaml
+   combat: { begin: To the boiler, scripts: { pressure: { below: 0.3, glow: "#ff2010" } } }
+   ```
 4. For more than words and an edge, make [a show](add-a-show.md): `stage.on('fight', () => { stage.flash('#ff3010'); stage.sound('drums.mp3'); stage.banner('He wakes', { sub: 'Run' }) })`. Its banner takes the place of ours. If ours should not appear at all, set `begin: ""` in the scene. `stage.edge('#1e8c3a', 0.8)` comes above everything else, and `stage.edge(null)` gives it back.
 5. To draw the words another way, copy the piece: `pnpm new part banner`. It gets `banner` with `kind`, `title`, `sub` and `seconds`, or null. To move or hide words and edge: `banner` and `edge` in [arrange-the-screen.md](arrange-the-screen.md).
 

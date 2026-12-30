@@ -728,7 +728,7 @@ export class Pilot {
       y: session.score.open
         ? { words: chosen.length > 0 ? 'Do it' : 'Sheet', run: () => { if (chosen.length > 0) commander!.confirm(); else this.#climb() }, ...this.#plays() }
         : { ...(chosen.length > 0 ? { words: 'Do it', run: () => { commander!.confirm() } } : closely), ...this.#ends('Space') },
-      lb: target(-1), rb: target(1),
+      lb: target(-1), rb: target(1), rs: this.#gather(),
     } }
   }
   /** The window about one enemy. The shoulders go to the next one, and the pointer comes along. */
@@ -762,10 +762,12 @@ export class Pilot {
       ...nothing, 'left-stick': { words: '', quiet: true }, dpad: { words: 'Walk' },
       a: { words: note ? open ? 'Who can help?' : '' : 'Press', run: () => { if (this.#calm > 0) return; if (!note) this.#focus.press(); else if (open) score.ask(note.note.id) } },
       x: { words: open ? 'Off the sheet' : '', run: () => { if (!open) return; score.remove(note.note.id); if (!score.notes.length) down() } },
-      lb: move(-1), rb: move(1), lt: hero(-1), rt: hero(1),
+      lb: move(-1), rb: move(1), lt: hero(-1), rt: hero(1), rs: this.#gather(),
       y: { words: 'People', run: down, ...this.#plays() }, b: { words: '', run: down },
     } }
   }
+  /** All of them together. If it can't be done, it says why, but the line does not offer it. */
+  #gather(): Deed { const { gathering } = this.#score!; return { words: gathering ? 'Gather' : '', run: () => this.#score!.meet(true) } }
   /** Held, so that nobody plays by accident. */
   #plays(): Pick<Deed, 'hold'> {
     const score = this.#score!

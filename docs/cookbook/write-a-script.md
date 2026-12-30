@@ -23,7 +23,7 @@ Use this when a game has to decide something that no field in YAML can say: a we
    | `fight` | An enemy thinks about its turn | `orders:` of a fight | [add-a-fight-script.md](add-a-fight-script.md) |
    | `options`, `chosen`, `reaction`, `stock`, `preflight` | A dialogue, a reaction or a shop asks | `hooks:` in a story | [add-a-story-hook.md](add-a-story-hook.md) |
    | `music` | The scene looks for its music | `script:` in the music of a scene | [add-a-music-script.md](add-a-music-script.md) |
-   | `combat` | A fight begins, goes on or ends, and the screen shows it | Nobody, it runs in every fight | [frame-a-fight.md](frame-a-fight.md) |
+   | `combat` | A fight begins, goes on or ends, and the screen shows it | Nobody, it runs in every fight. `combat: { scripts: … }` gives it its params | [frame-a-fight.md](frame-a-fight.md) |
    | `line` | A page shows a value | `script:` in `interface/lines.yaml` | [add-a-line-to-a-page.md](add-a-line-to-a-page.md) |
 
    Lightning, sounds and light decide nothing, so an ambient script is no kind of its own here. It is a show: [write-an-ambient-script.md](write-an-ambient-script.md).
@@ -49,7 +49,7 @@ Use this when a game has to decide something that no field in YAML can say: a we
    export const scripts = [chargeTheGlove, letTheStormGo, showTheGlove, hideInSteam, scald, pressure, blowOff]
    ```
 
-4. Ask for what may differ from use to use in `params`: `{ most: { kind: 'number', doc: 'So many bolts and no more.', default: 3 } }`. `kind` is `number`, `text`, `yes-no`, `who`, `color` or `music`. Without a `default` it has to be given. Scripts for the rules and for stories also take a schema of zod.
+4. Ask for what may differ from use to use in `params`: `{ most: { kind: 'number', doc: 'So many bolts and no more.', default: 3 } }`. The Studio makes a control of each, with `from` and `to` a slider. All kinds: [give-a-script-parameters.md](give-a-script-parameters.md). Without a `default` it has to be given. Scripts for the rules and for stories also take a schema of zod.
 
 5. Ask about the game with `ctx.game`. It only reads.
 

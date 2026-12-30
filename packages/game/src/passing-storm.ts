@@ -13,12 +13,12 @@ export const PASSING_STORM = defineShow({
   doc: 'A storm comes closer, stands over the party and moves on. The rain grows and fades with it.',
   live: true,
   params: {
-    minutes: { kind: 'number', doc: 'How long it takes to pass, in minutes', default: 6 },
-    pause: { kind: 'number', doc: 'Minutes until the next one comes', default: 3 },
-    strength: { kind: 'number', doc: 'How strong it is, from 0 to 1', default: 1 },
-    rain: { kind: 'text', doc: 'The sound of the rain. Empty: none', default: 'rain' },
-    indoors: { kind: 'text', doc: 'What the rain sounds like under a roof. Empty: the same, but dull', default: '' },
-    loud: { kind: 'number', doc: 'How loud the rain is when the storm is here, from 0 to 1', default: 0.8 },
+    minutes: { kind: 'number', doc: 'How long it takes to pass', from: 0.5, to: 60, step: 0.5, unit: 'min', default: 6 },
+    pause: { kind: 'number', doc: 'Until the next one comes', from: 0, to: 60, step: 0.5, unit: 'min', default: 3 },
+    strength: { kind: 'share', doc: 'How strong it is', default: 1 },
+    rain: { kind: 'sound', doc: 'The sound of the rain. Empty: none', default: 'rain' },
+    indoors: { kind: 'sound', doc: 'What the rain sounds like under a roof. Empty: the same, but dull', default: '' },
+    loud: { kind: 'share', doc: 'How loud the rain is when the storm is here', default: 0.8 },
   },
   async run(stage) {
     // Asked anew each time, so that whoever turns something hears it at once.
