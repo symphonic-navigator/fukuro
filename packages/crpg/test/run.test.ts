@@ -123,6 +123,13 @@ describe('coming close to somebody', () => {
 
 describe('a trapdoor', () => {
   const cellar = { size: [12, 12], floors: [{ at: [6, 6], size: [12, 12], height: 10 }], objects: [{ kind: 'trapdoor', key: 'hatch', at: [6, 6], size: [2, 2], height: 10 }], links: [{ kind: 'ladder', from: [6, 6, 0], to: [6, 4.5, 10], through: 'hatch' }] }
+  it('passes for the floor when the scene says so: nobody opens it by hand', () => {
+    const t = play({ ...cellar, objects: [{ ...cellar.objects[0]!, unnoticed: true }], creatures: [{ ...mira, at: [6, 7.5], height: 10 }] })
+    expect(usesOf(t.world, t.deps.scene, 'hatch')).toEqual([])
+    expect(t.order({ do: 'use', who: t.id('mira'), object: 'hatch', how: 'open' })).not.toBeNull()
+    const open = { ...t.world, objects: { ...t.world.objects, hatch: 'open' as const } }
+    expect(usesOf(open, t.deps.scene, 'hatch')).toEqual(['jump', 'close'])
+  })
   it('closed, it carries whoever walks over it, and nobody gets down', () => {
     const t = play({ ...cellar, creatures: [{ ...mira, at: [6, 9.5], height: 10 }] })
     const id = t.id('mira')
@@ -160,6 +167,14 @@ describe('a trapdoor', () => {
     t.until(id)
     expect(t.order({ do: 'use', who: id, object: 'hatch', how: 'close' })).toBeNull()
     expect(t.order({ do: 'go', who: id, to: t.to(2, 2) })).toBe('there is no way')
+  })
+  it('opened by the story, it drops a friend who stands on it', () => {
+    const t = play({ ...cellar, creatures: [{ ...mira, at: [6, 6], height: 10 }] })
+    const open = { ...t.world, objects: { ...t.world.objects, hatch: 'open' as const } }
+    const fallen = act(open, { do: 'pass', beats: 1 }, t.deps)
+    if (!fallen.ok) throw new Error(fallen.because)
+    expect(fallen.world.places[t.id('mira')]!.height).toBe(0)
+    expect(fallen.events).toContainEqual({ type: 'fell', who: t.id('mira'), feet: 10 })
   })
   it('opened by a lever, it drops whoever stands on it', () => {
     const t = play({ ...cellar, objects: [...cellar.objects, { kind: 'lever', key: 'lever', at: [1, 1], height: 10, does: [{ set: 'hatch', to: 'open' }] }], creatures: [{ ...mira, at: [2, 1.5], height: 10 }, { key: 'gob', monster: 'creature.goblin', as: 'neutral', at: [6, 6], height: 10 }] })
