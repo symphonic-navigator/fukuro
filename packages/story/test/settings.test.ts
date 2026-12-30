@@ -17,7 +17,7 @@ describe('settings', () => {
   })
   it('go line by line in groups', () => {
     const { settings } = read({ trade: { ratio: 0.2 } }, { trade: { asks: 3, ratio: 0.9 }, noise: { steps: 5 } }).content
-    expect([settings.trade, settings.noise]).toEqual([{ asks: 3, ratio: 0.2 }, { fight: 120, steps: 5, sneaking: 30 }])
+    expect([settings.trade, settings.noise]).toEqual([{ asks: 3, ratio: 0.2, goods: 1 }, { fight: 120, steps: 5, sneaking: 30 }])
   })
   it('of a game are only what makes sense for all stories, and mistakes are told', () => {
     expect(GameSettingsSchema.parse({ night: 'rulebook' })).toEqual({ night: 'rulebook' })

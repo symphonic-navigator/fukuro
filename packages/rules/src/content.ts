@@ -674,6 +674,8 @@ function checkMeaning(
       if (item.slot === 'weapon' && !item.weapon) report('weapon', 'a weapon needs its weapon values')
       if (item.reader?.skill !== undefined) oneOf(bareSkill(item.reader.skill), known.skills, 'reader.skill', 'skill')
       if ((item.reader || item.teaches) && (!item.use || !(known.definitions.get(item.use) as Action | undefined)?.spell)) report('use', 'only a spell can be read or taught')
+      if (item.goods && item.price === undefined) report('price', 'goods are there to be sold, so they need a price')
+      if (item.goods && item.fits) report('goods', 'what belongs to something in the world cannot be sold')
       if ((item.slot === 'armor' || item.slot === 'shield') && !item.armor) report('armor', 'armor and shields need their armor values')
       break
     }

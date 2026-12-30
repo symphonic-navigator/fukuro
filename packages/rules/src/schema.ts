@@ -362,6 +362,8 @@ export const ItemSchema = z.strictObject({
   price: z.number().min(0).optional(),
   /** It belongs to something in the world, such as a key. "one": to one thing, which uses it up. "many": it stays, for the next lock. No merchant buys either of them. */
   fits: z.enum(['one', 'many']).optional(),
+  /** It is only there to be sold, such as a pound of saffron. In the bag it lies with the goods, for sale by itself, and merchants pay all it is worth. It needs a price. */
+  goods: z.boolean().default(false),
   /** In pounds. */
   weight: z.number().min(0).default(0),
   /** So many pounds more fit into the bag of the party as long as this lies in it. For what is worn, change the stat carry. */

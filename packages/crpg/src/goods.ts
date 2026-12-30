@@ -23,7 +23,7 @@ export interface GoodsDeps {
 // ---- stacks ----
 
 export const CATEGORIES = [
-  { id: 'weapons', name: 'Weapons' }, { id: 'armor', name: 'Armor and shields' }, { id: 'worn', name: 'Worn' }, { id: 'usable', name: 'Potions, scrolls and wands' }, { id: 'quest', name: 'Quest' }, { id: 'other', name: 'Other' },
+  { id: 'weapons', name: 'Weapons' }, { id: 'armor', name: 'Armor and shields' }, { id: 'worn', name: 'Worn' }, { id: 'usable', name: 'Potions, scrolls and wands' }, { id: 'quest', name: 'Quest' }, { id: 'other', name: 'Other' }, { id: 'goods', name: 'Goods' },
 ] as const
 export type Category = (typeof CATEGORIES)[number]['id']
 export const SORTS = [
@@ -64,6 +64,7 @@ export function nameOfItem(content: Content, spec: ItemSpec): string {
 export function categoryOf({ content, quest }: GoodsDeps, base: string): Category {
   const item = content.item(base)
   if (quest?.(base)) return 'quest'
+  if (item.goods) return 'goods'
   if (item.weapon) return 'weapons'
   if (item.armor || item.slot === 'armor' || item.slot === 'shield') return 'armor'
   if (item.slot !== 'none') return 'worn'
@@ -112,6 +113,10 @@ export function allTakeBack(w: World): void {
 }
 /** Which categories have something in them. The others are shown grey. */
 export const filled = (stacks: readonly Stack[]): Set<Category> => new Set(stacks.map((s) => s.category))
+/** The same for a bag: with something for sale in it, there are goods too. */
+export const kindsOf = <T extends Stack>(stacks: readonly T[], sale: (stack: T) => boolean): Set<Category> => new Set([...filled(stacks), ...(stacks.some(sale) ? ['goods' as const] : [])])
+/** Whether something shows while only one kind does. What is for sale shows with the goods as well as with its own kind. */
+export const showsAs = (stack: Stack, kind: Category | null, sale: boolean): boolean => kind === null || stack.category === kind || (kind === 'goods' && sale)
 
 /** Money in words, such as "12 gp 5 sp", in the coins of the game. What is smaller than its smallest coin counts as one of those. */
 export function coins(money: number, { coins: known }: Pick<Content, 'coins'>): string {
@@ -184,11 +189,16 @@ export function takeAll(world: StoryWorld, deps: GoodsDeps, from: readonly strin
   const moved = moveItems(next, deps, BAG, items)
   return moved.ok ? { world: moved.world, left: moved.left } : { world: next, left: items.length }
 }
-/** Marks things in the bag for the next merchant, or takes the mark away. */
-export function forSale(world: StoryWorld, keys: readonly string[], on: boolean): StoryWorld {
-  const rest = world.sale.filter((key) => !keys.includes(key))
-  return { ...world, sale: on ? [...rest, ...new Set(keys)] : rest }
+/** Marks things in the bag for the next merchant, or takes the mark away. Trade goods need no mark: of them it is remembered which the player wants to keep. */
+export function forSale(world: StoryWorld, { content }: GoodsDeps, keys: readonly string[], on: boolean): StoryWorld {
+  const goods = new Set(itemsIn(world.game, BAG).filter((item) => content.item(item.base).goods).map((item) => keyOfSpec(specOf(item))))
+  const without = (list: readonly string[]) => list.filter((key) => !keys.includes(key))
+  const some = (of: boolean) => [...new Set(keys)].filter((key) => goods.has(key) === of)
+  return { ...world, sale: [...without(world.sale), ...(on ? some(false) : [])], kept: [...without(world.kept), ...(on ? [] : some(true))] }
 }
+/** Whether the next merchant is shown something: the player has said so, or it is only there to be sold. */
+export const isForSale = (world: StoryWorld, deps: GoodsDeps, { key, spec }: Pick<Stack, 'key' | 'spec'>): boolean =>
+  world.sale.includes(key) || (deps.content.item(spec.item).goods && !world.kept.includes(key) && unsellable(deps, spec) === null)
 /** Why no merchant would take something, or null. */
 export function unsellable({ content, quest }: GoodsDeps, spec: ItemSpec): string | null {
   if (quest?.(spec.item)) return 'This may still be needed.'

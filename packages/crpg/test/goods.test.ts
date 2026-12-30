@@ -4,7 +4,7 @@ import { addItem, BAG, change, container, execute, handsOf, itemsIn, look, revea
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import type { Shelf, Shop } from '@fukuro/story'
 import {
-  act, arrivals, Atlas, beginFight, bids, buy, chestOf, coins, dropItems, endFight, filled, fits, forSale, groundOf, inspectScene, joinParty, keeping, load, lootState, measures, moneyIn, moveItems, pileInReach, pilesWith, playOut, prepare, quote, SceneSchema, sceneWorld, searched, sell,
+  act, arrivals, Atlas, beginFight, bids, buy, chestOf, coins, dropItems, endFight, filled, fits, forSale, groundOf, inspectScene, isForSale, kindsOf, showsAs, joinParty, keeping, load, lootState, measures, moneyIn, moveItems, pileInReach, pilesWith, playOut, prepare, quote, SceneSchema, sceneWorld, searched, sell,
   settlePlaces, sortStacks, STASH, stacksOf, statesShown, storyHost, takeAll, trade, tryOn, usesOf, wares, type StoryWorld,
 } from '../src/index.ts'
 
@@ -228,7 +228,7 @@ it('goods can be tried on before anybody owns them, and nothing stays behind', (
 
 describe('trade', () => {
   const entry = (more: Partial<Shelf>): Shelf => ({ id: 'x', item: 'item.longsword', count: null, price: null, asks: null, ratio: null, as: {}, ...more })
-  const shop = (more: Partial<Shop> = {}): Shop => ({ merchant: 'merchant.smith', name: 'Smith', character: null, asks: 1, ratio: 0.5, articles: [], restock: null, shelf: [entry({ id: 'sword', count: 2 }), entry({ id: 'fine', as: { enhancement: 1 } })], ...more })
+  const shop = (more: Partial<Shop> = {}): Shop => ({ merchant: 'merchant.smith', name: 'Smith', character: null, asks: 1, ratio: 0.5, goods: 1, articles: [], restock: null, shelf: [entry({ id: 'sword', count: 2 }), entry({ id: 'fine', as: { enhancement: 1 } })], ...more })
   const rich = () => edit(set().world, (w) => { container(w, BAG).money = 1_000_000 })
   const sword = (world: StoryWorld, s: Shop) => wares(world, deps, s).find((w) => w.entry === 'sword')!
   const must = (deal: ReturnType<typeof buy>) => { if (!deal.ok) throw new Error(deal.because); return deal }
@@ -315,15 +315,57 @@ describe('trade', () => {
   it('remembers what is for sale until it is gone', () => {
     let world = edit(rich(), (w) => { for (let i = 0; i < 2; i++) addItem(w, { item: 'item.greataxe' }, { at: 'in', container: BAG }) })
     const { key } = bids(world, deps, shop()).find((b) => b.name === 'Greataxe')!
-    world = forSale(world, [key], true)
+    world = forSale(world, deps, [key], true)
     expect(world.sale).toEqual([key])
-    expect(forSale(world, [key], false).sale).toEqual([])
+    expect(forSale(world, deps, [key], false).sale).toEqual([])
     expect((JSON.parse(JSON.stringify(world)) as StoryWorld).sale).toEqual([key])
     world = must(sell(world, deps, shop(), key, 1)).world
     expect(world.sale).toEqual([key])
     expect(must(sell(world, deps, shop(), key, 1)).world.sale).toEqual([])
     const home = moveItems(world, deps, STASH, itemsIn(world.game, BAG).filter((i) => i.base === 'item.greataxe').map((i) => i.id))
     expect(home.ok && home.world.sale).toEqual([])
+  })
+  describe('trade goods', () => {
+    const bagWith = (...items: string[]) => edit(rich(), (w) => { for (const item of items) addItem(w, { item }, { at: 'in', container: BAG }) })
+    const stackIn = (world: StoryWorld, name: string, by = deps as Parameters<typeof stacksOf>[0]) => stacksOf(by, itemsIn(world.game, BAG)).find((s) => s.name === name)!
+    it('are for sale by themselves, until the player says no', () => {
+      let world = bagWith('item.salt', 'item.dagger')
+      const salt = stackIn(world, 'Salt')
+      const sold = (w: StoryWorld) => stacksOf(deps, itemsIn(w.game, BAG)).filter((s) => isForSale(w, deps, s)).map((s) => s.name)
+      expect([salt.category, sold(world), world.sale]).toEqual(['goods', ['Salt'], []])
+      world = forSale(world, deps, [salt.key], false)
+      expect(sold(world)).toEqual([])
+      // It counts for more of it too, and after loading.
+      world = edit(JSON.parse(JSON.stringify(world)) as StoryWorld, (w) => { addItem(w, { item: 'item.salt' }, { at: 'in', container: BAG }) })
+      expect(sold(world)).toEqual([])
+      expect(sold(forSale(world, deps, [salt.key], true))).toEqual(['Salt'])
+    })
+    it('stay with the party if the story needs them', () => {
+      const world = bagWith('item.salt')
+      const quest = { ...deps, quest: (base: string) => base === 'item.salt' }
+      const salt = stackIn(world, 'Salt', quest)
+      expect([salt.category, isForSale(world, quest, salt)]).toEqual(['quest', false])
+    })
+    it('show together with everything else that is for sale, which stays with its own kind as well', () => {
+      let world = bagWith('item.salt', 'item.greataxe')
+      const axe = stackIn(world, 'Greataxe')
+      world = forSale(world, deps, [axe.key], true)
+      const sale = (s: typeof axe) => isForSale(world, deps, s)
+      expect([showsAs(axe, 'goods', sale(axe)), showsAs(axe, 'weapons', sale(axe)), showsAs(axe, 'armor', sale(axe)), showsAs(axe, 'goods', false), showsAs(axe, null, false)]).toEqual([true, true, false, false, true])
+      expect(kindsOf([axe], sale)).toEqual(new Set(['weapons', 'goods']))
+      expect(kindsOf([axe], () => false)).toEqual(new Set(['weapons']))
+    })
+    // "Trade goods are the exception to the half-price rule": they are as good as money.
+    it('bring all they are worth, and never more', () => {
+      const world = bagWith('item.salt', 'item.greataxe')
+      const price = (name: string, more: Partial<Shop> = {}) => bids(world, deps, shop(more)).find((b) => b.name === name)!.price
+      expect([price('Salt'), price('Greataxe')]).toEqual([500, 1000])
+      expect(price('Salt', { asks: 1.2 })).toBe(500)
+      expect(price('Salt', { asks: 0.8 })).toBe(400)
+      expect(price('Salt', { goods: 0.6 })).toBe(300)
+      expect(price('Salt', { articles: [{ items: ['item.salt'], price: null, asks: null, ratio: 0.1, refuses: null }] })).toBe(50)
+      expect(price('Salt', { articles: [{ items: ['item.salt'], price: 9, asks: null, ratio: null, refuses: null }] })).toBe(900)
+    })
   })
   it('refuses what cannot be paid, carried or sold', () => {
     const { world } = set()
@@ -347,8 +389,9 @@ describe('the story and money', () => {
     const { world } = set()
     const old = { ...(host.save(world) as Record<string, unknown>), stash: { 'item.greatsword': 2 } }
     delete old['sale' as never]
+    delete old['kept' as never]
     const loaded = host.load(old as never)
-    expect(loaded.sale).toEqual([])
+    expect([loaded.sale, loaded.kept]).toEqual([[], []])
     expect(itemsIn(loaded.game, STASH)).toHaveLength(2)
     expect('stash' in loaded).toBe(false)
   })
@@ -365,7 +408,7 @@ describe('wands', () => {
 })
 
 describe('weapon sets and the bag', () => {
-  const SMITH: Shop = { merchant: 'merchant.smith', name: 'Smith', character: null, asks: 1, ratio: 0.5, articles: [], restock: null, shelf: [] }
+  const SMITH: Shop = { merchant: 'merchant.smith', name: 'Smith', character: null, asks: 1, ratio: 0.5, goods: 1, articles: [], restock: null, shelf: [] }
   /** Brana has one of two daggers in her second set. */
   const ready = () => {
     const { world: before, ids } = set()

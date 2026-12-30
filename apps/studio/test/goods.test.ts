@@ -39,6 +39,12 @@ id: item.glass-eye
 summary: It looks back.
 name: Glass eye
 ---
+id: item.fox-pelt
+summary: Somebody will want it.
+name: Fox pelt
+price: 4
+goods: true
+---
 id: state.box-opened
 summary: Somebody has used the key.
 owner: world
@@ -309,7 +315,6 @@ describe('a chest', () => {
 })
 
 describe('a thing that waits for an item', () => {
-  const give = ({ tale, session }: ReturnType<typeof open>, item: string) => { tale.game = tale.story.report(tale.game, { world: tale.story.host.give(tale.game.world, item, 1), events: [] }).game; session.put(tale.game.world.game) }
   const at = (x: number, y: number) => ({ x, y, height: 0 })
   it('a locked chest opens at one click with the key, and the key is gone', async () => {
     const game = open()
@@ -343,6 +348,8 @@ describe('a thing that waits for an item', () => {
   })
 })
 
+/** Into the bag, as a story does it. */
+const give = ({ tale, session }: ReturnType<typeof open>, item: string) => { tale.game = tale.story.report(tale.game, { world: tale.story.host.give(tale.game.world, item, 1), events: [] }).game; session.put(tale.game.world.game) }
 /** What the window of goods is given: as much as a window of a game. */
 const windowOf = ({ tale, session }: { tale: Tale; session: Session }) => () => waresOf({ tale, session, desk: { selected: null, chosen: null, page: null } } as never)
 describe('the window of goods', () => {
@@ -518,6 +525,42 @@ describe('a shop', () => {
     expect(tale.sale).toEqual([])
     goods.undo()
     expect(tale.sale).toEqual([leather])
+  })
+  it('lays out trade goods that nobody has marked, but not those the player wants to keep', async () => {
+    const game = open()
+    const { tale, ids } = game
+    await tale.start()
+    give(game, 'item.fox-pelt')
+    give(game, 'item.saffron')
+    const key = (name: string) => stacksOf({ content }, itemsIn(tale.game.world.game, BAG)).find((s) => s.name === name)!.key
+    expect(new Set(tale.sale)).toEqual(new Set([key('Fox pelt'), key('Saffron')]))
+    expect(tale.forSale([key('Saffron')])).toBeNull()
+    expect(tale.said).toBe('Not for sale any more: Saffron')
+    expect(open(tale.save()).tale.sale).toEqual([key('Fox pelt')])
+    await click(tale, ids['smith']!)
+    await tale.choose(tale.talk!.view.options[0]!)
+    const page = windowOf(game)
+    expect(page().data.bag.filter((it) => it.kind === 'goods').map((it) => [it.name, it.forSale]).sort()).toEqual([['Fox pelt', true], ['Saffron', false]])
+    tale.goods!.layOut()
+    // A pelt is worth 4 gp, and goods bring all of it.
+    expect(tale.goods!.sum).toMatchObject({ give: 400, get: 0 })
+    expect(tale.goods!.waiting).toBe(0)
+  })
+  it('shows what is for sale as a kind of its own', async () => {
+    const game = open()
+    const { tale, ids } = game
+    await tale.start()
+    give(game, 'item.greataxe')
+    give(game, 'item.leather')
+    tale.forSale([stacksOf({ content }, itemsIn(tale.game.world.game, BAG)).find((s) => s.name === 'Greataxe')!.key])
+    await click(tale, ids['smith']!)
+    await tale.choose(tale.talk!.view.options[0]!)
+    const page = windowOf(game)
+    expect(page().data.sifting.kinds.find((it) => it.id === 'goods')).toMatchObject({ name: 'Goods', there: true })
+    page().orders.sift('goods')
+    expect(page().data.bag.filter((it) => !it.out).map((it) => it.name)).toEqual(['Greataxe'])
+    page().orders.sift('weapons')
+    expect(page().data.bag.filter((it) => !it.out).map((it) => it.name)).toContain('Greataxe')
   })
   it('opens at a click if its merchant has nothing to say', async () => {
     const { tale, ids } = open()

@@ -1,7 +1,7 @@
 // The page of gear, ready to be shown: what a hero wears, what lies in the bag, and what can be done with it.
 // Pointing at a thing in the bag tries it on: the figure wears it and the numbers move, before anything is done.
 // Several things of the bag can go together, as in a chest: X or the right mouse button marks them, Y says what else can be done.
-import { categoryOf, filled, keptBy, measures, placeFor, roman, sortStacks, stacksOf, whyKept, type Measure, type Stack } from '@fukuro/crpg'
+import { categoryOf, keptBy, kindsOf, measures, placeFor, roman, showsAs, sortStacks, stacksOf, whyKept, type Measure, type Stack } from '@fukuro/crpg'
 import type { Pages, Thing, ThingAct } from '@fukuro/game'
 import { BAG, bareId, handSlots, look, setCount, slotsFor, whyNot, withoutPiece, type HandSets, type AnyCommand, type GameState, type ItemState, type Slot } from '@fukuro/rules'
 import type { Desk, Held } from '../game/desk.ts'
@@ -36,7 +36,8 @@ function tableOf(studio: Studio) {
   const hands = handSlots(content)
   const held = (i: ItemState) => sets && i.where.at === 'worn' && i.where.creature === id && hands.includes(i.where.slot)
   const all = stacksOf({ content, ...(tale ? { quest: (base: string) => tale.keeps(base) !== null && !tale.fighting } : {}) }, items.filter((i) => inBag(i) || held(i)), (i) => keeperIn(studio, id, i) ?? null)
-  const kinds = filled(all)
+  const sale = tale?.sale ?? []
+  const kinds = kindsOf(all, (s) => sale.includes(s.key))
   const kind = desk.kind !== null && kinds.has(desk.kind) ? desk.kind : null
   const { sort, turned } = desk.pack
   const stacks = sortStacks(all, sort, turned)
@@ -46,7 +47,7 @@ function tableOf(studio: Studio) {
   // What is pointed at: an item by its id, or an empty place.
   const item = [...worn.values(), ...bag.map((it) => it.item), ...near].find((i) => i.id === desk.chosen) ?? null
   const changed: Changed | null = item && once(state, `changes ${id} ${item.id}`, () => changesFor(state, content, id, likeOf(item), item.id))
-  return { desk, id, content, state, tale, worn, ours, inBag, sets, hands, held, all, stacks, bag, near, item, changed, view: { kind, sort, turned }, kinds }
+  return { desk, id, content, state, tale, worn, ours, inBag, sets, hands, held, all, stacks, bag, near, item, changed, view: { kind, sort, turned }, kinds, sale }
 }
 /** The hero in what is tried on, and the name of it. */
 export function triedOn(studio: Studio): { state: GameState; trying: string | null } {
@@ -54,7 +55,7 @@ export function triedOn(studio: Studio): { state: GameState; trying: string | nu
   return changed && !changed.worn ? { state: changed.state, trying: nameOfThing(likeOf(item!), content) } : { state, trying: null }
 }
 export function gearOf(studio: Studio): Pages['gear'] {
-  const { desk, id, content, state, tale, worn, ours, inBag, sets, hands, held, all, stacks, bag, near, item, changed, view, kinds } = tableOf(studio)
+  const { desk, id, content, state, tale, worn, ours, inBag, sets, hands, held, all, stacks, bag, near, item, changed, view, kinds, sale } = tableOf(studio)
   const { asking, more, ask } = desk.pack
   if (sets && !desk.outset.has(id)) desk.outset.set(id, setsNow(studio, id))
   // Things may have gone since they were marked.
@@ -153,7 +154,7 @@ export function gearOf(studio: Studio): Pages['gear'] {
     if (no) desk.complain(`Not possible: ${no}.`)
   }
   const askDown = ({ key, count }: Stack) => ({ key, n: 1, most: count })
-  const isForSale = meant.length > 0 && meant.every((s) => calm?.sale.includes(s.key))
+  const isForSale = meant.length > 0 && calm !== null && meant.every((s) => sale.includes(s.key))
   const asked = asking && stacks.find((s) => s.key === asking.key)
   const these = picked.length > 1 ? `With these ${picked.length}…` : 'More…'
 
@@ -176,7 +177,7 @@ export function gearOf(studio: Studio): Pages['gear'] {
   ]
   const kept = lies?.keeper && inBag(state.items[lies.items[0]!]!) ? whyKept(state, lies.keeper) : null
   const alone: typeof use = calm && item && lies && inBag(item) ? [
-    { id: 'sale', words: calm.sale.includes(lies.key) ? 'Not for sale' : 'For sale', note: 'The next merchant is shown it with one press', problem: kept, on: calm.sale.includes(lies.key), run: () => { const no = calm.forSale([lies.key]); if (no) desk.complain(no) } },
+    { id: 'sale', words: sale.includes(lies.key) ? 'Not for sale' : 'For sale', note: 'The next merchant is shown it with one press', problem: kept, on: sale.includes(lies.key), run: () => { const no = calm.forSale([lies.key]); if (no) desk.complain(no) } },
     { id: 'down', words: `Put down${lies.count > 1 ? '…' : ''}`, note: 'It stays here on the ground', problem: kept ?? calm.keeps(item.base), on: null, run: () => (lies.count > 1 ? desk.setPack({ asking: askDown(lies) }) : putDown(lies.items)) },
   ] : []
   const many = picked.length === 0 && meant.length === 1 && meant[0]!.count > 1
@@ -259,7 +260,7 @@ export function gearOf(studio: Studio): Pages['gear'] {
         return { id: slot, name: nameOfSlot(slot, content), glyph: glyphOfSlot(slot, content), side, thing: there ? tile(there) : twice ? { ...tile(both!), problem: null } : null, both: twice, wanted: desk.welcomes(`worn:${slot}`), hand: hands.includes(slot) }
       }),
       sets: sets ? setsOfPage() : null, setsAsk: setsAsk && { ...setsAsk, rows: setsAsk.rows.map(({ id: row, words }) => ({ id: row, words })) },
-      bag: bag.map(({ stack, item: i }) => tile(i, { kind: stack.category, count: stack.count, marked: picked.includes(stack), forSale: tale?.sale.includes(stack.key) ?? false, out: view.kind !== null && stack.category !== view.kind, ...(picked.length > 1 && picked.includes(stack) ? { deed: these } : {}) })),
+      bag: bag.map(({ stack, item: i }) => tile(i, { kind: stack.category, count: stack.count, marked: picked.includes(stack), forSale: sale.includes(stack.key), out: !showsAs(stack, view.kind, sale.includes(stack.key)), ...(picked.length > 1 && picked.includes(stack) ? { deed: these } : {}) })),
       near: near.map((i) => tile(i)), bagWanted: desk.welcomes('bag'), dragged: desk.held?.id ?? null, sifting: siftingOf(kinds, view),
       numbers: SHOWN.flatMap((key) => {
         const [a, b] = [now, then].map((list) => list.find((m: Measure) => m.key === key))

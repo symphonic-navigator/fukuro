@@ -22,6 +22,8 @@ export interface Shop {
   character: string | null
   asks: number
   ratio: number
+  /** The ratio for things that are only there to be sold. The game knows which. */
+  goods: number
   shelf: Shelf[]
   /** Only those that count right now. The last one has the last word. */
   articles: { items: string[]; price: number | null; asks: number | null; ratio: number | null; refuses: string | null }[]
@@ -30,9 +32,9 @@ export interface Shop {
 }
 export interface Terms { asks: number; ratio: number; price: number | null; refuses: string | null }
 
-/** The terms for one item: those of the shop, then those of its articles, then those of the entry. */
-export function termsFor(shop: Shop, item: string, entry?: Pick<Shelf, 'price' | 'asks' | 'ratio'>): Terms {
-  const terms: Terms = { asks: shop.asks, ratio: shop.ratio, price: null, refuses: null }
+/** The terms for one item: those of the shop, then those of its articles, then those of the entry. `ratio`: another share to begin with, such as that for goods. */
+export function termsFor(shop: Shop, item: string, entry?: Pick<Shelf, 'price' | 'asks' | 'ratio'>, ratio = shop.ratio): Terms {
+  const terms: Terms = { asks: shop.asks, ratio, price: null, refuses: null }
   for (const it of [...shop.articles.filter((a) => a.items.includes(item)), ...(entry ? [{ ...entry, refuses: null }] : [])]) {
     if (it.asks !== null) terms.asks = it.asks
     if (it.ratio !== null) terms.ratio = it.ratio
@@ -71,6 +73,6 @@ export function openShop<W>(draft: Draft<W>, id: string, by?: string): Shop {
   }
   return {
     merchant: id, name: def.name ?? (def.character ? content.nameOf(def.character) : id), character: def.character ?? null,
-    asks: def.asks ?? trade.asks, ratio: def.ratio ?? trade.ratio, shelf, articles, restock: def.restock ? secondsOf(def.restock) : null,
+    asks: def.asks ?? trade.asks, ratio: def.ratio ?? trade.ratio, goods: def.goods ?? trade.goods, shelf, articles, restock: def.restock ? secondsOf(def.restock) : null,
   }
 }

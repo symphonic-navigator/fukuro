@@ -81,6 +81,8 @@ hooks: [{ hook: rare-goods }]
 - Nothing is bought or sold piece by piece. Both sides lay things on a counter; the sum, the purse afterwards and the weight are visible all the time. The deal is all or nothing, what is sold counts first, and it can be taken back until the shop closes. **[Chris]** Whoever leaves with things on the counter is asked.
 - Taking all includes the money. **[Chris]** It works from the road, without a window. **(call)**
 - "For sale" is a mark on a stack in the bag, kept in the saved game. A merchant is shown all of it with one press. **(call)**
+- Goods are a kind of their own: what the next merchant is offered. Items that are only there to be sold (`goods: true`) belong to it by themselves. **[Chris, 2026-12-30]** What the player has marked shows there and with its own kind. The player can keep trade goods too, and the game remembers it. Merchants pay the full worth for them, as in the rulebook, unless `goods` says otherwise. **(call)**
+- Later: the game finds other things the player would sell anyway, such as simple weapons or broken things. **[Chris, 2026-12-30]** Not built.
 - The green arrow means: every number that changes gets better for this hero. If one gets worse, there is no arrow. **(call)**
 - Both sides share the kind and the order. Other kinds stay in their place and go dim, so that nothing jumps. **(call)**
 

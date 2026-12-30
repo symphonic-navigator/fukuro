@@ -39,7 +39,12 @@ function pays(deps: GoodsDeps, shop: Shop, spec: ItemSpec): number | null {
   const same = shop.shelf.filter((entry) => keyOfSpec(specOfEntry(entry)) === keyOfSpec(spec))
   const bids = (same.length > 0 ? same : [undefined]).flatMap((entry) => {
     const asked = asks(deps, shop, spec, entry)
-    return asked === null ? [] : [Math.floor(asked * termsFor(shop, spec.item, entry).ratio + 1e-6)]
+    if (asked === null) return []
+    const { goods } = deps.content.item(spec.item)
+    const terms = termsFor(shop, spec.item, entry, goods ? shop.goods : shop.ratio)
+    // Goods bring all they are worth, but no more: otherwise they could be carried from a cheap merchant to a dear one, again and again.
+    const most = goods && terms.price === null ? worthOf(deps.content, spec) ?? asked : asked
+    return [Math.floor(Math.min(asked, most) * terms.ratio + 1e-6)]
   })
   return bids.length === 0 ? null : Math.min(...bids)
 }

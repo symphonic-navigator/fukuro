@@ -386,8 +386,8 @@ export function checkContent(content: StoryContent): Problem[] {
     })
     m.articles.forEach((a, i) => checkRef(m, { kind: kindOf(a.of) as Ref['kind'], id: a.of, path: ['of'], writes: false }, ['articles', i]))
     // Whoever pays more than they ask can be emptied by buying and selling in turns.
-    for (const [ratio, path] of [[m.ratio ?? trade.ratio, ['ratio']], ...m.stock.map((s, i) => [s.ratio, ['stock', i, 'ratio']]), ...m.articles.map((a, i) => [a.ratio, ['articles', i, 'ratio']])] as [number | undefined, Path][]) {
-      if (ratio !== undefined && ratio > 1) say(m, path, 'warning', 'pays-too-much', `${m.id} pays more than it asks for the same thing. The party can earn without end.`, 'Keep "ratio" at 1 or below.')
+    for (const [ratio, path] of [[m.ratio ?? trade.ratio, ['ratio']], [m.goods ?? trade.goods, ['goods']], ...m.stock.map((s, i) => [s.ratio, ['stock', i, 'ratio']]), ...m.articles.map((a, i) => [a.ratio, ['articles', i, 'ratio']])] as [number | undefined, Path][]) {
+      if (ratio !== undefined && ratio > 1) say(m, path, 'warning', 'pays-too-much', `${m.id} pays more than it asks for the same thing. The party can earn without end.`, `Keep "${String(path.at(-1))}" at 1 or below.`)
     }
   }
 

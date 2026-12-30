@@ -1,7 +1,7 @@
 // The window with two sides: the bag, and what lies beside it. A chest, a fallen enemy, the shelf of a merchant.
 // Things of a chest move at once. In a shop they lie on the counter first, and only a handshake makes a deal of it.
 import {
-  CATEGORIES, bids, coins, isJunk, keeping, keptBy, load, moneyIn, moveItems, moveMoney, quote, SORTS, sortStacks, stacksOf, trade, wares, filled,
+  CATEGORIES, bids, coins, isForSale, isJunk, kindsOf, keeping, keptBy, load, moneyIn, moveItems, moveMoney, quote, SORTS, sortStacks, stacksOf, trade, wares, filled,
   type Category, type GoodsDeps, type Offer, type Quote, type RunDeps, type Sort, type Stack, type StoryWorld,
 } from '@fukuro/crpg'
 import { BAG, itemsIn, type Content } from '@fukuro/rules'
@@ -141,7 +141,7 @@ export class Counter {
   lines(side: Side): Line[] { return sortStacks(this.#all(side), this.view.sort, this.view.turned) }
   line(side: Side, id: string): Line | null { return this.#all(side).find((line) => line.id === id) ?? null }
   /** The kinds of things there are, on both sides together. */
-  get kinds(): Set<Category> { return filled([...this.#all('there'), ...this.#all('bag')]) }
+  get kinds(): Set<Category> { return new Set([...filled(this.#all('there')), ...kindsOf(this.#all('bag'), (line) => this.isForSale(line))]) }
   look(view: Partial<View>): void {
     this.view = { ...this.view, ...view }
     this.#owner.changed()
@@ -304,12 +304,13 @@ export class Counter {
 
   // ---- for sale ----
 
-  isForSale(key: string): boolean { return this.#world.sale.includes(key) }
+  /** Something in the bag that the next merchant is shown. */
+  isForSale(line: Pick<Line, 'key' | 'spec'>): boolean { return isForSale(this.#world, this.deps, line) }
   forSale(ids: readonly string[]): void {
     const because = this.#owner.forSale(ids)
     if (because !== null) this.#owner.complain(because)
   }
-  get #waiting(): Line[] { return this.trades ? this.#all('bag').filter((line) => this.isForSale(line.key) && line.because === null && this.on('bag', line.id) < line.most) : [] }
+  get #waiting(): Line[] { return this.trades ? this.#all('bag').filter((line) => this.isForSale(line) && line.because === null && this.on('bag', line.id) < line.most) : [] }
   /** How many kinds of things are for sale and do not lie on the counter yet. */
   get waiting(): number { return this.#waiting.length }
   /** Everything that is for sale onto the counter, with one press. */

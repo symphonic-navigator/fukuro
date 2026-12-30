@@ -36,6 +36,7 @@ function lineOf(item: Item, content: Content): string {
   if (item.weapon) return `${item.weapon.training === 'exotic' ? 'Exotic' : item.weapon.training === 'martial' ? 'Martial' : 'Simple'} ${HANDS[item.weapon.hands]} weapon`
   if (item.armor) return ARMORS[item.armor.kind]
   if (item.slot !== 'none') return content.slots.some((it) => it.id === `slot.${item.slot}`) ? `Worn: ${nameOfSlot(item.slot, content).toLowerCase()}` : item.slot.replace(/^./, (c) => c.toUpperCase()).replaceAll('-', ' ')
+  if (item.goods) return 'Trade goods'
   return item.charges ? 'Loses a charge when used' : item.use ? 'Used up when used' : 'Item'
 }
 export type Fact = [string, string]
@@ -95,7 +96,7 @@ export function sheetOfThing(item: ItemLike, content: Content, compare: { state:
 
 // ---- which of them show ----
 
-const KIND_GLYPHS: Record<Category, GlyphName> = { weapons: 'sword', armor: 'shield', worn: 'star', usable: 'potion', quest: 'scroll', other: 'bag' }
+const KIND_GLYPHS: Record<Category, GlyphName> = { weapons: 'sword', armor: 'shield', worn: 'star', usable: 'potion', quest: 'scroll', other: 'bag', goods: 'tag' }
 export interface Sifted { kind: Category | null; sort: Sort; turned: boolean }
 export const siftingOf = (kinds: ReadonlySet<Category>, { kind, sort, turned }: Sifted): Sifting => ({ kinds: CATEGORIES.map(({ id, name }) => ({ id, name, glyph: KIND_GLYPHS[id], there: kinds.has(id) })), kind, order: SORTS.find((s) => s.id === sort)!.name, turned })
 export const siftingOrders = (kinds: ReadonlySet<Category>, { kind, sort, turned }: Sifted, look: (view: Partial<Sifted>) => void): SiftingOrders => ({

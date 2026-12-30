@@ -1,0 +1,7 @@
+id: item.pepper
+name: Pepper
+text: A pound of black corns in a cloth bag. It makes the next bag sneeze too.
+slot: none
+goods: true
+price: 2
+weight: 1

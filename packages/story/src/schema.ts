@@ -204,6 +204,8 @@ export const ItemSchema = z.strictObject({
   weight: z.number().min(0).optional(),
   /** For the game. It belongs to something in the world, such as a key. "one": to one thing, which uses it up. "many": it stays, for the next lock. No merchant buys either of them. */
   fits: z.enum(['one', 'many']).optional(),
+  /** For the game. It is only there to be sold: in the bag it is for sale by itself, and merchants pay all it is worth. It needs a price. */
+  goods: z.boolean().default(false),
   /** Ways to get it in the world, other than by an effect. The simulation uses them. */
   sources: z.array(z.strictObject({ where: z.string(), when: ConditionSchema.optional(), again: z.boolean().default(false) })).default([]),
 })
@@ -491,6 +493,8 @@ export const MerchantSchema = z.strictObject({
   /** Who sells. Whoever is dead, gone or hostile does not. Without it nobody has to be there. */
   character: idOf('character').optional(),
   ...Terms,
+  /** What the merchant pays for things that are only there to be sold, as a share of what they are worth. */
+  goods: z.number().min(0).optional(),
   /** What is on the shelf. */
   stock: z.array(StockSchema).default([]),
   /** Other terms for single items and groups, also for what the merchant only buys. The last one that fits has the last word, but an entry in the stock knows better. */
@@ -586,8 +590,8 @@ export const SettingsSchema = z.strictObject({
   'unconscious-for': DurationSchema.default({ hours: 8 }),
   /** Which missed quests the journal lists. */
   'missed-quests': z.enum(['known', 'all', 'none']).default('known'),
-  /** What merchants ask and pay, if they say nothing else: "asks" is a factor on the worth, "ratio" the share of their own price that they pay. */
-  trade: z.strictObject({ asks: z.number().min(0).default(1), ratio: z.number().min(0).default(0.5) }).default({ asks: 1, ratio: 0.5 }),
+  /** What merchants ask and pay, if they say nothing else: "asks" is a factor on the worth, "ratio" the share of their own price that they pay, and "goods" the same for what is only there to be sold (`goods: true` on the item). */
+  trade: z.strictObject({ asks: z.number().min(0).default(1), ratio: z.number().min(0).default(0.5), goods: z.number().min(0).default(1) }).default({ asks: 1, ratio: 0.5, goods: 1 }),
   /** For the game: how likely something in a chest breaks if the chest is smashed open, 0 to 1. A chest, and a single thing in it, can say otherwise. */
   breakage: z.number().min(0).max(1).default(0.35),
   /** For the game: whether the party can carry only so much. */
