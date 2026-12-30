@@ -234,6 +234,8 @@ function throwFor(draft: Draft, id: string, skill: 'perception' | 'stealth'): nu
   world.rolls[key] = { total: done.result, clock: world.game.clock }
   return done.result
 }
+/** Whoever is this close, in feet, looks around with the one who sees something. Only where everybody has one try at each level. */
+const COMPANY = 30
 /** Hidden things in passing, as soon as a hero stands on another square. */
 /** Traps are looked for before each step onto another square: whoever could have seen one does not walk into it between two looks around. */
 export function lookOut(draft: Draft): void {
@@ -246,7 +248,8 @@ function findSecrets(draft: Draft, heroes: readonly string[]): void {
   const moved = heroes.filter((id) => moves(draft, id))
   if (moved.length === 0) return
   const { map, squareOf } = squaresWith(ground, world.objects)
-  const done = change(world.game, content, (w) => { for (const id of moved) { const at = squareOf(world.places[id]!); if (at) noticeSecrets(w, id, [at], map) } })
+  const far = (a: string, b: string) => { const [p, q] = [world.places[a]!, world.places[b]!]; return Math.hypot(p.x - q.x, p.y - q.y) * 5 }
+  const done = change(world.game, content, (w) => { for (const id of moved) { const at = squareOf(world.places[id]!); if (at) noticeSecrets(w, id, [at], map, heroes.filter((other) => far(id, other) <= COMPANY)) } })
   const unknown = unknownTraps(world.game)
   world.game = done.state
   for (const event of done.events) draft.events.push({ type: 'rules', event })

@@ -113,6 +113,17 @@ export function throwsOf(event: GameEvent, state: GameState, content: Content): 
   return []
 }
 
+/** The rolls behind a hidden thing that was noticed, whoever has found it last. Nobody has to wait for them: whoever walks walks on. */
+export function findsOf(event: GameEvent, content: Content): Throw[] {
+  if (event.type !== 'found' || !event.check) return []
+  const { who, check: { skill, dc: goal, ...own }, others = [], name } = event
+  const title = capital(checkKind(content, skill)?.name ?? skill)
+  return [...others, { ...own, who, success: true }].map(({ who, natural, bonus, total, parts, success: good }) => ({
+    who, target: null, kind: 'check', what: 'Skill check', title, ...(who === event.who ? { note: name } : {}), natural, bonus, parts: wholeParts(parts, bonus), total, goal, against: 'DC',
+    faces: facesOf({ goal, bonus, one: false, twenty: false }), good, word: who === event.who ? 'Found' : good ? 'Success' : 'Failure',
+  }))
+}
+
 export interface Coat { label: string; value: number; faces: Faces }
 /** The same for a die the other one throws, such as a save: the good faces are those on which they fail. */
 export const coatsAgainst = (parts: CountedPart[], roll: Roll): Coat[] => coats(parts, roll).map((coat) => ({ ...coat, faces: coat.faces.replaceAll(/./g, (face) => (face === 'm' ? 'h' : 'm')) }))

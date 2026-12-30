@@ -129,7 +129,7 @@ export function arriveAt(world: StoryWorld, deps: RunDeps, journey: Journey, fro
     const secrets = structuredClone(w.state.secrets)
     const { ids } = place(w, scene, content, { ...familiar, ...one.run.ids }, { without: new Set([...ownParty(scene), ...stayAway(scene, deps.settings)]), taken: (id) => taken.has(id) })
     // What they have looked for once they know about.
-    for (const [key, secret] of Object.entries(secrets)) if (w.state.secrets[key]) w.state.secrets[key] = { ...w.state.secrets[key], found: secret.found, tried: secret.tried }
+    for (const [key, secret] of Object.entries(secrets)) if (w.state.secrets[key]) w.state.secrets[key] = { ...w.state.secrets[key], found: secret.found, tried: secret.tried, ...(secret.rolled ? { rolled: secret.rolled } : {}) }
     return ids
   })
   const fresh = scene.creatures.filter((c) => result[c.key] !== undefined && one.run.ids[c.key] === undefined)
@@ -159,6 +159,15 @@ export function arriveAt(world: StoryWorld, deps: RunDeps, journey: Journey, fro
   }
   return comeIn(next, deps, arrivalIn(scene, journey.arrive, from))
 }
+/** What nobody has found yet is as hard to find, and from as far away, as the scene says today. */
+function asWritten(game: GameState, scene: Scene): GameState {
+  const news = scene.secrets.flatMap(({ key, name, text, dc, range, skill }) => {
+    const old = game.secrets[key]
+    const now = { name, text, dc, range, skill }
+    return !old || old.found !== null || Object.entries(now).every(([k, v]) => old[k as keyof typeof now] === v) ? [] : [[key, { ...old, ...now }] as const]
+  })
+  return news.length === 0 ? game : { ...game, secrets: { ...game.secrets, ...Object.fromEntries(news) } }
+}
 /** After loading: whoever and whatever the scene has got since the game was saved is there too. */
 export function caughtUp(world: StoryWorld, deps: RunDeps, fates: Readonly<Record<string, { is: string }>> = {}): StoryWorld {
   const { scene, content } = deps
@@ -169,12 +178,12 @@ export function caughtUp(world: StoryWorld, deps: RunDeps, fates: Readonly<Recor
   const missing = scene.creatures.filter((c) => !world.ids[c.key] && !out.has(c.key))
   const secrets = scene.secrets.filter((s) => !world.game.secrets[s.key])
   const objects = Object.keys(statesOf(scene)).filter((key) => world.objects[key] === undefined)
-  if (missing.length + secrets.length + objects.length === 0) { const game = layTraps(world.game, world.objects, deps); return game === world.game ? world : { ...world, game } }
+  if (missing.length + secrets.length + objects.length === 0) { const game = layTraps(asWritten(world.game, scene), world.objects, deps); return game === world.game ? world : { ...world, game } }
   const familiar = Object.fromEntries(missing.flatMap((c) => (c.character !== undefined && world.creatures[c.character] !== undefined ? [[c.key, world.creatures[c.character]!]] : [])))
   const { state, result: ids } = change(world.game, content, (w) => {
     const known = structuredClone(w.state.secrets)
     const { ids } = place(w, scene, content, { ...familiar, ...world.ids }, { without: out, taken: (id) => taken.has(id) })
-    w.state.secrets = { ...w.state.secrets, ...known }
+    w.state.secrets = asWritten({ ...w.state, secrets: { ...w.state.secrets, ...known } }, scene).secrets
     return ids
   })
   const cast = missing.filter((c) => c.character !== undefined && ids[c.key] !== undefined)

@@ -48,7 +48,9 @@ export type EventBody =
   | { type: 'check'; actor: string; target?: string; check: string; natural: number; bonus: number; total: number; dc: number; success: boolean; parts: CountedPart[]; faces: Faces }
   | { type: 'found'; who: string; secret: string; name: string; at: Point
       /** The roll behind it; null if it was simply shown. */
-      check: { skill: string; natural: number; bonus: number; total: number; dc: number; parts: CountedPart[] } | null }
+      check: { skill: string; natural: number; bonus: number; total: number; dc: number; parts: CountedPart[] } | null
+      /** Who has rolled for it at the same time, against the same number. */
+      others?: { who: string; natural: number; bonus: number; total: number; success: boolean; parts: CountedPart[] }[] }
   /** A roll in passing that failed. It never says what there was to see, nor how hard it was. */
   | { type: 'noticed-nothing'; who: string; skill: string; natural: number; bonus: number; total: number; parts: CountedPart[] }
   /** What the party knows of a sort of creature, before and now. Without rolls: somebody has told them. */

@@ -566,6 +566,8 @@ export const SettingsSchema = z.strictObject({
   falling: z.enum(['unhurt', 'injured', 'second-time', 'dies']).default('dies'),
   /** For the game: what becomes of enemies at 0 hit points. "rulebook": they are disabled, then lie there bleeding, and die at minus their Constitution. "dies": they are dead at once. Whoever fights on below zero, or cannot die, still does so. */
   'enemies-falling': z.enum(['rulebook', 'dies']).default('rulebook'),
+  /** For the game: how the party notices hidden things in passing. "every-10-feet": whoever sees the place rolls, and again with every 10 feet they get nearer; every 10 feet make it harder by 1. "once-a-level": as soon as one of them sees the place everybody close by rolls, once for each thing and again after a new level, and the distance does not count. */
+  noticing: z.enum(['every-10-feet', 'once-a-level']).default('every-10-feet'),
   /** For the game: how everybody can keep a dying friend from bleeding to death in a fight, without magic. "rulebook": a check with Heal against 15. "none": only magic helps. Or an action of the game with `aid`, such as action.field-surgery. */
   'first-aid': z.union([z.enum(['rulebook', 'none']), z.string().regex(/^action\./)]).default('rulebook'),
   /** For the game: how clever enemies are, as a factor on what is clever in them. 0.35 is dull, 1 as they are made, 2.6 nearly perfect. What they want stays the same. */
