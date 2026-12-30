@@ -135,7 +135,7 @@ export function SkillsPage() {
         <div className="cs-main">
           {known ? <Places places={[{ name: 'Points', room: sheet.skills.room, filled: skillsIn(sheet, content) }]} onOut={out}>
             {bonus && <section><h4>Your favored class brings</h4><div>{([['hp', '1 hit point more'], ['skill', '1 skill point more']] as const).map(([it, name]) => { const on = bonus.picked === it; return <button key={it} type="button" className="cs-place" data-on={on || undefined} data-deed="Choose" aria-pressed={on} onClick={() => who.favor(it)}>{name}</button> })}</div></section>}
-            {who.asBefore && sheet.open.skills > 0 && <section><h4>No wish of your own?</h4><div><button type="button" className="cs-place" data-deed="Go on as before" title="Puts the points into the skills they are best at" onClick={() => who.asBefore!()}>Go on as before</button></div></section>}
+            {who.asBefore && sheet.skills.room > 0 && (() => { const on = who.goesOn === true && sheet.open.skills < sheet.skills.room; return <section><h4>No wish of your own?</h4><div><button type="button" className="cs-place" data-on={on || undefined} aria-pressed={on} data-deed={on ? 'Choose by hand' : 'Go on as before'} title={on ? 'The points are in the skills they are best at. Press to take them all out' : 'Puts the points into the skills they are best at'} onClick={() => who.asBefore!(!on)}>Go on as before</button></div></section> })()}
           </Places> : <Closed>How many you may learn depends on class, species and Intelligence.</Closed>}
           <Shelves list="skills" cards={cards} notes={notes} onPick={pick} />
         </div>

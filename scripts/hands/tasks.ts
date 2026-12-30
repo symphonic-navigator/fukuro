@@ -683,11 +683,14 @@ export const TASKS: Task[] = [
         const tale = ${TALE}, game = structuredClone(tale.game.world.game)
         for (const { creature } of game.party) game.creatures[creature].experience = 15000
         tale.game = { ...tale.game, world: { ...tale.game.world, game } }
-        tale.session.put(game)
         studio.desk.select(game.party[0].creature)
-        studio.desk.open('hero'); studio.desk.open('level')
+        tale.session.put(game)
+        tale.calm(); tale.showJournal(false)
         return true
       })()`)
+      await player.until('the faces flash', 'document.querySelector(".g-hero[data-risen]")', 20)
+      await player.until('the way to the level is there', 'document.querySelector(".g-level-chip")')
+      await player.do('Take the new level', async (hands) => { await player.says('up', /New level/, true); hands.hold('up'); hands.wait(0.8); hands.release('up') })
       await chapter('class')
       await player.look(0.6)
       await player.do('See what the other hero has', (hands) => hands.tap('rt'))
@@ -705,11 +708,10 @@ export const TASKS: Task[] = [
       await player.do('Take that back, and choose the next one', (hands) => { hands.tap('back'); hands.wait(0.05); hands.tap('right'); hands.tap('a') })
       await player.until('another one is raised', `${plan}.raise?.length === 1`)
       await player.do('Go on', (hands) => hands.tap('start'))
-      await chapter('skills')
-      await player.do('Learn the first skill', (hands) => hands.tap('a'))
-      await player.until('a point is spent', `Object.keys(${plan}.skills ?? {}).length === 1`)
-      await player.do('Turn to the feats', (hands) => hands.tap('rb'))
+      // The skill points go on as before by themselves, so the next open thing is a feat.
       await chapter('feats')
+      const points = `Object.values(${plan}.skills ?? {}).reduce((sum, n) => sum + n, 0)`
+      await player.until('the skill points are spent', `${points} === 3`)
       await player.until('only what is possible is there', `document.querySelector('[data-tag="Possible now"][data-on]')`)
       await player.do('Take the first feat', (hands) => hands.tap('a'))
       await player.until('it is chosen', `${plan}.choices`)

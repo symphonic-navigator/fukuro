@@ -31,13 +31,14 @@ export class Rising implements Chooser {
   get started(): boolean { return Object.keys(this.picks).length > 0 }
   /** The level they have, or will have. */
   get level(): number { return this.sheet.progress.level + (this.picks.into ? 1 : 0) }
-  plan(next: LevelUp): void { this.#change(next) }
+  /** The skill points go on as before until the player spends them by hand. So they are counted again when something else brings a point more, or one less. */
+  plan(next: LevelUp): void { this.#change(next.into && next.skills === this.picks.skills && this.goesOn ? this.#onward(next) : next) }
 
   // ---- the class ----
 
   /** The class of this level, or the one they have most of. */
   get cls(): ClassOption | null { return this.sheet.classes.find((it) => it.id === this.picks.into) ?? null }
-  rise(into: string): void { this.plan(withClass(this.picks, into)) }
+  rise(into: string): void { const next = withClass(this.picks, into); this.#change(next.into ? this.#onward(next) : next) }
   /** Only for a class that is new. */
   get archetypes(): ClassOption['archetypes'] { return this.cls?.archetypes ?? [] }
   /** One of them, or back. Null: the class as it is written. */
@@ -60,7 +61,18 @@ export class Rising implements Chooser {
   // ---- as they would be ----
 
   as(picks: LevelUp = this.picks): { state: GameState; id: string } { return { state: levelPreview(this.state, this.content, this.id, picks), id: this.id } }
-  asBefore(): void { this.plan(skillsAsBefore(this.state, this.content, this.id, this.picks)) }
+  /** The same plan, with all skill points where they would go as before. */
+  #onward({ skills: _, ...up }: LevelUp): LevelUp { return skillsAsBefore(this.state, this.content, this.id, up) }
+  #goesOn: boolean | null = null
+  /** The skill points are where they would go as before. */
+  get goesOn(): boolean {
+    const { skills = {} } = this.picks
+    const usual = () => this.#onward(this.picks).skills ?? {}
+    const same = (all: Record<string, number>) => Object.keys(all).length === Object.keys(skills).length && Object.entries(all).every(([id, n]) => skills[id] === n)
+    return (this.#goesOn ??= same(usual()))
+  }
+  /** Goes on as before with all points, or gives them all back to choose by hand. */
+  asBefore(on = true): void { const { skills: _, ...rest } = this.picks; this.#change(on ? this.#onward(this.picks) : rest) }
   /** Where one goes when it is taken: there is another level, there are spells to choose for the day, or neither. */
   get after(): 'level' | 'spells' | null {
     if (this.sheet.progress.ready - (this.picks.into ? 1 : 0) > 0) return 'level'

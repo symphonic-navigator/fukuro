@@ -44,8 +44,10 @@ export interface Chooser {
   favor(what: Favor): void
   /** They as they would be with these picks, or as they are chosen. */
   as(picks?: LevelUp): { state: GameState; id: string }
-  /** Puts the open points where most of them are. */
-  asBefore?(): void
+  /** Puts the points where most of them are, or gives them all back. */
+  asBefore?(on?: boolean): void
+  /** The points are there now. */
+  readonly goesOn?: boolean
 }
 export type ListName = 'feats' | 'skills' | 'spells'
 /** The groups in the order in which they are read. What a game adds comes behind them. */
