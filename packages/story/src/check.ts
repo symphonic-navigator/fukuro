@@ -493,7 +493,7 @@ export function checkContent(content: StoryContent): Problem[] {
       if (site.is === 'hook') {
         const hook = content.hooks.get(site.value.hook)
         if (!hook) { unknown(def, site.path, 'hook', site.value.hook, content.hooks.keys()); continue }
-        if ((site.at === 'options' ? !['options', 'chosen'].includes(hook.at) : hook.at !== site.at)) say(def, site.path, 'error', 'wrong-hook', `The hook "${hook.name}" is made for "${hook.at}".`)
+        if ((site.at === 'options' ? !['options', 'reached', 'chosen'].includes(hook.at) : hook.at !== site.at)) say(def, site.path, 'error', 'wrong-hook', `The hook "${hook.name}" is made for "${hook.at}".`)
         const params = hook.params.safeParse(site.value.params)
         if (!params.success) for (const issue of params.error.issues) say(def, [...site.path, 'params', ...issue.path], 'error', 'shape', `${hook.name}: ${issue.path.join('.')}: ${issue.message}`)
         continue

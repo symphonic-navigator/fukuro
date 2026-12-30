@@ -1,6 +1,6 @@
 // What a hook asks counts like the same condition in YAML.
 import { describe, expect, it } from 'vitest'
-import { checkStory, defineStoryHook, readContent, type AnyHook, type Condition, type StoryReport } from '../src/index.ts'
+import { checkStory, createStory, defineStoryHook, readContent, type AnyHook, type Condition, type StoryReport } from '../src/index.ts'
 import { parseDefinitions } from '../src/node.ts'
 import { newWorld, referenceHost, type RefWorld } from '../src/testing.ts'
 import { WORDS } from './helper.ts'
@@ -93,5 +93,30 @@ describe('a question of a hook', () => {
     const report = check(story(HOOK), [endless], { situations: 60, steps: 3000 })
     expect(report.quests[0]!.verdict).toBe('sampled')
     expect(report.problems.find((p) => p.code === 'not-proven')?.message).toContain('"brew"')
+  })
+})
+
+describe('code that runs when a node is reached', () => {
+  const teach = (writes: string[], reads: string[] = []) => defineStoryHook({ name: 'teach', at: 'reached', doc: 'Teaches a little.', reads, writes, run(ctx) { ctx.effect({ do: 'learn', with: {} }) } })
+  const withNode = (yaml: string) => yaml.replace('text: Hm.', 'lines: [{ id: hm~hhhhhh, text: Hm. }, { id: clever~iiiiii, text: How clever., when: { fact: level, of: main, at-least: 1 } }]\n    hooks: [{ hook: teach }]').replace(', effects: [{ do: learn, with: {} }]', '')
+  const yaml = withNode(story('when: { fact: level, of: main, at-least: 3 }, effects: [{ give: item.brew, count: 1 }]'))
+  it('changes something before the lines are said, each time', () => {
+    const { content } = readContent({ definitions: parseDefinitions(yaml, 'x.yaml'), vocabulary: host.vocabulary, hooks: [teach(['learn'])] })
+    const told = createStory<RefWorld>({ content, host })
+    const first = told.talk(told.start(newWorld({ main: 'hero', here: ['character.witch'] }), { seed: 1 }).game, { with: 'character.witch' })
+    if (first.status !== 'talking') throw new Error(first.status)
+    expect(first.talk.view.lines.map((l) => l.text)).toEqual(['Hm.', 'How clever.'])
+    const level = (step: typeof first) => step.talk.draft.world.facts['hero']?.['level']
+    expect(level(first)).toBe(1)
+    const again = told.choose(first.talk, 'herb~aaaaaa')
+    expect(again.status === 'talking' && level(again)).toBe(2)
+  })
+  it('is followed by the proof, by what it says it changes', () => {
+    const report = check(yaml, [teach(['learn'])])
+    expect([errors(report), report.quests[0]!.verdict]).toEqual([[], 'proven'])
+  })
+  it('may only do what it says', () => { expect(check(yaml, [teach([])]).problems.map((p) => p.code)).toContain('hook-failed') })
+  it('belongs to a node, not to an option', () => {
+    expect(check(story('effects: [{ give: item.brew, count: 1 }], hooks: [{ hook: teach }]'), [teach(['learn'])]).problems.map((p) => p.code)).toContain('wrong-hook')
   })
 })

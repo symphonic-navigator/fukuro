@@ -13,7 +13,7 @@ import ownCode from './other-game/code/index.ts'
 import { Combat } from '../src/game/combat.ts'
 import { groundsOf } from '../src/game/grounds.ts'
 import { teamLines } from '../src/game/together.ts'
-import { addMonster, birthright, heroKinds, makeHero, Company, groundWords, harmfulSquares, disarmOdds, addItem, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, previewAid, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
+import { addMonster, birthright, heroKinds, makeHero, Company, groundWords, harmfulSquares, disarmOdds, addItem, container, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, previewAid, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import { rulesContent, rulesPack } from '@fukuro/rules-data'
 import { definitionsOf, laidDefinitions, loadDefinitions } from '@fukuro/rules-data/node'
 import { withGameSettings, type CheckRequest } from '@fukuro/story'
@@ -119,7 +119,7 @@ describe('a second game', () => {
 
 describe('its own scripts', () => {
   it('make a glove a weapon and a magic implement, and ask the story', async () => {
-    expect([scripts.problems, scripts.all.map((it) => it.name)]).toEqual([[], ['charge-the-glove', 'let-the-storm-go', 'show-the-glove', 'hide-in-steam', 'scald', 'pressure', 'blow-off']])
+    expect([scripts.problems, scripts.all.map((it) => it.name)]).toEqual([[], ['charge-the-glove', 'let-the-storm-go', 'show-the-glove', 'dress-for-work', 'hide-in-steam', 'scald', 'pressure', 'blow-off']])
     expect(problemsWith({ id: 'feature.x', name: 'X', kind: 'item-property', on: { 'attack.hit': { as: 'attacker', handler: 'charge-the-gloves' } } })).toContain('did you mean "charge-the-glove"')
     const ground = () => ({ blocks: 'none' as const, x: 0, y: 0 })
     const close = { ...scene, creatures: scene.creatures.map((c) => (c.key === 'hound' ? { ...c, at: [7, 8] as [number, number] } : c)) }
@@ -154,6 +154,21 @@ describe('its own scripts', () => {
     expect([ready, told.world.game, opened.world.game].map(dice)).toEqual([[2], [2], [3]])
     // Neither a save nor a copy as text has the story twice.
     expect(JSON.stringify(opened.world.game)).toBe(JSON.stringify(ready))
+  })
+  it('put something on somebody in the middle of a conversation, and the next line knows it', async () => {
+    const story = new Library((await readStories(gameFolder(dir))).folders, content, scripts.hooks).find('beginning')!
+    const talk = (glove: boolean) => {
+      const { state, ids } = prepare(scene, content, { seed: 1 })
+      const bag = glove ? change(state, content, (w) => { container(w, 'bag'); addItem(w, { item: 'item.storm-glove' }, { at: 'in', container: 'bag' }) }).state : state
+      const world = storyWorld(bag, { ids, creatures: { 'character.gatekeeper': ids['gatekeeper']! }, here: ['character.gatekeeper'] })
+      const first = story.talk(story.start(world, { seed: 1 }).game, { with: 'character.gatekeeper' })
+      const asked = first.status === 'talking' ? story.choose(first.talk, 'open-up~g2b8mw') : first
+      if (asked.status !== 'talking') throw new Error(asked.status)
+      expect(asked.problems).toEqual([])
+      return { lines: asked.talk.view.lines.length, worn: Object.values(asked.talk.draft.world.game.items).find((it) => it.base === 'item.storm-glove')?.where }
+    }
+    expect(talk(true)).toMatchObject({ lines: 2, worn: { at: 'worn', slot: 'main-hand' } })
+    expect(talk(false)).toEqual({ lines: 1, worn: undefined })
   })
 })
 

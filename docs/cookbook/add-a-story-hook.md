@@ -17,6 +17,7 @@ Use this when options depend on something that YAML cannot list, such as one opt
    | `at:` | When | What it can do |
    |---|---|---|
    | `options` | a node shows its options | `ctx.offer({ key, text, … })`, `ctx.withdraw(option)`, `ctx.lock(option, because)` |
+   | `reached` | a node is reached, before its lines are said | `ctx.effect({ … })`; `ctx.node` is its ID. The conditions of its lines see what has changed. Stands on a node or a contribution. See [let-somebody-put-something-on.md](let-somebody-put-something-on.md) |
    | `chosen` | an option was picked | `ctx.effect({ … })`, with the same effects as in YAML; `ctx.option` is its ID |
    | `reaction` | a reaction has fired | `ctx.effect({ … })`; `ctx.event` is what it was waiting for. See [react-to-where-the-party-walks.md](react-to-where-the-party-walks.md) |
    | `stock` | a shop opens, and after each deal | `ctx.offer({ key, item, count?, price?, … })`, `ctx.withdraw(entry or item)`, `ctx.terms(item or group, { ratio, refuses, … })` |
@@ -41,7 +42,7 @@ Use this when options depend on something that YAML cannot list, such as one opt
    }),
    ```
 
-3. List everything it looks at in `reads`, and everything it changes in `writes`: states, items, groups, quests, options, facts. A group covers its members.
+3. List everything it looks at in `reads`, and everything it changes in `writes`: states, items, groups, quests, options, facts, and the names of effects such as `equip` or `join`. The proof follows a script by what stands there. A group covers its members.
 
 4. Use it. This is how the tavern does it:
 
