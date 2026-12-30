@@ -31,7 +31,7 @@ export interface Cell {
   /** The name of a group: what fills it, or what its place in the lower row is for. */
   title: string | null
 }
-const FIXED = 'The lower bar stays as it is. Everything has its place there.'
+const FIXED = 'The lower bar stays as it is. The one above it is yours to fill.'
 /** How long the mouse, a finger or a number rests on a stance until it is locked, in milliseconds. */
 export const LOCK = 350
 /** From this place on: what is switched on, one after the other, above both rows. */
@@ -233,7 +233,7 @@ export class Desk {
     const { content } = session
     const kit = this.commander.kitOf(id)
     const own = session.bars[id]
-    const now = upper(kit).map((a) => ({ a, id: idOf(a.shortcut) }))
+    const now = upper(kit, content).map((a) => ({ a, id: idOf(a.shortcut) }))
     const news = (known: ReadonlySet<string>) => now.filter((it) => !known.has(it.id))
     const grown = (pages: Page[], some: typeof now) => some.reduce((all, { a }) => takeIn(all, a, kit, content), pages)
     if (own?.pages) {
@@ -309,7 +309,7 @@ export class Desk {
     const was = session.bars[id] ?? noBars()
     if (!undone) this.#before = [...this.#before.slice(-30), { id, pages: was.pages }]
     session.bars = { ...session.bars, [id]: { ...was, pages, known: pages ? was.known ?? null : [] } }
-    if (pages && was.pages === null) session.bars[id]!.known = upper(this.commander.kitOf(id)).map((a) => idOf(a.shortcut))
+    if (pages && was.pages === null) session.bars[id]!.known = upper(this.commander.kitOf(id), session.content).map((a) => idOf(a.shortcut))
     if (!pages) this.#auto.delete(id)
     this.#kept(session.bars)
     this.#changed()
@@ -511,9 +511,9 @@ export class Desk {
     this.close()
     if (changing) this.enterBar(light && this.#own[light.slot] ? light : null)
   }
-  /** Takes something in the hand. From the book it wants the first free place. */
+  /** Takes something in the hand, also what lies in the lower row: it stays there as well. From the book it wants the first free place. */
   take(what: What, from: BarPlace | null = null): void {
-    if (from ? from.slot < PLACES : everything(what).some(below)) return this.complain(FIXED)
+    if (from && from.slot < PLACES) return this.complain(FIXED)
     this.carried = { what, from }
     this.complaint = null
     this.marks = []
@@ -590,7 +590,7 @@ export class Desk {
   }
   /** Puts something from the book into a place, and what lay there goes off the bar. If it is on the bar already, the two change places. */
   put(slot: number, what: What): void {
-    if (slot < PLACES || everything(what).some(below)) return this.complain(FIXED)
+    if (slot < PLACES) return this.complain(FIXED)
     const bar = this.#own
     const done = this.selected && lay(bar, what, { slot }, isGroup(what) ? null : this.#find(bar.map((it, n) => (n < PLACES ? null : it)), what))
     if (done && done.bar !== bar) this.#setBar(this.selected!, done.bar)
@@ -779,7 +779,7 @@ export class Desk {
     // Once more is meant for deeds. A stance would only go off again.
     if (what.kind !== 'action' || !session.content.action(what.action).toggle) this.#last.set(who, what)
     this.#came = null
-    if (below(what)) return this.#rememberBelow(who, what)
+    if (below(what, session.content)) this.#rememberBelow(who, what)
     const kit = this.commander.kitOf(who)
     const pages = this.pages(who)
     const next = pages.map((p) => { const slots = used(p.slots, what, kit); return slots === p.slots ? p : { ...p, slots } })

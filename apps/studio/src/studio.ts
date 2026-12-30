@@ -1168,7 +1168,7 @@ export class Studio {
   }
   /** The bars this browser remembers, without those that can't be read any more. */
   #oldBars(): Record<string, HeroBars> {
-    return readBars(recall<unknown>('bars', {}))
+    return readBars(recall<unknown>('bars', {}), content)
   }
   #limit(): void {
     this.stage?.camera.setLimits(this.freeCamera ? FREE : this.commander ? PLAYING : EDITING)

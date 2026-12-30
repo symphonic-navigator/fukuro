@@ -5,7 +5,7 @@ Use this when a new kind of skill should lie well on the bar a hero begins with,
 The bar has two rows of twelve places that stand as one piece. Names, pages and what is switched on stand above both.
 
 - **The lower row is fixed.** The same thing lies at the same place for every class: attack on 1, Charge on 2. Whoever rather casts has the attack cantrips on 2. A place with nothing for it stays empty, so that nothing ever moves. From place 9 on everything is switched on and off, in round frames.
-- **The upper row is the player's**, on as many pages as they like. Everybody begins with groups that fill themselves: "Hurts many", "Ground that holds them", "Blessings for one". A new spell finds its group. If the group is not there, it goes to a free place, or nowhere. What the player took off does not come back.
+- **The upper row is the player's**, on as many pages as they like. Everybody begins with groups that fill themselves: "Hurts many", "Ground that holds them", "Blessings for one". A new spell finds its group. If the group is not there, it goes to a free place, or nowhere. What the player took off does not come back. The player can put everything there, also what lies in the lower row. It then lies in both.
 
 A group holds up to twelve skills and shows what the player chose last. Is that used up, another one stands in for it, with a sign, and after the next rest the choice is back. A variant that also hurts friends never stands in for one that spares them. Groups lie in no other groups.
 
@@ -64,6 +64,7 @@ Write it as in [the authoring guide](../authoring/README.md) and it has its plac
 | A cantrip that harms | Place 2 for casters, else 3 |
 | A cantrip that helps for a while | Place 7. Outside of turns "All little blessings" lies there in front and casts them all on one friend; in turns it is the one used last. Both are remembered |
 | `uses`, from a class | Places 5 and 6. What costs from the same store shares a place |
+| Only a thing that is worn or held brings it (`kind: item-property`), and it is no switch | The upper row, "What you wear". The lower row stays the same whatever somebody puts on |
 | `pours` | The group "Ground that holds them" |
 | Harms, with a cone, a burst or a line | "Hurts many", else "Hurts one". Without damage: "Takes their turn" |
 | `heal` | "Healing" |
