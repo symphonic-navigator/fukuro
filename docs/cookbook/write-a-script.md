@@ -46,7 +46,7 @@ Use this when a game has to decide something that no field in YAML can say: a we
 
    <!-- from: apps/studio/test/other-game/scripts/index.ts -->
    ```ts
-   export const scripts = [chargeTheGlove, letTheStormGo, showTheGlove, hideInSteam, scald, pressure, blowOff]
+   export const scripts = [chargeTheGlove, letTheStormGo, showTheGlove, dressForWork, hideInSteam, scald, pressure, blowOff]
    ```
 
 4. Ask for what may differ from use to use in `params`: `{ most: { kind: 'number', doc: 'So many bolts and no more.', default: 3 } }`. The Studio makes a control of each, with `from` and `to` a slider. All kinds: [give-a-script-parameters.md](give-a-script-parameters.md). Without a `default` it has to be given. Scripts for the rules and for stories also take a schema of zod.
