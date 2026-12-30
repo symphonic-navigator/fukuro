@@ -54,7 +54,13 @@ nodes:
     text: Two wolves over there, and only one of you can count past ten.
     options:
       - { id: come~lpfkq0, text: Come along then., summary: She closes her books and comes along., effects: [{ do: bring-along, with: { who: character.iselin } }], leave: true }
+      - id: begin-anew~8b0inr
+        text: Could I learn to count that far?
+        summary: Whoever asks begins again at level 1 with other choices, for nothing. Their experience stays.
+        effects: [{ start: retrain }]
+        then: { done: counted, left: hello }
       - { id: stay~uymyqk, text: Stay here and keep the fire going., leave: true }
+  - { id: counted~f9twmj, text: "Eleven. See? The rest is only patience.", to: end }
   - id: rested~v8qdps
     text: You snore. All of you.
     options:

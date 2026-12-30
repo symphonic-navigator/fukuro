@@ -36,6 +36,7 @@ import { Desk } from './game/desk.ts'
 import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
 import { Leveling } from './game/leveling.ts'
 import { qualityName, Tuning } from './game/quality.ts'
+import { againFor, orderAgain, sceneAgain } from './game/anew.ts'
 import { chosenIn, Making, type Choice } from './game/making.ts'
 import { missingMods, missingWords } from './game/save-steps.ts'
 import { ON_BREAK } from './game/score.ts'
@@ -65,7 +66,7 @@ import { Closeup } from './story/closeup.ts'
 import { readRepertoire, setUses, unknownMovement } from './movements.ts'
 import { itemsOfStories, Library } from './story/library.ts'
 import { readSavedTale, Tale, wordsOfAim, type SavedTale, type TaleOptions } from './story/tale.ts'
-import { currentActor, lay, look, looksOf, modOf, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
+import { currentActor, lay, look, looksOf, modOf, progressOf, type AnyCommand, type CommandOf, type Content, type GameState } from '@fukuro/rules'
 import type { Dressing } from './dressing.ts'
 import type { LevelDesk } from './level-desk.ts'
 import type { Workshop } from './workshop.ts'
@@ -171,7 +172,7 @@ export class Studio {
   /** Somebody who was left half done. They wait until the player comes back to them. */
   #half: { key: string; scene: string; choice: Choice } | null = null
   /** A hero who has just been made, and whose first day is still to be prepared. */
-  #dawn: { key: string; id?: string; tale?: Tale } | null = null
+  #dawn: { key: string; id?: string; tale?: Tale; /** They have learned everything anew: first the levels, then the day. */ again?: 'levels' | 'day' } | null = null
   /** The camera at the hero who is being made, and how to give it back. */
   #portrayed: { stage: Stage; near: string; back: () => void } | null = null
   /** The camera has no limits for now. */
@@ -409,17 +410,22 @@ export class Studio {
   /** The first day of a new hero: as soon as nobody talks or fights any more, the page opens on which they choose their spells. */
   #prepareDay(): void {
     const { tale, desk } = this
-    const { id, tale: whose } = this.#dawn ?? {}
+    const { id, tale: whose, again } = this.#dawn ?? {}
     if (!id || !tale || !desk || this.curtain) return
     if (tale !== whose || tale.fighting) { this.#dawn = null; return }
     if (!tale.roaming) return
-    this.#dawn = null
-    if (!desk.spells.people.includes(id)) return
-    // Not in the middle of a change.
+    // The levels first. The day begins when their page is closed again.
+    if (again === 'day' && desk.page) return
+    const levels = again === 'levels' && look(tale.game.world.game, content, (w) => progressOf(w, id)).ready > 0
+    if (!levels && !desk.spells.people.includes(id)) { this.#dawn = null; return }
+    // Not in the middle of a change, and not between two sentences of a conversation that goes on.
     queueMicrotask(() => {
-      if (this.tale !== tale || !tale.roaming) return
+      const dawn = this.#dawn
+      if (dawn?.id !== id || dawn.again !== again || this.tale !== tale || !tale.roaming) return
+      this.#dawn = levels ? { ...dawn, again: 'day' } : null
       desk.select(id)
-      if (goTo(this, 'spells')) this.say('Your first day: choose the spells you have in mind.')
+      if (levels) { if (goTo(this, 'hero')) desk.open('level'); return this.say('What you have lived through still counts: take your levels again.') }
+      if (goTo(this, 'spells')) this.say(again ? 'Everything is new: choose the spells you have in mind.' : 'Your first day: choose the spells you have in mind.')
     })
   }
   /** The music of the scene that is being played. It steps back while people talk. */
@@ -566,16 +572,19 @@ export class Studio {
     const { backstage } = this
     backstage.stage((name) => this.game.scenes.find(name))
     const { backdrop } = backstage
-    const making = this.mode === 'edit' && !backdrop ? this.making : null
+    const making = backdrop ? null : this.making
     const scene = making?.scene ?? backstage.scene
-    const seen = backdrop || making ? scene : this.around?.scene ?? scene
-    if (this.#shownScene !== seen) {
-      const view = { ...sceneView(seen, content), ...(seen === scene ? {} : { edge: true }) }
+    // Whoever learns anew does so in the middle of the world: only they change, not the place.
+    const place = making?.again ? backstage.scene : scene
+    const seen = backdrop || (making && !making.again) ? place : this.around?.scene ?? place
+    const shown = making?.again ? scene : seen
+    if (this.#shownScene !== shown) {
+      const view = { ...sceneView(seen, content), ...(seen === place ? {} : { edge: true }) }
       const built = JSON.stringify(view)
       if (built !== this.#built) stage.setScene(view)
       this.#built = built
       stage.setFloors((x, y, near) => { const ground = groundOf(scene, catalog.footprint, catalog.land); const at = ground.locate(x, y, near); return at ? ground.heightAt(at) : near })
-      if (!commander || backdrop) {
+      if (!commander || backdrop || making) {
         const { state, ids } = backdrop ?? making?.prepared ?? editor.prepared
         // Whoever is made stands there alone.
         stage.setActors(look(state, content, (w) => scene.creatures.filter((entry) => !making || entry.key === making.key).map((entry) => {
@@ -587,7 +596,7 @@ export class Studio {
           return person
         })))
       }
-      this.#shownScene = seen
+      this.#shownScene = shown
     }
     if (this.#painted !== stage) { this.#painted = stage; stage.setPaints(code.grounds) }
     backstage.aim()
@@ -626,6 +635,8 @@ export class Studio {
   /** The camera goes to the hero who is being made, and back when it is over. */
   #portray(making: Making | null, stage: Stage): void {
     const on = this.#portrayed
+    // In the middle of a game anything can stand around them.
+    stage.clear = making?.again ? ROOM_TO_SHOW : 0
     if (!making) {
       if (!on) return
       this.#portrayed = null
@@ -680,6 +691,27 @@ export class Studio {
       this.#shownScene = null
       this.#changed()
     })
+  }
+  /** Somebody learns everything anew in the middle of the game, on the same screen. Gives the order for the rules, or null if they leave. */
+  async learnAgain(id: string, gold: number): Promise<CommandOf<'retrain'> | null> {
+    const { tale, session } = this
+    if (this.making || !tale || !session) return null
+    const { game } = tale.game.world
+    const at = tale.places[id] ?? { x: 0, y: 0 }
+    const { settings } = this.#storyFor(tale.scene.story).content
+    const order = await new Promise<CommandOf<'retrain'> | null>((resolve) => {
+      const done = (made: Scene | null) => {
+        this.making = null
+        this.#shownScene = null
+        const hero = made && chosenIn(made)?.hero
+        resolve(hero ? orderAgain(id, hero) : null)
+      }
+      this.making = new Making(sceneAgain(tale.scene, game, id, at, session.portraits[id]), { content, changed: () => this.#changed(), done, daybreak: true, mythic: settings.mythic === 'announced', again: againFor(game, content, id, gold) })
+      this.#shownScene = null
+      this.#changed()
+    })
+    if (order) this.#dawn = { key: id, id, tale, again: 'levels' }
+    return order
   }
   /** How fast everything goes right now. */
   get pace(): number { return paceOf(this.settings, this.session?.snapshot.shown, content) }
@@ -941,10 +973,11 @@ export class Studio {
     const story = told && this.#storyFor()
     if (story) {
       this.tale = new Tale({
+        again: (who, gold) => this.learnAgain(who, gold),
         story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1200, ending: (outcome, rounds) => this.backstage.ending(outcome, rounds), ended: (outcome, { title, sub }) => { this.backstage.combat.pop(outcome, title, sub); this.#changed() }, ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), tell: (lines) => this.teller.tell(lines), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { this.#settle(); desk.follow(); this.#changed() },
         screen: {
           setActors: (views) => this.stage?.setActors(views), play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), tell: (throws) => this.tray.tell(throws), skip: () => { this.tray.skip(); this.stage?.skip() },
-          pose: (poses) => this.stage?.pose(poses), setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,
+          pose: (poses) => { if (!this.making) this.stage?.pose(poses) }, setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,
           gesture: (who, movement) => { const wrong = unknownMovement(movement, this.movements); if (wrong) throw new Error(wrong); return this.stage?.gesture(who, movement) ?? null },
         },
       })
@@ -1483,4 +1516,6 @@ export class Studio {
     return true
   }
 }
+/** So many squares around somebody who learns anew nothing stands in the picture. */
+const ROOM_TO_SHOW = 7
 const portraitsOf = (scene: Scene, ids: Record<string, string>): Record<string, Likeness> => Object.fromEntries(scene.creatures.flatMap((c) => (c.portrait && ids[c.key] ? [[ids[c.key]!, c.portrait]] : [])))

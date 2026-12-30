@@ -15,7 +15,7 @@ import { OptionsPage, PicksPage } from './Options.tsx'
 import { lit, PageContext, useLight, type Page, type PageId } from './page.ts'
 import { HeroFrame } from './parts.tsx'
 import { ScoresPage, StandsPage } from './Scores.tsx'
-import { MythicPage, StoryPage } from './Story.tsx'
+import { AnewPage, MythicPage, StoryPage } from './Story.tsx'
 import './making.css'
 
 const NUMBERS = [['hp', 'Hit points'], ['ac', 'Armor'], ['attack', 'Attack'], ['fort', 'Fortitude'], ['ref', 'Reflex'], ['will', 'Will']] as const
@@ -53,7 +53,7 @@ export function CharacterScreen({ studio, making }: { studio: Studio; making: Ma
           onClose={(event) => { if (event.target === dialog.current && dialog.current?.isConnected) dialog.current.showModal() }}>
           <Sheet studio={studio} making={making} chapters={chapters} page={here} go={go} />
           <section className="cs-work" ref={work} key={here} aria-label={chapters.find((it) => it.id === here)?.name ?? 'My story'}>
-            {here === 'story' ? <StoryPage /> : here === 'looks' ? <LooksPage /> : here === 'name' ? <NamePage /> : here === 'scores' ? <ScoresPage /> : here === 'stands' ? <StandsPage /> : here === 'feats' ? <FeatsPage /> : here === 'skills' ? <SkillsPage /> : here === 'spells' ? <SpellsPage />
+            {here === 'story' ? (making.again ? <AnewPage /> : <StoryPage />) : here === 'looks' ? <LooksPage /> : here === 'name' ? <NamePage /> : here === 'scores' ? <ScoresPage /> : here === 'stands' ? <StandsPage /> : here === 'feats' ? <FeatsPage /> : here === 'skills' ? <SkillsPage /> : here === 'spells' ? <SpellsPage />
               : here === 'mythic' ? <MythicPage /> : here.startsWith('pick:') ? <PicksPage choice={here.slice('pick:'.length)} /> : <OptionsPage key={here} chapter={here as 'species'} />}
           </section>
           <footer className="cs-end">
@@ -62,7 +62,7 @@ export function CharacterScreen({ studio, making }: { studio: Studio; making: Ma
               <button type="button" tabIndex={-1} className="cs-quiet" title="Take the last step back" disabled={!canUndo} data-ui-key="back" data-ui-keys="Z" data-ui-words={pad && canUndo ? 'Undo' : ''} onClick={() => making.undo()}>Undo</button>
               {(here !== 'story' || open === 0) && (
                 <button type="button" tabIndex={-1} className="cs-onward" data-ui-key="start" data-ui-words="" onClick={() => (here !== 'story' ? onward() : wrong ? setSaid(wrong) : making.begin())}>
-                  <span>{open > 0 ? `${open} still open` : 'Nothing is open'}</span><b>{here === 'story' ? 'Begin' : next && next.id !== here ? `Go on: ${next.name}` : 'My story'} ›</b>{pad && <Cap name="start" type={studio.pad.type} />}
+                  <span>{open > 0 ? `${open} still open` : 'Nothing is open'}</span><b>{here === 'story' ? (making.again ? 'Learn it' : 'Begin') : next && next.id !== here ? `Go on: ${next.name}` : 'My story'} ›</b>{pad && <Cap name="start" type={studio.pad.type} />}
                 </button>
               )}
             </div>

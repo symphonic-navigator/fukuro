@@ -12,7 +12,7 @@ import { listed } from './peril.ts'
 import { knownTo, toldOf, wayShown } from './shown.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
-import { space, BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type Content, type GameEvent, type GameState, type Point, type Roll, leaningShown, leanOf, type Lean } from '@fukuro/rules'
+import { space, BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type CommandOf, type Content, type GameEvent, type GameState, type Point, type Roll, leaningShown, leanOf, type Lean } from '@fukuro/rules'
 import { dialoguesWith, EVERYONE, OWN } from '@fukuro/story'
 import type { CheckDef, CheckView, Effect, Foreseen, Game, HelpView, Json, JournalEntry, Move, OptionView, OutsideEvent, Question, Report, Verdict, Wanting, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
@@ -24,6 +24,7 @@ import { Readying } from './ready.ts'
 import { Strike } from './strike.ts'
 import { groundsOf } from '../game/grounds.ts'
 import { Showing, type Moving, type SequenceCamera } from './showing.ts'
+import { againProblem } from '../game/anew.ts'
 import { Atlas, marksOf, type MapMark } from './atlas.ts'
 import { Counter, inWords, type Beside } from './goods.ts'
 
@@ -169,6 +170,8 @@ export interface TaleOptions {
   arrived?: { game: Game<World>; from: string | null } | undefined
   /** Takes the party to another scene. This tale is over then, and another one goes on. Says why it cannot be done, or null. */
   travel?: (journey: Journey) => Promise<string | null>
+  /** Somebody learns everything anew, on a screen of their own. Gives the order for the rules, or null if they leave. Without it nobody can. */
+  again?: (who: string, gold: number) => Promise<CommandOf<'retrain'> | null>
   /** What the story can show, by the name it starts it with. */
   sequences?: Readonly<Record<string, Sequence>>
   /** The other scenes of the game, for quests that go on there. */
@@ -2027,6 +2030,7 @@ export class Tale {
       // Somebody saved in the middle of a deal.
       const { running } = this.game.story
       if (running?.start === 'trade' && this.#shop(String(running.with['merchant']), true)) return
+      if (running?.start === 'retrain') { await this.#again(running.with); continue }
       const on = this.story.resume(this.game)
       if (on) return this.#take(on)
       const { journey } = this.game.world
@@ -2061,6 +2065,7 @@ export class Tale {
         continue
       }
       if (action.start === 'trade' && this.#shop(String(action.with['merchant']), true)) return
+      if (action.start === 'retrain') { await this.#again(action.with); continue }
       const [outcome] = this.story.host.vocabulary.actions[action.start]?.outcomes ?? []
       if (action.start !== 'trade') this.#complain(`The Studio cannot show "${action.start}" yet. The story goes on as if it had ended with "${outcome}".`)
       const done = this.story.report(this.game, { world: this.game.world, events: [{ type: 'action', action: action.start, outcome: outcome ?? 'done' }] })
@@ -2068,6 +2073,33 @@ export class Tale {
       this.#tell(done.events)
       this.#settle()
     }
+  }
+  /** Somebody learns everything anew, and the party pays for it only then. */
+  async #again({ who, gold: price }: Record<string, Json>): Promise<void> {
+    const gold = Math.max(0, Number(price ?? 0))
+    const id = who === undefined ? this.leader : this.creatureOf(String(who))
+    const { content } = this.#o
+    const purse = moneyIn(this.game.world, BAG) / 100
+    const problem = id ? againProblem(this.game.world.game, content, id, gold, purse) : 'Nobody is there who could learn anew.'
+    if (problem) this.#complain(problem)
+    this.#o.changed()
+    const order = problem ? null : (await this.#o.again?.(id!, gold)) ?? null
+    if (this.#closed) return
+    let { world } = this.game
+    let outcome = 'left'
+    if (order) {
+      const done = execute(world.game, order, content)
+      if (done.status === 'done') {
+        world = { ...world, game: done.state }
+        if (gold > 0) world = this.story.host.apply(world, { do: 'pay', with: { gold } }, null)
+        outcome = 'done'
+      } else this.#complain(done.status === 'rejected' ? done.reason : 'Not now.')
+    }
+    const done = this.story.report(this.game, { world, events: [{ type: 'action', action: 'retrain', outcome }] })
+    this.game = done.game
+    this.#tell(done.events)
+    this.#settle()
+    this.#o.screen.setActors(this.#views(this.people))
   }
   /** The show may break off or be skipped, and the effects happen all the same. Only an effect that fails takes everything back. */
   async #perform(name: string, params: Record<string, Json>, sequence: Sequence, before: Game<World>): Promise<void> {

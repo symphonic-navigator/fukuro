@@ -10,6 +10,7 @@ import { asPeople, peopleLooks, type PeopleLooks } from './looks.ts'
 import { levelSheet, type LevelSheet } from './level.ts'
 import { anybody, CLOTHS, HAIRS, one, SKINS, TRIMS } from './anybody.ts'
 import { chaptersOf } from './chapters.ts'
+import type { Again } from './anew.ts'
 
 export { CLOTHS, HAIRS, SKINS, TRIMS }
 export { EYES, IRIS_KINDS, PUPIL_KINDS }
@@ -90,11 +91,14 @@ export interface MakingDeps {
   daybreak?: boolean
   /** The game has mythic paths in mind. They cannot be chosen yet; their place is shown. */
   mythic?: boolean
+  /** They have been playing for a while and learn everything anew: who they are stays. */
+  again?: Again | null
 }
 interface Shown { choice: Choice; tried: Partial<Choice> | null; scene: Scene; prepared: Prepared }
 export class Making {
   readonly key: string
   readonly mythic: boolean
+  readonly again: Again | null
   readonly content: Content
   readonly kinds: HeroKind[]
   readonly peoples: Ancestry[]
@@ -114,7 +118,7 @@ export class Making {
   #made = new Map<string, Made>()
   #sheet: { made: Made; sheet: LevelSheet } | null = null
   #shown: Shown | null = null
-  constructor(scene: Scene, { content, changed, done, from = null, daybreak = true, mythic = false }: MakingDeps) {
+  constructor(scene: Scene, { content, changed, done, from = null, daybreak = true, mythic = false, again = null }: MakingDeps) {
     const entry = chosenIn(scene)
     if (!entry?.hero) throw new Error('nobody in this scene is made by the player')
     this.#scene = scene
@@ -123,6 +127,7 @@ export class Making {
     this.#done = done
     this.#daybreak = daybreak
     this.mythic = mythic
+    this.again = again
     this.key = entry.key
     this.kinds = kindsFor(entry, heroKinds(content))
     if (this.kinds.length === 0) throw new Error('this game has no way to begin: it needs a hero-kind')
@@ -137,6 +142,12 @@ export class Making {
     this.#first = {
       said, name: '', kind: kind.id, archetypes: [], scores: { ...EVEN }, freeScore: kind.freeScore, otherScore: nextBest(kind.scores, kind.freeScore), ancestry: people.id, traits: [], background: null, favored: null, alignment: hero.alignment ?? 'N', portrait: null, picks: {},
       looks: { ...grown(peopleLooks(content, people.id)), figure: figure.id, skin: SKINS[1]!, hair: HAIRS[2]!, style: STYLES.some((it) => it.id === style) ? style! : PEOPLE[figure.id].hair, beard: 'none', eyes: eyesOf(peopleLooks(content, people.id)), otherEye: '', iris: 'plain', pupil: 'round', shape: writeShape(asPeople(readShape('', PEOPLE[figure.id].start), people.id, content), PEOPLE[figure.id].start), ...worn(kind, OUTFITS.find((it) => it.id === outfit)?.id), voice: heroVoices()[0] ?? '', ...Object.fromEntries(Object.entries(looks).filter(([, value]) => value)) },
+    }
+    if (again) {
+      const { name, traits = [], background = null, looks: mine = {} } = hero
+      const { looks: usual } = this.#first
+      const kept = Object.fromEntries(Object.entries(mine).filter(([key]) => key in usual)) as Partial<Looks>
+      this.#first = { ...this.#first, said: [...new Set([...said, 'species', 'sex', 'looks', 'background', 'stands'] as const)], name, traits, background, portrait: entry.portrait ?? null, looks: { ...usual, ...kept, figure: usual.figure } }
     }
     this.choice = from ?? this.#first
   }
@@ -212,7 +223,7 @@ export class Making {
     const { looks, said } = this.choice
     const [was, will] = [worn(before), worn(next)]
     const untouched = looks.cloth === was.cloth && looks.outfit === was.outfit && looks.trim === was.trim
-    return { kind: id, ...(said.includes('freeScore') ? {} : { freeScore: next.freeScore, otherScore: nextBest(next.scores, next.freeScore) }), looks: { ...looks, ...(untouched ? will : {}) } }
+    return { kind: id, ...(said.includes('freeScore') ? {} : { freeScore: next.freeScore, otherScore: nextBest(next.scores, next.freeScore) }), looks: { ...looks, ...(untouched && !this.again ? will : {}) } }
   }
   /** The archetypes of the class. */
   get archetypes(): Archetype[] { return this.content.ofKind('archetype').filter((it) => it.of === this.now.class) }
@@ -380,7 +391,7 @@ export class Making {
     return this.#sheet!.sheet
   }
   /** What the class has in its hands and what it has learned, for feats that are for one weapon or one skill. */
-  get things(): string[] { return [...this.now.equipment.map((it) => it.item), ...Object.keys(this.made.picks.skills ?? {})] }
+  get things(): string[] { return [...(this.again?.equipment ?? this.now.equipment).map((it) => it.item), ...Object.keys(this.made.picks.skills ?? {})] }
   /** Other picks. */
   plan(next: LevelUp): void { this.set({ picks: this.#picksOf(next) }) }
   #picksOf({ feats = [], skills = {}, choices = {}, spells = {} }: Picks): Picks {
@@ -424,6 +435,12 @@ export class Making {
     return (this.#shown = { choice: this.choice, tried: this.#tried, scene, prepared: prepare(scene, this.content) })
   }
   #sceneOf(choice: Choice): Scene {
+    // Who has been there before looks as before, whatever they learn.
+    if (this.again) {
+      const { looks, pronoun, name } = this.#entry.hero!
+      const hero: HeroSpec = { ...this.madeOf(choice).spec, equipment: this.again.equipment, name, ...(pronoun ? { pronoun } : {}), ...(looks ? { looks } : {}) }
+      return { ...this.#scene, creatures: this.#scene.creatures.map((c) => (c.key === this.key ? { ...c, hero } : c)) }
+    }
     const { looks, portrait } = choice
     const pronoun = FIGURES.find((it) => it.id === looks.figure)?.pronoun ?? this.#entry.hero?.pronoun
     const { spec } = this.madeOf(choice)

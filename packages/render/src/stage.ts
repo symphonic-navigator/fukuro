@@ -119,6 +119,8 @@ export class Stage {
   /** Where the sun throws shadows, and how high the scene is there. */
   #sunny: { now: Round | null; whole: Round; top: number; from: readonly [number, number, number] } = { now: null, whole: { x: 0, y: 0, reach: 1 }, top: 0, from: [0, 1, 0] }
   #actors = new Map<string, Actor>()
+  /** So many squares around the middle of the picture no things stand, such as while somebody is looked at closely. Their light stays. */
+  clear = 0
   /** The camera goes along with whoever has the turn. */
   follow = true
   #leading: string | null = null
@@ -1240,7 +1242,7 @@ export class Stage {
       for (const cap of wall.caps) cap.position.y = Math.min(wall.cut, wall.height) - 0.002
     }
     for (const prop of this.#props) {
-      const away = prop.bottom > 0.2 && gone.length > 0 && onGone(prop.at.x, prop.bottom, prop.at.y)
+      const away = (this.clear > 0 && Math.hypot(prop.at.x - this.camera.target.x, prop.at.y - this.camera.target.z) < this.clear) || (prop.bottom > 0.2 && gone.length > 0 && onGone(prop.at.x, prop.bottom, prop.at.y))
       prop.object.visible = !away
       if (prop.height < 1.6) continue
       const hidden = amid(prop.at, prop.at, prop.radius) && looks.some((position) => (prop.at.x - position.x) * (eye.x - position.x) + (prop.at.y - position.z) * (eye.y - position.z) > 0 && hides(position, prop.bottom, prop.bottom + prop.height, (from, to) => segmentsClose(from, to, prop.at, prop.at) < prop.radius))
