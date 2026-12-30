@@ -1,7 +1,7 @@
 // What a deed is worth to somebody: hit points gained or saved, as a share of what a creature of their level does in a usual round.
 // Deeds are judged by what their data says they do, never by their names.
 import {
-  aimProblem, areaPreview, canReach, change, climbDc, damageFate, edgesAt, fullAttack, groundPreview, harmOf, hitChance, mainWeapon, parseDice, pendingWork, pitOf, previewAttack, profile, space, tagsOf,
+  aimProblem, areaPreview, canReach, cantripsOf, castsSpells, change, climbDc, damageFate, edgesAt, fullAttack, groundPreview, harmOf, hitChance, mainWeapon, parseDice, pendingWork, pitOf, previewAttack, profile, space, spellbooks, tagsOf,
   type Action, type AimedOption, type AnyCommand, type AttackSlot, type DamagePart, type GroundPreview, type Options, type Performance, type Point, type Role, type SpellOption, type World,
 } from '@fukuro/rules'
 import type { Dials } from './dials.ts'
@@ -188,7 +188,7 @@ function grip(w: World, feature: string, id?: string): number {
   if (rules.some((r) => r.rule === 'can-move' && r.set === false)) {
     if (id === undefined) return 0.5
     // Being stuck is nothing to somebody who shoots or casts, and everything to somebody who has to walk to their enemies.
-    const caster = Object.values(w.creature(id).spellbooks).some((b) => b.known.length + b.prepared.length > 0)
+    const caster = castsSpells(w, id)
     const near = w.present().some((other) => w.isUp(other) && !w.isAlly(other, id) && w.distance(id, other) <= w.stat(id, 'reach').total)
     return near ? 0.2 : caster || profile(w, id, mainWeapon(w, id)).ranged ? 0.15 : 0.6
   }
@@ -529,7 +529,7 @@ export function placeWorth(j: Judge, danger: Danger, at: Point, closely: boolean
 /** What somebody is out for at the moment, for the places that suit it. */
 export function rolesOf(j: Judge): Role[] {
   const { w, me } = j
-  const caster = Object.values(w.creature(me).spellbooks).some((b) => b.known.length > 0 || b.prepared.some((p) => !p.used))
+  const caster = Object.values(w.creature(me).spellbooks).some((b) => b.known.length > 0 || b.prepared.some((p) => !p.used)) || spellbooks(w, me).some((b) => cantripsOf(w, b).length > 0)
   return ['any', w.hp(me) < w.stat(me, 'hp').total * 0.5 ? 'hurt' : null, caster ? 'cast' : profile(w, me, mainWeapon(w, me)).ranged ? 'shoot' : 'strike'].filter((r): r is Role => r !== null)
 }
 /** Places that somebody has marked as good, and squares on which something is about to come down. */

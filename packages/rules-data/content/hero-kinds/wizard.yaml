@@ -12,6 +12,6 @@ choices:
   school: [feature.evoker]
 skills: [spellcraft, knowledge-arcana, knowledge-history, knowledge-planes, knowledge-dungeoneering, linguistics, knowledge-religion, knowledge-nature, knowledge-local, appraise]
 spells:
-  - [action.ray-of-frost, action.daze, action.resistance]
+  - []
   - [action.magic-missile, action.mage-armor, action.sleep, action.burning-hands, action.shield, action.color-spray, action.enlarge-person, action.summon-monster-1]
 equipment: [{ item: item.quarterstaff }, { item: item.light-crossbow }]

@@ -402,11 +402,11 @@ export const CastingSchema = z.strictObject({
   list: z.string(),
   ability: z.enum(ABILITIES),
   kind: z.enum(['prepared', 'spontaneous']),
-  /** Class level → slots per spell level, starting with level 0. */
+  /** Class level → slots per spell level, starting with level 0. Any number there above 0 means: all cantrips of the list, as often as one likes. */
   slots: z.record(z.string().regex(/^\d+$/), z.array(z.number())),
-  /** Spontaneous casters: class level → spells known per spell level. */
+  /** Spontaneous casters: class level → spells known per spell level, starting with level 0. Cantrips are never counted. */
   known: z.record(z.string().regex(/^\d+$/), z.array(z.number())).optional(),
-  /** Those who prepare from a book of their own and not from the whole list: how many spells it begins with, besides the bonus of the ability, and how many each further level adds. Scrolls can add more. Cantrips are all in it. */
+  /** Those who prepare from a book of their own and not from the whole list: how many spells it begins with, besides the bonus of the ability, and how many each further level adds. Scrolls can add more. */
   written: z.strictObject({ first: z.number().int().min(0), each: z.number().int().min(0) }).optional(),
   /** Arcane casters in armor risk losing the spell. */
   arcane: z.boolean(),
@@ -747,7 +747,7 @@ export const HeroSchema = z.strictObject({
   spells: z.strictObject({
     /** For those who write a book or know only a few. */
     known: byLevel(idOf('action')).optional(),
-    /** By spell level, in the order of the wishes. With more slots than wishes it begins again; of cantrips one each will do. */
+    /** By spell level, in the order of the wishes. With more slots than wishes it begins again. The first list, for cantrips, stays empty: they are always there. */
     prepared: z.array(z.array(idOf('action'))).default([]),
     /** Level → how many are prepared, by spell level. Beyond the last level that one counts. */
     slots: z.record(z.string().regex(/^\d+$/), z.array(z.number().int().min(0))).default({}),
@@ -774,7 +774,7 @@ export const HeroKindSchema = z.strictObject({
   /** Choice of the class → features. */
   choices: z.record(z.string(), z.array(chosenFeature)).default({}),
   skills: z.array(z.string()).default([]),
-  /** By spell level. */
+  /** By spell level. The first list, for cantrips, stays empty: they are always there. */
   spells: z.array(z.array(idOf('action'))).default([]),
   equipment: z.array(CarriedSchema).default([]),
 })

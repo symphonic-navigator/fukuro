@@ -17,6 +17,8 @@ Use this when a class prepares its spells for the day, from the whole list like 
 
 1. Give the class `casting` with `kind: prepared`. Without `written` everything on the list can be prepared, as soon as there is a slot for it.
 
+   Cantrips are not prepared, and nobody chooses them, whatever way the class casts. Any number above 0 in the first place of `slots` or `known` gives all cantrips of the list, for good and as often as one likes. With 0 there the class has none. How many the rulebook allows makes no difference. A new spell with level 0 on the list is there for everybody at once. A feature gives one from another list with the handler `book-spells` and level 0, and a handler of your own on `spellbooks.assembling` takes one away by putting it into `forbidden` of the book.
+
 2. For somebody who prepares from a book, say how it grows:
 
    <!-- from: packages/rules-data/content/classes/wizard.yaml -->
@@ -24,7 +26,7 @@ Use this when a class prepares its spells for the day, from the whole list like 
    written: { first: 3, each: 2 }
    ```
 
-   `first` and the bonus of the ability at level 1, `each` with every level after it. Cantrips are all in it. The hero chooses them with the level. Scrolls add more: see [add-scrolls-and-wands.md](add-scrolls-and-wands.md).
+   `first` and the bonus of the ability at level 1, `each` with every level after it. The hero chooses them with the level. Scrolls add more: see [add-scrolls-and-wands.md](add-scrolls-and-wands.md).
 
 3. Ready-made heroes name what is written in `known`, and what lies in the slots in `prepared`. What is prepared counts as written.
 
@@ -41,8 +43,8 @@ Use this when a class prepares its spells for the day, from the whole list like 
 
    - After a night, and before the first spell of the day, it is all ready at once.
    - Later only slots that are still empty give a spell the same day. A slot whose spell was taken out waits for the next night: `used: true`.
-   - A cantrip counts once, however often the plan names it. It can be cast as often as one likes, so a second one would waste the slot.
-   - `preparable` lists what can go into the slots, `usefulSlots` how many are worth filling. `planProblem` says in words why a plan does not work. `planned` shows what would become of it, without doing it.
+   - Cantrips in a plan mean nothing. Older saves and lists still name them. `cantripsOf` says which ones somebody has.
+   - `preparable` lists what can go into the slots, `usefulSlots` how many can be filled. `planProblem` says in words why a plan does not work. `planned` shows what would become of it, without doing it.
 
 5. Somebody who can change spells at any time has a feature with this rule:
 
@@ -53,7 +55,7 @@ Use this when a class prepares its spells for the day, from the whole list like 
 
 6. The page needs nothing from you. It is in the book as soon as somebody in the party prepares spells, for every class and every level, with the highest level on top. Symbols come from the `glyph` of the spell, or else from what the spell does.
 
-   - A press puts a spell into a slot of its level, or of the next one above with room. X takes one out. A cantrip is chosen or not.
+   - A press puts a spell into a slot of its level, or of the next one above with room. X takes one out. Cantrips are only named, below the spells.
    - Scrolls whose spells fit into the book stand on top, and a press copies them.
    - A list keeps what everybody has prepared, under a name. Lists are in the save as `spellLists`. `fitted` leaves out what somebody cannot prepare, so an old list never breaks.
    - Another button for the page: a method in `game/spells.ts` that calls `#do` with the commands, so that it can be taken back, and a line of markup as in [add-a-controller-button.md](add-a-controller-button.md).

@@ -141,13 +141,13 @@ function waysOf(calm: GameState, content: Content, who: string): Found[] {
     const all = castable(w, who).filter((o) => o.book === book.id)
     const prepares = book.casting.kind === 'prepared'
     const mine = calm.creatures[who]!.spellbooks[book.id]
-    const spells = prepares ? [...new Set([...preparable(w, who, book).filter((s) => s.level <= highestSlot(book)).map((s) => s.spell), ...(mine?.prepared ?? []).map((p) => p.spell)])] : [...new Set(all.map((o) => o.spell))]
+    const spells = prepares ? [...new Set([...preparable(w, who, book).filter((s) => s.level <= highestSlot(book)).map((s) => s.spell), ...(mine?.prepared ?? []).map((p) => p.spell), ...all.filter((o) => o.level === 0).map((o) => o.spell)])] : [...new Set(all.map((o) => o.spell))]
     return spells.flatMap((spell): Found[] => {
       const action = content.action(spell)
       const level = spellLevelIn(w, book, spell)
       if (level === null || !mayServe(action)) return []
       // A slot of a higher level is never taken by itself. Whoever has prepared it there has said so.
-      const own = all.filter((o) => o.spell === spell && (prepares ? mine?.prepared.some((p) => p.spell === spell && p.level === o.level) : o.level === level))
+      const own = all.filter((o) => o.spell === spell && (prepares && level > 0 ? mine?.prepared.some((p) => p.spell === spell && p.level === o.level) : o.level === level))
       const kind: SupplyKind = level === 0 ? 'cantrip' : prepares ? 'prepared' : 'shared'
       if (level === 0 && own.length === 0) return []
       const of = own.reduce((sum, o) => sum + o.left, 0)
@@ -183,7 +183,7 @@ function stockIn(state: GameState, content: Content, buffs: readonly PrepBuff[])
 }
 /** Where a spell can be cast from, the lowest slot first. Not from slots other spells lie in. */
 const openings = (w: World, who: string, book: string, spell: string, level: number | null, all = castable(w, who)) =>
-  all.filter((o) => o.book === book && o.spell === spell && (level !== null ? o.level === level : w.creature(who).spellbooks[book]?.prepared.some((p) => p.spell === spell && p.level === o.level))).sort((a, b) => a.level - b.level)
+  all.filter((o) => o.book === book && o.spell === spell && (level !== null ? o.level === level : o.level === 0 || w.creature(who).spellbooks[book]?.prepared.some((p) => p.spell === spell && p.level === o.level))).sort((a, b) => a.level - b.level)
 
 /** Whatever changes what somebody can do or bear, and not only a number that always counts. */
 const isMore = (f: Feature): boolean => f.when !== undefined || f.modifiers.some((m) => m.when) || f.rules.length + f.reductions.length + f.actions.length + f.features.length + f.attacks.length + f.reactions.length > 0 || Object.keys(f.on).length + Object.keys(f.resources).length > 0 || f.aura !== undefined
@@ -227,7 +227,7 @@ function fixedFor(calm: GameState, content: Content, people: readonly string[], 
       if (targets.length === 0) return []
       const command: AnyCommand = shortcut.kind === 'spell' ? { type: 'cast', actor: who, book: shortcut.book, spell: shortcut.spell, level: shortcut.level, ...(aim === 'self' ? {} : { targets }) } : { type: 'use', actor: who, action: id, ...(aim === 'self' ? {} : { targets }) }
       // The slot it is tried from, also if it is not prepared today.
-      const ready = it.kind === 'prepared' || it.kind === 'cantrip' && it.book ? withPrepared(calm, who, shortcut) : calm
+      const ready = it.kind === 'prepared' ? withPrepared(calm, who, shortcut) : calm
       const gifts = giftsOf(ready, content, who, command, targets, casterLevel).map((g) => ({ ...g, rounds: holdsOn(g.rounds, casterLevel, long) }))
       if (gifts.length === 0) return []
       const count = aim === 'several' ? look(calm, content, (w) => maxTargets(w, { actor: who, action: it.action, casterLevel })) : 1

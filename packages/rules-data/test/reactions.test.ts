@@ -88,7 +88,8 @@ describe('Counterspell', () => {
     const ray = () => execute(t.turnOf(foe).dice(14).state, cast(foe, 'ray-of-frost', 0, { targets: [mage] }), content)
     expect(ray().status).toBe('done')
     t.edit((w) => setReaction(w.state, content, mage, 'reaction.counterspell', { from: 0 }))
-    expect(asked(ray()).question.offers).toHaveLength(1)
+    // Dispel Magic, and their own ray, which is always there.
+    expect(asked(ray()).question.offers!.map((o) => o.way).sort()).toEqual(['action.dispel-magic', 'action.ray-of-frost'])
   })
   it('needs a readied action by the rulebook, and the turn is over with it', () => {
     const { t, mage, fireball } = duel([['fireball', 3]], { book: byTheBook })

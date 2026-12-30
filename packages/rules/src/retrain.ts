@@ -2,7 +2,7 @@
 // The levels after that are taken as always, one after the other, because their experience still counts.
 import { z } from 'zod'
 import { birthright } from './people.ts'
-import { buildFaults, classLevel, eachCantripOnce, HeroSpecSchema, raisedAtBirth, spellbooks, splitChoice, syncFeatures } from './build.ts'
+import { buildFaults, classLevel, HeroSpecSchema, raisedAtBirth, spellbooks, splitChoice, syncFeatures, withoutCantrips } from './build.ts'
 import type { Content } from './content.ts'
 import { experienceOf } from './experience.ts'
 import { asksWhatFor } from './level.ts'
@@ -60,7 +60,7 @@ function apply(w: World, id: string, what: Retrain): void {
   for (const name of new Set([...Object.keys(spells), ...Object.keys(before).filter((it) => it === into)])) {
     const { known = [], prepared = [] } = spells[name] ?? {}
     const copied = (before[name]?.copied ?? []).filter((it) => !known.includes(it))
-    creature.spellbooks[name] = { known: [...known], prepared: eachCantripOnce(prepared).map((p) => ({ ...p, used: false })), spent: [], copied, fresh: true }
+    creature.spellbooks[name] = { known: [...known], prepared: withoutCantrips(prepared).map((p) => ({ ...p, used: false })), spent: [], copied, fresh: true }
   }
   w.touch()
   syncFeatures(w, id)

@@ -12,7 +12,7 @@ raised: { 4: [wis] }
 skills: [heal]
 spells:
   prepared:
-    - [action.stabilize, action.guidance, action.resistance]
+    - []
     - [action.bless, action.shield-of-faith, action.divine-favor, action.command]
     - [action.spiritual-weapon, action.hold-person, action.bulls-strength, action.eagles-splendor]
     - [action.searing-light, action.prayer]

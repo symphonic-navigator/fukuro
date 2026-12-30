@@ -60,7 +60,7 @@ export function outlook(content: Content, id: string, archetypes: readonly strin
   for (const [level, slots] of Object.entries(casting?.slots ?? {}).sort(([a], [b]) => Number(a) - Number(b))) slots.forEach((_, of) => {
     if (seen.has(of)) return
     seen.add(of)
-    add({ level: Number(level), name: of === 0 ? 'Cantrips' : `Spells of level ${of}`, text: of === 0 ? 'Small magic that is never used up.' : '', is: 'given', count: 1, plays: true })
+    add({ level: Number(level), name: of === 0 ? 'Cantrips' : `Spells of level ${of}`, text: of === 0 ? 'Small magic. All of it is always there, and never used up.' : '', is: 'given', count: 1, plays: true })
   })
   if (id.startsWith('class.')) for (let level = 1; level <= upTo; level++) {
     if (featLevel(level)) add({ level, name: 'Feat', text: 'Any feat whose conditions are met.', is: 'feat', count: 1, plays: true })
