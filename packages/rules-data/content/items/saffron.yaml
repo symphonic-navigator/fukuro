@@ -1,0 +1,7 @@
+id: item.saffron
+name: Saffron
+text: A pound of red threads. Somebody has picked every single one by hand.
+slot: none
+goods: true
+price: 15
+weight: 1

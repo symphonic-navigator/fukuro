@@ -1,8 +1,8 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
   SEQUENCE_OUTCOME, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
-  type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
-  coins, dropItems, forSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, questGoals, withParts, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
+  type Coat, type Companion, type FightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
+  coins, dropItems, forSale, isForSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, questGoals, withParts, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, isStrike, tells, throwsOf, type Ability,
   isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
 } from '@fukuro/crpg'
@@ -1134,15 +1134,21 @@ export class Tale {
       this.goods.close()
     }
   }
-  /** What the player wants to get rid of, by the keys of the stacks. */
-  get sale(): readonly string[] { return this.game.world.sale }
+  /** What is for sale in the bag, by the keys of the stacks: what the player has marked, and trade goods. */
+  get sale(): readonly string[] {
+    const { game } = this
+    if (this.#sale?.game !== game) this.#sale = { game, keys: stacksOf(this.#goodsDeps, itemsIn(game.world.game, BAG)).filter((s) => isForSale(game.world, this.#goodsDeps, s)).map((s) => s.key) }
+    return this.#sale.keys
+  }
+  #sale: { game: Game<StoryWorld>; keys: string[] } | null = null
+  get #goodsDeps(): GoodsDeps { return { content: this.deps.content, quest: (base) => !this.story.mayLose(this.game, base) } }
   /** Marks things for the next merchant, or takes the marks away if all of them have one. Says what is in the way. */
   forSale(keys: readonly string[], on = !keys.every((key) => this.sale.includes(key))): string | null {
-    const deps = { content: this.deps.content, quest: (base: string) => !this.story.mayLose(this.game, base) }
+    const deps = this.#goodsDeps
     const stacks = stacksOf(deps, itemsIn(this.game.world.game, BAG)).filter((s) => keys.includes(s.key))
     const can = stacks.filter((s) => !on || unsellable(deps, s.spec) === null)
     if (can.length === 0) return stacks[0] ? unsellable(deps, stacks[0].spec) : 'nothing to sell'
-    this.game = { ...this.game, world: forSale(this.game.world, can.map((s) => s.key), on) }
+    this.game = { ...this.game, world: forSale(this.game.world, deps, can.map((s) => s.key), on) }
     this.#mention(on ? `For the next merchant: ${inWords(can, this.deps.content)}` : `Not for sale any more: ${inWords(can, this.deps.content)}`)
     return null
   }

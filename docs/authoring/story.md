@@ -175,6 +175,7 @@ A name for several characters or items, which list it in their `groups`.
 | `price` |  | number | For the game, in the coin its prices are in. Without it nobody buys or sells it, unless a merchant names a price. |
 | `weight` |  | number | For the game. |
 | `fits` |  | one, many | For the game. It belongs to something in the world, such as a key. "one": to one thing, which uses it up. "many": it stays, for the next lock. No merchant buys either of them. |
+| `goods` |  | yes or no | For the game. It is only there to be sold: in the bag it is for sale by itself, and merchants pay all it is worth. It needs a price. Normally false. |
 | `sources` |  | list of { where: text, when, again: yes or no } | Ways to get it in the world, other than by an effect. The simulation uses them. |
 
 ## Place: `place.`
@@ -357,6 +358,7 @@ Who buys and sells. Terms go from the general to the particular, and the last wo
 | `character` |  | character.… | Who sells. Whoever is dead, gone or hostile does not. Without it nobody has to be there. |
 | `asks` |  | number |  |
 | `ratio` |  | number |  |
+| `goods` |  | number | What the merchant pays for things that are only there to be sold, as a share of what they are worth. |
 | `stock` |  | list of entries | What is on the shelf. |
 | `articles` |  | list of articles | Other terms for single items and groups, also for what the merchant only buys. The last one that fits has the last word, but an entry in the stock knows better. |
 | `restock` |  | { seconds: number, minutes: number, hours: number, days: number } | The shelves are full again after so much time. |
@@ -442,7 +444,7 @@ In `settings.yaml` of a story. All but `id`, `host`, `vocabulary`, `casts` and `
 | `aggro` |  | yes or no | Witnesses of an attack take offence for members of their groups. Normally true. |
 | `unconscious-for` |  | { seconds: number, minutes: number, hours: number, days: number } | After that they wake up by themselves. Normally {"hours":8}. |
 | `missed-quests` |  | known, all, none | Which missed quests the journal lists. Normally "known". |
-| `trade` |  | { asks: number, ratio: number } | What merchants ask and pay, if they say nothing else: "asks" is a factor on the worth, "ratio" the share of their own price that they pay. Normally {"asks":1,"ratio":0.5}. |
+| `trade` |  | { asks: number, ratio: number, goods: number } | What merchants ask and pay, if they say nothing else: "asks" is a factor on the worth, "ratio" the share of their own price that they pay, and "goods" the same for what is only there to be sold (`goods: true` on the item). Normally {"asks":1,"ratio":0.5,"goods":1}. |
 | `breakage` |  | number | For the game: how likely something in a chest breaks if the chest is smashed open, 0 to 1. A chest, and a single thing in it, can say otherwise. Normally 0.35. |
 | `bag-limit` |  | yes or no | For the game: whether the party can carry only so much. Normally true. |
 | `night` |  | all, rulebook | For the game: what a night gives back. "all" is everything, "rulebook" 1 hit point per level. Normally "all". |

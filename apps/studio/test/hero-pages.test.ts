@@ -1,5 +1,5 @@
 // The pages of a hero and of gear: what they are given and what their orders do. They know no more than a page of a game.
-import { begin, prepare, SceneSchema } from '@fukuro/crpg'
+import { begin, prepare, SceneSchema, stacksOf } from '@fukuro/crpg'
 import { addItem, change, execute, placeFor, type AnyCommand } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
@@ -50,6 +50,16 @@ test('what is looked at is tried on, and the numbers move before anything is don
   // The same press takes it off.
   page().orders.press(cloak.id, 'button')
   expect([at('cloak').thing, find('Cloak of Resistance').id]).toEqual([null, cloak.id])
+})
+test('the bag shows what is for sale as goods, whoever has marked it', () => {
+  const { page, find, desk, studio } = packed('item.greataxe', 'item.salt')
+  const keys = stacksOf({ content }, Object.values(studio.session!.snapshot.state.items)).filter((s) => ['Greataxe', 'Salt'].includes(s.name)).map((s) => s.key)
+  Object.assign(studio, { tale: { sale: keys, keeps: () => null, fighting: false, purse: { money: '0 gp', now: 0, most: null } } })
+  desk.sift('goods')
+  expect(page().data.sifting.kind).toBe('goods')
+  expect(page().data.bag.filter((it) => !it.out).map((it) => it.name).sort()).toEqual(['Greataxe', 'Salt'])
+  desk.mark(find('Salt').id)
+  expect(page().data.about!.line).toBe('Trade goods')
 })
 test('an empty place says what would fit, and an unknown order does nothing', () => {
   const { page, find, desk } = packed('item.cloak-of-resistance')

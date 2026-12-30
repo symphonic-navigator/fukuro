@@ -125,7 +125,7 @@ describe('something that is put to a thing', () => {
 it('no merchant buys what belongs to a thing', () => {
   const t = play([chest()], [KEY, { item: 'item.master-key' }, { item: 'item.ruby' }])
   // Even one who has set a price for everything.
-  const shop: Shop = { merchant: 'merchant.m', name: 'M', asks: 1, ratio: 0.5, restock: null, shelf: [], articles: [{ items: ['item.rusty-key', 'item.master-key'], price: 5, asks: null, ratio: null, refuses: null }] } as never
+  const shop: Shop = { merchant: 'merchant.m', name: 'M', asks: 1, ratio: 0.5, goods: 1, restock: null, shelf: [], articles: [{ items: ['item.rusty-key', 'item.master-key'], price: 5, asks: null, ratio: null, refuses: null }] } as never
   const of = (name: string) => bids(t.world, { content }, shop).find((b) => b.name === name)
   expect(of('Rusty key')).toMatchObject({ price: null, because: 'Nobody would pay for this.' })
   expect(of('Master key')).toMatchObject({ price: null, because: 'Nobody would pay for this.' })

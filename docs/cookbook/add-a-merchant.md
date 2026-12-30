@@ -52,6 +52,7 @@ Use this when somebody shall buy and sell, with prices of their own, or with goo
    | `when` | Any [condition](../authoring/story.md) of a story, on an entry or an article |
    | `as` | What is special about this one, for things of the rules: `{ id: sword, item: item.longsword, as: { enhancement: 1 } }`, or `masterwork`, `properties` |
    | `articles` | Other terms for one item or a group, also for things the merchant only buys. `refuses` is what they say instead of buying |
+   | `goods` | What the merchant pays for [trade goods](add-trade-goods.md), as a share of what they are worth. 1 if you leave it out |
    | `restock` | The shelves are full again after so much time |
 
 2. Things of the rules, such as `item.longsword`, have a price already. A thing of your own needs one, like the tonic above, or nobody buys it. Keys and the like (`fits` on the item) are never bought.
@@ -69,7 +70,7 @@ Use this when somebody shall buy and sell, with prices of their own, or with goo
 4. Other prices for every merchant of the story go into `settings.yaml`, or for the whole game under `settings` in `game.yaml`. The particular beats the general: settings, merchant, `articles` (the last one that fits), entry in the stock.
 
    ```yaml
-   trade: { asks: 1, ratio: 0.3 }
+   trade: { asks: 1, ratio: 0.3, goods: 1 }
    ```
 
 5. Money outside of a shop: `{ do: earn, with: { gold: 50 } }`, `{ do: pay, with: { gold: 5 } }`, and the condition `{ fact: money, of: main, at-least: 5 }`. Deals can be asked for: `{ happened: bought, with: { item: item.horn-powder } }`, and `sold` in the same way.
@@ -82,7 +83,7 @@ Use this when somebody shall buy and sell, with prices of their own, or with goo
    trade(world, deps, shop, offer)   // the new world, one event for each thing, and the price
    ```
 
-   The player lays things on the counter (A one, X the whole stack), sees the price and the purse after it, and nothing changes hands before **Shake on it** (Y). What is marked “for sale” in the bag goes on the counter with one press.
+   The player lays things on the counter (A one, X the whole stack), sees the price and the purse after it, and nothing changes hands before **Shake on it** (Y). What is “for sale” in the bag goes on the counter with one press: whatever the player has marked, and [trade goods](add-trade-goods.md) by themselves.
 
 `stories/tavern/shop.yaml` is a complete example: beer once the rats are gone, for nothing once the house pays.
 

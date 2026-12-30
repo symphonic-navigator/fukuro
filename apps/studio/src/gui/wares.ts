@@ -1,5 +1,5 @@
 // The bag beside something else, ready to be shown: a chest, a fallen enemy, a shop. What the buttons do: story/goods.ts.
-import { coins } from '@fukuro/crpg'
+import { coins, showsAs } from '@fukuro/crpg'
 import type { Pages, Sum, Ware } from '@fukuro/game'
 import type { ItemLike } from '../game/desk.ts'
 import { MONEY, placeName, placeOf, type Line, type Side } from '../story/goods.ts'
@@ -20,10 +20,11 @@ export function waresOf(studio: Studio): Pages['goods'] {
   const wareOf = (side: Side, line: Line): Ware => {
     const item = likeOf(line)
     const [laid, all] = [goods.on(side, line.id), line.left !== null ? line.count : 1]
-    const [marked, out] = [goods.isMarked(side, line.id), view.kind !== null && line.category !== view.kind]
+    const forSale = side === 'bag' && goods.isForSale(line)
+    const [marked, out] = [goods.isMarked(side, line.id), !showsAs(line, view.kind, forSale)]
     const together = !trades && marked && marks.ids.length > 1 ? ` these ${marks.ids.length}` : ''
     return {
-      ...thingOf(item, content, { id: placeName(side, line.id), name: line.name, kind: line.category, count: all, problem: line.because, marked, out, ready: line.keeper ? readyOf(studio, who, state.items[line.items[0]!]!) : null, forSale: side === 'bag' && goods.isForSale(line.key) }),
+      ...thingOf(item, content, { id: placeName(side, line.id), name: line.name, kind: line.category, count: all, problem: line.because, marked, out, ready: line.keeper ? readyOf(studio, who, state.items[line.items[0]!]!) : null, forSale }),
       deed: line.because !== null ? '' : trades ? (marked && laid >= line.most ? 'Take back' : line.most > 1 ? 'One on the counter' : 'On the counter') : `${side === 'there' ? 'Take' : 'Put in'}${together || (all > 1 ? ` all ${all}` : '')}`,
       also: !trades ? null : marked ? (all > 1 ? `All ${all} back` : 'Take back') : all > 1 ? `All ${all}` : 'On the counter',
       price: line.price === null ? null : say(line.price), most: line.because === null ? line.most : 0, laid, better: side === 'there' && !out && isBetter(state, content, who, line.key, item),

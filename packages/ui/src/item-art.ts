@@ -40,6 +40,11 @@ const axe = (side: 1 | -1, y: number, reach: number, high: number): string[] => 
     `steel+ M${x(reach * 0.8)} ${n(y - high)}Q${x(reach * 1.18)} ${n(y)} ${x(reach * 0.8)} ${n(y + high)}Q${x(reach * 0.93)} ${n(y)} ${x(reach * 0.8)} ${n(y - high)}Z`,
   ]
 }
+/** An open sack, and what is heaped up in it. */
+const sack = (m: Matter, cloth: Matter, crumbs: string): string[] => [
+  `${m} M14 26Q20 10 32 9Q44 10 50 26Z`, `${m}- M34 9Q44 10 50 26H38Z`, crumbs,
+  `${cloth} M12 24Q32 32 52 24Q60 44 52 58Q32 63 12 58Q4 44 12 24Z`, `${cloth}- M44 27Q48 26 52 24Q60 44 52 58Q46 60 40 60Q50 44 44 27Z`, `${cloth}+ M10 22Q32 32 54 22L55 28Q32 38 9 28Z`, `'1.2 ${cloth}- M20 38Q18 48 21 56M32 40V58`,
+]
 const point = (top: number, bottom: number, w: number): string[] => [`steel+ M32 ${top}Q${32 - w * 1.3} ${n((top + bottom * 2) / 3)} 30 ${bottom}H32Z`, `steel- M32 ${top}Q${32 + w * 1.3} ${n((top + bottom * 2) / 3)} 34 ${bottom}H32Z`]
 const spikes = (x: number, y: number, r: number, count: number, long: number): string[] => Array.from({ length: count }, (_, i) => {
   const a = (i / count) * Math.PI * 2 + 0.2
@@ -183,6 +188,10 @@ export const ITEM_ART = {
   'brass-key': { pieces: ["~6 gold M29 33L50 54", 'gold M42 53L47 48L52 53L47 58Z', 'gold- M36 47L41 42L45 46L40 51Z', `~6 gold ${disc(21, 23, 9.5)}`, "'1.4 gold+ M13 20Q15 14 21 13.500", "'1.2 gold+ M31 33L48 50"] },
   // What is left of something broken
   debris: { pieces: ['leather- M8 52Q32 42 56 52Q46 60 32 60Q16 60 8 52Z', 'wood M10 48L30 26L35 31L17 52Z', 'wood M54 50L38 34L43 30L58 45Z', 'steel M24 50L33 38L40 47L34 55Z', 'steel- M33 38L40 47L34 55Z', 'gold M42 55L48 48L53 54Z', "'1.2 wood- M15 48L29 32M46 36L55 45"] },
+  // Trade goods
+  salt: { pieces: sack('white', 'linen', "'1.6 white- M24 19L26 17M32 14L34 16M38 21L40 19M29 23L31 21") },
+  pepper: { pieces: sack('black', 'hide', `black+ ${disc(24, 20, 2.2)}${disc(31, 14, 2.2)}${disc(38, 20, 2.2)}${disc(31, 22, 2.2)}`) },
+  saffron: { pieces: sack('red', 'leather', "'1.6 amber M20 22Q24 16 27 20M28 13Q32 16 30 22M36 13Q34 18 40 20M42 23Q40 18 44 18") },
   // What stands for things nobody has drawn yet
   helmet: { pieces: ['steel M12 34Q12 8 32 8Q52 8 52 34V50L42 56V38H34V44H30V38H22V56L12 50Z', 'steel- M32 8Q52 8 52 34V50L42 56V38H34V44H32Z', 'gold M29.500 6H34.500V40H29.500Z', 'gold M12 30H52V35H12Z'] },
   gloves: { pieces: ['leather M18 58V38L10 28Q9 23 14 24L20 30V10Q23 6 26 10V24V7Q29 3 32 7V24V8Q35 5 38 9V25V13Q41 10 44 14V36L40 46V58Z', 'dark M16.500 48H41.500V54H16.500Z', "'1.2 leather- M26 24V32M32 24V32M38 25V32"] },

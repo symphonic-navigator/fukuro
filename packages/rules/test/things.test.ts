@@ -1,6 +1,6 @@
 // Things in a fight that can be used and broken, areas that hurt them, and work that takes rounds.
 import { describe, expect, it } from 'vitest'
-import { addItem, FixtureSchema, optionsFor, pendingWork, type Fixture } from '../src/index.ts'
+import { addItem, checkContent, CORE, FixtureSchema, optionsFor, pendingWork, type Fixture } from '../src/index.ts'
 import { contentOf, openField, pack, Table } from '../src/testing.ts'
 import { definitions, handlers, soldier } from './fixtures.ts'
 
@@ -187,4 +187,11 @@ it('a fight goes on while others are still to come', () => {
   expect(t.state.encounter!.winner).toBe(null)
   t.do({ type: 'join-combat', creatures: { [late]: { x: 8, y: 8, layer: 0 } } })
   expect(t.state.encounter!.coming).toEqual([])
+})
+
+it('goods need a price, and are no keys', () => {
+  const faults = (item: object) => checkContent([CORE, pack('test', [...definitions, { id: 'item.fur', name: 'Fur', slot: 'none', goods: true, ...item }], handlers)]).issues.map((i) => [i.id, i.path])
+  expect(faults({ price: 3 })).toEqual([])
+  expect(faults({})).toEqual([['item.fur', 'price']])
+  expect(faults({ price: 3, fits: 'one' })).toEqual([['item.fur', 'goods']])
 })

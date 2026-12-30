@@ -64,6 +64,10 @@ describe('a shop', () => {
     expect(termsFor(shop, 'item.horn-powder')).toMatchObject({ asks: 1.2, ratio: 0.5 })
     expect(termsFor(shop, 'item.rope').refuses).toBe('I have enough rope.')
     expect(termsFor(shop, 'item.rope', shop.shelf[1])).toMatchObject({ price: 0.5, ratio: 0.1 })
+    // What is as good as money has a share of its own. An article that names one still has the last word.
+    expect(shop.goods).toBe(1)
+    expect(termsFor(shop, 'item.horn-powder', undefined, shop.goods).ratio).toBe(1)
+    expect(termsFor(shop, 'item.ruby', undefined, shop.goods).ratio).toBe(0.9)
     expect(shop.restock).toBe(86400)
     expect(story.merchantOf('character.mage')).toBe('merchant.mage')
   })

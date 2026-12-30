@@ -459,15 +459,15 @@ export function itemsThatMatter(story: { content: StoryContent }): Set<string> {
 
 /** All items of the rules for a story, so that it can give away a longsword without describing it. For readContent(). */
 export const itemsForStory = (content: Content): { data: Json }[] =>
-  content.ofKind('item').map((item) => ({ data: { id: item.id, name: item.name, summary: item.text || item.name, ...(item.price === undefined ? {} : { price: item.price }), weight: item.weight, ...(item.fits === undefined ? {} : { fits: item.fits }) } }))
+  content.ofKind('item').map((item) => ({ data: { id: item.id, name: item.name, summary: item.text || item.name, ...(item.goods ? { goods: true } : {}), ...(item.price === undefined ? {} : { price: item.price }), weight: item.weight, ...(item.fits === undefined ? {} : { fits: item.fits }) } }))
 
 /** Items of a story as items of the rules, for buildContent(). Those the rules know already stay as they are. */
 export const storyItems = (definitions: readonly { data: unknown; source?: string }[], known: Pick<Content, 'has'>): ContentPack => ({
   name: 'story', handlers: [],
   definitions: definitions.flatMap(({ data, source }) => {
-    const item = data as { id?: unknown; name?: unknown; summary?: unknown; price?: unknown; weight?: unknown; fits?: unknown } | null
+    const item = data as { id?: unknown; name?: unknown; summary?: unknown; price?: unknown; weight?: unknown; fits?: unknown; goods?: unknown } | null
     if (typeof item?.id !== 'string' || kindOf(item.id) !== 'item' || known.has(item.id)) return []
-    return [{ data: { id: item.id, name: item.name, text: item.summary, slot: 'none', ...(item.price === undefined ? {} : { price: item.price }), ...(item.weight === undefined ? {} : { weight: item.weight }), ...(item.fits === undefined ? {} : { fits: item.fits }) }, ...(source === undefined ? {} : { source }) }]
+    return [{ data: { id: item.id, name: item.name, text: item.summary, slot: 'none', ...(item.goods === undefined ? {} : { goods: item.goods }), ...(item.price === undefined ? {} : { price: item.price }), ...(item.weight === undefined ? {} : { weight: item.weight }), ...(item.fits === undefined ? {} : { fits: item.fits }) }, ...(source === undefined ? {} : { source }) }]
   }),
 })
 

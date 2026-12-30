@@ -1,0 +1,7 @@
+id: item.salt
+name: Salt
+text: A pound of it, white and dry. Everybody needs it, and few can make it.
+slot: none
+goods: true
+price: 5
+weight: 1
