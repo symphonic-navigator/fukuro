@@ -6,6 +6,7 @@ Use this when somebody wants to read, search or change what an agent has written
 
 - **Files** (Ctrl + E) shows everything the game is made of. The search finds files by name, and any words in them. Ctrl + K finds files as well.
 - A file with a conversation opens as a play: who says what, what one can answer, on what it depends, where it leads. Click on a text to change it. **Text** shows the file itself.
+- A file that names scripts has **Scripts** beside **Text**: every script of the file, with a slider or another control for each thing it wants to know: [give-a-script-parameters.md](give-a-script-parameters.md).
 - A quest opens as a page with all its steps and ends: [write-a-quest-in-the-studio.md](write-a-quest-in-the-studio.md).
 - While you play, **Text** in the corner of a conversation opens the file at the very place. Save, and the game goes on with the new words.
 - Ctrl + click or F12 on a name, such as `creature.wolf`: where it is defined. Shift + F12: where it is used.

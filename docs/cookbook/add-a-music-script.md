@@ -21,7 +21,7 @@ Use this when something other than the place shall choose the music: the day, a 
      params: {
        market: { kind: 'music', doc: 'On a market day' },
        usual: { kind: 'music', doc: 'At any other time' },
-       every: { kind: 'number', doc: 'Every how many days', default: 7 },
+       every: { kind: 'number', doc: 'From one market day to the next', from: 1, to: 30, unit: 'days', default: 7 },
      },
      run({ day, hour, params }) {
        const market = day % Number(params['every']) === 0 && hour >= 6 && hour < 20
@@ -41,7 +41,7 @@ Use this when something other than the place shall choose the music: the day, a 
    | `state(id)` | The value of a state of the story, such as `state('state.gate-open')`, or `undefined` |
    | `params` | What the scene has written, with the defaults filled in |
 
-3. `params` say what the Studio asks for. `kind` is `music`, `number`, `text` or `yes-no`. One without a `default` has to be given.
+3. `params` say what the Studio asks for, with a slider for numbers that have two ends: [give-a-script-parameters.md](give-a-script-parameters.md). `kind` is `music`, `number`, `share`, `span`, `text`, `yes-no` or `choice`. One without a `default` has to be given.
 
 4. Name it in the scene, or pick it in the Studio, where it stands under the lists and tracks:
 

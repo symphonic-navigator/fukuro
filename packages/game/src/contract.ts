@@ -1,13 +1,13 @@
 // What the code of a game may contain, and what it gets to work with. It names neither the Studio nor any other host.
 import type { FirstHint } from './hints.ts'
-import type { Bolt, FightScript, MusicList, Params, ParamValue, Scene, ShowMode } from '@fukuro/crpg'
+import type { Bolt, FightScript, MusicList, Params, ParamValue, Scene, ShowMode, Span } from '@fukuro/crpg'
 import type { Asset, Cue, GroundPaint, PictureLook, Quality, Shot } from '@fukuro/render'
 import type { Effect, Json } from '@fukuro/story'
 import type { ComponentType } from 'react'
 import type { Group, PointLight } from 'three/webgpu'
 import type { Hero, PageOf } from './pages.ts'
 
-export type { Asset, Bolt, Effect, GroundPaint, MusicList, Params, ParamValue, PictureLook, Shot, ShowMode }
+export type { Asset, Bolt, Effect, GroundPaint, MusicList, Params, ParamValue, PictureLook, Shot, ShowMode, Span }
 
 // ---- what everybody sees ----
 
@@ -325,10 +325,13 @@ export interface CombatScene {
   rounds: number
   /** What it would look like without this script. */
   usual: Readonly<CombatLook>
+  /** What stands for this script under `combat: { scripts: … }`, with the defaults filled in. */
+  params: Readonly<Record<string, ParamValue>>
 }
 export interface CombatScript {
   name: string
   doc: string
+  params?: Params
   /** Says only what is different. Null: nothing. During "fight" it runs whenever something may have changed, so it has to be quick. */
   look(ctx: CombatScene): Partial<CombatLook> | null
 }

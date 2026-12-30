@@ -1,4 +1,5 @@
 // Opens the code of a game: runs it once, adds what is always there, and says what is wrong with it.
+import { declarationFaults } from '@fukuro/crpg'
 import { GLYPHS, isGlyph } from '@fukuro/ui/glyphs'
 import { ENGINE_VERSION, PAGE_IDS, SCREEN_IDS, WHEEL_IDS, WINDOW_IDS, type Part, type CodeOfGame, type Engine, type GameCode } from './contract.ts'
 import { HINT_MOMENTS } from './hints.ts'
@@ -42,6 +43,7 @@ export function openCode(make: unknown, files: Pick<Engine, 'file' | 'has'> = { 
     parts: over('parts', parts, under.parts as readonly Part[]) as OpenCode['parts'], lines: over('lines', own.lines, under.lines), fights: over('fights', own.fights, under.fights), hints: over('hints', own.hints, under.hints),
     tempos: { ...under.tempos, ...own.tempos }, css: [under.css, own.css].filter(Boolean).join('\n'), problems,
   }
+  for (const [what, list] of [['show', own.shows], ['line', own.lines], ['fight script', own.fights]] as const) for (const { name, params } of list) problems.push(...declarationFaults(`code: the ${what} "${name}"`, params ?? {}))
   const known = (list: readonly { name: string }[], name: string) => list.some((it) => it.name === name)
   for (const { name, shows = [], look } of own.screens) {
     for (const { show } of shows) if (!known(open.shows, show)) problems.push(`code: the screen "${name}" wants the show "${show}", which is not there.`)

@@ -186,12 +186,16 @@ function spliced(text: string, document: Document.Parsed, change: Change): strin
 }
 
 /** Makes a change in the definition with this ID, or in what is said with `change: <id>`. Null: it is not there, or the change makes no sense. */
-export function changeYaml(text: string, id: string, change: Change): string | null {
-  const read = (it: string) => { const all = parseAllDocuments(it); return 'empty' in all ? [] : all }
+export const changeYaml = (text: string, id: string, change: Change): string | null =>
+  changed(text, (all) => all.findIndex((it) => it.errors.length === 0 && isMap(it.contents) && (it.get('id') ?? it.get('change')) === id), change)
+/** The same in the document with this number, the first one being 0: for files such as scenes, whose definitions have no ID. */
+export const changeYamlAt = (text: string, document: number, change: Change): string | null => changed(text, () => document, change)
+function changed(text: string, which: (documents: Document.Parsed[]) => number, change: Change): string | null {
+  const read = (it: string): Document.Parsed[] => { const all = parseAllDocuments(it); return 'empty' in all ? [] : all }
   const documents = read(text)
-  const at = documents.findIndex((it) => it.errors.length === 0 && isMap(it.contents) && (it.get('id') ?? it.get('change')) === id)
+  const at = which(documents)
   const document = documents[at]
-  if (!document) return null
+  if (!document || document.errors.length > 0) return null
   let wanted: unknown
   try { wanted = done(document.toJS(), change) } catch { return null }
   let next: string | null = null

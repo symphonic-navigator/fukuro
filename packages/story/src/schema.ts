@@ -537,6 +537,8 @@ export const CombatSchema = z.strictObject({
   edge: z.union([z.literal('none'), z.string().regex(/^#[0-9a-f]{6}$/i, 'a color such as "#8c1414", or "none"')]),
   /** How strong it is, 0 to 1. */
   strength: z.number().min(0).max(1),
+  /** What the scripts that frame a fight want to know: the name of the script, then its params. */
+  scripts: z.record(z.string(), z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.tuple([z.number(), z.number()])]))).optional(),
 })
 export type CombatWords = z.infer<typeof CombatSchema>
 const COMBAT: CombatWords = { begin: 'Combat', won: 'Victory', fled: 'You got away', parted: 'They have lost sight of you', edge: '#8c1414', strength: 0.55 }
@@ -634,7 +636,7 @@ export const SettingsSchema = z.strictObject({
   /** For the game: what becomes of heroes on the ground when the others flee: carried off with an injury, captured, or dead. */
   'left-behind': z.enum(['carried', 'captured', 'dead']).default('carried'),
   /** For the game: what pops up when a fight begins ("begin") and when it ends ("won", "fled", "parted"), and the color around the edge of the picture meanwhile ("edge", or "none", and its "strength" from 0 to 1). An empty text shows nothing. A scene can say otherwise. */
-  combat: z.strictObject({ begin: CombatSchema.shape.begin.default(COMBAT.begin), won: CombatSchema.shape.won.default(COMBAT.won), fled: CombatSchema.shape.fled.default(COMBAT.fled), parted: CombatSchema.shape.parted.default(COMBAT.parted), edge: CombatSchema.shape.edge.default(COMBAT.edge), strength: CombatSchema.shape.strength.default(COMBAT.strength) }).default(COMBAT),
+  combat: z.strictObject({ begin: CombatSchema.shape.begin.default(COMBAT.begin), won: CombatSchema.shape.won.default(COMBAT.won), fled: CombatSchema.shape.fled.default(COMBAT.fled), parted: CombatSchema.shape.parted.default(COMBAT.parted), edge: CombatSchema.shape.edge.default(COMBAT.edge), strength: CombatSchema.shape.strength.default(COMBAT.strength), scripts: CombatSchema.shape.scripts }).default(COMBAT),
   /** Deeds that people can mind, with their names, such as { mercy: Mercy }. Options and effects name them, characters mind them. */
   deeds: z.record(z.string(), z.string()).default({}),
   /** To whom people hold a deed against: always the main character, or whoever of the party has done it. */

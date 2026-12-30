@@ -22,7 +22,7 @@ Use this for something that runs beside the game without changing it: fire to mu
      name: 'slow-turn',
      doc: 'The camera goes slowly around the middle of the scene.',
      params: {
-       seconds: { kind: 'number', doc: 'Seconds for one time around', default: 90 },
+       seconds: { kind: 'number', doc: 'For one time around', from: 5, to: 300, step: 5, unit: 's', default: 90 },
    ```
 
    <!-- from: code/shows/slow-turn.ts -->
@@ -32,7 +32,7 @@ Use this for something that runs beside the game without changing it: fire to mu
        rotation += (360 / Math.max(5, Number(seconds))) * dt
    ```
 
-2. `params` become fields in the Studio. `kind` is `number`, `text`, `yes-no`, `color`, `music` or `who` (somebody in the scene). When one of them is changed, the show begins anew. One that reads `stage.with` each time can say `live: true` and goes on.
+2. `params` become controls in the Studio, with `from` and `to` a slider: [give-a-script-parameters.md](give-a-script-parameters.md). When one of them is changed, the show begins anew. One that reads `stage.with` each time can say `live: true` and goes on.
 
 3. `stage` is everything a show has:
 

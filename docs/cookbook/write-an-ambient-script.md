@@ -27,7 +27,7 @@ An ambient script is a [show](add-a-show.md). It has everything a show has, and 
 
    <!-- from: code/shows/drafty-house.ts -->
    ```ts
-   await stage.wait(Number(least), Number(most))
+   await stage.wait(...(pause as Span))
    // The storm outside may answer the gust. It says no if it has only just struck.
    if (Math.random() < 0.3) stage.strike({ distance: 0.4, strength: 0.6 })
    ```
@@ -64,7 +64,7 @@ An ambient script is a [show](add-a-show.md). It has everything a show has, and 
 
    The script begins when the leader comes in, and everything it did is undone when they leave: its beds fade, the lamps are as before.
 
-5. Give it `params` for whatever somebody may want to turn. With `live: true` it goes on while they do; then read `stage.with` each time, as both examples do, and not once at the beginning.
+5. Give it [`params`](give-a-script-parameters.md) for whatever somebody may want to turn, `sound` and `span` among them. With `live: true` it goes on while they do; then read `stage.with` each time, as both examples do, and not once at the beginning.
 
 ## Check
 

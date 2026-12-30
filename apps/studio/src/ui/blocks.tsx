@@ -1,5 +1,5 @@
 // The sheets of floors, stairs, things, places, patrols, groups, camps and fights, and how somebody thinks.
-import { meaningId, SceneCampSchema, SceneFightSchema, SceneFloorSchema, SceneGroupSchema, SceneHillSchema, SceneLinkSchema, SceneObjectSchema, ScenePassageSchema, ScenePatrolSchema, ScenePlaceSchema, SceneStairsSchema, SceneTrapSchema, settingsFor, storeysOf, tableOf, type Scene, type SceneCreature, type SceneGroup, type SceneHill, type SceneObject } from '@fukuro/crpg'
+import { FIGHT_SCRIPTS, meaningId, SceneCampSchema, SceneFightSchema, SceneFloorSchema, SceneGroupSchema, SceneHillSchema, SceneLinkSchema, SceneObjectSchema, ScenePassageSchema, ScenePatrolSchema, ScenePlaceSchema, SceneStairsSchema, SceneTrapSchema, settingsFor, storeysOf, tableOf, type Scene, type SceneCreature, type SceneGroup, type SceneHill, type SceneObject } from '@fukuro/crpg'
 import { DIALS, dialProblem, type Dial } from '@fukuro/mind'
 import { STEEP } from '@fukuro/world'
 import { useMemo, useState, type ReactNode } from 'react'
@@ -7,7 +7,8 @@ import { parse, stringify } from 'yaml'
 import { TRAP_STATES } from '@fukuro/rules'
 import { BLOCKS, squaresOfTrap, type BlockKind } from '../blocks.ts'
 import { nameIn } from '../scene-file.ts'
-import { catalog, content, type Studio } from '../studio.ts'
+import { catalog, code, content, type Studio } from '../studio.ts'
+import { mustHave, ParamFields } from './params.tsx'
 import { Field, Pick, Section } from './parts.tsx'
 
 interface Read { safeParse(raw: unknown): { success: boolean; data?: unknown; error?: { issues: { path: PropertyKey[]; message: string }[] } } }
@@ -76,6 +77,28 @@ export function BlockSheet({ studio, kind, index }: { studio: Studio; kind: Bloc
       <div className="flex flex-wrap gap-2"><button className="btn" onClick={() => editor.remove()}>Remove</button><button className="btn" onClick={() => editor.select(null)}>Back to the scene</button></div>
     </div>
   )
+}
+/** Scripts that have a say in what somebody does in this fight. */
+function OrderFields({ studio, index, change }: { studio: Studio; index: number; change: (edit: (it: any) => void) => void }) {
+  const { scene } = studio.editor
+  const all = [...code.fights, ...FIGHT_SCRIPTS.filter((it) => !code.fights.some((own) => own.name === it.name))]
+  const who = [...people(studio), ...groupsOf(scene)]
+  return <>
+    <h4 className="font-bold">Scripts that have a say</h4>
+    {scene.fights[index]!.orders.map((order, i) => {
+      const script = all.find((it) => it.name === order.script)
+      return (
+        <div key={i} className="grid gap-1.5 border-l-2 border-line pl-2">
+          <div className="flex items-center gap-1.5"><b className="min-w-0 flex-1 truncate">{order.script}</b><button type="button" className="btn px-2" aria-label={`Take ${order.script} out`} onClick={() => change((x) => { x.orders.splice(i, 1) })}>Remove</button></div>
+          <p className="text-sm text-dim">{script ? script.doc : `There is no fight script "${order.script}" here.`}</p>
+          <Field label="For"><Pick label={`For whom ${order.script} is`} value={order.who} options={who} onPick={(v) => { if (v) change((x) => { x.orders[i].who = v }) }} /></Field>
+          {order.when && <p className="text-sm text-dim">Only from a moment on. The text below says from which.</p>}
+          {script && <ParamFields studio={studio} params={script.params} given={order.with} onChange={(given) => change((x) => { x.orders[i].with = given })} />}
+        </div>
+      )
+    })}
+    {who.length > 0 && <Pick label="Add a fight script" value="" empty="Add a script" options={all.map((it) => ({ value: it.name, label: it.name, title: it.doc }))} onPick={(name) => { if (name) change((x) => { x.orders.push({ who: who.at(-1)!.value, script: name, with: mustHave(all.find((it) => it.name === name)!.params) }) }) }} />}
+  </>
 }
 const SIDES = ['right', 'down', 'left', 'up'] as const
 function HillFields({ it, change, parts }: { it: SceneHill; change: (edit: (it: any) => void) => void; parts: ReactNode }) {
@@ -195,7 +218,7 @@ function Fields({ studio, kind, index, change }: { studio: Studio; kind: BlockKi
         <MannersFields value={g} onChange={change} />
       </>
     }
-    case 'fight': return null
+    case 'fight': return <OrderFields studio={studio} index={index} change={change} />
   }
 }
 /** Shares of 0 to 1, as people write them. */

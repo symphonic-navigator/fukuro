@@ -5,7 +5,7 @@ const nameOf = (id: string | null, name: string) => id?.split('.').at(-1) ?? nam
 export const FRIENDSHIP = defineLine({
   name: 'friendship',
   doc: 'How close two people are. For Rowan and Brana it looks at the state "state.rowan-and-brana".',
-  params: { most: { kind: 'number', doc: 'The closest they can be', default: 100 } },
+  params: { most: { kind: 'number', doc: 'The closest they can be', from: 1, default: 100 } },
   value({ source, target, params, game }) {
     if (!target) return null
     const points = game.state(`state.${nameOf(source.character, source.name)}-and-${nameOf(target.character, target.name)}`)

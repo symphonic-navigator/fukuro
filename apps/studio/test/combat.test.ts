@@ -2,7 +2,7 @@
 import type { CombatScript, GameView } from '@fukuro/game'
 import { SettingsSchema } from '@fukuro/story'
 import { expect, test } from 'vitest'
-import { Combat, type Moment } from '../src/game/combat.ts'
+import { Combat, wordsAt, type Moment } from '../src/game/combat.ts'
 
 const words = SettingsSchema.parse({ id: 'settings' }).combat
 const at = (view: Partial<GameView>, more: Partial<Moment> = {}): Moment => ({ view: { scene: 'Hall', mode: 'calm', round: null, turn: null, hour: 12, day: 1, people: [], state: () => undefined, ...view }, words, surprise: false, edge: null, ...more })
@@ -57,4 +57,15 @@ test('another game does not begin with the words of the last one', () => {
   expect(combat.banner).not.toBeNull()
   combat.follow({}, at({}))
   expect(combat.banner).toBeNull()
+})
+test('a script gets what the settings give it, and the scene changes only what it names', () => {
+  const glow: CombatScript = {
+    name: 'glow', doc: '', params: { color: { kind: 'color', doc: '', default: '#111111' }, below: { kind: 'share', doc: '', default: 0.5 } },
+    look: ({ params }) => ({ edge: String(params['color']), strength: Number(params['below']) }),
+  }
+  const edge = (given: Moment['words']) => open(glow).combat.look('fight', at({}, { words: given }), 1)
+  expect(edge(words)).toMatchObject({ edge: '#111111', strength: 0.5 })
+  const settings = { ...words, scripts: { glow: { color: '#222222', below: 0.2 } } }
+  expect(edge(wordsAt(settings, { scripts: { glow: { below: 0.8 } } }))).toMatchObject({ edge: '#222222', strength: 0.8 })
+  expect(wordsAt(settings, { begin: 'Now' })).toMatchObject({ begin: 'Now', won: words.won, scripts: settings.scripts })
 })
