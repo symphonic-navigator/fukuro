@@ -175,6 +175,8 @@ export class Studio {
   #dawn: { key: string; id?: string; tale?: Tale; /** They have learned everything anew: first the levels, then the day. */ again?: 'levels' | 'day' } | null = null
   /** The camera at the hero who is being made, and how to give it back. */
   #portrayed: { stage: Stage; near: string; back: () => void } | null = null
+  /** The side from which whoever learns anew is seen, in the middle of whatever stands around them. */
+  #side: { making: Making; yaw: number } | null = null
   /** The camera has no limits for now. */
   freeCamera = false
   pad: PadView = IDLE_PAD
@@ -593,7 +595,7 @@ export class Studio {
         // Whoever is made stands there alone.
         stage.setActors(look(state, content, (w) => scene.creatures.filter((entry) => !making || entry.key === making.key).map((entry) => {
           const actor: ActorView = { ...actorOf(w, ids[entry.key]!, { x: 0, y: 0 }), at: { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]), height: entry.height ?? 0 }, seat: seatFor(seatsOf(groundOf(scene, catalog.footprint, catalog.land)), entry) ?? null }
-          if (entry.key === making?.key) Object.assign(actor, { look: { ...actor.look, calm: true }, facing: 20 })
+          if (entry.key === making?.key) Object.assign(actor, { look: { ...actor.look, calm: true }, facing: Math.round((this.#sideOf(making, stage) * 180) / Math.PI) })
           if (!backdrop && !making && !this.leave) return actor
           // Behind a title they are people, not pieces of a game.
           const { color: _color, health: _health, signs: _signs, ...person } = actor
@@ -665,7 +667,18 @@ export class Studio {
     camera.zoom(1)
     camera.raise = raise
     camera.look(Math.floor(at[0]) + 0.5, Math.floor(at[1]) + 0.5)
-    if (first) camera.yaw = 0.35
+    if (first) camera.yaw = this.#sideOf(making, stage)
+  }
+  /** The camera's angle at the hero who is being made. In the middle of a game a house or a barrel may be in the way, so it looks for a free side. */
+  #sideOf(making: Making, stage: Stage): number {
+    if (!making.again) return FROM_THE_FRONT
+    if (this.#side?.making !== making) {
+      const entry = making.scene.creatures.find((c) => c.key === making.key)!
+      const at = { x: Math.floor(entry.at[0]) + 0.5, y: Math.floor(entry.at[1]) + 0.5, ...(entry.height === undefined ? {} : { height: entry.height }) }
+      const angles = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6].map((n) => FROM_THE_FRONT + (n * Math.PI) / 6)
+      this.#side = { making, yaw: stage.sideFor(at, { tall: (making.shape['height']! / 172) * 1.15, reach: 4.5, eye: 1 }, angles) }
+    }
+    return this.#side.yaw
   }
   /** Turns around the hero who is being made. */
   turnHero(by: number): void {
@@ -1522,4 +1535,6 @@ export class Studio {
 }
 /** So many squares around somebody who learns anew nothing stands in the picture. */
 const ROOM_TO_SHOW = 7
+/** The angle at which a hero who is being made is seen. */
+const FROM_THE_FRONT = 0.35
 const portraitsOf = (scene: Scene, ids: Record<string, string>): Record<string, Likeness> => Object.fromEntries(scene.creatures.flatMap((c) => (c.portrait && ids[c.key] ? [[ids[c.key]!, c.portrait]] : [])))

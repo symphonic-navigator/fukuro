@@ -40,6 +40,8 @@ Use this when somebody in your game shall be able to undo what a player has chos
 
 3. Nothing else is needed. This stays: name, looks, portrait, species and its traits, sex, background, alignment, everything they carry, their experience, mythic paths, and spells that were copied into a book of the same class. This is open again: class, archetype, scores, feats, skills and spells.
 
+   The hero is shown where they stand. Single things around them make way, and the camera takes the first side from which no wall, table or barrel of the landscape hides them.
+
 4. In code it is one command, `retrain`, for tests and tools. It does not ask for money.
 
 ## Check

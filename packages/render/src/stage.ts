@@ -18,6 +18,7 @@ import { Labels } from './labels.ts'
 import type { PictureLook } from './looks.ts'
 import { SquareOverlay } from './overlays.ts'
 import { Clearing, clearing, SEEN, type Looked } from './clearing.ts'
+import { openSide } from './sides.ts'
 import { Calm } from './calm.ts'
 import { chipDone } from './chip.ts'
 import { Pace, type Level, type Quality, type QualityChoice } from './pace.ts'
@@ -874,6 +875,11 @@ export class Stage {
     const at = new Vector3(x, Math.max(0, height * FOOT, this.#height(x, y)), y).project(this.camera.camera)
     const box = this.canvas.getBoundingClientRect()
     return { x: box.left + ((at.x + 1) / 2) * box.width, y: box.top + ((1 - at.y) / 2) * box.height }
+  }
+  /** From which of these angles of the camera nothing hides whoever stands there. The first is taken if it does. Single things around them don't count: `clear` takes them away. */
+  sideFor({ x, y, height = 0 }: Point2, { tall, reach, eye }: { tall: number; reach: number; eye: number }, angles: readonly number[]): number {
+    const things = [...(this.#land ? [this.#land.scape.object] : []), ...this.#walls.map((w) => w.object)]
+    return openSide(things, { at: new Vector3(x, Math.max(0, height * FOOT, this.#height(x, y)), y), tall, reach, eye }, angles)
   }
   /** Waits until a few more frames are on the screen. For screenshots and tests. */
   async settle(frames = 3): Promise<void> {
