@@ -18,6 +18,11 @@ export { EYES, IRIS_KINDS, PUPIL_KINDS }
 /** What grows on some peoples, and is chosen among what theirs has. */
 export const GROWTHS = { ears: EAR_KINDS, tail: TAIL_KINDS } as const
 export type Growth = keyof typeof GROWTHS
+/** How the eyes are drawn. */
+const GAZES = { iris: IRIS_KINDS, pupil: PUPIL_KINDS } as const
+export type Gaze = keyof typeof GAZES
+/** How old a hero is whom chance makes. The slider goes further. */
+export const HERO_AGES = [25, 35] as const
 /** What there is to wear. Its colors are where it begins. */
 export const OUTFITS = CLOTHES
 /** The pronouns belong to the figure: nobody chooses them on their own. */
@@ -78,9 +83,11 @@ const worn = (kind: HeroKind, id = kind.look?.['outfit']): Pick<Looks, 'outfit' 
 }
 
 /** The ears and the tail that one of this people has. What they do not have is empty. */
-const grown = ({ choices }: PeopleLooks, now: Partial<Record<Growth, string>> = {}): Record<Growth, string> => {
+const grown = ({ choices }: PeopleLooks, now: Partial<Looks> = {}): Pick<Looks, Growth> & Partial<Pick<Looks, Gaze>> => {
   const own = (word: Growth) => { const all = choices[word] ?? []; return all.includes(now[word] ?? '') ? now[word]! : all[0] ?? '' }
-  return { ears: own('ears'), tail: own('tail') }
+  // Without a list of their own the eyes stay as they are.
+  const gaze = (['iris', 'pupil'] as const).flatMap((word) => { const all = choices[word]; return all?.length && !all.includes(now[word] ?? '') ? [[word, all[0]!]] : [] })
+  return { ears: own('ears'), tail: own('tail'), ...Object.fromEntries(gaze) }
 }
 const eyesOf = ({ eyes }: PeopleLooks): string => eyes[0] ?? EYES[2]
 
@@ -143,7 +150,7 @@ export class Making implements Chooser {
     const said: Said[] = [...(this.peoples.length === 1 ? ['species' as const] : []), ...(this.kinds.length === 1 ? ['class' as const] : [])]
     this.#first = {
       said, name: '', kind: kind.id, archetypes: [], scores: { ...EVEN }, freeScore: kind.freeScore, otherScore: nextBest(kind.scores, kind.freeScore), ancestry: people.id, traits: [], background: null, favored: null, alignment: hero.alignment ?? 'N', portrait: null, picks: {},
-      looks: { ...grown(peopleLooks(content, people.id)), figure: figure.id, skin: SKINS[1]!, hair: HAIRS[2]!, style: STYLES.some((it) => it.id === style) ? style! : PEOPLE[figure.id].hair, beard: 'none', eyes: eyesOf(peopleLooks(content, people.id)), otherEye: '', iris: 'plain', pupil: 'round', shape: writeShape(asPeople(readShape('', PEOPLE[figure.id].start), people.id, content), PEOPLE[figure.id].start), ...worn(kind, OUTFITS.find((it) => it.id === outfit)?.id), voice: heroVoices()[0] ?? '', ...Object.fromEntries(Object.entries(looks).filter(([, value]) => value)) },
+      looks: { figure: figure.id, skin: SKINS[1]!, hair: HAIRS[2]!, style: STYLES.some((it) => it.id === style) ? style! : PEOPLE[figure.id].hair, beard: 'none', eyes: eyesOf(peopleLooks(content, people.id)), otherEye: '', iris: 'plain', pupil: 'round', ...grown(peopleLooks(content, people.id)), shape: writeShape(asPeople(readShape('', PEOPLE[figure.id].start), people.id, content), PEOPLE[figure.id].start), ...worn(kind, OUTFITS.find((it) => it.id === outfit)?.id), voice: heroVoices()[0] ?? '', ...Object.fromEntries(Object.entries(looks).filter(([, value]) => value)) },
     }
     if (again) {
       const { name, traits = [], background = null, looks: mine = {} } = hero
@@ -201,6 +208,8 @@ export class Making implements Chooser {
   get shape(): Shape { return readShape(this.choice.looks.shape, PEOPLE[this.#person].start) }
   set shape(shape: Shape) { this.look({ shape: writeShape(shape, PEOPLE[this.#person].start) }) }
   slide(key: string, value: number): void { this.look({ shape: writeShape(withShape(this.shape, { [key]: value }), PEOPLE[this.#person].start) }, `slide ${key}`) }
+  /** Several at once. */
+  slides(to: Shape): void { this.shape = withShape(this.shape, to) }
   /** The faces there are for this figure, and which one it is. Null if somebody has changed it. */
   get faces(): string[] { return FACES[PEOPLE[this.#person].start].map((it) => it.name) }
   #faceCalled(name: string): Shape {
@@ -258,6 +267,12 @@ export class Making implements Chooser {
   get theirs(): PeopleLooks { return peopleLooks(this.content, this.choice.ancestry) }
   /** The ears or tails there are for this people. */
   growths(word: Growth): { id: string; name: string }[] { return (this.theirs.choices[word] ?? []).flatMap((id) => GROWTHS[word].filter((it) => it.id === id)) }
+  /** What an iris or a pupil of this people can be like. Nothing: all of them have the same. A people that says nothing has everything but the eyes of animals. */
+  gazes(word: Gaze): { id: string; name: string }[] {
+    const { looks, choices } = this.theirs
+    if (looks[word] !== undefined) return []
+    return GAZES[word].filter((it) => choices[word]?.includes(it.id) ?? !('beast' in it))
+  }
   /** Colors for the eyes: those of their people first. */
   get eyes(): string[] { return [...new Set([...this.theirs.eyes, ...EYES])] }
   /** A trait instead of others, or back to those. */
@@ -314,9 +329,9 @@ export class Making implements Chooser {
   /** Somebody of this species whom one could be. The clothes stay those of the class. `random` gives numbers from 0 to 1. */
   stranger(random: () => number, odd = false): Partial<Looks> {
     const { start } = PEOPLE[this.#person]
-    const { shape, ...looks } = anybody(start, random, odd)
+    const { shape, ...looks } = anybody(start, random, odd, HERO_AGES)
     const { choices, eyes } = this.theirs
-    const other = Object.fromEntries((Object.keys(GROWTHS) as Growth[]).flatMap((word) => (choices[word]?.length ? [[word, one(choices[word], random)]] : [])))
+    const other = Object.fromEntries(([...Object.keys(GROWTHS), ...Object.keys(GAZES)] as (Growth | Gaze)[]).flatMap((word) => (choices[word]?.length ? [[word, one(choices[word], random)]] : [])))
     return { ...looks, ...other, ...(eyes.length > 0 ? { eyes: one(eyes, random) } : {}), shape: writeShape(asPeople(readShape(shape, start), this.choice.ancestry, this.content), start) }
   }
   /** Takes these looks: from now on they are somebody. */

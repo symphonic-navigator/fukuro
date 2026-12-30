@@ -35,7 +35,9 @@ Use this when something new rolls a d20 and the player should see the die: which
    ctx.roll('1d6', ctx.self, ctx.feature.name, 1, { use: 'damage', bonus: 3, label: 'caster level' })
    ```
 
-   `use` is one of damage, healing, ability-damage, duration, chance and other. Nothing waits for such a slip: it is laid down while the film goes on.
+   `use` is one of damage, healing, ability-damage, duration, chance and other. Nothing waits for such a slip: it is laid down while the film goes on. Its dice fall beside it, with their real shape: 2, 3, 4, 6, 8, 10, 12 or 20 sides. More than 20 at once are only on the slip.
+
+   A blow with a weapon throws the dice for its damage **together with the d20**, as one does at a table. An event of your own can do this, too: give it `dice`, such as `'2d6'`, hit or miss, and put it into `weapon` of the attack throw in `throwsOf`. `fallTogether` in `packages/crpg/src/throws.ts` finds the numbers in the damage that follows. After a miss there are none, because the rules have not rolled any. Dice fall all the same, or they would give the hit away, and then fade: "Damage: not needed".
 
    A number up to 100 that decides something, and belongs to a d20: `percent: true` in the throw shows two ten-sided dice, `together: true` lets them fall at the same time as the throw before. The miss chance does this. Its event has `veil`, with the chance, the number, and `why`: `blind`, `unseen`, `dark`, `dim`, or the id of the feature that hides the target.
 
@@ -51,7 +53,7 @@ Use this when something new rolls a d20 and the player should see the die: which
 
 ## Pitfalls
 
-- Never roll for the show. The number is in the event before the die moves. The die only turns so that this number ends on top.
+- Never roll for the show. The number is in the event before the die moves. The die only turns so that this number ends on top. The one exception are the dice for the damage after a miss. They count for nothing, come from the number of the d20, and are in no log.
 - Don't compute the paint a second time in the interface. Two formulas will differ one day, and then the die lies.
 - There is one table for the fight and the road, in `apps/studio/src/gui/Playing.tsx`. Do not draw a second `DiceTray` in a view: when the view changes, a die that already lies would fall again. If something large needs the place, call `studio.tray.makeRoom()`.
 - Dice wait for the player's eyes. A roll nobody has to wait for (initiative, hidden checks) should not be a throw. Initiative is in the log, with all its parts. The rolls behind a find are laid down without a fall by `findsOf`, once it is found.

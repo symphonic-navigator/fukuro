@@ -29,7 +29,7 @@ export function asPeople(shape: Shape, ancestry: string | null, content: Content
   return body ? bodyOf(body, shape) : shape
 }
 /** What a people says about how all of them look: `looks` are the same for everybody, such as a cat's pupils, and of each list in `choices` everybody has one, the first unless somebody chooses. `eyes`: the colors they come in. */
-export interface PeopleLooks { looks: Readonly<Record<string, string>>; choices: Readonly<Partial<Record<'ears' | 'tail', readonly string[]>>>; eyes: readonly string[] }
+export interface PeopleLooks { looks: Readonly<Record<string, string>>; choices: Readonly<Partial<Record<'ears' | 'tail' | 'iris' | 'pupil', readonly string[]>>>; eyes: readonly string[] }
 export function peopleLooks(content: Content, ancestry: string | null | undefined): PeopleLooks {
   const { looks = {}, choices = {}, eyes = [] } = lookIn(content, ancestry) as Partial<PeopleLooks>
   return { looks, choices, eyes }

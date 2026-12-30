@@ -56,7 +56,7 @@ Use this when heroes shall come from a people of your own, when a people shall o
 
 6. How they look, from the height to pointed ears: [shape-people-from-one-body.md](shape-people-from-one-body.md). The editor puts it on the hero as soon as the people is chosen, and leaves the sliders alone that somebody has moved.
 
-7. Ears, a tail and eyes that only they have. `looks` is the same for all of them, and the editor does not ask about it. Of each list in `choices` the player takes one; strangers have one of them. `eyes` are the colors they come in.
+7. Ears, a tail and eyes that only they have. `looks` is the same for all of them, and the editor does not ask about it. Of each list in `choices` (`ears`, `tail`, `iris`, `pupil`) the player takes one; strangers have one of them. `eyes` are the colors they come in.
 
    ```yaml
    look:

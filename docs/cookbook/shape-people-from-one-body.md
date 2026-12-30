@@ -52,6 +52,10 @@ Add it to the list in `anybody.ts`, or to `EYES`. Players can pick any other col
    ```
 
 3. A key never changes its name: saves know it.
+4. A shape can also be counted from the points of the woman when the file is opened, so that no file has to change: `seat` and the rounder `bust` in `packages/body/src/curves.ts`. Keep it flat in the middle. A push that comes to a point looks like a cone.
+5. Give it a body in `BODIES` of `assets/heroes/tools/check-clothes.ts`, look at the result from the side, and check the clothes.
+
+**A new shape of the eyes.** Add a name and its sliders to `EYE_SHAPES` in `form.ts`. All of them set the same sliders.
 
 **A new people.** This is how it looks. What it can do: [add-a-people.md](add-a-people.md).
 
@@ -68,7 +72,7 @@ Add it to the list in `anybody.ts`, or to `EYES`. Players can pick any other col
 **A new iris or pupil.**
 
 1. Add its name to `IRISES` or `PUPILS` in `packages/render/src/person.ts`, at the end, and draw it in `gazeOf`: the place on the eye comes as `at`, 1 is the edge of the iris.
-2. Add id and name to `IRIS_KINDS` or `PUPIL_KINDS` in `assets/heroes/src/person.ts`. The editor shows it.
+2. Add id and name to `IRIS_KINDS` or `PUPIL_KINDS` in `assets/heroes/src/person.ts`. The editor shows it. `beast: true`: only peoples that name it in `choices` or `looks` have it, such as the pupils of a cat.
 
 **Other wrinkles or freckles.**
 

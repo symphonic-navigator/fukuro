@@ -121,7 +121,7 @@ export function smash(w: World, id: string, name: string, weapon: string, thrown
   const taken = suffered(w.content, thing, [{ amount: Math.max(hit ? 1 : 0, amount), type: p.types[0]! }])
   thing.breaks!.hp -= taken
   const broken = thing.breaks!.hp <= 0
-  w.log({ type: 'smashed', who: id, thing: name, name: thing.name, label: p.label, ranged: p.ranged, natural, bonus, total, ac: p.roll.goal, hit, amount: taken, left: Math.max(0, thing.breaks!.hp), broken, parts: p.parts, faces: facesOf({ ...p.roll, bonus }), ...(work ? { work } : {}) })
+  w.log({ type: 'smashed', who: id, thing: name, name: thing.name, label: p.label, ranged: p.ranged, natural, bonus, total, ac: p.roll.goal, hit, amount: taken, left: Math.max(0, thing.breaks!.hp), broken, parts: p.parts, faces: facesOf({ ...p.roll, bonus }), ...(p.dice === '0' ? {} : { dice: p.dice }), ...(work ? { work } : {}) })
   if (broken) breakThing(w, name, id)
 }
 /** What somebody does to a thing that stands still, if they take a whole round for each blow: nobody has to roll for a hit then. With what they hold for close combat, or with their hands. */

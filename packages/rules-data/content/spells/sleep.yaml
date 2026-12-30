@@ -6,6 +6,7 @@ tags: [nasty]
 target: { kind: burst, range: "100 + 10 * caster.level", size: 10, except: [undead, construct] }
 handler: hit-dice-pool
 params: { pool: 4, save: will, feature: feature.asleep, duration: { minutes: caster.level } }
+roll: Will negates
 spell: { lists: { wizard: 1 }, school: enchantment, descriptors: [compulsion, mind-affecting, sleep], resistance: true }
 glyph: sleep
 shelf: [Control, Mind, Many at once]

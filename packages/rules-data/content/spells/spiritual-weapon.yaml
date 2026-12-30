@@ -5,6 +5,7 @@ target: { kind: creature, who: enemies, range: "100 + 10 * caster.level" }
 worth: "4 * min(3, caster.level)"
 handler: call-spiritual-weapon
 params: { feature: feature.spiritual-weapon }
+roll: Roll to hit
 spell: { lists: { cleric: 2 }, school: evocation, descriptors: [force], resistance: true }
 glyph: spirit
 shelf: [Damage, Calling]

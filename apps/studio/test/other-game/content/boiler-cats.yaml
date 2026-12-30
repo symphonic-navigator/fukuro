@@ -6,7 +6,7 @@ scores: { dex: 2, str: -2 }
 favoredClasses: 0
 look:
   painted: a small person with the ears and the tail of a cat
-  # All of them have such eyes, and nobody chooses them.
-  looks: { iris: sunburst, pupil: cat }
+  # All of them have such an iris, and nobody chooses it.
+  looks: { iris: sunburst }
   eyes: ["#d9a02a"]
-  choices: { ears: [cat-folded, cat], tail: [cat-bushy, cat] }
+  choices: { ears: [cat-folded, cat], tail: [cat-bushy, cat], pupil: [cat, goat] }

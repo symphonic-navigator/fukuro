@@ -240,7 +240,7 @@ export class Studio {
     shown: () => this.settings.rolls, hurried: () => Boolean(this.tale?.talk) && uiWidth() < 900, speed: () => this.pace, changed: () => this.#changed(),
     isMine: (id) => this.session !== null && steeredBy(this.session.snapshot.shown, content, id) === 'player',
     begins: () => this.backstage.combat.giveWay(),
-    heard: (die) => { if (this.settings.dice > 0) playDie(die.seconds, die.percent ? 'plain' : die.natural === 20 && die.faces.at(-1) !== 'm' ? 'great' : die.natural === 1 && die.faces.startsWith('m') ? 'awful' : 'plain', this.settings.dice) },
+    heard: (die) => { if (this.settings.dice > 0) playDie(die.seconds, die.percent || die.faces === '' ? 'plain' : die.natural === 20 && die.faces.at(-1) !== 'm' ? 'great' : die.natural === 1 && die.faces.startsWith('m') ? 'awful' : 'plain', this.settings.dice) },
   })
   readonly backstage: Backstage
   /** How a fight begins, while the player sees it. */

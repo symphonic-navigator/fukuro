@@ -4,5 +4,6 @@ shelf: [Healing]
 text: Shakes a sleeper awake.
 target: { kind: creature, range: touch }
 handler: end-features
+roll: No roll
 params: { features: [feature.asleep], reason: shaken awake }
 glyph: rise

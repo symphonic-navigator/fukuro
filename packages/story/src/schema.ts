@@ -291,6 +291,7 @@ export const OptionSchema = z.strictObject({
   protected: z.boolean().default(false),
 })
 export type OptionDef = z.infer<typeof OptionSchema>
+export const COMING_BACK = ['again', 'quiet'] as const
 export const NodeSchema = z.strictObject({
   id: Inner, /** Contributions find it by them. */ tags: z.array(z.string()).default([]),
   /** What is said. Use lines if it depends, or if several people talk. */
@@ -302,6 +303,8 @@ export const NodeSchema = z.strictObject({
   /** What happens when the node is entered. */
   effects: Effects, options: z.array(OptionSchema).default([]), hooks: z.array(HookUse).default([]),
   to: z.string().optional(),
+  /** Overrules the setting `coming-back` here: `again` for what has to be heard every time, such as a countdown. */
+  'coming-back': z.enum(COMING_BACK).optional(),
   /** Everything before this node is committed when it is entered. */
   commit: z.boolean().default(false),
 })
@@ -665,6 +668,8 @@ export const SettingsSchema = z.strictObject({
   combat: z.strictObject({ begin: CombatSchema.shape.begin.default(COMBAT.begin), won: CombatSchema.shape.won.default(COMBAT.won), fled: CombatSchema.shape.fled.default(COMBAT.fled), parted: CombatSchema.shape.parted.default(COMBAT.parted), reason: CombatSchema.shape.reason.default(COMBAT.reason), edge: CombatSchema.shape.edge.default(COMBAT.edge), strength: CombatSchema.shape.strength.default(COMBAT.strength), scripts: CombatSchema.shape.scripts }).default(COMBAT),
   /** Deeds that people can mind, with their names, such as { mercy: Mercy }. Options and effects name them, characters mind them. */
   deeds: z.record(z.string(), z.string()).default({}),
+  /** What is said when a conversation comes back to answers it has offered before: all of it "again", or only what was not said yet in this conversation ("quiet"). A node can say otherwise. */
+  'coming-back': z.enum(COMING_BACK).default('again'),
   /** To whom people hold a deed against: always the main character, or whoever of the party has done it. */
   blame: z.enum(['main', 'doer']).default('main'),
   /** Contribution → priority. Overrules what the contribution says itself. */

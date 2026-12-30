@@ -129,3 +129,15 @@ test('it says when something new comes onto an empty table', async () => {
   tray.tell([harm('me')])
   expect(begins).toBe(2)
 })
+test('the dice for damage fall and are heard, and still hold nothing up', () => {
+  const heard: number[] = []
+  const tray = new Tray({ shown: () => 'all', speed: () => 1, isMine: () => true, changed: () => undefined, heard: (die) => heard.push(die.natural) })
+  tray.tell([{ ...harm('me'), dice: [{ sides: 6, value: 5 }, { sides: 6, value: 3 }] }])
+  expect(tray.lanes[0]).toMatchObject([{ kind: 'damage', lies: true }])
+  expect(tray.lanes[0]![0]!.seconds).toBeGreaterThan(0)
+  expect(heard).toEqual([8])
+  // Without dice there is only the slip.
+  tray.tell([harm('me')])
+  expect(tray.lanes[0]!.at(-1)!.seconds).toBe(0)
+  expect(heard).toEqual([8])
+})

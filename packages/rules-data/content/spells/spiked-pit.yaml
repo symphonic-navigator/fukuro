@@ -3,6 +3,7 @@ name: Spiked Pit
 text: "As Create Pit, up to 50 feet deep and with spikes: 2d6 on landing, and 1d6 a round for whoever climbs the walls."
 target: { kind: burst, range: "100 + 10 * caster.level", size: 5 }
 pours: { ground: ground.spiked-pit, duration: { rounds: "1 + caster.level" } }
+roll: Reflex negates
 spell: { lists: { wizard: 3 }, school: conjuration, descriptors: [creation], components: VSF }
 glyph: spiked-pit
 shelf: [Ground, Damage, Many at once]

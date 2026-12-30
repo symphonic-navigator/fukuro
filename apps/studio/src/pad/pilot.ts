@@ -10,7 +10,7 @@ import { isBehind, STRIP, WHEEL_SIZE, type WheelKind } from '../game/desk.ts'
 import { nameOfPlace, placeNamed } from '../game/carry.ts'
 import { pickWheel } from '../game/menu.ts'
 import { aloneItem } from '../game/orders.ts'
-import { hasSets, setsNow } from '../game/sets.ts'
+import { hasSets, nextFilledSet, setsNow } from '../game/sets.ts'
 import type { Studio } from '../studio.ts'
 import type { Atlas } from '../story/atlas.ts'
 import type { Counter } from '../story/goods.ts'
@@ -484,7 +484,7 @@ export class Pilot {
     const start = { words: 'Menu', quiet: true, run: () => menu.toggle() }
     if (menu.showing) {
       const page = this.#buttons()
-      return [{ name: 'menu', stops: true, deeds: { ...page.deeds, ...(PadFocus.asked ? {} : { a: { words: 'Go on', run: () => { if (this.#calm === 0) menu.back() } } }), start: page.deeds.start ?? { ...start, words: 'Play' }, b: this.#focus.element?.dataset['uiBack'] !== undefined ? page.deeds.b : { words: PadFocus.asked?.dataset['uiRoot'] !== undefined ? '' : 'Back', run: () => menu.back() } } }]
+      return [{ name: 'menu', stops: true, deeds: { ...page.deeds, ...(PadFocus.asked ? {} : { a: { words: 'Go on', run: () => { if (this.#calm === 0) menu.back() } } }), start: page.deeds.start ?? { ...start, words: 'Play' }, b: this.#focus.element?.dataset['uiBack'] !== undefined || keyed(PadFocus.asked).some((it) => it.control === 'b') ? page.deeds.b : { words: PadFocus.asked?.dataset['uiRoot'] !== undefined ? '' : 'Back', run: () => menu.back() } } }]
     }
     return [...this.#play(), { name: 'around', deeds: { start } }]
   }
@@ -541,7 +541,7 @@ export class Pilot {
   #roam(tale: Tale): Layer {
     const desk = this.#studio.desk!
     /** The cross leads straight to a page. While something is aimed it leads back to the skills. */
-    const straight = (id: ChapterId) => ({ words: '', quiet: true, run: () => { if (tale.aims) desk.enterBar(); else goTo(this.#studio, id) } })
+    const straight = (id: ChapterId, words: string) => ({ words: tale.aims ? '' : words, run: () => { if (tale.aims) desk.enterBar(); else goTo(this.#studio, id) } })
     const { deed, strike } = tale
     const wheel = (kind: WheelKind) => () => desk.setWheel({ kind, picked: null })
     const aim = tale.aim(this.#hit)
@@ -567,7 +567,7 @@ export class Pilot {
       a: hurdle ? { words: hurdle.found ? 'Go on' : tale.guarded ? 'Open it anyway' : 'Walk through', run: () => { if (this.#calm === 0) void tale.goThrough() } } : { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : aim.do === 'cast' ? (aim.because === null ? strike!.ability.name : '') : aim.do === 'aid' ? deed!.ability.name : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'trap' ? 'Disarm' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
       b: hurdle ? { words: 'Stay here', run: () => tale.decline() } : { words: tale.aims ? 'Back' : this.#picked ? 'Never mind' : firstHint ? GOT_IT : '', run: () => { if (!tale.aims && !this.#picked && firstHint) return this.#studio.readHint(); desk.unaim(true); if (!tale.deed && !tale.strike) this.#home(tale) }, ...(tale.aims || this.#picked ? {} : this.#sets('')) },
       x: disarmable ? { words: `Disarm (${tale.disarmWords(disarmable)})`, run: () => { if (this.#calm === 0) void tale.disarm(disarmable.key) } } : tale.aims ? { words: '', run: () => desk.backToBar() } : this.#skills(),
-      left: { words: '', quiet: true, run: () => this.#changeStick(tale), ...(desk.party.length > 1 ? { hold: { words: '', keys: 'Shift P', run: () => aloneItem(tale, desk).run() } } : {}) }, up: straight('formation'), right: straight('gear'), down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', quiet: full, run: () => tale.sneak() },
+      left: { ...(hasSets(this.#studio) && !tale.aims ? { words: 'Weapons', run: () => nextFilledSet(this.#studio) } : { words: '', quiet: true, run: () => this.#changeStick(tale) }), ...(desk.party.length > 1 ? { hold: { words: '', keys: 'Shift P', run: () => aloneItem(tale, desk).run() } } : {}) }, up: straight('formation', 'Formation'), right: straight('gear', 'Gear'), down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', run: () => tale.sneak() },
       y: tale.chosen > 0 ? { words: 'Do it', run: () => tale.confirm() } : tale.inRounds ? { words: 'End round', run: () => tale.endRound(), ...ready } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: tale.canTakeAll(this.#hit) ? 'Take all' : '', run: () => { const hit = this.#hit; this.#picked = null; void tale.takeAll(hit) }, ...ready },
       lb: next(-1), rb: next(1),
       lt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(-1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
@@ -953,7 +953,7 @@ export class Pilot {
       const { element: from } = this.#focus
       const mark = this.#sweep ?? (this.#byKeys && this.keys.shift ? true : null)
       if (mark !== null) markPlace(from, mark)
-      this.#focus.move(now.nav, sheet ? SHEET : null)
+      this.#focus.move(now.nav, sheet ? SHEET : null, !this.#byKeys && !WAYS.some((it) => now.held.has(it)))
       // Whoever reads the log with a held stick stays in it. A new push leads out.
       if (this.#walking && from?.closest(LOG) && !this.#focus.element?.closest(LOG)) this.#focus.mark(from)
       this.#walking = true

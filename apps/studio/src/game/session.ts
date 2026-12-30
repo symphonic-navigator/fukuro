@@ -5,7 +5,7 @@ import {
 } from '@fukuro/rules'
 import { LikenessSchema, packed, readPictures, type Likeness, type Pictures } from '@fukuro/portraits'
 import { brainHere, decide, DIFFICULTIES, goingOn, makingUp, newMinds, ponder, thinking, type Brain, type Difficulty, type Intention, type Minds, type Said, type Thought } from '@fukuro/mind'
-import { describeAll, describeSaid, findsOf, handOver, onTheWay, readBars, readMinds, readSpellLists, refit, runUp, SceneSchema, steeredBy, tableOf, wentWell, tells, throwsOf, type SceneTable, type HeroBars, type SpellList, type LiveFight, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
+import { describeAll, describeSaid, findsOf, handOver, onTheWay, readBars, readMinds, readSpellLists, refit, runUp, SceneSchema, steeredBy, tableOf, fallTogether, wentWell, tells, throwsOf, type SceneTable, type HeroBars, type SpellList, type LiveFight, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
 import type { ActorView, Cue } from '@fukuro/render'
 import { z } from 'zod'
 import { cuesFor } from './cues.ts'
@@ -268,7 +268,7 @@ export class Session {
         scenes.at(-1)!.told.push(...throws, ...(this.#screen.roll ? findsOf(event, this.content) : []))
       }
     }
-    return scenes
+    return scenes.map((scene) => ({ ...scene, ...fallTogether(scene.throws, scene.told) }))
   }
   /** Shows what happened. Several films run together: their dice fall at the same time, and so do their blows. */
   async #show(films: Film[]): Promise<void> {

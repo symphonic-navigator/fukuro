@@ -287,6 +287,8 @@ export const ActionSchema = z.strictObject({
   uses: z.string().optional(),
   /** What one use brings, in hit points gained or saved. For whoever has to choose, where the rest of the entry does not say it, such as with a handler of its own. */
   worth: ExprSchema.optional(),
+  /** What is rolled when it is used, in few words, such as "Will negates". Only where a handler or the ground does it: a touch attack, a save and damage that never misses say it by themselves. */
+  roll: z.string().min(1).max(40).optional(),
   /** Free action that switches a stance on and off. */
   toggle: idOf('feature').optional(),
   spell: z.strictObject({

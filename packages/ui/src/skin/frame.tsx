@@ -43,10 +43,10 @@ export const Plank = ({ children, glyph, on, className = '', ...rest }: ButtonPr
 /** A line of a list. No box around it: the lamp shows where you are. */
 export const Row = ({ on, className = '', ...rest }: ButtonProps & { on?: boolean | undefined }) => <button type="button" className={`ui-row ${className}`} data-on={on || undefined} {...rest} />
 /** A row with a value that goes on to the left and to the right. A press goes on as well. */
-export function Choice({ name, value, note, turn, children, className = '', ...rest }: Omit<ComponentProps<'div'>, 'onClick'> & { name: string; value?: ReactNode; note?: ReactNode; turn: (by: 1 | -1) => void }) {
+export function Choice({ name, value, note, turn, still = false, children, className = '', ...rest }: Omit<ComponentProps<'div'>, 'onClick'> & { name: string; value?: ReactNode; note?: ReactNode; turn: (by: 1 | -1) => void; /** A press changes nothing: only left and right do, and whatever is in it. */ still?: boolean }) {
   const arrow = (by: 1 | -1) => <span className="ui-arrow" aria-hidden onClick={(event) => { event.stopPropagation(); turn(by) }}>{by < 0 ? '‹' : '›'}</span>
   return (
-    <div role="spinbutton" aria-label={name} tabIndex={0} data-ui-turn data-deed="" className={`ui-row ui-choice ${className}`} {...rest} onClick={() => turn(1)} ref={(it) => {
+    <div role="spinbutton" aria-label={name} tabIndex={0} data-ui-turn data-deed="" className={`ui-row ui-choice ${className}`} {...rest} onClick={still ? undefined : () => turn(1)} ref={(it) => {
       if (!it) return
       const hear = (event: Event) => turn((event as CustomEvent<1 | -1>).detail)
       it.addEventListener('ui-turn', hear)
@@ -113,9 +113,12 @@ export function Cap({ name, type, held = false, always = false }: { name: Contro
   }
   return <kbd className="ui-cap" data-wide={(NAMES[type][name] ?? name).length > 1 || undefined} style={{ color: COLORS[type][name] }}>{NAMES[type][name] ?? name}</kbd>
 }
+const ARROWS: Partial<Record<Control, string>> = { up: '↑', down: '↓', left: '←', right: '→' }
 /** What the buttons do here. Whoever has a mouse can click it. */
 export function Hints({ hints, type, holding, words, onPress }: { hints: Hint[]; type: PadType; holding?: Control | null | undefined; words?: { text: string; bad: boolean } | null | undefined; onPress?: ((control: Control, hold: boolean) => void) | undefined }) {
   const hand = useHand()
+  // Two or more directions of the cross stand together behind one sign: it saves the room of the others.
+  const ways = hand === 'pad' ? hints.filter((h) => h.controls.length === 1 && h.controls[0]! in ARROWS) : []
   return (
     <div className="ui-caps" aria-label="What the buttons do" data-ui-skip>
       {words?.text && <span className="ui-caps-words" data-bad={words.bad || undefined}>{words.text}</span>}
@@ -123,9 +126,10 @@ export function Hints({ hints, type, holding, words, onPress }: { hints: Hint[];
         const stick = h.controls.length > 1 || /stick|dpad/.test(h.controls[0]!)
         // Nothing to press and no key that does it, or a deed that has a button of its own on the screen: then it says nothing.
         if (hand !== 'pad' && (stick || h.controls[0] === 'start') && !h.controls.some((c) => KEY_NAMES[c])) return null
+        const way = ways.length > 1 ? ways.indexOf(h) : -1
         return (
-          <button type="button" tabIndex={-1} data-stick={stick || undefined} data-hold={h.hold || undefined} data-control={h.controls[0]} key={h.controls.join() + h.words} disabled={stick || !onPress} onMouseDown={(event) => event.preventDefault()} onClick={() => onPress?.(h.controls[0]!, h.hold)}>
-            {hand !== 'pad' && h.keys ? <Key>{h.keys}</Key> : h.controls.map((c) => <Cap key={c} name={c} type={type} held={h.hold} />)}<span data-holding={(h.hold && holding && h.controls.includes(holding)) || undefined}>{h.hold && (hand === 'pad' || !h.keys) ? `Hold: ${h.words}` : h.words}</span>
+          <button type="button" tabIndex={-1} data-way={way < 0 ? undefined : way === 0 ? 'first' : 'next'} data-stick={stick || undefined} data-hold={h.hold || undefined} data-control={h.controls[0]} key={h.controls.join() + h.words} disabled={stick || !onPress} onMouseDown={(event) => event.preventDefault()} onClick={() => onPress?.(h.controls[0]!, h.hold)}>
+            {hand !== 'pad' && h.keys ? <Key>{h.keys}</Key> : way >= 0 ? <>{way === 0 && <Cap name="dpad" type={type} />}<b aria-label={h.controls[0]}>{ARROWS[h.controls[0]!]}</b></> : h.controls.map((c) => <Cap key={c} name={c} type={type} held={h.hold} />)}<span data-holding={(h.hold && holding && h.controls.includes(holding)) || undefined}>{h.hold && (hand === 'pad' || !h.keys) ? `Hold: ${h.words}` : h.words}</span>
           </button>
         )
       })}

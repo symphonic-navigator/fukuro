@@ -19,7 +19,7 @@ export default definePart({
     )
     return (
       <Page name="quality">
-        <section className="g-levels" aria-label="Levels">
+        <section className="g-levels" data-ui-lane aria-label="Levels">
           <div>
             {qualities.map((it) => (
               <Row key={it.id} data-about={it.id} data-deed={it.on && !current ? 'Use this' : ''} data-ui-start={it.on ? '' : undefined} data-first={it.on ? '' : undefined} data-on={it.on || undefined}
@@ -32,7 +32,7 @@ export default definePart({
           {now && <p className="g-quality-now" aria-label="Right now"><b>{now.pace === null ? '…' : now.pace < 10 ? now.pace.toFixed(1) : Math.round(now.pace)}</b> pictures a second<small>{now.pixels} drawn<br />{now.effort.toFixed(1)} ms script, {now.backend}</small></p>}
           <button type="button" hidden data-ui-key="start" data-ui-words="Use this" disabled={current} onClick={() => orders.take()} />
         </section>
-        <section className="g-level-lines" aria-label="What it spends" data-ui-scroll>
+        <section className="g-level-lines" data-ui-lane aria-label="What it spends" data-ui-scroll>
           <header>
             <p>{from !== null ? `Begun with ${from}.` : text}{!current && ' Not in use yet.'}</p>
           </header>

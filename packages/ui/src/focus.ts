@@ -24,6 +24,15 @@ export function nearest(from: Box, boxes: Box[], way: Direction): number | null 
   return (best as { index: number } | null)?.index ?? null
 }
 
+/**
+ * Up and down in a list that stands beside others (`data-ui-lane`): they stay in it, and leave it only for what lies straight above or below. Otherwise
+ * the end of a list would throw the light over to the one beside it. `mine`: which boxes are in the same list.
+ */
+export function along(from: Box, boxes: Box[], mine: boolean[], way: 'up' | 'down'): number | null {
+  const pick = (fits: (box: Box, i: number) => boolean) => { const some = boxes.flatMap((box, i) => (box === from || fits(box, i) ? [i] : [])); const at = nearest(from, some.map((i) => boxes[i]!), way); return at === null ? null : some[at]! }
+  return pick((_, i) => mine[i]!) ?? pick((box) => box.left < from.right && box.right > from.left)
+}
+
 const MARK = 'data-pad-on'
 const FIELD = 'input:not([type]), input[type=text], input[type=search], input[type=number], textarea'
 const WALKABLE = `button, select, summary, input[type=checkbox], input[type=range], [data-ui-turn], [data-ui-press], ${FIELD}`
@@ -156,18 +165,24 @@ export class PadFocus {
     const far = (it: HTMLElement) => { const b = it.getBoundingClientRect(); return Math.hypot(b.left - old.left, b.top - old.top) }
     this.mark(all.reduce((a, b) => (far(b) < far(a) ? b : a)))
   }
-  /** `inside`: only among what lies in there. */
-  move(way: Direction, inside: string | null = null): void {
+  /** `inside`: only among what lies in there. `stick`: pushed with the left stick, not with the cross. Where a page says `data-ui-walk`, the stick walks on to the sides, and only the cross changes values. */
+  move(way: Direction, inside: string | null = null, stick = false): void {
     if (!this.#on) return
     if (this.#on.dataset['uiMove'] !== undefined) return void this.#on.dispatchEvent(new CustomEvent('ui-move', { detail: way }))
     // Most values lie from left to right. What stands upright, such as a float on its line, goes up and down, and to the sides one walks on.
     const upright = this.#on.dataset['uiTurn'] === 'upright'
-    if (upright === (way === 'up' || way === 'down') && turn(this.#on, way === 'left' || way === 'down' ? -1 : 1)) return
+    const walks = stick && !upright && this.#on.closest('[data-ui-walk]') !== null
+    if (!walks && upright === (way === 'up' || way === 'down') && turn(this.#on, way === 'left' || way === 'down' ? -1 : 1)) return
     const all = walkable(areas()).filter((it) => inside === null || it.closest(inside))
     const boxes: Box[] = all.map((it) => it.getBoundingClientRect())
     const from = boxes[all.indexOf(this.#on)]
-    const next = from ? nearest(from, boxes, way) : null
-    if (next !== null) this.mark(all[next]!)
+    const lane = this.#on.closest('[data-ui-lane]')
+    const next = !from ? null : lane && (way === 'up' || way === 'down') ? along(from, boxes, all.map((it) => lane.contains(it)), way) : nearest(from, boxes, way)
+    if (next === null) return
+    // From the side one comes into a list where one is in it, not wherever the row happens to end.
+    const other = all[next]!.closest('[data-ui-lane]')
+    const here = other === lane || way === 'up' || way === 'down' ? undefined : all.find((it) => it.dataset['uiHere'] !== undefined && other?.contains(it))
+    this.mark(here ?? all[next]!)
   }
   /** Presses what is marked. Lists and sliders go on to their next value, and a field wants to be written in. */
   press(): void {

@@ -73,6 +73,9 @@ span.ui-frame { display: block; }
 .ui-slide-shown { width: calc(4.4 * var(--u)); text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ui-choice-note { grid-column: 1 / -1; margin-top: calc(-0.5 * var(--u)); font-size: calc(1.05 * var(--u)); color: var(--soft); }
 .ui-arrow { display: grid; place-items: center; width: calc(1.9 * var(--u)); height: calc(2.2 * var(--u)); border-radius: calc(0.3 * var(--u)); font: 700 calc(1.9 * var(--u)) / 1 var(--ui-text); color: var(--soft); }
+/* Among many lines the light alone is easy to miss: the one that changes now has a frame, and its words stand out. */
+.ui-choice[data-pad-on]::before { background: linear-gradient(90deg, color-mix(in srgb, var(--glow) 42%, transparent), color-mix(in srgb, var(--glow) 20%, transparent)); box-shadow: inset calc(0.45 * var(--u)) 0 0 var(--lamp), inset 0 0 0 calc(0.14 * var(--u)) var(--lamp), 0 0 calc(1.2 * var(--u)) color-mix(in srgb, var(--halo) 35%, transparent); }
+.ui-choice-name { transform-origin: left; } .ui-choice-name, .ui-choice-shown { transition: scale .12s; } .ui-choice[data-pad-on] :is(.ui-choice-name, .ui-choice-shown) { scale: 1.14; } .ui-choice[data-pad-on] .ui-choice-name { font-weight: 700; } .ui-choice[data-pad-on] .ui-choice-note { color: inherit; }
 .ui-choice[data-pad-on] .ui-arrow { color: var(--lamp); } .ui-arrow:hover { background: #ffffff22; }
 
 /* ---- buttons and keys ---- */
@@ -81,6 +84,8 @@ span.ui-frame { display: block; }
 .ui-key { display: inline-grid; place-items: center; flex: none; min-width: calc(1.6 * var(--u)); height: calc(1.6 * var(--u)); padding: 0 calc(0.4 * var(--u)); border-radius: calc(0.3 * var(--u)); background: #e9e0cd; color: #1b2426; box-shadow: 0 calc(0.12 * var(--u)) 0 #8d8470; font: 700 calc(0.9 * var(--u)) / 1 var(--ui-text); white-space: nowrap; }
 .ui-caps { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: calc(0.3 * var(--u)) calc(1.3 * var(--u)); }
 .ui-caps button { display: flex; align-items: center; gap: calc(0.4 * var(--u)); padding: calc(0.15 * var(--u)) 0; border: 0; background: none; color: var(--text); font: 400 calc(1.05 * var(--u)) / 1.3 var(--ui-text); cursor: pointer; white-space: nowrap; }
+/* The directions of the cross, one behind the other. */
+.ui-caps [data-way=next] { margin-left: calc(-0.7 * var(--u)); }
 .ui-caps button:disabled { cursor: default; } .ui-caps button:not(:disabled):hover { color: var(--lamp); }
 .ui-caps-words { max-width: calc(40 * var(--u)); overflow: hidden; text-overflow: ellipsis; color: var(--soft); font-size: calc(1.05 * var(--u)); } .ui-caps-words[data-bad] { color: var(--bad); }
 .ui-caps [data-holding] { background: linear-gradient(color-mix(in srgb, var(--glow) 40%, transparent), color-mix(in srgb, var(--glow) 40%, transparent)) no-repeat left / 0 100%; animation: ui-hold .5s linear forwards; }

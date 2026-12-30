@@ -28,6 +28,12 @@ export interface Throw {
   against: string
   /** One letter for each side of a d20. Empty: it was another die. */
   faces: Faces
+  /** The dice that say how much, each with what it shows. They fall beside the slip. */
+  dice?: { sides: number; value: number }[]
+  /** What the weapon does if it hits, such as "2d6". */
+  weapon?: string
+  /** The dice for the damage, when they fall together with this one. `wasted`: it did not hit, so nobody needs them. */
+  harm?: { dice: NonNullable<Throw['dice']>; wasted: boolean }
   /** Two ten-sided dice that show 1 to 100, and fall like a d20. */
   percent?: true
   /** It falls together with the one before it. */
@@ -43,10 +49,36 @@ export const decides = (one: Throw): boolean => one.by === undefined && (one.kin
 export const tells = (one: Throw): boolean => one.kind === 'damage' || one.kind === 'roll'
 const sum = (parts: readonly CountedPart[]): number => parts.reduce((all, p) => all + p.value, 0)
 /** Dice that say how much: no goal, no sides to paint. */
-const amount = (it: Pick<Throw, 'who' | 'target' | 'kind' | 'what' | 'title' | 'word'>, parts: CountedPart[], total = sum(parts), note?: string): Throw => ({ ...it, natural: total, bonus: 0, parts, total, goal: null, against: '', faces: '', good: true, ...(note ? { note } : {}) })
+const amount = (it: Pick<Throw, 'who' | 'target' | 'kind' | 'what' | 'title' | 'word'>, parts: CountedPart[], total = sum(parts), note?: string, dice: NonNullable<Throw['dice']> = []): Throw => ({ ...it, natural: total, bonus: 0, parts, total, goal: null, against: '', faces: '', good: true, ...(note ? { note } : {}), ...(dice.length > 0 ? { dice } : {}) })
+/** "2d6+1" or "d6", and what fell. */
+const diceOf = (dice: string, results: readonly number[]): NonNullable<Throw['dice']> => { const sides = Number(/d(\d+)/.exec(dice)?.[1] ?? 0); return sides > 0 ? results.map((value) => ({ sides, value })) : [] }
 /** What a sum of dice counts. */
 const WORDS: Partial<Record<RollUse, string>> = { damage: ' damage', healing: ' healed', 'ability-damage': ' lost', duration: ' rounds' }
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+
+/**
+ * Lets the dice for the damage fall together with the d20, as one does at a table: what is not needed is ignored.
+ * After a miss the rules have rolled no damage. Dice fall all the same, or they would give the hit away before the d20 lies. What they show then
+ * counts for nothing, comes from the d20 itself, and is in no log. A critical hit throws the rest of its dice afterwards.
+ */
+export function fallTogether(throws: readonly Throw[], told: readonly Throw[]): { throws: Throw[]; told: Throw[] } {
+  const rest = [...told]
+  return {
+    throws: throws.map((one) => {
+      const [, count, sides] = /^(\d+)d(\d+)/.exec(one.weapon ?? '')?.map(Number) ?? []
+      if (one.kind !== 'attack' || !count || !sides) return one
+      if (!one.good) return { ...one, harm: { wasted: true, dice: Array.from({ length: count }, (_, i) => ({ sides, value: ((one.natural * 7 + i * 5) % sides) + 1 })) } }
+      const at = rest.findIndex((t) => t.kind === 'damage' && t.who === one.who && t.target === one.target && (t.dice?.length ?? 0) >= count)
+      const { dice, ...blow } = rest[at] ?? {} as Throw
+      const own = dice?.slice(0, count)
+      // Without their numbers they would lie. They fall once the blow has landed.
+      if (!dice || !own!.every((d) => d.sides === sides)) return one
+      rest[at] = { ...blow, ...(dice.length > count ? { dice: dice.slice(count) } : {}) }
+      return { ...one, harm: { dice: own!, wasted: false } }
+    }),
+    told: rest,
+  }
+}
 
 /** The throws behind an event, in the order they fell. None if nothing was rolled. */
 export function throwsOf(event: GameEvent, state: GameState, content: Content): Throw[] {
@@ -55,7 +87,7 @@ export function throwsOf(event: GameEvent, state: GameState, content: Content): 
     const { attacker: who, target, confirm, veil, ac: goal, natural, bonus, total, label: title } = event
     const against = event.touch ? 'touch AC' : 'AC'
     const good = event.outcome === 'hit' || event.outcome === 'critical'
-    const first: Throw = { who, target, kind: 'attack', what: event.opportunity ? 'Attack of opportunity' : 'Attack roll', title, natural, bonus, parts: wholeParts(event.parts, bonus), total, goal, against, faces: event.faces, good, word: confirm ? 'Critical?' : event.outcome === 'critical' ? 'Critical hit' : OUTCOMES[event.outcome] }
+    const first: Throw = { who, target, kind: 'attack', what: event.opportunity ? 'Attack of opportunity' : 'Attack roll', title, natural, bonus, parts: wholeParts(event.parts, bonus), total, goal, against, faces: event.faces, good, word: confirm ? 'Critical?' : event.outcome === 'critical' ? 'Critical hit' : OUTCOMES[event.outcome], ...(event.dice ? { weapon: event.dice } : {}) }
     const throws = [first]
     if (veil) {
       const found = veil.rolled > veil.chance
@@ -83,8 +115,8 @@ export function throwsOf(event: GameEvent, state: GameState, content: Content): 
     const { who, natural, bonus, total, ac: goal, faces, hit: good, label, name, work } = event
     const title = `${label}: ${name}`
     return [
-      { who, target: null, kind: 'attack', what: 'Attack roll', title, natural, bonus, parts: wholeParts(event.parts, bonus), total, goal, against: 'AC', faces, good, word: good ? 'Hit' : 'Miss' },
-      ...(work ? [amount({ who, target: null, kind: 'damage', what: 'Damage roll', title, word: `${event.amount} damage` }, wholeParts(workRows(label, work, 0), sum(workRows(label, work, 0).filter((p) => p.counts))), undefined, 'What the thing is made of holds some of it off.')] : []),
+      { who, target: null, kind: 'attack', what: 'Attack roll', title, natural, bonus, parts: wholeParts(event.parts, bonus), total, goal, against: 'AC', faces, good, word: good ? 'Hit' : 'Miss', ...(event.dice ? { weapon: event.dice } : {}) },
+      ...(work ? [amount({ who, target: null, kind: 'damage', what: 'Damage roll', title, word: `${event.amount} damage` }, wholeParts(workRows(label, work, 0), sum(workRows(label, work, 0).filter((p) => p.counts))), undefined, 'What the thing is made of holds some of it off.', diceOf(work.dice, work.results))] : []),
     ]
   }
   if (event.type === 'save' && event.natural > 0) {
@@ -100,7 +132,7 @@ export function throwsOf(event: GameEvent, state: GameState, content: Content): 
   if (event.type === 'roll') {
     const parts = rollRows(event)
     const chance = event.use === 'chance'
-    return [amount({ who: event.roller, target: null, kind: 'roll', what: ROLL_USES[event.use], title: capital(event.purpose), word: chance ? String(event.total) : event.ability ? `${event.total} ${capital(ABILITY_NAMES[event.ability])} lost` : `${event.total}${WORDS[event.use] ?? ''}` }, parts, event.total, event.note && `${event.note} chance that it goes wrong`)]
+    return [amount({ who: event.roller, target: null, kind: 'roll', what: ROLL_USES[event.use], title: capital(event.purpose), word: chance ? String(event.total) : event.ability ? `${event.total} ${capital(ABILITY_NAMES[event.ability])} lost` : `${event.total}${WORDS[event.use] ?? ''}` }, parts, event.total, event.note && `${event.note} chance that it goes wrong`, diceOf(event.die, event.results))]
   }
   if (event.type === 'damage') {
     // Plain damage that has just been rolled needs no second telling.
@@ -108,7 +140,7 @@ export function throwsOf(event: GameEvent, state: GameState, content: Content): 
     if (rows.length < 2 && !event.parts.some((p) => p.work)) return []
     const parts = wholeParts(rows, event.amount)
     const label = [...new Set(event.parts.map((p) => p.label))].join(', ')
-    return [amount({ who: event.source, target: there(event.target), kind: 'damage', what: event.parts.some((p) => p.work) ? event.critical ? 'Damage roll, critical' : 'Damage roll' : 'Damage', title: label, word: `${event.amount} damage` }, parts, event.amount, event.eased ? 'Changed by the difficulty.' : undefined)]
+    return [amount({ who: event.source, target: there(event.target), kind: 'damage', what: event.parts.some((p) => p.work) ? event.critical ? 'Damage roll, critical' : 'Damage roll' : 'Damage', title: label, word: `${event.amount} damage` }, parts, event.amount, event.eased ? 'Changed by the difficulty.' : undefined, event.parts.flatMap((p) => (p.work ? diceOf(p.work.dice, p.work.results) : [])))]
   }
   return []
 }

@@ -1,5 +1,6 @@
 // From sliders to a body: every point is mixed between the woman and the man, then pushed by the sliders. Clothes and hair go where the skin below them went.
 import type { BodyFile, BodyInfo, GripPlace, Skin, Vec, WornInfo } from './file.ts'
+import { rounded, seatOf } from './curves.ts'
 import { drawnOf, expressionOf, mimicOf, type Drawn, type Mimic } from './expression.ts'
 import { agedBy, type Shape } from './form.ts'
 
@@ -97,7 +98,8 @@ export class BodyShaper {
   readonly file: BodyFile<BodyInfo>
   readonly #woman: Float32Array
   readonly #man: Float32Array
-  readonly #shapes: { key: string; points: Uint16Array; woman: Float32Array; man: Float32Array }[]
+  /** `out`: how the points go when the slider is above the middle, if that is another way than below it. */
+  readonly #shapes: { key: string; points: Uint16Array; woman: Float32Array; man: Float32Array; out?: { woman: Float32Array; man: Float32Array } }[]
   readonly #around: Uint16Array
   readonly #share: Uint16Array
   readonly #triangles: Uint16Array
@@ -114,6 +116,10 @@ export class BodyShaper {
     this.#around = file.raw(info.skeleton.around)
     this.#share = file.raw(info.skeleton.share)
     this.#triangles = byPoint(file, info)
+    const normal = normalsOf(this.#woman, this.#triangles)
+    const bust = this.#shapes.find((it) => it.key === 'bust')
+    if (bust) bust.out = { woman: rounded({ points: bust.points, by: bust.woman }, normal).by, man: rounded({ points: bust.points, by: bust.man }, normal).by }
+    if (!info.shapes['seat']) { const { points, by } = seatOf(this.#woman, normal); this.#shapes.push({ key: 'seat', points, woman: by, man: by }) }
   }
   /** Which sliders the file knows, besides those that every body has. */
   get keys(): string[] { return this.#shapes.map((it) => it.key) }
@@ -127,9 +133,10 @@ export class BodyShaper {
     const mixed = new Float32Array(count)
     for (let i = 0; i < count; i++) mixed[i] = mix(build, face, smooth(NECK[0], NECK[1], woman[i * 3 + 1]!))
     const [push, ears] = [new Float32Array(count * 3), new Float32Array(count * 3)]
-    for (const { key, points, woman: hers, man: his } of this.#shapes) {
+    for (const { key, points, out, ...plain } of this.#shapes) {
       const amount = closed[key] ?? (key === 'age' ? aged : (shape[key] ?? 0) + (AGED[key] ?? 0) * aged)
       if (amount === 0) continue
+      const { woman: hers, man: his } = amount > 0 && out ? out : plain
       const to = ALONE.has(key) ? ears : push
       for (let j = 0; j < points.length; j++) {
         const [i, share] = [points[j]! * 3, mixed[points[j]!]!]

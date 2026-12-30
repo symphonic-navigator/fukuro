@@ -50,7 +50,7 @@ npx vitest run packages/rules/test/sets.test.ts packages/crpg/test/goods.test.ts
 pnpm dev   # press Play, open Gear (I): 1 to 4 take a set, a double click puts a thing in or takes it out, N in all sets, Z resets
 ```
 
-In a fight hold Z, or B on a controller, for the wheel of sets.
+In a fight hold Z, or B on a controller, for the wheel of sets. On the road, left on the cross takes the next set that has something in it.
 
 ## Pitfalls
 

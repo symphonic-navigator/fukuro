@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 // Dice as parts, the twenty-sided one and the pair for a number up to 100: every side painted by what it would mean.
 import { useEffect, useRef } from 'react'
-import { drawDie, falling, idle, showing, TEN, tenthFaces, tenths, type Paint, type Rgb } from './die.ts'
+import { drawDie, falling, idle, showing, solid, TEN, tenthFaces, tenths, type Paint, type Rgb } from './die.ts'
 import { uiScale } from './scale.ts'
 
 /** One letter for each side from 1 to 20: `m` fails, `h` works, `c` works better than that. Without letters the die is plain. */
@@ -9,6 +9,8 @@ export type Faces = string
 export interface DieProps {
   /** A ten-sided die instead, with 0 to 9, or 00 to 90. `faces` then has a letter for each side from 0 to 9. */
   ten?: 'ones' | 'tens' | undefined
+  /** Another die, plain: 2, 3, 4, 6, 8, 10 or 12 sides. */
+  sides?: number | undefined
   faces?: Faces | undefined
   size?: number
   /** The number on top. Without it, the die turns slowly in the air. */
@@ -26,17 +28,20 @@ const hex = (color: string, otherwise: Rgb): Rgb => { const m = /^#(..)(..)(..)$
 /** Sparks and rays start from the same numbers every time. */
 const scatter = (i: number) => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x) }
 
-export function Die({ ten, faces, size = 120, value, fall, label }: DieProps) {
+export function Die({ ten, sides = 20, faces, size = 120, value: shown, fall, label }: DieProps) {
+  // The ten is the side with the zero.
+  const value = sides === 10 && shown === 10 ? 0 : shown
+  const plain = !ten && sides !== 20
   const ref = useRef<HTMLCanvasElement>(null)
   const now = useRef({ faces, value })
   now.current = { faces, value }
   const { x = 0, y = 0 } = fall?.from ?? {}
   const seconds = fall?.seconds ?? 0
-  const first = ten ? 0 : 1
-  const count = ten ? 10 : 20
+  const first = ten || sides === 10 ? 0 : 1
+  const count = ten ? 10 : sides
   useEffect(() => {
     const canvas = ref.current!
-    const shape = ten ? TEN : undefined
+    const shape = ten ? TEN : plain ? solid(sides) ?? undefined : undefined
     const g = canvas.getContext('2d')!
     const style = getComputedStyle(canvas)
     const [good, hot] = [hex(style.getPropertyValue('--ui-good'), [88, 201, 180]), hex(style.getPropertyValue('--ui-hot'), [239, 106, 85])]
@@ -79,8 +84,8 @@ export function Die({ ten, faces, size = 120, value, fall, label }: DieProps) {
         g.fillRect(-2, -2, 4, 4)
       }
       const letter = number === undefined ? undefined : now.current.faces?.[number - first]
-      const great = !ten && number === 20 && letter !== 'm'
-      const awful = !ten && number === 1 && letter === 'm'
+      const great = !ten && !plain && number === 20 && letter !== 'm'
+      const awful = !ten && !plain && number === 1 && letter === 'm'
       const shake = awful && lain > 0 && lain < 0.35 ? Math.sin(lain * 90) * 0.06 * (1 - lain / 0.35) : 0
       g.setTransform(unit, 0, 0, unit, pixels / 2 + shake * unit, pixels / 2)
       if (lain > 0 && great) rays(g, lain)
@@ -93,9 +98,9 @@ export function Die({ ten, faces, size = 120, value, fall, label }: DieProps) {
         const side = base.map((v, k) => (v + (GOLD[k]! - v) * gilt) * (1 - 0.45 * ash)) as unknown as Rgb
         return { side, ink: side[0] * 0.3 + side[1] * 0.6 + side[2] * 0.1 > 95 ? DARK : '#ffe4d4' }
       }
-      drawDie(g, pose.matrix, paint, { font, sides: shape, ...(ten === 'tens' ? { write: (n: number) => `${n}0` } : {}), lit: number !== undefined && lain >= 0 ? { number, amount: Math.min(1, lain * 5) } : undefined })
+      drawDie(g, pose.matrix, paint, { font, sides: shape, ...(ten === 'tens' ? { write: (n: number) => `${n}0` } : plain && sides === 10 ? { write: (n: number) => String(n || 10) } : {}), lit: number !== undefined && lain >= 0 ? { number, amount: Math.min(1, lain * 5) } : undefined })
       if (ash > 0) cracks(g, ash)
-      if (lain > 0 && !great) ring(g, lain, letter === 'm' ? hot : letter === 'c' ? GOLD : good)
+      if (lain > 0 && !great) ring(g, lain, letter === 'm' ? hot : letter === 'c' ? GOLD : plain ? PLAIN : good)
       if (lain > 0 && great) sparks(g, lain)
       // Whoever lies still needs no more pictures.
       if (moving || (number === undefined && !still) || t < 1 || (lain >= 0 && lain < 2.5 && !still)) frame = requestAnimationFrame(draw)
@@ -103,8 +108,8 @@ export function Die({ ten, faces, size = 120, value, fall, label }: DieProps) {
     })
     return () => cancelAnimationFrame(frame)
     // New letters only change the paint, except on a die that already lies.
-  }, [ten, size, seconds, x, y, value === undefined, value !== undefined && seconds === 0 ? `${value}${faces}` : ''])
-  return <span className="ui-die" style={{ width: size, height: size }} role="img" aria-label={label ?? (value === undefined ? `A ${ten ? 'ten' : 'twenty'}-sided die` : `A ${ten ? 'ten' : 'twenty'}-sided die shows ${value}${ten === 'tens' ? 0 : ''}`)}><canvas ref={ref} style={{ width: size * ROOM, height: size * ROOM, left: (size * (1 - ROOM)) / 2, top: (size * (1 - ROOM)) / 2 }} /></span>
+  }, [ten, sides, size, seconds, x, y, value === undefined, value !== undefined && seconds === 0 ? `${value}${faces}` : ''])
+  return <span className="ui-die" style={{ width: size, height: size }} role="img" aria-label={label ?? (value === undefined ? `A die with ${ten ? 10 : sides} sides` : `A die with ${ten ? 10 : sides} sides shows ${shown}${ten === 'tens' ? 0 : ''}`)}><canvas ref={ref} style={{ width: size * ROOM, height: size * ROOM, left: (size * (1 - ROOM)) / 2, top: (size * (1 - ROOM)) / 2 }} /></span>
 }
 /** Two ten-sided dice for a number from 1 to 100, side by side. `goal`: what has to be reached at least. */
 export function Percent({ value, goal, size = 90, fall, label }: { value: number; goal: number; /** Of each die. */ size?: number; fall?: DieProps['fall']; label?: string }) {
