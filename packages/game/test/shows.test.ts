@@ -15,16 +15,17 @@ function open(show: Show, { calm = false, playing = () => null as { track: strin
   const calls = new Calls((text) => problems.push(text))
   const said: unknown[] = []
   let changes = 0
+  const weather = { lightning: 0 }
   const shows = new Shows([show], {
     banner: (title, options) => { said.push([title, options]) },
     guest: () => { const guest: Guest = new Guest({ left: () => guests.splice(guests.indexOf(guest), 1), lights: () => true }); guests.push(guest); return guest },
-    quality: () => 'high', scene: () => SceneSchema.parse({ name: 'Hall', size: [20, 16] }),
+    quality: () => 'high', lightning: () => weather.lightning, scene: () => SceneSchema.parse({ name: 'Hall', size: [20, 16] }),
     camera: () => ({ push: () => { camera.held++; return () => { camera.held-- } }, put: (shot) => Object.assign(camera.at, shot), shown: () => structuredClone(camera.at) }),
     place: (name) => (name === 'boss' ? { x: 4, y: 6, height: 0 } : null),
     audio: async () => null, track: () => null, file: () => null, playing, tempos: { march: { bpm: 120, first: 1 } }, calm: () => calm, changed: () => { changes++ },
   }, calls)
   const go = async (seconds: number) => { for (let t = 0; t < seconds - 1e-9; t += 0.05) { for (const guest of [...guests]) guest.step(0.05, t); await Promise.resolve(); await Promise.resolve() } }
-  return { shows, guests, problems, camera, go, calls, said, changes: () => changes }
+  return { shows, guests, problems, camera, go, calls, said, weather, changes: () => changes }
 }
 let complained: ReturnType<typeof vi.spyOn>
 beforeEach(() => { complained = vi.spyOn(console, 'error').mockImplementation(() => {}) })
@@ -50,6 +51,15 @@ test('a show runs as long as it is wanted, and takes everything along when it go
   expect([shows.music, shows.look, guests[0]!.state.house, shows.names]).toEqual([true, 'hand-drawn', 0.2, ['fire']])
   shows.follow([], view())
   expect([shows.music, shows.look, guests.length, camera.held, stage.signal.aborted, stage.group.parent]).toEqual([false, null, 0, 0, true, null])
+})
+test('a show with a sky of its own sees the lightning of the weather', async () => {
+  const seen: number[] = []
+  const { shows, go, weather } = open({ name: 'sky', doc: '', run(stage) { stage.every(() => { seen.push(stage.lightning) }) } })
+  shows.follow([want('sky')], view())
+  await go(0.05)
+  weather.lightning = 0.7
+  await go(0.05)
+  expect(seen).toEqual([0, 0.7])
 })
 test('it hears what happens in the game', () => {
   const heard: unknown[] = []

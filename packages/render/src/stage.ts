@@ -290,6 +290,8 @@ export class Stage {
   #bolt: { strike: Strike; seconds: number } | null = null
   /** Lightning, now. One that comes while another one still shines takes its place. */
   strike(strike: Strike): void { this.#bolt = { strike, seconds: 0 } }
+  /** How bright it is right now, 0 to 1. */
+  get lightning(): number { return this.#bright }
   #storm(dt: number): SkyLight {
     const bolt = this.#bolt
     if (!bolt) return NO_LIGHTNING
@@ -301,8 +303,8 @@ export class Stage {
   /** Lands paint themselves, so they are told. Lamps, people and built things get it from the lights of the scene. */
   #lighten(light: SkyLight, inside: boolean): void {
     const mood = this.#view?.mood
-    if (!mood || (light.level === 0 && !this.#bright)) return
-    this.#bright = light.level > 0
+    if (!mood || (light.level === 0 && this.#bright === 0)) return
+    this.#bright = light.level
     this.#land?.scape.setSky?.(light)
     const here = light.level * (inside ? 0.15 : 1)
     this.#sky.color.set(mood.sky).lerp(BLUE, Math.min(1, here * 1.5))
@@ -312,7 +314,7 @@ export class Stage {
     ;(this.#scene.background as Color).set(mood.fog).lerp(BLUE, light.level * HAZE_LIGHT)
     this.#scene.fog!.color.copy(this.#scene.background as Color)
   }
-  #bright = false
+  #bright = 0
   /** What guests do to the lights and to the picture. */
   #host(dt: number, now: number): void {
     for (const guest of [...this.#guests]) guest.step(dt, now)
@@ -320,7 +322,7 @@ export class Stage {
     const mood = this.#view?.mood ?? null
     const inside = this.#bolt?.strike.inside ?? false
     const light = this.#storm(dt)
-    if (mood && (house !== 1 || this.#house !== 1 || light.level > 0 || this.#bright)) {
+    if (mood && (house !== 1 || this.#house !== 1 || light.level > 0 || this.#bright > 0)) {
       this.#sun.intensity = mood.sunLevel * house
       this.#sky.intensity = mood.ambient * house
       this.#scene.environmentIntensity = 0.45 * house

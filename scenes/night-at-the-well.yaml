@@ -2,6 +2,9 @@ name: Night at the well
 size: [40, 26]
 floor: floor.meadow
 mood: night
+# A dry storm. The recordings are not in the repository: docs/cookbook/make-weather.md.
+weather:
+  - storm: { every: [25, 70], strength: 0.7, thunder: { near: thunder-near, middle: thunder-middle, far: thunder-far } }
 factions:
   raiders: { name: The raiders, as: foe, toward: { hungry: extreme } }
   hungry: { name: The hungry dead, as: extreme }
