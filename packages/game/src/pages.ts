@@ -1069,6 +1069,8 @@ export interface Pages {
       scrolls: readonly { id: string; name: string; glyph: string; color: string; level: number }[]
       /** Names of spells that are not in the book yet. */
       missing: readonly string[]
+      /** Names of the cantrips: nobody prepares them, they are always there. */
+      always: readonly string[]
       /** What is looked at: `chosen`, or the first one. */
       now: string | null
       about: FactSheet | null
@@ -1084,7 +1086,7 @@ export interface Pages {
     }
     orders: {
       openBook(id: string): void
-      /** One more of a spell; a cantrip in or out; a scroll into the book. */
+      /** One more of a spell; a scroll into the book. */
       press(id: string): void
       more(spell: string): void
       /** `level`: out of a slot of this level. */

@@ -1,6 +1,6 @@
 // Runs actions and spells from their building blocks.
 import { aidFor, aidNeed, giveAid } from './aid.ts'
-import { bookState, spellbooks, spellLevelIn } from './build.ts'
+import { bookState, cantripsOf, spellbooks, spellLevelIn, withoutCantrips } from './build.ts'
 import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady, spared, veilOver } from './combat.ts'
 import { damageFate } from './damage.ts'
 import type { Book, DamagePart } from './moments.ts'
@@ -469,17 +469,17 @@ export function castable(w: World, id: string): CastOption[] {
   for (const book of spellbooks(w, id)) {
     const state = creature.spellbooks[book.id] ?? { known: [], prepared: [], spent: [], copied: [], fresh: false }
     const add = (spell: string, level: number, left: number) => options.push({ book: book.id, spell, level, left, casterLevel: casterLevel(w, id, book, spell), dc: spellDc(w, id, book, spell, level) })
+    for (const spell of cantripsOf(w, book)) add(spell, 0, Infinity)
     if (book.casting.kind === 'prepared') {
       const counted = new Map<string, CastOption>()
       // Without the ring that gave a slot, the last spell prepared for this level has to wait.
       const open = book.slots.map((count, level) => Math.max(0, count - (state.spent[level] ?? 0) - state.prepared.filter((p) => p.level === level && p.used).length))
       const ready = book.slots.map((_, level) => Math.min(open[level]!, state.prepared.filter((p) => p.level === level && !p.used).length))
-      for (const { spell, level, used } of state.prepared) {
+      for (const { spell, level, used } of withoutCantrips(state.prepared)) {
         if (spellLevelIn(w, book, spell) === null) continue
         const key = `${spell}/${level}`
         const known = counted.get(key)
-        // Level 0 spells are never used up.
-        const left = level === 0 ? Infinity : used || !open[level] ? 0 : 1
+        const left = used || !open[level] ? 0 : 1
         if (left === 1) open[level]!--
         if (known) known.left += left
         else {
@@ -498,11 +498,10 @@ export function castable(w: World, id: string): CastOption[] {
     } else {
       for (const spell of new Set([...state.known, ...state.copied, ...book.extra.map((e) => e.spell)])) {
         const needs = spellLevelIn(w, book, spell)
-        if (needs === null) continue
+        if (!needs) continue
         for (let level = needs; level < book.slots.length; level++) {
-          const left = level === 0 ? Infinity : (book.slots[level] ?? 0) - (state.spent[level] ?? 0)
+          const left = (book.slots[level] ?? 0) - (state.spent[level] ?? 0)
           if (level === needs || left > 0) add(spell, level, Math.max(0, left))
-          if (level === 0) break
         }
       }
     }

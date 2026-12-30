@@ -1,6 +1,6 @@
 // Going up a level: what there is to choose, whether the choice fits, and what it changes.
 import { z } from 'zod'
-import { assembleProgression, bookState, buildFaults, choiceOptions, classLevel, eachCantripOnce, favorRoom, featRoom, levelCap, raiseRoom, skillRoom, spellbooks, spellLevelIn, splitChoice, syncFeatures, unmet } from './build.ts'
+import { assembleProgression, bookState, buildFaults, choiceOptions, classLevel, favorRoom, featRoom, levelCap, raiseRoom, skillRoom, spellbooks, spellLevelIn, splitChoice, syncFeatures, unmet, withoutCantrips } from './build.ts'
 import { progressOf } from './experience.ts'
 import { ABILITIES, bareId, FAVORS, type Ability } from './schema.ts'
 import { copyState, type GameState } from './state.ts'
@@ -57,9 +57,10 @@ export function roomLeft(w: World, id: string): OpenPicks {
     const kind = book.knows ? 'known' as const : 'prepared' as const
     const toWrite = writingRoom(w, id, book)
     if (toWrite > 0) spells.push({ book: book.id, kind: 'known', level: highestSlot(book), count: toWrite, upTo: true })
-    const room = book.knows ?? usefulSlots(w, id, book)
+    const room = book.knows ?? usefulSlots(book)
     room.forEach((n, level) => {
-      const used = kind === 'known' ? (state?.known ?? []).filter((spell) => spellLevelIn(w, book, spell) === level).length : eachCantripOnce(state?.prepared ?? []).filter((p) => p.level === level).length
+      if (level === 0) return
+      const used = kind === 'known' ? (state?.known ?? []).filter((spell) => spellLevelIn(w, book, spell) === level).length : (state?.prepared ?? []).filter((p) => p.level === level).length
       if (n > used) spells.push({ book: book.id, kind, level, count: n - used })
     })
   }
@@ -149,12 +150,11 @@ function apply(w: World, id: string, { into, archetypes = [], choices = {}, feat
     state.known.push(...known)
     const book = books.find((b) => b.id === name)
     // A slot whose spell was taken out today stays empty until the next night, whatever goes into it.
-    for (const p of prepared) {
+    for (const p of withoutCantrips(prepared)) {
       const used = book !== undefined && emptySlots(w, id, book, p.level) <= 0 && (state.spent[p.level] ?? 0) > 0
       if (used) state.spent[p.level]!--
       state.prepared.push({ ...p, used })
     }
-    state.prepared = eachCantripOnce(state.prepared)
     state.prepared.sort((a, b) => a.level - b.level)
   }
   w.touch()

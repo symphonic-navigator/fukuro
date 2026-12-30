@@ -42,13 +42,6 @@ test('one more, one less, and back', () => {
   spells.undo()
   expect([count('web'), count('shield'), spells.canUndo]).toEqual([1, 0, false])
 })
-test('a press on a cantrip chooses it or takes it out', () => {
-  const { spells, count } = road()
-  spells.press(a('daze'))
-  expect(count('daze')).toBe(0)
-  spells.press(a('daze'))
-  expect(count('daze')).toBe(1)
-})
 test('a scroll goes into the book, the light to its spell, and undo gives the scroll back', () => {
   const { spells, desk, count } = road({ scrolls: ['item.scroll-of-invisibility'] })
   const [copy] = spells.page!.copies
@@ -99,7 +92,8 @@ test('nothing changes without a road, and nothing is taken back over a night', (
 test('a page gets plain data and orders, and needs nothing else', () => {
   const { studio, count } = road({ scrolls: ['item.scroll-of-invisibility'] })
   const page = () => spellsOf(studio)
-  expect(page().data.levels.map((l) => l.level)).toEqual([2, 1, 0])
+  expect(page().data.levels.map((l) => l.level)).toEqual([2, 1])
+  expect(page().data.always).toContain('Daze')
   expect(page().data.scrolls.map((it) => [it.name, it.level])).toEqual([['Invisibility', 2]])
   page().orders.less(a('web'))
   expect(count('web')).toBe(0)

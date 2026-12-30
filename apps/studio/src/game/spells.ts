@@ -86,21 +86,19 @@ export class SpellDesk {
     const { page } = this
     return page !== null && this.#do({ type: 'prepare', actor: this.#desk.selected!, book: page.book, spells })
   }
-  /** What a press on a row does. A cantrip is chosen or not: one can be cast as often as one likes. */
+  /** What a press on a row does. */
   press(id: string): void {
     const { page } = this
     if (!page) return
     if (page.copies.some((c) => c.item === id)) return this.copy(id)
-    const line = lineOf(page, id)
-    if (line?.level === 0 && line.count > 0) this.less(id)
-    else this.more(id)
+    this.more(id)
   }
   more(spell: string): void {
     const { page } = this
     const line = page && lineOf(page, spell)
     if (!line) return
     const plan = oneMore(page, spell)
-    if (!plan) return this.say(this.problem ?? (line.level === 0 ? (line.count > 0 ? 'Once is enough: it can be cast as often as you like.' : 'All cantrips are chosen. Take one out first.') : `No slot is free from level ${line.level} on. Take a spell out first.`))
+    if (!plan) return this.say(this.problem ?? `No slot is free from level ${line.level} on. Take a spell out first.`)
     if (this.#prepare(plan) && line.goes! > line.level) this.say(`${line.name} takes a slot of level ${line.goes}.`)
     this.#changed()
   }

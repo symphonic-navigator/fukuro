@@ -114,7 +114,7 @@ const readNumbers = (state: GameState, content: Content, id: string) => look(sta
     ['Hit points', w.stat(id, 'hp').total], ['Attack', w.stat(id, 'attack', { tags: weapon.tags, weapon: weapon.ref, ability: weapon.ability, strength: weapon.strength }).total], ['Armor class', w.stat(id, 'ac').total],
     ['Fortitude', w.stat(id, 'save.fort').total], ['Reflex', w.stat(id, 'save.ref').total], ['Will', w.stat(id, 'save.will').total], ['Initiative', w.stat(id, 'initiative').total],
   ]
-  return { stats, features: new Map(w.actives(id).filter((a) => a.owner === id && a.instance.source === 'build').map((a) => [a.feature.id, { name: a.feature.name, text: a.feature.text ?? '' }])), slots: spellbooks(w, id).flatMap((b) => b.slots.map((n, level): [string, number] => [`${content.has(b.id) ? content.progression(b.id).name : b.id} spells, level ${level}`, n])) }
+  return { stats, features: new Map(w.actives(id).filter((a) => a.owner === id && a.instance.source === 'build').map((a) => [a.feature.id, { name: a.feature.name, text: a.feature.text ?? '' }])), slots: spellbooks(w, id).flatMap((b) => b.slots.map((n, level): [string, number] => [`${content.has(b.id) ? content.progression(b.id).name : b.id} spells, level ${level}`, n]).slice(1)) }
 })
 /** `slots`: also asks for spells to prepare. With a new level it does, because the level brings the slots. Between levels they are a matter of the page of the spells. */
 export function levelSheet(state: GameState, content: Content, id: string, up: LevelUp, { slots = up.into !== undefined }: { slots?: boolean } = {}): LevelSheet {
@@ -150,6 +150,7 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
     })
     const spells: SpellGroup[] = spellbooks(w, id).flatMap((book) => (book.knows ?? book.slots).flatMap((_, slot): SpellGroup[] => {
       const kind = book.knows ? 'known' : 'prepared'
+      if (slot === 0) return []
       if (kind === 'prepared' && !slots) return []
       const plan = up.spells?.[book.id]
       const mine = kind === 'known' ? (plan?.known ?? []).filter((s) => spellLevelIn(w, book, s) === slot) : (plan?.prepared ?? []).filter((p) => p.level === slot).map((p) => p.spell)
@@ -157,13 +158,12 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
       if (mine.length + left === 0) return []
       const books = w.creature(id).spellbooks[book.id]
       const offered = kind === 'known' ? null : new Set(preparable(w, id, book).map((s) => s.spell))
-      // A cantrip is free anyway, so it does not belong into a slot that costs something.
       const rows = content.ofKind('action').flatMap((a) => {
         const at = a.spell ? spellLevelIn(w, book, a.id) : null
-        if (at === null || offered?.has(a.id) === false || (kind === 'known' ? at !== slot : at > slot || (at === 0) !== (slot === 0))) return []
+        if (at === null || offered?.has(a.id) === false || (kind === 'known' ? at !== slot : at > slot)) return []
         const now = mine.filter((s) => s === a.id).length
         const all = kind === 'known' ? (books?.known ?? []).filter((s) => s === a.id).length : (books?.prepared ?? []).filter((p) => p.spell === a.id && p.level === slot).length
-        return [{ at, row: { id: a.id, name: a.name, text: a.text ?? '', had: all - now, now, most: kind === 'known' || slot === 0 ? Math.max(0, 1 - (all - now)) : now + left } }]
+        return [{ at, row: { id: a.id, name: a.name, text: a.text ?? '', had: all - now, now, most: kind === 'known' ? Math.max(0, 1 - (all - now)) : now + left } }]
       }).sort((a, b) => b.at - a.at || (a.row.name < b.row.name ? -1 : 1)).map((r) => r.row)
       return [{ book: book.id, name: nameOfBook(book.id), kind, level: slot, room: mine.length + left, rows }]
     }))
