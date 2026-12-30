@@ -408,6 +408,20 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Put a skill of the lower bar into the own one', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      await player.do('Into the skills', (hands) => hands.tap('x'))
+      await player.do('Change the bar', async (hands) => { await player.says('y', /Change the bar/); hands.tap('y') })
+      await player.do('To the book', async (hands) => { await player.says('rb', /To the book/); hands.tap('rb') })
+      await player.do('Go to the attack', async (hands) => { for (let i = 0; i < 30 && !(await player.ask<boolean>(`studio.desk.chosen?.includes('"kind","attack"')`)); i++) hands.tap('down') })
+      await player.do('Take it', async (hands) => { await player.says('a', /Take it/); hands.tap('a') })
+      await player.until('it is in the hand', `studio.desk.carried?.what.kind === 'attack'`, 1)
+      await player.do('Lay it down', async (hands) => { await player.says('a', /Lay it here|Swap/); hands.tap('a') })
+      await player.until('it lies in both rows', `studio.desk.bar(studio.desk.selected).filter((it) => it?.kind === 'attack').length === 2`, 1)
+      await player.do('Done', (hands) => hands.tap('b'))
+    },
+  },
+  {
     name: 'Take things from a chest', scene: 'hall-of-old-tricks', run: async (player) => {
       await player.do('To the chest', async (hands) => { for (let i = 0; i < 6 && (await player.deeds()).y?.words !== 'Take all'; i++) (hands.tap('rb'), hands.wait(0.2)) }, { often: true })
       await player.do('Take all', async (hands) => { await player.says('y', /Take all/); hands.tap('y') }, { often: true })

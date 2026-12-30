@@ -1,5 +1,5 @@
 import { turnPage } from '../src/game/book.ts'
-import { begin, everything, isGroup, prepare, SceneSchema, type Bar, type HeroBars, type SceneCreature, type Shortcut, type What } from '@fukuro/crpg'
+import { begin, everything, isGroup, nameOfPage, prepare, SceneSchema, type Bar, type HeroBars, type SceneCreature, type Shortcut, type What } from '@fukuro/crpg'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { change, currentActor } from '@fukuro/rules'
 import { expect, test } from 'vitest'
@@ -114,13 +114,33 @@ test('the lower row is the same for everybody and stays as it is', async () => {
   desk.change()
   desk.layDown({ slot: 0 })
   expect([desk.carried, desk.complaint]).toEqual([null, expect.stringMatching(/lower bar stays/)])
-  desk.take({ kind: 'charge' })
-  expect(desk.carried).toBeNull()
   desk.take(FAVOR)
   desk.layDown({ slot: 3 })
   desk.together({ slot: 3 })
   desk.put(4, FAVOR)
   expect(desk.bar('dagna')).toEqual(before)
+})
+test('everything a hero can do goes into the upper row, for everybody, and stays in the lower one as well', async () => {
+  const { session, desk } = await table(PARTY, ['brana', 'dagna', 'orc', 'pell'])
+  session.bars = { brana: { pages: [{ slots: [...EMPTY] }], known: null, fronts: {} } }
+  expect(above(desk, 'brana')).toEqual(EMPTY)
+  const low = desk.bar('brana').slice(0, 12)
+  const all = desk.commander.kitOf('brana').map((a) => a.shortcut)
+  desk.change()
+  for (const what of all.slice(0, 12)) {
+    desk.take(what)
+    expect([desk.carried?.what, desk.complaint]).toEqual([what, null])
+    desk.layDown()
+  }
+  expect(above(desk, 'brana')).toEqual(all.slice(0, 12))
+  expect(desk.bar('brana').slice(0, 12)).toEqual(low)
+  const read = readSave(session.save(), content)
+  expect(read.ok && read.bars!['brana']!.pages![0]!.slots).toEqual(all.slice(0, 12))
+  // From there it does the same as from below.
+  desk.done()
+  const charge = all.findIndex((s) => s.kind === 'charge')
+  expect(desk.abilityAt({ slot: 12 + charge })).toEqual(desk.abilityAt({ slot: 1 }))
+  expect(nameOfPage(desk.pages('brana')[0]!, desk.commander.kitOf('brana'), content)).toBe('Your own')
 })
 test('a bar nobody touched is all groups; a changed one is kept until it is reset', async () => {
   const { session, desk, kept } = await table(PARTY, ['dagna', 'brana', 'orc', 'pell'])

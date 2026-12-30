@@ -26,8 +26,19 @@ const OWN = 2
 export const BLESSINGS = 6
 /** From here on every place of the lower row is switched on and off. */
 export const SWITCHES = 8
-/** Does it lie in the lower row? Then it is not offered for the upper one. */
-export const below = (s: Shortcut): boolean => (s.kind === 'spell' ? s.level === 0 : s.kind !== 'potion' && s.kind !== 'device')
+const worn = new WeakMap<Content, Set<string>>()
+/** What only things that are worn or held bring. It comes and goes with them, so it has no fixed place. Switches keep theirs. */
+function ofThings(content: Content): Set<string> {
+  const known = worn.get(content)
+  if (known) return known
+  const [things, others] = [new Set<string>(), new Set<string>()]
+  for (const { kind, actions } of content.ofKind('feature')) for (const id of actions) (kind === 'item-property' ? things : others).add(id)
+  const found = new Set([...things].filter((id) => !others.has(id) && !content.action(id).toggle))
+  worn.set(content, found)
+  return found
+}
+/** Does it lie in the lower row? Then nothing puts it into the upper one by itself. The player can. */
+export const below = (s: Shortcut, content: Content): boolean => (s.kind === 'spell' ? s.level === 0 : s.kind === 'action' ? !ofThings(content).has(s.action) : s.kind !== 'potion' && s.kind !== 'device')
 /** They rather cast than strike: most of their levels bring the slowest base attack. */
 export function strikesSlowly(state: GameState, content: Content, id: string): boolean {
   const levels = state.creatures[id]?.progressions ?? []
@@ -47,7 +58,7 @@ function switchOf(ability: Ability, content: Content): 'guard' | 'press' | 'mode
 }
 /** The lower row, place by place. `turns`: time goes by in turns, so that nobody casts everything at once. `slow`: see strikesSlowly. */
 export function lower(kit: readonly Ability[], content: Content, { turns, slow }: { turns: boolean; slow: boolean }): Shortcut[][] {
-  const mine = kit.filter((a) => below(a.shortcut))
+  const mine = kit.filter((a) => below(a.shortcut, content))
   const attacks = mine.filter((a) => a.group === 'attack')
   const charge = mine.filter((a) => a.shortcut.kind === 'charge')
   const small = mine.filter((a) => a.shortcut.kind === 'spell').filter((a, i, all) => all.findIndex((b) => b.action === a.action) === i)
@@ -107,6 +118,7 @@ const THEMES: readonly Theme[] = [
   { id: 'use', name: 'Useful spells', glyph: 'eye', has: (a) => magic(a) },
   { id: 'potion', name: 'Potions', glyph: 'potion', has: (a) => a.shortcut.kind === 'potion' },
   { id: 'device', name: 'Scrolls and wands', glyph: 'scroll', has: (a) => a.shortcut.kind === 'device' },
+  { id: 'worn', name: 'What you wear', glyph: 'belt', has: (a) => a.shortcut.kind === 'action' },
 ]
 const themeOf = (a: Ability, content: Content): Theme => { const action = actionOf(a.shortcut, content); return THEMES.find((t) => t.has(a, action))! }
 
@@ -144,9 +156,9 @@ export function family(id: string, content: Content): Family | null {
 const variantsWith = (s: Shortcut, content: Content): Variants | undefined => (s.kind === 'spell' ? variantsOf(content).get(s.spell) : undefined)
 const levelOf = (s: Shortcut): number => (s.kind === 'spell' ? s.level : 0)
 /** What can lie in the upper row, each spell once, at its lowest level. */
-export function upper(kit: readonly Ability[]): Ability[] {
+export function upper(kit: readonly Ability[], content: Content): Ability[] {
   const lowest = new Map<string, Ability>()
-  for (const a of kit) if (!below(a.shortcut)) { const id = idOf(a.shortcut); const was = lowest.get(id); if (!was || levelOf(a.shortcut) < levelOf(was.shortcut)) lowest.set(id, a) }
+  for (const a of kit) if (!below(a.shortcut, content)) { const id = idOf(a.shortcut); const was = lowest.get(id); if (!was || levelOf(a.shortcut) < levelOf(was.shortcut)) lowest.set(id, a) }
   return [...lowest.values()]
 }
 /** What may fail, such as a scroll that is too difficult, lies in the row only if the player puts it there. */
@@ -154,11 +166,11 @@ const reliable = (a: Ability): boolean => (a.chance ?? 100) >= 100
 /** Who belongs to a family. `taken`: spells whose variants have a group of their own. A theme leaves them out, so that nothing lies in two groups. */
 export function membersOf(id: string, kit: readonly Ability[], content: Content, taken: ReadonlySet<Variants> = new Set()): Ability[] {
   const mine = isVariants(id) ? variantsOf(content).get(id.slice(1)) : undefined
-  return upper(kit).filter(reliable).filter((a) => { const own = variantsWith(a.shortcut, content); return isVariants(id) ? own !== undefined && own === mine : !(own && taken.has(own)) && themeOf(a, content).id === id }).sort((a, b) => levelOf(a.shortcut) - levelOf(b.shortcut))
+  return upper(kit, content).filter(reliable).filter((a) => { const own = variantsWith(a.shortcut, content); return isVariants(id) ? own !== undefined && own === mine : !(own && taken.has(own)) && themeOf(a, content).id === id }).sort((a, b) => levelOf(a.shortcut) - levelOf(b.shortcut))
 }
 /** The families this one could use. Variants need two of a kind, a theme begins with the first in it. */
 export function familiesOf(kit: readonly Ability[], content: Content): Family[] {
-  const piles = new Set(upper(kit).map((a) => variantsWith(a.shortcut, content)).filter((v) => v !== undefined))
+  const piles = new Set(upper(kit, content).map((a) => variantsWith(a.shortcut, content)).filter((v) => v !== undefined))
   return [...[...piles].map((v) => family(`=${v.of[0]!}`, content)!).filter((f) => membersOf(f.id, kit, content).length > 1), ...THEMES.filter((t) => membersOf(t.id, kit, content).length > 0).map(({ id, name, glyph }) => ({ id, name, glyph }))]
 }
 /** The spells whose variants lie together somewhere on these pages. */
@@ -193,7 +205,7 @@ export function freshPages(kit: readonly Ability[], content: Content): Page[] {
   const taken = new Set(own.map((f) => variantsOf(content).get(f.id.slice(1))!))
   const groups = [...own, ...themes].map((f) => familyGroup(f.id, kit, content, taken)).filter((g) => g !== null)
   const lies = new Set(groups.flatMap((g) => g.of.map(idOf)))
-  const byId = new Map(upper(kit).filter(reliable).map((a) => [idOf(a.shortcut), a]))
+  const byId = new Map(upper(kit, content).filter(reliable).map((a) => [idOf(a.shortcut), a]))
   // More than a group can hold: the rest follows one by one.
   const its: What[] = [...groups, ...[...byId.values()].filter((a) => !lies.has(idOf(a.shortcut))).map((a) => a.shortcut)]
   const rank = (it: What) => THEMES.indexOf(themeOf(byId.get(idOf(everything(it)[0]!))!, content))
@@ -205,7 +217,7 @@ export function freshPages(kit: readonly Ability[], content: Content): Page[] {
 /** Something new: into a group that takes it anyway. The first of its theme begins that group on a free place. Nothing that lies there moves. */
 export function takeIn(pages: Page[], ability: Ability, kit: readonly Ability[], content: Content): Page[] {
   const { shortcut } = ability
-  if (below(shortcut) || !reliable(ability)) return pages
+  if (below(shortcut, content) || !reliable(ability)) return pages
   const taken = takenOn(pages, content)
   if (pages.some((p) => p.slots.some((it) => everything(resolve(it, kit, content, taken)).some((s) => same(s, shortcut))))) return pages
   const theme = themeOf(ability, content).id
@@ -220,8 +232,12 @@ export function takeIn(pages: Page[], ability: Ability, kit: readonly Ability[],
 }
 /** The name of a page is what most of it is. Nobody types it. */
 export function nameOfPage({ slots }: Page, kit: readonly Ability[], content: Content): string {
-  const byId = new Map(upper(kit).map((a) => [idOf(a.shortcut), a]))
-  const themes = slots.flatMap((it) => { const known = everything(it).map((s) => byId.get(idOf(s))).find(Boolean); return known ? [themeOf(known, content).name] : [] })
+  const byId = new Map(kit.map((a) => [idOf(a.shortcut), a]))
+  const themes = slots.flatMap((it) => {
+    const known = everything(it).map((s) => byId.get(idOf(s))).find(Boolean)
+    // What also lies in the lower row has no theme: the player has put it here.
+    return known ? [below(known.shortcut, content) ? 'Your own' : themeOf(known, content).name] : []
+  })
   if (themes.length === 0) return 'Empty'
   const many = (name: string) => themes.filter((t) => t === name).length
   const each = [...new Set(themes)].sort((a, b) => many(b) - many(a))
@@ -281,18 +297,18 @@ export interface HeroBars { pages: Page[] | null; known: string[] | null; fronts
 const HeroBarsSchema = z.strictObject({ pages: z.array(PageSchema).min(1).nullable(), known: z.array(z.string()).nullable(), fronts: z.record(z.string(), z.string()) })
 export const noBars = (): HeroBars => ({ pages: null, known: [], fronts: {} })
 /** A single row from before there were two: what lies in the lower one now goes, the rest becomes the first page. With nothing left the hero begins anew. */
-function fromOne(bar: Bar): HeroBars {
-  const slots = bar.map((it) => { const of = everything(it).filter((s) => !below(s)); return of.length === 0 ? null : bundle(of, front(it)) })
+function fromOne(bar: Bar, content: Content): HeroBars {
+  const slots = bar.map((it) => { const of = everything(it).filter((s) => !below(s, content)); return of.length === 0 ? null : bundle(of, front(it)) })
   return slots.some(Boolean) ? { pages: [{ slots }], known: null, fronts: {} } : noBars()
 }
 /** The bars of several people, as they were kept, also from before there were two rows. What cannot be read is left out. */
-export function readBars(raw: unknown): Record<string, HeroBars> {
+export function readBars(raw: unknown, content: Content): Record<string, HeroBars> {
   if (typeof raw !== 'object' || raw === null) return {}
   return Object.fromEntries(Object.entries(raw).flatMap(([id, it]) => {
     const now = HeroBarsSchema.safeParse(it)
     if (now.success) return [[id, now.data as HeroBars]]
     const one = readBar(it)
-    return one ? [[id, fromOne(one)]] : []
+    return one ? [[id, fromOne(one, content)]] : []
   }))
 }
 /** A lower place as one thing. Of two that were used last, it remembers one for real time and one for turns where that makes a difference. */

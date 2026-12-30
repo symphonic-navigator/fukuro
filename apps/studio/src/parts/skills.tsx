@@ -15,7 +15,7 @@ export default definePart({
     const list = useRef<HTMLElement>(null)
     useLayoutEffect(() => { list.current?.querySelector('[data-ui-start]')?.scrollIntoView({ block: 'nearest' }) }, [selected, tags.filter((it) => it.on).length])
     const row = (it: Skill) => (
-      <Row key={it.key} className="g-skill" data-ability={it.key} data-fixed={it.fixed || undefined} data-later={it.because ? '' : undefined} data-group={it.members ? '' : undefined} data-deed={it.fixed ? '' : it.members ? 'Take the group' : marked > 1 ? `Take the ${marked} marked` : 'Take it'} {...(it.members || it.fixed ? {} : { 'data-ui-mark': it.marked, 'data-ui-mark-words': it.marked ? 'Unmark' : 'Mark for a group' })} data-ui-start={it.key === first ? '' : undefined} data-marked={it.marked || undefined} on={it.key === chosen && !onBar}
+      <Row key={it.key} className="g-skill" data-ability={it.key} data-later={it.because ? '' : undefined} data-group={it.members ? '' : undefined} data-deed={it.members ? 'Take the group' : marked > 1 ? `Take the ${marked} marked` : 'Take it'} {...(it.members ? {} : { 'data-ui-mark': it.marked, 'data-ui-mark-words': it.marked ? 'Unmark' : 'Mark for a group' })} data-ui-start={it.key === first ? '' : undefined} data-marked={it.marked || undefined} on={it.key === chosen && !onBar}
         ref={hears({ 'ui-mark': (on?: boolean) => orders.mark(it.key, on) })} {...picking}
         data-holds="" onPointerDown={(e) => { picking.onPointerDown(e); orders.drag(it.key, e) }} onPointerEnter={(e) => { if (e.pointerType !== 'touch' && !carrying && mouse) choose(it.key) }}
         onClick={(e) => { if (!picks(e)) orders.take(it.key) }}>

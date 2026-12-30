@@ -455,8 +455,6 @@ export interface Skill {
   because: string | null
   /** A group that fills itself: the names of what is in it now. */
   members?: readonly string[] | undefined
-  /** It has its fixed place in the lower row and cannot be taken. */
-  fixed?: boolean | undefined
   /** It lies in the bar. */
   inBar: boolean
   /** The player has marked it, to make a group. */

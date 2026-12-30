@@ -1,6 +1,7 @@
 // The page of skills, ready to be shown: everything a hero can do, in chapters. What lies where and what is in the hand: game/desk.ts.
 import { below, everything, familiesOf, familyGroup, idOf, isGroup, keyOf, membersOf, takenOn, type Ability, type Group } from '@fukuro/crpg'
 import type { Pages, Skill } from '@fukuro/game'
+import type { Content } from '@fukuro/rules'
 import { isGlyph } from '@fukuro/ui'
 import { carrierOf, dragged, landOn } from '../game/carry.ts'
 import { hasTags, pillsOf, tagsOf, type Tagged } from '../game/skill-tags.ts'
@@ -15,14 +16,14 @@ const KINDS: { id: Group | 'spell'; name: string }[] = [
 ]
 const kindOf = (a: Ability): string => (a.spell !== null ? 'spell' : a.group)
 /** What belongs together, then the spells by their level. */
-function chaptersOf(all: readonly Ability[]): { title: string; abilities: Ability[] }[] {
-  const kit = all.filter((a) => !below(a.shortcut))
+function chaptersOf(all: readonly Ability[], content: Content): { title: string; abilities: Ability[] }[] {
+  const kit = all.filter((a) => !below(a.shortcut, content))
   const spells = kit.filter((a) => a.spell !== null)
   const levels = [...new Set(spells.map((a) => a.spell!.level))].sort((a, b) => a - b)
   return [
     ...KINDS.filter((k) => k.id !== 'spell').map(({ id, name }) => ({ title: name, abilities: kit.filter((a) => kindOf(a) === id) })),
     ...levels.map((level) => ({ title: level === 0 ? 'Cantrips, as often as you like' : `Spells of level ${level}`, abilities: spells.filter((a) => a.spell!.level === level) })),
-    { title: 'In the lower bar, always at the same place', abilities: all.filter((a) => below(a.shortcut)) },
+    { title: 'Always in the lower bar, and in yours if you like', abilities: all.filter((a) => below(a.shortcut, content)) },
   ].filter((c) => c.abilities.length > 0)
 }
 export function skillsOf(studio: Studio): Pages['skills'] {
@@ -42,10 +43,10 @@ export function skillsOf(studio: Studio): Pages['skills'] {
   // A group that fills itself has a line of its own, before everything else.
   const groups = familiesOf(kit, content).map((f) => ({ f, of: membersOf(f.id, kit, content, taken) })).filter(({ of }) => of.length > 0 && of.some(fits))
   const familyOf = (key: string | null) => groups.find(({ f }) => `~${f.id}` === key)
-  const chapters = chaptersOf(kit.filter(fits))
+  const chapters = chaptersOf(kit.filter(fits), content)
   const row = kit.find((a) => a.key === desk.chosen)
   const about = carried ? kit.find((a) => a.key === keyOf(everything(carried.what)[0]!)) : light ? desk.abilityAt(light) : row
-  const skillOf = (a: Ability): Skill => ({ key: a.key, name: a.name, kind: kindOf(a), level: a.spell?.level ?? null, ...symbolOf(a, state, content), left: a.left, cost: COST[a.cost], inBar: below(a.shortcut) || inBar.has(idOf(a.shortcut)), ...(below(a.shortcut) ? { fixed: true } : {}), marked: marks.includes(a.key), ...said.get(a.key)! })
+  const skillOf = (a: Ability): Skill => ({ key: a.key, name: a.name, kind: kindOf(a), level: a.spell?.level ?? null, ...symbolOf(a, state, content), left: a.left, cost: COST[a.cost], inBar: below(a.shortcut, content) || inBar.has(idOf(a.shortcut)), marked: marks.includes(a.key), ...said.get(a.key)! })
   const groupLine = ({ f, of }: (typeof groups)[number]): Skill => ({ key: `~${f.id}`, name: f.name, kind: 'group', level: null, ...symbolOf(of[0]!, state, content), ...(f.glyph && isGlyph(f.glyph) ? { glyph: f.glyph } : {}), left: null, cost: '', members: of.map((a) => a.name), inBar: filling.has(f.id), marked: false, tags: [], because: null })
   const chosen = familyOf(desk.chosen)
   const find = (key: string) => kit.find((a) => a.key === key)
@@ -65,7 +66,7 @@ export function skillsOf(studio: Studio): Pages['skills'] {
       drag: (key, event) => {
         const own = familyOf(key) && familyGroup(key.slice(1), kit, content, taken)
         if (own && !desk.carried) return carrierOf(desk).press(event, own, null, landOn(desk))
-        const it = find(key); if (it && !below(it.shortcut) && !desk.carried) carrierOf(desk).press(event, dragged(marks.flatMap((m) => find(m) ?? []), it), null, landOn(desk)) },
+        const it = find(key); if (it && !desk.carried) carrierOf(desk).press(event, dragged(marks.flatMap((m) => find(m) ?? []), it), null, landOn(desk)) },
     },
   }
 }

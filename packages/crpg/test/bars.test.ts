@@ -1,5 +1,6 @@
 import type { GameState } from '@fukuro/rules'
-import { hero, loadRules } from '@fukuro/rules-data/node'
+import { rulesContent } from '@fukuro/rules-data'
+import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
 import {
   atHand, begin, below, blank, choose, everything, familiesOf, freshPages, front, familyGroup, idOf, isGroup, keyOf, kit, lower, lowerBar, membersOf, nameOfPage, prepare, readBars, resolve, SceneSchema, shows, strikesSlowly, takeIn, titleOf, used, type Ability, type Bar, type Shortcut,
@@ -44,7 +45,7 @@ test('whatever belongs below lies there, and everything else is offered for the 
   for (const id of NAMES) {
     const all = kit(state, content, id)
     const low = new Set(places(state, id).flat().map(idOf))
-    for (const a of all) expect(low.has(idOf(a.shortcut)), `${id} ${a.name}`).toBe(below(a.shortcut))
+    for (const a of all) expect(low.has(idOf(a.shortcut)), `${id} ${a.name}`).toBe(below(a.shortcut, content))
   }
 })
 test('Charge is the second place; who strikes slowly and has attack cantrips finds these there', () => {
@@ -90,7 +91,7 @@ test('everybody begins with one page of groups, and nothing lies there twice', (
     expect(pages).toHaveLength(1)
     const lies = pages[0]!.slots.flatMap(everything).map(idOf)
     expect(new Set(lies).size).toBe(lies.length)
-    expect(new Set(lies)).toEqual(new Set(all.filter((a) => !below(a.shortcut)).map((a) => idOf(a.shortcut))))
+    expect(new Set(lies)).toEqual(new Set(all.filter((a) => !below(a.shortcut, content)).map((a) => idOf(a.shortcut))))
     expect(pages[0]!.slots.every((it) => it === null || isGroup(it))).toBe(true)
   }
   expect(freshPages([], content)).toEqual([{ slots: blank() }])
@@ -185,20 +186,55 @@ test('without a slot of its level a spell takes the next higher one', () => {
   expect(atHand(group, abilities)).toEqual([abilities[1]!.shortcut])
 })
 
+// ---- what things bring ----
+
+test('what only a worn thing brings lies in the upper row, and its switches stay below', () => {
+  const said = [
+    { id: 'action.cinch', name: 'Cinch', cost: 'swift', target: { kind: 'self' }, uses: 'cinch', heal: { dice: '1d8', bonus: 1 } },
+    { id: 'action.hop', name: 'Hop', cost: 'swift', target: { kind: 'self' }, heal: { dice: '1d4', bonus: 0 } },
+    { id: 'feature.cinch', name: 'Cinch', text: 'T.', kind: 'item-property', resources: { cinch: { max: 1, per: 'rest' } }, actions: ['action.cinch', 'action.power-attack'] },
+    { id: 'feature.hop', name: 'Hop', text: 'T.', kind: 'item-property', actions: ['action.hop'] },
+    { id: 'item.cinch', name: 'Cinch', slot: 'belt', features: ['feature.cinch'], price: 1, weight: 1 },
+    { id: 'item.hop', name: 'Hop', slot: 'feet', features: ['feature.hop'], price: 1, weight: 1 },
+  ]
+  const own = rulesContent([...loadDefinitions(), ...said.map((data) => ({ data, source: 'test' }))])
+  const wearing = (...items: string[]) => {
+    const brana = hero('fighter', 1)
+    const scene = SceneSchema.parse({ name: 'T', size: [16, 12], creatures: [{ key: 'k', hero: { ...brana, equipment: [...(brana.equipment ?? []), ...items.map((item) => ({ item }))] }, at: [2, 2] }, { key: 'o', monster: 'creature.ogre', at: [9, 4] }] })
+    const begun = begin(scene, prepare(scene, own, { seed: 3 }), own, () => ({ blocks: 'none', x: 0, y: 0 }))
+    if (!begun.ok) throw new Error(begun.reason)
+    return kit(begun.state, own, 'brana')
+  }
+  const [bare, one, two] = [wearing(), wearing('item.cinch'), wearing('item.cinch', 'item.hop')]
+  const cinch: Shortcut = { kind: 'action', action: 'action.cinch' }
+  const hop: Shortcut = { kind: 'action', action: 'action.hop' }
+  expect(below(cinch, own)).toBe(false)
+  expect(below({ kind: 'action', action: 'action.power-attack' }, own)).toBe(true)
+  expect(lower(one, own, { turns: true, slow: false })).toEqual(lower(bare, own, { turns: true, slow: false }))
+  // Nothing of her own: the row begins with the belt, and boots find their way to it.
+  const empty = freshPages(bare, own)
+  expect(empty[0]!.slots.every((it) => it === null)).toBe(true)
+  const pages = takeIn(empty, one.find((a) => a.key === keyOf(cinch))!, one, own)
+  expect(pages).toEqual(freshPages(one, own))
+  expect(front(pages[0]!.slots[0]!)).toEqual(cinch)
+  expect(titleOf(pages[0]!.slots[0], own)).toBe('What you wear')
+  expect(everything(resolve(pages[0]!.slots[0]!, two, own))).toEqual([cinch, hop])
+})
+
 // ---- what was kept ----
 
 test('a row from before there were two: the upper things stay in place, the others lie below now', () => {
   const [sleep, web, mend] = [spell('sleep', 1).shortcut, spell('web', 2).shortcut, spell('guidance', 0).shortcut]
   const row: Bar = [{ kind: 'attack', hand: 'main-hand', thrown: false }, sleep, { kind: 'group', of: [{ kind: 'trip' }, web, mend], last: 0 }, ...blank().slice(3)]
-  const { x, y } = readBars({ x: row, y: [{ kind: 'charge' }, ...blank().slice(1)] }) as Record<string, { pages: { slots: Bar }[] | null; known: string[] | null }>
+  const { x, y } = readBars({ x: row, y: [{ kind: 'charge' }, ...blank().slice(1)] }, content) as Record<string, { pages: { slots: Bar }[] | null; known: string[] | null }>
   expect(x!.pages![0]!.slots.slice(0, 4)).toEqual([null, sleep, web, null])
   expect(x!.known).toBeNull()
   expect(y).toEqual({ pages: null, known: [], fronts: {} })
 })
 test('bars of today are read as they were kept, and nonsense is left out', () => {
   const now = { pages: [{ slots: [chosen(1), ...blank().slice(1)], mark: 'fight' }], known: ['a'], fronts: { 2: 'x' } }
-  expect(readBars(JSON.parse(JSON.stringify({ x: now, y: 3, z: { pages: [] } })))).toEqual({ x: now })
-  expect(readBars(null)).toEqual({})
+  expect(readBars(JSON.parse(JSON.stringify({ x: now, y: 3, z: { pages: [] } })), content)).toEqual({ x: now })
+  expect(readBars(null, content)).toEqual({})
 })
 test('between fights a cleric can give all little blessings at once', () => {
   const state = calm(party(1))
