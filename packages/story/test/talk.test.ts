@@ -257,6 +257,12 @@ describe('checks', () => {
     const at = (hero: number, friend: number) => talkOf(play(CHECK(), { skills: { hero: { charm: hero }, friend: { charm: friend } } }).talk()).view.options[0]!.check!.roller
     expect([at(5, 5), at(5, 6), at(40, 50)]).toEqual(['hero', 'friend', 'hero'])
   })
+  it('nobody persuades themselves: a companion one talks to leaves it to the others, and still helps with everything else', () => {
+    const FRIEND = `\n---\n{ id: character.friend, summary: F., name: Fay }`
+    const view = (skill: string) => talkOf(play(CHECK().replace('voice: character.ann', 'voice: character.friend').replace('skill: charm', `skill: ${skill}`) + FRIEND, { party: ['hero', 'character.friend'], skills: { hero: { charm: 1, lift: 0 }, 'character.friend': { charm: 5, lift: 4 } } }).talk()).view.options[0]!.check
+    expect(view('charm')).toMatchObject({ roller: 'hero', bonus: 1 })
+    expect(view('lift')).toMatchObject({ roller: 'character.friend', bonus: 4 })
+  })
   describe('a companion steps in', () => {
     const FRIEND = `\n---\n{ id: character.friend, summary: F., name: Fay, steps-in: [{ id: any~ggggg1, text: Fay steps in. }, { id: sweet~ggggg2, for: [talking], text: Fay smiles. }] }`
     const told = CHECK().replace('id: well, ', "id: well, text: 'All right.', ")
