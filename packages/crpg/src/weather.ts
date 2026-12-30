@@ -10,9 +10,11 @@ const span = (least: number) => z.tuple([z.number().min(least), z.number()]).ref
 
 /** How far away a stroke is, in thirds. Each has a sound of its own. */
 export const THUNDERS = ['near', 'middle', 'far'] as const
+/** Seconds between two lightnings at least, whoever causes them: some people cannot bear flashes. */
+export const BETWEEN_LIGHTNINGS = 3
 export const StormSchema = z.strictObject({
-  /** Seconds from one lightning to the next, anywhere between the two. Not below 3, for the sake of whoever cannot bear flashes. */
-  every: span(3).default([20, 60]),
+  /** Seconds from one lightning to the next, anywhere between the two. Not below 3. */
+  every: span(BETWEEN_LIGHTNINGS).default([20, 60]),
   /** Seconds from the lightning to its thunder: the first number for the nearest one, the second for the farthest. */
   delay: span(0).default([2, 4.5]),
   /** How much that varies, as a share of the time between the two. */
@@ -62,18 +64,25 @@ export interface Lightning {
 }
 /** Light lasts farther than sound. */
 const LOST = { light: 0.5, sound: 0.65 }
-export function lightning({ delay: [soon, late], jitter, strength: most, thunder }: StormOptions, random: () => number): Lightning {
-  const [distance, strength, off] = [random(), random(), random() * 2 - 1]
+/** What somebody wants of one lightning. The rest is left to chance. */
+export type Bolt = Partial<Pick<Lightning, 'distance' | 'strength' | 'delay' | 'direction' | 'sound'>>
+/** What thunder is called if nobody says otherwise. */
+export const THUNDER = { near: 'thunder-near', middle: 'thunder-middle', far: 'thunder-far' } as const
+const share = (it: number) => Math.max(0, Math.min(1, it))
+export function lightning({ delay: [soon, late], jitter, strength: most, thunder }: StormOptions, random: () => number, wanted: Bolt = {}): Lightning {
+  const [far, power, off, side] = [random(), random(), random() * 2 - 1, random() * 360]
+  const [distance, strength] = [share(wanted.distance ?? far), share(wanted.strength ?? power)]
   const wide = late - soon
-  const own = 0.35 + 0.65 * strength
+  // Whoever asks for a strength gets it. Left to chance, none is too weak to be seen.
+  const own = wanted.strength === undefined ? most * (0.35 + 0.65 * strength) : strength
   const from = Math.min(2, Math.floor(distance * 3))
   // The one that fits best, or else the closest to it.
   const sound = [from, from + 1, from - 1, from + 2, from - 2].map((i) => thunder[THUNDERS[i]!]).find((it) => it !== undefined) ?? null
   return {
     distance, strength,
-    light: most * own * (1 - LOST.light * distance), loud: most * own * (1 - LOST.sound * distance),
-    delay: Math.min(late, Math.max(soon, soon + wide * (distance + off * jitter))),
-    direction: random() * 360, sound,
+    light: own * (1 - LOST.light * distance), loud: own * (1 - LOST.sound * distance),
+    delay: wanted.delay === undefined ? Math.min(late, Math.max(soon, soon + wide * (distance + off * jitter))) : Math.max(0, wanted.delay),
+    direction: wanted.direction ?? side, sound: wanted.sound === undefined ? sound : wanted.sound,
     muffle: Math.round(14000 * 0.07 ** distance),
   }
 }
@@ -83,10 +92,20 @@ export class Storm {
   #random: () => number
   #left: number | null = null
   #coming: { left: number; bolt: Lightning }[] = []
+  /** Seconds since the last lightning. */
+  #since = Infinity
   constructor(random: () => number = Math.random) { this.#random = random }
+  /** One more, right now. False: the last one was only just there. */
+  strike(bolt: Lightning): boolean {
+    if (this.#since < BETWEEN_LIGHTNINGS) return false
+    this.#since = 0
+    this.#coming.push({ left: bolt.delay, bolt })
+    return true
+  }
   /** `options`: null while there is no storm. What has struck is heard all the same. */
   step(dt: number, options: StormOptions | null): { strikes: Lightning[]; thunders: Lightning[] } {
     const strikes: Lightning[] = []
+    this.#since += dt
     for (const it of this.#coming) it.left -= dt
     const thunders = this.#coming.filter((it) => it.left <= 0).map((it) => it.bolt)
     this.#coming = this.#coming.filter((it) => it.left > 0)
@@ -97,8 +116,9 @@ export class Storm {
     this.#left -= dt
     if (this.#left <= 0) {
       const bolt = lightning(options, this.#random)
+      // Too close to one that a script has caused: it waits.
+      if (!this.strike(bolt)) return { strikes, thunders }
       strikes.push(bolt)
-      this.#coming.push({ left: bolt.delay, bolt })
       this.#left = least + (most - least) * this.#random()
     }
     return { strikes, thunders }

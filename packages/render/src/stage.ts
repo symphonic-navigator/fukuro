@@ -692,6 +692,8 @@ export class Stage {
     const { target, camera } = this.camera
     return heardFrom(at.clone().project(camera).x, Math.hypot(at.x - target.x, at.z - target.z), camera.position.distanceTo(target))
   }
+  /** How a sound from there arrives, height in squares. */
+  hears({ x, y, height }: { x: number; y: number; height: number }): Heard { return this.#heard(new Vector3(x, height, y)) }
   /** What somebody stands on: what lies there, then a floor above the ground, then the ground. */
   #underfoot({ center: { x, y }, lift }: Actor): string | undefined {
     const above = lift > 0.05 ? platformAt(this.#storeys, { x, y }, lift * FOOT) : null
