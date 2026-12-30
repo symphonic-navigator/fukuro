@@ -2,6 +2,7 @@
 import '../own-looks.ts'
 import { fetchSkin, FLICKER_LENGTH, flickerAt, sidesOf, SKINS, skinNames, skinOf, setScenery, startLamp, stir, watchRoom, wearSkin, type Hand } from '@fukuro/ui'
 import { bytesOf } from '@fukuro/assets-heroes'
+import { interfaceTold } from '@fukuro/crpg'
 import { leanOf, type CreatureState, type Leaning } from '@fukuro/rules'
 import { measureBook } from '../game/book.ts'
 import { content, type Studio } from '../studio.ts'
@@ -14,6 +15,9 @@ export function leaningOf(creature: Pick<CreatureState, 'leanings' | 'alignment'
 }
 /** What a creature of the running game leans to. Only the leaning that the content has given the seam to shows. */
 export const leanIn = (studio: Studio, id: string | null): number => leaningOf(id === null ? undefined : studio.session?.snapshot.shown.creatures[id], content.leanings.find((l) => l.seam))
+
+/** The look the story has put on, where the party is now. Null: that of the game. */
+export const toldIn = ({ tale }: Studio): string | null => (tale ? interfaceTold(tale.game.world, tale.scene, tale.story.content.settings['told-interface']) : null)
 
 const TYPES: Record<string, string> = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg' }
 const find = async (address: string): Promise<string> => (address.startsWith('data:') ? address : URL.createObjectURL(new Blob([await bytesOf(address)], { type: TYPES[address.split('.').at(-1)!] ?? 'image/webp' })))
@@ -29,7 +33,7 @@ export function followLook(studio: Studio): void {
   const problem = (error: unknown) => console.error('The pictures of the interface cannot be loaded.', error)
   const follow = () => {
     const { tale, desk } = studio
-    const skin = skinOf(studio.dressing?.look ?? tale?.game.world.skin ?? studio.interface)
+    const skin = skinOf(studio.dressing?.look ?? toldIn(studio) ?? studio.interface)
     setScenery({ lean: leanIn(studio, tale?.leader ?? desk?.selected ?? null), hand: handOf(studio) })
     if (last?.skin === skin) { last.world = studio.session; return }
     const shown = last !== null && last.world === studio.session && studio.session !== null && !studio.dressing?.open

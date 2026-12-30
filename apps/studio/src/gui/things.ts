@@ -37,6 +37,7 @@ function lineOf(item: Item, content: Content): string {
   if (item.armor) return ARMORS[item.armor.kind]
   if (item.slot !== 'none') return content.slots.some((it) => it.id === `slot.${item.slot}`) ? `Worn: ${nameOfSlot(item.slot, content).toLowerCase()}` : item.slot.replace(/^./, (c) => c.toUpperCase()).replaceAll('-', ' ')
   if (item.goods) return 'Trade goods'
+  if (item.note) return 'To read, in the journal'
   return item.charges ? 'Loses a charge when used' : item.use ? 'Used up when used' : 'Item'
 }
 export type Fact = [string, string]

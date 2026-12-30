@@ -371,6 +371,8 @@ export const ItemSchema = z.strictObject({
   goods: z.boolean().default(false),
   /** A quest needs it. In the bag it lies with the quest items, with a mark of its own, and it does not leave the party: nobody can sell it, put it down or smash it. "may-go": it is marked as well, but the player may part with it. */
   quest: z.union([z.boolean(), z.literal('may-go')]).default(false),
+  /** Something to read, such as a letter: its text is what stands on it. The party finds it in the journal and not in the bag, and it weighs nothing there. */
+  note: z.boolean().default(false),
   /** In pounds. */
   weight: z.number().min(0).default(0),
   /** So many pounds more fit into the bag of the party as long as this lies in it. For what is worn, change the stat carry. */

@@ -2,9 +2,10 @@
 import {
   SEQUENCE_OUTCOME, type SequenceSound, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, afterLastBlow, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit, feed, hungryAt, sleepThrough, supperOf, type Supper,
   type Coat, type Companion, type FightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
-  belongsToParty, coins, dropItems, forSale, isForSale, keeping, load, lookedAt, markNew, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
+  belongsToParty, leftBehind, coins, dropItems, forSale, isForSale, keeping, load, lookedAt, markNew, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, findsOf, isStrike, tells, throwsOf, fallTogether, type Ability,
   eyeOf, foesInSight, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
+  fileNotes, notesOf, readNote,
 } from '@fukuro/crpg'
 import { Rises } from '../game/rises.ts'
 import type { Line } from '../game/teller.ts'
@@ -28,7 +29,7 @@ import { groundsOf } from '../game/grounds.ts'
 import { Showing, type Moving, type SequenceCamera } from './showing.ts'
 import { againProblem } from '../game/anew.ts'
 import { Atlas, marksOf, type MapMark } from './atlas.ts'
-import { Counter, goodsDepsOf, inWords, placeOf, type Beside } from './goods.ts'
+import { Counter, firstInWords, goodsDepsOf, inWords, placeOf, type Beside } from './goods.ts'
 
 /** How a fight begins: also with a spell, and with creatures that are no characters beside those that are. */
 interface Beginning extends Opening { /** Who has noticed whom, if that is why. */ noticed?: { by: string; who: string }; also?: string[]; cast?: { what: Ability['shortcut']; name: string; command: AnyCommand } }
@@ -223,9 +224,11 @@ export class Tale {
   readonly session: Session
   readonly deps: RunDeps
   #game!: Game<World>
-  /** The last commit of the story. Whatever comes into the bag with it is new. */
+  /** The last commit of the story. */
   get game(): Game<World> { return this.#game }
-  set game(game: Game<World>) {
+  /** Whatever is a note goes from the bag into the journal, however it has come there. Whatever else comes into the bag is new. */
+  set game(next: Game<World>) {
+    const game = this.#filed(next, this.scene.name)
     const world = this.#game ? markNew(this.#game.world, game.world) : game.world
     this.#game = world === game.world ? game : { ...game, world }
   }
@@ -243,6 +246,15 @@ export class Tale {
     const seen = lookedAt(world, items ?? [])
     if (seen !== world) this.#game = { ...this.game, world: seen }
   }
+  /** `place`: where the party has found it. Null: in a save from before there were notes. */
+  #filed(game: Game<World>, place: string | null): Game<World> {
+    if (game.world.game.items === this.#known) return game
+    const world = fileNotes(game.world, this.#o.content, place)
+    this.#known = world.game.items
+    return world === game.world ? game : { ...game, world }
+  }
+  /** The things of the game when they were last looked through for notes. */
+  #known: GameState['items'] | null = null
   talk: Talk<World> | null = null
   /** The rules want to know something before they roll. */
   /** A question. With "go" it is about a step that the party has not taken yet, and nobody talks. */
@@ -336,7 +348,8 @@ export class Tale {
     this.scene = scene
     this.session = session
     const load = (text: string) => {
-      const { game } = story.load(text)
+      const loaded = story.load(text).game
+      const game = { ...loaded, world: fileNotes(loaded.world, content, null) }
       const old = Object.entries(saved?.places ?? {}).filter(([id]) => !game.world.places[id] && game.world.game.creatures[id])
       const places = Object.fromEntries(old.map(([id, { x, y }]) => { const half = sideOf(game.world.game, content, id) / 2; return [id, { x: x + half, y: y + half, layer: 0, height: 0, facing: 0 }] }))
       const world = settlePlaces(namedWorld({ ...game.world, ids: { ...ids, ...game.world.ids }, places: { ...game.world.places, ...places } }, place), this.deps)
@@ -820,7 +833,7 @@ export class Tale {
   /** What the player reads about it. */
   get meetingWords(): { title: string; lines: string[] } | null {
     const { meeting, game: { world } } = this
-    return meeting && (meeting.do === 'sight' ? sightWords(world, meeting, (id) => this.nameOf(id)) : strikeWords(world, this.deps, meeting, (id) => this.nameOf(id)))
+    return meeting && (meeting.do === 'sight' ? sightWords(world, this.deps, meeting, (id) => this.nameOf(id)) : strikeWords(world, this.deps, meeting, (id) => this.nameOf(id)))
   }
   /** On tiptoe from here. Nobody goes on where they were going: that way was not meant for tiptoes. */
   sneakUp(): void {
@@ -1358,7 +1371,7 @@ export class Tale {
   #hear(events: Parameters<Story<World>['report']>[1]['events'], world: World): void {
     const done = this.story.report(this.game, { world, events })
     this.game = done.game
-    this.#tell(this.goods ? done.events.filter((e) => e.type !== 'gained' && e.type !== 'lost') : done.events)
+    this.#tell(this.goods ? done.events.filter((e) => (e.type !== 'gained' && e.type !== 'lost') || this.#isNote(String(e['item']))) : done.events)
     this.#settle()
   }
   async #closeGoods(beside: Beside): Promise<void> {
@@ -2110,6 +2123,7 @@ export class Tale {
     // The die falls before anybody knows what came of it.
     const { log } = (step.status === 'talking' || step.status === 'failed' ? step.talk.draft : step.commit.game).story
     const rolls = step.status === 'failed' ? [{ n: 0, at: 0, type: 'check', ...step.roll } as StoryEvent] : fallen ? [] : log.filter((e) => e.n > this.#seen && e.type === 'check')
+    const rests = step.status === 'failed' ? [] : log.filter((e) => e.n > this.#seen && isRest(e))
     this.#seen = Math.max(this.#seen, log.at(-1)?.n ?? 0)
     for (const event of rolls) {
       this.busy = true
@@ -2129,6 +2143,7 @@ export class Tale {
       this.trial = { option: roll.check, roller: roll.roller, with: this.#helps, kept: this.#helps, failed: roll, refused: null }
       return changed()
     }
+    for (const event of rests) this.#tellRest(event)
     if (step.status === 'talking') {
       this.moved = this.#movesOf(step.talk.draft)
       const before = this.game
@@ -2280,6 +2295,7 @@ export class Tale {
     const done = this.story.report(before && spent.length > 0 ? { ...this.game, world: before } : this.game, { world, events, spent, effects: says.map((say) => ({ say })), ...(by === undefined ? {} : { by }) })
     this.game = done.game
     this.#tell(done.events)
+    this.#tellMoney(moneyIn(done.game.world, BAG) - moneyIn(world, BAG))
     this.#settle()
     await this.#go()
   }
@@ -2597,6 +2613,10 @@ export class Tale {
     const words = outcome === 'lost' ? null : this.#o.ending?.(outcome, this.session.real.state.encounter?.round ?? 0) ?? null
     const text = words && [words.title, words.sub].filter(Boolean).join('. ')
     if (text) this.session.write({ tone: 'turn', kind: 'message', text, details: [] })
+    if (outcome === 'won') {
+      const { stacks, money } = leftBehind(this.game.world, ended, this.goodsDeps)
+      if (stacks.length > 0 || money > 0) this.#add('item', 'Left behind', firstInWords(stacks, this.deps.content, money))
+    }
     this.fighting = false
     this.outcome = null
     this.#entry = null
@@ -2655,6 +2675,16 @@ export class Tale {
   // ---- journal and news ----
 
   get journal(): JournalEntry[] { return this.story.journal(this.now) }
+  /** What the party has found to read. */
+  get notes(): ReturnType<typeof notesOf> { return notesOf(this.now.world, this.#o.content) }
+  /** How many of them nobody has read. */
+  get unread(): number { return this.notes.filter((it) => !it.read).length }
+  readNote(item: string): void {
+    const world = readNote(this.game.world, item)
+    if (world === this.game.world) return
+    this.game = { ...this.game, world }
+    this.#o.changed()
+  }
   showJournal(on = !this.journalOpen): void {
     this.journalOpen = on
     this.#o.changed()
@@ -2851,9 +2881,20 @@ export class Tale {
     this.#tell(events, new Map(items), this.#gone)
     this.#tellMoney(moneyIn(this.game.world, BAG) - moneyIn(before.world, BAG) - money)
   }
+  #isNote(item: string): boolean { const { content } = this.#o; return content.has(item) && content.item(item).note }
   #tellItem(item: string, count: number, gone = 'Gone'): void {
     const many = Math.abs(count)
+    // The bag has nothing to show for it, so it says where to look.
+    if (count > 0 && this.#isNote(item)) return this.#add('item', 'New in the journal', this.story.content.nameOf(item))
     if (many > 0) this.#add('item', count > 0 ? 'Received' : gone, `${this.story.content.nameOf(item)}${many > 1 ? ` × ${many}` : ''}`)
+  }
+  /** Those the player has been told of. A conversation tells of them before it commits. */
+  readonly #rests = new WeakSet<StoryEvent>()
+  /** The story has given the party what a night gives. Nights of the player show themselves. */
+  #tellRest(event: StoryEvent): void {
+    if (this.#rests.has(event)) return
+    this.#rests.add(event)
+    this.#add('rested', String(event['words'] ?? ''), 'The party is rested')
   }
   #tellMoney(money: number): void {
     if (money !== 0) this.#add('item', money > 0 ? 'Received' : 'Paid', coins(Math.abs(money), this.#o.content))
@@ -2882,6 +2923,7 @@ export class Tale {
     for (const { base, where } of Object.values(items)) if ('creature' in where && joined.includes(where.creature)) theirs.set(base, (theirs.get(base) ?? 0) + 1)
     const used = new Set(events.filter((e) => e.type === 'used-item' && e['gone'] === true).map((e) => String(e['item'])))
     for (const event of events) {
+      if (isRest(event)) this.#tellRest(event)
       if (event.type === 'barked') this.#remarks.push(this.#aloud(String(event['line']), String(event['who']), String(event['text']), event['gestures'] as Record<string, string> | undefined, Number(event['pause'] ?? 0)))
       if (event.type === 'quest' && known.has(String(event['quest']))) {
         const { name, status, because, text } = this.story.journal(this.game).find((q) => q.quest === event['quest']) ?? { name: content.nameOf(String(event['quest'])), status: '', because: null, text: '' }
@@ -2948,6 +2990,7 @@ export class Tale {
     return { story: this.story.save(this.game), fighting: this.fighting, calm: calm && { story: this.story.save(calm) }, ...(entry ? { entry: { story: this.story.save(entry.game), against: entry.against, opening: entry.opening } } : {}) }
   }
 }
+const isRest = (e: StoryEvent): boolean => e.type === 'renewed' || (e.type === 'rested' && e['kind'] === undefined)
 /** How many of each item came, or went if it is less than none, and how much money. */
 interface Handed { items: ReadonlyMap<string, number>; money: number }
 const NOTHING_HANDED: Handed = { items: new Map(), money: 0 }

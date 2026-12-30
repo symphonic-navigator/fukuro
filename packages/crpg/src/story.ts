@@ -131,8 +131,8 @@ const EFFECTS = (night: () => RestOptions): NonNullable<StoryWords['effects']> =
     params: { 'fights?': 'number', 'each?': 'number' }, doc: 'The party gets experience. "fights": as much as for so many fights that fit it, such as 0.5. "each": so many points for every hero.',
     run: (w, p) => award(w, { reason: 'story', fights: Number(p['fights'] ?? 0), each: Number(p['each'] ?? 0) }),
   },
-  rest: { params: { 'hungry?': 'any' }, doc: 'The party sleeps for eight hours, those at home too. One night heals everything, if nothing says otherwise, and it costs no rations. "hungry" is for the game: the creatures that get nothing back.', tells: 'rested', run: (w, p) => rest(w, sleepers(w.state), { ...night(), hungry: Array.isArray(p['hungry']) ? p['hungry'].map(String) : [] }) },
-  renew: { params: {}, doc: 'Everything a night gives, at once and for everybody who comes along: hit points, spells, uses, and no more injuries. No time passes, and nobody has slept: a blessing, a spring, a miracle.', run: (w) => rest(w, activeParty(w.state), { ...night(), heals: 'all', hours: 0 }) },
+  rest: { params: { 'hungry?': 'any', 'words?': 'text' }, doc: 'The party sleeps for eight hours, those at home too. One night heals everything, if nothing says otherwise, and it costs no rations. "hungry" is for the game: the creatures that get nothing back. "words" is what the player reads before "The party is rested".', tells: 'rested', run: (w, p) => rest(w, sleepers(w.state), { ...night(), hungry: Array.isArray(p['hungry']) ? p['hungry'].map(String) : [] }) },
+  renew: { params: { 'words?': 'text' }, doc: 'Everything a night gives, at once and for everybody who comes along: hit points, spells, uses, and no more injuries. No time passes, and nobody has slept: a blessing, a spring, a miracle. "words" says which, such as "The blessing of the spring": the player reads it before "The party is rested".', tells: 'renewed', run: (w) => rest(w, activeParty(w.state), { ...night(), heals: 'all', hours: 0 }) },
 })
 
 type Ask = Command & { actor: string; target?: string; tags: string[]; skill: string }
@@ -180,7 +180,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
     return Object.values(world.game.items).flatMap((item): { item: ItemState; where: Holding['where'] }[] => {
       if (!belongsToParty(world.game, item)) return []
       const { where } = item
-      if (where.at === 'in') return [{ item, where: where.container === BAG ? 'carried' : 'stored' }]
+      if (where.at === 'in') return [{ item, where: where.container === STASH ? 'stored' : 'carried' }]
       return [{ item, where: 'creature' in where && role.get(where.creature) === 'reserve' ? 'stored' : 'equipped' }]
       // What nobody has ready in a weapon set goes first.
     }).sort((a, b) => order.indexOf(a.where) - order.indexOf(b.where) || Number(keeperOf(world.game, a.item.id) !== null) - Number(keeperOf(world.game, b.item.id) !== null))
@@ -210,7 +210,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         'show-secret': { changes: 'nothing', params: { secret: 'any' }, doc: 'A hidden thing of the scene is known from now on, without a roll: somebody has told of it, or the time for it has come. A chest hidden behind it is there. A trap is called by its own key. One of another scene is called by its file and its key, such as mill/loose-board.' },
         overcome: { params: { character: 'character', 'times?': 'number' }, doc: 'The party has got the better of somebody without a fight. It is worth as much experience as beating them, and only once. "times": as if there were so many of them.' },
         'set-stance': { params: { faction: 'any', to: 'any' }, doc: 'What a faction thinks of the party from now on: ally, neutral, foe or extreme.' },
-        'set-interface': { changes: 'nothing', params: { to: 'any' }, doc: 'The interface gets another look, for good: the lamp flickers, and the frames are others when it burns again. "to" is the name of a look: driftwood, wire-and-thorns, or one from the folder "interface" of the game.' },
+        'set-interface': { changes: 'nothing', params: { to: 'any' }, doc: 'The interface gets another look, for good: the lamp flickers, and the frames are others when it burns again. "to" is the name of a look: driftwood, wire-and-thorns, or one from the folder "interface" of the game. With the setting "told-interface: at-home" it shows only where it belongs, until a hero has a mythic tier.' },
         'set-preparations': { changes: 'nothing', params: { open: 'flag' }, doc: 'From now on the party can cast its lasting spells on everybody with one press, by a plan of the player, or no longer. The chapter "Preparations" comes into the book, or leaves it.' },
         'reroll-point': { changes: 'nothing', params: { 'count?': 'number', 'character?': 'character' }, doc: 'Somebody gets a point for another roll, or so many, if the game has them: see the setting "rerolls". Without a character it is whoever talks, or the main character. Where the party shares them it does not matter who.' },
         'tell-of': { params: { creature: 'any', 'parts?': 'number' }, doc: 'The party learns about a creature without a roll: from a book, or from somebody who has met one. "creature" is its id in the rules, such as creature.ghoul. "parts": how much of it is known afterwards, from 1 to 4 (defence, nature, attacks, abilities). Without it everything.' },
@@ -226,7 +226,8 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         sold: { params: { merchant: 'merchant', item: 'item', count: 'number', gold: 'number' }, doc: 'The party has sold something.' },
         looted: { params: { who: 'text' }, doc: 'The party has searched somebody who has fallen: a character, or a creature of the rules.' },
         'rest-begins': { params: { kind: 'text', 'camp?': 'any' }, doc: 'The party sits down to rest, and has not slept yet. A dialogue that a reaction starts now comes before the sleep. "kind" is night. "camp" is the one of the scene, if it is at one.' },
-        rested: { params: { 'kind?': 'text', 'camp?': 'any' }, doc: 'The party has slept for eight hours. "kind" is night, or missing if the story itself has ordered the sleep. "camp" is the one of the scene, if it was at one.' },
+        rested: { params: { 'kind?': 'text', 'camp?': 'any', 'words?': 'text' }, doc: 'The party has slept for eight hours. "kind" is night, or missing if the story itself has ordered the sleep. "camp" is the one of the scene, if it was at one.' },
+        renewed: { params: { 'words?': 'text' }, doc: 'The story has given the party everything a night gives, without a night.' },
         'comes-along': { params: { who: 'text' }, doc: 'Somebody from the reserve comes along from now on: a character, or a creature of the rules.' },
         'stays-home': { params: { who: 'text' }, doc: 'Somebody stays at home from now on.' },
         passed: { params: { trigger: 'any', who: 'text' }, doc: 'The party has come into a trigger, one of the marked areas of the scene. "trigger" is its key, "who" the one of the party who came in first.' },
@@ -488,16 +489,16 @@ export function itemsThatMatter(story: { content: StoryContent }): Set<string> {
 
 /** All items of the rules for a story, so that it can give away a longsword without describing it. For readContent(). */
 export const itemsForStory = (content: Content): { data: Json }[] =>
-  content.ofKind('item').map((item) => ({ data: { id: item.id, name: item.name, summary: item.text || item.name, ...(item.goods ? { goods: true } : {}), ...(item.quest ? { quest: item.quest } : {}), ...(item.price === undefined ? {} : { price: item.price }), weight: item.weight, ...(item.fits === undefined ? {} : { fits: item.fits }) } }))
+  content.ofKind('item').map((item) => ({ data: { id: item.id, name: item.name, summary: item.text || item.name, ...(item.goods ? { goods: true } : {}), ...(item.note ? { note: true } : {}), ...(item.quest ? { quest: item.quest } : {}), ...(item.price === undefined ? {} : { price: item.price }), weight: item.weight, ...(item.fits === undefined ? {} : { fits: item.fits }) } }))
 
 /** Items of a story as items of the rules, for buildContent(). Those the rules know already stay as they are. */
 export const storyItems = (definitions: readonly { data: unknown; source?: string }[], known: Pick<Content, 'has'>): ContentPack => ({
   name: 'story', handlers: [],
   definitions: definitions.flatMap(({ data, source }) => {
-    const item = data as { id?: unknown; name?: unknown; summary?: unknown; price?: unknown; weight?: unknown; fits?: unknown; goods?: unknown; quest?: unknown; story?: unknown } | null
+    const item = data as { id?: unknown; name?: unknown; summary?: unknown; price?: unknown; weight?: unknown; fits?: unknown; goods?: unknown; note?: unknown; quest?: unknown; story?: unknown } | null
     if (typeof item?.id !== 'string' || kindOf(item.id) !== 'item' || known.has(item.id)) return []
     const quest = item.quest ?? (item.story === true ? true : undefined)
-    return [{ data: { id: item.id, name: item.name, text: item.summary, slot: 'none', ...(item.goods === undefined ? {} : { goods: item.goods }), ...(quest === undefined ? {} : { quest }), ...(item.price === undefined ? {} : { price: item.price }), ...(item.weight === undefined ? {} : { weight: item.weight }), ...(item.fits === undefined ? {} : { fits: item.fits }) }, ...(source === undefined ? {} : { source }) }]
+    return [{ data: { id: item.id, name: item.name, text: item.summary, slot: 'none', ...(item.goods === undefined ? {} : { goods: item.goods }), ...(item.note === undefined ? {} : { note: item.note }), ...(quest === undefined ? {} : { quest }), ...(item.price === undefined ? {} : { price: item.price }), ...(item.weight === undefined ? {} : { weight: item.weight }), ...(item.fits === undefined ? {} : { fits: item.fits }) }, ...(source === undefined ? {} : { source }) }]
   }),
 })
 

@@ -8,6 +8,9 @@
 .map svg text { font-family: system-ui; user-select: none; pointer-events: none; }
 .map .map-place { fill: #5fb8a41f; stroke: #7fd0bd; stroke-width: .05; stroke-dasharray: .18 .12; }
 .map .map-round { fill: none; stroke: #e3b96a; stroke-width: .08; stroke-dasharray: .3 .18; opacity: .8; }
+.map .map-group { stroke: #e2645a; stroke-width: .08; opacity: .6; pointer-events: none; }
+.map .map-group[data-ear] { stroke-dasharray: .12 .3; }
+.map [data-on] .map-group { opacity: 1; stroke-width: .16; }
 .map .map-point { fill: #2a2118; stroke: #e3b96a; stroke-width: .07; }
 .map .map-passage { fill: #e3b96a; stroke: #17100f; stroke-width: .06; }
 .map [data-on] .map-passage { stroke: #fff; stroke-width: .1; }

@@ -40,6 +40,8 @@ Use this when there shall be something to take: a chest, money and things on an 
    - { key: g1, monster: creature.goblin, at: [9, 17], money: 3, loot: [{ item: item.potion-of-cure-light-wounds }] }
    ```
 
+   When the words at the end of a fight are gone, a message says what lies there: "Left behind: 3 gp and Potion of Cure Light Wounds". What the story asks for comes first, then what is worth most. Things with the tag `junk` are not in it.
+
    Whoever has fallen lies there with a mark, dead or only unconscious, also characters of the story. If an unconscious character comes round, they take back what the party has left them. A bag: there is something to get. **empty**: there never was anything. **looted**: the party has been through it. One click opens everything within two squares as one list. Money lies in it as the first tile, and Y takes all of it, money included. On the road Y does the same without opening anything (with the mouse, **Take all** in the mark, or Y while the pointer is on it); the window opens only if something did not fit. Locked chests and the stash have to be opened.
 
 4. A story hears of it once per body, with the character, or the key of a creature the story does not know:
@@ -48,7 +50,7 @@ Use this when there shall be something to take: a chest, money and things on an 
    when: { happened: looted, with: { who: character.thief } }
    ```
 
-5. In code: `takeAll(world, deps, ['chest:war-chest'])`, `moveItems(world, deps, 'bag', ids)`, `lootState(world, 'body:goblin-1')`. Containers are `bag`, `stash`, `chest:<key>`, `body:<creature>`, `pile:<number>` and `merchant.<name>`. They all live in `game.containers`, and an item in one of them is `{ at: 'in', container }`. `forSale(world, deps, keys, on)` marks stacks of the bag for the next merchant, or takes the mark away, and `isForSale(world, deps, stack)` asks for it. The marks are `world.sale` and go with the last thing of the stack. [Trade goods](add-trade-goods.md) need no mark; those the player wants to keep are `world.kept`.
+5. In code: `takeAll(world, deps, ['chest:war-chest'])`, `moveItems(world, deps, 'bag', ids)`, `lootState(world, 'body:goblin-1')`. Containers are `bag`, `notes` ([what there is to read](add-something-to-read.md)), `stash`, `chest:<key>`, `body:<creature>`, `pile:<number>` and `merchant.<name>`. They all live in `game.containers`, and an item in one of them is `{ at: 'in', container }`. `forSale(world, deps, keys, on)` marks stacks of the bag for the next merchant, or takes the mark away, and `isForSale(world, deps, stack)` asks for it. The marks are `world.sale` and go with the last thing of the stack. [Trade goods](add-trade-goods.md) need no mark; those the player wants to keep are `world.kept`.
 
 ## Check
 

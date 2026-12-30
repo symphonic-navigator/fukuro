@@ -294,7 +294,7 @@ export const SceneObjectSchema = z.discriminatedUnion('kind', [
 ])
 export type SceneObject = z.infer<typeof SceneObjectSchema>
 const Spot = z.tuple([z.number(), z.number(), z.number()])
-/** Creatures who belong together. If one of them fights, the others do too as soon as they hear of it. */
+/** Creatures who belong together. If one of them fights, all of them do, wherever they stand. */
 export const SceneGroupSchema = z.strictObject({
   key: z.string(),
   /** A group of the story, such as "group.bandits", or a faction of this scene. */
@@ -303,6 +303,8 @@ export const SceneGroupSchema = z.strictObject({
   members: z.array(z.string()).min(1),
   /** Says whom to strike. Without one it is whoever can do it best. */
   leader: z.string().optional(),
+  /** "together", as without a word: all of them are in a fight from its first moment, and know where the enemy is. "by-ear": those further away come only if they hear or see it, and arrive later. */
+  alarm: z.enum(['together', 'by-ear']).optional(),
   ...Manners,
 })
 export type SceneGroup = z.infer<typeof SceneGroupSchema>
@@ -488,6 +490,8 @@ export const SceneSchema = z.strictObject({
   'mind-reading': z.number().int().min(0).max(1).optional(),
   /** How clearly the party sees the places here. Without it the settings of the story decide: faint. */
   'show-places': z.enum(['clear', 'faint', 'off']).optional(),
+  /** The look of the interface that belongs here. Where the settings say "told-interface: at-home", a look the story has put on shows only in such scenes, until a hero has a mythic tier. */
+  'interface-at-home': z.string().optional(),
   /** Things designed for this scene, ready to be handed out. */
   items: z.array(ItemSpecSchema).default([]),
 })

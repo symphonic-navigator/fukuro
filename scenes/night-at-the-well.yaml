@@ -16,8 +16,8 @@ factions:
   raiders: { name: The raiders, as: foe, toward: { hungry: extreme } }
   hungry: { name: The hungry dead, as: extreme }
 groups:
-  # Whoever of them hears a fight comes to it.
-  - { key: gang, faction: raiders, members: [ulf, sten, chief, r1, r2, look1, look2], leader: chief }
+  # The raiders are spread over the whole place: whoever of them hears a fight comes to it.
+  - { key: gang, faction: raiders, members: [ulf, sten, chief, r1, r2, look1, look2], leader: chief, alarm: by-ear }
   - { key: pack, faction: hungry, members: [gh1, gh2] }
 patrols:
   # From the gate to the well and to the hut, and back again.

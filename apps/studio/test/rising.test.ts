@@ -5,7 +5,7 @@ import { prepare, SceneSchema } from '@fukuro/crpg'
 import { describe, expect, it } from 'vitest'
 import { nextIn } from '../src/game/chapters.ts'
 import { picksOf } from '../src/game/level.ts'
-import { featCards, pressFeat, pressSkill, pressSpell, skillCards, skillsIn, type Pressed } from '../src/game/picking.ts'
+import { canGoOn, featCards, inPlaces, pressFeat, pressSkill, pressSpell, skillCards, skillsIn, type Pressed } from '../src/game/picking.ts'
 import { pressRaise, raiseCards, Rising } from '../src/game/rising.ts'
 
 const content = loadRules()
@@ -155,8 +155,28 @@ describe('skill points', () => {
     // Only what they have learned already, as long as there is enough of it.
     expect(Object.keys(it.up.skills!).filter((s) => !skills[s.replace('skill.', '')])).toEqual([])
   })
+  it('going on as before never begins a new skill: what finds no place stays open', () => {
+    // A human fighter of level 2: two points a level for the class and one for a human, no more than 2 in one skill. One is spent.
+    const it = begin('fighter', 2, 0, (hero) => { hero.skills = { climb: 1 } })
+    expect(it.now().sheet.skills.room).toBe(5)
+    it.now().asBefore!()
+    expect(it.up.skills).toEqual({ 'skill.climb': 1 })
+    expect(it.now().sheet.open.skills).toBe(4)
+    expect([it.now().goesOn, canGoOn(it.now().sheet)]).toEqual([true, true])
+    // Without a skill that has room there is nothing to go on with, so the button is not there.
+    for (const skills of [{}, { climb: 2 }] as Record<string, number>[]) expect(canGoOn(begin('fighter', 2, 0, (hero) => { hero.skills = skills }).now().sheet)).toBe(false)
+  })
+  it('two points in one skill are told once, with their number', () => {
+    const climb = { id: 'skill.climb', name: 'Climb' }
+    const swim = { id: 'skill.swim', name: 'Swim' }
+    expect(inPlaces([climb, swim, climb], 4)).toEqual({ told: [{ it: climb, times: 2 }, { it: swim, times: 1 }], open: 1 })
+    // The same feat for two weapons is two things.
+    const [club, bow] = ['Club', 'Longbow'].map((name) => ({ id: 'feature.weapon-focus', name: `Weapon Focus (${name})` }))
+    expect(inPlaces([club!, bow!], 2)).toEqual({ told: [{ it: club, times: 1 }, { it: bow, times: 1 }], open: 0 })
+    expect(inPlaces([climb, climb], 1).open).toBe(0)
+  })
   it('the favored class brings a hit point or a skill point', () => {
-    const it = begin('fighter', 3, 9000, (hero) => { hero.favored = { 'class.fighter': { hp: 3, skills: 0 } } })
+    const it = begin('fighter', 3, 9000, (hero) => { hero.favored = { 'class.fighter': { hp: 3, skills: 0 } }; hero.skills = { climb: 3, intimidate: 3, swim: 2, ride: 1 } })
     it.now().rise('class.fighter')
     const { room } = it.now().sheet.skills
     // Only the gift of the class is still open.

@@ -178,6 +178,7 @@ A name for several characters or items, which list it in their `groups`.
 | `fits` |  | one, many | For the game. It belongs to something in the world, such as a key. "one": to one thing, which uses it up. "many": it stays, for the next lock. No merchant buys either of them. |
 | `goods` |  | yes or no | For the game. It is only there to be sold: in the bag it is for sale by itself, and merchants pay all it is worth. It needs a price. Normally false. |
 | `quest` |  | yes or no or "may-go" | A quest item. The game shows it with a mark, in a category of its own, and it must not get lost, as with "story". "may-go": it is marked, but the player may sell it or leave it lying. Without it, what is "story: true" is a quest item, and so is what the rules call one. False: it is none, whatever they say. |
+| `note` |  | yes or no | For the game. Something to read, such as a letter: the summary is what stands on it, unless the rules have the item too. The party finds it in the journal and not in the bag. Normally false. |
 | `sources` |  | list of { where: text, when, again: yes or no } | Ways to get it in the world, other than by an effect. The simulation uses them. |
 
 ## Place: `place.`
@@ -464,6 +465,7 @@ In `settings.yaml` of a story. All but `id`, `host`, `vocabulary`, `casts` and `
 | `warn-of-failing` |  | yes or no | For the game: whether it warns before the party leaves a place, sleeps or parts with somebody, if a quest would fail by that. Normally true. |
 | `first-day` |  | prepare, ready | For the game: the first day of a hero whom the player has made. "prepare": the story begins, and then the page of the spells opens for whoever prepares some. "ready": what suits the class is prepared already. Normally "prepare". |
 | `mythic` |  | none, announced | For the game: mythic paths. They cannot be chosen yet. "announced": the screen on which a hero is made has a place for them that says so. Normally "none". |
+| `told-interface` |  | everywhere, at-home | For the game: where the look shows that a story gives the interface with "set-interface". "everywhere": from then on, wherever they go. "at-home": only in scenes with that look as their "interface-at-home", and everywhere once a hero who comes along has a mythic tier. Until then the other places keep the look of the game. Normally "everywhere". |
 | `party-size` |  | number or "any" | For the game: how many come along at once, or "any" for as many as there are. Pets do not count. Normally 6. |
 | `weapon-sets` |  | number | For the game: how many sets of weapons and shields every hero can have ready and change as a whole. 1: none, only what they hold. Normally 4. |
 | `shared-initiative` |  | yes or no | For the game: simple creatures of one kind roll initiative once, and act one after another. Large fights go faster that way. Normally false. |

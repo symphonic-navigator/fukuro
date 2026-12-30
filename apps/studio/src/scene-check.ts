@@ -145,6 +145,8 @@ function checkOne(scene: Scene, { content, library, catalog, scripts, code, scen
     for (const it of inspectScene(new Atlas(scene, ground, content, catalog.footprint, { landOf: catalog.land, factions, scripts: code.fights }), { scripts: code.fights })) problems.push({ ...it, line: `${it.where}: ${it.text}` })
   }
   for (const text of mannerFaults(scene, content)) say(text)
+  const look = scene['interface-at-home']
+  if (look !== undefined && scenes?.skins && !scenes.skins.includes(look)) say(`the interface has no look "${look}".${among(scenes.skins)}`)
   if (scenes) for (const text of passageFaults(scene, scenes, file)) say(text, `passages.${/"(.+?)"/.exec(text)?.[1] ?? ''}`)
   const parts = scene.land === undefined ? {} : catalog.land(scene.land)?.parts ?? {}
   for (const [part, rules] of Object.entries(scene.parts ?? {})) {

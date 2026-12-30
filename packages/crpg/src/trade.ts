@@ -1,7 +1,7 @@
 // Buying and selling. The story says what is on the shelf and by which numbers, the rules say what things are worth.
 import { addItem, BAG, change, container, COPPER, itemsIn, ItemSpecSchema, worthOf, type ItemSpec } from '@fukuro/rules'
 import { termsFor, type OutsideEvent, type Shelf, type Shop } from '@fukuro/story'
-import { fits, keeping, keptBy, keyOfSpec, load, moneyIn, mustStay, stackOf, stacksOf, untag, type GoodsDeps, type Stack } from './goods.ts'
+import { burden, fits, keeping, keptBy, keyOfSpec, load, moneyIn, mustStay, stackOf, stacksOf, untag, type GoodsDeps, type Stack } from './goods.ts'
 import type { StoryWorld } from './story.ts'
 
 const ROUND = 6
@@ -107,7 +107,7 @@ export function quote(world: StoryWorld, deps: GoodsDeps, shop: Shop, { buys, se
   const [get, give] = [sum(theirs, (s) => s.price ?? 0), sum(ours, (s) => s.price ?? 0)]
   const { now, most } = load(world, deps)
   const after = moneyIn(world, BAG) + give - get
-  const weight = now + sum(theirs, (s) => s.weight) - sum(ours, (s) => s.weight)
+  const weight = now + sum(theirs, (s) => burden(deps.content, s.spec.item)) - sum(ours, (s) => s.weight)
   // Whoever carries too much already may still make it less.
   return { get, give, after, weight, most, problem: after < 0 ? 'money' : most !== null && weight > most + 1e-9 && weight > now + 1e-9 ? 'weight' : null }
 }

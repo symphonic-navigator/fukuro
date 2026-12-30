@@ -31,6 +31,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let a key open something and vanish, or let an item be put to a thing | [use-an-item-on-a-thing.md](use-an-item-on-a-thing.md) |
 | Add a chest, loot on an enemy, or the stash at home | [add-loot.md](add-loot.md) |
 | Say how risky it is to smash a chest, for the game, a chest or a thing in it | [let-chests-be-smashed.md](let-chests-be-smashed.md) |
+| Add something to read: a letter, a note, a diary the party finds | [add-something-to-read.md](add-something-to-read.md) |
 | Add something that is only there to be sold, such as a pelt or a pound of saffron | [add-trade-goods.md](add-trade-goods.md) |
 | Make something a quest item, with a mark of its own, that nobody can sell or lose | [make-a-quest-item.md](make-a-quest-item.md) |
 | Add a merchant, with prices and goods that depend on the story | [add-a-merchant.md](add-a-merchant.md) |
@@ -50,7 +51,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Say whether fear, sleep and paralysis end with a fight | [say-what-ends-with-a-fight.md](say-what-ends-with-a-fight.md) |
 | Let somebody sit on a chair, a stool or a bench | [let-somebody-sit.md](let-somebody-sit.md) |
 | Let guards walk a round | [add-a-patrol.md](add-a-patrol.md) |
-| Say who belongs together and who hates whom, truces included | [add-a-faction.md](add-a-faction.md) |
+| Say who belongs together, who fights together, and who hates whom, truces included | [add-a-faction.md](add-a-faction.md) |
 | Light a scene, let somebody hide or lie in wait | [let-somebody-hide.md](let-somebody-hide.md) |
 | Let somebody carry a light: a torch, a spell, a blessing; and let a story give anybody a feature for a time | [let-somebody-carry-a-light.md](let-somebody-carry-a-light.md) |
 | Start a fight, let others join it, flee, and end it | [start-and-end-a-fight.md](start-and-end-a-fight.md) |

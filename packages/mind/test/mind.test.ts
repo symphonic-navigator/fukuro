@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { seededDice } from '@fukuro/rules'
 import { DIFFICULTIES } from '../src/index.ts'
+import { openField } from '@fukuro/rules/testing'
 import { arena, type Fighter } from './help.ts'
 
 const bandit = (at: [number, number], more: Partial<Fighter> = {}): Fighter => ({ is: 'creature.orc', at, like: { kind: 'kind.humanoid', values: { courage: 0.3 } }, ...more })
@@ -213,5 +214,19 @@ describe('the right weapon for it', () => {
     near.does({ type: 'end-turn', actor: near.ids['thief']! })
     near.turnOf('thief')
     expect(near.next().thought.command).toMatchObject({ type: 'equip', item: item('item.short-sword') })
+  })
+})
+
+describe('one alarm for all', () => {
+  // A wall right across, with a way through at the bottom. The far wolf neither sees nor hears anybody.
+  const map = { ...openField(40, 12), walls: Array.from({ length: 11 }, (_, y) => `20,${y}`) }
+  const start = (together: boolean) => arena({
+    mira: { is: 'fighter:3', at: [3, 2] }, near: { is: 'creature.wolf', at: [6, 2], group: 'pack' }, far: { is: 'creature.wolf', at: [36, 2], group: 'pack' },
+  }, { map, more: { groupOf: () => ({ key: 'pack', together }) } })
+  it('whoever fights together knows where the enemy is, however far away they are', () => {
+    const [told, alone] = [start(true), start(false)]
+    for (const game of [told, alone]) game.plan()
+    expect(told.minds.by[told.ids['far']!]!.known[told.ids['mira']!]).toMatchObject({ by: 'word', at: { x: 3, y: 2 } })
+    expect(alone.minds.by[alone.ids['far']!]!.known[alone.ids['mira']!]?.at ?? null).toBeNull()
   })
 })

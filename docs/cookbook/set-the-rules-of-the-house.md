@@ -8,7 +8,7 @@ Use this to say once, for a whole game, how strict or mild it is: whether fights
 |---|---|
 | `game.yaml` | `settings:`, for all stories of the game and for scenes without one |
 | `stories/<name>/settings.yaml` | Only what is different in this story |
-| `scenes/<name>.yaml` | `rest`, `swap`, `mind-reading` and `show-places`, for one place |
+| `scenes/<name>.yaml` | `rest`, `swap`, `mind-reading`, `show-places` and `interface-at-home`, for one place |
 | `packages/story/src/schema.ts` | `SettingsSchema`: every switch, with its default |
 | `packages/crpg/src/story.ts` | `runSettingsOf`: hands them to those who walk and fight |
 
@@ -33,6 +33,7 @@ Use this to say once, for a whole game, how strict or mild it is: whether fights
      careful: false              # nobody goes around fire by themselves
      time-to-notice: 2.2         # enemies far away look for a moment before they are sure
      stop-for-enemies: true      # time stops once when a group of them comes in sight
+     told-interface: at-home     # a look the story puts on shows only where it belongs, until somebody is mythic
      coming-back: quiet          # nobody says the same twice in one conversation
      noise: { sneaking: 20 }     # the other distances stay as they are
      preparations: { open: true } # one press casts all lasting spells

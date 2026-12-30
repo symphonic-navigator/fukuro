@@ -168,6 +168,10 @@ export function MapWindow({ studio, onClose }: { studio: Studio; onClose: () => 
             </g>
           )
         })}
+        {scene.groups.map((g, i) => {
+          const at = g.members.flatMap((key) => { const c = scene.creatures.find((it) => it.key === key); return c && on(c.height ?? 0) ? [pointAt(c.at)] : [] })
+          return at.length > 1 && <g key={g.key} {...chosen('group', i)}>{at.slice(1).map((to, n) => <line key={n} className="map-group" data-ear={g.alarm === 'by-ear' || undefined} x1={at[0]![0]} y1={at[0]![1]} x2={to[0]} y2={to[1]} />)}<title>{`Group ${g.key}`}</title></g>
+        })}
         {outlines.map(([x, y, width, height], i) => <rect key={i} className="map-chosen" x={x} y={y} width={width} height={height} />)}
         {frame && <rect className="map-frame" x={frame[0]} y={frame[1]} width={frame[2]} height={frame[3]} />}
         {editor.hit?.square && tool.type !== 'select' && tool.type !== 'several' && <rect className="map-chosen" x={editor.hit.square.x} y={editor.hit.square.y} width={1} height={1} opacity={0.6} />}

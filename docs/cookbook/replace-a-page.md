@@ -46,7 +46,7 @@ Use this when a game should show a page of the book its own way: the companions 
 
    | Page | `data` | `orders` |
    |---|---|---|
-   | `journal` | `quests` (open ones first, each with `text`, `objectives`, `next`), `following`, `canShow` | `follow(quest)`, `show(quest)` on the map |
+   | `journal` | `quests` (open ones first, each with `text`, `objectives`, `next`), `notes` (what the party has found to read, by place, the newest first; `read` is false until somebody has read it), `following`, `canShow` | `follow(quest)`, `show(quest)` on the map, `read(note)`. `<NoteList>` inside `<QuestList>` and `<NoteText>` do all of it |
    | `map` | `name`, `floors`, `floor`, `size`, `marks`, `picked`, `spot`, `feet`, `pinned` (there is a waypoint), `journal` (what the page of the journal gets, or null) | `pick(mark)`, `point(x, y)`, `turnTo(floor)`, `walk()`, `follow()`, `pin()` sets a waypoint or takes it away, `journal.follow(quest)`, `journal.show(quest)` |
    | `bestiary` | `groups` of creatures, `now`, `beside`, `other`, how they are sorted | `choose`, `version`, `pin`, `read`, and `turnGroup`, `turnOrder`, `turnShow` |
    | `companions` | `you`, `values` (which numbers there are), `people` (each with `regards`, `learned`, `memories`), `shared` | none: which one is looked at is the business of the page, `chosen` and `choose` keep it |
