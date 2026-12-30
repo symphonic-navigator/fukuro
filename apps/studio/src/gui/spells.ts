@@ -14,7 +14,7 @@ const fromTop = <T,>(levels: readonly T[][]): { level: number; all: T[] }[] => l
 function factsOf(content: Content, id: string, level: number, line: SpellLine | null, state: GameState, who: string, book: string | null): FactSheet {
   const { name, text, spell, save } = content.action(id)
   return {
-    name, line: level === 0 ? 'Cantrip' : `Level ${level}`, text: text ?? '', ...symbolOfAction(content.action(id), content), problem: null,
+    name, line: `Level ${level}`, text: text ?? '', ...symbolOfAction(content.action(id), content), problem: null,
     facts: [{ name: 'School', value: spell!.school.replace(/^./, (c) => c.toUpperCase()) }, ...(save && line?.dc ? [{ name: save.harmless ? 'Save (harmless)' : 'Save', value: `${SAVES[save.type]} ${line.dc}${save.harmless ? '' : ` ${{ negates: 'negates', half: 'for half', partial: 'partly' }[save.effect]}`}` }] : []), ...look(state, content, (w) => actionFacts(w, content.action(id), who, spellbooks(w, who).find((b) => b.id === book)?.casterLevel ?? 1)).map(([name, value]) => ({ name, value }))],
   }
 }
@@ -34,7 +34,7 @@ export function spellsOf({ desk: open, session }: Studio): Pages['spells'] {
       book: page && { id: page.book, name: page.name }, books: spells.booksOf(desk.selected!).map((id) => ({ id, name: content.progression(id).name })), written: page?.written ?? false, fresh: page?.fresh ?? true, problem: spells.problem,
       slots: fromTop(page?.slots ?? []).map(({ level, all }) => ({ level, slots: all.map(({ spell, ready }) => ({ spell: spell === null ? null : signed(spell), ready })) })),
       levels: levels.map(({ level, all }) => ({ level, spells: all.map(({ spell, count, ready, goes, atOnce }) => ({ ...signed(spell), level, count, ready, goes, atOnce })) })),
-      scrolls: (page?.copies ?? []).map(({ item, spell, name, level }) => ({ ...signed(spell), id: item, name, level })), missing: page?.missing ?? [],
+      scrolls: (page?.copies ?? []).map(({ item, spell, name, level }) => ({ ...signed(spell), id: item, name, level })), missing: page?.missing ?? [], always: page?.always ?? [],
       now, about: line ? factsOf(content, line.spell, line.level, line, shown, desk.selected!, page!.book) : scroll ? factsOf(content, scroll.spell, scroll.level, null, shown, desk.selected!, page!.book) : null, canUndo: spells.canUndo, said: spells.said, people: spells.people.map((who) => shown.creatures[who]!.name),
       plans: !spells.listing ? null : spells.lists.map(({ name }, i) => ({ name, people: spells.differences(i).map(({ who, name: whose, changes }) => ({ id: who, name: whose, changes: changes.map(({ spell, by }) => ({ ...signed(spell), by })) })) })),
       naming: spells.naming !== null && spells.lists[spells.naming] ? { plan: spells.naming, name: spells.lists[spells.naming]!.name, longest: LONGEST_LIST_NAME } : null,

@@ -26,7 +26,6 @@ creatures:
       spells:
         class.wizard:
           prepared:
-            - { spell: action.ray-of-frost, level: 0 }
             - { spell: action.mage-armor, level: 1 }
             - { spell: action.magic-missile, level: 1 }
             - { spell: action.create-pit, level: 2 }

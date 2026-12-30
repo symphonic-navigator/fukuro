@@ -108,7 +108,7 @@ export function addHero(w: World, spec: HeroSpec, taken?: Taken): string {
   syncFeatures(w, id)
   layOutWeapons(w, id, (spec.equipment ?? []).map((equipment) => giveItem(w, id, equipment)))
   for (const [book, spells] of Object.entries(spec.spells ?? {})) {
-    w.creature(id).spellbooks[book] = { known: [...(spells.known ?? [])], prepared: eachCantripOnce(spells.prepared ?? []).map((p) => ({ ...p, used: false })), spent: [], copied: [], fresh: true }
+    w.creature(id).spellbooks[book] = { known: [...(spells.known ?? [])], prepared: withoutCantrips(spells.prepared ?? []).map((p) => ({ ...p, used: false })), spent: [], copied: [], fresh: true }
   }
   return id
 }
@@ -303,8 +303,26 @@ export function spellbooks(w: World, id: string): Book[] {
   }
   return w.emit('spellbooks.assembling', { who: id, books }).books
 }
-/** Cantrips are never used up, so a second one of the same gives nothing. Whoever names one twice, as older saves do, means it once. */
-export const eachCantripOnce = <T extends { spell: string; level: number }>(plan: readonly T[]): T[] => plan.filter((p, i) => p.level > 0 || plan.findIndex((q) => q.level === 0 && q.spell === p.spell) === i)
+/** Nobody chooses or prepares cantrips: they are always there. Older saves and lists still name them, and that means nothing. */
+export const withoutCantrips = <T extends { level: number }>(plan: readonly T[]): T[] => plan.filter((p) => p.level > 0)
+/** Spell list → its cantrips by name. Asked for with every look at what somebody can cast, so it is kept. */
+const cantripLists = new WeakMap<Content, Map<string, string[]>>()
+function cantripsOn(content: Content, list: string): string[] {
+  let lists = cantripLists.get(content)
+  if (!lists) cantripLists.set(content, (lists = new Map()))
+  let all = lists.get(list)
+  if (!all) lists.set(list, (all = content.ofKind('action').filter((a) => a.spell?.lists[list] === 0).sort((a, b) => (a.name < b.name ? -1 : 1)).map((a) => a.id)))
+  return all
+}
+/** The cantrips somebody can always cast from this book: all of its list, if the class has any at this level, and those that something else gives. */
+export function cantripsOf(w: World, book: Book): string[] {
+  const has = (book.slots[0] ?? 0) > 0 || (book.knows?.[0] ?? 0) > 0
+  const extra = book.extra.filter((e) => e.level === 0).map((e) => e.spell)
+  return [...new Set([...(has ? cantripsOn(w.content, book.list) : []), ...extra])].filter((spell) => spellLevelIn(w, book, spell) === 0)
+}
+/** Is there anything they could cast on an ordinary day? */
+export const castsSpells = (w: World, id: string): boolean =>
+  Object.values(w.creature(id).spellbooks).some((b) => b.known.length > 0 || b.prepared.length > 0) || (w.creature(id).progressions.length > 0 && spellbooks(w, id).some((b) => cantripsOf(w, b).length > 0))
 export const bookState = (creature: CreatureState, book: string): SpellbookState => (creature.spellbooks[book] ??= { known: [], prepared: [], spent: [], copied: [], fresh: false })
 
 /** Level of the slot a spell needs in this book, or null if the book doesn't offer it. */
@@ -439,7 +457,7 @@ export function buildFaults(w: World, id: string): BuildFault[] {
       for (const spell of state.known) {
         const needs = spellLevelIn(w, book, spell)
         if (needs === null) fault(`${book.id} ${spell}`, `${w.content.action(spell).name} is not on the spell list.`)
-        else count[needs] = (count[needs] ?? 0) + 1
+        else if (needs > 0) count[needs] = (count[needs] ?? 0) + 1
       }
       count.forEach((n, spellLevel) => {
         const allowed = book.knows![spellLevel] ?? 0
@@ -457,7 +475,7 @@ export function buildFaults(w: World, id: string): BuildFault[] {
       }
     }
     const perLevel = new Map<number, number>()
-    for (const { spell, level: slot } of state.prepared) {
+    for (const { spell, level: slot } of withoutCantrips(state.prepared)) {
       perLevel.set(slot, (perLevel.get(slot) ?? 0) + 1)
       const needs = spellLevelIn(w, book, spell)
       if (needs === null) fault(`${book.id} ${spell}`, `${w.content.action(spell).name} is not on the spell list.`)

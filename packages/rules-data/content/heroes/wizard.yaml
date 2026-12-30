@@ -20,7 +20,7 @@ spells:
     4: [action.invisibility, action.bulls-strength]
     5: [action.fireball, action.haste]
   prepared:
-    - [action.ray-of-frost, action.daze]
+    - []
     - [action.magic-missile, action.mage-armor, action.sleep, action.burning-hands, action.shield]
     - [action.scorching-ray, action.web, action.mirror-image]
     - [action.fireball, action.haste]

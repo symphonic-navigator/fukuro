@@ -53,7 +53,7 @@ The character screen fills the whole window. Who the hero is stands on the left,
    look: { outfit: traveller, cloth: "#2f4390" }    # what they wear to begin with
    ```
 
-   Spells are lists by level: `spells: [[cantrips], [level 1]]`. Spend all 20 points. The game begins only when nothing is left to choose.
+   Spells are lists by level: `spells: [[], [level 1]]`. The first list is for cantrips and stays empty, because everybody has all of theirs. Spend all 20 points. The game begins only when nothing is left to choose.
 
    What the pages offer comes from the content: every feature of the kind `feat`, the `choices` of the class, every skill, every spell on the list of the class. A new feat in `content/feats` is there at once; `shelf` says in which group and with which tags: [sort-what-players-choose-from.md](sort-what-players-choose-from.md). In code, `makeHero(content, kind, { ..., picks })` takes what somebody has picked by hand, and `{ rest: true }` fills what is still open.
 

@@ -31,7 +31,7 @@ export function heroAt(it: ReadyHero, level: number, name = it.name): HeroSpec {
     feats: upTo(it.feats), raised: upTo(it.raised), skills: Object.fromEntries(it.skills.map((skill) => [skill, level])),
     ...(it.spells ? { spells: { [it.class]: {
       ...(known ? { known: upTo(known) } : {}),
-      prepared: count.flatMap((n, of) => { const wishes = prepared[of] ?? []; return wishes.length === 0 ? [] : Array.from({ length: of === 0 ? Math.min(n, wishes.length) : n }, (_, i) => ({ spell: wishes[i % wishes.length]!, level: of })) }),
+      prepared: count.flatMap((n, of) => { const wishes = prepared[of] ?? []; return of === 0 || wishes.length === 0 ? [] : Array.from({ length: n }, (_, i) => ({ spell: wishes[i % wishes.length]!, level: of })) }),
     } } } : {}),
     equipment: it.equipment.filter(({ from = 1, until = Infinity }) => from <= level && level <= until).map(({ from: _from, until: _until, ...item }) => item),
   }
@@ -143,8 +143,7 @@ export function makeHero(content: Content, kind: HeroKind, making: Making, { res
     })
     const mine = mySpells[book]?.[how]
     const byHand = how === 'known' ? mySpells[book]?.known ?? [] : (mySpells[book]?.prepared ?? []).filter((p) => p.level === level).map((p) => p.spell)
-    // More than one of the same is of use only where a slot is used up.
-    const again = how === 'prepared' && level > 0
+    const again = how === 'prepared'
     const list: string[] = []
     const take = (spells: readonly string[]) => { for (const spell of spells) if (list.length < room && all.includes(spell) && !had.includes(spell) && (again || !list.includes(spell))) list.push(spell) }
     take(byHand)

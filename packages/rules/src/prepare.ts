@@ -1,5 +1,5 @@
 // Spellbooks between the fights: which spells lie in which slot from the next night on, and what a wizard writes down.
-import { bookState, eachCantripOnce, spellbooks, spellLevelIn } from './build.ts'
+import { bookState, spellbooks, spellLevelIn, withoutCantrips } from './build.ts'
 import type { Book } from './moments.ts'
 import type { SpellbookState } from './state.ts'
 import type { World } from './world.ts'
@@ -13,7 +13,7 @@ export const bookName = (w: World, book: string): string => (w.content.has(book)
 /** The highest level of spells somebody has a slot for. */
 export const highestSlot = (book: Book): number => book.slots.findLastIndex((n) => n > 0)
 
-/** What stands in a written spellbook. Whatever was prepared from it once stands there too, and cantrips are free. */
+/** What stands in a written spellbook. Whatever was prepared from it once stands there too, and cantrips need no page. */
 export function writtenIn(w: World, id: string, book: Book): string[] {
   const { known, copied, prepared } = stateOf(w, id, book.id)
   return [...new Set([...known, ...copied, ...prepared.map((p) => p.spell)])].filter((spell) => (spellLevelIn(w, book, spell) ?? 0) > 0)
@@ -26,15 +26,15 @@ export function listOf(w: World, book: Book): SlotPlan[] {
     return level === null || level > top ? [] : [{ spell: action.id, level }]
   }).sort((a, b) => a.level - b.level || (w.content.action(a.spell).name < w.content.action(b.spell).name ? -1 : 1))
 }
-/** What can be prepared: everything on the list, or what stands in the book of those who need one. */
+/** What can be prepared: everything on the list, or what stands in the book of those who need one. Cantrips are always there, so they are not among it. */
 export function preparable(w: World, id: string, book: Book): SlotPlan[] {
-  const list = listOf(w, book)
+  const list = withoutCantrips(listOf(w, book))
   if (!book.casting.written) return list
   const mine = new Set([...writtenIn(w, id, book), ...book.extra.map((e) => e.spell)])
-  return list.filter(({ spell, level }) => level === 0 || mine.has(spell))
+  return list.filter(({ spell }) => mine.has(spell))
 }
-/** How many slots of each level something can go into. There is no use for more cantrips than there are different ones. */
-export const usefulSlots = (w: World, id: string, book: Book): number[] => book.slots.map((n, level) => (level > 0 ? n : Math.min(n, preparable(w, id, book).filter((s) => s.level === 0).length)))
+/** How many slots of each level can be filled. Cantrips need none. */
+export const usefulSlots = (book: Book): number[] => book.slots.map((n, level) => (level > 0 ? n : 0))
 /** How many spells the levels of somebody give for their book. It counts with the lasting score, as skill points do: a headband writes nothing. */
 export function writingLimit(w: World, id: string, { casting: { written, ability }, level }: Book): number {
   const bonus = Math.floor(((w.creature(id).scores[ability] ?? 10) - 10) / 2)
@@ -57,15 +57,15 @@ export function emptySlots(w: World, id: string, book: Book, level: number): num
   return Math.max(0, (book.slots[level] ?? 0) - prepared.filter((p) => p.level === level).length - (spent[level] ?? 0))
 }
 
-/** The book as it would be with this plan. A slot gives one spell a day, whatever is changed in between. The same cantrip twice counts once. */
+/** The book as it would be with this plan. A slot gives one spell a day, whatever is changed in between. */
 export function planned(w: World, id: string, book: Book, plan: readonly SlotPlan[]): Pick<SpellbookState, 'prepared' | 'spent'> {
   const { prepared: before, spent: gone } = stateOf(w, id, book.id)
   const fresh = isFresh(w, id, book.id)
   const prepared: SpellbookState['prepared'] = []
-  const spent: number[] = []
-  for (let level = 0; level < book.slots.length; level++) {
+  const spent: number[] = [0]
+  for (let level = 1; level < book.slots.length; level++) {
     const old = before.filter((p) => p.level === level).sort((a, b) => Number(a.used) - Number(b.used))
-    const mine = eachCantripOnce(plan).filter((p) => p.level === level).map(({ spell }) => {
+    const mine = plan.filter((p) => p.level === level).map(({ spell }) => {
       const at = old.findIndex((p) => p.spell === spell)
       return { spell, level, was: at < 0 ? null : old.splice(at, 1)[0]! }
     })
@@ -73,11 +73,11 @@ export function planned(w: World, id: string, book: Book, plan: readonly SlotPla
     let ready = emptySlots(w, id, book, level) + (fresh ? old.filter((p) => !p.used).length : 0)
     let lost = (gone[level] ?? 0) + old.filter((p) => p.used || !fresh).length
     for (const { was, ...slot } of mine) {
-      const used = was ? was.used : level > 0 && ready <= 0
+      const used = was ? was.used : ready <= 0
       if (!was) used ? lost-- : ready--
       prepared.push({ ...slot, used })
     }
-    spent[level] = level === 0 ? 0 : Math.max(0, lost)
+    spent[level] = Math.max(0, lost)
   }
   return { prepared, spent }
 }
@@ -88,9 +88,10 @@ export function planProblem(w: World, id: string, name: string, plan: readonly S
   if (book.casting.kind !== 'prepared') return 'does not prepare spells'
   const offered = new Map(preparable(w, id, book).map((s) => [s.spell, s.level]))
   const count = book.slots.map(() => 0)
-  for (const { spell, level } of eachCantripOnce(plan)) {
+  for (const { spell, level } of withoutCantrips(plan)) {
     if (!w.content.has(spell)) return `there is no spell "${spell}"`
     const needs = offered.get(spell)
+    if (needs === undefined && spellLevelIn(w, book, spell) === 0) return `${w.content.action(spell).name} is always there and needs no slot`
     if (needs === undefined) return `${w.content.action(spell).name} is not in the spellbook`
     if (needs > level) return `${w.content.action(spell).name} does not fit into a slot of level ${level}`
     if ((count[level] = (count[level] ?? 0) + 1) > (book.slots[level] ?? 0)) return `there are only ${book.slots[level] ?? 0} slots of level ${level}`

@@ -1,6 +1,6 @@
 // Preparing spells, and the book of those who write one. The numbers are those of the rulebook.
 import { describe, expect, it } from 'vitest'
-import { castable, checkBuild, emptySlots, listOf, openPicks, preparable, rest, saveGame, loadGame, spellbooks, whyNot, writtenIn, type SlotPlan } from '../src/index.ts'
+import { buildFaults, castable, checkBuild, emptySlots, listOf, openPicks, preparable, rest, saveGame, loadGame, spellbooks, whyNot, writtenIn, type SlotPlan } from '../src/index.ts'
 import { contentOf, pack, Table } from '../src/testing.ts'
 import { content, definitions, handlers, table } from './fixtures.ts'
 
@@ -77,25 +77,53 @@ describe('preparing spells', () => {
     expect(no({ spell: 'action.nothing', level: 1 })).toMatch(/there is no spell/)
     expect(whyNot(t.state, { type: 'prepare', actor: m, book: 'class.soldier', spells: [] }, content)).toMatch(/has no spellbook/)
   })
-  it('takes each cantrip once, because one can be cast as often as you like', () => {
-    const cantrip = (name: string) => ({ id: `action.${name}`, name, target: { kind: 'self' }, spell: { lists: { mage: 0 }, school: 'evocation' } })
-    const c = contentOf(pack('test', [...definitions, cantrip('glow'), cantrip('hum')], handlers))
-    const t = new Table(c)
+  describe('cantrips', () => {
+    const cantrip = (name: string, more = {}) => ({ id: `action.${name}`, name, target: { kind: 'self' }, spell: { lists: { mage: 0 }, school: 'evocation' }, ...more })
+    const singer = { id: 'class.singer', name: 'Singer', hitDie: 6, bab: 'half', goodSaves: [], skills: [], skillPoints: 2, table: {}, casting: { list: 'mage', ability: 'cha', kind: 'spontaneous', arcane: true, slots: { 1: [0, 3] }, known: { 1: [4, 2] } } }
+    const late = { ...singer, id: 'class.late', name: 'Late', casting: { ...singer.casting, kind: 'prepared', slots: { 1: [0, 1] }, known: undefined } }
+    const c = contentOf(pack('test', [...definitions, cantrip('hum'), cantrip('glow'), cantrip('pray', { spell: { lists: { priest: 0 }, school: 'evocation' } }), singer, late], handlers))
+    const zero = (t: Table, who: string) => t.look((w) => castable(w, who)).filter((o) => o.level === 0).map((o) => [o.spell, o.left])
+    const all = [['action.glow', Infinity], ['action.hum', Infinity]]
     const [glow, hum] = ['action.glow', 'action.hum'].map((spell) => ({ spell, level: 0 })) as [SlotPlan, SlotPlan]
-    const m = t.hero(mage({}, { prepared: [glow, glow, ...one(bolt)] }))
-    const open = () => t.look((w) => openPicks(w, m)).spells.find((s) => s.level === 0)?.count ?? 0
-    expect(slots(t, m)).toEqual(['glow', 'bolt'])
-    // Three slots, but only two cantrips.
-    expect(open()).toBe(1)
-    // An older save, or a list that names it more often than there are slots.
-    t.edit((w) => { w.creature(m).spellbooks[BOOK]!.prepared.unshift({ ...glow, used: false }) })
-    expect(open()).toBe(1)
-    t.do({ type: 'prepare', actor: m, book: BOOK, spells: [glow, glow, glow, glow, hum, ...one(bolt)] })
-    expect(slots(t, m)).toEqual(['glow', 'hum', 'bolt'])
-    expect(open()).toBe(0)
-    // Spells that are used up can lie there twice.
-    t.do({ type: 'prepare', actor: m, book: BOOK, spells: [glow, ...one(bolt, bolt)] })
-    expect(slots(t, m)).toEqual(['glow', 'bolt', 'bolt'])
+
+    it('are all there for whoever prepares spells, with nothing prepared', () => {
+      const t = new Table(c)
+      const m = t.hero(mage({}, { prepared: [] }))
+      expect(zero(t, m)).toEqual(all)
+      // Somebody without anything written down about their spells.
+      expect(zero(t, t.hero(mage({ name: 'Bare', spells: {} })))).toEqual(all)
+      expect(t.look((w) => openPicks(w, m)).spells.map((s) => s.level)).toEqual([1])
+      expect(t.look((w) => preparable(w, m, spellbooks(w, m)[0]!)).map((s) => s.level)).not.toContain(0)
+    })
+    it('are all there for whoever knows only a few spells, and nobody asks for them', () => {
+      const t = new Table(c)
+      const m = t.hero(mage({ classes: [{ id: 'class.singer', level: 1 }], spells: { 'class.singer': { known: ['action.hum', bolt] } } }))
+      expect(zero(t, m)).toEqual(all)
+      expect(t.look((w) => openPicks(w, m)).spells).toEqual([{ book: 'class.singer', kind: 'known', level: 1, count: 1 }])
+      expect(t.look((w) => buildFaults(w, m)).filter((f) => !f.missing)).toEqual([])
+    })
+    it('are not there for a class that has none', () => {
+      const t = new Table(c)
+      expect(zero(t, t.hero(mage({ classes: [{ id: 'class.late', level: 1 }], spells: {} })))).toEqual([])
+    })
+    it('take no slot, whatever older saves and lists say', () => {
+      const t = new Table(c)
+      const m = t.hero(mage({}, { prepared: [glow, glow, ...one(bolt)] }))
+      expect(slots(t, m)).toEqual(['bolt'])
+      t.edit((w) => { w.creature(m).spellbooks[BOOK]!.prepared.unshift({ ...glow, used: false }) })
+      expect(zero(t, m)).toEqual(all)
+      expect(t.look((w) => buildFaults(w, m)).filter((f) => !f.missing)).toEqual([])
+      t.do({ type: 'prepare', actor: m, book: BOOK, spells: [glow, hum, ...one(bolt, bolt)] })
+      expect(slots(t, m)).toEqual(['bolt', 'bolt'])
+      expect(whyNot(t.state, { type: 'prepare', actor: m, book: BOOK, spells: [{ spell: 'action.glow', level: 1 }] }, c)).toMatch(/glow is always there and needs no slot/)
+    })
+    it('are never used up', () => {
+      const t = new Table(c)
+      const m = t.hero(mage({}, { prepared: one(bolt) }))
+      for (let i = 0; i < 5; i++) t.do({ type: 'cast', actor: m, book: BOOK, spell: 'action.glow', level: 0 })
+      expect(zero(t, m)).toEqual(all)
+      expect(t.state.creatures[m]!.spellbooks[BOOK]!.fresh).toBe(true)
+    })
   })
   it('puts a lower spell into a higher slot', () => {
     const t = table()
@@ -137,12 +165,12 @@ describe('a written spellbook', () => {
     expect(room(1)).toEqual([{ book: BOOK, kind: 'known', level: 1, count: 4, upTo: true }])
     expect(room(2)).toEqual([{ book: BOOK, kind: 'known', level: 1, count: 6, upTo: true }])
   })
-  it('offers what stands in it and the cantrips, not the whole list', () => {
+  it('offers what stands in it, not the whole list', () => {
     const t = new Table(written)
     const m = t.hero(mage({}, { known: [ward], prepared: one(bolt) }))
     t.look((w) => {
       const book = spellbooks(w, m)[0]!
-      expect(preparable(w, m, book).map((s) => s.spell)).toEqual(['action.glow', bolt, ward])
+      expect(preparable(w, m, book).map((s) => s.spell)).toEqual([bolt, ward])
       expect(listOf(w, book).length).toBe(10)
     })
     expect(whyNot(t.state, { type: 'prepare', actor: m, book: BOOK, spells: one(mend) }, written)).toBe('Mend is not in the spellbook')

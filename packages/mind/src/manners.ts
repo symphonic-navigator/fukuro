@@ -1,5 +1,5 @@
 // The chain of settings of one creature, made from the definitions of its kinds and traits.
-import { mainWeapon, profile, type Content, type World } from '@fukuro/rules'
+import { castsSpells, mainWeapon, profile, type Content, type World } from '@fukuro/rules'
 import { dialProblem, resolve, valuesOf, type DialId, type Dials, type Difficulty, type DialValue, type Layer, type Resolved } from './dials.ts'
 
 /** What a scene, a group or a phase says about how somebody behaves. */
@@ -30,7 +30,7 @@ export function callingOf(w: World, id: string): string | null {
   const creature = w.creature(id)
   if (creature.definition !== null || creature.progressions.length === 0) return null
   const level = w.stat(id, 'level').total
-  const calling = Object.values(creature.spellbooks).some((b) => b.known.length + b.prepared.length > 0) && w.stat(id, 'bab').total * 2 <= level && !Object.values(w.state.items).some((i) => i.where.at === 'worn' && i.where.creature === id && ['medium', 'heavy'].includes(w.content.item(i.base).armor?.kind ?? '')) ? 'trait.caster'
+  const calling = castsSpells(w, id) && w.stat(id, 'bab').total * 2 <= level && !Object.values(w.state.items).some((i) => i.where.at === 'worn' && i.where.creature === id && ['medium', 'heavy'].includes(w.content.item(i.base).armor?.kind ?? '')) ? 'trait.caster'
     : profile(w, id, mainWeapon(w, id)).ranged ? 'trait.archer' : null
   return calling !== null && w.content.has(calling) ? calling : null
 }

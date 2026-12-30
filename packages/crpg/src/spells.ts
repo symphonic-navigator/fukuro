@@ -1,6 +1,6 @@
 // What lies in the slots of those who prepare spells, as a page needs it: slots, what can go into them, scrolls to copy, and named lists for the whole party.
 // The rules decide what is possible and when it counts: packages/rules/src/prepare.ts. Recipe: docs/cookbook/let-heroes-prepare-spells.md.
-import { bookName, eachCantripOnce, emptySlots, highestSlot, isAtHand, isFresh, listOf, look, preparable, spellbooks, spellDc, usefulSlots, writtenIn, type Book, type Content, type GameState, type ItemState, type SlotPlan, type SpellbookState } from '@fukuro/rules'
+import { bookName, cantripsOf, emptySlots, highestSlot, isAtHand, isFresh, listOf, look, preparable, spellbooks, spellDc, usefulSlots, withoutCantrips, writtenIn, type Book, type Content, type GameState, type ItemState, type SlotPlan, type SpellbookState } from '@fukuro/rules'
 import { z } from 'zod'
 
 /** `ready`: it can be cast today, or if it is empty, filled today. */
@@ -34,16 +34,17 @@ export interface SpellPage {
   copies: SpellCopy[]
   /** Spells of the list that neither stand in the book nor on a scroll. */
   missing: string[]
+  /** Names of the cantrips. They are always there, and nothing on the page changes them. */
+  always: string[]
 }
 
-const prepares = (book: Book): boolean => book.casting.kind === 'prepared' && highestSlot(book) >= 0
+const prepares = (book: Book): boolean => book.casting.kind === 'prepared' && highestSlot(book) > 0
 /** The books somebody prepares spells in, by id. */
 export const preparedBooks = (state: GameState, content: Content, who: string): string[] => (state.creatures[who] && state.creatures[who].progressions.length > 0 ? look(state, content, (w) => spellbooks(w, who).filter(prepares).map((b) => b.id)) : [])
-const planIn = (state: GameState, who: string, book: string): SlotPlan[] => (state.creatures[who]?.spellbooks[book]?.prepared ?? []).map(({ spell, level }) => ({ spell, level }))
+const planIn = (state: GameState, who: string, book: string): SlotPlan[] => withoutCantrips(state.creatures[who]?.spellbooks[book]?.prepared ?? []).map(({ spell, level }) => ({ spell, level }))
 const at = (plan: readonly SlotPlan[], level: number): number => plan.filter((p) => p.level === level).length
-/** Cantrips have slots of their own: nothing goes there from another level, and they go nowhere else. */
 function roomFrom(slots: readonly number[], plan: readonly SlotPlan[], level: number): number | null {
-  for (let l = level; l < (level === 0 ? 1 : slots.length); l++) if (at(plan, l) < (slots[l] ?? 0)) return l
+  for (let l = level; l < slots.length; l++) if (at(plan, l) < (slots[l] ?? 0)) return l
   return null
 }
 
@@ -51,10 +52,10 @@ export function spellPage(state: GameState, content: Content, who: string, id: s
   return look(state, content, (w): SpellPage | null => {
     const book = spellbooks(w, who).find((b) => b.id === id && prepares(b))
     if (!book) return null
-    const own = state.creatures[who]!.spellbooks[id]?.prepared ?? []
+    const own = withoutCantrips(state.creatures[who]!.spellbooks[id]?.prepared ?? [])
     const plan = planIn(state, who, id)
-    const slots = usefulSlots(w, who, book)
-    const empty = slots.map((_, level) => (level === 0 ? Infinity : emptySlots(w, who, book, level)))
+    const slots = usefulSlots(book)
+    const empty = slots.map((_, level) => emptySlots(w, who, book, level))
     const fresh = isFresh(w, who, id)
     const can = preparable(w, who, book)
     const written = writtenIn(w, who, book)
@@ -73,11 +74,12 @@ export function spellPage(state: GameState, content: Content, who: string, id: s
       }),
       lines: slots.map((_, level) => can.filter((s) => s.level === level).map(({ spell }): SpellLine => {
         const mine = own.filter((p) => p.spell === spell)
-        const goes = level === 0 && mine.length > 0 ? null : roomFrom(slots, plan, level)
+        const goes = roomFrom(slots, plan, level)
         const { name, save } = content.action(spell)
         return { spell, name, level, count: mine.length, ready: mine.filter((p) => !p.used).length, goes, atOnce: goes !== null && (fresh || empty[goes]! > 0), dc: save ? spellDc(w, who, book, spell, 0) : null }
       })),
       missing: book.casting.written ? listOf(w, book).filter((s) => s.level > 0 && !written.includes(s.spell) && !copies.some((c) => c.spell === s.spell)).map((s) => content.action(s.spell).name) : [],
+      always: cantripsOf(w, book).map((spell) => content.action(spell).name),
     }
   })
 }
@@ -126,9 +128,9 @@ export const plansNow = (state: GameState, content: Content, people: readonly st
 export function fitted({ lines, slots }: SpellPage, plan: readonly SlotPlan[]): SlotPlan[] {
   const own = new Map(lines.flat().map((l) => [l.spell, l.level]))
   const used = slots.map(() => 0)
-  return eachCantripOnce(plan).filter(({ spell, level }) => {
+  return plan.filter(({ spell, level }) => {
     const needs = own.get(spell)
-    if (needs === undefined || needs > level || (needs === 0) !== (level === 0) || used[level]! >= (slots[level]?.length ?? 0)) return false
+    if (needs === undefined || needs > level || used[level]! >= (slots[level]?.length ?? 0)) return false
     used[level]!++
     return true
   })

@@ -29,12 +29,12 @@ test('only those who prepare have such a page', () => {
 test('slots, what lies in them, and what is in the book', () => {
   const { state, id } = table()
   const p = page(state, id)
-  expect(p.slots.map((s) => s.length)).toEqual([3, 4, 3])
+  expect(p.slots.map((s) => s.length)).toEqual([0, 4, 3])
   expect(p.slots[1]).toEqual([{ spell: a('shield'), ready: true }, ...Array(3).fill({ spell: null, ready: true })])
   expect(p.lines[1]!.map((l) => l.name)).toEqual(['Magic Missile', 'Shield', 'Sleep'])
   expect(p.missing).toContain('Mage Armor')
   // 10 + level of the spell + Intelligence.
-  expect([lineOf(p, a('daze'))!.dc, lineOf(p, a('shield'))!.dc]).toEqual([10 + 0 + 4, null])
+  expect([lineOf(p, a('web'))!.dc, lineOf(p, a('shield'))!.dc]).toEqual([10 + 2 + 4, null])
 })
 test('one more goes into its own level, then into the next one, then nowhere', () => {
   const { id, ...t } = table()
@@ -49,11 +49,13 @@ test('one more goes into its own level, then into the next one, then nowhere', (
   expect(changesTo(page(state, id).plan, oneLess(page(state, id), a('sleep'))!)).toEqual([{ spell: a('sleep'), by: -1 }])
   expect(oneLess(page(state, id), a('sleep'))!.filter((s) => s.level === 2)).toHaveLength(2)
 })
-test('a cantrip is chosen once, and goes into no other slot', () => {
-  const { state, id } = table()
-  expect(lineOf(page(state, id), a('ray-of-frost'))).toMatchObject({ count: 1, goes: null })
-  const full = lay(state, id, oneMore(page(state, id), a('daze')))
-  expect(page(full, id).slots[0]!.map((s) => s.spell)).toEqual([a('ray-of-frost'), a('daze'), null])
+test('cantrips lie in no slot and are not to be chosen: the page only names them', () => {
+  const { state, ids, id } = table()
+  const p = page(state, id)
+  expect([p.slots[0], p.lines[0], p.always]).toEqual([[], [], ['Daze', 'Ray of Frost', 'Resistance']])
+  expect(spellPage(state, content, ids['cleric']!, 'class.cleric')!.always).toEqual(['Guidance', 'Resistance', 'Stabilize'])
+  // A list from before.
+  expect(fitted(p, [{ spell: a('daze'), level: 0 }, { spell: a('sleep'), level: 1 }])).toEqual([{ spell: a('sleep'), level: 1 }])
 })
 test('after the first spell of the day a swapped slot waits, an empty one does not', () => {
   const { state: morning, id } = table()
@@ -96,8 +98,8 @@ test('a list is laid out as far as it fits', () => {
   const p = page(state, id)
   const plan = [...Array.from({ length: 5 }, () => ({ spell: a('sleep'), level: 1 })), { spell: a('fireball'), level: 3 }, { spell: a('mage-armor'), level: 1 }, { spell: a('web'), level: 2 }, { spell: a('daze'), level: 0 }, { spell: a('daze'), level: 0 }, { spell: a('web'), level: 1 }]
   const fits = fitted(p, plan)
-  expect(fits.map((s) => `${s.spell.slice(7)} ${s.level}`)).toEqual(['sleep 1', 'sleep 1', 'sleep 1', 'sleep 1', 'web 2', 'daze 0'])
-  expect(page(lay(state, id, fits), id).plan).toHaveLength(6)
+  expect(fits.map((s) => `${s.spell.slice(7)} ${s.level}`)).toEqual(['sleep 1', 'sleep 1', 'sleep 1', 'sleep 1', 'web 2'])
+  expect(page(lay(state, id, fits), id).plan).toHaveLength(5)
 })
 test('a list holds everybody who prepares, survives being saved, and nonsense is left out', () => {
   const { state, ids } = table()
