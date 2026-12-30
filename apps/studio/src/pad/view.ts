@@ -24,3 +24,5 @@ export function looksSame(a: PadView, b: PadView): boolean {
   const seen = ({ at: _, ...rest }: PadView) => rest
   return (Object.keys(seen(b)) as (keyof PadView)[]).every((key) => JSON.stringify(a[key]) === JSON.stringify(b[key]))
 }
+/** On the card of a hint, and beside the button of the controller that puts it away. */
+export const GOT_IT = 'Got it'

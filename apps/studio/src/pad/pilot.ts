@@ -14,6 +14,7 @@ import type { Studio } from '../studio.ts'
 import type { Atlas } from '../story/atlas.ts'
 import type { Counter } from '../story/goods.ts'
 import { useWords, type Tale } from '../story/tale.ts'
+import { GOT_IT } from './view.ts'
 import { carries, drawn, follow, glide, neighbour, reads, settle, towards, type Spot } from './steer.ts'
 
 const TURN = 2.4
@@ -38,6 +39,8 @@ const AT_SOMEBODY = ['trip', 'disarm', 'charge', 'bull-rush', 'delay']
 const WINDOW = '[data-ui-window]'
 const SHEET = '[data-pad=score]'
 const LOG = '.g-log'
+/** How long the left stick is held down until there are no more hints. Nobody shall do that by accident while walking. */
+const ENOUGH = 0.8
 /** How long the stick goes on pushing at the edge of the scene until it leads onto the sheet. */
 const CLIMB = 0.25
 const ENDING = '[data-pad=ending]'
@@ -459,6 +462,8 @@ export class Pilot {
   #sets(words: string): Pick<Deed, 'hold'> {
     return hasSets(this.#studio) ? { hold: { words, keys: 'Hold Z', after: WHEEL, run: () => this.#studio.desk!.setWheel({ kind: 'sets', picked: null }) } } : {}
   }
+  /** Held, the left stick wants no more hints, while one is there. What a short press does stays as it is. */
+  #enough(): Pick<Deed, 'hold'> { return this.#studio.firstHint ? { hold: { words: '', after: ENOUGH, run: () => this.#studio.noMoreHints() } } : {} }
   /** Between the fights: walk, talk, open. */
   #roam(tale: Tale): Layer {
     const desk = this.#studio.desk!
@@ -481,18 +486,19 @@ export class Pilot {
     const full = this.#stick === 'pointer' || tale.inRounds || strike !== null
     const use = aim?.do === 'use' && aim.uses.length > 0 ? useWords(aim.object, aim.uses[0]!) : 'Look at it'
     const { hurdle, disarmable } = tale
+    const { firstHint } = this.#studio
     return { name: 'roaming', deeds: {
       back: { words: 'Map', quiet: full, run: () => { goTo(this.#studio, 'map') }, hold: { words: '', keys: 'L', run: () => this.#log() } },
       'left-stick': { words: this.#stick === 'move' && !strike ? 'Walk' : 'Point', quiet: !strike },
       a: hurdle ? { words: hurdle.found ? 'Go on' : tale.guarded ? 'Open it anyway' : 'Walk through', run: () => { if (this.#calm === 0) void tale.goThrough() } } : { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : aim.do === 'cast' ? (aim.because === null ? strike!.ability.name : '') : aim.do === 'aid' ? deed!.ability.name : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'trap' ? 'Disarm' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
-      b: hurdle ? { words: 'Stay here', run: () => tale.decline() } : { words: tale.aims ? 'Back' : this.#picked ? 'Never mind' : '', run: () => { desk.unaim(true); if (!tale.deed && !tale.strike) this.#home(tale) }, ...(tale.aims || this.#picked ? {} : this.#sets('')) },
+      b: hurdle ? { words: 'Stay here', run: () => tale.decline() } : { words: tale.aims ? 'Back' : this.#picked ? 'Never mind' : firstHint ? GOT_IT : '', run: () => { if (!tale.aims && !this.#picked && firstHint) return this.#studio.readHint(); desk.unaim(true); if (!tale.deed && !tale.strike) this.#home(tale) }, ...(tale.aims || this.#picked ? {} : this.#sets('')) },
       x: disarmable ? { words: `Disarm (${tale.disarmWords(disarmable)})`, run: () => { if (this.#calm === 0) void tale.disarm(disarmable.key) } } : tale.aims ? { words: '', run: () => desk.backToBar() } : this.#skills(),
       left: { words: '', quiet: true, run: () => this.#changeStick(tale) }, up: enter, right: enter, down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', quiet: full, run: () => tale.sneak() },
       y: tale.chosen > 0 ? { words: 'Do it', run: () => tale.confirm() } : tale.inRounds ? { words: 'End round', run: () => tale.endRound(), ...ready } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: tale.canTakeAll(this.#hit) ? 'Take all' : '', run: () => { const hit = this.#hit; this.#picked = null; void tale.takeAll(hit) }, ...ready },
       lb: next(-1), rb: next(1),
       lt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(-1), hold: { words: 'Orders', after: WHEEL, run: wheel('orders') } },
       rt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
-      ls: { words: this.#stick === 'move' ? 'Pointer' : 'Move', quiet: this.#stick === 'move', run: () => this.#changeStick(tale) },
+      ls: { words: this.#stick === 'move' ? 'Pointer' : 'Move', quiet: this.#stick === 'move', run: () => this.#changeStick(tale), ...this.#enough() },
       rs: { words: 'Back to the party', quiet: true, run: () => this.#home(tale), hold: { words: '', keys: 'Alt', run: () => this.#studio.set({ showUses: !this.#studio.settings.showUses }) } },
     } }
   }
@@ -621,7 +627,7 @@ export class Pilot {
     } }
   }
   #table(): Layer {
-    const { desk, commander } = this.#studio
+    const { desk, commander, firstHint } = this.#studio
     const { actor, armed, chosen, session } = commander!
     const wheel = (kind: WheelKind) => () => desk!.setWheel({ kind, picked: null })
     const closely = { words: desk!.bestiary.foes.length > 0 ? 'Look closely' : '', run: () => void this.#studio.lookClosely(this.#hit?.actor) }
@@ -630,7 +636,7 @@ export class Pilot {
       rt: { words: desk!.party.length > 1 ? 'Other hero' : '', quiet: true, run: () => desk!.next(1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
       x: this.#skills(), ...nothing,
       back: { words: 'Combat log', quiet: true, run: () => this.#log() },
-      ls: { words: 'Back to the acting one', quiet: true, run: () => { if (actor) (this.#at = commander!.middleOf(actor) ?? this.#at, this.#stage.camera.look(this.#at.x, this.#at.y)) } },
+      ls: { words: 'Back to the acting one', quiet: true, run: () => { if (actor) (this.#at = commander!.middleOf(actor) ?? this.#at, this.#stage.camera.look(this.#at.x, this.#at.y)) }, ...this.#enough() },
     }
     if (!actor) return { name: 'watching', deeds: { ...panels, y: session.snapshot.busy ? { words: 'Skip', run: () => session.skip() } : closely } }
     const seen = (at: Parameters<Stage['toScreen']>[0]) => this.#stage.toScreen(at)
@@ -653,7 +659,7 @@ export class Pilot {
         if (this.#hit?.actor) this.#studio.inspect(this.#hit.actor)
         commander!.click(this.#hit)
       } },
-      b: { words: armed ? 'Back' : session.score.open ? session.score.notes.some((n) => n.fate === 'open') ? 'Take back' : 'Put it away' : '', run: () => { if (!desk!.unaim(true) && !session.score.undo()) session.score.close() }, ...(armed || session.score.open ? {} : this.#sets('Weapon sets')) },
+      b: { words: armed ? 'Back' : session.score.open ? session.score.notes.some((n) => n.fate === 'open') ? 'Take back' : 'Put it away' : firstHint ? GOT_IT : '', run: () => { if (!armed && !session.score.open && firstHint) return this.#studio.readHint(); if (!desk!.unaim(true) && !session.score.undo()) session.score.close() }, ...(armed || session.score.open ? {} : this.#sets('Weapon sets')) },
       ...(armed ? { x: { words: '', run: () => desk!.backToBar() } } : {}),
       y: session.score.open
         ? { words: chosen.length > 0 ? 'Do it' : 'Sheet', run: () => { if (chosen.length > 0) commander!.confirm(); else this.#climb() }, ...this.#plays() }
