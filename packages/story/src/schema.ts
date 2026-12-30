@@ -592,6 +592,8 @@ export const SettingsSchema = z.strictObject({
   'unavailable-options': z.enum(UNAVAILABLE).default('explain'),
   /** Shows the label of an option. */
   'show-reasons': z.boolean().default(true),
+  /** For the game: who of the party does the talking. "leader": whoever goes first. "main": always the main character, whoever goes first, and the others help. If they have been left in another scene, nobody begins a conversation there; what the story begins by itself is answered by whoever is there. */
+  'who-talks': z.enum(['leader', 'main']).default('leader'),
   /** In checks: the main character, whoever talks, the best of the party, or whom the player picks. */
   'who-rolls': z.enum(['main', 'speaker', 'best', 'player']).default('best'),
   'show-difficulty': z.boolean().default(true),

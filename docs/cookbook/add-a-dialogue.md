@@ -176,6 +176,8 @@ The people who are present in the terminal and in the check are those listed in 
 - A line without a `voice` belongs to whoever has the node or the dialogue. Only in a dialogue without a `voice`, such as one with `thing: true`, it is told by itself.
 - The window shows about six lines at once. What lies below shows as "More", and Space reads on. Better split a long node: `to:` the next one gives the player a "Continue".
 - Everything in a conversation happens on a copy, and becomes real when it ends. Something given and taken back was never there. `commit: true` on a node makes everything before it real.
+- Who of the party talks is said by `who-talks` in `game.yaml`. `leader`, the default: whoever goes first. `main`: always the main character, and `who-rolls: speaker` lets them roll as well, while the others [help](help-with-a-roll.md). Choose `main` if your answers name companions, such as "Ann lifted the grate." Otherwise Ann may be the one who says it.
+- With `who-talks: main` they walk up to people themselves. If the party has split up, whoever is selected goes there, and the main character still speaks. If they wait in another scene, nobody begins a conversation, and the game says why. What the story begins by itself is answered by whoever is there.
 - `speaker` in a condition is the character of the player who talks. Who talks to them is the `voice`.
 - An option with a check can be tried once in the whole game. `once: no` changes that; then the player can roll until it works.
 - What follows from a success goes into the `effects` of the node it leads to, not into those of the option: those happen in any case.

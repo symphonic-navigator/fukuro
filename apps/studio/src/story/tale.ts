@@ -129,6 +129,8 @@ const BEATS = 10
 const [RISE, BRAKE, CALM] = [0.125, 0.34, 10]
 /** From this many squares on, looking for a way takes long enough to be seen. */
 const FAR = 12
+/** Somebody this many squares away from the one who leads is not beside them. */
+const FAR_OFF = 6
 const USE_WORDS: Record<Use, string> = { open: 'Open', close: 'Close', unlock: 'Unlock', put: 'Use what belongs here', pick: 'Pick the lock', smash: 'Smash it open', pull: 'Pull', look: 'Look inside', jump: 'Jump down' }
 /** What a use of a thing is called. */
 export const useWords = (object: SceneObject, use: Use): string => (use === 'put' ? object['with-item']?.words : undefined) ?? USE_WORDS[use]
@@ -444,11 +446,30 @@ export class Tale {
     return this.#up.ids
   }
   #up: { of: World['game']; left: World['left']; ids: string[] } | null = null
-  /** Who walks in front and does the talking. */
+  /** Who walks in front. */
   get leader(): string | null {
     const active = this.#active()
     const wanted = this.#o.leader()
     return wanted !== null && active.includes(wanted) ? wanted : (active[0] ?? null)
+  }
+  /** Who does the talking: whoever goes first, or always the main character if the game wants it so. If they cannot, somebody has to. */
+  get talker(): string | null {
+    const { leader } = this
+    if (this.story.content.settings['who-talks'] !== 'main') return leader
+    const main = this.creatureOf(this.story.host.party(this.now.world).main)
+    return main !== null && this.#active().includes(main) ? main : leader
+  }
+  /** Whom one sees in the place of somebody who talks: with the party split up they may be far off, and then it is whoever has gone there. */
+  inFront(speaker: string | null): string | null {
+    const [at, there] = [speaker, this.leader].map((id) => this.places[id ?? ''])
+    return at && there && Math.hypot(at.x - there.x, at.y - there.y) > FAR_OFF ? this.leader : speaker
+  }
+  /** Why nobody can begin a conversation: the one who does the talking waits in another scene. */
+  #nobodyTalks(): string | null {
+    if (this.story.content.settings['who-talks'] !== 'main') return null
+    const { world } = this.game
+    const main = world.game.party.find((m) => !world.game.creatures[m.creature]?.dead)
+    return main && main.as !== 'reserve' && isElsewhere(world, main.creature) ? `${this.nameOf(main.creature)} does the talking, and is not here` : null
   }
   nameOf(id: string): string { return this.now.world.game.creatures[id]?.name ?? id }
   creatureOf(character: string): string | null {
@@ -1043,7 +1064,10 @@ export class Tale {
     }
     if (aim.do === 'open') {
       const { opens } = aim.spot
-      if (!(await this.#walk(placeOf(this.spotMiddle(aim.spot)), aim.spot.opens.startsWith('dialogue.') ? 'talk' : true))) return
+      const talks = opens.startsWith('dialogue.')
+      const nobody = talks ? this.#nobodyTalks() : null
+      if (nobody) return void this.#complain(nobody)
+      if (!(await this.#walk(placeOf(this.spotMiddle(aim.spot)), talks ? 'talk' : true, talks ? this.#visitor() : this.leader))) return
       if (opens.startsWith('dialogue.')) return void (await this.#talkWith(opens, this.spotMiddle(aim.spot)))
       return this.#report([{ type: 'entered', place: opens }])
     }
@@ -1052,13 +1076,15 @@ export class Tale {
       this.#calm = this.game
       return this.#fight([aim.id], this.leader ? { first: this.leader } : {})
     }
+    const nobody = aim.do === 'talk' ? this.#nobodyTalks() : null
+    if (nobody) return void this.#complain(nobody)
     // Whoever walks along is here already.
     const near = aim.do === 'talk' && this.#active().includes(aim.id) && this.#withLeader().includes(aim.id)
     if (near) this.#halt()
-    else if (!(await this.#walk(this.places[aim.id]!, aim.do === 'talk' ? 'talk' : true))) return
+    else if (!(await this.#walk(this.places[aim.id]!, aim.do === 'talk' ? 'talk' : true, aim.do === 'talk' ? this.#visitor() : this.leader))) return
     if (aim.do === 'talk') {
       const wish = this.wishOf(aim.id)
-      return void (await (wish ? this.#hearOut(wish) : this.#talkWith(aim.character, undefined, aim.id === this.leader ? { by: this.#listener([aim.character]) } : {})))
+      return void (await (wish ? this.#hearOut(wish) : this.#talkWith(aim.character, undefined, { by: this.#listener([aim.character]) })))
     }
     this.#calm = this.game
     const by = this.leader
@@ -1419,12 +1445,14 @@ export class Tale {
     const beside = this.wanting.filter((w) => w.beside)
     return [...beside.filter((w) => w.at === 'evening'), ...beside.filter((w) => w.at === 'morning')].slice(0, this.story.content.settings['scenes-at-rest'])
   }
-  /** Who of the party listens to them: whoever goes first, unless they are the ones who talk. */
+  /** Who walks up to somebody to talk: the one who does the talking, if they are along. */
+  #visitor(): string | null { return this.#withLeader().includes(this.talker ?? '') ? this.talker : this.leader }
+  /** Who of the party listens to them: whoever does the talking, unless they are the ones who talk. */
   #listener(people: readonly string[]): string | null {
     const { world } = this.now
     const others = this.#active().filter((id) => !people.includes(characterOf(world, id)))
     const main = this.creatureOf(this.story.host.party(world).main)
-    return [this.leader, main].find((id) => id !== null && others.includes(id)) ?? others[0] ?? null
+    return [this.talker, this.leader, main].find((id) => id !== null && others.includes(id)) ?? others[0] ?? null
   }
   /** Somebody gets to say what they want to talk about. */
   #hearOut(wish: Wanting): Promise<boolean> { return this.#talkWith(wish.dialogue, undefined, { by: this.#listener(wish.people), other: this.creatureOf(wish.who) }) }
@@ -1827,15 +1855,16 @@ export class Tale {
   // ---- talking ----
 
   /** False: it could not begin. */
-  async #talkWith(id: string, at?: { x: number; y: number }, { by: leader = this.leader, other = this.creatureOf(id) }: { by?: string | null; other?: string | null } = {}): Promise<boolean> {
-    if (!leader) return false
+  async #talkWith(id: string, at?: { x: number; y: number }, { by: speaker = this.talker, other = this.creatureOf(id) }: { by?: string | null; other?: string | null } = {}): Promise<boolean> {
+    if (!speaker) return false
+    const front = this.inFront(speaker)!
     this.forgetDeed()
     this.#sync()
     this.#calm = this.game
-    const middle = this.middleOf(leader)
-    if (at || (other && other !== leader)) this.#face(leader, at ?? this.middleOf(other!) ?? middle!)
-    if (other && other !== leader && middle) this.#face(other, middle)
-    const step = this.story.talk(this.game, { with: id, by: characterOf(this.game.world, leader) })
+    const middle = this.middleOf(front)
+    if (at || (other && other !== front)) this.#face(front, at ?? this.middleOf(other!) ?? middle!)
+    if (other && other !== front && middle) this.#face(other, middle)
+    const step = this.story.talk(this.game, { with: id, by: characterOf(this.game.world, speaker) })
     const merchant = this.story.merchantOf(id)
     // Whoever has a shop and nothing to say gets down to business.
     if (merchant && step.status === 'rejected' && step.reason.code === 'nothing-to-say') return this.#shop(merchant, false)
