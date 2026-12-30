@@ -198,7 +198,7 @@ function Spots({ studio, tale }: { studio: Studio; tale: Tale }) {
         const middle = a !== undefined ? seen.current.find((x) => x.id === a)?.hit.point : passage ? passage.at : camp ? camp.at : spot ? tale.spotMiddle(spot) : pile?.at
         const at = middle && studio.stage?.toScreen(middle)
         if (at) it.style.transform = `translate(${toUi(at.x)}px, ${toUi(at.y)}px) translate(-50%, -50%)`
-        const on = aim !== null && ((aim.do === 'open' && spot !== undefined && aim.spot.key === spot.key) || (aim.do === 'search' && pile !== undefined && aim.pile === pile.id) || (aim.do === 'leave' && passage !== undefined && aim.passage === passage.passage) || (aim.do === 'company' && camp !== undefined && aim.name === camp.name))
+        const on = aim !== null && ((aim.do === 'open' && spot !== undefined && aim.spot.key === spot.key) || (aim.do === 'search' && pile !== undefined && aim.pile === pile.id) || (aim.do === 'leave' && passage !== undefined && aim.passage === passage.passage) || (aim.do === 'use' && passage !== undefined && aim.object.key === passage.passage.through) || (aim.do === 'company' && camp !== undefined && aim.name === camp.name))
         if (on !== ('aimed' in it.dataset)) { if (on) it.dataset['aimed'] = ''; else delete it.dataset['aimed'] }
       }
       frame = requestAnimationFrame(follow)
@@ -211,11 +211,11 @@ function Spots({ studio, tale }: { studio: Studio; tale: Tale }) {
     <div ref={ref} className="g-spots" data-names={studio.showsUses || undefined}>
       {around.map((it) => <button key={it.id} type="button" className="g-hot" data-around={it.id} aria-label={`${it.name}: ${it.note}`} onClick={go(() => tale.click(it.hit))}><i /><span className="tag">{it.name}<small>{it.note}</small></span></button>)}
       {spots.map((spot) => <button key={spot.key} type="button" className="g-hot" data-spot={spot.key} aria-label={spot.name} onClick={go(() => tale.turnTo({ do: 'open', spot }))}><i /><span className="tag">{spot.name}</span></button>)}
-      {camps.map((camp) => <button key={camp.key} type="button" className="g-hot" data-camp={camp.key} aria-label={camp.name} title="Rest, and choose who comes along" onClick={go(() => tale.click(tale.hitAt(camp.at)))}>{sign('flame', camp.name)}</button>)}
-      {passages.map((p) => <button key={p.key} type="button" className="g-hot" data-passage={p.key} aria-label={p.name} onClick={go(() => tale.turnTo({ do: 'leave', passage: p.passage }))}>{sign('way', p.name)}</button>)}
+      {camps.map((camp) => <button key={camp.key} type="button" className="g-hot" data-camp={camp.key} aria-label={camp.name} title="Rest, and choose who comes along" onClick={go(() => tale.click({ actor: null, point: camp.at, square: null, thing: null }))}>{sign('flame', camp.name)}</button>)}
+      {passages.map((p) => <button key={p.key} type="button" className="g-hot" data-passage={p.key} aria-label={p.name} onClick={go(() => tale.turnTo(tale.aimAtWay(p.passage)))}>{sign('way', p.name)}</button>)}
       {piles.map((pile) => {
         const full = pile.state === 'full'
-        return <button key={pile.id} type="button" className="g-hot" data-pile={pile.id} data-loot={pile.state} data-faded={full ? undefined : ''} aria-disabled={!full} aria-label={full ? `Search ${pile.name}` : `${pile.name}, ${pile.state}`} onClick={(e) => { if (!full) return; const all = (e.target as Element).closest('[data-all]') !== null; go(() => (all ? tale.takeAll(tale.hitAt(pile.at)) : tale.turnTo({ do: 'search', pile: pile.id })))() }}>{sign(full ? 'bag' : pile.state === 'looted' ? 'done' : 'skull', pile.name, full ? undefined : pile.state, full && <span data-all title="Everything, without a look inside (Y)">Take all</span>)}</button>
+        return <button key={pile.id} type="button" className="g-hot" data-pile={pile.id} data-loot={pile.state} data-faded={full ? undefined : ''} aria-disabled={!full} aria-label={full ? `Search ${pile.name}` : `${pile.name}, ${pile.state}`} onClick={(e) => { if (!full) return; const all = (e.target as Element).closest('[data-all]') !== null; go(() => (all ? tale.takeAll(null, { do: 'search', pile: pile.id }) : tale.turnTo({ do: 'search', pile: pile.id })))() }}>{sign(full ? 'bag' : pile.state === 'looted' ? 'done' : 'skull', pile.name, full ? undefined : pile.state, full && <span data-all title="Everything, without a look inside (Y)">Take all</span>)}</button>
       })}
     </div>
   )

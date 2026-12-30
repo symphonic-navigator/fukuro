@@ -574,7 +574,7 @@ export class Tale {
     const camp = point && !this.armed && this.camps.find((c) => Math.hypot(c.at.x - point.x, c.at.y - point.y) < 0.85 && Math.abs(c.at.height - (point.height ?? 0)) < 4)
     if (camp) return { do: 'company', name: camp.name, to: ground.locate(camp.at.x, camp.at.y, camp.at.height) ?? { x: camp.at.x, y: camp.at.y, layer: 0 } }
     const passage = point && !this.armed && this.passages.find((p) => Math.hypot(p.at.x - point.x, p.at.y - point.y) < 0.85 && Math.abs(p.at.height - (point.height ?? 0)) < 4)
-    if (passage) return { do: 'leave', passage: passage.passage }
+    if (passage) return this.aimAtWay(passage.passage)
     const spot = point && this.spots.map((s) => ({ s, far: Math.hypot(this.spotMiddle(s).x - point.x, this.spotMiddle(s).y - point.y) })).filter(({ far }) => far < 0.85).sort((a, b) => a.far - b.far)[0]?.s
     if (spot && !this.armed) return { do: 'open', spot }
     const pile = point && !this.armed && this.piles.filter((p) => p.state === 'full').map((p) => ({ p, far: Math.hypot(p.at.x - point.x, p.at.y - point.y) + Math.abs(p.at.height - (point.height ?? 0)) / 3 })).filter(({ far }) => far < 0.7).sort((a, b) => a.far - b.far)[0]?.p
@@ -582,10 +582,27 @@ export class Tale {
     const object = this.#objectAt(hit)
     const uses = object ? usesOf(this.game.world, this.scene, object.key) : []
     if (this.armed) return object && uses.includes('smash') ? { do: 'smash', object } : null
+    const way = object && !uses.includes('put') ? this.#wayBehind(object) : null
+    if (way) return { do: 'leave', passage: way }
     const trap = point && !object ? this.#trapAt(point, to) : null
     if (trap) return trap
-    if (object && (uses.length > 0 || this.game.world.objects[object.key] === 'locked' || canBePut(this.game.world, object))) return { do: 'use', object, uses }
+    if (object && this.#isOfUse(object, uses)) return { do: 'use', object, uses }
     return to ? { do: 'walk', to } : null
+  }
+  #isOfUse(object: SceneObject, uses: Use[]): boolean { return uses.length > 0 || this.game.world.objects[object.key] === 'locked' || canBePut(this.game.world, object) }
+  /** What a press on the sign of a way does. While its door is shut, the sign stands for the door: open it first, then go. */
+  aimAtWay(passage: ScenePassage): Aim {
+    const { world } = this.game
+    const object = passageOpen(passage, world) ? undefined : this.scene.objects.find((o) => o.key === passage.through)
+    const uses = object ? usesOf(world, this.scene, object.key) : []
+    return object && objectShown(object, world.game) && this.#isOfUse(object, uses) ? { do: 'use', object, uses } : { do: 'leave', passage }
+  }
+  /** The way that leads through an open door or trapdoor, the closest one if there are several. */
+  #wayBehind(object: SceneObject): ScenePassage | null {
+    if (this.game.world.objects[object.key] !== 'open') return null
+    const { x, y } = this.objectMiddle(object)
+    const far = ({ at }: { at: Point2 }) => Math.hypot(at.x - x, at.y - y)
+    return this.passages.filter((p) => p.passage.through === object.key).sort((a, b) => far(a) - far(b))[0]?.passage ?? null
   }
   /** Whether a conversation or a shop can ever come of talking to them. Not whether they have something to say right now. */
   #hasTalks(id: string): boolean {
@@ -685,10 +702,11 @@ export class Tale {
   marks(): Hit[] {
     const people = this.targets().map((id): Hit => ({ actor: id, point: this.middleOf(id), square: null, thing: null }))
     if (this.armed || this.deed || this.strike) return people
-    const things = this.scene.objects.map((o, index): Hit => ({ actor: null, point: this.objectMiddle(o), square: null, thing: { kind: 'object', index } })).filter((hit) => this.aim(hit)?.do === 'use')
+    const things = this.scene.objects.map((o, index): Hit => ({ actor: null, point: this.objectMiddle(o), square: null, thing: { kind: 'object', index } })).filter((hit) => { const aim = this.aim(hit); return aim?.do === 'use' && aim.object === this.scene.objects[hit.thing!.index] })
     const piles = this.piles.filter((p) => p.state === 'full').map((p): Hit => ({ actor: null, point: p.at, square: null, thing: null }))
     const camps = this.camps.map((c): Hit => ({ actor: null, point: c.at, square: null, thing: null }))
-    const passages = this.passages.map((p): Hit => ({ actor: null, point: p.at, square: null, thing: null }))
+    // A shut way is there once, as its door.
+    const passages = this.passages.filter((p) => this.aimAtWay(p.passage).do === 'leave' || !things.some((t) => this.scene.objects[t.thing!.index]!.key === p.passage.through)).map((p): Hit => ({ actor: null, point: p.at, square: null, thing: null }))
     return [...people, ...camps, ...passages, ...piles, ...this.spots.map((s): Hit => ({ actor: null, point: this.spotMiddle(s), square: null, thing: null })), ...things]
   }
   /** Things that can be used and people one can talk to, with their names. Only where the party has been able to look: what is hidden stays hidden. */
@@ -1101,6 +1119,9 @@ export class Tale {
     this.offer = null
     if (!who) return
     if (how === 'smash') return void this.#smash(object)
+    // Under it lies no floor of this scene, but another scene.
+    const way = how === 'jump' ? this.#wayBehind(object) : null
+    if (way) return void this.#leave(way)
     const near = inReach(this.game.world, who, object) ? who : this.#active().find((id) => inReach(this.game.world, id, object))
     const { at } = middleOf(object)
     if (near && how !== 'jump') this.#face(near, { x: at[0], y: at[1] })
@@ -1117,8 +1138,8 @@ export class Tale {
     if (found.length > 0) this.#hear(found.map((id) => ({ type: 'looted', who: characterOf(world, id) })), world)
   }
   /** The things of a chest or of somebody fallen, if they can all be taken without a look inside. */
-  canTakeAll(hit: Hit | null): boolean {
-    const aim = this.roaming && !this.aims ? this.aim(hit) : null
+  canTakeAll(hit: Hit | null, aim = this.aim(hit)): boolean {
+    if (!this.roaming || this.aims) return false
     if (aim?.do === 'search') return true
     if (aim?.do !== 'use' || aim.object.kind !== 'chest' || aim.object.stash || !['open', 'look'].includes(aim.uses[0] ?? '')) return false
     const { world } = this.game
@@ -1127,9 +1148,9 @@ export class Tale {
     return aim.uses[0] === 'open' || moneyIn(world, id) > 0 || itemsIn(world.game, id).length > 0
   }
   /** Goes there and takes everything, money too. The window only opens if something does not fit. */
-  async takeAll(hit: Hit | null): Promise<void> {
-    if (!this.canTakeAll(hit)) return
-    await this.turnTo(this.aim(hit)!)
+  async takeAll(hit: Hit | null, aim = this.aim(hit)): Promise<void> {
+    if (!this.canTakeAll(hit, aim)) return
+    await this.turnTo(aim!)
     if (!this.goods || this.goods.trades) return
     if (this.goods.canTakeAll) this.goods.takeAll()
     else {
