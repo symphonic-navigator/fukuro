@@ -186,11 +186,9 @@ test('opening the book at an ability, turning pages, closing', async () => {
   const { desk } = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
   desk.openAt(desk.abilityAt({ slot: 0 })!)
   expect([desk.page, desk.chosen !== null]).toEqual(['skills', true])
-  // Without a story the book has only the pages about the heroes, and the last one is followed by the first.
+  // The last page of a screen is followed by its first.
   turnPage({ desk, tale: null }, 1)
   expect(desk.page).toBe('spells')
-  turnPage({ desk, tale: null }, 1)
-  expect(desk.page).toBe('bestiary')
   turnPage({ desk, tale: null }, 1)
   expect(desk.page).toBe('hero')
   desk.close()

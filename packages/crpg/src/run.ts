@@ -289,6 +289,11 @@ export const FORMATIONS: Record<string, { name: string; slots: readonly (readonl
   line: { name: 'Line', slots: [[0.3, -1.1], [0.3, 1.1], [0.6, -2.2], [0.6, 2.2], [1.2, -3.2], [1.2, 3.2], [2, 0]] },
   guard: { name: 'Guard', slots: [[0.9, -1], [0.9, 1], [1.4, 0], [2.3, -1.1], [2.3, 1.1], [2.8, 0], [3.4, 0]] },
 }
+/** Where the others stand in a shape, one after the other. More of them than it has places for go on behind. */
+export const placesIn = (formation: string, count: number): [back: number, side: number][] => {
+  const { slots } = FORMATIONS[formation] ?? FORMATIONS['wedge']!
+  return Array.from({ length: count }, (_, i) => { const [back, side] = slots[i % slots.length]!; return [back + 3.5 * Math.floor(i / slots.length), side] })
+}
 
 export const placeAt = (ground: Ground, at: Location, facing = 0): Place => ({ x: at.x, y: at.y, layer: at.layer, height: ground.heightAt(at), facing })
 export const sideOf = (game: GameState, content: Content, id: string): number => look(game, content, (w) => SPACE[sizeOf(w, id)])
@@ -640,8 +645,8 @@ export class Draft {
       trail.push({ x: ahead.x, y: ahead.y, layer: ahead.layer })
       if (trail.length > 48) trail.shift()
     }
-    const slots = (FORMATIONS[march.formation] ?? FORMATIONS['wedge']!).slots
     const others = ids.slice(1)
+    const slots = placesIn(march.formation, others.length)
     const now: Now = nowOf(world, this.deps, ids, others)
     const through = main && march.through === true
     // All on the same side again: from now on everybody keeps off it as before.
@@ -651,8 +656,8 @@ export class Draft {
       const place = places[id]!
       const walk = world.walks[id]
       if (walk && !walk.follows) return this.walkOn(id, this.paceOf(id), keys)
-      const [back, side] = slots[i % slots.length]!
-      const goal = this.#behind(trail, ahead, back + 3.5 * Math.floor(i / slots.length), side, now)
+      const [back, side] = slots[i]!
+      const goal = this.#behind(trail, ahead, back, side, now)
       if (!goal) return
       const far = Math.hypot(goal.x - place.x, goal.y - place.y) + (Math.abs(ground.heightAt(goal) - place.height) > 3 ? 100 : 0)
       if (far < 0.12) { delete world.walks[id]; return }

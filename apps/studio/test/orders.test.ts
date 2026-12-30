@@ -1,7 +1,6 @@
 import { FORMATIONS } from '@fukuro/crpg'
 import { expect, test } from 'vitest'
-import { WHEEL_SIZE } from '../src/game/desk.ts'
-import { aloneItem, orderItems } from '../src/game/orders.ts'
+import { aloneItem, formationItems, orderItems } from '../src/game/orders.ts'
 import type { Tale } from '../src/story/tale.ts'
 
 /** A story as far as orders know it. */
@@ -16,11 +15,10 @@ function told({ roaming = true } = {}) {
 }
 const wheel = (tale: ReturnType<typeof told>, party = ['ada', 'bo']) => orderItems(tale as unknown as Tale, { party })
 
-test('the orders fill the wheel, and none of them ever moves', () => {
+test('the orders keep their order, whatever is on', () => {
   const tale = told()
   const places = wheel(tale).map((it) => it.id)
-  expect(places).toEqual(['attack', 'sneak', 'rounds', 'split', ...Object.keys(FORMATIONS)])
-  expect(places).toHaveLength(WHEEL_SIZE)
+  expect(places).toEqual(['attack', 'sneak', 'rounds', 'split'])
   for (const it of wheel(tale)) it.run()
   expect(wheel(tale).map((it) => it.id)).toEqual(places)
   expect(wheel(told({ roaming: false }), ['ada']).map((it) => it.id)).toEqual(places)
@@ -28,13 +26,20 @@ test('the orders fill the wheel, and none of them ever moves', () => {
 test('an order lights up while it holds, and says how to take it back', () => {
   const tale = told()
   const lit = () => wheel(tale).filter((it) => it.on).map((it) => it.name)
-  expect(lit()).toEqual(['Wedge'])
+  expect(lit()).toEqual([])
   wheel(tale).find((it) => it.id === 'sneak')!.run()
   wheel(tale).find((it) => it.id === 'split')!.run()
-  wheel(tale).find((it) => it.id === 'column')!.run()
-  expect(lit()).toEqual(['Walk upright', 'All together again', 'Column'])
+  expect(lit()).toEqual(['Walk upright', 'All together again'])
   wheel(tale).find((it) => it.id === 'split')!.run()
-  expect(lit()).toEqual(['Walk upright', 'Column'])
+  expect(lit()).toEqual(['Walk upright'])
+})
+test('the shapes are a list of their own, and the one that is on says so', () => {
+  const tale = told()
+  const shapes = (party = ['ada', 'bo']) => formationItems(tale as unknown as Tale, { party })
+  expect(shapes().map((it) => it.formation)).toEqual(Object.keys(FORMATIONS))
+  shapes().find((it) => it.formation === 'column')!.run()
+  expect(shapes().filter((it) => it.on).map((it) => it.name)).toEqual(['Column'])
+  expect(shapes(['ada'])[0]!.problem).toBe('Nobody else is here')
 })
 test('one of them can go alone, and go back to the others', () => {
   const tale = told()

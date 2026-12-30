@@ -30,7 +30,7 @@ const myTurn = (player: Player) => player.until('a hero acts', 'studio.commander
 
 /** Opens the gear and marks three things that lie beside each other. */
 async function markRow(player: Player): Promise<void> {
-  await player.do('Open the gear with the wheel', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('rt'); hands.let('left') }, { often: true })
+  await player.do('Open the gear with the wheel', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('lt'); hands.let('left') }, { often: true })
   await player.until('the page is open', 'studio.desk.page === "gear"')
   await player.do('Go to something in the bag', async (hands) => { for (let i = 0; i < 14 && !(await player.deeds()).x?.words.match(/Mark/); i++) { hands.push('left', i % 4 === 3 ? DOWN : RIGHT); hands.let('left') } }, { often: true })
   await player.do('Mark a row', async (hands) => { await player.says('x', /Mark a row/, true); hands.hold('x'); hands.wait(0.35); for (let i = 0; i < 2; i++) { hands.push('left', RIGHT); hands.let('left') } hands.release('x') })
@@ -93,7 +93,7 @@ export const TASKS: Task[] = [
       await player.do('Go to a skill that speaks of a word', async (hands) => { for (let i = 0; i < 30 && !(await player.deeds()).rs?.hold; i++) hands.tap('down') })
     }, still: 'studio.desk.page' },
     { name: 'Have a word of the rules explained on the page of a hero', scene: 'dry-cellar-tavern', open: async (player: Player) => {
-      await player.do('Open the gear with the wheel', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('rt'); hands.let('left') })
+      await player.do('Open the gear with the wheel', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('lt'); hands.let('left') })
       await player.do('Turn to the hero', async (hands) => { for (let i = 0; i < 8 && (await player.ask<string>('studio.desk.page')) !== 'hero'; i++) hands.tap('lb') })
     }, still: 'studio.desk.page' },
   ].map(({ name, scene, open, still }): Task => ({
@@ -145,14 +145,14 @@ export const TASKS: Task[] = [
   {
     name: 'Sneak on the way, with the wheel of orders', scene: 'raven-bluff', run: async (player) => {
       await player.do('Walk', (hands) => { hands.push('left', UP); hands.wait(0.5) }, { often: true })
-      await player.do('Sneak', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(1)); hands.release('lt') }, { often: true })
+      await player.do('Sneak', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(1)); hands.release('rt') }, { often: true })
       await player.until('they sneak', `${TALE}.sneaking`)
       await player.do('Walk on', (hands) => { hands.push('left', UP); hands.wait(0.5) }, { often: true })
     },
   },
   {
     name: 'Send one hero ahead, then call the others', scene: 'raven-bluff', run: async (player) => {
-      const orders = (hands: Player['hands']) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('lt'); hands.let('left') }
+      const orders = (hands: Player['hands']) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('rt'); hands.let('left') }
       await player.do('Split up', orders, { often: true })
       await player.until('they have split up', `${TALE}.isSplit`)
       await player.do('Another hero', (hands) => hands.tap('rt'), { often: true })
@@ -171,7 +171,7 @@ export const TASKS: Task[] = [
   {
     name: 'Look at the bag on the way', scene: 'dry-cellar-tavern', run: async (player) => {
       await player.do('Walk', (hands) => { hands.push('left', RIGHT); hands.wait(0.2) }, { often: true })
-      await player.do('Open the gear with the wheel', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('rt'); hands.let('left') }, { often: true })
+      await player.do('Open the gear with the wheel', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('lt'); hands.let('left') }, { often: true })
       await player.until('the page is open', 'studio.desk.page === "gear"')
       await player.do('Another hero', (hands) => hands.tap('rt'), { often: true })
       await player.do('Another page', (hands) => hands.tap('rb'), { often: true })
@@ -189,7 +189,37 @@ export const TASKS: Task[] = [
   },
   {
     name: 'Look at the map, with the wheel', scene: 'dry-cellar-tavern', run: async (player) => {
-      await player.do('Open the map', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(0)); hands.release('rt'); hands.let('left') }, { often: true })
+      await player.do('Open the map', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(0)); hands.release('lt'); hands.let('left') }, { often: true })
+      await player.until('the map is open', `${TALE}.map`)
+      await player.do('Close', (hands) => hands.tap('b'), { often: true })
+    },
+  },
+  {
+    name: 'Walk in another shape', scene: 'dry-cellar-tavern', run: async (player) => {
+      await player.do('To the shapes, with the wheel of orders', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(4)); hands.release('rt'); hands.let('left') })
+      await player.until('the shapes are there', `studio.desk.wheel?.kind === 'formation'`)
+      await player.do('Take the column', (hands) => { hands.push('left', spoke(1)); hands.wait(0.1); hands.tap('a'); hands.let('left') })
+      await player.until('they walk like that', `${TALE}.formation === 'column' && !studio.desk.wheel`)
+    },
+  },
+  {
+    name: 'From the formation to a hero, and back', scene: 'dry-cellar-tavern', run: async (player) => {
+      await player.do('Open the party', (hands) => hands.tap('up'))
+      await player.until('the formation is open', `studio.desk.page === 'formation'`)
+      await player.do('To somebody behind', (hands) => hands.tap('down'))
+      await player.do('Everything about them', (hands) => hands.tap('a'))
+      await player.until('their page is open', `studio.desk.page === 'hero' && studio.desk.trail.length === 1`)
+      await player.do('Back', async (hands) => { await player.says('b', /Back: Formation/); hands.tap('b') })
+      await player.until('the formation is open again', `studio.desk.page === 'formation'`)
+      await player.do('Into the game', async (hands) => { await player.says('b', /Close/); hands.tap('b') })
+      await player.until('the book is closed', '!studio.desk.page')
+    },
+  },
+  {
+    name: 'From one page straight to another', scene: 'dry-cellar-tavern', run: async (player) => {
+      await player.do('Open the gear with the cross', (hands) => hands.tap('right'), { often: true })
+      await player.until('it is open', `studio.desk.page === 'gear'`)
+      await player.do('To the map with the wheel', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(0)); hands.release('lt'); hands.let('left') }, { often: true })
       await player.until('the map is open', `${TALE}.map`)
       await player.do('Close', (hands) => hands.tap('b'), { often: true })
     },
@@ -337,7 +367,7 @@ export const TASKS: Task[] = [
   {
     name: 'Write a turn into the score and play it', scene: 'moonlit-crypt', run: async (player) => {
       await myTurn(player)
-      await player.do('Open the score with the wheel', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(7)); hands.release('rt'); hands.let('left') })
+      await player.do('Open the score with the wheel', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(7)); hands.release('lt'); hands.let('left') })
       await player.until('it is open', 'studio.session.score.open')
       await player.do('The next target', (hands) => hands.tap('rb'))
       await player.do('Write a blow', (hands) => hands.tap('a'))
@@ -348,7 +378,7 @@ export const TASKS: Task[] = [
   },
   {
     name: 'Rest', scene: 'fire-at-the-ford', run: async (player) => {
-      await player.do('Open the camp with the wheel', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(5)); hands.release('rt'); hands.let('left') })
+      await player.do('Open the camp with the wheel of orders', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(6)); hands.release('rt'); hands.let('left') })
       await player.do('Sleep', async (hands) => { await player.says('y', /Sleep/); hands.tap('y') })
     },
   },
@@ -396,7 +426,7 @@ export const TASKS: Task[] = [
   {
     name: 'Open a wheel while walking, and choose nothing', scene: 'raven-bluff', run: async (player) => {
       await player.do('Walk', (hands) => { hands.push('left', UP); hands.wait(0.5) })
-      await player.do('Have a look at the menu', (hands) => { hands.hold('rt'); hands.wait(0.6); hands.release('rt') })
+      await player.do('Have a look at the menu', (hands) => { hands.hold('lt'); hands.wait(0.6); hands.release('lt') })
       if (await player.ask<boolean>(`Boolean(${TALE}.map || studio.desk.page)`)) throw new Error('A page is open that nobody has chosen.')
       const before = await player.ask<number>(`${TALE}.middleOf(${TALE}.leader).y`)
       await player.do('Go on walking', (hands) => hands.wait(0.5))
@@ -406,7 +436,7 @@ export const TASKS: Task[] = [
   {
     name: 'Choose from a wheel without haste', scene: 'dry-cellar-tavern', run: async (player) => {
       const open = async (late: number) => {
-        await player.do('Open the gear', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.wait(0.6); hands.release('rt'); hands.wait(late); hands.let('left') })
+        await player.do('Open the gear', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.wait(0.6); hands.release('lt'); hands.wait(late); hands.let('left') })
         await player.until('the page is open', 'studio.desk.page === "gear"')
         const on = await player.light()
         await player.do('Close', (hands) => hands.tap('b'))

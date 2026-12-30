@@ -1,7 +1,7 @@
 // Every key of the keyboard and every use of the mouse, once. The line at the bottom of the screen, the page "Controls" and the help of the Studio read it, and
 // test/key-table.test.ts looks whether a key that does something is missing here. What a controller does: BUTTONS in gui/Controls.tsx.
 import type { Studio } from '../studio.ts'
-import { chapters } from './book.ts'
+import { chapters, goTo } from './book.ts'
 import { hasSets } from './sets.ts'
 
 export const PLACES_OF_KEYS = { everywhere: 'Everywhere', road: 'On the road', fight: 'In a fight', score: 'In the score', talk: 'In a conversation', window: 'In a window', menu: 'The game' } as const
@@ -33,7 +33,7 @@ export const KEYS: readonly KeyLine[] = [
   { key: 'X', place: 'everywhere', what: 'Into the skills' },
   { key: 'C', place: 'everywhere', what: 'The last skill again' },
   { key: 'Z', place: 'everywhere', what: 'Another weapon set, if there are any', held: true },
-  { key: 'R', place: 'everywhere', what: 'All pages of the book, and the menu, on a wheel', held: true },
+  { key: 'R', place: 'everywhere', what: 'The menu on a wheel: straight to a page', held: true },
   { key: 'B', place: 'everywhere', what: 'Open the book, or close it' },
   { key: 'Y', place: 'fight', what: 'Look closely at an enemy' },
   { key: 'G', place: 'everywhere', what: 'Show or hide the grid' },
@@ -41,7 +41,7 @@ export const KEYS: readonly KeyLine[] = [
   { key: 'Esc', codes: ['escape'], place: 'everywhere', what: 'Never mind, back, close. If nothing is open: pause' },
   { key: 'Click', codes: [], place: 'road', what: 'Walk there, talk to them, use a door, open a chest, search the fallen' },
   { key: 'Alt', place: 'road', what: 'Show everything that can be used here, with its name', held: true },
-  { key: 'O', place: 'road', what: 'Orders for the whole party on a wheel', held: true },
+  { key: 'O', place: 'road', what: 'Orders for the whole party on a wheel, and the shape they walk in', held: true },
   { key: 'V', place: 'road', what: 'Sneak, or walk upright again' },
   { key: 'P', place: 'road', what: 'Split up, so that everybody walks on their own, or call them together. With Shift only the selected hero. So does Ctrl and a click on a face' },
   { key: 'T', place: 'road', what: 'Walk in rounds, as in a fight. Enter ends a round' },
@@ -63,7 +63,7 @@ export const KEYS: readonly KeyLine[] = [
   { key: 'Enter', place: 'window', what: 'Press what the light is on' },
   { key: 'X', place: 'window', what: 'Mark it' },
   { key: 'Y', place: 'window', what: 'All that is marked, or shake on the deal' },
-  { key: 'Q, E', codes: ['q', 'e'], place: 'window', what: 'Another page' },
+  { key: 'Q, E', codes: ['q', 'e'], place: 'window', what: 'Another page of the same screen' },
   { key: 'C', place: 'window', what: 'Explain the colored words. Then go from one to the next', held: true },
   { key: 'N', place: 'window', what: 'In a shop or a chest: how many. Among the gear: put it in the place of another piece' },
   { key: 'Z', place: 'window', what: 'Take back a deal, or a change of spells or gear' },
@@ -93,8 +93,8 @@ const MENU: FootKey = { key: 'R', words: 'Menu', held: true, does: ({ desk }) =>
 /** The most important first: what does not fit into the line is left out from the end. */
 export const FOOT: Readonly<Record<'road' | 'fight' | 'score', readonly FootKey[]>> = {
   road: [
-    { key: 'M', words: 'Map', does: ({ tale }) => tale?.showMap(true) }, { key: 'J', words: 'Journal', does: ({ tale }) => tale?.showJournal(true) }, { key: 'H', words: 'Hero', does: ({ desk }) => desk?.open('hero') }, { key: 'I', words: 'Bag', does: ({ desk }) => desk?.open('gear') },
-    { key: 'N', words: 'Rest', does: ({ tale }) => tale?.showCompany(true), urgent: ({ tale }) => tale?.tired === true },
+    { key: 'M', words: 'Map', does: (studio) => void goTo(studio, 'map') }, { key: 'J', words: 'Journal', does: (studio) => void goTo(studio, 'journal') }, { key: 'H', words: 'Hero', does: (studio) => void goTo(studio, 'hero') }, { key: 'I', words: 'Bag', does: (studio) => void goTo(studio, 'gear') },
+    { key: 'N', words: 'Rest', does: (studio) => void goTo(studio, 'camp'), urgent: ({ tale }) => tale?.tired === true },
     { key: 'Alt', words: 'Look around', does: (studio) => studio.set({ showUses: !studio.settings.showUses }) }, SKILLS, { key: 'V', words: 'Sneak', does: ({ tale }) => tale?.sneak() },
     { key: 'Space', words: 'Get ready', does: ({ desk }) => desk?.preparing.open(), when: isThere },
     { key: 'P', words: 'Split up', does: ({ tale }) => tale?.split(), when: ({ desk, tale }) => (desk?.party.length ?? 0) > 1 && tale?.isSplit !== true },
@@ -102,7 +102,7 @@ export const FOOT: Readonly<Record<'road' | 'fight' | 'score', readonly FootKey[
     { key: 'O', words: 'Orders', held: true, does: ({ desk }) => desk?.setWheel({ kind: 'orders', picked: null }) }, MENU, AGAIN,
   ],
   fight: [
-    { key: 'Space', words: 'End turn', does: ({ commander }) => { if (commander?.actor) commander.order({ type: 'end-turn', actor: commander.actor }) } }, SKILLS, AGAIN, { key: 'I', words: 'Bag', does: ({ desk }) => desk?.open('gear') },
+    { key: 'Space', words: 'End turn', does: ({ commander }) => { if (commander?.actor) commander.order({ type: 'end-turn', actor: commander.actor }) } }, SKILLS, AGAIN, { key: 'I', words: 'Bag', does: (studio) => void goTo(studio, 'gear') },
     { key: 'Z', words: 'Weapon sets', held: true, does: ({ desk }) => desk?.setWheel({ kind: 'sets', picked: null }), when: hasSets },
     { key: 'Y', words: 'Look closely', does: (studio) => void studio.lookClosely() }, { key: 'P', words: 'Score', does: ({ session }) => session?.score.toggle() }, { key: 'L', words: 'Combat log', does: (studio) => studio.showSide(studio.side === 'log' ? null : 'log') }, MENU,
   ],
