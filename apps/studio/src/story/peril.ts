@@ -2,7 +2,7 @@
 import type { Peril } from '@fukuro/crpg'
 import type { Content, GroundPreview, Harm } from '@fukuro/rules'
 
-const listed = (all: readonly string[]) => (all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`)
+export const listed = (all: readonly string[]) => (all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`)
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 /** Two at once hurt twice. */
 const both = (a: Harm | undefined, b: Harm): Harm => (a ? { damage: a.damage + b.damage, types: [...new Set([...a.types, ...b.types])], chance: 1 - (1 - a.chance) * (1 - b.chance), also: [...new Set([...a.also, ...b.also])] } : b)

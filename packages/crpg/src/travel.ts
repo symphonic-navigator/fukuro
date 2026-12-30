@@ -11,6 +11,7 @@ import { purseOf } from './party.ts'
 import { layGrounds } from './underfoot.ts'
 import { layTraps } from './traps.ts'
 import { Draft, facingTo, freePlace, marching, settlePlaces, type Journey, type RunDeps } from './run.ts'
+import { groupOf, isApart } from './march.ts'
 import { ownParty, place, stayAway, type ObjectState, type Scene } from './scene.ts'
 import type { StoryWorld } from './story.ts'
 import { arrivals } from './tale.ts'
@@ -45,17 +46,15 @@ const middle = (at: readonly [number, number]): [number, number] => [Math.floor(
 
 // ---- leaving ----
 
-/** Who goes along: whoever leads, and everybody who was not told to wait. */
+/** Who goes along: whoever leads, and everybody who walks with them. */
 export function travellers(world: StoryWorld, content: Content): string[] {
-  const { alone } = world.march
   const { party, creatures } = world.game
-  const [leader, ...others] = marching(world, content)
-  const masters = (id: string) => (party.some((m) => m.creature === id) ? id : creatures[id]!.link!.to)
+  const [leader] = marching(world, content)
   if (leader === undefined) return []
-  const waits = (id: string) => masters(id) !== masters(leader) && alone.includes(masters(id))
+  if (isApart(world, leader)) return groupOf(world, content, leader)
   // Those who lie on the ground are carried.
-  const lying = party.filter((m) => m.as !== 'reserve' && world.places[m.creature] && !creatures[m.creature]?.dead).map((m) => m.creature)
-  return [...new Set([leader, ...others, ...lying])].filter((id) => !waits(id))
+  const lying = party.filter((m) => !isApart(world, m.creature) && m.as !== 'reserve' && world.places[m.creature] && !creatures[m.creature]?.dead).map((m) => m.creature)
+  return [...new Set([...groupOf(world, content, leader), ...lying])]
 }
 /** The world between two scenes: the old one is packed up, and nobody stands anywhere. */
 export function depart(world: StoryWorld, { content }: Pick<RunDeps, 'content'>): StoryWorld {

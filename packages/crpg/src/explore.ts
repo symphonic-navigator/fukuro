@@ -7,6 +7,7 @@ import { isHidden, lightOf, settingsOf } from './meet.ts'
 import { isOurs } from './sides.ts'
 import { trapShown } from './traps.ts'
 import { marching, nameOfObject, type Draft, type RunDeps } from './run.ts'
+import { groupsOf } from './march.ts'
 import type { StoryWorld } from './story.ts'
 import { passageShown } from './elsewhere.ts'
 
@@ -17,16 +18,18 @@ export function isExplored(explored: Explored | null, width: number, x: number, 
   const [digit, mask] = bit(width, x, y)
   return (parseInt(explored?.[layer]?.[digit] ?? '0', 16) & mask) !== 0
 }
-/** The leader, and heroes who are on their own, look around where they have come to. */
+/** The leader, whoever goes first of the others, and heroes on their own look around where they have come to. */
 export function explore(draft: Draft): void {
   const { world, deps, before } = draft
   const { ground, scene: { size: [width, height] }, content } = deps
   const lead = marching(world, content)
-  const eyes = lead.filter((id, i) => i === 0 || world.march.alone.includes(id)).filter((id) => {
+  const { main, lone } = groupsOf(world, content)
+  const first = new Set([lead[0], main?.head, ...lone.map((group) => group.head)])
+  const eyes = lead.filter((id) => first.has(id)).filter((id) => {
     const [was, is] = [before[id], world.places[id]!]
     return !world.explored || !was || Math.floor(was.x) !== Math.floor(is.x) || Math.floor(was.y) !== Math.floor(is.y) || was.layer !== is.layer
   })
-  spotGrounds(draft, lead.filter((id, i) => i === 0 || world.march.alone.includes(id)))
+  spotGrounds(draft, lead.filter((id) => first.has(id)))
   const opened = draft.events.slice(draft.looked).some((e) => e.type === 'object')
   draft.looked = draft.events.length
   const looking = opened ? [...new Set([...lead.slice(0, 1), ...eyes])] : eyes

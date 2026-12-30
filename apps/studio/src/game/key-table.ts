@@ -43,6 +43,7 @@ export const KEYS: readonly KeyLine[] = [
   { key: 'Alt', place: 'road', what: 'Show everything that can be used here, with its name', held: true },
   { key: 'O', place: 'road', what: 'Orders for the whole party on a wheel', held: true },
   { key: 'V', place: 'road', what: 'Sneak, or walk upright again' },
+  { key: 'P', place: 'road', what: 'Split up, so that everybody walks on their own, or call them together. With Shift only the selected hero. So does Ctrl and a click on a face' },
   { key: 'T', place: 'road', what: 'Walk in rounds, as in a fight. Enter ends a round' },
   { key: 'Y', place: 'road', what: 'Before a chest or somebody fallen: take all' },
   { key: 'Space', codes: [' '], place: 'road', what: 'Skip what is playing. Otherwise get the party ready, if somebody can prepare something' },
@@ -95,6 +96,8 @@ export const FOOT: Readonly<Record<'road' | 'fight' | 'score', readonly FootKey[
     { key: 'N', words: 'Rest', does: ({ tale }) => tale?.showCompany(true), urgent: ({ tale }) => tale?.tired === true },
     { key: 'Alt', words: 'Look around', does: (studio) => studio.set({ showUses: !studio.settings.showUses }) }, SKILLS, { key: 'V', words: 'Sneak', does: ({ tale }) => tale?.sneak() },
     { key: 'Space', words: 'Get ready', does: ({ desk }) => desk?.preparing.open(), when: isThere },
+    { key: 'P', words: 'Split up', does: ({ tale }) => tale?.split(), when: ({ desk, tale }) => (desk?.party.length ?? 0) > 1 && tale?.isSplit !== true },
+    { key: 'P', words: 'All together', does: ({ tale }) => tale?.split(false), when: ({ tale }) => tale?.isSplit === true, urgent: () => true },
     { key: 'O', words: 'Orders', held: true, does: ({ desk }) => desk?.setWheel({ kind: 'orders', picked: null }) }, MENU, AGAIN,
   ],
   fight: [

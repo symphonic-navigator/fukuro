@@ -78,6 +78,24 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Send one hero ahead, then call the others', scene: 'raven-bluff', run: async (player) => {
+      const orders = (hands: Player['hands']) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('lt'); hands.let('left') }
+      await player.do('Split up', orders, { often: true })
+      await player.until('they have split up', `${TALE}.isSplit`)
+      await player.do('Another hero', (hands) => hands.tap('rt'), { often: true })
+      await player.do('Walk', (hands) => { hands.push('left', UP); hands.wait(0.5); hands.let('left') }, { often: true })
+      await player.do('Call the others', orders, { often: true })
+      await player.until('they are together', `!${TALE}.isSplit`)
+    },
+  },
+  {
+    name: 'Take one hero out of the group', scene: 'raven-bluff', run: async (player) => {
+      await player.do('Go alone', (hands) => { hands.hold('left'); hands.wait(0.6); hands.release('left') }, { often: true })
+      await player.until('one is alone', `${TALE}.isAlone(${TALE}.leader)`)
+      await player.do('Walk', (hands) => { hands.push('left', UP); hands.wait(0.5); hands.let('left') }, { often: true })
+    },
+  },
+  {
     name: 'Look at the bag on the way', scene: 'dry-cellar-tavern', run: async (player) => {
       await player.do('Walk', (hands) => { hands.push('left', RIGHT); hands.wait(0.2) }, { often: true })
       await player.do('Open the gear with the wheel', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('rt'); hands.let('left') }, { often: true })

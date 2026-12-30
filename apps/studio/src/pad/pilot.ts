@@ -9,6 +9,7 @@ import { goTo, openChapter, toggle, turnPage, type ChapterId } from '../game/boo
 import { isBehind, STRIP, WHEEL_SIZE, type WheelKind } from '../game/desk.ts'
 import { nameOfPlace, placeNamed } from '../game/carry.ts'
 import { pickWheel } from '../game/menu.ts'
+import { aloneItem } from '../game/orders.ts'
 import { hasSets, setsNow } from '../game/sets.ts'
 import type { Studio } from '../studio.ts'
 import type { Atlas } from '../story/atlas.ts'
@@ -487,7 +488,7 @@ export class Pilot {
       a: hurdle ? { words: hurdle.found ? 'Go on' : tale.guarded ? 'Open it anyway' : 'Walk through', run: () => { if (this.#calm === 0) void tale.goThrough() } } : { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : aim.do === 'cast' ? (aim.because === null ? strike!.ability.name : '') : aim.do === 'aid' ? deed!.ability.name : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'trap' ? 'Disarm' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
       b: hurdle ? { words: 'Stay here', run: () => tale.decline() } : { words: tale.aims ? 'Back' : this.#picked ? 'Never mind' : '', run: () => { desk.unaim(true); if (!tale.deed && !tale.strike) this.#home(tale) }, ...(tale.aims || this.#picked ? {} : this.#sets('')) },
       x: disarmable ? { words: `Disarm (${tale.disarmWords(disarmable)})`, run: () => { if (this.#calm === 0) void tale.disarm(disarmable.key) } } : tale.aims ? { words: '', run: () => desk.backToBar() } : this.#skills(),
-      left: { words: '', quiet: true, run: () => this.#changeStick(tale) }, up: enter, right: enter, down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', quiet: full, run: () => tale.sneak() },
+      left: { words: '', quiet: true, run: () => this.#changeStick(tale), ...(desk.party.length > 1 ? { hold: { words: '', keys: 'Shift P', run: () => aloneItem(tale, desk).run() } } : {}) }, up: enter, right: enter, down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', quiet: full, run: () => tale.sneak() },
       y: tale.chosen > 0 ? { words: 'Do it', run: () => tale.confirm() } : tale.inRounds ? { words: 'End round', run: () => tale.endRound(), ...ready } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: tale.canTakeAll(this.#hit) ? 'Take all' : '', run: () => { const hit = this.#hit; this.#picked = null; void tale.takeAll(hit) }, ...ready },
       lb: next(-1), rb: next(1),
       lt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(-1), hold: { words: 'Orders', after: WHEEL, run: wheel('orders') } },

@@ -61,14 +61,15 @@ export function facesOf(studio: Studio, heroes: readonly Hero[]): Pages['party']
     const { plight, growth } = knownOf(studio, shown, content, id)
     const aimed = aimedAt(id)
     const ready = !road && group.includes(id) && id !== actor
-    const waits = road !== null && (road.isAlone(id) || road.isAway(id))
+    const waits = road !== null && road.isAway(id)
+    const alone = road !== null && !waits && road.isAlone(id)
     const leading = road?.leader === id
     const wants = road !== null && road.hasSign(id)
     const turn = state.encounter?.turns[id]
     const begun = id === actor || (state.encounter?.waiting.includes(id) ?? false)
     return {
-      ...hero, wants, aimed, ready, waits, leads: leading, selected: id === desk.selected, acting: !road && busy && id === current,
-      note: road ? (aimed ? `${road.deed!.ability.name} for ${hero.name}` : road.isAway(id) ? 'Waits somewhere else' : wants ? 'Wants to talk to you' : waits ? 'Waits here' : leading ? 'Goes first, and does the talking' : null) : aimed ? 'Aim at them' : ready ? 'Can act now' : null,
+      ...hero, wants, aimed, ready, waits, alone, leads: leading, selected: id === desk.selected, acting: !road && busy && id === current,
+      note: road ? (aimed ? `${road.deed!.ability.name} for ${hero.name}` : waits ? 'Waits somewhere else' : wants ? 'Wants to talk to you' : alone ? 'Is on their own' : leading ? 'Goes first, and does the talking' : null) : aimed ? 'Aim at them' : ready ? 'Can act now' : null,
       left: road || !group.includes(id) ? null : ACTIONS.map(([cost, name]) => ({ cost, name, spent: begun && turn !== undefined && turn[cost] < 1 })),
       plight, growth,
     }
@@ -82,6 +83,7 @@ export function facesOf(studio: Studio, heroes: readonly Hero[]): Pages['party']
         else if (road && id === desk.selected) stage?.focus(id)
         else desk.select(id)
       },
+      part(id) { if (road && heroes.length > 1 && !road.isAway(id)) road.stay(id, !road.isAlone(id)) },
       open(id) { if (road ? !road.deed && !road.strike : !aimedAt(id)) { if (id !== desk.selected) desk.select(id); desk.open('hero') } },
     },
   }

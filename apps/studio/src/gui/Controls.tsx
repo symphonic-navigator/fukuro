@@ -20,6 +20,7 @@ export const BUTTONS: { on: Control[]; what: string }[] = [
   { on: ['right-stick'], what: 'Turn the camera, come closer. In a window: scroll, and another kind of things' },
   { on: ['down'], what: 'Sneak, or walk upright again' },
   { on: ['left', 'ls'], what: 'Point instead of walking, and walk again' },
+  { on: ['left'], what: 'Hold it on the road: the selected hero goes alone, or back to the others. The whole party splits up on the wheel of orders' },
   { on: ['up', 'right'], what: 'Into the skills' },
   { on: ['dpad'], what: 'In a fight: the target in that direction. In the skills: up opens a group. In the bestiary: left and right for what is shown, up and down for the version' },
   { on: ['ls'], what: 'In a fight: back to whoever acts' },

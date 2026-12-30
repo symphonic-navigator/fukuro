@@ -19,11 +19,11 @@ export function breakageOf(chest: Chest, settings: Partial<RunSettings> | undefi
   const own = spec && chest.items.find((it) => it.breakage !== undefined && keyOfSpec(it) === keyOfSpec(spec))?.breakage
   return own ?? chest.breakage ?? settings?.breakage ?? SETTINGS.breakage
 }
-/** Who of the party strikes hardest. */
-export function strongest(world: StoryWorld, { content }: Pick<RunDeps, 'content'>): string | null {
+/** Who of these strikes hardest, usually of the whole party. */
+export function strongest(world: StoryWorld, { content }: Pick<RunDeps, 'content'>, among = marching(world, content)): string | null {
   return look(world.game, content, (w) => {
     const force = (id: string) => { const { least, most } = blowOf(w, id); return least + most }
-    return marching(world, content).reduce<string | null>((best, id) => (best !== null && force(best) >= force(id) ? best : id), null)
+    return among.reduce<string | null>((best, id) => (best !== null && force(best) >= force(id) ? best : id), null)
   })
 }
 

@@ -144,8 +144,10 @@ export interface PartyFace extends Hero {
   selected: boolean
   /** Goes first, on the road. */
   leads: boolean
-  /** Does not walk along: waits here or somewhere else. */
+  /** Is somewhere else, and waits there. */
   waits: boolean
+  /** Is on their own: walks alone, and does not go along with the others. */
+  alone: boolean
   /** Is doing something right now. */
   acting: boolean
   /** Can act now, together with whoever is acting. */
@@ -1271,6 +1273,8 @@ export interface Pages {
       press(id: string): void
       /** Their page in the book. */
       open(id: string): void
+      /** On the road: they go on their own, or back to the others. */
+      part(id: string): void
     }
   }
   /** Always on the screen in a fight: who comes next. */
