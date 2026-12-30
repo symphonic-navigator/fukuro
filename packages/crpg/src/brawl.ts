@@ -1,7 +1,7 @@
 // A fight inside the running world: who takes part, who comes later, what everybody else does meanwhile, and what is left afterwards.
 import { change, execute, look, space, type AnyCommand, type BattleMap, type Content, type GameEvent, type GameState, type Json, type Point, type World } from '@fukuro/rules'
 import { type Squares, findWay, hearing, LIGHTS, lightAt, sees, WALKER, type Location } from '@fukuro/world'
-import { layerSecrets, standIn } from './ground.ts'
+import { ambientOf, layerSecrets, standIn } from './ground.ts'
 import { goAndSee, isHidden, keepWatch, lightOf, settingsOf, unawareOf } from './meet.ts'
 import { countFight } from './experience.ts'
 import { direct, expected, type Said } from './direct.ts'
@@ -166,6 +166,10 @@ export function aroundFight(before: StoryWorld, fought: GameState, deps: RunDeps
   const now = trapStates(fought)
   for (const [object, state] of Object.entries(now)) if (known[object] !== undefined && known[object] !== state) events.push({ type: 'object', object, state, by: null })
   let world = JSON.stringify(now) === JSON.stringify(known) ? used : { ...used, brawl: { ...used.brawl!, traps: now } }
+  // Whoever carries a light takes it along: the squares are lit anew where they stop.
+  const lit = carriedIn(world, fought, deps)
+  const brought = lit !== (world.brawl!.lit ?? '')
+  if (brought) world = { ...world, brawl: { ...world.brawl!, lit } }
   const entering: string[] = []
   let parted = false
   if (encounter.round > before.brawl.round) {
@@ -180,11 +184,17 @@ export function aroundFight(before: StoryWorld, fought: GameState, deps: RunDeps
   entering.push(...plan.entering)
   events.push(...plan.events)
   if (world === before && events.length === 0 && plan.commands.length === 0 && plan.said.length === 0 && traps.length === 0) return nothing
-  const moved = encounter.round > before.brawl.round || events.some((e) => e.type === 'object') || entering.length > 0
-  const commands = [...(moved ? refreshed({ ...world, game: fought }, fought, deps, entering) : []), ...joining({ ...world, game: fought }, fought, deps, entering), ...traps.map(({ trap, to }): AnyCommand => ({ type: 'set-trap', trap, to: to as TrapState })), ...plan.commands]
+  const moved = encounter.round > before.brawl.round || events.some((e) => e.type === 'object') || entering.length > 0 || brought
+  const commands = [...(moved ? refreshed(withPositions({ ...world, game: fought }, fought, deps), fought, deps, entering) : []), ...joining({ ...world, game: fought }, fought, deps, entering), ...traps.map(({ trap, to }): AnyCommand => ({ type: 'set-trap', trap, to: to as TrapState })), ...plan.commands]
   for (const id of entering) if (world.brawl) world.brawl.sides[id] = before.game.creatures[id]!.side
   if (parted && entering.length === 0 && expected(deps.scene, world, Object.keys(encounter.positions)).length === 0 && !plan.commands.some((c) => c.type === 'end-combat')) commands.push({ type: 'end-combat', winner: 'nobody', outcome: 'parted' })
   return { world: { ...world, game: before.game }, commands, events, said: plan.said, effects: plan.effects }
+}
+/** Who carries a light in this fight, how far it shines, and where they stand. Empty where it makes no difference. */
+function carriedIn(world: StoryWorld, fought: GameState, { scene, content }: RunDeps): string {
+  const { open, roofed } = ambientOf(scene, content)
+  if (![open, roofed].some((l) => LIGHTS.indexOf(l) < LIGHTS.indexOf('normal'))) return ''
+  return look(fought, content, (w) => Object.entries(fought.encounter!.positions).flatMap(([id, at]) => { const feet = Number(w.rule(id, 'sheds-light')); return feet > 0 ? [`${id} ${feet} ${keyOf(at)}`] : [] }).join(', '))
 }
 /** The squares and the things, if they are not what the fight takes them for. */
 function refreshed(world: StoryWorld, fought: GameState, deps: RunDeps, entering: readonly string[]): AnyCommand[] {

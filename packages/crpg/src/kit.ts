@@ -54,11 +54,12 @@ export interface Ability {
   /** For actions: the kind of the feature they come from, such as "class-feature" or "condition". Null: everybody can do it, or somebody else is the reason. */
   origin?: string | null
 }
-/** A small spell that helps, without an end: what "All little blessings" casts one after the other. */
+/** A small spell that helps, without an end: what "All little blessings" casts one after the other. A light is none: it moves from one to the next, and gives away whoever carries it. */
 export const isBlessing = (ability: Ability, content: Content): boolean => {
   if (ability.shortcut.kind !== 'spell' || ability.shortcut.level !== 0) return false
   const action = content.action(ability.shortcut.spell)
-  return !isHarmful(action) && !needsSquares(action) && action.apply.length > 0
+  const shines = action.apply.some(({ feature }) => content.feature(feature).rules.some((r) => r.rule === 'sheds-light'))
+  return !isHarmful(action) && !needsSquares(action) && action.apply.length > 0 && !shines
 }
 
 const nobody = (list: { problem: string | null }[]): string | null => (list.some((t) => t.problem === null) ? null : list.length === 0 ? 'nobody there' : 'nobody in reach of it from here')

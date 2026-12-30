@@ -6,7 +6,7 @@ import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { expect, it } from 'vitest'
 import { anybody, chanceFrom, HAIRS } from '../src/game/anybody.ts'
 import { readShape } from '@fukuro/body'
-import { lookOf, lookOfKind, peopleIn, voiceOf } from '../src/game/looks.ts'
+import { actorOf, lookOf, lookOfKind, peopleIn, voiceOf } from '../src/game/looks.ts'
 
 const content = loadRules()
 function seen(name: string, more: Partial<HeroSpec> = {}, kind: 'fighter' | 'wizard' | 'rogue' = 'rogue') {
@@ -73,6 +73,12 @@ it('another version of a creature looks like its kin, and the bestiary can draw 
   const [ghoul, elder] = ['creature.ghoul', 'creature.old-ghoul'].map((key) => lookOfKind(more, newGame(), key))
   expect(elder).toEqual(ghoul)
   expect(lookOfKind(more, newGame(), 'somebody-who-left')).toBeNull()
+})
+it('whoever carries a light shows it, in the color of what gives it', () => {
+  const { state, ids } = prepare(SceneSchema.parse({ name: 'Jetty', size: [8, 8], creatures: [{ key: 'one', hero: hero('cleric', 1), at: [1, 1] }] }), content)
+  const light = (of: typeof state) => look(of, content, (w) => actorOf(w, ids['one']!, { x: 1, y: 1 }).light)
+  expect(light(state)).toBeNull()
+  expect(light(change(state, content, (w) => { w.applyFeature(ids['one']!, 'feature.light', { source: ids['one']! }) }).state)).toEqual({ feet: 20, color: '#fff1cf' })
 })
 it('a figure learns how many of something it has', () => {
   const own = buildContent([CORE, rulesPack(loadDefinitions()), pack('samples', [{ id: 'feature.candle', name: 'Candle', kind: 'spell-effect', stacking: 'stack', look: { counts: 'candles' } }])])

@@ -55,6 +55,11 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     run(ctx, event) { if (event.feature !== ctx.feature.id && event.tags.includes(ctx.params.tag)) event.prevented = true },
   }),
   defineHandler({
+    name: 'only-the-newest', on: 'feature.applied',
+    doc: 'Whoever has caused this can keep it on one creature at a time: it ends as soon as they cause the same one again, wherever that is. Listen with `as: anyone`.',
+    run(ctx, event) { if (event.feature === ctx.feature.id && event.source === ctx.instance.source && event.instance !== ctx.instance.id) ctx.removeInstance(ctx.instance.id, 'there is a newer one') },
+  }),
+  defineHandler({
     name: 'upkeep', on: 'turn.started',
     doc: 'Each running stance with the tag costs one use of a resource per round and ends when there is none left.', params: z.strictObject({ tag: z.string(), uses: z.string() }),
     run(ctx) {

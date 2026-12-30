@@ -148,6 +148,17 @@ describe('the world of the rules', () => {
     expect([later.game.clock - casts.smooth.game.clock, host.clock(later)]).toEqual([600, 3600])
     expect(host.clock(host.apply(later, { do: 'rest', with: {} }, null))).toBe(9 * 3600)
   })
+  it('bestows a feature for a time, or until the next night', () => {
+    const id = casts.smooth.game.party[0]!.creature
+    const has = (world: StoryWorld) => look(world.game, rules, (w) => w.has(id, 'feature.light'))
+    const later = (world: StoryWorld, hours: number) => host.apply(world, { do: 'advance-clock', with: { hours } }, null)
+    const day = host.apply(casts.smooth, { do: 'bestow', with: { feature: 'feature.light', hours: 24 } }, null)
+    // Without a character it is the main one. A night of eight hours is not the end of it.
+    expect([has(casts.smooth), has(day), has(host.apply(day, { do: 'rest', with: {} }, null)), has(later(day, 23)), has(later(day, 24))]).toEqual([false, true, true, true, false])
+    const night = host.apply(casts.smooth, { do: 'bestow', with: { feature: 'feature.light', 'until-rest': true } }, id)
+    expect([has(later(night, 30)), has(host.apply(night, { do: 'rest', with: {} }, null))]).toEqual([true, false])
+    expect(() => host.apply(casts.smooth, { do: 'bestow', with: { feature: 'feature.lihgt' } }, null)).toThrow('feature.lihgt')
+  })
   it('somebody joins, leaves and comes back', () => {
     let world = host.apply(casts.blunt, { do: 'join', with: { character: WARDEN } }, null)
     expect([host.party(world).present, world.here, world.game.creatures['warden']!.side]).toEqual([['brana', WARDEN], [], 'heroes'])

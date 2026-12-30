@@ -1,5 +1,5 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
-import { addItem, ALL_KNOWN, answer, award, BAG, change, checkKind, checkNames, container, keeperOf, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, rest, saveGame, seededDice, setTrap, skillRanks, slotsFor, standingOn, turnAgainst, whyNot, withOutside, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
+import { addItem, ALL_KNOWN, answer, award, BAG, change, checkKind, checkNames, container, keeperOf, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, rest, saveGame, seededDice, setTrap, skillRanks, slotsFor, standingOn, turnAgainst, whyNot, withOutside, type Command, type RestOptions, type Content, type ContentPack, type Ends, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
 import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, SettingsSchema, type AnyHook, type Problem, type Settings, type Story, type StoryContent } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
@@ -37,7 +37,7 @@ export function withLost(world: StoryWorld): StoryWorld {
 /** Words of a game on top of what the rules know. "who" is a creature. */
 export interface StoryWords {
   facts?: Record<string, Vocabulary['facts'][string] & { read(w: World, who: string): Json }>
-  effects?: Record<string, { params: ParamsOf; doc?: string; tells?: string; changes?: 'nothing' | 'party' | 'world'; run(w: World, params: Record<string, Json>, who: string | null): void }>
+  effects?: Record<string, { params: ParamsOf; doc?: string; tells?: string; changes?: 'nothing' | 'party' | 'world' | string[]; run(w: World, params: Record<string, Json>, who: string | null): void }>
   actions?: Vocabulary['actions']
   events?: Vocabulary['events']
   interactions?: string[]
@@ -191,6 +191,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
           params: { ...Object.fromEntries(content.leanings.map((l) => [`${bare(l.id)}?`, 'number' as const])), 'character?': 'character' as const, 'party?': 'flag' as const },
           doc: `Somebody leans more to one side: ${content.leanings.map((l) => `"${bare(l.id)}" below 0 is towards ${l.low.name}, above towards ${l.high.name}`).join('; ')}. Without a character it is whoever talks, or the main character. "party: true" is everybody.`,
         } }),
+        bestow: { changes: ['feature'], params: { feature: 'any', 'character?': 'character', 'hours?': 'number', 'minutes?': 'number', 'until-rest?': 'flag' }, doc: 'Something takes hold of somebody: a blessing, a curse, light that goes with them. "feature" is its id in the rules, such as feature.bless. It lasts for "hours" and "minutes" together, or until the next night, or for good if nothing is said. Without a character it is whoever talks, or the main character. Given again it begins anew.' },
         part: { params: { character: 'character' }, doc: 'Somebody leaves the party, but stays where they are.' },
         lose: { params: { character: 'character', 'berserk?': 'flag' }, doc: 'A companion is lost for good and turns against the party, with all they wear. They strike at whoever is closest; with "berserk: false" they fight with a clear head, on the side of the enemies. The main character is never lost. "join" brings somebody back.' },
         arrive: { changes: 'nothing', params: { character: 'character' }, doc: 'Somebody comes to where the party is.' },
@@ -291,6 +292,15 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
           const next = edit(world, (w) => { turnAgainst(w, creature, { side: FOES, feature: rage }) })
           if (!next.game.creatures[creature]!.lost) return next
           return isElsewhere(world, creature) ? leftThere(next, character, creature) : { ...next, here: [...without(world.here, character), character] }
+        }
+        case 'bestow': {
+          const feature = String(effect.with['feature'])
+          if (!content.ofKind('feature').some((f) => f.id === feature)) throw new Error(`bestow: ${feature} is no feature of the rules.`)
+          const bearer = creatureOf(world, String(effect.with['character'] ?? who ?? party(world).main))
+          if (bearer === undefined || !world.game.creatures[bearer]) return world
+          const rounds = Math.ceil((Number(effect.with['hours'] ?? 0) * 3600 + Number(effect.with['minutes'] ?? 0) * 60) / ROUND)
+          const ends: Ends[] = [...(rounds > 0 ? [{ on: 'clock' as const, at: world.game.clock + rounds }] : []), ...(effect.with['until-rest'] === true ? [{ on: 'rest' as const }] : [])]
+          return withLost(edit(world, (w) => { w.applyFeature(bearer, feature, { source: bearer, ends }) }))
         }
         case 'part': {
           const next = creature === undefined ? world : edit(world, (w) => { leaveParty(w, creature); w.creature(creature).side = OTHERS; w.touch() })

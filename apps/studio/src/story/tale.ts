@@ -11,13 +11,13 @@ import type { Message, MessageKind } from '../game/messages.ts'
 import { listed } from './peril.ts'
 import { knownTo, toldOf, wayShown } from './shown.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
-import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
+import type { ActorView, CarriedLight, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
 import { space, BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type CommandOf, type Content, type GameEvent, type GameState, type Point, type Roll, leaningShown, leanOf, type Lean } from '@fukuro/rules'
 import { answersOf, dialoguesWith, EVERYONE, OWN } from '@fukuro/story'
 import type { CheckDef, CheckView, Effect, Foreseen, Game, HelpView, Json, JournalEntry, Move, OptionView, OutsideEvent, Question, Report, Verdict, Wanting, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
-import { actorOf, healthOf, SIDE_COLORS } from '../game/looks.ts'
+import { actorOf, healthOf, lightCarriedBy, SIDE_COLORS } from '../game/looks.ts'
 import type { FindsWays } from '../game/minds.ts'
 import { withArranged, type Session } from '../game/session.ts'
 import { Readying } from './ready.ts'
@@ -1647,12 +1647,20 @@ export class Tale {
     const speed = this.#o.speed?.() ?? 1
     // Nobody talks to people on tiptoe.
     const low = this.talk || this.showing || this.night ? [] : this.game.world.sneaking
+    const lights = this.#lights()
     this.#o.screen.pose(this.people.map((id): Pose => {
       const [now, old] = [this.places[id]!, this.#before[id] ?? this.places[id]!]
       const far = Math.hypot(now.x - old.x, now.y - old.y, (now.height - old.height) / 5)
-      return { id, ...this.#between(id), facing: now.facing, pace: this.roaming && far > 0.01 && far < 1.5 ? far * BEATS * (Number.isFinite(speed) ? speed : 1) : 0, ...this.#seat(id), ...(low.includes(id) ? { sneaks: true } : {}) }
+      return { id, ...this.#between(id), facing: now.facing, pace: this.roaming && far > 0.01 && far < 1.5 ? far * BEATS * (Number.isFinite(speed) ? speed : 1) : 0, ...this.#seat(id), ...(low.includes(id) ? { sneaks: true } : {}), light: lights[id] ?? null }
     }))
   }
+  /** Who carries a light. Asked in every picture, and worked out when the game has changed. */
+  #lights(): Readonly<Record<string, CarriedLight>> {
+    const { game } = this.now.world
+    if (this.#lit?.of !== game) this.#lit = { of: game, lights: this.#read((w) => Object.fromEntries(this.people.flatMap((id) => { const light = lightCarriedBy(w, id); return light ? [[id, light]] : [] }))) }
+    return this.#lit.lights
+  }
+  #lit: { of: World['game']; lights: Record<string, CarriedLight> } | null = null
   /** Where somebody is in the picture, between two beats. */
   #between(id: string): { x: number; y: number; height: number } {
     const share = this.roaming ? Math.min(1, this.#spare) : 1

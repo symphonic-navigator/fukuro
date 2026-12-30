@@ -2,7 +2,7 @@
 import { madeOf } from './noises.ts'
 import { addMonster, canReach, change, depthOf, isWonOver, look, mainWeapon, newGame, partnersIn, profile, sees, sizeOf, SPACE, type Content, type CreatureState, type GameState, type Point, type World } from '@fukuro/rules'
 import { CLOTHES, isPerson, PEOPLE as FIGURES } from '@fukuro/assets-heroes'
-import { shownDepth, type ActorView, type Look } from '@fukuro/render'
+import { shownDepth, type ActorView, type CarriedLight, type Look } from '@fukuro/render'
 import { readMoves } from '@fukuro/movement'
 import { LOOKS, type Look as PaintedLook } from '@fukuro/portraits'
 import { movesOf } from '../movements.ts'
@@ -163,6 +163,13 @@ export function lookOf(w: World, id: string): Look {
   const { figure } = looksFor(creature, w.content)
   return figure ? { ...base, asset: figure } : base
 }
+/** The light somebody carries, by the rule `sheds-light`. The first feature that says so with a color in its `look` gives it its own. */
+export function lightCarriedBy(w: World, id: string): CarriedLight | null {
+  const feet = w.creature(id).dead ? 0 : Number(w.rule(id, 'sheds-light'))
+  if (feet <= 0) return null
+  const color = w.actives(id).filter((it) => it.feature.rules.some((r) => r.rule === 'sheds-light')).map((it) => lookIn(w.content, it.feature.id)['light']).find((it) => typeof it === 'string')
+  return { feet, ...(color ? { color } : {}) } as CarriedLight
+}
 const SIZE_ORDER = ['fine', 'diminutive', 'tiny', 'small', 'medium', 'large', 'huge', 'gargantuan', 'colossal']
 
 export const SIDE_COLORS = { heroes: '#46b8a6', pet: '#8fd0ff', monsters: '#e0523f', bystanders: '#d9b45f', friends: '#9ad46a', /** Against everybody. */ berserk: '#c77dff' }
@@ -196,7 +203,7 @@ export function actorOf(w: World, id: string, at: Omit<Point, 'layer'> & { layer
   return {
     id, look: lookOf(w, id), at: { ...downAt(w.state, at), ...heightAt(w.state, at) }, space: SPACE[sizeOf(w, id)], color: colorOf(w, creature), label: creature.name,
     health: healthOf(w, id), posture: postureOf(w, id), faint: Boolean(w.rule(id, 'invisible')), ours: w.state.party.some((it) => it.creature === id), against: colorOf(w, creature) === SIDE_COLORS.monsters || colorOf(w, creature) === SIDE_COLORS.berserk,
-    ...(isFlanked(w, id) ? { signs: [FLANKED] } : {}),
+    light: lightCarriedBy(w, id), ...(isFlanked(w, id) ? { signs: [FLANKED] } : {}),
   }
 }
 /** How high a square of the fight lies, if it does not lie on the ground. */
