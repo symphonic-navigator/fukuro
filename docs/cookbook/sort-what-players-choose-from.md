@@ -21,13 +21,11 @@ Use this when a feat, spell, skill, class feature or item stands under "Other" o
 2. Use words that are there already, as long as one fits: `grep -rh "^shelf:" packages/rules-data/content/feats | sort | uniq -c`. A new word is a new tag, and nothing else has to be done for it. New groups stand behind those in `ORDER`.
 3. For the picture on the card add `glyph`, a name from `packages/ui/src/glyphs.ts`.
 
-The rules carry `shelf` along and never read it. Two tags come from the engine: **Possible now** and, for skills, **Of your class**.
+   The rules carry `shelf` along and never read it. Two tags come from the engine: **Possible now** and, for skills, **Of your class**.
 
-## How the tags work
+4. Know how the tags work before you add one. Several tags mean all of them: "Melee" and "Defense" shows what is both. A tag shows how many cards would be left with it, and one that would leave none is dark. Y on the controller goes to the tags and back to the card, held it takes all of them off.
 
-Several tags mean all of them: "Melee" and "Defense" shows what is both. A tag shows how many cards would be left with it, and one that would leave none is dark. Y on the controller goes to the tags and back to the card, held it takes all of them off.
-
-To use the same bar on a page of your own in the engine, take `TagBar` from `apps/studio/src/gui/making/parts.tsx`, and `sift` for what is left.
+5. To use the same bar on a page of your own in the engine, take `TagBar` from `apps/studio/src/gui/making/parts.tsx`, and `sift` for what is left.
 
 ## Check
 

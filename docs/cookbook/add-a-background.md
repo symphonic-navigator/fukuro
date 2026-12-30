@@ -35,7 +35,7 @@ In the engine both folders lie in `packages/rules-data/content`.
      - { stat: skill.bluff, value: 1, type: trait }
    ```
 
-   A gift is a feature like any other. It can have hooks, too: [add-a-feat.md](add-a-feat.md).
+   A gift is a feature like any other. It can have hooks, too: [all of them](../authoring/reference.md).
 4. A hero who is written out gets one with `background: background.smuggler`. A script or a dialogue can ask for the gift like for any feature.
 
 ## Check
