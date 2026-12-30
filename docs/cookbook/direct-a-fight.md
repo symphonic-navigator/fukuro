@@ -49,6 +49,8 @@ Use this when a fight should have a plot: reinforcements in round 3, a boss who 
    | `effects` | Effects of the story, as in quests: `[{ do: earn, with: { gold: 7 } }]` |
    | `end` | `won`, `lost` or `parted` |
 
+   The blow that beats the last enemy ends the fight at once. What waits for it, such as `fallen: [a, b]`, still happens, right after the fight: `say`, `set` and `effects`. Nobody who is down says anything then. `enter` comes too late there: for a second wave after the first one ask `cleared: true`, that keeps the fight open.
+
 3. Phases change one creature until the fight is over: how it thinks, and features it gains or loses. Here a ritual that was finished:
 
    <!-- from: scenes/broken-fort.yaml -->

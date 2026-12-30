@@ -74,7 +74,9 @@ export function direct(before: StoryWorld, fought: GameState, deps: RunDeps): Pl
   const { scene, ground, content } = deps
   const plan: Plan = { world: before, entering: [], commands: [], events: [], said: [], effects: [] }
   const encounter = fought.encounter
-  if (!before.brawl || !encounter || encounter.winner !== null || scene.fights.length === 0) return plan
+  if (!before.brawl || !encounter || scene.fights.length === 0) return plan
+  // The last blow has ended the fight. What it brings about still happens, but nobody joins, changes or ends anything any more.
+  const closed = encounter.winner !== null
   const draft = new Draft(before, deps)
   const { world } = draft
   world.brawl = { ...before.brawl, sides: { ...before.brawl.sides }, happened: { ...before.brawl.happened } }
@@ -82,7 +84,7 @@ export function direct(before: StoryWorld, fought: GameState, deps: RunDeps): Pl
   const { round } = encounter
   let [any, over] = [false, false]
   const end = (how: 'won' | 'lost' | 'parted') => {
-    if (over) return
+    if (over || closed) return
     over = true
     const others = Object.keys(encounter.positions).filter((id) => fought.creatures[id]!.side !== HEROES && !fought.creatures[id]!.dead)
     const foe = others.map((id) => fought.creatures[id]!.side)[0] ?? 'monsters'
@@ -90,6 +92,8 @@ export function direct(before: StoryWorld, fought: GameState, deps: RunDeps): Pl
     const leaves = how === 'won' ? look(fought, content, (w) => others.filter((id) => w.isUp(id) && !w.isAlly(id, Object.keys(encounter.positions).find((h) => fought.creatures[h]!.side === HEROES) ?? id))) : []
     plan.commands.push({ type: 'end-combat', winner: how === 'won' ? HEROES : how === 'lost' ? foe : 'nobody', outcome: how === 'parted' ? 'parted' : 'victory', leaves })
   }
+  /** The last blow has silenced them. */
+  const silent = (key: string | undefined): boolean => { const id = key === undefined ? undefined : world.ids[key]; return id !== undefined && look(fought, content, (w) => w.creature(id).dead || !w.isUp(id)) }
   for (let turn = 0; turn < 10 && !over; turn++) {
     let more = false
     for (const fight of scene.fights) {
@@ -104,7 +108,7 @@ export function direct(before: StoryWorld, fought: GameState, deps: RunDeps): Pl
         happened[key] = round
         any = more = true
         for (const deed of event.do) {
-          if ('enter' in deed) for (const id of whoIs(scene, world.ids, deed.enter)) {
+          if ('enter' in deed && !closed) for (const id of whoIs(scene, world.ids, deed.enter)) {
             if (encounter.positions[id] || plan.entering.includes(id) || encounter.gone.includes(id) || !fought.creatures[id] || fought.creatures[id]!.dead) continue
             const entry = scene.creatures.find((c) => world.ids[c.key] === id)
             const place = scene.places.find((p) => p.key === deed.at) ?? entry
@@ -115,15 +119,18 @@ export function direct(before: StoryWorld, fought: GameState, deps: RunDeps): Pl
             if (character !== undefined && !world.here.includes(character)) world.here = [...world.here, character]
             plan.entering.push(id)
           }
-          if ('say' in deed) plan.said.push({ who: deed.who === undefined ? null : (world.ids[deed.who] ?? null), text: deed.say })
+          if ('say' in deed && !(closed && silent(deed.who))) plan.said.push({ who: deed.who === undefined ? null : (world.ids[deed.who] ?? null), text: deed.say })
           if ('set' in deed) {
-            if (isSceneTrap(scene, deed.set)) plan.commands.push({ type: 'set-trap', trap: deed.set, to: deed.to as 'armed' })
+            // The fight takes no more commands, and its things are put away: then the story does it.
+            if (closed) plan.effects.push({ do: 'set-object', with: { object: deed.set, to: deed.to } })
+            else if (isSceneTrap(scene, deed.set)) plan.commands.push({ type: 'set-trap', trap: deed.set, to: deed.to as 'armed' })
             else setQuietly(draft, deed.set, deed.to)
           }
           if ('effects' in deed) plan.effects.push(...(deed.effects as Record<string, Json>[]))
           if ('end' in deed) end(deed.end)
         }
       })
+      if (closed) continue
       for (const phase of fight.phases) {
         const key = `${fight.key}:${phase.key}`
         if (happened[key] !== undefined || over || !now(phase.when)) continue
