@@ -57,6 +57,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let heroes heal, bless and drink potions while nobody fights | [let-heroes-use-abilities-on-the-road.md](let-heroes-use-abilities-on-the-road.md) |
 | Let heroes prepare other spells after a night, or keep a spellbook | [let-heroes-prepare-spells.md](let-heroes-prepare-spells.md) |
 | Let the party cast its lasting spells on everybody with one press | [let-the-party-prepare.md](let-the-party-prepare.md) |
+| Add a formation the party can walk in | [add-a-formation.md](add-a-formation.md) |
 | Put scrolls and wands into chests and shops, or make another thing that carries spells | [add-scrolls-and-wands.md](add-scrolls-and-wands.md) |
 | Change the two rows of the action bar and the groups that fill themselves, or say who is healed by what harms others | [change-the-action-bar.md](change-the-action-bar.md) |
 | Add a people to play, with traits to choose from; let players choose among several peoples; favored classes | [add-a-people.md](add-a-people.md) |

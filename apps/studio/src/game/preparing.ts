@@ -23,6 +23,8 @@ export interface PrepRoad {
   readonly open: boolean
   readonly board: PrepBoard
   readonly plan: PrepPlan
+  /** What would help most. */
+  readonly suggestion: PrepPlan
   readonly kept: Preparations
   readonly settings: { nights: boolean; time: boolean }
   readonly missed: readonly { buff: string; on: string[]; by: string[]; why: string }[]
@@ -42,7 +44,7 @@ export class PrepDesk {
   pick: PrepPart = 'day'
   #desk: Desk
   #changed: () => void
-  /** Null is the suggestion. */
+  /** Null is what the game begins with. */
   #steps: (PrepPlan | null)[] = []
   constructor(desk: Desk, changed: () => void) {
     this.#desk = desk
@@ -111,9 +113,16 @@ export class PrepDesk {
   suggest(): void {
     const { road } = this
     if (!road) return
-    if (road.kept.plan === null) return this.say('This is the suggestion already.')
-    this.#set(null)
-    this.say('The suggestion is back. Undo brings yours again.')
+    if (this.isSuggested) return this.say('This is the suggestion already.')
+    this.#set(road.suggestion)
+    this.say('Everything that helps. Undo brings yours back.')
+  }
+  /** The plan casts just what would be suggested. */
+  get isSuggested(): boolean {
+    const { road } = this
+    if (!road) return false
+    const said = (plan: PrepPlan) => JSON.stringify(Object.entries(plan).filter(([, l]) => l.on.length > 0).map(([id, l]) => [id, [...l.on].sort(), l.by, l.when]).sort(([a], [b]) => (a! < b! ? -1 : 1)))
+    return said(road.plan) === said(road.suggestion)
   }
   setNights(on: boolean): void { this.road?.keep({ nights: on }) }
   get canUndo(): boolean { return this.#steps.length > 0 }

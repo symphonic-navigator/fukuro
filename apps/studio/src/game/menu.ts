@@ -47,7 +47,7 @@ export function orderWheel(studio: Studio): (PartyOrder | null)[] {
   const shape = formationItems(tale, desk).find((it) => it.on)
   return [...placed(studio, [
     ...orderItems(tale, desk),
-    { id: 'shape', name: 'Formation', formation: tale.formation, note: shape ? `Now: ${shape.name}` : '', on: false, problem: shape?.problem ?? null, run: () => desk.setWheel({ kind: 'formation', picked: null }) },
+    { id: 'shape', name: 'Formation', formation: tale.formation, slots: shape?.slots ?? [], note: shape ? `Now: ${shape.name}` : '', on: false, problem: shape?.problem ?? null, run: () => desk.setWheel({ kind: 'formation', picked: null }) },
     { id: 'ready', name: 'Get ready', glyph: 'ward', note: 'Cast what you have planned', on: false, problem: desk.preparing.isThere ? busy : 'Nobody can prepare anything', run: () => desk.preparing.open() },
     { id: 'camp', name: 'Camp', glyph: 'sleep', note: 'Rest, and who comes along', on: false, problem: busy, run: () => { goTo(studio, 'camp') } },
   ] as PartyOrder[]), null]

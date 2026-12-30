@@ -1099,12 +1099,23 @@ export interface Pages {
   /** How the others follow whoever goes first. */
   formation: {
     data: {
-      shapes: readonly { id: string; name: string; on: boolean }[]
+      /** `own`: the player has made it, and can delete it. */
+      shapes: readonly { id: string; name: string; on: boolean; own: boolean }[]
       /** Who stands where in the shape that is on, whoever leads first. In squares from the leader: `back` behind them, `side` to the right. */
       people: readonly { id: string; name: string; leads: boolean; /** On their own now: they follow nobody. */ alone: boolean; back: number; side: number }[]
+      /** So far back, and so far to each side, somebody can be put. */
+      reach: { back: number; side: number }
+      /** So many shapes of their own the player can still make. */
+      room: number
     }
     orders: {
       walkAs(shape: string): void
+      /** Another place for somebody, in whole squares from whoever goes first. Whoever stands there changes places with them. A shape of the game stays as it is: a copy becomes the player's own, and is on. */
+      put(who: string, back: number, side: number): void
+      /** A copy of the shape that is on, as one of the player's own. */
+      copy(): void
+      /** Deletes one of the player's own. */
+      drop(shape: string): void
       /** Everything about this hero, one step deeper. */
       show(who: string): void
     }
@@ -1122,7 +1133,7 @@ export interface Pages {
       /** What is looked at: `chosen`, or the first cell. */
       now: string | null
       about: PrepAbout | null
-      /** This is the suggestion, and nobody has changed it. */
+      /** This is just what "Suggest" would make of it. */
       suggested: boolean
       canUndo: boolean
       said: { text: string; key: number } | null

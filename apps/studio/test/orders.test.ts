@@ -1,3 +1,4 @@
+import { shapesOf } from '@fukuro/crpg'
 import { FORMATIONS } from '@fukuro/crpg'
 import { expect, test } from 'vitest'
 import { aloneItem, formationItems, orderItems } from '../src/game/orders.ts'
@@ -6,7 +7,7 @@ import type { Tale } from '../src/story/tale.ts'
 /** A story as far as orders know it. */
 function told({ roaming = true } = {}) {
   const tale = {
-    roaming, leader: 'ada', sneaking: false, inRounds: false, armed: false, formation: 'wedge', alone: [] as string[], get isSplit(): boolean { return tale.alone.length > 0 },
+    roaming, leader: 'ada', sneaking: false, inRounds: false, armed: false, formation: 'wedge', shapes: shapesOf({ march: { formation: 'wedge' } } as never), alone: [] as string[], get isSplit(): boolean { return tale.alone.length > 0 },
     nameOf: (id: string) => id, isAlone: (id: string) => tale.alone.includes(id),
     arm: () => { tale.armed = !tale.armed }, sneak: () => { tale.sneaking = !tale.sneaking }, setRounds: () => { tale.inRounds = !tale.inRounds },
     split: () => { tale.alone = tale.isSplit ? [] : ['ada', 'bo'] }, stay: (id: string, on: boolean) => { tale.alone = on ? [id] : [] }, form: (shape: string) => { tale.formation = shape },

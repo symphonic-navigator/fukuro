@@ -60,7 +60,7 @@ export function houseRulesOf(definitions: readonly { data: unknown }[]): HouseRu
     ...(settings?.['help-with-rolls'] === true ? { help: true } : {}), ...(read.success && read.data.rerolls !== 'none' ? { rerolls: read.data.rerolls } : {}), ...(read.success && read.data.preparations['until-night'] ? { prepare: prepareOf(read.data) } : {}),
   }
 }
-const prepareOf = (s: Pick<Settings, 'preparations'>): RunSettings['prepare'] => ({ open: s.preparations.open, time: s.preparations['takes-time'], nights: s.preparations['after-a-night'], long: s.preparations['until-night'] })
+const prepareOf = (s: Pick<Settings, 'preparations'>): RunSettings['prepare'] => ({ open: s.preparations.open, time: s.preparations['takes-time'], nights: s.preparations['after-a-night'], long: s.preparations['until-night'], first: s.preparations['begins-with'] })
 /** The action a game means with "first-aid". */
 const aidOf = (said: string): string | null => (said === 'none' ? null : said === 'rulebook' ? SETTINGS.aid : said)
 /** What is wrong with the first aid a game or a level names, or null. */

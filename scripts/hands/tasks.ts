@@ -243,6 +243,19 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Make a shape of your own', scene: 'dry-cellar-tavern', run: async (player) => {
+      await player.do('Open the party', (hands) => hands.tap('up'))
+      await player.until('the formation is open', `studio.desk.page === 'formation'`)
+      await player.do('To somebody behind', (hands) => hands.tap('down'))
+      await player.do('Take them in the hand', async (hands) => { await player.says('x', /Move/); hands.tap('x') })
+      await player.do('Two steps back, and let go', async (hands) => { hands.tap('down'); hands.tap('down'); await player.says('x', /Leave/); hands.tap('x') })
+      await player.until('it is a shape of their own', `${TALE}.formation === 'own:1'`)
+      await player.do('Take somebody, and put them back', async (hands) => { hands.tap('x'); hands.tap('down'); await player.says('b', /Back where/); hands.tap('b') })
+      await player.until('the page is still open', `studio.desk.page === 'formation' && !document.querySelector('.g-stands[data-hand]')`)
+      await player.do('Close', async (hands) => { await player.says('b', /Close/); hands.tap('b') })
+    },
+  },
+  {
     name: 'From one page straight to another', scene: 'dry-cellar-tavern', run: async (player) => {
       await player.do('Open the gear with the cross', (hands) => hands.tap('right'), { often: true })
       await player.until('it is open', `studio.desk.page === 'gear'`)

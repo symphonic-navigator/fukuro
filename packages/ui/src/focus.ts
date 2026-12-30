@@ -159,6 +159,7 @@ export class PadFocus {
   /** `inside`: only among what lies in there. */
   move(way: Direction, inside: string | null = null): void {
     if (!this.#on) return
+    if (this.#on.dataset['uiMove'] !== undefined) return void this.#on.dispatchEvent(new CustomEvent('ui-move', { detail: way }))
     // Most values lie from left to right. What stands upright, such as a float on its line, goes up and down, and to the sides one walks on.
     const upright = this.#on.dataset['uiTurn'] === 'upright'
     if (upright === (way === 'up' || way === 'down') && turn(this.#on, way === 'left' || way === 'down' ? -1 : 1)) return
@@ -183,8 +184,8 @@ export class PadFocus {
 export function markPlace(it: Element | null | undefined, on?: boolean): void {
   if (it instanceof HTMLElement && it.dataset['uiMark'] !== undefined && it.dataset['uiMark'] !== String(on)) it.dispatchEvent(new CustomEvent('ui-mark', { detail: on }))
 }
-/** A `ref` for a component that hears what controller, mouse and finger say to it: `ui-mark`, `ui-many`, `ui-turn`, `ui-back`, `ui-hold`, and `ui-light` when the light comes to it. */
-export const hears = (deeds: Partial<Record<'ui-mark' | 'ui-many' | 'ui-turn' | 'ui-back' | 'ui-hold' | 'ui-light', ((detail: never) => void) | undefined>>) => (it: HTMLElement | null): (() => void) | undefined => {
+/** A `ref` for a component that hears what controller, mouse and finger say to it: `ui-mark`, `ui-many`, `ui-turn`, `ui-back`, `ui-hold`, `ui-light` when the light comes to it, and `ui-move` with a direction: with `data-ui-move` it goes where the player pushes, and the light stays on it. */
+export const hears = (deeds: Partial<Record<'ui-mark' | 'ui-many' | 'ui-turn' | 'ui-back' | 'ui-hold' | 'ui-light' | 'ui-move', ((detail: never) => void) | undefined>>) => (it: HTMLElement | null): (() => void) | undefined => {
   if (!it) return undefined
   const list = Object.entries(deeds).flatMap(([name, run]) => (run ? [[name, (event: Event) => (run as (detail: unknown) => void)((event as CustomEvent).detail ?? undefined)] as const] : []))
   for (const [name, hear] of list) it.addEventListener(name, hear)
