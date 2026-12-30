@@ -14,7 +14,7 @@ export interface Watched {
   readonly notice: { text: string; bad: boolean } | null
   readonly bark: { who: string | null; text: string } | null
   readonly session: { readonly real: { state: GameState; log: readonly LogLine[]; question: { decider: string; prompt: string; kind: string; options: readonly { id: string }[] } | null }; readonly messages: { readonly all: readonly Message[] } } | null
-  readonly tale: { readonly fighting: boolean; readonly talk: unknown; readonly asking: unknown; readonly showing: boolean; readonly lines: readonly Said[]; readonly goods: unknown; readonly map: unknown; readonly company: unknown; readonly night: unknown } | null
+  readonly tale: { readonly fighting: boolean; readonly talk: unknown; readonly asking: unknown; readonly showing: boolean; readonly lines: readonly Said[]; readonly goods: unknown; readonly map: unknown; readonly company: unknown; readonly night: unknown; readonly inRounds: boolean; readonly halts: number } | null
   /** What the browser counts about its sound output, null if it does not. */
   readonly soundOutput: { gaps: number; seconds: number; behind: number } | null
   readonly tray: { readonly lanes: readonly (readonly Falling[])[] }
@@ -49,7 +49,7 @@ function dieWords(die: Falling, state: GameState | undefined): string {
 /** Begins to write. Gives back how to end it. */
 export function followPlay(studio: Watched, log: PlayLog, content: Content): () => void {
   let session: Watched['session'] = null
-  let [seq, line, die, message, banner] = [-1, 0, 0, 0, 0]
+  let [seq, line, die, message, banner, halts] = [-1, 0, 0, 0, 0, 0]
   let [doing, turn, question, notice, bark] = ['', '', '', '', '']
   let fight: object | string | null = null
   function follow(): void {
@@ -64,8 +64,12 @@ export function followPlay(studio: Watched, log: PlayLog, content: Content): () 
     const encounter = state?.encounter ?? null
     const fighting = encounter !== null && encounter.winner === null && (!tale || tale.fighting)
     const now = studio.mode === 'edit' ? 'building' : !session ? 'nothing' : fighting ? 'fighting' : tale?.showing ? 'a scene plays' : tale?.asking ? 'asked' : tale?.talk ? 'talking' : tale?.goods ? 'goods' : tale?.map ? 'map' : tale?.company ? 'camp' : tale?.night ? 'night' : 'walking'
-    const words = `${now}${studio.paused ? ', paused' : ''}`
+    const words = `${now}${now === 'walking' && tale?.inRounds ? ', round by round' : ''}${studio.paused ? ', paused' : ''}`
     if (words !== doing) log.note('now', doing = words)
+    // Another tale counts from the beginning.
+    const halted = tale?.halts ?? 0
+    if (halted > halts) log.note('note', 'Nobody gets any further in this round')
+    halts = halted
     if (fighting && fight === null) {
       fight = 'on'
       log.note('fight', 'A fight begins', { standing: standing(state!, content) })

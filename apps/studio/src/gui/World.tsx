@@ -20,13 +20,14 @@ import { Foot, Shape } from './parts.tsx'
 import { ActionBar, Piece } from './Pieces.tsx'
 import { QuestPointer } from './Quest.tsx'
 import { Side } from './Side.tsx'
+import { StillSign } from './StillSign.tsx'
 import { ReadyChip, ReadyWindow } from './Ready.tsx'
 import { TalkWindow } from './TalkWindow.tsx'
 import { Wheels } from './Wheels.tsx'
 import '../ui/story.css'
 
 /** Everything of a running game is drawn in here: it gives the letters, the colors and the unit. The Studio keeps a line of its own at the top. */
-export const Gui = ({ studio, children }: { studio: Studio; children: ReactNode }) => <div className="gui contents" data-bare={studio.bare || undefined} style={{ '--g-top': studio.leave || studio.making ? 'var(--inset-top, 0px)' : '60px', ...(studio.dressing?.open ? { '--g-right': 'min(396px, 40vw)' } : {}) } as CSSProperties}><GameStyles css={studio.dressing?.css ?? ownLayout} />{studio.mode === 'play' && <Edge studio={studio} />}{children}{studio.mode === 'play' && <><News studio={studio} /><CombatBanner studio={studio} /></>}</div>
+export const Gui = ({ studio, children }: { studio: Studio; children: ReactNode }) => <div className="gui contents" data-bare={studio.bare || undefined} style={{ '--g-top': studio.leave || studio.making ? 'var(--inset-top, 0px)' : '60px', ...(studio.dressing?.open ? { '--g-right': 'min(396px, 40vw)' } : {}) } as CSSProperties}><GameStyles css={studio.dressing?.css ?? ownLayout} />{studio.mode === 'play' && <Edge studio={studio} />}{children}{studio.mode === 'play' && <><StillSign studio={studio} /><News studio={studio} /><CombatBanner studio={studio} /></>}</div>
 
 export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
   const desk = studio.desk!
@@ -173,7 +174,6 @@ function RoadDeck({ studio, tale }: { studio: Studio; tale: Tale }) {
           <button type="button" title="Show what can be used" aria-label="Show what can be used" aria-pressed={studio.settings.showUses} data-note="With its name. Alt does it for as long as you hold it" onClick={() => studio.set({ showUses: !studio.settings.showUses })}><Glyph name="eye" size={24} /></button>
           {desk.party.length > 2 && <button type="button" title={shape} aria-label={shape} data-note="A press for the next shape" onClick={() => tale.form(shapes[(now + 1) % shapes.length]!.id)}><Shape of={shapes[now]?.slots ?? []} /></button>}
         </div>
-        {tale.inRounds && <Plank data-ui-skip title="Now everybody else has six seconds" onClick={() => tale.endRound()}>End round{leader ? `, ${tale.leftOf(leader)} ft` : ''}</Plank>}
       </div>
     </div>
   )
