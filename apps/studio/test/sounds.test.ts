@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { notesOfAll, soundFolderProblems, takesOfAll } from '../sounds-folder.ts'
+import { notesOfAll, soundFolderProblems, spokenOfAll, takesOfAll, voicesOfAll } from '../sounds-folder.ts'
+import { writeSpoken } from '../src/game/voices.ts'
 import { soundsModule } from '../sounds-plugin.ts'
 import { goRound, groupOf, readSounds, SoundBook } from '../src/game/sounds.ts'
 
@@ -46,6 +47,18 @@ test('a game that brings a sound anew brings all of its takes', () => {
   expect(soundsModule(where)).toContain('gong.mp3?inline')
   expect(soundFolderProblems(game)).toEqual([])
   expect(soundFolderProblems(mod).join()).toMatch(/step-bone.*soft/)
+})
+test('who speaks for whom is read in layers, and nonsense is told', () => {
+  const [game, mod] = ['game', 'mod'].map((it) => { const dir = join(mkdtempSync(join(tmpdir(), it)), 'sounds'); mkdirSync(dir); return dir }) as [string, string]
+  writeFileSync(join(game, 'voices.yaml'), 'hero: { hero-woman: { for: she } }\ncast: { character.ann: { voice: Ida } }')
+  writeFileSync(join(mod, 'voices.yaml'), 'cast: { character.ann: { voice: Vera } }')
+  writeFileSync(join(game, 'spoken.yaml'), writeSpoken({ 'line-hello~aaaaa1': { text: 'Good: "evening".', file: 'f1' } }))
+  const where = [{ layer: 'the game', dir: game }, { layer: 'mod:voices', dir: mod }]
+  expect(voicesOfAll(where)).toEqual({ hero: { 'hero-woman': { for: 'she' } }, cast: { 'character.ann': { voice: 'Vera' } } })
+  expect(spokenOfAll(where)).toEqual({ 'line-hello~aaaaa1': { text: 'Good: "evening".', file: 'f1' } })
+  expect(soundFolderProblems(game)).toEqual([])
+  writeFileSync(join(game, 'voices.yaml'), 'hero: { woman: { for: she } }')
+  expect(soundFolderProblems(game).join()).toMatch(/voices\.yaml: hero.*hero-woman/)
 })
 test('a bed goes round without a seam', () => {
   const even = goRound(new Float32Array(1000).fill(1), 100)

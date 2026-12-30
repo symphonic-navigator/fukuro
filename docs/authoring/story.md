@@ -230,6 +230,7 @@ Exactly one way on: `to`, `leave: true`, `check` or `then`.
 | `when` |  | condition |  |
 | `unavailable` |  | hide, grey, explain | What happens to it while its condition is not met: hidden, shown grey, or grey with the reason. Without it, the setting unavailable-options decides. |
 | `label` |  | text | A word shown with the option, such as "Lawful". |
+| `aloud` |  | yes or no | Whether the hero says it aloud, so that it can be recorded. Without it: yes in a conversation with a person, no at a thing, where options are deeds. |
 | `once` |  | talk, ever, no | Can be picked once per conversation, or once in the whole game. Without it: options with a check once ever, others as often as one likes. |
 | `check` |  | a check |  |
 | `effects` |  | list of effects |  |

@@ -37,6 +37,10 @@ declare module 'virtual:sounds' {
     notes: Record<string, import('./game/sounds.ts').SoundNotes>
     /** What mix.yaml says, from below to above. */
     mixes: import('@fukuro/crpg').Mix[]
+    /** What voices.yaml says in all layers. */
+    voices: import('@fukuro/crpg').Voices
+    /** What spoken.yaml says in all layers. */
+    spoken: import('@fukuro/crpg').SpokenNotes
     /** Recordings as data addresses, by take: "step-stone-1". */
     files: Record<string, () => Promise<string>>
   }
