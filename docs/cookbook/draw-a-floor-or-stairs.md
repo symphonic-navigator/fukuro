@@ -14,7 +14,7 @@ Use this for the looks of bridges, storeys, stairs, ladders, hatches and levers.
 
    <!-- from: assets/base/src/storeys.ts -->
    ```ts
-  { id: 'deck.stone', name: 'Stone Floor', group: 'deck', build: ([w, d], thickness) => group(box(w, thickness, d, 0, -thickness / 2, 0, soft(flagstones()))) },
+  { id: 'deck.stone', name: 'Stone Floor', group: 'deck', surface: 'stone', build: ([w, d], thickness) => group(box(w, thickness, d, 0, -thickness / 2, 0, soft(flagstones()))) },
    ```
 
 2. Stairs and ladders have the group `stairs`. They go up along x, from the ground at `-length / 2` to `rise` at `length / 2`.
@@ -28,7 +28,8 @@ Use this for the looks of bridges, storeys, stairs, ladders, hatches and levers.
 
 4. Use `soft(...)` for materials of floors and stairs. Then they fade when they hide the heroes.
 
-5. Name the asset in a scene: `floors: [{ asset: deck.stone, … }]`.
+5. `surface` says what steps on it sound like: [make-steps-and-blows-heard.md](make-steps-and-blows-heard.md).
+6. Name the asset in a scene: `floors: [{ asset: deck.stone, … }]`.
 
 ## Check
 

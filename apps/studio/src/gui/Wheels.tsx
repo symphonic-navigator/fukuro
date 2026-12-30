@@ -30,7 +30,7 @@ export function Wheels({ studio }: { studio: Studio }) {
     : menuItems(studio)
   return (
     <div className="g-veil" data-wheel={wheel.kind} onClick={(e) => { if (e.target === e.currentTarget) desk.setWheel(null) }}>
-      <SpokeWheel title={TITLES[wheel.kind]} spokes={spokes} picked={wheel.picked} empty={EMPTY[wheel.kind]} onPick={(i) => pickWheel(studio, i)} onHover={(picked) => desk.setWheel({ ...wheel, picked })} />
+      <SpokeWheel title={TITLES[wheel.kind]} spokes={spokes} picked={wheel.picked} empty={<>{EMPTY[wheel.kind]}<br /><small>Let go here: nothing</small></>} onMiddle={() => desk.setWheel(null)} onPick={(i) => pickWheel(studio, i)} onHover={(picked) => desk.setWheel({ ...wheel, picked })} />
     </div>
   )
 }

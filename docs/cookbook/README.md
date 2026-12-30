@@ -121,6 +121,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Give a scene music: areas, lists of tracks, fights, day and night | [add-music-to-a-scene.md](add-music-to-a-scene.md) |
 | Add a sound, or change how one sounds | [add-a-sound.md](add-a-sound.md) |
 | Say what a ground, feet, a weapon, an armor or a spell sounds like | [make-steps-and-blows-heard.md](make-steps-and-blows-heard.md) |
+| Give a scene weather: rain one hears, a storm with lightning and thunder | [make-weather.md](make-weather.md) |
 | Let code choose the music | [add-a-music-script.md](add-a-music-script.md) |
 | Give a person or a creature a 3D model with movements | [add-a-creature-model.md](add-a-creature-model.md) |
 | Let the player make a hero: classes, looks, hairstyles, voices, the first day | [let-the-player-make-a-hero.md](let-the-player-make-a-hero.md) |

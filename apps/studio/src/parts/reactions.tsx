@@ -28,7 +28,7 @@ export default definePart({
     )
     return (
       <Page name="reactions">
-        <section className="g-reactions">
+        <section className="g-reaction-page">
           <div className="g-who" data-ui-skip role="group" aria-label="Whom it is about">
             <button type="button" tabIndex={-1} className="g-who-way" aria-label="The one before" data-ui-key="lt" data-ui-words="Hero" onClick={() => orders.turnWho(-1)}><Cap name="lt" /></button>
             <button type="button" tabIndex={-1} data-on={who === null || undefined} aria-pressed={who === null} title="Everybody" onClick={() => orders.about(null)}><span className="g-crowd">{along.slice(0, 4).map((p) => <Face key={p.id} id={p.id} />)}</span>{who === null && <span>Everybody</span>}</button>

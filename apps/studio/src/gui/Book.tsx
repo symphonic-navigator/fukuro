@@ -3,7 +3,7 @@
 import type { Part } from '@fukuro/game'
 import { Cap, Frame, Glyph } from '@fukuro/ui'
 import { Fragment, useEffect, useReducer, type ComponentType } from 'react'
-import { chapters, goBack, goTo, isJoined, leavesOf, nameOf, openChapter, screenOf, SCREENS, turnTo, type ChapterId, type EngineChapter } from '../game/book.ts'
+import { chapters, goBack, goTo, isFramed, isJoined, leavesOf, nameOf, openChapter, screenOf, SCREENS, turnTo, type ChapterId, type EngineChapter } from '../game/book.ts'
 import { isBehind } from '../game/desk.ts'
 import type { Studio } from '../studio.ts'
 import BESTIARY from '../parts/bestiary.tsx'
@@ -22,6 +22,7 @@ import SPELLS from '../parts/spells.tsx'
 import { HeldItem } from '../ui/item.tsx'
 import { personOf } from '../ui/people.tsx'
 import { LevelScreen } from './making/Rise.tsx'
+import { HeroSide } from './HeroSide.tsx'
 import { PartPage } from './PartPage.tsx'
 import { PortraitPage } from './PortraitPage.tsx'
 import { SkillsBar } from './SkillsBar.tsx'
@@ -64,9 +65,10 @@ export function Book({ studio }: { studio: Studio }) {
   const usual = ours ? <PartPage studio={studio} id={id} part={ours} /> : View && <View key={page === 'portrait' ? id : undefined} studio={studio} id={id} />
   // Going up a level fills the window, as making a hero does.
   if (page === 'level' && !own) return usual
+  const framed = isFramed(studio)
   const key = `${chapter} ${desk.page}`
   return (
-    <div className="g-book" role="dialog" aria-label={nameOf(studio, chapter)} data-ui-window={chapter} data-screen={screen} data-changing={desk.changing || undefined} onPointerDown={(event) => { if (event.target === event.currentTarget) goTo(studio, null) }}>
+    <div className="g-book" role="dialog" aria-label={nameOf(studio, chapter)} data-ui-window={chapter} data-screen={screen} data-changing={desk.changing || undefined} data-framed={framed || undefined} onPointerDown={(event) => { if (event.target === event.currentTarget) goTo(studio, null) }}>
       {!desk.changing && <header className="g-book-head" data-ui-skip>
         <Way studio={studio} chapter={chapter} />
         <nav className="g-flags" aria-label="Pages" role="tablist">
@@ -79,6 +81,7 @@ export function Book({ studio }: { studio: Studio }) {
           <button type="button" tabIndex={-1} className="g-close" aria-label="Close" title="Back to the game" onClick={() => goTo(studio, null)}>×</button>
         </nav>
       </header>}
+      {framed && <HeroSide studio={studio} id={id} />}
       <Frame kind="big" className="g-book-frame" data-raised={chapter === 'skills' || undefined}><Fragment key={key}>{own ? <PartPage studio={studio} id={id} part={own} instead={usual} /> : usual}</Fragment></Frame>
       {chapter === 'skills' && <SkillsBar studio={studio} id={id} />}
       <HeldItem desk={desk} />

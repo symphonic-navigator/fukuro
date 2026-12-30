@@ -59,7 +59,7 @@ Nobody plays a sound here. A thing says what it is, the engine makes names of th
 
 5. Own names in `sounds/sounds.yaml`, until somebody records them: `hit-bell: { takes: block-metal, pitch: 0.7 }`.
 
-### Which names there are
+**Which names there are**
 
 | What happens | Names, best one first |
 |---|---|
@@ -76,7 +76,7 @@ Nobody plays a sound here. A thing says what it is, the engine makes names of th
 
 A cue of the stage carries its sounds along: `sounds: [{ at: 0.5, names: ['hit-bite', 'hit'] }]`, where `at` is a share of the time the cue takes. So they keep time with the movement at every pace, and stop with it.
 
-### When a foot comes down
+**When a foot comes down**
 
 Figures made of a model need nothing: the engine looks at the height of their feet in the clip. The model has to name them in `bones.feet`: [add-a-creature-model.md](add-a-creature-model.md). A figure that is drawn in code says it itself, in the seconds of its pose. Without it a foot comes down every 0.22 seconds.
 
@@ -84,7 +84,7 @@ Figures made of a model need nothing: the engine looks at the height of their fe
 tread: () => ({ at: [0.1, 0.35], every: 0.5 }),   // null: it has no feet
 ```
 
-### How loud
+**How loud**
 
 Running is louder than walking, and sneaking is a quarter of it. The one the player leads is heard in full, all others at half. What is at the side of the picture comes from that side, and what is far from its middle is quieter. Of a crowd only one foot in 45 milliseconds is heard. Only whom the player sees makes steps.
 

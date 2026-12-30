@@ -108,6 +108,8 @@ export interface ShowStage {
   readonly quality: Quality
   /** The player has asked the system for less motion. Flashes and shaking are nearly off already. */
   readonly calm: boolean
+  /** How bright the lightning of the weather is right now, 0 to 1. Lights and figures get it by themselves; ask in `every` for a sky of your own. */
+  readonly lightning: number
   /** It aborts when the show ends. For everything of your own that is not made here. */
   readonly signal: AbortSignal
   /** Your meshes. Squares as units: scene (x, y) is (x, z) here, and y points up. */

@@ -49,6 +49,7 @@ export function joinedLand(id: string, catalog: Catalog): LandAsset | undefined 
     surface: (x, y) => { const piece = pieceAt(x, y); return piece?.asset?.surface?.(x - piece.at[0], y - piece.at[1]) ?? (catalog.get(piece?.floor ?? floor, 'floor'))?.surface },
     plain: (x, y) => on(x, y, () => false, true),
     top: Math.max(0, ...hills.map((it) => it.height * FOOT)),
+    shelter: (x, y) => on(x, y, (land, i, j) => land.shelter?.(i, j) ?? false, false),
     glow: (x, y) => on(x, y, (land, i, j) => land.glow?.(i, j) ?? DARK, DARK),
     seats: Object.fromEntries(pieces.flatMap(({ at, asset }) => Object.entries(asset?.seats ?? {}).map(([name, seats]) => [name, seats.map((seat) => ({ ...seat, at: [seat.at[0] + at[0], seat.at[1] + at[1]] as const }))]))),
     lamps: pieces.flatMap(({ at, asset }) => (asset?.lamps ?? []).map((lamp) => ({ ...lamp, at: [lamp.at[0] + at[0], lamp.at[1] + at[1]] as At }))),
@@ -102,6 +103,7 @@ export function joinedLand(id: string, catalog: Catalog): LandAsset | undefined 
         },
         resize(share) { for (const { scape } of scapes) scape.resize?.(share) },
         setParts(states) { for (const { scape, parts: own } of scapes) scape.setParts?.(Object.fromEntries(Object.entries(states).filter(([part]) => part in own))) },
+        setSky(light) { for (const { scape } of scapes) scape.setSky?.(light) },
         dispose() {
           for (const { scape } of scapes) scape.dispose()
           disposeAll(plain)

@@ -57,7 +57,7 @@ export class Backstage {
     })
     this.combat = new Combat(combat, this.calls)
     this.shows = new Shows(code.shows, {
-      guest: () => studio.stage?.guest() ?? null, quality: () => studio.stage?.art ?? 'high', scene: () => this.scene, camera: () => studio.stage?.camera ?? null,
+      guest: () => studio.stage?.guest() ?? null, quality: () => studio.stage?.art ?? 'high', lightning: () => studio.stage?.lightning ?? 0, scene: () => this.scene, camera: () => studio.stage?.camera ?? null,
       place: (name) => this.#place(name),
       audio: () => soundForShows(), track: (name) => (hasTrack(name) ? trackBytes(name) : null),
       file: (name) => (Object.hasOwn(files, name) ? files[name]!().then(bytesOf) : null),

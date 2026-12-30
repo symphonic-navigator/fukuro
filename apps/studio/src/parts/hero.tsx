@@ -2,7 +2,7 @@
 // A hero in numbers. Whatever the light is on opens into its parts on the right. Levels and the portrait studio are pages behind this one, and belong to the program.
 import { definePart, type Figure, type PartProps } from '@fukuro/game'
 import type { CSSProperties } from '@fukuro/game/react'
-import { Face, Glyph, Heading, Leaning, Lines, Page, Progress, Row, Scale, toneOf, useHand, Who, type GlyphName, Told } from '@fukuro/game/ui'
+import { Glyph, Heading, Leaning, Lines, Page, Progress, Row, Scale, toneOf, useHand, Who, type GlyphName, Told } from '@fukuro/game/ui'
 
 function HeroPage({ data, orders, choose }: PartProps<'hero'>) {
   const { hero, main, scores, skills, about, progress, computer } = data
@@ -15,22 +15,17 @@ function HeroPage({ data, orders, choose }: PartProps<'hero'>) {
   const cells = (list: readonly Figure[], wide: number) => <div className="g-cells" style={{ '--in-row': wide } as CSSProperties}>{list.map(cell)}</div>
   return (
     <Page name="hero">
-      <section className="g-portrait">
-        <Face id={hero.id} framed whole />
-        <p className="kin">{hero.kin}{hero.classes && <><br /><b>{hero.classes}</b></>}</p>
-        <div>
-          <Row data-ui-key="y" data-ui-words="Portrait" onClick={() => orders.openPortrait()}><Glyph name="camera" size={22} /><span>Portrait studio</span></Row>
-          <Row title="Who decides what this hero does in a fight" onClick={() => orders.leaveToComputer(!computer)}><Glyph name="person" size={22} /><span>{computer ? 'The computer plays' : 'I play'}</span></Row>
-          <Row title="Attacks of opportunity, counterspells and whatever else happens in the turn of others" onClick={() => orders.openReactions()}><Glyph name="guard" size={22} /><span className="words"><b>Reactions</b><small>Always, ask or never</small></span></Row>
-        </div>
-      </section>
       <section className="g-numbers">
         <Who />
-        <button type="button" className="btn g-portrait-way" data-ui-skip onClick={() => orders.openPortrait()}>Portrait studio</button>
-        <Heading sub={hero.dead ? 'Dead' : data.acting ? 'Acting right now' : undefined}>{hero.name}</Heading>
+        <Heading sub={hero.dead ? 'Dead' : data.acting ? 'Acting right now' : undefined}>Overview</Heading>
         {hero.classes && <button type="button" className="g-level-way" data-ui-key="x" data-ui-words="Levels" data-deed="Levels" title="Experience and levels" onClick={() => orders.openLevels()}>{progress && <Progress of={progress} />}</button>}
         {data.effects.length > 0 && <div className="g-conditions">{data.effects.map((it, i) => <span key={i} title={it.text ?? undefined} data-ends={it.rounds != null && it.rounds <= 3 ? '' : undefined}><Glyph name={it.glyph as GlyphName} color={it.color} size={20} /><span>{it.name}{it.left && <small>{[...(it.gives ?? []), it.left].join(', ')}</small>}</span></span>)}</div>}
         {cells(main, 4)}
+        <div className="g-doors">
+          <Row title="Who decides what this hero does in a fight" onClick={() => orders.leaveToComputer(!computer)}><Glyph name="person" size={22} /><span className="words"><b>{computer ? 'The computer plays' : 'I play'}</b><small>Who decides in a fight</small></span></Row>
+          <Row title="Attacks of opportunity, counterspells and whatever else happens in the turn of others" onClick={() => orders.openReactions()}><Glyph name="guard" size={22} /><span className="words"><b>Reactions</b><small>Always, ask or never</small></span></Row>
+          <Row data-ui-key="y" data-ui-words="Portrait" onClick={() => orders.openPortrait()}><Glyph name="camera" size={22} /><span className="words"><b>Portrait studio</b><small>Another picture</small></span></Row>
+        </div>
         <Lines at="hero.facts" about={hero.id} />
         <h3>Scores</h3>{cells(scores, 6)}
         {data.leanings.map((it) => <div key={it.id} className="g-lean"><Leaning of={it} /></div>)}

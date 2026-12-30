@@ -39,7 +39,8 @@ A game keeps its places in its own folder: the same files under `code/assets/<pl
    | `mood` | The name of the light that the editor chooses with it. For one of your own: [add-to-the-lists.md](add-to-the-lists.md) |
    | `parts` | Things that can change, with every way they can look: `{ 'cellar-door': ['closed', 'open', 'broken'] }` |
    | `anywhere` | It can lie beside other regions, because its shaders take off the place it is told: [join-scenes-without-a-seam.md](join-scenes-without-a-seam.md) |
-   | `build(quality, at)` | Gives `object`, `update(now, camera, lamps, people)`, `setParts(parts)` and `dispose()`. With pictures of your own, such as a reflection, also `resize(share)` |
+   | `shelter(x, y)` | Whether one is out of the rain there. The [weather](make-weather.md) sounds different under a roof |
+   | `build(quality, at)` | Gives `object`, `update(now, camera, lamps, people)`, `setParts(parts)` and `dispose()`. With pictures of your own, such as a reflection, also `resize(share)`. With light of your own also `setSky({ level, from })`: lightning, see [make-weather.md](make-weather.md) |
 
 4. For ground, walls and weather take the tools in `packages/render/src/land`. Games import them from `@fukuro/game/land`:
 

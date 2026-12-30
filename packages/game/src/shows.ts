@@ -13,6 +13,8 @@ export interface ShowHost {
   /** A place on the stage. Null: there is no stage yet, and nothing begins. */
   guest(): Guest | null
   quality(): Quality
+  /** How bright the lightning of the weather is right now, 0 to 1. */
+  lightning(): number
   /** What is on the stage. */
   scene(): Scene
   camera(): ShowCamera | null
@@ -92,6 +94,7 @@ class Running {
     const stage: ShowStage = {
       with: withDefaults(show.params ?? {}, given), preview, ran, scene: host.scene(), quality: host.quality(), calm, signal: running.#abort.signal, group: guest.group,
       get game() { return running.#game },
+      get lightning() { return host.lightning() },
       get audio() { return running.#sound },
       every: (step) => { running.#steps.add(step); return () => running.#steps.delete(step) },
       wait: (seconds) => last(seconds, () => {}),

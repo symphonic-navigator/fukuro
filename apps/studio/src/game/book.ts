@@ -94,6 +94,11 @@ export function jump(play: Play, id: ChapterId, who?: string): boolean {
 }
 /** Where a step back leads. Null: out of the book. */
 export const behind = ({ desk }: Play): ChapterId | null => desk?.trail.at(-1)?.page ?? null
+/** Whether the frame of the hero stands on the left (gui/HeroSide.tsx): then the pages do not show the party a second time. The page of the reactions can be about everybody, and says itself about whom. */
+export function isFramed(play: Play): boolean {
+  const chapter = openChapter(play)
+  return chapter !== null && screenOf(chapter) === 'hero' && !play.desk?.changing && play.desk?.page !== 'reactions'
+}
 /** One step back, or to the step `to` of the way. Without one, out of the book. */
 export function goBack(play: Play, to = (play.desk?.trail.length ?? 0) - 1): void {
   const { desk } = play
