@@ -412,7 +412,7 @@ function ownUses(world: StoryWorld, scene: Scene, object: SceneObject): Use[] {
   const state = world.objects[key]
   if (state === 'locked') return [...(keysOf(world, scene).includes(key) ? ['unlock' as const] : []), ...(object.dc !== undefined ? ['pick' as const] : []), ...(object.kind === 'chest' && smashable(world, scene, object) ? ['smash' as const] : [])]
   if (state === 'broken') return ['look']
-  if (state === 'closed') return ['open']
+  if (state === 'closed') return object.kind === 'trapdoor' && object.unnoticed ? [] : ['open']
   if (object.kind === 'chest') return ['look', 'close']
   return object.kind === 'trapdoor' ? ['jump', 'close'] : ['close']
 }
@@ -453,7 +453,7 @@ export class Draft {
     for (const event of result.events) this.events.push({ type: 'rules', event })
   }
   setObject(key: string, state: ObjectState, by: string | null): void {
-    const { world, deps: { scene, ground } } = this
+    const { world, deps: { scene } } = this
     if (isSceneTrap(scene, key)) return putTrap(this, key, state, by)
     const object = scene.objects.find((o) => o.key === key)
     if (!object || world.objects[key] === state) return
@@ -463,10 +463,17 @@ export class Draft {
     if (by !== null && before[key] === 'locked') this.dropNeedless(object)
     this.events.push({ type: 'object', object: key, state, by })
     if (object.kind !== 'trapdoor' || state !== 'open' || before[key] === 'open') return
-    // Whoever stands on it falls.
+    this.dropWhoStandsOnNothing()
+  }
+  /** Whoever stands on a hatch that is open falls, whatever has opened it: a hand, a lever, the story. */
+  dropWhoStandsOnNothing(): void {
+    const { world, deps: { ground } } = this
+    if (!this.deps.scene.objects.some((o) => o.kind === 'trapdoor' && world.objects[o.key] === 'open')) return
     for (const [id, place] of Object.entries(world.places)) {
       const surface = ground.surfaceAt(place)
-      if (surface < 0 || ground.floorGate[surface] === 0 || ground.gates[ground.floorGate[surface]! - 1]!.object !== key) continue
+      const walk = world.walks[id]
+      // Whoever climbs through it holds on to the ladder.
+      if (surface < 0 || ground.floorGate[surface] === 0 || ground.open(surface, world.objects) || (walk && along(walk.way, walk.spent).by)) continue
       delete world.walks[id]
       this.fallDown(id, place, false)
     }
@@ -536,6 +543,7 @@ export class Draft {
   /** Beats since the beginning of the game. */
   get time(): number { return this.world.game.clock * BEATS_PER_ROUND + this.world.beat }
   beat(): void {
+    this.dropWhoStandsOnNothing()
     this.world.beat++
     if (this.world.beat < BEATS_PER_ROUND) return
     this.world.beat = 0

@@ -316,3 +316,38 @@ describe('somebody who cannot be killed', () => {
     expect(silent?.message).toContain('- { attack: character.ann')
   })
 })
+describe('a quest at the end of a long story', () => {
+  const LATE = `---
+{ id: state.home, summary: Home., owner: world }
+---
+{ id: state.lost, summary: Lost., owner: world }
+---
+id: reaction.home
+summary: Comes home.
+when: { happened: entered, with: { place: place.crypt } }
+effects: [{ set: state.home, to: true }]
+---
+id: playthrough.home
+summary: Goes home.
+do: [{ enter: place.crypt }]
+---
+id: playthrough.lost
+summary: Goes home, and has lost the key.
+do: [{ enter: place.crypt }, { given: state.lost, is: true }]
+`
+  const give = '      - { id: here~give01, text: Here., summary: Gives it., when: { all: [{ state: state.home }, { state: state.lost, is: false }, { quest: quest.q, is: active }] }, to: hello }'
+  const story = (from: string) => check(`${PEOPLE}${talk(`${START}\n${give}`)}${quest(`proof-begins-after: [${from}]\n${FETCH}`)}${LATE}`)
+  it('is proven from where a playthrough ends', () => {
+    const { problems, quests } = story('playthrough.home')
+    expect(errors(problems)).toEqual([])
+    expect(quests).toMatchObject([{ quest: 'quest.q', cast: 'one, after playthrough.home', verdict: 'proven' }])
+  })
+  it('can get stuck there, and the way begins where the playthrough ends', () => {
+    const { problems, quests } = story('playthrough.home, playthrough.lost')
+    expect(quests).toHaveLength(2)
+    expect(errors(problems).find((p) => p.code === 'stuck')?.message).toContain('It begins where playthrough.lost ends.')
+  })
+  it('needs playthroughs that are there', () => {
+    expect(errors(story('playthrough.hom').problems).map((p) => p.code)).toContain('unknown-playthrough')
+  })
+})

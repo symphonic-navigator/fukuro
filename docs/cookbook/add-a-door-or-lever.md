@@ -34,6 +34,17 @@ Use this for everything in a scene that has a state and changes the way: doors, 
 
 4. People open closed doors on their way by themselves. Locked ones need the [key](use-an-item-on-a-thing.md), which is used up by that, a skill check with Disable Device against `dc`, or a lever.
 
+   A floor that gives way is a hatch with `unnoticed: true`. Closed, it passes for the floor: nobody can open it by hand, and a press on it walks there. A [marked area](react-to-where-the-party-walks.md) on it opens it, and whoever stands on it falls:
+
+   ```yaml
+   objects:
+     - { kind: trapdoor, key: old-boards, at: [25, 12], size: [2.4, 1.8], height: 7, unnoticed: true }
+   triggers:
+     - { key: on-the-boards, name: On the boards, shapes: [{ at: [25, 12], size: [1.6, 1.2] }], heights: [5, 10], times: first }
+   ```
+
+   Keep the area smaller than the hatch, or it opens before anybody stands on it.
+
 5. A story can do it too, with the effect `set-object` (`scene/key` for a thing in [another scene](lead-to-another-scene.md)), and hears of every change as the event `object`:
 
    ```yaml

@@ -30,12 +30,12 @@ export interface Explored { complete: boolean; /** A hook that asked something n
 export interface Trap { situation: number; status: QuestStatus; waits: boolean }
 /** Nodes, options and reactions somebody is looking for. */
 export interface Wanted { nodes: string[]; options: string[]; reactions: string[] }
-/** With a goal, a quest, it goes no further where that quest is over for good. If something is wanted, it stops once it is found. `coming`: states that nobody sets yet, and that may change at any time. */
-export function explore<W>(content: StoryContent, host: Host<W>, world: W, tokens: readonly string[], asked: Questions, budget: Budget, goal?: string, wanted?: Wanted, coming: readonly string[] = []): Explored {
+/** With a goal, a quest, it goes no further where that quest is over for good. If something is wanted, it stops once it is found. `coming`: states that nobody sets yet, and that may change at any time. `begin`: a game to go on from, instead of a new one. */
+export function explore<W>(content: StoryContent, host: Host<W>, world: W, tokens: readonly string[], asked: Questions, budget: Budget, goal?: string, wanted?: Wanted, coming: readonly string[] = [], begin?: Game<Sim<W>>): Explored {
   // What a hook asks shows only when it runs. With a new question the search has told too few situations apart, so it begins again.
   for (let round = 1; ; round++) {
     // The first rounds stop at a new question at once. Later ones collect all they can find.
-    const result = new Search(content, host, sliceOf(content, tokens, asked), budget, asked, round <= ROUNDS / 2, coming).run(world, goal, wanted, round === ROUNDS)
+    const result = new Search(content, host, sliceOf(content, tokens, asked), budget, asked, round <= ROUNDS / 2, coming).run(world, goal, wanted, round === ROUNDS, begin)
     if (result) return result
   }
 }
@@ -250,10 +250,10 @@ class Search<W> {
   }
 
   /** Null: a hook has asked something new, and it has to be done again. The last time it answers anyway. */
-  run(world: W, goal: string | undefined, wanted: Wanted | undefined, last: boolean): Explored | null {
+  run(world: W, goal: string | undefined, wanted: Wanted | undefined, last: boolean, begin?: Game<Sim<W>>): Explored | null {
     const found = () => wanted !== undefined && wanted.nodes.every((n) => this.nodes.has(n)) && wanted.options.every((o) => this.options.has(o)) && wanted.reactions.every((r) => this.reactions.has(r))
     const final = goal !== undefined && !this.content.get('quest', goal).reopens
-    const first = this.story.start(simOf(world), { seed: 1 })
+    const first = begin ? { game: begin, problems: [] } : this.story.start(simOf(world), { seed: 1 })
     this.#add(first.game, -1, null)
     this.#note(first.problems, 0, null)
     let at = 0

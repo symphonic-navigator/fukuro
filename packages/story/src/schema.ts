@@ -391,6 +391,11 @@ export const QuestSchema = z.strictObject({
   main: z.boolean().default(false),
   /** surprise: shows itself when it is completed. secret: only when an effect reveals it. */
   visibility: z.enum(['normal', 'surprise', 'secret']).default('normal'),
+  /**
+   * For a quest at the end of a long story. Its proof begins where these playthroughs end, and not at the beginning of the game: one for each state of the world
+   * that makes a difference to it. How the player gets there is proven by the quests before it. Changes nothing in the game.
+   */
+  'proof-begins-after': z.array(idOf('playthrough')).default([]),
   /** The quest begins by itself. Otherwise an effect starts it. */
   start: ConditionSchema.optional(),
   /** Characters it cannot do without. Dead, departed or hostile ends the quest, unless there is another way. */

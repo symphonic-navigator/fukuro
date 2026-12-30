@@ -266,7 +266,7 @@ const Share = z.number().min(0).max(1)
 /** Something with a state: it can be used, and the state is saved with the game. */
 export const SceneObjectSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('door'), ...Thing, asset: z.string().default('door.oak'), from: Where, to: Where, thickness: z.number().min(0.2).max(3).default(0.4), state: z.enum(DOOR_STATES).default('closed') }),
-  z.strictObject({ kind: z.literal('trapdoor'), ...Thing, asset: z.string().default('door.hatch'), at: Where, size: Where.default([1, 1]), turn: z.number().default(0), state: z.enum(DOOR_STATES).default('closed') }),
+  z.strictObject({ kind: z.literal('trapdoor'), ...Thing, asset: z.string().default('door.hatch'), at: Where, size: Where.default([1, 1]), turn: z.number().default(0), state: z.enum(DOOR_STATES).default('closed'), /** Closed, it passes for the floor: nobody can open it by hand, and a press on it walks there. Only the story or a lever opens it. */ unnoticed: z.boolean().optional() }),
   z.strictObject({
     kind: z.literal('chest'), ...Thing, asset: z.string().default('prop.chest'), at: Where, turn: z.number().default(0), state: z.enum(DOOR_STATES).default('closed'),
     /** Opens what the party has at home: every such chest is the same one. */

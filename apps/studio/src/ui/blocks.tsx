@@ -246,6 +246,7 @@ function ObjectFields({ studio, it, change, looks, name, turn, height }: { studi
       <Field label="Key"><Pick label="Key" value={it['key-item'] ?? ''} empty="No key" options={items} onPick={(v) => drop('key-item', v)} /></Field>
       <Words label="Pick the lock" value={it.dc === undefined ? '' : String(it.dc)} empty="Nobody can" onChange={(v) => drop('dc', v === '' || !Number.isInteger(Number(v)) ? undefined : Number(v))} />
     </>}
+    {it.kind === 'trapdoor' && <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={it.unnoticed ?? false} onChange={(e) => change((x) => { if (e.target.checked) x.unnoticed = true; else delete x.unnoticed })} />Passes for the floor</label>}
     {it.kind === 'chest' && <>
       <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={it.stash} onChange={(e) => change((x) => { x.stash = e.target.checked })} />Opens what the party has at home</label>
       <Num label="Money (gp)" value={it.money} min={0} onChange={(n) => change((x) => { x.money = n })} />

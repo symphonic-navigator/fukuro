@@ -43,5 +43,5 @@ export function seatOf(world: StoryWorld, scene: Scene, ground: Ground, id: stri
   if (!entry || !place || world.walks[id] || world.brawl || !world.game.creatures[id] || world.game.creatures[id].dead) return null
   if (world.game.party.some((m) => m.creature === id && m.as !== 'reserve')) return null
   const seat = seatFor(seatsOf(ground), entry)
-  return seat && Math.hypot(place.x - seat.at[0], place.y - seat.at[1]) < 1.6 ? seat : null
+  return seat && Math.hypot(place.x - seat.at[0], place.y - seat.at[1]) < 1.8 ? seat : null
 }

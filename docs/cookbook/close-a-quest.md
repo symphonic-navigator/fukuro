@@ -90,6 +90,14 @@ If the check says `not-proven`: it tries every situation in which the quest can 
 - `happened:` without `with:` can come from everywhere.
 - A number with a wide range counts every value. Put [steps](keep-a-value-between-two.md) on it and ask for those: then it counts only the steps, however many deeds move it.
 
+If a quest stands at the end of a long story, it drags all of it along: who is with the party, what they have done before. Let its proof begin where the story before it ends:
+
+```yaml
+proof-begins-after: [playthrough.home-with-the-smith, playthrough.home-alone]
+```
+
+Name one playthrough for each state of the world that makes a difference to the quest. The check then tries everything from there on, and says so: `(scene, after playthrough.home-alone): proven`. Everything before it has to be proven by the quests before it. In the game this changes nothing.
+
 If something waits for a state that nobody sets yet, because the way there is still being written, say `not-built-yet: true` on that state. The check then takes it to come some day, at any time, and counts what the playthroughs show (a step `{ given: state.x, is: true }` sets it). What it does not find in a short search is a note, not a warning. Take the line away as soon as something sets the state.
 
 If the check says `waits-for-step`: the quest has begun, and it can only end on another step of a number, such as when somebody likes the hero. The player may have done everything that could lead there. Give another way, or a lock-out. A quest that is only for friends can ask for the step in `start:`.

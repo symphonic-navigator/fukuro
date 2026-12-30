@@ -331,6 +331,7 @@ export function checkContent(content: StoryContent): Problem[] {
   // ---- quests ----
   for (const r of content.all('reaction')) if (r.again && (r.once || queriesOf(r.when).length === 0)) say(r, ['again'], 'error', 'never-again', r.once ? `${r.id} cannot be "once" and "again".` : `${r.id} shall fire again, but its condition does not ask for anything with "happened".`, 'Take "again" away, or ask for an event.')
   function checkQuest(q: QuestDef): void {
+    q['proof-begins-after'].forEach((id, i) => { if (!content.find('playthrough', id)) say(q, ['proof-begins-after', i], 'error', 'unknown-playthrough', `There is no ${id}.`) })
     if (q['part-of'] !== undefined) {
       checkRef(q, { kind: 'quest', id: q['part-of'], path: ['part-of'], writes: false }, [])
       const above: string[] = [q.id]
