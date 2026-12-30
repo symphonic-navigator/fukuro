@@ -235,8 +235,8 @@ export interface PartProps<Id extends string = string> {
 }
 /** Pages of the engine's book. A part with one of these names takes its place. */
 export const PAGE_IDS = ['map', 'journal', 'hero', 'gear', 'skills', 'spells', 'preparations', 'bestiary', 'grounds', 'companions', 'camp'] as const
-/** What a part can replace outside the pages with a pennant: windows, a page behind that of a hero, the levels of difficulty, and what is always on the screen. */
-export const WINDOW_IDS = ['goods', 'talk', 'reactions', 'ready', 'difficulty', 'party', 'turns', 'quest', 'bar', 'log', 'news', 'banner', 'score'] as const
+/** What a part can replace outside the pages with a pennant: windows, a page behind that of a hero, the levels of difficulty, the quality of the picture, and what is always on the screen. */
+export const WINDOW_IDS = ['goods', 'talk', 'reactions', 'ready', 'difficulty', 'quality', 'party', 'turns', 'quest', 'bar', 'log', 'news', 'banner', 'score'] as const
 /** What stands in the wheel of the menu, on the road and in a fight. */
 export const WHEEL_IDS = ['map', 'journal', 'hero', 'gear', 'skills', 'camp', 'sneak', 'rounds', 'numbers', 'log', 'camera', 'score'] as const
 export interface Part<Id extends string = string> {

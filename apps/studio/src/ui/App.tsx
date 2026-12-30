@@ -14,6 +14,7 @@ import { chosenIn } from '../game/making.ts'
 import { Finder } from './Finder.tsx'
 import { Editor } from '../gui/Editor.tsx'
 import { LevelsWindow } from '../gui/LevelsWindow.tsx'
+import { QualityWindow } from '../gui/QualityWindow.tsx'
 import { MapWindow } from './MapWindow.tsx'
 import { Inspector } from './Inspector.tsx'
 import { PadBar } from './PadBar.tsx'
@@ -38,7 +39,7 @@ export function Pace({ studio }: { studio: Studio }) {
     return () => clearInterval(timer)
   }, [studio])
   const { stage } = studio
-  return <span className="whitespace-nowrap px-1 text-sm tabular-nums text-dim">{pace === null ? '…' : pace < 10 ? pace.toFixed(1) : Math.round(pace)} fps, {studio.quality}{stage && <span className="max-sm:hidden">, {stage.drawn.width} × {stage.drawn.height}{studio.settings.upscale && ' with FSR'}, {stage.backend}, {stage.effort.toFixed(1)} ms script</span>}</span>
+  return <span className="whitespace-nowrap px-1 text-sm tabular-nums text-dim">{pace === null ? '…' : pace < 10 ? pace.toFixed(1) : Math.round(pace)} fps, {studio.settings.quality === 'own' ? 'custom' : studio.quality}{stage && <span className="max-sm:hidden">, {stage.drawn.width} × {stage.drawn.height}{studio.settings.upscale && ' with FSR'}, {stage.backend}, {stage.effort.toFixed(1)} ms script</span>}</span>
 }
 /** What the game itself puts over the picture while somebody plays. */
 export function Hud({ studio }: { studio: Studio }) {
@@ -167,6 +168,7 @@ export function App({ studio, Project, Projects, Movements, Interface, Levels, b
       <GameStyles css={code.css} />
       <Table key={studio.picture} studio={studio} />
       {studio.leveling && <LevelsWindow studio={studio} page={studio.leveling} />}
+      {studio.tuning && <QualityWindow studio={studio} />}
       {studio.making ? <Editor studio={studio} making={studio.making} /> : screens.now ? <OnScreen studio={studio} /> : <><Hud studio={studio} />
       <header className="pointer-events-none absolute inset-x-0 top-0 z-[1] flex items-center gap-2 p-2 *:pointer-events-auto">
         <div className="panel flex min-w-0 items-center gap-1.5 px-2 py-1.5 sm:gap-2 sm:px-3">

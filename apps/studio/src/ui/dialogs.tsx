@@ -6,11 +6,11 @@ import { content, type Studio } from '../studio.ts'
 import { useRef, useState, type SyntheticEvent } from 'react'
 import { Keycap } from '@fukuro/ui'
 import { keyLines, PLACES_OF_KEYS, type KeyPlace } from '../game/key-table.ts'
+import { qualityName, QUALITIES } from '../game/quality.ts'
+import { LIMITS } from '../settings.ts'
 import { BUTTONS } from '../gui/Controls.tsx'
 import { Dialog, Field, Pick } from './parts.tsx'
 
-/** Pictures a second at most. */
-export const LIMITS = [{ value: '0', label: 'As many as the screen shows' }, { value: '60', label: '60 a second' }, { value: '30', label: '30 a second, quiet and cool' }]
 /** How much faster than usual the party walks outside of fights. */
 export const HASTES = [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3]
 
@@ -39,8 +39,9 @@ export function Settings({ studio, onClose, onHelp, onReports }: { studio: Studi
       <div className="grid gap-3">
         <SizeSlider studio={studio} />
         <p className="text-dim">Letters, buttons and windows of the whole interface. The picture stays as sharp as it is.</p>
-        <Field label="Picture"><Pick label="Picture quality" value={settings.quality} onPick={(v) => studio.set({ quality: v as typeof settings.quality })} options={[{ value: 'auto', label: `Automatic${settings.quality === 'auto' ? ` (now ${quality})` : ''}` }, { value: 'high', label: 'High' }, { value: 'medium', label: 'Medium' }, { value: 'low', label: 'Low' }, { value: 'frugal', label: 'Frugal, for tablets' }]} /></Field>
-        <p className="text-dim">Low draws fewer pixels and has plainer rock and water and no lamp shadows. Frugal draws still fewer pixels and fewer lamps. Automatic makes the picture a little smaller when it stutters, and only then steps down. Drawn with {stage?.backend ?? 'nothing yet'}.</p>
+        <Field label="Picture"><Pick label="Picture quality" value={settings.quality} onPick={(v) => studio.set({ quality: v as typeof settings.quality })} options={[...QUALITIES.map(({ id, name }) => ({ value: id as string, label: id === 'auto' && settings.quality === 'auto' ? `${name} (now ${qualityName(quality)})` : name })), ...(settings.ownQuality ? [{ value: 'own', label: `${qualityName('own')}, from ${qualityName(settings.ownQuality.from)}` }] : [])]} /></Field>
+        <button className="btn" onClick={() => { onClose(); studio.chooseQuality() }}>Look at the quality, and change it</button>
+        <p className="text-dim">Lamps, shadows, effects, resolution: each on its own, with the pictures per second beside them. Drawn with {stage?.backend ?? 'nothing yet'}.</p>
         <Field label="Pace"><Pick label="Pictures per second at most" value={String(settings.limit)} onPick={(v) => studio.set({ limit: Number(v) })} options={LIMITS} /></Field>
         <label className="flex items-start gap-3"><input id="calm" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.calm} onChange={(e) => studio.set({ calm: e.target.checked })} /><span>Half the pictures behind windows<br /><span className="text-dim">While a window or a conversation is open, the scene is drawn half as often as in the last minute, but at least {LEAST_CALM} times a second. The graphics chip has more time for the interface.</span></span></label>
         <Field label="Look"><Pick label="Look of the picture" value={settings.look} onPick={(look) => studio.set({ look })} options={[{ value: '', label: 'As the scene says' }, { value: 'none', label: 'Always the usual one' }, ...LOOK_CHOICES]} /></Field>

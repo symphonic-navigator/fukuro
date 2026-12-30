@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { GameStyles, ScreenView } from '@fukuro/game/view'
 import { Hud, Pace } from '../../studio/src/ui/App.tsx'
 import { LevelsWindow } from '../../studio/src/gui/LevelsWindow.tsx'
+import { QualityWindow } from '../../studio/src/gui/QualityWindow.tsx'
 import { Editor } from '../../studio/src/gui/Editor.tsx'
 import { Notes } from '../../studio/src/gui/Notes.tsx'
 import { Playing } from '../../studio/src/gui/Playing.tsx'
@@ -70,6 +71,7 @@ export function Screens(all: Shown) {
         </Sheet>
       )}
       {studio.leveling && <LevelsWindow studio={studio} page={studio.leveling} />}
+      {studio.tuning && <QualityWindow studio={studio} />}
       {reports && <Reports studio={studio} onClose={() => setReports(false)} />}
       {/* Nobody could press it below a page of the menus. The title has a line of its own for it. */}
       {!page || (page === 'title' && screens.now) ? <News studio={studio} onShow={showReports} /> : null}

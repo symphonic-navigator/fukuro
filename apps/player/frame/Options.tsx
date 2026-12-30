@@ -5,8 +5,9 @@ import { Controls } from '../../studio/src/gui/Controls.tsx'
 import { AllHints } from '../../studio/src/gui/FirstHint.tsx'
 import { AllWords } from '../../studio/src/gui/Notes.tsx'
 import { restart } from '../../studio/src/storage.ts'
-import { DEFAULTS, type Settings } from '../../studio/src/studio.ts'
-import { HASTES, LIMITS } from '../../studio/src/ui/dialogs.tsx'
+import { qualityName } from '../../studio/src/game/quality.ts'
+import { afresh, type Settings } from '../../studio/src/settings.ts'
+import { HASTES } from '../../studio/src/ui/dialogs.tsx'
 import { Sheet } from './Sheet.tsx'
 import { useFullScreen, type Shown } from './Screens.tsx'
 
@@ -23,7 +24,7 @@ export function Options(all: Shown & { onReports: () => void }) {
   const { studio, player, around, game, onReports } = all
   const [tab, setTab] = useState<Tab>(lastTab)
   const full = useFullScreen()
-  const { settings, quality, stage } = studio
+  const { settings, quality } = studio
   const { type } = studio.pad
   // Before a new game begins it asks by itself.
   const changing = studio.mode === 'play' && studio.hasLevels
@@ -42,12 +43,8 @@ export function Options(all: Shown & { onReports: () => void }) {
         {tab === 'Picture' && (
           <>
             <Choice data-first="" name="Size of the interface" aria-valuenow={Math.round(settings.size * 100)} value={`${Math.round(settings.size * 100)} %`} data-least={settings.size <= SIZES[0]! || undefined} data-most={settings.size >= SIZES.at(-1)! || undefined} note="Everything grows with it, letters and frames." turn={(by) => studio.set({ size: stepIn(SIZES, settings.size, by) })} />
-            {one('quality', 'Quality', [['auto', `Automatic${settings.quality === 'auto' ? ` (now ${quality})` : ''}`], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low'], ['frugal', 'Frugal, for tablets']], 'Automatic makes the picture a little smaller when it stutters, and only then steps down.')}
-            {one('limit', 'Pictures per second', LIMITS.map(({ value, label }) => [Number(value), label] as const), 'Fewer keep a laptop quiet and a battery full.')}
-            {flag('calm', 'Half as many behind windows', 'While a window or a conversation is open. The interface answers faster.')}
-            {flag('upscale', 'Upscale with FSR', 'Draws about half the pixels and enlarges them with sharp edges. Much faster.')}
+            <Row onClick={() => studio.chooseQuality()}><span className="words"><b>Quality: {studio.qualityName}{settings.quality === 'auto' && `, now ${qualityName(quality)}`}</b><small>What the picture spends, and pictures per second. Look at it, or change it</small></span></Row>
             {full && <Choice name="Full screen" value={full.on ? 'Yes' : 'No'} turn={full.turn} />}
-            {flag('showPace', 'Show pictures per second', `Drawn with ${stage?.backend ?? 'nothing yet'}.`)}
           </>
         )}
         {tab === 'Sound' && <>{loud('volume', 'Voices and sounds', true)}{loud('dice', 'Dice')}{loud('music', 'Music')}<p className="g-soft">In the background the game is silent and stands still.</p></>}
@@ -83,7 +80,7 @@ export function Options(all: Shown & { onReports: () => void }) {
           </>
         )}
       </div>
-      {['Picture', 'Sound', 'Game'].includes(tab) && <button type="button" hidden data-ui-key="y" data-ui-words="Back to the defaults" onClick={() => studio.set({ ...DEFAULTS, keys: settings.keys })} />}
+      {['Picture', 'Sound', 'Game'].includes(tab) && <button type="button" hidden data-ui-key="y" data-ui-words="Back to the defaults" onClick={() => studio.set(afresh(settings))} />}
     </Sheet>
   )
 }
