@@ -1,7 +1,7 @@
 import { change, currentActor, execute, look, together, type AnyCommand, type GameState } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
-import { begin, gather, gathering, prepare, SceneSchema, type Gathering } from '../src/index.ts'
+import { apart, begin, gather, gathering, prepare, SceneSchema, type Gathering } from '../src/index.ts'
 
 const content = loadRules()
 /** The order of turns as it is written here. Whoever is first has the turn. */
@@ -88,4 +88,24 @@ test('if the last one falls meanwhile, nobody waits for them any longer', () => 
   expect(actor(state)).toBe('pell')
   state = change(state, content, (w) => { w.applyFeature('dagna', 'feature.paralyzed', { source: 'orc', duration: { rounds: 5 } }) }).state
   expect(gather(state, content, plan)).toBe('over')
+})
+
+test('if nobody can gather, it says why', () => {
+  // The enemies come first, so all three act together, also after the first of them is done.
+  const block = table('brana', 'pell', 'dagna', 'ogre', 'orc')
+  expect(apart(block, content)).toEqual({ is: 'together' })
+  expect(apart(end(block), content)).toEqual({ is: 'together' })
+  // Somebody has acted before an enemy, and nobody of ours comes later: only the next round can bring them together.
+  const last = end(end(table('brana', 'ogre', 'pell', 'orc')))
+  expect(actor(last)).toBe('pell')
+  expect(apart(last, content)).toEqual({ is: 'last', at: 'pell' })
+  // Whoever could wait has acted already.
+  const spent = run(table('brana', 'ogre', 'pell', 'orc'), { type: 'total-defense', actor: 'brana' })
+  expect(apart(spent, content)).toEqual({ is: 'begun', who: ['brana'] })
+  // It is possible, so there is nothing to explain.
+  expect(apart(table('brana', 'ogre', 'pell', 'orc'), content)).toBeNull()
+})
+test('a hero alone has nobody to gather', () => {
+  const { state } = change(table('brana', 'ogre', 'pell', 'orc'), content, (w) => { for (const id of ['pell', 'dagna']) w.applyFeature(id, 'feature.paralyzed', { source: 'orc', duration: { rounds: 5 } }) })
+  expect(apart(state, content)).toEqual({ is: 'alone' })
 })

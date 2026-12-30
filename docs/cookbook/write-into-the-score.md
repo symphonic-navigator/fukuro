@@ -40,7 +40,8 @@ Use this when you have added a command, and heroes should be able to write it in
 
 ## Pitfalls
 
-- **Gather** on the sheet lets everybody wait for the last hero of the round, with `delay`. A deed that takes a standard or a move action of a turn, or walks, ends that chance by itself: `packages/crpg/src/gather.ts` reads what is left of the turn, never the name of a deed.
+- **Gather** on the sheet lets everybody wait for the last hero of the round, with `delay`. A deed that takes a standard or a move action of a turn, or walks, ends that chance by itself: `packages/crpg/src/gather.ts` reads what is left of the turn, never the name of a deed. `apart` there says why nobody can gather, and the button tells it.
+- With **Afterwards: End their turns** whoever took part ends their turn as soon as everything is played. Whoever has done nothing in this turn, or has had to let go of a deed, keeps it: `#rest` in `apps/studio/src/game/score.ts`.
 - Don't declare links. If no rope appears, the deed has changed nothing the rules can count: look at its effect, not at the score.
 - Looking ahead happens in a worker, so the page follows a moment after the order. `score.trying` says so. Tests without a worker have the page at once.
 - Looking ahead runs a command many times. A handler that keeps something outside of the state breaks it.

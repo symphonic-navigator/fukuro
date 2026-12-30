@@ -1414,8 +1414,12 @@ export interface Pages {
       broken: string | null
       /** What happens when a rope breaks. */
       onBreak: 'ask' | 'play' | 'change'
-      /** Heroes with enemies between their turns could wait for the last of them, `at`, and act together. All by name: `waits`, `first` acts before that, `late` has acted already. Null: nothing to gather. */
+      /** After everything is played, whoever took part ends their turn. */
+      endTurns: boolean
+      /** Heroes with enemies between their turns could wait for the last of them, `at`, and act together. All by name: `waits`, `first` acts before that, `late` has acted already. What is written is taken off for it. Null: it can't be done now. */
       gather: { at: string; waits: readonly string[]; first: readonly string[]; late: readonly string[] } | null
+      /** Why nobody can gather now. Null: they can, or there is only one hero. */
+      apart: string | null
       /** Somebody has asked for it, and has to say yes or no. */
       meeting: boolean
     }
@@ -1438,12 +1442,14 @@ export interface Pages {
       play(): void
       /** Changes the rest, after a rope has broken. */
       change(): void
-      /** Asks whether to gather, or puts the question away. */
+      /** Asks whether to gather, or puts the question away. If it can't be done, `message` says why. */
       meet(asks: boolean): void
       /** Everybody who can waits. The sheet closes, and opens again when they are together. */
       gather(): void
       /** From now on: ask, play on, or change the rest. The player's choice is kept. */
       setOnBreak(to: 'ask' | 'play' | 'change'): void
+      /** From now on: whoever took part ends their turn after the score, or not. The player's choice is kept. */
+      setEndTurns(to: boolean): void
       close(): void
     }
   }

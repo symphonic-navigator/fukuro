@@ -51,7 +51,7 @@ export function scoreOf(studio: Studio): Pages['score'] {
       beats: score.beats, chance: chance === null ? null : Math.round(chance * 100), playing: score.playing, trying: score.trying,
       picked: score.looking ? score.selected : null, fresh: score.looking ? null : score.selected, message: score.message, offers,
       broken: broken && `${broken.by ? `${tell(broken.by)} failed. ` : ''}${tell(broken.who)} ${broken.now.problem !== null ? `is not possible any more: ${broken.now.problem}.` : broken.now.die && broken.now.good !== broken.who.good ? `now works ${broken.now.good * SIDE}% of the time instead of ${broken.who.good * SIDE}%.` : 'is worth less now.'}`,
-      onBreak: score.onBreak,
+      onBreak: score.onBreak, endTurns: score.endTurns, apart: score.apart,
       gather: plan && { at: nameOf(plan.at), waits: plan.waits.map(nameOf), first: plan.first.map(nameOf), late: plan.late.map(nameOf) }, meeting: score.meeting && plan !== null,
     },
     orders: {
@@ -71,6 +71,7 @@ export function scoreOf(studio: Studio): Pages['score'] {
       play: () => void score.play(),
       change: () => score.change(),
       setOnBreak(to) { if (ON_BREAK.includes(to)) studio.set({ onBreak: to }) },
+      setEndTurns: (to) => studio.set({ endTurns: to }),
       close: () => void score.close(),
       meet: (asks) => score.meet(asks),
       gather: () => score.gather(),
