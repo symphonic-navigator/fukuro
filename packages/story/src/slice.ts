@@ -10,7 +10,7 @@ import { askedOf, mindedBy } from './steps.ts'
 export interface Slice {
   /** A roll has a say in it, so it depends on who is there and what they can do. */
   rolls: boolean
-  /** Definitions by ID, "option:" and "event:" with a key, and "world" and "company" for what only the game knows. */
+  /** Definitions by ID, "option:" and "event:" with a key, "fact:" with a name, and "world" and "company" for what only the game knows. */
   tokens: Set<string>
   conditions: Condition[]
   /** Options that can be picked only once: it matters whether they were. */
@@ -52,8 +52,11 @@ function tokensOf(content: StoryContent, ref: Ref): string[] {
     case 'node': return [`node:${keyOf(ref.id)}`]
     case 'objective': return [content.objective(ref.id)?.quest.id ?? ref.id]
     case 'event': return [`event:${ref.id}`]
-    case 'fact': return ref.of === 'main' && !content.vocabulary.facts[ref.id]?.company ? ['world'] : WORLD
-    case 'effect': return { nothing: [], party: ['company'], world: WORLD }[content.vocabulary.effects[ref.id]?.changes ?? 'world']
+    case 'fact': return [...(ref.of === 'main' && !content.vocabulary.facts[ref.id]?.company ? ['world'] : WORLD), `fact:${ref.id}`]
+    case 'effect': {
+      const changes = content.vocabulary.effects[ref.id]?.changes ?? 'world'
+      return typeof changes === 'string' ? { nothing: [], party: ['company'], world: WORLD }[changes] : changes.map((fact) => `fact:${fact}`)
+    }
     case 'action': return ['event:action']
     default: return [ref.id]
   }
@@ -61,8 +64,8 @@ function tokensOf(content: StoryContent, ref: Ref): string[] {
 const written = (content: StoryContent, effects: readonly Effect[]): string[] => [
   ...effects.flatMap((e) => refsOfEffect(e)).filter((r) => r.writes).flatMap((r) => tokensOf(content, r)),
   ...effects.flatMap((e) => ('deed' in e ? ['event:deed', ...mindedBy(content, e.deed).map((m) => m.state)] : [])),
-  // Effects of the game can bring somebody along, or send them away.
-  ...effects.flatMap((e) => ('do' in e && 'with' in e ? Object.values(e.with ?? {}).filter((v): v is string => typeof v === 'string' && kindOf(v) === 'character') : [])),
+  // Effects of the game can bring somebody along, or send them away, unless they only change a fact.
+  ...effects.flatMap((e) => ('do' in e && 'with' in e && !Array.isArray(content.vocabulary.effects[e.do]?.changes) ? Object.values(e.with ?? {}).filter((v): v is string => typeof v === 'string' && kindOf(v) === 'character') : [])),
   // Somebody may speak up only because something begins the conversation.
   ...effects.flatMap((e) => ('start' in e && kindOf(e.start) === 'dialogue' ? [e.start] : [])),
 ]

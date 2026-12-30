@@ -37,7 +37,7 @@ export function withLost(world: StoryWorld): StoryWorld {
 /** Words of a game on top of what the rules know. "who" is a creature. */
 export interface StoryWords {
   facts?: Record<string, Vocabulary['facts'][string] & { read(w: World, who: string): Json }>
-  effects?: Record<string, { params: ParamsOf; doc?: string; tells?: string; changes?: 'nothing' | 'party' | 'world'; run(w: World, params: Record<string, Json>, who: string | null): void }>
+  effects?: Record<string, { params: ParamsOf; doc?: string; tells?: string; changes?: 'nothing' | 'party' | 'world' | string[]; run(w: World, params: Record<string, Json>, who: string | null): void }>
   actions?: Vocabulary['actions']
   events?: Vocabulary['events']
   interactions?: string[]
@@ -191,7 +191,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
           params: { ...Object.fromEntries(content.leanings.map((l) => [`${bare(l.id)}?`, 'number' as const])), 'character?': 'character' as const, 'party?': 'flag' as const },
           doc: `Somebody leans more to one side: ${content.leanings.map((l) => `"${bare(l.id)}" below 0 is towards ${l.low.name}, above towards ${l.high.name}`).join('; ')}. Without a character it is whoever talks, or the main character. "party: true" is everybody.`,
         } }),
-        bestow: { params: { feature: 'any', 'character?': 'character', 'hours?': 'number', 'minutes?': 'number', 'until-rest?': 'flag' }, doc: 'Something takes hold of somebody: a blessing, a curse, light that goes with them. "feature" is its id in the rules, such as feature.bless. It lasts for "hours" and "minutes" together, or until the next night, or for good if nothing is said. Without a character it is whoever talks, or the main character. Given again it begins anew.' },
+        bestow: { changes: ['feature'], params: { feature: 'any', 'character?': 'character', 'hours?': 'number', 'minutes?': 'number', 'until-rest?': 'flag' }, doc: 'Something takes hold of somebody: a blessing, a curse, light that goes with them. "feature" is its id in the rules, such as feature.bless. It lasts for "hours" and "minutes" together, or until the next night, or for good if nothing is said. Without a character it is whoever talks, or the main character. Given again it begins anew.' },
         part: { params: { character: 'character' }, doc: 'Somebody leaves the party, but stays where they are.' },
         lose: { params: { character: 'character', 'berserk?': 'flag' }, doc: 'A companion is lost for good and turns against the party, with all they wear. They strike at whoever is closest; with "berserk: false" they fight with a clear head, on the side of the enemies. The main character is never lost. "join" brings somebody back.' },
         arrive: { changes: 'nothing', params: { character: 'character' }, doc: 'Somebody comes to where the party is.' },
