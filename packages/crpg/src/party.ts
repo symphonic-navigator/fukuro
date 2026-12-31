@@ -1,5 +1,5 @@
 // Who travels together. No limit on the size; the reserve waits, temporary members leave again.
-import { BAG, container, look, type Content, type GameState, type World } from '@fukuro/rules'
+import { BAG, container, look, moveItem, type Content, type GameState, type World } from '@fukuro/rules'
 import type { RunSettings } from './run.ts'
 
 /** The money of somebody who is not in the party. */
@@ -25,7 +25,7 @@ export function joinParty(w: World, creature: string, as: PartyRole = 'active'):
 }
 /** Quest items they wear stay with the party. */
 export function leaveParty(w: World, creature: string): void {
-  if (w.state.party.some((m) => m.creature === creature)) for (const item of Object.values(w.state.items)) if ((item.where.at === 'worn' || item.where.at === 'carried') && item.where.creature === creature && w.content.item(item.base).quest === true) item.where = { at: 'in', container: BAG }
+  if (w.state.party.some((m) => m.creature === creature)) for (const item of Object.values(w.state.items)) if ((item.where.at === 'worn' || item.where.at === 'carried') && item.where.creature === creature && w.content.item(item.base).quest === true) moveItem(w, item.id, { at: 'in', container: BAG })
   w.state.party = w.state.party.filter((m) => m.creature !== creature)
 }
 /** Has turned against the party for good, or belongs to somebody who has. */

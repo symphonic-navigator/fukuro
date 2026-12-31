@@ -100,6 +100,10 @@ export const ItemStateSchema = z.strictObject({
   masterwork: z.boolean(),
   /** How often it can still be used. Without it: as often as a new one. */
   charges: z.number().int().optional(),
+  /** What was used today of what it lends, such as `stubborn-belt` or `slots.1`. It goes along when somebody else puts it on. See owed.ts. */
+  owed: z.record(z.string(), z.number()).optional(),
+  /** What of that counts with whoever wears it now. */
+  counted: z.record(z.string(), z.number()).optional(),
   where: z.discriminatedUnion('at', [
     z.strictObject({ at: z.literal('worn'), creature: z.string(), slot: z.string() }),
     z.strictObject({ at: z.literal('carried'), creature: z.string() }),

@@ -1,6 +1,7 @@
 // Companions that come with a feature: an animal, a familiar. They grow with their master, and go when the feature goes.
 import { addMonster, freeId, RAISE_EVERY, syncFeatures, unmet } from './build.ts'
 import { placeFor } from './containers.ts'
+import { moveItem } from './owed.ts'
 import { bareId, type Feature } from './schema.ts'
 import type { CreatureState, GameState } from './state.ts'
 import type { World } from './world.ts'
@@ -49,7 +50,7 @@ export function followMaster(w: World, master: string): void {
 /** What it wore stays with its master. */
 function letGo(w: World, pet: Pet): void {
   if (w.state.encounter?.positions[pet.id]) w.leave(pet.id)
-  for (const item of Object.values(w.state.items)) if ((item.where.at === 'worn' || item.where.at === 'carried') && item.where.creature === pet.id) item.where = placeFor(w, pet.link.to)
+  for (const item of Object.values(w.state.items)) if ((item.where.at === 'worn' || item.where.at === 'carried') && item.where.creature === pet.id) moveItem(w, item.id, placeFor(w, pet.link.to))
   for (const [key, { bearer }] of Object.entries(w.state.instances)) if (bearer.kind === 'creature' && bearer.id === pet.id) delete w.state.instances[key]
   delete w.state.creatures[pet.id]
   w.touch()
