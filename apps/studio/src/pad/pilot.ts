@@ -443,7 +443,7 @@ export class Pilot {
     const { commander } = this.#studio
     if (!commander?.armed || !commander.actor) return
     const { kind } = commander.armed
-    if (kind === 'withdraw' || commander.aiming()?.option.kind === 'self') return
+    if (kind === 'withdraw' || kind === 'crawl' || commander.aiming()?.option.kind === 'self') return
     const at = commander.aimsFirst()
     if (at) this.#jump(at)
   }
@@ -847,7 +847,7 @@ export class Pilot {
     const strip = light.slot >= STRIP
     const group = opens(there) && !inside
     const ability = group ? null : desk.abilityAt(light)
-    const pages = desk.selected ? desk.pages(desk.selected).length : 1
+    const pages = desk.selected && !desk.lies(desk.selected) ? desk.pages(desk.selected).length : 1
     /** Tapped: the next page. Held: only a look at it. */
     const page = (by: 1 | -1): Deed => (pages > 1 && !inside ? { words: 'Page', run: () => desk.turnPage(by), hold: { words: '', after: LONGER, run: () => desk.peek(by) } } : { words: '' })
     // Only what is of the bar is said here: the line under it has room for one row, and the wheels are the same as everywhere.
