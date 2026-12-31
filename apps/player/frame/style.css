@@ -19,6 +19,8 @@ html, body { overscroll-behavior: none; }
 .menu-button { display: grid; place-content: center; gap: 5px; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: #0a1517b8; color: #e8dec8; box-shadow: none; }
 .menu-button i { width: 20px; height: 2px; border-radius: 1px; background: currentColor; }
 [data-pad-active] .menu-button { display: none; }
+/* In a small window the news stand in the same corner: below the button. Below the small map or in a slim window they are low enough. */
+:is([data-room~=snug], [data-room~=low]):not([data-room~=tight], [data-pad-active]) .game:has(.menu-button) .gui:has(.g-deck):not(:has(.g-minimap)) .news { margin-top: max(0px, calc(58px - 1 * var(--u))); }
 .notice { --u: var(--unit, 16px); position: fixed; inset: calc(1 * var(--u) + var(--inset-top, 0px)) auto auto 50%; translate: -50% 0; max-width: min(calc(36 * var(--u)), 90vw); margin: 0; padding: calc(0.7 * var(--u)) calc(1.4 * var(--u)); border: 0; border-radius: calc(1.6 * var(--u)); text-align: left; font: 700 calc(1.15 * var(--u)) / 1.25 var(--ui-text); color: #f3ead8; background: #0a1517f2; box-shadow: 0 0 0 calc(0.1 * var(--u)) #ffffff40; }
 .notice[data-bad] { color: #ffb09f; box-shadow: 0 0 0 calc(0.1 * var(--u)) #d9503a; }
 
