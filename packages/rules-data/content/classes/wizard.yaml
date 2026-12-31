@@ -7,7 +7,7 @@ goodSaves: [will]
 skills: [appraise, craft, fly, knowledge-arcana, knowledge-dungeoneering, knowledge-engineering, knowledge-geography, knowledge-history, knowledge-local, knowledge-nature, knowledge-nobility, knowledge-planes, knowledge-religion, linguistics, profession, spellcraft]
 skillPoints: 2
 table:
-  1: [feature.wizard-weapons]
+  1: [feature.wizard-weapons, feature.scribe-scroll]
 choices:
   school: { at: [1], tag: arcane-school, name: Arcane School, text: "One school of magic that you know better than the others, or all of them alike." }
   opposition-school: { at: [1, 1], tag: opposition-school, name: Opposition School, text: "Two schools you turn away from to know the other one better. Their spells take two slots to prepare." }
@@ -29,6 +29,5 @@ look: { robe: true, hat: wizard, cloth: "#34489c", trim: "#d0ab4a", outfit: mage
 # Levels to come, for the page that shows them all: docs/cookbook/show-the-levels-of-a-class.md
 ahead:
   - { at: [1], name: Arcane Bond, text: "A companion or a thing that magic ties to you.", choice: true }
-  - { at: [1], name: Scribe Scroll, text: "Writes spells on scrolls for later." }
   - { at: [7, 9, 11, 13, 15, 17], name: "Spells of level {n}", from: 4, text: "The first arcane spells of this level." }
   - { at: [10, 15, 20], name: Magic Feat, text: "A feat for magic, on top of the usual ones.", choice: true, of: bonus-feat }

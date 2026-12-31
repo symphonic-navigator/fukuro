@@ -14,6 +14,7 @@ import type { Content } from './content.ts'
 import type { GameEvent } from './events.ts'
 import { facesOf, type Roll } from './faces.ts'
 import { operate, operateProblem, smash, smashProblem } from './fixtures.ts'
+import { makeItem, makingProblem } from './crafting.ts'
 import { copyProblem, copySpell, planProblem, prepare } from './prepare.ts'
 import { type Cost, type Json, type Slot } from './schema.ts'
 import { reactionsOf, READIED_ATTACK, settingsOf, useSettings, type Settings } from './reactions.ts'
@@ -527,6 +528,13 @@ export const COMMANDS = {
       removeItem(w, c.item)
       copySpell(w, c.actor, c.book, action.id)
     },
+  }),
+  'make-item': command({
+    doc: 'Makes a thing out of a spell that is ready, such as a scroll. It takes the spell for the day and half the price, and lies in the bag then.',
+    schema: z.strictObject({ type: z.literal('make-item'), actor, book: z.string(), spell: z.string(), level: z.number().int().min(1), item: z.string() }),
+    turn: false,
+    problem: (w, c) => firstProblem(w.state.creatures[c.actor] ? null : 'someone in the list does not exist', w.state.encounter ? 'not during a fight' : null, () => free(w, c.actor, 'can-cast'), () => makingProblem(w, c.actor, c)),
+    run: (w, c) => makeItem(w, c.actor, c),
   }),
   equip: command({
     doc: 'Take something out of the bag into its slot. In a fight weapons and shields take a move action, and everything else is not possible. Otherwise it is free.',

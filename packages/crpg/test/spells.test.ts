@@ -2,7 +2,7 @@
 import { change, execute, giveItem, rest, syncFeatures, type GameState, type SlotPlan } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
-import { changesTo, fitted, lineOf, oneLess, oneMore, plansNow, prepare, preparedBooks, readSpellLists, SceneSchema, spellPage, stepBetween, takeBack } from '../src/index.ts'
+import { changesTo, fitted, lineOf, makesOf, oneLess, oneMore, plansNow, prepare, preparedBooks, readSpellLists, SceneSchema, spellPage, stepBetween, takeBack } from '../src/index.ts'
 
 const content = loadRules()
 const WIZARD = 'class.wizard'
@@ -120,4 +120,19 @@ test('a spell from a school somebody has turned away from takes two slots', () =
   const after = page(lay(state, id, oneMore(p, a('sleep'))), id)
   expect(after.slots[1]).toEqual([{ spell: a('shield'), ready: true }, { spell: a('sleep'), ready: true }, { spell: a('sleep'), ready: true, more: true }, KEPT])
   expect(lineOf(after, a('sleep'))!.goes).toBe(2)
+})
+test('a scroll is written out of a ready spell, for half its price, and that can be taken back', () => {
+  const { state: before, id } = table()
+  const state = { ...before, containers: { ...before.containers, bag: { money: 10_000 } } }
+  const [it] = makesOf(state, content, id, WIZARD, a('shield'))
+  expect(it).toEqual({ item: 'item.scroll-of-shield', name: 'Scroll of Shield', level: 1, cost: 1_250, problem: null })
+  const done = execute(state, { type: 'make-item', actor: id, book: WIZARD, spell: a('shield'), level: it!.level, item: it!.item }, content)
+  if (done.status !== 'done') throw new Error('not made')
+  expect(done.state.containers['bag']!.money).toBe(8_750)
+  expect(makesOf(done.state, content, id, WIZARD, a('shield'))[0]!.problem).toBe('no such spell left today')
+  const step = stepBetween(state, done.state)
+  const back = takeBack(done.state, step)!
+  expect([back.items, back.containers, page(back, id)]).toEqual([state.items, state.containers, page(state, id)])
+  // Once it is read, there is nothing to take back.
+  expect(takeBack({ ...done.state, items: state.items }, step)).toBeNull()
 })

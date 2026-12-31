@@ -107,6 +107,11 @@ export class SpellDesk {
     if (plan) this.#prepare(plan)
     this.#changed()
   }
+  /** Makes a thing out of a spell, such as a scroll. */
+  make({ book, spell, level, item }: { book: string; spell: string; level: number; item: string }): void {
+    const { name } = this.#session.content.item(item)
+    if (this.#do({ type: 'make-item', actor: this.#desk.selected!, book, spell, level, item })) this.say(`${name} lies in the bag.`)
+  }
   copy(item: string): void {
     const { page } = this
     const it = page?.copies.find((c) => c.item === item)

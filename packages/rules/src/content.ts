@@ -389,7 +389,7 @@ function checkReferences(definition: Definition, exists: (id: string) => boolean
   walk({ ...definition, id: undefined }, '')
 }
 
-const VALUE_NAMES = ['level', 'bab', 'hp', 'mythic.tier', 'caster.level', 'spell.level', 'speed.base', 'climbed', 'allies-beside', 'ranks', 'base.fort', 'base.ref', 'base.will', 'fighting']
+const VALUE_NAMES = ['level', 'bab', 'hp', 'mythic.tier', 'caster.level', 'spell.level', 'speed.base', 'climbed', 'allies-beside', 'ranks', 'base.fort', 'base.ref', 'base.will', 'fighting', 'casting']
 const VALUE_FAMILIES = ['class.', 'path.', 'mod.', 'score.', 'state.', 'stat.', 'rule.', 'uses.', 'param.', 'leaning.', 'worn.']
 
 interface Names { resources: Set<string>; tags: Set<string>; states: Map<string, Set<string>>; skills: Set<string>; leanings: Set<string>; touches: Set<string>; companions: Set<string> }

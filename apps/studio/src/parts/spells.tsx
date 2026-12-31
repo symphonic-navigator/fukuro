@@ -38,7 +38,7 @@ function Spells({ data, orders, party, selected, chosen, choose }: PartProps<'sp
   // A scroll that was copied leaves the list: the light goes to the spell it has brought.
   const before = useRef(scrolls.length)
   useLayoutEffect(() => { if (scrolls.length !== before.current) lightUp(rowOf(chosen), hand !== 'mouse'); before.current = scrolls.length }, [scrolls.length])
-  if (!book && known.length > 0) return <Known data={data} name={name} pointing={pointing} />
+  if (!book && known.length > 0) return <Known data={data} orders={orders} name={name} pointing={pointing} />
   if (!book) return <Page name="spells"><header className="g-spells-head"><Who /></header><p className="g-none">{name} casts no spells.</p></Page>
   /** To the next level, from wherever the light is. */
   const leap = (way: 1 | -1) => {
@@ -82,7 +82,7 @@ function Spells({ data, orders, party, selected, chosen, choose }: PartProps<'sp
         {always.length > 0 && <p className="g-soft g-spells-missing">Cantrips are always there and need no slot: {always.join(', ')}.</p>}
         {missing.length > 0 && <p className="g-soft g-spells-missing">Not in the book yet: {missing.join(', ')}. A new level or a scroll brings them.</p>}
       </section>
-      <About data={data} spell={spell} name={name} />
+      <About data={data} orders={orders} spell={spell} name={name} />
       {spell && <button type="button" hidden data-ui-key="x" data-ui-words="One less" disabled={spell.count === 0} onClick={() => orders.less(spell.id)} />}
       <button type="button" hidden data-ui-key="y" data-ui-words="Lists" onClick={() => orders.openPlans(true)} />
       <button type="button" hidden data-ui-key="rs" data-ui-words="Next level" onClick={() => leap(1)} />
@@ -93,7 +93,8 @@ function Spells({ data, orders, party, selected, chosen, choose }: PartProps<'sp
   )
 }
 /** For those who prepare nothing: what they know, and the power that is left for today. */
-function Known({ data: { known, now, about }, name, pointing }: { data: Data; name: string; pointing: (about: string) => object }) {
+function Known({ data, orders, name, pointing }: { data: Data; orders: Orders; name: string; pointing: (about: string) => object }) {
+  const { known, now, about } = data
   return (
     <Page name="spells">
       <header className="g-spells-head"><Who /><p className="g-spells-day" data-fresh>{name} prepares nothing, and decides at every cast which spell it is.</p></header>
@@ -114,7 +115,8 @@ function Known({ data: { known, now, about }, name, pointing }: { data: Data; na
           </div>
         ))}
       </section>
-      <aside className="g-about" data-ui-scroll>{about && <Facts of={about} />}</aside>
+      <aside className="g-about" data-ui-scroll>{about && <><Facts of={about} /><Makes data={data} orders={orders} /></>}</aside>
+      <Said data={data} />
     </Page>
   )
 }
@@ -135,7 +137,8 @@ function Line({ spell: { id, name, level, count, ready, goes, takes, ...it }, on
     </Row>
   )
 }
-function About({ data: { about, fresh }, spell, name }: { data: Data; spell: Spell | undefined; name: string }) {
+function About({ data, orders, spell, name }: { data: Data; orders: Orders; spell: Spell | undefined; name: string }) {
+  const { about, fresh } = data
   if (!about) return <aside className="g-about" />
   const waits = spell ? spell.count - spell.ready : 0
   return (
@@ -146,8 +149,18 @@ function About({ data: { about, fresh }, spell, name }: { data: Data; spell: Spe
         {spell && spell.takes > 1 && <p className="g-spells-note">{name} has turned away from this school: each of its spells takes {spell.takes} slots.</p>}
         {spell && waits > 0 && <p className="g-spells-note"><Moon /> {waits === 1 ? 'One of them waits' : `${waits} of them wait`} for the next night{fresh ? '' : ', cast or swapped'}.</p>}
       </Facts>
+      <Makes data={data} orders={orders} />
     </aside>
   )
+}
+/** What can be made out of the spell, such as a scroll. The first one has a button on the pad. */
+function Makes({ data: { makes }, orders }: { data: Data; orders: Orders }) {
+  return makes.length > 0 && <div className="g-spells-makes">{makes.map(({ id, name, price, because }, i) => (
+    <div key={id}>
+      <button type="button" className="btn" tabIndex={-1} data-ui-skip data-ui-key={i === 0 ? 'start' : undefined} data-ui-words={i === 0 ? 'Make it' : undefined} disabled={because !== null} onClick={() => orders.make(id)}><Glyph name="scroll" size={22} /><span>{name}</span></button>
+      <p className="g-soft">{because ? <>{because} <b>{price}</b></> : <><b>{price}</b>, and the spell for today.</>}</p>
+    </div>
+  ))}</div>
 }
 /** Plans for everybody at once. */
 function Plans({ data, plans, orders, chosen, choose }: { data: Data; plans: NonNullable<Data['plans']>; orders: Orders } & Point) {

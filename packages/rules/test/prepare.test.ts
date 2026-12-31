@@ -212,3 +212,36 @@ describe('a written spellbook', () => {
     expect(whyNot(t.state, { type: 'copy-spell', actor: m, book: BOOK, item: Object.keys(t.state.items)[0]! }, c)).toBe('has no book to write into')
   })
 })
+
+describe('making things out of spells', () => {
+  const c = contentOf(pack('test', [
+    ...definitions, { id: 'item.scroll', each: 'spell', name: 'Scroll of {spell}', slot: 'none', price: '25 * spell.level * caster.level', madeWith: 'feature.pen' },
+    { id: 'feature.pen', name: 'Pen', kind: 'feat', prerequisites: [{ value: 'casting', min: 1 }] }, { id: 'item.stone', name: 'Stone', slot: 'none', price: 1 },
+  ], handlers))
+  const make = (actor: string, spell: string, item = `item.scroll-of-${spell.slice(7)}`) => ({ type: 'make-item' as const, actor, book: BOOK, spell, level: 1, item })
+  const setup = (more: object = { feats: ['feature.pen'] }, money = 2000) => {
+    const t = new Table(c)
+    const m = t.hero(mage(more))
+    t.edit((w) => { w.state.party.push({ creature: m, as: 'active' }); w.state.containers['bag'] = { money } })
+    return { t, m }
+  }
+  it('takes the prepared spell and half the price, and leaves the thing in the bag', () => {
+    const { t, m } = setup()
+    t.do(make(m, bolt))
+    expect(left(t, m)).toEqual({ bolt: 0, scare: 1 })
+    expect(t.state.containers['bag']!.money).toBe(750)
+    expect(Object.values(t.state.items)).toMatchObject([{ base: 'item.scroll-of-bolt', where: { at: 'in', container: 'bag' } }])
+    expect(t.happened('made')).toMatchObject([{ who: m, spell: bolt, base: 'item.scroll-of-bolt', paid: 1250 }])
+    expect(whyNot(t.state, make(m, bolt), c)).toBe('no such spell left today')
+  })
+  it('says why not', () => {
+    const { t, m } = setup()
+    expect(whyNot(t.state, make(m, bolt, 'item.scroll-of-scare'), c)).toBe('holds another spell')
+    expect(whyNot(t.state, make(m, bolt, 'item.stone'), c)).toBe('is nothing that is made out of a spell')
+    expect(whyNot(t.state, make(m, mend), c)).toBe('does not have this spell ready')
+    const poor = setup({ feats: ['feature.pen'] }, 1249)
+    expect(whyNot(poor.t.state, make(poor.m, bolt), c)).toBe('costs more than the purse holds')
+    const other = setup({})
+    expect(whyNot(other.t.state, make(other.m, bolt), c)).toBe('needs Pen')
+  })
+})

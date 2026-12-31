@@ -328,6 +328,7 @@ export class World {
       const [family, ...rest] = name.split('.')
       const key = rest.join('.')
       if (family === 'master') { const to = creature && this.state.creatures[creature]?.link?.to; return to && this.state.creatures[to] ? this.value(key, undefined, query, to) : 0 }
+      if (name === 'casting') return creature ? Math.max(0, ...this.creature(creature).progressions.map(({ id, level }) => { const { casting } = this.content.progression(id); return casting ? level - casting.behind : 0 })) : 0
       if (name === 'climbed') return active && this.state.creatures[active.bearer] ? climbedBy(this, active.bearer) : 0
       if (name === 'fighting') return this.state.encounter ? 1 : 0
       if (name === 'caster.level') return Number(active?.instance.state['casterLevel'] ?? query.casterLevel ?? (creature ? this.stat(creature, 'caster-level').total : 0))

@@ -385,6 +385,8 @@ export const ItemSchema = z.strictObject({
   }).optional(),
   /** Its spell can be copied into a written spellbook. That uses it up. */
   teaches: z.boolean().default(false),
+  /** Whoever has this feature makes it out of the spell in `use`: that takes the spell for the day and half the price. */
+  madeWith: idOf('feature').optional(),
   /** In gold pieces, without magic. What has no price cannot be sold. */
   price: z.number().min(0).optional(),
   /** It belongs to something in the world, such as a key. "one": to one thing, which uses it up. "many": it stays, for the next lock. No merchant buys either of them. */

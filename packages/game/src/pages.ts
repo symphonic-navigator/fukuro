@@ -1127,6 +1127,8 @@ export interface Pages {
       /** What is looked at: `chosen`, or the first one. */
       now: string | null
       about: FactSheet | null
+      /** What can be made out of the spell that is looked at, such as a scroll, and the price in words. `because`: why not now, or null. */
+      makes: readonly { id: string; name: string; price: string; because: string | null }[]
       canUndo: boolean
       /** What came of the last press. `key` tells two of the same apart. */
       said: { text: string; key: number } | null
@@ -1144,6 +1146,8 @@ export interface Pages {
       more(spell: string): void
       /** `level`: out of a slot of this level. */
       less(spell: string, level?: number): void
+      /** Makes one of `makes`. */
+      make(id: string): void
       undo(): void
       openPlans(on: boolean): void
       /** Lays out the spells of everybody. */

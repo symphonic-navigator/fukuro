@@ -1,6 +1,6 @@
 // What lies in the slots of those who prepare spells, as a page needs it: slots, what can go into them, scrolls to copy, and named lists for the whole party.
 // The rules decide what is possible and when it counts: packages/rules/src/prepare.ts. Recipe: docs/cookbook/let-heroes-prepare-spells.md.
-import { bookName, cantripsOf, emptySlots, excess, fitOf, highestSlot, isAtHand, isFresh, listOf, look, preparable, spellbooks, spellDc, usefulSlots, withoutCantrips, writtenIn, type Book, type Content, type Fit, type GameState, type ItemState, type SlotPlan, type SpellbookState } from '@fukuro/rules'
+import { BAG, bookName, cantripsOf, castable, emptySlots, excess, fitOf, highestSlot, isAtHand, isFresh, listOf, look, makeable, makingCost, makingProblem, preparable, spellbooks, spellDc, usefulSlots, withoutCantrips, writtenIn, type Book, type Content, type Fit, type GameState, type ItemState, type SlotPlan, type SpellbookState } from '@fukuro/rules'
 import { z } from 'zod'
 
 /** `ready`: it can be cast today, or if it is empty, filled today. */
@@ -49,6 +49,17 @@ export interface SpellPage {
   /** Names of the cantrips. They are always there, and nothing on the page changes them. */
   always: string[]
 }
+
+/** Something somebody can make out of a spell, such as a scroll. `cost`: in copper pieces. `level`: of the slot it takes. */
+export interface SpellMake { item: string; name: string; level: number; cost: number; /** Why not now, or null. */ problem: string | null }
+/** What somebody knows how to make out of this spell. It takes the lowest slot in which the spell is ready. */
+export const makesOf = (state: GameState, content: Content, who: string, book: string, spell: string): SpellMake[] => look(state, content, (w) => {
+  const things = makeable(w, who, spell)
+  if (things.length === 0) return []
+  const casts = castable(w, who).filter((it) => it.book === book && it.spell === spell).sort((a, b) => a.level - b.level)
+  const level = (casts.find((it) => it.left > 0) ?? casts[0])?.level ?? 0
+  return things.map(({ id: item, name }) => ({ item, name, level, cost: makingCost(w, item), problem: makingProblem(w, who, { book, spell, level, item }) }))
+})
 
 const prepares = (book: Book): boolean => book.casting.kind === 'prepared' && highestSlot(book) > 0
 /** The books somebody prepares spells in, by id. */
@@ -171,23 +182,28 @@ export function fitted({ lines, slots, reserved }: SpellPage, plan: readonly Slo
 
 // ---- taking it back ----
 
-/** What one change did: books, and scrolls that were used up. Time goes on while the page is open, so it holds only what belongs to the change. */
-export interface SpellStep { books: { who: string; book: string; was: SpellbookState | null; is: SpellbookState }[]; scrolls: ItemState[] }
+/** What one change did: books, scrolls that were used up, things that were made, and what was paid for them. Time goes on while the page is open, so it holds only what belongs to the change. */
+export interface SpellStep { books: { who: string; book: string; was: SpellbookState | null; is: SpellbookState }[]; scrolls: ItemState[]; made: ItemState[]; paid: number }
+const purse = (state: GameState): number => state.containers[BAG]?.money ?? 0
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
 export function stepBetween(before: GameState, after: GameState): SpellStep {
   return {
     books: Object.values(after.creatures).flatMap(({ id, spellbooks: books }) => Object.entries(books).flatMap(([book, is]) => { const was = before.creatures[id]?.spellbooks[book] ?? null; return same(was, is) ? [] : [{ who: id, book, was, is }] })),
     scrolls: Object.values(before.items).filter((it) => !after.items[it.id]),
+    made: Object.values(after.items).filter((it) => !before.items[it.id]),
+    paid: purse(before) - purse(after),
   }
 }
 /** The game without that change. Null: something has happened to these books since, such as a spell or a night. */
-export function takeBack(state: GameState, { books, scrolls }: SpellStep): GameState | null {
-  if (state.encounter || !books.every(({ who, book, is }) => same(state.creatures[who]?.spellbooks[book], is)) || scrolls.some((it) => state.items[it.id])) return null
+export function takeBack(state: GameState, { books, scrolls, made, paid }: SpellStep): GameState | null {
+  if (state.encounter || !books.every(({ who, book, is }) => same(state.creatures[who]?.spellbooks[book], is)) || scrolls.some((it) => state.items[it.id]) || !made.every((it) => same(state.items[it.id], it))) return null
   const next = structuredClone(state)
   for (const { who, book, was } of books) {
     if (was) next.creatures[who]!.spellbooks[book] = structuredClone(was)
     else delete next.creatures[who]!.spellbooks[book]
   }
+  for (const { id } of made) delete next.items[id]
+  if (paid !== 0) next.containers[BAG] = { ...next.containers[BAG], money: purse(next) + paid }
   for (const it of scrolls) next.items[it.id] = structuredClone(it)
   return next
 }

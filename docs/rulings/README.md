@@ -59,6 +59,7 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Cantrips and orisons | Whoever has any has all of their list, always, whether they prepare spells or know only a few. The rulebook lets them choose some; we leave that out. | `packages/rules/test/prepare.test.ts` |
 | Spellbooks | 3 spells and the Intelligence bonus, 2 more with each level. Copying a scroll takes no check, no money and no time, and uses it up. | `packages/rules/test/prepare.test.ts` |
 | Scrolls and wands | Anybody with the spell on a list can use them, arcane or divine, in any armor. Failing costs the action, not the thing. No mishaps. | `packages/rules-data/test/devices.test.ts` |
+| Scribe Scroll | Writing takes no time and no check, only the spell of the day and the money. The scroll has the lowest caster level that will do, and no metamagic. Cantrips are not written down. | `packages/rules/test/prepare.test.ts` |
 | Scrolls that harm | Reading them defensively: later. | |
 | A spell as the first blow | It opens the fight. Whoever has noticed nothing is struck in the surprise round; if they are on guard, initiative comes first. | `packages/crpg/test/strike.test.ts` |
 | Spells of a full round as the first blow | They do not fit into a surprise round, and follow in the first turn after it. | `packages/crpg/test/strike.test.ts` |
