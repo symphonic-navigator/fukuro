@@ -288,6 +288,52 @@ describe('a chest', () => {
     expect(tale.goods!.there).toBe(0)
     expect(tale.goods!.lines('there')).toHaveLength(2)
   })
+  describe('with a key in it', () => {
+    const KEY = 'Box key'
+    const withKey = (safe: object, more: object[] = []) => ({ ...scene, objects: scene.objects.map((o) => (o.key === 'box' ? { ...o, items: [{ item: 'item.box-key' }, ...more] } as typeof o : o.key === 'safe' ? { ...o, ...safe } as typeof o : o)) })
+    const box = (tale: Tale) => tale.hitAt({ x: 5, y: 9, height: 0 })
+    /** Somebody has picked the lock meanwhile. */
+    const picked = (tale: Tale) => { tale.game = { ...tale.game, world: { ...tale.game.world, objects: { ...tale.game.world.objects, safe: 'open' } } } }
+    const told = (tale: Tale) => tale.news.filter((it) => it.title === 'Found, but of no use any more').map((it) => it.text)
+    it('gives the key as long as its lock is shut', async () => {
+      const { tale } = open(undefined, undefined, withKey({}))
+      await tale.start()
+      await while_(tale, tale.takeAll(box(tale)))
+      expect(names(tale, BAG)).toContain(KEY)
+      expect(told(tale)).toEqual([])
+    })
+    it('does not fill the bag with a key whose lock is open, and says so', async () => {
+      const { tale } = open(undefined, undefined, withKey({}, [{ item: 'item.leather' }]))
+      await tale.start()
+      picked(tale)
+      await while_(tale, tale.takeAll(box(tale)))
+      await settle()
+      expect(names(tale, BAG)).not.toContain(KEY)
+      expect(names(tale, 'chest:box')).toEqual([])
+      expect(told(tale)).toEqual([KEY])
+      expect(tale.said).toBe('Taken: 12 gp and Leather Armor')
+      // The story has heard that they had it.
+      expect(tale.game.story.log.filter((e) => e['item'] === 'item.box-key').map((e) => e.type)).toEqual(['gained', 'lost'])
+      expect(tale.goods).toBeNull()
+    })
+    it('also if it is taken alone, out of the open window', async () => {
+      const { tale } = open(undefined, undefined, withKey({}))
+      await tale.start()
+      picked(tale)
+      await while_(tale, tale.click(box(tale)))
+      tale.goods!.press('there', id(tale, 'there', KEY))
+      expect([names(tale, BAG).includes(KEY), told(tale), tale.complaint]).toEqual([false, [KEY], 'Box key: of no use any more'])
+      expect(tale.goods!.there).toBe(1200)
+    })
+    it('also if the story gives it, with one message', async () => {
+      const { tale } = open()
+      await tale.start()
+      picked(tale)
+      expect(tale.change([{ give: 'item.box-key', count: 1 }])).toBeNull()
+      expect([names(tale, BAG).includes(KEY), told(tale)]).toEqual([false, [KEY]])
+      expect(tale.news.some((it) => it.title === 'Received')).toBe(false)
+    })
+  })
   const locked = (more: object) => ({ ...scene, objects: scene.objects.map((o) => (o.key === 'box' ? SceneSchema.shape.objects.unwrap().element.parse({ ...o, state: 'locked', ...more }) : o)) })
   it('that is locked is never smashed without asking, and then its things may be in pieces', async () => {
     const { tale, states } = open(undefined, undefined, locked({ breakage: 1 }))
