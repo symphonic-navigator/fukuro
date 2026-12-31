@@ -16,7 +16,7 @@ export type Armed =
   | { kind: 'attack'; weapon: string; thrown: boolean }
   | { kind: 'full-attack'; style: string[] }
   | { kind: 'charge' } | { kind: 'trip' } | { kind: 'disarm' } | { kind: 'bull-rush' }
-  | { kind: 'withdraw' } | { kind: 'delay' }
+  | { kind: 'withdraw' } | { kind: 'crawl' } | { kind: 'delay' }
   | { kind: 'spell'; spell: string; book: string; level: number }
   | { kind: 'action'; action: string }
   | { kind: 'device'; base: string }
@@ -241,7 +241,7 @@ export class Commander<B extends Board = Session> {
       case 'order':
         if (shortcut.order === 'little-blessings') return 'only between fights'
         if (shortcut.order === 'cast-defensively') { this.setDefensive(!this.defensive); break }
-        this.order(shortcut.order === 'escape' || shortcut.order === 'escape-all' ? { type: 'escape', actor, all: shortcut.order === 'escape-all' } : shortcut.order === 'total-defense' || shortcut.order === 'search' ? { type: shortcut.order, actor } : { type: 'ready', actor, trigger: shortcut.order }); break
+        this.order(shortcut.order === 'escape' || shortcut.order === 'escape-all' ? { type: 'escape', actor, all: shortcut.order === 'escape-all' } : shortcut.order === 'total-defense' || shortcut.order === 'search' || shortcut.order === 'stand-up' ? { type: shortcut.order, actor } : { type: 'ready', actor, trigger: shortcut.order }); break
       case 'ready': this.order({ type: 'ready', actor, reaction: shortcut.reaction }); break
       case 'spell': {
         const { spell, book, level } = shortcut
@@ -286,7 +286,7 @@ export class Commander<B extends Board = Session> {
     const { eyed, armed, chosen } = this
     const found = this.#found
     const would = eyed === null || !this.actor || eyed === this.actor ? null : this.#armedFor(ability)
-    if (!would || ['withdraw', 'delay'].includes(would.kind) || (would.kind === 'action' && this.session.content.action(would.action).target.kind === 'self')) return null
+    if (!would || ['withdraw', 'crawl', 'delay'].includes(would.kind) || (would.kind === 'action' && this.session.content.action(would.action).target.kind === 'self')) return null
     ;[this.armed, this.chosen, this.#found] = [would, [], this.#on(eyed!)]
     try {
       const hint = this.hint()
@@ -417,6 +417,7 @@ export class Commander<B extends Board = Session> {
     if (!actor || ability.problem !== null || ability.on !== null || this.aims(ability)) return []
     const { shortcut } = ability
     const command: AnyCommand | null = shortcut.kind === 'spell' ? { type: 'cast', actor, book: shortcut.book, spell: shortcut.spell, level: shortcut.level, defensive: this.defensive }
+      : shortcut.kind === 'order' && shortcut.order === 'stand-up' ? { type: 'stand-up', actor }
       : shortcut.kind === 'action' ? { type: 'use', actor, action: shortcut.action }
       : shortcut.kind === 'potion' || shortcut.kind === 'device' ? { type: 'use-item', actor, item: ability.item! } : null
     return command ? this.openingsOf(command) : []
@@ -713,12 +714,12 @@ export class Commander<B extends Board = Session> {
     if (thing && (armed === null || armed.kind === 'attack')) return this.#handle(thing, options, armed)
     const moving = armed?.kind === 'withdraw' ? 'withdraw' : 'move'
     const enemy = hit.actor && hit.actor !== actor && !this.#read((w) => w.isAlly(actor, hit.actor!) || w.creature(hit.actor!).dead) ? hit.actor : null
-    if (enemy && moving === 'move') {
+    if (enemy && moving === 'move' && armed?.kind !== 'crawl') {
       if (armed || this.#read((w) => w.isUp(enemy))) return this.#attack(enemy, options, armed)
       // Nobody strikes somebody who lies there by accident. It takes an attack that was chosen.
       return this.#moveTo(hit, options, 'move') ?? { problem: 'unconscious' }
     }
-    if (armed && moving === 'move') return null
+    if (armed && armed.kind !== 'crawl' && moving === 'move') return null
     return this.#moveTo(hit, options, moving)
   }
   /** The armed trap one points at, on the ground or on a thing, if the party knows of it. */
@@ -986,12 +987,13 @@ export class Commander<B extends Board = Session> {
       return result
     }
     if (armed?.kind === 'delay') return { ...result, marked: this.targets() }
-    if (armed === null || armed.kind === 'withdraw') {
+    const walks = armed === null || armed.kind === 'withdraw' || armed.kind === 'crawl'
+    if (walks) {
       squares.reach = options.moves.filter((m) => m.actions <= 1).map((m) => space.keyOf(m.at))
       squares.far = options.moves.filter((m) => m.actions > 1).map((m) => space.keyOf(m.at))
       squares.through = options.moves.filter((m) => m.harmful).map((m) => space.keyOf(m.at))
     }
-    const places = armed === null || armed.kind === 'withdraw' ? options.moves.map((m) => m.at) : []
+    const places = walks ? options.moves.map((m) => m.at) : []
     if (places.length > 0) result.helps = this.#helpAt(places)
     const end = this.#endOf(intent)
     result.pairs = this.#pairs(this.together(end ?? undefined), end)
@@ -1349,7 +1351,7 @@ export class Commander<B extends Board = Session> {
         return { title: '5-foot step', lines: ['Takes no action', ends ? 'Nobody can strike, but it is all the walking of this turn' : 'You can walk on from there', ...this.#groundHint(hit)], sums: [] }
       }
       const feet = lengthOf(from, path, options.turn.onward)
-      return { title: `${command.type === 'move' ? 'Move' : 'Withdraw'} ${feet} feet`, lines: [...(move && move.cost > feet ? [`Difficult ground: takes ${move.cost} feet of movement`] : []), ...(move && move.actions > 1 ? ['Uses the standard action too'] : []), ...this.#groundHint(hit)], sums: [] }
+      return { title: `${command.type === 'withdraw' ? 'Withdraw' : options.lies ? 'Crawl' : 'Move'} ${feet} feet`, lines: [...(move && move.cost > feet ? [`Difficult ground: takes ${move.cost} feet of movement`] : []), ...(move && move.actions > 1 ? ['Uses the standard action too'] : []), ...this.#groundHint(hit)], sums: [] }
     }
     return null
   }
@@ -1495,12 +1497,14 @@ export class Commander<B extends Board = Session> {
       const p = preview.profile
       const damage = w.stat(actor, 'damage.weapon', { tags: preview.tags, target: command.target, weapon: p.ref, ability: p.ability, strength: p.strength })
       const low = threatLow(w, actor, p, { tags: preview.tags, target: command.target, weapon: p.ref })
+      const lying = preview.parts.filter((it) => it.source === 'feature.prone').reduce((n, it) => n + it.value, 0)
       return {
         title: `${p.name}: ${w.name(command.target)}`, chance: hitChance(w, preview, actor),
         coats: coats(preview.parts, attackRoll(w, preview, actor, { tags: preview.tags, target: command.target, weapon: p.ref, ability: p.ability, strength: p.strength })),
         lines: [
           `${signed(preview.bonus)} against AC ${preview.ac}`, ...(p.dice === '0' ? ['No damage', ...this.#bringsWith(w, actor, p.ref)] : [`${p.dice}${damage.total ? ` ${signed(damage.total)}` : ''} damage, ${Math.floor(averageHit(w, actor, command.target, preview))} on average, ${low < 20 ? `${low}–20` : '20'}/×${p.crit[1]}`]),
           ...(preview.veil ? [this.#veiled(preview.veil)] : []),
+          ...(options.lies ? [`From the ground${lying ? `: ${signed(lying)} to hit` : ''}`] : []),
           ...(full ? [`${options.fullAttack.running ? options.fullAttack.slots.length : slotsOf(w, actor, ('style' in command ? command.style : []) ?? []).length} attacks${options.fullAttack.running ? ' left' : ''}`] : []),
         ],
         sums: [{ title: `Attack ${signed(preview.bonus)}`, parts: preview.parts }, { title: `AC ${preview.ac}`, parts: preview.acParts }],

@@ -60,6 +60,18 @@ export interface ActorView {
   signs?: string[]
   /** What is so bad that it stands above the head as long as it lasts, in a word each. It blinks, except on enemies. */
   states?: string[]
+  /** Lies there below 0 hit points: instead of the bar of health it shows how far it is to the end. */
+  dying?: {
+    /** 0 to 1. */
+    share: number
+    /** Such as "−5 / −14". */
+    text: string
+    /** What the next roll can do, or that there is none to come. */
+    hope: string
+    stable: boolean
+    /** Death waits at the end. */
+    deadly: boolean
+  }
   /** Which way to look, in degrees, 0 is toward greater y. */
   facing?: number
   seat?: Seat | null
