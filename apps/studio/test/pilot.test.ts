@@ -103,7 +103,7 @@ function bridge() {
   Object.assign(studio.desk, { unpeek() {}, bestiary: { looking: null, foes: [] } })
   Object.assign(stage.camera, { yaw: 0, target: { x: 5.5, y: 0, z: 2.5 }, loose: false, moving: false })
   stage.toScreen = (() => ({ x: 0, y: 0 })) as never
-  return { pilot, asked }
+  return { pilot, asked, studio: studio as typeof studio & { commander: typeof commander | null } }
 }
 test('in a fight the pointer knows the floor of whoever it goes to, above or below, and stays on it', () => {
   const { pilot, asked } = bridge()
@@ -118,6 +118,33 @@ test('in a fight the pointer knows the floor of whoever it goes to, above or bel
   for (let i = 0; i < 8; i++) pilot.step(press(), 0.05)
   expect(asked.at(-1)!.x).toBeGreaterThan(5.5)
   expect(asked.at(-1)).toMatchObject({ height: 10 })
+})
+
+/** The log is open, and the light is not in it: a new turn has led it away. */
+function withLog<T extends { studio: object }>(it: T) {
+  const studio = Object.assign(it.studio, { side: 'log' as 'log' | 'numbers' | null, showSide(side: 'log' | 'numbers' | null) { studio.side = side } })
+  return studio
+}
+test('in a fight B closes the log when it has nothing else to do, and View says that it does so, too', () => {
+  const it = bridge()
+  const studio = withLog(it)
+  const deeds = () => (it.studio as unknown as Studio).deeds!()
+  expect(deeds().b?.words).toBe('Close the log')
+  expect(deeds().back).toMatchObject({ words: 'Close the log' })
+  expect(deeds().back?.quiet).toBeFalsy()
+  deeds().b!.run!()
+  expect(studio.side).toBeNull()
+  expect(deeds().b?.words).toBe('')
+  expect(deeds().back?.words).toBe('Combat log')
+})
+test('B takes back what is armed before it closes the log', () => {
+  const it = bridge()
+  const studio = withLog(it)
+  Object.assign(it.studio.commander!, { armed: { kind: 'attack' } })
+  Object.assign(it.studio.desk, { unaim: () => true })
+  expect((it.studio as unknown as Studio).deeds!().b?.words).toBe('Back')
+  ;(it.studio as unknown as Studio).deeds!().b!.run!()
+  expect(studio.side).toBe('log')
 })
 
 /** Three of the party stand around on the road, and a blessing asks for whom it is. */

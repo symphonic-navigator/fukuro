@@ -639,7 +639,14 @@ export const TASKS: Task[] = [
       await player.do('Open the combat log', (hands) => hands.tap('back'))
       await player.until('the log is open', 'studio.side === "log"')
       await player.do('Read', (hands) => { hands.push('right', UP); hands.wait(0.3); hands.let('right') })
-      await player.do('Close it', (hands) => hands.tap('b'))
+      await player.do('Close it', async (hands) => { await player.says('b', /Close the log/); hands.tap('b') })
+      await player.until('the log is closed', 'studio.side === null && !studio.pad.hud')
+      await player.do('Open it again', (hands) => hands.tap('back'))
+      await player.until('the light is in it', `document.querySelector('[data-pad-on]')?.closest('.g-log')`)
+      await player.do('Leave it open', (hands) => hands.tap('x'))
+      await player.until('the log stays open', 'studio.side === "log" && !studio.pad.hud')
+      await player.do('Close it from outside', async (hands) => { await player.says('b', /Close the log/); hands.tap('b') })
+      await player.until('it is closed again', 'studio.side === null')
     },
   },
   {
@@ -651,7 +658,25 @@ export const TASKS: Task[] = [
       await player.until('it is still in the log', `document.querySelector('[data-pad-on]')?.closest('.g-log') && document.querySelector('.g-log-lines').scrollTop < 5`)
       await player.do('Down again', (hands) => { hands.push('left', DOWN); hands.let('left') })
       await player.do('Unfold a line', async (hands) => { await player.says('a', /./); hands.tap('a') })
-      await player.do('Back', (hands) => hands.tap('b'))
+      await player.do('Close it with the button that opened it', async (hands) => { await player.says('back', /Close the log/); hands.tap('back') })
+      await player.until('the log is closed', 'studio.side === null && !studio.pad.hud')
+    },
+  },
+  {
+    name: 'Read what happened on the road', scene: 'raven-bluff', run: async (player) => {
+      const open = async () => {
+        await player.do('Open the log', (hands) => hands.tap('back', 0.7))
+        await player.until('the light is in it', `document.querySelector('[data-pad-on]')?.closest('.g-log')`)
+      }
+      await open()
+      await player.do('Close it', async (hands) => { await player.says('b', /Close the log/); await player.says('back', /Close the log/); hands.tap('b') })
+      await player.until('the log is closed', 'studio.side === null && !studio.pad.hud')
+      await open()
+      await player.do('Leave it open', (hands) => hands.tap('x'))
+      await player.until('the log stays open', 'studio.side === "log" && !studio.pad.hud')
+      await player.says('back', /Close the log/, true)
+      await player.do('Close it from outside', async (hands) => { await player.says('b', /Close the log/); hands.tap('b') })
+      await player.until('it is closed again', 'studio.side === null')
     },
   },
   {
