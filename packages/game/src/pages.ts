@@ -1628,6 +1628,8 @@ export interface Pages {
       fight: boolean
       /** They can act now. */
       mine: boolean
+      /** Somebody else has the turn. The places then show the beginning of their next one, so draw them as something that cannot be pressed now. False while their own deed is still seen. */
+      waits: boolean
       /** They lie on the ground. `places` holds what can be done from there, with standing up in the first one, and `own` and `pages` are empty until they are on their feet. */
       ground: boolean
       /** Twelve places, the same for everybody. Null: there is nothing in it. */

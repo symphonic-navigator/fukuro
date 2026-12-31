@@ -238,9 +238,9 @@ describe('a blow on the road', () => {
     const { game, tale, me, ids, skill, strike, own, said, commander } = await ready(6, 'Trip')
     tale.begin(me, skill())
     tale.point(on(game, ids['orc']!))
-    expect(tale.hint()!.warning).toBe('From here it does not work: out of reach')
+    expect(tale.hint()!.lines).toContain('Too far for that one action.')
     await strike()
-    expect([own(), said, commander.armed]).toEqual([[], ['out of reach'], null])
+    expect([own(), said, commander.armed]).toEqual([[], ['out of reach, and no move action is left'], null])
   })
   it('what takes a whole turn is ready after the surprise, for the same enemy', async () => {
     const game = await open(SceneSchema.parse({ name: 'T', size: [40, 16], creatures: [{ key: 'brana', hero: hero('fighter', 6), at: [13, 6] }, { key: 'ogre', monster: 'creature.ogre', at: [14, 6] }] }), 'brana')
