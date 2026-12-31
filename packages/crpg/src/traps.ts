@@ -1,5 +1,5 @@
 // The traps of a scene while nobody fights: who notices them, who sets them off, who disarms them, and what stops the party. docs/cookbook/add-a-trap.md
-import { change, disarmOdds, disarmProblem, disarmTrap, knowsTrap, layTrap, look, mayNotice, perilsFor, setTrap, space, springTrap, TRAP_STATES, type GameEvent, type GameState, type Peril, type Zone } from '@fukuro/rules'
+import { change, disarmOdds, disarmProblem, disarmTrap, knowsTrap, layTrap, look, mayNotice, perilsFor, setTrap, space, springTrap, TRAP_STATES, triedProblem, type GameEvent, type GameState, type Peril, type Zone } from '@fukuro/rules'
 import { findWay, placeNear, type CellEffect, type Location } from '@fukuro/world'
 import { squaresWith } from './fixtures.ts'
 import { inReach, marching, middleOf, nowOf, strideOf, walkerOf, worldsTurn, type Draft, type RunDeps, type RunEvent } from './run.ts'
@@ -138,6 +138,9 @@ export function bestDisarmer(world: StoryWorld, { content }: Pick<RunDeps, 'cont
   return look(world.game, content, (w) => among.flatMap((who): Disarmer[] => { const odds = disarmOdds(w, who, key); return odds ? [{ who, ...odds }] : [] }))
     .reduce<Disarmer | null>((best, it) => (best === null || it.bonus > best.bonus ? it : best), null)
 }
+/** Who of these has failed at it and may not try it now. */
+export const triedTrap = (world: StoryWorld, { content }: Pick<RunDeps, 'content'>, key: string, among = marching(world, content)): string[] =>
+  look(world.game, content, (w) => among.filter((who) => triedProblem(w, who, world.game.zones[key]?.trap?.tried) !== null))
 /** Why nobody of the party can, in one sentence. */
 export function whyNoDisarmer(world: StoryWorld, { content }: Pick<RunDeps, 'content'>, key: string): string {
   const [first] = look(world.game, content, (w) => marching(world, content).flatMap((who) => disarmProblem(w, who, key, { near: true }) ?? []))

@@ -8,6 +8,7 @@ import type { Json, Trap } from './schema.ts'
 import { hide } from './secrets.ts'
 import { distanceOf, fromKey, isFloor, keyOf, squaresOf } from './space.ts'
 import type { GameState, Instance, Zone, ZoneTrap } from './state.ts'
+import { failedAt, triedProblem } from './tries.ts'
 import type { World } from './world.ts'
 
 export type TrapState = ZoneTrap['is']
@@ -156,7 +157,7 @@ export function disarmProblem(w: World, who: string, id: string, { near = false 
   const { disarm, magic } = it.trap
   if (!disarm) return 'cannot be disarmed'
   if (magic && !w.rule(who, 'disarms-magic-traps')) return 'only somebody with trapfinding can disarm a magic trap'
-  const problem = w.skillProblem(who, disarm.skill, dcOf(it))
+  const problem = w.skillProblem(who, disarm.skill, dcOf(it)) ?? triedProblem(w, who, it.here.tried)
   if (problem) return problem
   const { encounter } = w.state
   const at = it.zone.squares.length > 0 ? it.zone.squares : encounter?.fixtures[it.here.guards ?? '']?.squares ?? []
@@ -184,7 +185,11 @@ export function disarmTrap(w: World, who: string, id: string): TrapState {
   if (success) {
     setTrap(w, id, 'disarmed', who)
     w.emit('trap.disarmed', { who, zone: id, trap: it.trap.id })
-  } else if (total <= dc - 5) springTrap(w, who, id)
+  } else {
+    const tried = failedAt(w, who, it.here.tried)
+    if (tried) it.here.tried = tried
+    if (total <= dc - 5) springTrap(w, who, id)
+  }
   return w.state.zones[id]?.trap?.is ?? 'disarmed'
 }
 /** Everything somebody knows of that is still armed. */

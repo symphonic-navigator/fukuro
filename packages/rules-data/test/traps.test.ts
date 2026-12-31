@@ -1,7 +1,7 @@
 // Traps by the rulebook. Arrow: +15, 1d8+1, triple on a critical hit. Pit: 20 feet, 2d6, Reflex 20 avoids. Axe: +10 on everybody in a line.
 // Burning hands: 2d4 fire, Reflex 11 for half, magic, 26 to find and to disarm. Trapfinding: half the level of a rogue, at least 1.
 import { describe, expect, it } from 'vitest'
-import { disarmProblem, harmOf, layTrap, notice, search, setTrap, type AnyCommand } from '@fukuro/rules'
+import { disarmOdds, disarmProblem, harmOf, layTrap, notice, search, setTrap, setTries, type AnyCommand } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { hero, loadRules } from '../src/node.ts'
 
@@ -146,6 +146,28 @@ describe('disarming', () => {
     s.t.do(deed(s.vex))
     expect(s.is()).toBe('sprung')
     expect(s.t.happened('trap-attack')).toHaveLength(1)
+  })
+  it('is tried once at each level by everybody, or once and never again, in games that want it so', () => {
+    for (const how of ['once-a-level', 'once'] as const) {
+      const s = setup()
+      s.t.edit((w) => { setTries(w, how) })
+      s.find()
+      beside(s, s.vex)
+      s.t.dice(20 - 4 - s.t.stat(s.vex, 'skill.disable-device', { tags: ['trap'] }))
+      s.t.do(deed(s.vex))
+      expect(s.is()).toBe('armed')
+      s.t.turnOf(s.vex)
+      expect(s.t.refused(deed(s.vex))).toContain('has tried it already')
+      expect(s.t.look((w) => disarmOdds(w, s.vex, 'it'))).toBeNull()
+      // Somebody else has a try of their own.
+      s.t.edit((w) => { w.creature(s.bram).skills['disable-device'] = 5; w.touch() })
+      expect(s.t.look((w) => disarmProblem(w, s.bram, 'it', { near: true }))).toBeNull()
+      s.t.edit((w) => { w.creature(s.vex).progressions[0]!.level++; w.touch() })
+      expect(s.t.look((w) => disarmProblem(w, s.vex, 'it')) === null).toBe(how === 'once-a-level')
+      // The rule is taken back: so is what it forbade.
+      s.t.edit((w) => { setTries(w, null) })
+      expect(s.t.look((w) => disarmProblem(w, s.vex, 'it'))).toBeNull()
+    }
   })
   it('needs somebody who knows how, who knows of it and stands beside it', () => {
     const s = setup()

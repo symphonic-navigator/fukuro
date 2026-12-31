@@ -1,6 +1,6 @@
 // The world while nobody fights: who stands where, who walks, what is open. One order comes in, the next world comes out.
 // Time runs in beats, ten to a second. No clock and no chance in here, so the same orders always give the same world.
-import { space, addItem, BAG, change, container, COPPER, execute, itemsIn, look, removeItem, SETS, sizeOf, SPACE, type BattleMap, type Content, type GameEvent, type GameState, type Point, type World } from '@fukuro/rules'
+import { space, addItem, BAG, change, container, COPPER, execute, itemsIn, look, noteFailure, removeItem, SETS, sizeOf, SPACE, tryProblem, type BattleMap, type Content, type GameEvent, type GameState, type Point, type World } from '@fukuro/rules'
 import { MONSTERS } from './sides.ts'
 import { along, CELLS, cutWay, findWay, placeNear, sees, shutAt, steer, WALKER, type Ground, type Location, type Now, type ObjectStates, type Walker, type Way, type WayQuery } from '@fukuro/world'
 import { BEATS_PER_ROUND, MOST_HASTE, PACE } from './beats.ts'
@@ -10,7 +10,8 @@ import type { NightScript } from './comers.ts'
 import type { FoundNote } from './notes.ts'
 import { keepWatch, lookOut, looksNow, posesAs, touchPoser, watch } from './meet.ts'
 import { disarm, isSceneTrap, putTrap, touchGuarded, trapNews, type TrapState } from './traps.ts'
-import { countDiscoveries, earn, keyHere } from './experience.ts'
+import { countDiscoveries, earn } from './experience.ts'
+import { lockName, PICKING } from './locks.ts'
 import { passing } from './triggers.ts'
 import type { NightRules } from './night-rules.ts'
 import type { Faction, ObjectState, Scene, SceneObject, Stance, Whereabouts } from './scene.ts'
@@ -223,6 +224,8 @@ export interface RunSettings {
   foesDie: boolean
   /** Hidden things in passing: a roll with every 10 feet somebody gets nearer, or everybody once for each thing and level. */
   noticing: 'every-10-feet' | 'once-a-level'
+  /** How often everybody may try the same lock or trap: as in the rulebook again and again, once at each level, or once. */
+  tries: 'rulebook' | 'once-a-level' | 'once'
   /** Hidden things are noticed in passing from one house into another, too, and through its door from outside. */
   throughDoors: boolean
   /** The action with which everybody can help the dying in a fight. Null: there is none. */
@@ -265,7 +268,7 @@ export interface RunSettings {
   /** Casting the lasting spells of the party with one press. `open`: the player has it from the beginning. `time`: the rounds it takes go by. `nights`: it may be done by itself after a night. `long`: what somebody casts on the road and lasts for minutes a level holds until the next night. `always`: what costs nothing can be kept up all the time, see upkeep.ts. */
   prepare: { open: boolean; always: boolean; time: boolean; nights: boolean; long: boolean; /** What is in the plan before the player has changed it. */ first: readonly string[] | 'suggestion' }
 }
-export const SETTINGS: RunSettings = { sets: SETS, sight: 60, backs: true, sure: 0, sighting: false, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', falling: 'dies', foesDie: false, noticing: 'every-10-feet', throughDoors: true, aid: 'action.first-aid', cleverness: 1, tricks: true, odds: { rolls: 0, toughness: 1, damage: 1, criticals: 'full' }, reinforcements: false, karmic: false, held: 'run-on', careful: true, rest: 'anywhere', swap: 'camps', rations: null, nights: {}, calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6, prepare: { open: false, always: true, time: true, nights: true, long: false, first: [] } }
+export const SETTINGS: RunSettings = { sets: SETS, sight: 60, backs: true, sure: 0, sighting: false, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', falling: 'dies', foesDie: false, noticing: 'every-10-feet', tries: 'rulebook', throughDoors: true, aid: 'action.first-aid', cleverness: 1, tricks: true, odds: { rolls: 0, toughness: 1, damage: 1, criticals: 'full' }, reinforcements: false, karmic: false, held: 'run-on', careful: true, rest: 'anywhere', swap: 'camps', rations: null, nights: {}, calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6, prepare: { open: false, always: true, time: true, nights: true, long: false, first: [] } }
 export interface RunDeps { /** Scripts of the game that have a say in what enemies do. */ scripts?: readonly FightScript[]; /** Those that say who comes at night. */ nights?: readonly NightScript[]; scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings>; /** Items the story cannot do without. Whoever flees leaves them behind. */ matters?: (item: string) => boolean }
 export type Order =
   /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. `haste`: how much faster than usual the party walks, 1 to 3. On tiptoe and round by round it does not count. */
@@ -1046,13 +1049,16 @@ function use(draft: Draft, { who, object: key, how, through = false }: Extract<O
   }
   if (how === 'pick') {
     const dc = object.dc!
-    draft.run({ type: 'check', actor: who, skill: 'disable-device', dc, tags: ['lock'] })
+    const lock = lockName(draft.world, key)
+    const problem = look(draft.world.game, draft.deps.content, (w) => tryProblem(w, who, lock))
+    if (problem !== null) return no(problem)
+    draft.run({ type: 'check', actor: who, skill: PICKING, dc, tags: ['lock'] })
     const rolled = draft.events.findLast((e) => e.type === 'rules' && e.event.type === 'check')
     if (!rolled) return no(object['key-item'] === undefined ? 'it takes training to pick a lock' : 'it takes a key, or training to pick the lock')
     if (rolled.type === 'rules' && rolled.event.type === 'check' && rolled.event.success) {
       draft.setObject(key, 'closed', who)
-      draft.world = earn(draft.world, draft.deps.content, `lock:${keyHere(draft.world, key)}`, { reason: 'discovery', about: key, fights: draft.deps.content.experience.discoveries })
-    }
+      draft.world = earn(draft.world, draft.deps.content, lock, { reason: 'discovery', about: key, fights: draft.deps.content.experience.discoveries })
+    } else draft.world.game = change(draft.world.game, draft.deps.content, (w) => noteFailure(w, who, lock)).state
   }
   const put = object['with-item']
   if (how === 'put' && put) {

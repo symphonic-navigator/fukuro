@@ -8,7 +8,7 @@ import { openChapter } from '../game/book.ts'
 import { aloneItem, orderItems } from '../game/orders.ts'
 import { openLevel, whoRises } from '../game/rises.ts'
 import { perilWords } from '../story/peril.ts'
-import { useWords, type Tale } from '../story/tale.ts'
+import type { Tale } from '../story/tale.ts'
 import { ownLayout } from '../own-looks.ts'
 import type { Studio } from '../studio.ts'
 import { PlaceMarks } from '../ui/Directed.tsx'
@@ -136,8 +136,9 @@ function Offer({ tale }: { tale: Tale }) {
   return (
     <Frame kind="small" role="alertdialog" aria-label={nameOfObject(object)} className="g-ask">
       <h3>{nameOfObject(object)}</h3>
+      {tale.triedWords(object).map((line) => <p key={line}>{line}</p>)}
       {uses.includes('smash') && tale.risk(object).map((line) => <p key={line}>{line}</p>)}
-      <div className="to">{uses.map((use) => <Plank key={use} onClick={() => tale.use(object, use)}>{useWords(object, use)}</Plank>)}<button type="button" className="btn" onClick={() => tale.decline()}>Leave it</button></div>
+      <div className="to">{uses.map((use) => <Plank key={use} onClick={() => tale.use(object, use)}>{tale.wordsFor(object, use)}</Plank>)}<button type="button" className="btn" onClick={() => tale.decline()}>Leave it</button></div>
     </Frame>
   )
 }
@@ -166,7 +167,7 @@ function Hurdle({ studio, tale }: { studio: Studio; tale: Tale }) {
     <div ref={ref} className="g-hurdle">
       <Frame kind="small" role="group" aria-label={title} className="g-ask">
         <h3>{found ? `Noticed: ${title}` : title}</h3>
-        <div role="status">{lines.map((line) => <p key={line}>{line}</p>)}</div>
+        <div role="status">{[...lines, ...tale.disarmTried].map((line) => <p key={line}>{line}</p>)}</div>
         <div className="to">{disarmable && <Plank title="Whoever is best at it goes there and tries (X)" onClick={() => void tale.disarm(disarmable.key)}>Disarm ({tale.disarmWords(disarmable)})</Plank>}<Plank title={found ? 'Around it, if there is a way' : 'Or the same goal once more'} onClick={() => void tale.goThrough()}>{found ? 'Go on' : guarded ? 'Open it anyway' : 'Walk through'}</Plank><button type="button" className="btn" onClick={() => tale.decline()}>Stay here</button></div>
       </Frame>
     </div>
