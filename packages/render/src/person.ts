@@ -441,7 +441,7 @@ export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<M
   }
   const info: ModelInfo = { height: height * body.tall, ...withMoves(poses, clips, mover, dress.moves, height * size) }
   scene.updateMatrixWorld(true)
-  const model: Model = { scene, scale: height, info, clips, grips: { right: grip(1), left: grip(-1) }, files: new Map(), tinted: new Map() }
+  const model: Model = { scene, lift: 0, scale: height, info, clips, grips: { right: grip(1), left: grip(-1) }, files: new Map(), tinted: new Map() }
   const loose = LOOSE.map(({ name }) => byName.get(name)!)
   let [alive, lately] = [0, 0]
   const posable = [...byName].filter(([name]) => !name.startsWith('Skirt') && !name.startsWith('Hair'))
