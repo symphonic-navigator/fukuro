@@ -17,11 +17,13 @@ import type { Catalog, LampInfo, LandAsset, LandScape, PoseName } from './catalo
 import { BOLT, HAZE_LIGHT, NO_LIGHTNING, skyLight, type SkyLight, type Strike } from './lightning.ts'
 import { aura, beam, burst, disposeAll, gleam, motes, projectile } from './effects.ts'
 import { GroundSheets, type GroundPaint } from './grounds.ts'
+import { Due } from './due.ts'
 import { edgeLine } from './edge.ts'
 import { Guest, GUEST_LIGHTS, together } from './guest.ts'
 import { Labels } from './labels.ts'
 import type { PictureLook } from './looks.ts'
 import { SquareOverlay } from './overlays.ts'
+import { waveAt } from './range.ts'
 import { Clearing, clearing, SEEN, type Looked } from './clearing.ts'
 import { openSide } from './sides.ts'
 import { Calm } from './calm.ts'
@@ -56,6 +58,8 @@ export interface StageOptions { quality?: QualityChoice; upscale?: boolean; /** 
 const LINGER = 0.6
 /** Seconds that something found glows, and the camera shows it. */
 const GLEAM_SECONDS = 2.4
+/** How long a song takes to its edge and to fade there. */
+const WAVE_SECONDS = 1.4
 /** Soft corners are worked out with this share of the points on each side. */
 const CORNERS = 0.5
 /** What the renderer of three.js keeps to itself. If it is called something else one day, nothing is let go, and nothing breaks. */
@@ -101,7 +105,7 @@ export class Stage {
   /** Something dark lies over all of it: nothing is drawn, and nobody moves. */
   covered = false
   #calm = new Calm()
-  #drawnAt = -Infinity
+  #due = new Due()
   #slices = new Slices()
   /** The picture that is being drawn in slices. Whoever changes what a picture consists of sets it to null, and the rest is left out. */
   #turn: object | null = null
@@ -251,7 +255,7 @@ export class Stage {
     renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none'
     element.append(renderer.domElement, this.#labels.element)
     this.#scene.add(this.#world, this.#effects, this.#sheets.object, this.#overlay.object, this.#pointer.object, this.#sun, this.#sun.target, this.#sky)
-    this.#observer = new ResizeObserver(() => this.#resize())
+    this.#observer = new ResizeObserver(() => { this.#due.resized = true })
     this.#observer.observe(element)
     this.#buildPipeline()
     this.#resize()
@@ -909,6 +913,21 @@ export class Stage {
         glow.dispose()
         return disposeAll(lights.object)
       }
+      case 'wave': {
+        const from = { ...actor.center }
+        const ring = this.#overlay.wave({ ...cue, from })
+        this.#effects.add(ring.object)
+        const waiting = cue.reached.flatMap((who) => { const it = this.#actors.get(who); return it && who !== cue.who ? [{ who, far: Math.hypot(it.center.x - from.x, it.center.y - from.y) }] : [] })
+        const flashes: Promise<void>[] = []
+        await this.#tween(WAVE_SECONDS, (t) => {
+          ring.set(t)
+          // Nothing begins any more when all is skipped.
+          if (t < 1) for (const { who } of waiting.filter((it) => it.far <= waveAt(t) * (cue.reach + 1.5))) (waiting.splice(waiting.findIndex((it) => it.who === who), 1), flashes.push(this.#cue({ type: 'flash', who, color: cue.color })))
+        })
+        disposeAll(ring.object)
+        await Promise.all(flashes)
+        return
+      }
       case 'posture':
         actor.apply({ ...actor.view, posture: cue.posture })
         return this.#tween(0.35, () => {})
@@ -1157,8 +1176,14 @@ export class Stage {
     return actor
   }
   #highlight(): void {
-    const { active, marked } = this.#overlays
-    for (const [id, actor] of this.#actors) actor.highlight(id === active, marked?.includes(id) ?? false, id === this.#hovered)
+    const { active, marked, notes = {} } = this.#overlays
+    const colors = Object.keys(notes).length > 0 ? this.#labels.colors() : { good: '', bad: '' }
+    for (const [id, actor] of this.#actors) {
+      const mark = notes[id] ?? null
+      // Whoever has a ring that says what happens to them needs no second one.
+      actor.highlight(id === active, !mark?.fate && (marked?.includes(id) ?? false), id === this.#hovered)
+      actor.mark(mark, colors)
+    }
   }
   #setSun(mood: Mood, width: number, height: number): void {
     const reach = Math.hypot(width, height) / 2 + 2
@@ -1368,7 +1393,10 @@ export class Stage {
       return color
     }
   }
+  /** Empties the canvas, so a picture has to follow before the browser shows it. */
   #resize(): void {
+    this.#due.resized = false
+    this.#due.wiped()
     this.#turn = null
     this.#slices.forget()
     const width = Math.max(1, this.element.clientWidth)
@@ -1451,12 +1479,12 @@ export class Stage {
   }
   #frame(): void {
     const start = performance.now()
+    // Not when the browser says so: that is after the last picture, and it would show an empty canvas.
+    if (this.#due.resized && !this.#lost && !this.covered) this.#resize()
     if (this.#turn) return
     const half = this.calm ? this.#calm.limit : 0
     const limit = this.limit > 0 && half > 0 ? Math.min(this.limit, half) : this.limit || half
-    // A little early is in time: the screen asks at its own pace, and waiting for its next turn would halve the rate.
-    if (limit > 0 && start - this.#drawnAt < 1000 / limit - 4) return
-    this.#drawnAt = start
+    if (!this.#due.now(start, limit)) return
     this.#clock.update()
     // Without a picture nothing goes on: nobody would see it.
     if (this.#lost || this.covered) return

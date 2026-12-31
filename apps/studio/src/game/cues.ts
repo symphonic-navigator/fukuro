@@ -1,5 +1,5 @@
 // What happened, as a small film: rule events become steps for the stage.
-import { checkKind, look, type Action, type Content, type GameEvent, type GameState } from '@fukuro/rules'
+import { auraReach, checkKind, look, sees, space, type Action, type Content, type GameEvent, type GameState } from '@fukuro/rules'
 import { isSerious, veilWords } from '@fukuro/crpg'
 import type { Cue, CueSound } from '@fukuro/render'
 import { actorOf, downAt, heightAt, isAgainst } from './looks.ts'
@@ -24,6 +24,8 @@ const middle = (squares: string[]) => {
 
 /** How long everything waits, in seconds: when a hero goes down, and when a boss does. */
 const [FELL, BOSS] = [1.8, 3]
+/** How far the wave of something runs that goes over the whole map, in squares. */
+const [NEAREST, FARTHEST] = [4, 24]
 export function cuesFor(events: GameEvent[], after: GameState, content: Content): Cue[][] {
   return look(after, content, (w) => {
     const steps: Cue[][] = []
@@ -115,6 +117,7 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
           if (feature.kind === 'condition') add(alarm ? word(event.target, feature.name, 'grave') : itself ? word(event.target, feature.name.toLowerCase(), 'info') : news(event.target, feature.name.toLowerCase(), false))
           if (event.feature === 'feature.prone' || event.feature === 'feature.asleep') add({ type: 'posture', who: event.target, posture: event.feature === 'feature.prone' ? 'prone' : 'lying' })
           else if (feature.tags.includes('out-of-it')) add({ type: 'posture', who: event.target, posture: 'sitting' })
+          add(...waveOf(event.target, event.feature))
           break
         }
         case 'removed': if ((event.feature === 'feature.prone' || event.feature === 'feature.asleep' || content.feature(event.feature).tags.includes('out-of-it')) && !gone(event.target) && w.isUp(event.target)) add({ type: 'posture', who: event.target, posture: 'standing' }); break
@@ -173,6 +176,23 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
       }
     }
     return walks(steps)
+
+    /** A song or a circle that begins shows how far it goes and whom it reaches. */
+    function waveOf(who: string, feature: string): Cue[] {
+      if (!after.encounter || after.encounter.winner !== null || gone(who)) return []
+      const heroes = w.present().filter(ours)
+      if (!ours(who) && !heroes.some((id) => sees(w, id, who))) return []
+      const aura = auraReach(after, content, who, feature, { seenBy: heroes })
+      if (!aura) return []
+      const own = space.squaresOf(w, who)
+      const rim = aura.squares.length > 0
+      const feet = (id: string) => w.distance(who, id)
+      const squares = (n: number) => n / space.FEET
+      // Without an edge it runs to whoever is farthest away, and no farther than the eye follows.
+      const reach = rim ? Math.max(...aura.squares.map((p) => squares(space.distanceOf(space.map(w), own, [p])))) : Math.min(FARTHEST, Math.max(NEAREST, ...aura.reached.map((id) => squares(feet(id)))))
+      const floors = rim ? aura.squares : [...space.floorsNear(space.map(w), own, (reach + 1) * space.FEET)]
+      return [{ type: 'wave', who, squares: floors.map(space.keyOf), reach, rim, color: ours(who) ? '#ffbf5a' : '#ff6a4a', reached: aura.reached }]
+    }
 
     function share(hp: number, id: string): number {
       if (gone(id)) return 0

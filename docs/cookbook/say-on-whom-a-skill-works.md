@@ -1,8 +1,17 @@
 # Say on whom a skill works
 
-Use this when a skill needs something of its target: a second enemy beside them, feet on the ground, a wound. Whoever fits stands on green as soon as the player chooses the skill or looks at it in the bar. Everybody else says why not.
+Use this when a skill needs something of its target: a second enemy beside them, feet on the ground, a wound. As soon as the player chooses a skill or looks at it in the bar, a ring around the feet of everybody it concerns says what it does to them. Skills, spells, songs and areas all speak the same language:
 
-You say the condition once. The green squares, the words beside the pointer, the minds of enemies and the rules themselves ask the same place.
+| Ring | What it says | Over the head |
+|---|---|---|
+| Full | It works on them for sure | `100%` or `✓` |
+| Broken | It may work: a roll or a save decides | The chance, or `✓` if nobody can say |
+| Thin, gray, with a stroke through it | It leaves them cold, though they are near enough | Why: `not undead`, `immune to fire`, `unhurt` |
+| None | Out of reach, or not meant | Nothing. If there is nobody at all, why |
+
+The color says whether the player wants it: green, or red with a `!` for friends in the fire and enemies who would be healed. The shape says the rest, so nobody needs to tell the colors apart. Both colors are `good` and `bad` of the look of the interface, so a game changes them there: [bring-your-own-look.md](bring-your-own-look.md).
+
+You say the condition once. The rings, the words beside the pointer, the minds of enemies and the rules themselves ask the same place.
 
 ## Files
 
@@ -14,7 +23,7 @@ You say the condition once. The green squares, the words beside the pointer, the
 
 ## Steps
 
-1. Look at `target` first. `who`, `range`, `only`, `except` and `maxHitDice` need no code, and they turn green by themselves. So do charge, trip, disarm, bull rush and every attack.
+1. Look at `target` first. `who`, `range`, `only`, `except` and `maxHitDice` need no code, and the rings follow from them, also the gray ones with their reason. Immunity does as well. So do charge, trip, disarm, bull rush and every attack.
 
 2. It cannot be done to some at all? `refuses` gives the reason, or null. The rules turn the order down with it, so `run` does not ask again.
 
@@ -23,7 +32,7 @@ You say the condition once. The green squares, the words beside the pointer, the
    refuses: (ctx, target) => (ctx.rule(target, 'flies') ? 'the storm finds no way into the air' : null),
    ```
 
-3. It can be done, but only a part of it works? `lacks` says what is missing. They are not green, and a press still does it. Let `run` use the same function as `lacks`, or the two will differ one day. Cleave asks `besides` in both:
+3. It can be done, but only a part of it works? `lacks` says what is missing. They get no ring, and a press still does it. Let `run` use the same function as `lacks`, or the two will differ one day. Cleave asks `besides` in both:
 
    <!-- from: packages/rules-data/src/handlers/actions.ts -->
    ```ts
@@ -51,6 +60,9 @@ You say the condition once. The green squares, the words beside the pointer, the
    - It rolls? Then the action says so with `roll: Climb check`, in 40 letters at most.
    - What only a made save leaves, `apply` with `save: succeeded`, never counts as what the skill does.
 
+   - A skill for a whole area shows it, and marks whom it works on in there: friends in the fire and enemies who would be healed are red. You do nothing for it.
+   - An area around whoever does it, such as channeling, shows this as soon as the player looks at it in the bar. If it works on nobody, they say why: `not undead`, `unhurt`, `too far`.
+
 5. Write the reason in a few small words without a full stop. When nobody fits, it stands over the heads, up to the first colon or comma.
 
 6. How far it goes: a line on the ground shows how far a skill reaches, as soon as the player chooses it or looks at it in the bar. You do nothing for it: it follows from `target.range`, from the reach of the weapon, or from its range when it shoots or is thrown.
@@ -59,13 +71,27 @@ You say the condition once. The green squares, the words beside the pointer, the
    - A skill that walks up first, such as Cleave, shows its line around the place where the walk ends while the player points at somebody.
    - There is no line if nothing on the map is too far away, for a cone or a line, for a charge, which shows its runs, and for what stays with whoever does it.
    - A script that sends something farther than `target.range` says would make the line lie. Write the range into `target`, with a formula if it grows: `"25 + 5 * floor(caster.level / 2)"`.
-   - In code: `rangeSquares(w, { actor, action, casterLevel })` and `weaponSquares(w, actor, weapon, thrown)` in `packages/rules`. Any overlay draws it with `squares.range`.
+   - In code: `rangeSquares(w, { actor, action, casterLevel })` and `weaponSquares(w, actor, weapon, thrown)` in `packages/rules`. Any overlay draws it with `squares.range`, and a ring with `notes`: `{ text, fate, bad }`. `unmoved(w, { actor, action, casterLevel }, id)` says why it leaves somebody cold.
+
+7. It works all around whoever does it, such as a song or a magic circle? Give the stance or the spell effect an `aura`. The picture follows from it, and you do nothing more:
+
+   <!-- from: packages/rules-data/content/stances/song-against-sounds.yaml -->
+   ```yaml
+   aura: { feature: feature.deaf-to-spells, affects: everyone, self: true, radius: 30 }
+   ```
+
+   - In a fight, whoever looks at the skill in the bar sees a white line at `radius`, and everybody it reaches has a full ring. Enemies who have something of it because of `affects: everyone` have a red one. Friends near enough who have nothing of it are gray, with the reason if `when` says `not: { is: [...] }`. Nothing happens and no die falls for it.
+   - As it begins, a ring of light runs to the edge, and whoever it reaches flashes.
+   - While it goes on, looking at it in the bar, or pointing at whoever bears it, shows it again. For enemies there is only the ring at the beginning.
+   - Without `radius` it goes over the whole map. Then there is no line, only the ones it reaches. Walls do not stop an aura.
+   - It has to be on the one who uses it: `toggle`, or `apply` with `target: { kind: self }`. A spell cast on somebody else shows it with the ring, and later when pointed at. `affects: linked` and what somebody always has show nothing.
+   - In code: `auraReach(state, content, who, feature, { seenBy })` in `packages/rules`, and the cue `wave`.
 
 ## Check
 
 ```sh
 pnpm check                                                                       # in a game
-npx vitest run apps/studio/test/commander.test.ts packages/rules-data/test/slice.test.ts    # in the engine
+npx vitest run apps/studio/test/commander.test.ts packages/rules-data/test/slice.test.ts packages/rules-data/test/auras.test.ts    # in the engine
 ```
 
 A test asks `shortfall(w, { actor, action, casterLevel }, target)` for `lacks` and `targetProblem` with the same arguments for `refuses`. Then choose the skill in a fight in the Studio, with somebody who fits and somebody who does not.
@@ -79,4 +105,4 @@ A test asks `shortfall(w, { actor, action, casterLevel }, target)` for `lacks` a
 - Do not give away what the hero cannot see: ask `sees(ctx, ctx.self, id)` before somebody counts.
 - `refuses` is also asked without a fight, if the skill works there. There are no squares then: look at `ctx.state.encounter` first.
 - Something that concerns only the one who uses it, such as an empty glove, is no matter of the target: `ctx.refuse(why)` in `run`.
-- Skills aimed at the ground show their area instead of green squares.
+- Skills for a whole area ask neither `refuses` nor `lacks`. Whoever is in it goes by `target`, and by what the damage or the healing does to them.

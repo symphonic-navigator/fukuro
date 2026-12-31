@@ -69,7 +69,7 @@ export interface ActorView {
 /** A place to sit: its middle, its height above the ground in feet, and which way one looks, in degrees. */
 export interface Seat { at: readonly [number, number]; height: number; facing: number }
 /** `works`: under somebody on whom the skill in hand does all that it is made for. `range`: as far as it goes. */
-export type SquareKind = 'range' | 'works' | 'place' | 'reach' | 'far' | 'through' | 'area' | 'danger' | 'zone' | 'target' | 'hover' | 'blocked' | 'found' | 'watched' | 'glimpsed'
+export type SquareKind = 'range' | 'place' | 'reach' | 'far' | 'through' | 'area' | 'danger' | 'zone' | 'target' | 'hover' | 'blocked' | 'found' | 'watched' | 'glimpsed'
 /** What lies on the ground, such as water or fire. `look` is the name of a paint, `sign` another one over it. */
 export interface GroundView { look: string; /** What steps in it sound like, if not like what lies under it. */ steps?: string | undefined; /** Without it: that of the paint. */ color?: string | undefined; sign?: { look: string; color?: string | undefined } | undefined; /** As "x,y" or "x,y,layer". */ squares: readonly string[]; /** Of a hole: how deep it is, in feet. */ feet?: number | undefined }
 export interface Overlays {
@@ -94,9 +94,14 @@ export interface Overlays {
   /** Straight runs, such as those of a charge. `faint`: not the one that is meant right now. `risky`: somebody may strike on the way. `shut`: it is not possible. */
   runs?: { from: Point2; to: Point2; risky?: boolean; faint?: boolean; shut?: boolean }[]
   /** A few letters over the heads of creatures, such as a chance to hit, or why not. */
-  notes?: Readonly<Record<string, { text: string; works: boolean }>>
+  notes?: Readonly<Record<string, Mark>>
   grid?: boolean
 }
+
+/** What a skill, a song or an area does to somebody. The shape of the ring around their feet says it, the color says whether the player wants it. `sure`: a full ring. `maybe`: a broken one, a roll decides. `cold`: a thin gray one with a stroke through it. */
+export type Fate = 'sure' | 'maybe' | 'cold'
+/** `bad`: the player would rather not, such as a friend in the fire. Without `fate` there are only the words. */
+export interface Mark { text: string; fate?: Fate; bad?: boolean }
 
 export interface Point2 { x: number; y: number; /** Feet above the ground. */ height?: number }
 /** Something to hear while a cue goes on. `at`: after this share of it, 0 is at once. `names`: the first of these that somebody has recorded. The stage only says when and where. */
@@ -111,6 +116,8 @@ export type Cue = { sounds?: readonly CueSound[] } & (
   | { type: 'projectile'; from: string; to: string | Point2; look: 'arrow' | 'bolt' | 'orb' | 'ray'; color: string }
   | { type: 'burst'; squares: string[]; color: string; /** Feet above the ground. */ height?: number }
   | { type: 'flash'; who: string; color: string }
+  /** A ring of light runs over the squares, from somebody up to `reach`, in squares: a song begins. `rim`: they have an edge, and it lights up. Whom it reaches flashes as it passes. */
+  | { type: 'wave'; who: string; squares: string[]; reach: number; rim: boolean; color: string; reached: string[] }
   | { type: 'hurt'; who: string }
   | { type: 'dodge'; who: string }
   | { type: 'posture'; who: string; posture: ActorView['posture'] }

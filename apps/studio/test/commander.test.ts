@@ -431,14 +431,16 @@ test('a charge knows its chance: two better than the blow', async () => {
   commander.point(at(8.5, 3.5, 'orc'))
   expect(commander.hint()).toMatchObject({ title: 'Charge: Orc', chance: 95 })
 })
-const works = (text: string) => ({ text, works: true })
+const works = (text: string, fate = text === '100%' ? 'sure' : 'maybe') => ({ text, fate })
+/** On whom it works as the player wants it. */
+const wanted = (commander: Commander) => Object.entries(commander.overlays().notes ?? {}).filter(([, it]) => it.fate && it.fate !== 'cold' && !it.bad).map(([id]) => id)
 test('whoever can be charged stands on green before anybody is pointed at, with their chance and the run', async () => {
   const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [1, 5] }, { monster: 'creature.orc', at: [7, 5] }, { monster: 'creature.orc', at: [3, 9] }, { monster: 'creature.wolf', at: [15, 11] }])
   expect(commander.overlays().notes).toBeUndefined()
   commander.arm({ kind: 'charge' })
   const shown = commander.overlays()
   // The wolf is too far away: nothing over its head, because there are others.
-  expect(shown.squares!.works).toEqual(['7,5', '3,9'])
+  expect(wanted(commander)).toEqual(['orc-1', 'orc-2'])
   expect(shown.notes).toEqual({ 'orc-1': works('95%'), 'orc-2': works('95%') })
   expect(shown.runs).toMatchObject([{ from: { x: 1.5, y: 5.5 }, to: { x: 6.5 }, risky: false, faint: true }, { faint: true }])
   // The one that is pointed at stands out, with every square of the way.
@@ -447,7 +449,7 @@ test('whoever can be charged stands on green before anybody is pointed at, with 
   expect(pointed.runs!.map((r) => r.faint)).toEqual([false, true])
   expect(pointed.path).toHaveLength(5)
   expect([...pointed.squares!.hover!]).toHaveLength(1)
-  expect(pointed.squares!.works).toEqual(['7,5', '3,9'])
+  expect(wanted(commander)).toEqual(['orc-1', 'orc-2'])
   commander.pointAt('wolf')
   expect(commander.hint()!.problem).toMatch(/^too far to charge: \d+ feet, and 60 are possible$/)
 })
@@ -538,7 +540,7 @@ test('with nobody to charge it can still be chosen, and everybody says why: who 
   expect(ability).toMatchObject({ problem: null, nobody: 'nobody in reach of it from here' })
   expect(commander.use(ability.shortcut)).toBeNull()
   const why = `${friend.name} is in the way`
-  expect(commander.overlays()).toMatchObject({ squares: { works: [] }, notes: { orc: { text: why, works: false } }, runs: [] })
+  expect(commander.overlays()).toMatchObject({ notes: { orc: { text: why } }, runs: [] })
   commander.pointAt('orc')
   expect(commander.hint()!.problem).toBe(why)
   expect(commander.overlays()).toMatchObject({ squares: { blocked: ['4,5'] }, runs: [{ shut: true, faint: false }] })
@@ -550,7 +552,7 @@ test('difficult ground and too short a way are named as what spoils a charge', a
   expect(rough.commander.hint()!.problem).toBe('difficult ground in the way')
   const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [1, 5] }, { monster: 'creature.orc', at: [3, 5] }])
   commander.arm({ kind: 'charge' })
-  expect(commander.overlays().notes).toEqual({ orc: { text: 'too close to charge', works: false } })
+  expect(commander.overlays().notes).toEqual({ orc: { text: 'too close to charge' } })
 })
 test('to look at a skill in the bar is enough to see on whom it works', async () => {
   const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [1, 5] }, { monster: 'creature.orc', at: [7, 5] }, { monster: 'creature.wolf', at: [15, 11] }])
@@ -558,31 +560,30 @@ test('to look at a skill in the bar is enough to see on whom it works', async ()
   const slot = desk.bar('brana').findIndex((it) => it !== null && 'kind' in it && it.kind === 'charge')
   expect(slot).toBeGreaterThanOrEqual(0)
   desk.lookAt({ slot })
-  expect(commander.overlays()).toMatchObject({ squares: { works: ['7,5'] }, notes: { orc: works('95%') } })
+  expect(commander.overlays()).toMatchObject({ notes: { orc: works('95%') } })
   expect(commander.armed).toBeNull()
   desk.lookAt(null)
   expect(commander.overlays().notes).toBeUndefined()
   // The light of a controller does the same.
   desk.enterBar({ slot })
-  expect(commander.overlays()).toMatchObject({ squares: { works: ['7,5'] }, notes: { orc: works('95%') } })
+  expect(commander.overlays()).toMatchObject({ notes: { orc: works('95%') } })
 })
 test('Cleave is green only where it can go on to a second one, also after walking there', async () => {
   const { commander } = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [3, 3] }, { monster: 'creature.ghoul', at: [4, 3] }, { monster: 'creature.ghoul', at: [4, 4] }, { monster: 'creature.wolf', at: [3, 1] }])
   commander.arm({ kind: 'action', action: 'action.cleave' })
-  expect(commander.overlays().squares!.works).toEqual(['4,3', '4,4'])
+  expect(wanted(commander)).toEqual(['ghoul-1', 'ghoul-2'])
   // It is still a blow against the wolf, and one is told what is missing.
   commander.pointAt('wolf')
   expect(commander.intent(commander.hit)).toHaveProperty('command')
   expect(commander.hint()!.warning).toBe('Only a part of it works: nobody beside them to go on to')
   const far = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [2, 3] }, { monster: 'creature.ghoul', at: [6, 3] }, { monster: 'creature.ghoul', at: [6, 4] }, { monster: 'creature.wolf', at: [2, 7] }])
   far.commander.arm({ kind: 'action', action: 'action.cleave' })
-  expect(far.commander.overlays().squares!.works).toEqual(['6,3', '6,4'])
+  expect(wanted(far.commander)).toEqual(['ghoul-1', 'ghoul-2'])
 })
 test('a trip shows whom it reaches too, without a run', async () => {
   const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [4, 3] }, { monster: 'creature.wolf', at: [12, 9] }])
   commander.arm({ kind: 'trip' })
-  const { squares, notes, runs } = commander.overlays()
-  expect(squares!.works).toEqual(['4,3'])
+  const { notes, runs } = commander.overlays()
   expect(Object.keys(notes!)).toEqual(['orc'])
   expect(runs).toBeUndefined()
 })
@@ -748,4 +749,119 @@ test('a song that others have to listen to is aimed, and stopped without aiming 
   expect(commander.use(song().shortcut)).toBeNull()
   await settled()
   expect(song().on).toBe(false)
+})
+describe('where a song is heard', () => {
+  const singing = (heroes: Omit<SceneCreature, 'key'>[] = []) => table('linnet', [{ hero: hero('bard', 5), at: [2, 3] }, { hero: hero('fighter', 3), at: [5, 3] }, { monster: 'creature.orc', at: [6, 6] }, ...heroes])
+  const looking = async (action: string) => {
+    const it = await singing()
+    const song = () => it.commander.kitOf('linnet').find((a) => a.action === action)!
+    it.commander.looksAt = song
+    return { ...it, song }
+  }
+  test('looking at it in the bar shows the edge, and who hears it, before it begins and while it lasts', async () => {
+    const { session, commander, song } = await looking('action.countersong')
+    const before = commander.overlays()
+    const range = [...before.squares!.range!]
+    // 30 feet are six squares: from the third column to the ninth.
+    expect([range.includes('8,3'), range.includes('9,3')]).toEqual([true, false])
+    // The orc hears it as well, and that is a price.
+    expect(before.notes).toEqual({ linnet: works('✓', 'sure'), brana: works('✓', 'sure'), orc: { text: '!', fate: 'sure', bad: true } })
+    // Nothing else is in the way.
+    expect(before.squares!.reach).toBeUndefined()
+    await session.order({ type: 'use', actor: 'linnet', action: 'action.countersong' })
+    expect(song().on).toBe(true)
+    expect(commander.overlays()).toMatchObject({ notes: before.notes, squares: { range } })
+  })
+  test('one that goes over the whole map has no edge', async () => {
+    const { commander } = await looking('action.inspire-courage')
+    const { squares, notes } = commander.overlays()
+    expect(squares!.range).toBeUndefined()
+    expect(Object.keys(notes!).sort()).toEqual(['brana', 'linnet'])
+  })
+  test('while it goes on, whoever points at the singer sees it again, and only then', async () => {
+    const { session, commander } = await singing()
+    commander.point(at(2.5, 3.5, 'linnet'))
+    expect(commander.overlays().notes).toBeUndefined()
+    await session.order({ type: 'use', actor: 'linnet', action: 'action.countersong' })
+    expect([...commander.overlays().squares!.range!]).toContain('8,3')
+    commander.point(at(9.5, 9.5))
+    expect(commander.overlays().squares!.range).toBeUndefined()
+    expect(commander.overlays().notes).toBeUndefined()
+  })
+  test('a song that begins sends a wave to its edge, and whoever hears it flashes', async () => {
+    const { session } = await singing()
+    const { state } = session.snapshot
+    const waves = (feature: string) => {
+      const { state: after, events } = change(state, content, (w) => { w.applyFeature('linnet', feature, { source: 'linnet' }) })
+      return cuesFor(events, after, content).flat().filter((cue) => cue.type === 'wave')
+    }
+    const [near] = waves('feature.song-against-sounds')
+    expect(near).toMatchObject({ who: 'linnet', rim: true, reach: 6 })
+    expect(new Set(near!.reached)).toEqual(new Set(['linnet', 'brana', 'orc']))
+    // Without an edge it runs as far as somebody hears it, but at least a little way.
+    expect(waves('feature.song-of-courage')).toMatchObject([{ rim: false, reach: 4, reached: ['linnet', 'brana'] }])
+    expect(waves('feature.shaken')).toEqual([])
+  })
+})
+describe('whom an area works on', () => {
+  // Without Selective Channeling, or she would only heal friends.
+  const priest = JSON.parse(JSON.stringify(hero('cleric', 4)).replace('feature.selective-channeling', 'feature.toughness'))
+  const channel = async (action: string, creatures: Omit<SceneCreature, 'key'>[], wounded: string[] = []) => {
+    const { session } = await table('dagna', [{ hero: priest, at: [5, 5] }, { hero: hero('fighter', 3), at: [6, 5] }, ...creatures])
+    const { state } = change(session.snapshot.state, content, (w) => { for (const id of wounded) w.creature(id).damage = 3 })
+    const hurt = new Session(content, quiet, { scene: session.scene, ids: {}, state })
+    await hurt.start()
+    const commander = new Commander(hurt)
+    commander.looksAt = () => commander.kitOf('dagna').find((a) => a.action === action)!
+    return { commander, state }
+  }
+  const [orc, bones] = [{ monster: 'creature.orc', at: [8, 5] }, { monster: 'creature.skeleton', at: [7, 7] }] as Omit<SceneCreature, 'key'>[]
+  test('to look at it is enough: the undead within 30 feet are marked, and the living are left cold', async () => {
+    const { commander } = await channel('action.channel-destruction', [orc!, bones!])
+    const { squares, notes } = commander.overlays()
+    // DC 13: half of her fourth level, and Charisma 13 as a dwarf. Will +2: it fails with 1 to 10. The orc is close enough, and does not care.
+    expect(notes).toEqual({ skeleton: { text: '50%', fate: 'maybe' }, orc: { text: 'not undead', fate: 'cold' } })
+    expect([...squares!.area!].length).toBeGreaterThan(20)
+  })
+  test('without any undead, the enemies say why', async () => {
+    const { commander } = await channel('action.channel-destruction', [orc!])
+    expect(commander.overlays().notes).toEqual({ orc: { text: 'not undead', fate: 'cold' } })
+    // Nobody stands in it, so there is no ring.
+    const far = await channel('action.channel-destruction', [{ monster: 'creature.skeleton', at: [15, 5] }])
+    expect(far.commander.overlays().notes).toEqual({ skeleton: { text: 'too far' } })
+  })
+  test('healing marks the wounded, and warns of enemies who would be healed as well', async () => {
+    const { commander } = await channel('action.channel-healing', [orc!, bones!], ['brana', 'orc'])
+    const { squares, notes } = commander.overlays()
+    // No die decides whether it works on her.
+    expect(notes).toEqual({ brana: { text: '100%', fate: 'sure' }, orc: { text: '!', fate: 'sure', bad: true } })
+    expect(squares!.danger).toContain('8,5')
+    expect((await channel('action.channel-healing', [orc!])).commander.overlays().notes).toEqual({ brana: { text: 'unhurt', fate: 'cold' } })
+  })
+  test('a fireball marks enemies and friends where it would go off', async () => {
+    const { commander } = await table('iselin', [{ hero: hero('wizard', 5), at: [1, 5] }, { hero: hero('fighter', 3), at: [9, 5] }, { monster: 'creature.orc', at: [10, 4] }])
+    const spell = commander.options!.spells.find((s) => s.spell === 'action.fireball')!
+    commander.arm({ kind: 'spell', spell: spell.spell, book: spell.book, level: spell.level })
+    commander.point(at(10.5, 4.5, 'orc'))
+    // Reflex +0: whatever is lower than the DC fails.
+    expect(commander.overlays().notes).toEqual({ orc: { text: `${(spell.dc - 1) * 5}%`, fate: 'maybe' }, brana: { text: '!', fate: 'maybe', bad: true } })
+    commander.point(at(14.5, 11.5))
+    expect(commander.overlays().notes).toEqual({})
+    expect(commander.hint()!.lines).toContain('Nobody there it would do anything to')
+  })
+})
+describe('one language for all: sure, maybe, cold', () => {
+  const whispering = (creatures: Omit<SceneCreature, 'key'>[]) => table('iselin', [{ hero: hero('wizard', 3), at: [3, 5] }, ...creatures])
+  const arm = (commander: Commander, id: string) => { const spell = commander.options!.spells.find((s) => s.spell === id)!; commander.arm({ kind: 'spell', spell: spell.spell, book: spell.book, level: spell.level }); return spell }
+  test('a whisper that only frightens weak humanoids marks those in reach whom it leaves cold, and says why', async () => {
+    const { commander } = await whispering([{ monster: 'creature.orc', at: [6, 5] }, { monster: 'creature.skeleton', at: [6, 7] }, { monster: 'creature.wolf', at: [5, 3] }, { monster: 'creature.wolf', at: [15, 11] }])
+    const spell = arm(commander, 'action.sotto-voce')
+    // The orc has Will -1. The second wolf is out of reach, so nothing stands over it.
+    expect(commander.overlays().notes).toEqual({ orc: { text: `${spell.dc * 5}%`, fate: 'maybe' }, skeleton: { text: 'not humanoid', fate: 'cold' }, 'wolf-1': { text: 'not humanoid', fate: 'cold' } })
+  })
+  test('what needs no roll is a full ring', async () => {
+    const { commander } = await table('iselin', [{ hero: hero('wizard', 3), at: [3, 5] }, { monster: 'creature.orc', at: [6, 5] }])
+    arm(commander, 'action.magic-missile')
+    expect(commander.overlays().notes).toEqual({ orc: { text: '100%', fate: 'sure' } })
+  })
 })
