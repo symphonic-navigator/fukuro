@@ -6,6 +6,7 @@ import { ABILITIES, bareId, FAVORS, type Ability } from './schema.ts'
 import { copyState, type GameState } from './state.ts'
 import { skillRanks } from './stats.ts'
 import type { Content } from './content.ts'
+import type { Book } from './moments.ts'
 import { emptySlots, highestSlot, preparable, usefulSlots, writingRoom } from './prepare.ts'
 import { World } from './world.ts'
 
@@ -24,8 +25,8 @@ export const LevelUpShape = {
   raise: z.array(z.enum(ABILITIES)).optional(),
   /** New ranks. */
   skills: z.record(z.string(), z.number().int().min(1)).optional(),
-  /** Spellbook → spells to learn, and spells for slots that are still empty. */
-  spells: z.record(z.string(), z.strictObject({ known: z.array(z.string()).optional(), prepared: z.array(z.strictObject({ spell: z.string(), level: z.number().int().min(0) })).optional() })).optional(),
+  /** Spellbook → spells to learn, one that is given up for another, and spells for slots that are still empty. */
+  spells: z.record(z.string(), z.strictObject({ known: z.array(z.string()).optional(), dropped: z.array(z.string()).max(1).optional(), prepared: z.array(z.strictObject({ spell: z.string(), level: z.number().int().min(0) })).optional() })).optional(),
 }
 export const LevelUpSchema = z.strictObject(LevelUpShape)
 export type LevelUp = z.input<typeof LevelUpSchema>
@@ -122,6 +123,16 @@ export function featureOptions(w: World, id: string, of: { progression: string; 
   }).sort((a, b) => (a.name < b.name ? -1 : 1))
 }
 
+/**
+ * The known spells one of which can be given up with this level, for another of the same level. None: this level has no such change.
+ * `book` is the book as it is with the new level, `known` what they knew before it.
+ */
+export function swappable(w: World, book: Book, into: string | undefined, known: readonly string[]): string[] {
+  const { swaps } = book.casting
+  if (!book.knows || !swaps || into !== book.id || !swaps.at.includes(book.level)) return []
+  return known.filter((spell) => { const level = spellLevelIn(w, book, spell); return level !== null && level > 0 && level <= highestSlot(book) - swaps.below })
+}
+
 /** Puts the choice into the build, without asking whether it fits. */
 function apply(w: World, id: string, { into, archetypes = [], choices = {}, feats = [], favored, raise = [], skills = {}, spells = {} }: LevelUp): void {
   const creature = w.creature(id)
@@ -148,8 +159,9 @@ function apply(w: World, id: string, { into, archetypes = [], choices = {}, feat
   w.touch()
   syncFeatures(w, id)
   const books = spellbooks(w, id)
-  for (const [name, { known = [], prepared = [] }] of Object.entries(spells)) {
+  for (const [name, { known = [], dropped = [], prepared = [] }] of Object.entries(spells)) {
     const state = bookState(creature, name)
+    state.known = state.known.filter((spell) => !dropped.includes(spell))
     state.known.push(...known)
     const book = books.find((b) => b.id === name)
     // A slot whose spell was taken out today stays empty until the next night, whatever goes into it.
@@ -192,7 +204,7 @@ export function levelProblem(w: World, id: string, up: LevelUp): string | null {
   }
   for (const skill of Object.keys(up.skills ?? {})) if (!content.skill(skill)) return `there is no skill "${skill}"`
   for (const ability of up.raise ?? []) if (creature.scores[ability as Ability] === null) return `${creature.name} has no ${ability.toUpperCase()}`
-  for (const { known = [], prepared = [] } of Object.values(up.spells ?? {})) for (const spell of [...known, ...prepared.map((p) => p.spell)]) if (!content.has(spell)) return `there is no spell "${spell}"`
+  for (const { known = [], dropped = [], prepared = [] } of Object.values(up.spells ?? {})) for (const spell of [...known, ...dropped, ...prepared.map((p) => p.spell)]) if (!content.has(spell)) return `there is no spell "${spell}"`
 
   if (up.favored && favorRoom(creature) + (up.into !== undefined && creature.favored?.[up.into] ? 1 : 0) === 0) return 'a hit point or a skill point more comes only with a level in a favored class'
 
@@ -205,8 +217,12 @@ export function levelProblem(w: World, id: string, up: LevelUp): string | null {
   apply(trial, id, up)
   const books = spellbooks(trial, id).map((b) => b.id)
   for (const book of Object.keys(up.spells ?? {})) if (!books.includes(book)) return `${creature.name} has no spellbook "${book}"`
-  for (const [name, { known = [], prepared = [] }] of Object.entries(up.spells ?? {})) {
+  for (const [name, { known = [], dropped = [], prepared = [] }] of Object.entries(up.spells ?? {})) {
     const book = spellbooks(trial, id).find((b) => b.id === name)!
+    const old = creature.spellbooks[name]?.known ?? []
+    const twice = known.find((spell, i) => old.includes(spell) || known.indexOf(spell) !== i)
+    if (twice) return dropped.includes(twice) ? `${content.action(twice).name} cannot be given up and learned at once` : `${content.action(twice).name} is known already`
+    for (const spell of dropped) if (!swappable(trial, book, up.into, old).includes(spell)) return `${content.action(spell).name} cannot be given up now`
     if (!book.casting.written) continue
     // What stood in the book before, and what is written into it now.
     const mine = new Set([...known, ...(w.creature(id).spellbooks[name] ? preparable(w, id, spellbooks(w, id).find((b) => b.id === name) ?? book).map((s) => s.spell) : [])])

@@ -659,3 +659,18 @@ test('whoever aims a spell reads what it does: least, most, average', async () =
   // Five dice at level 5: 5 to 30, on average 17.5.
   expect(commander.hint()!.lines).toContain('5 to 30 damage, 17 on average, half if they save')
 })
+test('a song that others have to listen to is aimed, and stopped without aiming at anybody', async () => {
+  const { session, commander } = await table('linnet', [{ hero: hero('bard', 1), at: [2, 3] }, { monster: 'creature.orc', at: [12, 3] }])
+  const song = () => commander.kitOf('linnet').find((a) => a.action === 'action.fascinate')!
+  expect(commander.aims(song())).toBe(true)
+  expect(commander.use(song().shortcut)).toBeNull()
+  expect(commander.aiming()?.option).toMatchObject({ kind: 'creatures', count: 1 })
+  await session.order({ type: 'use', actor: 'linnet', action: 'action.fascinate', targets: ['orc'] })
+  commander.arm(null)
+  // With this seed the orc does not resist.
+  expect(song().on).toBe(true)
+  expect(commander.aims(song())).toBe(false)
+  expect(commander.use(song().shortcut)).toBeNull()
+  await settled()
+  expect(song().on).toBe(false)
+})

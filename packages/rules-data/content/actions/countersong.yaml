@@ -1,0 +1,10 @@
+id: action.countersong
+name: Countersong
+shelf: [Protection, Many at once]
+text: "Everybody within 30 feet may use the bard's Perform check in place of a failed save against sounds and against magic that needs words. Whoever is under such a spell already gets a new save each round. Costs a round of performance per round, and works on everybody who hears it."
+tags: [performance]
+target: { kind: self }
+uses: performance
+toggle: feature.song-against-sounds
+roll: Perform check
+glyph: notes

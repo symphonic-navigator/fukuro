@@ -1,0 +1,16 @@
+id: feature.song-against-sounds
+name: Song Against Sounds
+text: Sings against sounds and words of power. The last Perform check counts until the next one.
+kind: stance
+tags: [performance]
+when: { at-least: [rule.can-act, 1] }
+aura: { feature: feature.deaf-to-spells, affects: everyone, self: true, radius: 30 }
+on:
+  feature.applied:
+    - { handler: roll-skill, params: { skill: skill.perform, key: perform } }
+    - { handler: free-with-total, params: { among: feature.deaf-to-spells, tags: [sonic, language], total: state.perform } }
+  turn.started:
+    - { handler: roll-skill, params: { skill: skill.perform, key: perform } }
+    - { handler: free-with-total, params: { among: feature.deaf-to-spells, tags: [sonic, language], total: state.perform } }
+  creature.dropped: { handler: end-feature, params: { reason: the song breaks off } }
+glyph: notes

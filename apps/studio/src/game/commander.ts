@@ -280,7 +280,7 @@ export class Commander<B extends Board = Session> {
     switch (shortcut.kind) {
       case 'order': case 'ready': case 'potion': return false
       case 'spell': return !aimless(shortcut.spell)
-      case 'action': return on === null && !aimless(shortcut.action)
+      case 'action': return on !== true && !aimless(shortcut.action)
       case 'device': return !aimless(this.session.content.item(shortcut.base).use!)
       default: return true
     }
