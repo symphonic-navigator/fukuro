@@ -216,6 +216,17 @@ describe('that change minds and senses', () => {
     t.edit((w) => w.damage({ target: b, source: a, parts: [{ amount: 1, type: 'slashing', label: 'x' }] }))
     expect(t.has(b, 'feature.calmed')).toBe(false)
   })
+  it('Suggestion: stands aside for an hour per level, until somebody strikes', () => {
+    const { t, b, friend, cast, lasts } = field(5, 'suggestion', 3, { domains: ['charm', 'war'] })
+    t.dice(1)
+    cast([b])
+    // Will save, DC 10 + 3 + 4.
+    expect(t.happened('save')[0]!.dc).toBe(17)
+    expect([lasts('suggested'), ...['can-attack', 'can-cast'].map((rule) => t.look((w) => w.rule(b, rule)))]).toEqual([5 * 60 * MINUTE, false, false])
+    t.edit((w) => w.damage({ target: b, source: friend, parts: [{ amount: 1, type: 'slashing', label: 'x' }] }))
+    expect(t.has(b, 'feature.suggested')).toBe(false)
+    expect(content.action('action.suggestion').spell!.lists).toEqual({ bard: 2, wizard: 3 })
+  })
   it('Touch of Idiocy: 1d6 less Intelligence, Wisdom and Charisma, never below 1', () => {
     const { t, b, cast, beside } = field(3, 'touch-of-idiocy', 2, { domains: ['madness', 'war'] })
     beside(b, 3, 2)

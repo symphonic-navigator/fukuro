@@ -34,6 +34,7 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Mist and fog | 20 % of all attacks miss whoever stands in it, near or far. The rulebook has 50 % beyond 5 feet. Fire burns it away. | `packages/rules-data/test/divine-spells.test.ts` |
 | Sanctuary | Asks for a save against blows and shots with weapons, not against touches of magic. Whoever has failed misses the target until it ends. | `packages/rules-data/test/divine-spells.test.ts` |
 | Magic Weapon, Align Weapon, Bless Weapon | Lie on the person and all of their made weapons, not on one weapon. | `packages/rules-data/test/divine-spells.test.ts` |
+| Suggestion | One suggestion is there: to keep out of the fight. Animals and whatever has no mind do not understand it. A blow ends it. | `packages/rules-data/test/divine-spells.test.ts` |
 | Calm Emotions, Rage | A round per level without concentrating. | `packages/rules-data/test/divine-spells.test.ts` |
 | Remove Paralysis | Frees one creature. | `packages/rules-data/test/divine-spells.test.ts` |
 | Detect Thoughts | Shows at once what enemies are up to, instead of over three rounds and with a save. | `packages/rules-data/test/divine-spells.test.ts` |

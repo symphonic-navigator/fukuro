@@ -1,0 +1,13 @@
+id: feature.suggested
+name: Talked Out of It
+text: Thinks it wiser to keep out of this. Does not attack and casts no spells, until somebody strikes.
+kind: condition
+tags: [compulsion, mind-affecting]
+rules:
+  - { rule: can-attack, set: false }
+  - { rule: can-cast, set: false }
+  - { rule: threatens, set: false }
+on:
+  attack.declared: { as: target, handler: end-feature, params: { reason: attacked } }
+  damage.dealt: { as: target, handler: end-feature, params: { reason: hurt } }
+glyph: speech
