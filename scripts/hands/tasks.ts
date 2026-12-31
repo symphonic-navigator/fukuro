@@ -388,6 +388,29 @@ export const TASKS: Task[] = [
       await player.until('it is off for one', `${on}.length === studio.desk.party.length - 1`)
     },
   },
+  ...([
+    ['the stick', (hands: Player['hands']) => { hands.push('left', RIGHT); hands.wait(0.6); hands.let('left'); hands.wait(0.4) }],
+    ['the triggers', (hands: Player['hands']) => hands.tap('rt')],
+  ] as const).map(([by, another]): Task => ({
+    name: `Choose for whom the little blessings are, with ${by}`, scene: 'dry-cellar-tavern', run: async (player) => {
+      const [whom, asks, spot] = [`(${TALE}.hit?.actor ?? null)`, `${TALE}.deed !== null`, `[${TALE}.places[${TALE}.leader].x, ${TALE}.places[${TALE}.leader].y].join()`]
+      await player.do('Walk', (hands) => { hands.push('left', RIGHT); hands.wait(0.2); hands.let('left') }, { often: true })
+      await player.do('To the cleric', async (hands) => { while (!/dagna/.test(await player.ask<string>(`${TALE}.leader`))) hands.tap('rt') }, { often: true })
+      await player.do('Into the skills', (hands) => hands.tap('x'), { often: true })
+      await player.do('Find the little blessings', async (hands) => { hands.tap('down'); await lightOn(player, /Little blessings/i, 'right') }, { often: true })
+      await player.do('Take all of them', async (hands) => { hands.tap('a'); hands.wait(0.1); if (!(await player.ask(`${TALE}.aims`))) { await player.says('a', /Use it/); hands.tap('a') } })
+      await player.until('it asks for whom, and means somebody', `${asks} && ${whom} !== null`)
+      const [first, before] = [await player.ask<string>(whom), await player.ask<string>(spot)]
+      await player.do('Somebody else', another, { often: true })
+      await player.until('it means somebody else', `${asks} && ${whom} !== null && ${whom} !== ${JSON.stringify(first)}`)
+      const chosen = await player.ask<string>(whom)
+      if ((await player.ask<string>(spot)) !== before) throw new Error('The party has walked away meanwhile.')
+      await player.do('For them', async (hands) => { await player.says('a', /blessings/i); hands.tap('a') }, { often: true })
+      await player.until('it is on for them, and only for them', `!(${asks}) && (${TALE}.ready.plan['action.guidance']?.on ?? []).join() === ${JSON.stringify(chosen)}`)
+      await player.do('Walk on', (hands) => { hands.push('left', RIGHT); hands.wait(0.5); hands.let('left') }, { often: true })
+      if ((await player.ask<string>(spot)) === before) throw new Error('The stick does not walk any more.')
+    },
+  })),
   {
     name: 'Find a skill by its tags', scene: 'dry-cellar-tavern', run: async (player) => {
       const on = 'studio.desk.tags.join()'
