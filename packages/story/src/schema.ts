@@ -562,7 +562,10 @@ const NightRules = {
 }
 /** What the player sees of it that a fight begins, goes on and ends. An empty text shows nothing. */
 export const CombatSchema = z.strictObject({
-  begin: z.string(), won: z.string(), fled: z.string(), parted: z.string(),
+  begin: z.string(),
+  /** Instead of `begin`, when a fight begins with enemies who have noticed nothing. */
+  surprise: z.string(),
+  won: z.string(), fled: z.string(), parted: z.string(),
   /** The beginning says why there is a fight, who began it and who is surprised, and time stands still for it as long as the player likes. Off: only the words above. */
   reason: z.boolean(),
   /** The color around the edge of the picture during the fight, such as "#8c1414", or "none". */
@@ -580,7 +583,7 @@ const DreamSchema = z.union([z.literal('none'), z.strictObject({
   colors: z.array(z.string().regex(/^#[0-9a-f]{6}$/i, 'a color such as "#6a3fd4"')).length(3).default(DREAM.colors),
 })]).default(DREAM)
 export type DreamLook = z.infer<typeof DreamSchema>
-const COMBAT: CombatWords = { begin: 'Combat', won: 'Victory', fled: 'You got away', parted: 'They have lost sight of you', reason: true, edge: '#8c1414', strength: 0.55 }
+const COMBAT: CombatWords = { begin: 'Combat', surprise: 'Surprise!', won: 'Victory', fled: 'You got away', parted: 'They have lost sight of you', reason: true, edge: '#8c1414', strength: 0.55 }
 export const SettingsSchema = z.strictObject({
   id: z.literal('settings'),
   /** Characters may say otherwise for themselves. */
@@ -694,8 +697,8 @@ export const SettingsSchema = z.strictObject({
   'left-behind': z.enum(['carried', 'captured', 'dead']).default('carried'),
   /** For the game: how the party gets at what lies around. "opens-after-a-fight": what everybody just beaten had with them, and what was dropped, shows in one window as soon as a fight is won. Without it a message only says what lies there. "together": looking through somebody fallen opens all others in sight this close to them too, in feet. Chests always open one by one. */
   loot: z.strictObject({ 'opens-after-a-fight': z.boolean().default(false), together: z.number().min(0).default(10) }).default({ 'opens-after-a-fight': false, together: 10 }),
-  /** For the game: what pops up when a fight begins ("begin") and when it ends ("won", "fled", "parted"), whether the beginning says why and time stands still for it ("reason"), and the color around the edge of the picture meanwhile ("edge", or "none", and its "strength" from 0 to 1). An empty text shows nothing. A scene can say otherwise. */
-  combat: z.strictObject({ begin: CombatSchema.shape.begin.default(COMBAT.begin), won: CombatSchema.shape.won.default(COMBAT.won), fled: CombatSchema.shape.fled.default(COMBAT.fled), parted: CombatSchema.shape.parted.default(COMBAT.parted), reason: CombatSchema.shape.reason.default(COMBAT.reason), edge: CombatSchema.shape.edge.default(COMBAT.edge), strength: CombatSchema.shape.strength.default(COMBAT.strength), scripts: CombatSchema.shape.scripts }).default(COMBAT),
+  /** For the game: what pops up when a fight begins ("begin"), when it begins with enemies who have noticed nothing ("surprise") and when it ends ("won", "fled", "parted"), whether the beginning says why and time stands still for it ("reason"), and the color around the edge of the picture meanwhile ("edge", or "none", and its "strength" from 0 to 1). An empty text shows nothing. A scene can say otherwise. */
+  combat: z.strictObject({ begin: CombatSchema.shape.begin.default(COMBAT.begin), surprise: CombatSchema.shape.surprise.default(COMBAT.surprise), won: CombatSchema.shape.won.default(COMBAT.won), fled: CombatSchema.shape.fled.default(COMBAT.fled), parted: CombatSchema.shape.parted.default(COMBAT.parted), reason: CombatSchema.shape.reason.default(COMBAT.reason), edge: CombatSchema.shape.edge.default(COMBAT.edge), strength: CombatSchema.shape.strength.default(COMBAT.strength), scripts: CombatSchema.shape.scripts }).default(COMBAT),
   /** Deeds that people can mind, with their names, such as { mercy: Mercy }. Options and effects name them, characters mind them. */
   deeds: z.record(z.string(), z.string()).default({}),
   /** What is said when a conversation comes back to answers it has offered before: all of it "again", or only what was not said yet in this conversation ("quiet"). A node can say otherwise. */

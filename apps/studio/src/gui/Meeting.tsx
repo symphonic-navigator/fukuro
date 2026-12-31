@@ -41,6 +41,23 @@ export function Eyes({ studio, tale }: { studio: Studio; tale: Tale }) {
   if (eyes.length === 0) return null
   return <div ref={ref} className="g-eyes">{eyes.map(({ id, full }) => <span key={id} className="g-eye" data-eye={id} role="img" aria-label={`${tale.nameOf(id)}: ${full <= 0 ? 'has not noticed you' : full < 0.5 ? 'is looking your way' : full < 1 ? 'comes to look' : 'has noticed you'}`} data-shut={full <= 0 || undefined} data-half={(full >= 0.5 && full < 1) || undefined} data-sure={full >= 1 || undefined}><Eye full={full} /></span>)}</div>
 }
+/** The surprise round: who can do nothing yet has a closed eye over the head, as before the fight. Not while somebody aims: there stand the chances. */
+export function Unaware({ studio }: { studio: Studio }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const { shown } = studio.session!.snapshot
+  const { encounter, creatures } = shown
+  const { armed, hit, looksAt } = studio.commander!
+  const all = armed || hit?.actor || looksAt() ? [] : (encounter?.unaware ?? []).filter((id) => encounter!.positions[id] && !creatures[id]?.dead)
+  useEveryPicture(() => {
+    for (const it of (ref.current?.children ?? []) as Iterable<HTMLElement>) {
+      const at = studio.stage?.overHead(it.dataset['eye']!)
+      it.style.visibility = at ? '' : 'hidden'
+      if (at) it.style.transform = `translate(${toUi(at.x)}px, ${toUi(at.y)}px) translate(-50%, -110%)`
+    }
+  }, all.length > 0)
+  if (all.length === 0) return null
+  return <div ref={ref} className="g-eyes">{all.map((id) => <span key={id} className="g-unaware" data-eye={id} data-ours={creatures[id]!.side === 'heroes' || undefined}><Eye full={0} /><b>Surprised</b></span>)}</div>
+}
 /** Time stands still. The camera and the table stay as they are. */
 export function MeetingPlate({ studio, tale }: { studio: Studio; tale: Tale }) {
   const meeting = tale.meeting!

@@ -13,12 +13,12 @@ import { COINS, pictureOfThing } from '../gui/things.ts'
 import { Rises } from '../game/rises.ts'
 import type { Line } from '../game/teller.ts'
 import type { Message, MessageKind } from '../game/messages.ts'
-import { groupWords, sightWords, strikeWords, whyWords, type Began, type Meeting, type Why } from './meeting.ts'
+import { groupWords, reachWords, sightWords, strikeWords, whyWords, type Began, type Meeting, type Why } from './meeting.ts'
 import { listed } from './peril.ts'
 import { knownTo, toldOf, wayShown } from './shown.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, CarriedLight, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
-import { space, BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type CommandOf, type Content, type GameEvent, type GameState, type Point, type Roll, leaningShown, leanOf, type Lean } from '@fukuro/rules'
+import { space, BAG, together, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type CommandOf, type Content, type GameEvent, type GameState, type Point, type Roll, leaningShown, leanOf, type Lean } from '@fukuro/rules'
 import { answersOf, dialoguesWith, EVERYONE, OWN } from '@fukuro/story'
 import type { CheckDef, CheckView, Effect, Foreseen, Game, HelpView, Json, JournalEntry, Move, OptionView, OutsideEvent, Question, Report, Verdict, Wanting, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
@@ -36,7 +36,7 @@ import { Atlas, marksOf, type MapMark } from './atlas.ts'
 import { Counter, firstInWords, goodsDepsOf, inWords, placeOf, type Beside } from './goods.ts'
 
 /** How a fight begins: also with a spell, and with creatures that are no characters beside those that are. */
-interface Beginning extends Opening { /** Who has noticed whom, if that is why. */ noticed?: { by: string; who: string }; also?: string[]; cast?: { what: Ability['shortcut']; name: string; command: AnyCommand } }
+interface Beginning extends Opening { /** Who has noticed whom, if that is why. */ noticed?: { by: string; who: string }; also?: string[]; cast?: { what: Ability['shortcut']; name: string; command: AnyCommand }; /** Whom the player has told `first` to strike. */ blow?: string }
 /** The part of the stage a story needs; tests use a silent one. */
 export interface TaleScreen {
   setActors(views: ActorView[]): void
@@ -229,6 +229,9 @@ export function readSavedTale(raw: unknown): SavedTale | undefined {
   const it = raw as Partial<SavedTale> | null | undefined
   return it && typeof it.story === 'string' ? { story: it.story, fighting: it.fighting === true, calm: it.calm ?? null, ...(typeof it.entry?.story === 'string' ? { entry: { story: it.entry.story, against: it.entry.against ?? [], opening: it.entry.opening ?? {} } } : {}), ...(it.places ? { places: it.places } : {}) } : undefined
 }
+
+/** Who can act before anybody else does. */
+const soonest = (state: GameState, content: Content): string[] => look(state, content, (w) => together(w))
 
 const NOT_NOW = 'Not while something else happens.'
 
@@ -747,7 +750,7 @@ export class Tale {
     if (aim.do === 'company') return { title: aim.name, lines: ['Rest, or see who comes along'], sums: [] }
     if (aim.do === 'talk' || aim.do === 'aid') return { title: this.nameOf(aim.id), lines: aim.do === 'talk' ? [this.hasSign(aim.id) ? 'Wants to talk to you' : 'Talk'] : [], sums: [] }
     const surprised = unawareOf(this.game.world, [aim.id]).length > 0
-    return { title: this.nameOf(aim.id), lines: [`Attack. ${this.nameOf(this.leader ?? '')} strikes first.`, surprised ? 'They have noticed nothing: everybody who knows of it gets one action before they do.' : 'They are on their guard: the initiative decides.', ...(aim.character === null ? [] : ['There is no way back.'])], sums: [] }
+    return { title: this.nameOf(aim.id), lines: [`Attack. ${this.nameOf(this.leader ?? '')} strikes first.`, ...(surprised ? ['Surprise! It strikes before they can do anything, and then each of you has one action.', ...(this.leader ? [reachWords(this.game.world, this.deps, this.leader, aim.id)] : [])] : ['They are on their guard: the initiative decides.']), ...(aim.character === null ? [] : ['There is no way back.'])], sums: [] }
   }
   /** What the spell would do, and what would come of it. */
   #strikeHint(strike: Strike): Hint {
@@ -901,7 +904,7 @@ export class Tale {
     if (meeting?.do !== 'strike') return
     this.meeting = null
     this.#calm = this.game
-    void this.#fight([meeting.at], { first: meeting.who })
+    void this.#fight([meeting.at], { first: meeting.who, blow: meeting.at })
   }
   /** One step back: from the blow to the choice, and from there on the way as before. */
   goOnWalking(): void {
@@ -1156,7 +1159,7 @@ export class Tale {
     if (aim.do === 'attack' && aim.character === null) {
       if (!inTouch(this.game.world, this.deps, aim.id)) return void this.#complain('No way leads to them yet')
       this.#calm = this.game
-      return this.#fight([aim.id], this.leader ? { first: this.leader } : {})
+      return this.#fight([aim.id], this.leader ? { first: this.leader, blow: aim.id } : {})
     }
     const nobody = aim.do === 'talk' ? this.#nobodyTalks() : null
     if (nobody) return void this.#complain(nobody)
@@ -1170,7 +1173,7 @@ export class Tale {
     }
     this.#calm = this.game
     const by = this.leader
-    this.#opening = by ? { first: by } : {}
+    this.#opening = by ? { first: by, blow: aim.id } : {}
     return this.#report([{ type: 'attacked', character: aim.character!, ...(by ? { by: characterOf(this.game.world, by) } : {}) }])
   }
   /** Why nothing can be done with a thing. */
@@ -2635,8 +2638,9 @@ export class Tale {
     // The screen still shows how the last try has ended.
     if (again) this.redraw()
     const begin = () => {
-      const { cast, first } = opening
+      const { cast, first, blow } = opening
       if (cast && first) this.casts?.(first, cast.what, begun.state.encounter!.first === first ? cast.command : null)
+      else if (blow && first && soonest(begun.state, this.#o.content).includes(first)) this.strikes?.(first, blow)
       void this.session.start()
     }
     if (!moment) { changed(); return begin() }
@@ -2680,6 +2684,8 @@ export class Tale {
   #far(a: string, b: string): number { const [p, q] = [this.places[a], this.places[b]]; return p && q ? Math.hypot(p.x - q.x, p.y - q.y) : Infinity }
   /** Hears of a fight that has begun with a spell: who casts it, and the order itself if it goes off before anybody else can act. */
   casts: ((who: string, what: Ability['shortcut'], atOnce: AnyCommand | null) => void) | null = null
+  /** Hears of a fight that has begun with a blow, if nobody acts before whoever strikes it. */
+  strikes: ((who: string, at: string) => void) | null = null
   /** After every change of the fight: is it over? */
   follow(): void {
     this.#look()
