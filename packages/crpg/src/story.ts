@@ -1,5 +1,5 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
-import { addItem, ALL_KNOWN, answer, award, BAG, catchUp, change, checkKind, checkNames, container, keeperOf, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, unequip, rest, saveGame, seededDice, setTrap, skillRanks, slotsFor, standingOn, turnAgainst, whyNot, withOutside, type Command, type RestOptions, type Content, type ContentPack, type Ends, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
+import { addItem, ALL_KNOWN, answer, award, BAG, catchUp, change, checkKind, checkNames, container, keeperOf, COPPER, equip, execute, followMaster, heroClasses, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, unequip, rest, saveGame, seededDice, setTrap, skillRanks, slotsFor, standingOn, turnAgainst, whyNot, withOutside, type Command, type RestOptions, type Content, type ContentPack, type Ends, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
 import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, SettingsSchema, withKnown, type AnyHook, type Problem, type Settings, type Story, type StoryContent } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
@@ -34,6 +34,12 @@ export function withLost(world: StoryWorld): StoryWorld {
   const { party, creatures } = world.game
   const lost = Object.entries(world.creatures).filter(([character, id]) => creatures[id]?.lost && !creatures[id].dead && world.places[id] && !world.here.includes(character) && !party.some((m) => m.creature === id))
   return lost.length === 0 ? world : { ...world, here: [...world.here, ...lost.map(([character]) => character)] }
+}
+
+/** A companion that is alive again is with its master, not where it fell. The next picture gives it a place there. */
+function withReturned(before: StoryWorld, world: StoryWorld): StoryWorld {
+  const back = Object.values(world.game.creatures).filter((c) => c.link && !c.dead && before.game.creatures[c.id]?.dead && world.places[c.id]).map((c) => c.id)
+  return back.length === 0 ? world : { ...world, places: Object.fromEntries(Object.entries(world.places).filter(([id]) => !back.includes(id))) }
 }
 
 /** Words of a game on top of what the rules know. "who" is a creature. */
@@ -101,7 +107,7 @@ const FACTS = (content: Content): NonNullable<StoryWords['facts']> => ({
   ...LEANINGS(content),
   leaning: { kind: 'set', values: content.leanings.flatMap((l) => l.steps.map((s) => s.id)), from: content.leanings.map((l) => bare(l.id)), doc: 'The steps of leanings somebody stands on.', read: (w, who) => content.leanings.flatMap((l) => standingOn(w.creature(who), l).map((s) => s.id)) },
   level: { kind: 'number', doc: 'Character level, or hit dice.', read: (w, who) => w.stat(who, 'level').total },
-  class: { kind: 'set', values: [...content.ofKind('class'), ...content.ofKind('archetype')].map((d) => bare(d.id)), doc: 'Classes and archetypes.', read: (w, who) => w.creature(who).progressions.flatMap((p) => (kindOf(p.id) === 'class' ? [bare(p.id), ...p.archetypes.map(bare)] : [])) },
+  class: { kind: 'set', values: [...heroClasses(content), ...content.ofKind('archetype')].map((d) => bare(d.id)), doc: 'Classes and archetypes.', read: (w, who) => w.creature(who).progressions.flatMap((p) => (kindOf(p.id) === 'class' ? [bare(p.id), ...p.archetypes.map(bare)] : [])) },
   trained: { kind: 'set', values: content.ofKind('skill').map((d) => bare(d.id)), doc: 'Skills with at least one rank. Some can only be used with training.', read: (w, who) => content.ofKind('skill').filter((s) => skillRanks(w, who, s.id) > 0).map((s) => bare(s.id)) },
   path: { kind: 'set', values: content.ofKind('path').map((d) => bare(d.id)), doc: 'Mythic paths.', read: (w, who) => w.creature(who).progressions.filter((p) => kindOf(p.id) === 'path').map((p) => bare(p.id)) },
   ancestry: { kind: 'text', values: content.ofKind('ancestry').map((d) => bare(d.id)), doc: 'Such as dwarf.', read: (w, who) => { const { ancestry } = w.creature(who); return ancestry === null ? null : bare(ancestry) } },
@@ -283,7 +289,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
     clock: (world) => world.game.clock * ROUND,
     apply(world, effect, who) {
       const own = effects[effect.do]
-      if (own) return withLost(edit(world, (w) => own.run(w, effect.with, who === null ? null : (creatureOf(world, who) ?? null))))
+      if (own) return withLost(withReturned(world, edit(world, (w) => own.run(w, effect.with, who === null ? null : (creatureOf(world, who) ?? null)))))
       const character = String(effect.with['character'] ?? effect.with['who'] ?? who)
       const creature = creatureOf(world, character)
       // Whoever has just come along walks with the others from the first step.
@@ -292,7 +298,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
       switch (effect.do) {
         case 'join':
           if (creature === undefined) throw new Error(`${character} cannot join: nobody has said which creature of the rules they are.`)
-          return withThem(edit({ ...fetched(world, character, creature), here: without(world.here, character) }, (w) => { joinParty(w, creature, isFull(w.state, house().party) ? 'reserve' : 'active'); catchUp(w, creature); w.creature(creature).side = HEROES; w.creature(creature).controller = 'player'; w.touch() }))
+          return withThem(edit({ ...fetched(world, character, creature), here: without(world.here, character) }, (w) => { joinParty(w, creature, isFull(w.state, house().party) ? 'reserve' : 'active'); catchUp(w, creature); w.creature(creature).side = HEROES; w.creature(creature).controller = 'player'; followMaster(w, creature); w.touch() }))
         case 'send-home':
         case 'bring-along': {
           const as = effect.do === 'send-home' ? 'reserve' : 'active'

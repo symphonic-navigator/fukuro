@@ -1,7 +1,7 @@
 // Puts creatures together: classes, archetypes, choices, feats, stat blocks, equipment, spellbooks.
 import { z } from 'zod'
 import type { Book, Moments } from './moments.ts'
-import { bareId, ABILITIES, ALIGNMENTS, PRONOUNS, SIZES, type Ability, type Choice, type Json, type Slot } from './schema.ts'
+import { bareId, ABILITIES, ALIGNMENTS, PRONOUNS, SIZES, type Ability, type Choice, type Json, type Progression, type Slot } from './schema.ts'
 import { LinkSchema, type CreatureState, type ItemState, type SpellbookState } from './state.ts'
 import { birthright, birthrightOf, insteadOf, tradesClash } from './people.ts'
 import { alignmentAt, freshLean, standingOn } from './leanings.ts'
@@ -9,6 +9,7 @@ import { placeFor } from './containers.ts'
 import { layOutWeapons, notePutAway, noteTaken } from './sets.ts'
 import { bookName, highestSlot, writingLimit, writtenIn } from './prepare.ts'
 import { asksOf, type Content } from './content.ts'
+import { returnPets, syncPets } from './pets.ts'
 import type { World } from './world.ts'
 
 const chosen = z.string().regex(/^feature\.[a-z0-9-]+(:[a-z0-9.-]+)?$/)
@@ -70,7 +71,7 @@ export type HeroSpec = z.infer<typeof HeroSpecSchema>
 const slug = (name: string): string => name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'creature'
 /** `taken`: IDs of creatures that are not here right now, but somewhere else. */
 export type Taken = (id: string) => boolean
-function freeId(w: World, name: string, taken: Taken = () => false): string {
+export function freeId(w: World, name: string, taken: Taken = () => false): string {
   const base = slug(name)
   const free = (id: string) => !w.state.creatures[id] && !taken(id)
   if (free(base)) return base
@@ -113,11 +114,11 @@ export function addHero(w: World, spec: HeroSpec, taken?: Taken): string {
   return id
 }
 
-export function addMonster(w: World, definition: string, options: { name?: string; side?: string; controller?: 'player' | 'ai'; equipment?: ItemSpec[]; link?: CreatureState['link']; taken?: Taken | undefined } = {}): string {
+export function addMonster(w: World, definition: string, options: { name?: string; side?: string; controller?: 'player' | 'ai'; equipment?: ItemSpec[]; link?: CreatureState['link']; taken?: Taken | undefined; /** Without it one is made of the name. */ id?: string } = {}): string {
   w.mustWrite('add monster')
   const block = w.content.creature(definition)
   const name = options.name ?? block.name
-  const id = freeId(w, name, options.taken)
+  const id = options.id ?? freeId(w, name, options.taken)
   w.state.creatures[id] = {
     ...structuredClone(blank), id, name, definition, ancestry: null, type: block.type, subtypes: [...block.subtypes], alignment: block.alignment, size: block.size,
     scores: { ...block.scores }, progressions: [], feats: [], skills: { ...block.skills }, spellbooks: {},
@@ -205,7 +206,7 @@ export function syncFeatures(w: World, id: string): void {
       w.addInstance({ id: key, feature, bearer: { kind: 'creature', id }, source: 'build', ends: [], state: { ...structuredClone(w.content.feature(feature).state), ...state } })
       changed = true
     }
-    if (!changed) return
+    if (!changed) return syncPets(w, id)
     w.touch()
   }
   throw new Error(`the features of ${id} never settle: some of them keep granting and removing each other`)
@@ -348,6 +349,8 @@ export interface BuildFault {
 /** Everything about a character that doesn't follow the rules, in sentences. The sandbox shows it but allows it. */
 export const checkBuild = (w: World, id: string): string[] => buildFaults(w, id).map((fault) => fault.text)
 
+/** The classes a hero can take. The others are for companions. */
+export const heroClasses = (content: Content): Progression[] => content.ofKind('class').filter((it) => !it.companion)
 /** The levels of all classes together. Unlike the stat "level", negative levels and hit dice don't count. */
 export const classLevel = (creature: CreatureState): number => creature.progressions.reduce((sum, p) => sum + (p.id.startsWith('class.') ? p.level : 0), 0)
 /** Does this level bring a feat? Every second one does, beginning with the first. */
@@ -524,6 +527,7 @@ export function rest(w: World, creatures: readonly string[], { heals = 'all', ho
   w.mustWrite('rest')
   const whole = hours >= of
   const worth = (n: number): number => (whole ? n : Math.floor((n * hours) / of))
+  if (hours > 0 && whole) returnPets(w, creatures)
   const nights = new Map<string, Night>()
   const kept = new Set<string>()
   for (const id of creatures) {

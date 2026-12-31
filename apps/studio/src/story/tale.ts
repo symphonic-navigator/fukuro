@@ -168,6 +168,8 @@ export interface TaleOptions {
   ending?: (outcome: Ending, rounds: number) => { title: string; sub: string } | null
   /** Shows it, unless the story goes on with a conversation: then it stands there. */
   ended?: (outcome: Ending, words: { title: string; sub: string }) => void
+  /** Whether the words about a won fight still stand there. What the enemies have left waits for them. */
+  cheers?: () => boolean
   /** Looks for long ways somewhere else, so that the picture doesn't wait. Without it they are found here. */
   ways?: FindsWays
   /** Whether time stops when enemies come in sight. The game has to want it too. */
@@ -329,6 +331,8 @@ export class Tale {
   #closed = false
   /** Seconds until the story goes on after a fight. */
   #lingering: number | null = null
+  /** What the beaten have left, until it opens by itself. */
+  #spoils: string[] | null = null
   /** The sequence that runs, and the game as it was before it. */
   #showing: { run: Showing; before: Game<World> } | null = null
   /** Before what led to this fight. */
@@ -472,7 +476,7 @@ export class Tale {
   /** The story has the camera. The player can only skip. */
   get showing(): boolean { return this.#showing !== null }
   /** People walk around, and nobody talks or fights. */
-  get roaming(): boolean { return !this.showing && !this.fighting && !this.talk && !this.asking && !this.busy && !this.goods && !this.map && !this.company && !this.ready.open && !this.night && !this.leaving && !this.meeting }
+  get roaming(): boolean { return !this.showing && !this.fighting && !this.talk && !this.asking && !this.busy && !this.goods && !this.#spoils && !this.map && !this.company && !this.ready.open && !this.night && !this.leaving && !this.meeting }
   /** The squares nobody looks through, for the camera. */
   get walls(): ReadonlySet<string> { return new Set(cutSquares(this.deps.ground, { objects: this.now.world.objects }).map.walls) }
   get walking(): boolean { return this.#journey !== null }
@@ -1292,10 +1296,22 @@ export class Tale {
   }
   /** Opens everything that lies close together. */
   #search(pile: string): void {
-    const ids = pilesWith(this.game.world, pile)
+    const ids = pilesWith(this.game.world, this.deps.ground, pile, this.story.content.settings.loot.together)
+    const { name } = this.game.world.piles[pile]!
+    this.#lookThrough(ids, ids.length > 1 ? `${name} and what lies around` : name)
+  }
+  /** The fight is won and everybody has read it: what the beaten have left, all of it at once. */
+  #openSpoils(): void {
+    const { piles } = this.game.world
+    const ids = (this.#spoils ?? []).filter((id) => piles[id] && lootState(this.game.world, id) === 'full')
+    this.#spoils = null
+    if (ids.length > 0) return this.#lookThrough(ids, ids.length > 1 ? 'What they left behind' : piles[ids[0]!]!.name)
+    this.#o.changed()
+    void this.#go()
+  }
+  #lookThrough(ids: string[], name: string): void {
     const { world, found } = searched(this.game.world, ids)
-    const { name } = world.piles[pile]!
-    this.#openGoods({ kind: 'containers', name: ids.length > 1 ? `${name} and what lies beside` : name, ids })
+    this.#openGoods({ kind: 'containers', name, ids })
     if (found.length > 0) this.#hear(found.map((id) => ({ type: 'looted', who: characterOf(world, id) })), world)
   }
   /** The things of a chest or of somebody fallen, if they can all be taken without a look inside. */
@@ -1835,6 +1851,7 @@ export class Tale {
       void this.goOn()
     }
     if (this.fighting) return
+    if (this.#spoils && !this.#o.cheers?.()) this.#openSpoils()
     this.#showing?.run.tick(seconds)
     this.#sinceLook += seconds
     this.#atPin()
@@ -2071,7 +2088,7 @@ export class Tale {
     this.raid = null
     ;[this.fighting, this.outcome, this.goods, this.map, this.company, this.night, this.offer, this.deed, this.armed] = [false, null, null, null, false, null, null, null, false]
     this.strike = null
-    ;[this.#entry, this.#lingering] = [null, null]
+    ;[this.#entry, this.#lingering, this.#spoils] = [null, null, null]
     this.#change((world) => ({ ...world, game: withArranged(world.game, arranged) }))
     this.talk = { ...tried.talk, draft: this.now, base: this.game }
     this.#leant = this.#leanings()
@@ -2275,7 +2292,8 @@ export class Tale {
   /** Puts the rules' part of the game in the place of what is there, such as before a change that is taken back. */
   restore(state: GameState, events: GameEvent[] = []): string | null {
     if (!this.roaming) return 'not now'
-    this.game = { ...this.game, world: { ...this.game.world, game: state } }
+    // Whoever has come with a new level stands beside their master, and whoever has gone is gone.
+    this.game = { ...this.game, world: arrivals({ ...this.game.world, game: state }, this.deps, this.game.world.ids) }
     this.session.put(state, events)
     this.#o.screen.setActors(this.#views(this.people))
     this.#o.changed()
@@ -2312,6 +2330,11 @@ export class Tale {
     return null
   }
   async #report(events: Parameters<Story<World>['report']>[1]['events'], world = this.game.world, { spent = [], before, by, says = [] }: { spent?: string[]; before?: World; /** Who has brought it about. */ by?: string; /** Barks of the triggers. */ says?: string[] } = {}): Promise<void> {
+    this.#learn(events, world, { spent, before, by, says })
+    await this.#go()
+  }
+  /** The story hears of it, and does nothing about it yet. */
+  #learn(events: Parameters<Story<World>['report']>[1]['events'], world = this.game.world, { spent = [], before, by, says = [] }: { spent?: string[] | undefined; before?: World | undefined; by?: string | undefined; says?: string[] | undefined } = {}): void {
     // A fight can come of it, and going back leads to right before it. After a deal or a fight it leads to before the word that began all of it.
     if (!this.fighting && !events.some((e) => e.type === 'action')) this.#calm = this.game
     const done = this.story.report(before && spent.length > 0 ? { ...this.game, world: before } : this.game, { world, events, spent, effects: says.map((say) => ({ say })), ...(by === undefined ? {} : { by }) })
@@ -2319,7 +2342,6 @@ export class Tale {
     this.#tell(done.events)
     this.#tellMoney(moneyIn(done.game.world, BAG) - moneyIn(world, BAG))
     this.#settle()
-    await this.#go()
   }
   async #go(): Promise<void> {
     for (let i = 0; i < 100 && !this.#closed; i++) {
@@ -2635,9 +2657,11 @@ export class Tale {
     const words = outcome === 'lost' ? null : this.#o.ending?.(outcome, this.session.real.state.encounter?.round ?? 0) ?? null
     const text = words && [words.title, words.sub].filter(Boolean).join('. ')
     if (text) this.session.write({ tone: 'turn', kind: 'message', text, details: [] })
+    let spoils: string[] = []
     if (outcome === 'won') {
-      const { stacks, money } = leftBehind(this.game.world, ended, this.goodsDeps)
-      if (stacks.length > 0 || money > 0) this.#add('item', 'Left behind', firstInWords(stacks, this.deps.content, money), [...stacks.slice(0, 4).map((it) => pictureOfThing({ ...it.spec, base: it.spec.item }, this.deps.content)), ...(money > 0 ? [COINS] : [])])
+      const { stacks, money, piles } = leftBehind(this.game.world, ended, this.goodsDeps)
+      if (this.story.content.settings.loot['opens-after-a-fight']) spoils = piles
+      else if (stacks.length > 0 || money > 0) this.#add('item', 'Left behind', firstInWords(stacks, this.deps.content, money), [...stacks.slice(0, 4).map((it) => pictureOfThing({ ...it.spec, base: it.spec.item }, this.deps.content)), ...(money > 0 ? [COINS] : [])])
     }
     this.fighting = false
     this.outcome = null
@@ -2646,6 +2670,14 @@ export class Tale {
     this.#closing = text && `${text}.`
     this.game = { ...this.game, world: { ...ended, game: world.game } }
     this.#bringAbout(last.effects as Effect[])
+    if (spoils.length > 0) {
+      // First the words, then the loot, and what the story makes of it when the window closes.
+      this.#closing = null
+      this.#spoils = spoils
+      this.#learn(events)
+      if (words) this.#o.ended?.(outcome as Ending, words)
+      return this.#o.changed()
+    }
     await this.#report(events)
     // Somebody has begun to talk, and it stands in what was said.
     if (this.#closing === null || !words || this.#closed) return
