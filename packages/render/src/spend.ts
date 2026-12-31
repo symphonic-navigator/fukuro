@@ -21,14 +21,16 @@ export interface Spend {
   /** How often each point looks around for a corner. 0: no soft corners. */
   cornerSamples: number
   bloom: boolean
+  /** The face of whoever one talks with moves while they speak: a second picture, small, thirty times a second. Without it: a photo. */
+  faces: boolean
   /** What places, grounds and shows are built for: SPEND in their files. */
   art: Quality
 }
 export const LEVELS: Record<Level, Spend> = {
-  frugal: { upscale: 0.5, scale: 0.6, samples: 4, slim: true, lamps: 3, lampShadows: 0, sunShadow: 1024, every: [2, 6], cornerSamples: 6, bloom: false, art: 'low' },
-  low: { upscale: 0.59, scale: 0.7, samples: 4, slim: true, lamps: 5, lampShadows: 0, sunShadow: 1024, every: [2, 4], cornerSamples: 8, bloom: false, art: 'low' },
-  medium: { upscale: 0.67, scale: 1, samples: 4, slim: false, lamps: 8, lampShadows: 0, sunShadow: 2048, every: [1, 3], cornerSamples: 16, bloom: false, art: 'medium' },
-  high: { upscale: 0.77, scale: 1.5, samples: 4, slim: false, lamps: 14, lampShadows: 2, sunShadow: 2048, every: [1, 3], cornerSamples: 16, bloom: true, art: 'high' },
+  frugal: { upscale: 0.5, scale: 0.6, samples: 4, slim: true, lamps: 3, lampShadows: 0, sunShadow: 1024, every: [2, 6], cornerSamples: 6, bloom: false, faces: false, art: 'low' },
+  low: { upscale: 0.59, scale: 0.7, samples: 4, slim: true, lamps: 5, lampShadows: 0, sunShadow: 1024, every: [2, 4], cornerSamples: 8, bloom: false, faces: true, art: 'low' },
+  medium: { upscale: 0.67, scale: 1, samples: 4, slim: false, lamps: 8, lampShadows: 0, sunShadow: 2048, every: [1, 3], cornerSamples: 16, bloom: false, faces: true, art: 'medium' },
+  high: { upscale: 0.77, scale: 1.5, samples: 4, slim: false, lamps: 14, lampShadows: 2, sunShadow: 2048, every: [1, 3], cornerSamples: 16, bloom: true, faces: true, art: 'high' },
 }
 /** A quality of the player's own: the level it began with, and what is different. */
 export interface OwnQuality { from: Level; own: Partial<Spend> }
@@ -62,6 +64,7 @@ export const SPEND_LINES: readonly SpendLine[] = [
   line('every', 'Light', 'New shadows of the sun', 'How often they are drawn anew.', [[[2, 6], 'Rarely'], [[2, 4], 'Every second picture'], [[1, 3], 'Every picture, fewer at rest'], [[1, 1], 'Every picture']]),
   line('cornerSamples', 'Effects', 'Soft corners', 'It gets darker where things meet. The number says how often each point looks around.', numbers([0, 6, 8, 16], 'None')),
   line('bloom', 'Effects', 'Bloom', 'What shines glows into the picture.', [[false, 'No'], [true, 'Yes']]),
+  line('faces', 'People', 'Faces in conversations', 'Whoever you talk with looks at you, and the lips move with the voice.', [[false, 'Still'], [true, 'Moving']]),
   line('art', 'Places', 'Rock, water and grounds', 'How richly places are made, with reflections, mist, flames and guests.', [['low', 'Plain'], ['medium', 'Fine'], ['high', 'Rich']]),
 ]
 

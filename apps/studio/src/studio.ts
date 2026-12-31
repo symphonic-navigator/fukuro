@@ -20,7 +20,8 @@ import { withGameSettings, type CombatWords, type Settings as StorySettings, typ
 import { moodOf, sceneView } from './game/scene-view.ts'
 import { expressionNow, isPainted, pictureNow, readCard, type Card, type Likeness } from '@fukuro/portraits'
 import type { Face, Picture } from '@fukuro/ui'
-import { Catalog, ownWords, Stage, withOwn, type ActorView, type Hit, type Limits, type Point2, type Level, type Overlays, type Look } from '@fukuro/render'
+import type { Mouth } from '@fukuro/body'
+import { Catalog, ownWords, spendOf, Stage, withOwn, type FaceShot, type ActorView, type Hit, type Limits, type Point2, type Level, type Overlays, type Look } from '@fukuro/render'
 import { Album, browserStore, type Store } from './album.ts'
 import { freeKey, placeOf } from './blocks.ts'
 import { Draft, markOf, readDraft } from './draft.ts'
@@ -224,10 +225,14 @@ export class Studio {
     voiceOf: (id) => voiceOf(this.session?.snapshot.shown.creatures[id], content), now: () => performance.now() / 1000, random: Math.random,
     play: (file, voice) => { if (this.settings.volume > 0) playFile(file, this.settings.volume, undefined, voice, 'calls') },
   })
+  /** Who of the conversation is heard right now. */
+  #heard: string | null = null
+  /** What the mouth of somebody in the conversation does. Null: it is not their turn. */
+  readonly mouthOf = (id: string): Mouth | null => (this.#heard === id ? mouthNow() : null)
   readonly teller = new Teller({
     play: (file, done, who, text) => (this.settings.volume > 0 ? playFile(file, this.settings.volume, done, this.#voiceOf(who), 'voices', text) : null), voice: this.heroVoice,
     wait: (seconds, done) => { const it = { left: seconds, done }; this.#pauses.add(it); return () => this.#pauses.delete(it) },
-    speaking: (who) => this.stage?.setTalking(who, mouthNow),
+    speaking: (who) => { this.#heard = who; this.stage?.setTalking(who, mouthNow) },
     gesture: (who, movement) => { const wrong = unknownMovement(movement, this.movements); if (wrong) console.warn(wrong); else this.stage?.gesture(who, movement) },
   })
   /** What somebody says in passing. The text stands over their head as long as it takes. */
@@ -1463,6 +1468,14 @@ export class Studio {
     // Whoever is hurt in a fight looks like it at once.
     const src = wish && this.faces.find(id, wish, photo(health > 0.5 ? 0 : 1)!)
     return src ? { src, clear: true, back: wishes.back, ...(whole ? {} : { frame: FACE_FRAME }) } : undefined
+  }
+  /** Whoever has a photo for a portrait can sit in front of the camera in person: how they look, and how the photo is taken. Null: they have a painted one, no face, or the player wants still ones. */
+  sittingFor({ id, look: figure, face, health = 1 }: Omit<Sitter, 'asked' | 'mood'>): { look: Look; shot: FaceShot } | null {
+    const portrait = this.session?.portraits[id]
+    const { quality, ownQuality } = this.settings
+    if (isPainted(portrait) || !spendOf(quality === 'own' && ownQuality ? ownQuality : this.quality).faces) return null
+    const sitter = sitterOf(figure, expressionNow(portrait ?? {}, { health, mood: this.tale?.moodOf(id) }), face.grown)
+    return sitter && { look: sitter, shot: shotOf(portrait ?? {}, roomFor(sitter, face.grown)) }
   }
   /** Puts something on, takes it off, picks it up: an order in a fight, done at once between fights. Says why not. */
   dress(command: AnyCommand): string | null {
