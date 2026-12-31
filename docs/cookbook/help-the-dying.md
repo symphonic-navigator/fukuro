@@ -56,7 +56,7 @@ Use this to say whether and how heroes keep a dying friend from bleeding to deat
    ```
 
    With `falling: second-time` it also saves whoever was injured already. The spell Stabilize only stops the bleeding.
-5. Nothing else has to be done. The action shows up for everybody on the side of the dying, as long as somebody lies there bleeding, and is gone afterwards. Animals and mindless creatures do not know how.
+5. Nothing else has to be done. The action shows up for everybody on the side of the dying, as long as somebody lies there bleeding, and is gone afterwards. Animals and mindless creatures do not know how. One that does, such as a dog of the monks, gets the rule `knows-aid`: `rules: [{ rule: knows-aid, set: true }]` in one of its features.
 
 ## Check
 

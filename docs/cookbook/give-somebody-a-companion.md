@@ -129,7 +129,22 @@ Use this when a class, a feat or anything else that is a feature brings a creatu
 
    If it shall be good company and no help in a fight, give it the rule `harmless` in a feature: enemies leave it alone as long as anybody else stands against them. Then measure with and without it: `pnpm sim`.
 
-14. **One that never falls**, but has had enough: the rule `gives-up`, see [let-heroes-fall-and-get-up.md](let-heroes-fall-and-get-up.md).
+14. **One that is more than an animal.** Three rules for a feature of the creature, each off unless you say so:
+
+   <!-- from: packages/crpg/test/pets.test.ts -->
+   ```ts
+   rules: [{ rule: 'rolls-along', set: true }, { rule: 'knows-aid', set: true }, { rule: 'holds-out', set: false }]
+   ```
+
+   | Rule | What it does |
+   |---|---|
+   | `rolls-along` | It is one of those who may roll when a conversation asks the party. The best one rolls, as always. Never for skills with the tag `talking`. Looking around for hidden things needs no rule: every companion does that |
+   | `knows-aid` | It gives first aid like a hero: [help-the-dying.md](help-the-dying.md) |
+   | `holds-out: false` | It does not fight on alone. Once nobody else of its side stands, the fight is lost |
+
+   Bonuses are ordinary modifiers in the same feature: `{ stat: skill.heal, value: 2 }`. A skill that needs training also wants `{ rule: untrained, set: true, when: { tag: skill.knowledge-nature } }`.
+
+15. **One that never falls**, but has had enough: the rule `gives-up`, see [let-heroes-fall-and-get-up.md](let-heroes-fall-and-get-up.md).
 
 ## Check
 

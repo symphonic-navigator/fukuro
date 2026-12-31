@@ -24,12 +24,12 @@ export function aidNeed(w: World, { ends, spares }: Aid, id: string): string | n
   return stable && (tended || !spares) && worsening(w, ends, id).length === 0 ? 'is stable already' : null
 }
 const worsening = (w: World, ends: readonly string[], id: string): string[] => [...new Set(w.actives(id).filter((it) => it.feature.tags.some((tag) => ends.includes(tag))).map((it) => it.feature.id))]
-/** The action, if somebody lies there whom it could help. Animals and mindless creatures do not know how. */
+/** The action, if somebody lies there whom it could help. Animals and mindless creatures do not know how, unless something says that they do. */
 export function aidFor(w: World, id: string): string | null {
   const { aid } = w.state
   if (!aid || !w.state.encounter || !w.content.has(aid)) return null
   const action = w.content.action(aid)
-  if (!action.aid || w.creature(id).scores.int === null || w.stat(id, 'score.int').total < 3) return null
+  if (!action.aid || (!w.rule(id, 'knows-aid') && (w.creature(id).scores.int === null || w.stat(id, 'score.int').total < 3))) return null
   return w.present().some((other) => other !== id && !w.creature(other).dead && (action.target.who === 'anyone' || w.isAlly(id, other) === (action.target.who === 'allies')) && aidNeed(w, action.aid!, other) === null) ? aid : null
 }
 

@@ -345,6 +345,9 @@ Use them as `rule:` with `set:` or `add:`.
 | `fights-below-zero` | false | True: stays conscious below 0 hit points (but still dies at the usual point). |
 | `dies-at-zero` | false | True: destroyed at 0 hit points (undead, constructs). |
 | `harmless` | false | True: enemies leave them alone as long as anybody else stands against them. Whoever plays an enemy by hand can still pick them, and what hits everybody in a place hits them too. |
+| `holds-out` | true | False: does not go on fighting alone. A side is beaten as soon as nobody else of it stands. |
+| `knows-aid` | false | True: can give first aid although it is an animal or mindless. |
+| `rolls-along` | false | True: a companion that comes with a feature is one of those who may roll when a conversation asks the party for a skill. Not for skills with the tag talking. |
 | `gives-up` |  | The id of a condition that takes hold of somebody without hit points, in place of falling or dying. It needs the tag out-of-it: they take no more part in the fight, nobody can hurt them, any healing brings them back, and after the fight they get up without an injury. |
 | `heals-from.` | 0 | Damage of this type heals instead: one hit point for so many points. 1 heals in full, 3 a third. Such as heals-from.fire. |
 | `heals-from-negative` | false | True: negative energy heals and positive energy hurts. |
