@@ -19,6 +19,7 @@ export function momentsNow(studio: Studio): ReadonlySet<HintMoment> {
     found.add('road')
     if (tale.signs.length > 0) found.add('sign')
     if (tale.around.length > 0) found.add('around')
+    if (studio.desk?.preparing.isThere) found.add('prepare')
     if (party.some((p) => p.hp <= (p.max * 2) / 3)) found.add('hurt')
   } else {
     const actor = commander?.actor ?? null
