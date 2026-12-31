@@ -1,6 +1,7 @@
 /** @jsxImportSource @fukuro/game */
 // What has just happened: small messages at the side, and plain words above the action bar. They glide up, and burst once they have been read.
 import { definePart, type Notice } from '@fukuro/game'
+import { ItemPicture } from '@fukuro/game/ui'
 import type { CSSProperties } from '@fukuro/game/react'
 
 const [COLUMNS, ROWS] = [7, 2]
@@ -24,6 +25,11 @@ const SHARDS = Array.from({ length: COLUMNS * ROWS }, (_, i): CSSProperties => {
 })
 const Words = ({ of: { kind, title, text } }: { of: Notice }) => <>{title && <span>{title}{(kind === 'item' || kind === 'rested') && ':'}</span>}<b>{text}</b></>
 
+/** So many pictures stand beside the names. More would push them out. */
+const MOST_PICTURES = 4
+/** What the party has gained. The program puts such a message on top. */
+const Gains = ({ of: { pictures } }: { of: Notice }) => pictures.length > 0 && <span className="news-things" aria-hidden>{pictures.slice(0, MOST_PICTURES).map((it, i) => <span key={i}><ItemPicture of={it} /></span>)}</span>
+
 /** A plain word belongs to what the player is doing, so it stands where they look. */
 const isWord = ({ kind }: Notice) => kind === 'note' || kind === 'bad' || kind === 'said'
 
@@ -34,7 +40,8 @@ export default definePart({
     const list = (className: string, some: readonly Notice[]) => (
       <ul className={className} aria-live="polite" onPointerLeave={() => orders.hold(false)}>
         {some.map((it) => (
-          <li key={it.id} data-kind={it.kind} data-going={it.going || undefined}>
+          <li key={it.id} data-kind={it.kind} data-gain={it.pictures.length === 0 ? undefined : it.pictures.length === 1 ? 'one' : 'many'} data-going={it.going || undefined}>
+            <Gains of={it} />
             <button type="button" tabIndex={-1} data-ui-skip title="Away with it" onPointerEnter={() => orders.hold(true)} onClick={() => { orders.hold(false); orders.dismiss(it.id) }}><Words of={it} /></button>
             {it.going && SHARDS.map((style, i) => <i key={i} aria-hidden style={style}><Words of={it} /></i>)}
           </li>

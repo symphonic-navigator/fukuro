@@ -155,7 +155,7 @@ export function newsNow(studio: Studio): readonly Message[] {
 export function newsOf(studio: Studio): Pages['news'] {
   const { messages } = studio.session!
   return {
-    data: { messages: newsNow(studio).map(({ id, kind, title, text, going }) => ({ id, kind, title, text, going })) },
+    data: { messages: newsNow(studio).map(({ id, kind, title, text, pictures, going }) => ({ id, kind, title, text, pictures, going })) },
     orders: { dismiss: (id) => messages.burst(id), hold: (on) => messages.hold(on) },
   }
 }

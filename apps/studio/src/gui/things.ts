@@ -20,6 +20,8 @@ export const likeOf = ({ base, name, enhancement, masterwork, properties, charge
 const specOf = ({ base, name, enhancement, masterwork, properties, charges }: ItemLike) => ({ item: base, ...(name ? { name } : {}), ...(enhancement ? { enhancement } : {}), ...(masterwork ? { masterwork } : {}), ...(properties?.length ? { properties } : {}), ...(charges === undefined ? {} : { charges }) })
 export const nameOfThing = (item: ItemLike, content: Content): string => nameOfItem(content, specOf(item))
 export const pictureOfThing = (item: ItemLike, content: Content): ThingPicture => ({ art: artOf(item.base, content), aura: auraOf(item), sign: signOf(item.base, content), quality: qualityOf(item, content) })
+/** Money, beside things. */
+export const COINS: ThingPicture = { art: 'coins', aura: null, sign: null, quality: 'plain' }
 /** A thing as a tile. What can be done with it is said by whoever shows it. */
 export const thingOf = (item: ItemLike, content: Content, more: Pick<Thing, 'id'> & Partial<Thing>): Thing => ({
   base: item.base, name: nameOfThing(item, content), kind: 'other', count: 1, picture: pictureOfThing(item, content), corner: item.enhancement ? `+${item.enhancement}` : (item.charges ?? content.item(item.base).charges)?.toString() ?? null,

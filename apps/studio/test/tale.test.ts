@@ -288,6 +288,8 @@ describe('what changes hands in a conversation', () => {
     expect(told(game)).toEqual([['Received', 'Smoked sausage, 5 gp']])
     await say(game, 'bye')
     expect(told(game)).toEqual([['Received', 'Smoked sausage, 5 gp'], ['Paid', '2 gp']])
+    // What is gained has its picture, and by that goes first.
+    expect(game.tale.news.filter((n) => n.kind === 'item').map((n) => n.pictures.map((it) => it.art))).toEqual([[expect.any(String), 'coins'], []])
   })
   it('tells both halves of what is taken back while they part', async () => {
     const game = await withHedda([], [{ take: 'item.sausage', count: 1 }])

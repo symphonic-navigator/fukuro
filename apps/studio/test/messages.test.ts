@@ -32,6 +32,36 @@ test('things of the same kind share one message, also while it waits', () => {
   messages.forget(messages.all[0]!.id)
   expect(messages.all).toHaveLength(3)
 })
+const picture = (art: string) => ({ art, aura: null, sign: null, quality: 'plain' })
+test('what the party has gained goes first, even if three others came before it', () => {
+  const { messages } = open()
+  messages.add('injury', 'Injured until the next rest', 'Brana')
+  messages.add('experience', 'Experience', '+600')
+  messages.add('level', 'A new level', 'Kester')
+  messages.add('quest', 'New in the journal', 'Rats')
+  messages.add('item', 'Received', 'Key', [picture('brass-key')])
+  expect(texts(messages)).toEqual(['Key', 'Brana', '+600', 'Kester'])
+  // The next one waits, until the first has been read.
+  messages.add('item', 'Left behind', 'Rope', [picture('rope')])
+  messages.add('done', 'Done', 'Fight')
+  expect(texts(messages)).toHaveLength(4)
+  messages.forget(messages.all[0]!.id)
+  expect(texts(messages)).toEqual(['Rope', 'Brana', '+600', 'Kester'])
+  // What is given away is nothing to look forward to.
+  messages.forget(messages.all[0]!.id)
+  messages.add('item', 'Given away', 'Rope')
+  expect(texts(messages)).toEqual(['Brana', '+600', 'Kester'])
+})
+test('things that are gained together share a message with all their pictures, whatever is told between them', () => {
+  const { messages } = open()
+  messages.add('item', 'Received', 'Key', [picture('brass-key')])
+  messages.add('experience', 'Experience', '+600')
+  messages.add('item', 'Received', 'Rope', [picture('rope')])
+  messages.add('item', 'Received', 'Key', [picture('brass-key')])
+  expect(messages.all).toMatchObject([{ text: 'Key, Rope, Key', pictures: [{ art: 'brass-key' }, { art: 'rope' }] }, { text: '+600', pictures: [] }])
+  // It is short, but nobody shall miss it.
+  expect(messages.timeFor(messages.all[0]!.id)).toBe(8)
+})
 test('an answer takes the place of the one before it, and nothing else', () => {
   const { messages } = open()
   messages.add('item', 'Received', 'Rope')

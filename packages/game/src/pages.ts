@@ -768,6 +768,8 @@ export interface Notice {
   /** Empty for a plain word. */
   title: string
   text: string
+  /** Of what the party has gained by it, each kind once. Such a message goes before all others: nobody shall miss it. Empty for everything else. */
+  pictures: readonly ThingPicture[]
   /** It has been read. It is still here for almost a second, time enough to burst or fade. */
   going: boolean
 }
@@ -1518,7 +1520,7 @@ export interface Pages {
   /** What has just happened. The program knows how long it takes to read a message. */
   news: {
     data: {
-      /** The oldest first. At most three things that have happened, one in a small window (more wait for their turn), and two plain words: "note", "bad" and "said". */
+      /** The oldest first. What the party has gained goes first. At most three things that have happened and one that was gained, only one in a small window (more wait for their turn), and two plain words: "note", "bad" and "said". */
       messages: readonly Notice[]
     }
     orders: {
