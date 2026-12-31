@@ -604,12 +604,7 @@ export const COMMANDS = {
       pay(w, c.actor, 'move')
       combat.provoke(w, c.actor, 'item')
       if (!w.isUp(c.actor)) return
-      w.itemState(c.item).where = placeFor(w, c.actor)
-      w.touch()
-      w.log({ type: 'item', item: c.item, creature: c.actor, change: 'picked-up' })
-      // Whoever has just lost it out of the hand has it in the hand again.
-      const back = missingPieces(w, c.actor).find(([slot, item]) => item === c.item && !inSlot(w, c.actor, slot))
-      if (back) equip(w, c.actor, c.item, back[0])
+      takeUp(w, c.actor, c.item)
     },
   }),
   search: command({
@@ -866,6 +861,15 @@ export function dropItem(w: World, item: string, from: string): void {
   w.itemState(item).where = { at: 'ground', point: at ? { ...at } : null }
   w.touch()
   w.log({ type: 'item', item, creature: from, change: 'dropped' })
+}
+/** An item from the ground comes back to somebody, wherever it lies. */
+export function takeUp(w: World, id: string, item: string): void {
+  w.itemState(item).where = placeFor(w, id)
+  w.touch()
+  w.log({ type: 'item', item, creature: id, change: 'picked-up' })
+  // Whoever has just lost it out of the hand has it in the hand again.
+  const back = missingPieces(w, id).find(([slot, it]) => it === item && !inSlot(w, id, slot))
+  if (back) equip(w, id, item, back[0])
 }
 /** Whoever is stopped inside someone else's square is pushed to the nearest free one. */
 function settle(w: World, id: string): void {

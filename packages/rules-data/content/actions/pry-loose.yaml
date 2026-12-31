@@ -1,0 +1,10 @@
+id: action.pry-loose
+name: Pry the Weapon Off
+shelf: [Melee]
+text: A Strength check with DC 17 brings the weapon back into the hand.
+target: { kind: self }
+handler: pry-loose
+roll: Strength DC 17
+params: { feature: feature.weapon-stuck }
+glyph: lock
+worth: "3"

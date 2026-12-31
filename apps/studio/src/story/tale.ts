@@ -594,7 +594,7 @@ export class Tale {
   objectMiddle(object: SceneObject): Point2 { const { at, height } = middleOf(object); return { x: at[0], y: at[1], height } }
   /** The thing one points at: by its picture, or close to it. */
   #objectAt({ thing, point }: Hit): SceneObject | null {
-    const shown = (o: SceneObject) => objectShown(o, this.game.world.game)
+    const shown = (o: SceneObject) => objectShown(o, this.game.world)
     if (thing?.kind === 'object') { const it = this.scene.objects[thing.index]; return it && shown(it) ? it : null }
     if (!point) return null
     const near = this.scene.objects.filter(shown).map((o) => { const m = this.objectMiddle(o); return { o, far: Math.hypot(m.x - point.x, m.y - point.y) + Math.abs(m.height! - (point.height ?? 0)) / 3 } }).filter(({ far }) => far < 0.7)
@@ -678,7 +678,7 @@ export class Tale {
     const { world } = this.game
     const object = passageOpen(passage, world) ? undefined : this.scene.objects.find((o) => o.key === passage.through)
     const uses = object ? usesOf(world, this.scene, object.key) : []
-    return object && objectShown(object, world.game) && this.#isOfUse(object, uses) ? { do: 'use', object, uses } : { do: 'leave', passage }
+    return object && objectShown(object, world) && this.#isOfUse(object, uses) ? { do: 'use', object, uses } : { do: 'leave', passage }
   }
   /** The way that leads through an open door or trapdoor, the closest one if there are several. */
   #wayBehind(object: SceneObject): ScenePassage | null {
@@ -1772,7 +1772,7 @@ export class Tale {
     for (const e of events) {
       if (e.type === 'suspects') this.#warn(e.sees ? `${this.nameOf(e.by)} has seen something, and comes to look` : `${this.nameOf(e.by)} has heard something`)
       if (e.type === 'calms' && this.people.includes(e.by)) this.#mention(`${this.nameOf(e.by)} has found nothing, and goes back`)
-      if (e.type === 'spotted') { this.#warn(`${this.nameOf(e.by)} notices ${this.nameOf(e.who)} lying in wait`); this.#show() }
+      if (e.type === 'spotted') { const posed = this.#posed(e.who); this.#warn(posed ? `${this.nameOf(e.by)} sees through it: the ${posed.toLowerCase()} is no ${posed.toLowerCase()}` : `${this.nameOf(e.by)} notices ${this.nameOf(e.who)} lying in wait`); this.#show() }
     }
     const smashed = events.find((e) => e.type === 'smashed')
     let note: string | undefined
@@ -1788,6 +1788,8 @@ export class Tale {
       if (!this.#o.opens) this.#warn(noticed.ambush ? 'An ambush!' : `${this.nameOf(noticed.by)} has noticed ${this.nameOf(noticed.who)}`)
       this.#calm = this.game
       const { by, who } = noticed
+      // Whoever comes out of hiding is there when the moment stands still, and not only with the first move.
+      if (noticed.ambush || this.#posed(by)) this.#show()
       return void this.#fight([by], { noticed: { by, who }, ...(noticed.ambush ? { first: by, unaware: this.#active() } : {}) })
     }
     const sighted = events.find((e) => e.type === 'sighted')
@@ -2606,10 +2608,16 @@ export class Tale {
     const { leader } = this
     const closest = (id: string, all: readonly string[]) => [...all].sort((a, b) => this.#far(id, a) - this.#far(id, b))[0]
     const ours = first !== undefined && this.#active().includes(first)
-    const what: Began = noticed ? { how: unaware ? 'ambush' : 'noticed', by: noticed.by, whom: noticed.who, foes }
+    const what: Began = noticed ? { how: unaware ? 'ambush' : 'noticed', by: noticed.by, whom: noticed.who, foes, posed: this.#posed(noticed.by) }
       : ours ? { how: 'strike', by: first, whom: closest(first, foes), foes, ...(cast ? { with: cast.name } : {}) }
         : { how: this.#spoke ? 'talk' : 'story', by: leader ? closest(leader, foes) : undefined, whom: leader ?? undefined, foes }
     return whyWords(world, this.deps, fought, what, (id) => this.nameOf(id), this.#o.begins?.() ?? 'Combat')
+  }
+  /** The name of the thing somebody has posed as. */
+  #posed(id: string): string | undefined {
+    const key = this.scene.creatures.find((c) => this.game.world.ids[c.key] === id)?.['poses-as']
+    const thing = this.scene.objects.find((o) => o.key === key)
+    return thing && nameOfObject(thing)
   }
   #far(a: string, b: string): number { const [p, q] = [this.places[a], this.places[b]]; return p && q ? Math.hypot(p.x - q.x, p.y - q.y) : Infinity }
   /** Hears of a fight that has begun with a spell: who casts it, and the order itself if it goes off before anybody else can act. */

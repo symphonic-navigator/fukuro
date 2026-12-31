@@ -76,7 +76,7 @@ function here(world: StoryWorld, deps: RunDeps, where: string): Found | null {
   if (!it) return null
   const passage = scene.passages.find((p) => p.key === where)
   const object = scene.objects.find((o) => o.key === where)
-  return (passage && !passageShown(passage, world.game)) || (object && !objectShown(object, world.game)) ? null : { name: it.name, at: locationIn(ground, it), who: null }
+  return (passage && !passageShown(passage, world.game)) || (object && !objectShown(object, world)) ? null : { name: it.name, at: locationIn(ground, it), who: null }
 }
 /** Is it in this other scene, as far as one can tell from here? */
 function there(world: StoryWorld, scene: Scene, file: string, where: string): boolean {

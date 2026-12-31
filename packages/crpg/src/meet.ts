@@ -3,9 +3,9 @@
 import { change, isWonOver, look, notice as noticeSecrets, space, type World } from '@fukuro/rules'
 import { cutWay, findWay, hearing, layRound, LIGHTS, lightAt, roundAt, sees, shutAt, steer, WALKER, type Light, type Lighting, type LightSource, type Location, type Round } from '@fukuro/world'
 import { squaresWith } from './fixtures.ts'
-import { ambientOf, lampsOf, standIn } from './ground.ts'
+import { ambientOf, lampsOf, locationIn, standIn } from './ground.ts'
 import { isLost } from './party.ts'
-import type { ScenePatrol } from './scene.ts'
+import type { Scene, SceneCreature, SceneObject, ScenePatrol } from './scene.ts'
 import { BEATS_PER_ROUND } from './beats.ts'
 import { groundLies, shutFor } from './underfoot.ts'
 import { stopAtTraps, trapsNear, unknownTraps } from './traps.ts'
@@ -93,7 +93,53 @@ export const watchers = (world: StoryWorld, deps: RunDeps): string[] =>
   look(world.game, deps.content, (w) => Object.keys(world.places).filter((id) => world.game.creatures[id] && !isOurs(world, id) && isFoe(world, deps, id) && w.isUp(id) && Boolean(w.rule(id, 'can-act')) && !isWonOver(w, id, HEROES))).sort()
 export const isHidden = (world: StoryWorld, { scene }: Pick<RunDeps, 'scene'>, id: string): boolean => {
   if (world.spotted.includes(id)) return false
-  return scene.creatures.some((c) => c.hides && world.ids[c.key] === id)
+  return scene.creatures.some((c) => world.ids[c.key] === id && (c.hides || posed(world, scene, c) !== undefined) && (c.tell === undefined || (world.game.secrets[c.tell]?.found ?? null) === null))
+}
+type Chest = Extract<SceneObject, { kind: 'chest' }>
+/** The chest a creature of the scene passes for, as long as nobody has seen through it. */
+const posed = (world: StoryWorld, scene: Scene, entry: SceneCreature | undefined): Chest | undefined =>
+  entry?.['poses-as'] === undefined || world.objects[entry['poses-as']] === 'gone' ? undefined : scene.objects.find((o): o is Chest => o.kind === 'chest' && o.key === entry['poses-as'])
+export const posesAs = (world: StoryWorld, { scene }: Pick<RunDeps, 'scene'>, id: string): Chest | undefined => posed(world, scene, scene.creatures.find((c) => world.ids[c.key] === id))
+/** Whoever has posed as a thing and does not know yet that anybody has seen through it. It goes on lying there: nothing it sees or hears makes it stir. */
+export const liesStill = (world: StoryWorld, { scene }: Pick<RunDeps, 'scene'>, id: string): boolean =>
+  scene.creatures.some((c) => c['poses-as'] !== undefined && world.ids[c.key] === id) && Object.keys(world.notices[id] ?? {}).length === 0
+/** The thing is gone, and in its place there is a creature. */
+function unmask(draft: Draft, id: string, chest: Chest): void {
+  const { world, deps } = draft
+  draft.setObject(chest.key, 'gone', null)
+  world.places[id] = freePlace(world, deps, id, locationIn(deps.ground, chest), chest.turn)
+  if (!world.spotted.includes(id)) world.spotted.push(id)
+}
+/** Somebody lays a hand on a chest that is none. That is the moment it has waited for. `armed`: they strike it, and so they are ready for anything. */
+export function touchPoser(draft: Draft, key: string, who: string, armed: boolean): boolean {
+  const { world, deps: { scene, content } } = draft
+  const entry = scene.creatures.find((c) => c['poses-as'] === key)
+  const id = entry && world.ids[entry.key]
+  const chest = posed(world, scene, entry)
+  if (!id || !chest || !world.places[id] || !look(world.game, content, (w) => w.isUp(id))) return false
+  unmask(draft, id, chest)
+  const { x, y, layer } = world.places[who]!
+  world.notices[id] = { ...world.notices[id], [who]: { level: 'aware', at: { x, y, layer }, since: draft.time } }
+  nowKnows(draft, id, who, !armed)
+  return true
+}
+/** Whether a hero sees through somebody who poses as a thing: by the marks it leaves, or by a sharp look. */
+function seeThrough(draft: Draft, heroes: readonly string[]): void {
+  const { world, deps } = draft
+  for (const id of watchers(world, deps)) {
+    const chest = posesAs(world, deps, id)
+    if (!chest) continue
+    const { ambush } = settingsOf(deps)
+    const by = !isHidden(world, deps, id) ? heroes[0] : heroes.find((hero) => {
+      const [at, there] = [world.places[hero]!, world.places[id]!]
+      if (Math.hypot(at.x - there.x, at.y - there.y) * 5 > ambush) return false
+      const { feet, sight } = look(world.game, deps.content, (w) => regard(w, world, deps, hero, there, lightOf(world, deps), true))
+      return sight !== 'none' && throwFor(draft, hero, 'perception') - Math.floor(feet / 10) >= throwFor(draft, id, 'disguise')
+    })
+    if (by === undefined) continue
+    unmask(draft, id, chest)
+    draft.events.push({ type: 'spotted', who: id, by })
+  }
 }
 const isAbsorbed = (world: StoryWorld, { scene }: Pick<RunDeps, 'scene'>, id: string): boolean => scene.creatures.some((c) => c.absorbed && world.ids[c.key] === id)
 /** Those who know nothing at all of the party. */
@@ -109,11 +155,11 @@ export const eyeOf = (world: StoryWorld, id: string): number => {
 /** One look around by everybody. Says whether somebody has noticed the party, or the party somebody new: time stops there. `beats`: since the last one. */
 export function watch(draft: Draft, beats = GLANCE): boolean {
   const { world, deps } = draft
-  const observers = watchers(world, deps)
   const heroes = marching(world, deps.content)
   if (heroes.length === 0) return false
   findSecrets(draft, heroes)
-  if (observers.length === 0) return false
+  seeThrough(draft, heroes)
+  const observers = watchers(world, deps).filter((id) => !liesStill(world, deps, id))
   const { sight, steps, sneaking, ambush, sure, sighting } = settingsOf(deps)
   const reach = Math.max(sight, steps, sneaking)
   const lighting = lightOf(world, deps)
@@ -225,12 +271,12 @@ function turn({ world }: Draft, id: string, to: Location): void {
   if (Math.hypot(to.x - at.x, to.y - at.y) > 0.01) world.places[id] = { ...at, facing: Math.round((Math.atan2(to.x - at.x, to.y - at.y) * 180) / Math.PI) }
 }
 /** The dice of one creature for noticing or for hiding. They lie until a minute has passed. */
-function throwFor(draft: Draft, id: string, skill: 'perception' | 'stealth'): number {
+function throwFor(draft: Draft, id: string, skill: 'perception' | 'stealth' | 'disguise'): number {
   const { world, deps } = draft
   const key = `${id} ${skill}`
   const old = world.rolls[key]
   if (old && world.game.clock - old.clock < KEPT) return old.total
-  const done = change(world.game, deps.content, (w) => w.skillCheck(id, skill, 0, { unseen: true }).total)
+  const done = change(world.game, deps.content, (w) => w.skillCheck(id, skill, 0, { unseen: true, ...(skill === 'disguise' ? { tags: ['posing'] } : {}) }).total)
   world.game = done.state
   world.rolls[key] = { total: done.result, clock: world.game.clock }
   return done.result

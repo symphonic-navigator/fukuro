@@ -1,0 +1,9 @@
+id: action.pull-free
+name: Pull Free
+shelf: [Movement]
+text: Get away from what holds you, with a combat maneuver or Escape Artist check.
+tags: [gets-loose]
+target: { kind: self }
+handler: break-free
+params: { feature: feature.stuck-fast }
+glyph: lock

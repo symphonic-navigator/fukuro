@@ -68,6 +68,10 @@ export const SceneCreatureSchema = z.strictObject({
   as: z.enum(STANCES).optional(),
   /** Lies in wait. The heroes can notice it; if they don't, it jumps out when they are close. */
   hides: z.boolean().optional(),
+  /** Key of the chest that is really this creature. It stands there as an ordinary chest and does nothing, until somebody lays a hand on it. It stands where the chest does, whatever `at` says. */
+  'poses-as': z.string().optional(),
+  /** The key of a secret that gives it away: whoever finds that knows of the one who hides or poses here. */
+  tell: z.string().optional(),
   /** The point it looks at. Without it, a creature looks at the middle of the scene. */
   looks: Where.optional(),
   /** Has eyes and ears only for what it does: steps, loud or soft, do not make it turn round. What is plainly in front of it, it sees. */
@@ -248,7 +252,8 @@ const THING_STATES = ['ready', 'broken'] as const
 export const OBJECT_STATES = [...DOOR_STATES, ...LEVER_STATES, ...THING_STATES] as const
 /** What a lever or a story can do to a thing, traps among them. */
 export const SET_STATES = [...OBJECT_STATES, ...TRAP_STATES] as const
-export type ObjectState = (typeof SET_STATES)[number]
+/** "gone": it was no thing at all, but somebody who posed as one. Nobody can set that. */
+export type ObjectState = (typeof SET_STATES)[number] | 'gone'
 const Sets = z.strictObject({ set: z.string(), to: z.enum(SET_STATES) })
 const Thing = {
   key: z.string(), name: z.string().optional(), height: Height,

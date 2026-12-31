@@ -1,0 +1,4 @@
+id: feature.immune-to-acid
+name: Immune to Acid
+kind: monster-ability
+rules: [{ rule: immune.acid, set: true }]

@@ -128,14 +128,14 @@ function checkOne(scene: Scene, { content, library, catalog, scripts, code, scen
     const { spots, squareOf } = cutSquares(ground, { objects: statesOf(scene) })
     const taken = new Map<string, string>()
     const [width, height] = scene.size
-    for (const { key, at, height: up, sits } of scene.creatures) {
+    for (const { key, at, height: up, sits, 'poses-as': chest } of scene.creatures) {
       const [x, y] = [Math.floor(at[0]), Math.floor(at[1])]
       const place = squareAt(ground, squareOf, { at, height: up })
       const square = squareKey(place.x, place.y, place.layer)
       const where = `creatures.${key}`
       if (x < 0 || y < 0 || x >= width || y >= height) say(`${key} stands outside of the scene.`, where)
-      // Seats may be in the middle of furniture, and two people share a bench.
-      else if (sits) continue
+      // Seats may be in the middle of furniture, and two people share a bench. Who poses as a chest is that chest.
+      else if (sits || chest !== undefined) continue
       else if (!spots.has(square)) say(`${key} stands in a wall or in furniture, at [${at.join(', ')}].`, where)
       if (taken.has(square)) say(`${key} stands where ${taken.get(square)} stands, at [${at.join(', ')}].`, where)
       taken.set(square, key)

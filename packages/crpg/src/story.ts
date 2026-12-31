@@ -355,7 +355,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
           return overcome(world, content, [creature], 'story', Number(effect.with['times'] ?? 1))
         case 'set-object': {
           const [object, to] = [String(effect.with['object']), String(effect.with['to']) as ObjectState]
-          if (!SET_STATES.includes(to)) throw new Error(`"${to}" is no state of an object. Possible: ${SET_STATES.join(', ')}.`)
+          if (to === 'gone' || !SET_STATES.includes(to)) throw new Error(`"${to}" is no state of an object. Possible: ${SET_STATES.join(', ')}.`)
           const [scene, key] = named(world, object)
           if ((scene === null || scene === world.scene) && world.game.zones[key]?.trap) return edit(world, (w) => setTrap(w, key, to as TrapState))
           return scene === null || scene === world.scene ? { ...world, objects: { ...world.objects, [key]: to } } : setElsewhere(world, scene, key, to)
