@@ -57,9 +57,9 @@ export interface Board {
   order(command: AnyCommand): Promise<void> | void
 }
 /** What somebody has begun before the fight: at once, or as soon as it is their turn. */
-interface Wish { who: string; what: Shortcut; command: AnyCommand | null; turns: string[] }
+interface Wish { who: string; what: Shortcut; command: AnyCommand | null; /** Whom it is for. */ at: string | null; turns: string[] }
 /** A blow that was ordered before the fight. */
-interface Blow { who: string; at: string; /** Why it cannot be done with the turn they have. */ fails: (why: string) => void }
+interface Blow { who: string; at: string; /** What they strike with. Null: whatever fits into the turn. */ what: Shortcut | null; /** Why it cannot be done with the turn they have. */ fails: (why: string) => void }
 /** So many turns it stays in mind: a spell that takes a whole round has to wait for the second one. */
 const PATIENCE = 2
 
@@ -118,26 +118,33 @@ export class Commander<B extends Board = Session> {
     this.#actor = this.actor
   }
   /** The fight has begun with this. `command`: its caster was faster than everybody else, so it goes off at once. Otherwise it is ready to be aimed on their turn. */
-  expect(who: string, what: Shortcut, command: AnyCommand | null = null): void {
-    this.#wish = { who, what, command, turns: [] }
+  expect(who: string, what: Shortcut, command: AnyCommand | null = null, at: string | null = null): void {
+    this.#wish = { who, what, command, at, turns: [] }
     this.#grant()
   }
   /** The fight has begun with a blow, and nobody has acted before whoever strikes it: it falls without a second order. */
-  strike(who: string, at: string, fails: (why: string) => void = () => {}): void {
-    this.#blow = { who, at, fails }
+  strike(who: string, at: string, fails: (why: string) => void = () => {}, what: Shortcut | null = null): void {
+    this.#blow = { who, at, fails, what }
     this.#grant()
   }
   /** From where they stand, after a few steps, or as a charge, whatever fits into the turn. Never through something bad: there the player is asked. */
-  #strikes({ who, at, fails }: Blow): void {
+  #strikes({ who, at, fails, what }: Blow): void {
     // Somebody faster of the party stands first. They act together, so nobody loses anything.
     if (this.actor !== who && !this.switchTo(who)) return
     const go = () => {
       if (this.actor !== who || this.armed) return
       this.#eyed = at
+      const problem = what && this.use(what)
+      if (what && problem) {
+        // It takes more than the one action of a surprise round: ready with the next turn.
+        this.expect(who, what, null, at)
+        return fails(problem)
+      }
       const { options } = this
       const intent = this.intent(this.#on(at))
       if (intent && 'command' in intent && !intent.asks) return this.clickOn(at)
-      const charge = options?.charge.find((t) => t.target === at)
+      this.arm(null)
+      const charge = !what || (what.kind === 'attack' && what.hand === 'main-hand' && !what.thrown) ? options?.charge.find((t) => t.target === at) : undefined
       const way = charge?.problem === null ? this.#read((w) => chargePath(w, who, at)) : null
       if (Array.isArray(way) && this.#read((w) => perilsOn(w, who, way)).length === 0) return this.order({ type: 'charge', actor: who, target: at })
       fails(intent && 'problem' in intent ? intent.problem : 'the way there is dangerous')
@@ -168,6 +175,7 @@ export class Commander<B extends Board = Session> {
         this.order(command)
       } else if (able) {
         this.#wish = null
+        if (wish.at !== null) this.#eyed = wish.at
         if (this.armed === null) this.use(wish.what)
       } else if (wish.turns.length >= PATIENCE) this.#wish = null
       else this.#wish = { ...wish, command: null }
@@ -527,7 +535,22 @@ export class Commander<B extends Board = Session> {
   /** Everybody the armed spell or ability can be aimed at, also those nobody would want to: friends for a fire bolt, enemies for healing. The free pointer reaches them all, and reads what is in the way where something is. */
   reachable(): string[] {
     const aim = this.aiming()
+    // Before a fight those who are no enemies can be struck as well. They are never offered.
+    if (this.#beginsWithBlow && this.armed?.kind !== 'attack' && this.actor) return this.#read((w) => w.present().filter((id) => w.isUp(id) && !w.isOwn(this.actor!, id) && this.#inSight(w, id)))
     return aim?.option.kind === 'creatures' ? aim.option.targets.filter((t) => !POINTLESS.test(t.problem ?? '')).map((t) => t.target) : this.targets()
+  }
+  /** A blow is aimed, and nobody fights yet. Then it is no hurdle to be far away: the fight begins first. */
+  get #beginsWithBlow(): boolean {
+    const { armed } = this
+    if (!armed || !this.session.snapshot.state.encounter?.calm) return false
+    return AT_ENEMIES.includes(armed.kind) || (armed.kind === 'action' && this.session.content.action(armed.action).target.range === 'weapon')
+  }
+  /** No wall between them. Nobody learns of an enemy behind a door by aiming. */
+  #inSight(w: World, id: string): boolean { return sees(w, this.actor!, id) && space.hasLine(space.map(w), space.squaresOf(w, this.actor!), space.squaresOf(w, id)) }
+  /** Why the armed blow is nothing for them, wherever one stands. Null: it may work, if not from here. */
+  refusal(id: string): string | null {
+    const intent = this.intent(this.#on(id))
+    return intent && 'problem' in intent && !FROM_HERE.test(intent.problem) ? intent.problem : null
   }
   /** Whom the armed thing can be aimed at, otherwise the enemies on their feet. The nearest come first. */
   targets(): string[] {
@@ -538,8 +561,8 @@ export class Commander<B extends Board = Session> {
     if (armed?.kind === 'delay') return delayTargets(this.session.snapshot.state)
     // Those too far away are shown when nobody else is there: then one reads why it can't be done.
     const isMeant = (id: string) => (aim ? this.#means(aim.id, id) : !this.#isFriend(id))
-    const near = list?.filter((t) => t.problem === null && isMeant(t.target))
-    const ids = list ? (near!.length > 0 ? near! : list.filter((t) => !POINTLESS.test(t.problem ?? ''))).map((t) => t.target) : this.#read((w) => aim ? w.present().filter((id) => !w.creature(id).dead) : w.present().filter((id) => w.isUp(id) && !w.isAlly(actor, id)))
+    const near = list?.filter((t) => (t.problem === null || (this.#beginsWithBlow && FROM_HERE.test(t.problem) && this.#read((w) => this.#inSight(w, t.target)))) && isMeant(t.target))
+    const ids = list ? (near!.length > 0 || this.#beginsWithBlow ? near! : list.filter((t) => !POINTLESS.test(t.problem ?? ''))).map((t) => t.target) : this.#read((w) => aim ? w.present().filter((id) => !w.creature(id).dead) : w.present().filter((id) => w.isUp(id) && !w.isAlly(actor, id) && (!this.#beginsWithBlow || this.#inSight(w, id))))
     const from = this.middleOf(actor)!
     const far = (id: string) => { const at = this.middleOf(id); return at ? Math.hypot(at.x - from.x, at.y - from.y) : Infinity }
     // Enemies are offered what harms them, friends what helps them: healing goes to the undead among the enemies too.
@@ -1493,15 +1516,16 @@ export class Commander<B extends Board = Session> {
       const thrown = command.type === 'attack' && command.thrown === true
       const slot = full?.slot ?? { weapon: (command.type === 'attack' ? command.weapon : undefined) ?? mainWeapon(w, actor), label: 'attack', penalty: 0, offHand: false }
       const preview = previewAttack(w, { attacker: actor, target: command.target, slot, thrown, tags: full ? ['full-attack'] : command.type === 'charge' ? ['charge'] : [] })
-      const p = profile(w, actor, slot.weapon, { thrown, offHand: slot.offHand })
-      const damage = w.stat(actor, 'damage.weapon', { tags: preview.tags, target: command.target, weapon: slot.weapon, ability: p.ability, strength: p.strength })
+      // Against some it is another attack than the one that was chosen.
+      const p = preview.profile
+      const damage = w.stat(actor, 'damage.weapon', { tags: preview.tags, target: command.target, weapon: p.ref, ability: p.ability, strength: p.strength })
+      const low = threatLow(w, actor, p, { tags: preview.tags, target: command.target, weapon: p.ref })
       const lying = preview.parts.filter((it) => it.source === 'feature.prone').reduce((n, it) => n + it.value, 0)
-      const low = threatLow(w, actor, p, { tags: preview.tags, target: command.target, weapon: slot.weapon })
       return {
         title: `${p.name}: ${w.name(command.target)}`, chance: hitChance(w, preview, actor),
-        coats: coats(preview.parts, attackRoll(w, preview, actor, { tags: preview.tags, target: command.target, weapon: slot.weapon, ability: p.ability, strength: p.strength })),
+        coats: coats(preview.parts, attackRoll(w, preview, actor, { tags: preview.tags, target: command.target, weapon: p.ref, ability: p.ability, strength: p.strength })),
         lines: [
-          `${signed(preview.bonus)} against AC ${preview.ac}`, ...(p.dice === '0' ? ['No damage', ...this.#bringsWith(w, actor, slot.weapon)] : [`${p.dice}${damage.total ? ` ${signed(damage.total)}` : ''} damage, ${Math.floor(averageHit(w, actor, command.target, preview, slot.weapon))} on average, ${low < 20 ? `${low}–20` : '20'}/×${p.crit[1]}`]),
+          `${signed(preview.bonus)} against AC ${preview.ac}`, ...(p.dice === '0' ? ['No damage', ...this.#bringsWith(w, actor, p.ref)] : [`${p.dice}${damage.total ? ` ${signed(damage.total)}` : ''} damage, ${Math.floor(averageHit(w, actor, command.target, preview))} on average, ${low < 20 ? `${low}–20` : '20'}/×${p.crit[1]}`]),
           ...(preview.veil ? [this.#veiled(preview.veil)] : []),
           ...(options.lies ? [`From the ground${lying ? `: ${signed(lying)} to hit` : ''}`] : []),
           ...(full ? [`${options.fullAttack.running ? options.fullAttack.slots.length : slotsOf(w, actor, ('style' in command ? command.style : []) ?? []).length} attacks${options.fullAttack.running ? ' left' : ''}`] : []),
@@ -1515,6 +1539,8 @@ export class Commander<B extends Board = Session> {
 type Pointed = Hit & { named?: boolean }
 /** Whom something is not for at all. Any other problem, such as the distance, may be gone a moment later. */
 const POINTLESS = /^(only|does not|is not|cannot be|already dead)/
+/** Only the place is wrong: from somewhere else, or a moment later, it works. */
+const FROM_HERE = /^(cannot be seen|out of (reach|range)|(already )?too (far|close)|no line|(there is )?no free|cannot go back|difficult ground)|in the way$/
 /** The grid intersection closest to the pointer. */
 const corner = (hit: Hit | null) => (hit?.point ? { x: Math.round(hit.point.x), y: Math.round(hit.point.y) } : null)
 /** Is there still time for this after one move? Whoever has moved already walks on with the standard action, and what takes the whole turn leaves none for the way. */

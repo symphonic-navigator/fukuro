@@ -1,7 +1,7 @@
 // What the party knows about creatures. Whoever meets one rolls a fitting skill, and what is found out stays known.
 // Every fact comes from the creature itself. Nobody writes a page of the bestiary.
 import { addMonster } from './build.ts'
-import { mainWeapon, profile, sees, weaponsOf } from './combat.ts'
+import { mainWeapon, naturalAttack, naturals, profile, sees, weaponsOf } from './combat.ts'
 import type { Content } from './content.ts'
 import { ABILITIES, bareId, type Ability, type DamageType, type Feature, type Fame, type Size } from './schema.ts'
 import { sizeOf } from './stats.ts'
@@ -130,13 +130,13 @@ export function study(w: World, id: string): Study {
   const named = (prefix: string) => [...new Set([...types, ...actives.flatMap((a) => a.feature.rules.map((r) => r.rule)).filter((r) => r.startsWith(prefix)).map((r) => r.slice(prefix.length))])].filter((what) => w.rule(id, prefix + what) === true)
   const onWeapons = new Set<string>()
   // Fists nobody would fight with are not worth a line. They fight with something they do.
-  const attacks = [...new Set([mainWeapon(w, id), ...weaponsOf(w, id)])].filter((ref) => ref !== 'unarmed' || !block).map((ref): StudiedAttack => {
+  const attacks = [...new Set([mainWeapon(w, id), ...weaponsOf(w, id)])].filter((ref) => ref !== 'unarmed' || !block).flatMap((ref) => [ref, ...(naturals(w, id).find((it) => it.ref === ref)?.instead.map((it) => it.ref) ?? [])]).map((ref): StudiedAttack => {
     const p = profile(w, id, ref)
     const query = { tags: p.tags, weapon: ref, ability: p.ability, strength: p.strength }
-    const natural = ref.startsWith('natural:') ? block?.attacks[Number(ref.slice('natural:'.length))] : undefined
+    const natural = ref.startsWith('natural:') ? naturalAttack(w, id, ref) : undefined
     const riders = actives.filter((a) => a.item === ref && a.feature.attacks.length === 0).map((a) => told(a.feature))
     riders.forEach((r) => onWeapons.add(r.id))
-    return { name: p.name, count: natural?.count ?? 1, bonus: w.stat(id, 'attack', query).total + (natural?.secondary ? -5 : 0), dice: p.dice, damage: w.stat(id, 'damage.weapon', query).total, types: p.types, crit: p.crit, ranged: p.ranged, touch: p.touch, riders }
+    return { name: natural?.against === undefined ? p.name : `${p.name} (against ${[natural.against].flat().join(', ')})`, count: natural?.count ?? 1, bonus: w.stat(id, 'attack', query).total + (natural?.secondary ? -5 : 0), dice: p.dice, damage: w.stat(id, 'damage.weapon', query).total, types: p.types, crit: p.crit, ranged: p.ranged, touch: p.touch, riders }
   })
   const gifts = [...new Map(actives.filter((a) => a.instance.source === 'build' && a.instance.bearer.kind === 'creature' && (a.feature.text || isNature(a.feature)) && !onWeapons.has(a.feature.id) && !isHousekeeping(a.feature)).map((a) => [a.feature.id, { ...told(a.feature), nature: isNature(a.feature) }])).values()]
   const total = (name: string, tags: string[] = []) => w.stat(id, name, { tags }).total

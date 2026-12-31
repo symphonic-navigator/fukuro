@@ -134,8 +134,8 @@ export class Company {
         if (target === who || !w.isUp(target) || w.isAlly(who, target) || canReach(w, who, target, weapon) !== null) continue
         const { parts, tags, profile: p } = previewAttack(w, { attacker: who, target, slot: { weapon, label: 'attack', penalty: 0, offHand: false } })
         for (const part of parts) if (part.counts) put(idOf(part.source), part.label, target, 'attack', part.value)
-        for (const part of w.stat(who, 'damage.weapon', { tags, target, weapon, ability: p.ability, strength: p.strength }).parts) if (part.counts) put(idOf(part.source), part.label, target, 'damage', part.value)
-        if (full) for (const extra of extraDamage(state, content, w, who, target, weapon, tags, p.types[0] ?? 'untyped')) put(`extra/${extra.label}`, extra.label, target, 'damage', extra.value, extra.dice)
+        for (const part of w.stat(who, 'damage.weapon', { tags, target, weapon: p.ref, ability: p.ability, strength: p.strength }).parts) if (part.counts) put(idOf(part.source), part.label, target, 'damage', part.value)
+        if (full) for (const extra of extraDamage(state, content, w, who, target, p.ref, tags, p.types[0] ?? 'untyped')) put(`extra/${extra.label}`, extra.label, target, 'damage', extra.value, extra.dice)
       }
     })
     return found

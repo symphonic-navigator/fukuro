@@ -147,9 +147,9 @@ function blow(j: Judge, target: string, slot: AttackSlot, tags: string[] = [], t
   const preview = previewAttack(w, { attacker: me, target, slot, tags, thrown })
   const p = preview.profile
   const chance = hitChance(w, preview, me) / 100
-  const each = (p.dice === '0' ? 4 : averageOf(p.dice)) + w.stat(me, 'damage.weapon', { tags: preview.tags, target, weapon: slot.weapon, ability: p.ability, strength: p.strength }).total
+  const each = (p.dice === '0' ? 4 : averageOf(p.dice)) + w.stat(me, 'damage.weapon', { tags: preview.tags, target, weapon: p.ref, ability: p.ability, strength: p.strength }).total
   const crit = 1 + ((21 - p.crit[0]) / 20) * (p.crit[1] - 1) * 0.6
-  return { damage: chance * (Math.max(1, each) * crit + Math.min(1, 0.2 + 1.2 * dials.tactics) * addedTo(j, target, slot.weapon, preview.tags, p.types[0] ?? 'untyped')), flanks: preview.tags.includes('flanking'), types: p.types }
+  return { damage: chance * (Math.max(1, each) * crit + Math.min(1, 0.2 + 1.2 * dials.tactics) * addedTo(j, target, p.ref, preview.tags, p.types[0] ?? 'untyped')), flanks: preview.tags.includes('flanking'), types: p.types }
 }
 /** The worth of an attack from where it stands now. */
 export function attackWorth(j: Judge, deed: Deed): { points: number; because: Reason[] } {

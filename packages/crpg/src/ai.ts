@@ -1,7 +1,7 @@
 // A very simple mind: strike what is near, walk to what isn't, cast what hurts most, help who is badly hurt.
 // It only knows chooseCommand() and decide(), so something better can take its place without touching anything else.
 import {
-  aimProblem, areaPreview, bestOffer, canReach, fullAttack, hitChance, look, mainWeapon, optionsFor, outcomeFor, parseDice, previewAttack, profile, space, threatenedSquares,
+  aimProblem, areaPreview, bestOffer, canReach, fullAttack, hitChance, look, mainWeapon, optionsFor, outcomeFor, parseDice, previewAttack, profile, space, threatenedSquares, weaponAgainst,
   type AnyCommand, type Content, type GameState, type Options, type Point, type Question, type SpellOption, type World,
 } from '@fukuro/rules'
 
@@ -68,8 +68,8 @@ const average = (dice: string): number => {
 const appeal = (w: World, id: string): number => (w.rule(id, 'can-act') ? 1 : 0.4) * (1 + 1 / Math.max(1, w.hp(id)))
 
 function weaponDamage(w: World, actor: string, target: string, weapon: string): number {
-  const p = profile(w, actor, weapon)
-  return p.dice === '0' ? 4 : average(p.dice) + w.stat(actor, 'damage.weapon', { tags: p.tags, target, weapon, ability: p.ability, strength: p.strength }).total
+  const p = profile(w, actor, weaponAgainst(w, actor, target, weapon))
+  return p.dice === '0' ? 4 : average(p.dice) + w.stat(actor, 'damage.weapon', { tags: p.tags, target, weapon: p.ref, ability: p.ability, strength: p.strength }).total
 }
 function continueAttack(w: World, actor: string, o: Options): AnyCommand | null {
   for (const [index, slot] of o.fullAttack.slots.entries()) {

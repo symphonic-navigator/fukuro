@@ -26,8 +26,9 @@ export interface Figure {
   /** Height in units, for labels and effects. */
   height: number
   /** Sets the joints. `t` runs from 0 to 1 through a pose; for those in `LASTING` it is the time in seconds.
-   *  A figure that does not know a pose takes the one for idle. `sitting` counts for idle and talk: legs bent, hips on the seat, hands free. */
-  pose(name: PoseName, t: number, sitting?: Sitting): void
+   *  A figure that does not know a pose takes the one for idle. `sitting` counts for idle and talk: legs bent, hips on the seat, hands free.
+   *  `clip` names one of the further clips of a model that is to be played in place of the usual one. Whoever has none of that name takes the usual one. */
+  pose(name: PoseName, t: number, sitting?: Sitting, clip?: string): void
   /** Poses that take another time than usual, in seconds. For walk, run and sneak it is the time for one square. Only a figure with a time for run is asked to run; the others walk faster.
    *  Only one with a time for sneak is asked to crouch and to sneak, and only one with a time for sit to sit on the ground; the others are drawn lower. */
   seconds?: Partial<Record<PoseName, number>>

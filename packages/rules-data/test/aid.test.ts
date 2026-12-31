@@ -55,6 +55,15 @@ describe('first aid', () => {
     expect(none.t.refused(none.use)).toMatch(/does not have this ability/)
     expect(use.action).toBe(FIRST)
   })
+  it('is offered to an animal that knows how, with the bonus it has', () => {
+    const taught = rulesContent([...loadDefinitions(), { data: { id: 'feature.taught', name: 'Taught', kind: 'monster-ability', rules: [{ rule: 'knows-aid', set: true }], modifiers: [{ stat: 'skill.heal', value: 2 }] } }].map((it) => ({ source: 'test', ...it })))
+    const { t, a, chance } = scene(FIRST, { of: taught })
+    t.edit((w) => { w.creature(a).scores.int = 2 })
+    expect(chance()).toBeUndefined()
+    t.edit((w) => { w.applyFeature(a, 'feature.taught', { source: a, ends: [] }) })
+    // 30 percent with +0.
+    expect(chance()).toBe(40)
+  })
   it('allows an attack of opportunity', () => {
     const { t, a, orc, use } = scene(FIRST)
     t.edit((w) => { w.state.encounter!.positions[orc] = { x: 2, y: 3, layer: 0 }; w.creature(a).damage = -100; w.creature(orc).reactions['reaction.opportunity'] = { mode: 'always' }; w.touch() })

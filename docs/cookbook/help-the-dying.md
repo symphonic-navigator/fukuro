@@ -56,7 +56,7 @@ Use this to say whether and how heroes keep a dying friend from bleeding to deat
    ```
 
    With `falling: second-time` it also saves whoever was injured already. The spell Stabilize only stops the bleeding.
-5. Nothing else has to be done. The action shows up for everybody on the side of the dying, as long as somebody lies there bleeding, and is gone afterwards. Animals and mindless creatures do not know how.
+5. Nothing else has to be done. The action shows up for everybody on the side of the dying, as long as somebody lies there bleeding, and is gone afterwards. Animals and mindless creatures do not know how. One that does, such as a dog of the monks, gets the rule `knows-aid`: `rules: [{ rule: knows-aid, set: true }]` in one of its features.
 6. The player sees how urgent it is, without any work of yours. In a fight it stands over a fallen friend how it is with them: `−5 / −14` is five below zero, with the end at fourteen, and below it the chance to stabilize at the start of their next turn. Whoever bleeds no more is `Stable`. The card at the pointer, the portrait and the symbol of the condition say the same in words, with the name of your action. With `falling: injured` or `unhurt` the words say that nobody dies in this fight, and the bar is orange instead of red.
 
 ## Check
