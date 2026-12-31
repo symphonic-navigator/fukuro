@@ -104,9 +104,11 @@ Use them as `handler:` in an action or spell, with `params:`.
 | `once-each` | Works on each creature only once: whoever it has reached gets `mark` for that long, and is refused as long as they have it. | `mark`: feature id, `duration?`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
 | `push` | Pushes everybody who fails the save, or everybody it reaches if there is none, straight back: into fire, into a pit, over an edge. A wall and other creatures stop them. Nobody is moved who is more than one size larger. `feet` counts in squares of 5. | `feet?`: number,string |
 | `shake-off` | A save against state.dc of a feature ends it, such as putting out flames. | `feature`: feature id, `save`: fort or ref or will |
+| `share-bonus` | Friends within `radius` feet, who see the doer, get a `share` of what the features in `of` give them on `stat` against the target. The target gets `mark`, the friends `feature` with the number in state.bonus. Whoever has a bonus of that kind of their own gets only what is missing. | `of`: list of feature id, `stat`: string, `share`: number, `radius`: number,string, `feature`: feature id, `mark`: feature id, `rounds`: number,string |
 | `stabilize` | Stops the dying from bleeding. |  |
 | `strike` | One attack with the weapon in hand at the full bonus. Use it with `range: weapon`. |  |
 | `summon` | Calls one of these creatures to the chosen square. | `creatures`: list of creature id, `rounds`: number,string |
+| `win-over` | One check of the doer, `check` and `bonus`, against `dc` and the Charisma of the target, or `in-fight` once there is a fight. If it succeeds, `feature` takes hold for so many `hours`. `harder` adds to the DC for some types, `highest-int` leaves out those who can think, and `tried` marks for a day whoever has been asked. | `check`: string, `bonus?`: number,string, `dc`: number,string, `in-fight?`: number,string, `harder?`: map to number, `highest-int?`: number, `feature`: feature id, `hours`: string, `tried`: feature id |
 
 ## Stats
 
@@ -211,6 +213,8 @@ Use them as `tag:` in a condition. Tags of the weapon, spell or action are there
 | `tracking` | on a Survival check: following tracks. Checks of a story say so with `tags: [tracking]` |
 | `recalling` | on a check: what somebody knows about a creature they meet |
 | `footing` | on an Acrobatics check: keeping one's balance on narrow or uneven ground. Checks of a story say so with `tags: [footing]` |
+| `endurance` | on a check or a save: holding out, such as against hunger, heat, cold, a forced march or a long swim. Checks of a story say so with `tags: [endurance]` |
+| `peaceful` | on an ability: using it on somebody is no attack. Between fights it begins none |
 | `stabilize` | on the Constitution check of somebody who is bleeding to death |
 | `ability-check` | check with a bare ability; so is its stat, such as ability-check.str |
 | `nasty` | on a spell or an ability: enemies leave it out if the difficulty spares the party their worst tricks |

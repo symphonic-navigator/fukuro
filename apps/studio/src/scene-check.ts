@@ -1,5 +1,5 @@
 // Does a scene fit its game, and can one play it? The Studio asks this while somebody builds, and "pnpm check" asks it for every scene.
-import { Atlas, factionsOf, groundOf, inspectScene, joined, lifted, journeyFaults, goalKeys, mannerFaults, musicFaults, ownParty, passageFaults, regionFaults, runaways, sceneFaults, showFaults, soundFaults, squareAt, standIn, statesOf, type Faction, type FightScript, type Finding, type MusicScript, type OtherScenes, type Rooms, type Scene } from '@fukuro/crpg'
+import { Atlas, factionsOf, groundOf, inspectScene, joined, lifted, journeyFaults, goalKeys, landFaults, mannerFaults, musicFaults, ownParty, passageFaults, regionFaults, runaways, sceneFaults, showFaults, soundFaults, squareAt, standIn, statesOf, type Faction, type FightScript, type Finding, type MusicScript, type OtherScenes, type Rooms, type Scene } from '@fukuro/crpg'
 import { skinNames } from '@fukuro/ui/skins'
 import type { Catalog } from '@fukuro/render'
 import { GLYPHS, isGlyph } from '@fukuro/ui/glyphs'
@@ -144,7 +144,7 @@ function checkOne(scene: Scene, { content, library, catalog, scripts, code, scen
     for (const text of sceneFaults(scene, ground, factions)) say(text)
     for (const it of inspectScene(new Atlas(scene, ground, content, catalog.footprint, { landOf: catalog.land, factions, scripts: code.fights }), { scripts: code.fights })) problems.push({ ...it, line: `${it.where}: ${it.text}` })
   }
-  for (const text of mannerFaults(scene, content)) say(text)
+  for (const text of [...mannerFaults(scene, content), ...landFaults(scene, content)]) say(text)
   const look = scene['interface-at-home']
   if (look !== undefined && scenes?.skins && !scenes.skins.includes(look)) say(`the interface has no look "${look}".${among(scenes.skins)}`)
   if (scenes) for (const text of passageFaults(scene, scenes, file)) say(text, `passages.${/"(.+?)"/.exec(text)?.[1] ?? ''}`)

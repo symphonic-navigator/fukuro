@@ -298,6 +298,8 @@ export const EnmitySchema = z.strictObject({ sides: Sides, level: z.number().int
 export const OUTCOMES = ['victory', 'fled', 'parted'] as const
 
 export const EncounterSchema = z.strictObject({
+  /** Nobody fights: everybody only has a square, for something that somebody does on the road. */
+  calm: z.literal(true).optional(),
   map: BattleMapSchema,
   positions: z.record(z.string(), PlaceSchema),
   order: z.array(z.strictObject({ creature: z.string(), initiative: z.number() })),
@@ -403,6 +405,8 @@ export const GameStateSchema = z.strictObject({
   lore: z.record(z.string(), LoreSchema).default({}),
   /** Kinds of ground the party has seen, in the order in which they met them. */
   groundsMet: z.array(z.string()).default([]),
+  /** What kinds of land the party is in, such as forest. Without it: nobody has said. */
+  terrain: z.array(z.string()).optional(),
   encounter: EncounterSchema.nullable(),
   /** `settings`: those the command began with, if they have been changed since. */
   pending: z.strictObject({ command: Data, answers: z.array(AnswerSchema), settings: Settings.optional() }).nullable(),

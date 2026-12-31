@@ -1,6 +1,7 @@
 name: The old cellar
 begins: fight
 size: [18, 14]
+terrain: [underground]
 floor: floor.flagstones
 mood: cellar
 walls:

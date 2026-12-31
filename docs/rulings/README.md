@@ -85,5 +85,13 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Protection from Evil and Good | +2 deflection and +2 on saves. The guard against control and against summoned creatures: later. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Hideous Laughter | Without the +4 on saves for creatures of another type. Later. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Favored enemies | Two tags where the rulebook has two words: an evil outsider has to be both. What fits twice counts once, the highest. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
-| Combat style | Works in heavy armor too. Wild Empathy, Endurance, Favored Terrain and Hunter's Bond: later. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Combat style | Works in heavy armor too. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Scrolls and wands of spells with several levels | The level is that of the class that casts most. The lists of bards and rangers count only if nobody else has the spell. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Animal companions | Bird, badger, cat, dog, horse, viper and wolf. Camel, pony, dire rat and constrictor: later. The player plays them like heroes; Handle Animal and tricks are not asked for. Their feats and skills they pick by themselves. Nobody rides. | `packages/rules-data/test/hunters-bond.test.ts` |
+| Animal companions that die | Back after the next night, with their name, instead of a new one after a ceremony of 24 hours. | `packages/rules-data/test/hunters-bond.test.ts` |
+| Animal companions that grow | Hit dice, attack, saves, armor, scores, Evasion and Devotion by the table. The one jump in size at their 4th or 7th level, Multiattack and sharing spells: later. | `packages/rules-data/test/hunters-bond.test.ts` |
+| Wild Empathy | Within 30 feet. Between fights against DC 20 (unfriendly) and begins none, in a fight a full-round action against DC 25 (hostile), where the rulebook asks for about a minute. Success: calm for 1d4 hours, or until your side hurts it. One try for each animal and day. | `packages/rules-data/test/hunters-bond.test.ts`, `apps/studio/test/strike.test.ts` |
+| Endurance | +4 on whatever a story marks with `endurance`. Sleeping in armor tires nobody here, so that half of the feat does nothing. | `packages/rules-data/test/hunters-bond.test.ts` |
+| Favored Terrain | Counts for the whole scene, by what the scene says it is. Leaving no tracks: later. | `packages/rules-data/test/hunters-bond.test.ts` |
+| Bond with Companions | Whoever has a favored enemy of the same kind gets only what is missing to the higher bonus. | `packages/rules-data/test/hunters-bond.test.ts` |
+| Magic Fang | Counts for all natural weapons of the animal, not for one of them. | `packages/rules-data/test/hunters-bond.test.ts` |

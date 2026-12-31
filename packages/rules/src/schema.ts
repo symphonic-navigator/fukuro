@@ -65,6 +65,10 @@ export interface When {
   'at-least'?: [string | number, string | number]
   /** The bearer has a living companion of this sort, such as "animal": the word after `as` in the `brings` of a feature. */
   companion?: string
+  /** The bearer is itself a companion of this sort. */
+  'is-companion'?: string
+  /** The party is in this kind of land, such as forest, or "$choice". The scene says which: docs/cookbook/say-what-land-it-is.md. */
+  terrain?: string | string[]
 }
 /** A sort of companion: "animal", "familiar". Nobody has two of one sort. */
 const companionName = z.string().regex(/^[a-z][a-z0-9-]*$/)
@@ -84,6 +88,8 @@ export const WhenSchema: z.ZodType<When> = z.lazy(() =>
     wearing: oneOrMany(z.enum(['none', 'light', 'medium', 'heavy', 'shield'])).optional(),
     'at-least': z.tuple([ExprSchema, ExprSchema]).optional(),
     companion: companionName.optional(),
+    'is-companion': companionName.optional(),
+    terrain: oneOrMany(z.string()).optional(),
   })) as z.ZodType<When>
 
 export const ModifierSchema = z.strictObject({

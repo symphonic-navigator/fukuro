@@ -68,6 +68,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Change the two rows of the action bar and the groups that fill themselves, or say who is healed by what harms others | [change-the-action-bar.md](change-the-action-bar.md) |
 | Add a class: spells without preparing, bloodlines, songs, favored enemies, fighting styles | [add-a-class.md](add-a-class.md) |
 | Give somebody a companion that comes with a feature and grows with them: an animal, a familiar | [give-somebody-a-companion.md](give-somebody-a-companion.md) |
+| Say what kind of land a scene is, so that a ranger is at home there | [say-what-land-it-is.md](say-what-land-it-is.md) |
 | Add a people to play, with traits to choose from; let players choose among several peoples; favored classes | [add-a-people.md](add-a-people.md) |
 | Say what a weapon, spell, class, people or creature looks like, or bring ready-made heroes | [say-what-things-look-like.md](say-what-things-look-like.md) |
 | Draw a new symbol for a skill, spell or condition | [add-a-symbol.md](add-a-symbol.md) |

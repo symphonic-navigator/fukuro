@@ -1,0 +1,19 @@
+id: class.animal-companion
+name: Animal Companion
+text: Goes where its master goes, and grows with them.
+companion: true
+hitDie: 8
+bab: three-quarters
+goodSaves: [fort, ref]
+skills: [acrobatics, climb, fly, perception, stealth, swim]
+skillPoints: 2
+dice: [2, 3, 3, 4, 5, 6, 6, 7, 8, 9, 9, 10, 11, 12, 12, 13, 14, 15, 15, 16]
+bases:
+  natural-armor: "own + 2 * floor(level / 3)"
+  score.str: "own + floor(level / 3)"
+  score.dex: "own + floor(level / 3)"
+table:
+  3: [feature.evasion]
+  6: [feature.devotion]
+  15: [feature.improved-evasion]
+glyph: paw

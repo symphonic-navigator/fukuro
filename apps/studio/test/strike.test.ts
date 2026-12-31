@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { groundOf, kit, openStory, prepare, SceneSchema, type Scene } from '@fukuro/crpg'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog } from '@fukuro/render'
-import { addItem, change, currentActor } from '@fukuro/rules'
+import { addItem, change, currentActor, hopedDice } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions } from '@fukuro/rules-data/node'
 import { loadFolder } from '@fukuro/story/node'
@@ -151,5 +151,23 @@ describe('a harmful spell on the road', () => {
     expect(tale.fighting).toBe(true)
     expect(session.snapshot.state.creatures[ids['odo']!]!.side).toBe('monsters')
     expect(scroll('magic-missile')!.left).toBe(1)
+  })
+})
+
+describe('something peaceful on the road', () => {
+  const wood = () => SceneSchema.parse({ name: 'T', size: [40, 16], terrain: ['forest'], creatures: [{ key: 'joren', hero: hero('ranger', 5), at: [4, 6] }, { key: 'wolf', monster: 'creature.wolf', at: [9, 6] }] })
+  it.each([[true, 20], [false, 1]])('an animal is asked, and no fight begins: calm %s', async (calm, die) => {
+    const game = await open(wood(), 'joren')
+    const { tale, session, ids, me } = game
+    const wolf = ids['wolf']!
+    const ask = kit(session.snapshot.state, content, me).find((a) => a.shortcut.kind === 'action' && a.shortcut.action === 'action.wild-empathy')!
+    expect(ask.problem).toBeNull()
+    session.put({ ...tale.game.world.game, dice: hopedDice(tale.game.world.game.creatures[me]!.side, die) }, [])
+    expect(tale.begin(me, ask)).toBeNull()
+    void tale.click(on(game, wolf))
+    await settle()
+    const has = (feature: string) => Object.values(tale.game.world.game.instances).some((i) => i.bearer.id === wolf && i.feature === feature)
+    expect([has('feature.calmed'), has('feature.not-impressed')]).toEqual([calm, !calm])
+    expect(tale.fighting).toBe(false)
   })
 })

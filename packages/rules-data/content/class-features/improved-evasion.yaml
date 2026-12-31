@@ -1,0 +1,5 @@
+id: feature.improved-evasion
+name: Improved Evasion
+text: Only half the damage after a failed Reflex save, unless in medium or heavy armor.
+kind: class-feature
+rules: [{ rule: improved-evasion, set: true, when: { not: { wearing: [medium, heavy] } } }]

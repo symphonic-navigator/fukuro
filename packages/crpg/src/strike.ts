@@ -42,7 +42,7 @@ export function momentOf(world: StoryWorld, deps: RunDeps, who: string, all = fa
     w.creature(who).controller = 'player'
     layerSecrets(w, scene, ground, squareOf)
     w.state.encounter = {
-      map, positions: {}, order: [], current: 0, round: 1, surprise: false, unaware: [], acted: here.filter(ours), turns: {}, opportunities: {}, ready: {}, delaying: [], waiting: [], casting: {}, finished: [],
+      calm: true, map, positions: {}, order: [], current: 0, round: 1, surprise: false, unaware: [], acted: here.filter(ours), turns: {}, opportunities: {}, ready: {}, delaying: [], waiting: [], casting: {}, finished: [],
       fixtures: fixturesOf(world, deps, strangers), coming: [], winner: null, outcome: null, enmity, truces: [], gone: [], recognised: [], place: null, first: null, partyCanDie: settingsOf(deps).falling === 'dies',
     }
     const { encounter } = w.state
@@ -59,6 +59,9 @@ export function momentOf(world: StoryWorld, deps: RunDeps, who: string, all = fa
   }).state
 }
 
+/** Aimed at enemies, and still no attack. */
+const isPeaceful = ({ tags }: Action): boolean => tags.includes('peaceful')
+
 /** What a cast, a use or an item does, and at whom or where it is aimed. */
 function strikeOf(w: World, command: AnyCommand): { action: Action; casterLevel: number } | null {
   const c = command as Record<string, unknown> & { actor: string }
@@ -74,7 +77,7 @@ function strikeOf(w: World, command: AnyCommand): { action: Action; casterLevel:
 export function struckBy(world: StoryWorld, moment: GameState, { content }: Pick<RunDeps, 'content'>, command: AnyCommand): string[] {
   return look(moment, content, (w) => {
     const strike = strikeOf(w, command)
-    if (!strike) return []
+    if (!strike || isPeaceful(strike.action)) return []
     const { targets, at } = command as { targets?: string[]; at?: Point }
     const actor = String((command as { actor?: string }).actor)
     const caught = caughtBy(w, { actor, ...strike }, { targets, at }).filter((id) => !isOurs(world, id) && !w.creature(id).dead)
@@ -134,7 +137,7 @@ export function doStrike(world: StoryWorld, deps: RunDeps, who: string, ability:
   const rounds = world.rounds && { gone: { ...world.rounds.gone, [who]: (world.rounds.gone[who] ?? 0) + spentBy(world, deps, who, strike.cost) } }
   const draft = new Draft({ ...after.world, game: state, places, rounds }, deps)
   const at = (command as { at?: Point }).at
-  if (isHarmful(strike.action)) startle(draft, at ? placeOfSquare(deps.ground, shown.encounter!.map, at, 1) : places[who]!)
+  if (isHarmful(strike.action) && !isPeaceful(strike.action)) startle(draft, at ? placeOfSquare(deps.ground, shown.encounter!.map, at, 1) : places[who]!)
   const worse = (id: string) => { const [old, now] = [world.game.creatures[id]!, state.creatures[id]]; return now !== undefined && (now.damage > old.damage || (now.dead && !old.dead)) }
   return {
     ok: true, against: null, world: draft.world, shown, hurt: [...new Set(Object.keys(world.game.creatures).filter((id) => !isOurs(world, id) && worse(id)).map((id) => master(world, id)))],

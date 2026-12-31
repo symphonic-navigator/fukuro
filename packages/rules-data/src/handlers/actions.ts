@@ -8,6 +8,10 @@ import { Amount, FeatureId, Lasting } from './params.ts'
 const besides = (ctx: ActionContext, first: string, beside = space.squaresOf(ctx, first)): string[] =>
   ctx.present().filter((id) => id !== first && !ctx.isAlly(id, ctx.self) && ctx.isUp(id) && space.isAdjacent(space.map(ctx), beside, space.squaresOf(ctx, id)) && !canReach(ctx, ctx.self, id, mainWeapon(ctx, ctx.self)))
 
+/** What some features give somebody against the target. */
+const given = (ctx: ActionContext<{ of: string[]; stat: string }>, who: string, target: string): number =>
+  ctx.modifiers(who, ctx.params.stat, { target }).reduce((sum, { value, source }) => sum + (ctx.params.of.includes(source) ? value : 0), 0)
+
 export const ACTIONS: ActionHandler<any>[] = [
   defineActionHandler({
     name: 'cleave', doc: 'An attack that goes on to a neighbouring enemy if it hits.',
@@ -45,6 +49,25 @@ export const ACTIONS: ActionHandler<any>[] = [
     params: z.strictObject({ mark: FeatureId, duration: Lasting.default({ hours: 24 }) }),
     refuses: (ctx, target) => (ctx.has(target, ctx.params.mark) ? 'has had it already' : null),
     run(ctx) { for (const id of ctx.targets) ctx.applyFeature(id, ctx.params.mark, { source: ctx.self, duration: ctx.params.duration, silent: true }) },
+  }),
+  defineActionHandler({
+    name: 'share-bonus', certain: true,
+    doc: 'Friends within `radius` feet, who see the doer, get a `share` of what the features in `of` give them on `stat` against the target. The target gets `mark`, the friends `feature` with the number in state.bonus. Whoever has a bonus of that kind of their own gets only what is missing.',
+    params: z.strictObject({ of: z.array(FeatureId).min(1), stat: z.string(), share: z.number().positive().max(1), radius: Amount, feature: FeatureId, mark: FeatureId, rounds: Amount }),
+    refuses: (ctx, target) => (given(ctx, ctx.self, target) > 0 ? null : 'there is no bonus against them'),
+    run(ctx) {
+      const { share, radius, feature, mark, rounds } = ctx.params
+      const [reach, lasts] = [ctx.value(radius), { rounds: ctx.value(rounds) }]
+      for (const target of ctx.targets) {
+        const bonus = Math.floor(given(ctx, ctx.self, target) * share)
+        ctx.applyFeature(target, mark, { source: ctx.self, duration: lasts })
+        for (const friend of ctx.present()) {
+          if (friend === ctx.self || !ctx.isAlly(friend, ctx.self) || !ctx.isUp(friend) || ctx.distance(ctx.self, friend) > reach || !sees(ctx, friend, ctx.self)) continue
+          const more = bonus - given(ctx, friend, target)
+          if (more > 0) ctx.applyFeature(friend, feature, { source: ctx.self, duration: lasts, state: { bonus: more } })
+        }
+      }
+    },
   }),
   defineActionHandler({
     name: 'for-others', certain: true, doc: 'Not for oneself. The rest stands in the action.',

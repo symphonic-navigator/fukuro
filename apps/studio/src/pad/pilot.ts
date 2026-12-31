@@ -134,7 +134,11 @@ export class Pilot {
   get opens(): boolean { const { desk } = this.#studio; return this.#onSheet || Boolean(desk?.wheel || desk?.light || desk?.opened != null) || PadFocus.asked !== null || document.querySelector(`${WINDOW}, ${ENDING}`) !== null }
   /** A key was pressed. Says whether it is meant for what is open. */
   type(event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'repeat' | 'target'>): boolean {
-    const taken = this.opens && this.keys.press(event, isField(event.target as Element | null))
+    const field = isField(event.target as Element | null)
+    // Whoever has clicked into a field and written there is done with Enter, before any light is on.
+    const form = field && event.key === 'Enter' && !this.#byKeys && this.opens ? (event.target as HTMLInputElement).form : null
+    if (form) { form.requestSubmit(); return true }
+    const taken = this.opens && this.keys.press(event, field)
     this.#byKeys ||= taken
     return taken
   }

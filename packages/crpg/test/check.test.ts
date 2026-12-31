@@ -1,6 +1,7 @@
 // Scenes that can be read and still make no sense.
 import { expect, it } from 'vitest'
-import { groundOf, journeyFaults, passageFaults, sceneFaults, SceneSchema } from '../src/index.ts'
+import { loadRules } from '@fukuro/rules-data/node'
+import { groundOf, journeyFaults, landFaults, passageFaults, sceneFaults, SceneSchema } from '../src/index.ts'
 
 const faults = (raw: object) => { const scene = SceneSchema.parse({ name: 'x', size: [20, 10], creatures: [{ key: 'a', monster: 'creature.goblin', at: [2, 2] }, { key: 'b', monster: 'creature.goblin', at: [3, 2] }], ...raw }); return sceneFaults(scene, groundOf(scene, () => ({ blocks: 'sight', x: 0, y: 0 })), { 'group.bandits': {} }) }
 it('groups need members, a home and a leader of their own', () => {
@@ -76,4 +77,8 @@ it('a look of the interface that nobody has drawn is a fault, wherever a story a
   const others = { names: [], find: () => null, skins: ['driftwood', 'other'] }
   const effects = [{ do: 'set-interface', with: { to: 'other' } }, { options: [{ effects: [{ do: 'set-interface', with: { to: 'glass' } }] }] }]
   expect(journeyFaults(effects, others, 'x')).toEqual(['x: the interface has no look "glass". There are: driftwood, other.'])
+})
+it('a kind of land that nothing in the rules knows is a fault', () => {
+  expect(landFaults({ terrain: ['forest', 'underground'] }, loadRules())).toEqual([])
+  expect(landFaults({ terrain: ['forrest'] }, loadRules())).toEqual(['Terrain: nothing in the rules knows "forrest". Did you mean "forest"?'])
 })
