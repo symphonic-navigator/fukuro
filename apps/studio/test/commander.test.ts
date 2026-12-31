@@ -201,6 +201,50 @@ test('Cleave walks up like any other blow, because it is a standard action', asy
   expect(session.snapshot.log.map((l) => l.text)).toContain('Haldor uses Cleave on Ghoul.')
   expect(session.snapshot.notice).toBeNull()
 })
+describe('trip, disarm and bull rush walk up like any other blow', () => {
+  const near = (): Omit<SceneCreature, 'key'>[] => [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [7, 3] }]
+  test.each([['trip', 'Trip'], ['disarm', 'Disarm'], ['bull-rush', 'Bull rush']] as const)('%s', async (kind, title) => {
+    const { session, commander } = await table('brana', near())
+    const orc = at(7.5, 3.5, 'orc')
+    commander.arm({ kind })
+    expect(commander.targets()).toEqual(['orc'])
+    expect(commander.intent(orc)).toMatchObject({ command: { type: 'move' }, then: { type: kind, target: 'orc' } })
+    commander.point(orc)
+    // Maneuver bonus 3 + 4 against the defense of an orc: 10, base attack 1, strength 3.
+    expect(commander.hint()).toMatchObject({ title: `${title}: Orc`, chance: 70, lines: ['Walks 15 feet first', '+7 against CMD 14'] })
+    expect(commander.overlays()).toMatchObject({ marked: ['orc'], path: [{}, {}, {}] })
+    commander.setDefensive(false)
+    commander.click(orc)
+    for (let i = 0; i < 5; i++) {
+      await settled()
+      if (session.snapshot.question) await session.reply('no')
+    }
+    expect(session.snapshot.state.encounter!.positions['brana']).toMatchObject({ x: 6 })
+    expect(session.snapshot.notice).toBeNull()
+    expect(commander.armed).toBeNull()
+    expect(commander.options!.turn).toMatchObject({ move: 0, standard: 0 })
+  })
+  test('too far away, or without a move action, it says why', async () => {
+    const far = await table('brana', [{ hero: hero('fighter', 3), at: [1, 1] }, { monster: 'creature.orc', at: [13, 9] }])
+    far.commander.arm({ kind: 'trip' })
+    expect(far.commander.intent(at(13.5, 9.5, 'orc'))).toEqual({ problem: 'out of reach' })
+    const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [9, 3] }])
+    commander.click(at(5.5, 3.5))
+    await settled()
+    commander.arm({ kind: 'bull-rush' })
+    expect(commander.intent(at(9.5, 3.5, 'orc'))).toEqual({ problem: 'out of reach, and no move action is left' })
+  })
+  test('nobody walks to somebody with whom it cannot work', async () => {
+    const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.wolf', at: [7, 3] }])
+    commander.arm({ kind: 'disarm' })
+    expect(commander.intent(at(7.5, 3.5, 'wolf'))).toEqual({ problem: 'holds nothing' })
+  })
+  test('somebody a few steps away is offered beside the one in reach', async () => {
+    const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.wolf', at: [4, 3] }, { monster: 'creature.orc', at: [3, 7] }, { monster: 'creature.ogre', at: [13, 9] }])
+    commander.arm({ kind: 'trip' })
+    expect(commander.targets()).toEqual(['wolf', 'orc'])
+  })
+})
 test('somebody who walks first can still cleave whom they reach', async () => {
   const { session, commander } = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [3, 3] }, { monster: 'creature.ghoul', at: [7, 3] }])
   commander.click(at(6.5, 3.5))

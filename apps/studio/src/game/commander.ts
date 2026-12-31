@@ -565,6 +565,11 @@ export class Commander<B extends Board = Session> {
     const intent = this.intent(this.#on(id))
     return intent && 'problem' in intent && !FROM_HERE.test(intent.problem) ? intent.problem : null
   }
+  /** Whether the armed blow goes to them with a few steps first. */
+  #walksTo(id: string): boolean {
+    const intent = this.intent(this.#on(id))
+    return intent !== null && 'command' in intent && intent.then !== undefined
+  }
   /** Whom the armed thing can be aimed at, otherwise the enemies on their feet. The nearest come first. */
   targets(): string[] {
     const { options, actor, armed } = this
@@ -574,7 +579,7 @@ export class Commander<B extends Board = Session> {
     if (armed?.kind === 'delay') return delayTargets(this.session.snapshot.state)
     // Those too far away are shown when nobody else is there: then one reads why it can't be done.
     const isMeant = (id: string) => (aim ? this.#means(aim.id, id) : !this.#isFriend(id))
-    const near = list?.filter((t) => (t.problem === null || (this.#beginsWithBlow && FROM_HERE.test(t.problem) && this.#read((w) => this.#inSight(w, t.target)))) && isMeant(t.target))
+    const near = list?.filter((t) => (t.problem === null || this.#walksTo(t.target) || (this.#beginsWithBlow && FROM_HERE.test(t.problem) && this.#read((w) => this.#inSight(w, t.target)))) && isMeant(t.target))
     const ids = list ? (near!.length > 0 || this.#beginsWithBlow ? near! : list.filter((t) => !POINTLESS.test(t.problem ?? ''))).map((t) => t.target) : this.#read((w) => aim ? w.present().filter((id) => !w.creature(id).dead) : w.present().filter((id) => w.isUp(id) && !w.isAlly(actor, id) && (!this.#beginsWithBlow || this.#inSight(w, id))))
     const from = this.middleOf(actor)!
     const far = (id: string) => { const at = this.middleOf(id); return at ? Math.hypot(at.x - from.x, at.y - from.y) : Infinity }
@@ -792,7 +797,10 @@ export class Commander<B extends Board = Session> {
     const from = (list: { target: string; problem: string | null }[], type: 'charge' | 'trip' | 'disarm' | 'bull-rush') => {
       const known = list.find((t) => t.target === target)?.problem
       const problem = known && type === 'charge' && options.hurdles.charge === null ? this.#trouble(target).why : known
-      return problem === null ? { command: { type, actor, target } as AnyCommand } : { problem: problem ?? 'cannot be a target' }
+      const command = { type, actor, target } as AnyCommand
+      if (problem === null) return { command }
+      const walk = type !== 'charge' && problem && FROM_HERE.test(problem) ? this.#goAndStrike(target, this.#read((w) => mainWeapon(w, actor)), 'standard', command, options) : null
+      return walk ?? { problem: type !== 'charge' && problem === 'out of reach' ? outOfReach(options) : problem ?? 'cannot be a target' }
     }
     if (armed?.kind === 'charge' || armed?.kind === 'trip' || armed?.kind === 'disarm' || armed?.kind === 'bull-rush') return from(options[armed.kind], armed.kind)
     if (armed?.kind === 'full-attack' || (options.fullAttack.running && options.fullAttack.problem === null && armed === null)) {
@@ -1369,14 +1377,16 @@ export class Commander<B extends Board = Session> {
     if (thing && command.type !== 'move') return this.#thingHint(thing, actor)
     if (intent.then && command.type === 'move') {
       const path = command.path as Point[]
-      const hint = thing ? this.#thingHint(thing, actor) : this.#attackHint(intent.then as AnyCommand & { target: string }, options, this.#standingAt(path.at(-1)!))
+      const there = this.#standingAt(path.at(-1)!)
+      const then = intent.then as AnyCommand & { target: string }
+      const hint = thing ? this.#thingHint(thing, actor) : isManeuver(then.type) ? this.#maneuverHint(then.type, then.target, there) : this.#attackHint(then, options, there)
       hint.lines.unshift(...this.#wayLines(options, command))
       return hint
     }
     if (command.type === 'attack' || command.type === 'full-attack') return this.#attackHint(command as AnyCommand & { target: string }, options)
     if ('target' in command && command.target) {
       const { type, target } = command
-      return type === 'charge' || type === 'trip' || type === 'disarm' || type === 'bull-rush' ? this.#maneuverHint(type, target) : { title: `${type}: ${name(target)}`, lines: [], sums: [] }
+      return type === 'charge' || isManeuver(type) ? this.#maneuverHint(type, target) : { title: `${type}: ${name(target)}`, lines: [], sums: [] }
     }
     if (command.type === 'move' || command.type === 'withdraw') {
       const move = options.moves.find((m) => m.path === command.path)
@@ -1500,19 +1510,18 @@ export class Commander<B extends Board = Session> {
     return { title, lines, ...(warning ? { warning } : {}), chance: Math.round((goodFaces(facesOf(roll)) / 20) * (100 - (veil?.chance ?? 0)) * (past?.passes ?? 1) * works), coats: coats(touch.attack.parts, roll), sums: [{ title: `Attack ${signed(roll.bonus)}`, parts: touch.attack.parts }, { title: `Touch AC ${roll.goal}`, parts: touch.ac.parts }] }
   }
   #veiled(veil: Veil): string { return `${veil.chance}% miss chance: ${veilWords(veil.why, this.session.content).because}` }
-  #maneuverHint(type: 'charge' | 'trip' | 'disarm' | 'bull-rush', target: string): Hint {
+  #maneuverHint(type: 'charge' | Maneuver, target: string, state = this.session.snapshot.state): Hint {
     const actor = this.actor!
     if (type === 'charge') {
-      const { state } = this.session.snapshot
       const path = this.#read((w) => chargePath(w, actor, target))
       const there = typeof path === 'string' || path.length === 0 ? state : this.#standingAt(path.at(-1)!)
       const running = change(there, this.session.content, (w) => { w.applyFeature(actor, 'feature.charging', { source: actor, duration: { rounds: 1 } }) }).state
       const hint = this.#attackHint({ type: 'charge', actor, target }, this.options!, running)
       return { ...hint, title: `Charge: ${state.creatures[target]!.name}`, lines: [...hint.lines, '-2 to AC until the next turn'] }
     }
-    const { roll, parts, goalParts } = this.#read((w) => maneuverRoll(w, actor, target, type))
+    const { roll, parts, goalParts } = look(state, this.session.content, (w) => maneuverRoll(w, actor, target, type))
     return {
-      title: `${{ trip: 'Trip', disarm: 'Disarm', 'bull-rush': 'Bull rush' }[type]}: ${this.session.snapshot.state.creatures[target]!.name}`, chance: goodFaces(facesOf(roll)) * 5, coats: coats(parts, roll), lines: [`${signed(roll.bonus)} against CMD ${roll.goal}`],
+      title: `${{ trip: 'Trip', disarm: 'Disarm', 'bull-rush': 'Bull rush' }[type]}: ${state.creatures[target]!.name}`, chance: goodFaces(facesOf(roll)) * 5, coats: coats(parts, roll), lines: [`${signed(roll.bonus)} against CMD ${roll.goal}`],
       sums: [{ title: `Maneuver ${signed(roll.bonus)}`, parts }, { title: `CMD ${roll.goal}`, parts: goalParts }],
     }
   }
@@ -1567,6 +1576,8 @@ function leavesFor({ move, standard }: Options['turn'], cost: Cost): boolean {
     default: return true
   }
 }
+type Maneuver = 'trip' | 'disarm' | 'bull-rush'
+const isManeuver = (type: string): type is Maneuver => type === 'trip' || type === 'disarm' || type === 'bull-rush'
 /** Why nobody walks up to them. */
 const outOfReach = (options: Options): string => (options.turn.move < 1 ? 'out of reach, and no move action is left' : 'out of reach')
 /** Whom an order is for. */
