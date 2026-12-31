@@ -3,4 +3,4 @@ name: Magic Circle against Law
 text: Protects friends within 10 feet.
 kind: spell-effect
 aura: { feature: feature.protection-from-law, affects: allies, radius: 10, self: true }
-glyph: ward
+glyph: circle-law

@@ -4,5 +4,5 @@ text: 10 feet faster, for an hour per level.
 target: { kind: self }
 apply: [{ feature: feature.longstrider, duration: { hours: caster.level } }]
 spell: { lists: { ranger: 1 }, school: transmutation }
-glyph: step
+glyph: footprints
 shelf: [Strength for friends, Lasts long]

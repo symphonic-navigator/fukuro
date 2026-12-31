@@ -3,4 +3,4 @@ name: Chaotic
 text: Weapons count as chaotic.
 kind: spell-effect
 tags: [counts-as-chaotic]
-glyph: sword
+glyph: ringed-sword

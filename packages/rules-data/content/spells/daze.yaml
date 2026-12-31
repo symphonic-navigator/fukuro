@@ -5,5 +5,5 @@ target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", only: [huma
 save: { type: will, effect: negates }
 apply: [{ feature: feature.dazed, duration: { rounds: 1 } }]
 spell: { lists: { bard: 0, wizard: 0 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
-glyph: spiral
+glyph: dizzy
 shelf: [Control, Mind]

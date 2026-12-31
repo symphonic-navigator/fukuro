@@ -5,5 +5,5 @@ target: { kind: creature, who: allies, range: touch }
 apply: [{ feature: feature.bless-weapon, duration: { minutes: caster.level } }]
 spell: { lists: {}, school: transmutation }
 worth: 2
-glyph: bless
+glyph: blessed-sword
 shelf: [Strength for friends]

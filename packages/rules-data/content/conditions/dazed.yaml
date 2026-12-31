@@ -4,4 +4,4 @@ text: Can do nothing, but still defends itself.
 kind: condition
 tags: [daze]
 rules: [{ rule: can-act, set: false }]
-glyph: spiral
+glyph: dizzy

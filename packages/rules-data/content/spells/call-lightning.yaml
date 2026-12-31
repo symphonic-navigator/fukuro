@@ -6,5 +6,5 @@ target: { kind: self }
 apply: [{ feature: feature.call-lightning, duration: { minutes: caster.level } }]
 spell: { lists: {}, school: evocation, descriptors: [electricity] }
 worth: 10
-glyph: bolt
+glyph: storm
 shelf: [Damage]

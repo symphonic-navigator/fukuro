@@ -53,7 +53,7 @@ export function folded(effects: readonly Effected[], kept: readonly string[]): r
   if (mine.length === 0) return effects
   const { glyph, color } = mine[0]!
   const names = mine.map((it) => it.name).join(', ')
-  return [...effects.filter((it) => !mine.includes(it)), { ...(mine.length === 1 ? { name: names, glyph } : { name: 'Little blessings', glyph: 'bless' }), color, harms: false, words: `All the time: ${names}.` }]
+  return [...effects.filter((it) => !mine.includes(it)), { ...(mine.length === 1 ? { name: names, glyph } : { name: 'Little blessings', glyph: 'blessings' }), color, harms: false, words: `All the time: ${names}.` }]
 }
 export function facesOf(studio: Studio, heroes: readonly Hero[]): Pages['party'] {
   const { tale, commander: leads, desk: open, session, stage } = studio

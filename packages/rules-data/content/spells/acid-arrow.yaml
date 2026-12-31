@@ -6,5 +6,5 @@ attack: ranged-touch
 damage: [{ dice: 2d4, type: acid }]
 apply: [{ feature: feature.acid-arrow, duration: { rounds: "min(6, floor(caster.level / 3))" } }]
 spell: { lists: { wizard: 2 }, school: conjuration, descriptors: [creation, acid] }
-glyph: drop
+glyph: dripping-arrow
 shelf: [Damage, Ranged]

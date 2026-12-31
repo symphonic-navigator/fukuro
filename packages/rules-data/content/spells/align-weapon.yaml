@@ -7,5 +7,5 @@ handler: choose-one
 params: { features: [feature.aligned-with-good, feature.aligned-with-evil, feature.aligned-with-law, feature.aligned-with-chaos], prompt: "as what do they count?", duration: { minutes: caster.level } }
 spell: { lists: { cleric: 2 }, school: transmutation, resistance: true }
 worth: 0
-glyph: sword
+glyph: ringed-sword
 shelf: [Strength for friends]

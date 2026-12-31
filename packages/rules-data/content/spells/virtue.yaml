@@ -5,5 +5,5 @@ target: { kind: creature, who: allies, range: touch }
 apply: [{ feature: feature.virtue, duration: { minutes: 1 } }]
 spell: { lists: { cleric: 0 }, school: transmutation, resistance: true }
 worth: 1
-glyph: heart
+glyph: apple
 shelf: [Protection, Strength for friends]

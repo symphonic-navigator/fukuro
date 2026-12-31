@@ -5,5 +5,5 @@ in: air
 touched:
   fire: { becomes: nothing }
 gives: feature.in-mist
-glyph: unseen
+glyph: mist
 look: { like: steam }

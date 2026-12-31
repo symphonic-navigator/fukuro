@@ -6,5 +6,5 @@ save: { type: will, effect: negates, harmless: true }
 apply: [{ feature: feature.enhanced-diplomacy, duration: { minutes: 1 } }]
 spell: { lists: { cleric: 0 }, school: divination, resistance: true }
 worth: 0
-glyph: mug
+glyph: flower
 shelf: [Strength for friends]

@@ -16,4 +16,4 @@ modifiers:
 rules: [{ rule: control, set: flees }]
 on:
   feature.applying: { as: target, handler: worsen, params: { becomes: { feature.shaken: feature.panicked, feature.frightened: feature.panicked, feature.panicked: feature.panicked } } }
-glyph: skull
+glyph: scream

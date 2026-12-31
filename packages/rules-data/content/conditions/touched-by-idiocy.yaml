@@ -10,4 +10,4 @@ modifiers:
   - { stat: score.cha, value: "-state.cha" }
 on:
   feature.applied: { as: target, handler: dull, params: { dice: 1d6, abilities: [int, wis, cha] } }
-glyph: spiral
+glyph: dunce

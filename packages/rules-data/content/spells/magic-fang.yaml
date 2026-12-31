@@ -5,5 +5,5 @@ target: { kind: creature, who: allies, range: touch, except: [undead, construct]
 save: { type: will, effect: negates, harmless: true }
 apply: [{ feature: feature.magic-fang, duration: { minutes: caster.level } }]
 spell: { lists: { ranger: 1 }, school: transmutation, resistance: true }
-glyph: paw
+glyph: tooth
 shelf: [Strength for friends]

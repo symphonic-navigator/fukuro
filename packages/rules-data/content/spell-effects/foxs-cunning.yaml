@@ -3,4 +3,4 @@ name: Fox's Cunning
 text: "+4 enhancement bonus to Intelligence."
 kind: spell-effect
 modifiers: [{ stat: score.int, value: 4, type: enhancement }]
-glyph: book
+glyph: fox

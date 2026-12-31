@@ -24,3 +24,11 @@ test('what a game brings and is no spell goes by its dice', () => {
   const game = rulesContent([...loadDefinitions(), brew('strong', 'Strong Brew', '3d6'), brew('weak', 'Weak Brew', '1d4+1')])
   expect([strengthOf('action.weak', game), strengthOf('action.strong', game)]).toEqual([1, 2])
 })
+test('two spells never look the same: they have a sign of their own, or a number that tells them apart', () => {
+  const seen = new Map<string, string[]>()
+  for (const spell of content.ofKind('action').filter((a) => a.spell)) {
+    const sign = `${spell.glyph ?? 'none'} ${strengthOf(spell.id, content) ?? ''}`
+    seen.set(sign, [...(seen.get(sign) ?? []), spell.id])
+  }
+  expect([...seen].filter(([, ids]) => ids.length > 1)).toEqual([])
+})

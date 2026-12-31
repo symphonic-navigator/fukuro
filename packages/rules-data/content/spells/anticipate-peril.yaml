@@ -5,5 +5,5 @@ target: { kind: creature, who: allies, range: touch }
 save: { type: will, effect: negates, harmless: true }
 apply: [{ feature: feature.anticipate-peril, duration: { minutes: caster.level } }]
 spell: { lists: { bard: 1, ranger: 1, wizard: 1 }, school: divination, resistance: true }
-glyph: eye
+glyph: alarm
 shelf: [Strength for friends]

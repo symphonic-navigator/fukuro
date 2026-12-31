@@ -5,4 +5,4 @@ kind: spell-effect
 modifiers:
   - { stat: attack, value: -1 }
   - { stat: save.all, value: -1, when: { tag: fear } }
-glyph: skull
+glyph: broken-star

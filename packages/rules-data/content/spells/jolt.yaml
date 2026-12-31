@@ -6,5 +6,5 @@ attack: ranged-touch
 damage:
   - { dice: 1d3, type: electricity }
 spell: { lists: { wizard: 0 }, school: transmutation, descriptors: [electricity], resistance: true }
-glyph: bolt
+glyph: spark
 shelf: [Damage, Electricity]

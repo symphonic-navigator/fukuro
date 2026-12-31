@@ -4,5 +4,5 @@ text: A field of many colors turns arrows and rays aside. 20 % of all ranged att
 target: { kind: self }
 apply: [{ feature: feature.entropic-shield, duration: { minutes: caster.level } }]
 spell: { lists: { cleric: 1 }, school: abjuration }
-glyph: prism
+glyph: deflect
 shelf: [Protection]

@@ -5,5 +5,5 @@ target: { kind: creature, who: allies, range: touch }
 save: { type: will, effect: negates, harmless: true }
 apply: [{ feature: feature.displacement, duration: { rounds: caster.level } }]
 spell: { lists: { bard: 3, wizard: 3 }, school: illusion, descriptors: [glamer], resistance: true }
-glyph: mirror
+glyph: displaced
 shelf: [Protection]

@@ -3,4 +3,4 @@ name: Good
 text: Weapons count as good.
 kind: spell-effect
 tags: [counts-as-good]
-glyph: sword
+glyph: ringed-sword

@@ -6,5 +6,5 @@ attack: ranged-touch
 damage:
   - { dice: 1d6, type: positive }
 spell: { lists: { wizard: 0 }, school: necromancy, resistance: true }
-glyph: ray
+glyph: bone
 shelf: [Damage]

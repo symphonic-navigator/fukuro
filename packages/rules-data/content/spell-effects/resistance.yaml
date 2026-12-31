@@ -3,4 +3,4 @@ name: Resistance
 text: +1 on saves.
 kind: spell-effect
 modifiers: [{ stat: save.all, value: 1, type: resistance }]
-glyph: ward
+glyph: anvil

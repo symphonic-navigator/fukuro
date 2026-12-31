@@ -3,4 +3,4 @@ name: Longstrider
 text: 10 feet faster.
 kind: spell-effect
 modifiers: [{ stat: speed, value: 10, type: enhancement }]
-glyph: step
+glyph: footprints

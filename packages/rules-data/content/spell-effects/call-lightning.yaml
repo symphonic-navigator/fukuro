@@ -6,4 +6,4 @@ resources: { bolts: { max: "min(10, caster.level)", per: rest } }
 actions: [action.call-bolt]
 on:
   feature.applied: { as: target, handler: gain, params: { uses: bolts, amount: 10 } }
-glyph: bolt
+glyph: storm

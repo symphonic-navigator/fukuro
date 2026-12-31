@@ -3,4 +3,4 @@ name: Cat's Grace
 text: +4 enhancement bonus to Dexterity.
 kind: spell-effect
 modifiers: [{ stat: score.dex, value: 4, type: enhancement }]
-glyph: paw
+glyph: cat

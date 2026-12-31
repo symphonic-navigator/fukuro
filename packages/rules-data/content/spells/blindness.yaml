@@ -5,5 +5,5 @@ target: { kind: creature, range: "100 + 10 * caster.level", except: [undead, con
 save: { type: fort, effect: negates }
 apply: [{ feature: feature.blinded }]
 spell: { lists: { bard: 2, cleric: 3, wizard: 2 }, school: necromancy, resistance: true }
-glyph: unseen
+glyph: blind
 shelf: [Control]

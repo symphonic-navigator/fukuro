@@ -5,5 +5,5 @@ target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", only: [huma
 save: { type: will, effect: negates }
 apply: [{ feature: feature.shaken, duration: { rounds: 1 } }]
 spell: { lists: { bard: 1, cleric: 0, wizard: 0 }, school: necromancy, descriptors: [fear, mind-affecting, sonic], components: V, resistance: true }
-glyph: speech
+glyph: whisper
 shelf: [Control, Fear, Mind]

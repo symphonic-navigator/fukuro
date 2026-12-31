@@ -7,5 +7,5 @@ apply: [{ feature: feature.remove-fear, duration: { minutes: 10 } }]
 handler: end-features
 params: { features: [feature.shaken, feature.frightened, feature.panicked, feature.cowering], reason: courage }
 spell: { lists: { bard: 1, cleric: 1 }, school: abjuration, resistance: true }
-glyph: heart
+glyph: flag
 shelf: [Protection, Strength for friends]

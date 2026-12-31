@@ -3,4 +3,4 @@ name: Entropic Shield
 text: 20 % of all ranged attacks miss.
 kind: spell-effect
 modifiers: [{ stat: miss-chance, value: 20, when: { tag: ranged } }]
-glyph: prism
+glyph: deflect
