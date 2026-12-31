@@ -41,7 +41,7 @@ export const KEYS: readonly KeyLine[] = [
   { key: 'Esc', codes: ['escape'], place: 'everywhere', what: 'Never mind, back, close. If nothing is open: pause' },
   { key: 'Click', codes: [], place: 'road', what: 'Walk there, talk to them, use a door, open a chest, search the fallen' },
   { key: 'Alt', place: 'road', what: 'Show everything that can be used here, with its name', held: true },
-  { key: 'O', place: 'road', what: 'Orders for the whole party on a wheel, and the shape they walk in', held: true },
+  { key: 'O', place: 'road', what: 'Orders for the whole party on a wheel, the shape they walk in, and the potions', held: true },
   { key: 'V', place: 'road', what: 'Sneak, or walk upright again' },
   { key: 'P', place: 'road', what: 'Split up, so that everybody walks on their own, or call them together. With Shift only the selected hero. So does Ctrl and a click on a face' },
   { key: 'Shift H', codes: ['h'], place: 'road', what: 'A new level, if somebody has one to take' },
@@ -61,7 +61,7 @@ export const KEYS: readonly KeyLine[] = [
   { key: 'Space', codes: [' '], place: 'fight', what: 'End the turn, or skip what is playing' },
   { key: 'P', place: 'fight', what: 'Score: write the turn down, then play it' },
   { key: 'T', place: 'fight', what: 'Gather: wait for the last of you, and act together from then on. Also in the score' },
-  { key: 'O', place: 'fight', what: 'Another hero, on a wheel', held: true },
+  { key: 'O', place: 'fight', what: 'Another hero, or the potions, on a wheel', held: true },
   { key: 'Space', codes: [' '], place: 'score', what: 'Play it' },
   { key: 'Delete', codes: ['delete', 'backspace'], place: 'score', what: 'Take away the chosen note. Esc takes the last one back' },
   { key: '1 to 0', codes: [], place: 'talk', what: 'Give this answer' },
@@ -82,7 +82,7 @@ export const KEYS: readonly KeyLine[] = [
 ]
 /** All lines of the help, with the pages of the book, which a game can add to. */
 export function keyLines(game: boolean): KeyLine[] {
-  const pages = chapters().filter((it) => it.key !== '').map((it): KeyLine => ({ key: it.key, place: 'menu', what: `${it.name}, or back to the world` }))
+  const pages = chapters().filter((it) => it.key !== '').map((it): KeyLine => ({ key: it.key, ...(it.key.startsWith('Shift ') ? { codes: [it.key.slice('Shift '.length).toLowerCase()] } : {}), place: 'menu', what: `${it.name}, or back to the world` }))
   return [...KEYS.filter((it) => game || !it.game), ...pages]
 }
 const CAMERA: Readonly<Record<string, string>> = { w: 'Camera up', a: 'Camera to the left', s: 'Camera down', d: 'Camera to the right', q: 'Turn the camera one way. In a window: the page before', e: 'Turn the camera the other way. In a window: the next page' }
@@ -117,10 +117,10 @@ export const FOOT: Readonly<Record<'road' | 'sight' | 'strike' | 'opening' | 'fi
     { key: 'Space', words: 'Get ready', does: ({ desk }) => desk?.preparing.open(), when: isThere },
     { key: 'P', words: 'Split up', does: ({ tale }) => tale?.split(), when: ({ desk, tale }) => (desk?.heroes.length ?? 0) > 1 && tale?.isSplit !== true },
     { key: 'P', words: 'All together', does: ({ tale }) => tale?.split(false), when: ({ tale }) => tale?.isSplit === true, urgent: () => true },
-    { key: 'O', words: 'Orders', held: true, does: ({ desk }) => desk?.setWheel({ kind: 'orders', picked: null }) }, MENU, AGAIN,
+    { key: 'O', words: 'Orders', held: true, does: ({ desk }) => desk?.setWheel({ kind: 'orders', picked: null }) }, MENU, AGAIN, { key: 'Shift I', words: 'Potions', does: (studio) => void goTo(studio, 'potions') },
   ],
   fight: [
-    { key: 'Space', words: 'End turn', does: ({ commander }) => { if (commander?.actor) commander.order({ type: 'end-turn', actor: commander.actor }) } }, SKILLS, AGAIN, { key: 'I', words: 'Bag', does: (studio) => void goTo(studio, 'gear') },
+    { key: 'Space', words: 'End turn', does: ({ commander }) => { if (commander?.actor) commander.order({ type: 'end-turn', actor: commander.actor }) } }, SKILLS, AGAIN, { key: 'I', words: 'Bag', does: (studio) => void goTo(studio, 'gear') }, { key: 'Shift I', words: 'Potions', does: (studio) => void goTo(studio, 'potions') },
     { key: 'Z', words: 'Weapon sets', held: true, does: ({ desk }) => desk?.setWheel({ kind: 'sets', picked: null }), when: hasSets },
     { key: 'Y', words: 'Look closely', does: (studio) => void studio.lookClosely() }, { key: 'P', words: 'Score', does: ({ session }) => session?.score.toggle() }, GATHER, { key: 'L', words: 'Combat log', does: (studio) => studio.showSide(studio.side === 'log' ? null : 'log') }, MENU,
   ],

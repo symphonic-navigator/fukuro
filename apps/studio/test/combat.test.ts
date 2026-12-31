@@ -5,7 +5,7 @@ import { expect, test } from 'vitest'
 import { Combat, wordsAt, type Moment } from '../src/game/combat.ts'
 
 const words = SettingsSchema.parse({ id: 'settings' }).combat
-const at = (view: Partial<GameView>, more: Partial<Moment> = {}): Moment => ({ view: { scene: 'Hall', mode: 'calm', round: null, turn: null, hour: 12, day: 1, people: [], state: () => undefined, ...view }, words, surprise: false, edge: null, ...more })
+const at = (view: Partial<GameView>, more: Partial<Moment> = {}): Moment => ({ view: { scene: 'Hall', mode: 'calm', round: null, turn: null, hour: 12, day: 1, people: [], state: () => undefined, ...view }, words, surprise: null, edge: null, ...more })
 const fight = (round: number) => ({ mode: 'fight' as const, round })
 const broke: string[] = []
 const calls = { run: (name: string, work: () => void) => { try { work() } catch { broke.push(name) } } }
@@ -18,7 +18,21 @@ test('it says so once, and the edge stays as long as the fight does', () => {
   expect(combat.edge).toEqual({ color: words.edge, strength: words.strength })
   expect(combat.follow(game, at(fight(2)))).toBeNull()
   expect([combat.follow(game, at({})), combat.edge]).toEqual([null, null])
-  expect(combat.follow(game, at(fight(1), { surprise: true }))).toMatchObject({ sub: 'Surprise round' })
+  expect(combat.follow(game, at(fight(1), { surprise: 'ours' }))).toMatchObject({ title: 'Combat', sub: 'Surprise round' })
+})
+test('a surprise is the largest word, with the reason below it, and the edge is golden until the enemies understand', () => {
+  const why = { how: 'strike', by: 'mira', whom: 'wolf', title: 'Mira strikes first', sub: 'At Wolf, 30 feet away', line: '' } as const
+  const { game, combat } = open()
+  expect(combat.follow(game, at(fight(1), { surprise: 'theirs', why }))).toMatchObject({ title: 'Surprise!', sub: 'Mira strikes first. At Wolf, 30 feet away' })
+  const { color } = combat.edge!
+  expect(color).not.toBe(words.edge)
+  combat.follow(game, at(fight(2)))
+  expect(combat.edge!.color).toBe(words.edge)
+  // Words and colors of a game's own stay, and a game can leave this one out.
+  const own = at(fight(1), { surprise: 'theirs', why })
+  expect(combat.look('begin', { ...own, words: { ...words, begin: 'To arms' } })).toMatchObject({ title: 'To arms', sub: 'Surprise. Mira strikes first. At Wolf, 30 feet away' })
+  expect(combat.look('begin', { ...own, words: { ...words, surprise: '' } })).toMatchObject({ title: 'Mira strikes first' })
+  expect(combat.look('fight', { ...own, words: { ...words, edge: '#1e5f8c' } }).edge).toBe('#1e5f8c')
 })
 test('a fight that is loaded in the middle has begun already', () => {
   const { combat } = open()

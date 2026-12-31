@@ -2,15 +2,15 @@
 import { Vector2, BufferGeometry, DataTexture, DoubleSide, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PlaneGeometry, CircleGeometry, RGBAFormat, UnsignedByteType, Color, Group, type Node } from 'three/webgpu'
 import { abs, attribute, float, fract, fwidth, max, min, mix, positionWorld, smoothstep, step, texture, uniform, uv, vec2, vec4, length } from 'three/tsl'
 import { FOOT } from './actors.ts'
-import { RangeSheet } from './range.ts'
+import { RangeSheet, wave } from './range.ts'
 import type { Overlays, Point2, SquareKind } from './view.ts'
 
 export const SQUARE_COLORS: Record<Exclude<SquareKind, 'range'>, string> = {
-  works: '#4fe06a', place: '#8fd6c0', reach: '#4aa8ff', far: '#ffc04a', through: '#ff7f50', zone: '#b9a3ff', area: '#ff7a2f', danger: '#ff3b3b', target: '#ff5a4a', blocked: '#d02040', hover: '#ffffff', found: '#5ce0b8', watched: '#ff6a4a', glimpsed: '#e8c45a',
+  place: '#8fd6c0', reach: '#4aa8ff', far: '#ffc04a', through: '#ff7f50', zone: '#b9a3ff', area: '#ff7a2f', danger: '#ff3b3b', target: '#ff5a4a', blocked: '#d02040', hover: '#ffffff', found: '#5ce0b8', watched: '#ff6a4a', glimpsed: '#e8c45a',
 }
 /** `range` has a sheet of its own. */
 type Painted = keyof typeof SQUARE_COLORS
-const ORDER: Painted[] = ['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found', 'works', 'area', 'danger', 'target', 'blocked', 'hover']
+const ORDER: Painted[] = ['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found', 'area', 'danger', 'target', 'blocked', 'hover']
 const FAINT: Painted[] = ['place', 'watched', 'glimpsed', 'reach', 'far', 'zone', 'blocked']
 /** Drawn in stripes, so that nobody has to tell them by their color. The alpha says so to the shader. */
 const STRIPED: Painted = 'through'
@@ -107,7 +107,7 @@ export class SquareOverlay {
     this.#raisedKey = ''
     this.object.add(this.#dots, this.#helps.flanking, this.#helps.team, this.#pairs, this.#lines = this.#gridMesh())
     // Two layers, so that an area of effect shows above the squares in reach.
-    this.#layers = [['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found'] as Painted[], ['works', 'area', 'danger', 'target', 'blocked', 'hover'] as Painted[]].map((kinds, i) => {
+    this.#layers = [['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found'] as Painted[], ['area', 'danger', 'target', 'blocked', 'hover'] as Painted[]].map((kinds, i) => {
       const map = new DataTexture(new Uint8Array(size[0] * size[1] * 4), size[0], size[1], RGBAFormat, UnsignedByteType)
       map.minFilter = map.magFilter = NearestFilter
       map.needsUpdate = true
@@ -206,10 +206,17 @@ export class SquareOverlay {
     if (this.#lines) this.#lines.visible = this.#grid.value > 0
     if (this.#raised) this.#raised.grid.visible = this.#grid.value > 0
   }
+  #levels: Readonly<Record<string, number>> = {}
+  /** Into so many pieces a side of a square is cut. */
+  get #parts(): number { return this.#ground || Object.keys(this.#levels).length > 0 ? 4 : 1 }
+  /** The ground has a height everywhere, a floor only where one can stand. */
+  #under = (key: string, x: number, y: number): number => (this.#levels[key] === undefined ? Math.max(0, this.#ground?.height(x, y) ?? 0) : this.floorAt(x, y, this.#levels[key]!) * FOOT)
+  /** A ring of light over these squares, wherever they lie. */
+  wave(what: Parameters<typeof wave>[0]): ReturnType<typeof wave> { return wave(what, this.#parts, this.#under) }
   set({ squares = {}, path = [], risky = [], grid = true, raised = {}, helps = [], pairs = [], runs = [] }: Overlays): void {
     this.#setRaised(squares, raised)
-    // The ground has a height everywhere, a floor only where one can stand.
-    const range = this.#range.set(squares.range ?? [], this.#ground || Object.keys(raised).length > 0 ? 4 : 1, (key, x, y) => (raised[key] === undefined ? Math.max(0, this.#ground?.height(x, y) ?? 0) : this.floorAt(x, y, raised[key]!) * FOOT))
+    this.#levels = raised
+    const range = this.#range.set(squares.range ?? [], this.#parts, this.#under)
     if (range && !range.parent) this.object.add(range)
     this.#gridGoal = grid ? 1 : 0
     const [width, height] = this.#size

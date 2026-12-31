@@ -8,6 +8,7 @@ import { markOf, symbolOf } from '../game/symbols.ts'
 
 export const COST: Record<Cost, string> = { free: 'Free', swift: 'Swift action', immediate: 'Immediate action', move: 'Move action', standard: 'Standard action', 'full-round': 'Whole turn', '1-round': 'A full round' }
 const SAVES = { fort: 'Fortitude', ref: 'Reflex', will: 'Will' }
+const NOT_FOR_DRINKS = new Set(['Kind', 'To hit', 'Rolled'])
 const SAVED = /^(Fortitude|Reflex|Will) (negates|for half|for less|partly)$/
 const EFFECTS = { negates: 'negates', half: 'for half', partial: 'partly' }
 
@@ -24,13 +25,15 @@ function facts(ability: Ability, state: GameState, content: Content, id: string)
   }
   const action = ability.action && content.has(ability.action) ? content.action(ability.action) : null
   const device = ability.shortcut.kind === 'device' && ability.item ? look(state, content, (w) => ({ ...deviceOf(w, ability.item!)!, charges: content.item(state.items[ability.item!]!.base).charges === undefined ? null : chargesOf(w, ability.item!) })) : null
+  // A potion is as strong as whoever made it. Whoever drinks it reaches nobody else and resists nothing.
+  const drunk = ability.shortcut.kind === 'potion' ? content.item(ability.shortcut.base).useLevel ?? 1 : null
   // An ability that is no spell knows its own.
   const dc = ability.spell?.dc ?? device?.dc ?? (action?.save ? look(state, content, (w) => actionDc(w, id, action)) : undefined)
-  if (action?.save && dc !== undefined) list.push([action.save.harmless ? 'Save (harmless)' : 'Save', `${SAVES[action.save.type]} ${dc} ${EFFECTS[action.save.effect]}`])
+  if (action?.save && dc !== undefined && drunk === null) list.push([action.save.harmless ? 'Save (harmless)' : 'Save', `${SAVES[action.save.type]} ${dc} ${EFFECTS[action.save.effect]}`])
   if (action) {
-    const casterLevel = device?.casterLevel ?? look(state, content, (w) => spellbooks(w, id).find((b) => b.id === ability.spell?.book)?.casterLevel ?? w.stat(id, 'level').total)
+    const casterLevel = drunk ?? device?.casterLevel ?? look(state, content, (w) => spellbooks(w, id).find((b) => b.id === ability.spell?.book)?.casterLevel ?? w.stat(id, 'level').total)
     // Where a script asks for the save, its difficulty is still that of the spell.
-    list.push(...look(state, content, (w) => actionFacts(w, action, id, casterLevel)).map(([name, value]): [string, string] => [name, name === 'Rolled' && !action.save && dc !== undefined && SAVED.test(value) ? `${value}, DC ${dc}` : value]))
+    list.push(...look(state, content, (w) => actionFacts(w, action, id, casterLevel)).map(([name, value]): [string, string] => [name, name === 'Rolled' && !action.save && dc !== undefined && SAVED.test(value) ? `${value}, DC ${dc}` : value]).filter(([name]) => drunk === null || !NOT_FOR_DRINKS.has(name)))
   }
   if (ability.range > 0) list.push(['Range', `${ability.range} feet`])
   if (device) list.push(['Caster level', String(device.casterLevel)])

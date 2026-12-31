@@ -66,7 +66,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let heroes heal, bless and drink potions while nobody fights | [let-heroes-use-abilities-on-the-road.md](let-heroes-use-abilities-on-the-road.md) |
 | Let heroes prepare other spells after a night, or keep a spellbook | [let-heroes-prepare-spells.md](let-heroes-prepare-spells.md) |
 | Let a class study a school and turn away from others: slots kept for some spells, spells that take two, powers chosen anew each day | [let-heroes-study-a-school.md](let-heroes-study-a-school.md) |
-| Let the party cast its lasting spells on everybody with one press | [let-the-party-prepare.md](let-the-party-prepare.md) |
+| Let the party cast its lasting spells on everybody with one press, or little blessings stay on | [let-the-party-prepare.md](let-the-party-prepare.md) |
 | Add a formation the party can walk in | [add-a-formation.md](add-a-formation.md) |
 | Put scrolls and wands into chests and shops, or make another thing that carries spells | [add-scrolls-and-wands.md](add-scrolls-and-wands.md) |
 | Change the two rows of the action bar and the groups that fill themselves, or say who is healed by what harms others | [change-the-action-bar.md](change-the-action-bar.md) |
@@ -105,7 +105,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Dig a pit that somebody falls into and has to climb out of | [dig-a-pit.md](dig-a-pit.md) |
 | Lay a trap, on the ground, a chest or a door; invent one | [add-a-trap.md](add-a-trap.md) |
 | Give ground a look of its own: moss, runes, slime, a sign over blessed water | [paint-the-ground.md](paint-the-ground.md) |
-| Say on whom a skill works, so that they stand on green and everybody else says why not, and how far it goes | [say-on-whom-a-skill-works.md](say-on-whom-a-skill-works.md) |
+| Say on whom a skill works, for sure, maybe or not at all, with rings around their feet, how far it goes, and where a song is heard | [say-on-whom-a-skill-works.md](say-on-whom-a-skill-works.md) |
 | Add a team skill, or something that works only beside or across from a friend | [add-a-team-skill.md](add-a-team-skill.md) |
 | Let somebody do something outside of their turn: counter, parry, raise a shield; or change what it costs | [add-a-reaction.md](add-a-reaction.md) |
 | Let code of a game decide something: rules, fights, dialogues, shops, music, lines on a page | [write-a-script.md](write-a-script.md) |

@@ -53,9 +53,9 @@ const feetBetween = (world: StoryWorld, a: string, b: string): number => {
 }
 const ours = (world: StoryWorld): string[] => Object.keys(world.places).filter((id) => world.game.creatures[id] && isOurs(world, id))
 
-/** Whom a deed can be meant for, or why it cannot be done. */
-export function deedAim(world: StoryWorld, deps: DeedDeps, who: string, shortcut: Shortcut): DeedAim | string {
-  const ready = readyFor(world, deps, who, shortcut)
+/** Whom a deed can be meant for, or why it cannot be done. `known`: as with doDeed. */
+export function deedAim(world: StoryWorld, deps: DeedDeps, who: string, shortcut: Shortcut, known?: Ability): DeedAim | string {
+  const ready = readyFor(world, deps, who, shortcut, known)
   return typeof ready === 'string' ? ready : aimOf(world, deps, who, ready)
 }
 function aimOf(world: StoryWorld, deps: DeedDeps, who: string, { action, casterLevel, ability }: Ready): DeedAim {

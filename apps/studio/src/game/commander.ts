@@ -1,16 +1,16 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
 import { averageHit, damageSpan, sees, whoMayStrike, actionDc, Company, type PlaceKind, type Together, type BattleMap, fixtureArea, fixtureRange, operateProblem, pendingWork, smashChance, smashProblem, type Work,
-  disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, canReach, change, chargePath, chargeTrouble, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewDefensive, previewResistance, previewAid, previewSave, previewTouch, profile, rangeSquares, shortfall, space, threatenedSquares, threatLow, together,
-  spellbooks, tagsOf, weaponSquares, worksWithoutRoll, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type Peril, type Options, type Point, type SpellOption, type Victim, type World, } from '@fukuro/rules'
+  disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, auraOf, auraReach, aurasAround, type AuraReach, canReach, caughtBy, change, chargePath, chargeTrouble, currentActor, fullAttack, facesOf, goodFaces, hitChance, isHarmful, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewDefensive, previewResistance, previewAid, previewSave, previewTouch, profile, rangeSquares, reachProblem, shortfall, space, threatenedSquares, threatLow, together,
+  spellbooks, tagsOf, unmoved, weaponSquares, worksWithoutRoll, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type Peril, type Options, type Point, type SpellOption, type Victim, type World, } from '@fukuro/rules'
 import { spanWords } from '../gui/action-facts.ts'
 import { coats, coatsAgainst, delayTargets, HEROES, keyOf, kit, steeredBy, veilWords, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
-import type { Hit, Overlays, Point2 } from '@fukuro/render'
+import type { Hit, Mark, Overlays, Point2 } from '@fukuro/render'
 import { groundLines, perilWords } from '../story/peril.ts'
 import { groundsOf } from './grounds.ts'
 import { pairsOf, teamLines, type TeamLine } from './together.ts'
 import type { Session, Snapshot } from './session.ts'
 import type { Scene } from '@fukuro/crpg'
-import type { Content, Veil } from '@fukuro/rules'
+import type { Action, Content, Veil } from '@fukuro/rules'
 
 export type Armed =
   | { kind: 'attack'; weapon: string; thrown: boolean }
@@ -41,8 +41,8 @@ export interface Hint {
   openings?: string[]
 }
 type Aiming = NonNullable<ReturnType<Commander['aiming']>>
-/** What is shown around a skill. `squares` lie under those on whom it works. */
-interface Field { squares: string[]; notes: NonNullable<Overlays['notes']>; runs?: { from: Point2; to: Point2; risky: boolean; target: string }[] }
+/** What is shown around a skill: what it does to everybody it concerns, and for a whole area where it goes. */
+interface Field { notes: Record<string, Mark>; area?: { squares: string[]; people: string[]; danger: string[] }; runs?: { from: Point2; to: Point2; risky: boolean; target: string }[] }
 /** Kinds that are aimed at enemies, beside spells and abilities. */
 const AT_ENEMIES: readonly string[] = ['attack', 'full-attack', 'charge', 'trip', 'disarm', 'bull-rush']
 type Intent = { arm: Armed } | { command: AnyCommand; then?: AnyCommand & { target?: string }; /** It leads through something bad: only the second press counts. */ asks?: Peril[] } | { choose: string } | { problem: string }
@@ -58,6 +58,8 @@ export interface Board {
 }
 /** What somebody has begun before the fight: at once, or as soon as it is their turn. */
 interface Wish { who: string; what: Shortcut; command: AnyCommand | null; turns: string[] }
+/** A blow that was ordered before the fight. */
+interface Blow { who: string; at: string; /** Why it cannot be done with the turn they have. */ fails: (why: string) => void }
 /** So many turns it stays in mind: a spell that takes a whole round has to wait for the second one. */
 const PATIENCE = 2
 
@@ -92,6 +94,7 @@ export class Commander<B extends Board = Session> {
   did: ((who: string, what: Shortcut) => void) | null = null
 
   #wish: Wish | null = null
+  #blow: Blow | null = null
 
   constructor(session: B) {
     this.session = session
@@ -108,7 +111,7 @@ export class Commander<B extends Board = Session> {
         // Not inside this notice: the session is still in the middle of its own work.
         if (this.actor === next.actor) queueMicrotask(() => { if (this.actor === next.actor) void session.order(next.command) })
       }
-      if (!session.snapshot.state.encounter) this.#wish = null
+      if (!session.snapshot.state.encounter) [this.#wish, this.#blow] = [null, null]
       this.#grant()
       this.#changed()
     })
@@ -119,7 +122,35 @@ export class Commander<B extends Board = Session> {
     this.#wish = { who, what, command, turns: [] }
     this.#grant()
   }
+  /** The fight has begun with a blow, and nobody has acted before whoever strikes it: it falls without a second order. */
+  strike(who: string, at: string, fails: (why: string) => void = () => {}): void {
+    this.#blow = { who, at, fails }
+    this.#grant()
+  }
+  /** From where they stand, after a few steps, or as a charge, whatever fits into the turn. Never through something bad: there the player is asked. */
+  #strikes({ who, at, fails }: Blow): void {
+    // Somebody faster of the party stands first. They act together, so nobody loses anything.
+    if (this.actor !== who && !this.switchTo(who)) return
+    const go = () => {
+      if (this.actor !== who || this.armed) return
+      this.#eyed = at
+      const { options } = this
+      const intent = this.intent(this.#on(at))
+      if (intent && 'command' in intent && !intent.asks) return this.clickOn(at)
+      const charge = options?.charge.find((t) => t.target === at)
+      const way = charge?.problem === null ? this.#read((w) => chargePath(w, who, at)) : null
+      if (Array.isArray(way) && this.#read((w) => perilsOn(w, who, way)).length === 0) return this.order({ type: 'charge', actor: who, target: at })
+      fails(intent && 'problem' in intent ? intent.problem : 'the way there is dangerous')
+    }
+    queueMicrotask(go)
+  }
   #grant(): void {
+    const blow = this.#blow
+    if (blow && this.actor) {
+      this.#blow = null
+      // Not inside a notice: the session is still in the middle of its own work.
+      queueMicrotask(() => this.#strikes(blow))
+    }
     const wish = this.#wish
     if (!wish || this.actor !== wish.who) return
     // Not inside a notice: the session is still in the middle of its own work.
@@ -534,13 +565,16 @@ export class Commander<B extends Board = Session> {
     const across = new Map(this.targets().map((id) => { const at = this.middleOf(id); return [id, at ? x(at) : 0] }))
     return [...across.keys()].sort((a, b) => across.get(a)! - across.get(b)!)
   }
+  /** Why it does nothing to them, wherever they stand. */
+  #unmoved(aim: Pick<Aiming, 'id' | 'casterLevel'>, id: string): string | null { return this.#read((w) => unmoved(w, { actor: this.actor!, action: this.session.content.action(aim.id), casterLevel: aim.casterLevel }, id)) }
   /** Whom an area at this place would catch as one wants it, and whom to one's own harm. Those it spares or does nothing to are in neither. */
   #caught(id: string, casterLevel: number, at: Point): { wanted: string[]; others: string[] } {
     const { actor } = this
     if (!actor) return { wanted: [], others: [] }
-    const { who } = this.session.content.action(id).target
-    const all = this.#read((w) => this.inside(w, areaPreview(w, actor, id, casterLevel, at)))
-      .filter((it) => who === 'anyone' || (who === 'allies') === this.#isFriend(it))
+    const action = this.session.content.action(id)
+    // Whom nobody sees is not given away.
+    const all = this.#read((w) => caughtBy(w, { actor, action, casterLevel }, { at }, areaPreview(w, actor, id, casterLevel, at)).filter((it) => this.#isFriend(it) || sees(w, actor, it)))
+      .filter((it) => this.#unmoved({ id, casterLevel }, it) === null)
     return { wanted: all.filter((it) => this.#means(id, it)), others: all.filter((it) => !this.#means(id, it) && this.#outcome(id, it).does !== 'nothing') }
   }
   /** Where aiming begins: at whoever one had in mind, for healing at whoever needs it most, and for an area where it catches the most enemies and the fewest friends. */
@@ -900,7 +934,7 @@ export class Commander<B extends Board = Session> {
     const first = looked ? this.openingsOfUsing(looked) : intent && 'command' in intent ? this.openingsOf(intent.command, ...(intent.then ? [intent.then] : [])) : []
     if (first.length === 0) return shown
     const notes = { ...shown.notes }
-    for (const id of first) notes[id] = { text: [notes[id]?.text, 'Strikes first'].filter(Boolean).join(' · '), works: false }
+    for (const id of first) notes[id] = { text: [notes[id]?.text, 'Strikes first'].filter(Boolean).join(' · ') }
     return { ...shown, notes }
   }
   #overlays(): Overlays {
@@ -917,32 +951,33 @@ export class Commander<B extends Board = Session> {
       const { cause, victims } = question.about as unknown as { cause: string | null; victims: Victim[] }
       return { ground, active: this.#considered ?? question.decider, squares: { zone: zones, found, danger }, marked: [...(cause ? [cause] : []), ...victims.map((v) => v.who)], raised }
     }
-    if (!options || !actor) return { ground, active: current, squares: { zone: zones, found, danger }, raised }
+    const around = this.#around()
+    if (!options || !actor) return { ground, active: current, squares: { zone: zones, found, danger, ...around?.squares }, raised, ...(around ? { notes: around.notes } : {}) }
     const squares: NonNullable<Overlays['squares']> = { zone: zones, found, danger }
     const result: Overlays = { ground, active: actor, squares, marked: [], raised }
     const field = this.#field()
     if (field) {
-      const { squares: under, runs, notes } = field
+      const { runs, notes } = field
       Object.assign(result, { notes }, runs && { runs: runs.map(({ target, ...run }) => ({ ...run, faint: hit?.actor !== target })) })
-      squares.works = under
+    }
+    if (around) {
+      Object.assign(squares, around.squares)
+      result.notes = around.notes
     }
     const intent = this.intent(hit)
     // Whoever walks up first does it from there.
     const range = this.#range(intent && 'command' in intent && intent.then ? this.#endOf(intent) : null)
     if (range.length > 0) squares.range = range
     if (!armed && this.choosing()) return this.eyed ? { ...result, marked: [this.eyed] } : result
-    if (!armed && field) return result
+    if (!armed && (field || around?.looked)) {
+      if (field?.area) this.#showArea(result, squares, field.area)
+      return result
+    }
     const aim = this.aiming()
     if (aim) {
       if (aim.option.kind === 'creatures') result.marked = [...this.chosen, ...(hit?.actor && intent && !('problem' in intent) ? [hit.actor] : [])]
       else {
-        const at = aim.option.kind === 'self' ? state.encounter!.positions[actor]! : this.#aimAt(hit)
-        const area = at ? this.#read((w) => areaPreview(w, actor, aim.id, aim.casterLevel, at)) : []
-        squares.area = area.map(space.keyOf)
-        result.marked = this.#read((w) => this.inside(w, area))
-        // Friends in the fire stand on red.
-        const burned = at ? new Set(this.#caught(aim.id, aim.casterLevel, at).others) : null
-        if (burned?.size) squares.danger = [...danger, ...this.#read((w) => [...burned].flatMap((id) => space.squaresOf(w, id).map(space.keyOf)))]
+        this.#showArea(result, squares, field?.area)
       }
       if (intent && 'command' in intent && intent.then) {
         this.#showWay(result, squares, intent.command)
@@ -987,6 +1022,12 @@ export class Commander<B extends Board = Session> {
       squares.blocked = bad.map(space.keyOf)
     }
     return result
+  }
+  #showArea(result: Overlays, squares: NonNullable<Overlays['squares']>, area: Field['area']): void {
+    squares.area = area?.squares ?? []
+    result.marked = area?.people ?? []
+    // Friends in the fire stand on red.
+    if (area?.danger.length) squares.danger = [...(squares.danger ?? []), ...area.danger]
   }
   #trouble(target: string): ReturnType<typeof chargeTrouble> { return this.#read((w) => chargeTrouble(w, this.actor!, target)) }
   #runAlong(way: Point[]): { from: Point2; to: Point2 } {
@@ -1037,6 +1078,46 @@ export class Commander<B extends Board = Session> {
       default: return []
     }
   }
+  #auras: { state: GameState; of: Map<string, AuraReach | null> } | null = null
+  #auraOf(who: string, feature: string, casterLevel = 0): AuraReach | null {
+    const { state } = this.session.snapshot
+    const key = `${who} ${feature} ${casterLevel}`
+    // Asked for every picture, and only another state has other answers.
+    if (this.#auras?.state !== state) this.#auras = { state, of: new Map() }
+    const known = this.#auras.of.get(key)
+    if (known !== undefined) return known
+    const found = auraReach(state, this.session.content, who, feature, { casterLevel, seenBy: Object.values(state.creatures).filter((c) => c.side === 'heroes').map((c) => c.id) })
+    this.#auras.of.set(key, found)
+    return found
+  }
+  /** Where a song or a circle works and on whom: the one looked at in the bar, on or not, or all that is on around the friend under the pointer. */
+  #around(): { squares: { range?: string[] }; notes: Record<string, Mark>; looked: boolean } | null {
+    const { state } = this.session.snapshot
+    const { actor, hit } = this
+    if (this.armed || !state.encounter || state.encounter.winner !== null) return null
+    const looked = actor ? this.looksAt() : null
+    let all: (AuraReach | null)[] = []
+    if (looked) {
+      const feature = looked.action ? auraOf(this.session.content, this.session.content.action(looked.action)) : null
+      const { shortcut } = looked
+      const level = shortcut.kind === 'spell' ? this.options?.spells.find((s) => s.spell === shortcut.spell)?.casterLevel : undefined
+      if (feature && (looked.on || looked.problem === null)) all = [this.#auraOf(actor!, feature, level)]
+    } else if (hit?.actor && state.creatures[hit.actor]?.side === 'heroes') all = this.#read((w) => aurasAround(w, hit.actor!)).map((feature) => this.#auraOf(hit.actor!, feature))
+    const found = all.filter((it) => it !== null)
+    if (found.length === 0) return null
+    const besides = new Set(found.flatMap((it) => it.besides))
+    const range = [...new Set(found.flatMap((it) => it.squares.map(space.keyOf)))]
+    const reached = [...new Set(found.flatMap((it) => it.reached))]
+    return {
+      looked: looked !== null,
+      squares: range.length > 0 ? { range } : {},
+      notes: {
+        ...Object.fromEntries(found.flatMap((it) => Object.entries(it.cold)).map(([id, text]): [string, Mark] => [id, { text, fate: 'cold' }])),
+        // Enemies who have something of it, too, are a price.
+        ...Object.fromEntries(reached.map((id): [string, Mark] => [id, besides.has(id) ? { text: '!', fate: 'sure', bad: true } : { text: '✓', fate: 'sure' }])),
+      },
+    }
+  }
   #seen: { state: GameState; key: string; field: Field | null } | null = null
   /** On whom the skill that is armed, or looked at in the bar, does all that it is made for: whoever a press now would do it to. Null: it is not aimed at anybody. */
   #field(): Field | null {
@@ -1045,21 +1126,64 @@ export class Commander<B extends Board = Session> {
     const found = this.#found
     const would = this.#inHand()
     if (!would) return null
-    const key = JSON.stringify([this.actor, would, chosen, this.defensive])
+    const key = JSON.stringify([this.actor, would, chosen, this.defensive, armed ? this.#aimAt(this.hit) : null])
     // Asked for every picture, and only another state has another answer.
     if (this.#seen?.state === state && this.#seen.key === key) return this.#seen.field
     this.armed = would
     try { this.#seen = { state, key, field: this.#lookAround(would) } } finally { [this.armed, this.#found] = [armed, found] }
     return this.#seen.field
   }
+  /** Who stands in an area, and what it does to them. Around whoever does it, it also says why it is nobody. */
+  #fieldOfArea(aim: Aiming): Field | null {
+    const { state } = this.session.snapshot
+    const actor = this.actor!
+    const around = aim.option.kind === 'self'
+    const at = around ? state.encounter!.positions[actor]! : this.#aimAt(this.hit)
+    if (!at) return null
+    const action = this.session.content.action(aim.id)
+    const { wanted, others } = this.#caught(aim.id, aim.casterLevel, at)
+    const squares = this.#read((w) => areaPreview(w, actor, aim.id, aim.casterLevel, at)).map(space.keyOf)
+    const within = new Set(squares)
+    const notes: Field['notes'] = {}
+    for (const id of this.#visible()) {
+      if (wanted.includes(id) || others.includes(id)) {
+        const chance = this.#chanceIn(aim, id)
+        notes[id] = { text: others.includes(id) ? '!' : chance === null ? '✓' : `${chance}%`, fate: chance === 100 ? 'sure' : 'maybe', ...(others.includes(id) ? { bad: true } : {}) }
+        continue
+      }
+      if (id === actor) continue
+      const meant = action.target.who === 'anyone' ? isHarmful(action) !== this.#isFriend(id) : (action.target.who === 'allies') === this.#isFriend(id)
+      const why = meant ? this.#unmoved(aim, id) : null
+      if (why && this.#read((w) => space.squaresOf(w, id).some((s) => within.has(space.keyOf(s))))) notes[id] = { text: why, fate: 'cold' }
+      // With nobody to use it on, those who would be right say why as well.
+      else if (meant && around && wanted.length === 0) notes[id] = { text: why ?? 'too far' }
+    }
+    return { notes, area: { squares, people: [...wanted, ...others], danger: this.#read((w) => others.flatMap((id) => space.squaresOf(w, id).map(space.keyOf))) } }
+  }
+  /** Everybody alive whom the one who acts can see. */
+  #visible(): string[] { return this.#read((w) => w.present().filter((id) => !w.creature(id).dead && (this.#isFriend(id) || sees(w, this.actor!, id)))) }
+  /** How likely it does all of it to somebody, once it goes off there. Null: nobody can say. */
+  #chanceIn(aim: Aiming, id: string): number | null {
+    const action = this.session.content.action(aim.id)
+    const actor = this.actor!
+    const works = this.#getsThrough(aim)
+    return this.#read((w) => {
+      const dc = 'dc' in aim.option ? aim.option.dc : actionDc(w, actor, action)
+      const p = { actor, action, casterLevel: aim.casterLevel }
+      const saved = previewSave(w, { ...p, dc }, id, tagsOf(action))
+      if (saved) return Math.round((goodFaces(coatsAgainst(saved.parts, saved.roll).at(-1)!.faces) / 20) * saved.passes * works * 100)
+      return worksWithoutRoll(w, p, id) ? Math.round(previewResistance(w, p, id, tagsOf(action)).passes * works * 100) : null
+    })
+  }
   #lookAround(would: Armed): Field | null {
     const { options } = this
     const aim = this.aiming()
-    if (!options || (aim ? aim.option.kind !== 'creatures' : !AT_ENEMIES.includes(would.kind))) return null
+    if (aim && aim.option.kind !== 'creatures') return this.#fieldOfArea(aim)
+    if (!options || (!aim && !AT_ENEMIES.includes(would.kind))) return null
     const meant = (aim ? aim.option.targets : options.charge).map((t) => t.target).filter((id) => (aim ? this.#means(aim.id, id) : !this.#isFriend(id)))
     // Those who lie there count only if nobody stands. Friends who lie there need help the most.
     const up = meant.filter((id) => (aim && this.#isFriend(id)) || this.#read((w) => w.isUp(id)))
-    const [notes, off, runs, good]: [Record<string, { text: string; works: boolean }>, Record<string, { text: string; works: boolean }>, NonNullable<Field['runs']>, string[]] = [{}, {}, [], []]
+    const [notes, off, runs]: [Field['notes'], Field['notes'], NonNullable<Field['runs']>] = [{}, {}, []]
     for (const id of up.length > 0 ? up : meant) {
       if (this.chosen.includes(id) && !(aim && this.session.content.action(aim.id).shots !== undefined)) continue
       this.#found = this.#on(id)
@@ -1068,21 +1192,25 @@ export class Commander<B extends Board = Session> {
       const end = this.#endOf(intent)
       const why = 'problem' in intent ? intent.problem : aim ? this.#lacks(aim, id, end ?? undefined) : null
       if (why !== null) {
-        off[id] = { text: why.split(/[:,]/)[0]!, works: false }
+        off[id] = { text: why.split(/[:,]/)[0]! }
         continue
       }
-      good.push(id)
       const way = 'command' in intent ? (intent.command.type === 'charge' ? this.#read((w) => chargePath(w, this.actor!, id)) as Point[] : (intent.command as { path?: Point[] }).path) : undefined
       const risky = ('command' in intent && intent.asks !== undefined) || (way !== undefined && this.risks(way).length > 0)
       const chance = this.#hint()?.chance
-      notes[id] = { text: `${chance === undefined ? '✓' : `${chance}%`}${risky ? ' !' : ''}`, works: true }
+      notes[id] = { text: `${chance === undefined ? '✓' : `${chance}%`}${risky ? ' !' : ''}`, fate: chance === 100 ? 'sure' : 'maybe' }
       if (would.kind === 'charge' && way) runs.push({ ...this.#runAlong(way), risky, target: id })
     }
-    return {
-      squares: this.#read((w) => good.flatMap((id) => space.squaresOf(w, id).map(space.keyOf))),
-      // With nobody to use it on, everybody says why.
-      notes: good.length > 0 ? notes : off, ...(would.kind === 'charge' ? { runs } : {}),
-    }
+    const works = Object.keys(notes).length > 0
+    // Who stands near enough, and it leaves them cold.
+    const cold = aim ? this.#visible().flatMap((id): [string, Mark][] => {
+      const action = this.session.content.action(aim.id)
+      if (notes[id] || id === this.actor || isHarmful(action) === this.#isFriend(id) || this.chosen.includes(id)) return []
+      const why = this.#unmoved(aim, id)
+      return why && this.#read((w) => reachProblem(w, { actor: this.actor!, action, casterLevel: aim.casterLevel }, id)) === null ? [[id, { text: why, fate: 'cold' }]] : []
+    }) : []
+    // With nobody to use it on, everybody says why.
+    return { notes: { ...(works ? notes : off), ...Object.fromEntries(cold) }, ...(would.kind === 'charge' ? { runs } : {}) }
   }
   #showWay(result: Overlays, squares: NonNullable<Overlays['squares']>, command: AnyCommand): void {
     if (!('path' in command)) return
@@ -1244,18 +1372,27 @@ export class Commander<B extends Board = Session> {
     }
     return this.#before.seen
   }
+  /** What can go wrong before it reaches anybody. */
+  #hurdles({ option }: Aiming): { obeys: number; failure: number; kept: ReturnType<typeof previewDefensive> | null } {
+    const { state } = this.session.snapshot
+    const actor = this.actor!
+    return {
+      // A scroll that is too difficult has to obey first.
+      obeys: 'chance' in option && option.chance !== null ? option.chance / 100 : 1,
+      // A spell can be lost on the way to them, in armor or on one's guard.
+      failure: 'failure' in option ? option.failure : 0,
+      kept: 'book' in option && this.defensive && state.encounter ? this.#read((w) => previewDefensive(w, actor, spellbooks(w, actor).find((b) => b.id === option.book)!, option.spell, option.level)) : null,
+    }
+  }
+  #getsThrough(aim: Aiming): number { const { obeys, failure, kept } = this.#hurdles(aim); return obeys * (1 - failure / 100) * (kept?.passes ?? 1) }
   /** What a spell or an ability does to whoever is under the pointer. */
   #aimHint(aim: NonNullable<ReturnType<Commander['aiming']>>, hit: Hit, actor: string): Hint {
     const { state } = this.session.snapshot
     const name = (id: string) => state.creatures[id]!.name
     const { option } = aim
     const spell = 'dc' in option ? option : null
-    // A scroll that is too difficult has to obey first.
-    const obeys = 'chance' in option && option.chance !== null ? option.chance / 100 : 1
-    // A spell can be lost on the way to them, in armor or on one's guard.
-    const failure = spell && 'failure' in spell ? spell.failure : 0
-    const kept = spell && 'book' in spell && this.defensive && state.encounter ? this.#read((w) => previewDefensive(w, actor, spellbooks(w, actor).find((b) => b.id === spell.book)!, spell.spell, spell.level)) : null
-    const works = obeys * (1 - failure / 100) * (kept?.passes ?? 1)
+    const { obeys, failure, kept } = this.#hurdles(aim)
+    const works = this.#getsThrough(aim)
     const action = this.session.content.action(aim.id)
     const { save, attack } = action
     const touch = attack && hit.actor && option.kind === 'creatures' ? this.#read((w) => previewTouch(w, { actor, action }, hit.actor!, tagsOf(action))) : null
@@ -1275,6 +1412,8 @@ export class Commander<B extends Board = Session> {
       const { wanted, others } = area ? this.#caught(aim.id, aim.casterLevel, area) : { wanted: [], others: [] }
       struck = hit.actor !== null && [...wanted, ...others].includes(hit.actor)
       if (wanted.length > 0) lines.push(wanted.map(name).join(', '))
+      // What only makes smoke or calls somebody catches nobody anyway.
+      if (area && wanted.length + others.length === 0 && (action.damage.length > 0 || action.heal || action.apply.length > 0)) lines.push('Nobody there it would do anything to')
       if (others.length > 0) warning = `And ${others.map((id) => (id === actor ? 'yourself' : name(id))).join(', ')}!`
     }
     const intent = this.intent(hit)
@@ -1339,6 +1478,10 @@ export class Commander<B extends Board = Session> {
       sums: [{ title: `Maneuver ${signed(roll.bonus)}`, parts }, { title: `CMD ${roll.goal}`, parts: goalParts }],
     }
   }
+  /** What a hit with this does instead of damage, in the words of what lies on the weapon. */
+  #bringsWith(w: World, id: string, weapon: string): string[] {
+    return w.actives(id).filter((it) => it.item === weapon && it.feature.text).map((it) => it.feature.text!)
+  }
   #attackHint(command: AnyCommand & { target: string }, options: Options, state = this.session.snapshot.state): Hint {
     return look(state, this.session.content, (w) => {
       const { actor } = options
@@ -1355,7 +1498,7 @@ export class Commander<B extends Board = Session> {
         title: `${p.name}: ${w.name(command.target)}`, chance: hitChance(w, preview, actor),
         coats: coats(preview.parts, attackRoll(w, preview, actor, { tags: preview.tags, target: command.target, weapon: slot.weapon, ability: p.ability, strength: p.strength })),
         lines: [
-          `${signed(preview.bonus)} against AC ${preview.ac}`, `${p.dice}${damage.total ? ` ${signed(damage.total)}` : ''} damage, ${Math.floor(averageHit(w, actor, command.target, preview, slot.weapon))} on average, ${low < 20 ? `${low}–20` : '20'}/×${p.crit[1]}`,
+          `${signed(preview.bonus)} against AC ${preview.ac}`, ...(p.dice === '0' ? ['No damage', ...this.#bringsWith(w, actor, slot.weapon)] : [`${p.dice}${damage.total ? ` ${signed(damage.total)}` : ''} damage, ${Math.floor(averageHit(w, actor, command.target, preview, slot.weapon))} on average, ${low < 20 ? `${low}–20` : '20'}/×${p.crit[1]}`]),
           ...(preview.veil ? [this.#veiled(preview.veil)] : []),
           ...(full ? [`${options.fullAttack.running ? options.fullAttack.slots.length : slotsOf(w, actor, ('style' in command ? command.style : []) ?? []).length} attacks${options.fullAttack.running ? ' left' : ''}`] : []),
         ],

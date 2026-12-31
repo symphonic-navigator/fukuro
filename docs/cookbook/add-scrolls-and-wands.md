@@ -48,6 +48,8 @@ Every spell has a scroll, and every spell up to level 4 a wand. Nobody writes th
    | `madeWith` | Whoever has this feature makes it out of a spell that is ready. Left out: nobody can |
    | `price` | In gold pieces. A cantrip counts as level 0.5 |
 
+   Without `aims` it also stands on the page **Potions** by itself, on the wheel of RT and with Shift I, on the road and in a fight: a sweet, a salve, an elixir. What has the tag `potion` comes first and is drunk. The rest stands below, under "Also for yourself", and is used. Nothing in the engine has to name it.
+
 3. A single one of its own is a normal item with the same ID. It wins over the pattern. To drop them all, a game puts the pattern into `without`: `[item.wand]`.
 
 4. Heroes make their own with a feature that `madeWith` names. It needs nothing but a name, and may ask for `casting`, the highest caster level somebody has:

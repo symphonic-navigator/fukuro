@@ -151,7 +151,7 @@ Read next to it: `sorcerer`, `bard` and `ranger` in `packages/rules-data/content
         save.after: { as: saver, handler: stand-in-for-save, params: { total: state.perform }, when: { tag: [sonic, language] } }
       ```
 
-   - The stance has an `aura`, which gives friends a feature as long as they are near. `tags: [performance]` on all of them: only one of these at a time.
+   - The stance has an `aura`, which gives friends a feature as long as they are near. `tags: [performance]` on all of them: only one of these at a time. Where it is heard shows by itself: [say-on-whom-a-skill-works.md](say-on-whom-a-skill-works.md), step 7.
 8. **One skill instead of another.** The rule `skill-by` names a skill that counts if it is better. `untrained` lets somebody use skills they never learned. `class-skill` makes one more class skill.
 
    <!-- from: packages/rules-data/content/class-features/versatile-strings.yaml -->

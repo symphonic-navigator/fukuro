@@ -30,7 +30,7 @@ Use this in the engine when you write a new page for the book or a new window. A
 
    <!-- from: apps/studio/src/gui/Book.tsx -->
    ```tsx
-   const PARTS: Record<EngineChapter | 'reactions', unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, skills: SKILLS, spells: SPELLS, formation: FORMATION, preparations: PREPARATIONS, bestiary: BESTIARY, grounds: GROUNDS, companions: COMPANIONS, camp: CAMP, reactions: REACTIONS }
+   const PARTS: Record<EngineChapter | 'reactions', unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, potions: POTIONS, skills: SKILLS, spells: SPELLS, formation: FORMATION, preparations: PREPARATIONS, bestiary: BESTIARY, grounds: GROUNDS, companions: COMPANIONS, camp: CAMP, reactions: REACTIONS }
    ```
 
 5. Give it places for lines where a game may want to say more: a name in `LINE_PLACES`, and `<Lines at="camp.person" about={p.id} />` in the page.

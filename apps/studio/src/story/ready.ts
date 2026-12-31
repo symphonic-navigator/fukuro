@@ -1,10 +1,10 @@
 // Preparations while a story is played: the card that gets the party ready, doing it, and taking it back. What is cast by whom is up to the rules, packages/crpg/src/preparing.ts.
-import { firstPlan, mayPrepare, prepBoard, prepareParty, SETTINGS, suggestedPlan, type PrepBoard, type PrepMiss, type PrepPart, type PrepPlan, type Preparations, type RunDeps, type StoryWorld } from '@fukuro/crpg'
+import { EVERYBODY, firstPlan, isBlessing, keepUp, kit, mayPrepare, plannedOn, prepBoard, prepareParty, prepLines, SETTINGS, suggestedPlan, type Ability, type PrepBoard, type PrepBuff, type PrepMiss, type PrepPart, type PrepPlan, type Preparations, type RunDeps, type StoryWorld } from '@fukuro/crpg'
 import type { Cue } from '@fukuro/render'
 import type { GameEvent } from '@fukuro/rules'
 import type { Game } from '@fukuro/story'
 import { cuesFor } from '../game/cues.ts'
-import { countedIn, isPlanned, lengthOf, PART_NAMES, type PrepRoad } from '../game/preparing.ts'
+import { countedIn, isKeptOn, isPlanned, withKept, lengthOf, PART_NAMES, type PrepRoad } from '../game/preparing.ts'
 
 /** What it needs of the story. */
 export interface ReadyHost {
@@ -42,6 +42,8 @@ export class Readying implements PrepRoad {
   get may(): boolean { return mayPrepare(this.#world, this.#host.deps) }
   /** Somebody of the party has something to prepare. Whoever has nothing need not hear of it. */
   get useful(): boolean { return this.may && this.board.buffs.length > 0 }
+  /** The game lets little blessings stay on, and somebody has one. */
+  get keeps(): boolean { return this.settings.always && this.board.buffs.some((b) => b.always) }
   get settings() { return { ...SETTINGS.prepare, ...this.#host.deps.settings?.prepare } }
   get kept(): Preparations { return this.#world.preparations }
   get board(): PrepBoard {
@@ -59,10 +61,11 @@ export class Readying implements PrepRoad {
   /** What would help most, if the player asks for it. */
   get suggestion(): PrepPlan {
     const { board } = this
-    return (this.#board!.suggested ??= suggestedPlan(board))
+    return (this.#board!.suggested ??= this.may ? suggestedPlan(board) : suggestedPlan(board, board.buffs.filter((b) => b.always).map((b) => b.id)))
   }
   keep(part: Partial<Preparations>): void {
-    this.#host.put({ ...this.#world, preparations: { ...this.kept, ...part } }, [])
+    // What was switched on works at once.
+    this.#host.put(keepUp({ ...this.#world, preparations: { ...this.kept, ...part } }, this.#host.deps), [])
     this.#host.changed()
   }
   show(on: boolean): void {
@@ -72,6 +75,27 @@ export class Readying implements PrepRoad {
     this.#host.changed()
     if (!on) this.#host.goOn()
   }
+
+  // ---- little blessings that stay on ----
+
+  /** What such a skill keeps up all the time, if somebody uses it on the road: itself, or all little blessings of this hero. Empty: it is cast once, like any other. */
+  blessingsOf(who: string, { shortcut, action }: Ability): PrepBuff[] {
+    if (!this.settings.always || (shortcut.kind === 'order' ? shortcut.order !== 'little-blessings' : shortcut.kind !== 'spell' && shortcut.kind !== 'action')) return []
+    const { content } = this.#host.deps
+    const ids = shortcut.kind === 'order' ? kit(this.#world.game, content, who).filter((a) => isBlessing(a, content)).map((a) => a.action) : [action]
+    if (!ids.some((id) => this.board.buffs.some((b) => b.always && b.id === id))) return []
+    return prepLines(this.board, this.plan, 'always').filter((b) => ids.includes(b.id))
+  }
+  /** Are they on for this hero, or for everybody? */
+  areOn(buffs: readonly PrepBuff[], who: string | null): boolean { return isKeptOn(this.plan, buffs, who === null ? EVERYBODY : [who]) }
+  /** The effects that stay on this hero by themselves. Their time means nothing on the road. */
+  keptOn(who: string): string[] {
+    const { plan } = this.kept
+    if (!this.settings.always || (plan && !Object.values(plan).some((it) => it.on.length > 0))) return []
+    return prepLines(this.board, this.plan, 'always').filter((b) => plannedOn(this.plan, b).includes(who)).flatMap((b) => b.ways[0]!.gifts.map((g) => g.feature))
+  }
+  /** Null: for everybody, also for whoever comes along later. */
+  switchBlessings(buffs: readonly PrepBuff[], who: string | null, on: boolean): void { this.keep({ plan: withKept(this.plan, buffs, who === null ? EVERYBODY : [who], on) }) }
 
   // ---- doing it ----
 

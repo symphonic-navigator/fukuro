@@ -3,7 +3,9 @@
 import type { Spoke } from '@fukuro/ui'
 import type { Studio } from '../studio.ts'
 import { chaptersOf, goTo } from './book.ts'
+import type { Desk } from './desk.ts'
 import { formationItems, orderItems, type PartyOrder } from './orders.ts'
+import { drinksOf } from './drinks.ts'
 import { takeSet } from './sets.ts'
 
 export interface MenuItem extends Spoke { run: () => void }
@@ -21,7 +23,7 @@ export function menuItems(studio: Studio, pointed: string | null = studio.comman
   if (calm) return placed(studio, [
     page('map', 'Map', 'map', 'Where the quests go on', busy), ...pages,
     page('spells', 'Spells', 'spiral', 'What is ready for the day', studio.desk!.spells.isThere ? null : 'Nobody here prepares spells'),
-    page('preparations', 'Preparations', 'ward', 'What you cast before a fight', studio.desk!.preparing.isThere ? busy : 'Nobody can prepare anything'),
+    page('preparations', 'Preparations', 'ward', 'What you cast, and what stays on', studio.desk!.preparing.hasPage ? busy : 'Nobody can prepare anything'),
     page('formation', 'Party', 'together', 'How you walk, and who comes along', busy),
   ])
   return placed(studio, [
@@ -40,7 +42,14 @@ function placed<Item extends Spoke & { run: () => void }>(studio: Studio, items:
     return as && it.id !== 'formation' ? { ...it, name: as.name, glyph: as.glyph as Item['glyph'] } : it
   })
 }
-/** The wheel of orders, with the ways to the camp and to the shapes the party can walk in. */
+/** The way to what the selected hero can drink. It stands on the wheel of RT, on the road and in a fight, always last: left of the top. */
+function potionsItem(studio: Studio): PartyOrder {
+  const { desk, commander, session } = studio
+  const who = desk!.selected
+  const left = who === null ? 0 : drinksOf(commander!, who).reduce((sum, it) => sum + (it.left ?? 1), 0)
+  return { id: 'potions', name: 'Potions', glyph: 'potion', note: left === 0 ? 'None in the bag' : `${left} in the bag, for ${session!.snapshot.shown.creatures[who!]!.name}`, on: false, problem: null, run: () => { goTo(studio, 'potions') } }
+}
+/** The wheel of orders, with the ways to the camp, to the potions and to the shapes the party can walk in. */
 export function orderWheel(studio: Studio): (PartyOrder | null)[] {
   const [tale, desk] = [studio.tale!, studio.desk!]
   const busy = tale.roaming ? null : 'Not now'
@@ -50,12 +59,21 @@ export function orderWheel(studio: Studio): (PartyOrder | null)[] {
     { id: 'shape', name: 'Formation', formation: tale.formation, slots: shape?.slots ?? [], note: shape ? `Now: ${shape.name}` : '', on: false, problem: shape?.problem ?? null, run: () => desk.setWheel({ kind: 'formation', picked: null }) },
     { id: 'ready', name: 'Get ready', glyph: 'ward', note: 'Cast what you have planned', on: false, problem: desk.preparing.isThere ? busy : 'Nobody can prepare anything', run: () => desk.preparing.open() },
     { id: 'camp', name: 'Camp', glyph: 'sleep', note: 'Rest, and who comes along', on: false, problem: busy, run: () => { goTo(studio, 'camp') } },
-  ] as PartyOrder[]), null]
+    potionsItem(studio),
+  ] as PartyOrder[])]
 }
 /** The shapes, and last the page where one sees who stands where. */
 export function formationWheel(studio: Studio): (PartyOrder | null)[] {
   const shapes = formationItems(studio.tale!, studio.desk!).slice(0, 7)
   return [...shapes, ...Array.from({ length: 7 - shapes.length }, () => null), { id: 'formation', name: 'Look at it', glyph: 'eye', note: 'Who stands where', on: false, problem: studio.tale!.roaming ? null : 'Not now', run: () => { goTo(studio, 'formation') } }]
+}
+/** So many places the wheel of heroes has. Never fewer than five: then the last one, the potions, lies in the same direction as on the road, however few they are. */
+export const heroPlaces = ({ party }: Pick<Desk, 'party'>): number => Math.max(party.length + 1, 5)
+/** The wheel of RT in a fight: the heroes, and last the potions. A hero has their ID and no name here. */
+export function heroWheel(studio: Studio): (MenuItem | null)[] {
+  const desk = studio.desk!
+  const places = heroPlaces(desk) - 1
+  return [...Array.from({ length: places }, (_, i) => { const id = desk.party[i]; return id === undefined ? null : { id, name: '', run: () => desk.select(id) } }), ...placed(studio, [potionsItem(studio)])]
 }
 /** What the one that was picked does. */
 export function pickWheel(studio: Studio, index: number | null): void {
@@ -63,7 +81,7 @@ export function pickWheel(studio: Studio, index: number | null): void {
   const { wheel } = desk
   desk.setWheel(null)
   if (!wheel || index === null) return
-  if (wheel.kind === 'party') { const id = desk.party[index]; if (id) desk.select(id); return }
+  if (wheel.kind === 'party') { const id = desk.party[index]; if (id) desk.select(id); else heroWheel(studio)[index]?.run(); return }
   if (wheel.kind === 'sets') return takeSet(studio, index)
   const item = (wheel.kind === 'orders' ? studio.tale && orderWheel(studio) : wheel.kind === 'formation' ? studio.tale && formationWheel(studio) : menuItems(studio))?.[index]
   if (!item) return

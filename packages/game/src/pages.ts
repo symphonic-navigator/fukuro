@@ -445,6 +445,8 @@ export interface PrepAbout {
   byWords: string
   /** There is more than one who could cast it. */
   canTurnCaster: boolean
+  /** It can go into another part. */
+  canTurnPart: boolean
   when: string
   supplies: readonly PrepSupply[]
   /** Where the spells go, in a sentence, and why something is missing. */
@@ -885,6 +887,22 @@ export interface Pages {
     }
   }
   /** What the hero wears, and what lies in the bag. What is pointed at is tried on: <Figure> wears it, and the numbers move. */
+  /** What the hero can use up on themselves, just like that: potions, and later whatever else needs no aim. */
+  potions: {
+    data: {
+      /** Potions first, then the rest. `deed` is what a press does, `problem` why it cannot be done now. */
+      chapters: readonly { title: string; things: readonly Thing[] }[]
+      /** The one that is looked at. */
+      now: string | null
+      about: ThingSheet | null
+      /** What it costs in a fight, and who may strike first, as sentences. Empty on the road. */
+      costs: readonly string[]
+    }
+    orders: {
+      /** The hero drinks it. On the road the page stays open for the next one. */
+      use(id: string): void
+    }
+  }
   gear: {
     data: {
       /** Where something can be worn, in the order of the game. `both`: the weapon in the other hand needs this one too. `wanted`: what is being dragged could go there. */
@@ -1193,6 +1211,10 @@ export interface Pages {
       parts: readonly { id: string; name: string; rows: readonly PrepRow[]; /** So many spells or abilities it takes, and the same in words: "10 spells". */ casts: number; counted: string; /** So many lines lack one. */ short: number; /** For so many fights a day it is enough, or null. */ fights: string | null }[]
       /** The part the light is in. */
       part: string
+      /** The part "always": what costs nothing and is kept up by itself. `on`: all of it for everybody. Null: there is nothing of that kind. */
+      always: { on: boolean } | null
+      /** The player has the plan. Without it the page is only about "always". */
+      planned: boolean
       /** The part for the day is done by itself after a night. Null: this game does not do that. */
       nights: boolean | null
       /** What is looked at: `chosen`, or the first cell. */
@@ -1211,6 +1233,8 @@ export interface Pages {
       turnCaster(spell: string, by: 1 | -1): void
       /** Into another part. */
       turnPart(spell: string, by: 1 | -1): void
+      /** All little blessings for everybody, or none at all. */
+      toggleKept(): void
       setNights(on: boolean): void
       suggest(): void
       undo(): void
@@ -1614,7 +1638,7 @@ export interface Pages {
       /** What is switched on. */
       on: readonly BarThing[]
       /** What is being aimed, and whether it can be done already. */
-      aiming: { words: string; ready: boolean } | null
+      aiming: { words: string; ready: boolean; /** What the button does then, such as "Do it". */ finish?: string } | null
       /** What is left of the turn. Null: it is not theirs. */
       actions: readonly TurnAction[] | null
       /** Who acts instead, in words. Null: they do, or there is no fight. */

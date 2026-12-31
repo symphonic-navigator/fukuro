@@ -54,12 +54,13 @@ export interface Ability {
   /** For actions: the kind of the feature they come from, such as "class-feature" or "condition". Null: everybody can do it, or somebody else is the reason. */
   origin?: string | null
 }
-/** A small spell that helps, without an end: what "All little blessings" casts one after the other. A light is none: it moves from one to the next, and gives away whoever carries it. */
+/** It is a light. That one moves from one to the next, and gives away whoever carries it. */
+export const shines = (action: Action, content: Content): boolean => action.apply.some(({ feature }) => content.feature(feature).rules.some((r) => r.rule === 'sheds-light'))
+/** A small spell that helps, without an end: what "All little blessings" casts one after the other. A light is none. */
 export const isBlessing = (ability: Ability, content: Content): boolean => {
   if (ability.shortcut.kind !== 'spell' || ability.shortcut.level !== 0) return false
   const action = content.action(ability.shortcut.spell)
-  const shines = action.apply.some(({ feature }) => content.feature(feature).rules.some((r) => r.rule === 'sheds-light'))
-  return !isHarmful(action) && !needsSquares(action) && action.apply.length > 0 && !shines
+  return !isHarmful(action) && !needsSquares(action) && action.apply.length > 0 && !shines(action, content)
 }
 
 /** It makes somebody better at skills, and at nothing else: of no use in a fight. */
@@ -113,7 +114,7 @@ export function kit(state: GameState, content: Content, id: string): Ability[] {
   for (const s of o.styles) add('attack', { kind: 'full-attack', style: [s.id] }, s.name, 'A full attack in this style, for the whole turn.', 'full-round', o.fullAttack.running ? 'a full attack is running' : o.fullAttack.problem)
   const { turn } = o
   const whole = turn.standard >= 1 && turn.move >= 1 && !turn.moved && !turn.stepped
-  add('maneuver', { kind: 'charge' }, 'Charge', 'Run at least 10 feet in a straight line and strike: +2 to hit, −2 to AC.', 'full-round', o.hurdles.charge, { nobody: nobody(o.charge) })
+  add('maneuver', { kind: 'charge' }, 'Charge', `Run 10 to ${o.chargeFeet} feet in a straight line and strike: +2 to hit, −2 to AC.${o.chargeCost === 'standard' ? ' With only one action no further than your speed.' : ''}`, o.chargeCost, o.hurdles.charge, { nobody: nobody(o.charge) })
   add('maneuver', { kind: 'withdraw' }, 'Withdraw', 'Leave a fight at twice your speed. The first square does not provoke.', 'full-round', whole && o.moves.length > 0 ? null : 'needs a whole turn')
   add('maneuver', { kind: 'trip' }, 'Trip', 'Bring an enemy to the ground, instead of an attack.', 'standard', o.hurdles.trip, { nobody: nobody(o.trip) })
   add('maneuver', { kind: 'disarm' }, 'Disarm', 'Strike the weapon from an enemy\'s hand, instead of an attack.', 'standard', o.hurdles.disarm, { nobody: nobody(o.disarm) })

@@ -189,7 +189,7 @@ describe('its own fights', () => {
     const words = (await loadProject(join(dir, 'stories/beginning'), gameFolder(dir).settings)).content.settings.combat
     expect(words).toMatchObject({ begin: 'Man the valves', won: 'Victory', edge: '#c8641e' })
     const combat = new Combat(scripts.combat, { run: (_: string, work: () => void) => work() } as never)
-    const crew = (health: number, open = false) => ({ words, surprise: false, edge: null, view: { mode: 'fight' as const, round: 1, people: [{ mine: true, health }], state: (id: string) => id === 'state.gate-open' && open } as never })
+    const crew = (health: number, open = false) => ({ words, surprise: null, edge: null, view: { mode: 'fight' as const, round: 1, people: [{ mine: true, health }], state: (id: string) => id === 'state.gate-open' && open } as never })
     const game = {}
     expect(combat.follow(game, crew(1))).toMatchObject({ title: 'Man the valves' })
     expect(combat.edge).toEqual({ color: '#c8641e', strength: 0.55 })
