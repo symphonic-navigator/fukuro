@@ -33,7 +33,7 @@ test('a size counts from the measure of the window', () => {
   expect(layoutCss(LayoutSchema.parse({ party: { size: 1.25 } }))).toContain('--u: calc(var(--unit, 16px) * 1.25)')
 })
 test('what cannot be is said', () => {
-  expect(wrong({ minimap: { hide: true } }).join()).toMatch(/minimap/)
+  expect(wrong({ weathervane: { hide: true } }).join()).toMatch(/weathervane/)
   expect(wrong({ bar: { at: 'left' } }).join()).toMatch(/^bar\.at: .*bottom/)
   expect(wrong({ messages: { hide: true } }).join()).toMatch(/^messages/)
   expect(wrong({ quest: { by: [1, 0] } }).join()).toMatch(/^quest\.by: .*at/)

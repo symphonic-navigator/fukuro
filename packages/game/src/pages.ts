@@ -1572,6 +1572,18 @@ export interface Pages {
       way(): { feet: number; angle: number } | null
     }
   }
+  /** Always on the screen on the road, unless the player has turned it off: the land around the party. <LandAround> draws it. */
+  minimap: {
+    data: { /** Of the scene. */ name: string; /** It turns with the view. Otherwise north is up. */ turns: boolean }
+    orders: {
+      /** The large map. */
+      open(): void
+      /** From one way to the other. It is kept for this player. */
+      turn(): void
+      /** All in radians, clockwise from the top of the small map: where north is (`turn`), which way whoever goes first faces, and which way the quest goes on. They change with every step, so ask in `every`. `way` is null if nobody knows, or if they are there. */
+      bearings(): { turn: number; facing: number; way: number | null }
+    }
+  }
   /** Which kinds of ground the party has met. It is there as soon as they have met one. */
   grounds: {
     data: {

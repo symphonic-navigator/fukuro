@@ -6,7 +6,7 @@ import { AllHints } from '../../studio/src/gui/FirstHint.tsx'
 import { AllWords } from '../../studio/src/gui/Notes.tsx'
 import { restart } from '../../studio/src/storage.ts'
 import { qualityName } from '../../studio/src/game/quality.ts'
-import { afresh, LIGHTNINGS, type Settings } from '../../studio/src/settings.ts'
+import { afresh, LIGHTNINGS, MINIMAPS, type Settings } from '../../studio/src/settings.ts'
 import { OVERTURES } from '../../studio/src/game/overture.ts'
 import { HASTES } from '../../studio/src/ui/dialogs.tsx'
 import { Sheet } from './Sheet.tsx'
@@ -60,6 +60,7 @@ export function Options(all: Shown & { onReports: () => void }) {
             {one('opening', 'When a fight begins', OVERTURES, 'Who began it, why, and who is surprised. Any press goes on.')}
             {one('rolls', 'Rolls on the table', [['all', 'All of them'], ['mine', 'Mine'], ['off', 'None']], 'Each with what it is for and all that is added to it.')}
             {flag('follow', 'The camera follows', 'In a fight it goes along with whoever acts.')}
+            {one('minimap', 'Small map', MINIMAPS, 'On the road, in the corner. The float on its edge shows the way to your quest.')}
             {flag('showUses', 'Always show what can be used', 'On the road, with its name. Otherwise hold Alt, or the right stick.')}
             {flag('hints', 'Hints', 'A small card the first time something comes up. All of them stand under "Controls".')}
             {settings.hints && <Row onClick={() => studio.setHintsRead([])}><span className="words"><b>Show the hints again</b><small>Each of them comes once more</small></span></Row>}

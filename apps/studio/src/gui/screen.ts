@@ -205,6 +205,30 @@ export function questOf(studio: Studio): Pages['quest'] {
   }
 }
 
+/** So close to the goal, in squares, nobody needs to be told the way. */
+const THERE = 4
+/** Clockwise from the top of the small map, in radians, for a way over the squares. `turn`: how far the small map is turned. */
+export const bearingOn = (dx: number, dy: number, turn: number): number => Math.atan2(dx, -dy) + turn
+/** How far the small map is turned, so that up on it is away from the camera. */
+export const turnOfMap = ({ settings, stage }: Pick<Studio, 'settings' | 'stage'>): number => (settings.minimap === 'north' || !stage ? 0 : (stage.camera.shown().rotation * Math.PI) / 180)
+export function minimapOf(studio: Studio): Pages['minimap'] {
+  const tale = studio.tale!
+  const { minimap } = studio.settings
+  return {
+    data: { name: tale.scene.name, turns: minimap !== 'north' },
+    orders: {
+      open: () => goTo(studio, 'map'),
+      turn: () => studio.set({ minimap: minimap === 'north' ? 'view' : 'north' }),
+      bearings() {
+        const { pointer, leader } = tale
+        const turn = turnOfMap(studio)
+        const facing = ((leader === null ? null : tale.standing(leader))?.facing ?? 180) * (Math.PI / 180)
+        return { turn, facing: bearingOn(Math.sin(facing), Math.cos(facing), turn), way: pointer && pointer.left > THERE ? bearingOn(pointer.toward[0], pointer.toward[1], turn) : null }
+      },
+    },
+  }
+}
+
 /** What is being aimed, on the road or in a fight. */
 function aimingOf({ tale, commander: leads, desk: open }: Studio, id: string): Pages['bar']['data']['aiming'] {
   const [commander, desk] = [leads!, open!]
