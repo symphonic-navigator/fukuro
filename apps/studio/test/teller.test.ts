@@ -102,3 +102,22 @@ test('the answer of the hero is heard first, in the voice of the hero, and what 
   seen.end()
   expect(seen.log).toEqual(['line-why.hero-man.mp3', 'line-come-in.mp3'])
 })
+test('a line that somebody else cuts off can still be read, and the others follow', () => {
+  const seen = { log: [] as string[], speaking: null as string | null, end: (_cut?: boolean) => {} }
+  const teller = new Teller({
+    play: (file, done) => { seen.log.push(file); seen.end = done; return () => seen.log.push('stop') },
+    wait: (seconds, done) => { seen.log.push(`wait ${seconds.toFixed(2)}`); seen.end = () => done(); return () => seen.log.push('forget') },
+    speaking: (who) => { seen.speaking = who }, gesture() {}, line: (line) => { seen.log.push(line?.id ?? '-') }, least: 3,
+  })
+  teller.add(lines)
+  seen.end(true)
+  expect(seen.speaking).toBeNull()
+  expect(seen.log).toEqual(['come-in', 'line-come-in.mp3', 'wait 3.00'])
+  seen.end()
+  seen.end()
+  expect(seen.log.slice(3)).toEqual(['-', 'wait 0.35', 'water', 'line-water.mp3'])
+  // Whatever hushes the teller also ends the reading.
+  seen.end(true)
+  teller.hush()
+  expect(seen.log.slice(7)).toEqual(['wait 3.00', 'forget', '-'])
+})
