@@ -760,17 +760,28 @@ export interface LogEntry {
   /** Every number, taken apart. `die` lies before the parts, `total` is what they come to. A part that does not count has lost to a better one of its type. */
   details: readonly { title: string; parts: readonly { label: string; type: string; value: number; counts: boolean }[]; note?: string; die?: number; total?: number }[]
 }
-/** Something the player is told in passing. */
+/** Something the player is told in passing, after it has happened. */
 export interface Notice {
   id: number
-  /** "note" is a plain word, "bad" says why something does not work, "said" was called out in a fight. */
-  kind: 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'rested' | 'ended' | 'said' | 'note' | 'bad'
-  /** Empty for a plain word. */
+  kind: 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'rested' | 'ended'
   title: string
   text: string
   /** Of what the party has gained by it, each kind once. Such a message goes before all others: nobody shall miss it. Empty for everything else. */
   pictures: readonly ThingPicture[]
   /** It has been read. It is still here for almost a second, time enough to burst or fade. */
+  going: boolean
+}
+/** What happens at this moment. */
+export interface MomentNow {
+  id: number
+  /** "found": somebody has noticed something hidden, "danger": a trap. Both are large. The others are plain words: "warn" is a danger, "said" was called out in a fight, "note" answers what the player has done, "bad" says why something does not work. */
+  kind: 'found' | 'danger' | 'warn' | 'said' | 'note' | 'bad'
+  /** Who has noticed it, or who calls. May be empty. */
+  title: string
+  text: string
+  /** What there is to see, for a find. May be empty. */
+  sub: string
+  /** It has been read. It is still here for almost a second, time enough to fade. */
   going: boolean
 }
 export interface Pages {
@@ -1511,7 +1522,7 @@ export interface Pages {
       /** Null: nothing now. Another `id` is another one, even with the same words. */
       banner: { id: number; kind: 'begin' | 'won' | 'fled' | 'parted' | 'show'; title: string; /** Small, below it. May be empty. */ sub: string; /** Who is surprised, at the beginning of a fight. May be missing. */ line?: string; /** How long it stays. */ seconds: number; /** It stays until the player goes on or the first one acts, however long that is. */ stays?: boolean } | null
     }
-    orders: Record<string, never>
+    orders: { /** Away with it before its time. Does nothing for one that `stays`. */ dismiss(id: number): void }
   }
   /** The way into sleep and out of it: what goes by in the dark. The program makes it dark and light again around it. */
   dream: {
@@ -1521,10 +1532,19 @@ export interface Pages {
     }
     orders: { skip(): void }
   }
+  /** What happens at this moment, where the player looks. At most one find and two plain words. The program knows how long they stay. */
+  moment: {
+    data: { moments: readonly MomentNow[] }
+    orders: {
+      dismiss(id: number): void
+      /** As long as somebody reads, nothing goes. */
+      hold(on: boolean): void
+    }
+  }
   /** What has just happened. The program knows how long it takes to read a message. */
   news: {
     data: {
-      /** The oldest first. What the party has gained goes first. At most three things that have happened and one that was gained, only one in a small window (more wait for their turn), and two plain words: "note", "bad" and "said". */
+      /** The oldest first. What the party has gained goes first. At most three things that have happened and one that was gained, only one in a small window (more wait for their turn). */
       messages: readonly Notice[]
     }
     orders: {
@@ -1542,6 +1562,18 @@ export interface Pages {
       open(): void
       /** How far it is, and in which direction on the screen: 0 is up, in radians. It changes with every step, so ask in `every`. Null: nobody knows. */
       way(): { feet: number; angle: number } | null
+    }
+  }
+  /** Always on the screen on the road, unless the player has turned it off: the land around the party. <LandAround> draws it. */
+  minimap: {
+    data: { /** Of the scene. */ name: string; /** It turns with the view. Otherwise north is up. */ turns: boolean }
+    orders: {
+      /** The large map. */
+      open(): void
+      /** From one way to the other. It is kept for this player. */
+      turn(): void
+      /** All in radians, clockwise from the top of the small map: where north is (`turn`), which way whoever goes first faces, and which way the quest goes on. They change with every step, so ask in `every`. `way` is null if nobody knows, or if they are there. */
+      bearings(): { turn: number; facing: number; way: number | null }
     }
   }
   /** Which kinds of ground the party has met. It is there as soon as they have met one. */

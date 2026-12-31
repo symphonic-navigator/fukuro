@@ -2,7 +2,7 @@ import { begin, prepare, SceneSchema, type SceneCreature } from '@fukuro/crpg'
 import type { Hit } from '@fukuro/render'
 import { rulesPack } from '@fukuro/rules-data'
 import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
-import { buildContent, change, CORE, currentActor, defineActionHandler, hide, look, reveal, setAid } from '@fukuro/rules'
+import { buildContent, change, CORE, currentActor, defineActionHandler, hide, look, reveal, setAid, targetProblem } from '@fukuro/rules'
 import { describe, expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'
@@ -436,6 +436,66 @@ test('whoever can be charged stands on green before anybody is pointed at, with 
   commander.pointAt('wolf')
   expect(commander.hint()!.problem).toMatch(/^too far to charge: \d+ feet, and 60 are possible$/)
 })
+/** Where the overlay says that a skill goes, as a question about one square. */
+const shownRange = (commander: Commander) => { const all = new Set(commander.overlays().squares!.range ?? []); return Object.assign((x: number, y: number) => all.has(`${x},${y}`), { size: all.size }) }
+test('a spell with a range shows how far it goes, and stops at walls', async () => {
+  const { session, commander } = await table('iselin', [{ hero: hero('wizard', 3), at: [1, 5] }, { monster: 'creature.orc', at: [14, 10] }])
+  expect(shownRange(commander).size).toBe(0)
+  const ray = commander.options!.spells.find((s) => s.spell === 'action.ray-of-frost')!
+  const armed = { kind: 'spell', spell: ray.spell, book: ray.book, level: ray.level } as const
+  commander.arm(armed)
+  // Close range at caster level 3: 25 feet and 5 more for two levels. Every second diagonal counts twice.
+  const goes = shownRange(commander)
+  expect([goes(7, 5), goes(8, 5), goes(5, 9), goes(6, 10)]).toEqual([true, false, true, false])
+  // Nobody is there: it is the same whoever is pointed at.
+  commander.pointAt('orc')
+  expect(shownRange(commander).size).toBe(goes.size)
+  commander.arm(null)
+  expect(shownRange(commander).size).toBe(0)
+  // Looking at it in the bar is enough.
+  commander.looksAt = () => commander.kitOf('iselin').find((it) => it.shortcut.kind === 'spell' && it.shortcut.spell === ray.spell)!
+  expect(shownRange(commander).size).toBe(goes.size)
+  commander.looksAt = () => null
+  const { state } = session.snapshot
+  session.put({ ...state, encounter: { ...state.encounter!, map: { ...state.encounter!.map, walls: Array.from({ length: 12 }, (_, y) => `4,${y}`) } } })
+  commander.arm(armed)
+  const walled = shownRange(commander)
+  expect([walled(3, 5), walled(4, 5), walled(5, 5)]).toEqual([true, false, false])
+})
+test('the squares in range are those where the rules let somebody be a target', async () => {
+  const { session, commander } = await table('iselin', [{ hero: hero('wizard', 3), at: [6, 5] }, { monster: 'creature.orc', at: [14, 10] }])
+  const { state } = session.snapshot
+  const walls = ['8,3', '8,4', '8,5', '4,7', '5,7', '3,2']
+  session.put({ ...state, encounter: { ...state.encounter!, map: { ...state.encounter!.map, walls } } })
+  const ray = commander.options!.spells.find((s) => s.spell === 'action.ray-of-frost')!
+  commander.arm({ kind: 'spell', spell: ray.spell, book: ray.book, level: ray.level })
+  const goes = shownRange(commander)
+  const now = session.snapshot.state
+  for (let x = 0; x < 16; x++) for (let y = 0; y < 12; y++) {
+    if (walls.includes(`${x},${y}`) || (x === 6 && y === 5)) continue
+    const there = { ...now, encounter: { ...now.encounter!, positions: { ...now.encounter!.positions, orc: { x, y, layer: 0 } } } }
+    const problem = look(there, content, (w) => targetProblem(w, { actor: 'iselin', action: content.action(ray.spell), casterLevel: ray.casterLevel }, 'orc'))
+    expect([x, y, goes(x, y)]).toEqual([x, y, problem === null])
+  }
+})
+test('a blade shows how far it reaches: from here, or from where one walks first', async () => {
+  const { commander } = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [3, 3] }, { monster: 'creature.ghoul', at: [7, 3] }])
+  commander.arm({ kind: 'action', action: 'action.cleave' })
+  expect([...commander.overlays().squares!.range!].sort()).toEqual(['2,2', '2,3', '2,4', '3,2', '3,3', '3,4', '4,2', '4,3', '4,4'])
+  commander.pointAt('ghoul')
+  const goes = shownRange(commander)
+  expect([goes.size, goes(7, 3), goes(3, 3)]).toEqual([9, true, false])
+  commander.arm({ kind: 'trip' })
+  expect(shownRange(commander).size).toBe(9)
+})
+test('what reaches the whole map, or stays with whoever does it, shows no range', async () => {
+  const { commander } = await table('iselin', [{ hero: hero('wizard', 5), at: [1, 5] }, { monster: 'creature.orc', at: [10, 4] }])
+  const fireball = commander.options!.spells.find((s) => s.spell === 'action.fireball')!
+  commander.arm({ kind: 'spell', spell: fireball.spell, book: fireball.book, level: fireball.level })
+  expect(shownRange(commander).size).toBe(0)
+  commander.arm({ kind: 'charge' })
+  expect(shownRange(commander).size).toBe(0)
+})
 test('a charge that lets somebody strike on the way says so beforehand', async () => {
   const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [1, 5] }, { monster: 'creature.orc', at: [7, 5] }, { monster: 'creature.wolf', at: [3, 6] }])
   commander.arm({ kind: 'charge' })
@@ -658,4 +718,19 @@ test('whoever aims a spell reads what it does: least, most, average', async () =
   commander.point(at(10.5, 4.5, 'orc'))
   // Five dice at level 5: 5 to 30, on average 17.5.
   expect(commander.hint()!.lines).toContain('5 to 30 damage, 17 on average, half if they save')
+})
+test('a song that others have to listen to is aimed, and stopped without aiming at anybody', async () => {
+  const { session, commander } = await table('linnet', [{ hero: hero('bard', 1), at: [2, 3] }, { monster: 'creature.orc', at: [12, 3] }])
+  const song = () => commander.kitOf('linnet').find((a) => a.action === 'action.fascinate')!
+  expect(commander.aims(song())).toBe(true)
+  expect(commander.use(song().shortcut)).toBeNull()
+  expect(commander.aiming()?.option).toMatchObject({ kind: 'creatures', count: 1 })
+  await session.order({ type: 'use', actor: 'linnet', action: 'action.fascinate', targets: ['orc'] })
+  commander.arm(null)
+  // With this seed the orc does not resist.
+  expect(song().on).toBe(true)
+  expect(commander.aims(song())).toBe(false)
+  expect(commander.use(song().shortcut)).toBeNull()
+  await settled()
+  expect(song().on).toBe(false)
 })

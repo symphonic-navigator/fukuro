@@ -34,10 +34,12 @@ Use this when the party should stand at the side, the quest in another corner, o
    | `turns` | The order of turns in a fight | moved, lined up, hidden |
    | `score` | The sheet on which a turn is written down before it is played. While it is open, the order of turns makes room | moved to the top or the bottom |
    | `quest` | The quest the player follows | moved, hidden |
+   | `minimap` | The small map with its compass, on the road. Players choose for themselves whether it turns with the view, has north up, or is not there | moved, hidden |
    | `pointer` | The needle on the ground and the float where the quest goes on | hidden |
    | `banner` | The large words when a fight begins and ends | moved, hidden |
    | `edge` | The color around the edge of the picture during a fight | hidden |
-   | `news` | What has just happened: found, learned, a new quest. Hidden, the plain words above the action bar are gone as well | moved, hidden |
+   | `news` | What has just happened: received, learned, a new quest | moved, hidden |
+   | `moment` | What happens at this moment, without a panel: large when somebody notices something, small above the action bar why something does not work. Only what is noticed can be moved | moved to the top or the bottom, hidden |
    | `aim` | The card about whom one aims at, with the chance | moved, hidden |
    | `hint` | The words beside the pointer | hidden |
    | `keys` | The line at the bottom that says what the keys do. The way to the menu stays, and on a touch screen all of it | hidden |

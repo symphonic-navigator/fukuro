@@ -104,7 +104,7 @@ export const SPELLS: AnyHandler[] = [
         else if (word === 'drop' && held) dropItem(ctx, held.id, id)
         // Whatever the word, obeying it takes the next turn.
         const obeys = word === 'approach' ? ctx.params.called : word === 'flee' ? ctx.params['sent-away'] : ctx.params.halted
-        ctx.applyFeature(id, obeys, { source: ctx.self, duration: { rounds: 1 } })
+        ctx.applyFeature(id, obeys, { source: ctx.self, duration: { rounds: 1 }, state: { casterLevel: ctx.casterLevel, dc: ctx.dc, spell: ctx.action.id } })
       }
     },
   }),

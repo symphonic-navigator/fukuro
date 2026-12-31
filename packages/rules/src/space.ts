@@ -220,7 +220,10 @@ function lineBlocked(ax: number, ay: number, bx: number, by: number, blocked: Se
   const y0 = Math.floor(Math.min(ay, by)) - 1
   const y1 = Math.ceil(Math.max(ay, by))
   for (let x = x0; x <= x1; x++) {
-    for (let y = y0; y <= y1; y++) if (blocked.has(key(x, y)) && crosses(ax, ay, bx, by, x, y)) return true
+    // Only the part of the column that the line passes, and a square more on either side.
+    const [ya, yb] = ax === bx ? [ay, by] : [x, x + 1].map((it) => ay + (by - ay) * Math.min(1, Math.max(0, (it - ax) / (bx - ax)))) as [number, number]
+    const last = Math.min(y1, Math.ceil(Math.max(ya, yb)))
+    for (let y = Math.max(y0, Math.floor(Math.min(ya, yb)) - 1); y <= last; y++) if (blocked.has(key(x, y)) && crosses(ax, ay, bx, by, x, y)) return true
   }
   // Along a grid line it only touches squares; a wall on both sides closes the gap.
   if ((ay === by && Number.isInteger(ay)) || (ax === bx && Number.isInteger(ax))) {
@@ -341,8 +344,19 @@ function coverAbove(m: BattleMap, from: Point[], to: Point[], softer: Set<string
   }
   return best
 }
+/** Whether anything gets from here to there: the same as less than full cover, but the first free line is enough. */
 export function hasLine(m: BattleMap, from: Point[], to: Point[]): boolean {
-  return coverBetween(m, from, to) < 2
+  const { flat, walls } = boardOf(m)
+  if (!flat || from[0]?.down || to[0]?.down) return coverBetween(m, from, to) < 2
+  return walls.size === 0 || from.some((p) => to.some((q) => corners(p).some(([ax, ay]) => corners(q).some(([bx, by]) => !lineBlocked(ax, ay, bx, by, walls)))))
+}
+/** Every floor somebody can be reached on from where this one stands. `isBeyond` says what is too far, or too near. Empty where nothing on the map is: then there is no limit to show. */
+export function withinLimits(w: World, id: string, isBeyond: (from: Point[], to: Point[]) => boolean): Point[] {
+  const m = map(w)
+  const from = squaresOf(w, id)
+  const all = [...allFloors(m)]
+  const within = all.filter((p) => !isBeyond(from, [p]))
+  return within.length === all.length ? [] : within.filter((p) => hasLine(m, from, [p]))
 }
 /** Cover for an attack: walls and obstacles, and for ranged attacks also creatures in between. */
 export function coverFor(w: World, attacker: string, target: string, ranged: boolean): 0 | 1 | 2 {
@@ -796,8 +810,9 @@ export function* flankersWith(w: World, attacker: string, target: string, threat
   const side = sideOf(w, target)
   const base = w.state.encounter!.positions[target]!
   const targetSquares = squaresOf(w, target)
+  const turned = (id: string) => Boolean(w.rule(id, 'flanks-for-enemies'))
   for (const ally of w.present()) {
-    if (ally === attacker || ally === target || !w.isAlly(ally, attacker) || !w.isUp(ally) || !threatens(w, ally, targetSquares, threat(w, ally))) continue
+    if (ally === attacker || ally === target || w.isAlly(ally, attacker) === (turned(ally) !== turned(attacker)) || !w.isUp(ally) || !threatens(w, ally, targetSquares, threat(w, ally))) continue
     if (squaresOf(w, attacker).some((a) => squaresOf(w, ally).some((b) => opposite(a, b, base, side)))) yield ally
   }
 }

@@ -1,0 +1,16 @@
+id: feature.dance-against-sights
+name: Dance Against Sights
+text: Draws all eyes away from false images. The last Perform check counts until the next one.
+kind: stance
+tags: [performance]
+when: { at-least: [rule.can-act, 1] }
+aura: { feature: feature.eyes-elsewhere, affects: everyone, self: true, radius: 30 }
+on:
+  feature.applied:
+    - { handler: roll-skill, params: { skill: skill.perform, key: perform } }
+    - { handler: free-with-total, params: { among: feature.eyes-elsewhere, tags: [pattern, figment], total: state.perform, seen: true } }
+  turn.started:
+    - { handler: roll-skill, params: { skill: skill.perform, key: perform } }
+    - { handler: free-with-total, params: { among: feature.eyes-elsewhere, tags: [pattern, figment], total: state.perform, seen: true } }
+  creature.dropped: { handler: end-feature, params: { reason: the song breaks off } }
+glyph: mirror

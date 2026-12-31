@@ -12,6 +12,12 @@ export interface LandProps {
   /** Lies in the place of our picture of the scene, stretched over all of it: a drawing, for example. */
   children?: ReactNode
 }
+export interface LandAroundProps {
+  /** What a mark looks like. Whoever goes first stands in the middle and is not among them. Null: this one is left out. */
+  sign(mark: MapMark): ReactNode
+  /** Squares from the middle to the edge. */
+  reach?: number
+}
 /** Parts that only the program can draw. */
 export interface PageHost {
   face(id: string, framed: boolean, whole: boolean, inside?: ReactNode): ReactNode
@@ -25,6 +31,7 @@ export interface PageHost {
   lines(at: string, about: string): LineOnPage[]
   creature(key: string): ReactNode
   land(props: LandProps): ReactNode
+  landAround(props: LandAroundProps): ReactNode
   /** Lays something over the whole screen, until it is gone. */
   above(what: ReactNode): ReactNode
   /** What the buttons of the controller are called. */

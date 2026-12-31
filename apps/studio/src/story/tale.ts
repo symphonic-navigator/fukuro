@@ -214,6 +214,10 @@ export interface Pointer {
 const onward = (way: Guide['way'], from: { x: number; y: number }) => { const { toward, left } = bearing(way, from); return { toward, left } }
 /** Seconds after which the way is looked at again, and squares one may stray from it. */
 const [LOOK_AGAIN, STRAYED] = [1, 1.5]
+/** Seconds after which the small map may be worked out anew. */
+const NEAR_AGAIN = 1
+/** The floor the party is on, and what stands on it. */
+export interface Around { map: PlayerMap; marks: MapMark[] }
 export interface SavedTale { story: string; fighting: boolean; calm: { story: string } | null; /** How the fight that goes on began, for another try. Older saves do not know. */ entry?: { story: string; against: string[]; opening: Beginning }; /** Corners of squares, in saves from before people stood on places of their own. */ places?: Record<string, { x: number; y: number }> }
 export function readSavedTale(raw: unknown): SavedTale | undefined {
   const it = raw as Partial<SavedTale> | null | undefined
@@ -269,7 +273,7 @@ export class Tale {
   lines: Said[] = []
   /** What somebody has said in passing. It waits until nobody talks any more. */
   #remarks: Line[] = []
-  get news(): News[] { return this.session.messages.all.filter((it) => !it.going && it.kind !== 'note' && it.kind !== 'bad') }
+  get news(): News[] { return this.session.messages.all.filter((it) => !it.going && it.kind !== 'note' && it.kind !== 'bad' && it.kind !== 'warn') }
   hit: Hit | null = null
   /** The next click attacks. */
   armed = false
@@ -1837,6 +1841,7 @@ export class Tale {
     if (this.#spoils && !this.#o.cheers?.()) this.#openSpoils()
     this.#showing?.run.tick(seconds)
     this.#sinceLook += seconds
+    if (this.#near) this.#near.for += seconds
     this.#atPin()
     if (this.hurdle) this.hurdle.for += seconds
     const speed = this.#o.speed?.() ?? 1
@@ -2751,6 +2756,27 @@ export class Tale {
     const storeys = storeysOf(this.scene)
     return marksOf(map, this.questGoals, (at) => storeyAt(storeys, this.deps.ground.heightAt(at)), this.game.world.pins)
   }
+  #near: { of: readonly unknown[]; around: Around; for: number } | null = null
+  /** What lies around the party, for the small map in the corner. It is asked for in every picture and takes time to work out: only when something on it has changed, and once a second at most. */
+  get landAround(): Around | null {
+    const { leader } = this
+    const at = leader === null ? undefined : this.places[leader]
+    if (!at) return null
+    const old = this.#near
+    if (old && old.for < NEAR_AGAIN) return old.around
+    const { world } = this.game
+    // The states of doors and levers are written anew with every beat, also when they stay the same.
+    const of = [world.explored, JSON.stringify(world.objects), world.piles, world.pins, world.following, world.here, world.creatures, world.game, leader, storeyAt(storeysOf(this.scene), at.height)]
+    if (old && old.of.every((it, i) => it === of[i])) { old.for = 0; return old.around }
+    const map = playerMap(world, this.deps)
+    this.#near = { of, for: 0, around: { map, marks: this.#marksOn(map)[map.here]! } }
+    return this.#near.around
+  }
+  /** Where somebody is in the picture right now, and which way they face: degrees, 0 toward greater y. */
+  standing(id: string): { x: number; y: number; height: number; facing: number } | null {
+    const at = this.places[id]
+    return at ? { ...this.#between(id), facing: at.facing } : null
+  }
   /** The waypoint the player follows, or null. */
   get followedPin(): Pin | null { return pinOf(this.now.world, this.now.world.following) }
   /** The waypoint at what is picked on the map, or null. */
@@ -3003,7 +3029,7 @@ export class Tale {
   #warn(text: string): void {
     this.said = null
     this.complaint = text
-    this.#add('bad', '', text)
+    this.#add('warn', '', text)
     this.#o.changed()
   }
   calm(): void {

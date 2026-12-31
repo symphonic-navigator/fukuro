@@ -3,7 +3,7 @@
 import { isHarmful, type Action, type Content, type GameState } from '@fukuro/rules'
 import { z } from 'zod'
 import { BarSchema, bundle, everything, front, isGroup, MOST, PLACES, readBar, type Bar, type SkillGroup, type What } from './bar.ts'
-import { isBlessing, keyOf, type Ability, type Shortcut } from './kit.ts'
+import { helpsSkillsAlone, isBlessing, keyOf, type Ability, type Shortcut } from './kit.ts'
 
 export const blank = (): Bar => Array<null>(PLACES).fill(null)
 /** The same skill, whatever level it is cast at. */
@@ -63,7 +63,9 @@ export function lower(kit: readonly Ability[], content: Content, { turns, slow }
   const charge = mine.filter((a) => a.shortcut.kind === 'charge')
   const small = mine.filter((a) => a.shortcut.kind === 'spell').filter((a, i, all) => all.findIndex((b) => b.action === a.action) === i)
   const zaps = small.filter((a) => isHarmful(content.action(a.action!)))
-  const buffs = small.filter((a) => isBlessing(a, content))
+  const blessings = small.filter((a) => isBlessing(a, content))
+  const forWords = blessings.filter((a) => helpsSkillsAlone(content.action(a.action!), content))
+  const buffs = [...blessings.filter((a) => !forWords.includes(a)), ...forWords]
   const deeds = mine.filter((a) => a.group === 'ability' && a.shortcut.kind === 'action')
   const all = turns ? [] : mine.filter((a) => a.shortcut.kind === 'order' && a.shortcut.order === 'little-blessings')
   /** Only there because of what has just happened, such as a net or a fall. */

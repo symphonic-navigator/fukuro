@@ -12,6 +12,9 @@ import type { LightningLook } from './game/weather.ts'
 export type QualityName = Level | 'auto' | 'own'
 /** Pictures a second at most. */
 export const LIMITS = [{ value: '0', label: 'As many as the screen shows' }, { value: '60', label: '60 a second' }, { value: '30', label: '30 a second, quiet and cool' }]
+/** The small map in the corner: it turns with the camera, or north is always up. */
+export type MinimapWay = 'view' | 'north' | 'off'
+export const MINIMAPS: readonly (readonly [MinimapWay, string])[] = [['view', 'Turns with the view'], ['north', 'North is up'], ['off', 'None']]
 export interface Settings {
   quality: QualityName
   /** The player's own quality. It is kept while another one is used. */
@@ -34,6 +37,7 @@ export interface Settings {
   showUses: boolean
   /** Small cards the first time something comes up. */
   hints: boolean
+  minimap: MinimapWay
   /** While building a region: what lies beside it. */
   showAround: boolean
   showGrid: boolean
@@ -73,7 +77,7 @@ export interface Settings {
 /** Whoever has asked their system for less motion begins with the soft one. */
 const gentle = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 export const LIGHTNINGS: readonly (readonly [LightningLook, string])[] = [['full', 'With flicker'], ['soft', 'A soft glow'], ['off', 'None']]
-export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, stops: true, opening: 'full', showBlocked: false, showUses: false, hints: true, showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, talk: 0.3, ducking: true, effects: 0.7, showCamera: false, follow: true, rolls: 'all', look: '', lightning: gentle ? 'soft' : 'full', size: 1, keys: {}, onBreak: 'ask', endTurns: false }
+export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, stops: true, opening: 'full', showBlocked: false, showUses: false, hints: true, minimap: 'view', showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, talk: 0.3, ducking: true, effects: 0.7, showCamera: false, follow: true, rolls: 'all', look: '', lightning: gentle ? 'soft' : 'full', size: 1, keys: {}, onBreak: 'ask', endTurns: false }
 
 /** What was kept, with whatever has been added since. Whoever kept one volume for voices and dice keeps it for both. */
 export function settingsFrom(kept: Partial<Settings>): Settings {

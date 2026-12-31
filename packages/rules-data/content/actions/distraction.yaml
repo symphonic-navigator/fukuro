@@ -1,0 +1,10 @@
+id: action.distraction
+name: Distraction
+shelf: [Protection, Many at once]
+text: "Everybody within 30 feet may use the bard's Perform check in place of a failed save against patterns and false images. Whoever is under such a spell already gets a new save each round. Costs a round of performance per round, and works on everybody who sees it."
+tags: [performance]
+target: { kind: self }
+uses: performance
+toggle: feature.dance-against-sights
+roll: Perform check
+glyph: mirror

@@ -3,7 +3,7 @@ import { ABILITY_NAMES, look, needsOf, spellbooks, splitChoice, type Content, ty
 import { TagBar, Told } from '@fukuro/ui'
 import { useMemo, useState, type ReactNode } from 'react'
 import { pickName } from '../../game/chapters.ts'
-import { addRank } from '../../game/level.ts'
+import { addRank, swapSpell } from '../../game/level.ts'
 import { numbersOf } from '../../game/numbers.ts'
 import { canGoOn, featCards, featPlaces, forWhat, lostWith, OF_CLASS, POSSIBLE, pressFeat, pressSkill, pressSpell, sift, skillCards, skillsIn, skillWorths, spellCards, type Card, type ListName, type Pressed, type SkillWorth } from '../../game/picking.ts'
 import { actionFacts, saveWords } from '../action-facts.ts'
@@ -171,7 +171,9 @@ export function SpellsPage() {
       <div className="cs-two">
         <div className="cs-main" key={turned}>
           {groups.length > 1 && <Leaves leaves={groups.map((it, i) => ({ id: String(i), name: it.level > 0 ? `${groups.some((other) => other.book !== it.book) ? `${it.name}, level` : 'Level'} ${it.level}` : it.name, left: it.room - count(it) }))} now={turned} type={studio.pad.type} onTurn={setTurned} />}
-          <Places places={[{ name: group.upTo ? 'Pages of the spellbook' : 'Places', room: group.room, filled: cards.filter((it) => it.on) }]} onOut={pick} />
+          <Places places={[{ name: group.upTo ? 'Pages of the spellbook' : 'Places', room: group.room, filled: cards.filter((it) => it.on) }]} onOut={pick}>
+            {group.swap && <section><h4>One can go for another</h4><div>{group.swap.spells.map(({ id, name }) => { const on = group.swap!.given === id; return <button key={id} type="button" className="cs-place" data-on={!on || undefined} aria-pressed={on} data-deed={on ? 'Keep it' : 'Give it up'} title={on ? 'Given up. Press to keep it after all' : `Gives up ${name} for another spell of this level`} onClick={() => who.plan(swapSpell(who.picks, sheet, group.book, id))}>{on ? <s>{name}</s> : name}</button> })}</div></section>}
+          </Places>
           <Shelves list="spells" cards={cards} onPick={pick} />
         </div>
         <Detail idle={!card}>{card && action ? <><h3>{card.name}</h3><TagWords tags={card.tags} /><p><Told>{card.text}</Told></p><dl>{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl></> : <p className="g-soft">Put the light on a spell.</p>}</Detail>
