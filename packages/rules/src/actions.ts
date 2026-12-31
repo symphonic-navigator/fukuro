@@ -1,7 +1,7 @@
 // Runs actions and spells from their building blocks.
 import { aidFor, aidNeed, giveAid } from './aid.ts'
 import { bookState, cantripsOf, spellbooks, spellLevelIn, withoutCantrips } from './build.ts'
-import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady, spared, veilOver } from './combat.ts'
+import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady, spared, veilOver, weaponSquares } from './combat.ts'
 import { damageFate } from './damage.ts'
 import type { Book, DamagePart } from './moments.ts'
 import type { Confirmation, EventOf, RollUse, Veil } from './events.ts'
@@ -120,8 +120,18 @@ function reachProblem(w: World, p: Pick<Performance, 'actor' | 'action' | 'caste
   if (target.range === 'weapon') return w.rule(p.actor, 'can-attack') ? canReach(w, p.actor, id, mainWeapon(w, p.actor)) : 'cannot attack now'
   const from = space.squaresOf(w, p.actor)
   const to = space.squaresOf(w, id)
-  if (target.range === 'touch' ? !space.withinReach(space.map(w), from, to, rangeOf(w, p)) : space.distanceOf(space.map(w), from, to) > rangeOf(w, p)) return 'out of range'
+  if (isBeyond(w, p)(from, to)) return 'out of range'
   return space.hasLine(space.map(w), from, to) ? null : 'no line of effect'
+}
+function isBeyond(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>): (from: Point[], to: Point[]) => boolean {
+  const [m, range] = [space.map(w), rangeOf(w, p)]
+  return p.action.target.range === 'touch' ? (from, to) => !space.withinReach(m, from, to, range) : (from, to) => space.distanceOf(m, from, to) > range
+}
+/** Every square on which it reaches somebody from here, or where its area can begin. Empty if there is no such limit: it stays with whoever does it, only takes a direction, or reaches the whole map. */
+export function rangeSquares(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>): Point[] {
+  const { kind, range } = p.action.target
+  if (kind === 'self' || kind === 'cone' || kind === 'line' || range === 0) return []
+  return range === 'weapon' ? weaponSquares(w, p.actor, mainWeapon(w, p.actor)) : space.withinLimits(w, p.actor, isBeyond(w, p))
 }
 export function areaOf(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel' | 'from'>, at: Point | undefined): Point[] {
   const { target } = p.action
@@ -161,7 +171,7 @@ export function aimProblem(w: World, p: Pick<Performance, 'actor' | 'action' | '
     ? space.around(aim.at).filter((s) => space.isOpen(m, s))
     : [aim.at]
   if (near.length === 0) return 'inside a wall'
-  if (space.distanceOf(m, from, near) > rangeOf(w, p)) return 'out of range'
+  if (isBeyond(w, p)(from, near)) return 'out of range'
   return near.some((s) => space.hasLine(m, from, [s])) ? null : 'no line of effect'
 }
 
