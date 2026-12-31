@@ -54,12 +54,13 @@ export interface Ability {
   /** For actions: the kind of the feature they come from, such as "class-feature" or "condition". Null: everybody can do it, or somebody else is the reason. */
   origin?: string | null
 }
-/** A small spell that helps, without an end: what "All little blessings" casts one after the other. A light is none: it moves from one to the next, and gives away whoever carries it. */
+/** It is a light. That one moves from one to the next, and gives away whoever carries it. */
+export const shines = (action: Action, content: Content): boolean => action.apply.some(({ feature }) => content.feature(feature).rules.some((r) => r.rule === 'sheds-light'))
+/** A small spell that helps, without an end: what "All little blessings" casts one after the other. A light is none. */
 export const isBlessing = (ability: Ability, content: Content): boolean => {
   if (ability.shortcut.kind !== 'spell' || ability.shortcut.level !== 0) return false
   const action = content.action(ability.shortcut.spell)
-  const shines = action.apply.some(({ feature }) => content.feature(feature).rules.some((r) => r.rule === 'sheds-light'))
-  return !isHarmful(action) && !needsSquares(action) && action.apply.length > 0 && !shines
+  return !isHarmful(action) && !needsSquares(action) && action.apply.length > 0 && !shines(action, content)
 }
 
 /** It makes somebody better at skills, and at nothing else: of no use in a fight. */

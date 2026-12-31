@@ -25,6 +25,7 @@ import type { Pin } from './pins.ts'
 import type { Points } from './points.ts'
 import type { Preparations } from './preparing.ts'
 import { standUp } from './party.ts'
+import { keepUp } from './upkeep.ts'
 import { groundLies, groundRound, heldByGround, perilsOf, shutFor, standsInHarm, stepOnGround, type Peril } from './underfoot.ts'
 
 /** How close one has to be to talk to somebody or to use something, in squares between the middles. */
@@ -257,10 +258,10 @@ export interface RunSettings {
   breakage: number
   /** How many can come along, those who belong to them not counted. Null: as many as they like. */
   party: number | null
-  /** Casting the lasting spells of the party with one press. `open`: the player has it from the beginning. `time`: the rounds it takes go by. `nights`: it may be done by itself after a night. `long`: what somebody casts on the road and lasts for minutes a level holds until the next night. */
-  prepare: { open: boolean; time: boolean; nights: boolean; long: boolean; /** What is in the plan before the player has changed it. */ first: readonly string[] | 'suggestion' }
+  /** Casting the lasting spells of the party with one press. `open`: the player has it from the beginning. `time`: the rounds it takes go by. `nights`: it may be done by itself after a night. `long`: what somebody casts on the road and lasts for minutes a level holds until the next night. `always`: what costs nothing can be kept up all the time, see upkeep.ts. */
+  prepare: { open: boolean; always: boolean; time: boolean; nights: boolean; long: boolean; /** What is in the plan before the player has changed it. */ first: readonly string[] | 'suggestion' }
 }
-export const SETTINGS: RunSettings = { sets: SETS, sight: 60, backs: true, sure: 0, sighting: false, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', falling: 'dies', foesDie: false, noticing: 'every-10-feet', aid: 'action.first-aid', cleverness: 1, tricks: true, odds: { rolls: 0, toughness: 1, damage: 1, criticals: 'full' }, reinforcements: false, karmic: false, held: 'run-on', careful: true, rest: 'anywhere', swap: 'camps', rations: null, nights: {}, calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6, prepare: { open: false, time: true, nights: true, long: false, first: [] } }
+export const SETTINGS: RunSettings = { sets: SETS, sight: 60, backs: true, sure: 0, sighting: false, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', falling: 'dies', foesDie: false, noticing: 'every-10-feet', aid: 'action.first-aid', cleverness: 1, tricks: true, odds: { rolls: 0, toughness: 1, damage: 1, criticals: 'full' }, reinforcements: false, karmic: false, held: 'run-on', careful: true, rest: 'anywhere', swap: 'camps', rations: null, nights: {}, calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6, prepare: { open: false, always: true, time: true, nights: true, long: false, first: [] } }
 export interface RunDeps { /** Scripts of the game that have a say in what enemies do. */ scripts?: readonly FightScript[]; /** Those that say who comes at night. */ nights?: readonly NightScript[]; scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings>; /** Items the story cannot do without. Whoever flees leaves them behind. */ matters?: (item: string) => boolean }
 export type Order =
   /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. `haste`: how much faster than usual the party walks, 1 to 3. On tiptoe and round by round it does not count. */
@@ -582,10 +583,13 @@ export class Draft {
       w.removeWhere((ends) => ends.on === 'clock' && ends.at <= w.state.clock, 'over')
       standUp(w)
     }
-    if (groundLies(this.world)) return groundRound(this, tick)
-    const { state, events } = change(this.world.game, this.deps.content, tick)
-    this.world.game = state
-    for (const event of events) this.events.push({ type: 'rules', event })
+    if (groundLies(this.world)) groundRound(this, tick)
+    else {
+      const { state, events } = change(this.world.game, this.deps.content, tick)
+      this.world.game = state
+      for (const event of events) this.events.push({ type: 'rules', event })
+    }
+    this.world.game = keepUp(this.world, this.deps).game
   }
   walkOn(id: string, pace: number, keys: readonly string[]): void {
     const { world, deps: { ground } } = this
@@ -879,7 +883,10 @@ export function worldsTurn(draft: Draft, beats: number): void {
 
 export function act(world: StoryWorld, order: Order, deps: RunDeps): Acted {
   const acted = carryOut(world, order, deps)
-  return acted.ok ? { ...acted, world: countDiscoveries(acted.world, deps.content), events: trapNews(acted.events) } : acted
+  if (!acted.ok) return acted
+  // Whatever was rolled for may have used up a little blessing. While time goes by, every round looks after them.
+  const kept = order.do === 'use' || order.do === 'disarm' ? keepUp(acted.world, deps) : acted.world
+  return { ...acted, world: countDiscoveries(kept, deps.content), events: trapNews(acted.events) }
 }
 function carryOut(world: StoryWorld, order: Order, deps: RunDeps): Acted {
   const { scene, ground, content } = deps
