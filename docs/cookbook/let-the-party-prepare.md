@@ -2,7 +2,7 @@
 
 Use this when the party should cast its lasting spells on everybody at once, by a plan the player makes once: armor for the day, blessings before a fight, the best for a boss. Also when a spell of yours should turn up there, or should not.
 
-It is off. A game switches it on, or its story gives it to the player. One part of it is there in every game: little blessings that cost nothing are switched on once and stay on. See "What stays on" below.
+It is off. A game switches it on, or its story gives it to the player. One part of it is there in every game: little blessings that cost nothing are switched on once and stay on. See the last step.
 
 ## Files
 
@@ -81,26 +81,26 @@ It is off. A game switches it on, or its story gives it to the player. One part 
    - The pill beside a spell says what it costs: "Level 1" with a dot for each one that is prepared, "Level 2, 3 of 5 shared" where all spells of a level use the same slots, "Cantrip" for what never runs out.
    - Until somebody takes a step, all of it can be taken back: Z, or the button on the card.
 
-## What stays on
+9. What stays on:
 
-| Where | What the player does |
-|---|---|
-| The bar, on the road | Take a little blessing, or "All little blessings", and click a hero: on. Once more: off. "For everybody" beside it (Y, Enter) is for all of them, also for whoever joins later |
-| The page Preparations | "All the time": a switch for each hero, the name of the spell for everybody, and one switch for all of it |
+   | Where | What the player does |
+   |---|---|
+   | The bar, on the road | Take a little blessing, or "All little blessings", and click a hero: on. Once more: off. "For everybody" beside it (Y, Enter) is for all of them, also for whoever joins later |
+   | The page Preparations | "All the time": a switch for each hero, the name of the spell for everybody, and one switch for all of it |
 
-How it goes on from there, in `keepUp`:
+   How it goes on from there, in `keepUp`:
 
-- **On the road** it is renewed once a round, when half of its time or five rounds are left, and after a roll in a conversation that has used it up. No message, no movement, no time.
-- **A fight** begins with all of it fresh. What the first look at the enemies uses up is put back. In the fight nothing is renewed: casting it again costs an action. Afterwards it goes on by itself.
-- **It rests** while nobody who can cast it is on their feet, close enough and along. The switch stays on.
-- In front of somebody who minds magic nothing is renewed.
-- On the portraits all of them are one sign on the road. In a fight each has its own, with its time.
+   - **On the road** it is renewed once a round, when half of its time or five rounds are left, and after a roll in a conversation that has used it up. No message, no movement, no time.
+   - **A fight** begins with all of it fresh. What the first look at the enemies uses up is put back. In the fight nothing is renewed: casting it again costs an action. Afterwards it goes on by itself.
+   - **It rests** while nobody who can cast it is on their feet, close enough and along. The switch stays on.
+   - In front of somebody who minds magic nothing is renewed.
+   - On the portraits all of them are one sign on the road. In a fight each has its own, with its time.
 
-Your own cantrip or ability is part of it without a line of code: it helps, it lasts longer than a round, and it has no `uses`. `begins-with: [action.guidance]` switches one on from the start. A script or a tool can switch it as well:
+   Your own cantrip or ability is part of it without a line of code: it helps, it lasts longer than a round, and it has no `uses`. `begins-with: [action.guidance]` switches one on from the start. A script or a tool can switch it as well:
 
-```ts
-world.preparations.plan = { 'action.guidance': { on: ['*'], by: null, when: null } }   // '*': everybody
-```
+   ```ts
+   world.preparations.plan = { 'action.guidance': { on: ['*'], by: null, when: null } }   // '*': everybody
+   ```
 
 ## Check
 
