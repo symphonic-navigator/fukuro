@@ -2,7 +2,7 @@
 
 Use this when the party should cast its lasting spells on everybody at once, by a plan the player makes once: armor for the day, blessings before a fight, the best for a boss. Also when a spell of yours should turn up there, or should not.
 
-It is off. A game switches it on, or its story gives it to the player.
+It is off. A game switches it on, or its story gives it to the player. One part of it is there in every game: little blessings that cost nothing are switched on once and stay on. See the last step.
 
 ## Files
 
@@ -12,7 +12,8 @@ It is off. A game switches it on, or its story gives it to the player.
 | `stories/<name>/…` | The effect `set-preparations`, if the player has to earn it |
 | `content/…` | Nothing. Spells and abilities are found by what they do |
 | `packages/crpg/src/preparing.ts` | The rules: what lasts, who can cast it, what it is worth, the suggestion |
-| `apps/studio/src/story/ready.ts` | Doing it on the road, taking it back, the morning |
+| `packages/crpg/src/upkeep.ts` | What stays on: renews it on the road, makes it fresh for a fight |
+| `apps/studio/src/story/ready.ts` | Doing it on the road, taking it back, the morning, switching blessings |
 | `apps/studio/src/parts/preparations.tsx`, `ready.tsx` | The plan and the small card. A game can [replace both](replace-a-page.md) |
 
 ## Steps
@@ -31,6 +32,7 @@ It is off. A game switches it on, or its story gives it to the player.
    | `takes-time` | `true` | The rounds it takes go by. Everybody casts at the same time, one spell a round |
    | `after-a-night` | `true` | The player may let the part for the day be done by itself in the morning |
    | `until-night` | `false` | What somebody casts on the road and lasts for minutes a level or longer holds until the next night. The rulebook does not know this |
+   | `all-the-time` | `true` | What costs nothing stays on once it is switched on. Works without `open` too. `false`: it is cast once and runs out, and stands in the other parts of the plan |
    | `begins-with` | `[]` | What is in the plan before the player has changed it: a list of IDs of abilities, each on whom it helps, as long as somebody can cast it. `suggestion`: everything that helps. The player makes the rest, or presses Suggest |
 
 2. Or leave `open` out and let the story give it, when somebody teaches the party, or a book is found:
@@ -53,11 +55,12 @@ It is off. A game switches it on, or its story gives it to the player.
 
    | Part | What is in it by itself |
    |---|---|
+   | All the time | What never runs out: cantrips, and abilities without `uses`. No lights |
    | For the day | An hour or longer |
    | Before a fight | Everything in between |
    | For the worst | A round for each level |
 
-   Each part does what is missing of those before it too. What still has a quarter of its time is left alone.
+   Each part does what is missing of those before it too, except "All the time", which needs nobody to press anything. What still has a quarter of its time is left alone.
 
 5. The numbers come from `modifiers`. Two bonuses of the same type do not add up, so the page says "in vain" by itself. An effect without numbers "helps in its own way" and is never called vain.
 
@@ -78,18 +81,40 @@ It is off. A game switches it on, or its story gives it to the player.
    - The pill beside a spell says what it costs: "Level 1" with a dot for each one that is prepared, "Level 2, 3 of 5 shared" where all spells of a level use the same slots, "Cantrip" for what never runs out.
    - Until somebody takes a step, all of it can be taken back: Z, or the button on the card.
 
+9. What stays on:
+
+   | Where | What the player does |
+   |---|---|
+   | The bar, on the road | Take a little blessing, or "All little blessings", and click a hero: on. Once more: off. "For everybody" beside it (Y, Enter) is for all of them, also for whoever joins later |
+   | The page Preparations | "All the time": a switch for each hero, the name of the spell for everybody, and one switch for all of it |
+
+   How it goes on from there, in `keepUp`:
+
+   - **On the road** it is renewed once a round, when half of its time or five rounds are left, and after a roll in a conversation that has used it up. No message, no movement, no time.
+   - **A fight** begins with all of it fresh. What the first look at the enemies uses up is put back. In the fight nothing is renewed: casting it again costs an action. Afterwards it goes on by itself.
+   - **It rests** while nobody who can cast it is on their feet, close enough and along. The switch stays on.
+   - In front of somebody who minds magic nothing is renewed.
+   - On the portraits all of them are one sign on the road. In a fight each has its own, with its time.
+
+   Your own cantrip or ability is part of it without a line of code: it helps, it lasts longer than a round, and it has no `uses`. `begins-with: [action.guidance]` switches one on from the start. A script or a tool can switch it as well:
+
+   ```ts
+   world.preparations.plan = { 'action.guidance': { on: ['*'], by: null, when: null } }   // '*': everybody
+   ```
+
 ## Check
 
 ```sh
-npx vitest run packages/crpg/test/preparing.test.ts apps/studio/test/ready.test.ts apps/studio/test/other-game.test.ts
+npx vitest run packages/crpg/test/preparing.test.ts packages/crpg/test/upkeep.test.ts apps/studio/test/ready.test.ts apps/studio/test/other-game.test.ts
 pnpm dev     # open a scene with a cleric or a wizard, press Play, then Space
 ```
 
 - The card names the spell, and afterwards its symbol is on the portraits.
-- Without `open` there is no sign beside the orders, no page, and Space does nothing. The same goes for a party in which nobody has anything to prepare: a fighter alone never hears of it.
+- Without `open` there is no sign beside the orders, Space does nothing, and the page has only "All the time". With `all-the-time: false` as well there is no page. The same goes for a party in which nobody has anything to prepare: a fighter alone never hears of it.
 
 ## Pitfalls
 
+- An ability without `uses` that is strong stays on for the whole game. Give it `uses`, or `duration: combat`.
 - Every spell is really cast: it uses its slot, armor can spoil it, somebody who stands too far away is left out. The card says so afterwards, with the reason.
 - The plan keeps the IDs of actions and of heroes. Never use an ID again for something else.
 - What nobody has prepared today stays in the plan, grey: it is there again tomorrow.

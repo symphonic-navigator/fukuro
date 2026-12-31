@@ -9,7 +9,7 @@ function play({ fighting = false, story = true, talk = false, spells = true, pre
     fighting, roaming: !fighting, map: null as object | null, company: false, journalOpen: false, goods: null, night: null, talk: talk ? {} : null, asking: null, showing: false, closed: 0, hasCompanions: companions,
     showMap(on: boolean) { tale.map = on ? {} : null }, showCompany(on: boolean) { tale.company = on }, showJournal(on: boolean) { tale.journalOpen = on }, bookClosed() { tale.closed++ },
   }
-  const desk = { page: null as string | null, trail: [], selected: 'ada', select(id: string) { desk.selected = id }, open(page = 'skills') { desk.page = page }, close() { desk.page = null }, choose() {}, spells: { isThere: spells }, preparing: { isThere: preparations }, hasMetGround: grounds }
+  const desk = { page: null as string | null, trail: [], selected: 'ada', select(id: string) { desk.selected = id }, open(page = 'skills') { desk.page = page }, close() { desk.page = null }, choose() {}, spells: { isThere: spells }, preparing: { hasPage: preparations }, hasMetGround: grounds }
   return { tale, desk, book: { tale: story ? tale : null, desk } as unknown as Parameters<typeof openChapter>[0] }
 }
 /** All pages one comes to with the shoulder button. */

@@ -28,6 +28,7 @@ import type { FindsWays } from '../game/minds.ts'
 import { withArranged, type Session } from '../game/session.ts'
 import { Readying } from './ready.ts'
 import { Strike } from './strike.ts'
+import { withKept } from '../game/preparing.ts'
 import { groundsOf } from '../game/grounds.ts'
 import { Showing, type Moving, type SequenceCamera } from './showing.ts'
 import { againProblem } from '../game/anew.ts'
@@ -731,7 +732,9 @@ export class Tale {
       const { ability, count, chosen } = this.deed
       const many = count > 1 ? [`${chosen.length} of ${count} chosen`] : []
       if (!aim || !('id' in aim)) return { title: ability.name, lines: ['For whom?', ...many], sums: [] }
-      return { title: `${ability.name}: ${this.nameOf(aim.id)}`, lines: many, sums: [], ...(aim.do === 'nothing' ? { problem: aim.because } : {}) }
+      const buffs = this.ready.blessingsOf(this.deed.who, ability)
+      const stays = buffs.length === 0 ? [] : [this.ready.areOn(buffs, aim.id) ? 'Is on. Switches it off.' : 'Switches it on. It stays on by itself.']
+      return { title: `${ability.name}: ${this.nameOf(aim.id)}`, lines: [...many, ...stays], sums: [], ...(aim.do === 'nothing' ? { problem: aim.because } : {}) }
     }
     if (!aim || aim.do === 'walk' || aim.do === 'cast') return this.armed && this.roaming ? { title: 'Attack whom?', lines: [], sums: [] } : null
     if (aim.do === 'nothing') return { title: this.nameOf(aim.id), lines: [], problem: aim.because, sums: [] }
@@ -974,7 +977,23 @@ export class Tale {
   /** How many are chosen already, for what can be meant for several. */
   get chosen(): number { return this.strike?.commander.chosen.length ?? this.deed?.chosen.length ?? 0 }
   /** Enough are chosen, although there could be more. */
-  confirm(): void { if (this.strike) this.strike.commander.confirm(); else if (this.deed && this.deed.chosen.length > 0) void this.#carryOut(this.deed.who, this.deed.ability, this.deed.chosen) }
+  confirm(): void { if (this.strike) this.strike.commander.confirm(); else if (this.deed && this.deed.chosen.length > 0) void this.#carryOut(this.deed.who, this.deed.ability, this.deed.chosen); else if (this.deed) this.#blessAll(this.deed) }
+  /** Little blessings for everybody, or no longer. */
+  #blessAll({ who, ability }: { who: string; ability: Ability }): void {
+    const buffs = this.ready.blessingsOf(who, ability)
+    if (buffs.length === 0) return
+    const on = !this.ready.areOn(buffs, null)
+    this.forgetDeed()
+    this.ready.switchBlessings(buffs, null, on)
+    this.did?.(who, ability.shortcut)
+    this.#mention(`${ability.name}: ${on ? 'on for everybody, all the time.' : 'off for everybody.'}`)
+  }
+  /** What the button does that needs no click on anybody. Null: there is none now. */
+  get finish(): string | null {
+    if (this.chosen > 0) return 'Do it'
+    const buffs = this.deed ? this.ready.blessingsOf(this.deed.who, this.deed.ability) : []
+    return buffs.length === 0 ? null : this.ready.areOn(buffs, null) ? 'Off for everybody' : 'For everybody'
+  }
   /** Puts away what waits for a click: the last one chosen, then all of it. Says whether there was anything. */
   cancel(): boolean {
     if (this.strike) {
@@ -992,13 +1011,23 @@ export class Tale {
     this.forgetDeed()
     this.#arrive(false)
     this.#sync()
+    const blessings = targets.length === 1 ? this.ready.blessingsOf(who, ability) : []
+    const [target] = targets
+    if (blessings.length > 0 && this.ready.areOn(blessings, target!)) {
+      this.ready.switchBlessings(blessings, target!, false)
+      this.did?.(who, ability.shortcut)
+      return this.#mention(`${ability.name} for ${this.nameOf(target!)}: off.`)
+    }
+    // The first time it is seen, afterwards nobody has to look at it any more.
     const done = doDeed(this.game.world, this.deps, who, ability.shortcut, targets)
     if (!done.ok) return this.#complain(`${ability.name}: ${done.because}`)
     this.did?.(who, ability.shortcut)
+    const kept = blessings.length > 0 ? { ...done.world, preparations: { ...done.world.preparations, plan: withKept(this.ready.plan, blessings, [target!], true) } } : done.world
+    if (blessings.length > 0) this.#mention(`${ability.name} for ${this.nameOf(target!)}: on, all the time.`)
     const events = done.events.flatMap((e) => (e.type === 'rules' ? [e.event] : []))
     const other = targets.find((id) => id !== who)
     if (other) this.#face(who, this.places[other]!)
-    await this.#tellDeed(events, { ...done.world, places: this.game.world.places }, done.world.game)
+    await this.#tellDeed(events, { ...kept, places: this.game.world.places }, done.world.game)
   }
   /** Something that harms or needs a place. If it strikes somebody, it is the beginning of a fight. */
   async #cast(who: string, ability: Ability, command: AnyCommand): Promise<void> {

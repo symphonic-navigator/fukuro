@@ -23,7 +23,7 @@ export function menuItems(studio: Studio, pointed: string | null = studio.comman
   if (calm) return placed(studio, [
     page('map', 'Map', 'map', 'Where the quests go on', busy), ...pages,
     page('spells', 'Spells', 'spiral', 'What is ready for the day', studio.desk!.spells.isThere ? null : 'Nobody here prepares spells'),
-    page('preparations', 'Preparations', 'ward', 'What you cast before a fight', studio.desk!.preparing.isThere ? busy : 'Nobody can prepare anything'),
+    page('preparations', 'Preparations', 'ward', 'What you cast, and what stays on', studio.desk!.preparing.hasPage ? busy : 'Nobody can prepare anything'),
     page('formation', 'Party', 'together', 'How you walk, and who comes along', busy),
   ])
   return placed(studio, [

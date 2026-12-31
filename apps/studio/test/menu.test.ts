@@ -11,7 +11,7 @@ const DRINKS = [{ name: 'Potion of Haste', left: 1, shortcut: { kind: 'potion' }
 function table(fighting: boolean, { parts = PARTS as unknown[], spells = true, preparing = true } = {}) {
   const tale = { fighting, roaming: !fighting, map: null, company: false, leader: null, sneaking: false, inRounds: false, armed: false, isSplit: false, formation: 'line', shapes: shapesOf({ march: { formation: 'line' } } as never) }
   const desk = {
-    selected: 'a', party: ['a', 'b'], select(id: string) { desk.selected = id }, heroes: ['a', 'b'], spells: { isThere: spells }, preparing: { isThere: preparing }, wheel: null as unknown, said: '', page: null as string | null, trail: [] as unknown[], bestiary: { isFoe: () => false },
+    selected: 'a', party: ['a', 'b'], select(id: string) { desk.selected = id }, heroes: ['a', 'b'], spells: { isThere: spells }, preparing: { isThere: preparing, hasPage: preparing }, wheel: null as unknown, said: '', page: null as string | null, trail: [] as unknown[], bestiary: { isFoe: () => false },
     setWheel(wheel: unknown) { desk.wheel = wheel }, complain(words: string) { desk.said = words }, open(id: string) { desk.page = id },
   }
   return { parts, tale, desk, commander: { hit: null, kitOf: () => DRINKS }, session: { snapshot: { shown: { creatures: { a: { name: 'Ada' }, b: { name: 'Bo' } } } } } } as unknown as Studio

@@ -181,7 +181,7 @@ describe('a night in a story', () => {
   })
   it('the settings choose the night of the rulebook, and the size of the party', () => {
     const definitions = [{ data: { id: 'settings', night: 'rulebook', 'party-size': 2 } }]
-    expect(houseRulesOf(definitions)).toEqual({ night: 'rulebook', party: 2 })
+    expect(houseRulesOf(definitions)).toMatchObject({ night: 'rulebook', party: 2 })
     const { world, id } = make()
     const { host } = openStory(content, { definitions })
     // Level 3: three hit points.

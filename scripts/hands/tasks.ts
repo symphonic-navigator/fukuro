@@ -369,6 +369,26 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Switch a little blessing on for everybody, and off for one', scene: 'dry-cellar-tavern', run: async (player) => {
+      const on = `(${TALE}.ready.plan['action.guidance']?.on ?? [])`
+      await player.do('Walk', (hands) => { hands.push('left', RIGHT); hands.wait(0.2); hands.let('left') }, { often: true })
+      await player.do('To the cleric', async (hands) => { while (!/dagna/.test(await player.ask<string>(`${TALE}.leader`))) hands.tap('rt') }, { often: true })
+      await player.do('Into the skills', (hands) => hands.tap('x'), { often: true })
+      await player.do('Find the little blessings', async (hands) => { hands.tap('down'); await lightOn(player, /Little blessings/i, 'right') }, { often: true })
+      await player.do('Take all of them', async (hands) => { await player.says('a', /Use it|Open the group/); hands.tap('a'); hands.wait(0.1); if (!(await player.ask(`${TALE}.aims`))) { await player.says('a', /Use it/); hands.tap('a') } })
+      await player.do('For everybody', async (hands) => { await player.says('y', /For everybody/); hands.tap('y') })
+      await player.until('it is on for everybody', `${on}.includes('*') && !${TALE}.aims`)
+      await player.do('Take them once more', async (hands) => {
+        if (!/Use it|Open the group/.test((await player.deeds()).a?.words ?? '')) hands.tap('x')
+        if (!/Little blessings/i.test(await player.light())) { hands.tap('down'); await lightOn(player, /Little blessings/i, 'right') }
+        hands.tap('a'); hands.wait(0.1)
+        if (!(await player.ask(`${TALE}.aims`))) hands.tap('a')
+      })
+      await player.do('Off for the one who is meant first', async (hands) => { await player.until('somebody is meant', `${TALE}.aims`); hands.tap('a') })
+      await player.until('it is off for one', `${on}.length === studio.desk.party.length - 1`)
+    },
+  },
+  {
     name: 'Find a skill by its tags', scene: 'dry-cellar-tavern', run: async (player) => {
       const on = 'studio.desk.tags.join()'
       await player.do('Straight to the skills, with the wheel', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(4)); hands.release('lt'); hands.let('left') })

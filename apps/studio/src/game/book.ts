@@ -72,7 +72,7 @@ export function openChapter({ tale, desk }: Play): ChapterId | null {
 export function chaptersOf(play: Play): ChapterId[] {
   const { tale } = play
   const [calm, joined] = [isCalm(play), isJoined(play)]
-  return own.chapters.map((it) => it.id).filter((id) => (!isOurs(id) ? own.mayOpen(id) : id === 'map' || id === 'camp' || id === 'formation' ? calm : id === 'journal' ? tale !== null && !joined : id === 'spells' ? play.desk?.spells.isThere === true : id === 'preparations' ? tale !== null && !tale.fighting && play.desk?.preparing.isThere === true : id === 'grounds' ? play.desk?.hasMetGround === true : id === 'companions' ? tale?.hasCompanions === true : true))
+  return own.chapters.map((it) => it.id).filter((id) => (!isOurs(id) ? own.mayOpen(id) : id === 'map' || id === 'camp' || id === 'formation' ? calm : id === 'journal' ? tale !== null && !joined : id === 'spells' ? play.desk?.spells.isThere === true : id === 'preparations' ? tale !== null && !tale.fighting && play.desk?.preparing.hasPage === true : id === 'grounds' ? play.desk?.hasMetGround === true : id === 'companions' ? tale?.hasCompanions === true : true))
 }
 /** The pages of one screen that can be read now. */
 export const leavesOf = (play: Play, screen: ScreenId): ChapterId[] => { const open = chaptersOf(play); return own.chapters.filter((it) => it.screen === screen && open.includes(it.id)).map((it) => it.id) }
