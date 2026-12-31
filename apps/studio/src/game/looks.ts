@@ -29,7 +29,7 @@ export function asPeople(shape: Shape, ancestry: string | null, content: Content
   return body ? bodyOf(body, shape) : shape
 }
 /** What a people says about how all of them look: `looks` are the same for everybody, such as a cat's pupils, and of each list in `choices` everybody has one, the first unless somebody chooses. `eyes`: the colors they come in. */
-export interface PeopleLooks { looks: Readonly<Record<string, string>>; choices: Readonly<Partial<Record<'ears' | 'tail' | 'iris' | 'pupil', readonly string[]>>>; eyes: readonly string[] }
+export interface PeopleLooks { looks: Readonly<Record<string, string>>; choices: Readonly<Partial<Record<'ears' | 'tail' | 'iris' | 'pupil' | 'eyeGlow', readonly string[]>>>; eyes: readonly string[] }
 export function peopleLooks(content: Content, ancestry: string | null | undefined): PeopleLooks {
   const { looks = {}, choices = {}, eyes = [] } = lookIn(content, ancestry) as Partial<PeopleLooks>
   return { looks, choices, eyes }
@@ -62,11 +62,11 @@ function looksFor(creature: CreatureState, content: Content): Readonly<Record<st
   return { ...(peopleIn(content).get(creature.name) ?? stranger(creature, mainOf(creature), content)), ...theirs.looks, ...looks }
 }
 /** Beards and brows have the color of the hair. `moves`, wings, a tail and animal ears, the eyes, `trim`, `outfit` and `shape` are for the figures that sliders can shape. */
-function made(name: string, { figure, moves, wings, wingColor, tail, tailColor, ears, skin, cloth, hair, style, beard, eyes, otherEye, iris, pupil, trim, outfit, shape }: Readonly<Record<string, string>>): Partial<Look> {
+function made(name: string, { figure, moves, wings, wingColor, tail, tailColor, ears, skin, cloth, hair, style, beard, eyes, otherEye, iris, pupil, eyeGlow, trim, outfit, shape }: Readonly<Record<string, string>>): Partial<Look> {
   return {
     ...(skin ? { skin } : {}), ...(cloth ? { cloth, hat: 'none', cloak: null } : {}), ...(hair ? { hair: style === 'shaved' ? null : hair } : {}), ...(style ? { style } : {}),
     ...(hair && beard && beard !== 'none' ? { beard: hair, beardStyle: beard } : {}),
-    ...(isPerson(figure) ? Object.fromEntries(Object.entries({ brows: hair, eyes, otherEye, iris, pupil, trim, clothes: outfit, shape, wings, wingColor, tail, tailColor, ears, ...movesOf(figure, name, readMoves(moves)) }).filter(([, value]) => value)) : {}),
+    ...(isPerson(figure) ? Object.fromEntries(Object.entries({ brows: hair, eyes, otherEye, iris, pupil, eyeGlow, trim, clothes: outfit, shape, wings, wingColor, tail, tailColor, ears, ...movesOf(figure, name, readMoves(moves)) }).filter(([, value]) => value)) : {}),
   } as Partial<Look>
 }
 export function voiceOf(creature: CreatureState | undefined, content: Content): string | null {
