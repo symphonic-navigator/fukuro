@@ -1,0 +1,11 @@
+id: action.magic-vestment
+name: Magic Vestment
+text: "The armor or the clothes of a friend count as magic: +1 per four caster levels, up to 5. For an hour per level."
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+handler: choose-one
+params: { features: [feature.magic-vestment, feature.magic-shield], prompt: "armor or shield?", duration: { hours: caster.level } }
+spell: { lists: { cleric: 3 }, school: transmutation, resistance: true }
+worth: 3
+glyph: armor
+shelf: [Protection, Lasts long]

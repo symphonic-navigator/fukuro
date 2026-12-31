@@ -1,0 +1,9 @@
+id: action.channel-mending
+name: "Channel: Mend the Undead"
+shelf: [Healing, Many at once]
+text: Undead within 30 feet regain 1d6 hit points per two levels.
+tags: [channel]
+target: { kind: burst, size: 30, only: [undead] }
+uses: channel
+heal: { dice: 1d6, times: "floor((class.cleric + 1) / 2)" }
+glyph: heart

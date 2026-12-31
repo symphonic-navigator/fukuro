@@ -1,6 +1,6 @@
 // Going up a level: what there is to choose, whether the choice fits, and what it changes.
 import { z } from 'zod'
-import { assembleProgression, bookState, buildFaults, choiceOptions, classLevel, favorRoom, featRoom, levelCap, onlyFor, raiseRoom, skillRoom, spellbooks, spellLevelIn, splitChoice, syncFeatures, unmet, withoutCantrips } from './build.ts'
+import { assembleProgression, bookState, buildFaults, choiceOptions, classLevel, favorRoom, featRoom, levelCap, meets, onlyFor, raiseRoom, skillRoom, spellbooks, spellLevelIn, splitChoice, syncFeatures, unmet, withoutCantrips } from './build.ts'
 import { progressOf } from './experience.ts'
 import { ABILITIES, bareId, FAVORS, type Ability } from './schema.ts'
 import { copyState, type GameState } from './state.ts'
@@ -37,7 +37,8 @@ export interface OpenPicks {
   skills: number
   /** Levels in a favored class that have not brought a hit point or a skill point yet. */
   favored: number
-  choices: { progression: string; choice: string; count: number }[]
+  /** `usual`: something counts already, see `usual` of a choice. It can still be picked. */
+  choices: { progression: string; choice: string; count: number; usual?: true }[]
   /** `upTo`: any level from 1 to this one will do, as in a wizard's book. */
   spells: { book: string; kind: 'known' | 'prepared'; level: number; count: number; upTo?: true }[]
 }
@@ -72,16 +73,16 @@ export function roomLeft(w: World, id: string): OpenPicks {
     feats: left(featRoom(w, creature), creature.feats.length),
     skills: Math.min(places, left(skillRoom(w, creature), Object.values(creature.skills).reduce((sum, n) => sum + n, 0))),
     favored: favorRoom(creature),
-    choices: creature.progressions.flatMap((entry) => Object.entries(assembleProgression(w, id, entry).choices).flatMap(([choice, { at }]) => {
+    choices: creature.progressions.flatMap((entry) => Object.entries(assembleProgression(w, id, entry).choices).flatMap(([choice, { at, usual }]) => {
       const count = at.filter((n) => n <= entry.level).length - (entry.choices[choice]?.length ?? 0)
-      return count > 0 ? [{ progression: entry.id, choice, count }] : []
+      return count > 0 ? [{ progression: entry.id, choice, count, ...(usual && !entry.choices[choice]?.length ? { usual: true as const } : {}) }] : []
     })),
     spells,
   }
 }
 /** Only what a level brings and what stays for good. A slot of somebody who prepares spells is empty again whenever a ring gives one more or a spell is taken out: that is nothing to choose for a level, and has its own page. */
 export const lastingPicks = (picks: OpenPicks): OpenPicks => ({ ...picks, spells: picks.spells.filter((s) => s.kind === 'known') })
-export const isOpen = (picks: OpenPicks): boolean => picks.raises + picks.feats + picks.skills + picks.favored + picks.choices.length + picks.spells.length > 0
+export const isOpen = (picks: OpenPicks): boolean => picks.raises + picks.feats + picks.skills + picks.favored + picks.choices.filter((it) => !it.usual).length + picks.spells.length > 0
 
 /** Does this feature want to know what it is for, such as the weapon of a weapon feat? */
 export const asksWhatFor = (content: Content, feature: string): boolean => JSON.stringify({ ...content.feature(feature), text: '' }).includes('$choice')
@@ -103,7 +104,7 @@ export function featureOptions(w: World, id: string, of: { progression: string; 
   const wayTo = (feature: string, before: readonly string[] = []): string[] | null => {
     const way: string[] = []
     for (const needed of w.content.feature(feature).prerequisites) {
-      if (!('feature' in needed)) { if (w.value(needed.value, undefined, {}, id) < needed.min) return null; else continue }
+      if (!('feature' in needed)) { if (!meets(w, id, needed)) return null; else continue }
       if (w.has(id, needed.feature) || way.includes(needed.feature)) continue
       if (w.content.feature(needed.feature).kind !== 'feat' || asksWhatFor(w.content, needed.feature) || before.includes(needed.feature)) return null
       const more = wayTo(needed.feature, [...before, feature])

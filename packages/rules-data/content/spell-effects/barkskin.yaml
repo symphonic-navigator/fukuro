@@ -1,0 +1,6 @@
+id: feature.barkskin
+name: Barkskin
+text: Skin as tough as bark.
+kind: spell-effect
+modifiers: [{ stat: ac, value: "min(5, 2 + max(0, floor((caster.level - 3) / 3)))", type: natural-armor-enhancement }]
+glyph: tree

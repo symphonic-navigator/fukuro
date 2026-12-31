@@ -6,6 +6,7 @@ alignment: LG
 class: class.cleric
 scores: { str: 14, dex: 10, con: 13, int: 8, wis: 15, cha: 15 }
 choices:
+  energy: { 1: [feature.positive-energy] }
   domain: { 1: [feature.healing-domain, feature.war-domain] }
 feats: { 1: [feature.selective-channeling], 3: [feature.combat-casting], 5: [feature.toughness] }
 raised: { 4: [wis] }

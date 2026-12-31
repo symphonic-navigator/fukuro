@@ -1,0 +1,6 @@
+id: feature.aligned-with-good
+name: Good
+text: Weapons count as good.
+kind: spell-effect
+tags: [counts-as-good]
+glyph: sword

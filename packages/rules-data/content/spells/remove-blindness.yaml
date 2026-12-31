@@ -1,0 +1,9 @@
+id: action.remove-blindness
+name: Remove Blindness
+text: Somebody you touch can see again.
+target: { kind: creature, who: allies, range: touch }
+handler: end-features
+params: { features: [feature.blinded, feature.dim-eyes], reason: sees again }
+spell: { lists: { cleric: 3 }, school: conjuration, descriptors: [healing], resistance: true }
+glyph: eye
+shelf: [Healing]

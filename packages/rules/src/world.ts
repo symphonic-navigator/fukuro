@@ -138,6 +138,9 @@ export function standIn(owner: Pick<Skill | Leaning | Reaction, 'id' | 'name'> &
 
 const MAX_DEPTH = 32
 
+/** Does this feature, or one it brings, raise hit points? */
+const lends = (content: Content, id: string): boolean => { const { modifiers, features } = content.feature(id); return modifiers.some((m) => m.stat === 'hp' || m.stat === 'score.con') || features.some((f) => lends(content, f)) }
+
 export class World {
   readonly state: GameState
   readonly content: Content
@@ -370,7 +373,7 @@ export class World {
       const { target } = query
       const choice = String(active.instance.state['choice'])
       const means = asksOf(this.content, active.feature)?.[choice]?.is ?? [choice]
-      const fits = (what: string) => this.is(target!, what) || what === (this.isAlly(bearer, target!) ? 'ally' : 'enemy')
+      const fits = (what: string) => (what === '$source' ? target === active.instance.source : this.is(target!, what)) || what === (this.isAlly(bearer, target!) ? 'ally' : 'enemy')
       if (!target || !asList(when['target-is']).some((what) => (what === '$choice' ? means.every(fits) : fits(what)))) return false
     }
     if (when.wearing !== undefined) {
@@ -1016,6 +1019,8 @@ export class World {
     if (instance.bearer.kind !== 'creature' || !this.state.creatures[instance.bearer.id]) return
     if (instance.feature === 'feature.summoned') return this.leave(instance.bearer.id)
     this.log({ type: 'removed', target: instance.bearer.id, feature: instance.feature, reason })
+    // Hit points that were only lent are gone with it.
+    if (lends(this.content, instance.feature)) this.checkDown(instance.bearer.id, instance.bearer.id, null)
   }
   /** Removes every active copy of a feature that isn't part of the creature's build. */
   removeFeature(target: string, feature: string, reason: string): boolean {

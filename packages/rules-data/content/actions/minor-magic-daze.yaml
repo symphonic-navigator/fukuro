@@ -1,0 +1,6 @@
+id: action.minor-magic-daze
+name: Daze
+like: action.daze
+provokes: true
+save: { dc: "10 + mod.int" }
+uses: minor-magic

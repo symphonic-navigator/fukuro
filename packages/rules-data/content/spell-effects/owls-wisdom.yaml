@@ -1,0 +1,6 @@
+id: feature.owls-wisdom
+name: Owl's Wisdom
+text: +4 enhancement bonus to Wisdom.
+kind: spell-effect
+modifiers: [{ stat: score.wis, value: 4, type: enhancement }]
+glyph: eye

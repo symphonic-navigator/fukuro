@@ -1,0 +1,7 @@
+id: feature.kept-at-bay
+name: Kept at Bay
+text: Hits whoever struck the blow less easily.
+kind: condition
+state: { dice: 1 }
+modifiers: [{ stat: attack, value: "-state.dice", type: circumstance, when: { target-is: $source } }]
+glyph: shield

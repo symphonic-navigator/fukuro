@@ -148,7 +148,7 @@ export function veilOver(w: World, attacker: string, target: string, query: Quer
   const veils: Veil[] = [
     { chance: sees(w, attacker, target) ? 0 : 50, why: w.rule(attacker, 'blind') ? 'blind' : 'unseen' },
     { chance: inFight ? shade(w, attacker, target, distance) : 0, why: inFight && space.lightOn(w, target) === 'dark' ? 'dark' : 'dim' },
-    ...w.modifiers(target, 'miss-chance', { tags: query.tags ?? [], target: attacker }).map((m) => ({ chance: m.value, why: m.source.split('/')[0]! })),
+    ...[...w.modifiers(target, 'miss-chance', { tags: query.tags ?? [], target: attacker }), ...w.modifiers(attacker, 'attacks-miss', { tags: query.tags ?? [], target })].map((m) => ({ chance: m.value, why: m.source.split('/')[0]! })),
   ]
   const thickest = veils.reduce((most, veil) => (veil.chance > most.chance ? veil : most))
   return thickest.chance > 0 ? thickest : null

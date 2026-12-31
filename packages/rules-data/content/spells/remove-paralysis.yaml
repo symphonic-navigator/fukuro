@@ -1,0 +1,9 @@
+id: action.remove-paralysis
+name: Remove Paralysis
+text: A friend can move again, or is no longer slowed.
+target: { kind: creature, who: allies, range: "25 + 5 * floor(caster.level / 2)" }
+handler: end-features
+params: { features: [feature.held, feature.paralyzed, feature.slowed], reason: free again }
+spell: { lists: { cleric: 2 }, school: conjuration, descriptors: [healing], resistance: true }
+glyph: unravel
+shelf: [Healing]

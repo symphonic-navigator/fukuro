@@ -1,0 +1,6 @@
+id: action.hand-of-the-acolyte
+name: Hand of the Acolyte
+like: action.hand-of-the-apprentice
+text: The melee weapon in hand flies up to 30 feet, strikes with Wisdom instead of Dexterity, and returns.
+uses: hand-of-the-acolyte
+params: { ability: wis }

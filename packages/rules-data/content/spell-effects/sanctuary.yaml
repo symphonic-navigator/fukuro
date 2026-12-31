@@ -1,0 +1,11 @@
+id: feature.sanctuary
+name: Sanctuary
+text: Enemies need a Will save to strike. It ends with an attack of its own.
+kind: spell-effect
+state: { dc: 11 }
+on:
+  attack.declared:
+    - { as: target, handler: ward-off, params: { save: will, feature: feature.turned-away } }
+    - { as: attacker, handler: end-feature, params: { reason: attacked } }
+  spell.cast: { handler: reveal }
+glyph: temple

@@ -1,0 +1,9 @@
+id: action.detect-thoughts
+name: Detect Thoughts
+text: You hear what enemies are up to, and against whom, for a minute per level.
+target: { kind: self }
+apply: [{ feature: feature.detect-thoughts, duration: { minutes: caster.level } }]
+spell: { lists: { bard: 2, wizard: 2 }, school: divination, descriptors: [mind-affecting] }
+worth: 1
+glyph: head
+shelf: [Knowing, Senses and light]

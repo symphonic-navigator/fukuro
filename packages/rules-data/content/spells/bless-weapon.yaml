@@ -1,0 +1,9 @@
+id: action.bless-weapon
+name: Bless Weapon
+text: The weapons of a friend count as good and as magic against evil, and every threat of a critical hit on an evil enemy is confirmed. For a minute per level.
+target: { kind: creature, who: allies, range: touch }
+apply: [{ feature: feature.bless-weapon, duration: { minutes: caster.level } }]
+spell: { lists: {}, school: transmutation }
+worth: 2
+glyph: bless
+shelf: [Strength for friends]

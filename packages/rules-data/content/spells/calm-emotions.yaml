@@ -1,0 +1,9 @@
+id: action.calm-emotions
+name: Calm Emotions
+text: "Everybody within 20 feet of a point is at peace for a round per level: no attacks, no spells, no rage, no fear. Whoever is attacked wakes from it."
+target: { kind: burst, range: "100 + 10 * caster.level", size: 20 }
+save: { type: will, effect: negates }
+apply: [{ feature: feature.calmed, duration: { rounds: caster.level } }]
+spell: { lists: { bard: 2, cleric: 2 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
+glyph: lyre
+shelf: [Control, Mind, Many at once]

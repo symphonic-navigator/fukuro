@@ -1,0 +1,10 @@
+id: action.bleeding-touch
+name: Bleeding Touch
+shelf: [Damage, Melee]
+text: A living creature you touch bleeds for 1d6 at the start of each turn, for a round per two levels or until it is healed.
+target: { kind: creature, who: enemies, range: touch, except: [undead, construct] }
+attack: melee-touch
+uses: bleeding-touch
+apply: [{ feature: feature.bleeding-freely, duration: { rounds: "max(1, floor(class.cleric / 2))" } }]
+worth: 5
+glyph: drop

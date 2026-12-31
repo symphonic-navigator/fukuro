@@ -1,0 +1,16 @@
+id: feature.minor-magic
+name: Minor Magic
+text: "A cantrip of the wizards three times a day, as a caster of the character's level."
+kind: choice
+tags: [rogue-talent]
+prerequisites: [{ value: score.int, min: 10 }]
+asks:
+  ray-of-frost: { name: Ray of Frost }
+  daze: { name: Daze }
+  light: { name: Light }
+  resistance: { name: Resistance }
+resources: { minor-magic: { max: 3, per: rest } }
+on:
+  actions.listing: { handler: offer-chosen, params: { action: action.minor-magic-$choice } }
+glyph: spiral
+shelf: [Magic]

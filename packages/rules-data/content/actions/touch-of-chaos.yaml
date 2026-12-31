@@ -1,0 +1,10 @@
+id: action.touch-of-chaos
+name: Touch of Chaos
+shelf: [Control, Melee]
+text: "For a round, an enemy you touch rolls every d20 twice and has to take the worse."
+target: { kind: creature, who: enemies, range: touch }
+attack: melee-touch
+uses: touch-of-chaos
+apply: [{ feature: feature.touched-by-chaos, duration: { rounds: 1 } }]
+worth: 4
+glyph: spiral

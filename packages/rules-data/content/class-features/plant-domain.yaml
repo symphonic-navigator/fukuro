@@ -1,0 +1,11 @@
+id: feature.plant-domain
+name: Plant Domain
+text: "Hands become as hard as wood, and roots obey."
+kind: choice
+tags: [domain]
+resources: { wooden-fist: { max: "3 + mod.wis", per: rest } }
+actions: [action.wooden-fist]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.entangle: 1, action.barkskin: 2 } } }
+  turn.started: { handler: upkeep, params: { tag: wooden-fist, uses: wooden-fist } }
+glyph: leaf

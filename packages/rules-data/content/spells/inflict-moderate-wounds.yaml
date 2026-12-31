@@ -1,0 +1,10 @@
+id: action.inflict-moderate-wounds
+name: Inflict Moderate Wounds
+text: A touch does 2d8 damage and 1 per level, up to 10. Heals the undead instead.
+target: { kind: creature, range: touch }
+attack: melee-touch
+save: { type: will, effect: half }
+damage: [{ dice: 2d8, bonus: "min(10, caster.level)", type: negative }]
+spell: { lists: { cleric: 2 }, school: necromancy, resistance: true }
+glyph: skull
+shelf: [Damage]

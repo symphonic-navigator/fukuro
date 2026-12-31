@@ -9,3 +9,5 @@ on:
     handler: apply-on-hit
     params: { feature: feature.slowed-reactions, duration: { rounds: 1 } }
     when: { all: [{ tag: [flanking, denied-dex] }, { tag: [melee, within-30] }] }
+glyph: snail
+shelf: [Sneak attack]

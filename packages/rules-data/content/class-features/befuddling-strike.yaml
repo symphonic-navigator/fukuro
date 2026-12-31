@@ -1,0 +1,13 @@
+id: feature.befuddling-strike
+name: Befuddling Strike
+text: "Victims of a sneak attack have -2 on attack rolls against the rogue for 1d4 rounds."
+kind: choice
+tags: [rogue-talent]
+on:
+  damage.dealt:
+    as: source
+    handler: apply-on-hit
+    params: { feature: feature.befuddled, rounds: 1d4 }
+    when: { all: [{ tag: [flanking, denied-dex] }, { tag: [melee, within-30] }] }
+glyph: spiral
+shelf: [Sneak attack]

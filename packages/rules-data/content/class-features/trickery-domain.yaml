@@ -1,0 +1,11 @@
+id: feature.trickery-domain
+name: Trickery Domain
+text: "A double of yourself takes a blow. Bluff, Disguise and Stealth are class skills."
+kind: choice
+tags: [domain]
+resources: { copycat: { max: "3 + mod.wis", per: rest } }
+actions: [action.copycat]
+rules: [{ rule: class-skill, set: true, when: { tag: [skill.bluff, skill.disguise, skill.stealth] } }]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.invisibility: 2 } } }
+glyph: mirror
