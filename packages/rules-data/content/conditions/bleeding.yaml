@@ -2,6 +2,7 @@ id: feature.bleeding
 name: Bleeding
 text: Loses hit points at the start of each turn until healed.
 kind: condition
+serious: true
 tags: [bleed]
 stacking: strongest
 state: { amount: 1 }

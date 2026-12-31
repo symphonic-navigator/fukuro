@@ -1,0 +1,8 @@
+id: action.aid
+name: Aid
+text: A friend gets +1 on attack rolls and on saves against fear, and 1d8 temporary hit points and 1 per level, up to 10. For a minute per level.
+target: { kind: creature, who: allies, range: touch }
+apply: [{ feature: feature.aid, duration: { minutes: caster.level } }]
+spell: { lists: { cleric: 2 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
+glyph: heart
+shelf: [Strength for friends, Protection]

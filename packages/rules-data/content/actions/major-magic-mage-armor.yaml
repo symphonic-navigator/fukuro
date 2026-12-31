@@ -1,0 +1,6 @@
+id: action.major-magic-mage-armor
+name: Mage Armor
+like: action.mage-armor
+provokes: true
+save: { dc: "11 + mod.int" }
+uses: major-magic

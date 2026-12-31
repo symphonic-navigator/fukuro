@@ -1,0 +1,10 @@
+id: feature.water-domain
+name: Water Domain
+text: "Throws icicles and calls the fog."
+kind: choice
+tags: [domain]
+resources: { icicle: { max: "3 + mod.wis", per: rest } }
+actions: [action.icicle]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.obscuring-mist: 1, action.fog-cloud: 2 } } }
+glyph: frost

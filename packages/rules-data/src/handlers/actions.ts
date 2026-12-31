@@ -59,12 +59,13 @@ export const ACTIONS: ActionHandler<any>[] = [
   }),
   defineActionHandler({
     name: 'choose-one', certain: true, doc: 'Whoever does it chooses one of these features for the targets, by its name, such as the kind of energy a spell protects from. With `instead: true` the one they had of these ends.',
-    params: z.strictObject({ features: z.array(FeatureId).min(2), prompt: z.string().default('Which one?'), duration: Lasting, instead: z.boolean().default(false) }),
+    params: z.strictObject({ features: z.array(FeatureId).min(2), prompt: z.string().default('Which one?'), duration: Lasting, instead: z.boolean().default(false), /** Values worked out for whoever does it, for the state of the feature. */ state: z.record(z.string(), Amount).default({}) }),
     run(ctx) {
+      const state = Object.fromEntries(Object.entries(ctx.params.state).map(([key, value]) => [key, ctx.value(value)]))
       const options = ctx.params.features.map((id) => ({ id, label: ctx.content.feature(id).name }))
       const feature = ctx.ask({ kind: 'choose-one', decider: ctx.self, prompt: `${ctx.action.name}: ${ctx.params.prompt}`, options })
       if (ctx.params.instead) for (const id of ctx.targets) for (const other of ctx.params.features) if (other !== feature) ctx.removeFeature(id, other, 'chosen anew')
-      give(ctx, ctx.targets, feature, ctx.params.duration)
+      give(ctx, ctx.targets, feature, ctx.params.duration, state)
     },
   }),
   defineActionHandler({
@@ -120,13 +121,13 @@ export const ACTIONS: ActionHandler<any>[] = [
     },
   }),
   defineActionHandler({
-    name: 'strike', doc: 'One attack with the weapon in hand at the full bonus. Use it with `range: weapon`.',
+    name: 'strike', doc: 'One attack with the weapon in hand at the full bonus. The tags of the action are on it, so a feature can say what it does. Use it with `range: weapon`.',
     run(ctx) {
-      for (const target of ctx.targets) resolveAttack(ctx, { attacker: ctx.self, target, slot: { weapon: mainWeapon(ctx, ctx.self), label: ctx.action.name.toLowerCase(), penalty: 0, offHand: false } })
+      for (const target of ctx.targets) resolveAttack(ctx, { attacker: ctx.self, target, slot: { weapon: mainWeapon(ctx, ctx.self), label: ctx.action.name.toLowerCase(), penalty: 0, offHand: false }, tags: ctx.action.tags })
     },
   }),
   defineActionHandler({
-    name: 'fly-weapon', doc: 'The melee weapon in hand attacks from afar, with the casting ability instead of Dexterity.',
+    name: 'fly-weapon', doc: 'The melee weapon in hand attacks from afar, with a casting ability instead of Dexterity: `ability`.', params: z.strictObject({ ability: AbilityName.default('int') }),
     run(ctx) {
       const weapon = mainWeapon(ctx, ctx.self)
       const p = profile(ctx, ctx.self, weapon)
@@ -134,7 +135,7 @@ export const ACTIONS: ActionHandler<any>[] = [
       provoke(ctx, ctx.self, 'shooting')
       if (!ctx.isUp(ctx.self)) return
       for (const target of ctx.targets) {
-        resolveAttack(ctx, { attacker: ctx.self, target, slot: { weapon, label: 'flying weapon', penalty: 0, offHand: false }, as: { ranged: true, range: 1000, ability: 'int', tags: p.tags.map((tag) => (tag === 'melee' ? 'ranged' : tag)) } })
+        resolveAttack(ctx, { attacker: ctx.self, target, slot: { weapon, label: 'flying weapon', penalty: 0, offHand: false }, as: { ranged: true, range: 1000, ability: ctx.params.ability, tags: p.tags.map((tag) => (tag === 'melee' ? 'ranged' : tag)) } })
       }
     },
   }),

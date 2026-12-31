@@ -93,6 +93,7 @@ export function targetProblem(w: World, p: Pick<Performance, 'actor' | 'action' 
   const { target } = p.action
   if (!w.state.creatures[id]) return 'does not exist'
   if (w.creature(id).dead && !p.action.tags.includes('targets-dead')) return 'already dead'
+  if (!target.self && id === p.actor) return 'not for oneself'
   if (target.who === 'allies' && !w.isAlly(p.actor, id)) return 'only for allies'
   if (target.who === 'enemies' && w.isOwn(p.actor, id)) return 'only against enemies'
   if (target.only.length > 0 && !w.is(id, target.only)) return `only affects ${target.only.join(', ')}`
@@ -218,7 +219,7 @@ export function perform(w: World, p: Performance): void {
       continue
     }
     let critical = false
-    if (action.attack) {
+    if (rollsTouch(w, p, target)) {
       const outcome = touchAttack(w, p, target, tags)
       if (outcome === 'miss') continue
       critical = outcome === 'critical'
@@ -304,7 +305,7 @@ function reaches(w: World, p: Reach, aim: Aim, squares: ReadonlySet<string>, own
 }
 function affected(w: World, p: Pick<Performance, 'actor' | 'action'>, id: string): boolean {
   const { target } = p.action
-  if (w.creature(id).dead) return false
+  if (w.creature(id).dead || (!target.self && id === p.actor)) return false
   if (target.who !== 'anyone' && w.isAlly(p.actor, id) !== (target.who === 'allies')) return false
   return (target.only.length === 0 || w.is(id, target.only)) && !w.is(id, target.except)
 }
@@ -341,6 +342,8 @@ function applyAll(w: World, p: Performance, target: string, result: 'failed' | '
     w.applyFeature(to, entry.feature, { source: p.actor, duration: entry.duration, state, query: { casterLevel: p.casterLevel } })
   }
 }
+/** Whether it takes a roll to touch them. A friend holds still for a hand, but nobody holds still for a ray. */
+export const rollsTouch = (w: World, { actor, action }: Pick<Performance, 'actor' | 'action'>, target: string): boolean => action.attack !== undefined && !(action.attack === 'melee-touch' && w.isAlly(actor, target))
 /** What a touch attack is, for whatever helps or hinders it. */
 const touchTags = (w: World, actor: string, target: string, ranged: boolean, tags: string[]): string[] =>
   [...tags, ranged ? 'ranged' : 'melee', 'touch', ...(losesDex(w, target, actor) ? ['denied-dex'] : []), ...(w.distance(actor, target) <= 30 ? ['within-30'] : [])]
@@ -388,7 +391,7 @@ export function previewResistance(w: World, p: Pick<Performance, 'actor' | 'acti
  */
 export function worksWithoutRoll(w: World, p: Pick<Performance, 'actor' | 'action'>, target: string): boolean {
   const { action } = p
-  if (action.attack || action.aid || (action.save && !(action.save.harmless && w.isAlly(p.actor, target))) || outcomeFor(w, p.actor, action, target).does === 'nothing') return false
+  if (rollsTouch(w, p, target) || action.aid || (action.save && !(action.save.harmless && w.isAlly(p.actor, target))) || outcomeFor(w, p.actor, action, target).does === 'nothing') return false
   if (action.handler) {
     const handler = w.content.handlers.get(action.handler)
     return handler?.type === 'action' && handler.certain === true

@@ -1,0 +1,10 @@
+id: feature.community-domain
+name: Community Domain
+text: "A touch calms friends. Shares their wounds and prays for all of them."
+kind: choice
+tags: [domain]
+resources: { calming-touch: { max: "3 + mod.wis", per: rest } }
+actions: [action.calming-touch]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.bless: 1, action.shield-other: 2, action.prayer: 3 } } }
+glyph: together

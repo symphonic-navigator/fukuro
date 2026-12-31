@@ -1,0 +1,10 @@
+id: feature.fast-fingers
+name: Fast Fingers
+text: "Once a day: rolls twice with Sleight of Hand and takes the better roll. The first check of the day has it."
+kind: choice
+tags: [rogue-talent]
+resources: { fast-fingers: { max: 1, per: rest } }
+on:
+  roll.before: { handler: roll-twice, params: { uses: fast-fingers }, when: { tag: skill.sleight-of-hand } }
+glyph: glove
+shelf: [Skills]

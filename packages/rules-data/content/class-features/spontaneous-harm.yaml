@@ -1,0 +1,7 @@
+id: feature.spontaneous-harm
+name: Spontaneous Harm
+text: Any prepared spell can be turned into an inflict spell of the same level.
+kind: class-feature
+on:
+  spellbooks.assembling: { handler: book-conversions, params: { book: class.cleric, spells: { action.inflict-light-wounds: 1, action.inflict-moderate-wounds: 2, action.inflict-serious-wounds: 3 } } }
+glyph: skull

@@ -1,0 +1,8 @@
+id: feature.follow-clues
+name: Follow Clues
+text: "Follows tracks with Perception instead of Survival, if that is better."
+kind: choice
+tags: [rogue-talent]
+rules: [{ rule: skill-by, set: skill.perception, when: { all: [{ tag: skill.survival }, { tag: tracking }] } }]
+glyph: paw
+shelf: [Skills]

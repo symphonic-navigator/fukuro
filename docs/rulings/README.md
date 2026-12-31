@@ -24,9 +24,24 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Command | Drop, fall or halt. Whatever the word, the next turn is gone. Approach and flee: later, with fear. | `packages/rules-data/test/content.test.ts` |
 | Spiritual Weapon | Strikes at the start of the caster's turn and looks for the nearest enemy when its target is down. Redirecting it by hand: later. | `packages/rules-data/test/content.test.ts` |
 | Cures against the undead | Need reach and allow a Will save for half, but no touch attack roll. | `packages/rules-data/test/content.test.ts` |
-| Domains | One more slot per spell level that takes any spell, instead of a domain spell only. Domain spells we don't have yet are missing. | `packages/rules-data/test/content.test.ts` |
-| Clerics who channel negative energy | Later. | |
-| Selective Channeling | Leaves out all enemies, however many there are. | `packages/rules-data/test/content.test.ts` |
+| Domains | One more slot per spell level that takes any spell, instead of a domain spell only. 29 of the domains of the Core Rulebook. Missing: Animal (needs the companion), Artifice, Repose and Rune. Domain spells that would do nothing here, such as Endure Elements or Gaseous Form, are missing too, and so are Animate Dead and Heat Metal. | `packages/rules-data/test/cleric-domains.test.ts` |
+| Clerics who channel negative energy | The evil always, the neutral if they choose so, the good never. Without a choice a neutral cleric channels positive energy. Whoever harms the living with it is spared themselves. | `packages/rules-data/test/cleric-energy.test.ts` |
+| Alignment domains | Chaos, Evil, Good and Law are for clerics of that alignment only. There are no deities yet that would limit the other domains. | `packages/rules-data/test/cleric-domains.test.ts` |
+| Damage that is not lethal | Counts as damage. So Storm Burst hurts like a club, and Calming Touch only ends fear and sickness. | `packages/rules-data/test/cleric-domains.test.ts` |
+| Resistant Touch | The cleric keeps their own bonus meanwhile. | `packages/rules-data/test/cleric-domains.test.ts` |
+| Liberation | At the start of a turn, for one of the rounds a day, whatever holds the cleric is gone for good: hold spells, paralysis, webs, roots, slowness. | `packages/rules-data/test/cleric-domains.test.ts` |
+| Touch of Darkness | Without the feat Blind-Fight, which does not exist yet. | |
+| Mist and fog | 20 % of all attacks miss whoever stands in it, near or far. The rulebook has 50 % beyond 5 feet. Fire burns it away. | `packages/rules-data/test/divine-spells.test.ts` |
+| Sanctuary | Asks for a save against blows and shots with weapons, not against touches of magic. Whoever has failed misses the target until it ends. | `packages/rules-data/test/divine-spells.test.ts` |
+| Magic Weapon, Align Weapon, Bless Weapon | Lie on the person and all of their made weapons, not on one weapon. | `packages/rules-data/test/divine-spells.test.ts` |
+| Calm Emotions, Rage | A round per level without concentrating. | `packages/rules-data/test/divine-spells.test.ts` |
+| Remove Paralysis | Frees one creature. | `packages/rules-data/test/divine-spells.test.ts` |
+| Detect Thoughts | Shows at once what enemies are up to, instead of over three rounds and with a save. | `packages/rules-data/test/divine-spells.test.ts` |
+| Inflict spells | A touch attack against whoever does not want it, then a Will save for half. | `packages/rules-data/test/cleric-energy.test.ts` |
+| Rogue talents that let you roll twice | Charmer, Honeyed Words, Hard to Fool and Fast Fingers work by themselves with the first such check of the day, instead of being announced. | `packages/rules-data/test/rogue-talents.test.ts` |
+| Rogue talents left out | Ledge Walker, Quick Disable, Rogue Crawl, Surprise Attack and Trap Spotter: what they change does not exist here yet, or works that way for everybody. | |
+| Minor and Major Magic | The spells in the list of the talent. Sleep and Grease are not among them. The caster level is the level of the character. | `packages/rules-data/test/rogue-talents.test.ts` |
+| Selective Channeling | Leaves out all enemies, however many there are. With negative energy it leaves out all friends. | `packages/rules-data/test/content.test.ts` |
 | Summoned beasts | Plain animals, without the celestial or fiendish template. Later. | |
 | Shadows | Strength 0 kills, but the dead don't rise as shadows. Later. | |
 | Two-Handed Fighter | Shattering Strike does nothing yet, because nothing can be broken. | |

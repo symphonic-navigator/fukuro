@@ -1,0 +1,10 @@
+id: action.call-lightning
+name: Call Lightning
+text: "For a minute per level you can call down a bolt each round, as often as you have levels: 3d6 electricity, half after a Reflex save."
+cost: 1-round
+target: { kind: self }
+apply: [{ feature: feature.call-lightning, duration: { minutes: caster.level } }]
+spell: { lists: {}, school: evocation, descriptors: [electricity] }
+worth: 10
+glyph: bolt
+shelf: [Damage]

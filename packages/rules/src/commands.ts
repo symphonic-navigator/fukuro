@@ -51,6 +51,8 @@ const turnOf = (w: World, id: string): Turn => {
   return turn
 }
 /** Why the cost can't be paid, or null. A standard action can be used as a move action. */
+/** What it costs somebody to get up from the ground. */
+export const standUpCost = (w: World, id: string): Cost => (w.rule(id, 'stands-up-freely') ? 'free' : 'move')
 export function costProblem(w: World, id: string, cost: Cost): string | null {
   // Between fights there is time enough.
   if (!w.state.encounter) return w.isUp(id) && w.rule(id, 'can-act') ? null : 'cannot act now'
@@ -250,12 +252,12 @@ export const COMMANDS = {
     },
   }),
   'stand-up': command({
-    doc: 'Get up from the ground. A move action that provokes.',
+    doc: 'Get up from the ground. A move action that provokes, or a free one with the rule stands-up-freely.',
     schema: z.strictObject({ type: z.literal('stand-up'), actor }),
     turn: true,
-    problem: (w, c) => firstProblem(w.has(c.actor, 'feature.prone') ? null : 'is not on the ground', () => costProblem(w, c.actor, 'move')),
+    problem: (w, c) => firstProblem(w.has(c.actor, 'feature.prone') ? null : 'is not on the ground', () => costProblem(w, c.actor, standUpCost(w, c.actor))),
     run(w, c) {
-      pay(w, c.actor, 'move')
+      pay(w, c.actor, standUpCost(w, c.actor))
       combat.provoke(w, c.actor, 'standing-up')
       if (w.isUp(c.actor)) w.removeFeature(c.actor, 'feature.prone', 'stood up')
     },

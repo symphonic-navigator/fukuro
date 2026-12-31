@@ -4,8 +4,8 @@ text: "What you call stays longer: one round for every two levels. Can throw aci
 kind: choice
 tags: [arcane-school]
 modifiers: [{ stat: summon-rounds, value: "max(1, floor(class.wizard / 2))" }]
-resources: { acid-dart: { max: "3 + mod.int", per: rest } }
-actions: [action.acid-dart]
+resources: { conjured-dart: { max: "3 + mod.int", per: rest } }
+actions: [action.conjured-dart]
 on:
   spellbooks.assembling: { handler: own-slots, params: { book: class.wizard, name: Conjuration, tag: conjuration } }
   choices.listing: { handler: leave-out, params: { features: [feature.opposed-conjuration] } }

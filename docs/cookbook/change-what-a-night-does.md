@@ -71,4 +71,5 @@ Use this when a curse, an item, a class or your game shall give back less in a n
 
 - `rest.before` changes the plan, not the creature. What you change on the creature there is healed right after.
 - The order of several features is their order on the creature. Two that halve make a quarter.
+- In a night that is cut short the plan has only a share of everything, and `rest` does not come: it is not the morning.
 - The dead sleep on. A night has no plan for them.

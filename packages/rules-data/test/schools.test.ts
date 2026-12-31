@@ -124,9 +124,9 @@ describe('conjuration', () => {
   it('Acid Dart: 1d6 and half the level, and no spell resistance', () => {
     const { t, b, use, uses } = duel(mage('conjuration', 4), 'creature.orc', [6, 2])
     t.dice(15, 3)
-    use('acid-dart', b)
+    use('conjured-dart', b)
     expect(t.happened('damage')[0]).toMatchObject({ target: b, amount: 5 })
-    expect([t.happened('damage')[0]!.parts[0]!.type, uses('acid-dart')]).toEqual(['acid', 5])
+    expect([t.happened('damage')[0]!.parts[0]!.type, uses('conjured-dart')]).toEqual(['acid', 5])
   })
 })
 
@@ -168,10 +168,10 @@ describe('enchantment', () => {
   it('Dazing Touch: dazed for a round, but nobody with more hit dice than the wizard', () => {
     const { t, a, b, use, lasts } = duel(mage('enchantment', 1), 'creature.goblin')
     t.dice(15)
-    use('dazing-touch', b)
+    use('enchanters-touch', b)
     expect([t.has(b, 'feature.dazed'), lasts('dazed')]).toEqual([true, [{ on: 'rounds', left: 1, creature: a }]])
     const big = duel(mage('enchantment', 3), 'creature.ogre')
-    expect(big.t.refused({ type: 'use', actor: big.a, action: 'action.dazing-touch', targets: [big.b] })).toMatch(/up to 3 hit dice/)
+    expect(big.t.refused({ type: 'use', actor: big.a, action: 'action.enchanters-touch', targets: [big.b] })).toMatch(/up to 3 hit dice/)
   })
 })
 

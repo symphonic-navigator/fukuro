@@ -1,0 +1,7 @@
+id: feature.produce-flame
+name: Produce Flame
+text: Carries flames that can be thrown.
+kind: spell-effect
+actions: [action.throw-flame, action.touch-with-flame]
+rules: [{ rule: sheds-light, set: 20 }]
+glyph: flame

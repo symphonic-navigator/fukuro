@@ -1,0 +1,6 @@
+id: feature.in-mist
+name: In the Mist
+text: Hard to make out. 20 % of all attacks miss.
+kind: condition
+modifiers: [{ stat: miss-chance, value: 20 }]
+glyph: unseen

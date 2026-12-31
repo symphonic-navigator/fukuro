@@ -2,6 +2,7 @@ id: feature.imp-poison
 name: Imp Poison
 text: 1d2 Dexterity damage each round until a Fortitude save succeeds.
 kind: condition
+serious: true
 tags: [poison]
 on:
   feature.applied: { handler: poison, params: { ability: dex, dice: 1d2, first: true } }

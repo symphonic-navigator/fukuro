@@ -1,0 +1,9 @@
+id: action.destructive-smite
+name: Destructive Smite
+shelf: [Damage, Melee]
+text: One melee attack with 1 more point of damage per two levels.
+tags: [destructive-smite]
+target: { kind: creature, who: enemies, range: weapon }
+uses: destructive-smite
+handler: strike
+glyph: hammer

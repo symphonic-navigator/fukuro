@@ -1,0 +1,9 @@
+id: action.protection-from-chaos
+name: Protection from Chaos
+text: "+2 on armor class and saves against chaotic creatures, for a minute per level."
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.protection-from-chaos, duration: { minutes: caster.level } }]
+spell: { lists: { cleric: 1, wizard: 1 }, school: abjuration, descriptors: [lawful] }
+glyph: ward
+shelf: [Protection]

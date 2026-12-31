@@ -1,0 +1,11 @@
+id: feature.touched-by-glory
+name: Touched by Glory
+text: "A bonus on the next check that has to do with Charisma."
+kind: spell-effect
+state: { bonus: 0 }
+modifiers:
+  - { stat: skill.all, value: state.bonus, when: { tag: [skill.bluff, skill.diplomacy, skill.disguise, skill.handle-animal, skill.intimidate, skill.perform, skill.use-magic-device] } }
+  - { stat: ability-check.cha, value: state.bonus }
+on:
+  check.after: { handler: end-feature, when: { tag: [skill.bluff, skill.diplomacy, skill.disguise, skill.handle-animal, skill.intimidate, skill.perform, skill.use-magic-device, ability-check.cha] } }
+glyph: star

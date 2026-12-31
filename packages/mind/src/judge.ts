@@ -296,7 +296,7 @@ export function useWorth(j: Judge, use: Use, roughly = false): { points: number;
     return [...own, ...foes, ...j.fallen].filter((id) => space.squaresOf(w, id).some((s) => squares.has(space.keyOf(s))))
   }
   const within = touched()
-  const hit = within.filter((id) => action.target.who === 'anyone' || (action.target.who === 'allies') === own.includes(id))
+  const hit = within.filter((id) => (action.target.self || id !== me) && (action.target.who === 'anyone' || (action.target.who === 'allies') === own.includes(id)))
   if (action.heal) {
     const amount = averageOf(action.heal.dice) * w.value(action.heal.times ?? 1, undefined, { casterLevel }, me) + w.value(action.heal.bonus ?? 0, undefined, { casterLevel }, me)
     for (const id of hit) {

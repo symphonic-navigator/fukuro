@@ -519,7 +519,7 @@ export class Pilot {
     const { overture } = this.#studio
     if (overture.now) return [{ name: 'overture', stops: true, deeds: { ...nothing, a: { words: 'Go on', run: () => { if (this.#calm === 0) overture.end() } }, ...Object.fromEntries((['b', 'x', 'y'] as const).map((it) => [it, { words: '', quiet: true, run: () => { if (this.#calm === 0) overture.end() } }])) } }]
     const table = [common, roaming ? this.#roam(roaming) : this.#table()]
-    if (roaming?.night) return [...table, { name: 'night', stops: true, deeds: { ...nothing, 'left-stick': { words: '', quiet: true }, a: { words: 'Get up', run: () => { if (this.#calm === 0) void roaming.wake() } }, b: { words: '', run: () => void roaming.wake() } } }]
+    if (roaming?.night) return [...table, { name: 'night', stops: true, deeds: { ...nothing, 'left-stick': { words: '', quiet: true }, a: { words: roaming.raid ? 'To arms' : 'Get up', run: () => { if (this.#calm === 0) void roaming.wake() } }, b: { words: '', run: () => void roaming.wake() } } }]
     if (roaming?.meeting) return [...table, this.#meeting(roaming, roaming.meeting)]
     const { asked } = PadFocus
     if (asked?.dataset['story'] && roaming) return [...table, this.#talk(roaming)]

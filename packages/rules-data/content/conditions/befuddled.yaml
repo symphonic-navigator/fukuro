@@ -1,0 +1,6 @@
+id: feature.befuddled
+name: Befuddled
+text: "-2 on attack rolls against whoever struck the blow."
+kind: condition
+modifiers: [{ stat: attack, value: -2, when: { target-is: $source } }]
+glyph: spiral

@@ -1,8 +1,8 @@
 // What happened, as a small film: rule events become steps for the stage.
 import { checkKind, look, type Action, type Content, type GameEvent, type GameState } from '@fukuro/rules'
-import { veilWords } from '@fukuro/crpg'
+import { isSerious, veilWords } from '@fukuro/crpg'
 import type { Cue, CueSound } from '@fukuro/render'
-import { actorOf, downAt, heightAt } from './looks.ts'
+import { actorOf, downAt, heightAt, isAgainst } from './looks.ts'
 import { blowSounds, castSounds, fallSounds, magicSounds } from './noises.ts'
 
 /** With what is heard with it. Nothing to hear leaves the cue as it is. */
@@ -78,9 +78,14 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
           break
         }
         case 'searched': if (event.found.length === 0) add(word(event.who, 'finds nothing', 'miss')); break
-        case 'applied': if (content.feature(event.feature).kind === 'condition') add(word(event.target, content.feature(event.feature).name.toLowerCase(), 'info'))
+        case 'applied': {
+          const feature = content.feature(event.feature)
+          // On an enemy it is good news, and nothing to be warned of.
+          const alarm = isSerious(feature) && !gone(event.target) && !isAgainst(w, w.creature(event.target))
+          if (feature.kind === 'condition') add(word(event.target, alarm ? feature.name : feature.name.toLowerCase(), alarm ? 'grave' : 'info'))
           if (event.feature === 'feature.prone' || event.feature === 'feature.asleep') add({ type: 'posture', who: event.target, posture: event.feature === 'feature.prone' ? 'prone' : 'lying' })
           break
+        }
         case 'removed': if ((event.feature === 'feature.prone' || event.feature === 'feature.asleep') && !gone(event.target) && w.isUp(event.target)) add({ type: 'posture', who: event.target, posture: 'standing' }); break
         case 'immune': add(word(event.target, 'immune', 'miss')); break
         case 'resisted': add(word(event.target, 'resists', 'good')); break

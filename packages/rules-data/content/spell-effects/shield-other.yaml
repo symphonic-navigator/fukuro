@@ -1,0 +1,10 @@
+id: feature.shield-other
+name: Shield Other
+text: "+1 on armor class and saves. Half of all wounds go to whoever has cast this."
+kind: spell-effect
+modifiers:
+  - { stat: ac, value: 1, type: deflection }
+  - { stat: save.all, value: 1, type: resistance }
+on:
+  damage.taking: { as: target, handler: share-damage }
+glyph: together

@@ -1,0 +1,16 @@
+id: feature.sickened
+name: Sickened
+text: "-2 on attacks, weapon damage, saves, skills and ability checks."
+kind: condition
+modifiers:
+  - { stat: attack, value: -2 }
+  - { stat: damage.weapon, value: -2 }
+  - { stat: save.all, value: -2 }
+  - { stat: skill.all, value: -2 }
+  - { stat: ability-check.str, value: -2 }
+  - { stat: ability-check.dex, value: -2 }
+  - { stat: ability-check.con, value: -2 }
+  - { stat: ability-check.int, value: -2 }
+  - { stat: ability-check.wis, value: -2 }
+  - { stat: ability-check.cha, value: -2 }
+glyph: skull

@@ -1,14 +1,15 @@
 id: class.cleric
 name: Cleric
-text: Carries the power of a deity into battle, heals friends and burns the undead.
+text: Carries the power of a deity into battle, heals friends and burns the undead. Or the other way round.
 hitDie: 8
 bab: three-quarters
 goodSaves: [fort, will]
 skills: [appraise, craft, diplomacy, heal, knowledge-arcana, knowledge-history, knowledge-nobility, knowledge-planes, knowledge-religion, linguistics, profession, sense-motive, spellcraft]
 skillPoints: 2
 table:
-  1: [feature.simple-weapons, feature.light-armor, feature.medium-armor, feature.shields, feature.channel-energy, feature.spontaneous-healing, feature.domain-slots]
+  1: [feature.simple-weapons, feature.light-armor, feature.medium-armor, feature.shields, feature.channel-energy, feature.domain-slots]
 choices:
+  energy: { at: [1], tag: channeled-energy, name: Channeled Energy, text: "Whether your prayers heal the living or harm them. The good and the evil have no choice.", usual: [feature.positive-energy, feature.negative-energy] }
   domain: { at: [1, 1], tag: domain, name: Domain, text: "One side of what you believe in. Each brings powers and spells of its own." }
 casting:
   list: cleric

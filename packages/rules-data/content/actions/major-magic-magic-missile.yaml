@@ -1,0 +1,5 @@
+id: action.major-magic-magic-missile
+name: Magic Missile
+like: action.magic-missile
+provokes: true
+uses: major-magic

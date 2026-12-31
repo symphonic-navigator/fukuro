@@ -1,0 +1,19 @@
+id: feature.major-magic
+name: Major Magic
+text: "A wizard spell of the first level twice a day, as a caster of the character's level."
+kind: choice
+tags: [rogue-talent]
+prerequisites: [{ feature: feature.minor-magic }, { value: score.int, min: 11 }]
+asks:
+  burning-hands: { name: Burning Hands }
+  charm-person: { name: Charm Person }
+  color-spray: { name: Color Spray }
+  enlarge-person: { name: Enlarge Person }
+  mage-armor: { name: Mage Armor }
+  magic-missile: { name: Magic Missile }
+  shield: { name: Shield }
+resources: { major-magic: { max: 2, per: rest } }
+on:
+  actions.listing: { handler: offer-chosen, params: { action: action.major-magic-$choice } }
+glyph: missiles
+shelf: [Magic]

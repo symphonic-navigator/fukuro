@@ -1,0 +1,9 @@
+id: feature.combat-trick
+name: Combat Trick
+text: A combat feat of your choice, on top of the usual ones.
+kind: choice
+tags: [rogue-talent]
+on:
+  progression.assembling: { handler: open-choice, params: { progression: class.rogue, choice: combat-trick, name: Combat Trick, text: "A feat that has to do with fighting, on top of the usual ones.", tag: combat-feat } }
+glyph: sword
+shelf: [Fighting]

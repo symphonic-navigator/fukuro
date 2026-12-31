@@ -1,0 +1,7 @@
+id: feature.turned-away
+name: Turned Away
+text: Cannot bring itself to strike whoever stands in the sanctuary.
+kind: condition
+stacking: stack
+modifiers: [{ stat: attacks-miss, value: 100, when: { target-is: $source } }]
+glyph: temple

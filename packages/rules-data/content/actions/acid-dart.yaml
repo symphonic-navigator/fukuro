@@ -1,9 +1,9 @@
 id: action.acid-dart
 name: Acid Dart
 shelf: [Damage, Ranged]
-text: "A dart of acid flies up to 30 feet. 1d6 damage, and 1 for every two levels."
-target: { kind: creature, who: enemies, range: 30 }
+text: "A dart of acid flies up to 30 feet, for 1d6 and 1 per two levels."
+target: { kind: creature, range: 30 }
 attack: ranged-touch
 uses: acid-dart
-damage: [{ dice: 1d6, bonus: "floor(class.wizard / 2)", type: acid }]
+damage: [{ dice: 1d6, bonus: "floor(class.cleric / 2)", type: acid }]
 glyph: drop

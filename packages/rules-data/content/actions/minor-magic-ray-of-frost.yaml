@@ -1,0 +1,5 @@
+id: action.minor-magic-ray-of-frost
+name: Ray of Frost
+like: action.ray-of-frost
+provokes: true
+uses: minor-magic

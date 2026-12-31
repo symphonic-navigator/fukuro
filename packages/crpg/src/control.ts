@@ -34,6 +34,11 @@ function spanOf(rounds: number): [many: number, unit: 'round' | 'minute' | 'hour
   const minutes = Math.round(rounds / LONG)
   return minutes < 100 ? [minutes, 'minute'] : [Math.round(minutes / 60), 'hour']
 }
+/** Such as "24 hours". */
+export function howLong(rounds: number): string {
+  const [many, unit] = spanOf(rounds)
+  return `${many} ${unit}${many === 1 ? '' : 's'}`
+}
 /** The rounds until something ends by itself. Infinity: nobody counts them, or the fight ends it before. */
 function countedFor(w: World, { ends, feature }: Pick<Instance, 'ends' | 'feature'>, held: 'end' | 'run-on'): { rounds: number; over: boolean } {
   const rounds = Math.min(...ends.flatMap((e) => (e.on === 'rounds' ? [e.left] : e.on === 'clock' ? [e.at - w.state.clock] : [])))

@@ -7,8 +7,8 @@ modifiers:
   - { stat: skill.bluff, value: "2 + floor(class.wizard / 5)", type: enhancement }
   - { stat: skill.diplomacy, value: "2 + floor(class.wizard / 5)", type: enhancement }
   - { stat: skill.intimidate, value: "2 + floor(class.wizard / 5)", type: enhancement }
-resources: { dazing-touch: { max: "3 + mod.int", per: rest } }
-actions: [action.dazing-touch]
+resources: { enchanters-touch: { max: "3 + mod.int", per: rest } }
+actions: [action.enchanters-touch]
 on:
   spellbooks.assembling: { handler: own-slots, params: { book: class.wizard, name: Enchantment, tag: enchantment } }
   choices.listing: { handler: leave-out, params: { features: [feature.opposed-enchantment] } }

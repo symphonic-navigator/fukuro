@@ -1,0 +1,6 @@
+id: feature.magic-shield
+name: Magic Shield
+text: The shield counts as magic.
+kind: spell-effect
+modifiers: [{ stat: enhancement.shield, value: "max(1, min(5, floor(caster.level / 4)))" }]
+glyph: shield

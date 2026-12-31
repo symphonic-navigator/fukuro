@@ -1,0 +1,8 @@
+id: action.touch-of-glory
+name: Touch of Glory
+shelf: [Strength for friends, Lasts long]
+text: "A friend you touch adds your levels of cleric to one check that has to do with Charisma, within the next hour."
+target: { kind: creature, who: allies, range: touch }
+uses: touch-of-glory
+apply: [{ feature: feature.touched-by-glory, duration: { hours: 1 }, state: { bonus: class.cleric } }]
+glyph: star

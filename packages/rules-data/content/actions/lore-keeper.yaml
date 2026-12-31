@@ -1,0 +1,10 @@
+id: action.lore-keeper
+name: Lore Keeper
+shelf: [Knowing]
+text: "Touch a creature and know about it what a Knowledge check of 15, your levels of cleric and your Wisdom would have told."
+target: { kind: creature, range: touch }
+attack: melee-touch
+handler: know-by-touch
+params: { total: "15 + class.cleric + mod.wis" }
+worth: 0
+glyph: book

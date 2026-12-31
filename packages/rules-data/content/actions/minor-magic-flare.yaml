@@ -1,0 +1,6 @@
+id: action.minor-magic-flare
+name: Flare
+like: action.flare
+provokes: true
+uses: minor-magic
+save: { dc: "10 + mod.int" }

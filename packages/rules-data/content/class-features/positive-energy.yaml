@@ -1,0 +1,9 @@
+id: feature.positive-energy
+name: Positive Energy
+text: Channeled energy heals the living or burns the undead. Any prepared spell can be turned into a cure spell of the same level.
+kind: choice
+tags: [channeled-energy]
+prerequisites: [{ not: evil }]
+features: [feature.spontaneous-healing]
+actions: [action.channel-healing, action.channel-destruction]
+glyph: sun

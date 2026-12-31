@@ -1,0 +1,11 @@
+id: action.vision-of-madness
+name: Vision of Madness
+shelf: [Control, Melee]
+text: "For 3 rounds, whoever you touch gets 1 per two levels on attack rolls, saves or skills, whichever you choose, and loses as much on the other two."
+target: { kind: creature, range: touch }
+attack: melee-touch
+uses: vision-of-madness
+handler: choose-one
+params: { features: [feature.vision-of-battle, feature.vision-of-safety, feature.vision-of-skill], prompt: "what gets easier?", duration: { rounds: 3 }, state: { bonus: "max(1, floor(class.cleric / 2))" } }
+worth: 2
+glyph: spiral

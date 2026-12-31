@@ -1,0 +1,11 @@
+id: feature.glory-domain
+name: Glory Domain
+text: "Undead resist your channeled energy less easily. A touch makes a friend shine among people."
+kind: choice
+tags: [domain]
+resources: { touch-of-glory: { max: "3 + mod.wis", per: rest } }
+actions: [action.touch-of-glory]
+rules: [{ rule: awes-undead, add: 2 }]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.shield-of-faith: 1, action.bless-weapon: 2, action.searing-light: 3 } } }
+glyph: star
