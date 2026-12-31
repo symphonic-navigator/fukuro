@@ -338,7 +338,7 @@ export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): 
   const party = withPets(before.game, fought.party.filter((m) => m.as !== 'reserve' && !isElsewhere(before, m.creature)).map((m) => m.creature))
   const { leftBehind, held, falling } = settingsOf(deps)
   const { state } = change(fought, content, (w) => {
-    const left = outcome === 'fled' ? party.filter((id) => w.state.creatures[id] && !gone.includes(id) && !w.creature(id).dead && (w.hp(id) < 1 || w.has(id, 'feature.collapsed'))) : []
+    const left = outcome === 'fled' ? party.filter((id) => w.state.creatures[id] && !gone.includes(id) && !w.creature(id).dead && !w.gaveUp(id) && (w.hp(id) < 1 || w.has(id, 'feature.collapsed'))) : []
     if (leftBehind === 'dead') for (const id of left) w.creature(id).dead = true
     helpUp(w, party, falling)
     freeAll(w, party, held)

@@ -223,6 +223,8 @@ export const FeatureSchema = z.strictObject({
     level: ExprSchema,
     /** Whether one that has died is back after the next night. */
     returns: z.enum(['rest', 'never']).default('rest'),
+    /** There is only one of it in the world. If another feature brings the same creature to the same master, that one counts, and this one brings nobody. */
+    unique: z.boolean().default(false),
   }).optional(),
 })
 export type Feature = z.infer<typeof FeatureSchema>
