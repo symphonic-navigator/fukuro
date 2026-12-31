@@ -33,14 +33,16 @@ async function open(scene: Scene, wizard: string) {
   const commander = new Commander(session)
   const desk = new Desk(commander)
   const tale = new Tale({ story: scene.story ? library.find(scene.story)! : openStory(content, { definitions: [] }), scene, ids: prepared.ids, ground: groundOf(scene, footprint, land), content, session, screen, leader: () => prepared.ids[wizard]!, changed: () => {}, random: () => 0.5 })
-  tale.casts = (who, what, atOnce) => commander.expect(who, what, atOnce)
+  tale.casts = (who, what, atOnce, at) => commander.expect(who, what, atOnce, at)
+  const said: string[] = []
+  tale.strikes = (who, at, what) => commander.strike(who, at, (why) => said.push(why), what)
   tale.did = (who, what) => desk.did(who, what)
   desk.road = tale
   session.subscribe(() => tale.follow())
   await tale.start()
   const me = prepared.ids[wizard]!
   const scroll = (name: typeof SPELLS[number]) => kit(session.snapshot.state, content, me).find((a) => a.shortcut.kind === 'device' && a.shortcut.base === `item.scroll-of-${name}`)
-  return { tale, session, commander, desk, me, ids: prepared.ids, scroll }
+  return { tale, session, commander, desk, me, ids: prepared.ids, scroll, said }
 }
 const settle = async () => { for (let i = 0; i < 200; i++) await Promise.resolve() }
 const field = () => SceneSchema.parse({ name: 'T', size: [40, 16], creatures: [
@@ -169,5 +171,125 @@ describe('something peaceful on the road', () => {
     const has = (feature: string) => Object.values(tale.game.world.game.instances).some((i) => i.bearer.id === wolf && i.feature === feature)
     expect([has('feature.trusting'), has('feature.not-impressed')]).toEqual([calm, !calm])
     expect(tale.fighting).toBe(false)
+  })
+})
+
+describe('a blow on the road', () => {
+  /** The fighter stands so many squares away from the orc, who looks the other way. */
+  const yard = (squares: number, orc = {}) => SceneSchema.parse({ name: 'T', size: [40, 16], creatures: [
+    { key: 'brana', hero: hero('fighter', 3), at: [14 - squares, 6] }, { key: 'orc', monster: 'creature.orc', at: [14, 6], ...orc }, { key: 'dog', monster: 'creature.dog', as: 'neutral', at: [6, 12] },
+  ] })
+  async function ready(squares: number, name: string) {
+    const game = await open(yard(squares), 'brana')
+    const orders: { type: string; actor?: string }[] = []
+    const order = game.session.order.bind(game.session)
+    game.session.order = (command) => { orders.push(command as never); return order(command) }
+    const skill = () => kit(game.tale.game.world.game, content, game.me).find((a) => a.name === name)!
+    const strike = async () => { void game.tale.click(on(game, game.ids['orc']!)); await settle() }
+    return { ...game, game, skill, strike, own: () => orders.filter((o) => o.actor === game.me).map((o) => o.type) }
+  }
+  it.each(['Greatsword', 'Charge', 'Trip', 'Disarm', 'Bull rush', 'Cleave'])('%s is chosen first and then aimed: enemies are offered, however far away', async (name) => {
+    const { game, tale, me, ids, skill } = await ready(9, name)
+    expect(tale.begin(me, skill())).toBeNull()
+    expect([tale.aims, tale.isReady(skill()), tale.targets(), tale.strike!.commander.aimsFirst()?.x]).toEqual([true, true, [ids['orc']], 14.5])
+    expect(tale.hint()!.title).toBe(`${name}: at whom?`)
+    tale.point(on(game, ids['orc']!))
+    expect(tale.aim(tale.hit)).toEqual({ do: 'attack', id: ids['orc'], character: null })
+    // Nobody can say in one number how likely a blow is that goes on to the next.
+    expect([tale.hint()!.problem, typeof tale.hint()!.chance]).toEqual([undefined, name === 'Cleave' ? 'undefined' : 'number'])
+    // The same thing once more, or Escape, puts it away.
+    tale.begin(me, skill())
+    expect([tale.aims, tale.armed]).toEqual([false, false])
+    tale.begin(me, skill())
+    expect([tale.cancel(), tale.aims, tale.armed, tale.fighting]).toEqual([true, false, false, false])
+  })
+  it.each([['Trip', 'trip'], ['Disarm', 'disarm'], ['Bull rush', 'bull-rush'], ['Cleave', 'use'], ['Greatsword', 'attack']])('%s falls at once on whoever has noticed nothing', async (name, type) => {
+    const { tale, me, skill, strike, own, desk, said } = await ready(1, name)
+    tale.begin(me, skill())
+    await strike()
+    expect([tale.fighting, own()[0], said, desk.last?.name]).toEqual([true, type, [], name])
+  })
+  it('a charge runs there with the one action', async () => {
+    const { tale, me, skill, strike, own } = await ready(5, 'Charge')
+    tale.begin(me, skill())
+    await strike()
+    expect(own()[0]).toBe('charge')
+  })
+  it('a charge that is too far says so, and does not promise to strike first', async () => {
+    const { game, tale, me, ids, skill } = await ready(9, 'Charge')
+    tale.begin(me, skill())
+    tale.point(on(game, ids['orc']!))
+    expect(tale.hint()!.lines.join()).toMatch(/Too far for that one action/)
+    expect(tale.hint()!.lines.join()).not.toMatch(/strikes before/)
+  })
+  it.each(['Greatsword', 'Trip', 'Charge', 'Cleave'])('nobody is offered behind a wall: %s', async (name) => {
+    const game = await open(yard(9), 'brana')
+    const { tale, me, ids } = game
+    const strike = kit(tale.game.world.game, content, me).find((a) => a.name === name)!
+    tale.begin(me, strike)
+    const { state } = tale.strike!.snapshot
+    const walls = Array.from({ length: 16 }, (_, y) => `10,${y}`)
+    tale.strike!.snapshot = { ...tale.strike!.snapshot, state: { ...state, encounter: { ...state.encounter!, map: { ...state.encounter!.map, walls } } } }
+    tale.strike!.commander.arm(null)
+    expect(tale.strike!.commander.use(strike.shortcut)).toBeNull()
+    expect(tale.targets()).not.toContain(ids['orc'])
+  })
+  it('what does not reach that far says so before and after, and nobody is stuck with it', async () => {
+    const { game, tale, me, ids, skill, strike, own, said, commander } = await ready(6, 'Trip')
+    tale.begin(me, skill())
+    tale.point(on(game, ids['orc']!))
+    expect(tale.hint()!.warning).toBe('From here it does not work: out of reach')
+    await strike()
+    expect([own(), said, commander.armed]).toEqual([[], ['out of reach'], null])
+  })
+  it('what takes a whole turn is ready after the surprise, for the same enemy', async () => {
+    const game = await open(SceneSchema.parse({ name: 'T', size: [40, 16], creatures: [{ key: 'brana', hero: hero('fighter', 6), at: [13, 6] }, { key: 'ogre', monster: 'creature.ogre', at: [14, 6] }] }), 'brana')
+    const { tale, session, commander, me, ids } = game
+    const full = kit(session.snapshot.state, content, me).find((a) => a.name === 'Full attack')!
+    expect(tale.begin(me, full)).toBeNull()
+    tale.point(on(game, ids['ogre']!))
+    expect(tale.hint()!.lines.join()).toMatch(/takes a whole turn/)
+    void tale.click(on(game, ids['ogre']!))
+    await settle()
+    expect([session.snapshot.state.encounter!.surprise, commander.armed]).toEqual([true, null])
+    void session.order({ type: 'end-turn', actor: me })
+    for (let i = 0; i < 40 && !(commander.actor === me && !session.snapshot.state.encounter!.surprise); i++) await settle()
+    await settle()
+    expect([commander.armed, commander.eyed]).toEqual([{ kind: 'full-attack', style: [] }, ids['ogre']])
+  })
+  it('against enemies on their guard the skill waits for its turn', async () => {
+    const { game, tale, session, commander, me, ids, skill, strike } = await ready(1, 'Trip')
+    tale.game = { ...tale.game, world: { ...tale.game.world, notices: { [ids['orc']!]: { [me]: { level: 'suspicious', at: tale.places[me]!, since: 0 } } } } }
+    tale.begin(me, skill())
+    tale.point(on(game, ids['orc']!))
+    expect(tale.hint()!.lines.join()).toMatch(/on their guard/)
+    await strike()
+    for (let i = 0; i < 20 && commander.actor !== me; i++) await settle()
+    await settle()
+    // Whoever is first trips at once, whoever is not has it in hand.
+    expect(session.snapshot.state.encounter!.surprise).toBe(false)
+    expect(commander.armed !== null || session.snapshot.state.encounter!.turns[me]!.standard < 1).toBe(true)
+  })
+  it('somebody who is no enemy is never offered, and can be struck all the same', async () => {
+    const { game, tale, me, ids, skill } = await ready(9, 'Trip')
+    tale.begin(me, skill())
+    expect(tale.targets()).not.toContain(ids['dog'])
+    expect(tale.strike!.commander.reachable()).toContain(ids['dog'])
+    expect(tale.aim(on(game, ids['dog']!))).toMatchObject({ do: 'attack', id: ids['dog'] })
+  })
+  it('whoever cannot be tripped at all is refused, and no fight begins', async () => {
+    const game = await open(SceneSchema.parse({ name: 'T', size: [40, 16], creatures: [{ key: 'brana', hero: hero('fighter', 3), at: [8, 6] }, { key: 'wolf', monster: 'creature.wolf', at: [14, 6] }] }), 'brana')
+    const { tale, me, ids } = game
+    tale.begin(me, kit(tale.game.world.game, content, me).find((a) => a.name === 'Disarm')!)
+    expect(tale.aim(on(game, ids['wolf']!))).toEqual({ do: 'nothing', id: ids['wolf'], because: 'holds nothing' })
+    await tale.click(on(game, ids['wolf']!))
+    expect(tale.fighting).toBe(false)
+  })
+  it('the order "Attack somebody" aims the weapon in hand', async () => {
+    const { tale, ids } = await ready(9, 'Greatsword')
+    tale.arm()
+    expect([tale.armed, tale.strike?.ability.name, tale.targets()]).toEqual([true, 'Greatsword', [ids['orc']]])
+    tale.arm()
+    expect([tale.armed, tale.strike]).toEqual([false, null])
   })
 })

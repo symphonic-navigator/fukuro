@@ -69,8 +69,8 @@ test('on the road everybody still knows what they can do, and what of it is of u
     expect(kit(state, content, id).map((a) => a.key).sort()).toEqual(before.sort())
   }
   const why = (id: string) => Object.fromEntries(kit(state, content, id).map((a) => [a.name, a.problem]))
-  // An attack begins a fight, and so does a spell that harms. A charge needs one.
-  expect(why('brana')).toMatchObject({ Greatsword: null, 'Power Attack': null, Charge: 'only in a fight', Cleave: 'only in a fight', 'Total defense': 'only in a fight' })
+  // Whatever is done to one enemy begins a fight: a blow, a charge, a spell that harms. What only guards waits for one.
+  expect(why('brana')).toMatchObject({ Greatsword: null, 'Power Attack': null, Charge: null, Trip: null, Disarm: null, 'Bull rush': null, Cleave: null, Withdraw: 'only in a fight', 'Total defense': 'only in a fight' })
   expect(why('dagna')).toMatchObject({ Bless: null, 'Shield of Faith': null, 'Cure Light Wounds': null, 'Hold Person': null, 'Spiritual Weapon': null })
   expect(why('iselin')).toMatchObject({ 'Magic Missile': null })
   expect(kit(state, content, 'nobody')).toEqual([])

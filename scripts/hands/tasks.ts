@@ -37,6 +37,26 @@ async function markRow(player: Player): Promise<void> {
   await player.until('things are marked', 'studio.desk.pack.picks.length === 3')
 }
 
+/** Somebody with a blade in each hand has the turn, between two enemies who stay on their feet. */
+async function betweenTwo(player: Player): Promise<void> {
+  await player.ask(`(() => {
+    const { session } = studio, state = structuredClone(session.snapshot.state), { encounter } = state
+    encounter.turns.pell = structuredClone(encounter.turns[studio.commander.actor])
+    encounter.current = encounter.order.findIndex((it) => it.creature === 'pell')
+    const { x, y, layer } = encounter.positions.pell
+    const foes = Object.keys(state.creatures).filter((id) => state.creatures[id].side === 'monsters' && encounter.positions[id])
+    foes.slice(0, 2).forEach((id, i) => { encounter.positions[id] = { x: x + (i ? 1 : -1), y, layer }; state.creatures[id].damage = -60 })
+    session.put(state)
+  })()`)
+  await player.until('it is their turn', 'studio.commander.actor === "pell"')
+}
+/** Takes both blades out of their group in the bar. */
+async function bothBlades(player: Player): Promise<void> {
+  await player.do('To the group with both blades', async (hands) => { for (let i = 0; i < 4 && (await player.ask<number>('studio.desk.light.slot')) > 2; i++) hands.tap('down'); while ((await player.ask<number>('studio.desk.light.slot')) < 2) hands.tap('right') }, { often: true })
+  await player.do('Open it', async (hands) => { await player.says('a', /Open the group/); hands.tap('a') }, { often: true })
+  await player.do('Take both blades', async (hands) => { await lightOn(player, /Two weapons/i, 'up', 8); await player.says('a', /Use it/); hands.tap('a') }, { often: true })
+}
+
 export const TASKS: Task[] = [
   {
     name: 'Walk to somebody and talk', scene: 'dry-cellar-tavern', run: async (player) => {
@@ -65,6 +85,26 @@ export const TASKS: Task[] = [
       await player.until('it says why', 'studio.overture.now', 1)
       await player.do('Go on at once', async (hands) => { hands.wait(0.4); await player.says('a', /Go on/); hands.tap('a') }, { often: true })
       await player.until('the first one acts', '!studio.overture.now && studio.commander.actor', 5)
+    },
+  },
+  {
+    name: 'Choose a charge on the road, then at whom', scene: 'night-at-the-well', run: async (player) => {
+      const whom = `(${TALE}.aim(${TALE}.hit)?.do === "attack" ? ${TALE}.hit.actor : null)`
+      const spot = `[${TALE}.places[${TALE}.leader].x, ${TALE}.places[${TALE}.leader].y].join()`
+      await player.until('time stands still', `${TALE}.meeting`, 5)
+      await player.do('Walk on', async (hands) => { await player.says('b', /Walk on/); hands.tap('b') })
+      await player.do('Into the skills', (hands) => hands.tap('x'), { often: true })
+      await player.do('Find the charge', async (hands) => { hands.tap('down'); await lightOn(player, /Charge/, 'right') }, { often: true })
+      await player.do('Take it', (hands) => hands.tap('a'), { often: true })
+      await player.until('it means an enemy', `${TALE}.strike?.blow && ${whom} !== null`)
+      const [first, before] = [await player.ask<string>(whom), await player.ask<string>(spot)]
+      await player.do('Another one', async (hands) => { await player.says('rb', /Next one/); hands.tap('rb') }, { often: true })
+      await player.until('it means another one', `${whom} !== null && ${whom} !== ${JSON.stringify(first)}`)
+      await player.do('Back to the first, with the stick', async (hands) => { const at = await towards(player, `${TALE}.middleOf(${JSON.stringify(first)})`); hands.push('left', at); hands.wait(0.3); hands.let('left') }, { often: true })
+      if ((await player.ask<string>(spot)) !== before) throw new Error('The party has walked away meanwhile.')
+      await player.until('it means somebody again', `${whom} !== null`)
+      await player.do('Charge', async (hands) => { await player.says('a', /Charge/); hands.tap('a') }, { often: true })
+      await player.until('a fight begins', `${TALE}.fighting`, 5)
     },
   },
   // A hint stays as long as what it is about: somebody without a mouse has to get rid of it too.
@@ -515,26 +555,11 @@ export const TASKS: Task[] = [
   {
     name: 'Strike every blow of a full attack', scene: 'moonlit-crypt', run: async (player) => {
       await myTurn(player)
-      // The one with a blade in each hand has the turn, between two enemies who stay on their feet.
-      await player.ask(`(() => {
-        const { session } = studio, state = structuredClone(session.snapshot.state), { encounter } = state
-        encounter.turns.pell = structuredClone(encounter.turns[studio.commander.actor])
-        encounter.current = encounter.order.findIndex((it) => it.creature === 'pell')
-        const { x, y, layer } = encounter.positions.pell
-        const foes = Object.keys(state.creatures).filter((id) => state.creatures[id].side === 'monsters' && encounter.positions[id])
-        foes.slice(0, 2).forEach((id, i) => { encounter.positions[id] = { x: x + (i ? 1 : -1), y, layer }; state.creatures[id].damage = -60 })
-        session.put(state)
-      })()`)
-      await player.until('it is their turn', 'studio.commander.actor === "pell"')
+      await betweenTwo(player)
       const blows = 'studio.commander.attacksLeft'
       const aimed = 'studio.commander.hit?.actor'
       await player.do('Into the skills', (hands) => hands.tap('x'), { often: true })
-      const both = async (): Promise<void> => {
-        await player.do('To the group with both blades', async (hands) => { for (let i = 0; i < 4 && (await player.ask<number>('studio.desk.light.slot')) > 2; i++) hands.tap('down'); while ((await player.ask<number>('studio.desk.light.slot')) < 2) hands.tap('right') }, { often: true })
-        await player.do('Open it', async (hands) => { await player.says('a', /Open the group/); hands.tap('a') }, { often: true })
-        await player.do('Take both blades', async (hands) => { await lightOn(player, /Two weapons/i, 'up', 8); await player.says('a', /Use it/); hands.tap('a') }, { often: true })
-      }
-      await both()
+      await bothBlades(player)
       await player.do('The first blow', async (hands) => { await player.says('a', /There/); hands.wait(0.3); hands.tap('a') }, { often: true })
       await player.until('one more is left, and it says so', `${blows}?.left === 1 && /1 more attack/.test(document.querySelector('.g-attacks-left')?.textContent)`, 20)
       // Whoever forgets it is asked once.
@@ -542,10 +567,23 @@ export const TASKS: Task[] = [
       await player.until('it asks', `${blows}?.asks`)
       const first = await player.ask<string>(aimed)
       await player.do('Into the skills again, where the same style goes on', (hands) => hands.tap('x'))
-      await both()
+      await bothBlades(player)
       await player.until('it is being aimed', `studio.commander.armed?.kind === 'full-attack' && ${aimed} === '${first}'`)
       await player.do('The second blow', async (hands) => { hands.wait(0.3); await player.says('a', /There/); hands.tap('a') }, { often: true })
       await player.until('nothing is left', `studio.commander.actor === 'pell' && !${blows} && studio.commander.armed === null`, 20)
+    },
+  },
+  {
+    name: 'Strike one blow after the other with the same button', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      await betweenTwo(player)
+      const left = `studio.commander.options?.fullAttack`
+      await player.do('Into the skills', (hands) => hands.tap('x'), { often: true })
+      await bothBlades(player)
+      await player.do('The first blow', (hands) => { hands.wait(0.3); hands.tap('a') }, { often: true })
+      await player.until('one more is left', `${left}?.running && ${left}.slots.length === 1`, 20)
+      await player.do('The second blow', (hands) => hands.tap('a'), { often: true })
+      await player.until('nothing is left', `studio.commander.actor === 'pell' && !${left}.running`, 20)
     },
   },
   {

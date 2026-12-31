@@ -1,6 +1,6 @@
 # Let heroes use an ability on the road
 
-Use this when a spell, an ability or an item should work while nobody fights: healing, blessings, potions, scrolls and wands, and spells that harm or lie on the ground. Also when one works there and should not.
+Use this when a spell, an ability or an item should work while nobody fights: healing, blessings, potions, scrolls and wands, spells that harm or lie on the ground, and blows that begin a fight, such as a charge. Also when one works there and should not.
 
 The action bar is always on the screen. What only works in a fight is grey, and says so.
 
@@ -31,7 +31,7 @@ The action bar is always on the screen. What only works in a fight is grey, and 
    | In the action | Why |
    |---|---|
    | `duration: combat` in `apply` | It lasts for a fight, and there is none |
-   | It harms, and its range is that of the weapon in hand | It is an attack: a click on an enemy begins the fight |
+   | It is a stance with `uses`, such as a song | It is paid for round by round |
 
 2. Whom it can reach follows from `target`:
 
@@ -67,6 +67,16 @@ The action bar is always on the screen. What only works in a fight is grey, and 
 
    If they have noticed nothing, the caster goes `first`: the spell goes off before anybody can do anything. Otherwise everybody rolls for initiative, and the spell stays in hand until it is the caster's turn. A spell that takes a whole round, such as Sleep, does not fit into a round of surprise, and is ready after it.
 
+   A blow is chosen and aimed the same way, as the opening move: every attack, charge, trip, disarm, bull rush, a full attack, and every action that harms with `range: weapon`, such as Cleave. `isBlow` in `packages/crpg/src/kit.ts` sees that, nothing has to be entered. The fight begins first, so any enemy in sight can be chosen, however far away:
+
+   | When | What happens |
+   |---|---|
+   | They have noticed nothing, and one action is enough | It falls at once. A charge goes as far as the speed |
+   | It takes a whole turn, such as a full attack | It is ready on the first turn after the surprise |
+   | It does not reach them | The card says so before the click. In the fight the player decides anew |
+   | They are on their guard, and somebody is faster | A skill is ready on the hero's turn. A plain attack is decided anew |
+   | It would never work on them, such as disarming a wolf | No fight begins, and the reason stands there |
+
 5. How long an effect lasts needs nothing: the clock of the world counts on, also between fights. Round by round, a standard or a move action costs half of the way somebody could walk, a full round all of it.
 
    Whatever helps and lasts can also be cast on everybody with one press: [let-the-party-prepare.md](let-the-party-prepare.md).
@@ -87,10 +97,10 @@ pnpm dev     # open night-at-the-well, press Play, choose the cleric, press X, g
 
 ## Pitfalls
 
-- An attack in the row begins a fight, so it waits for a click on an enemy.
+- A blow is not a strike of `doStrike`: it has no action to work out on the road. `Tale` begins the fight and hands the skill over with `what`, and `Commander.strike` does it there.
 - Never offer somebody who is no enemy as a target. They can be meant all the same, with a warning, and it is an attack on them.
 - Outside a fight nobody stands on squares. `momentOf` puts everybody on the closest free one for as long as somebody aims. Never keep it.
 - What lies on the ground, such as a web, does nothing to anybody until a fight begins there.
-- Maneuvers, tactics and a full attack are never of use on the road.
+- Tactics, such as total defense or withdrawing, are never of use on the road.
 - Healing that also harms the undead has `damage` and counts as harmful. Make two actions of it, as the cleric's channeling does.
 - Attacks of opportunity and concentration do not exist without a fight. Don't test for them.
