@@ -8,7 +8,7 @@ This happens by itself:
 - If they shoot, cast or strike, their target comes into the picture too. The camera moves over first, and goes back only if that is not enough. It is there before the arrow flies, so nobody waits for it.
 - Between two enemies it stays as far back as it is. On the player's turn, and after their own shot, it is as close as the player had it, with their hero in the middle.
 - Whoever moves the camera while others act is left alone until the next turn. A zoom of the player always counts from then on.
-- What somebody finds glows for 2.4 seconds, and the camera shows it. If the finder is near, both are in the picture. If not, the camera goes to the place alone, and nobody walks on meanwhile.
+- What somebody finds glows for 2.4 seconds, and the camera shows it, below the large words that name it. It stays as close as it is. If the finder is too far away to be in the picture too, nobody walks on meanwhile.
 - The camera never leads to an enemy whom the party cannot see.
 
 Players choose in the options, page "Game", "In a fight the camera follows": whoever acts and their target, whoever acts, only my heroes, never. With "never" a find only glows. Who has asked their system for less motion begins with "Whoever acts".
@@ -19,8 +19,8 @@ Players choose in the options, page "Game", "In a fight the camera follows": who
 |---|---|
 | `apps/studio/src/game/cues.ts` | What happens on the table, as cues. **Your line goes here** |
 | `packages/render/src/aim.ts` | `aimOf`: who aims at what, read from the cues |
-| `packages/render/src/framing.ts` | `frameAll`: how to have several places in the picture. Pure numbers |
-| `packages/render/src/camera.ts` | `include`, `comeBack`, `glide` |
+| `packages/render/src/framing.ts` | `frameAll`: how to have several places in the picture. `frameBelow`: how to show a place below the words. Pure numbers |
+| `packages/render/src/camera.ts` | `include`, `below`, `comeBack`, `glide` |
 | `apps/studio/src/settings.ts` | `FOLLOWS`: the choices of the player |
 
 ## Steps

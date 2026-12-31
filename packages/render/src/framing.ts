@@ -55,3 +55,21 @@ export function frameAll(places: readonly [Place, ...Place[]], zoom: number, lim
     if (back >= far) return { at: middle, zoom: far }
   }
 }
+
+/** How far below the middle of the picture something found lies: 1 is the lower edge. Above it stand the large words that name it, below it the actions. */
+export const BELOW_WORDS = 0.42
+
+/** Where to look so that a place lies below the words in the picture, from as far away as now. If it can be done, `beside` is in the picture too. */
+export function frameBelow(place: Place, beside: Place | null, zoom: number, tilt: number, lens: Lens, room: Room = ROOM, floor = 0): { at: { x: number; y: number }; both: boolean } {
+  const [sin, cos] = [Math.sin(lens.yaw), Math.cos(lens.yaw)]
+  const [slope, up] = [BELOW_WORDS * Math.tan(lens.fov / 2), (place.height ?? 0) - floor]
+  // How far ahead of the place the camera looks: `inPicture` the other way around.
+  const ahead = (slope * (zoom - up * Math.sin(tilt)) + up * Math.cos(tilt)) / (Math.sin(tilt) + slope * Math.cos(tilt))
+  const alone = { x: place.x - ahead * sin, y: place.y - ahead * cos }
+  const aside = beside ? (beside.x - place.x) * cos - (beside.y - place.y) * sin : 0
+  for (let i = 0; beside && i <= 10; i++) {
+    const at = { x: alone.x + (aside * i * cos) / 10, y: alone.y - (aside * i * sin) / 10 }
+    if ([place, beside].every((it) => inPicture(it, at, zoom, tilt, lens, room, floor))) return { at, both: true }
+  }
+  return { at: alone, both: false }
+}

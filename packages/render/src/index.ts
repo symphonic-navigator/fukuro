@@ -1,7 +1,7 @@
 export { Booth, lightRoom } from './booth.ts'
 export { Photographer, wishKey, type FaceShot, type Wish } from './photo.ts'
 export { aimOf, type Aim } from './aim.ts'
-export { frameAll, inPicture, type Place, type Room } from './framing.ts'
+export { BELOW_WORDS, frameAll, frameBelow, inPicture, type Place, type Room } from './framing.ts'
 export { TableCamera, type CameraReport, type Limits, type Shot } from './camera.ts'
 export { CARRIED_LIGHTS, type CarriedLight, type Glow } from './carried.ts'
 export * from './catalog.ts'

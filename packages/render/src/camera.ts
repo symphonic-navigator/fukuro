@@ -1,6 +1,6 @@
 // A camera that looks at the table from above: turn it, tilt it, move it, come closer.
 import { MathUtils, PerspectiveCamera, Vector2, Vector3 } from 'three/webgpu'
-import { frameAll, ROOM, type Framed, type Place } from './framing.ts'
+import { frameAll, frameBelow, ROOM, type Lens, type Place, type Room } from './framing.ts'
 
 export interface Cover { left: number; right: number; top: number; bottom: number }
 
@@ -15,6 +15,8 @@ interface Kept { x: number; z: number; yaw: number; pitch: number; distance: num
 
 const BY_HAND = 9
 const BY_ITSELF = 5
+/** How high above the ground it looks, from afar. */
+const EYE_LEVEL = 0.4
 
 export class TableCamera {
   readonly camera = new PerspectiveCamera(28, 1, 1, 200)
@@ -153,16 +155,17 @@ export class TableCamera {
     this.look(x, z)
     this.#haste = BY_ITSELF
   }
-  #around(places: readonly [Place, ...Place[]], top: number): Framed {
+  /** The part of the picture that may be used, and the lens it is seen through. */
+  #seen(): { room: Room; lens: Lens } {
     // In a low window the interface leaves only a strip. Then a little may lie under its edges, or the camera would go far back for every blow.
     const [wide, high] = [Math.max(0.55, this.#free.x / this.size.x), Math.max(0.55, this.#free.y / this.size.y)]
-    const room = { side: ROOM.side * wide, top: top * high, bottom: ROOM.bottom * high }
-    return frameAll(places, this.distance, this.#limits, this.pitch, { fov: MathUtils.degToRad(this.camera.fov), aspect: this.size.x / this.size.y, yaw: this.yaw }, room, places[0].height)
+    return { room: { side: ROOM.side * wide, top: ROOM.top * high, bottom: ROOM.bottom * high }, lens: { fov: MathUtils.degToRad(this.camera.fov), aspect: this.size.x / this.size.y, yaw: this.yaw } }
   }
-  /** Moves over, and back if it has to, until all of these places can be seen. The first one stays as near to the middle as it can. `top`: how much of the upper half may be used. */
-  include(places: readonly [Place, ...Place[]], top = ROOM.top): void {
+  /** Moves over, and back if it has to, until all of these places can be seen. The first one stays as near to the middle as it can. */
+  include(places: readonly [Place, ...Place[]]): void {
     if (this.held) return
-    const { at, zoom } = this.#around(places, top)
+    const { room, lens } = this.#seen()
+    const { at, zoom } = frameAll(places, this.distance, this.#limits, this.pitch, lens, room, places[0].height)
     if (zoom > this.distance) {
       this.#own ??= this.distance
       this.distance = zoom
@@ -170,8 +173,14 @@ export class TableCamera {
     }
     this.glide(at.x, at.y)
   }
-  /** How many times farther away than now it would have to be for that. */
-  stretch(places: readonly [Place, ...Place[]], top = ROOM.top): number { return this.#around(places, top).zoom / this.distance }
+  /** Where it looks to show a place below the words that name it. `both`: `beside` can be seen as well. */
+  below(place: Place, beside: Place | null, groundOf: (x: number, y: number) => number): { at: { x: number; y: number }; both: boolean } {
+    const { room, lens } = this.#seen()
+    const from = (floor: number) => frameBelow(place, beside, this.distance, this.pitch, lens, room, floor + EYE_LEVEL)
+    // It looks at ground that may lie higher or lower than the place.
+    const { at } = from(place.height ?? 0)
+    return from(groundOf(at.x, at.y))
+  }
   /** As close as the player had it, if it went back by itself. */
   comeBack(): void {
     if (this.#own === null || this.held) return
@@ -234,7 +243,7 @@ export class TableCamera {
     this.camera.near = Math.max(0.5, distance - 45)
     this.camera.far = distance + 90
     // From afar at the ground, close up at the chest.
-    this.camera.lookAt(target.x, target.y + raise + 0.4 + 0.45 * MathUtils.clamp((13 - distance) / 6, 0, 1), target.z)
+    this.camera.lookAt(target.x, target.y + raise + EYE_LEVEL + 0.45 * MathUtils.clamp((13 - distance) / 6, 0, 1), target.z)
     this.camera.aspect = this.size.x / this.size.y
     this.camera.setViewOffset(this.size.x, this.size.y, this.jolt.x - this.#shifted.x, this.jolt.y - this.#shifted.y, this.size.x, this.size.y)
     this.camera.updateMatrixWorld()

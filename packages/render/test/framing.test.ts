@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { aimOf, frameAll, inPicture, TableCamera, type Cue, type Limits, type Place } from '../src/index.ts'
+import { aimOf, BELOW_WORDS, frameAll, frameBelow, inPicture, TableCamera, type Cue, type Limits, type Place } from '../src/index.ts'
 
 const degrees = (n: number) => (n * Math.PI) / 180
 const LIMITS: Limits = { near: 6, far: 40, pitch: { near: degrees(20), far: degrees(50) } }
@@ -62,4 +62,16 @@ test('a spell is followed to where it lands, before it flies', () => {
 })
 test('a spell on oneself aims at nobody else', () => {
   expect(aimOf([[{ type: 'cast', who: 'liz', color: '#fff' }], [{ type: 'flash', who: 'liz', color: '#fff' }]], 0)).toEqual({ who: ['liz'], at: [] })
+})
+test('what somebody finds lies below the words, from every side, and the finder is there too if they are near', () => {
+  for (const yaw of [0, 45, 90, 200, 315]) for (const height of [0, 2]) {
+    const [seen, low] = [lens(2.44, yaw), { ...at(30, 30), height, tall: 0 }]
+    const ahead = (n: number) => at(30 - n * Math.sin(seen.yaw), 30 - n * Math.cos(seen.yaw))
+    const { at: middle, both } = frameBelow(low, ahead(4), 19, tilt(19), seen)
+    expect(both).toBe(true)
+    // Whoever stands nearer to the camera is under the actions.
+    expect(frameBelow(low, ahead(-6), 19, tilt(19), seen).both).toBe(false)
+    for (const [bottom, there] of [[BELOW_WORDS + 0.01, true], [BELOW_WORDS - 0.01, false]] as const) expect(inPicture(low, middle, 19, tilt(19), seen, { side: 0.9, top: 0.9, bottom }), `${yaw} ${height}`).toBe(there)
+    expect(frameBelow(low, at(60, 60), 19, tilt(19), seen).both).toBe(false)
+  }
 })

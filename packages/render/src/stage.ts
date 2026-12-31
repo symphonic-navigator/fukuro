@@ -53,10 +53,6 @@ export interface StageOptions { quality?: QualityChoice; upscale?: boolean; /** 
 
 /** Seconds that the camera stays at a shot after everything about it is over. */
 const LINGER = 0.6
-/** If finder and place need the camera so many times farther away, the place alone is better: from there it could hardly be seen. */
-const FAR_BACK = 1.4
-/** What was found is told in large words at the top. The place itself has to be below them. */
-const UNDER_WORDS = 0.55
 /** Seconds that something found glows, and the camera shows it. */
 const GLEAM_SECONDS = 2.4
 /** Soft corners are worked out with this share of the points on each side. */
@@ -666,7 +662,7 @@ export class Stage {
   }
   #placeOf(id: string): Place | null {
     const actor = this.#actors.get(id)
-    return actor ? { x: actor.center.x, y: actor.center.y, height: actor.lift * FOOT, tall: actor.height } : null
+    return actor ? { x: actor.center.x, y: actor.center.y, height: Math.max(actor.lift * FOOT, this.#height(actor.center.x, actor.center.y)), tall: actor.height } : null
   }
   /** Shows somebody together with what they aim at. Nothing happens if all of it can be seen already. */
   aim({ who, at }: Aim): void {
@@ -679,7 +675,9 @@ export class Stage {
     this.#aim = { left: LINGER }
     this.camera.include([from[0]!, ...from.slice(1), ...to])
   }
-  #found(at: Point2): Place { return { ...at, height: this.#height(at.x, at.y), tall: 0.6 } }
+  /** How high the ground is that the camera looks at. */
+  #groundOf(x: number, y: number): number { return Math.max(0, this.#level, this.#height(x, y)) }
+  #below(at: Point2, finder: Place | null) { return this.camera.below({ x: at.x, y: at.y, height: Math.max((at.height ?? 0) * FOOT, this.#height(at.x, at.y)), tall: 0.6 }, finder, (x, y) => this.#groundOf(x, y)) }
   /** After a shot, and after a glance at what was found, it is as the player had it. */
   #comeBack(dt: number): void {
     const lead = this.#leading === null ? null : this.#actors.get(this.#leading)
@@ -689,8 +687,8 @@ export class Stage {
       this.#glance.left -= dt
       if (this.still || this.camera.loose || this.busy) this.#glance = null
       else if (this.#glance.left > 0) {
-        if (this.#glance.alone) this.camera.glide(at.x, at.y)
-        else if (place) this.camera.include([place, this.#found(at)], UNDER_WORDS)
+        const { x, y } = this.#below(at, place).at
+        this.camera.glide(x, y)
       }
       else {
         this.#glance = null
@@ -810,7 +808,7 @@ export class Stage {
       this.#effects.add(light.object)
       if (this.follow !== 'never' && !this.still && !this.busy && !this.camera.loose && Number.isFinite(this.speed)) {
         const finder = this.#placeOf(cue.who)
-        this.#glance = { who: cue.who, at: cue.at, left: GLEAM_SECONDS, alone: !finder || this.camera.stretch([finder, this.#found(cue.at)], UNDER_WORDS) > FAR_BACK }
+        this.#glance = { who: cue.who, at: cue.at, left: GLEAM_SECONDS, alone: !this.#below(cue.at, finder).both }
       }
       // It is there for the eye, so it does not go faster with a faster game.
       await this.#tween(GLEAM_SECONDS * (Number.isFinite(this.speed) ? Math.max(1, this.speed) : 1), light.set)
@@ -1537,7 +1535,7 @@ export class Stage {
     // On a hill the camera looks at the hill, not at what is inside it.
     const leading = this.#actors.get(this.#leading ?? '')
     if (leading && !this.camera.loose) this.#level = leading.lift * FOOT
-    this.camera.target.y = Math.max(0, this.#level, this.#height(this.camera.target.x, this.camera.target.z))
+    this.camera.target.y = this.#groundOf(this.camera.target.x, this.camera.target.z)
     for (const it of this.#swings) {
       const broken = this.#states[it.key] === 'broken'
       const seen = !broken && this.#states[it.key] !== 'unseen'
