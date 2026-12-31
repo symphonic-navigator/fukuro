@@ -32,6 +32,8 @@ Use this for secret doors, treasures and clues: anything the heroes must notice 
 
    A find lays its rolls beside the figure and into the log. Nobody has to wait for them.
 
+   The place glows for a moment, and the camera shows it: [point-the-camera.md](point-the-camera.md).
+
    Shall everybody have one try, and another one after the next level? That is a rule for a whole game:
 
    ```yaml

@@ -1,5 +1,6 @@
 // A camera that looks at the table from above: turn it, tilt it, move it, come closer.
 import { MathUtils, PerspectiveCamera, Vector2, Vector3 } from 'three/webgpu'
+import { frameAll, ROOM, type Framed, type Place } from './framing.ts'
 
 export interface Cover { left: number; right: number; top: number; bottom: number }
 
@@ -10,7 +11,10 @@ export interface CameraReport { at: [number, number]; eye: [number, number, numb
 
 /** Where to look, in the numbers of a report. What is left out stays as it is. */
 export type Shot = Partial<Pick<CameraReport, 'at' | 'rotation' | 'tilt' | 'zoom'>>
-interface Kept { x: number; z: number; yaw: number; pitch: number; distance: number; raise: number; loose: boolean; limits: Limits; hold: boolean }
+interface Kept { x: number; z: number; yaw: number; pitch: number; distance: number; raise: number; loose: boolean; limits: Limits; hold: boolean; own: number | null }
+
+const BY_HAND = 9
+const BY_ITSELF = 5
 
 export class TableCamera {
   readonly camera = new PerspectiveCamera(28, 1, 1, 200)
@@ -28,6 +32,10 @@ export class TableCamera {
   #limits: Limits = { near: 7, far: 80 }
   /** Somebody moved the camera, so it follows nobody for now. */
   loose = false
+  /** How far away the player had it, before it went back by itself to show more. */
+  #own: number | null = null
+  /** How quickly it gets to where it is sent. By itself it goes more gently than by hand. */
+  #haste = BY_HAND
   /** What pop() goes back to, the latest last. */
   #kept: Kept[] = []
   /** The picture trembles by this much, in pixels. */
@@ -51,7 +59,7 @@ export class TableCamera {
    * `hold`: until then the camera belongs to one who moves it with put(). Everything else that would move it does nothing.
    */
   push(hold = false): () => void {
-    const kept: Kept = { x: this.target.x, z: this.target.z, yaw: this.yaw, pitch: this.pitch, distance: this.distance, raise: this.raise, loose: this.loose, limits: this.#limits, hold }
+    const kept: Kept = { x: this.target.x, z: this.target.z, yaw: this.yaw, pitch: this.pitch, distance: this.distance, raise: this.raise, loose: this.loose, limits: this.#limits, hold, own: this.#own }
     this.#kept.push(kept)
     return () => this.#restore(kept)
   }
@@ -67,6 +75,7 @@ export class TableCamera {
     this.#now.yaw = yaw + MathUtils.euclideanModulo(this.#now.yaw - yaw + Math.PI, Math.PI * 2) - Math.PI
     Object.assign(this, { yaw, pitch, distance, raise, loose })
     this.#limits = limits
+    this.#own = kept.own
     this.#keepWithin()
   }
   /** Somebody holds the camera, and nobody else moves it. */
@@ -100,6 +109,7 @@ export class TableCamera {
   }
   rotate(dx: number, dy: number): void {
     if (this.held) return
+    if (dx || dy) this.#haste = BY_HAND
     this.yaw -= dx
     this.#tilt(dy)
   }
@@ -113,6 +123,8 @@ export class TableCamera {
   zoom(factor: number, about?: { x: number; y: number }): void {
     if (this.held) return
     const { near, far } = this.#limits
+    // From here on this is what the player wants.
+    if (factor !== 1) (this.#own = null, this.#haste = BY_HAND)
     const before = this.distance
     this.distance = MathUtils.clamp(before * factor, near, far)
     this.#tilt()
@@ -132,12 +144,49 @@ export class TableCamera {
   }
   look(x: number, z: number): void {
     if (this.held) return
+    this.#haste = BY_HAND
     this.target.set(x, this.target.y, z)
     this.clamp()
   }
+  /** Gently over to a place, by itself. */
+  glide(x: number, z: number): void {
+    this.look(x, z)
+    this.#haste = BY_ITSELF
+  }
+  #around(places: readonly [Place, ...Place[]], top: number): Framed {
+    // In a low window the interface leaves only a strip. Then a little may lie under its edges, or the camera would go far back for every blow.
+    const [wide, high] = [Math.max(0.55, this.#free.x / this.size.x), Math.max(0.55, this.#free.y / this.size.y)]
+    const room = { side: ROOM.side * wide, top: top * high, bottom: ROOM.bottom * high }
+    return frameAll(places, this.distance, this.#limits, this.pitch, { fov: MathUtils.degToRad(this.camera.fov), aspect: this.size.x / this.size.y, yaw: this.yaw }, room, places[0].height)
+  }
+  /** Moves over, and back if it has to, until all of these places can be seen. The first one stays as near to the middle as it can. `top`: how much of the upper half may be used. */
+  include(places: readonly [Place, ...Place[]], top = ROOM.top): void {
+    if (this.held) return
+    const { at, zoom } = this.#around(places, top)
+    if (zoom > this.distance) {
+      this.#own ??= this.distance
+      this.distance = zoom
+      this.#tilt()
+    }
+    this.glide(at.x, at.y)
+  }
+  /** How many times farther away than now it would have to be for that. */
+  stretch(places: readonly [Place, ...Place[]], top = ROOM.top): number { return this.#around(places, top).zoom / this.distance }
+  /** As close as the player had it, if it went back by itself. */
+  comeBack(): void {
+    if (this.#own === null || this.held) return
+    this.distance = MathUtils.clamp(this.#own, this.#limits.near, this.#limits.far)
+    this.#own = null
+    this.#haste = BY_ITSELF
+    this.#tilt()
+  }
+  /** It went back by itself, and has not come back yet. */
+  get away(): boolean { return this.#own !== null }
   /** Looks at whoever acts, unless somebody has moved the camera. */
   follow(x: number, z: number): void {
-    if (!this.loose) this.look(x, z)
+    if (this.loose || this.held) return
+    this.target.set(x, this.target.y, z)
+    this.clamp()
   }
   report(): CameraReport {
     const { target, yaw, pitch, distance } = this
@@ -151,6 +200,7 @@ export class TableCamera {
   frame(size: [number, number]): void {
     if (this.held) return
     this.look(size[0] / 2, size[1] / 2)
+    this.#own = null
     const tall = Math.tan(MathUtils.degToRad(this.camera.fov / 2))
     this.distance = MathUtils.clamp((Math.hypot(...size) * 0.42) / (tall * Math.min(1.25, this.#free.x / this.#free.y)) * (this.size.y / this.#free.y), this.#limits.near, this.#limits.far)
     this.#tilt()
@@ -165,8 +215,9 @@ export class TableCamera {
     const now = this.#now
     return now.target.distanceToSquared(this.target) > 0.0025 || Math.abs(now.yaw - this.yaw) > 0.01 || Math.abs(now.pitch - this.pitch) > 0.01 || Math.abs(now.distance - this.distance) > 0.05
   }
-  update(dt: number): void {
-    const f = 1 - Math.exp(-dt * 9)
+  /** `speed`: how much faster than usual everything goes that it has to keep up with. */
+  update(dt: number, speed = 1): void {
+    const f = 1 - Math.exp(-dt * Math.max(this.#haste, Math.min(BY_HAND, this.#haste * speed)))
     const now = this.#now
     now.target.lerp(this.target, f)
     now.yaw += (this.yaw - now.yaw) * f

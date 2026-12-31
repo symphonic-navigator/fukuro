@@ -117,7 +117,11 @@ export type Cue = { sounds?: readonly CueSound[] } & (
   | { type: 'focus'; who: string }
   /** Turns around to look at a place or at somebody. */
   | { type: 'turn'; who: string; to: string | Point2 }
+  /** Something hidden has come to light there: it glows, and the camera shows it, together with whoever has found it if they are near. */
+  | { type: 'gleam'; who: string; at: Point2; color: string }
   | { type: 'wait'; seconds: number })
+/** Whom the camera goes along with by itself. `target`: whoever acts, and what they aim at. `actor`: whoever acts. `mine`: only the party. */
+export type Follow = 'target' | 'actor' | 'mine' | 'never'
 
 /** Where a figure is that somebody moves by themselves, picture by picture. `pace`: squares per second, 0 to stand. */
 export interface Pose { id: string; x: number; y: number; height: number; /** Degrees. */ facing: number; pace: number; /** Sits here. The figure goes there and back by itself. */ seat?: Seat | null; /** On tiptoe: it crouches, standing and walking. */ sneaks?: boolean; /** The light it carries just now. Missing: as before. */ light?: CarriedLight | null }

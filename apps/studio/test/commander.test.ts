@@ -5,6 +5,7 @@ import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { buildContent, change, CORE, currentActor, defineActionHandler, hide, look, reveal, setAid } from '@fukuro/rules'
 import { describe, expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
+import { cuesFor } from '../src/game/cues.ts'
 import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
 import { actorsOf } from '../src/game/looks.ts'
@@ -258,6 +259,12 @@ test('something hidden shows on the ground only once it is found', async () => {
   }
   expect(await show(false)).toEqual({ squares: [], title: 'Move 15 feet' })
   expect(await show(true)).toEqual({ squares: ['5,5'], title: 'Secret door' })
+})
+test('what is found glows in the middle of its square, a trap in another color', async () => {
+  const { session } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [9, 3] }])
+  const found = (zones: object) => cuesFor([{ seq: 1, type: 'found', who: 'brana', secret: 'door', name: 'Secret door', at: { x: 5, y: 7, layer: 0 }, check: null }], { ...session.snapshot.state, zones } as never, content).flat().find((cue) => cue.type === 'gleam')
+  expect(found({})).toMatchObject({ who: 'brana', at: { x: 5.5, y: 7.5 }, color: '#ffd98a' })
+  expect(found({ door: { trap: {} } })).toMatchObject({ color: '#ff6a3c' })
 })
 test('the hint shows the die in its colors, for every kind of roll', async () => {
   const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [4, 3] }])

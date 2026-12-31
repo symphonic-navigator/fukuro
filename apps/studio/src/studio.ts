@@ -314,7 +314,8 @@ export class Studio {
     for (const it of [...this.#pauses]) if ((it.left -= seconds) <= 0) (this.#pauses.delete(it), it.done())
     this.dreams.tick(seconds)
     // Nobody walks up to the party in the dark.
-    if (!this.curtain?.dark && !this.dreams.holds) this.tale?.tick(seconds)
+    // And nobody walks on while the camera shows what somebody has found far away.
+    if (!this.curtain?.dark && !this.dreams.holds && !this.stage?.elsewhere) this.tale?.tick(seconds)
     this.backstage.tick(seconds)
     this.sky.step(seconds)
     this.surroundings.step(seconds)
@@ -655,6 +656,7 @@ export class Studio {
       seed: this.mode === 'play' ? this.seed : undefined,
       picture: stage ? `${stage.drawn.width} × ${stage.drawn.height}, ${this.drawnWith}${settings.upscale ? ', FSR' : ''}, ${stage.backend}` : 'none',
       'graphics chip': this.#chip ?? undefined, window: `${innerWidth} × ${innerHeight} at ${devicePixelRatio}, interface ${Math.round(uiScale() * 100)}%`, browser: navigator.userAgent,
+      'camera follows': settings.follow,
       memory: memory ? `${Math.round(memory.usedJSHeapSize / 2 ** 20)} MB` : undefined, 'open for': `${Math.round(performance.now() / 1000)} s`,
     }
   }
@@ -789,6 +791,8 @@ export class Studio {
     stage.setOverlays({ ...overlays, grid: this.settings.showGrid && (this.overture.now ? true : commander ? commander.actor !== null : !this.leave) })
     stage.hover((table ?? editor).hit?.actor ?? null)
     stage.others = this.#othersSeen()
+    stage.acting = this.session?.snapshot.busy ?? false
+    stage.busy = this.mode === 'play' && !!(this.tale?.talk || this.tale?.showing || this.#framed)
     this.#closeup.follow(this.tale, stage, () => this.#limit())
     const showing = this.tale?.showing ?? false
     const over = this.#showing && !showing
@@ -1123,7 +1127,7 @@ export class Studio {
     this.inspected = null
     this.#shownScene = null
     const session = new Session(content, {
-      setActors: (views) => this.stage?.setActors([...views, ...(this.tale?.watchers() ?? [])]), play: (steps) => this.#film(steps), skip: () => { this.tray.skip(); this.stage?.skip() }, roll: (...lanes) => this.#dice(() => this.tray.roll(...lanes)), tell: (...lanes) => this.tray.tell(...lanes),
+      setActors: (views) => this.stage?.setActors([...views, ...(this.tale?.watchers() ?? [])]), play: (steps) => this.#film(steps), skip: () => { this.tray.skip(); this.stage?.skip() }, roll: (...lanes) => this.#dice(() => this.tray.roll(...lanes)), tell: (...lanes) => this.tray.tell(...lanes), aim: (aim) => this.stage?.aim(aim),
     }, { brain: brainOf(helping(), content), composer: composerOf(helping()), ...beginning })
     session.watch = (command, work) => {
       if (command.type !== 'think') {

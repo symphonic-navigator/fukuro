@@ -6,7 +6,7 @@ import { AllHints } from '../../studio/src/gui/FirstHint.tsx'
 import { AllWords } from '../../studio/src/gui/Notes.tsx'
 import { restart } from '../../studio/src/storage.ts'
 import { qualityName } from '../../studio/src/game/quality.ts'
-import { afresh, LIGHTNINGS, type Settings } from '../../studio/src/settings.ts'
+import { afresh, FOLLOWS, LIGHTNINGS, type Settings } from '../../studio/src/settings.ts'
 import { OVERTURES } from '../../studio/src/game/overture.ts'
 import { HASTES } from '../../studio/src/ui/dialogs.tsx'
 import { Sheet } from './Sheet.tsx'
@@ -59,7 +59,7 @@ export function Options(all: Shown & { onReports: () => void }) {
             {studio.meets && flag('stops', 'Stop when enemies come in sight', 'Time stands still, and you choose: sneak up, strike first, or walk on. Once for each group.')}
             {one('opening', 'When a fight begins', OVERTURES, 'Who began it, why, and who is surprised. Any press goes on.')}
             {one('rolls', 'Rolls on the table', [['all', 'All of them'], ['mine', 'Mine'], ['off', 'None']], 'Each with what it is for and all that is added to it.')}
-            {flag('follow', 'The camera follows', 'In a fight it goes along with whoever acts.')}
+            {one('follow', 'In a fight the camera follows', FOLLOWS, 'With their target it moves over, and back only if it has to, so that you see where an arrow flies. On your turn it is as you left it.')}
             {flag('showUses', 'Always show what can be used', 'On the road, with its name. Otherwise hold Alt, or the right stick.')}
             {flag('hints', 'Hints', 'A small card the first time something comes up. All of them stand under "Controls".')}
             {settings.hints && <Row onClick={() => studio.setHintsRead([])}><span className="words"><b>Show the hints again</b><small>Each of them comes once more</small></span></Row>}
