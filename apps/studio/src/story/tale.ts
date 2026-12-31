@@ -6,7 +6,7 @@ import {
   belongsToParty, leftBehind, coins, dropItems, forSale, isForSale, keeping, load, lookedAt, markNew, moneyIn, stacksOf, unsellable, seatOf, restsHere, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, findsOf, isBlow, isStrike, kit, tells, throwsOf, fallTogether, type Ability,
   eyeOf, foesInSight, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, bestPicker, type Picker, triedLock, triedTrap, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
-  fileNotes, notesOf, readNote,
+  fileNotes, notesOf, readNote, isNeedless,
 } from '@fukuro/crpg'
 import type { ThingPicture } from '@fukuro/game'
 import { COINS, pictureOfThing } from '../gui/things.ts'
@@ -18,7 +18,7 @@ import { listed } from './peril.ts'
 import { knownTo, toldOf, wayShown } from './shown.ts'
 import { along, cutSquares, findWay, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, CarriedLight, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
-import { space, BAG, together, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type CommandOf, type Content, type GameEvent, type GameState, type Point, type Roll, leaningShown, leanOf, type Lean } from '@fukuro/rules'
+import { change, removeItem, space, BAG, together, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type CommandOf, type Content, type GameEvent, type GameState, type Point, type Roll, leaningShown, leanOf, type Lean } from '@fukuro/rules'
 import { answersOf, dialoguesWith, EVERYONE, OWN } from '@fukuro/story'
 import type { CheckDef, CheckView, Effect, Foreseen, Game, HelpView, Json, JournalEntry, Move, OptionView, OutsideEvent, Question, Report, Verdict, Wanting, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
@@ -1508,6 +1508,7 @@ export class Tale {
   #hear(events: Parameters<Story<World>['report']>[1]['events'], world: World): void {
     const done = this.story.report(this.game, { world, events })
     this.game = done.game
+    this.#leaveNeedless(done.events)
     this.#tell(this.goods ? done.events.filter((e) => (e.type !== 'gained' && e.type !== 'lost') || this.#isNote(String(e['item']))) : done.events)
     this.#settle()
   }
@@ -3170,8 +3171,33 @@ export class Tale {
   #tellMoney(money: number): void {
     if (money !== 0) this.#add('item', money > 0 ? 'Received' : 'Paid', coins(Math.abs(money), this.#o.content), money > 0 ? [COINS] : [])
   }
+  /** Keys and the like that have come to the party, until somebody has asked whether they still open anything. */
+  readonly #keys = new Set<string>()
+  /** Nobody carries a key whose lock is open already. The story has heard that they had it, and the player reads what has become of it. Gives back what has gone. */
+  #leaveNeedless(events: readonly StoryEvent[]): ReadonlySet<string> {
+    const { content } = this.#o
+    for (const event of events) {
+      const item = String(event['item'])
+      // Nothing that was paid for vanishes.
+      if (event.type === 'gained' && !this.goods?.trades && content.has(item) && content.item(item).fits === 'one') this.#keys.add(item)
+    }
+    // A conversation may still talk about it, and in a fight nobody looks.
+    if (this.#keys.size === 0 || this.talk || this.fighting) return new Set()
+    const needless = new Set([...this.#keys].filter((item) => isNeedless(this.game.world, this.deps, item, this.#o.others)))
+    this.#keys.clear()
+    if (needless.size === 0) return needless
+    const { game } = this.game.world
+    const mine = Object.values(game.items).filter((item) => needless.has(item.base) && item.where.at === 'in' && item.where.container === BAG)
+    const world = { ...this.game.world, game: change(game, content, (w) => { for (const { id } of mine) removeItem(w, id) }).state }
+    const done = this.story.report(this.game, { world, events: [], spent: [...needless] })
+    this.game = done.game
+    for (const item of needless) this.#add('item', 'Found, but of no use any more', this.story.content.nameOf(item), [pictureOfThing({ base: item }, content)])
+    this.#tell(done.events.filter((e) => e.type !== 'lost' || !needless.has(String(e['item']))))
+    return needless
+  }
   /** `told`: how many of an item the player knows about already, fewer than none if they are gone. */
   #tell(events: readonly StoryEvent[], told = new Map<string, number>(), gone = 'Gone'): void {
+    const needless = this.#leaveNeedless(events)
     const { content } = this.story
     const add = this.#add.bind(this)
     const known = new Set(this.story.journal(this.game).map((e) => e.quest))
@@ -3206,6 +3232,7 @@ export class Tale {
       if (objective && known.has(objective.quest.id)) add('done', 'Done', objective.objective.text)
       if (event.type === 'gained' || event.type === 'lost') {
         const item = String(event['item'])
+        if (needless.has(item) && !told.has(item)) continue
         const count = event.type === 'gained' ? Math.max(0, Number(event['count']) - (theirs.get(item) ?? 0)) : -Number(event['count'])
         this.#tellItem(item, count - (told.get(item) ?? 0), used.has(item) ? 'Used up' : gone)
         told.delete(item)

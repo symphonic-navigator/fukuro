@@ -8,11 +8,12 @@ import { learnedOf } from '../src/game/learned.ts'
 import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
 import { gearOf, triedOn } from '../src/gui/gear.ts'
-import { heroPageOf } from '../src/gui/hero.ts'
+import { heroPageOf, masterOf } from '../src/gui/hero.ts'
 import { groundsPageOf } from '../src/gui/grounds.ts'
 import { featsOf } from '../src/gui/feats.ts'
 import { potionsOf } from '../src/gui/potions.ts'
 import type { Studio } from '../src/studio.ts'
+import type { Hero } from '@fukuro/game'
 
 const content = loadRules()
 const quiet = { setActors() {}, async play() {}, skip() {} }
@@ -341,4 +342,26 @@ test('the page of feats shows what is looked at, or the first', () => {
   const other = data.chapters.at(-1)!.feats.at(-1)!
   desk.choose(other.id)
   expect(featsOf(studio).data.about).toEqual(other)
+})
+
+test('an animal says whom it goes with, its master shows it, and a press leads from one to the other', () => {
+  // A ranger of level 4 has an animal companion: Core Rulebook, Hunter's Bond.
+  const ranger = hero('ranger', 4)
+  const scene = SceneSchema.parse({ name: 'T', size: [8, 8], creatures: [{ key: 'ranger', hero: { ...ranger, feats: [...(ranger.feats ?? []), 'feature.bond-wolf'] }, at: [1, 1] }, { key: 'fighter', hero: hero('fighter', 3), at: [3, 1] }] })
+  const { state, ids } = prepare(scene, content, { seed: 1 })
+  const session = new Session(content, quiet, { scene, ids, state })
+  const desk = new Desk(new Commander(session))
+  const studio = { desk, session, commander: desk.commander, tale: null } as unknown as Studio
+  const [ranger4, fighter] = [ids['ranger']!, ids['fighter']!]
+  const wolf = Object.values(state.creatures).find((it) => it.link?.to === ranger4)!.id
+  expect(desk.party).toEqual([ranger4, wolf, fighter])
+  const page = (id: string) => { desk.select(id); return heroPageOf(studio, { id, effects: [], goesWith: masterOf(session.snapshot.shown, id) } as unknown as Hero) }
+  expect(page(wolf).data.hero.goesWith).toEqual({ id: ranger4, name: state.creatures[ranger4]!.name })
+  expect(page(fighter).data).toMatchObject({ companions: [], hero: { goesWith: null } })
+  const master = page(ranger4)
+  expect(master.data.companions).toMatchObject([{ id: wolf, what: expect.stringContaining('Animal Companion') }])
+  master.orders.show(wolf)
+  expect(desk.selected).toBe(wolf)
+  page(wolf).orders.show(ranger4)
+  expect(desk.selected).toBe(ranger4)
 })

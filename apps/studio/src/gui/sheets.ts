@@ -20,7 +20,7 @@ import { preparationsOf, readyOf } from './preparing.ts'
 import { levelsSheet } from './levels.ts'
 import { qualitySheet } from './quality.ts'
 import { reactionsSheet } from './reactions.ts'
-import { heroPageOf, whatOf } from './hero.ts'
+import { heroPageOf, masterOf, whatOf } from './hero.ts'
 import { bannerOf, dreamOf, barOf, facesOf, logOf, minimapOf, momentOf, newsOf, questOf, turnsOf } from './screen.ts'
 import { scoreOf } from './score.ts'
 import { skillsOf } from './skills.ts'
@@ -30,7 +30,7 @@ import { waresOf } from './wares.ts'
 
 export function heroOf(state: GameState, person: Person, along: boolean): Hero {
   const { dead, effects } = personOf(state, person.id)
-  return { ...person, dead, along, effects, ...whatOf(state, content, person.id) }
+  return { ...person, dead, along, goesWith: masterOf(state, person.id), effects, ...whatOf(state, content, person.id) }
 }
 /** Everybody who belongs to the player, those along first. Without a story these are the heroes of the fight. */
 export function partyOf({ tale, desk, session, backstage }: Studio): Hero[] {

@@ -1,6 +1,6 @@
 // The page of a hero, ready to be shown: the numbers, what they are made of, and who decides in a fight.
 import type { Hero, Pages } from '@fukuro/game'
-import { LONGEST_NAME, look, progressOf, type Content, type GameState } from '@fukuro/rules'
+import { LONGEST_NAME, look, progressOf, type Content, type CreatureState, type GameState } from '@fukuro/rules'
 import { numbersOf, signed, type Figure, type Numbers } from '../game/numbers.ts'
 import type { Studio } from '../studio.ts'
 import { regardsAt } from './regards.ts'
@@ -14,6 +14,13 @@ export function whatOf(state: GameState, content: Content, id: string): { classe
     kin: creature.ancestry ? content.ancestry(creature.ancestry).name : creature.definition ? content.creature(creature.definition).type : '',
   }
 }
+/** Whom somebody belongs to: animals, familiars, whoever has been summoned. */
+export function masterOf({ creatures }: Pick<GameState, 'creatures'>, id: string): { id: string; name: string } | null {
+  const master = creatures[creatures[id]?.link?.to ?? '']
+  return master ? { id: master.id, name: master.name } : null
+}
+/** Who belongs to somebody and is alive. */
+export const companionsWith = ({ creatures }: Pick<GameState, 'creatures'>, id: string): CreatureState[] => Object.values(creatures).filter((it) => it.link?.to === id && !it.dead)
 /** How far it is to the next level. Null: goes up no levels. */
 export function progressFor(state: GameState, content: Content, id: string): Pages['hero']['data']['progress'] {
   // A companion goes up with its master.
@@ -48,11 +55,13 @@ export function heroPageOf(studio: Studio, hero: Hero): Pages['hero'] {
       effects: hero.effects.map((it) => ({ ...it, text: n.effects.find((e) => e.name === it.name)?.text ?? null })), abilities: n.traits,
       leanings: n.leanings, regards: tale ? regardsAt(tale, 'sheet', id) : [],
       computer: creature.controller === 'ai', naming: creature.link?.by === undefined || shown.encounter ? null : { longest: LONGEST_NAME },
+      companions: companionsWith(shown, id).map((it) => { const { classes, kin } = whatOf(shown, content, it.id); return { id: it.id, name: it.name, what: [classes, kin].filter(Boolean).join(', ') } }),
     },
     orders: {
       name: (name) => { if (name.trim() !== '') studio.dress({ type: 'name', actor: id, name: name.trim() }) },
       leaveToComputer: (on) => session.setController(id, on ? 'ai' : 'player'),
       openLevels: () => desk.open('level'), openReactions: () => desk.open('reactions'), openPortrait: () => desk.open('portrait'),
+      show: (other) => { if (desk.party.includes(other)) desk.select(other) },
     },
   }
 }

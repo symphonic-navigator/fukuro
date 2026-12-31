@@ -689,6 +689,28 @@ test('a mouse that only rests on the bar hides no squares once somebody else has
   expect([commander.actor, desk.selected, desk.over]).toEqual([friend, friend, null])
   expect(reach()).toBeGreaterThan(0)
 })
+test('squares are yellow where no action is left: walked too far, already used, or only one to begin with', async () => {
+  const { session, commander } = await table('brana', [{ hero: hero('fighter', 3), at: [4, 5] }, { monster: 'creature.orc', at: [15, 11] }])
+  const seen = (turn: { standard: number; move: number; attacks?: unknown[] }) => {
+    const { state } = session.snapshot
+    const { encounter } = state
+    session.put({ ...state, encounter: { ...encounter!, turns: { ...encounter!.turns, brana: { ...encounter!.turns['brana']!, attacks: [], ...turn } as never } } })
+    const { reach, far } = commander.overlays().squares!
+    // Two squares away is a walk, one is a 5-foot step.
+    return { walk: [...far!].includes('6,5') ? 'yellow' : [...reach!].includes('6,5') ? 'blue' : null, step: [...far!].includes('5,5') ? 'yellow' : [...reach!].includes('5,5') ? 'blue' : null, both: new Set([...reach!].length ? ['blue'] : []).size + ([...far!].length ? 1 : 0) }
+  }
+  expect(seen({ standard: 1, move: 1 })).toEqual({ walk: 'blue', step: 'blue', both: 2 })
+  // The surprise round: one action, and the walk is it. A step costs none.
+  expect(seen({ standard: 1, move: 0 })).toMatchObject({ walk: 'yellow', step: 'blue' })
+  // The blow has fallen, and the move is left.
+  expect(seen({ standard: 0, move: 1 })).toEqual({ walk: 'yellow', step: 'yellow', both: 1 })
+  // Between two blows of a full attack a step takes nothing away.
+  expect(seen({ standard: 0, move: 1, attacks: [{ weapon: commander.options!.attacks[0]!.weapon, label: 'second attack', penalty: 0, offHand: false }] })).toMatchObject({ walk: 'yellow', step: 'blue' })
+  session.put({ ...session.snapshot.state })
+  seen({ standard: 1, move: 1 })
+  commander.arm({ kind: 'withdraw' })
+  expect([...commander.overlays().squares!.reach!]).toEqual([])
+})
 test('Cleave is green only where it can go on to a second one, also after walking there', async () => {
   const { commander } = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [3, 3] }, { monster: 'creature.ghoul', at: [4, 3] }, { monster: 'creature.ghoul', at: [4, 4] }, { monster: 'creature.wolf', at: [3, 1] }])
   commander.arm({ kind: 'action', action: 'action.cleave' })

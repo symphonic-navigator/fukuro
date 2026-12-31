@@ -51,6 +51,7 @@ export { isElsewhere, passageOpen, passageShown, whereabouts, type LeftPlace } f
 export * from './travel.ts'
 export * from './goods.ts'
 export * from './notes.ts'
+export * from './needless.ts'
 export * from './loot.ts'
 export * from './experience.ts'
 export * from './trade.ts'
