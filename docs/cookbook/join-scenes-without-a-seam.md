@@ -29,7 +29,7 @@ Use this when the party shall walk from one scene into the next without a dark p
 
    | From the joined scene | From the regions |
    |---|---|
-   | `name`, `story`, `mood`, `light`, `hour`, `begins`, `rest`, `swap`, `look`, `shows`, `ground-name`, `rotation` | Everything that stands somewhere, hills, groups, patrols, fights, factions, `items` |
+   | `name`, `story`, `mood`, `light`, `hour`, `begins`, `rest`, `swap`, `look`, `shows`, `ground-name`, `rotation` | Everything that stands somewhere, hills, groups, patrols, fights, factions, `items`, `territories`, and `danger`, `tags` and `comers` for their own piece |
    | `floor`, wherever no region lies | `land`, `floor`, `parts` |
    | `music`, wherever a region has none | `music`, as an area as large as the region, and `music-areas` |
    | The party, if it has heroes of its own | Otherwise the party of the first region that has one. The heroes of all others are there only for trying their scene by itself |

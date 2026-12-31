@@ -2,6 +2,8 @@ id: creature.dretch
 name: Dretch
 text: A demon nobody respects, the other demons least of all. You smell it first.
 cr: 2
+roams: [abyss]
+band: [1, 20]
 type: outsider
 subtypes: [demon, extraplanar]
 alignment: CE

@@ -1,0 +1,5 @@
+id: feature.mimic-object
+name: Mimic Object
+text: It takes the shape of a thing as big as itself, such as a chest. Nobody sees through that easily.
+kind: monster-ability
+modifiers: [{ stat: skill.disguise, value: 20, type: racial, when: { tag: posing } }]

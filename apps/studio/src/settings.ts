@@ -1,6 +1,6 @@
 // What a player sets for themselves, once for every game. It is kept in the browser. The page for it: apps/player/frame/Options.tsx, and in the Studio ui/dialogs.tsx.
 import { steeredBy } from '@fukuro/crpg'
-import { ownQualityFrom, type Level, type OwnQuality, type QualityChoice } from '@fukuro/render'
+import { ownQualityFrom, type Follow, type Level, type OwnQuality, type QualityChoice } from '@fukuro/render'
 import { keySwaps, type KeySwaps } from '@fukuro/ui'
 import { currentActor, type Content, type GameState } from '@fukuro/rules'
 import type { OvertureLook } from './game/overture.ts'
@@ -58,7 +58,8 @@ export interface Settings {
   /** How loud steps, blows and weather are, compared to voices. */
   effects: number
   showCamera: boolean
-  follow: boolean
+  /** Whom the camera goes along with in a fight. */
+  follow: Follow
   /** Whose rolls are explained on the table. */
   rolls: DiceShown
   /** A look for the whole picture. Empty: what the scene says. "none": never one. */
@@ -77,12 +78,15 @@ export interface Settings {
 /** Whoever has asked their system for less motion begins with the soft one. */
 const gentle = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 export const LIGHTNINGS: readonly (readonly [LightningLook, string])[] = [['full', 'With flicker'], ['soft', 'A soft glow'], ['off', 'None']]
-export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, stops: true, opening: 'full', showBlocked: false, showUses: false, hints: true, minimap: 'view', showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, talk: 0.3, ducking: true, effects: 0.7, showCamera: false, follow: true, rolls: 'all', look: '', lightning: gentle ? 'soft' : 'full', size: 1, keys: {}, onBreak: 'ask', endTurns: false }
+export const FOLLOWS: readonly (readonly [Follow, string])[] = [['target', 'Whoever acts, and their target'], ['actor', 'Whoever acts'], ['mine', 'Only my heroes'], ['never', 'Never']]
+/** It was yes or no once. */
+const followFrom = (kept: unknown): Follow => (kept === false ? 'never' : FOLLOWS.find(([way]) => way === kept)?.[0] ?? DEFAULTS.follow)
+export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, stops: true, opening: 'full', showBlocked: false, showUses: false, hints: true, minimap: 'view', showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, talk: 0.3, ducking: true, effects: 0.7, showCamera: false, follow: gentle ? 'actor' : 'target', rolls: 'all', look: '', lightning: gentle ? 'soft' : 'full', size: 1, keys: {}, onBreak: 'ask', endTurns: false }
 
 /** What was kept, with whatever has been added since. Whoever kept one volume for voices and dice keeps it for both. */
-export function settingsFrom(kept: Partial<Settings>): Settings {
+export function settingsFrom(kept: Partial<Omit<Settings, 'follow'>> & { follow?: Follow | boolean }): Settings {
   const ownQuality = ownQualityFrom(kept.ownQuality)
-  const all = { ...DEFAULTS, ...(kept.volume === undefined ? {} : { dice: kept.volume }), ...kept, keys: keySwaps(kept.keys), ownQuality }
+  const all = { ...DEFAULTS, ...(kept.volume === undefined ? {} : { dice: kept.volume }), ...kept, keys: keySwaps(kept.keys), follow: followFrom(kept.follow), ownQuality }
   return all.quality === 'own' && !ownQuality ? { ...all, quality: DEFAULTS.quality } : all
 }
 /** For the stage. */

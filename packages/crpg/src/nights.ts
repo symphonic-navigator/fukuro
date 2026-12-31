@@ -2,18 +2,23 @@
 import { change, type Content, type World } from '@fukuro/rules'
 import { coverOf, findWay, WALKER, type Location } from '@fukuro/world'
 import { campOf } from './camp.ts'
+import { comeTonight, somebodyCould, type Tonight } from './comers.ts'
 import { whoIs } from './fixtures.ts'
 import { standIn } from './ground.ts'
 import { plain } from './music.ts'
 import { activeParty } from './party.ts'
 import { facingTo, freePlace, marching, type RunDeps } from './run.ts'
-import type { NightRules, SceneCamp } from './scene.ts'
+import type { NightRules } from './night-rules.ts'
+import type { SceneCamp } from './scene.ts'
 import { isOurs } from './sides.ts'
 import { NIGHT, type StoryWorld } from './story.ts'
+import { placeKind, territoriesAt } from './territories.ts'
 
 const HOUR = 600
 /** So far away they are when somebody of the party wakes up, in feet along the way. */
 const FIRST_SIGHT = 35
+/** So many directions somebody can come from. */
+const WAYS = 8
 
 export interface NightHere {
   /** The key of the camp the party is at. */
@@ -26,7 +31,7 @@ export interface NightHere {
   boon: { feature: string; hours: number } | null
 }
 type Rules = Omit<NightRules, 'camps'>
-export type NightLevelName = 'engine' | 'game' | 'scene' | 'part' | 'camp'
+export type NightLevelName = 'engine' | 'game' | 'scene' | 'part' | 'territory' | 'camp'
 export interface NightLevel { from: NightLevelName; says: Rules }
 /** Unless somebody says otherwise nobody ever comes, and least of all to a camp. */
 const ENGINE: NightRules = { risk: 0, camps: { risk: 0 } }
@@ -38,6 +43,8 @@ export function nightLevels({ scene, settings }: Pick<RunDeps, 'scene' | 'settin
     { from: 'engine', says: ENGINE }, { from: 'game', says: settings?.nights ?? {} },
     ...scene.nights.filter((n) => n.shapes.length === 0).map((says) => ({ from: 'scene' as const, says })),
     ...scene.nights.filter(covers).map((says) => ({ from: 'part' as const, says })),
+    // Of territories on top of each other the smallest one has the last word.
+    ...(at === null ? [] : territoriesAt(scene, { x: at[0], y: at[1] }).flatMap(({ nights }) => (nights ? [{ from: 'territory' as const, says: nights }] : [])).reverse()),
   ]
   return camp ? [...all, ...all.map(({ from, says }) => ({ from, says: says.camps ?? {} })), { from: 'camp', says: camp }] : all
 }
@@ -60,45 +67,60 @@ function rulesHere(world: StoryWorld, deps: RunDeps): { camp: SceneCamp | null; 
 /** Where so many nights with supplies are counted: at a camp, or for the open country of a scene. */
 const nameOfPlace = (world: Pick<StoryWorld, 'scene'>, camp: string | null): string => `${world.scene ?? ''}/${camp ?? ''}`
 
-/** Everybody who could come tonight, in groups. */
-function gangs(world: StoryWorld, deps: RunDeps): string[][] {
-  const { scene } = deps
+/** The creatures and groups the scene names for tonight, as many of them as are left. */
+function gangs(world: StoryWorld, { scene }: RunDeps, raiders: readonly string[]): string[][] {
   const waiting = new Set(scene.creatures.filter((c) => c.away).map((c) => world.ids[c.key]))
-  return (rulesHere(world, deps).rules.raiders ?? [])
+  return raiders
     .map((name) => whoIs(scene, world.ids, name).filter((id) => world.game.creatures[id] && !world.game.creatures[id]!.dead && !isOurs(world, id) && (world.places[id] || waiting.has(id))))
     .filter((gang) => gang.length > 0)
+}
+/** Everything that decides who comes tonight. Null: the party is nowhere. */
+function tonightOf(world: StoryWorld, deps: RunDeps): Tonight | null {
+  const { camp, rules: { raiders = [] } } = rulesHere(world, deps)
+  const at = world.places[marching(world, deps.content)[0] ?? '']
+  return at ? { place: placeKind(deps.scene, at), camp: camp?.key ?? null, gangs: gangs(world, deps, raiders) } : null
 }
 export function nightHere(world: StoryWorld, deps: RunDeps): NightHere {
   const { camp, rules: { risk = 0, supplies = false, boon = 'none' } } = rulesHere(world, deps)
   const left = typeof supplies === 'number' ? supplies - (world.supplied[nameOfPlace(world, camp?.key ?? null)] ?? 0) : 0
-  return { camp: camp?.key ?? null, risk: risk > 0 && gangs(world, deps).length > 0 ? risk : 0, supplies: supplies === true ? 'always' : left > 0 ? left : null, boon: boon === 'none' ? null : boon }
+  const tonight = risk > 0 ? tonightOf(world, deps) : null
+  return { camp: camp?.key ?? null, risk: tonight && somebodyCould(deps, tonight) ? risk : 0, supplies: supplies === true ? 'always' : left > 0 ? left : null, boon: boon === 'none' ? null : boon }
 }
 /** Whether this game has nights in which somebody can come, so that the player wants to know about it. */
-export const hasRaids = ({ scene, settings }: RunDeps): boolean => [settings?.nights ?? {}, ...scene.nights].some((it) => (it.risk ?? 0) > 0 || (it.camps?.risk ?? 0) > 0) || scene.camps.some((c) => (c.risk ?? 0) > 0)
+export const hasRaids = ({ scene, settings }: RunDeps): boolean => [settings?.nights ?? {}, ...scene.nights, ...scene.territories.map((it) => it.nights ?? {})].some((it) => (it.risk ?? 0) > 0 || (it.camps?.risk ?? 0) > 0) || scene.camps.some((c) => (c.risk ?? 0) > 0)
 
 export interface Raid { /** So long the party has slept. */ hours: number; by: string[] }
-/** Throws the dice for tonight. If somebody comes, they stand where the party can see them, and nobody has slept yet. */
-export function raidTonight(world: StoryWorld, deps: RunDeps): { world: StoryWorld; raid: Raid | null } {
+/** Throws the dice for tonight. If somebody comes, they stand where the party can see them, and nobody has slept yet. `problems`: what whoever builds the game wants to know. */
+export function raidTonight(world: StoryWorld, deps: RunDeps): { world: StoryWorld; raid: Raid | null; problems: string[] } {
+  const problems: string[] = []
+  const tonight = tonightOf(world, deps)
   const { risk } = nightHere(world, deps)
-  if (risk <= 0) return { world, raid: null }
-  const all = gangs(world, deps)
+  if (risk <= 0 || !tonight) return { world, raid: null, problems }
+  const { place } = tonight
+  if (place.from === 'beside') problems.push(`Nobody has said how dangerous it is ${place.territory === null ? 'here' : `in the territory "${place.territory}"`}. The lowest danger beside it counts: ${place.danger}.`)
+  // Whoever has been in this story once, here or elsewhere, keeps the name.
+  const taken = new Set([...Object.values(world.left).flatMap((l) => Object.keys(l.packed.creatures)), ...world.awarded.filter((a) => a.startsWith('foe:')).map((a) => a.slice(4))])
   let raid: Raid | null = null
+  let from = 0
   const { state } = change(world.game, deps.content, (w) => {
     if (w.die(100) > Math.round(risk * 100)) return
-    const by = all[w.die(all.length) - 1]!
+    const by = comeTonight(w, deps, tonight, (id) => taken.has(id), (text) => problems.push(text))
+    if (by.length === 0) return
+    if (by.some((id) => !world.game.creatures[id])) from = w.die(WAYS)
     raid = { hours: w.die(NIGHT - 1), by }
   })
   const next = { ...world, game: state }
-  return { world: raid === null ? next : comeClose(next, deps, (raid as Raid).by), raid }
+  return { world: raid === null ? next : comeClose(next, deps, (raid as Raid).by, from), raid, problems }
 }
 /** They come the way they would walk, and are seen on the last piece of it. */
-function comeClose(before: StoryWorld, deps: RunDeps, ids: readonly string[]): StoryWorld {
+function comeClose(before: StoryWorld, deps: RunDeps, ids: readonly string[], way: number): StoryWorld {
   const { scene, ground, content } = deps
   const world: StoryWorld = { ...before, places: { ...before.places }, walks: { ...before.walks }, errands: { ...before.errands }, here: [...before.here] }
   const leader = world.places[marching(world, content)[0]!]!
+  const outside = outOf(world, deps, leader, way)
   for (const id of ids) {
     const entry = scene.creatures.find((c) => world.ids[c.key] === id)
-    const from = world.places[id] ?? (entry ? standIn(ground, entry) : leader)
+    const from = world.places[id] ?? (entry ? standIn(ground, entry) : outside)
     delete world.places[id]
     delete world.walks[id]
     delete world.errands[id]
@@ -108,6 +130,15 @@ function comeClose(before: StoryWorld, deps: RunDeps, ids: readonly string[]): S
     if (character !== undefined && !world.here.includes(character)) world.here.push(character)
   }
   return world
+}
+/** Where those begin who were nowhere before: together, somewhere out there from where one can walk to the party. */
+function outOf({ objects }: StoryWorld, { ground }: RunDeps, leader: Location, way: number): Location {
+  for (const far of [14, 10, 7]) for (let i = 0; i < WAYS; i++) {
+    const turn = ((way + i) * 2 * Math.PI) / WAYS
+    const at = { x: leader.x + Math.sin(turn) * far, y: leader.y + Math.cos(turn) * far, layer: leader.layer }
+    if (ground.surfaceAt(at) >= 0 && findWay(ground, at, leader, { objects }, { ...WALKER, opens: true })) return at
+  }
+  return leader
 }
 /** The point of the way from which it is still so far. Whoever is closer from the beginning stays there. */
 function lastPiece(points: readonly Location[], end: Location): Location | null {

@@ -29,3 +29,8 @@ test('only turns that nobody steers by hand go faster', () => {
   }
   expect(seen.size).toBe(2)
 })
+test('whom the camera follows was yes or no once', () => {
+  expect(settingsFrom({ follow: true }).follow).toBe(DEFAULTS.follow)
+  expect(settingsFrom({ follow: false }).follow).toBe('never')
+  expect(settingsFrom({ follow: 'mine' }).follow).toBe('mine')
+})

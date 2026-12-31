@@ -2,6 +2,8 @@ id: creature.lemure
 name: Lemure
 text: What hell makes of people it has no plans for. Slow, shapeless, and there are always more.
 cr: 1
+roams: [hell]
+band: [1, 40]
 type: outsider
 subtypes: [devil, extraplanar]
 alignment: LE

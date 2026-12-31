@@ -2,6 +2,8 @@ id: creature.imp
 name: Imp
 text: Small, polite and helpful. Read the small print.
 cr: 2
+roams: [hell]
+band: [1, 10]
 type: outsider
 subtypes: [devil, extraplanar]
 alignment: LE

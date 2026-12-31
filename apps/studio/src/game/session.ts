@@ -7,7 +7,7 @@ import { LikenessSchema, packed, readPictures, type Likeness, type Pictures } fr
 import { brainHere, decide, DIFFICULTIES, goingOn, makingUp, newMinds, ponder, thinking, type Brain, type Difficulty, type Intention, type Minds, type Said, type Thought } from '@fukuro/mind'
 import { describeAll, describeSaid, findsOf, handOver, onTheWay, readBars, readMinds, readSpellLists, refit, runUp, SceneSchema, steeredBy, tableOf, fallTogether, wentWell, tells, throwsOf, type SceneTable, type HeroBars, type SpellList, type LiveFight, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
 import type { ThingPicture } from '@fukuro/game'
-import type { ActorView, Cue } from '@fukuro/render'
+import type { ActorView, Aim, Cue } from '@fukuro/render'
 import { z } from 'zod'
 import { cuesFor } from './cues.ts'
 import { actorsOf } from './looks.ts'
@@ -30,6 +30,8 @@ export interface Screen {
   roll?(...lanes: Throw[][]): Promise<void>
   /** Shows throws that decide nothing, such as damage, and holds nothing up. */
   tell?(...lanes: Throw[][]): void
+  /** Somebody aims at somebody, and the die for it is about to fall: whoever watches may look there already. */
+  aim?(aim: Aim): void
   skip(): void
 }
 export interface Snapshot {
@@ -43,7 +45,7 @@ export interface Snapshot {
   notice: string | null
 }
 const LONGEST = 5000
-const TONES: Partial<Record<MessageKind, LogLine['tone']>> = { quest: 'turn', done: 'good', level: 'good', rested: 'good', injury: 'bad', bad: 'bad' }
+const TONES: Partial<Record<MessageKind, LogLine['tone']>> = { quest: 'turn', done: 'good', level: 'good', healed: 'good', rested: 'good', injury: 'bad', bad: 'bad' }
 interface Film { events: GameEvent[]; after: GameState }
 
 export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, HeroBars>; spellLists?: SpellList[]; loreRead?: Record<string, number>; portraits?: Record<string, Likeness>; /** What those think whom nobody leads, from a saved fight. */ minds?: Minds | null; /** Where they think: in a worker, or here. */ brain?: Brain; /** Where the score is worked out, if not here and at once. */ composer?: Composer }
@@ -289,6 +291,8 @@ export class Session {
       const now = reels.flatMap((r) => (r[i] ? [r[i]!] : []))
       // Neither the log nor a figure may give a result away before its die lies.
       const lanes = now.map((s) => s.throws).filter((t) => t.length > 0)
+      const blows = now.flatMap(({ events: [first] }) => (first?.type === 'attack' ? [first] : []))
+      if (lanes.length > 0 && blows.length > 0 && !this.#skipped) this.#screen.aim?.({ who: blows.map((it) => it.attacker), at: blows.map((it) => it.target) })
       if (lanes.length > 0 && !this.#skipped) await this.#screen.roll!(...lanes)
       if (this.#closed) return
       for (const { events, after } of now) this.#say(events, after)

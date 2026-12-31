@@ -61,8 +61,8 @@ export function sitesOf(def: Definition): Site[] {
       ]
     }
     case 'playthrough': {
-      const p = def as { do: ({ expect: Condition[] } | object)[]; expect: Condition[] }
-      return [...p.do.flatMap((s, i) => ('expect' in s ? s.expect.flatMap((c, j) => condition(c, ['do', i, 'expect', j], 'talk')) : [])), ...p.expect.flatMap((c, i) => condition(c, ['expect', i], 'talk'))]
+      const p = def as { do: ({ expect: Condition[] } | Extract<Effect, { do: string }> | object)[]; expect: Condition[] }
+      return [...p.do.flatMap((s, i): Site[] => ('expect' in s ? s.expect.flatMap((c, j) => condition(c, ['do', i, 'expect', j], 'talk')) : 'do' in s ? [{ is: 'effect', value: s, path: ['do', i], where: 'talk' }] : [])), ...p.expect.flatMap((c, i) => condition(c, ['expect', i], 'talk'))]
     }
     default: return []
   }

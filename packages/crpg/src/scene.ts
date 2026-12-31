@@ -10,6 +10,8 @@ import { MusicAreaSchema, SceneMusicSchema, ShapeSchema } from './music.ts'
 import { SoundscapeSchema } from './soundscape.ts'
 import { RoofSchema, WeatherSchema } from './weather.ts'
 import { TriggerSchema } from './triggers.ts'
+import { NightRules, NightRulesSchema } from './night-rules.ts'
+import { ComersSchema, DangerSchema, TagSchema, TerritorySchema } from './territories.ts'
 import { ParamValuesSchema } from './params.ts'
 import { SceneShowSchema } from './shows.ts'
 import { groundLaid } from './underfoot.ts'
@@ -68,6 +70,10 @@ export const SceneCreatureSchema = z.strictObject({
   as: z.enum(STANCES).optional(),
   /** Lies in wait. The heroes can notice it; if they don't, it jumps out when they are close. */
   hides: z.boolean().optional(),
+  /** Key of the chest that is really this creature. It stands there as an ordinary chest and does nothing, until somebody lays a hand on it. It stands where the chest does, whatever `at` says. */
+  'poses-as': z.string().optional(),
+  /** The key of a secret that gives it away: whoever finds that knows of the one who hides or poses here. */
+  tell: z.string().optional(),
   /** The point it looks at. Without it, a creature looks at the middle of the scene. */
   looks: Where.optional(),
   /** Has eyes and ears only for what it does: steps, loud or soft, do not make it turn round. What is plainly in front of it, it sees. */
@@ -186,20 +192,6 @@ export const SceneTrapSchema = z.strictObject({
 })
 export type SceneTrap = z.infer<typeof SceneTrapSchema>
 
-/** What a night is like. Every level says only what it wants otherwise: the game, the scene, a part of it, the camp. */
-const NightRules = {
-  /** How likely the party is attacked in a night, 0 to 1. */
-  risk: z.number().min(0).max(1).optional(),
-  /** Who may come: creatures and groups of this scene. One of them is chosen, and a group comes as a whole. Also those with "away: true", who are nowhere before. Whoever is dead stays away. */
-  raiders: z.array(z.string()).optional(),
-  /** There is something to eat: nobody touches the rations of the party. "true" for good, a number for so many nights, "false" to take away what a level below gives. */
-  supplies: z.union([z.boolean(), z.number().int().min(1)]).optional(),
-  /** What everybody who comes along gets from a whole night: a feature of the rules, for so many hours. "none" takes away what a level below gives. */
-  boon: z.union([z.literal('none'), z.strictObject({ feature: z.string(), hours: z.number().positive().default(24) })]).optional(),
-}
-/** The same block for a whole scene, or for whatever else wants to be a level. `camps`: only for resting places, over everything that is said for the open. */
-export const NightRulesSchema = z.strictObject({ ...NightRules, camps: z.strictObject(NightRules).optional() })
-export type NightRules = z.infer<typeof NightRulesSchema>
 /** Where the party can rest or choose who comes along, if the scene asks for a camp. */
 export const SceneCampSchema = z.strictObject({
   key: z.string(),
@@ -248,7 +240,8 @@ const THING_STATES = ['ready', 'broken'] as const
 export const OBJECT_STATES = [...DOOR_STATES, ...LEVER_STATES, ...THING_STATES] as const
 /** What a lever or a story can do to a thing, traps among them. */
 export const SET_STATES = [...OBJECT_STATES, ...TRAP_STATES] as const
-export type ObjectState = (typeof SET_STATES)[number]
+/** "gone": it was no thing at all, but somebody who posed as one. Nobody can set that. */
+export type ObjectState = (typeof SET_STATES)[number] | 'gone'
 const Sets = z.strictObject({ set: z.string(), to: z.enum(SET_STATES) })
 const Thing = {
   key: z.string(), name: z.string().optional(), height: Height,
@@ -463,6 +456,12 @@ export const SceneSchema = z.strictObject({
   roofs: z.array(RoofSchema).default([]),
   /** Areas that call something when the party comes in: a script, a remark, whatever the story makes of it. */
   triggers: z.array(TriggerSchema).default([]),
+  /** How dangerous all of it is, and what kind of country, wherever no territory says otherwise. See territories.ts. */
+  danger: DangerSchema.optional(),
+  tags: z.array(TagSchema).default([]),
+  comers: ComersSchema.optional(),
+  /** Parts of the country with a danger and tags of their own: who comes at night, and how strong. */
+  territories: z.array(TerritorySchema).default([]),
   /** Shows of the game that run beside this scene. */
   shows: z.array(SceneShowSchema).default([]),
   /** What pops up when a fight begins and ends here, and the color around the edge meanwhile. Only what is different from the settings. */

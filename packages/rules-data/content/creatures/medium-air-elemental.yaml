@@ -3,6 +3,8 @@ under: creature.small-air-elemental
 name: Medium Air Elemental
 text: The wind has got up, and it has got up angry.
 cr: 3
+roams: [plane-of-air]
+band: [1, 8]
 type: outsider
 subtypes: [air, elemental, extraplanar]
 alignment: N

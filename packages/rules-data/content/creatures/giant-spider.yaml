@@ -2,6 +2,8 @@ id: creature.giant-spider
 name: Giant Spider
 text: Eight legs, eight eyes, and a poison that takes the strength out of the strongest arm.
 cr: 1
+roams: [any]
+band: [1, 8]
 type: vermin
 alignment: N
 size: medium

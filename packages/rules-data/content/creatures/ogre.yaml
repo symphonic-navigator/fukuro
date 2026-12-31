@@ -2,6 +2,8 @@ id: creature.ogre
 name: Ogre
 text: Four hundred pounds of bad temper with a tree trunk.
 cr: 3
+roams: [hills]
+band: [1, 16]
 type: humanoid
 subtypes: [giant]
 alignment: CE

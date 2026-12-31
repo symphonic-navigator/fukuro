@@ -1,0 +1,6 @@
+id: feature.sticky-slam
+name: Sticky Slam
+text: Whoever is hit sticks to it.
+kind: monster-ability
+on:
+  damage.dealt: { as: source, handler: apply-on-hit, params: { feature: feature.stuck-fast, duration: combat, state: { dc: stat.cmd } }, when: { using: this-item } }

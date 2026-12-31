@@ -2,6 +2,8 @@ id: creature.ghoul
 name: Ghoul
 text: Hungry for the dead, and willing to make some first.
 cr: 1
+roams: [any]
+band: [1, 12]
 type: undead
 alignment: CE
 size: medium

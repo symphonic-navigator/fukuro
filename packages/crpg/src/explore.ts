@@ -155,7 +155,7 @@ export function playerMap(world: StoryWorld, deps: RunDeps): PlayerMap {
   for (const l of scene.landmarks) put('landmark', l.key, l.name, near(l.at, l.height), true, l.sign)
   for (const o of scene.objects) {
     const [secret] = ['hidden' in o ? o.hidden : undefined]
-    if (secret === true || (typeof secret === 'string' && (world.game.secrets[secret]?.found ?? null) === null)) continue
+    if (world.objects[o.key] === 'gone' || secret === true || (typeof secret === 'string' && (world.game.secrets[secret]?.found ?? null) === null)) continue
     put('object', o.key, nameOfObject(o), near(o.kind === 'door' ? [(o.from[0] + o.to[0]) / 2, (o.from[1] + o.to[1]) / 2] : o.at, o.height))
   }
   for (const c of scene.camps) put('camp', c.key, c.name, near(c.at, c.height), true)

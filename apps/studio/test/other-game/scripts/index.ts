@@ -6,5 +6,6 @@ import { hideInSteam } from './steam-valve.ts'
 import { pressure } from './pressure.ts'
 import { scald } from './scald.ts'
 import { blowOff } from './blow-off.ts'
+import { nightShift } from './night-shift.ts'
 
-export const scripts = [chargeTheGlove, letTheStormGo, showTheGlove, dressForWork, hideInSteam, scald, pressure, blowOff]
+export const scripts = [chargeTheGlove, letTheStormGo, showTheGlove, dressForWork, hideInSteam, scald, pressure, blowOff, nightShift]

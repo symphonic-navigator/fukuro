@@ -3,6 +3,8 @@ under: creature.small-water-elemental
 name: Medium Water Elemental
 text: A wave that does not break. You might.
 cr: 3
+roams: [plane-of-water]
+band: [1, 8]
 type: outsider
 subtypes: [water, elemental, extraplanar]
 alignment: N

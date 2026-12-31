@@ -7,7 +7,7 @@ import { deedProblem, spentBy } from './deeds.ts'
 import { fixturesOf, thingsAfter } from './fixtures.ts'
 import { layerSecrets } from './ground.ts'
 import type { Ability } from './kit.ts'
-import { goAndSee, isHidden, settingsOf, watchers } from './meet.ts'
+import { goAndSee, isHidden, liesStill, settingsOf, watchers } from './meet.ts'
 import { freeAll, helpUp, staysHome, withPets } from './party.ts'
 import { Draft, marching, placeOfSquare, sideOf, type RunDeps, type RunEvent } from './run.ts'
 import { enmities, fightSide, HEROES, isFoe, isOurs } from './sides.ts'
@@ -151,7 +151,7 @@ function startle(draft: Draft, at: { x: number; y: number; layer: number }): voi
   const { world, deps } = draft
   const heard = hearing(deps.ground, at, settingsOf(deps).fight, { objects: world.objects })
   for (const id of watchers(world, deps)) {
-    if (isHidden(world, deps, id) || heard(world.places[id]!) === Infinity) continue
+    if (isHidden(world, deps, id) || liesStill(world, deps, id) || heard(world.places[id]!) === Infinity) continue
     goAndSee(draft, id, at)
   }
 }

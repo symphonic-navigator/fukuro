@@ -2,7 +2,7 @@
 import { change, execute, look, moveSpeed, space, type AnyCommand, type BattleMap, type Content, type GameEvent, type GameState, type Json, type Point, type World } from '@fukuro/rules'
 import { type Squares, findWay, hearing, LIGHTS, lightAt, sees, WALKER, type Location } from '@fukuro/world'
 import { ambientOf, layerSecrets, standIn } from './ground.ts'
-import { goAndSee, isHidden, keepWatch, lightOf, settingsOf, unawareOf } from './meet.ts'
+import { goAndSee, isHidden, keepWatch, liesStill, lightOf, settingsOf, unawareOf } from './meet.ts'
 import { countFight } from './experience.ts'
 import { direct, expected, type Said } from './direct.ts'
 import { fixturesOf, squaresWith, squareUnder, thingsAfter } from './fixtures.ts'
@@ -115,7 +115,7 @@ function comers(world: StoryWorld, deps: RunDeps, known: readonly string[], figh
     if (heard(at) === Infinity && sees(ground, at, centre, now(world)) === 'blocked') continue
     if (!joins(world, deps, id, fighters, attacked)) continue
     // Whoever lies in wait keeps lying there until somebody is close.
-    if (isHidden(world, deps, id) && !fellows(world, deps, id).some((f) => fighters.includes(f))) continue
+    if (liesStill(world, deps, id) || isHidden(world, deps, id) && !fellows(world, deps, id).some((f) => fighters.includes(f))) continue
     ;(closeTo(world, deps, id, fighters) ? here : coming).push(id)
   }
   // One alarm reaches the whole group. What it brings along may call others.

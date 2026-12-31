@@ -186,6 +186,8 @@ export const TAGS: Record<string, string> = {
   skill: 'check with a skill; its id and tags are there too', noticing: 'on a check: catching sight of something hidden in passing', searching: 'on a check: looking for something hidden on purpose', tracking: 'on a Survival check: following tracks. Checks of a story say so with `tags: [tracking]`', recalling: 'on a check: what somebody knows about a creature they meet',
   footing: 'on an Acrobatics check: keeping one\'s balance on narrow or uneven ground. Checks of a story say so with `tags: [footing]`',
   initiative: 'on the roll for initiative',
+  posing: 'on a Disguise check: passing for a thing, such as a chest',
+  grapple: 'on a combat maneuver: holding somebody and squeezing them',
   stabilize: 'on the Constitution check of somebody who is bleeding to death',
   'ability-check': 'check with a bare ability; so is its stat, such as ability-check.str',
   nasty: 'on a spell or an ability: enemies leave it out if the difficulty spares the party their worst tricks',
