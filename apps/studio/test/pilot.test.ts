@@ -119,3 +119,60 @@ test('in a fight the pointer knows the floor of whoever it goes to, above or bel
   expect(asked.at(-1)!.x).toBeGreaterThan(5.5)
   expect(asked.at(-1)).toMatchObject({ height: 10 })
 })
+
+/** Three of the party stand around on the road, and a blessing asks for whom it is. */
+function forWhom() {
+  const it = table()
+  const at: Record<string, { x: number; y: number; height: number }> = { a: { x: 5, y: 5, height: 0 }, b: { x: 7, y: 5, height: 0 }, c: { x: 3, y: 5, height: 0 } }
+  const steered: unknown[] = []
+  const clicked: (string | null)[] = []
+  const middleOf = (id: string) => at[id]!
+  const tale = {
+    roaming: true, leader: 'a', hit: null as { actor: string | null } | null, strike: null, armed: false, aims: true, chosen: 0, finish: null, inRounds: false, busy: false, walking: false, hurdle: null, disarmable: null, lines: [], sneaking: false,
+    deed: { who: 'a', ability: { key: 'guidance', name: 'Guidance' }, whom: [], count: 1, chosen: [] as string[] } as object | null,
+    middleOf, targets: () => ['a', 'b', 'c'], marks: () => ['a', 'b', 'c'].map((actor) => ({ actor, point: at[actor], square: null, thing: null })), ahead: () => null,
+    aim: (hit: { actor: string } | null) => (hit?.actor ? { do: tale.deed ? 'aid' : 'talk', id: hit.actor } : null), canTakeAll: () => false,
+    steer: (way: unknown) => void (way && steered.push(way)), hitAt: () => ({ actor: null }), deps: { ground: { locate: () => null } },
+    click: (hit: { actor: string } | null) => { clicked.push(hit?.actor ?? null); tale.deed = null; tale.aims = false },
+  }
+  Object.assign(it.desk, { party: ['a', 'b', 'c'], onTheRoad: true, preparing: { isThere: false }, next: () => void (tale.deed = null) })
+  Object.assign(it.studio, { tale, settings: {}, dreams: { holds: false }, commander: { actor: null, armed: null }, editor: { scene: { size: [20, 20] } }, point: (hit: typeof tale.hit) => void (tale.hit = hit), firstHint: null })
+  Object.assign(it.stage, { focus() {}, camera: { target: { x: 5, y: 0, z: 5 }, distance: 10, yaw: 0, loose: false, look(x: number, z: number) { Object.assign(this.target, { x, z }) } } })
+  const press = (...buttons: number[]) => { const one = pad(false) as unknown as { buttons: { pressed: boolean; value: number }[] }[]; for (const i of buttons) Object.assign(one[0]!.buttons[i]!, { pressed: true, value: 1 }); return one as unknown as Parameters<Pilot['step']>[0] }
+  const step = (now: Parameters<Pilot['step']>[0], times = 1) => { for (let i = 0; i < times; i++) it.pilot.step(now, 0.05) }
+  step(press())
+  // Any button wakes the controller. This one only shows more of the screen.
+  step(press(11))
+  step(press(), 8)
+  return { ...it, tale, steered, clicked, press, step }
+}
+test('while something asks for whom it is, the stick goes to somebody else and nobody walks', () => {
+  const { tale, steered, clicked, press, step } = forWhom()
+  expect(tale.hit?.actor).toBe('a')
+  step(pad(false, 1, 0), 8)
+  step(press(), 8)
+  expect(steered).toEqual([])
+  expect(tale.hit?.actor).toBe('b')
+  // Let go far away from everybody, it still rests on somebody.
+  step(pad(false, -1, 0), 40)
+  step(press(), 8)
+  expect(tale.hit?.actor).toBe('c')
+  step(press(0))
+  expect(clicked).toEqual(['c'])
+  // Afterwards the stick walks again.
+  step(press())
+  step(pad(false, 1, 0), 2)
+  expect(steered.length).toBeGreaterThan(0)
+})
+test('while something asks for whom it is, the triggers go to another hero and do not put it away', () => {
+  const { tale, press, step } = forWhom()
+  step(press(7))
+  step(press(), 2)
+  expect(tale.deed).not.toBeNull()
+  expect(tale.hit?.actor).toBe('b')
+  step(press(6))
+  step(press(), 2)
+  step(press(6))
+  step(press(), 2)
+  expect(tale.hit?.actor).toBe('c')
+})
