@@ -356,7 +356,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `turn.started` | `who` | A creature begins its turn. |
 | `turn.ended` | `who` | A creature ends its turn. |
 | `rest.before` | `who` | A creature lies down for the night, before anything heals. Change what the night gives back: `hp`, `ability`, `levels`, `spells`, `uses`; `ends` lists the features that will be gone, so take one out to keep it. |
-| `rest` | `who` | A creature has rested for the night. Also reaches items it only carries. |
+| `rest` | `who` | A creature has rested for a whole night. Also reaches items it only carries. |
 | `movement.leaving-square` | `mover` | A creature is about to leave a square. `provokes` can be switched off. |
 | `movement.entered-square` | `mover` | A creature has entered a square. `stops` ends the walk here. |
 | `ground.felt` | `who`, `source` | Once a round for whoever is on a ground: when they come onto it, when it comes under them, or when their turn begins on it. `how` says which: walked, laid or began. Outside of fights a round is six seconds. |

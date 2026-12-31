@@ -113,8 +113,9 @@ describe('a second game', () => {
     expect(storiesModule(gameFolder(dir))).toContain('"night":"rulebook"')
     expect((await openGame(gameFolder(dir))).library.find('beginning')!.content.settings.night).toBe('rulebook')
   })
-  it('has its own food for the night, and nobody asks for that of the engine', async () => {
+  it('has its own food and its own risk for the night, and nobody asks for that of the engine', async () => {
     const { settings } = (await loadProject(join(dir, 'stories/beginning'), gameFolder(dir).settings)).content
+    expect([runSettingsOf(settings).nights, runSettingsOf((await loadProject(join(dir, 'stories/beginning'))).content.settings).nights]).toEqual([{ risk: 0.4, camps: { risk: 0.1 } }, {}])
     expect([runSettingsOf(settings).rations, rationFault(content, settings.rations), rationFault(content, 'item.trail-ration')]).toEqual(['item.shift-loaf', null, expect.stringMatching(/there is no item/)])
   })
   it('has slots, kinds of damage, coins and light of its own, and none of the coins of the rulebook', () => {

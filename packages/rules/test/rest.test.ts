@@ -72,6 +72,41 @@ describe('a night', () => {
   })
 })
 
+describe('a night that is cut short', () => {
+  it('gives back as much as the hours are worth, rounded down, and what ails them stays until they have slept enough', () => {
+    const { t, mira, c, night } = wounded('feature.dreamer')
+    t.edit((w) => w.applyFeature(mira, 'feature.trick-b', { source: mira, duration: 'rest' }))
+    const before = t.state.clock
+    night({ hours: 4, of: 8 })
+    expect([c().damage, c().negativeLevels, c().abilityDamage]).toEqual([7, 1, { str: 3 }])
+    expect(['feature.shaky', 'feature.bruise', 'feature.curse', 'feature.trick-b'].map((f) => t.has(mira, f))).toEqual([true, true, true, true])
+    // It is not the morning yet.
+    expect(t.has(mira, 'feature.dream')).toBe(false)
+    expect(t.state.clock - before).toBe(2400)
+    night({ hours: 2, of: 8 })
+    expect(c().damage).toBe(6)
+  })
+  it('gives nothing back to whoever has not eaten', () => {
+    const { mira, c, night } = wounded()
+    night({ hours: 4, of: 8, hungry: [mira] })
+    expect([c().damage, c().abilityDamage]).toEqual([14, { str: 5, dex: 2 }])
+  })
+  it('brings back a share of the spells, the lowest first, and of the daily uses', () => {
+    const { t, mira, c, night } = wounded('feature.reroll')
+    t.edit((w) => {
+      w.creature(mira).spellbooks['class.a'] = { known: [], prepared: [{ spell: 'x', level: 2, used: true }, { spell: 'y', level: 1, used: true }, { spell: 'z', level: 1, used: false }], spent: [], copied: [], fresh: false }
+      w.creature(mira).spellbooks['class.b'] = { known: [], prepared: [], spent: [0, 3, 1], copied: [], fresh: false }
+      w.creature(mira).resources = { luck: 3 }
+    })
+    t.edit((w) => { w.creature(mira).damage = 0 })
+    night({ hours: 4, of: 8 })
+    const { 'class.a': a, 'class.b': b } = c().spellbooks
+    expect(a!.prepared.map((p) => p.used)).toEqual([true, false, false])
+    expect([b!.spent, a!.fresh]).toEqual([[0, 1, 1], false])
+    expect(c().resources).toEqual({ luck: 2 })
+  })
+})
+
 describe('hooks around a night', () => {
   it('a feature changes the night of whoever has it, before anything heals', () => {
     const { t, mira, c, night } = wounded()

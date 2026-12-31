@@ -12,15 +12,15 @@ export function NightOver({ studio, tale }: { studio: Studio; tale: Tale }) {
   return (
     <div className="g-veil" role="dialog" aria-label="The night is over" data-night onClick={() => void tale.wake()}>
       <Frame kind="big" className="g-ask" data-pad="ending">
-        <Heading sub="What the night has given back">Eight hours later</Heading>
+        {tale.raid ? <Heading sub="Somebody is here! What the sleep has given back so far">{tale.raid.hours === 1 ? 'One hour' : `${tale.raid.hours} hours`} later</Heading> : <Heading sub="What the night has given back">Eight hours later</Heading>}
         <ul className="g-text-list">
           {tale.night!.map((morning) => {
             const { id } = morning
             const p = personOf(shown, id)
-            return <li key={id} className="g-own-face"><FaceOf studio={studio} person={p} /><span><b className="g-name">{p.name}</b><br />{morningWords(morning) || (p.dead ? 'Dead' : 'Slept well')}</span></li>
+            return <li key={id} className="g-own-face"><FaceOf studio={studio} person={p} /><span><b className="g-name">{p.name}</b><br />{morningWords(morning) || (p.dead ? 'Dead' : tale.raid ? 'Nothing yet' : 'Slept well')}</span></li>
           })}
         </ul>
-        <div className="to"><Plank data-first>Get up</Plank></div>
+        <div className="to"><Plank data-first>{tale.raid ? 'To arms' : 'Get up'}</Plank></div>
       </Frame>
     </div>
   )

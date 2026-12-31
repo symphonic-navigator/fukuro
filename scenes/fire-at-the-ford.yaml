@@ -7,6 +7,9 @@ mood: night
 swap: camps
 camps:
   - { key: fire, name: The fire, at: [7, 9], radius: 25, home: true }
+# Away from the fire, one of the wolves may come at night.
+nights:
+  - { risk: 0.35, raiders: [gray, lean] }
 # Marked areas. When the party comes in, somebody says something, or a reaction of the story listens.
 triggers:
   - { key: halfway, name: Halfway to the wolves, outline: [[13, 0], [16, 0], [15, 18], [12, 18]], times: first, says: bark.wolves-ahead }
