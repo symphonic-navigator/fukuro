@@ -26,6 +26,9 @@ gear-plate: { loud: 0.8 }
 # Somebody can go up a level. It is always the same, so that one knows it.
 level-up: { vary: 0 }
 
+# Somebody has noticed something hidden. It is always the same, too.
+found: { takes: magic-healing, loud: 0.7, pitch: 1.5, vary: 0 }
+
 # Blows: hit-<weapon>, hit-<damage>; block-<what it struck>; swing-light, swing-heavy; shoot-bow, shoot-crossbow.
 hit: { takes: hit-bludgeoning }
 hit-claw: { takes: hit-slashing, pitch: 1.1 }

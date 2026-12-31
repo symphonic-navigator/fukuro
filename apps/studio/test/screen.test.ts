@@ -8,7 +8,7 @@ import { Combat } from '../src/game/combat.ts'
 import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
-import { barOf, bearingOn, facesOf, logOf, minimapOf, newsOf, questOf, turnsOf } from '../src/gui/screen.ts'
+import { bannerOf, barOf, bearingOn, facesOf, inTheWay, logOf, minimapOf, momentOf, newsOf, questOf, turnsOf } from '../src/gui/screen.ts'
 import { scoreOf } from '../src/gui/score.ts'
 import type { Studio } from '../src/studio.ts'
 
@@ -105,11 +105,15 @@ test('what happens is told and stays in the log, a refusal is only told', async 
   desk.complain('Not possible: too far away.')
   const { data, orders } = newsOf(studio)
   plain(data)
-  expect(data.messages).toMatchObject([{ kind: 'item', title: 'Received', text: 'Cellar key', going: false }, { kind: 'bad', text: 'Not possible: too far away.' }])
+  plain(momentOf(studio).data)
+  const words = () => momentOf(studio).data.moments.map((it) => [it.kind, it.text])
+  expect(data.messages).toMatchObject([{ kind: 'item', title: 'Received', text: 'Cellar key', going: false }])
+  expect(words()).toEqual([['bad', 'Not possible: too far away.']])
   expect(logOf(studio).data.lines).toMatchObject([{ kind: 'message', text: 'Received: Cellar key' }])
   // While a page of the book lies over everything, what has happened waits. A refusal belongs to the page.
   desk.open('hero')
-  expect(newsOf(studio).data.messages.map((it) => it.kind)).toEqual(['bad'])
+  expect(newsOf(studio).data.messages).toEqual([])
+  expect(words()).toHaveLength(1)
   desk.close()
   orders.dismiss(data.messages[0]!.id)
   expect(newsOf(studio).data.messages[0]!.going).toBe(true)
@@ -123,6 +127,43 @@ test('what a fight has brought waits until the words at its end are gone', async
   expect(seen()).toEqual([])
   combat.clear(id)
   expect(seen()).toEqual(['Rope'])
+})
+test('what somebody notices stands in the picture with its text, says whether it is a trap, and can be put away', async () => {
+  const { studio, session, desk } = await fight()
+  Object.assign(studio, { tray: { lanes: [] } })
+  const state = structuredClone(session.snapshot.state)
+  const secret = { name: 'Fresh earth', text: 'Somebody has buried something here.', at: { x: 4, y: 4, layer: 0 } }
+  Object.assign(state.secrets, { earth: secret })
+  const check = { skill: 'perception', natural: 15, bonus: 3, total: 18, dc: 8, parts: [] }
+  const found = (who: string, by: typeof check | null) => session.record([{ seq: 0, type: 'found', who, secret: 'earth', name: secret.name, at: secret.at, check: by }], state)
+  const seen = () => momentOf(studio).data.moments.map(({ kind, title, text, sub, going }) => [kind, title, text, sub, going])
+  // What an enemy notices is not told.
+  found('orc', check)
+  expect(seen()).toEqual([])
+  found('brana', check)
+  expect(seen()).toEqual([['found', 'Brana notices', 'Fresh earth', 'Somebody has buried something here.', false]])
+  expect(newsOf(studio).data.messages).toEqual([])
+  // Nobody sees it while a page lies over the world.
+  desk.open('hero')
+  expect([seen(), inTheWay(studio)]).toEqual([[], null])
+  desk.close()
+  inTheWay(studio)!()
+  expect(seen()[0]!.at(-1)).toBe(true)
+  expect(inTheWay(studio)).toBeNull()
+})
+test('the words at the end of a fight can be put away, those at a beginning that stays cannot', async () => {
+  const { studio } = await fight()
+  const { combat } = studio.backstage
+  let drawn = 0
+  Object.assign(studio, { tray: { lanes: [] }, refreshPicture: () => { drawn++ } })
+  bannerOf(studio).orders.dismiss(combat.pop('won', 'Victory').id)
+  expect([combat.banner, drawn]).toEqual([null, 1])
+  combat.pop('won', 'Victory')
+  inTheWay(studio)!()
+  expect(combat.banner).toBeNull()
+  const { id } = combat.pop('begin', 'Combat', '', 2, { stays: true })
+  bannerOf(studio).orders.dismiss(id)
+  expect([combat.banner?.id, inTheWay(studio)]).toEqual([id, null])
 })
 test('in a small window, what has happened comes one after the other, and not while dice lie there', async () => {
   const { studio, session } = await fight()

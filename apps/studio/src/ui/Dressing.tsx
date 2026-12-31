@@ -9,7 +9,7 @@ import type { Studio } from '../studio.ts'
 import { Field, Section } from './parts.tsx'
 
 const PLACES: Record<PiecePlace, string> = { 'top-left': 'Top left', top: 'Top', 'top-right': 'Top right', left: 'Left', right: 'Right', 'bottom-left': 'Bottom left', bottom: 'Bottom', 'bottom-right': 'Bottom right' }
-const NAMES: Record<PieceId, string> = { party: 'Party', bar: 'Action bar', acting: 'Large picture', orders: 'Orders of the party', ready: 'Ready or not', turns: 'Order of turns', score: 'Score', quest: 'Quest', minimap: 'Small map', pointer: 'Way to the quest', news: 'News', banner: 'Beginning and end of a fight', edge: 'Edge of the picture in a fight', aim: 'Card while aiming', hint: 'Words beside the pointer', keys: 'Line with the keys', messages: 'Messages' }
+const NAMES: Record<PieceId, string> = { party: 'Party', bar: 'Action bar', acting: 'Large picture', orders: 'Orders of the party', ready: 'Ready or not', turns: 'Order of turns', score: 'Score', quest: 'Quest', minimap: 'Small map', moment: 'This moment', pointer: 'Way to the quest', news: 'News', banner: 'Beginning and end of a fight', edge: 'Edge of the picture in a fight', aim: 'Card while aiming', hint: 'Words beside the pointer', keys: 'Line with the keys', messages: 'Messages' }
 
 function Looks({ studio, desk }: { studio: Studio; desk: Desk }) {
   const now = desk.look ?? desk.saved
