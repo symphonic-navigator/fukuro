@@ -405,6 +405,27 @@ describe('its own people and looks', () => {
     making.people('ancestry.tidefolk')
     expect(making.choice.looks).toMatchObject({ ears: '', tail: '', eyes: human })
   })
+  it('a people can have eyes that glow unless somebody puts them out, and nobody takes them along to another people', () => {
+    const embers = { data: { id: 'ancestry.embers', name: 'Embers', size: 'medium', speed: 30, look: { looks: { iris: 'infernal' }, choices: { pupil: ['cat'] } } } }
+    const more = rulesContent([...definitionsOf(gameFolder(dir)), embers], scripts.pack)
+    const chosen = { ...scene, creatures: scene.creatures.map((c) => (c.key === 'one' ? { ...c, chosen: { peoples: ['tidefolk', 'embers'] } } : c)) }
+    const ends: (Scene | null)[] = []
+    const making = new Making(chosen, { content: more, changed: () => {}, done: (it) => ends.push(it) })
+    expect(making.choice.looks.eyeGlow).toBe('none')
+    making.people('ancestry.embers')
+    expect(making.choice.looks).toMatchObject({ eyeGlow: 'glowing', pupil: 'cat' })
+    making.surprise(() => 0.5)
+    expect(making.choice.looks.eyeGlow).toBe('glowing')
+    making.people('ancestry.tidefolk')
+    expect(making.choice.looks).toMatchObject({ eyeGlow: 'none', pupil: 'round' })
+    making.look({ eyeGlow: 'glowing', pupil: 'star' })
+    making.people('ancestry.embers')
+    making.look({ eyeGlow: 'none' })
+    making.fate(() => 0)
+    making.look({ eyeGlow: 'none' })
+    making.begin()
+    expect(ends[0]!.creatures.find((c) => c.key === 'one')!.hero!.looks).toMatchObject({ iris: 'infernal', eyeGlow: 'none' })
+  })
   it('has a room of its own to sound in, and says itself who makes the music step back', () => {
     const { rooms, ducking } = mixOnTop(mixesOf(placesIn(gameFolder(dir), 'sounds')))
     expect(roomOf(scene.sound?.room, rooms)).toMatchObject({ low: 5, reverb: 0.4, seconds: 2 })
