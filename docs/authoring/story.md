@@ -300,7 +300,7 @@ Exactly one way on: `to`, `leave: true`, `check` or `then`.
 | `optional` |  | yes or no | The stage is done without it. Normally false. |
 | `hidden` |  | yes or no | Shown in the journal only once it is done. Normally false. |
 | `must-hold` |  | yes or no | Checked anew at every commit, until its stage is closed. Normally false. |
-| `where` |  | text or list of text | * Where the player finds it: on the map, and by the arrow for the quest they follow. IDs of characters, places or dialogues of the story, or the key of    * something in a scene, "scene/key" if it is in another one. Several, if any of them will do. Without it nobody is shown the way. |
+| `where` |  | text or { at: text, when } or list of text or { at: text, when } | * Where the player finds it: on the map, and by the arrow for the quest they follow. IDs of characters, places or dialogues of the story, or the key of    * something in a scene, "scene/key" if it is in another one. Several, if any of them will do. With `when`    * it counts only while that is met, for a way that is still shut. Without it nobody is shown the way. |
 
 ### Lock-out
 

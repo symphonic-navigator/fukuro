@@ -134,6 +134,11 @@ describe('the check', () => {
     expect(problems.filter((p) => p.severity === 'error')).toEqual([])
     expect(quests.map((q) => q.verdict)).toEqual(['proven', 'proven', 'proven'])
   })
+  it('looks at the condition of a place, and proves nothing twice because of it', () => {
+    const at = (when: string) => check(VILLAGE.replace('text: Find the priest,', `text: Find the priest, where: { at: hut, when: ${when} },`))
+    expect(at('{ state: state.nonsense }').problems.map((p) => p.code)).toContain('unknown-state')
+    expect(at('{ state: state.friend }').quests).toEqual(check(VILLAGE).quests)
+  })
   it('finds a quest that is a part of itself', () => {
     expect(check(VILLAGE.replace('main: true', 'part-of: quest.friends')).problems.map((p) => p.code)).toContain('part-of-itself')
   })

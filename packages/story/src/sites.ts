@@ -34,7 +34,7 @@ export function sitesOf(def: Definition): Site[] {
       return [
         ...condition(q.start, ['start'], 'world'),
         ...q.names.flatMap((it, i) => condition(it.when, ['names', i, 'when'], 'world')),
-        ...q.stages.flatMap((s, i) => [...s.objectives.flatMap((o, j) => condition(o.done, ['stages', i, 'objectives', j, 'done'], 'world')), ...(s.then ?? []).flatMap((b, j) => condition(b.when, ['stages', i, 'then', j, 'when'], 'world'))]),
+        ...q.stages.flatMap((s, i) => [...s.objectives.flatMap((o, j) => [...condition(o.done, ['stages', i, 'objectives', j, 'done'], 'world'), ...(o.where ?? []).flatMap((it, k) => condition(it.when, ['stages', i, 'objectives', j, 'where', k, 'when'], 'world'))]), ...(s.then ?? []).flatMap((b, j) => condition(b.when, ['stages', i, 'then', j, 'when'], 'world'))]),
         ...q.outcomes.flatMap((o, i) => effects(o.effects, ['outcomes', i, 'effects'], 'world')),
         ...q['lock-outs'].flatMap((l, i) => condition(l.when, ['lock-outs', i, 'when'], 'world')),
         ...q['lock-outs'].flatMap((l, i) => effects(l.effects, ['lock-outs', i, 'effects'], 'world')),
