@@ -206,11 +206,11 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
   }),
   defineHandler({
     name: 'open-choice', on: 'progression.assembling',
-    doc: 'Whoever has this picks one thing more in their class or path, such as a feat of a kind. `choice` is a new name for it; `tag` or `from` says what there is, as in a class.',
-    params: z.strictObject({ progression: z.string().regex(/^(class|path)\./), choice: z.string().regex(/^[a-z0-9][a-z0-9-]*$/), name: z.string(), text: z.string().optional(), tag: z.string().optional(), from: z.array(FeatureId).optional() }),
+    doc: 'Whoever has this picks one thing more in their class or path, such as a feat of a kind. `choice` is a new name for it; `tag` or `from` says what there is, as in a class. `at` is the level of the class it comes at, 1 if nothing is said.',
+    params: z.strictObject({ progression: z.string().regex(/^(class|path)\./), choice: z.string().regex(/^[a-z0-9][a-z0-9-]*$/), name: z.string(), text: z.string().optional(), tag: z.string().optional(), from: z.array(FeatureId).optional(), at: z.number().int().min(1).default(1) }),
     run(ctx, event) {
-      const { progression, choice, ...rest } = ctx.params
-      if (event.progression === progression) event.choices[choice] = { ...rest, at: [1] }
+      const { progression, choice, at, ...rest } = ctx.params
+      if (event.progression === progression) event.choices[choice] = { ...rest, at: [at] }
     },
   }),
   defineHandler({

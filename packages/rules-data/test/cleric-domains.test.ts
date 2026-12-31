@@ -1,6 +1,6 @@
 // The powers of the domains. Numbers from the Core Rulebook.
 import { describe, expect, it } from 'vitest'
-import { actionsOf, buildFaults, castable, optionsFor, spellbooks, type HeroSpec } from '@fukuro/rules'
+import { actionsOf, buildFaults, castable, openPicks, optionsFor, petOf, spellbooks, type HeroSpec } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { hero, loadRules } from '../src/node.ts'
 
@@ -19,14 +19,14 @@ function field(level: number, domain: string, { alignment, more, enemy = 'creatu
 /** Everybody ends their turn once. */
 const around = (t: Table) => { for (const _ of t.state.encounter!.order) t.do({ type: 'end-turn', actor: t.state.encounter!.order[t.state.encounter!.current]!.creature }) }
 const DOMAINS: [string, HeroSpec['alignment'], string[]][] = [
-  ['air', 'N', ['obscuring-mist']], ['chaos', 'CN', ['protection-from-law', 'align-weapon', 'magic-circle-against-law']], ['charm', 'N', ['charm-person', 'calm-emotions']],
+  ['animal', 'N', ['calm-animals', 'hold-animal', 'dominate-animal']], ['air', 'N', ['obscuring-mist']], ['chaos', 'CN', ['protection-from-law', 'align-weapon', 'magic-circle-against-law']], ['charm', 'N', ['charm-person', 'calm-emotions', 'suggestion']],
   ['community', 'N', ['bless', 'shield-other', 'prayer']], ['darkness', 'N', ['obscuring-mist', 'blindness']], ['death', 'N', ['cause-fear']], ['destruction', 'N', ['true-strike', 'rage']],
   ['earth', 'N', []], ['evil', 'NE', ['protection-from-good', 'align-weapon', 'magic-circle-against-good']], ['fire', 'N', ['burning-hands', 'produce-flame', 'fireball']],
   ['glory', 'N', ['shield-of-faith', 'bless-weapon', 'searing-light']], ['good', 'NG', ['protection-from-evil', 'align-weapon', 'magic-circle-against-evil']], ['healing', 'N', []],
   ['knowledge', 'N', ['detect-thoughts']], ['law', 'LN', ['protection-from-chaos', 'align-weapon', 'magic-circle-against-chaos']], ['liberation', 'N', ['remove-fear', 'remove-paralysis']],
   ['luck', 'N', ['true-strike', 'aid', 'protection-from-energy']], ['madness', 'N', ['lesser-confusion', 'touch-of-idiocy', 'rage']], ['magic', 'N', ['dispel-magic']],
   ['nobility', 'N', ['divine-favor', 'magic-vestment']], ['plant', 'N', ['entangle', 'barkskin']], ['protection', 'N', ['sanctuary', 'shield-other', 'protection-from-energy']],
-  ['strength', 'N', ['enlarge-person', 'bulls-strength', 'magic-vestment']], ['sun', 'N', ['searing-light']], ['travel', 'N', ['longstrider']], ['trickery', 'N', ['invisibility']],
+  ['strength', 'N', ['enlarge-person', 'bulls-strength', 'magic-vestment']], ['sun', 'N', ['searing-light']], ['travel', 'N', ['longstrider', 'fly']], ['trickery', 'N', ['invisibility']],
   ['war', 'N', ['magic-weapon', 'spiritual-weapon', 'magic-vestment']], ['water', 'N', ['obscuring-mist', 'fog-cloud']], ['weather', 'N', ['obscuring-mist', 'fog-cloud', 'call-lightning']],
 ]
 
@@ -257,5 +257,19 @@ describe('what a domain does by itself', () => {
       const all = t.look((w) => [...actionsOf(w, id), ...castable(w, id).filter(() => false).map((s) => s.spell)])
       expect(new Set(all).size).toBe(all.length)
     }
+  })
+})
+
+describe('Animal: somebody who comes along', () => {
+  const withAnimal = (level: number) => {
+    const t = new Table(content)
+    const spec = cleric(level, ['animal', 'war'])
+    const id = t.hero({ ...spec, classes: spec.classes.map((c) => ({ ...c, choices: { ...c.choices, ...(level >= 4 ? { 'animal-companion': ['feature.bond-wolf'] } : {}) } })) })
+    return { t, id, pet: petOf(t.state, id, 'animal') }
+  }
+  it('is chosen at level 4, and counts as three levels less', () => {
+    expect([3, 4, 5].map((n) => withAnimal(n).pet?.progressions[0]?.level)).toEqual([undefined, 1, 2])
+    const asked = (level: number, domain: string) => { const t = new Table(content); const id = t.hero(cleric(level, [domain, 'war'])); return t.look((w) => openPicks(w, id)).choices.some((c) => c.choice === 'animal-companion') }
+    expect([asked(3, 'animal'), asked(4, 'animal'), asked(4, 'fire')]).toEqual([false, true, false])
   })
 })
