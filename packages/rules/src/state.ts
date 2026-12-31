@@ -330,6 +330,10 @@ export const EncounterSchema = z.strictObject({
   delaying: z.array(z.string()),
   /** Whose turn has begun this round and goes on later. Older saves have no such list. */
   waiting: z.array(z.string()).default([]),
+  /** A turn the player has ended can be taken up again, as long as only friends have acted since. */
+  goOn: z.boolean().default(false),
+  /** Whose turn is ended and could still go on. What happens at the end of it comes when it is over for good. */
+  ended: z.array(z.string()).default([]),
   /** Spells that take a round, by caster: they work just before the caster's next turn, unless something breaks them. */
   casting: z.record(z.string(), Data),
   /** Things that were used, and actions and spells that took rounds, once they were finished. */

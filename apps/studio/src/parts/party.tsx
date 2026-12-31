@@ -8,14 +8,15 @@ export default definePart({
   doc: 'The faces of the party, always on the screen.',
   show({ data: { people, fight }, orders }) {
     const card = (p: PartyFace) => (
-      <button key={p.id} type="button" className="g-hero" data-person={p.id} data-on={p.leads || undefined} data-acting={p.acting || undefined} data-ready={p.ready || undefined} data-aimed={p.aimed || undefined} data-waits={p.waits || undefined} data-alone={p.alone || undefined} data-goes-with={p.goesWith?.id} data-plight={p.plight?.kind} data-risen={p.risen || undefined}
+      <button key={p.id} type="button" className="g-hero" data-person={p.id} data-on={p.leads || undefined} data-acting={p.acting || undefined} data-ready={p.ready || undefined} data-ended={p.ended || undefined} data-aimed={p.aimed || undefined} data-waits={p.waits || undefined} data-alone={p.alone || undefined} data-goes-with={p.goesWith?.id} data-plight={p.plight?.kind} data-risen={p.risen || undefined}
         onClick={(e) => (e.ctrlKey || e.metaKey ? orders.part(p.id) : orders.press(p.id))} onDoubleClick={() => orders.open(p.id)} title={p.plight?.words ?? p.note ?? (p.goesWith ? `Goes with ${p.goesWith.name}` : undefined)} aria-pressed={p.leads}
-        aria-label={`${p.name}, ${p.goesWith ? `with ${p.goesWith.name}, ` : ''}${p.dead ? 'dead' : `${p.hp} of ${p.maxHp} hit points`}${p.acting ? ', acting' : p.ready ? ', can act now' : ''}${p.plight ? `. ${p.plight.words}` : ''}${p.rises ? '. A level is ready' : ''}${p.wants ? '. Wants to talk to you' : ''}${p.alone ? '. On their own' : ''}`}>
+        aria-label={`${p.name}, ${p.goesWith ? `with ${p.goesWith.name}, ` : ''}${p.dead ? 'dead' : `${p.hp} of ${p.maxHp} hit points`}${p.acting ? ', acting' : p.ended ? ', has ended the turn, can still go on' : p.ready ? ', can act now' : ''}${p.plight ? `. ${p.plight.words}` : ''}${p.rises ? '. A level is ready' : ''}${p.wants ? '. Wants to talk to you' : ''}${p.alone ? '. On their own' : ''}`}>
         <Effects of={p.effects} />
         <Face id={p.id} framed>
           {p.growth && <span className="g-hero-level" data-rises={p.rises || undefined}><Glyph name="grow" title={p.growth} size={18} /></span>}
           {p.wants && <span className="g-wants"><Glyph name="speech" title="Wants to talk to you" size={18} /></span>}
           {p.alone && <span className="g-alone"><Glyph name="pin" title="On their own. Ctrl and a click: back to the others" size={18} /></span>}
+          {p.ended && <span className="g-ended"><Glyph name="done" title="Has ended the turn, and can still go on with it" size={18} /></span>}
           {p.left && <span className="g-hero-left">{p.left.map((it) => <CostMark key={it.cost} cost={it.cost} spent={it.spent} />)}</span>}
         </Face>
         <span className="g-hero-name">{p.name}</span>

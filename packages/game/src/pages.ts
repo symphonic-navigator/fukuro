@@ -179,6 +179,8 @@ export interface PartyFace extends Hero {
   acting: boolean
   /** Can act now, together with whoever is acting. */
   ready: boolean
+  /** Has ended their turn, but can still go on with what is left of it, until somebody else than the party acts. `ready` is true as well. */
+  ended: boolean
   /** A press aims at them. */
   aimed: boolean
   /** Has something to say and waits for the player to listen. In a fight never. */
@@ -237,7 +239,7 @@ export interface ScoreNote extends SkillSign {
 /** Somebody who could help with a deed. */
 export interface ScoreOffer extends SkillSign { who: string; name: string; title: string; /** "works 65% of the time" */ works: string; /** What it adds, as on a rope. */ worth: string; /** "+3 damage", if it adds both. */ more: string | null }
 /** Somebody in the order of turns. */
-export interface TurnFace { id: string; name: string; hp: number; maxHp: number; /** 0 to 1. */ health: number; up: boolean; dead: boolean; /** One of the heroes' side. */ mine: boolean; color: string; /** It is their turn. */ current: boolean; /** A press aims at them. */ aimed: boolean; /** While the fight begins: what they have rolled for it. Otherwise null. */ initiative: number | null; /** They have not noticed the fight yet, and wait for the first round. */ unaware: boolean; plight: PersonPlight | null }
+export interface TurnFace { id: string; name: string; hp: number; maxHp: number; /** 0 to 1. */ health: number; up: boolean; dead: boolean; /** One of the heroes' side. */ mine: boolean; color: string; /** It is their turn. */ current: boolean; /** They have ended their turn, and can still go on with it. */ ended: boolean; /** A press aims at them. */ aimed: boolean; /** While the fight begins: what they have rolled for it. Otherwise null. */ initiative: number | null; /** They have not noticed the fight yet, and wait for the first round. */ unaware: boolean; plight: PersonPlight | null }
 /** A skill in the action bar. */
 export interface BarThing extends SkillSign {
   /** For the orders. */

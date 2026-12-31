@@ -78,7 +78,7 @@ const nobody = (list: { problem: string | null }[]): string | null => (list.some
 /** Somebody by themselves in an empty field, at the beginning of a turn. */
 const alone = (id: string): Encounter => ({
   map: { width: 9, height: 9, walls: [], obstacles: [], difficult: [] }, positions: { [id]: { x: 4, y: 4, layer: 0 } }, order: [{ creature: id, initiative: 0 }], current: -1, round: 1, surprise: false, unaware: [], acted: [id], turns: {}, opportunities: {}, ready: {},
-  delaying: [], waiting: [], casting: {}, finished: [], fixtures: {}, coming: [], winner: null, outcome: null, enmity: [], truces: [], gone: [], recognised: [], place: null, first: null, partyCanDie: true,
+  delaying: [], waiting: [], casting: {}, finished: [], fixtures: {}, coming: [], goOn: false, ended: [], winner: null, outcome: null, enmity: [], truces: [], gone: [], recognised: [], place: null, first: null, partyCanDie: true,
 })
 /** It is done with the weapon in hand, or with bare hands, to one enemy: an attack, a charge, a trip, a blow that goes on to the next. On the road the first one begins a fight. */
 export function isBlow({ shortcut, action }: Pick<Ability, 'shortcut' | 'action'>, content: Content): boolean {
@@ -108,7 +108,7 @@ export function kit(state: GameState, content: Content, id: string): Ability[] {
   const { encounter } = state
   if ( !state.creatures[id] || state.creatures[id].dead || !encounter.positions[id]) return []
   // Turns that have ended leave nothing behind that says what the next one brings.
-  const running = currentActor(encounter) === id || encounter.waiting.includes(id)
+  const running = currentActor(encounter) === id || encounter.waiting.includes(id) || encounter.ended.includes(id)
   const seen = running ? state : { ...state, encounter: { ...encounter, turns: { ...encounter.turns, [id]: look(state, content, (w) => newTurn(w, id, encounter.surprise)) } } }
   const { o, waits, origins } = look(seen, content, (w) => ({ o: optionsFor(w, id), origins: new Map(w.actives(id).flatMap(({ feature }) => feature.actions.map((action): [string, string] => [action, feature.kind]))), waits: reactionsOf(w, id).filter((r) => r.cost === 'readied' && r.id !== READIED_ATTACK) }))
   const abilities: Ability[] = []

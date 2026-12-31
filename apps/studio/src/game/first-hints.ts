@@ -28,6 +28,7 @@ export function momentsNow(studio: Studio): ReadonlySet<HintMoment> {
     if (actor && currentActor(state.encounter) === actor) {
       found.add('turn')
       if (party.filter((p) => p.up).length > 1) found.add('partner')
+      if (state.encounter.ended.length > 0) found.add('ended')
       if (look(state, session.content, (w) => spellbooks(w, actor).length > 0)) found.add('spells')
       if (commander?.hint()?.openings?.length) found.add('openings')
     }

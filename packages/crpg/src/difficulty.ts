@@ -152,10 +152,11 @@ export function nextOption(choosing: Choosing, choice: LevelChoice, setting: str
 export const levelName = (content: Content, choice: LevelChoice | null): string => (!choice ? '' : choice.own ? 'Your own' : levelsIn(content).find((l) => l.id === choice.level)?.name ?? '')
 
 /** Whether a state is as these settings want it, so that nobody bends it twice. */
-export function isUnder(state: GameState, { odds, karmic = false, falling, sets = SETS, aid = SETTINGS.aid, foesDie = false, noticing = SETTINGS.noticing, tries = SETTINGS.tries }: Partial<RunSettings>): boolean {
+export function isUnder(state: GameState, { odds, karmic = false, falling, goOn, sets = SETS, aid = SETTINGS.aid, foesDie = false, noticing = SETTINGS.noticing, tries = SETTINGS.tries }: Partial<RunSettings>): boolean {
   const now = state.odds
   if (setCount(state) !== sets || (state.aid ?? null) !== aid || (state.foesDie !== undefined) !== foesDie || (state.noticing ?? SETTINGS.noticing) !== noticing || (state.tries ?? SETTINGS.tries) !== tries) return false
   if (state.encounter?.winner === null && falling && state.encounter.partyCanDie !== (falling === 'dies')) return false
+  if (state.encounter?.winner === null && goOn !== undefined && state.encounter.goOn !== goOn) return false
   const dice = state.dice.kind === 'karmic' ? karmic : state.dice.kind !== 'seeded' || !karmic
   return dice && (now?.rolls ?? 0) === (odds?.rolls ?? 0) && (now?.toughness ?? 1) === (odds?.toughness ?? 1) && (now?.damage ?? 1) === (odds?.damage ?? 1) && (now?.criticals ?? 'full') === (odds?.criticals ?? 'full')
 }

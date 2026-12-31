@@ -40,6 +40,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let the party rest, set up a camp, and swap companions | [let-the-party-rest-and-swap.md](let-the-party-rest-and-swap.md) |
 | Say how many weapon sets a hero has, and deal with them in scripts and pages | [let-heroes-change-weapon-sets.md](let-heroes-change-weapon-sets.md) |
 | Set the rules of the house for a whole game: death, nights, size of the party, how far one sees and hears | [set-the-rules-of-the-house.md](set-the-rules-of-the-house.md) |
+| Let players go back to a turn they have ended, as long as only heroes have acted since | [let-ended-turns-go-on.md](let-ended-turns-go-on.md) |
 | Let companions speak up at a rest, show who wants to talk, and do something before the party sleeps | [let-companions-speak-up-at-rest.md](let-companions-speak-up-at-rest.md) |
 | Change what a night heals, for one character or for all | [change-what-a-night-does.md](change-what-a-night-does.md) |
 | Change what one sees while the party falls asleep: how long, colors, a picture of your own | [change-what-one-sees-of-a-night.md](change-what-one-sees-of-a-night.md) |

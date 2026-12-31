@@ -53,6 +53,14 @@ describe('the settings of a game', () => {
     expect([play().prepared.state.foesDie, begun.state.foesDie, underSettings(begun.state, rulebook, content).foesDie]).toEqual([undefined, 'heroes', undefined])
     expect([isUnder(begun.state, dies), isUnder(begun.state, rulebook), isUnder(underSettings(begun.state, rulebook, content), rulebook)]).toEqual([true, false, true])
   })
+  it('say whether a turn that was ended can go on, also in the middle of a fight', () => {
+    const t = play({ 'ended-turns': 'can-go-on' })
+    const begun = beginFight(t.world, [t.ids['orc']!], t.deps)
+    if (!begun.ok) throw new Error(begun.reason)
+    const [open, final] = [settingsWith({ 'ended-turns': 'can-go-on' }), settingsWith({})]
+    expect([begun.state.encounter!.goOn, underSettings(begun.state, final, content).encounter!.goOn]).toEqual([true, false])
+    expect([isUnder(begun.state, open), isUnder(begun.state, final)]).toEqual([true, false])
+  })
   it('can be changed in the middle of a fight', () => {
     const t = play()
     const begun = beginFight(t.world, [t.ids['orc']!], t.deps)

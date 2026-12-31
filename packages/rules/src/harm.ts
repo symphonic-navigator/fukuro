@@ -39,7 +39,7 @@ export const quietly = (options: readonly { id: string }[]): string => (options.
 /** Squares without a fight on them: enough for everything that needs to know who is where. Nobody on them is taken by surprise. */
 export const bareEncounter = (map: BattleMap, positions: Encounter['positions'] = {}): Encounter => ({
   map, positions, order: [], current: 0, round: 1, surprise: false, unaware: [], acted: Object.keys(positions), turns: {}, opportunities: {}, ready: {}, delaying: [], waiting: [], casting: {}, finished: [],
-  fixtures: {}, coming: [], winner: null, outcome: null, enmity: [], truces: [], gone: [], recognised: [], place: null, first: null, partyCanDie: false,
+  fixtures: {}, coming: [], goOn: false, ended: [], winner: null, outcome: null, enmity: [], truces: [], gone: [], recognised: [], place: null, first: null, partyCanDie: false,
 })
 
 const TAKES: Readonly<Record<string, boolean>> = { 'can-act': false, 'can-attack': false, 'can-move': false, 'can-cast': false, 'move-only': true, 'single-action': true, prone: true, helpless: true, blind: true }

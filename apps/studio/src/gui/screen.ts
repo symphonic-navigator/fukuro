@@ -75,10 +75,11 @@ export function facesOf(studio: Studio, heroes: readonly Hero[]): Pages['party']
     const leading = road?.leader === id
     const wants = road !== null && road.hasSign(id)
     const turn = state.encounter?.turns[id]
-    const begun = id === actor || (state.encounter?.waiting.includes(id) ?? false)
+    const ended = ready && (state.encounter?.ended.includes(id) ?? false)
+    const begun = id === actor || ended || (state.encounter?.waiting.includes(id) ?? false)
     return {
-      ...hero, effects: road ? folded(hero.effects, road.ready.keptOn(id).map((it) => content.feature(it).name)) : hero.effects, wants, aimed, ready, waits, alone, leads: leading, selected: id === desk.selected, acting: !road && busy && id === current,
-      note: road ? (aimed ? `${road.deed!.ability.name} for ${hero.name}` : waits ? 'Waits somewhere else' : wants ? 'Wants to talk to you' : alone ? 'Is on their own' : leading ? 'Goes first, and does the talking' : null) : aimed ? 'Aim at them' : dying ?? (ready ? 'Can act now' : null),
+      ...hero, effects: road ? folded(hero.effects, road.ready.keptOn(id).map((it) => content.feature(it).name)) : hero.effects, wants, aimed, ready, ended, waits, alone, leads: leading, selected: id === desk.selected, acting: !road && busy && id === current,
+      note: road ? (aimed ? `${road.deed!.ability.name} for ${hero.name}` : waits ? 'Waits somewhere else' : wants ? 'Wants to talk to you' : alone ? 'Is on their own' : leading ? 'Goes first, and does the talking' : null) : aimed ? 'Aim at them' : dying ?? (ended ? 'Has ended the turn, and can still go on with it' : ready ? 'Can act now' : null),
       left: road || !group.includes(id) ? null : ACTIONS.map(([cost, name]) => ({ cost, name, spent: begun && turn !== undefined && turn[cost] < 1 })),
       plight, growth, rises, risen: tale?.rises.now.includes(id) ?? false,
     }
@@ -117,7 +118,7 @@ export function turnsOf(studio: Studio): Pages['turns'] {
   const faceOf = (id: string): TurnFace => {
     const { name, dead, side } = shown.creatures[id]!
     const { hp, maxHp, up, color, plight } = knownOf(studio, shown, content, id)
-    return { id, name, hp, maxHp, health: Math.max(0, Math.min(1, hp / Math.max(1, maxHp))), up, dead, mine: side === 'heroes', color, plight, current: id === current && !overture, aimed: commander.aimsAt(id), initiative: overture ? encounter.order.find((e) => e.creature === id)!.initiative : null, unaware: encounter.surprise && encounter.unaware.includes(id) }
+    return { id, name, hp, maxHp, health: Math.max(0, Math.min(1, hp / Math.max(1, maxHp))), up, dead, mine: side === 'heroes', color, plight, current: id === current && !overture, ended: encounter.ended.includes(id) && group.includes(id), aimed: commander.aimsAt(id), initiative: overture ? encounter.order.find((e) => e.creature === id)!.initiative : null, unaware: encounter.surprise && encounter.unaware.includes(id) }
   }
   return {
     data: { round: encounter.round, surprise: encounter.surprise, why: why || null, blocks: blocks.map((ids) => ids.map(faceOf)) },

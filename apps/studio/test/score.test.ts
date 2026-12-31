@@ -480,6 +480,17 @@ test('if the player wants it, everybody who took part ends their turn after the 
   for (let i = 0; i < 100 && (session.real.busy || session.real.state.encounter!.round === round); i++) await settled()
   expect(session.real.state.encounter!.round).toBe(round + 1)
 })
+test('a turn that is ended already does not end twice', async () => {
+  const { session } = await table([])
+  session.put({ ...session.real.state, encounter: { ...session.real.state.encounter!, goOn: true } })
+  const first = acting(session)!
+  await session.order({ type: 'end-turn', actor: first })
+  const other = acting(session)!
+  const ends: string[] = []
+  session.watch = (command, work) => { if (command.type === 'end-turn') ends.push(command.actor!); return work() }
+  await session.finishTurns([first])
+  expect([acting(session), ends]).toEqual([other, []])
+})
 test('whoever did not take part keeps their turn, whoever has the turn just then', async () => {
   for (const who of ['brana', 'pell']) {
     const { session, commander, desk, score } = await table([])

@@ -21,6 +21,7 @@ Use this to say once, for a whole game, how strict or mild it is: whether fights
    settings:
      falling: injured            # only the story lets heroes die
      enemies-falling: dies       # a beaten enemy is dead at once
+     ended-turns: can-go-on      # back to a turn that was ended, until somebody else acts
      noticing: once-a-level      # one try at each level for everybody to see a hidden thing
      noticing-through-doors: false   # from inside of a house nobody notices what is hidden outside
      tries: once-a-level         # one try at each level for everybody at a lock or a trap

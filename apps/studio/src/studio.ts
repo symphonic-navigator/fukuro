@@ -1109,7 +1109,8 @@ export class Studio {
     if (state.encounter && !busy && !question && !state.pending && !isUnder(state, settings)) this.session.adopt(underSettings(state, settings, content))
   }
   #begin(prepared: Prepared, scene: Scene, before: Record<string, Likeness> = {}): void {
-    const begun = begin(scene, prepared, content, catalog.footprint, catalog.land, { partyCanDie: this.#houseOf(scene.story).falling === 'dies' })
+    const { falling, goOn } = this.#houseOf(scene.story)
+    const begun = begin(scene, prepared, content, catalog.footprint, catalog.land, { partyCanDie: falling === 'dies', goOn })
     if (!begun.ok) return this.say(`The fight cannot begin: ${begun.reason}.`, true)
     this.#at(scene)
     this.#open({ scene, ids: prepared.ids, state: begun.state, events: begun.events, portraits: { ...portraitsOf(scene, prepared.ids), ...before } })

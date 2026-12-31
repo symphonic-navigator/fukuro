@@ -575,7 +575,9 @@ export function bendOdds(w: World, settings: Partial<RunSettings>): void {
 /** A running game under other settings: the numbers of enemies, the damage, and the dice. Everything else is asked for when it is needed. */
 export const underSettings = (state: GameState, settings: Partial<RunSettings>, content: Content): GameState => change(withKarma(state, settings.karmic ?? false), content, (w) => {
   bendOdds(w, settings)
-  if (w.state.encounter?.winner === null && settings.falling) w.state.encounter.partyCanDie = settings.falling === 'dies'
+  if (w.state.encounter?.winner !== null) return
+  if (settings.falling) w.state.encounter.partyCanDie = settings.falling === 'dies'
+  if (settings.goOn !== undefined) w.state.encounter.goOn = settings.goOn
 }).state
 /** The side an entry is on when the scene begins by itself. */
 const sideAtFirst = (entry: SceneCreature): string => entry.side ?? (entry.character ? 'bystanders' : entry.hero ? 'heroes' : 'monsters')
@@ -673,7 +675,7 @@ function numberDuplicates(names: string[]): string[] {
   })
 }
 /** Starts the fight of a scene right away: everyone walks to the nearest free square and rolls initiative. */
-export function begin(scene: Scene, prepared: Prepared, content: Content, footprintOf: FootprintOf, landOf?: LandOf, options: { partyCanDie?: boolean } = {}): { ok: true; state: GameState; events: GameEvent[] } | { ok: false; reason: string } {
+export function begin(scene: Scene, prepared: Prepared, content: Content, footprintOf: FootprintOf, landOf?: LandOf, options: { partyCanDie?: boolean; goOn?: boolean } = {}): { ok: true; state: GameState; events: GameEvent[] } | { ok: false; reason: string } {
   const ground = groundOf(scene, footprintOf, landOf)
   const { map, squareOf } = cutSquares(ground, { objects: statesOf(scene) })
   const positions: Record<string, Point> = {}
