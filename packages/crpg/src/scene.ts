@@ -49,6 +49,8 @@ export const SceneCreatureSchema = z.strictObject({
   /** Sits on a thing until they are needed: on the prop with this "key", or on something of the landscape. Things with several seats count them from 1.
    *  "at" is the square of the seat; the Studio keeps it that way. Whoever goes along with the party, walks or fights gets up. */
   sits: z.strictObject({ on: z.string().min(1), seat: z.number().int().min(1).default(1) }).optional(),
+  /** Sits on the ground until they are needed, such as a dog by the fire. The figure needs a pose "sit", or it is only drawn lower. */
+  rests: z.boolean().optional(),
   /** Bystanders take no part in a fight. Whoever is a character of the story is one, if nothing else is said. */
   side: z.enum(['heroes', 'monsters', 'bystanders']).optional(),
   /** Who this is in the story of the scene, such as "character.innkeeper". */

@@ -427,7 +427,7 @@ function glance(state: GameState, me: string, minds: Minds, table: Table, ahead:
     return {
       me, state: seen, looks, guess, mind, dials, leads, plan: leads ? { ...minds.groups[key]! } : before, lost: losses(truth, me),
       others: dials.begs ? allies(truth, me).filter((id) => truth.isOwn(id, me) && truth.isUp(id) && truth.state.encounter!.positions[id] && membership(truth, id, table).key === key && table.dials(truth, id).begs && !mindOf(minds, id).begged && (minds.groups[key]?.leader === me || mindOf(minds, id).mood !== 'fights')) : [],
-      foes: willing.length > 0 ? willing : standing, fallen: hostile.filter((id) => !w.isUp(id)), friends: around.filter((id) => !hostile.includes(id) && w.isAlly(id, me)),
+      foes: willing.length > 0 ? willing : standing, fallen: hostile.filter((id) => !w.isUp(id) && !w.gaveUp(id)), friends: around.filter((id) => !hostile.includes(id) && w.isAlly(id, me)),
       unit: usual(w.stat(me, 'level').total), ahead, places: table.places?.(truth, me) ?? [], post: grip ? null : (table.postOf?.(truth, me) ?? null), points: orders?.points ?? {},
       grip: grip && { kind: grip.kind, by: grip.by },
     }

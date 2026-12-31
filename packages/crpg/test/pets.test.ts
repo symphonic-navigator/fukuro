@@ -1,5 +1,5 @@
 // Companions that come with a feature, in the world: where they stand, who sees them, and what a night does.
-import { change, petOf, syncFeatures } from '@fukuro/rules'
+import { change, look, petOf, syncFeatures } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
@@ -8,6 +8,10 @@ import { act, activeParty, arrivals, beginFight, endFight, groundOf, marching, o
 const content = rulesContent([...loadDefinitions(), ...[
   { id: 'creature.pack-dog', name: 'Pack dog', under: 'creature.dog', hitDice: 0, bab: 0, saves: { fort: 0, ref: 0, will: 0 } },
   { id: 'class.pack', name: 'Pack', companion: true, hitDie: 8, bab: 'three-quarters', goodSaves: ['fort', 'ref'], table: {} },
+  { id: 'creature.proud-dog', name: 'Proud dog', under: 'creature.pack-dog', features: ['feature.proud'] },
+  { id: 'feature.proud', name: 'Proud', kind: 'monster-ability', rules: [{ rule: 'gives-up', set: 'feature.offended' }] },
+  { id: 'feature.offended', name: 'Offended', kind: 'condition', tags: ['out-of-it'], rules: [{ rule: 'can-act', set: false }] },
+  { id: 'feature.found-a-friend', name: 'Found a friend', kind: 'choice', brings: { as: 'found', creature: 'creature.proud-dog', class: 'class.pack', level: 'level' } },
   { id: 'feature.dog-friend', name: 'Friend of dogs', kind: 'feat', brings: { as: 'pack', creature: 'creature.pack-dog', class: 'class.pack', level: 'level - 2' } },
 ].map((data) => ({ data, source: 'test' }))])
 const start = (level = 3, more: object = {}) => {
@@ -109,5 +113,28 @@ describe('a companion that keeps out of fights', () => {
     const begun = beginFight(world, [id('odile')], deps)
     if (!begun.ok) throw new Error(begun.reason)
     expect(cat(world, id('odile')) in begun.state.encounter!.positions).toBe(false)
+  })
+  it('comes with a story, whatever class its master has, and grows with them', () => {
+    const { world, id, host, show } = start(2)
+    const met = show(host.apply(world, { do: 'bestow', with: { feature: 'feature.found-a-friend', character: id('pell') } }, null))
+    const dog = petOf(met.game, id('pell'), 'found')!
+    expect(dog).toMatchObject({ side: 'heroes', controller: 'player', name: 'Proud dog' })
+    expect(dog.progressions[0]!.level).toBe(3)
+    expect(far(met, dog.id, id('pell'))).toBeLessThan(2.5)
+    // Told twice, there is still only one.
+    const again = show(host.apply(met, { do: 'bestow', with: { feature: 'feature.found-a-friend', character: id('pell') } }, null))
+    expect(Object.values(again.game.creatures).filter((c) => c.definition === 'creature.proud-dog')).toHaveLength(1)
+  })
+  it('has had enough instead of falling, and is back after the fight without an injury', () => {
+    const { deps, world, id, host, show } = start(2)
+    const met = show(host.apply(world, { do: 'bestow', with: { feature: 'feature.found-a-friend', character: id('pell') } }, null))
+    const dog = petOf(met.game, id('pell'), 'found')!.id
+    const begun = beginFight(met, [id('orc')], deps)
+    if (!begun.ok) throw new Error(begun.reason)
+    const { state } = change(begun.state, content, (w) => { w.damage({ target: dog, source: id('orc'), parts: [{ amount: 200, type: 'slashing', label: 'test' }] }) })
+    const now = (game: typeof state) => look(game, content, (w) => ({ up: w.isUp(dog), gaveUp: w.gaveUp(dog), hurt: w.has(dog, 'feature.injured'), dead: w.creature(dog).dead }))
+    expect(now(state)).toEqual({ up: false, gaveUp: true, hurt: false, dead: false })
+    const after = endFight(begun.world, { ...state, encounter: { ...state.encounter!, winner: 'heroes', outcome: 'victory' } }, deps)
+    expect(now(after.game)).toEqual({ up: true, gaveUp: false, hurt: false, dead: false })
   })
 })

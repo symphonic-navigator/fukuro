@@ -48,8 +48,8 @@ export interface ActorView {
   label: string
   /** 0 to 1; undefined hides the bar. */
   health?: number
-  /** lying: on the ground but alive. */
-  posture: 'standing' | 'prone' | 'lying' | 'dead'
+  /** lying: on the ground but alive. sitting: has had enough, and sits where it stood. */
+  posture: 'standing' | 'prone' | 'lying' | 'dead' | 'sitting'
   /** Half transparent. */
   faint?: boolean
   /** One of the party. A dark landscape can give them light. */

@@ -62,6 +62,26 @@ Use this to change what becomes of heroes who fall in a fight, or to let one die
 
    It is for everybody the party fights against. Heroes, their pets and friends of the party keep their rules. Whoever fights on below zero does so until minus their Constitution, and a troll still needs fire. In code of your own call `setFoesDie(w, 'heroes')`.
 
+7. Somebody who shall never lie there, let alone die, such as a dog everybody loves, has had enough instead. The rule `gives-up` names the condition that takes hold of them in place of falling. It needs the tag `out-of-it`:
+
+   ```yaml
+   # content/conditions/offended.yaml
+   id: feature.offended
+   name: Offended
+   text: Has had enough, and looks the other way.
+   kind: condition
+   tags: [out-of-it]
+   serious: true
+   rules: [{ rule: can-act, set: false }, { rule: threatens, set: false }]
+   ```
+
+   ```yaml
+   # In a feature of theirs
+   rules: [{ rule: gives-up, set: feature.offended }]
+   ```
+
+   They sit where they stood, nobody can hurt them, enemies leave them alone, and they do not bleed. Any healing wins them over again. After the fight they get up with 1 hit point and without an injury. It counts by every setting, also with `falling: dies`. An animal with a pose `sit` sits, others are drawn lower: [add-a-creature-model.md](add-a-creature-model.md).
+
 How the others keep somebody from bleeding to death: [help-the-dying.md](help-the-dying.md).
 
 ## Check
