@@ -197,7 +197,7 @@ describe('the fallen', () => {
   })
   it('open together as far as the game says, but not through a wall and not if they are empty', () => {
     const { world } = set()
-    const pile = (x: number, y: number) => ({ x, y, layer: 0, height: 0, name: 'Things', of: null, searched: false })
+    const pile = (x: number, y: number) => ({ x, y, layer: 0, height: 0, facing: 0, name: 'Things', of: null, searched: false })
     const lie = (piles: Record<string, ReturnType<typeof pile>>) => edit({ ...world, piles }, (w) => { for (const id of Object.keys(piles)) if (id !== 'bare') addItem(w, { item: 'item.dagger' }, { at: 'in', container: id }) })
     // Ten feet are two squares, thirty are six.
     const there = lie({ here: pile(2, 6), close: pile(4, 6), far: pile(8, 6), farther: pile(8.5, 6), bare: pile(3, 6) })
