@@ -54,6 +54,14 @@ export const RAT: ModelInfo = {
   poses: { idle: { clip: 'idle' }, walk: { clip: 'walk' }, bite: { clip: 'bite', hit: 0.5 }, hurt: { clip: 'hurt', hit: 0.3 }, dodge: { clip: 'dodge', hit: 0.45 } },
   seconds: { walk: 0.17, bite: 0.8, hurt: 0.45, dodge: 0.55 },
 }
+/** Clips made by `tools/rig-beast.ts` from `tools/hound.json`. */
+export const HOUND: ModelInfo = {
+  height: 0.62, falls: 'side',
+  bones: { hips: 'Hips', right: 'RightHand', left: 'LeftHand' },
+  poses: { idle: { clip: 'idle' }, walk: { clip: 'walk', rate: 1.5 }, run: { clip: 'run', rate: 1.3 }, bite: { clip: 'bite', hit: 0.5 }, hurt: { clip: 'hurt', hit: 0.3 }, dodge: { clip: 'dodge', hit: 0.45 } },
+  more: { lick: { clip: 'lick', hit: 0.4 }, sit: { clip: 'sit' } },
+  seconds: { walk: 0.36, run: 0.24, bite: 0.8, hurt: 0.45, dodge: 0.55 },
+}
 /** Skeleton and clips made by hand in Blender. Dots in the names of bones are lost while the file is read. */
 export const WOLF: ModelInfo = {
   height: 0.82, falls: 'side',
@@ -117,11 +125,23 @@ function dressed(model: Model, look: Look): Dress {
   return { ...calm, tints: { ...(hair ? { hair } : {}), ...(skin ? { skin } : {}), ...(cloth ? { cloth } : {}) }, wears }
 }
 
+/** The model with other clips for some poses, if the look asks for them: `clips: { bite: lick }`. A name the model does not know changes nothing. */
+export function posedAs(info: ModelInfo, look: Look): ModelInfo {
+  const asked = Object.entries((look['clips'] ?? {}) as Record<string, string>).flatMap(([pose, name]) => { const use = info.more?.[name]; return use ? [[pose, use] as const] : [] })
+  return asked.length === 0 ? info : { ...info, poses: { ...info.poses, ...Object.fromEntries(asked) } }
+}
 /** Another figure stands in until the model is there. `sizeOf` reads from the look how big it is, 1 is the size of the model. */
 function hero(id: string, name: string, file: string, info: ModelInfo, standInId = 'figure.humanoid', sizeOf = (look: Look) => Number(look['height'] ?? 1)): FigureAsset {
   const standIn = BASE_ASSETS.find((asset): asset is FigureAsset => asset.id === standInId && asset.group === 'figure')!
   let model: Model | null = null
   let coming: Promise<void> | null = null
+  // One for each wish, because what is measured once is kept by it.
+  const posed = new Map<string, ModelInfo>()
+  const infoFor = (look: Look): ModelInfo => {
+    if (!info.more || !look['clips']) return info
+    const wish = JSON.stringify(look['clips'])
+    return posed.get(wish) ?? posed.set(wish, posedAs(info, look)).get(wish)!
+  }
   return {
     id, name, group: 'figure',
     loading() {
@@ -132,7 +152,7 @@ function hero(id: string, name: string, file: string, info: ModelInfo, standInId
       if (!model) return standIn.build({ ...look, asset: standIn.id })
       const kind = (look['weapon'] as string | null | undefined) ?? null
       const thing = kind ? heldWeapon(kind, (look['weaponGlow'] as string | null | undefined) ?? undefined) : null
-      return modelFigure(model, kind === 'bow' ? { left: thing } : { right: thing, both: kind !== null && TWO_HANDED.has(kind), stands: kind === 'staff' }, sizeOf(look), dressed(model, look))
+      return modelFigure({ ...model, info: infoFor(look) }, kind === 'bow' ? { left: thing } : { right: thing, both: kind !== null && TWO_HANDED.has(kind), stands: kind === 'staff' }, sizeOf(look), dressed(model, look))
     },
   }
 }
@@ -143,5 +163,6 @@ export const HERO_ASSETS: FigureAsset[] = [
   hero('figure.woman', 'Woman', 'woman.glb', WOMAN),
   hero('figure.imp', 'Cinder imp', 'imp.glb', IMP, 'figure.humanoid', (look) => Number(look['height'] ?? 0.7) / 0.7),
   hero('figure.rat', 'Giant rat', 'rat.glb', RAT, 'figure.beast', (look) => Number(look['size'] ?? 0.42) / 0.42),
+  hero('figure.hound', 'Hound', 'hound.glb', HOUND, 'figure.beast', (look) => Number(look['size'] ?? 0.5) / 0.5),
   hero('figure.wolf', 'Wolf', 'wolf.glb', WOLF, 'figure.beast', (look) => Number(look['size'] ?? 0.55) / 0.55),
 ]

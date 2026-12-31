@@ -16,6 +16,8 @@ export interface ModelInfo {
   /** Which way it falls when it goes down. Beasts fall on their side. */
   falls?: 'back' | 'side'
   poses: Partial<Record<PoseName, ClipUse>> & { idle: ClipUse }
+  /** Clips that no pose plays by itself. A look can put them in the place of a pose: `clips: { bite: lick }`. */
+  more?: Record<string, ClipUse>
   /** How long poses take, in seconds. */
   seconds?: Partial<Record<PoseName, number>>
   /** Names of the bones that hold things, and the one that carries the body. */
@@ -77,7 +79,7 @@ export function modelOf(scene: Object3D, animations: AnimationClip[], info: Mode
   })
   for (const bone of Object.values(info.bones).flat(2)) if (!scene.getObjectByName(bone)) throw new Error(`the model has no bone "${bone}"`)
   const clips = new Map(animations.map((clip) => [clip.name, sampled(clip, info.bones.hips)]))
-  for (const use of Object.values(info.poses)) if (!clips.has(use.clip)) throw new Error(`the model has no clip "${use.clip}"`)
+  for (const use of [...Object.values(info.poses), ...Object.values(info.more ?? {})]) if (!clips.has(use.clip)) throw new Error(`the model has no clip "${use.clip}"`)
   if (info.bones.feet) for (const [name, use] of Object.entries(info.poses)) {
     if (name !== 'walk' && name !== 'run') clips.get(use.clip)!.stand = standOn(clone(scene), clips.get(use.clip)!, use.from ?? 0, info.bones)
   }
