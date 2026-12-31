@@ -56,15 +56,17 @@ Use this when heroes shall come from a people of your own, when a people shall o
 
 6. How they look, from the height to pointed ears: [shape-people-from-one-body.md](shape-people-from-one-body.md). The editor puts it on the hero as soon as the people is chosen, and leaves the sliders alone that somebody has moved.
 
-7. Ears, a tail and eyes that only they have. `looks` is the same for all of them, and the editor does not ask about it. Of each list in `choices` (`ears`, `tail`, `iris`, `pupil`) the player takes one; strangers have one of them. `eyes` are the colors they come in.
+7. Ears, a tail and eyes that only they have. `looks` is the same for all of them, and the editor does not ask about it. Of each list in `choices` (`ears`, `tail`, `iris`, `pupil`, `eyeGlow`) the player takes one; strangers have one of them. `eyes` are the colors they come in.
 
    ```yaml
    look:
-     looks: { iris: glowing, pupil: cat }
+     looks: { iris: infernal, pupil: cat }
      eyes: ["#d9a02a", "#4f9a6a"]
      choices: { ears: [cat, cat-tufted, cat-folded], tail: [cat-sleek, cat-bushy] }
      painted: "marsh person (human face, cat ears on top of the head, a cat tail)"
    ```
+
+   Every player can choose the pupils of a cat and eyes that glow (`eyeGlow: none` or `glowing`), whatever the people. Chance picks neither. Eyes of a people whose iris is `infernal` glow from the start, and the player can put them out. If that is not for your people, say so: `looks: { pupil: round, eyeGlow: none }` takes the choice away.
 
    Animal ears take the place of the human ones. Ears and tail have the color of the hair. `painted` is what a painter of portraits is told; without it that is the name of the people, which no painter knows.
 

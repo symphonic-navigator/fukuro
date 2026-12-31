@@ -11,6 +11,8 @@ export const TRIMS = ['#c9ccd2', '#a9adb3', '#c9a13b', '#8a5a34', '#3a4350', '#2
 const [COLORED, GRAY] = [HAIRS.slice(0, -2), HAIRS.slice(-2)]
 
 export const one = <T>(list: readonly T[], random: () => number): T => list[Math.floor(random() * list.length)]!
+/** What nobody gets without wanting it stays out. */
+const usual = <T extends object>(all: readonly T[]): T[] => all.filter((it) => !('theirs' in it) && !('foreign' in it))
 export interface Anybody { skin: string; hair: string; eyes: string; otherEye: string; iris: string; pupil: string; style: string; beard: string; shape: string }
 /** `random` gives numbers from 0 to 1. Without `odd` the eyes are those of ordinary people: one color, a round pupil, nothing that glows. `ages`: only from here to there. */
 export function anybody(start: Start, random: () => number, odd = true, ages?: readonly [least: number, most: number]): Anybody {
@@ -21,9 +23,9 @@ export function anybody(start: Start, random: () => number, odd = true, ages?: r
   return {
     skin: one(SKINS, random), hair: one(random() < old * 2.2 ? GRAY : COLORED, random), eyes,
     otherEye: odd && random() < 0.1 ? one(EYES, random) : '',
-    iris: one(odd ? IRIS_KINDS.slice(0, 4) : IRIS_KINDS.slice(0, 3), random).id, pupil: odd && random() < 0.08 ? one(PUPIL_KINDS.filter((it) => !('beast' in it)), random).id : 'round',
+    iris: one(odd ? usual(IRIS_KINDS) : IRIS_KINDS.slice(0, 3), random).id, pupil: odd && random() < 0.08 ? one(usual(PUPIL_KINDS), random).id : 'round',
     // A shaved head is rare.
-    style: random() < 0.08 ? 'shaved' : one(PERSON_HAIR, random).id, beard: start === 'man' && random() < 0.5 ? one(BEARDS, random).id : 'none',
+    style: random() < 0.08 ? 'shaved' : one(PERSON_HAIR.filter((it) => it.id !== 'crown' || (start === 'man' && old > 0.15)), random).id, beard: start === 'man' && random() < 0.5 ? one(BEARDS, random).id : 'none',
     shape: writeShape(shape, start),
   }
 }
