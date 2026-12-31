@@ -60,8 +60,8 @@ export function strikeWords(world: StoryWorld, deps: RunDeps, { foes, who, at }:
 }
 
 /** What is known of the beginning, before anything of it is put into words. */
-export interface Began { how: How; by?: string | undefined; whom?: string | undefined; /** The name of the spell that began it. */ with?: string | undefined; /** Whom the party is up against. */ foes: readonly string[] }
-export function whyWords(world: StoryWorld, deps: RunDeps, fought: GameState, { how, by, whom, with: spell, foes }: Began, nameOf: Named, begin: string): Why {
+export interface Began { how: How; by?: string | undefined; whom?: string | undefined; /** The name of the spell that began it. */ with?: string | undefined; /** The thing they had posed as until now, such as "Chest". */ posed?: string | undefined; /** Whom the party is up against. */ foes: readonly string[] }
+export function whyWords(world: StoryWorld, deps: RunDeps, fought: GameState, { how, by, whom, with: spell, posed, foes }: Began, nameOf: Named, begin: string): Why {
   const { surprise = false, unaware = [] } = fought.encounter ?? {}
   const [blind, ours] = [unaware.filter((id) => foes.includes(id)), unaware.filter((id) => !foes.includes(id))]
   const line = !surprise ? 'Nobody is surprised.'
@@ -71,7 +71,7 @@ export function whyWords(world: StoryWorld, deps: RunDeps, fought: GameState, { 
   const from = by && whom ? `${feetBetween(world, by, whom)} feet away${how === 'noticed' ? inLight(world, deps, whom) : ''}` : ''
   const against = foes.length > 1 ? `Against ${groupWords(foes, nameOf)}` : ''
   const [title, near] = how === 'noticed' && by && whom ? [`${nameOf(by)} has seen ${nameOf(whom)}`, from]
-    : how === 'ambush' ? ['An ambush!', by && whom ? `${nameOf(by)} jumps out, ${from}` : groupWords(foes, nameOf)]
+    : how === 'ambush' ? ['An ambush!', by && whom ? posed ? `The ${posed.toLowerCase()} was ${nameOf(by)} all along` : `${nameOf(by)} jumps out, ${from}` : groupWords(foes, nameOf)]
       : how === 'strike' && by ? [spell ? `${nameOf(by)} casts ${spell}` : surprise ? `${nameOf(by)} strikes first` : `${nameOf(by)} attacks`, whom ? `At ${nameOf(whom)}, ${from}` : groupWords(foes, nameOf)]
         : [how === 'talk' ? 'No more talking' : begin, groupWords(foes, nameOf)]
   return { how, by: by ?? null, whom: whom ?? null, title, sub: from && against ? `${near}. ${against}` : near, line }

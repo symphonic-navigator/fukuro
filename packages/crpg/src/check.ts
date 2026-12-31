@@ -36,6 +36,15 @@ export function sceneFaults(scene: Scene, ground: Ground, factions: Readonly<Rec
   if (scene.rest === 'camps' && scene.camps.length === 0) faults.push('Camps: the party can rest only at camps, but there is none. Add one to "camps".')
   if (scene.camps.length === 0 && scene.swap !== 'anywhere') for (const c of scene.creatures) if (c.reserve) faults.push(`Creature "${c.key}" stays at home, but there is no camp to fetch them from. Add one to "camps", or "swap: anywhere".`)
   for (const c of scene.creatures) if (c.reserve && (!c.hero || (c.side ?? (c.character ? 'bystanders' : 'heroes')) !== 'heroes')) faults.push(`Creature "${c.key}" is no hero of the party, so it cannot stay at home. Give it a "hero" and "side: heroes".`)
+  for (const c of scene.creatures) {
+    const chest = scene.objects.find((o) => o.key === c['poses-as'])
+    if (c.tell !== undefined && !scene.secrets.some((it) => it.key === c.tell)) faults.push(`Creature "${c.key}" is given away by "${c.tell}", which is not among the secrets.`)
+    if (c.tell !== undefined && !c.hides && c['poses-as'] === undefined) faults.push(`Creature "${c.key}" neither hides nor poses as a thing, so "${c.tell}" gives nobody away.`)
+    if (c['poses-as'] === undefined) continue
+    if (chest?.kind !== 'chest') faults.push(`Creature "${c.key}" poses as "${c['poses-as']}", which is no chest of this scene.`)
+    else if (chest.items.length > 0 || chest.money > 0) faults.push(`Chest "${chest.key}" is really "${c.key}", so nobody ever looks into it. Put what is in it into the "loot" and "money" of "${c.key}".`)
+    if (scene.creatures.some((it) => it !== c && it['poses-as'] === c['poses-as'])) faults.push(`Two creatures pose as "${c['poses-as']}".`)
+  }
   for (const c of scene.creatures) if (c.reinforcement && (c.character || (c.side ?? (c.hero ? 'heroes' : 'monsters')) === 'heroes')) faults.push(`Creature "${c.key}" is a reinforcement, so it is not there on most levels of difficulty. That is for enemies only, and for nobody the story knows.`)
   const seats = seatsOf(ground)
   const taken = new Map<PlacedSeat, string>()

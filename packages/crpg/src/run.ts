@@ -7,7 +7,7 @@ import { BEATS_PER_ROUND, MOST_HASTE, PACE } from './beats.ts'
 import { statesOf } from './ground.ts'
 import { belongsToParty, containerOf } from './goods.ts'
 import type { FoundNote } from './notes.ts'
-import { keepWatch, lookOut, looksNow, watch } from './meet.ts'
+import { keepWatch, lookOut, looksNow, posesAs, touchPoser, watch } from './meet.ts'
 import { disarm, isSceneTrap, putTrap, touchGuarded, trapNews, type TrapState } from './traps.ts'
 import { countDiscoveries, earn, keyHere } from './experience.ts'
 import { passing } from './triggers.ts'
@@ -381,6 +381,7 @@ export function settlePlaces(world: StoryWorld, deps: RunDeps): StoryWorld {
   const next = { ...world, objects: Object.fromEntries(Object.entries(states).map(([key, state]) => [key, world.objects[key] ?? state])), places: { ...world.places }, walks: {} }
   for (const [id, old] of Object.entries(next.places)) {
     if (!world.game.creatures[id]) { delete next.places[id]; continue }
+    if (posesAs(world, deps, id)) continue
     const at = deps.ground.locate(old.x, old.y, old.height)
     const surface = at ? deps.ground.surfaceAt(at) : -1
     const fine = at !== null && Math.abs(deps.ground.heights[surface]! - old.height) < 1.5 && deps.ground.open(surface, next.objects)
@@ -408,15 +409,16 @@ export function fillChests(world: StoryWorld, { scene, content }: Pick<RunDeps, 
 
 export const USES = ['open', 'close', 'unlock', 'put', 'pick', 'smash', 'pull', 'jump', 'look'] as const
 export type Use = (typeof USES)[number]
-/** False for a chest whose secret nobody has found yet. */
-export const objectShown = (object: SceneObject, game: GameState): boolean => object.kind !== 'chest' || object.hidden === undefined || (game.secrets[object.hidden]?.found ?? null) !== null
+/** False for a chest whose secret nobody has found yet, and for one that was a creature. */
+export const objectShown = (object: SceneObject, { game, objects }: Pick<StoryWorld, 'game' | 'objects'>): boolean =>
+  objects[object.key] !== 'gone' && (object.kind !== 'chest' || object.hidden === undefined || (game.secrets[object.hidden]?.found ?? null) !== null)
 /** The states of all things, for a picture. What nobody has found yet is "unseen". */
 export const statesShown = (world: StoryWorld, scene: Scene): Record<string, string> =>
-  ({ ...world.objects, ...Object.fromEntries(scene.objects.filter((o) => !objectShown(o, world.game)).map((o) => [o.key, 'unseen'])) })
+  ({ ...world.objects, ...Object.fromEntries(scene.objects.filter((o) => !objectShown(o, world)).map((o) => [o.key, 'unseen'])) })
 /** What can be done with an object in the state it is in, the obvious thing first. */
 export function usesOf(world: StoryWorld, scene: Scene, key: string): Use[] {
   const object = scene.objects.find((o) => o.key === key)
-  if (!object || !objectShown(object, world.game)) return []
+  if (!object || !objectShown(object, world)) return []
   const own = ownUses(world, scene, object)
   if (!canBePut(world, object) || heldOf(world, object['with-item']!.item) === undefined) return own
   return own[0] === 'unlock' ? ['unlock', 'put', ...own.slice(1)] : ['put', ...own]
@@ -992,9 +994,10 @@ function carryOut(world: StoryWorld, order: Order, deps: RunDeps): Acted {
 function use(draft: Draft, { who, object: key, how, through = false }: Extract<Order, { do: 'use' }>, done: () => Acted, no: (because: string) => Acted): Acted {
   const { world, deps: { scene, ground } } = draft
   const object = scene.objects.find((o) => o.key === key)
-  if (!object || !objectShown(object, world.game)) return no('there is no such thing')
+  if (!object || !objectShown(object, world)) return no('there is no such thing')
   if (!inReach(world, who, object)) return no('too far away')
   if (!usesOf(world, scene, key).includes(how)) return no(world.objects[key] === 'locked' ? 'it is locked' : 'that does not work here')
+  if (touchPoser(draft, key, who, how === 'smash')) return done()
   if ((how === 'open' || how === 'unlock' || how === 'smash') && touchGuarded(draft, key, who, through) === 'stop') return done()
   if (how === 'open' || how === 'unlock') {
     if (object.kind === 'trapdoor') {

@@ -3,10 +3,10 @@ import type { GameState } from '@fukuro/rules'
 import { standIn, statesOf } from './ground.ts'
 import { settleHome } from './camp.ts'
 import { beginsAt } from './music.ts'
-import { setOut } from './meet.ts'
+import { posesAs, setOut } from './meet.ts'
 import { layBodies } from './loot.ts'
 import { layGrounds } from './underfoot.ts'
-import { fillChests, freePlace, newRun, type RunDeps } from './run.ts'
+import { fillChests, freePlace, newRun, placeAt, type RunDeps } from './run.ts'
 import type { ObjectState } from './scene.ts'
 import type { StoryWorld } from './story.ts'
 import { isElsewhere } from './elsewhere.ts'
@@ -31,6 +31,9 @@ export function arrivals(world: StoryWorld, { scene, ground, content }: RunDeps,
   for (const id of keys ? entries.map((c) => ids[c.key]!) : visible(world)) {
     if (next.places[id]) continue
     const entry = scene.creatures.find((c) => ids[c.key] === id)
+    // Whoever poses as a thing is that thing for now.
+    const chest = posesAs({ ...next, ids: { ...next.ids, ...ids } }, { scene }, id)
+    if (chest) { next.places[id] = placeAt(ground, standIn(ground, chest), chest.turn); continue }
     const beside = next.places[world.march.leader ?? ''] ?? next.places[world.game.party[0]?.creature ?? '']
     const [dx, dy] = entry ? [(entry.looks?.[0] ?? scene.size[0] / 2) - entry.at[0], (entry.looks?.[1] ?? scene.size[1] / 2) - entry.at[1]] : [0, 1]
     next.places[id] = freePlace(next, { scene, ground, content }, id, entry ? standIn(ground, entry) : (beside ?? { x: 0.5, y: 0.5, layer: 0 }), Math.round((Math.atan2(dx, dy) * 180) / Math.PI))

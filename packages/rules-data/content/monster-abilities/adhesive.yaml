@@ -1,0 +1,7 @@
+id: feature.adhesive
+name: Adhesive
+text: A weapon that hits it sticks to it, unless its owner makes a Reflex save with DC 17. Whoever sticks to it can be crushed.
+kind: monster-ability
+actions: [action.crush]
+on:
+  damage.dealt: { as: target, handler: hold-weapon, params: { feature: feature.weapon-stuck, save: ref, dc: 17 } }
