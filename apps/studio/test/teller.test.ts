@@ -46,6 +46,11 @@ test('a line that nobody has recorded, or nobody can hear, takes as long as read
   quiet.teller.tell(lines)
   expect(quiet.seen.log).toEqual(['wait 0.53'])
 })
+test('whoever plays a line hears its text too, for the lips', () => {
+  const play = vi.fn(() => () => {})
+  new Teller({ play, wait: () => () => {}, speaking: () => {}, gesture: () => {} }).tell(lines)
+  expect(play).toHaveBeenCalledWith('line-come-in.mp3', expect.any(Function), 'hedda', 'Come in.')
+})
 test('a line can let the others wait for it', () => {
   const { teller, seen } = open()
   teller.tell([lines[0]!, { ...lines[1]!, pause: 2 }])

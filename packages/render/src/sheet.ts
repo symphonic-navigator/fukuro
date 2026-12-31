@@ -1,5 +1,6 @@
 // Still pictures of figures in the light of the booth, to compare many: every body in every pose.
 import { Group, PerspectiveCamera, Scene, Vector3, WebGPURenderer } from 'three/webgpu'
+import { RESTING, type Mouth } from '@fukuro/body'
 import { lightRoom } from './booth.ts'
 import type { Catalog, PoseName } from './catalog.ts'
 import { disposeAll } from './effects.ts'
@@ -22,6 +23,8 @@ export interface SheetCell {
   face?: boolean
   /** How far the eyes are shut, 0 to 1. Without it: open. */
   lids?: number
+  /** What the mouth does, as while speaking. */
+  mouth?: Partial<Mouth>
   /** As if the figure were so many pixels high on the screen. Without it: as many as it has here. */
   pixels?: number
 }
@@ -43,6 +46,7 @@ export async function sheetOf(catalog: Catalog, { high, wide, forceWebGL = false
     const share = cell.high ?? 1.18
     figure.seen?.(cell.pixels ?? high / share)
     figure.pose(cell.pose ?? 'idle', cell.t ?? 0.3, cell.sit === undefined ? undefined : { height: cell.sit, share: 1 })
+    if (cell.mouth) figure.speak?.({ ...RESTING, ...cell.mouth }, 1)
     figure.object.traverse((child) => { child.userData['solid'] = 1; if (child.userData['paint']) child.userData['paint'].blink = cell.lids ?? 0 })
     stand.add(figure.object)
     stand.rotation.y = ((cell.turn ?? 0) * Math.PI) / 180
