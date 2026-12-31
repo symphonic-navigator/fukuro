@@ -31,6 +31,8 @@ const WHEEL = 0.22
 const LONGER = 0.28
 /** How often the right stick goes on to the next kind while it is held. */
 const AGAIN = 0.42
+/** How long the stick pushes on at the edge of the map until the light goes over to the quests. */
+const OVER = 0.3
 /** A wheel that was only tapped open stays, so that nobody has to hold it. */
 const TAPPED = 0.3
 /** The middle of a wheel is no choice. Only a stick that springs back so shortly before the trigger is let go still means where it was. */
@@ -95,8 +97,8 @@ export class Pilot {
   #slot = 0
   /** X is held: what the light passes is marked, or unmarked. */
   #sweep: boolean | null = null
-  /** The pointer of the map was on its left edge before the stick was pushed. */
-  #rim = false
+  /** How long the stick has pushed on at the left edge of the map. A new push there counts at once. */
+  #rim = 0
   /** The push that has led onto the sheet, or off it, does not go on walking there. */
   #pushed = false
   /** The light has gone a step, and the stick or the cross is held since. */
@@ -326,12 +328,21 @@ export class Pilot {
     return long.find((it) => it.matches('[data-ui-scroll]')) ?? long.find((it) => !it.contains(this.#focus.element)) ?? long[0] ?? null
   }
 
+  /** The text beside the map is longer than its place. */
+  #hasMore(): boolean {
+    const text = document.querySelector('.g-quests > .g-reading')
+    return text !== null && text.scrollHeight > text.clientHeight + 4
+  }
   /** The map: the left stick moves the pointer, and the view comes along. The right one comes closer. */
   #chart(map: Atlas, { left, right }: PadState, dt: number): void {
     if (right.y) map.zoomBy(Math.exp(-right.y * ZOOM * dt), map.pointer)
-    // On the edge beside the quests a new push to the left leads to them. One that has only just come there does not.
-    if (left.x > -0.6) this.#rim = map.pointer.x <= 0.5
-    else if (this.#rim && isJoined(this.#studio)) { this.#rim = false; this.#studio.desk!.inQuests = true; return }
+    // On the edge beside the quests a new push to the left leads to them. So does one that goes on for a moment, but not one that has only just come there.
+    const onRim = map.pointer.x <= 0.5
+    if (left.x > -0.6) this.#rim = onRim ? OVER : 0
+    else if (onRim && isJoined(this.#studio)) {
+      if (this.#rim >= OVER) { this.#rim = 0; this.#studio.desk!.inQuests = true; return }
+      this.#rim += dt
+    }
     if (!left.x && !left.y) return
     const pace = (dt * Math.max(...map.map.size) * 0.45) / map.view.zoom
     map.move(left.x * pace, left.y * pace)
@@ -341,7 +352,8 @@ export class Pilot {
     this.#look(now, dt)
     this.#focus.keep('[data-ui-start]')
     if (now.nav === 'right') this.#studio.desk!.inQuests = false
-    else if (now.nav) this.#focus.move(now.nav, '.g-quests')
+    // The list is one column. Whoever comes from the map is still pushing to the left.
+    else if (now.nav && now.nav !== 'left') this.#focus.move(now.nav, '.g-quests')
   }
   /** What changed without the controller: a new turn, a question, a window, the end of the fight. */
   #notice(): void {
@@ -588,6 +600,7 @@ export class Pilot {
     const climb = (by: 1 | -1) => ({ words: '', quiet: true, run: () => map.climb(by) })
     if (joined && desk.inQuests) return { name: 'quests', stops: true, deeds: {
       ...nothing, ...this.#leaves(), b: close, back: { ...close, quiet: true }, lt: { words: '', hold: this.#menu }, 'left-stick': { words: '', quiet: true }, dpad: { words: 'Choose' },
+      'right-stick': { words: this.#hasMore() ? 'Scroll' : '' },
       a: { words: '' }, right: { words: 'To the map', run: () => { desk.inQuests = false } }, ...this.#own(document.querySelector(WINDOW)),
     } }
     return { name: 'map', stops: true, deeds: {

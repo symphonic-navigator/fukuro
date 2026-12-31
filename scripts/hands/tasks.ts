@@ -233,6 +233,21 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Read a long quest beside the map', scene: 'dry-cellar-tavern', run: async (player) => {
+      await player.ask(`studio.backstage.change([{ quest: 'quest.dry-cellar', do: 'start' }])`)
+      // A quest with much to say: its text does not fit below the list.
+      await player.ask(`(() => { const it = document.createElement('style'); it.textContent = '.g-quests .g-reading .entry { padding-bottom: 60em }'; document.head.append(it); return true })()`)
+      await player.do('Open the map', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(0)); hands.release('lt'); hands.let('left') }, { often: true })
+      await player.until('the map is open', `${TALE}.map && !studio.desk.inQuests`)
+      await player.until('the way to the quests stands beside them', `document.querySelector('.g-quests .g-way-in')?.checkVisibility()`)
+      await player.do('Over to the quests in one go', (hands) => { hands.push('left', LEFT); hands.wait(4); hands.let('left') })
+      await player.until('the light is on a quest', `studio.desk.inQuests && document.querySelector('.g-quests [data-pad-on]') && !document.querySelector('.g-quests .g-way-in')?.checkVisibility()`)
+      await player.says('right-stick', /Scroll/)
+      await player.do('Read on', (hands) => { hands.push('right', DOWN); hands.wait(0.5); hands.let('right') }, { often: true })
+      await player.until('the text has moved', `document.querySelector('.g-quests .g-reading').scrollTop > 100`)
+    },
+  },
+  {
     name: 'Follow a quest beside the map', scene: 'dry-cellar-tavern', run: async (player) => {
       await player.ask(`studio.backstage.change([{ quest: 'quest.dry-cellar', do: 'start' }])`)
       await player.do('Open the journal', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(1)); hands.release('lt'); hands.let('left') }, { often: true })
