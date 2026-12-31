@@ -792,6 +792,7 @@ export class Stage {
   }
   async #cue(cue: Cue): Promise<void> {
     if (Number.isFinite(this.speed)) this.#onCue?.(cue)
+    if (cue.type === 'fate') return
     if (cue.type === 'wait') return this.#tween(cue.seconds, () => {})
     if (cue.type === 'burst') {
       const spots = cue.squares.map((it) => it.split(',').map(Number))

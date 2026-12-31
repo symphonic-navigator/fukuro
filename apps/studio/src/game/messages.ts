@@ -3,7 +3,7 @@
 // a find large and alone, a plain word, such as why something does not work, small, and the next one takes its place.
 import type { ThingPicture } from '@fukuro/game'
 
-export type MessageKind = 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'healed' | 'rested' | 'ended' | 'found' | 'danger' | 'warn' | 'said' | 'note' | 'bad'
+export type MessageKind = 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'healed' | 'rested' | 'ended' | 'found' | 'danger' | 'warn' | 'said' | 'note' | 'bad' | 'slain' | 'lost'
 export interface Message { id: number; kind: MessageKind; title: string; text: string; /** Small, below it. Only a find has it. */ sub: string; /** Of what the party has gained by it. */ pictures: readonly ThingPicture[]; /** It has been read and is bursting. */ going: boolean; /** Counts up when the same is said again while it is still there. */ again: number }
 
 /** So many of what has happened are seen at once. More wait, so that nothing goes unread. */
@@ -17,8 +17,10 @@ const MOST_WORDS = 2
 /** Their texts are names. Several under the same heading share one message, up to so many letters. */
 const LISTS: ReadonlySet<MessageKind> = new Set(['done', 'item', 'level', 'injury', 'healed', 'ended'])
 const LONGEST_LIST = 90
+/** Somebody has fallen: an enemy, or one of us. */
+const isFate = (kind: MessageKind): boolean => kind === 'slain' || kind === 'lost'
 /** A plain word: it answers what the player has just done, or was called out. The log has it if it matters. */
-export const isWord = (kind: MessageKind): boolean => kind === 'note' || kind === 'bad' || kind === 'said' || kind === 'warn'
+export const isWord = (kind: MessageKind): boolean => kind === 'note' || kind === 'bad' || kind === 'said' || kind === 'warn' || isFate(kind)
 /** Somebody has noticed something. It stands large in the picture, one at a time, and nothing takes its place before it has been read. */
 export const isFind = (kind: MessageKind): boolean => kind === 'found' || kind === 'danger'
 /** What happens at this moment, not what has happened. */
@@ -47,7 +49,7 @@ export class Messages {
     const last = [...this.all, ...this.#waiting].findLast((it) => !it.going && placeOf(it.kind) === placeOf(kind) && isGain(it) === gain)
     const more = last?.kind === kind && last.title === title
     // Two of the same thing are two things.
-    if (more && last.text === text && kind !== 'item' && kind !== 'experience') {
+    if (more && last.text === text && kind !== 'item' && kind !== 'experience' && kind !== 'slain') {
       this.#set(last.id, { again: last.again + 1 })
       return false
     }

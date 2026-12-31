@@ -780,8 +780,8 @@ export interface Notice {
 /** What happens at this moment. */
 export interface MomentNow {
   id: number
-  /** "found": somebody has noticed something hidden, "danger": a trap. Both are large. The others are plain words: "warn" is a danger, "said" was called out in a fight, "note" answers what the player has done, "bad" says why something does not work. */
-  kind: 'found' | 'danger' | 'warn' | 'said' | 'note' | 'bad'
+  /** "found": somebody has noticed something hidden, "danger": a trap. Both are large. The others are plain words: "warn" is a danger, "said" was called out in a fight, "note" answers what the player has done, "bad" says why something does not work, "slain" that an enemy has fallen, "lost" that one of the party is dying or dead. */
+  kind: 'found' | 'danger' | 'warn' | 'said' | 'note' | 'bad' | 'slain' | 'lost'
   /** Who has noticed it, or who calls. May be empty. */
   title: string
   text: string

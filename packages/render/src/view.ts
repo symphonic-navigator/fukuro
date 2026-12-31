@@ -132,6 +132,8 @@ export type Cue = { sounds?: readonly CueSound[] } & (
   | { type: 'gleam'; who: string; at: Point2; color: string }
   /** Something great: the camera goes there, everything waits for so many seconds, and `slow` is how fast it goes on meanwhile, 1 as usual. Whoever plays the film writes the words. */
   | { type: 'moment'; who: string; kind: 'fell' | 'boss'; title: string; sub: string; seconds: number; slow: number }
+  /** What has become of somebody, in words. Nothing moves and nobody waits: whoever plays the film writes them. "slain": good for the party, "lost": sad. */
+  | { type: 'fate'; who: string; kind: 'slain' | 'lost'; title: string; text: string }
   | { type: 'wait'; seconds: number })
 /** Whom the camera goes along with by itself. `target`: whoever acts, and what they aim at. `actor`: whoever acts. `mine`: only the party. */
 export type Follow = 'target' | 'actor' | 'mine' | 'never'

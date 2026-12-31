@@ -17,6 +17,7 @@ export const colorOfAction = (action: Action, content: Content): string => {
   const colors = words.map((word) => content.damageType(word)?.color ?? WORDS[word])
   return colors.find((it) => it !== undefined) ?? (action.spell && content.school(action.spell.school)?.color) ?? PLAIN
 }
+const listed = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]!)
 const middle = (squares: string[]) => {
   const points = squares.map((key) => key.split(',').map(Number) as [number, number])
   return { x: points.reduce((sum, [x]) => sum + x, 0) / points.length + 0.5, y: points.reduce((sum, [, y]) => sum + y, 0) / points.length + 0.5 }
@@ -61,12 +62,30 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
       if (heroes.includes(who)) {
         if (told.has('heroes')) return []
         told.add('heroes')
-        const all = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]!
+        const all = listed(names)
         return [heard({ type: 'moment', who, kind: 'fell', title: dead ? `${all} ${names.length > 1 ? 'are' : 'is'} dead` : `${all} ${names.length > 1 ? 'go' : 'goes'} down`, sub: '', seconds: FELL, slow: 0.5 }, [{ at: 0, names: ['hero-down'] }])]
       }
       if (!definition || told.has(who) || !content.creature(definition).boss || !isAgainst(w, w.creature(who))) return []
       told.add(who)
       return [heard({ type: 'moment', who, kind: 'boss', title: content.creature(definition).name, sub: 'has fallen', seconds: BOSS, slow: 0.25 }, [{ at: 0, names: ['boss-down'] }])]
+    }
+
+    // What has become of them all, said once, after the last of them has fallen.
+    const end = events.findLast((e) => e.type === 'dropped' || e.type === 'died')
+    const fates = (): Cue[] => {
+      const there = fallen.filter((id) => !gone(id))
+      const [friends, foes] = [there.filter(ours), there.filter((id) => !ours(id) && !told.has(id))]
+      const by = [...new Set(events.flatMap((e) => ((e.type === 'dropped' || e.type === 'died') && foes.includes(e.who) ? [e.by] : [])))]
+      const [killer] = by
+      const died = foes.every((id) => after.creatures[id]!.dead)
+      const counted = Object.entries(Object.groupBy(foes.map((id) => w.name(id)), (name) => name)).map(([name, all]) => (all!.length > 1 ? `${all!.length} × ${name}` : name))
+      // Whoever did it is named only if it was one, and not the fallen themselves.
+      const deed = by.length === 1 && !gone(killer!) && !foes.includes(killer!) ? `${w.name(killer!)} has ${died ? 'slain' : 'felled'}` : died ? 'Slain' : 'Down'
+      const sad = ([true, false] as const).flatMap((dead): Cue[] => {
+        const all = friends.filter((id) => after.creatures[id]!.dead === dead)
+        return all.length > 0 ? [{ type: 'fate', who: all[0]!, kind: 'lost', title: '', text: `${listed(all.map((id) => w.name(id)))} ${all.length > 1 ? 'are' : 'is'} ${dead ? 'dead' : 'dying'}` }] : []
+      })
+      return [...(foes.length > 0 ? [{ type: 'fate', who: foes[0]!, kind: 'slain', title: deed, text: counted.join(', ') } as const] : []), ...sad]
     }
 
     for (const event of events) {
@@ -174,6 +193,7 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
         }
         default:
       }
+      if (event === end) add(...fates())
     }
     return walks(steps)
 
