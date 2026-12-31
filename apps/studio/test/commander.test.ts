@@ -1,7 +1,8 @@
 import { begin, prepare, SceneSchema, type SceneCreature } from '@fukuro/crpg'
 import type { Hit } from '@fukuro/render'
-import { hero, loadRules } from '@fukuro/rules-data/node'
-import { change, currentActor, hide, look, reveal, setAid } from '@fukuro/rules'
+import { rulesPack } from '@fukuro/rules-data'
+import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
+import { buildContent, change, CORE, currentActor, defineActionHandler, hide, look, reveal, setAid } from '@fukuro/rules'
 import { describe, expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'
@@ -12,7 +13,7 @@ const content = loadRules()
 const quiet = { setActors() {}, async play() {}, skip() {} }
 const at = (x: number, y: number, actor: string | null = null): Hit => ({ point: { x, y }, square: { x: Math.floor(x), y: Math.floor(y) }, actor, thing: null })
 /** Everybody is played by hand, and `first` has the turn. */
-async function table(first: string, creatures: Omit<SceneCreature, 'key'>[], difficult: string[] = []) {
+async function table(first: string, creatures: Omit<SceneCreature, 'key'>[], difficult: string[] = [], content = loadRules()) {
   const scene = SceneSchema.parse({ name: 'T', size: [16, 12], difficult, creatures: creatures.map((c, i) => ({ controller: 'player', ...c, key: `k${i}` })) })
   const prepared = prepare(scene, content, { seed: 2 })
   const begun = begin(scene, prepared, content, () => ({ blocks: 'none', x: 0, y: 0 }))
@@ -132,6 +133,21 @@ test('an area is shown before it is cast, with everyone inside', async () => {
   commander.click(at(11.9, 5.1))
   await settled()
   expect(session.snapshot.log.map((l) => l.text).join('\n')).toContain('Iselin casts Fireball on Orc 1, Orc 2.')
+})
+test('pointing at a place where a script says no tells why, and nothing breaks', async () => {
+  // Such as ground that is blessed: on bare stone there is nothing to bless.
+  const picky = buildContent([CORE, rulesPack(loadDefinitions()), {
+    name: 'picky', handlers: [defineActionHandler({ name: 'picky', doc: 'Says no.', run: (ctx) => ctx.refuse('nothing lies there') })],
+    definitions: [
+      { id: 'feature.picky', name: 'Picky', kind: 'class-feature', actions: ['action.picky'] },
+      { id: 'action.picky', name: 'Picky', target: { kind: 'burst', range: 40, size: 10 }, handler: 'picky' },
+    ].map((data) => ({ data, source: 'test' })),
+  }])
+  const { session, commander } = await table('brana', [{ hero: hero('fighter', 1), at: [3, 3] }, { monster: 'creature.orc', at: [9, 3] }], [], picky)
+  session.put(change(session.snapshot.state, picky, (w) => { w.applyFeature('brana', 'feature.picky', { source: 'brana' }) }).state)
+  commander.arm({ kind: 'action', action: 'action.picky' })
+  commander.point(at(6.5, 5.5))
+  expect(commander.hint()).toMatchObject({ title: 'Picky', problem: 'nothing lies there' })
 })
 test('nothing can be ordered for the AI', async () => {
   const { session, commander } = await table('brana', [{ hero: hero('fighter', 1), at: [3, 3] }, { monster: 'creature.orc', at: [9, 3] }])

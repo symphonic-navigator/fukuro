@@ -3,7 +3,7 @@
 import type { Content } from './content.ts'
 import { hopedDice } from './dice.ts'
 import { beginOnGround, movedOnGround, turnsInto } from './ground.ts'
-import { QuestionSignal, World } from './world.ts'
+import { QuestionSignal, Refusal, World } from './world.ts'
 import { leanOf } from './leanings.ts'
 import { copyState, type BattleMap, type CreatureState, type Point, type Encounter, type GameState, type Zone } from './state.ts'
 import type { GameEvent } from './events.ts'
@@ -207,6 +207,8 @@ export interface GroundPreview {
   changes: { from: string | null; to: string | null; squares: string[] }[]
   /** Everybody it does something to: at once, such as lightning in water, and from then on. */
   who: Record<string, Fate & { now: { damage: number; types: string[] } | null }>
+  /** A script says no to it there, and this is why. Then nothing changes. */
+  refused?: string
 }
 /** Nothing lies there that answers to what this action does. Much cheaper to see than to try. */
 function leavesItAlone(state: GameState, content: Content, deed: Performance): boolean {
@@ -218,11 +220,17 @@ function leavesItAlone(state: GameState, content: Content, deed: Performance): b
   const squares = new Set([...areaFor(w, deed, aim), ...(aim.targets ?? []).flatMap((id) => squaresOf(w, id))].map(keyOf))
   return !answering.some((zone) => zone.squares.some((square) => squares.has(square)))
 }
-/** Does it on a copy, with dice that are fixed: whoever does it strikes, and the others fail. Null: the ground stays as it is. */
+/** Does it on a copy, with dice that are fixed: whoever does it strikes, and the others fail. Null: the ground stays as it is. It never throws a refusal: that is an answer too. */
 export function groundPreview(state: GameState, content: Content, deed: Performance): GroundPreview | null {
   if (!state.encounter || leavesItAlone(state, content, deed)) return null
   const side = state.creatures[deed.actor]!.side
-  const after = unasked({ ...state, dice: hopedDice(side, 15, 2) }, content, (w) => perform(w, deed))
+  let after: { state: GameState; events: GameEvent[] }
+  try {
+    after = unasked({ ...state, dice: hopedDice(side, 15, 2) }, content, (w) => perform(w, deed))
+  } catch (error) {
+    if (error instanceof Refusal) return { changes: [], who: {}, refused: error.message }
+    throw error
+  }
   const [old, now] = [lying(state, content), lying(after.state, content)]
   const groups = new Map<string, GroundPreview['changes'][number]>()
   const put = (from: string | null, to: string | null, square: string) => {

@@ -1240,6 +1240,7 @@ export class Commander<B extends Board = Session> {
     const intent = this.intent(hit)
     const command = intent && 'command' in intent && intent.then ? intent.then : this.commandAt(hit)
     const ground = command && this.#groundAfter(aim, command)
+    if (ground?.refused !== undefined) return { title: option.name, lines, problem: ground.refused, sums: [], ...(warning ? { warning } : {}) }
     if (ground) {
       const told = groundLines(ground, this.session.content, name, (id) => id === actor || this.#isFriend(id))
       lines.push(...told.lines)

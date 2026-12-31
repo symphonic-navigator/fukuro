@@ -37,7 +37,7 @@ Nobody has to say what is bad. The engine lets the rules run on a copy: this cre
    | `perilsOn(w, who, path)` | What a way leads this one through |
    | `harmfulSquares(w, who)` | Every square that is bad for them |
    | `fateOf(state, content, zone, who)` | The good as well: `heals`, and `leans` for each axis |
-   | `groundPreview(state, content, deed)` | What a deed makes of the ground, and what that does to everybody. `null`: nothing changes |
+   | `groundPreview(state, content, deed)` | What a deed makes of the ground, and what that does to everybody. `null`: nothing changes. `refused`: its script says no there, and why |
    | `groundWords(w, square, who)` | What lies there, for how long, and what its scripts say |
 
    In `options`, `moves` are the ways around harm. `harmful` marks those that have none. `shortcuts` are quicker ways through it.
