@@ -31,9 +31,24 @@ To show a symbol of the engine differently in one game, put a picture into its f
 
    A weapon gets the sign of what the figure holds: `look: { held: falchion }`. More about both: [say-what-things-look-like.md](say-what-things-look-like.md).
 
+## Several strengths of one thing
+
+Three spells that heal share one symbol, and a I, II or III at its lower left says which is stronger. You write nothing for it: `packages/crpg/src/strength.ts` finds it out. Two actions are the same thing in two strengths if they have
+
+- the same `glyph`, school, `handler`, and the same kinds of damage or healing,
+- the same effect in `apply` or `params.feature`. If they leave none, a word of their names in common, such as "Cure ... Wounds",
+- and not the same strength: the lowest level of the spell in its lists, or without a spell the average of its dice.
+
+It counts from the weakest, among everything the game has and not only what a hero has learned. So a sign never changes while somebody plays. Two that should not be counted together get different glyphs.
+
+A potion shows its bottle instead of a symbol, the one from the bag: [draw-an-item.md](draw-an-item.md). Its strength is that of the action in `use`, and so is that of a wand or a scroll. A stronger potion therefore needs a stronger action. Only a higher `useLevel` does not show.
+
+In a part of your own `<Sign of={it} />` from `@fukuro/game/ui` draws all of it: symbol or bottle, color, and strength. It takes everything in `data` that extends `SkillSign`.
+
 ## Check
 
 - `npx vitest run packages/ui apps/studio/test/symbols.test.ts` passes. It checks that every line can be drawn and every action has a symbol.
+- `npx vitest run packages/crpg/test/strength.test.ts` passes, if you have changed what counts as the same thing.
 - `pnpm dev`, start a fight, press B. The symbol must be readable in the bar at 28 pixels, the size on a phone.
 
 ## Pitfalls

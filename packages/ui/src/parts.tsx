@@ -2,6 +2,7 @@
 // The parts of the interface. They know looks and behaviour, never what a spell or a hero is.
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { Glyph, sized } from './Glyph.tsx'
+import { Sign } from './Sign.tsx'
 import type { GlyphName } from './glyphs.ts'
 import { toUi } from './scale.ts'
 import { Told } from './terms.tsx'
@@ -54,10 +55,10 @@ export function PartyCard({ id, name, face, picture, health, hp, color, back, le
 }
 
 /** Facts about one thing: what it is, what it costs, what it does, and why not now. */
-export function Facts({ glyph, color, name, line, cost, text, facts = [], problem, children }: { glyph?: GlyphName; color?: string; name: string; line?: string; cost?: Mark; text?: string; facts?: [string, ReactNode][]; problem?: string | null; children?: ReactNode }) {
+export function Facts({ glyph, color, rank, art, name, line, cost, text, facts = [], problem, children }: { glyph?: GlyphName; color?: string; rank?: number | null; art?: string | null; name: string; line?: string; cost?: Mark; text?: string; facts?: [string, ReactNode][]; problem?: string | null; children?: ReactNode }) {
   return (
     <div className="ui-facts" style={{ '--ui-tint': color } as CSSProperties}>
-      <div className="ui-facts-head">{glyph && <Glyph name={glyph} size={38} />}<div><h3>{name}</h3>{line && <p>{cost && cost !== 'free' && <CostMark cost={cost} />} {line}</p>}</div></div>
+      <div className="ui-facts-head">{glyph && <Sign of={{ glyph, color: 'currentColor', rank, art }} size={38} />}<div><h3>{name}</h3>{line && <p>{cost && cost !== 'free' && <CostMark cost={cost} />} {line}</p>}</div></div>
       {text && <p><Told>{text}</Told></p>}
       {facts.length > 0 && <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
       {problem && <p className="ui-problem">Not now: {problem}</p>}

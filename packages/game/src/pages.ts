@@ -4,6 +4,16 @@ import type { Press } from '@fukuro/ui'
 import type { PointerEvent } from 'react'
 import type { Person } from './contract.ts'
 
+/** What stands for something a hero can do. `<Sign of={it} />` draws all of it. */
+export interface SkillSign {
+  /** The name of a symbol, and its color. */
+  glyph: string
+  color: string
+  /** How strong it is among those that do the same, 1 for the weakest. Null: there is only one of it. */
+  rank?: number | null
+  /** The picture of the thing it comes from, in place of the symbol, such as a potion. */
+  art?: string | null
+}
 /** Something that lies on somebody: a condition, a spell, a stance. */
 export interface Effected { name: string; harms: boolean; /** So bad that it blinks. */ serious?: boolean; /** The name of a symbol, and its color. */ glyph: string; color: string
   /** How long it lasts, in a few words, such as "9 more rounds". */ left?: string
@@ -198,13 +208,11 @@ export interface ScoreRope {
   state: 'open' | 'holds' | 'broken'
 }
 /** A deed on the score. */
-export interface ScoreNote {
+export interface ScoreNote extends SkillSign {
   id: number
   /** The hero it belongs to. */
   who: string
   title: string
-  glyph: string
-  color: string
   /** Whom it is meant for, by name. Null: nobody else. */
   target: string | null
   /** Deeds on the same beat happen together. Counts from 0. */
@@ -225,16 +233,14 @@ export interface ScoreNote {
   fate: 'open' | 'now' | 'well' | 'badly' | 'spared'
 }
 /** Somebody who could help with a deed. */
-export interface ScoreOffer { who: string; name: string; title: string; glyph: string; color: string; /** "works 65% of the time" */ works: string; /** What it adds, as on a rope. */ worth: string; /** "+3 damage", if it adds both. */ more: string | null }
+export interface ScoreOffer extends SkillSign { who: string; name: string; title: string; /** "works 65% of the time" */ works: string; /** What it adds, as on a rope. */ worth: string; /** "+3 damage", if it adds both. */ more: string | null }
 /** Somebody in the order of turns. */
 export interface TurnFace { id: string; name: string; hp: number; maxHp: number; /** 0 to 1. */ health: number; up: boolean; dead: boolean; /** One of the heroes' side. */ mine: boolean; color: string; /** It is their turn. */ current: boolean; /** A press aims at them. */ aimed: boolean; /** While the fight begins: what they have rolled for it. Otherwise null. */ initiative: number | null; /** They have not noticed the fight yet, and wait for the first round. */ unaware: boolean; plight: PersonPlight | null }
 /** A skill in the action bar. */
-export interface BarThing {
+export interface BarThing extends SkillSign {
   /** For the orders. */
   id: string
   name: string
-  glyph: string
-  color: string
   /** Uses left, or null: nobody counts. */
   left: number | null
   /** Why not now, or null. */
@@ -369,14 +375,11 @@ export interface Beast {
   trained: readonly { name: string; bonus: number }[] | null
 }
 /** Everything about a skill or a spell, for <Facts>. */
-export interface FactSheet {
+export interface FactSheet extends SkillSign {
   name: string
   /** Below the name: "Level 1, Standard action" */
   line: string
   text: string
-  /** The name of a symbol, and its color. */
-  glyph: string
-  color: string
   /** What it costs: free, swift, immediate, move, standard, full. */
   cost?: string
   facts: readonly { name: string; value: string }[]
@@ -399,11 +402,9 @@ export interface PrepSupply {
   pool: string
 }
 /** One spell of the plan, or one ability. */
-export interface PrepRow {
+export interface PrepRow extends SkillSign {
   id: string
   name: string
-  glyph: string
-  color: string
   /** "self": only for whoever casts it. "all": for everybody at once, so it has a single cell. */
   aim: 'one' | 'several' | 'all' | 'self'
   /** "50 minutes" */
@@ -428,11 +429,9 @@ export interface PrepRow {
   }[]
 }
 /** What the light of the plan is on. */
-export interface PrepAbout {
+export interface PrepAbout extends SkillSign {
   id: string
   name: string
-  glyph: string
-  color: string
   text: string
   /** Null: it is for all. */
   who: string | null
@@ -458,15 +457,13 @@ export interface PrepAbout {
 /** Something that was not possible. */
 export interface PrepMissing { name: string; whom: string; why: string }
 /** Something a hero can do. */
-export interface Skill {
+export interface Skill extends SkillSign {
   key: string
   name: string
   /** The ID of its kind: attack, ability, stance, maneuver, tactic, potion, device, spell. */
   kind: string
   /** Of a spell. Null: it is none. */
   level: number | null
-  glyph: string
-  color: string
   /** How many are left, or null: nobody counts. */
   left: number | null
   /** "Standard action" */
@@ -483,11 +480,9 @@ export interface Skill {
   marked: boolean
 }
 /** A spell somebody can prepare. */
-export interface Spell {
+export interface Spell extends SkillSign {
   id: string
   name: string
-  glyph: string
-  color: string
   level: number
   /** So many lie in the slots. */
   count: number
@@ -1144,16 +1139,16 @@ export interface Pages {
       /** Why nothing can be changed now, or null. */
       problem: string | null
       /** The highest level first, here and in `levels`. `ready`: can be cast today, or if it is empty, filled today. `more`: it belongs to the spell in the slot before it. `only`: it is empty, and kept for these spells, such as "Evocation". */
-      slots: readonly { level: number; slots: readonly { spell: Pick<Spell, 'id' | 'name' | 'glyph' | 'color'> | null; ready: boolean; more: boolean; only: string | null }[] }[]
+      slots: readonly { level: number; slots: readonly { spell: Pick<Spell, 'id' | 'name' | keyof SkillSign> | null; ready: boolean; more: boolean; only: string | null }[] }[]
       levels: readonly { level: number; spells: readonly Spell[] }[]
       /** Scrolls that can be copied into the book. */
-      scrolls: readonly { id: string; name: string; glyph: string; color: string; level: number }[]
+      scrolls: readonly ({ id: string; name: string; level: number } & SkillSign)[]
       /** Names of spells that are not in the book yet. */
       missing: readonly string[]
       /** Names of the cantrips: nobody prepares them, they are always there. */
       always: readonly string[]
       /** Those who prepare nothing: what they know, the highest level first, and how many spells of a level are left today, out of how many. Empty for those who prepare, and for those who cast nothing. */
-      known: readonly { id: string; name: string; levels: readonly { level: number; left: number; of: number; spells: readonly Pick<Spell, 'id' | 'name' | 'glyph' | 'color'>[] }[]; always: readonly string[] }[]
+      known: readonly { id: string; name: string; levels: readonly { level: number; left: number; of: number; spells: readonly Pick<Spell, 'id' | 'name' | keyof SkillSign>[] }[]; always: readonly string[] }[]
       /** What is looked at: `chosen`, or the first one. */
       now: string | null
       about: FactSheet | null
@@ -1263,7 +1258,7 @@ export interface Pages {
       /** Armor class now and afterwards. */
       people: readonly { id: string; name: string; from: number; to: number }[]
       /** Who will cast what. */
-      casters: readonly { id: string; name: string; spells: readonly { id: string; name: string; glyph: string; color: string; count: number }[] }[]
+      casters: readonly { id: string; name: string; spells: readonly ({ id: string; name: string; count: number } & SkillSign)[] }[]
       missing: readonly PrepMissing[]
       canTakeBack: boolean
     }

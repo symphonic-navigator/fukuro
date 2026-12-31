@@ -47,7 +47,7 @@ export function skillsOf(studio: Studio): Pages['skills'] {
   const row = kit.find((a) => a.key === desk.chosen)
   const about = carried ? kit.find((a) => a.key === keyOf(everything(carried.what)[0]!)) : light ? desk.abilityAt(light) : row
   const skillOf = (a: Ability): Skill => ({ key: a.key, name: a.name, kind: kindOf(a), level: a.spell?.level ?? null, ...symbolOf(a, state, content), left: a.left, cost: COST[a.cost], inBar: below(a.shortcut, content) || inBar.has(idOf(a.shortcut)), marked: marks.includes(a.key), ...said.get(a.key)! })
-  const groupLine = ({ f, of }: (typeof groups)[number]): Skill => ({ key: `~${f.id}`, name: f.name, kind: 'group', level: null, ...symbolOf(of[0]!, state, content), ...(f.glyph && isGlyph(f.glyph) ? { glyph: f.glyph } : {}), left: null, cost: '', members: of.map((a) => a.name), inBar: filling.has(f.id), marked: false, tags: [], because: null })
+  const groupLine = ({ f, of }: (typeof groups)[number]): Skill => ({ key: `~${f.id}`, name: f.name, kind: 'group', level: null, ...symbolOf(of[0]!, state, content), ...(f.glyph && isGlyph(f.glyph) ? { glyph: f.glyph } : {}), rank: null, art: null, left: null, cost: '', members: of.map((a) => a.name), inBar: filling.has(f.id), marked: false, tags: [], because: null })
   const chosen = familyOf(desk.chosen)
   const find = (key: string) => kit.find((a) => a.key === key)
   return {
