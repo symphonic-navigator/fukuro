@@ -14,7 +14,7 @@ export const BUTTONS: { on: Control[]; what: string }[] = [
   { on: ['lb', 'rb'], what: 'The next one to talk to or to use. In a fight the next target from left to right, in the skills four places on, in the book another page of the same screen' },
   { on: ['lt', 'rt'], what: 'Another hero' },
   { on: ['lt'], what: 'Hold it: the wheel of the menu. It leads straight to a page, also from another page' },
-  { on: ['rt'], what: 'Hold it: the wheel of orders for the whole party, with the shape they walk in. In a fight, the wheel of heroes' },
+  { on: ['rt'], what: 'Hold it: the wheel of orders for the whole party, with the shape they walk in, and the potions. In a fight, the wheel of heroes, and the potions in the same place' },
   { on: ['back'], what: 'The map. In a fight, what happened so far' },
   { on: ['x'], what: 'On the map: a waypoint of your own, or take it away. LT and RT go from place to place' },
   { on: ['start'], what: 'Pause' },

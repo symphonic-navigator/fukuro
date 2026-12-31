@@ -501,9 +501,16 @@ export function fall(w: World, id: string, feet: number, skill?: string): number
   if (amount > 0 && w.isUp(id) && !w.rule(id, 'prone')) w.applyFeature(id, 'feature.prone', { source: id })
   return amount
 }
+/** Whether their whole turn is a single action, as in a surprise round. Such a charge goes no further than their speed. */
+export const isShort = (w: World, id: string): boolean => {
+  const { standard, move } = newTurn(w, id, w.state.encounter?.surprise ?? false)
+  return standard >= 1 && move < 1
+}
+/** How far somebody can charge now, in feet. */
+export const chargeFeet = (w: World, id: string): number => w.stat(id, 'speed').total * (isShort(w, id) ? 1 : 2)
 /** The straight run of a charge, or the reason why there is none. */
 export function chargePath(w: World, id: string, target: string): Point[] | string {
-  const speed = w.stat(id, 'speed').total
+  const most = chargeFeet(w, id)
   const m = space.map(w)
   const from = fight(w).positions[id]!
   const side = space.sideOf(w, id)
@@ -520,7 +527,7 @@ export function chargePath(w: World, id: string, target: string): Point[] | stri
     if (!space.withinReach(m, squares, goal, reach.max) || (reach.min > 0 && space.isAdjacent(m, squares, goal))) continue
     const length = space.gridDistance(x - from.x, y - from.y)
     if (length < 10 && space.fits(w, id, to)) return 'already too close to charge: it takes at least 10 feet'
-    if (length < 10 || length > speed * 2 || length >= bestLength || !space.fits(w, id, to)) continue
+    if (length < 10 || length > most || length >= bestLength || !space.fits(w, id, to)) continue
     const steps = Math.max(Math.abs(x - from.x), Math.abs(y - from.y))
     // Straight on the map; stairs may lead it to another floor.
     const path: Point[] = []
@@ -538,7 +545,7 @@ export function chargePath(w: World, id: string, target: string): Point[] | stri
 }
 /** Why somebody cannot be charged from here, in a few words, with the way it would have to be and what is wrong on it. For whoever wants to see it: finding a run does not need this. */
 export function chargeTrouble(w: World, id: string, target: string): { why: string; way: Point[]; bad: Point[] } {
-  const most = w.stat(id, 'speed').total * 2
+  const most = chargeFeet(w, id)
   const m = space.map(w)
   const from = fight(w).positions[id]!
   const side = space.sideOf(w, id)

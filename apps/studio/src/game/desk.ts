@@ -11,7 +11,7 @@ import { BestiaryDesk } from './bestiary.ts'
 import { PrepDesk, type PrepRoad } from './preparing.ts'
 import { SpellDesk } from './spells.ts'
 
-export const PAGES = ['hero', 'level', 'portrait', 'reactions', 'gear', 'skills', 'spells', 'formation', 'preparations', 'bestiary', 'grounds', 'companions'] as const
+export const PAGES = ['hero', 'level', 'portrait', 'reactions', 'gear', 'potions', 'skills', 'spells', 'formation', 'preparations', 'bestiary', 'grounds', 'companions'] as const
 /** One of ours, or a page that the game brings. */
 export type PageId = (typeof PAGES)[number] | (string & {})
 /** Pages behind the one of the hero. From there a step back leads to it. */

@@ -6,6 +6,7 @@ import { Cap, Die, Frame, Glyph, Heading, Plank, uiHeight, uiWidth, unitSize } f
 import { useEffect } from 'react'
 import { goTo, openChapter } from '../game/book.ts'
 import type { Studio } from '../studio.ts'
+import { Unaware } from './Meeting.tsx'
 import { Aims, FightMarks } from '../ui/Directed.tsx'
 import { personOf } from '../ui/people.tsx'
 import { content } from '../studio.ts'
@@ -65,6 +66,7 @@ export function Fight({ studio }: { studio: Studio }) {
       {(!studio.overture.now || studio.overture.now.dice) && <Piece studio={studio} name={writing ? 'score' : 'turns'} />}
       {studio.overture.now && <Overture studio={studio} />}
       {!over && <Aims studio={studio} />}
+      {!over && !open && shown.encounter?.surprise && <Unaware studio={studio} />}
       {studio.tale && !over && <FightMarks studio={studio} tale={studio.tale} />}
       <Side studio={studio} />
       {card && side === null && <AimCard studio={studio} hint={hint} id={at} />}
@@ -121,7 +123,7 @@ function Deck({ studio }: { studio: Studio }) {
         {mine && options?.standUp === null && <button type="button" className="btn" title={commander.openingWords(commander.openingsOf({ type: 'stand-up', actor: selected })) ?? (options.standUpCost === 'free' ? 'Free action' : 'Move action')} onClick={() => commander.order({ type: 'stand-up', actor: selected })}>Stand up{commander.openingsOf({ type: 'stand-up', actor: selected }).length > 0 && <small className="g-bad">{commander.openingWords(commander.openingsOf({ type: 'stand-up', actor: selected }))}</small>}</button>}
         {far && <button type="button" className="btn" title="Heroes who are far away run to the fight by themselves. Stop that, and lead them yourself." onClick={() => session.setRuns(false)}>Lead them myself</button>}
         {studio.tale && !session.runs && <button type="button" className="btn" title="Heroes who are far away run to the fight by themselves" onClick={() => session.setRuns(true)}>Let them run</button>}
-        {shown.encounter?.surprise && <b className="g-good" title="Whoever knew of the fight has one standard or move action before the others notice">Surprise: one action each</b>}
+        {shown.encounter?.surprise && <b className="g-surprise" title="Whoever knew of the fight has one standard or move action before the others notice">Surprise round<small>One action each</small></b>}
         {!score.open && (score.gathering || score.apart) && <button type="button" className="btn g-gather" data-not={score.gathering === null || undefined} title={score.apart ?? 'Wait for the last of you, and act together from then on (T)'} onClick={() => score.meet(true)}><Glyph name="hourglass" size="1.1em" />Gather</button>}
         {score.open && !score.playing ? <Plank data-ui-calm className="g-play" data-holding={studio.pad.holding === 'y' || undefined} disabled={!score.ready} onClick={() => void score.play()}>Play</Plank> : actor ? <Plank data-ui-skip onClick={() => commander.order({ type: 'end-turn', actor })}>End turn</Plank> : busy && <Plank onClick={() => session.skip()}>Skip</Plank>}
       </div>

@@ -11,6 +11,7 @@ import CAMP from '../parts/camp.tsx'
 import COMPANIONS from '../parts/companions.tsx'
 import FORMATION from '../parts/formation.tsx'
 import GEAR from '../parts/gear.tsx'
+import POTIONS from '../parts/potions.tsx'
 import GROUNDS from '../parts/grounds.tsx'
 import HERO from '../parts/hero.tsx'
 import JOURNAL from '../parts/journal.tsx'
@@ -29,7 +30,7 @@ import { SkillsBar } from './SkillsBar.tsx'
 
 export interface PageProps { studio: Studio; /** The hero the page is about. */ id: string }
 /** Our own pages that a game can copy: they know no more than a page of a game does. */
-const PARTS: Record<EngineChapter | 'reactions', unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, skills: SKILLS, spells: SPELLS, formation: FORMATION, preparations: PREPARATIONS, bestiary: BESTIARY, grounds: GROUNDS, companions: COMPANIONS, camp: CAMP, reactions: REACTIONS }
+const PARTS: Record<EngineChapter | 'reactions', unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, potions: POTIONS, skills: SKILLS, spells: SPELLS, formation: FORMATION, preparations: PREPARATIONS, bestiary: BESTIARY, grounds: GROUNDS, companions: COMPANIONS, camp: CAMP, reactions: REACTIONS }
 /** Pages behind the one of the hero: tools of the program. */
 const VIEWS: Record<string, ComponentType<PageProps>> = { level: LevelScreen, portrait: PortraitPage }
 

@@ -5,7 +5,7 @@ import { Calls, linesAt, Screens, Shows, type LineOnPage, type Part, type Screen
 import type { Cue } from '@fukuro/render'
 import { currentActor, look, type Content, type GameState } from '@fukuro/rules'
 import { hasTrack, trackBytes } from '../recordings.ts'
-import { Combat, wordsAt, type Moment } from './combat.ts'
+import { Combat, surprised, wordsAt, type Moment } from './combat.ts'
 import { mainMusic, playSound, soundForShows } from '../sound.ts'
 import type { Studio } from '../studio.ts'
 
@@ -173,11 +173,11 @@ export class Backstage {
     else this.shows.close()
     const playing = mode === 'play' && !now ? session : null
     const banner = this.combat.follow(playing, playing && this.#moment(view))
-    if (banner) session!.write({ tone: 'turn', kind: 'message', text: [banner.title, banner.sub, banner.line?.replace(/\.$/, '')].filter(Boolean).join('. '), details: [] })
+    if (banner) session!.write({ tone: 'turn', kind: 'message', text: [banner.title, banner.sub, banner.line?.replace(/\.$/, '')].filter(Boolean).join('. ').replace('!.', '!'), details: [] })
   }
   #moment(view: GameView): Moment {
     const { session, tale, overture } = this.#studio
-    return { view, words: wordsAt(this.#studio.combatWords, session!.scene.combat), why: tale?.begun ?? null, stays: overture.now !== null, surprise: session!.snapshot.shown.encounter?.surprise ?? false, edge: this.shows.edge }
+    return { view, words: wordsAt(this.#studio.combatWords, session!.scene.combat), why: tale?.begun ?? null, stays: overture.now !== null, surprise: surprised(session!.snapshot.shown), edge: this.shows.edge }
   }
   /** A fight has ended well enough. Null: the game says nothing about it. */
   ending(outcome: 'won' | 'fled' | 'parted', rounds: number): { title: string; sub: string } | null {

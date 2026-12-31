@@ -23,10 +23,10 @@ Use this when a game needs a page we do not have, such as a star chart, a diary 
    | Field | What it says |
    |---|---|
    | `name`, `glyph` | The pennant. Symbols: `packages/ui/src/glyphs.ts`; a name that does not exist is answered with all of them |
-   | `after` | The page before it: `map`, `journal`, `hero`, `gear`, `skills`, `spells`, `preparations`, `bestiary`, `grounds`, `companions`, `camp`, `formation`, or one of yours. The page stands on the same screen. Without it: at the end of its screen |
+   | `after` | The page before it: `map`, `journal`, `hero`, `gear`, `potions`, `skills`, `spells`, `preparations`, `bestiary`, `grounds`, `companions`, `camp`, `formation`, or one of yours. The page stands on the same screen. Without it: at the end of its screen |
    | `screen` | `world` (map, journal), `hero` (everything about one of them) or `party` (all of you). Without it, that of the page in `after`, or `world` |
    | `when` | Whether it can be opened now. Without it: always, also in a fight |
-   | `wheel` | The entry whose place it takes. On the menu wheel there are `map`, `journal`, `hero`, `gear`, `skills`, `spells`, `preparations`, `formation`, on the wheel of orders `sneak`, `rounds`, `camp`; in a fight `numbers`, `log`, `camera`, `score` stand beside pages. Without it the page has only its pennant |
+   | `wheel` | The entry whose place it takes. On the menu wheel there are `map`, `journal`, `hero`, `gear`, `skills`, `spells`, `preparations`, `formation`, on the wheel of orders `sneak`, `rounds`, `camp`, `potions` (in a fight too, among the heroes); in a fight `numbers`, `log`, `camera`, `score` stand beside pages. Without it the page has only its pennant |
    | `places` | Names for places where lines can stand |
 
 3. Write `show`. What it gets, and what it is made of, is in [replace-a-page.md](replace-a-page.md), steps 3 to 6; `data` and `orders` are empty here. `party` has the player's people, `game.state(…)` what the story knows, and `change([{ set: 'state.wish', to: 'rain' }])` changes it.

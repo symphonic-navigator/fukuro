@@ -94,9 +94,11 @@ export function pay(w: World, id: string, asked: Cost): void {
 }
 const free = (w: World, id: string, rule: 'can-attack' | 'can-cast' | 'can-move'): string | null =>
   w.rule(id, rule) ? null : { 'can-attack': 'cannot attack now', 'can-cast': 'cannot cast now', 'can-move': 'cannot move now' }[rule]
+/** A charge takes the whole turn. Whoever has only one action spends that one. */
+export const chargeCost = (w: World, id: string): Cost => (combat.isShort(w, id) ? 'standard' : 'full-round')
 /** Why somebody cannot charge now, whoever it would be. */
 export const chargeHurdle = (w: World, id: string): string | null => firstProblem(
-  free(w, id, 'can-move'), free(w, id, 'can-attack'), w.rule(id, 'can-charge') ? null : 'cannot charge now', costProblem(w, id, 'full-round'), turnOf(w, id).stepped ? 'has already taken a 5-foot step' : null, w.rule(id, 'prone') ? 'is lying on the ground' : null,
+  free(w, id, 'can-move'), free(w, id, 'can-attack'), w.rule(id, 'can-charge') ? null : 'cannot charge now', costProblem(w, id, chargeCost(w, id)), w.state.encounter && turnOf(w, id).moved ? 'has already moved' : null, turnOf(w, id).stepped ? 'has already taken a 5-foot step' : null, w.rule(id, 'prone') ? 'is lying on the ground' : null,
   () => (combat.profile(w, id, combat.mainWeapon(w, id)).ranged ? 'needs a melee weapon' : null),
 )
 const firstProblem = (...problems: (string | null | (() => string | null))[]): string | null => {
@@ -314,7 +316,7 @@ export const COMMANDS = {
     },
   }),
   charge: command({
-    doc: 'Run at least 10 feet in a straight line and attack with +2, at -2 to AC.',
+    doc: 'Run at least 10 feet in a straight line and attack with +2, at -2 to AC. Up to twice the speed, for the whole turn. Whoever has only one action, as in a surprise round, gets as far as their speed.',
     schema: z.strictObject({ type: z.literal('charge'), actor, target: z.string() }),
     turn: true,
     problem(w, c) {
@@ -328,7 +330,7 @@ export const COMMANDS = {
     run(w, c) {
       const path = combat.chargePath(w, c.actor, c.target)
       if (typeof path === 'string') return
-      pay(w, c.actor, 'full-round')
+      pay(w, c.actor, chargeCost(w, c.actor))
       turnOf(w, c.actor).moved = true
       w.applyFeature(c.actor, 'feature.charging', { source: c.actor, duration: { rounds: 1 } })
       if (!combat.walk(w, c.actor, path, 'charge')) return settle(w, c.actor)
