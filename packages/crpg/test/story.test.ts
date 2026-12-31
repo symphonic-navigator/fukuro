@@ -1,6 +1,6 @@
 // Real heroes in a story: numbers come from the rulebook, not from the code.
 import { describe, expect, it } from 'vitest'
-import { addHero, buildContent, change, CORE, defineHandler, execute, look, scriptedDice, type HeroSpec } from '@fukuro/rules'
+import { addHero, buildContent, change, CORE, defineHandler, execute, look, removeItem, scriptedDice, type HeroSpec } from '@fukuro/rules'
 import { HANDLERS, rulesPack } from '@fukuro/rules-data'
 import { hero, loadDefinitions } from '@fukuro/rules-data/node'
 import { checkStory, createStory, type CheckRequest, type Game, type Step, type Story } from '@fukuro/story'
@@ -150,6 +150,32 @@ describe('the world of the rules', () => {
     // A round is 6 seconds.
     expect([later.game.clock - casts.smooth.game.clock, host.clock(later)]).toEqual([600, 3600])
     expect(host.clock(host.apply(later, { do: 'rest', with: {} }, null))).toBe(9 * 3600)
+  })
+  describe('somebody arms themselves out of the bag', () => {
+    const two = party(3, 'rogue', 'cleric')
+    const [first, second] = two.game.party.map((m) => m.creature) as [string, string]
+    const worn = (world: StoryWorld, who: string, slot: string) => Object.values(world.game.items).find((i) => i.where.at === 'worn' && i.where.creature === who && i.where.slot === slot)
+    const hands = (world: StoryWorld, who: string) => ['main-hand', 'off-hand'].map((slot) => worn(world, who, slot)?.base ?? null)
+    // The cleric has nothing in hand, and nothing of theirs lies in the bag.
+    const bare = { ...two, game: change(two.game, rules, (w) => { for (const it of w.worn(second)) if (it.where.at === 'worn' && it.where.slot.endsWith('hand')) removeItem(w, it.id) }).state }
+    const arm = (world: StoryWorld) => host.apply(world, { do: 'arm', with: { character: second } }, null)
+    const having = (...items: string[]) => items.reduce((world, item) => host.give(world, item, 1), bare as StoryWorld)
+    it('with the best weapon and shield they are trained with', () => {
+      expect(hands(bare, second)).toEqual([null, null])
+      // Heavy mace 1d8 and light mace 1d6 are simple weapons; a greatsword is a martial one.
+      expect(hands(arm(having('item.light-mace', 'item.heavy-mace', 'item.greatsword', 'item.buckler')), second)).toEqual(['item.heavy-mace', 'item.buckler'])
+      expect(hands(arm(having('item.greatsword')), second)).not.toContain('item.greatsword')
+    })
+    it('and leaves alone what they hold already, and what others wear', () => {
+      const holding = arm(having('item.light-mace'))
+      expect(hands(arm(host.give(holding, 'item.heavy-mace', 1)), second)).toEqual(['item.light-mace', null])
+      const others = host.apply(having('item.light-mace'), { do: 'equip', with: { item: 'item.light-mace', character: first } }, null)
+      expect(hands(arm(others), first)[0]).toBe('item.light-mace')
+      expect(hands(arm(others), second)[0]).not.toBe('item.light-mace')
+    })
+    it('and nobody outside of the party', () => {
+      expect(() => host.apply(casts.blunt, { do: 'arm', with: { character: WARDEN } }, null)).toThrow('does not belong to the party')
+    })
   })
   it('somebody puts on what the party has, wherever it is, and what was there goes into the bag', () => {
     const wears = (world: StoryWorld, who: string) => host.fact(world, 'wears', who) as string[]
