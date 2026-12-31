@@ -2,6 +2,8 @@ id: creature.zombie
 name: Zombie
 text: Slow, patient, and not at all bothered by the hole in its chest.
 cr: 0.5
+roams: [any]
+band: [1, 20]
 fame: common
 type: undead
 alignment: NE

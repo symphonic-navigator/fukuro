@@ -27,7 +27,7 @@ it('nobody comes unless the game or the scene says so', () => {
   const { world, deps } = make({ nights: [{ raiders: ['pack'] }] })
   expect(nightHere(world, deps)).toEqual({ camp: null, risk: 0, supplies: null, boon: null })
   // Not even a die is thrown.
-  expect(raidTonight(world, deps)).toEqual({ world, raid: null })
+  expect(raidTonight(world, deps)).toEqual({ world, raid: null, problems: [] })
 })
 it('the setting is the risk everywhere, a scene and a part of it have their own, and a camp is safe', () => {
   const risk = 0.2

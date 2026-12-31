@@ -2,6 +2,8 @@ id: creature.troll
 name: Troll
 text: Cut it, stab it, throw it off a cliff. It gets up again. Bring fire.
 cr: 5
+roams: [mountains]
+band: [1, 4]
 type: humanoid
 subtypes: [giant]
 alignment: CE

@@ -542,6 +542,18 @@ describe('a night with somebody who comes', () => {
     await settle()
     expect(tale.begun!.sub).toBe('Orc (2)')
   })
+  it('sends whoever is at home in such a country, and says where nobody has said how dangerous it is', async () => {
+    const it = open({ ...wild, nights: [], tags: ['forest'], territories: [{ key: 'wood', danger: 3, shapes: [{ at: [55, 6], size: [10, 12] }] }] }, RAID)
+    const { tale } = it
+    await tale.start()
+    await rest(tale)
+    await tale.wake()
+    await settle()
+    const { state } = it.session.real
+    const foes = Object.keys(state.encounter!.positions).map((id) => state.creatures[id]!).filter((c) => c.side === 'monsters')
+    expect([tale.fighting, foes.length >= 2, foes.every((c) => ['creature.wolf', 'creature.goblin'].includes(c.definition!))]).toEqual([true, true, true])
+    expect(it.session.snapshot.log.map((l) => l.text)).toContain('Nobody has said how dangerous it is here. The lowest danger beside it counts: 3.')
+  })
   it('does not happen at a camp', async () => {
     const { tale } = open({ nights: [{ raiders: ['orc'] }], creatures: [{ key: 'brana', hero: hero('fighter', 3), name: 'Brana', at: [3, 5] }, { key: 'orc', monster: 'creature.orc', at: [28, 6], away: true }] }, RAID)
     await tale.start()

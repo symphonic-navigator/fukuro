@@ -4,6 +4,7 @@ import { canBeJudged, dialProblem } from '@fukuro/mind'
 import { bareId, look, TRAP_STATES } from '@fukuro/rules'
 import { CELLS, findWay, netOf, type Location } from '@fukuro/world'
 import type { Atlas } from './atlas.ts'
+import { somebodyRoams } from './comers.ts'
 import { meaningId, squaresOfPlace, squaresWith, whoIs } from './fixtures.ts'
 import { standIn } from './ground.ts'
 import { findOrders, type FightScript } from './orders.ts'
@@ -12,6 +13,7 @@ import { nameOfObject, walkerOf } from './run.ts'
 import { type SceneObject, type When } from './scene.ts'
 import { tableOf } from './minds.ts'
 import { isFoe } from './sides.ts'
+import { dangerGaps, saysDanger } from './territories.ts'
 
 /** `code` is for programs, `text` for people. `where` is the way through the file, such as "places.nest". */
 export interface Finding { severity: 'fault' | 'hint'; code: string; where: string; text: string }
@@ -75,6 +77,19 @@ export function inspectScene(atlas: Atlas, more: { scripts?: readonly FightScrip
     if (!edges.some(into) && !ways.some((p) => into(standIn(ground, p)))) say('hint', 'no-way-out', `creatures.${key}`, `"${key}" runs away when its courage fails, but gets neither to the edge of the scene nor to a place that means "escape". It will stand cornered.`)
   }
 
+  // ---- how dangerous it is ----
+  if (saysDanger(scene) || scene.territories.length > 0) {
+    // By square, whatever floor it is on. Where nobody can walk nobody sleeps either.
+    const walked = new Set([...squaresWith(ground, atlas.objects).spots.values()].map((at) => `${Math.floor(at.x)},${Math.floor(at.y)}`))
+    for (const gap of dangerGaps(scene)) {
+      const open = gap.squares.filter((square) => walked.has(square))
+      if (open.length === 0) continue
+      const counts = gap.danger === null ? 'Nobody beside it has said it either, so nobody knows who could come.' : `In the game the lowest danger beside it counts: ${gap.danger}.`
+      const about = `${open.length} square${open.length === 1 ? '' : 's'} around ${open[Math.floor(open.length / 2)]}`
+      say('hint', 'no-danger', gap.territory === null ? `at ${open[0]}` : `territories.${gap.territory}`, gap.territory === null ? `Nobody has said how dangerous it is on ${about}. ${counts}` : `The territory "${gap.territory}" does not say how dangerous it is, on ${about}. ${counts}`)
+    }
+  }
+
   scene.ground.forEach((it, i) => {
     if (!content.has(it.ground)) say('fault', 'unknown-ground', `ground.${i}`, `There is no "${it.ground}".${among(content.ofKind('ground').map((g) => g.id))}`)
     if (it.squares.length === 0 && !(it.at && it.size)) say('fault', 'no-squares', `ground.${i}`, `${it.ground} lies nowhere: say "at" and "size", or "squares".`)
@@ -116,10 +131,10 @@ export function inspectScene(atlas: Atlas, more: { scripts?: readonly FightScrip
   }
 
   // ---- nights ----
-  const levels = [...scene.nights.flatMap((night, i) => [{ where: `nights.${i + 1}`, says: night }, { where: `nights.${i + 1}.camps`, says: night.camps ?? {} }]), ...scene.camps.map((camp) => ({ where: `camps.${camp.key}`, says: camp }))]
+  const levels = [...scene.nights.flatMap((night, i) => [{ where: `nights.${i + 1}`, says: night }, { where: `nights.${i + 1}.camps`, says: night.camps ?? {} }]), ...scene.territories.flatMap(({ key, nights }) => (nights ? [{ where: `territories.${key}`, says: nights }, { where: `territories.${key}.camps`, says: nights.camps ?? {} }] : [])), ...scene.camps.map((camp) => ({ where: `camps.${camp.key}`, says: camp }))]
   for (const { where, says: { risk = 0, raiders, boon } } of levels) {
     names(where, raiders ?? [], '"raiders"')
-    if (risk > 0 && !levels.some((level) => (level.says.raiders ?? []).length > 0)) say('hint', 'nobody-comes', where, 'There is a risk, but nobody who could come. Name creatures or groups in "raiders".')
+    if (risk > 0 && !levels.some((level) => (level.says.raiders ?? []).length > 0) && !somebodyRoams(content, scene)) say('hint', 'nobody-comes', where, 'There is a risk, but nobody who could come. Name creatures or groups in "raiders", or say with "danger" and "tags" what kind of country it is.')
     if (boon && boon !== 'none' && !content.ofKind('feature').some((f) => f.id === boon.feature)) say('fault', 'unknown-feature', where, `A night here gives "${boon.feature}", which is no feature of the rules.`)
   }
 

@@ -6,12 +6,14 @@ import { along, CELLS, cutWay, findWay, placeNear, sees, shutAt, steer, WALKER, 
 import { BEATS_PER_ROUND, MOST_HASTE, PACE } from './beats.ts'
 import { statesOf } from './ground.ts'
 import { belongsToParty, containerOf } from './goods.ts'
+import type { NightScript } from './comers.ts'
 import type { FoundNote } from './notes.ts'
 import { keepWatch, lookOut, looksNow, posesAs, touchPoser, watch } from './meet.ts'
 import { disarm, isSceneTrap, putTrap, touchGuarded, trapNews, type TrapState } from './traps.ts'
 import { countDiscoveries, earn, keyHere } from './experience.ts'
 import { passing } from './triggers.ts'
-import type { Faction, NightRules, ObjectState, Scene, SceneObject, Stance, Whereabouts } from './scene.ts'
+import type { NightRules } from './night-rules.ts'
+import type { Faction, ObjectState, Scene, SceneObject, Stance, Whereabouts } from './scene.ts'
 import { explore, type Explored } from './explore.ts'
 import { smashChest } from './smash.ts'
 import { groupOf, groupsOf, isApart, join, lead, setAlone, split, type Group } from './march.ts'
@@ -257,7 +259,7 @@ export interface RunSettings {
   prepare: { open: boolean; time: boolean; nights: boolean; long: boolean; /** What is in the plan before the player has changed it. */ first: readonly string[] | 'suggestion' }
 }
 export const SETTINGS: RunSettings = { sets: SETS, sight: 60, backs: true, sure: 0, sighting: false, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', falling: 'dies', foesDie: false, noticing: 'every-10-feet', aid: 'action.first-aid', cleverness: 1, tricks: true, odds: { rolls: 0, toughness: 1, damage: 1, criticals: 'full' }, reinforcements: false, karmic: false, held: 'run-on', careful: true, rest: 'anywhere', swap: 'camps', rations: null, nights: {}, calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6, prepare: { open: false, time: true, nights: true, long: false, first: [] } }
-export interface RunDeps { /** Scripts of the game that have a say in what enemies do. */ scripts?: readonly FightScript[]; scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings>; /** Items the story cannot do without. Whoever flees leaves them behind. */ matters?: (item: string) => boolean }
+export interface RunDeps { /** Scripts of the game that have a say in what enemies do. */ scripts?: readonly FightScript[]; /** Those that say who comes at night. */ nights?: readonly NightScript[]; scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings>; /** Items the story cannot do without. Whoever flees leaves them behind. */ matters?: (item: string) => boolean }
 export type Order =
   /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. `haste`: how much faster than usual the party walks, 1 to 3. On tiptoe and round by round it does not count. */
   | { do: 'pass'; beats: number; unseen?: readonly string[]; haste?: number }

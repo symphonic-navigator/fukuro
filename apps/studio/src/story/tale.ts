@@ -1,7 +1,7 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
   SEQUENCE_OUTCOME, type SequenceSound, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, afterLastBlow, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit, hasRaids, nightHere, raidTonight, type NightHere, feed, hungryAt, sleepThrough, supperOf, type Supper,
-  type Coat, type Companion, type FightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
+  type Coat, type Companion, type FightScript, type NightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   belongsToParty, leftBehind, coins, dropItems, forSale, isForSale, keeping, load, lookedAt, markNew, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, findsOf, isStrike, tells, throwsOf, fallTogether, type Ability,
   eyeOf, foesInSight, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
@@ -199,6 +199,8 @@ export interface TaleOptions {
   others?: OtherScenes
   /** Scripts of the game that have a say in what enemies do. */
   scripts?: readonly FightScript[]
+  /** Those that say who comes at night. */
+  nights?: readonly NightScript[]
 }
 /** Where the quest goes on that the player follows. An arrow, a needle or a line of words can be made of it; how it looks is not said here. */
 export interface Pointer {
@@ -368,7 +370,7 @@ export class Tale {
       return { ...game, world: options.renewed ? caughtUp(world, this.deps, game.story.fates) : world }
     }
     const matter = itemsThatMatter(story)
-    this.deps = { scene, ground, content, factions: factionsOf(story), settings: runSettingsOf(story.content.settings), matters: (item) => matter.has(item) || !story.mayLose(this.game, item), ...(options.scripts ? { scripts: options.scripts } : {}) }
+    this.deps = { scene, ground, content, factions: factionsOf(story), settings: runSettingsOf(story.content.settings), matters: (item) => matter.has(item) || !story.mayLose(this.game, item), ...(options.scripts ? { scripts: options.scripts } : {}), ...(options.nights ? { nights: options.nights } : {}) }
     const tale = this
     this.ready = new Readying({
       deps: this.deps, get game() { return tale.game }, get roaming() { return tale.roaming }, halt: () => this.#halt(), say: (text) => this.#mention(text), changed: () => this.#o.changed(), goOn: () => void this.#go(),
@@ -1586,7 +1588,8 @@ export class Tale {
     // The evening may have changed who is there and what is in the bag.
     const supper = supperOf(before, this.deps, this.story.host, before.resting?.fed ?? null)
     const here = nightHere(before, this.deps)
-    const { world: dark, raid } = raidTonight(before, this.deps)
+    const { world: dark, raid, problems } = raidTonight(before, this.deps)
+    this.#toldBuilder(problems)
     const world = sleepThrough(dark, this.#o.content, this.story.host, supper, { here, ...(raid ? { hours: raid.hours } : {}) })
     this.night = nightBetween(before.game, world.game, this.#o.content, hungryAt(supper))
     this.#watched = null
@@ -1596,6 +1599,13 @@ export class Tale {
     }
     this.#hear([{ type: 'rested', kind: 'night', ...(camp === undefined ? {} : { camp }) }], { ...world, resting: before.resting && { ...before.resting, phase: 'morning' } })
   }
+  /** Something for whoever builds the game, once each: it is in the log. */
+  #toldBuilder(problems: readonly string[]): void {
+    const fresh = problems.filter((text) => !this.#warned.has(text))
+    for (const text of fresh) this.#warned.add(text)
+    this.session.narrate(fresh.map((text) => ({ who: null, text })))
+  }
+  readonly #warned = new Set<string>()
   /** The night is over. */
   async wake(): Promise<void> {
     if (!this.night) return

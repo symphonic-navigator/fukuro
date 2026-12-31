@@ -2,6 +2,8 @@ id: creature.celestial-wolf
 name: Celestial Wolf
 text: Silver fur, warm breath, and very clear opinions about evil.
 cr: 1
+roams: [heaven]
+band: [1, 12]
 type: magical beast
 subtypes: [extraplanar]
 alignment: NG

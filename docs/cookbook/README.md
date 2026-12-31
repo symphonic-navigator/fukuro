@@ -162,6 +162,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Ask the player before they leave a place, sleep or part with somebody, warn of quests that would fail, and call it off | [ask-before-a-step.md](ask-before-a-step.md) |
 | Close a quest when it is too late, or mend one that gets stuck | [close-a-quest.md](close-a-quest.md) |
 | Bring options into dialogues from outside, or decide who talks to whom | [change-a-dialogue-from-outside.md](change-a-dialogue-from-outside.md) |
+| Say how dangerous a part of the country is, and who comes over the party there at night | [say-how-dangerous-a-place-is.md](say-how-dangerous-a-place-is.md) |
 | Call something when the party comes to a place: a remark, a script | [react-to-where-the-party-walks.md](react-to-where-the-party-walks.md) |
 | Let somebody make a remark in passing, as text over their head and with a voice | [let-somebody-make-a-remark.md](let-somebody-make-a-remark.md) |
 | Let somebody take a thing in a conversation and put it on; run a script when a line or an answer comes | [let-somebody-put-something-on.md](let-somebody-put-something-on.md) |

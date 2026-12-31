@@ -2,6 +2,8 @@ id: creature.fire-beetle
 name: Fire Beetle
 text: Two glowing spots above the eyes, and jaws below them.
 cr: 0.33
+roams: [any]
+band: [1, 12]
 type: vermin
 alignment: N
 size: small

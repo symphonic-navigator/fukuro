@@ -79,7 +79,8 @@ Use this for any creature that fights: beasts, the dead, devils, archons, elemen
    ```
 
 8. Test it against the printed stat block: hit points, armor class, saves, attack. Then one test for each ability, with fixed dice.
-9. Measure it. The challenge rating is a hint, the AI and your party decide.
+9. Where is it at home, and how many go about together? `roams: [swamp]` and `band: [1, 4]`. Then it can come at night where the country has that tag: [say-how-dangerous-a-place-is.md](say-how-dangerous-a-place-is.md).
+10. Measure it. The challenge rating is a hint, the AI and your party decide.
 
 ## Check
 

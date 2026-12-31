@@ -2,6 +2,8 @@ id: creature.dog
 name: Dog
 text: Loyal, loud, and always between you and the enemy.
 cr: 0.33
+roams: [any]
+band: [1, 12]
 fame: common
 type: animal
 alignment: N
