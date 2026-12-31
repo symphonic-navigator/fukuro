@@ -4,11 +4,10 @@ import { coverOf, findWay, WALKER, type Location } from '@fukuro/world'
 import { campOf } from './camp.ts'
 import { whoIs } from './fixtures.ts'
 import { standIn } from './ground.ts'
-import { settingsOf } from './meet.ts'
 import { plain } from './music.ts'
 import { activeParty } from './party.ts'
 import { facingTo, freePlace, marching, type RunDeps } from './run.ts'
-import type { SceneCamp } from './scene.ts'
+import type { NightRules, SceneCamp } from './scene.ts'
 import { isOurs } from './sides.ts'
 import { NIGHT, type StoryWorld } from './story.ts'
 
@@ -26,35 +25,56 @@ export interface NightHere {
   /** What a whole night here gives everybody. */
   boon: { feature: string; hours: number } | null
 }
-const nameOfCamp = (world: Pick<StoryWorld, 'scene'>, key: string): string => `${world.scene ?? ''}/${key}`
+type Rules = Omit<NightRules, 'camps'>
+export type NightLevelName = 'engine' | 'game' | 'scene' | 'part' | 'camp'
+export interface NightLevel { from: NightLevelName; says: Rules }
+/** Unless somebody says otherwise nobody ever comes, and least of all to a camp. */
+const ENGINE: NightRules = { risk: 0, camps: { risk: 0 } }
 
-/** What a camp still has to eat. */
-export function suppliesOf(world: Pick<StoryWorld, 'scene' | 'supplied'>, camp: Pick<SceneCamp, 'key' | 'supplies'> | null): NightHere['supplies'] {
-  if (!camp || camp.supplies === false) return null
-  if (camp.supplies === true) return 'always'
-  const left = camp.supplies - (world.supplied[nameOfCamp(world, camp.key)] ?? 0)
-  return left > 0 ? left : null
+/** Everybody who has a say about a night at this place, from the weakest to the strongest. At a camp it is first what is said for everywhere, then what is said for camps, then the camp itself. */
+export function nightLevels({ scene, settings }: Pick<RunDeps, 'scene' | 'settings'>, at: readonly [number, number] | null, camp: SceneCamp | null): NightLevel[] {
+  const covers = ({ shapes }: { shapes: Parameters<typeof plain>[0][] }) => at !== null && shapes.some((shape) => coverOf(plain(shape)).at(at[0], at[1]) !== null)
+  const all: { from: NightLevelName; says: NightRules }[] = [
+    { from: 'engine', says: ENGINE }, { from: 'game', says: settings?.nights ?? {} },
+    ...scene.nights.filter((n) => n.shapes.length === 0).map((says) => ({ from: 'scene' as const, says })),
+    ...scene.nights.filter(covers).map((says) => ({ from: 'part' as const, says })),
+  ]
+  return camp ? [...all, ...all.map(({ from, says }) => ({ from, says: says.camps ?? {} })), { from: 'camp', says: camp }] : all
 }
-/** The entry of the scene that counts where the leader stands. */
-function entryHere(world: StoryWorld, deps: RunDeps) {
+const FIELDS = ['risk', 'raiders', 'supplies', 'boon'] as const
+/** The last one who says something about it counts, for each field by itself. `from` tells who that was; what nobody but the engine says is not in it. */
+export function nightRules(levels: readonly NightLevel[]): { rules: Rules; from: Partial<Record<(typeof FIELDS)[number], NightLevelName>> } {
+  const rules: Record<string, unknown> = {}
+  const from: Partial<Record<string, NightLevelName>> = {}
+  for (const level of levels) for (const field of FIELDS) if (level.says[field] !== undefined) {
+    rules[field] = level.says[field]
+    if (level.from !== 'engine') from[field] = level.from
+  }
+  return { rules, from }
+}
+function rulesHere(world: StoryWorld, deps: RunDeps): { camp: SceneCamp | null; rules: Rules } {
+  const camp = campOf(world, deps)
   const at = world.places[marching(world, deps.content)[0] ?? '']
-  return at && deps.scene.nights.find(({ shapes }) => shapes.length === 0 || shapes.some((shape) => coverOf(plain(shape)).at(at.x, at.y) !== null))
+  return { camp, rules: nightRules(nightLevels(deps, at ? [at.x, at.y] : null, camp)).rules }
 }
+/** Where so many nights with supplies are counted: at a camp, or for the open country of a scene. */
+const nameOfPlace = (world: Pick<StoryWorld, 'scene'>, camp: string | null): string => `${world.scene ?? ''}/${camp ?? ''}`
+
 /** Everybody who could come tonight, in groups. */
 function gangs(world: StoryWorld, deps: RunDeps): string[][] {
   const { scene } = deps
   const waiting = new Set(scene.creatures.filter((c) => c.away).map((c) => world.ids[c.key]))
-  return (entryHere(world, deps)?.raiders ?? [])
+  return (rulesHere(world, deps).rules.raiders ?? [])
     .map((name) => whoIs(scene, world.ids, name).filter((id) => world.game.creatures[id] && !world.game.creatures[id]!.dead && !isOurs(world, id) && (world.places[id] || waiting.has(id))))
     .filter((gang) => gang.length > 0)
 }
 export function nightHere(world: StoryWorld, deps: RunDeps): NightHere {
-  const camp = campOf(world, deps)
-  const risk = camp ? camp.risk : entryHere(world, deps)?.risk ?? settingsOf(deps).risk
-  return { camp: camp?.key ?? null, risk: risk > 0 && gangs(world, deps).length > 0 ? risk : 0, supplies: suppliesOf(world, camp), boon: camp?.boon ?? null }
+  const { camp, rules: { risk = 0, supplies = false, boon = 'none' } } = rulesHere(world, deps)
+  const left = typeof supplies === 'number' ? supplies - (world.supplied[nameOfPlace(world, camp?.key ?? null)] ?? 0) : 0
+  return { camp: camp?.key ?? null, risk: risk > 0 && gangs(world, deps).length > 0 ? risk : 0, supplies: supplies === true ? 'always' : left > 0 ? left : null, boon: boon === 'none' ? null : boon }
 }
 /** Whether this game has nights in which somebody can come, so that the player wants to know about it. */
-export const hasRaids = (deps: RunDeps): boolean => settingsOf(deps).risk > 0 || deps.scene.nights.some((n) => (n.risk ?? 0) > 0) || deps.scene.camps.some((c) => c.risk > 0)
+export const hasRaids = ({ scene, settings }: RunDeps): boolean => [settings?.nights ?? {}, ...scene.nights].some((it) => (it.risk ?? 0) > 0 || (it.camps?.risk ?? 0) > 0) || scene.camps.some((c) => (c.risk ?? 0) > 0)
 
 export interface Raid { /** So long the party has slept. */ hours: number; by: string[] }
 /** Throws the dice for tonight. If somebody comes, they stand where the party can see them, and nobody has slept yet. */
@@ -112,8 +132,8 @@ function beside({ ground }: RunDeps, { x, y, layer }: Location): Location {
 
 /** What the place gives them after a whole night, and what they have eaten of its supplies. */
 export function afterNightHere(world: StoryWorld, content: Content, { camp, supplies, boon }: NightHere): StoryWorld {
-  const name = camp === null ? null : nameOfCamp(world, camp)
-  const next = name !== null && typeof supplies === 'number' ? { ...world, supplied: { ...world.supplied, [name]: (world.supplied[name] ?? 0) + 1 } } : world
+  const name = nameOfPlace(world, camp)
+  const next = typeof supplies === 'number' ? { ...world, supplied: { ...world.supplied, [name]: (world.supplied[name] ?? 0) + 1 } } : world
   if (!boon) return next
   const give = (w: World) => {
     for (const id of activeParty(w.state)) if (!w.creature(id).dead) w.applyFeature(id, boon.feature, { source: id, ends: [{ on: 'clock', at: w.state.clock + Math.round(boon.hours * HOUR) }] })

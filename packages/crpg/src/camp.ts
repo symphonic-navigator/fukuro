@@ -11,7 +11,7 @@ import { facingTo, freePlace, marching, type Place, type RunDeps } from './run.t
 import { groupOf } from './march.ts'
 import type { Scene, SceneCamp, Whereabouts } from './scene.ts'
 import { entryOf } from './sides.ts'
-import { afterNightHere, suppliesOf, type NightHere } from './nights.ts'
+import { afterNightHere, nightHere, type NightHere } from './nights.ts'
 import { howLong } from './control.ts'
 import { NIGHT, type StoryWorld } from './story.ts'
 import { isElsewhere } from './elsewhere.ts'
@@ -85,7 +85,7 @@ const rationsIn = ({ items }: GameState, item: string): string[] => Object.value
 export function supperOf(world: StoryWorld, deps: RunDeps, host: Pick<Host<StoryWorld>, 'apply'>, fed: readonly string[] | null = null): Supper | null {
   const { content, settings } = deps
   const item = settings?.rations ?? null
-  if (item === null || suppliesOf(world, campOf(world, deps)) !== null) return null
+  if (item === null || nightHere(world, deps).supplies !== null) return null
   const { party, creatures } = world.game
   const all = party.filter((m) => m.as !== 'reserve' && creatures[m.creature] && !creatures[m.creature]!.dead && !creatures[m.creature]!.link).map((m) => m.creature)
   const have = rationsIn(world.game, item).length

@@ -6,8 +6,8 @@ Use this to decide where the party may sleep, how dangerous that is, and what a 
 
 | File | What you do there |
 |---|---|
-| `game.yaml`, under `settings`, or `stories/<name>/settings.yaml` | `rest`, `night-risk`, `rations`: the rule for all scenes. A [level of difficulty](make-a-level-of-difficulty.md) can change them |
-| `scenes/<name>.yaml` | `rest`, `nights`: this scene, or a part of it. `camps`: the resting places |
+| `game.yaml`, under `settings`, or `stories/<name>/settings.yaml` | `rest`, `nights`, `rations`: the rule for all scenes. A [level of difficulty](make-a-level-of-difficulty.md) can change them |
+| `scenes/<name>.yaml` | `rest`, `nights`: this scene, its parts, and what all its resting places have in common. `camps`: the resting places |
 | `content/spell-effects/<name>.yaml` | What a resting place gives, if no feature of the engine suits |
 
 ## Steps
@@ -18,14 +18,37 @@ Use this to decide where the party may sleep, how dangerous that is, and what a 
    |---|---|
    | Sleep anywhere, no danger | nothing |
    | Sleep only at resting places | `rest: camps` |
-   | Sleep anywhere, but it is a risk away from resting places | `night-risk: 0.25`, and `raiders` in the scenes |
+   | Sleep anywhere, but it is a risk away from resting places | `nights: { risk: 0.25 }`, and `raiders` in the scenes |
    | Sleep costs food | `rations: item.trail-ration`: [make-nights-cost-food.md](make-nights-cost-food.md) |
 
    ```yaml
    # game.yaml
    settings:
-     night-risk: 0.25   # one night in four, away from camps. 0: nobody ever comes
+     nights: { risk: 0.25 }   # one night in four, away from camps. 0: nobody ever comes
    ```
+
+   The rules of a night are one block, and every level can say it. Each field is inherited by itself, so a level writes only what is different there. The later one wins:
+
+   | Level | Where |
+   |---|---|
+   | the game | setting `nights` |
+   | the scene | an entry of `nights` without `shapes` |
+   | a part of the scene | an entry with `shapes`. Of two that cover the party the later one wins |
+   | all camps | `camps: { ... }` inside of any of these three, in the same order |
+   | one camp | the camp itself |
+
+   ```yaml
+   # game.yaml: camps are not quite safe in this game, and all of them have food
+   settings:
+     nights: { risk: 0.25, camps: { risk: 0.05, supplies: true } }
+   ```
+
+   | Field | Meaning | Takes away what a level below says |
+   |---|---|---|
+   | `risk` | how likely somebody comes, 0 to 1 | `0` |
+   | `raiders` | who may come, only in a scene | `[]` |
+   | `supplies` | something to eat, `true` or for so many nights | `false` |
+   | `boon` | what a whole night gives | `none` |
 
 2. Say in the scene who comes. Without `raiders` nobody does, whatever the risk is. One name of the list is chosen, and a group comes as a whole. Whoever is `away: true` waits outside until such a night. Whoever stands in the scene already walks over.
 
@@ -37,11 +60,11 @@ Use this to decide where the party may sleep, how dangerous that is, and what a 
 
    | Field | Meaning |
    |---|---|
-   | `risk` | 0 to 1, here instead of `night-risk` |
+   | `risk` | 0 to 1, here instead of what the game says |
    | `raiders` | creatures and groups of this scene. The dead stay away, and with nobody left the risk is 0 |
-   | `shapes` | only in this part of the scene, with shapes like those of music areas. The first entry that covers the leader counts |
+   | `shapes` | only in this part of the scene, with shapes like those of music areas. They say only what is different there |
 
-3. Make a resting place. Every camp is safe, if you do not give it a `risk` of its own.
+3. Make a resting place. Every camp is safe, whatever the risk of the scene is. Only a `risk` of its own, or one in a block `camps`, changes that. In the Studio a click on a camp shows each rule and the level it comes from.
 
    ```yaml
    camps:
@@ -85,4 +108,5 @@ Use this to decide where the party may sleep, how dangerous that is, and what a 
 - Raiders are part of the scene, so there are only so many of them. That is on purpose: nobody can sleep for experience.
 - A party that sleeps because it is beaten meets them hurt. Take a group that a tired party can beat.
 - A game that has replaced the page Camp has to show `place` itself: [replace-a-page.md](replace-a-page.md).
+- A blessing or food said for the whole scene also counts at its camps. For the open country only: `camps: { boon: none }`.
 - `boon` with a bonus of a type, such as `competence`, does not add up with a spell that gives the same type.

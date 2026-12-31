@@ -500,7 +500,7 @@ describe('the beginning of a rest', () => {
 })
 
 describe('a night with somebody who comes', () => {
-  const RAID = `${TALKERS}---\nid: settings\nnight-risk: 1\nrations: item.trail-ration\n---\nid: state.woken\nsummary: How long the party has slept that night.\nowner: world\nkind: number\n---\nid: reaction.woken\nsummary: They remember it.\nwhen: { happened: raided }\nagain: true\neffects: [{ change: state.woken, by: 1 }]\n`
+  const RAID = `${TALKERS}---\nid: settings\nnights: { risk: 1 }\nrations: item.trail-ration\n---\nid: state.woken\nsummary: How long the party has slept that night.\nowner: world\nkind: number\n---\nid: reaction.woken\nsummary: They remember it.\nwhen: { happened: raided }\nagain: true\neffects: [{ change: state.woken, by: 1 }]\n`
   const wild = { size: [60, 12], creatures: [
     { key: 'brana', hero: hero('fighter', 3), name: 'Brana', at: [30, 5] }, { key: 'pell', character: 'character.pell', side: 'heroes', hero: hero('rogue', 3), name: 'Pell', at: [30, 7] },
     { key: 'orc', monster: 'creature.orc', at: [57, 6], away: true },

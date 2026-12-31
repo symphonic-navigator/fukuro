@@ -136,17 +136,16 @@ export const pick = <T extends { id: string }>(list: readonly T[], ref: string):
   list.find((it) => keyOf(it.id) === keyOf(ref)) ?? list.find((it) => nameOf(it.id) === ref)
 
 const isRecord = (it: unknown): it is Record<string, unknown> => typeof it === 'object' && it !== null && !Array.isArray(it)
+/** Line by line, also in the groups within a group. */
+const laidOver = (below: Record<string, unknown>, above: Record<string, unknown>): Record<string, unknown> =>
+  ({ ...below, ...Object.fromEntries(Object.entries(above).map(([key, value]) => { const own = below[key]; return [key, isRecord(value) && isRecord(own) ? laidOver(own, value) : value] })) })
 /** Finished settings with others above them. In groups such as "trade" each line counts for itself. */
 export const settingsUnder = (settings: Settings, above: GameSettings): Settings =>
-  ({ ...settings, ...Object.fromEntries(Object.entries(above).map(([key, value]) => { const own = (settings as Record<string, unknown>)[key]; return [key, isRecord(value) && isRecord(own) ? { ...own, ...value } : value] })) }) as Settings
+  laidOver(settings, above) as Settings
 /** The definitions of a story with the settings of its game below its own. In groups such as "trade" each line counts for itself. */
 export function withGameSettings(definitions: RawDefinition[], game: GameSettings = {}): RawDefinition[] {
   if (Object.keys(game).length === 0) return definitions
-  const over = ({ data, ...raw }: RawDefinition): RawDefinition => {
-    const own = data as Record<string, unknown>
-    const both = Object.fromEntries(Object.entries(game).flatMap(([key, value]) => (isRecord(value) && isRecord(own[key]) ? [[key, { ...value, ...own[key] }]] : [])))
-    return { ...raw, data: { ...game, ...own, ...both } }
-  }
+  const over = ({ data, ...raw }: RawDefinition): RawDefinition => ({ ...raw, data: laidOver(game, data as Record<string, unknown>) })
   const isSettings = ({ data }: RawDefinition) => isRecord(data) && data['id'] === 'settings'
   return definitions.some(isSettings) ? definitions.map((it) => (isSettings(it) ? over(it) : it)) : [...definitions, { data: { id: 'settings', ...game } }]
 }

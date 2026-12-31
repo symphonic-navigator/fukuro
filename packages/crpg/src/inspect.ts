@@ -116,12 +116,12 @@ export function inspectScene(atlas: Atlas, more: { scripts?: readonly FightScrip
   }
 
   // ---- nights ----
-  scene.nights.forEach((night, i) => {
-    const where = `nights.${i + 1}`
-    names(where, night.raiders, '"raiders"')
-    if (night.raiders.length === 0 && (night.risk ?? 0) > 0) say('hint', 'nobody-comes', where, 'There is a risk, but nobody who could come. Name creatures or groups in "raiders".')
-  })
-  for (const camp of scene.camps) if (camp.boon && !content.ofKind('feature').some((f) => f.id === camp.boon!.feature)) say('fault', 'unknown-feature', `camps.${camp.key}`, `The camp gives "${camp.boon.feature}", which is no feature of the rules.`)
+  const levels = [...scene.nights.flatMap((night, i) => [{ where: `nights.${i + 1}`, says: night }, { where: `nights.${i + 1}.camps`, says: night.camps ?? {} }]), ...scene.camps.map((camp) => ({ where: `camps.${camp.key}`, says: camp }))]
+  for (const { where, says: { risk = 0, raiders, boon } } of levels) {
+    names(where, raiders ?? [], '"raiders"')
+    if (risk > 0 && !levels.some((level) => (level.says.raiders ?? []).length > 0)) say('hint', 'nobody-comes', where, 'There is a risk, but nobody who could come. Name creatures or groups in "raiders".')
+    if (boon && boon !== 'none' && !content.ofKind('feature').some((f) => f.id === boon.feature)) say('fault', 'unknown-feature', where, `A night here gives "${boon.feature}", which is no feature of the rules.`)
+  }
 
   // ---- things ----
   const action = (where: string, what: string, id: string | undefined) => { if (id !== undefined && !(content.has(id) && id.startsWith('action.'))) { say('fault', 'unknown-action', where, `${what} does "${id}", which is no action.`); return false } return id !== undefined }

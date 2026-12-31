@@ -186,6 +186,20 @@ export const SceneTrapSchema = z.strictObject({
 })
 export type SceneTrap = z.infer<typeof SceneTrapSchema>
 
+/** What a night is like. Every level says only what it wants otherwise: the game, the scene, a part of it, the camp. */
+const NightRules = {
+  /** How likely the party is attacked in a night, 0 to 1. */
+  risk: z.number().min(0).max(1).optional(),
+  /** Who may come: creatures and groups of this scene. One of them is chosen, and a group comes as a whole. Also those with "away: true", who are nowhere before. Whoever is dead stays away. */
+  raiders: z.array(z.string()).optional(),
+  /** There is something to eat: nobody touches the rations of the party. "true" for good, a number for so many nights, "false" to take away what a level below gives. */
+  supplies: z.union([z.boolean(), z.number().int().min(1)]).optional(),
+  /** What everybody who comes along gets from a whole night: a feature of the rules, for so many hours. "none" takes away what a level below gives. */
+  boon: z.union([z.literal('none'), z.strictObject({ feature: z.string(), hours: z.number().positive().default(24) })]).optional(),
+}
+/** The same block for a whole scene, or for whatever else wants to be a level. `camps`: only for resting places, over everything that is said for the open. */
+export const NightRulesSchema = z.strictObject({ ...NightRules, camps: z.strictObject(NightRules).optional() })
+export type NightRules = z.infer<typeof NightRulesSchema>
 /** Where the party can rest or choose who comes along, if the scene asks for a camp. */
 export const SceneCampSchema = z.strictObject({
   key: z.string(),
@@ -197,22 +211,15 @@ export const SceneCampSchema = z.strictObject({
   radius: z.number().min(5).max(200).default(20),
   /** Here they stand who stay at home. Without any such camp it is the first one. */
   home: z.boolean().default(false),
-  /** How likely the party is attacked in a night here, 0 to 1. A camp is safe if nothing is said. */
-  risk: z.number().min(0).max(1).default(0),
-  /** There is something to eat: nobody touches the rations of the party. "true" for good, a number for so many nights. */
-  supplies: z.union([z.boolean(), z.number().int().min(1)]).default(false),
-  /** What everybody who comes along gets from a whole night here: a feature of the rules, for so many hours. */
-  boon: z.strictObject({ feature: z.string(), hours: z.number().positive().default(24) }).optional(),
+  /** What a night is like here. The camp has the last word. Nobody comes to a camp if no level says so. */
+  ...NightRules,
 })
 export type SceneCamp = z.infer<typeof SceneCampSchema>
-/** What the nights are like in this scene, or in a part of it, away from its camps. */
+/** What the nights are like in this scene, or in a part of it. */
 export const SceneNightSchema = z.strictObject({
-  /** Where this counts. Without shapes it is the whole scene. The first one that covers the leader counts. */
+  /** Where this counts. Without shapes it is the whole scene. A part says only what is different there, and of two parts the later one has the last word. */
   shapes: z.array(ShapeSchema).default([]),
-  /** How likely the party is attacked in a night, 0 to 1. Without it the setting "night-risk" counts. */
-  risk: z.number().min(0).max(1).optional(),
-  /** Who may come: creatures and groups of this scene. One of them is chosen, and a group comes as a whole. Also those with "away: true", who are nowhere before. Whoever is dead stays away. */
-  raiders: z.array(z.string()).default([]),
+  ...NightRulesSchema.shape,
 })
 export type SceneNight = z.infer<typeof SceneNightSchema>
 /** Where something is allowed. */
@@ -489,7 +496,7 @@ export const SceneSchema = z.strictObject({
   passages: z.array(ScenePassageSchema).default([]),
   /** Where the party can rest. With "camps" it can go to the camp from anywhere, and back. Without it the settings decide: anywhere. */
   rest: z.enum(WHEREABOUTS).optional(),
-  /** What the nights are like away from camps: how likely somebody comes, and who. */
+  /** What the nights are like: how likely somebody comes and who, what there is to eat, what they give. Over the setting "nights"; `camps` in it is for all resting places of the scene. */
   nights: z.array(SceneNightSchema).default([]),
   /** Where the player chooses who comes along. Without it the settings decide: at camps. */
   swap: z.enum(WHEREABOUTS).optional(),

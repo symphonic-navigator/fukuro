@@ -2,7 +2,7 @@
 import { change, scriptedDice } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, it } from 'vitest'
-import { groundOf, lastingOn, nightBetween, nightHere, morningWords, openStory, prepare, raidTonight, SceneSchema, sceneWorld, sleepThrough, supperOf, type RunDeps, type StoryWorld } from '../src/index.ts'
+import { groundOf, lastingOn, nightBetween, nightHere, nightLevels, nightRules, morningWords, openStory, prepare, raidTonight, SceneSchema, sceneWorld, sleepThrough, supperOf, type RunDeps, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()
 const { host } = openStory(content, { definitions: [] })
@@ -31,17 +31,46 @@ it('nobody comes unless the game or the scene says so', () => {
 })
 it('the setting is the risk everywhere, a scene and a part of it have their own, and a camp is safe', () => {
   const risk = 0.2
-  expect(nightHere(make({ nights: [{ raiders: ['pack'] }] }, { risk }).world, make({ nights: [{ raiders: ['pack'] }] }, { risk }).deps).risk).toBe(0.2)
-  const { world, atFire, deps, id } = make({ nights: [{ shapes: [{ at: [50, 6], size: [20, 12] }], risk: 0.9, raiders: ['orc'] }, { risk: 0.4, raiders: ['pack'] }] }, { risk })
+  expect(nightHere(make({ nights: [{ raiders: ['pack'] }] }, { nights: { risk } }).world, make({ nights: [{ raiders: ['pack'] }] }, { nights: { risk } }).deps).risk).toBe(0.2)
+  const { world, atFire, deps, id } = make({ nights: [{ shapes: [{ at: [50, 6], size: [20, 12] }], risk: 0.9, raiders: ['orc'] }, { risk: 0.4, raiders: ['pack'] }] }, { nights: { risk } })
   const there = { ...world, places: { ...world.places, [id('brana')]: { ...world.places[id('brana')]!, x: 45 } } }
   expect([world, there, atFire].map((w) => nightHere(w, deps).risk)).toEqual([0.4, 0.9, 0])
   const risky = make({ camps: [{ key: 'fire', at: [6, 6], risk: 0.1 }], nights: [{ raiders: ['pack'] }] })
   expect(nightHere(risky.atFire, risky.deps)).toMatchObject({ camp: 'fire', risk: 0.1 })
 })
+it('every level says only what it wants otherwise: the game, the scene, a part of it, the camp', () => {
+  const BLESS = { feature: 'feature.bless', hours: 24 }
+  const part = { shapes: [{ at: [50, 6], size: [20, 12] }] }
+  const { world, atFire, deps, id } = make(
+    { nights: [{ ...part, boon: 'none' }, { raiders: ['pack'], boon: BLESS }], camps: [{ key: 'fire', at: [6, 6] }, { key: 'inn', at: [20, 6], risk: 0.1, supplies: false }] },
+    { nights: { risk: 0.3, camps: { supplies: true } } },
+  )
+  const at = (x: number) => ({ ...world, places: { ...world.places, [id('brana')]: { ...world.places[id('brana')]!, x } } })
+  // The part takes the blessing away, and leaves the rest as it is, wherever it stands in the list.
+  expect(nightHere(world, deps)).toEqual({ camp: null, risk: 0.3, supplies: null, boon: BLESS })
+  expect(nightHere(at(45), deps)).toEqual({ camp: null, risk: 0.3, supplies: null, boon: null })
+  // What is said for camps counts only there, and a camp has the last word.
+  expect(nightHere(atFire, deps)).toEqual({ camp: 'fire', risk: 0, supplies: 'always', boon: BLESS })
+  expect(nightHere(at(20), deps)).toEqual({ camp: 'inn', risk: 0.1, supplies: null, boon: BLESS })
+  // The scene can say it for its camps, over the game.
+  const own = make({ nights: [{ raiders: ['pack'], camps: { risk: 0.2, supplies: 2 } }] }, { nights: { risk: 0.3, camps: { risk: 0.05 } } })
+  expect(nightHere(own.atFire, own.deps)).toMatchObject({ risk: 0.2, supplies: 2 })
+  expect(nightHere(own.world, own.deps)).toMatchObject({ risk: 0.3, supplies: null })
+})
+it('says which level a rule comes from', () => {
+  const { deps } = make({ nights: [{ raiders: ['pack'], camps: { supplies: 1 } }], camps: [{ key: 'fire', at: [6, 6], risk: 0.1 }] }, { nights: { risk: 0.3 } })
+  expect(nightRules(nightLevels(deps, deps.scene.camps[0]!.at, deps.scene.camps[0]!)).from).toEqual({ risk: 'camp', raiders: 'scene', supplies: 'scene' })
+  expect(nightRules(nightLevels(deps, [30, 5], null)).from).toEqual({ risk: 'game', raiders: 'scene' })
+})
+it('supplies in the open are counted for the scene', () => {
+  const { world, deps } = make({ nights: [{ supplies: 1 }] }, { rations: RATION })
+  const after = sleepThrough(world, content, host, null, { here: nightHere(world, deps) })
+  expect([nightHere(world, deps).supplies, nightHere(after, deps).supplies]).toEqual([1, null])
+})
 it('there is no risk without anybody who could come', () => {
-  const none = make({}, { risk: 0.5 })
+  const none = make({}, { nights: { risk: 0.5 } })
   expect(nightHere(none.world, none.deps).risk).toBe(0)
-  const { world, deps, id } = make({ nights: [{ raiders: ['pack'] }] }, { risk: 0.5 })
+  const { world, deps, id } = make({ nights: [{ raiders: ['pack'] }] }, { nights: { risk: 0.5 } })
   const kill = (w: StoryWorld, ...keys: string[]) => ({ ...w, game: change(w.game, content, (it) => { for (const key of keys) it.creature(id(key)).dead = true }).state })
   expect([kill(world, 'wolf'), kill(world, 'wolf', 'cub')].map((w) => nightHere(w, deps).risk)).toEqual([0.5, 0])
 })

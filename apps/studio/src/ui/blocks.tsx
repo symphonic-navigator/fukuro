@@ -1,5 +1,5 @@
 // The sheets of floors, stairs, things, places, patrols, groups, camps and fights, and how somebody thinks.
-import { FIGHT_SCRIPTS, meaningId, SceneCampSchema, SceneFightSchema, SceneFloorSchema, SceneGroupSchema, SceneHillSchema, SceneLinkSchema, SceneObjectSchema, ScenePassageSchema, ScenePatrolSchema, ScenePlaceSchema, SceneStairsSchema, SceneTrapSchema, settingsFor, storeysOf, tableOf, type Scene, type SceneCreature, type SceneGroup, type SceneHill, type SceneObject } from '@fukuro/crpg'
+import { FIGHT_SCRIPTS, meaningId, nightLevels, nightRules, runSettingsOf, type NightLevelName, type SceneCamp, SceneCampSchema, SceneFightSchema, SceneFloorSchema, SceneGroupSchema, SceneHillSchema, SceneLinkSchema, SceneObjectSchema, ScenePassageSchema, ScenePatrolSchema, ScenePlaceSchema, SceneStairsSchema, SceneTrapSchema, settingsFor, storeysOf, tableOf, type Scene, type SceneCreature, type SceneGroup, type SceneHill, type SceneObject } from '@fukuro/crpg'
 import { DIALS, dialProblem, type Dial } from '@fukuro/mind'
 import { STEEP } from '@fukuro/world'
 import { useMemo, useState, type ReactNode } from 'react'
@@ -36,6 +36,25 @@ function Many({ label, value, options, onChange }: { label: string; value: reado
       <div className="flex flex-wrap gap-1">{options.map((o) => <button key={o.value} type="button" className="btn px-2 py-0.5 text-sm" title={o.title} aria-pressed={value.includes(o.value)} onClick={() => onChange(value.includes(o.value) ? value.filter((v) => v !== o.value) : [...value, o.value])}>{o.label}</button>)}</div>
     </div>
   )
+}
+const LEVELS: Record<NightLevelName, string> = { engine: 'nobody says otherwise', game: 'from the game', scene: 'from the scene', part: 'from this part of the scene', camp: 'said here' }
+/** What a night is like at a camp: what it says itself, and what it gets from the levels below. */
+function CampNight({ studio, camp, change }: { studio: Studio; camp: SceneCamp; change: (edit: (it: SceneCamp) => void) => void }) {
+  const { rules, from } = nightRules(nightLevels({ scene: studio.editor.scene, settings: { nights: runSettingsOf(studio.usualSettings()).nights } }, camp.at, camp))
+  const line = (field: 'risk' | 'supplies' | 'boon', input: ReactNode) => (
+    <div className="grid gap-1">
+      {input}
+      <span className="flex items-center gap-2 text-sm text-dim">{LEVELS[from[field] ?? 'engine']}{camp[field] !== undefined && <button className="btn px-2 py-0.5 text-sm" title="Take it from the scene or the game again" onClick={() => change((x) => { delete x[field] })}>Inherit</button>}</span>
+    </div>
+  )
+  const { risk = 0, supplies = false, boon = 'none' } = rules
+  const boons = content.ofKind('feature').filter((f) => f.kind === 'spell-effect' || (boon !== 'none' && f.id === boon.feature)).map((f) => ({ value: f.id, label: f.name })).sort((a, b) => a.label.localeCompare(b.label))
+  return <>
+    {line('risk', <Num label="Risk of a raid at night (%)" value={Math.round(risk * 100)} min={0} max={100} step={5} onChange={(n) => change((x) => { x.risk = n / 100 })} />)}
+    {line('supplies', <Num label="Nights with food (0: none, 99: always)" value={supplies === true ? 99 : Number(supplies)} min={0} max={99} onChange={(n) => change((x) => { x.supplies = n === 0 ? false : n >= 99 ? true : n })} />)}
+    {line('boon', <Field label="What a night gives"><Pick label="What a night gives" value={boon === 'none' ? 'none' : boon.feature} options={[{ value: 'none', label: 'Nothing' }, ...boons]} onPick={(v) => change((x) => { x.boon = v === 'none' ? 'none' : { feature: v, hours: boon === 'none' ? 24 : boon.hours } })} /></Field>)}
+    {boon !== 'none' && <Num label="For so many hours" value={boon.hours} min={1} max={240} onChange={(n) => change((x) => { x.boon = { feature: boon.feature, hours: n } })} />}
+  </>
 }
 /** Everything about it as it stands in the file, for what has no field of its own. */
 export function AsText({ value, schema, onChange, open = false }: { value: unknown; schema: Read; onChange: (value: never) => void; open?: boolean }) {
@@ -190,7 +209,7 @@ function Fields({ studio, kind, index, change }: { studio: Studio; kind: BlockKi
         <button className="btn" aria-pressed={editor.tool.type === 'patrol'} onClick={() => { editor.use({ type: 'patrol', key: p.key }); if (editor.tool.type !== 'patrol') editor.select({ kind: 'patrol', index }) }}>Add points</button>
       </>
     }
-    case 'camp': { const c = scene.camps[index]!; return <>{name(c.name, 'Camp')}<Num label="Around it (ft)" value={c.radius} min={5} max={200} step={5} onChange={(n) => change((x) => { x.radius = n })} /><label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={c.home} onChange={(e) => change((x) => { x.home = e.target.checked })} />Those who stay at home are here</label><Num label="Risk of a raid at night (%)" value={Math.round(c.risk * 100)} min={0} max={100} step={5} onChange={(n) => change((x) => { x.risk = n / 100 })} /><Num label="Nights with food (0: none)" value={c.supplies === true ? 99 : Number(c.supplies)} min={0} max={99} step={1} onChange={(n) => change((x) => { x.supplies = n === 0 ? false : n >= 99 ? true : n })} /></> }
+    case 'camp': { const c = scene.camps[index]!; return <>{name(c.name, 'Camp')}<Num label="Around it (ft)" value={c.radius} min={5} max={200} step={5} onChange={(n) => change((x) => { x.radius = n })} /><label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={c.home} onChange={(e) => change((x) => { x.home = e.target.checked })} />Those who stay at home are here</label><CampNight studio={studio} camp={c} change={change as (edit: (it: SceneCamp) => void) => void} /></> }
     case 'passage': {
       const p = scene.passages[index]!
       const there = studio.sceneAt(p.to)
