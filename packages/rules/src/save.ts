@@ -2,7 +2,7 @@
 import { z } from 'zod'
 import { sortOut } from './aside.ts'
 import type { Content } from './content.ts'
-import { syncFeatures } from './build.ts'
+import { syncFeatures, takeBackDoubles } from './build.ts'
 import { change, openQuestion } from './commands.ts'
 import { FORMAT_VERSION, GameStateSchema, type GameState } from './state.ts'
 
@@ -76,7 +76,13 @@ export function loadGame(text: string, content: Content, options: { migrations?:
   const { lost, gone, back } = sortOut(game, content)
   if (lost.length > 0) return { ok: false, problems: lost.map((id) => `The save uses ${id}, which does not exist here.`) }
   // Whoever has lost or got something back is put together anew, and so is everybody whose class may say something else now.
-  if (gone.length + back.length > 0 || contentFingerprint !== content.fingerprint) game = change(game, content, (w) => { for (const id of Object.keys(w.state.creatures)) syncFeatures(w, id) }).state
+  if (gone.length + back.length > 0 || contentFingerprint !== content.fingerprint) {
+    game = change(game, content, (w) => { for (const id of Object.keys(w.state.creatures)) {
+      const doubles = takeBackDoubles(w, id)
+      if (doubles.length > 0) notes.push(`${w.creature(id).name} had this by another way already, and may choose anew: ${doubles.map((it) => content.feature(it).name).join(', ')}.`)
+      syncFeatures(w, id)
+    } }).state
+  }
   if (gone.length > 0) notes.push(`Not known here, and put aside: ${gone.join(', ')}. It comes back when it is known again.`)
   if (back.length > 0) notes.push(`Known again, and back: ${back.join(', ')}.`)
 

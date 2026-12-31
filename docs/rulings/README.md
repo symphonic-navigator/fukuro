@@ -121,6 +121,7 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Hideous Laughter | Without the +4 on saves for creatures of another type. Later. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Favored enemies | Two tags where the rulebook has two words: an evil outsider has to be both. What fits twice counts once, the highest. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Combat style | Works in heavy armor too. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| A feat that somebody has already | Is not offered a second time, neither by a combat style or a talent nor as a feat. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Scrolls and wands of spells with several levels | The level is that of the class that casts most. The lists of bards and rangers count only if nobody else has the spell. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Animal companions | Bird, badger, cat, dog, horse, viper and wolf. Camel, pony, dire rat and constrictor: later. The player plays them like heroes; Handle Animal and tricks are not asked for. Their feats and skills they pick by themselves. Nobody rides. | `packages/rules-data/test/hunters-bond.test.ts` |
 | Animal companions that die | Back after the next night, with their name, instead of a new one after a ceremony of 24 hours. | `packages/rules-data/test/hunters-bond.test.ts` |

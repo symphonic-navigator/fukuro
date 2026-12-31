@@ -120,7 +120,7 @@ export const FOOT: Readonly<Record<'road' | 'sight' | 'strike' | 'opening' | 'fi
     { key: 'O', words: 'Orders', held: true, does: ({ desk }) => desk?.setWheel({ kind: 'orders', picked: null }) }, MENU, AGAIN, { key: 'Shift I', words: 'Potions', does: (studio) => void goTo(studio, 'potions') },
   ],
   fight: [
-    { key: 'Space', words: 'End turn', does: ({ commander }) => { if (commander?.actor) commander.order({ type: 'end-turn', actor: commander.actor }) } }, SKILLS, AGAIN, { key: 'I', words: 'Bag', does: (studio) => void goTo(studio, 'gear') }, { key: 'Shift I', words: 'Potions', does: (studio) => void goTo(studio, 'potions') },
+    { key: 'Space', words: 'End turn', does: ({ commander }) => commander?.endTurn() }, SKILLS, AGAIN, { key: 'I', words: 'Bag', does: (studio) => void goTo(studio, 'gear') }, { key: 'Shift I', words: 'Potions', does: (studio) => void goTo(studio, 'potions') },
     { key: 'Z', words: 'Weapon sets', held: true, does: ({ desk }) => desk?.setWheel({ kind: 'sets', picked: null }), when: hasSets },
     { key: 'Y', words: 'Look closely', does: (studio) => void studio.lookClosely() }, { key: 'P', words: 'Score', does: ({ session }) => session?.score.toggle() }, GATHER, { key: 'L', words: 'Combat log', does: (studio) => studio.showSide(studio.side === 'log' ? null : 'log') }, MENU,
   ],

@@ -1,6 +1,6 @@
 // Sorcerer, bard and ranger. The numbers are those of the Core Rulebook.
 import { describe, expect, it } from 'vitest'
-import { buildFaults, castable, featureOptions, heroKinds, levelProblem, levelUp, makeHero, onlyInFight, openPicks, optionsFor, previewAttack, rest, spellbooks, spellDc, spellFailure, tagsOf, type HeroSpec } from '@fukuro/rules'
+import { buildFaults, castable, featureOptions, heroKinds, levelProblem, levelUp, loadGame, look, makeHero, onlyInFight, openPicks, optionsFor, previewAttack, rest, saveGame, spellbooks, spellDc, spellFailure, tagsOf, type HeroSpec } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { hero, loadRules } from '../src/node.ts'
 
@@ -412,6 +412,36 @@ describe('the hunt', () => {
     const { t, id } = at(ranger(2, { 'favored-enemy': ['feature.favored-enemy:undead'], 'combat-style': ['feature.style-archery-precise-shot'] }))
     expect(t.has(id, 'feature.precise-shot')).toBe(true)
     expect(t.look((w) => buildFaults(w, id)).filter((f) => !f.missing)).toEqual([])
+  })
+  const style = (more: Partial<HeroSpec>, choices: Record<string, string[]> = {}) => {
+    const { t, id } = at(ranger(2, choices, more))
+    return t.look((w) => featureOptions(w, id, { progression: 'class.ranger', choice: 'combat-style' })).filter((o) => o.taken).map((o) => o.id.slice('feature.style-'.length))
+  }
+  it('a combat style offers no feat that the hero has already', () => {
+    expect(style({})).toEqual([])
+    expect(style({ feats: ['feature.point-blank-shot', 'feature.precise-shot'] })).toEqual(['archery-point-blank-shot', 'archery-precise-shot'])
+    const { t, id } = at(ranger(2, {}, { feats: ['feature.point-blank-shot'] }))
+    const problem = (pick: string) => t.look((w) => levelProblem(w, id, { choices: { 'class.ranger': { 'combat-style': [`feature.style-${pick}`] } } }))
+    expect([problem('archery-point-blank-shot'), problem('archery-precise-shot')]).toEqual(['Archery: Point-Blank Shot is there already', null])
+  })
+  it('and nobody learns as a feat what a style or the class has brought', () => {
+    const feats = (level: number, choices: Record<string, string[]>) => { const { t, id } = at(ranger(level, choices)); return t.look((w) => featureOptions(w, id, 'feat')).filter((o) => o.taken).map((o) => o.id) }
+    expect(feats(2, { 'combat-style': ['feature.style-archery-rapid-shot'] })).toEqual(['feature.rapid-shot'])
+    expect(feats(3, {})).toEqual(['feature.endurance'])
+  })
+  it('not even both at once', () => {
+    const { t, id } = at(ranger(2, {}))
+    expect(t.look((w) => levelProblem(w, id, { feats: ['feature.power-attack'], choices: { 'class.ranger': { 'combat-style': ['feature.style-great-weapon-power-attack'] } } }))).toMatch(/there already/)
+  })
+  it('an older save with the same feat twice gets its choice back', () => {
+    const twice = { 'favored-enemy': ['feature.favored-enemy:undead'], 'combat-style': ['feature.style-archery-point-blank-shot'] }
+    const { t, id } = at(ranger(2, twice, { feats: ['feature.point-blank-shot'] }))
+    const loaded = loadGame(saveGame({ ...t.state, contentFingerprint: 'older' }), content)
+    if (!loaded.ok) throw new Error(loaded.problems.join())
+    const hero = loaded.state.creatures[id]!
+    expect([hero.feats, hero.progressions[0]!.choices['combat-style']]).toEqual([['feature.point-blank-shot'], []])
+    expect(loaded.notes.join(' ')).toMatch(/may choose anew: Archery: Point-Blank Shot/)
+    expect(look(loaded.state, content, (w) => [w.has(id, 'feature.point-blank-shot'), openPicks(w, id).choices.map((c) => c.choice)])).toEqual([true, ['combat-style']])
   })
   it('spells begin at level 4 for those who are wise, with a caster level 3 behind', () => {
     const book = (level: number, wis: number) => { const { t, id } = at(ranger(level, {}, { scores: { ...TENS, wis } })); return t.look((w) => { const b = spellbooks(w, id)[0]; return b && [b.slots[1], b.casterLevel] }) }

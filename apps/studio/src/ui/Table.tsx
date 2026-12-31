@@ -301,7 +301,7 @@ export function Table({ studio }: { studio: Studio }) {
           if (key === ' ' && (byMouse || (event.target as HTMLElement).tagName !== 'BUTTON')) {
             event.preventDefault()
             if (score.open && !score.playing) { if (!event.repeat) void score.play() }
-            else if (actor && !event.repeat) commander.order({ type: 'end-turn', actor })
+            else if (actor && !event.repeat) commander.endTurn()
             else if (!actor) commander.session.skip()
           }
           if (key === 'f' && actor) stage.focus(actor)
@@ -339,8 +339,8 @@ export function Table({ studio }: { studio: Studio }) {
         const dt = Math.min(0.1, (now - last) / 1000)
         // While somebody looks at what a quality costs, the whole rate counts.
         stage.calm = studio.settings.calm && !studio.tuning && document.querySelector(OPEN) !== null
-        // In the dark of a night the graphics chip has nothing else to do.
-        stage.covered = studio.dreams.dark
+        // In the dark of a night, and behind the screen on which somebody goes up a level, nobody would see the scene: the graphics chip has nothing to do.
+        stage.covered = studio.dreams.dark || document.querySelector('dialog.cs[data-ui-window=level][open]') !== null
         last = now
         const axis = (plus: string[], minus: string[]) => Number(plus.some((k) => held.has(k))) - Number(minus.some((k) => held.has(k)))
         const [x, y, turn] = [axis(['d', 'arrowright'], ['a', 'arrowleft']), axis(['w', 'arrowup'], ['s', 'arrowdown']), axis(['q'], ['e'])]

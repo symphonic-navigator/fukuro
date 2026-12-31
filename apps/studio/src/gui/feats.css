@@ -1,0 +1,8 @@
+/* What a hero has learned: a list on the left, and one of it in full. */
+.g-page[data-page=feats] { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) calc(27 * var(--u)); column-gap: calc(1.6 * var(--u)) }
+.g-feats { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; padding: calc(.3 * var(--u)) }
+.g-feats h3 { font: 500 calc(1.6 * var(--u)) / 1.1 var(--title); margin: calc(.8 * var(--u)) 0 calc(.5 * var(--u)) } .g-feats section > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(17 * var(--u)), 1fr)); gap: calc(.3 * var(--u)) }
+.g-feats .g-feat { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: calc(1 * var(--u)); min-height: calc(4 * var(--u)); padding: calc(.3 * var(--u)) calc(1 * var(--u)); text-align: left; scroll-margin: calc(3 * var(--u)) }
+.g-feat .words { display: grid } .g-feat b { font-size: calc(1.2 * var(--u)) } .g-feat small { color: var(--soft); font-size: calc(1 * var(--u)) }
+[data-room~=narrow] .g-page[data-page=feats] { grid-template-columns: minmax(0, 1fr) calc(20 * var(--u)); column-gap: calc(1 * var(--u)) }
+[data-room~=tight] .g-page[data-page=feats] { display: flex; flex-direction: column; overflow: hidden } [data-room~=tight] .g-page[data-page=feats] > .g-feats { flex: 3 1 0; overflow-y: auto !important } [data-room~=tight] .g-page[data-page=feats] > .g-about { flex: 2 1 0; min-height: 0; overflow-y: auto !important }

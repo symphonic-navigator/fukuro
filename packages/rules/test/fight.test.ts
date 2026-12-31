@@ -129,7 +129,7 @@ describe('attacks', () => {
     const giant = t.monster('creature.giant')
     t.fight({ [mira]: [5, 5], [giant]: [6, 5] }).turnOf(mira)
     t.dice(10, 1).do({ type: 'full-attack', actor: mira, target: giant, style: ['two-weapon'] })
-    expect(t.happened('attack')[0]!.parts.find((p) => p.label === 'first attack')?.value).toBe(-4)
+    expect(t.happened('attack')[0]!.parts.find((p) => p.label === 'two weapons')?.value).toBe(-4)
     expect(t.state.encounter!.turns[mira]!.attacks.map((a) => [a.label, a.penalty])).toEqual([['attack 2', -9], ['off hand', -8]])
     expect(whyNot(t.state, { type: 'move', actor: mira, path: [{ x: 4, y: 5, layer: 0 }, { x: 3, y: 5, layer: 0 }] }, t.content)).toBeNull()
     t.dice(1).do({ type: 'full-attack', actor: mira, target: giant })

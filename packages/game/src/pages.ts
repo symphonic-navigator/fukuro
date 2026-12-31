@@ -790,6 +790,8 @@ export interface MomentNow {
   /** It has been read. It is still here for almost a second, time enough to fade. */
   going: boolean
 }
+/** A feat, or something that class, species or background bring. `from` says which of them, such as "Ranger, level 2: Combat Style". */
+export interface Learned { id: string; name: string; text: string; glyph: string; from: string }
 export interface Pages {
   /** What one knows of quests. `chosen` is the quest or the note that is read. */
   journal: {
@@ -887,6 +889,16 @@ export interface Pages {
     }
   }
   /** What the hero wears, and what lies in the bag. What is pointed at is tried on: <Figure> wears it, and the numbers move. */
+  /** What the hero has learned that is no number. `chosen` is the id of one of them. */
+  feats: {
+    data: {
+      /** Feats first, then what class, species and background bring. */
+      chapters: readonly { title: string; feats: readonly Learned[] }[]
+      /** The one that is looked at. */
+      about: Learned | null
+    }
+    orders: Record<string, never>
+  }
   /** What the hero can use up on themselves, just like that: potions, and later whatever else needs no aim. */
   potions: {
     data: {
@@ -1628,6 +1640,8 @@ export interface Pages {
       fight: boolean
       /** They can act now. */
       mine: boolean
+      /** Somebody else has the turn. The places then show the beginning of their next one, so draw them as something that cannot be pressed now. False while their own deed is still seen. */
+      waits: boolean
       /** They lie on the ground. `places` holds what can be done from there, with standing up in the first one, and `own` and `pages` are empty until they are on their feet. */
       ground: boolean
       /** Twelve places, the same for everybody. Null: there is nothing in it. */
@@ -1639,6 +1653,8 @@ export interface Pages {
       /** What is switched on. */
       on: readonly BarThing[]
       /** What is being aimed, and whether it can be done already. */
+      /** What is left of a full attack that has begun, whether anybody is in reach for it, and whether the end of the turn waits for a second yes. */
+      attacks: { left: number; reach: boolean; asks: boolean } | null
       aiming: { words: string; ready: boolean; /** What the button does then, such as "Do it". */ finish?: string } | null
       /** What is left of the turn. Null: it is not theirs. */
       actions: readonly TurnAction[] | null

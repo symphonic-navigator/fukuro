@@ -4,7 +4,7 @@ import { definePart, type Figure, type PartProps } from '@fukuro/game'
 import { useState, type CSSProperties } from '@fukuro/game/react'
 import { Glyph, Heading, Leaning, Lines, NameIt, Page, Progress, Row, Scale, toneOf, useHand, Who, type GlyphName, Told } from '@fukuro/game/ui'
 
-function HeroPage({ data, orders, choose }: PartProps<'hero'>) {
+function HeroPage({ data, orders, choose, open }: PartProps<'hero'>) {
   const { hero, main, scores, skills, about, progress, computer } = data
   const [naming, setNaming] = useState(false)
   const mouse = useHand() === 'mouse'
@@ -25,6 +25,7 @@ function HeroPage({ data, orders, choose }: PartProps<'hero'>) {
         <div className="g-doors">
           <Row title="Who decides what this hero does in a fight" onClick={() => orders.leaveToComputer(!computer)}><Glyph name="person" size={22} /><span className="words"><b>{computer ? 'The computer plays' : 'I play'}</b><small>Who decides in a fight</small></span></Row>
           <Row title="Attacks of opportunity, counterspells and whatever else happens in the turn of others" onClick={() => orders.openReactions()}><Glyph name="guard" size={22} /><span className="words"><b>Reactions</b><small>Always, ask or never</small></span></Row>
+          {data.abilities.length > 0 && <Row title="Feats, and what class, species and background bring" onClick={() => open('feats')}><Glyph name="rise" size={22} /><span className="words"><b>Feats</b><small>What {hero.name} has learned</small></span></Row>}
           {data.naming && <Row data-ui-key="x" data-ui-words="Name" onClick={() => setNaming(true)}><Glyph name="book" size={22} /><span className="words"><b>Give a name</b><small>What {hero.name} is called</small></span></Row>}
           <Row data-ui-key="y" data-ui-words="Portrait" onClick={() => orders.openPortrait()}><Glyph name="camera" size={22} /><span className="words"><b>Portrait studio</b><small>Another picture</small></span></Row>
         </div>
@@ -33,7 +34,6 @@ function HeroPage({ data, orders, choose }: PartProps<'hero'>) {
         {data.leanings.map((it) => <div key={it.id} className="g-lean"><Leaning of={it} /></div>)}
         {data.regards.length > 0 && <div className="g-regards">{data.regards.map((it) => <div key={it.id} className="g-regard"><p><span>{it.name}</span><em data-tone={toneOf(it.good)}>{[it.step, it.value].filter((v) => v !== null).join(', ')}</em></p><Scale of={it} /></div>)}</div>}
         <h3>Skills</h3>{cells(skills, 5)}
-        {data.abilities.length > 0 && <><h3>What {hero.name} can do</h3><ul className="g-text-list">{data.abilities.map((it) => <li key={it.id}><b>{it.name}.</b> <Told>{it.text}</Told></li>)}</ul></>}
       </section>
       <aside className="g-about" aria-live="polite">
         <h3>{about.name}</h3>

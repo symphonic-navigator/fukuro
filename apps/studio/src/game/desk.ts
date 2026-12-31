@@ -11,7 +11,7 @@ import { BestiaryDesk } from './bestiary.ts'
 import { PrepDesk, type PrepRoad } from './preparing.ts'
 import { SpellDesk } from './spells.ts'
 
-export const PAGES = ['hero', 'level', 'portrait', 'reactions', 'gear', 'potions', 'skills', 'spells', 'formation', 'preparations', 'bestiary', 'grounds', 'companions'] as const
+export const PAGES = ['hero', 'level', 'portrait', 'reactions', 'gear', 'potions', 'skills', 'feats', 'spells', 'formation', 'preparations', 'bestiary', 'grounds', 'companions'] as const
 /** One of ours, or a page that the game brings. */
 export type PageId = (typeof PAGES)[number] | (string & {})
 /** Pages behind the one of the hero. From there a step back leads to it. */
@@ -186,7 +186,9 @@ export class Desk {
   /** After every change of the fight: whoever begins a turn is selected, and nobody stays selected who is gone. */
   follow(): void {
     this.#turnToMarked()
-    const { actor } = this.commander
+    const { score, snapshot: { busy } } = this.commander.session
+    // The next one has the turn as soon as the rules say so. While the score plays, turns go to and fro, and nobody follows them.
+    const actor = score.open ? this.commander.actor : this.commander.upNext
     if (actor && actor !== this.#actor) {
       const other = this.selected !== actor
       this.selected = actor
@@ -195,8 +197,8 @@ export class Desk {
       this.#came = null
       if (other) this.#turnBar()
     }
-    // While something plays nobody has an order to give, but it is still the same turn.
-    if (!this.commander.session.snapshot.busy) this.#actor = actor
+    // While the score plays nobody has an order to give, but it is still the same turn.
+    if (!score.open || !busy) this.#actor = actor
     const { party } = this
     if (!this.selected || !party.includes(this.selected)) this.selected = party[0] ?? null
     // Down or up again: it is another bar, and what was at the light is not there any more.
@@ -206,6 +208,11 @@ export class Desk {
       this.opened = null
       if (this.light && this.page === null) this.light = { slot: this.#begins() }
     }
+  }
+  /** In a fight, and somebody else has the turn: they can only be looked at. What their bar shows is the beginning of their next turn. */
+  waits(id: string): boolean {
+    const { encounter } = this.commander.session.snapshot.state
+    return encounter !== null && encounter.winner === null && !this.commander.session.score.open && !this.commander.sharing.includes(id)
   }
   /** Selects a hero. If they can act right now, they take over. */
   select(id: string): void {

@@ -58,6 +58,40 @@ test('selecting a hero who can act right now hands over the turn, any other is o
   await settled()
   expect(commander.actor).toBe('brana')
 })
+test('when a turn is over the bar goes on to the next hero at once, and waits while others act', async () => {
+  const { session, commander, desk } = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
+  // What is seen whenever anything changes, also while the film still plays.
+  const seen: { acts: string; selected: string | null; waits: boolean; busy: boolean }[] = []
+  commander.subscribe(() => {
+    const { state, busy } = session.snapshot
+    seen.push({ acts: currentActor(state.encounter!)!, selected: desk.selected, waits: desk.waits(desk.selected!), busy })
+  })
+  expect([desk.waits('brana'), desk.waits('pell'), desk.waits('dagna')]).toEqual([false, false, true])
+  await session.order({ type: 'end-turn', actor: 'brana' })
+  const early = seen.filter((it) => it.acts === 'pell' && it.busy)
+  expect(early.length).toBeGreaterThan(0)
+  for (const it of early) expect(it).toMatchObject({ selected: 'pell', waits: false })
+  seen.length = 0
+  await session.order({ type: 'end-turn', actor: 'pell' })
+  await settled()
+  const orc = seen.filter((it) => it.acts === 'orc')
+  expect(orc.length).toBeGreaterThan(0)
+  for (const it of orc) expect(it).toMatchObject({ selected: 'pell', waits: true })
+  expect([commander.actor, desk.selected, desk.waits('dagna')]).toEqual(['dagna', 'dagna', false])
+})
+test('whoever looks at another hero during a deed keeps looking at them', async () => {
+  const { session, commander, desk } = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
+  const deed = session.order({ type: 'total-defense', actor: 'brana' })
+  desk.select('dagna')
+  await deed
+  expect([commander.actor, desk.selected, desk.waits('dagna'), desk.waits('brana')]).toEqual(['brana', 'dagna', true, false])
+})
+test('the only hero left is selected again in every round', async () => {
+  const { session, commander, desk } = await table([PARTY[0]!, PARTY[3]!], ['brana', 'orc'])
+  await session.order({ type: 'end-turn', actor: 'brana' })
+  await settled()
+  expect([commander.actor, desk.selected, desk.waits('brana')]).toEqual(['brana', 'brana', false])
+})
 test('the next hero is the next one who can act too', async () => {
   const { commander, desk } = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
   desk.next()
@@ -207,6 +241,8 @@ test('opening the book at an ability, turning pages, closing', async () => {
   desk.openAt(desk.abilityAt({ slot: 0 })!)
   expect([desk.page, desk.chosen !== null]).toEqual(['skills', true])
   // The last page of a screen is followed by its first.
+  turnPage({ desk, tale: null }, 1)
+  expect(desk.page).toBe('feats')
   turnPage({ desk, tale: null }, 1)
   expect(desk.page).toBe('spells')
   turnPage({ desk, tale: null }, 1)
