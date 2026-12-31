@@ -10,7 +10,7 @@ function table() {
   vi.stubGlobal('HTMLDialogElement', class {})
   vi.stubGlobal('document', { querySelector: () => (window.open ? { dataset: {}, querySelectorAll: () => [], closest: () => null, matches: () => false } : null), querySelectorAll: () => [] })
   const desk = { wheel: null as { kind: string; picked: number | null } | null, setWheel(wheel: { kind: string; picked: number | null } | null) { this.wheel = wheel }, party: ['a', 'b'], selected: 'a', selecting: '', light: null, opened: null, bestiary: { looking: null }, dim() {}, select(id: string) { this.selecting = id } }
-  const studio = { desk, pad: { ...IDLE_PAD }, setPad(next: object) { Object.assign(this.pad, next) }, tale: null, overture: { now: null }, session: null, commander: null, editor: { scene: {}, tool: {} }, walks: () => false }
+  const studio = { desk, pad: { ...IDLE_PAD }, setPad(next: object) { Object.assign(this.pad, next) }, tale: null, backstage: { combat: { banner: null } }, tray: { lanes: [] }, overture: { now: null }, session: null, commander: null, editor: { scene: {}, tool: {} }, walks: () => false }
   const stage = { camera: { target: { x: 0, y: 0, z: 0 }, distance: 10, look() {} }, pointing: false, setPointer() {}, toScreen: () => null }
   const pilot = new Pilot(studio as unknown as Studio, stage as unknown as Stage)
   return { pilot, desk, studio, window, stage }
@@ -93,7 +93,7 @@ function bridge() {
   const creatures = { hero: { items: [], feats: [] }, above: { items: [] }, below: { items: [] } }
   const asked: { x: number; y: number; height?: number }[] = []
   const commander = {
-    actor: 'hero', armed: null, chosen: [], session: { snapshot: { state: { party: [], encounter: { positions: places }, creatures } }, scene: { size: [12, 12] }, score: { open: false, notes: [], undo: () => false } },
+    actor: 'hero', armed: null, chosen: [], session: { snapshot: { state: { party: [], encounter: { positions: places }, creatures } }, messages: { all: [] }, scene: { size: [12, 12] }, score: { open: false, notes: [], undo: () => false } },
     aiming: () => null, aimsAtCorner: () => false, targets: () => ['above', 'below'], targetsAcross: () => ['above', 'below'], hit: null,
     middleOf: (id: string) => ({ x: places[id]!.x + 0.5, y: places[id]!.y + 0.5, ...(heights[id] ? { height: heights[id] } : {}) }),
     hitAt(point: { x: number; y: number; height?: number }) { asked.push(point); return { point, square: { x: Math.floor(point.x), y: Math.floor(point.y) }, actor: null, thing: null } },
