@@ -101,6 +101,8 @@ export interface Overlays {
 export interface Point2 { x: number; y: number; /** Feet above the ground. */ height?: number }
 /** Something to hear while a cue goes on. `at`: after this share of it, 0 is at once. `names`: the first of these that somebody has recorded. The stage only says when and where. */
 export interface CueSound { at: number; names: readonly string[]; /** 1 is as usual. */ loud?: number }
+/** What is bad for the party: `grave` nobody may miss, `wound` is a critical blow. `dealt`: damage that others take. */
+export type Bad = 'grave' | 'bad' | 'wound' | 'dealt'
 export type Cue = { sounds?: readonly CueSound[] } & (
   /** `through` are the squares on the way. The figure rounds its corners. */
   | { type: 'move'; who: string; to: Point2 & { /** Into a hole, as in `ActorView`. */ down?: number; hangs?: boolean }; through?: Point2[]; push?: boolean }
@@ -115,12 +117,14 @@ export type Cue = { sounds?: readonly CueSound[] } & (
   | { type: 'health'; who: string; health: number }
   | { type: 'appear'; actor: ActorView }
   | { type: 'vanish'; who: string }
-  | { type: 'text'; who: string; text: string; tone: 'harm' | 'heal' | 'miss' | 'good' | 'info' | 'critical' | 'grave' }
+  | { type: 'text'; who: string; text: string; tone: 'harm' | 'heal' | 'miss' | 'good' | 'info' | 'critical' | Bad }
   | { type: 'focus'; who: string }
   /** Turns around to look at a place or at somebody. */
   | { type: 'turn'; who: string; to: string | Point2 }
   /** Something hidden has come to light there: it glows, and the camera shows it, together with whoever has found it if they are near. */
   | { type: 'gleam'; who: string; at: Point2; color: string }
+  /** Something great: the camera goes there, everything waits for so many seconds, and `slow` is how fast it goes on meanwhile, 1 as usual. Whoever plays the film writes the words. */
+  | { type: 'moment'; who: string; kind: 'fell' | 'boss'; title: string; sub: string; seconds: number; slow: number }
   | { type: 'wait'; seconds: number })
 /** Whom the camera goes along with by itself. `target`: whoever acts, and what they aim at. `actor`: whoever acts. `mine`: only the party. */
 export type Follow = 'target' | 'actor' | 'mine' | 'never'

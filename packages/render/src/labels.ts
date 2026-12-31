@@ -1,7 +1,7 @@
 // Names, health bars and floating words, as HTML above the canvas: sharp at every size.
 import { Vector3, type PerspectiveCamera } from 'three/webgpu'
 import type { Actor } from './actors.ts'
-import type { Overlays } from './view.ts'
+import type { Bad, Overlays } from './view.ts'
 
 const STYLE = `
 .fk-labels{position:absolute;inset:0;overflow:hidden;pointer-events:none;font:600 12px/1.2 system-ui,sans-serif;user-select:none}
@@ -21,9 +21,9 @@ const STYLE = `
 .fk-note.is-off{font-size:13px;font-weight:700;color:#e8d9c8}
 .fk-note:empty{display:none}
 .fk-word{position:absolute;left:0;top:0;opacity:0;font-weight:800;font-size:calc(19px*var(--ui-scale,1));white-space:nowrap;text-shadow:0 2px 3px #000,0 0 8px #000b}
-.fk-harm{color:#ff6b57}.fk-critical{color:#ffb02e;font-size:calc(27px*var(--ui-scale,1))}.fk-heal{color:#7fe08a}.fk-miss{color:#c9ced8}.fk-good{color:#ffe08a}.fk-info{color:#a9d4ff}.fk-grave{color:#ff5a40;font-size:calc(25px*var(--ui-scale,1));animation:fk-grave .25s ease-in-out infinite alternate}@keyframes fk-grave{to{color:#fff;text-shadow:0 2px 3px #000,0 0 14px #ff3b20}}@media(prefers-reduced-motion:reduce){.fk-states,.fk-grave{animation:none}}.fk-miss,.fk-good,.fk-info{font-size:calc(15px*var(--ui-scale,1))}
+.fk-harm{color:#ff6b57}.fk-critical{color:#ffb02e;font-size:calc(27px*var(--ui-scale,1))}.fk-heal{color:#7fe08a}.fk-miss{color:#c9ced8}.fk-good{color:#ffe08a}.fk-info{color:#a9d4ff}.fk-dealt{color:#fff3dc}.fk-bad{color:#ff8a75}.fk-wound{color:#ff3f28;font-size:calc(29px*var(--ui-scale,1))}.fk-grave{color:#ff5a40;font-size:calc(25px*var(--ui-scale,1));animation:fk-grave .25s ease-in-out infinite alternate}@keyframes fk-grave{to{color:#fff;text-shadow:0 2px 3px #000,0 0 14px #ff3b20}}@media(prefers-reduced-motion:reduce){.fk-states,.fk-grave{animation:none}}.fk-miss,.fk-good,.fk-info,.fk-bad{font-size:calc(15px*var(--ui-scale,1))}
 `
-export type Tone = 'harm' | 'heal' | 'miss' | 'good' | 'info' | 'critical' | 'grave'
+export type Tone = 'harm' | 'heal' | 'miss' | 'good' | 'info' | 'critical' | Bad
 
 interface Lifted { at: Vector3; age: number; life: number; tall: number; lift: number }
 /** How far each word wants to be above its place, in pixels. The newest is the lowest, and pushes the older ones up, so that none covers another. */

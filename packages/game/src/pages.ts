@@ -1525,7 +1525,7 @@ export interface Pages {
   banner: {
     data: {
       /** Null: nothing now. Another `id` is another one, even with the same words. */
-      banner: { id: number; kind: 'begin' | 'won' | 'fled' | 'parted' | 'show'; title: string; /** Small, below it. May be empty. */ sub: string; /** Who is surprised, at the beginning of a fight. May be missing. */ line?: string; /** How long it stays. */ seconds: number; /** It stays until the player goes on or the first one acts, however long that is. */ stays?: boolean } | null
+      banner: { id: number; kind: 'begin' | 'won' | 'fled' | 'parted' | 'show' | /** One of the party goes down. */ 'fell' | /** A boss does. */ 'boss'; title: string; /** Small, below it. May be empty. */ sub: string; /** Who is surprised, at the beginning of a fight. May be missing. */ line?: string; /** How long it stays. */ seconds: number; /** It stays until the player goes on or the first one acts, however long that is. */ stays?: boolean } | null
     }
     orders: { /** Away with it before its time. Does nothing for one that `stays`. */ dismiss(id: number): void }
   }
