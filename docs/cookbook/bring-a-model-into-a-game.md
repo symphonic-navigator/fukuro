@@ -16,11 +16,11 @@ Use this when somebody in your game shall have a model file of their own, and th
 
 1. Put the file into `code/files`.
 
-2. Only if something on it glows: let the tool find it. It looks for bright orange. The picture at the end shows what it has found.
+2. Only if something on it glows: let the tool find it. It looks for bright orange. The picture at the end shows what it has found. A number behind it says how bright embers are at least (150). Take 85 for a dark model.
 
    ```sh
    cd assets/heroes
-   node tools/embers.ts golem.glb golem-lit.glb 1024 what-glows.png
+   node tools/embers.ts golem.glb golem-lit.glb 1024 what-glows.png 150
    ```
 
 3. Describe the figure. Every field of `info` is in [add-a-creature-model.md](add-a-creature-model.md), step 3. `glows` says how bright the embers are. `holds` draws what is always in its right hand: grip at the origin, pointing up. Without `holds` it is the `weapon` of the look.
@@ -54,5 +54,6 @@ pnpm dev    # /gallery.html?gl&poses=figure.golem shows all poses, then play the
 - Blows with natural weapons play `bite`, blows with a weapon from the bag play `swing`. A creature that has only one of them gives both the same clip.
 - Without the file a figure built by code stands in. `standIn` names another one than `figure.humanoid`, and it takes its colors from the look. So keep them there.
 - `glows` does nothing without a picture for it in the file, and nothing on a figure with `own` colors: there the same picture says what is hair, skin and cloth.
-- Rust and skin in strong light can count as embers. Look at the picture the tool writes.
+- Rust and skin in strong light can count as embers, above all with a low number. Look at the picture the tool writes.
+- From where the player looks, eyes are only a few points wide. If the picture is too small for them, paint your own and set it as the emissive picture of the material.
 - An ID the engine has already covers its figure.
