@@ -113,7 +113,7 @@ export class Pilot {
   #reading = false
   /** Until the right stick turns something again. */
   #turned = 0
-  #before = { turn: '', armed: 'null', page: null as string | null, popped: null as Element | null, mode: '', lit: false, stands: null as 'overture' | 'meeting' | null }
+  #before = { turn: '', armed: 'null', attacks: 0, page: null as string | null, popped: null as Element | null, mode: '', lit: false, stands: null as 'overture' | 'meeting' | null }
 
   constructor(studio: Studio, stage: Stage) {
     this.#studio = studio
@@ -392,6 +392,14 @@ export class Pilot {
       else if (roaming.strike) this.#aimStrike(roaming.strike.commander)
       else if (roaming.deed) this.#choose(roaming.targets()[0] ?? null)
       else if (struck && roaming.roaming && !this.#inBar()) this.#home(roaming)
+    }
+    // One more attack, and nobody left where the pointer is: it goes to the next one by itself.
+    const rest = commander?.actor ? commander.attacksLeft : null
+    const attacks = rest?.left ?? 0
+    if (commander?.actor && attacks !== before.attacks) {
+      before.attacks = attacks
+      const { armed: aimed, hit } = commander
+      if (rest?.reach && aimed?.kind === 'full-attack' && !commander.targets().includes(hit?.actor ?? '')) this.#aim()
     }
     // Whoever was pressing something when time stopped did not mean this.
     const stands = this.#studio.overture.now ? 'overture' : tale?.meeting ? 'meeting' : null
@@ -834,7 +842,7 @@ export class Pilot {
     const roaming = this.#roaming
     if (roaming) return roaming.inRounds ? { hold: { words: 'End round', run: () => { desk?.leaveBar(); void tale!.endRound() } } } : {}
     const actor = commander?.actor
-    return actor && !this.#score?.open ? { hold: { words: 'End turn', ...(keys ? { keys } : {}), run: () => { this.#leave(); desk?.leaveBar(); commander.order({ type: 'end-turn', actor }) } } } : {}
+    return actor && !this.#score?.open ? { hold: { words: 'End turn', ...(keys ? { keys } : {}), run: () => { this.#leave(); desk?.leaveBar(); commander.endTurn() } } } : {}
   }
   #inBar(): boolean { return this.#studio.desk?.light != null }
   /** The action bar. */

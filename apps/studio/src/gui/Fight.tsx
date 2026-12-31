@@ -125,7 +125,7 @@ function Deck({ studio }: { studio: Studio }) {
         {studio.tale && !session.runs && <button type="button" className="btn" title="Heroes who are far away run to the fight by themselves" onClick={() => session.setRuns(true)}>Let them run</button>}
         {shown.encounter?.surprise && <b className="g-surprise" title="Whoever knew of the fight has one standard or move action before the others notice">Surprise round<small>One action each</small></b>}
         {!score.open && (score.gathering || score.apart) && <button type="button" className="btn g-gather" data-not={score.gathering === null || undefined} title={score.apart ?? 'Wait for the last of you, and act together from then on (T)'} onClick={() => score.meet(true)}><Glyph name="hourglass" size="1.1em" />Gather</button>}
-        {score.open && !score.playing ? <Plank data-ui-calm className="g-play" data-holding={studio.pad.holding === 'y' || undefined} disabled={!score.ready} onClick={() => void score.play()}>Play</Plank> : actor ? <Plank data-ui-skip onClick={() => commander.order({ type: 'end-turn', actor })}>End turn</Plank> : busy && <Plank onClick={() => session.skip()}>Skip</Plank>}
+        {score.open && !score.playing ? <Plank data-ui-calm className="g-play" data-holding={studio.pad.holding === 'y' || undefined} disabled={!score.ready} onClick={() => void score.play()}>Play</Plank> : actor ? <Plank data-ui-skip onClick={() => commander.endTurn()}>{commander.attacksLeft?.asks ? 'End it anyway' : 'End turn'}</Plank> : busy && <Plank onClick={() => session.skip()}>Skip</Plank>}
       </div>
     </div>
   )

@@ -9,6 +9,8 @@ The bar has two rows of twelve places that stand as one piece. Names, pages and 
 
 A group holds up to twelve skills and shows what the player chose last. Is that used up, another one stands in for it, with a sign, and after the next rest the choice is back. A variant that also hurts friends never stands in for one that spares them. Groups lie in no other groups.
 
+**A full attack is one order per blow.** After each blow a golden sign says how many attacks are left. The same weapon or style from the bar goes on with it. If nobody is left where the controller points, the pointer goes to the next enemy in reach. Ending the turn asks once while somebody could still be struck. This holds for every full attack, whatever feat or weapon gives the extra blows. It follows from `attacksLeft` in `commander.ts`; ending the turn always goes through `endTurn` there.
+
 Nobody keeps a list for any of this. Where a skill belongs follows from what it does.
 
 ## Files
@@ -95,6 +97,7 @@ pnpm dev     # open burning-hall, press Play
 - Use up what lies in front: another one stands in, with an hourglass. Rest: the first one is back.
 - Open the book, turn to a new page, lay something down, mark the page for fights. It comes up when one begins.
 - Press Fight Defensively: it shows above the bar on the right, the knob goes to the right, and after the next turn has begun it is off. Hold it: a lock, and it stays.
+- Begin a full attack and take the same style from the bar again: it is not grey, and the next blow falls. End the turn before that: it asks once. `pnpm hands "every blow"` plays it.
 - Hold Y in the bar: a ring closes, then the turn is over. Let go before that and the bar can be changed.
 - Look at it with **Settings, Size** at 100, 150 and 200 %, and as small as a phone.
 

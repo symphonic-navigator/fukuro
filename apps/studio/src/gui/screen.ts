@@ -276,7 +276,7 @@ export function barOf(studio: Studio, hero: Hero): Pages['bar'] {
     data: {
       hero, mine, fight: !desk.onTheRoad, places: all.slice(0, PLACES), own: all.slice(PLACES),
       pages: desk.pages(id).map((page, n) => ({ name: nameOfPage(page, commander.kitOf(id), content), open: n === desk.pageOf(id), mark: page.mark ?? null })), on: desk.onNow(id).map((it, n) => thing(it, `${STRIP + n}`)),
-      aiming: aimingOf(studio, id), plight: knownOf(studio, shown, content, id).plight, computer: steeredBy(shown, content, id) === 'ai', sets: setsBeside(studio, id),
+      attacks: studio.commander?.actor === id && !studio.session?.score.open ? studio.commander.attacksLeft : null, aiming: aimingOf(studio, id), plight: knownOf(studio, shown, content, id).plight, computer: steeredBy(shown, content, id) === 'ai', sets: setsBeside(studio, id),
       actions: options && ACTIONS.map(([cost, name]) => ({ cost, name, spent: options.turn[cost] < 1 })),
       turn: desk.onTheRoad || options ? null : score.playing ? 'The score plays' : current === id ? 'Acting' : `${current ? shown.creatures[current]?.name : 'Nobody'} acts`,
     },

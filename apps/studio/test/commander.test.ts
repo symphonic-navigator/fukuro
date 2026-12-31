@@ -113,6 +113,68 @@ test('a full attack goes on by clicking, attack by attack', async () => {
   expect(session.snapshot.log.filter((l) => /^Pell .*Ogre \(/.test(l.text))).toHaveLength(2)
   expect(session.snapshot.notice).toBeNull()
 })
+/** A blade in each hand, the first blow is struck, and two ogres stand in reach. */
+async function volley() {
+  const it = await table('pell', [{ hero: hero('rogue', 3), at: [3, 3] }, { monster: 'creature.ogre', at: [4, 3] }, { monster: 'creature.ogre', at: [3, 4] }, { monster: 'creature.orc', at: [12, 9] }])
+  const style = it.commander.kitOf('pell').find((a) => a.shortcut.kind === 'full-attack' && a.shortcut.style.length > 0)!
+  it.commander.use(style.shortcut)
+  const [first, second] = Object.keys(it.session.snapshot.state.creatures).filter((id) => id.startsWith('ogre')) as [string, string]
+  it.commander.clickOn(first)
+  await settled()
+  return { ...it, style, first, second, blows: () => it.session.snapshot.log.filter((l) => /^Pell .*\(/.test(l.text) && /hits|misses/.test(l.text)).length }
+}
+test('while attacks are left it says how many, and the last one puts the aim away', async () => {
+  const { commander, blows, first } = await volley()
+  expect(commander.attacksLeft).toEqual({ left: 1, reach: true, asks: false })
+  commander.clickOn(first)
+  await settled()
+  expect(blows()).toBe(2)
+  expect(commander.attacksLeft).toBeNull()
+  // The next click on the ground walks or does nothing, but nothing is aimed any more.
+  expect(commander.armed).toBeNull()
+})
+test('the same style or weapon out of the bar goes on with the full attack', async () => {
+  for (const pick of ['style', 'weapon']) {
+    const { commander, style, blows, first } = await volley()
+    const slot = commander.options!.fullAttack.slots[0]!
+    const ability = pick === 'style' ? style : commander.kitOf('pell').find((a) => a.shortcut.kind === 'attack' && a.weapon === slot.weapon && !a.shortcut.thrown)!
+    expect(commander.use(ability.shortcut), pick).toBeNull()
+    expect(commander.armed?.kind, pick).toBe('full-attack')
+    commander.clickOn(first)
+    await settled()
+    expect(blows(), pick).toBe(2)
+  }
+})
+test('whoever falls is not aimed at any more: the next attack is for somebody else in reach', async () => {
+  const { session, commander, first, second } = await volley()
+  session.put(change(session.snapshot.state, content, (w) => { w.creature(first).dead = true }).state)
+  expect(commander.targets()).toEqual([second])
+  expect(commander.aimsFirst()).toEqual(commander.middleOf(second))
+})
+test('the end of the turn asks once while somebody could still be struck', async () => {
+  const { session, commander } = await volley()
+  const acting = () => currentActor(session.snapshot.state.encounter!)
+  commander.endTurn()
+  await settled()
+  expect(acting()).toBe('pell')
+  expect(commander.attacksLeft?.asks).toBe(true)
+  // A double click is not a yes.
+  commander.endTurn()
+  await settled()
+  expect(acting()).toBe('pell')
+  await new Promise((resolve) => setTimeout(resolve, 420))
+  commander.endTurn()
+  await settled()
+  expect(acting()).not.toBe('pell')
+})
+test('without attacks left, or with nobody in reach, the turn ends at once', async () => {
+  const { session, commander } = await volley()
+  session.put(change(session.snapshot.state, content, (w) => { for (const id of Object.keys(w.state.creatures)) if (id.startsWith('ogre')) w.creature(id).dead = true }).state)
+  expect(commander.attacksLeft).toMatchObject({ left: 1, reach: false })
+  commander.endTurn()
+  await settled()
+  expect(currentActor(session.snapshot.state.encounter!)).not.toBe('pell')
+})
 test('missiles collect their targets, and the last one sends the spell', async () => {
   const { session, commander } = await table('iselin', [{ hero: hero('wizard', 3), at: [3, 3] }, { monster: 'creature.ogre', at: [8, 3] }, { monster: 'creature.orc', at: [8, 7] }])
   const spell = commander.options!.spells.find((s) => s.spell === 'action.magic-missile')!
