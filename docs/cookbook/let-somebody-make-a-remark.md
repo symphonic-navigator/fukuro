@@ -56,7 +56,17 @@ Use this for a bark: a line over the head of whoever says it, while the game goe
    effects: [{ say: bark.back-at-the-fire }]
    ```
 
-5. Stamp it: `pnpm story stamp stories/<name>`. `pnpm story lines stories/<name>` then lists the lines that can be spoken. A recording plays by itself as soon as it is there.
+5. A remark about what the player has just put on somebody: a reaction to `puts-on` or `takes-off`.
+
+   <!-- from: apps/studio/test/clothes-remarks.test.ts -->
+   ```yaml
+   when: { happened: takes-off, with: { who: character.smith, item: item.chain-shirt } }
+   effects: [{ say: bark.cold }]
+   ```
+
+   The story hears of it once the page is closed, so nobody talks while the player still tries things on. Only what is different then counts: on and off again is nothing. Without `who` it is anybody of the party, without `item` anything. `once: true` on the reaction says it only the first time. Weapons count too, also when somebody changes to another set of weapons. What the story itself puts on somebody with `equip` is not heard: say the line right there, see [let-somebody-put-something-on.md](let-somebody-put-something-on.md).
+
+6. Stamp it: `pnpm story stamp stories/<name>`. `pnpm story lines stories/<name>` then lists the lines that can be spoken. A recording plays by itself as soon as it is there.
 
 ## Check
 
@@ -75,4 +85,6 @@ pnpm play      # in a game: the same in the finished game
 - Nobody has to notice a bark. What the player needs for a quest belongs into a dialogue or the journal.
 - Whoever has remarks but no `dialogue` and no shop is not offered to talk to: a click on them walks there.
 - What was said can be asked for: `{ happened: barked, with: { bark: bark.pond } }`. A trigger with `times: every` needs that, or `pick: in-turn`, or people repeat themselves.
+- A playthrough brings a remark about clothes about with `{ report: puts-on, with: { who: character.smith, item: item.full-plate } }`.
+- Whoever saves and loads while the page is still open hears nothing about what was changed on it.
 - A recording exists once per line, not once per speaker. Lines of `speaker` sound the same whoever says them, so record lines of named people first.

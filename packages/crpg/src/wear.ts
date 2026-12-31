@@ -77,3 +77,14 @@ export function tryOn(state: GameState, content: Content, id: string, thing: Gar
 }
 /** The world as it would be without it. */
 export const without = (state: GameState, content: Content, item: string): GameState => change(state, content, (w) => unequip(w, item)).state
+/** What everybody of the party has on, weapons in their hands included. */
+export const wornByParty = (state: GameState): Record<string, string[]> =>
+  Object.fromEntries(state.party.map(({ creature }) => [creature, Object.values(state.items).filter((i) => i.where.at === 'worn' && i.where.creature === creature).map((i) => i.base)]))
+/** Who has something on that they did not have on before, and who has it no longer. Off comes first. Whoever was not there before has changed nothing. */
+export function changedClothes(before: Record<string, readonly string[]>, now: Record<string, readonly string[]>): { type: 'puts-on' | 'takes-off'; creature: string; item: string }[] {
+  const only = (these: readonly string[], those: readonly string[]) => [...new Set(these)].filter((item) => !those.includes(item))
+  return Object.entries(now).flatMap(([creature, on]) => {
+    const was = before[creature]
+    return was ? [...only(was, on).map((item) => ({ type: 'takes-off' as const, creature, item })), ...only(on, was).map((item) => ({ type: 'puts-on' as const, creature, item }))] : []
+  })
+}
