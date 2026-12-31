@@ -211,7 +211,12 @@ export class Player {
     if (!clean) return
     const old = this.saves.find((s) => s.kind === 'named' && s.name === clean)
     const slot = old?.slot ?? `save-${Date.now().toString(36)}`
-    const write = async () => { if (await this.#write(slot, clean, 'named')) this.#table.say(`Saved as "${clean}".`) }
+    const write = async () => {
+      if (!(await this.#write(slot, clean, 'named'))) return
+      this.#table.say(`Saved as "${clean}".`)
+      // Back into the game, unless the player has gone elsewhere meanwhile.
+      if (this.page === 'saves') this.toggle()
+    }
     if (!old) return void write()
     this.ask({ title: 'Overwrite this save?', text: `There is a save called "${clean}" already.`, yes: 'Overwrite', act: write })
   }

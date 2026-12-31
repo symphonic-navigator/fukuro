@@ -47,7 +47,7 @@ What a finished game has without your doing anything:
 | Loading | The picture or the name, a bar for what is being fetched, and then a light that keeps moving until the first scene is drawn. If the game cannot begin, a window says why, with a report to copy |
 | First press | Where the browser plays no sound before a click or a key, the title waits for one, so that its music is not missing. Nobody waits where sound is allowed, or turned off |
 | Title, pause, options | New game, continue, load, quality of the picture with single settings, FSR, voices, dice and music each with a volume, speed, also of the turns the player does not play, controls, with every letter where the player wants it, words of the rules. "Hide the interface" (F8) shows only the picture |
-| Saves | By itself after fights and conversations, every two minutes, and when the page goes into the background: the last two are kept, and the one from before the last fight. Quick save and quick load in the pause. By name, and into files |
+| Saves | By itself after fights and conversations, every two minutes, and when the page goes into the background: the last two are kept, and the one from before the last fight. Quick save and quick load in the pause. By name, which closes the window and leads back into the game, and into files |
 | Scenes for trying things out | Left out, with every way there: `tryout: true`, in [lead-to-another-scene.md](lead-to-another-scene.md) |
 | Touch, mouse, keyboard, controller | One tap acts, two fingers turn and zoom, a long press looks closely at an enemy |
 | Offline | After the first visit it needs no network |
