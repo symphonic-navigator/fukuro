@@ -188,6 +188,35 @@ describe('the world of the rules', () => {
     expect([has(later(night, 30)), has(host.apply(night, { do: 'rest', with: {} }, null))]).toEqual([true, false])
     expect(() => host.apply(casts.smooth, { do: 'bestow', with: { feature: 'feature.lihgt' } }, null)).toThrow('feature.lihgt')
   })
+  it('heals who is hurt, and each of them only once a day', () => {
+    const two = party(3, 'rogue', 'cleric')
+    const [first, second] = two.game.party.map((m) => m.creature) as [string, string]
+    const mark = 'feature.guidance'
+    const wound = (world: StoryWorld, who: string, by: number): StoryWorld => ({ ...world, game: change(world.game, rules, (w) => { w.creature(who).damage = by }).state })
+    const hurt = (world: StoryWorld) => [first, second].map((who) => host.fact(world, 'hurt', who) as number)
+    const drink = (world: StoryWorld) => host.apply(world, { do: 'heal', with: { dice: '1d1+3', party: true, once: mark, hours: 24 } }, null)
+    const once = drink(wound(two, first, 10))
+    expect([hurt(two), hurt(once)]).toEqual([[0, 0], [6, 0]])
+    // Whoever was unhurt has not used it up.
+    const both = drink(wound(once, second, 10))
+    expect(hurt(both)).toEqual([6, 6])
+    expect(drink(both)).toEqual(both)
+    expect(hurt(drink(host.apply(both, { do: 'advance-clock', with: { hours: 24 } }, null)))).toEqual([2, 2])
+    // Never more than what is missing, and without "party" only the main one.
+    const few = host.apply(wound(wound(two, first, 2), second, 2), { do: 'heal', with: { dice: '2d8' } }, null)
+    expect(hurt(few)).toEqual([0, 2])
+    expect(() => host.apply(two, { do: 'heal', with: { dice: '2d8', once: 'feature.gudiance' } }, null)).toThrow('feature.gudiance')
+  })
+  it('wounds, but nobody falls by it', () => {
+    const two = party(3, 'rogue', 'cleric')
+    const ids = two.game.party.map((m) => m.creature)
+    const lost = (world: StoryWorld) => ids.map((who) => host.fact(world, 'hurt', who) as number)
+    const wound = (world: StoryWorld, more: Record<string, number | boolean>) => host.apply(world, { do: 'wound', with: more }, null)
+    expect(lost(wound(two, { points: 3 }))).toEqual([3, 0])
+    expect(lost(wound(wound(two, { points: 3 }), { points: 2, party: true }))).toEqual([5, 2])
+    const nearly = wound(two, { points: 999, party: true })
+    change(nearly.game, rules, (w) => { expect(ids.map((who) => w.hp(who))).toEqual([1, 1]) })
+  })
   it('somebody joins, leaves and comes back', () => {
     let world = host.apply(casts.blunt, { do: 'join', with: { character: WARDEN } }, null)
     expect([host.party(world).present, world.here, world.game.creatures['warden']!.side]).toEqual([['brana', WARDEN], [], 'heroes'])

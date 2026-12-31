@@ -1,0 +1,15 @@
+id: feature.stuck-fast
+name: Stuck Fast
+text: Glued to a creature. Cannot go anywhere until it breaks free, or the creature is down.
+kind: condition
+stacking: refresh
+modifiers:
+  - { stat: attack, value: -2 }
+  - { stat: score.dex, value: -4 }
+rules:
+  - { rule: can-move, set: false }
+  - { rule: threatens, set: false }
+actions: [action.pull-free]
+on:
+  creature.dropped: { as: anyone, handler: end-with-source }
+glyph: lock

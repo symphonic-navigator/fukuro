@@ -29,6 +29,7 @@ Use them under `on:` in a feature.
 | `drop-held` | `feature.applied` | As soon as this takes hold, the bearer drops what is in its hands. In a fight only. Listen with `as: target`. |  |
 | `dull` | `feature.applied` | Rolls once how much some scores of the bearer lose while this lasts, and writes it into the state under the names of the abilities, but never so much that less than 1 is left. Modifiers take it from there: "-state.int". Listen with `as: target`. | `dice`: string, `abilities`: list of str or dex or con or int or wis or cha |
 | `end-feature` | any where something happens | Ends the feature. | `reason?`: string |
+| `end-with-source` | `creature.dropped` | The feature ends as soon as whoever has caused it is down. `gives-back`: the weapon that stuck to them, see `hold-weapon`, comes back into the hand. Listen with `as: anyone`. | `gives-back?`: boolean |
 | `ends-when-cast-at` | `spell.cast` | Ends as soon as somebody who is no friend of the bearer casts a spell at them. Listen with `as: anyone`. | `reason?`: string |
 | `ends-with` | `feature.ending` | Lasts only as long as whoever has caused it keeps `feature` up. Listen with `as: anyone`. | `feature`: feature id, `reason?`: string |
 | `ends-without` | `feature.applied`, `feature.ending` | Ends when nobody has `feature` from the bearer any more, or when nobody has got it in the beginning. Listen with `as: anyone`. | `feature`: feature id, `reason?`: string |
@@ -39,6 +40,7 @@ Use them under `on:` in a feature.
 | `gain` | any where something happens | Adds uses to a resource, up to its maximum. With `empty: true` the resource begins at 0. At feature.applied it counts only the feature itself, not others that come to the bearer. | `uses`: string, `amount?`: number,string |
 | `harm-bearer` | any where something happens | The bearer takes dice of damage of a kind that resistances and immunities can stop, half or nothing after a save if one is given. For ground that burns: listen at `ground.felt`. | `dice`: string, `type`: string, `save?`: { type: fort or ref or will, dc: number,string, effect: half or negates } |
 | `hold-on` | `damage.dealt` | Whoever is struck while they hang on the wall of a pit needs another check to climb, or falls. What the pit itself does shakes nobody off. For the feature a pit gives. |  |
+| `hold-weapon` | `damage.dealt` | A melee weapon that hurts the bearer sticks to it, unless its owner makes the save. The owner gets `feature`, which says how the weapon comes off again: with the action handler `pry-loose`, and with `end-with-source`. Natural weapons and fists do not stick. Listen with `as: target`. | `feature`: feature id, `save`: fort or ref or will, `dc`: number,string |
 | `hurt-bearer` | any where something happens | The bearer loses hit points, past all resistances. | `dice?`: string, `amount?`: number,string |
 | `lean` | any where something happens | Moves the bearer along a leaning, such as towards good (more than 0) or evil (less than 0). | `leaning`: leaning id, `by`: number,string |
 | `limit-tag` | `feature.applying` | While this feature is there, no other one with the tag takes hold. Listen with `as: target`. | `tag`: string |
@@ -121,10 +123,12 @@ Use them as `handler:` in an action or spell, with `params:`.
 | `know-by-touch` | The party learns about the target what a check with this total would have told: one part for reaching the DC, one more for each 5 above it. | `total`: number,string |
 | `needs-calm` | Works only on those who can see who does it and have nothing else to worry about: no enemy of theirs but the doer is within `feet`. Whoever has `mark` has had enough of it: give it with `apply` and `save: succeeded`. | `feet`: number,string, `mark?`: feature id |
 | `once-each` | Works on each creature only once: whoever it has reached gets `mark` for that long, and is refused as long as they have it. | `mark`: feature id, `duration?`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
+| `pry-loose` | A Strength check brings back a weapon that sticks to somebody, see `hold-weapon`. `feature` is the one that says so. Its DC is the one the weapon stuck with. | `feature`: feature id |
 | `push` | Pushes everybody who fails the save, or everybody it reaches if there is none, straight back: into fire, into a pit, over an edge. A wall and other creatures stop them. Nobody is moved who is more than one size larger. `feet` counts in squares of 5. | `feet?`: number,string |
 | `restore` | Gives back so many points of one ability that was damaged. With several, whoever does it chooses. Ends `features` as well. | `dice`: string, `features?`: list of feature id |
 | `shake-off` | A save against state.dc of a feature ends it, such as putting out flames. | `feature`: feature id, `save`: fort or ref or will |
 | `share-bonus` | Friends within `radius` feet, who see the doer, get a `share` of what the features in `of` give them on `stat` against the target. The target gets `mark`, the friends `feature` with the number in state.bonus. Whoever has a bonus of that kind of their own gets only what is missing. | `of`: list of feature id, `stat`: string, `share`: number, `radius`: number,string, `feature`: feature id, `mark`: feature id, `rounds`: number,string |
+| `squeeze` | A combat maneuver against somebody who has `feature` from the one who does it, such as whoever sticks to it. If it works, it does damage. It does not provoke. `bonus` is for the maneuver. | `feature`: feature id, `bonus?`: number,string, `dice`: string, `damage?`: number,string, `type?`: string |
 | `stabilize` | Stops the dying from bleeding. |  |
 | `strike` | One attack with the weapon in hand at the full bonus. The tags of the action are on it, so a feature can say what it does. Use it with `range: weapon`. |  |
 | `summon` | Calls one of these creatures to the chosen square. | `creatures`: list of creature id, `rounds`: number,string |
@@ -238,6 +242,8 @@ Use them as `tag:` in a condition. Tags of the weapon, spell or action are there
 | `footing` | on an Acrobatics check: keeping one's balance on narrow or uneven ground. Checks of a story say so with `tags: [footing]` |
 | `endurance` | on a check or a save: holding out, such as against hunger, heat, cold, a forced march or a long swim. Checks of a story say so with `tags: [endurance]` |
 | `peaceful` | on an ability: using it on somebody is no attack. Between fights it begins none |
+| `posing` | on a Disguise check: passing for a thing, such as a chest |
+| `grapple` | on a combat maneuver: holding somebody and squeezing them |
 | `stabilize` | on the Constitution check of somebody who is bleeding to death |
 | `ability-check` | check with a bare ability; so is its stat, such as ability-check.str |
 | `nasty` | on a spell or an ability: enemies leave it out if the difficulty spares the party their worst tricks |

@@ -3,6 +3,8 @@ under: creature.small-fire-elemental
 name: Medium Fire Elemental
 text: It only wants to hug you.
 cr: 3
+roams: [plane-of-fire]
+band: [1, 8]
 type: outsider
 subtypes: [fire, elemental, extraplanar]
 alignment: N

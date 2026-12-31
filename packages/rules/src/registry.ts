@@ -182,6 +182,8 @@ export const TAGS: Record<string, string> = {
   footing: 'on an Acrobatics check: keeping one\'s balance on narrow or uneven ground. Checks of a story say so with `tags: [footing]`',
   endurance: 'on a check or a save: holding out, such as against hunger, heat, cold, a forced march or a long swim. Checks of a story say so with `tags: [endurance]`',
   peaceful: 'on an ability: using it on somebody is no attack. Between fights it begins none',
+  posing: 'on a Disguise check: passing for a thing, such as a chest',
+  grapple: 'on a combat maneuver: holding somebody and squeezing them',
   stabilize: 'on the Constitution check of somebody who is bleeding to death',
   'ability-check': 'check with a bare ability; so is its stat, such as ability-check.str',
   nasty: 'on a spell or an ability: enemies leave it out if the difficulty spares the party their worst tricks',

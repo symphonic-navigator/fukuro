@@ -34,7 +34,8 @@ Use this to decide where the party may sleep, how dangerous that is, and what a 
    | the game | setting `nights` |
    | the scene | an entry of `nights` without `shapes` |
    | a part of the scene | an entry with `shapes`. Of two that cover the party the later one wins |
-   | all camps | `camps: { ... }` inside of any of these three, in the same order |
+   | a territory | `nights` in one of the `territories`: [say-how-dangerous-a-place-is.md](say-how-dangerous-a-place-is.md). Of two on top of each other the smaller one wins |
+   | all camps | `camps: { ... }` inside of any of these, in the same order |
    | one camp | the camp itself |
 
    ```yaml
@@ -50,7 +51,7 @@ Use this to decide where the party may sleep, how dangerous that is, and what a 
    | `supplies` | something to eat, `true` or for so many nights | `false` |
    | `boon` | what a whole night gives | `none` |
 
-2. Say in the scene who comes. Without `raiders` nobody does, whatever the risk is. One name of the list is chosen, and a group comes as a whole. Whoever is `away: true` waits outside until such a night. Whoever stands in the scene already walks over.
+2. Say in the scene who comes. There are two ways: how dangerous the country is and what lives there, then the engine sends whoever fits ([say-how-dangerous-a-place-is.md](say-how-dangerous-a-place-is.md)), or by name with `raiders`. Without either nobody comes, whatever the risk is. Names come first. Of `raiders`, one name of the list is chosen, and a group comes as a whole. Whoever is `away: true` waits outside until such a night. Whoever stands in the scene already walks over.
 
    <!-- from: scenes/fire-at-the-ford.yaml -->
    ```yaml
@@ -105,7 +106,7 @@ Use this to decide where the party may sleep, how dangerous that is, and what a 
 
 ## Pitfalls
 
-- Raiders are part of the scene, so there are only so many of them. That is on purpose: nobody can sleep for experience.
+- Raiders are part of the scene, so there are only so many of them: nobody can sleep for experience. Whoever comes because of the danger of the country is new every night, and there is no end of them.
 - A party that sleeps because it is beaten meets them hurt. Take a group that a tired party can beat.
 - A game that has replaced the page Camp has to show `place` itself: [replace-a-page.md](replace-a-page.md).
 - A blessing or food said for the whole scene also counts at its camps. For the open country only: `camps: { boon: none }`.

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { change, currentActor, execute, look, rest, type AnyCommand, type GameState } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
-import { act, afterFight, BEATS_PER_ROUND, beginFight, endFight, eyeOf, fightRound, groundOf, isFoe, isHold, nearDanger, openStory, prepare, roundOf, SceneSchema, sceneWorld, settingsOf, squaresNow, stanceOf, unawareOf, type Footprint, type Opening, type Order, type RunDeps, type RunEvent, type StoryWorld } from '../src/index.ts'
+import { act, afterFight, BEATS_PER_ROUND, beginFight, endFight, eyeOf, fightRound, groundOf, isFoe, isHold, nearDanger, openStory, prepare, roundOf, SceneSchema, sceneWorld, settingsOf, squaresNow, stanceOf, statesShown, isHidden, unawareOf, usesOf, type Footprint, type Opening, type Order, type RunDeps, type RunEvent, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()
 const footprint = (asset: string): Footprint => ({ blocks: asset === 'wall' ? 'sight' : asset === 'crate' ? 'movement' : 'none', x: 0.5, y: 0.5, ...(asset === 'lamp' ? { light: 20 } : {}) })
@@ -686,5 +686,74 @@ describe('danger in sight, for whoever hurries', () => {
     const t = play({ walls: [wall([12, 0], [12, 20])], creatures: [mira([8, 10]), goblin('gob', [18, 10])] })
     t.world = { ...t.world, notices: { [t.id('gob')]: { [t.id('mira')]: { level: 'suspicious', at: t.at('mira'), since: 0 } } } }
     expect(nearDanger(t.world, t.deps)).toBe(true)
+  })
+})
+
+describe('a chest that is none', () => {
+  const chest = { key: 'chest', kind: 'chest', at: [15.5, 10.5], turn: 180 }
+  const mimic = (more = {}) => ({ key: 'mimic', monster: 'creature.mimic', at: [15, 10], 'poses-as': 'chest', ...more })
+  const box = (asset: string): Footprint => ({ blocks: asset === 'prop.chest' ? 'movement' : 'none', x: 0.42, y: 0.3 })
+  const room = (more: object = {}, creature: object = {}, seed = 4) => {
+    const raw = { name: 'test', size: [30, 20], objects: [chest], creatures: [mira([12, 10]), mimic(creature)], ...more }
+    return play(raw, { ground: groundOf(SceneSchema.parse(raw), box) }, seed)
+  }
+  const use = (t: ReturnType<typeof play>, how: 'open' | 'smash' = 'open') => t.order({ do: 'use', who: t.id('mira'), object: 'chest', how })
+  const beside = (t: ReturnType<typeof play>) => { t.world = { ...t.world, places: { ...t.world.places, [t.id('mira')]: { ...t.at('mira'), x: 14.5, y: 10.5 } } } }
+
+  it('stands there like any other, and nothing gives it away', () => {
+    const t = room()
+    beside(t)
+    t.pass(100)
+    expect(t.seen()).toEqual([])
+    expect(isHidden(t.world, t.deps, t.id('mimic'))).toBe(true)
+    expect(statesShown(t.world, t.deps.scene)).toEqual({ chest: 'closed' })
+    expect(usesOf(t.world, t.deps.scene, 'chest')).toEqual(['open'])
+    // It is a chest for whoever wants to walk there, too.
+    const { ground } = t.deps
+    expect(ground.open(ground.surfaceAt(ground.locate(15.5, 10.5, 0)!), t.world.objects)).toBe(false)
+  })
+  it('bites whoever opens it, and takes everybody by surprise', () => {
+    const t = room()
+    beside(t)
+    expect(use(t)).toBeNull()
+    expect(t.seen()).toMatchObject([{ by: t.id('mimic'), who: t.id('mira'), ambush: true }])
+    expect(statesShown(t.world, t.deps.scene)).toEqual({ chest: 'unseen' })
+    expect(usesOf(t.world, t.deps.scene, 'chest')).toEqual([])
+    expect(isHidden(t.world, t.deps, t.id('mimic'))).toBe(false)
+    const f = t.fight(['mimic'], { first: t.id('mimic'), unaware: [t.id('mira')] })
+    expect(f.inside()).toEqual(['mimic', 'mira'])
+    expect(f.state.encounter!.positions[t.id('mimic')]).toMatchObject({ x: 15, y: 10 })
+  })
+  it('is no surprise for whoever strikes the lock', () => {
+    const t = room({ objects: [{ ...chest, state: 'locked' }] })
+    beside(t)
+    expect(use(t, 'smash')).toBeNull()
+    expect(t.seen()).toMatchObject([{ ambush: false }])
+  })
+  it('lets somebody with sharp eyes see through it, and goes on lying there', () => {
+    // Perception against Disguise with 30: nobody of that level does it, so the hero gets help.
+    const t = room()
+    t.world = { ...t.world, rolls: { [`${t.id('mira')} perception`]: { total: 60, clock: t.world.game.clock } } }
+    beside(t)
+    t.pass(20)
+    expect(t.events.filter((e) => e.type === 'spotted')).toMatchObject([{ who: t.id('mimic'), by: t.id('mira') }])
+    expect(statesShown(t.world, t.deps.scene)).toEqual({ chest: 'unseen' })
+    t.pass(100)
+    expect(t.seen()).toEqual([])
+    // Whoever strikes it first finds it unprepared.
+    expect(t.fight(['mimic'], { first: t.id('mira') }).state.encounter!.unaware).toEqual([t.id('mimic')])
+  })
+  it('is given away by its marks', () => {
+    const t = room({ secrets: [{ key: 'marks', name: 'Drag marks', at: [14, 10], dc: 1 }] }, { tell: 'marks' })
+    t.order({ do: 'go', who: t.id('mira'), to: t.deps.ground.locate(14, 10, 0)! })
+    t.pass(60)
+    expect(t.events.some((e) => e.type === 'spotted')).toBe(true)
+  })
+  it('does not stir when others fight beside it', () => {
+    const t = room({ creatures: [mira([12, 10]), goblin('gob', [13, 10]), mimic()] })
+    const f = t.fight(['gob'])
+    f.round()
+    f.round()
+    expect(f.inside()).toEqual(['gob', 'mira'])
   })
 })

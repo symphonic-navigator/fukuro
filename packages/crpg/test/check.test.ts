@@ -19,6 +19,16 @@ it('a patrol needs a way', () => {
   expect(faults(door('closed'))).toEqual([])
   expect(faults(door('locked'))).toEqual(['Patrol "watch" stops at "gate": it is locked.'])
 })
+it('whoever poses as a thing needs an empty chest of its own', () => {
+  const objects = [{ kind: 'chest', key: 'box', at: [5, 5] }, { kind: 'chest', key: 'full', at: [8, 5], money: 5 }, { kind: 'lever', key: 'lever', at: [12, 5] }]
+  const who = (as: string, more = {}) => ({ key: `as-${as}`, monster: 'creature.goblin', at: [5, 5], 'poses-as': as, ...more })
+  expect(faults({ objects, secrets: [{ key: 'marks', name: 'Marks', at: [5, 4] }], creatures: [who('box', { tell: 'marks' })] })).toEqual([])
+  expect(faults({ objects, creatures: [who('box', { tell: 'marks' }), who('full'), who('lever')] })).toEqual([
+    'Creature "as-box" is given away by "marks", which is not among the secrets.',
+    'Chest "full" is really "as-full", so nobody ever looks into it. Put what is in it into the "loot" and "money" of "as-full".',
+    'Creature "as-lever" poses as "lever", which is no chest of this scene.',
+  ])
+})
 it('the player makes one hero, and no monster', () => {
   const hero = { name: 'Ann', ancestry: 'ancestry.human', scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, classes: [{ id: 'class.fighter', level: 1 }] }
   const creatures = [{ key: 'a', hero, chosen: true, at: [2, 2] }, { key: 'b', hero, at: [3, 2] }]

@@ -111,7 +111,7 @@ export const isOwn = (asset: string): boolean => !ENGINE_IDS.has(asset) || code.
 export const PAGE = Math.random().toString(36).slice(2, 10)
 /** For the music: when the game begins there. */
 const sounding = (scene: Scene) => ({ ...scene, hour: beginsAt(scene, content) })
-const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], ground: [], traps: [], creatures: [], secrets: [], spots: [], terrain: [], camps: [], nights: [], landmarks: [], map: 'known', passages: [], hills: [], regions: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], places: [], fights: [], 'music-areas': [], weather: [], roofs: [], triggers: [], shows: [] }
+const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], ground: [], traps: [], creatures: [], secrets: [], spots: [], terrain: [], camps: [], nights: [], landmarks: [], map: 'known', passages: [], hills: [], regions: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], places: [], fights: [], 'music-areas': [], weather: [], roofs: [], triggers: [], tags: [], territories: [], shows: [] }
 
 /** While playing, the tilt goes along with the zoom: flat beside a figure, steep from afar. Only a part of a large scene shows. */
 const PLAYING: Limits = { near: 6, far: 40, pitch: { near: (20 * Math.PI) / 180, far: (50 * Math.PI) / 180 } }
@@ -314,7 +314,8 @@ export class Studio {
     for (const it of [...this.#pauses]) if ((it.left -= seconds) <= 0) (this.#pauses.delete(it), it.done())
     this.dreams.tick(seconds)
     // Nobody walks up to the party in the dark.
-    if (!this.curtain?.dark && !this.dreams.holds) this.tale?.tick(seconds)
+    // And nobody walks on while the camera shows what somebody has found far away.
+    if (!this.curtain?.dark && !this.dreams.holds && !this.stage?.elsewhere) this.tale?.tick(seconds)
     this.backstage.tick(seconds)
     this.sky.step(seconds)
     this.surroundings.step(seconds)
@@ -370,7 +371,7 @@ export class Studio {
     write: (scene) => writeScene(scene, this.album.lasting ? () => undefined : this.album.find),
   })
   /** Everything a scene can name. */
-  readonly game = { content, library, catalog, rooms: () => this.mix.rooms, movements: () => Object.keys(this.movements), scripts: musicScripts, code, scenes: scenesIn(() => this.scenes, (text) => { const read = readScene(text, content); return read.ok ? read.scene : null }) }
+  readonly game = { content, library, catalog, rooms: () => this.mix.rooms, movements: () => Object.keys(this.movements), scripts: musicScripts, nights: scripts.nights, code, scenes: scenesIn(() => this.scenes, (text) => { const read = readScene(text, content); return read.ok ? read.scene : null }) }
   /** The scene with its regions in it. */
   #whole = (scene: Scene): Scene => joined(scene, this.game.scenes.raw)
   /** The region that is being built, with its neighbours. Null: it has none, or nobody wants to see them. */
@@ -655,6 +656,7 @@ export class Studio {
       seed: this.mode === 'play' ? this.seed : undefined,
       picture: stage ? `${stage.drawn.width} × ${stage.drawn.height}, ${this.drawnWith}${settings.upscale ? ', FSR' : ''}, ${stage.backend}` : 'none',
       'graphics chip': this.#chip ?? undefined, window: `${innerWidth} × ${innerHeight} at ${devicePixelRatio}, interface ${Math.round(uiScale() * 100)}%`, browser: navigator.userAgent,
+      'camera follows': settings.follow,
       memory: memory ? `${Math.round(memory.usedJSHeapSize / 2 ** 20)} MB` : undefined, 'open for': `${Math.round(performance.now() / 1000)} s`,
     }
   }
@@ -789,6 +791,8 @@ export class Studio {
     stage.setOverlays({ ...overlays, grid: this.settings.showGrid && (this.overture.now ? true : commander ? commander.actor !== null : !this.leave) })
     stage.hover((table ?? editor).hit?.actor ?? null)
     stage.others = this.#othersSeen()
+    stage.acting = this.session?.snapshot.busy ?? false
+    stage.busy = this.mode === 'play' && !!(this.tale?.talk || this.tale?.showing || this.#framed)
     this.#closeup.follow(this.tale, stage, () => this.#limit())
     const showing = this.tale?.showing ?? false
     const over = this.#showing && !showing
@@ -1123,7 +1127,7 @@ export class Studio {
     this.inspected = null
     this.#shownScene = null
     const session = new Session(content, {
-      setActors: (views) => this.stage?.setActors([...views, ...(this.tale?.watchers() ?? [])]), play: (steps) => this.#film(steps), skip: () => { this.tray.skip(); this.stage?.skip() }, roll: (...lanes) => this.#dice(() => this.tray.roll(...lanes)), tell: (...lanes) => this.tray.tell(...lanes),
+      setActors: (views) => this.stage?.setActors([...views, ...(this.tale?.watchers() ?? [])]), play: (steps) => this.#film(steps), skip: () => { this.tray.skip(); this.stage?.skip() }, roll: (...lanes) => this.#dice(() => this.tray.roll(...lanes)), tell: (...lanes) => this.tray.tell(...lanes), aim: (aim) => this.stage?.aim(aim),
     }, { brain: brainOf(helping(), content), composer: composerOf(helping()), ...beginning })
     session.watch = (command, work) => {
       if (command.type !== 'think') {
@@ -1156,7 +1160,7 @@ export class Studio {
     if (story) {
       this.tale = new Tale({
         again: (who, gold) => this.learnAgain(who, gold),
-        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1200, ending: (outcome, rounds) => this.backstage.ending(outcome, rounds), ended: (outcome, { title, sub }) => { this.backstage.combat.pop(outcome, title, sub); this.#changed() }, cheers: () => this.backstage.combat.banner?.kind === 'won', stops: () => this.settings.stops, begins: () => wordsAt(this.combatWords, beginning.scene.combat).begin, opens: (why, at) => this.#opens(why, at), ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), dream: () => this.dreams.begin(), tell: (lines, after) => (after ? this.teller.add(lines) : this.teller.tell(lines)), answer: (line) => this.settings.volume > 0 && this.teller.begin(line), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { this.#settle(); desk.follow(); this.#frameMeeting(); this.#changed() },
+        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1200, ending: (outcome, rounds) => this.backstage.ending(outcome, rounds), ended: (outcome, { title, sub }) => { this.backstage.combat.pop(outcome, title, sub); this.#changed() }, cheers: () => this.backstage.combat.banner?.kind === 'won', stops: () => this.settings.stops, begins: () => wordsAt(this.combatWords, beginning.scene.combat).begin, opens: (why, at) => this.#opens(why, at), ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), dream: () => this.dreams.begin(), tell: (lines, after) => (after ? this.teller.add(lines) : this.teller.tell(lines)), answer: (line) => this.settings.volume > 0 && this.teller.begin(line), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, nights: scripts.nights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { this.#settle(); desk.follow(); this.#frameMeeting(); this.#changed() },
         screen: {
           setActors: (views) => this.stage?.setActors(views), play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), tell: (throws) => this.tray.tell(throws), skip: () => { this.tray.skip(); this.stage?.skip() },
           pose: (poses) => { if (!this.making) this.stage?.pose(poses) }, setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,

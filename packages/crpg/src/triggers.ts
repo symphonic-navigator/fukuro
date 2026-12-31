@@ -37,7 +37,7 @@ export function inOutline(outline: readonly (readonly [number, number])[], x: nu
 /** How far one has to be outside before an area is left, in squares. Otherwise somebody who sways at its edge would come in again and again. */
 const EDGE = 0.75
 const AROUND = [[0, 0], ...Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4) * EDGE, Math.sin((i * Math.PI) / 4) * EDGE])] as [number, number][]
-export function inTrigger(trigger: Trigger, { x, y, height = 0 }: { x: number; y: number; height?: number }, wasIn = false): boolean {
+export function inTrigger(trigger: Pick<Trigger, 'shapes' | 'squares' | 'outline' | 'heights'>, { x, y, height = 0 }: { x: number; y: number; height?: number }, wasIn = false): boolean {
   if (trigger.heights && (height < trigger.heights[0] || height > trigger.heights[1])) return false
   const covers = (px: number, py: number) => trigger.shapes.some((shape) => coverOf(plain(shape)).at(px, py) !== null) || trigger.squares.includes(`${Math.floor(px)},${Math.floor(py)}`) || (trigger.outline.length > 2 && inOutline(trigger.outline, px, py))
   return wasIn ? AROUND.some(([dx, dy]) => covers(x + dx, y + dy)) : covers(x, y)

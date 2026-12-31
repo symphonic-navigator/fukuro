@@ -1,0 +1,10 @@
+id: action.crush
+name: Crush
+shelf: [Damage, Melee]
+text: Squeezes somebody who sticks to it, with a combat maneuver. The slam and the squeeze both do their damage.
+target: { kind: creature, who: enemies, range: touch }
+handler: squeeze
+roll: Combat maneuver
+params: { feature: feature.stuck-fast, bonus: 5, dice: 2d8, damage: "2 * floor(1.5 * mod.str)" }
+worth: "9 + 2 * floor(1.5 * mod.str)"
+glyph: lock

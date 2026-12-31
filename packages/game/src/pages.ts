@@ -763,7 +763,7 @@ export interface LogEntry {
 /** Something the player is told in passing, after it has happened. */
 export interface Notice {
   id: number
-  kind: 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'rested' | 'ended'
+  kind: 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'healed' | 'rested' | 'ended'
   title: string
   text: string
   /** Of what the party has gained by it, each kind once. Such a message goes before all others: nobody shall miss it. Empty for everything else. */

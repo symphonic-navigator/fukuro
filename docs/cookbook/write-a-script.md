@@ -24,6 +24,7 @@ Use this when a game has to decide something that no field in YAML can say: a we
    | `options`, `reached`, `chosen`, `reaction`, `stock`, `preflight` | A dialogue, a reaction or a shop asks | `hooks:` in a story | [add-a-story-hook.md](add-a-story-hook.md) |
    | `music` | The scene looks for its music | `script:` in the music of a scene | [add-a-music-script.md](add-a-music-script.md) |
    | `combat` | A fight begins, goes on or ends, and the screen shows it | Nobody, it runs in every fight. `combat: { scripts: … }` gives it its params | [frame-a-fight.md](frame-a-fight.md) |
+   | `night` | Somebody may come over the sleeping party | `comers:` of a territory or a scene | [say-how-dangerous-a-place-is.md](say-how-dangerous-a-place-is.md) |
    | `line` | A page shows a value | `script:` in `interface/lines.yaml` | [add-a-line-to-a-page.md](add-a-line-to-a-page.md) |
 
    Lightning, sounds and light decide nothing, so an ambient script is no kind of its own here. It is a show: [write-an-ambient-script.md](write-an-ambient-script.md).
@@ -46,7 +47,7 @@ Use this when a game has to decide something that no field in YAML can say: a we
 
    <!-- from: apps/studio/test/other-game/scripts/index.ts -->
    ```ts
-   export const scripts = [chargeTheGlove, letTheStormGo, showTheGlove, dressForWork, hideInSteam, scald, pressure, blowOff]
+   export const scripts = [chargeTheGlove, letTheStormGo, showTheGlove, dressForWork, hideInSteam, scald, pressure, blowOff, nightShift]
    ```
 
 4. Ask for what may differ from use to use in `params`: `{ most: { kind: 'number', doc: 'So many bolts and no more.', default: 3 } }`. The Studio makes a control of each, with `from` and `to` a slider. All kinds: [give-a-script-parameters.md](give-a-script-parameters.md). Without a `default` it has to be given. Scripts for the rules and for stories also take a schema of zod.

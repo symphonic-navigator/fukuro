@@ -2,6 +2,8 @@ id: creature.bearded-devil
 name: Bearded Devil
 text: A soldier of hell. The glaive keeps you at a distance, and that is the better place to be.
 cr: 5
+roams: [hell]
+band: [1, 40]
 type: outsider
 subtypes: [devil, extraplanar]
 alignment: LE

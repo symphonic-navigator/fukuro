@@ -2,6 +2,8 @@ id: creature.small-water-elemental
 name: Small Water Elemental
 text: A wave that does not break. You might.
 cr: 1
+roams: [plane-of-water]
+band: [1, 8]
 type: outsider
 subtypes: [water, elemental, extraplanar]
 alignment: N

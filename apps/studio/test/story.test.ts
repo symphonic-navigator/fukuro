@@ -64,6 +64,10 @@ it('says what is wrong with a scene', async () => {
   expect(await problems('story: tavern', 'story: pub')).toMatch(/no story "pub". There are: tavern/)
   expect(await problems('at: [13, 11]', 'at: [12, 10]')).toMatch(/brana stands where pell stands/)
   expect(await problems('at: [13, 11]', 'at: [0, 5]')).toMatch(/brana stands in a wall/)
+  // Who poses as a chest is where the chest is, and chests stand close to walls.
+  const chest = 'objects: [{ key: old-chest, kind: chest, at: [0, 5] }]\ncreatures:\n  - { key: biter, monster: creature.mimic, at: [0, 5]'
+  expect(await problems('creatures:', `${chest} }`)).toMatch(/biter stands in a wall or in furniture/)
+  expect(await problems('creatures:', `${chest}, poses-as: old-chest }`)).toBe('')
   expect(await problems('parts:', 'props: [{ asset: prop.sofa, at: [3, 3] }]\nparts:')).toMatch(/no "prop.sofa" to put down/)
   expect(await problems('land.tavern', 'land.moon')).toMatch(/no "land.moon" to put down/)
   expect(await problems('cellar-door:', 'trapdoor:')).toMatch(/no part "trapdoor". There are: cellar-door/)

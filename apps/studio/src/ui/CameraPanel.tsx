@@ -1,7 +1,9 @@
 // Where the camera is, in numbers, and a switch that lifts its limits: for finding out what the limits should be.
-import type { CameraReport } from '@fukuro/render'
+import type { CameraReport, Follow } from '@fukuro/render'
 import { useEffect, useState } from 'react'
+import { FOLLOWS } from '../settings.ts'
 import type { Studio } from '../studio.ts'
+import { Pick } from './parts.tsx'
 
 const one = (n: number) => n.toFixed(1)
 const rows = ({ at, eye, rotation, tilt, zoom }: CameraReport): [string, string, string][] => [
@@ -37,8 +39,8 @@ export function CameraPanel({ studio }: { studio: Studio }) {
       <div className="flex flex-wrap gap-2">
         <button className="btn" aria-pressed={freeCamera} onClick={() => studio.setFreeCamera(!freeCamera)} title="Lifts the limits of tilt and zoom">No limits</button>
         <button className="btn" onClick={copy} title="Copies the numbers as text">Copy</button>
-        <button className="btn" aria-pressed={settings.follow} onClick={() => studio.set({ follow: !settings.follow })} title="In a fight the camera goes along with whoever has the turn">Follow the turn</button>
       </div>
+      <Pick label="In a fight the camera follows" value={settings.follow} options={FOLLOWS.map(([value, label]) => ({ value, label }))} onPick={(follow) => studio.set({ follow: follow as Follow })} />
     </section>
   )
 }

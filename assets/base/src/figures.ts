@@ -4,7 +4,7 @@ import {
 } from 'three/webgpu'
 import type { Figure, FigureAsset, Look, PoseName, Sitting, Tread } from '@fukuro/render'
 import { shield, type ShieldShape, TWO_HANDED, weapon } from './gear.ts'
-import { paint } from './materials.ts'
+import { paint, wood } from './materials.ts'
 import { assemble } from './merge.ts'
 
 export interface HumanoidLook extends Look {
@@ -62,6 +62,8 @@ export interface BeastLook extends Look {
   /** A burning mane and tail, in this color. */
   flames?: string
 }
+/** The chest `prop.chest`, with its lid up. `wood`, `lid`, `metal`: like the chest it was. */
+export interface MimicLook extends Look { asset: 'figure.mimic'; size?: number; wood?: string; lid?: string; metal?: string; flesh?: string; eyes?: string }
 export interface SpiderLook extends Look { asset: 'figure.spider'; size?: number; color?: string; mark?: string }
 
 /** Feet that swing with sin(t * speed) come down where they turn around. */
@@ -716,10 +718,108 @@ function snake(raw: Look): Figure {
   }
 }
 
+/** A chest that is none. The box and the lid are those of `prop.chest`, so that nobody sees the change. */
+function mimic(raw: Look): Figure {
+  const { size = 1, wood: plank = '#6b4423', lid: top = '#5d3a1d', metal = '#c08f35', flesh = '#8e2f3c', eyes = '#ffcf3a' } = raw as MimicLook
+  const object = new Group()
+  const root = joint(0, 0, 0, object)
+  root.scale.setScalar(size)
+  const [box, gold, meat, maw, bone] = [wood(plank, 'x'), paint(metal, { metal: 0.8, rough: 0.35 }), paint(flesh, { rough: 0.35, noise: 0.35, scale: 20 }), paint('#2a0a10', { rough: 0.9 }), paint('#efe6cf', { rough: 0.4 })]
+  const body = joint(0, 0, 0, root)
+  put(new BoxGeometry(0.78, 0.32, 0.48), box, body, 0, 0.16, 0)
+  put(new BoxGeometry(0.69, 0.012, 0.39), maw, body, 0, 0.322, 0)
+  for (const x of [-0.28, 0.28]) put(new BoxGeometry(0.06, 0.318, 0.5), gold, body, x, 0.159, 0)
+  put(new BoxGeometry(0.12, 0.14, 0.03), gold, body, 0, 0.26, 0.25)
+  // The lid turns around its rear edge.
+  const lid = joint(0, 0.32, -0.24, body)
+  put(new CylinderGeometry(0.24, 0.24, 0.78, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), wood(top, 'x'), lid, 0, 0.012, 0.24)
+  put(new BoxGeometry(0.77, 0.02, 0.47), maw, lid, 0, 0.012, 0.24)
+  put(new SphereGeometry(0.2, 14, 8).scale(1.6, 0.28, 0.95), meat, lid, 0, -0.005, 0.22)
+  const tooth = (parent: Object3D, x: number, y: number, z: number, long: number, down: boolean) => put(new ConeGeometry(0.026, long, 7).rotateX(down ? Math.PI : 0), bone, parent, x, y + (down ? -long / 2 : long / 2), z)
+  for (let i = 0; i < 9; i++) {
+    const [x, long] = [-0.34 + i * 0.085, 0.09 + ((i * 7) % 4) * 0.02]
+    tooth(lid, x, 0.005, 0.45, long, true)
+    if (i > 0) tooth(body, x - 0.042, 0.32, 0.215, long * 0.85, false)
+  }
+  for (const side of [-1, 1]) for (const z of [0.06, 0.16, 0.26, 0.36]) {
+    tooth(lid, side * 0.355, 0.005, z, 0.08, true)
+    tooth(body, side * 0.355, 0.32, z - 0.22, 0.07, false)
+  }
+  // It looks out from under the lid.
+  const gaze = [[-0.15, 0.055], [0.17, 0.04], [0.03, 0.03]].map(([x, r]) => {
+    const eye = joint(x!, 0.4, -0.08, body)
+    put(new SphereGeometry(r!, 14, 10), paint(eyes, { glow: 1.1, noise: 0 }), eye)
+    put(new SphereGeometry(r! * 0.45, 10, 8).scale(0.5, 1.5, 0.6), paint('#120808', { rough: 0.2, noise: 0 }), eye, 0, 0, r! * 0.78)
+    return eye
+  })
+  const chain = (count: number, long: number, thick: number, flat: number, at: readonly [number, number, number]) => {
+    const parts: Object3D[] = []
+    for (let i = 0; i < count; i++) {
+      const part = joint(...(i === 0 ? at : ([0, 0, long] as const)), i === 0 ? body : parts[i - 1]!)
+      put(new SphereGeometry(thick * (1 - (i / count) * 0.35), 10, 8).scale(1, flat, long / thick), meat, part, 0, 0, long / 2)
+      parts.push(part)
+    }
+    return parts
+  }
+  const tongue = chain(6, 0.085, 0.095, 0.32, [0.02, 0.34, 0.04])
+  // What it strikes with. Folded up inside until then.
+  const arm = chain(6, 0.15, 0.085, 0.9, [-0.12, 0.33, -0.05])
+  const fist = put(new SphereGeometry(0.11, 12, 9).scale(1.1, 0.8, 1.1), meat, arm.at(-1)!, 0, 0, 0.16)
+  fist.castShadow = true
+  assemble(object, false)
+  const reach = (out: number, high: number) => arm.forEach((part, i) => {
+    part.scale.setScalar(i === 0 ? Math.max(0.001, out) : 1)
+    part.rotation.x = i === 0 ? -1.1 * high - 0.15 : 0.32 * high - 0.06 * (1 - high)
+  })
+  return {
+    object,
+    falls: 'side',
+    height: size * 0.95,
+    tread: () => beats(7),
+    pose(name, t) {
+      root.position.set(0, 0, 0)
+      body.rotation.set(0, 0, 0)
+      body.scale.set(1, 1, 1)
+      reach(0, 0)
+      let gape = 0.55
+      let loll = 0
+      if (name === 'idle' || name === 'talk') {
+        gape += Math.sin(t * 1.6) * 0.08 + Math.max(0, Math.sin(t * 0.7) - 0.9) * 1.5
+        loll = Math.sin(t * 1.1) * 0.14
+        body.scale.y = 1 + Math.sin(t * 1.6) * 0.012
+        gaze.forEach((eye, i) => { eye.rotation.y = Math.sin(t * 0.8 + i * 2) * 0.5 })
+      } else if (name === 'walk' || name === 'run') {
+        // It hops, corner after corner.
+        const step = Math.sin(t * 7)
+        body.rotation.z = step * 0.1
+        body.rotation.y = step * 0.16
+        root.position.y = Math.abs(step) * 0.05
+        gape = 0.45 + Math.abs(step) * 0.25
+        loll = step * 0.3
+      } else if (name === 'hurt' || name === 'dodge') {
+        root.position.z = -keys(t, [0, 0], [0.3, 0.12], [1, 0])
+        gape = keys(t, [0, 0.55], [0.25, 0.1], [1, 0.55])
+      } else if (name === 'bite') {
+        gape = keys(t, [0, 0.55], [0.35, 1.5], [0.52, 0.05], [0.75, 0.05], [1, 0.55])
+        root.position.z = keys(t, [0, 0], [0.35, -0.1], [0.52, 0.35], [0.75, 0.3], [1, 0])
+      } else {
+        // The arm rises out of the chest and comes down.
+        gape = keys(t, [0, 0.55], [0.3, 1.45], [0.75, 1.3], [1, 0.55])
+        reach(keys(t, [0, 0], [0.3, 1], [0.8, 0.9], [1, 0]), keys(t, [0, 1], [0.36, 1.15], [0.52, -0.05], [0.8, 0], [1, 0.6]))
+        body.rotation.x = keys(t, [0, 0], [0.33, -0.12], [0.52, 0.14], [1, 0])
+      }
+      lid.rotation.x = -gape
+      // Over the edge and down.
+      tongue.forEach((part, i) => { part.rotation.set([-0.2, -0.05, 0.4, 0.7, 0.45, 0.2][i]!, loll * (i > 1 ? 1 : 0.3), 0) })
+    },
+  }
+}
+
 export const FIGURES: FigureAsset[] = [
   { id: 'figure.bird', name: 'Bird', group: 'figure', build: bird },
   { id: 'figure.snake', name: 'Snake', group: 'figure', build: snake },
   { id: 'figure.humanoid', name: 'Humanoid', group: 'figure', build: humanoid },
   { id: 'figure.beast', name: 'Beast', group: 'figure', build: beast },
   { id: 'figure.spider', name: 'Spider', group: 'figure', build: spider },
+  { id: 'figure.mimic', name: 'Mimic', group: 'figure', build: mimic },
 ]

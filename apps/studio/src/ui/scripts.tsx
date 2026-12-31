@@ -11,7 +11,7 @@ const inWords = (key: string) => key.replaceAll('-', ' ').replace(/^./, (first) 
 function knowsIn(studio: Studio, path: string) {
   const hooks = path.startsWith('stories/') ? library.folders[path.split('/')[1]!]?.hooks ?? [] : scripts.hooks
   return knowing({
-    shows: code.shows, music: [...studio.game.scripts, ...MUSIC_SCRIPTS], fights: [...code.fights, ...FIGHT_SCRIPTS], lines: code.lines, combat: scripts.combat,
+    shows: code.shows, music: [...studio.game.scripts, ...MUSIC_SCRIPTS], fights: [...code.fights, ...FIGHT_SCRIPTS], lines: code.lines, combat: scripts.combat, nights: scripts.nights,
     hooks, handlers: [...scripts.pack.handlers ?? [], ...HANDLERS], own: scripts.all,
   })
 }

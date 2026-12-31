@@ -1,10 +1,18 @@
 // Handlers for what creatures are and do. None of them knows a certain creature.
-import { defineActionHandler, defineHandler, HAPPENINGS, type AnyHandler, type World } from '@fukuro/rules'
+import { defineActionHandler, defineHandler, dropItem, equip, HAPPENINGS, inSlot, maneuver, takeUp, type AnyHandler, type World } from '@fukuro/rules'
 import { z } from 'zod'
 import { Amount, FeatureId, Lasting } from './params.ts'
 
 const SaveName = z.enum(['fort', 'ref', 'will'])
 const stacksOf = (w: World, id: string, feature: string) => w.actives(id).filter((a) => a.feature.id === feature && a.bearer === a.owner)
+
+/** A weapon that stuck to somebody goes back to its owner, if nobody has it by now. */
+const comesOff = (w: World, owner: string, item: unknown) => {
+  if (typeof item !== 'string' || w.state.items[item]?.where.at !== 'ground') return
+  takeUp(w, owner, item)
+  // Only the party has sets that remember what was in the hand.
+  if (!inSlot(w, owner, 'main-hand') && !inSlot(w, owner, 'off-hand')) equip(w, owner, item, 'main-hand')
+}
 
 export const CREATURES: AnyHandler[] = [
   defineHandler({
@@ -65,6 +73,54 @@ export const CREATURES: AnyHandler[] = [
       if (save && ctx.save(source, save.type, dc, { source: ctx.self, against: ctx.feature.name, tags })) return
       const duration = rounds ? { rounds: ctx.roll(rounds, ctx.self, name, 1, { use: 'duration' }) } : ctx.params.duration
       ctx.applyFeature(source, feature, { source: ctx.self, duration, state: { dc, ...Object.fromEntries(Object.entries(state).map(([key, value]) => [key, ctx.value(value)])) } })
+    },
+  }),
+  defineHandler({
+    name: 'hold-weapon', on: 'damage.dealt',
+    doc: 'A melee weapon that hurts the bearer sticks to it, unless its owner makes the save. The owner gets `feature`, which says how the weapon comes off again: with the action handler `pry-loose`, and with `end-with-source`. Natural weapons and fists do not stick. Listen with `as: target`.',
+    params: z.strictObject({ feature: FeatureId, save: SaveName, dc: Amount }),
+    run(ctx, { source, weapon, tags }) {
+      const item = weapon === null ? undefined : ctx.state.items[weapon]
+      if (!item || !tags.includes('melee') || item.where.at !== 'worn' || item.where.creature !== source) return
+      const dc = ctx.value(ctx.params.dc)
+      if (ctx.save(source, ctx.params.save, dc, { source: ctx.self, against: ctx.feature.name })) return
+      dropItem(ctx, item.id, source)
+      // It lies nowhere: nobody can pick it up.
+      ctx.itemState(item.id).where = { at: 'ground', point: null }
+      ctx.touch()
+      ctx.applyFeature(source, ctx.params.feature, { source: ctx.self, duration: 'combat', state: { dc, item: item.id } })
+    },
+  }),
+  defineHandler({
+    name: 'end-with-source', on: 'creature.dropped',
+    doc: 'The feature ends as soon as whoever has caused it is down. `gives-back`: the weapon that stuck to them, see `hold-weapon`, comes back into the hand. Listen with `as: anyone`.',
+    params: z.strictObject({ 'gives-back': z.boolean().default(false) }),
+    run(ctx, { who }) {
+      if (who !== ctx.instance.source) return
+      if (ctx.params['gives-back']) comesOff(ctx, ctx.self, ctx.instance.state['item'])
+      ctx.removeInstance(ctx.instance.id, 'nothing holds any more')
+    },
+  }),
+  defineActionHandler({
+    name: 'pry-loose', doc: 'A Strength check brings back a weapon that sticks to somebody, see `hold-weapon`. `feature` is the one that says so. Its DC is the one the weapon stuck with.', params: z.strictObject({ feature: FeatureId }),
+    lacks: (ctx) => { const { source } = ctx.instanceOf(ctx.params.feature, ctx.self); return ctx.state.encounter && ctx.distance(ctx.self, source) > 5 ? 'too far away' : null },
+    run(ctx) {
+      const held = ctx.instanceOf(ctx.params.feature, ctx.self)
+      if (!ctx.skillCheck(ctx.self, 'ability-check.str', Number(held.state['dc'])).success) return
+      comesOff(ctx, ctx.self, held.state['item'])
+      ctx.removeInstance(held.id, 'pried off')
+    },
+  }),
+  defineActionHandler({
+    name: 'squeeze', doc: 'A combat maneuver against somebody who has `feature` from the one who does it, such as whoever sticks to it. If it works, it does damage. It does not provoke. `bonus` is for the maneuver.',
+    params: z.strictObject({ feature: FeatureId, bonus: Amount.default(0), dice: z.string(), damage: Amount.default(0), type: z.string().default('bludgeoning') }),
+    refuses: (ctx, target) => (ctx.actives(target).some((a) => a.feature.id === ctx.params.feature && a.instance.source === ctx.self) ? null : `does not stick to ${ctx.name(ctx.self)}`),
+    run(ctx) {
+      const { bonus, dice, damage, type } = ctx.params
+      for (const target of ctx.targets) {
+        if (!maneuver(ctx, ctx.self, target, 'grapple', { provokes: false, bonus: ctx.value(bonus) }).success) continue
+        ctx.damage({ target, source: ctx.self, parts: [{ amount: ctx.roll(dice, ctx.self, ctx.action.name, 1, { use: 'damage', bonus: ctx.value(damage) }), type, label: ctx.action.name }] })
+      }
     },
   }),
   defineHandler({
