@@ -8,7 +8,7 @@ import { type Deed, DeedRunner, hintsOf, isField, keyed, KeyPad, markPlace, PadF
 import { behind, goBack, goTo, isJoined, nameOf, openChapter, screenOf, toggle, turnPage, type ChapterId } from '../game/book.ts'
 import { isBehind, STRIP, WHEEL_SIZE, type WheelKind } from '../game/desk.ts'
 import { nameOfPlace, placeNamed } from '../game/carry.ts'
-import { pickWheel } from '../game/menu.ts'
+import { heroPlaces, pickWheel } from '../game/menu.ts'
 import { aloneItem } from '../game/orders.ts'
 import { openLevel, whoRises } from '../game/rises.ts'
 import { hasSets, nextFilledSet, setsNow } from '../game/sets.ts'
@@ -897,7 +897,7 @@ export class Pilot {
 
   #spin(kind: WheelKind, now: PadState, dt: number): void {
     const desk = this.#studio.desk!
-    const picked = wheelIndex(now.left, kind === 'party' ? desk.party.length : kind === 'sets' ? setsNow(this.#studio, desk.selected!).list.length : WHEEL_SIZE)
+    const picked = wheelIndex(now.left, kind === 'party' ? heroPlaces(desk) : kind === 'sets' ? setsNow(this.#studio, desk.selected!).list.length : WHEEL_SIZE)
     if (picked !== null) {
       desk.setWheel({ kind, picked })
       // Keys have no middle to come back to: what they chose stays until B.

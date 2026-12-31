@@ -1,7 +1,7 @@
 // The wheels: held open with a trigger or a key, picked with a flick, and done by letting go. What stands on them: game/menu.ts.
 import { ItemPicture } from '@fukuro/game/ui'
 import { Glyph, SpokeWheel, type Spoke } from '@fukuro/ui'
-import { formationWheel, menuItems, orderWheel, pickWheel } from '../game/menu.ts'
+import { formationWheel, heroWheel, menuItems, orderWheel, pickWheel } from '../game/menu.ts'
 import type { Studio } from '../studio.ts'
 import { personOf } from '../ui/people.tsx'
 import { FaceOf, Shape } from './parts.tsx'
@@ -24,7 +24,7 @@ export function Wheels({ studio }: { studio: Studio }) {
   const { shown } = studio.session!.snapshot
   const { group } = studio.commander!
   const spokes: (Spoke | null)[] = wheel.kind === 'party'
-    ? desk.party.map((id) => { const p = personOf(shown, id); return { id, name: p.name, picture: <FaceOf studio={studio} person={p} />, note: group.includes(id) ? 'Can act now' : `${p.hp} of ${p.max} hit points` } })
+    ? heroWheel(studio).map((it) => { if (!it || !desk.party.includes(it.id)) return it; const { id } = it; const p = personOf(shown, id); return { id, name: p.name, picture: <FaceOf studio={studio} person={p} />, note: group.includes(id) ? 'Can act now' : `${p.hp} of ${p.max} hit points` } })
     : wheel.kind === 'orders' || wheel.kind === 'formation' ? (wheel.kind === 'orders' ? orderWheel : formationWheel)(studio).map((order) => { if (!order) return null; const { formation, on, ...it } = order; return { ...it, ...(on ? { color: 'var(--lamp)' } : {}), ...(formation ? { picture: <Shape of={order.slots ?? []} on={on} /> } : {}) } })
     : wheel.kind === 'sets' ? setSpokes(studio)
     : menuItems(studio)

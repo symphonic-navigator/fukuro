@@ -1,0 +1,8 @@
+/* What a hero can drink: a line for each sort, and one to read about. */
+.g-page[data-page=potions] { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) calc(27 * var(--u)); column-gap: calc(1.6 * var(--u)) }
+.g-potions { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; padding: calc(.3 * var(--u)) }
+.g-potions h3 { font: 500 calc(1.6 * var(--u)) / 1.1 var(--title); margin: calc(.5 * var(--u)) 0 } .g-potions section > div { display: grid; gap: calc(.3 * var(--u)) }
+.g-potions .g-potion { display: grid; grid-template-columns: calc(3.4 * var(--u)) minmax(0, 1fr) auto; align-items: center; gap: calc(1 * var(--u)); min-height: calc(4 * var(--u)); padding: calc(.3 * var(--u)) calc(1 * var(--u)) calc(.3 * var(--u)) calc(.5 * var(--u)); text-align: left; scroll-margin: calc(3 * var(--u)) }
+.g-potion b { font-size: calc(1.25 * var(--u)) } .g-potion > span:last-child { color: var(--soft); font-size: calc(1.2 * var(--u)) } .g-potion[data-later] > :not(b) { opacity: .55 } .g-potion[data-later] b { color: var(--soft) }
+[data-room~=narrow] .g-page[data-page=potions] { grid-template-columns: minmax(0, 1fr) calc(20 * var(--u)); column-gap: calc(1 * var(--u)) }
+[data-room~=tight] .g-page[data-page=potions] { display: flex; flex-direction: column; overflow: hidden } [data-room~=tight] .g-potions { flex: 3 1 0 } [data-room~=tight] .g-page[data-page=potions] > .g-about { flex: 2 1 0; min-height: 0; overflow-y: auto }

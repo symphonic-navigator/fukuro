@@ -246,7 +246,7 @@ export function Table({ studio }: { studio: Studio }) {
           if (key === 'n' && desk.chosen && replaceable(studio, desk.selected!, desk.chosen).length > 0) return desk.setPack({ ask: { is: 'replace', item: desk.chosen } })
         }
         if (key === 'h' && event.shiftKey && !event.repeat && openChapter(studio) === null && openLevel(studio)) return event.preventDefault()
-        if (commander && !event.repeat && bookKey(studio, key)) return event.preventDefault()
+        if (commander && !event.repeat && bookKey(studio, key, event.shiftKey)) return event.preventDefault()
         // Held, as with a trigger: a wheel lies open, and letting go picks.
         if (commander && !event.repeat && !studio.tale?.talk && !studio.tale?.asking) {
           if (key === 'r') return pilot.wheel('menu', key)

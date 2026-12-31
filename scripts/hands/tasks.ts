@@ -326,6 +326,31 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Drink a potion on the road, with the wheel of orders', scene: 'old-watchtower', run: async (player) => {
+      const potions = `Object.values(studio.session.snapshot.state.items).filter((it) => it.base === 'item.potion-of-cure-light-wounds').length`
+      const before = await player.ask<number>(potions)
+      await player.do('Open the potions with the wheel', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(7)); hands.release('rt'); hands.let('left') }, { often: true })
+      await player.until('the page is open', `studio.desk.page === 'potions'`)
+      await player.do('To the potion that heals', () => lightOn(player, /Cure Light/, 'down'), { often: true })
+      await player.do('Drink it', async (hands) => { await player.says('a', /Drink it/); hands.tap('a') }, { often: true })
+      await player.until('it is gone, and the page is still open', `${potions} === ${before - 1} && studio.desk.page === 'potions' && !${TALE}.busy`)
+      await player.do('Close', (hands) => hands.tap('b'), { often: true })
+    },
+  },
+  {
+    name: 'Drink a potion in a fight, with the wheel of heroes', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      const potions = `Object.values(studio.session.snapshot.state.items).filter((it) => it.base === 'item.potion-of-cure-light-wounds').length`
+      const before = await player.ask<number>(potions)
+      // The same push as on the road.
+      await player.do('Open the potions with the wheel', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(7)); hands.release('rt'); hands.let('left') }, { often: true })
+      await player.until('the page is open', `studio.desk.page === 'potions'`)
+      await player.do('To the potion that heals', () => lightOn(player, /Cure Light/, 'down'), { often: true })
+      await player.do('Drink it', async (hands) => { await player.says('a', /Drink it/); hands.tap('a') }, { often: true })
+      await player.until('it is gone, and so is the page', `${potions} === ${before - 1} && studio.desk.page === null`)
+    },
+  },
+  {
     name: 'From one page straight to another', scene: 'dry-cellar-tavern', run: async (player) => {
       await player.do('Open the gear with the cross', (hands) => hands.tap('right'), { often: true })
       await player.until('it is open', `studio.desk.page === 'gear'`)

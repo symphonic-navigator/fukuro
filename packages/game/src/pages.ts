@@ -885,6 +885,22 @@ export interface Pages {
     }
   }
   /** What the hero wears, and what lies in the bag. What is pointed at is tried on: <Figure> wears it, and the numbers move. */
+  /** What the hero can use up on themselves, just like that: potions, and later whatever else needs no aim. */
+  potions: {
+    data: {
+      /** Potions first, then the rest. `deed` is what a press does, `problem` why it cannot be done now. */
+      chapters: readonly { title: string; things: readonly Thing[] }[]
+      /** The one that is looked at. */
+      now: string | null
+      about: ThingSheet | null
+      /** What it costs in a fight, and who may strike first, as sentences. Empty on the road. */
+      costs: readonly string[]
+    }
+    orders: {
+      /** The hero drinks it. On the road the page stays open for the next one. */
+      use(id: string): void
+    }
+  }
   gear: {
     data: {
       /** Where something can be worn, in the order of the game. `both`: the weapon in the other hand needs this one too. `wanted`: what is being dragged could go there. */

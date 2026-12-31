@@ -14,6 +14,7 @@ export const CHAPTERS = [
   { id: 'grounds', name: 'Grounds', glyph: 'drop', key: '', screen: 'world' },
   { id: 'hero', name: 'Hero', glyph: 'person', key: 'H', screen: 'hero' },
   { id: 'gear', name: 'Gear', glyph: 'bag', key: 'I', screen: 'hero' },
+  { id: 'potions', name: 'Potions', glyph: 'potion', key: 'Shift I', screen: 'hero' },
   { id: 'skills', name: 'Skills', glyph: 'book', key: 'K', screen: 'hero' },
   { id: 'spells', name: 'Spells', glyph: 'spiral', key: 'U', screen: 'hero' },
   { id: 'formation', name: 'Formation', glyph: 'together', key: '', screen: 'party' },
@@ -133,7 +134,7 @@ export function turnTo(play: Play, wanted: ChapterId | null): boolean {
 /** For a key or a button of its own: opens it, or closes the book when it is open there. */
 export const toggle = (play: Play, id: ChapterId): boolean => goTo(play, openChapter(play) === placeOf(play, id) ? null : id)
 /** What the letters do, with the book open or closed. Says whether the key was meant for it. */
-export function bookKey(play: Play, key: string): boolean {
+export function bookKey(play: Play, key: string, shift = false): boolean {
   const { tale, desk } = play
   if (!desk || (tale && (tale.goods || tale.night || tale.talk || tale.asking || tale.showing))) return false
   if (key === 'b') {
@@ -144,7 +145,8 @@ export function bookKey(play: Play, key: string): boolean {
     if (!chaptersOf(play).includes(desk.page!)) desk.open('skills')
     return true
   }
-  const id = CHAPTERS.find((it) => it.key !== '' && it.key.toLowerCase() === key)?.id
+  const at = (code: string) => CHAPTERS.find((it) => it.key !== '' && it.key.toLowerCase() === code)?.id
+  const id = (shift ? at(`shift ${key}`) : undefined) ?? at(key)
   if (id) toggle(play, id)
   return id !== undefined
 }
