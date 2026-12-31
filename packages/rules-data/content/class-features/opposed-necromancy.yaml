@@ -1,0 +1,7 @@
+id: feature.opposed-necromancy
+name: Necromancy
+text: "You have turned away from necromancy: each of its spells takes two slots to prepare."
+kind: choice
+tags: [opposition-school]
+rules: [{ rule: slots-needed, set: 2, when: { all: [{ tag: necromancy }, { tag: class.wizard }] } }]
+glyph: skull

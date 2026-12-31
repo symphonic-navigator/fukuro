@@ -132,7 +132,7 @@ function opportunityWeapon(w: World, id: string, squares: Point[]): string | nul
 export function sees(w: World, id: string, other: string): boolean {
   if (id === other) return true
   if (w.rule(id, 'blind')) return false
-  return !w.rule(other, 'invisible') || Boolean(w.rule(id, 'sees-invisible'))
+  return !w.rule(other, 'invisible') || Boolean(w.rule(other, 'outlined')) || Boolean(w.rule(id, 'sees-invisible'))
 }
 /** What little light hides, in percent. Those who see in the dark do not care. */
 export function shade(w: World, id: string, target: string, distance = w.distance(id, target)): number {
@@ -594,7 +594,7 @@ export function newTurn(w: World, id: string, surprise: boolean): Turn {
 export function startCombat(w: World, positions: Record<string, Point>, map: Encounter['map'], unaware: string[], more: { enmity?: Enmity[]; first?: string | undefined; fixtures?: Record<string, Fixture>; coming?: string[]; together?: readonly (readonly string[])[]; partyCanDie?: boolean; place?: string | undefined } = {}): void {
   const ids = Object.keys(positions)
   w.state.encounter = {
-    map, outcome: null, enmity: [], truces: [], gone: [], first: null, recognised: [], positions: {}, order: [], current: -1, round: 0, surprise: unaware.length > 0 && unaware.length < ids.length, unaware, acted: [], turns: {}, opportunities: {}, ready: {}, delaying: [], finished: [], fixtures: more.fixtures ?? {}, coming: more.coming ?? [], waiting: [], casting: {}, winner: null, partyCanDie: more.partyCanDie ?? true, place: more.place ?? null,
+    map, outcome: null, enmity: [], truces: [], gone: [], first: null, recognised: [], positions: {}, order: [], current: -1, round: 0, surprise: unaware.length > 0 && unaware.length < ids.length, unaware: unaware.filter((id) => !w.rule(id, 'acts-in-surprise')), acted: [], turns: {}, opportunities: {}, ready: {}, delaying: [], finished: [], fixtures: more.fixtures ?? {}, coming: more.coming ?? [], waiting: [], casting: {}, winner: null, partyCanDie: more.partyCanDie ?? true, place: more.place ?? null,
   }
   const encounter = w.state.encounter
   setEnmity(encounter, more.enmity ?? [])
@@ -623,7 +623,7 @@ export function startCombat(w: World, positions: Record<string, Point>, map: Enc
   const group = (id: string) => lead.get(id) ?? id
   encounter.order.sort((a, b) => b.initiative - a.initiative || bonus.get(b.creature)! - bonus.get(a.creature)! || (group(a.creature) === group(b.creature) ? (a.creature < b.creature ? -1 : 1) : group(a.creature) < group(b.creature) ? -1 : 1))
   // Whoever strikes the first blow does so in the surprise round. Afterwards the dice count.
-  if (encounter.surprise && more.first !== undefined && encounter.positions[more.first] && !unaware.includes(more.first)) {
+  if (encounter.surprise && more.first !== undefined && encounter.positions[more.first] && !encounter.unaware.includes(more.first)) {
     encounter.first = more.first
     encounter.order.sort((a, b) => Number(b.creature === more.first) - Number(a.creature === more.first))
   }

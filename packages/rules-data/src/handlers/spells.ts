@@ -122,7 +122,7 @@ export const SPELLS: AnyHandler[] = [
       if (!ctx.at) return
       const { creatures } = ctx.params
       const creature = creatures.length === 1 ? creatures[0]! : ctx.ask({ kind: 'summon', decider: ctx.self, prompt: `${ctx.action.name}: which creature?`, options: creatures.map((id) => ({ id, label: ctx.content.creature(id).name })) })
-      if (!summon(ctx, ctx.self, creature, ctx.at, ctx.value(ctx.params.rounds))) ctx.note('finds no room')
+      if (!summon(ctx, ctx.self, creature, ctx.at, ctx.value(ctx.params.rounds) + ctx.stat(ctx.self, 'summon-rounds', { tags: ctx.action.spell ? [ctx.action.spell.school, ...ctx.action.spell.descriptors] : [] }).total)) ctx.note('finds no room')
     },
   }),
 ]

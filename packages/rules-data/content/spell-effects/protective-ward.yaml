@@ -1,0 +1,6 @@
+id: feature.protective-ward
+name: Protective Ward
+text: Shields every friend within 10 feet.
+kind: spell-effect
+aura: { feature: feature.warded, affects: allies, radius: 10, self: true }
+glyph: shield

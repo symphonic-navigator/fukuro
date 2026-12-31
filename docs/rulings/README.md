@@ -16,7 +16,8 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Ground | Oil burns 2 rounds for 1d3. On oil and grease one check of DC 10 (Acrobatics) a round, or no further and a save against Reflex, else prone. Ice costs double and makes Acrobatics harder by 5. Steam gives 20 % concealment, like smoke. | `packages/rules-data/test/ground.test.ts` |
 | Ground, beyond the rulebook | All fire, cold and electricity in an area touches the ground, and what strikes one creature touches the ground under it. Water freezes, boils to steam, and carries lightning to others in it for half. Ice needs a check of DC 5 before the -5. Any other fire: 1d6, for 3 rounds. A ground is felt once a round. A game takes any of it out with `without:` or changes it. | `packages/rules-data/test/ground.test.ts` |
 | Wizard's bonus feat at level 5 | Spell Focus and Combat Casting may be chosen, because metamagic and crafting feats don't exist yet. | |
-| Opposition schools, arcane bond | Later. | |
+| Bonded object | It cannot be lost or broken, and nobody has to hold it. Which spell it casts is chosen first, as a free action, and costs nothing until the spell is cast. No scrolls are written with it. | `packages/rules-data/test/arcane-bond.test.ts` |
+| Tired twice | Whoever is fatigued and gets it again is exhausted, but not from the cantrip. More than exhausted is nobody. | `packages/rules-data/test/cantrips.test.ts` |
 | One-handed weapons in both hands | Always count as one-handed. Later. | |
 | Rusty equipment of skeletons | The broken weapon and armor are items of their own. | |
 | Mirror Image | Only hits can destroy a double; near misses don't. | `packages/rules-data/test/content.test.ts` |
@@ -80,6 +81,7 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Small spells that change nothing in a fight or a conversation | Finding magic or poison, mending, moving and opening things from afar, reading, sounds and the like: later. | |
 | Spellbooks | 3 spells and the Intelligence bonus, 2 more with each level. Copying a scroll takes no check, no money and no time, and uses it up. | `packages/rules/test/prepare.test.ts` |
 | Scrolls and wands | Anybody with the spell on a list can use them, arcane or divine, in any armor. Failing costs the action, not the thing. No mishaps. | `packages/rules-data/test/devices.test.ts` |
+| Scribe Scroll | Writing takes no time and no check, only the spell of the day and the money. The scroll has the lowest caster level that will do, and no metamagic. Cantrips are not written down. | `packages/rules/test/prepare.test.ts` |
 | Scrolls that harm | Reading them defensively: later. | |
 | A spell as the first blow | It opens the fight. Whoever has noticed nothing is struck in the surprise round; if they are on guard, initiative comes first. | `packages/crpg/test/strike.test.ts` |
 | Spells of a full round as the first blow | They do not fit into a surprise round, and follow in the first turn after it. | `packages/crpg/test/strike.test.ts` |
@@ -113,3 +115,12 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Favored enemies | Two tags where the rulebook has two words: an evil outsider has to be both. What fits twice counts once, the highest. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Combat style | Works in heavy armor too. Wild Empathy, Endurance, Favored Terrain and Hunter's Bond: later. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Scrolls and wands of spells with several levels | The level is that of the class that casts most. The lists of bards and rangers count only if nobody else has the spell. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Specialist's extra slot | Only for spells of the school, on every level that can be cast. A spell of a lower level fits in as well: there is no divination of the third level yet. | `packages/rules-data/test/schools.test.ts` |
+| Opposition schools | Two of them, with two slots for each of their spells. The penalty on making magic items comes with making them. The ready-made evoker has turned away from necromancy and divination. | `packages/rules-data/test/schools.test.ts` |
+| Resistance of the abjurer, Physical Enhancement | Chosen once a day, outside of fights, and it stays until it is chosen anew. Before the first choice: fire, and Constitution. | `packages/rules-data/test/schools.test.ts` |
+| Forewarned | Whoever always acts in the surprise round does so although they have noticed nothing. | `packages/rules-data/test/schools.test.ts` |
+| Extended Illusions | Does nothing yet, because no illusion here needs concentration. | |
+| Turn Undead, Command Undead | Command lasts a day for all undead, also for those without a mind. An opposed check for undead that two command: later. | `packages/rules-data/test/schools.test.ts` |
+| Powers of schools from level 6 and 8 on | Later. | |
+| Stinking Cloud | One new save each round for those who are not sick yet. Whoever is stays so while inside, and 1d4+1 rounds after the last one. | `packages/rules-data/test/schools.test.ts` |
+| Fly | 60 feet, above the ground and everything on it. Height does not count. | `packages/rules-data/test/schools.test.ts` |

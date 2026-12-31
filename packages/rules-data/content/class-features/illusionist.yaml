@@ -1,0 +1,11 @@
+id: feature.illusionist
+name: Illusion School
+text: "A ray of light takes the sight of others. Illusions that need your concentration last longer once you let go of them. One spell more of this school fits into each spell level."
+kind: choice
+tags: [arcane-school]
+resources: { blinding-ray: { max: "3 + mod.int", per: rest } }
+actions: [action.blinding-ray]
+on:
+  spellbooks.assembling: { handler: own-slots, params: { book: class.wizard, name: Illusion, tag: illusion } }
+  choices.listing: { handler: leave-out, params: { features: [feature.opposed-illusion] } }
+glyph: mirror

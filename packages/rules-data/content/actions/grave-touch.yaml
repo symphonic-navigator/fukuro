@@ -1,0 +1,11 @@
+id: action.grave-touch
+name: Grave Touch
+shelf: [Control, Fear, Melee]
+text: "A touch as cold as the grave. Somebody living is shaken, one round for every two levels. Whoever is shaken already, and weaker than you, runs away for a round."
+target: { kind: creature, who: enemies, range: touch, except: [undead, construct] }
+attack: melee-touch
+uses: grave-touch
+handler: or-worse
+params: { feature: feature.grave-chill, duration: { rounds: "max(1, floor(class.wizard / 2))" }, has: feature.shaken, below: class.wizard, worse: feature.grave-terror, worse-duration: { rounds: 1 } }
+worth: "3 * max(1, floor(class.wizard / 2))"
+glyph: skull

@@ -7,7 +7,9 @@ class: class.wizard
 scores: { str: 8, dex: 14, con: 14, int: 16, wis: 12, cha: 10 }
 freeScore: int
 choices:
+  arcane-bond: { 1: [feature.bonded-object] }
   school: { 1: [feature.evoker] }
+  opposition-school: { 1: [feature.opposed-necromancy, feature.opposed-divination] }
   bonus-feat: { 5: ["feature.spell-focus:evocation"] }
 feats: { 1: [feature.improved-initiative, feature.dodge], 3: [feature.toughness], 5: [feature.combat-casting] }
 raised: { 4: [int] }

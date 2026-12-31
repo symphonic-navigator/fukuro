@@ -1,0 +1,9 @@
+id: action.vanish-from-sight
+name: Vanish
+text: "Cannot be seen for a round per level, 5 at most. Attacking ends it."
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.invisible, duration: { rounds: "min(5, caster.level)" } }]
+spell: { lists: { bard: 1, wizard: 1 }, school: illusion, descriptors: [glamer], resistance: true }
+glyph: unseen
+shelf: [Protection]

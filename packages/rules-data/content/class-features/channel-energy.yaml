@@ -2,5 +2,6 @@ id: feature.channel-energy
 name: Channel Energy
 text: "A wave of energy within 30 feet, 1d6 for each two levels. Which kind, is a choice of its own."
 kind: class-feature
+modifiers: [{ stat: channel-level, value: class.cleric }]
 resources: { channel: { max: "3 + mod.cha", per: rest } }
 glyph: sun

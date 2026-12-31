@@ -1,0 +1,6 @@
+id: feature.warded-against-electricity
+name: Electricity
+text: "Takes 5 points off every blow of this kind, 10 from level 11 on."
+kind: class-feature
+modifiers: [{ stat: resist.electricity, value: "5 + 5 * min(1, floor(class.wizard / 11))" }]
+glyph: bolt

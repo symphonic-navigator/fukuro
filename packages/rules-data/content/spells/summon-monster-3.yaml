@@ -1,0 +1,12 @@
+id: action.summon-monster-3
+name: Summon Monster III
+text: Calls a small demon or a small light from heaven, for a round per level.
+cost: 1-round
+target: { kind: square, range: "25 + 5 * floor(caster.level / 2)" }
+worth: "5 * min(3, caster.level)"
+handler: summon
+params: { creatures: [creature.dretch, creature.lantern-archon], rounds: caster.level }
+roll: No roll
+spell: { lists: { bard: 3, cleric: 3, wizard: 3 }, school: conjuration, descriptors: [summoning] }
+glyph: paw
+shelf: [Calling]

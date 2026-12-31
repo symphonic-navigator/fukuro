@@ -1,0 +1,9 @@
+id: action.foxs-cunning
+name: Fox's Cunning
+text: "+4 enhancement bonus to Intelligence."
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.foxs-cunning, duration: { minutes: caster.level } }]
+spell: { lists: { bard: 2, wizard: 2 }, school: transmutation, resistance: true }
+glyph: book
+shelf: [Strength for friends]

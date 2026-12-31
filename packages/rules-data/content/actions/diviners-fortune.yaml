@@ -1,0 +1,9 @@
+id: action.diviners-fortune
+name: Diviner's Fortune
+shelf: [Strength for friends]
+text: "Whoever you touch gets half your level, at least 1, on attack rolls, skills, ability checks and saves for a round."
+target: { kind: creature, who: allies, range: touch }
+uses: diviners-fortune
+apply: [{ feature: feature.diviners-fortune, duration: { rounds: 1 }, state: { bonus: "max(1, floor(class.wizard / 2))" } }]
+worth: "2 * max(1, floor(class.wizard / 2))"
+glyph: star

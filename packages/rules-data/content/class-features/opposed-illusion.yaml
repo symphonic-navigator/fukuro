@@ -1,0 +1,7 @@
+id: feature.opposed-illusion
+name: Illusion
+text: "You have turned away from illusion: each of its spells takes two slots to prepare."
+kind: choice
+tags: [opposition-school]
+rules: [{ rule: slots-needed, set: 2, when: { all: [{ tag: illusion }, { tag: class.wizard }] } }]
+glyph: mirror

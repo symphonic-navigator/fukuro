@@ -73,8 +73,8 @@ describe('what is picked by hand', () => {
     const { open, spec } = make('wizard', picks)
     // Skill points: 2, +4 for Intelligence 18, +1 as a human. In the book: 3 spells and 4 more.
     expect([open.feats, open.skills, open.spells.find((s) => s.upTo)?.count]).toEqual([1, 7, 6])
-    // Nobody prepares what is not in the book.
-    expect(spec.spells!['class.wizard']!.prepared!.filter((p) => p.level === 1).map((p) => p.spell)).toEqual(['action.grease', 'action.grease', 'action.grease'])
+    // Nobody prepares what is not in the book. The third slot is only for the school of evocation.
+    expect(spec.spells!['class.wizard']!.prepared!.filter((p) => p.level === 1).map((p) => p.spell)).toEqual(['action.grease', 'action.grease'])
     const whole = makeHero(content, kind('wizard'), { ...human, picks }, { rest: true })
     nothing(whole.open)
     expect([whole.spec.feats![0], whole.spec.spells!['class.wizard']!.known![0]]).toEqual(['feature.dodge', 'action.grease'])

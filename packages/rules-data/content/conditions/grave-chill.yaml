@@ -1,0 +1,7 @@
+id: feature.grave-chill
+name: Grave Chill
+text: Shaken by a touch as cold as the grave.
+kind: condition
+tags: [fear, mind-affecting]
+features: [feature.shaken]
+glyph: skull

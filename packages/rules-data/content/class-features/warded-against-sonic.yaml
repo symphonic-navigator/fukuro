@@ -1,0 +1,6 @@
+id: feature.warded-against-sonic
+name: Sound
+text: "Takes 5 points off every blow of this kind, 10 from level 11 on."
+kind: class-feature
+modifiers: [{ stat: resist.sonic, value: "5 + 5 * min(1, floor(class.wizard / 11))" }]
+glyph: speech

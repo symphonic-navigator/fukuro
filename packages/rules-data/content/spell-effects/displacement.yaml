@@ -1,0 +1,6 @@
+id: feature.displacement
+name: Displacement
+text: "The target seems to stand two feet beside itself. Every second attack misses."
+kind: spell-effect
+modifiers: [{ stat: miss-chance, value: 50 }]
+glyph: mirror

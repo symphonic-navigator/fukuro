@@ -1,0 +1,6 @@
+id: feature.nimbler-body
+name: Dexterity
+text: "+1 enhancement bonus, and 1 more for every five levels as a wizard."
+kind: class-feature
+modifiers: [{ stat: score.dex, value: "1 + floor(class.wizard / 5)", type: enhancement }]
+glyph: step
