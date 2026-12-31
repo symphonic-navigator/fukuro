@@ -23,12 +23,15 @@ export function symbolOfAction(action: Action, content: Content): Symbol {
   const guess = action.damage.map((d) => drawn(content.damageType(d.type)?.glyph)).find(Boolean) ?? (action.heal ? 'heal' : action.spell && drawn(content.school(action.spell.school)?.glyph)) ?? 'star'
   return { glyph: drawn(action.glyph) ?? guess, color: colorOfAction(action, content) }
 }
-export function symbolOf({ shortcut, weapon, on }: Ability, state: GameState, content: Content): Symbol {
+export function symbolOf({ shortcut, weapon, on, name = '' }: Ability, state: GameState, content: Content): Symbol {
   switch (shortcut.kind) {
     case 'attack': {
       const item = weapon ? state.items[weapon] : undefined
       if (item) return { glyph: shortcut.thrown ? 'throw' : (HELD[shapeOf(item.base, content)] ?? 'sword'), color: STEEL }
-      return { glyph: /bite/.test(shortcut.hand) ? 'bite' : /claw/.test(shortcut.hand) ? 'claw' : 'fist', color: STEEL }
+      const what = `${shortcut.hand} ${name}`
+      // Teeth and claws by their name. Others have the sign of the feature that brings them, if there is one.
+      const brought = `feature.${/^natural:(.+)\/\d+$/.exec(shortcut.hand)?.[1] ?? ''}`
+      return { glyph: /bite|teeth|fang/i.test(what) ? 'bite' : /claw|talon/i.test(what) ? 'claw' : ((content.has(brought) && drawn(content.feature(brought).glyph)) || 'fist'), color: STEEL }
     }
     case 'full-attack': return { glyph: shortcut.style.length === 0 ? 'flurry' : /shot|bow/.test(shortcut.style[0]!) ? 'volley' : 'blades', color: STEEL }
     case 'order': return { glyph: MOVES[shortcut.order]!, color: TACTIC }
