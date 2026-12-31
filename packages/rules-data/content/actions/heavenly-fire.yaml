@@ -1,0 +1,9 @@
+id: action.heavenly-fire
+name: Heavenly Fire
+shelf: [Damage, Ranged]
+text: A ray that burns the evil for 1d4 and 1 per two levels. No resistance helps against it.
+target: { kind: creature, who: enemies, range: 30, only: [evil] }
+attack: ranged-touch
+uses: heavenly-fire
+damage: [{ dice: 1d4, bonus: "floor(class.sorcerer / 2)", type: holy }]
+glyph: ray

@@ -107,6 +107,9 @@ export const GLYPHS = {
   well: ['o M7 15V6h18v9M16 6v8', 'f M5 16h22l-2 12H7Z', 'f M13 11h6v4h-6Z'],
   boat: ['f M3 20h26l-5 8H8ZM15 3v15H5ZM17 6l8 12h-8Z'],
   mug: ['f M6 9h15v19H6Z', 'o M22 13h3c3 0 3 9 0 9h-3', 'f M5 9c0-6 6-6 7-3 3-3 9-1 9 3Z'],
+  leaf: ['f M27 4c1 13-3 21-13 21-3 0-5-1-7-3C5 11 14 5 27 4Z', 'h M10.5 20.5 21 10l1.2 1.2L11.7 21.7Z', 'o M4 28 10 21'],
+  lyre: ['o M9 4c-7 6-3 15 3 19h8c6-4 10-13 3-19', 'o M8 9h16', 'o M13 9v13M16 9v13M19 9v13', 'f M10 22h12v5h-12Z'],
+  laugh: ['f M16 3a13 13 0 1 1 0 26 13 13 0 0 1 0-26Z', 'h M8 13c1-3 5-3 6 0ZM18 13c1-3 5-3 6 0ZM8 17h16c0 5-4 8-8 8s-8-3-8-8Z'],
   speech: ['f M8 5h16a5 5 0 0 1 5 5v6a5 5 0 0 1-5 5h-8l-7 7v-7h-1a5 5 0 0 1-5-5v-6a5 5 0 0 1 5-5Z', 'h M8.5 11.5h3v3h-3ZM14.5 11.5h3v3h-3ZM20.5 11.5h3v3h-3Z'],
   star: ['f M16 3l3.5 9H29l-7.5 6L24 28l-8-6-8 6 2.5-10L3 12h9.500Z'],
 } as const satisfies Record<string, readonly string[]>

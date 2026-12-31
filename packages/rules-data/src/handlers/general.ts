@@ -50,6 +50,14 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     run(ctx, event) { if (event.feature === ctx.feature.id) ctx.applyFeature(ctx.self, ctx.params.feature, { source: ctx.self, duration: ctx.params.duration }) },
   }),
   defineHandler({
+    name: 'also-apply', on: 'feature.applied',
+    doc: 'Whoever gets `to` from the bearer gets another feature with it, for as long as `duration` says, with numbers of the bearer in its `state`. For creatures somebody calls: `to: feature.summoned`. Listen with `as: source`.', params: z.strictObject({ to: FeatureId, feature: FeatureId, duration: Lasting.default('permanent'), state: z.record(z.string(), Amount).default({}) }),
+    run(ctx, event) {
+      const { to, feature, duration, state } = ctx.params
+      if (event.feature === to) ctx.applyFeature(event.target, feature, { source: ctx.self, duration, state: Object.fromEntries(Object.entries(state).map(([key, value]) => [key, ctx.value(value)])) })
+    },
+  }),
+  defineHandler({
     name: 'limit-tag', on: 'feature.applying',
     doc: 'While this feature is there, no other one with the tag takes hold. Listen with `as: target`.', params: z.strictObject({ tag: z.string() }),
     run(ctx, event) { if (event.feature !== ctx.feature.id && event.tags.includes(ctx.params.tag)) event.prevented = true },
@@ -61,10 +69,11 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
   }),
   defineHandler({
     name: 'upkeep', on: 'turn.started',
-    doc: 'Each running stance with the tag costs one use of a resource per round and ends when there is none left.', params: z.strictObject({ tag: z.string(), uses: z.string() }),
+    doc: 'Each running stance with the tag costs one use of a resource per round and ends when there is none left, or when the bearer cannot act.', params: z.strictObject({ tag: z.string(), uses: z.string() }),
     run(ctx) {
       for (const { feature, instance } of ctx.actives(ctx.self).filter((a) => a.feature.kind === 'stance' && a.feature.tags.includes(ctx.params.tag))) {
-        if (!ctx.spend(ctx.self, ctx.params.uses)) ctx.removeInstance(instance.id, `no ${feature.name} left today`)
+        if (!ctx.rule(ctx.self, 'can-act')) ctx.removeInstance(instance.id, 'cannot go on')
+        else if (!ctx.spend(ctx.self, ctx.params.uses)) ctx.removeInstance(instance.id, `no ${feature.name} left today`)
       }
     },
   }),

@@ -1,0 +1,24 @@
+id: hero.sorcerer
+name: Severin
+text: Human sorcerer with hell in the family. Polite, warm to the touch, and never short of a spell.
+ancestry: ancestry.human
+alignment: LN
+class: class.sorcerer
+scores: { str: 8, dex: 14, con: 14, int: 10, wis: 12, cha: 16 }
+freeScore: cha
+choices:
+  bloodline: { 1: [feature.infernal-bloodline] }
+feats: { 1: [feature.improved-initiative, feature.toughness], 3: [feature.combat-casting], 5: ["feature.spell-focus:evocation"] }
+raised: { 4: [cha] }
+skills: [bluff, diplomacy, spellcraft]
+spells:
+  known:
+    1: [action.magic-missile, action.charm-person]
+    3: [action.mage-armor]
+    4: [action.web]
+    5: [action.burning-hands, action.mirror-image]
+equipment:
+  - { item: item.spear }
+  - { item: item.light-crossbow }
+looks: { figure: figure.person-man, skin: "#d9a07e", hair: "#231a1c", style: tousled, eyes: "#a63a2a", iris: rays, outfit: flame-coat, cloth: "#4a2470", trim: "#c9a262",
+  shape: "height 182, age 33, weight -0.4, cheekbones 0.8, faceWidth -0.4, jawWidth 0.2, noseLength 0.3, browAngle 0.6, smile 0.4" }

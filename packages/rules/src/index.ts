@@ -5,7 +5,7 @@ export * from './build.ts'
 export * from './combat.ts'
 export * from './commands.ts'
 export {
-  asList, buildContent, checkContent, ContentError, defineActionHandler, defineHandler, defineReaction, formatIssue,
+  asksOf, asList, buildContent, checkContent, ContentError, defineActionHandler, defineHandler, defineReaction, formatIssue, madeAt,
   type ActionHandler, type AnyHandler, type Content, type ContentPack, type Handler, type Issue, type ReactionHandler, type Telling,
 } from './content.ts'
 export * from './containers.ts'
@@ -47,5 +47,5 @@ export * from './together.ts'
 export { atPeace, enmityOf, setFoesDie, standing, type Enmity } from './sides.ts'
 export * as space from './space.ts'
 export * from './state.ts'
-export { ABILITY_NAMES, armorCheckPenalty, checkKind, checkNames, type CheckKind, heavyLoad, resizeDamage, sizeOf, skillRanks, SPACE } from './stats.ts'
+export { ABILITY_NAMES, armorCheckPenalty, checkKind, checkNames, type CheckKind, heavyLoad, isClassSkill, resizeDamage, sizeOf, skillRanks, SPACE } from './stats.ts'
 export { QuestionSignal, Refusal, RuleError, World, type Active, type ActionContext, type CheckResult, type HandlerContext, type Query, type Question } from './world.ts'

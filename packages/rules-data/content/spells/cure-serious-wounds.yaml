@@ -5,6 +5,6 @@ tags: [positive]
 target: { kind: creature, range: touch }
 save: { type: will, effect: half, harmless: true }
 heal: { dice: 3d8, bonus: "min(15, caster.level)" }
-spell: { lists: { cleric: 3 }, school: conjuration, descriptors: [healing], resistance: true }
+spell: { lists: { bard: 3, cleric: 3 }, school: conjuration, descriptors: [healing], resistance: true }
 glyph: heal
 shelf: [Healing]

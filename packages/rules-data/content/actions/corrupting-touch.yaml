@@ -1,0 +1,10 @@
+id: action.corrupting-touch
+name: Corrupting Touch
+shelf: [Control, Fear, Melee]
+text: A touch that leaves a chill in the heart. Shaken for a round per two levels.
+target: { kind: creature, who: enemies, range: touch }
+attack: melee-touch
+uses: corrupting-touch
+apply: [{ feature: feature.corrupted, duration: { rounds: "max(1, floor(class.sorcerer / 2))" } }]
+worth: "3 * max(1, floor(class.sorcerer / 2))"
+glyph: skull

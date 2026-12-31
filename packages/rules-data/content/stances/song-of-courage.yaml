@@ -1,0 +1,10 @@
+id: feature.song-of-courage
+name: Song of Courage
+text: Sings for everybody on their side.
+kind: stance
+tags: [performance]
+when: { at-least: [rule.can-act, 1] }
+aura: { feature: feature.inspired, affects: allies, self: true, when: { not: { is: [undead, construct, vermin] } } }
+on:
+  creature.dropped: { handler: end-feature, params: { reason: the song breaks off } }
+glyph: lyre

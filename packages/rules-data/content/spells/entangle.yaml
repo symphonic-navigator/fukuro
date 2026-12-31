@@ -1,0 +1,10 @@
+id: action.entangle
+name: Entangle
+text: Grass, weeds and roots grab whoever is within 40 feet of a point. A Reflex save each round, or they are entangled until they tear loose. The ground is hard to cross for everybody.
+target: { kind: burst, range: "400 + 40 * caster.level", size: 40 }
+pours: { ground: ground.grasping-plants, duration: { minutes: caster.level } }
+roll: Reflex negates
+spell: { lists: { ranger: 1 }, school: transmutation }
+worth: 4
+glyph: leaf
+shelf: [Ground, Control, Many at once]

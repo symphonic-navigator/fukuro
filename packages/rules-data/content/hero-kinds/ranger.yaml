@@ -1,0 +1,18 @@
+id: hero-kind.ranger
+name: Ranger
+text: Knows the woods, the wind, and exactly where the enemy will be in a moment.
+can: ["A bow that rarely misses", "Hunts one kind of creature best"]
+order: 7
+class: class.ranger
+scores: { str: 14, dex: 16, con: 14, int: 10, wis: 12, cha: 8 }
+freeScore: dex
+look: { outfit: cowl, cloth: "#35502f" }
+feats: [feature.point-blank-shot, feature.precise-shot, feature.rapid-shot, feature.improved-initiative, feature.toughness, feature.iron-will]
+choices:
+  favored-enemy: ["feature.favored-enemy:undead", "feature.favored-enemy:animals"]
+  combat-style: [feature.style-archery-rapid-shot, feature.style-two-blades]
+skills: [perception, survival, stealth, knowledge-nature, climb, heal, swim, handle-animal, knowledge-geography, knowledge-dungeoneering, ride, intimidate]
+spells:
+  - []
+  - [action.longstrider, action.entangle, action.resist-energy]
+equipment: [{ item: item.longbow }, { item: item.short-sword }, { item: item.studded-leather }]

@@ -4,6 +4,6 @@ text: +2 morale bonus on attack rolls, saves and skill checks, for ten minutes a
 target: { kind: creature, who: allies, range: touch }
 save: { type: will, effect: negates, harmless: true }
 apply: [{ feature: feature.heroism, duration: { minutes: 10 * caster.level } }]
-spell: { lists: { wizard: 3 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
+spell: { lists: { bard: 2, wizard: 3 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
 glyph: star
 shelf: [Strength for friends, Lasts long]

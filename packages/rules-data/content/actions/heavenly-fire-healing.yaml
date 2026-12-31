@@ -1,0 +1,11 @@
+id: action.heavenly-fire-healing
+name: "Heavenly Fire: Heal"
+shelf: [Healing, Ranged]
+text: The same ray heals the good for 1d4 and 1 per two levels. Each of them only once a day.
+target: { kind: creature, who: allies, range: 30, only: [good] }
+uses: heavenly-fire
+heal: { dice: 1d4, bonus: "floor(class.sorcerer / 2)" }
+handler: once-each
+params: { mark: feature.touched-by-heaven, duration: rest }
+roll: No roll
+glyph: heal

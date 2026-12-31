@@ -22,7 +22,7 @@ if (!study || !womanFile || !manFile || !out) throw new Error('node tools/pack-b
 mkdirSync(out, { recursive: true })
 
 /** How the things of the study are called in the game. The first word is the kind. */
-const NAMES: Record<string, string> = { O1: 'traveller', O2: 'leather', O3: 'mage-coat', H1: 'tousled', H2: 'wavy', H3: 'half-up', H4: 'topknot', S3: 'sidecut' }
+const NAMES: Record<string, string> = { O1: 'traveller', O2: 'leather', O3: 'mage-coat', O4: 'flame-coat', O5: 'doublet', O6: 'cowl', H1: 'tousled', H2: 'wavy', H3: 'half-up', H4: 'topknot', S3: 'sidecut' }
 /** Triangles for clothes, hair, head and the rest of the body. */
 const BUDGET: Record<Simple, { clothes: number; hair: number; head: number; body: number }> = { middle: { clothes: 11000, hair: 6500, head: 3600, body: 1800 }, far: { clothes: 5200, hair: 2000, head: 1100, body: 700 } }
 

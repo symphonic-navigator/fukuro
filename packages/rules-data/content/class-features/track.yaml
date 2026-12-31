@@ -1,0 +1,5 @@
+id: feature.track
+name: Track
+text: Half the level, at least 1, on Survival to follow tracks.
+kind: class-feature
+modifiers: [{ stat: skill.survival, value: "max(1, floor(class.ranger / 2))", when: { tag: tracking } }]

@@ -1,0 +1,7 @@
+id: feature.heavenly-guard
+name: Heavenly Guard
+text: Called by somebody with heaven in the blood. Only evil weapons hurt it fully.
+kind: spell-effect
+state: { amount: 1 }
+reductions: [{ amount: state.amount, bypass: [evil] }]
+glyph: ward

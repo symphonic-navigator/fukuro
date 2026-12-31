@@ -2,6 +2,7 @@
 import { aimProblem, begin, concentrate, costOf, perform, type Aim } from './actions.ts'
 import { removeItem, spellbooks, spellLevelIn } from './build.ts'
 import * as combat from './combat.ts'
+import { madeAt } from './content.ts'
 import { facesOf, goodFaces } from './faces.ts'
 import type { Book } from './moments.ts'
 import type { Action, Cost, Item } from './schema.ts'
@@ -14,8 +15,7 @@ export function deviceOf(w: World, id: string): Device | null {
   const definition = item && w.content.item(item.base)
   if (!definition?.use) return null
   const action = w.content.action(definition.use)
-  const lists = Object.values(action.spell?.lists ?? {})
-  const level = lists.length > 0 ? Math.min(...lists) : 1
+  const level = action.spell ? madeAt(action.spell, w.content.ofKind('class')) : 1
   // Made by somebody who was just good enough for it.
   return { definition, action, casterLevel: definition.useLevel ?? 1, level, dc: 10 + level + Math.floor(level / 2) }
 }

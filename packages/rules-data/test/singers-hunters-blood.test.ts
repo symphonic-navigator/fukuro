@@ -1,0 +1,316 @@
+// Sorcerer, bard and ranger. The numbers are those of the Core Rulebook.
+import { describe, expect, it } from 'vitest'
+import { buildFaults, castable, featureOptions, heroKinds, makeHero, onlyInFight, openPicks, previewAttack, rest, spellbooks, spellDc, spellFailure, type HeroSpec } from '@fukuro/rules'
+import { Table } from '@fukuro/rules/testing'
+import { hero, loadRules } from '../src/node.ts'
+
+const content = loadRules()
+const TENS = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }
+/** A halfling with Charisma 16 (bonus 3) and Wisdom 14, and nothing else. */
+const plain = (cls: string, level: number, choices: Record<string, string[]> = {}, more: Partial<HeroSpec> = {}): HeroSpec =>
+  ({ name: 'X', ancestry: 'ancestry.halfling', scores: { ...TENS, cha: 14, wis: 14 }, classes: [{ id: `class.${cls}`, level, choices }], ...more })
+const blood = (name: string, level: number, more: Partial<HeroSpec> = {}) => plain('sorcerer', level, { bloodline: [`feature.${name}-bloodline`] }, more)
+const at = (spec: HeroSpec) => { const t = new Table(content); return { t, id: t.hero(spec) } }
+const stat = (spec: HeroSpec, name: string, tags: string[] = []) => { const { t, id } = at(spec); return t.stat(id, name, { tags }) }
+/** Somebody beside an enemy that can take a lot. */
+function duel(spec: HeroSpec, enemy = 'creature.orc', place: [number, number] = [3, 2]) {
+  const t = new Table(content)
+  const [a, b, friend] = [t.hero(spec), t.monster(enemy), t.hero({ ...plain('fighter', 1), name: 'F' })]
+  t.edit((w) => { w.creature(b).damage = -200 })
+  t.fight({ [a]: [2, 2], [b]: place, [friend]: [2, 4] }).turnOf(a)
+  const use = (action: string, ...targets: string[]) => t.do({ type: 'use', actor: a, action: `action.${action}`, ...(targets.length ? { targets } : {}) })
+  /** Round for round until it is their turn again. */
+  const round = () => { t.do({ type: 'end-turn', actor: a }); for (let i = 0; i < 6 && t.state.encounter!.order[t.state.encounter!.current]!.creature !== a; i++) t.do({ type: 'end-turn', actor: t.state.encounter!.order[t.state.encounter!.current]!.creature }) }
+  const uses = (name: string) => t.look((w) => w.usesLeft(a, name))
+  return { t, a, b, friend, use, round, uses }
+}
+const faultsOf = (spec: HeroSpec) => { const { t, id } = at(spec); return t.look((w) => buildFaults(w, id)).map((f) => f.text) }
+const LEVELS = [1, 2, 3, 4, 5]
+
+describe('all three', () => {
+  it.each(['sorcerer', 'bard', 'ranger'])('the ready-made %s follows the rules on every level, with nothing left to choose', (who) => {
+    for (const level of LEVELS) {
+      const { t, id } = at(hero(who, level))
+      expect(t.look((w) => buildFaults(w, id)).map((f) => f.text), `level ${level}`).toEqual([])
+      const open = t.look((w) => openPicks(w, id))
+      expect([open.feats, open.choices, open.spells, open.raises], `level ${level}`).toEqual([0, [], [], 0])
+    }
+  })
+  it('hit dice, base attack and good saves', () => {
+    // Constitution 10. Halflings have +1 on saves. Level 5: 6 + 4 * 4, 8 + 4 * 5, 10 + 4 * 6.
+    const all = (cls: string) => [stat(plain(cls, 5), 'hp'), stat(plain(cls, 5), 'bab'), ...['fort', 'ref', 'will'].map((s) => stat(plain(cls, 5), `save.${s}`) - 1)]
+    // Wisdom 14 counts for Will, Dexterity 12 for Reflex.
+    expect([all('sorcerer'), all('bard'), all('ranger')]).toEqual([[22, 2, 1, 2, 6], [28, 3, 1, 5, 6], [34, 5, 4, 5, 3]])
+  })
+})
+
+describe('casting without preparing', () => {
+  const slots = (cls: string, level: number) => { const { t, id } = at(plain(cls, level, {}, { scores: { ...TENS, cha: 8 } })); return t.look((w) => spellbooks(w, id)[0]?.slots.slice(1)) }
+  it('slots and known spells of the sorcerer', () => {
+    expect(LEVELS.map((n) => slots('sorcerer', n))).toEqual([[3], [4], [5], [6, 3], [6, 4]])
+    const known = (cls: string, level: number) => { const { t, id } = at(plain(cls, level)); return t.look((w) => spellbooks(w, id)[0]!.knows!.slice(1)) }
+    expect(LEVELS.map((n) => known('sorcerer', n))).toEqual([[2], [2], [3], [3, 1], [4, 2]])
+    expect(LEVELS.map((n) => known('bard', n))).toEqual([[2], [3], [4], [4, 2], [4, 3]])
+  })
+  it('slots of the bard', () => { expect(LEVELS.map((n) => slots('bard', n))).toEqual([[1], [2], [3], [3, 1], [4, 2]]) })
+  it('each known spell can be cast as long as there is a slot, and a night brings them back', () => {
+    const spec = blood('infernal', 1, { spells: { 'class.sorcerer': { known: ['action.magic-missile', 'action.sleep'] } } })
+    const { t, a, b } = duel(spec)
+    const left = () => Object.fromEntries(t.look((w) => castable(w, a)).filter((o) => o.level === 1).map((o) => [o.spell.slice(7), o.left]))
+    // 3 and one for Charisma 16.
+    expect(left()).toEqual({ 'magic-missile': 4, sleep: 4 })
+    t.do({ type: 'cast', actor: a, book: 'class.sorcerer', spell: 'action.magic-missile', level: 1, targets: [b] })
+    expect(left()).toEqual({ 'magic-missile': 3, sleep: 3 })
+    t.edit((w) => { w.state.encounter = null; rest(w, [a]) })
+    expect(left()).toEqual({ 'magic-missile': 4, sleep: 4 })
+  })
+  it('has all cantrips of the list, and cannot learn more than the table says', () => {
+    const cantrips = (cls: string) => { const { t, id } = at(plain(cls, 1)); return t.look((w) => castable(w, id)).filter((o) => o.level === 0).map((o) => o.spell.slice(7)) }
+    expect(cantrips('bard')).toEqual(['daze', 'light', 'resistance'])
+    expect(cantrips('sorcerer')).toContain('ray-of-frost')
+    expect(faultsOf(plain('sorcerer', 1, { bloodline: ['feature.fey-bloodline'] }, { spells: { 'class.sorcerer': { known: ['action.sleep', 'action.grease', 'action.shield'] } } })).join(' ')).toMatch(/3 spells of level 1 known, but only 2/)
+  })
+})
+
+describe('bloodlines', () => {
+  const extra = (name: string, level: number) => { const { t, id } = at(blood(name, level)); return t.look((w) => spellbooks(w, id)[0]!.extra.map((e) => e.spell.slice(7))) }
+  it('bring a spell at level 3 and another one at level 5', () => {
+    for (const [name, first, second] of [['infernal', 'protection-from-good', 'scorching-ray'], ['celestial', 'bless', 'resist-energy'], ['fey', 'entangle', 'hideous-laughter']] as const) {
+      expect([extra(name, 2), extra(name, 3), extra(name, 4), extra(name, 5)], name).toEqual([[], [first], [first], [first, second]])
+      const { t, id } = at(blood(name, 5))
+      expect(t.look((w) => castable(w, id)).filter((o) => o.level > 0 && o.left > 0).map((o) => o.spell)).toEqual(expect.arrayContaining([`action.${first}`, `action.${second}`]))
+    }
+  })
+  it('make one more skill a class skill', () => {
+    for (const [name, skill] of [['infernal', 'diplomacy'], ['celestial', 'heal'], ['fey', 'knowledge-nature']] as const) {
+      const more = (n: string) => stat(blood(n, 1, { skills: { [skill]: 1 } }), `skill.${skill}`)
+      expect(more(name) - more(name === 'fey' ? 'infernal' : 'fey'), name).toBe(3)
+    }
+  })
+  it('make some spells harder to resist', () => {
+    const dc = (name: string, spell: string) => { const { t, id } = at(blood(name, 5)); return t.look((w) => spellDc(w, id, spellbooks(w, id)[0]!, `action.${spell}`, 1)) }
+    // 10, the level of the spell and Charisma 16.
+    expect([dc('celestial', 'charm-person'), dc('infernal', 'charm-person'), dc('infernal', 'sleep'), dc('fey', 'sleep')]).toEqual([14, 16, 14, 16])
+  })
+  it('Infernal: resists fire and poison from level 3 on', () => {
+    expect([2, 3].map((n) => [stat(blood('infernal', n), 'resist.fire'), stat(blood('infernal', n), 'save.fort', ['poison']) - stat(blood('infernal', n), 'save.fort')])).toEqual([[0, 0], [5, 2]])
+  })
+  it('Corrupting Touch: shaken for a round per two levels, 3 and Charisma times a day', () => {
+    const { t, a, b, use, uses } = duel(blood('infernal', 5))
+    expect(uses('corrupting-touch')).toBe(6)
+    t.dice(15)
+    use('corrupting-touch', b)
+    expect([uses('corrupting-touch'), t.has(b, 'feature.shaken')]).toEqual([5, true])
+    expect(Object.values(t.state.instances).find((i) => i.feature === 'feature.corrupted')!.ends).toEqual([{ on: 'rounds', left: 2, creature: a }])
+    // A second touch frightens nobody.
+    t.turnOf(a).dice(15)
+    use('corrupting-touch', b)
+    expect([t.has(b, 'feature.shaken'), t.has(b, 'feature.frightened')]).toEqual([true, false])
+  })
+  it('Heavenly Fire burns only the evil, and heals each of the good once a day', () => {
+    const { t, a, b, friend, use } = duel({ ...blood('celestial', 4), alignment: 'NG' }, 'creature.orc', [6, 2])
+    t.dice(15, 3)
+    use('heavenly-fire', b)
+    expect(t.happened('damage')[0]).toMatchObject({ target: b, amount: 5 })
+    t.edit((w) => { w.creature(friend).alignment = 'LG'; w.creature(friend).damage = 8 })
+    t.turnOf(a).dice(4)
+    use('heavenly-fire-healing', friend)
+    expect(t.happened('heal')[0]).toMatchObject({ target: friend, amount: 6 })
+    t.turnOf(a)
+    expect(t.refused({ type: 'use', actor: a, action: 'action.heavenly-fire-healing', targets: [friend] })).toMatch(/has had it already$/)
+    const other = duel(blood('celestial', 1), 'creature.wolf', [6, 2])
+    expect(other.t.refused({ type: 'use', actor: other.a, action: 'action.heavenly-fire', targets: [other.b] })).toMatch(/only affects evil/)
+  })
+  it('Celestial: what they call is harder to hurt', () => {
+    const { t, a } = duel(blood('celestial', 5, { spells: { 'class.sorcerer': { known: ['action.summon-monster-1'] } } }))
+    t.do({ type: 'cast', actor: a, book: 'class.sorcerer', spell: 'action.summon-monster-1', level: 1, at: { x: 5, y: 5, layer: 0 } })
+    for (let i = 0; i < 4 && !Object.values(t.state.instances).some((it) => it.feature === 'feature.summoned'); i++) t.do({ type: 'end-turn', actor: t.state.encounter!.order[t.state.encounter!.current]!.creature })
+    const beast = Object.values(t.state.instances).find((i) => i.feature === 'feature.summoned')!.bearer.id
+    expect(t.has(beast, 'feature.heavenly-guard')).toBe(true)
+    const before = t.hp(beast)
+    // Half of level 5 is 2.
+    t.edit((w) => w.damage({ target: beast, source: a, parts: [{ amount: 5, type: 'slashing', label: 'x' }] }))
+    expect(before - t.hp(beast)).toBe(3)
+  })
+  it('Laughing Touch: only a move action for a round, and never twice a day', () => {
+    const { t, a, b, use } = duel(blood('fey', 1))
+    t.dice(15)
+    use('laughing-touch', b)
+    expect(t.look((w) => w.rule(b, 'move-only'))).toBe(true)
+    t.turnOf(a)
+    expect(t.refused({ type: 'use', actor: a, action: 'action.laughing-touch', targets: [b] })).toMatch(/has had it already$/)
+  })
+  it('Fey: rough ground does not slow them from level 3 on', () => {
+    expect([2, 3].map((n) => { const { t, id } = at(blood('fey', n)); return t.look((w) => w.rule(id, 'ignores-difficult-terrain')) })).toEqual([false, true])
+  })
+})
+
+describe('songs', () => {
+  it('last 4 rounds and the Charisma bonus, 2 more for each level', () => {
+    expect(LEVELS.map((n) => stat(plain('bard', n), 'resource.performance'))).toEqual([7, 9, 11, 13, 15])
+    expect(stat(plain('bard', 1, {}, { feats: ['feature.extra-performance'] }), 'resource.performance')).toBe(13)
+  })
+  it('Inspire Courage: a standard action to begin, then a round of it each turn, for everybody on the side', () => {
+    const { t, a, b, friend, use, round, uses } = duel(plain('bard', 1))
+    const more = (who: string) => t.stat(who, 'attack')
+    const before = [a, friend, b].map(more)
+    const hurt = t.stat(friend, 'damage.weapon')
+    use('inspire-courage')
+    expect([a, friend, b].map((who, i) => more(who) - before[i]!)).toEqual([1, 1, 0])
+    expect([t.stat(friend, 'damage.weapon') - hurt, t.stat(friend, 'save.will', { tags: ['charm'] }) - t.stat(friend, 'save.will')]).toEqual([1, 1])
+    expect([t.state.encounter!.turns[a]!.standard, uses('performance')]).toEqual([0, 6])
+    round()
+    expect([uses('performance'), t.has(a, 'feature.song-of-courage')]).toEqual([5, true])
+    // Stopping is free, and costs nothing.
+    use('inspire-courage')
+    expect([t.has(a, 'feature.song-of-courage'), uses('performance'), t.state.encounter!.turns[a]!.standard]).toEqual([false, 5, 1])
+  })
+  it('is worth 2 from level 5 on', () => {
+    const { t, friend, use } = duel(plain('bard', 5))
+    const before = t.stat(friend, 'attack')
+    use('inspire-courage')
+    expect(t.stat(friend, 'attack') - before).toBe(2)
+  })
+  it('ends when nothing is left, when the bard cannot go on, and with the fight', () => {
+    const over = duel(plain('bard', 1))
+    over.t.edit((w) => { w.creature(over.a).resources['performance'] = 5 })
+    expect(over.uses('performance')).toBe(2)
+    over.use('inspire-courage')
+    over.round()
+    expect([over.uses('performance'), over.t.has(over.a, 'feature.song-of-courage')]).toEqual([0, true])
+    over.round()
+    expect(over.t.has(over.a, 'feature.song-of-courage')).toBe(false)
+    const hurt = duel(plain('bard', 1))
+    hurt.use('inspire-courage')
+    hurt.t.edit((w) => w.damage({ target: hurt.a, source: hurt.b, parts: [{ amount: 9, type: 'slashing', label: 'x' }] }))
+    expect(hurt.t.stat(hurt.friend, 'attack')).toBe(1)
+    const dazed = duel(plain('bard', 1))
+    dazed.use('inspire-courage')
+    dazed.t.edit((w) => w.applyFeature(dazed.a, 'feature.stunned', { source: dazed.b, duration: { rounds: 1 } }))
+    expect(dazed.t.stat(dazed.friend, 'attack')).toBe(1)
+  })
+  it('waits for a fight', () => {
+    expect(onlyInFight(content.action('action.inspire-courage'))).toBe('only in a fight')
+    expect(onlyInFight(content.action('action.inspire-competence'))).toBeNull()
+  })
+  it('Inspire Competence: +2 on skills for a friend, not for sneaking and not for oneself', () => {
+    const { t, a, friend, use } = duel(plain('bard', 3))
+    const now = () => ['climb', 'stealth'].map((s) => t.stat(friend, `skill.${s}`))
+    const before = now()
+    use('inspire-competence', friend)
+    expect(now().map((n, i) => n - before[i]!)).toEqual([2, 0])
+    t.turnOf(a)
+    expect(t.refused({ type: 'use', actor: a, action: 'action.inspire-competence', targets: [a] })).toMatch(/not for oneself$/)
+  })
+})
+describe('what a bard knows', () => {
+  it('Bardic Knowledge: half the level, and never untrained', () => {
+    expect(LEVELS.map((n) => stat(plain('bard', n), 'skill.knowledge-planes'))).toEqual([1, 1, 1, 2, 2])
+    const problem = (cls: string) => { const { t, id } = at(plain(cls, 1)); return t.look((w) => w.skillProblem(id, 'skill.knowledge-planes', 25)) }
+    expect([problem('bard'), problem('sorcerer')]).toEqual([null, 'needs training in Knowledge (Planes)'])
+  })
+  it('Versatile Performance: Perform stands in, if it is better', () => {
+    const strings = (skills: Record<string, number>) => plain('bard', 2, { 'versatile-performance': ['feature.versatile-strings'] }, { skills })
+    // 2 ranks, 3 for a class skill, Charisma 3.
+    expect(['bluff', 'diplomacy', 'intimidate'].map((s) => stat(strings({ perform: 2 }), `skill.${s}`))).toEqual([8, 8, 3])
+    expect(stat(strings({ perform: 1, bluff: 2 }), 'skill.bluff')).toBe(8)
+  })
+  it('casts in light armor and with a shield, but not in medium armor', () => {
+    const failure = (cls: string, ...items: string[]) => { const { t, id } = at(plain(cls, 1, {}, { equipment: items.map((item) => ({ item: `item.${item}` })) })); return t.look((w) => spellFailure(w, id, spellbooks(w, id)[0]!, content.action('action.sleep'))) }
+    expect([failure('bard', 'chain-shirt', 'light-shield'), failure('bard', 'scale-mail'), failure('sorcerer', 'chain-shirt')]).toEqual([0, 25, 20])
+  })
+})
+
+describe('the hunt', () => {
+  const ranger = (level: number, choices: Record<string, string[]>, more: Partial<HeroSpec> = {}) => plain('ranger', level, choices, more)
+  const foe = (level: number, choices: Record<string, string[]>, enemy: string) => {
+    const { t, a, b } = duel(ranger(level, choices, { equipment: [{ item: 'item.longsword' }] }), enemy)
+    const weapon = Object.values(t.state.items).find((i) => i.base === 'item.longsword')!.id
+    const against = t.look((w) => previewAttack(w, { attacker: a, target: b, slot: { weapon, label: 'x', penalty: 0, offHand: false } }))
+    return [against.bonus - level, t.stat(a, 'damage.weapon', { target: b }), t.stat(a, 'skill.perception', { target: b }) - t.stat(a, 'skill.perception')]
+  }
+  it('Favored Enemy: +2 on attack, damage and what has to do with them', () => {
+    const undead = { 'favored-enemy': ['feature.favored-enemy:undead'] }
+    // Halflings are small, +1 on attacks, and have Strength 8, -1.
+    expect([foe(1, undead, 'creature.skeleton'), foe(1, undead, 'creature.orc')]).toEqual([[2, 2, 2], [0, 0, 0]])
+  })
+  it('an evil outsider has to be both', () => {
+    const evil = { 'favored-enemy': ['feature.favored-enemy:evil-outsiders'] }
+    expect([foe(1, evil, 'creature.imp')[1], foe(1, evil, 'creature.lantern-archon')[1], foe(1, evil, 'creature.orc')[1]]).toEqual([2, 0, 0])
+  })
+  it('at level 5 one of two is hated twice, and only one that is hated already', () => {
+    const two = { 'favored-enemy': ['feature.favored-enemy:undead', 'feature.favored-enemy:orcs'], 'favored-enemy-better': ['feature.favored-enemy-better:orcs'] }
+    expect([foe(5, two, 'creature.skeleton')[1], foe(5, two, 'creature.orc')[1]]).toEqual([2, 4])
+    const { t, id } = at(ranger(5, { 'favored-enemy': two['favored-enemy'] }))
+    expect(t.look((w) => featureOptions(w, id, { progression: 'class.ranger', choice: 'favored-enemy-better' }))[0]!.only).toEqual(['undead', 'orcs'])
+    expect(faultsOf(ranger(5, { ...two, 'favored-enemy-better': ['feature.favored-enemy-better:vermin'] })).join(' ')).toMatch(/needs Favored Enemy \(Vermin\)/)
+  })
+  it('Track: half the level on following tracks', () => {
+    expect(LEVELS.map((n) => stat(ranger(n, {}), 'skill.survival', ['tracking']) - stat(ranger(n, {}), 'skill.survival'))).toEqual([1, 1, 1, 2, 2])
+  })
+  it('a combat style asks for nothing', () => {
+    const { t, id } = at(ranger(2, { 'favored-enemy': ['feature.favored-enemy:undead'], 'combat-style': ['feature.style-archery-precise-shot'] }))
+    expect(t.has(id, 'feature.precise-shot')).toBe(true)
+    expect(t.look((w) => buildFaults(w, id)).filter((f) => !f.missing)).toEqual([])
+  })
+  it('spells begin at level 4 for those who are wise, with a caster level 3 behind', () => {
+    const book = (level: number, wis: number) => { const { t, id } = at(ranger(level, {}, { scores: { ...TENS, wis } })); return t.look((w) => { const b = spellbooks(w, id)[0]; return b && [b.slots[1], b.casterLevel] }) }
+    expect([book(3, 14), book(4, 10), book(4, 14), book(5, 14)]).toEqual([undefined, [0, 1], [1, 1], [2, 2]])
+    const { t, id } = at(ranger(4, {}))
+    expect(t.look((w) => castable(w, id)).filter((o) => o.level === 0)).toEqual([])
+  })
+})
+
+describe('the new spells', () => {
+  const caster = (spell: string, level = 1, cls = 'sorcerer', at = 5): HeroSpec => plain(cls, at, {}, { spells: { [`class.${cls}`]: { known: [`action.${spell}`] } }, scores: { ...TENS, cha: 14 + level } })
+  const cast = (spell: string, level: number, target: 'enemy' | 'friend', ...answers: string[]) => {
+    const d = duel(caster(spell, level), 'creature.orc')
+    d.t.edit((w) => { w.state.encounter!.positions[d.friend] = { x: 2, y: 3, layer: 0 } })
+    return { ...d, go: (...dice: number[]) => d.t.dice(...dice).do({ type: 'cast', actor: d.a, book: 'class.sorcerer', spell: `action.${spell}`, level, targets: [target === 'enemy' ? d.b : d.friend] }, ...answers) }
+  }
+  it('Protection from Evil: 2 on armor class and saves, against the evil only', () => {
+    const { t, b, friend, go } = cast('protection-from-evil', 1, 'friend')
+    const before = [t.stat(friend, 'ac', { target: b }), t.stat(friend, 'save.will', { target: b }), t.stat(friend, 'ac')]
+    go()
+    expect([t.stat(friend, 'ac', { target: b }) - before[0]!, t.stat(friend, 'save.will', { target: b }) - before[1]!, t.stat(friend, 'ac') - before[2]!]).toEqual([2, 2, 0])
+  })
+  it('Resist Energy: 10 against what the caster chooses', () => {
+    const { t, friend, go } = cast('resist-energy', 2, 'friend', 'no', 'feature.resist-cold')
+    go()
+    expect([t.stat(friend, 'resist.cold'), t.stat(friend, 'resist.fire')]).toEqual([10, 0])
+  })
+  it('Hideous Laughter: down and out until a save, which takes the turn', () => {
+    const { t, a, b, go } = cast('hideous-laughter', 2, 'enemy')
+    go(1)
+    expect([t.look((w) => w.rule(b, 'can-act')), t.look((w) => w.rule(b, 'prone'))]).toEqual([false, true])
+    t.dice(20).do({ type: 'end-turn', actor: a })
+    expect(t.has(b, 'feature.rolling-with-laughter')).toBe(false)
+  })
+  it('Entangle: a save against Reflex, and a way out', () => {
+    const { t, a, b, friend } = duel(plain('ranger', 4, {}, { scores: { ...TENS, wis: 14 }, spells: { 'class.ranger': { prepared: [{ spell: 'action.entangle', level: 1 }] } } }), 'creature.orc', [12, 12])
+    t.edit((w) => { w.state.encounter!.positions[friend] = { x: 0, y: 0, layer: 0 } })
+    t.dice(1, 1, 1).do({ type: 'cast', actor: a, book: 'class.ranger', spell: 'action.entangle', level: 1, at: { x: 13, y: 13, layer: 0 } })
+    expect(t.has(b, 'feature.overgrown')).toBe(true)
+    t.turnOf(b).dice(20)
+    t.do({ type: 'use', actor: b, action: 'action.tear-loose' })
+    expect(t.has(b, 'feature.overgrown')).toBe(false)
+  })
+  it('Sound Burst hurts and stuns', () => {
+    const { t, a, b } = duel({ ...caster('sound-burst', 2, 'bard') }, 'creature.orc', [8, 8])
+    t.dice(6, 1).do({ type: 'cast', actor: a, book: 'class.bard', spell: 'action.sound-burst', level: 2, at: { x: 8, y: 8, layer: 0 } })
+    expect([t.happened('damage')[0]!.amount, t.has(b, 'feature.stunned')]).toEqual([6, true])
+  })
+  it('a scroll is what a wizard or a cleric would write, although bards know it earlier', () => {
+    // Fear: wizard 4, bard 3. Resist Energy: 2, ranger 1. Longstrider: only rangers have it.
+    expect(['fear', 'resist-energy', 'longstrider'].map((s) => content.item(`item.scroll-of-${s}`).useLevel)).toEqual([7, 3, 1])
+  })
+})
+describe('a new one of each', () => {
+  it('has the bloodline, the songs or the enemy that was wished for', () => {
+    const kind = (id: string) => heroKinds(content).find((k) => k.id === `hero-kind.${id}`)!
+    const made = (id: string, choices: Record<string, string[]>) => makeHero(content, kind(id), { name: 'Mira', ancestry: 'ancestry.human', picks: { choices: { [`class.${id}`]: choices } } })
+    expect(made('sorcerer', { bloodline: ['feature.fey-bloodline'] })).toMatchObject({ faults: [], spec: { classes: [{ choices: { bloodline: ['feature.fey-bloodline'] } }] } })
+    expect(made('ranger', { 'favored-enemy': ['feature.favored-enemy:goblinoids'] })).toMatchObject({ faults: [], spec: { classes: [{ choices: { 'favored-enemy': ['feature.favored-enemy:goblinoids'] } }] } })
+    expect(made('bard', {}).spec.spells!['class.bard']!.known).toHaveLength(2)
+  })
+})

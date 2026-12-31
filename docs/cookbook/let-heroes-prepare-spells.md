@@ -11,7 +11,7 @@ Use this when a class prepares its spells for the day, from the whole list like 
 | `packages/crpg/src/spells.ts` | The page as data: slots, spells, scrolls to copy, lists, taking back |
 | `apps/studio/src/game/spells.ts` | What the buttons of the page do |
 | `apps/studio/src/gui/spells.ts` | The same, ready to be shown: what a page gets as `data` and `orders` |
-| `apps/studio/src/parts/spells.tsx` | The page Spells of the book, key U. A game can [replace it](replace-a-page.md) |
+| `apps/studio/src/parts/spells.tsx` | The page Spells of the book, key U. Those who prepare nothing see what they know and what is left of the day (`known`). A game can [replace it](replace-a-page.md) |
 
 ## Steps
 

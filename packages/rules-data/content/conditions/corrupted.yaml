@@ -1,0 +1,7 @@
+id: feature.corrupted
+name: Corrupted
+text: Shaken by the touch of something infernal.
+kind: condition
+tags: [fear, mind-affecting]
+features: [feature.shaken]
+glyph: skull

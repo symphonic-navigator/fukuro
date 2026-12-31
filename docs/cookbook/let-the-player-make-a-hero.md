@@ -9,7 +9,7 @@ The character screen fills the whole window. Who the hero is stands on the left,
 | File | What you do there |
 |---|---|
 | `scenes/<name>.yaml` | `chosen` at the hero whom the player makes |
-| `content/hero-kinds/<name>.yaml` | The ways to begin: a class with scores, feats, skills, spells and gear |
+| `content/hero-kinds/<name>.yaml` | The ways to begin: a class with scores, feats, skills, spells and gear. A whole new class: [add-a-class.md](add-a-class.md) |
 | `assets/heroes/src/person.ts` | Clothes, hairstyles, colors of eyes. See [shape-people-from-one-body.md](shape-people-from-one-body.md) |
 | `assets/heroes/src/hair.ts` | Beards, and hair for the older figures |
 | `apps/studio/src/game/anybody.ts` | Colors, and what **Surprise me** does. How old such a hero can be: `HERO_AGES` in `making.ts` |

@@ -1083,7 +1083,7 @@ export interface Pages {
   /** The slots of the day, and what can go into them. `chosen` is the ID of a spell or a scroll. */
   spells: {
     data: {
-      /** Null: the hero prepares nothing, and everything else is empty. */
+      /** Null: the hero prepares nothing, and everything else but `known` is empty. */
       book: { id: string; name: string } | null
       books: readonly { id: string; name: string }[]
       /** They write down what they know. Otherwise the whole list is there. */
@@ -1101,6 +1101,8 @@ export interface Pages {
       missing: readonly string[]
       /** Names of the cantrips: nobody prepares them, they are always there. */
       always: readonly string[]
+      /** Those who prepare nothing: what they know, the highest level first, and how many spells of a level are left today, out of how many. Empty for those who prepare, and for those who cast nothing. */
+      known: readonly { id: string; name: string; levels: readonly { level: number; left: number; of: number; spells: readonly Pick<Spell, 'id' | 'name' | 'glyph' | 'color'>[] }[]; always: readonly string[] }[]
       /** What is looked at: `chosen`, or the first one. */
       now: string | null
       about: FactSheet | null

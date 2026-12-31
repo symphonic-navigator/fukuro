@@ -1,0 +1,10 @@
+id: feature.inspired
+name: Inspired
+text: A song carries them. More on attack and damage rolls, and on saves against charm and fear.
+kind: spell-effect
+tags: [mind-affecting]
+modifiers:
+  - { stat: attack, value: "1 + floor((class.bard + 1) / 6)", type: competence }
+  - { stat: damage.weapon, value: "1 + floor((class.bard + 1) / 6)", type: competence }
+  - { stat: save.all, value: "1 + floor((class.bard + 1) / 6)", type: morale, when: { tag: [charm, fear] } }
+glyph: lyre

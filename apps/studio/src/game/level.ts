@@ -1,5 +1,5 @@
 // A level as somebody is still choosing it. Nothing here touches the game: it goes there as one command, when everything is said.
-import { ABILITIES, bareId, featureOptions, highestSlot, lastingPicks, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, preparable, profile, progressOf, skillRanks, spellLevelIn, spellbooks, splitChoice, writtenIn, type Ability, type Content, type Favor, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
+import { ABILITIES, asksOf, bareId, featureOptions, highestSlot, isClassSkill, lastingPicks, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, preparable, profile, progressOf, skillRanks, spellLevelIn, spellbooks, splitChoice, writtenIn, type Ability, type Content, type Favor, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
 
 /** Where a feature is picked: as a feat, or for a choice of a class. */
 export type Shelf = 'feat' | { progression: string; choice: string }
@@ -9,6 +9,8 @@ export interface Named { value: string; label: string }
 /** What has to be named for a feature, such as the weapon of a weapon feat. Null: nothing. */
 export function optionsAfter(content: Content, feature: string): Named[] | null {
   const { tags } = content.feature(feature)
+  const asks = asksOf(content, content.feature(feature))
+  if (asks) return Object.entries(asks).map(([value, { name }]) => ({ value, label: name }))
   if (tags.includes('needs-weapon')) return content.ofKind('item').filter((i) => i.weapon).map((i) => ({ value: i.id, label: i.name })).sort((a, b) => (a.label < b.label ? -1 : 1))
   if (tags.includes('needs-school')) return content.ofKind('school').filter((it) => it.special).map((it) => ({ value: bareId(it.id), label: it.name }))
   if (tags.includes('needs-skill')) return content.ofKind('skill').map((s) => ({ value: s.id, label: s.name })).sort((a, b) => (a.label < b.label ? -1 : 1))
@@ -135,7 +137,6 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
     const shelves: Shelf[] = [...open.choices.map(({ progression, choice }): Shelf => ({ progression, choice })), ...Object.entries(up.choices ?? {}).flatMap(([progression, picks]) => Object.keys(picks).filter((choice) => !open.choices.some((c) => c.progression === progression && c.choice === choice)).map((choice): Shelf => ({ progression, choice })))]
     if (open.feats > 0 || up.feats?.length) shelves.push('feat')
     const room = (shelf: Shelf) => picksOf(up, shelf).length + (shelf === 'feat' ? open.feats : open.choices.find((c) => c.progression === shelf.progression && c.choice === shelf.choice)?.count ?? 0)
-    const trained = w.creature(id).progressions.flatMap((p) => content.progression(p.id).skills)
     const ranks = Object.values(up.skills ?? {}).reduce((sum, n) => sum + n, 0)
     const nameOfBook = (book: string) => (content.has(book) ? content.progression(book).name : book)
     /** What somebody writes into their book with this level. */
@@ -162,7 +163,7 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
         const at = a.spell ? spellLevelIn(w, book, a.id) : null
         if (at === null || offered?.has(a.id) === false || (kind === 'known' ? at !== slot : at > slot)) return []
         const now = mine.filter((s) => s === a.id).length
-        const all = kind === 'known' ? (books?.known ?? []).filter((s) => s === a.id).length : (books?.prepared ?? []).filter((p) => p.spell === a.id && p.level === slot).length
+        const all = kind === 'known' ? Math.max((books?.known ?? []).filter((s) => s === a.id).length, book.extra.some((e) => e.spell === a.id) ? 1 : 0) : (books?.prepared ?? []).filter((p) => p.spell === a.id && p.level === slot).length
         return [{ at, row: { id: a.id, name: a.name, text: a.text ?? '', had: all - now, now, most: kind === 'known' ? Math.max(0, 1 - (all - now)) : now + left } }]
       }).sort((a, b) => b.at - a.at || (a.row.name < b.row.name ? -1 : 1)).map((r) => r.row)
       return [{ book: book.id, name: nameOfBook(book.id), kind, level: slot, room: mine.length + left, rows }]
@@ -171,7 +172,7 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
       progress, classes, open, problem, favored: open.favored > 0 || up.favored ? { name: favorite ? content.progression(favorite).name : 'their class', picked: up.favored ?? null } : null, spells: [...written, ...spells],
       raises: { room: (up.raise?.length ?? 0) + open.raises, rows: ABILITIES.filter((a) => creature.scores[a] !== null).map((a) => { const now = up.raise?.filter((r) => r === a).length ?? 0; return { id: a, name: a.toUpperCase(), text: '', had: look(state, content, (o) => o.stat(id, `score.${a}`).total), now, most: now + open.raises } }) },
       picks: shelves.map((shelf) => ({ shelf, room: room(shelf), picked: picksOf(up, shelf), options: featureOptions(w, id, shelf) })),
-      skills: { room: ranks + open.skills, rows: ranks + open.skills === 0 ? [] : content.ofKind('skill').map((s): Row => ({ id: s.id, name: s.name, text: s.text ?? '', had: had[s.id]!, now: up.skills?.[s.id] ?? 0, most: Math.max(0, level - had[s.id]!), own: trained.some((name) => content.skillNames(s.id).includes(name)) })).sort((a, b) => Number(b.had > 0) - Number(a.had > 0) || Number(b.own) - Number(a.own) || (a.name < b.name ? -1 : 1)) },
+      skills: { room: ranks + open.skills, rows: ranks + open.skills === 0 ? [] : content.ofKind('skill').map((s): Row => ({ id: s.id, name: s.name, text: s.text ?? '', had: had[s.id]!, now: up.skills?.[s.id] ?? 0, most: Math.max(0, level - had[s.id]!), own: isClassSkill(w, id, s.id) })).sort((a, b) => Number(b.had > 0) - Number(a.had > 0) || Number(b.own) - Number(a.own) || (a.name < b.name ? -1 : 1)) },
       numbers: [...fresh.stats, ...fresh.slots].map(([name, n]) => ({ name, before: before.get(name) ?? 0, after: n })).filter((n) => n.before !== n.after),
       gains: [...fresh.features].filter(([key]) => !old.features.has(key)).map(([, f]) => f),
     }

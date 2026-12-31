@@ -1,0 +1,9 @@
+id: action.inspire-courage
+name: Inspire Courage
+shelf: [Strength for friends, Many at once, Switch on and off]
+text: Friends who hear you get +1 on attack and damage rolls and on saves against charm and fear, +2 from level 5 on. Each round of it costs one round of performance.
+tags: [performance]
+target: { kind: self }
+uses: performance
+toggle: feature.song-of-courage
+glyph: lyre

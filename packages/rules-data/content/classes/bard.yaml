@@ -1,0 +1,52 @@
+id: class.bard
+name: Bard
+text: Knows a song for every fight and a word for everybody else. Makes the whole party better.
+hitDie: 8
+bab: three-quarters
+goodSaves: [ref, will]
+skills: [acrobatics, appraise, bluff, climb, craft, diplomacy, disguise, escape-artist, intimidate, knowledge-arcana, knowledge-dungeoneering, knowledge-engineering, knowledge-geography, knowledge-history, knowledge-local, knowledge-nature, knowledge-nobility, knowledge-planes, knowledge-religion, linguistics, perception, perform, profession, sense-motive, sleight-of-hand, spellcraft, stealth, use-magic-device]
+skillPoints: 6
+table:
+  1: [feature.simple-weapons, feature.bard-weapons, feature.light-armor, feature.shields, feature.casts-in-light-armor, feature.bardic-knowledge, feature.bardic-performance, feature.inspire-courage]
+  2: [feature.well-versed]
+  3: [feature.inspire-competence]
+choices:
+  versatile-performance: { at: [2], tag: versatile-performance, name: Versatile Performance, text: "One kind of performing helps with two other skills: they count as good as Perform, if that is better." }
+casting:
+  list: bard
+  ability: cha
+  kind: spontaneous
+  arcane: true
+  known:
+    1: [4, 2]
+    2: [5, 3]
+    3: [6, 4]
+    4: [6, 4, 2]
+    5: [6, 4, 3]
+  slots:
+    1: [1, 1]
+    2: [1, 2]
+    3: [1, 3]
+    4: [1, 3, 1]
+    5: [1, 4, 2]
+glyph: lyre
+look: { cloth: "#14606b", trim: "#d9a52e", outfit: doublet }
+# Levels to come, for the page that shows them all: docs/cookbook/show-the-levels-of-a-class.md
+ahead:
+  - { at: [1], name: "Countersong, Distraction, Fascinate", text: "Songs against sounds and sights, and one that holds listeners spellbound." }
+  - { at: [5, 11, 17], name: Lore Master, text: "Can take 10 with everything they know, and 20 now and then." }
+  - { at: [11, 17], name: "Inspire Courage +{n}", from: 3, text: "The song carries further.", of: feature.inspire-courage, plays: true }
+  - { at: [7, 11, 15, 19], name: "Inspire Competence +{n}", from: 3, text: "More for whoever is cheered on.", of: feature.inspire-competence, plays: true }
+  - { at: [6, 10, 14, 18], name: Versatile Performance, text: "Another kind of performing, and two more skills.", choice: true, of: versatile-performance }
+  - { at: [7, 10, 13, 16], name: "Spells of level {n}", from: 3, text: "The first spells of this level." }
+  - { at: [6], name: Suggestion, text: "Whoever listens spellbound does what is proposed." }
+  - { at: [7], name: Quick Performance, text: "Begins a song as a move action." }
+  - { at: [8], name: Dirge of Doom, text: "A dark song that makes enemies shiver." }
+  - { at: [9], name: Inspire Greatness, text: "One friend outgrows themselves." }
+  - { at: [10], name: Jack-of-All-Trades, text: "Can try every skill." }
+  - { at: [12], name: Soothing Performance, text: "A song that heals." }
+  - { at: [13], name: Swift Performance, text: "Begins a song as a swift action." }
+  - { at: [14], name: Frightening Tune, text: "Enemies run from it." }
+  - { at: [15], name: Inspire Heroics, text: "One friend fights as if out of a legend." }
+  - { at: [18], name: Mass Suggestion, text: "A whole crowd does what is proposed." }
+  - { at: [20], name: Deadly Performance, text: "Beautiful or sad enough to die of it." }

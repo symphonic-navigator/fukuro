@@ -1,0 +1,7 @@
+id: feature.style-archery-precise-shot
+name: "Archery: Precise Shot"
+text: "Shoots into a melee without a penalty."
+kind: choice
+tags: [combat-style]
+features: [feature.precise-shot]
+glyph: aim

@@ -1,0 +1,11 @@
+id: action.inspire-competence
+name: Inspire Competence
+shelf: [Strength for friends, Skills]
+text: A friend within 30 feet gets +2 on skill checks for a round, +3 from level 7 on. Not for sneaking. Costs a round of performance.
+tags: [performance]
+target: { kind: creature, who: allies, range: 30 }
+uses: performance
+apply: [{ feature: feature.cheered-on, duration: { rounds: 1 }, state: { bonus: "2 + floor((class.bard - 3) / 4)" } }]
+handler: for-others
+roll: No roll
+glyph: speech

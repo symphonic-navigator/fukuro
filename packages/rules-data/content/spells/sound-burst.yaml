@@ -1,0 +1,10 @@
+id: action.sound-burst
+name: Sound Burst
+text: A blast of noise within 10 feet of a point. 1d8 sonic damage, and a Fortitude save or stunned for a round.
+target: { kind: burst, range: "25 + 5 * floor(caster.level / 2)", size: 10 }
+save: { type: fort, effect: partial }
+damage: [{ dice: 1d8, type: sonic }]
+apply: [{ feature: feature.stunned, duration: { rounds: 1 } }]
+spell: { lists: { bard: 2, cleric: 2 }, school: evocation, descriptors: [sonic], resistance: true }
+glyph: notes
+shelf: [Damage, Control, Many at once]

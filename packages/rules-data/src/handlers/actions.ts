@@ -41,6 +41,26 @@ export const ACTIONS: ActionHandler<any>[] = [
     },
   }),
   defineActionHandler({
+    name: 'once-each', certain: true, doc: 'Works on each creature only once: whoever it has reached gets `mark` for that long, and is refused as long as they have it.',
+    params: z.strictObject({ mark: FeatureId, duration: Lasting.default({ hours: 24 }) }),
+    refuses: (ctx, target) => (ctx.has(target, ctx.params.mark) ? 'has had it already' : null),
+    run(ctx) { for (const id of ctx.targets) ctx.applyFeature(id, ctx.params.mark, { source: ctx.self, duration: ctx.params.duration, silent: true }) },
+  }),
+  defineActionHandler({
+    name: 'for-others', certain: true, doc: 'Not for oneself. The rest stands in the action.',
+    refuses: (ctx, target) => (target === ctx.self ? 'not for oneself' : null),
+    run() {},
+  }),
+  defineActionHandler({
+    name: 'choose-one', certain: true, doc: 'Whoever does it chooses one of these features for the targets, by its name, such as the kind of energy a spell protects from.',
+    params: z.strictObject({ features: z.array(FeatureId).min(2), prompt: z.string().default('Which one?'), duration: Lasting }),
+    run(ctx) {
+      const options = ctx.params.features.map((id) => ({ id, label: ctx.content.feature(id).name }))
+      const feature = ctx.ask({ kind: 'choose-one', decider: ctx.self, prompt: `${ctx.action.name}: ${ctx.params.prompt}`, options })
+      for (const id of ctx.targets) ctx.applyFeature(id, feature, { source: ctx.self, duration: ctx.params.duration, state: { casterLevel: ctx.casterLevel, dc: ctx.dc, spell: ctx.action.id }, query: { casterLevel: ctx.casterLevel } })
+    },
+  }),
+  defineActionHandler({
     name: 'strike', doc: 'One attack with the weapon in hand at the full bonus. Use it with `range: weapon`.',
     run(ctx) {
       for (const target of ctx.targets) resolveAttack(ctx, { attacker: ctx.self, target, slot: { weapon: mainWeapon(ctx, ctx.self), label: ctx.action.name.toLowerCase(), penalty: 0, offHand: false } })

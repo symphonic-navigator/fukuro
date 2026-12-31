@@ -132,3 +132,17 @@ test('the page of skills narrows down by tags, and takes one in the hand', () =>
   expect(page().data.carrying).toBe(false)
   expect(JSON.parse(JSON.stringify(page().data))).toEqual(page().data)
 })
+
+test('those who prepare nothing see what they know, and what is left of the day', () => {
+  const scene = SceneSchema.parse({ name: 'T', size: [8, 8], creatures: [{ key: 'sorcerer', hero: hero('sorcerer', 4), at: [1, 1] }, { key: 'fighter', hero: hero('fighter', 1), at: [2, 1] }] })
+  const { state, ids } = prepare(scene, content, { seed: 1 })
+  const [severin, brana] = [ids['sorcerer']!, ids['fighter']!]
+  const spent = change(state, content, (w) => { w.creature(severin).spellbooks['class.sorcerer']!.spent = [0, 2] }).state
+  const desk = new Desk(new Commander(new Session(content, quiet, { scene, ids, state: spent })))
+  const page = (who: string) => { desk.select(who); return spellsOf({ desk, session: desk.commander.session } as unknown as Studio).data }
+  const { book, known, now, about } = page(severin)
+  // The rulebook, level 4: 6 spells of level 1 and 3 of level 2 a day, one more of each with Charisma 19. Knows 3 and 1; the bloodline has given one more at level 3.
+  expect([book, known.map((it) => it.levels.map(({ level, left, of, spells }) => [level, left, of, spells.length]))]).toEqual([null, [[[2, 4, 4, 1], [1, 5, 7, 4]]]])
+  expect([known[0]!.always.length > 3, about?.name === content.action(now!).name]).toEqual([true, true])
+  expect(page(brana).known).toEqual([])
+})

@@ -1,0 +1,9 @@
+id: action.cats-grace
+name: Cat's Grace
+text: +4 enhancement bonus to Dexterity.
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.cats-grace, duration: { minutes: caster.level } }]
+spell: { lists: { bard: 2, wizard: 2 }, school: transmutation, resistance: true }
+glyph: paw
+shelf: [Strength for friends]

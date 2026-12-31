@@ -75,3 +75,15 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Pits and other ground | Nothing is poured over a pit, and no second pit opens in it. Nobody charges across one. | `packages/rules-data/test/pits.test.ts` |
 | Looking into a pit | A deep one hides those inside from everybody further away than 10 feet. | `packages/rules-data/test/pits.test.ts` |
 | The end of a pit, or of the fight | Everybody comes up beside it, the dead as well. After the fight they are helped out, without checks. | `packages/rules-data/test/pits.test.ts` |
+| Songs and other stances paid by the round | They need a fight and end with it, or when the singer cannot act. Beginning costs a standard action and one round, each further turn one more, stopping nothing. Only one at a time. Whoever hears and sees nothing of it, the undead, constructs and vermin, gets nothing. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Inspire Competence | One round for one round, and also between fights, before a skill check. Never for sneaking or for the bard. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Versatile Performance | Perform is one skill here, so a bard chooses kinds of performing. Perform counts if its total is higher. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Countersong, Distraction, Fascinate, Lore Master | Later. |  |
+| Corrupting Touch, Laughing Touch | A second corrupting touch lasts longer and never frightens more. Laughter works once a day on each creature, and only on what has a mind. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Fey bloodline, level 3 | Ignores all difficult ground, not only undergrowth, because the ground does not say what it is made of. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Bloodline arcana, feats and spells from level 7 on, Eschew Materials, changing a known spell at level 4 | The arcana work. The rest: later. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Protection from Evil and Good | +2 deflection and +2 on saves. The guard against control and against summoned creatures: later. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Hideous Laughter | Without the +4 on saves for creatures of another type. Later. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Favored enemies | Two tags where the rulebook has two words: an evil outsider has to be both. What fits twice counts once, the highest. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Combat style | Works in heavy armor too. Wild Empathy, Endurance, Favored Terrain and Hunter's Bond: later. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Scrolls and wands of spells with several levels | The level is that of the class that casts most. The lists of bards and rangers count only if nobody else has the spell. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
