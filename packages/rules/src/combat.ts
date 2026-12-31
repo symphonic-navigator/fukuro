@@ -222,7 +222,9 @@ export function previewAttack(w: World, options: AttackOptions): Preview {
   const query: Query = { tags, target, weapon: slot.weapon, ability: p.ability, strength: p.strength }
   const extra: Part[] = []
   const add = (value: number, label: string) => value !== 0 && extra.push({ value, type: 'untyped', label, source: `situation/${label}` })
-  add(slot.penalty, slot.label)
+  const named = slot.because ?? []
+  add(slot.penalty - named.reduce((sum, it) => sum + it.value, 0), slot.label)
+  for (const it of named) add(it.value, it.label)
   if (tags.includes('flanking')) add(2, 'flanking')
   if (tags.includes('higher-ground')) add(1, 'higher ground')
   if (!sees(w, target, attacker)) add(2, 'unseen')
@@ -406,14 +408,14 @@ export function fullAttack(w: World, id: string, style: string[] = []): AttackSl
       mainPenalty = (light ? -4 : -6) + (trained > 0 ? 2 : 0)
       offPenalty = (light ? -8 : -10) + (trained > 0 ? 6 : 0)
     }
-    for (let i = 0; i < count; i++) attacks.push({ weapon, label: i === 0 ? 'first attack' : `attack ${i + 1}`, penalty: mainPenalty - 5 * i, offHand: false })
-    if (both) for (let i = 0; i < Math.max(1, trained); i++) attacks.push({ weapon: off, label: 'off hand', penalty: offPenalty - 5 * i, offHand: true })
+    for (let i = 0; i < count; i++) attacks.push({ weapon, label: i === 0 ? 'first attack' : `attack ${i + 1}`, penalty: mainPenalty - 5 * i, ...(mainPenalty ? { because: [{ value: mainPenalty, label: 'two weapons' }] } : {}), offHand: false })
+    if (both) for (let i = 0; i < Math.max(1, trained); i++) attacks.push({ weapon: off, label: 'off hand', penalty: offPenalty - 5 * i, because: [{ value: offPenalty, label: 'two weapons' }], offHand: true })
   }
   natural.forEach(({ ref, attack }) => {
     // Hands that hold a weapon can't claw at the same time.
     if (main && /claw|slam|talon/i.test(attack.name)) return
     for (let i = 0; i < attack.count; i++) {
-      attacks.push({ weapon: ref, label: attack.name.toLowerCase(), penalty: attack.secondary || main ? -5 : 0, offHand: false })
+      attacks.push({ weapon: ref, label: attack.name.toLowerCase(), penalty: attack.secondary || main ? -5 : 0, ...(attack.secondary || main ? { because: [{ value: -5, label: 'secondary attack' }] } : {}), offHand: false })
     }
   })
   return w.emit('attacks.assembling', { attacker: id, attacks, style }).attacks

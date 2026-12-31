@@ -181,9 +181,10 @@ export const TASKS: Task[] = [
       await player.do('To the book', async (hands) => { await player.says('rb', /To the book/); hands.tap('rb') })
       await player.do('Go to a skill that speaks of a word', async (hands) => { for (let i = 0; i < 30 && !(await player.deeds()).rs?.hold; i++) hands.tap('down') })
     }, still: 'studio.desk.page' },
-    { name: 'Have a word of the rules explained on the page of a hero', scene: 'dry-cellar-tavern', open: async (player: Player) => {
+    { name: 'Have a word of the rules explained on the page with the feats', scene: 'dry-cellar-tavern', open: async (player: Player) => {
       await player.do('Open the gear with the wheel', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('lt'); hands.let('left') })
-      await player.do('Turn to the hero', async (hands) => { for (let i = 0; i < 8 && (await player.ask<string>('studio.desk.page')) !== 'hero'; i++) hands.tap('lb') })
+      await player.do('Turn to the feats', async (hands) => { for (let i = 0; i < 8 && (await player.ask<string>('studio.desk.page')) !== 'feats'; i++) hands.tap('rb') })
+      await player.do('Go to one that speaks of a word', async (hands) => { for (let i = 0; i < 30 && !(await player.deeds()).rs?.hold; i++) hands.tap('down') })
     }, still: 'studio.desk.page' },
   ].map(({ name, scene, open, still }): Task => ({
     name, scene, run: async (player) => {
@@ -478,6 +479,19 @@ export const TASKS: Task[] = [
       if ((await player.ask<string>(spot)) === before) throw new Error('The stick does not walk any more.')
     },
   })),
+  {
+    name: 'Read what a feat does', scene: 'dry-cellar-tavern', run: async (player) => {
+      await player.ask(`(${TALE}.calm(), ${TALE}.showJournal(false), true)`)
+      await player.do('Open the hero with the wheel', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(2)); hands.release('lt'); hands.let('left') }, { often: true })
+      await player.until('the page of the hero is open', 'studio.desk.page === "hero"')
+      await player.do('To the feats', (hands) => { for (let i = 0; i < 4; i++) { hands.tap('rb'); hands.wait(0.1) } })
+      await player.until('the feats are there', 'studio.desk.page === "feats"')
+      const about = 'document.querySelector("[data-page=feats] .g-about h3")?.textContent'
+      const first = await player.ask<string>(about)
+      await player.do('Look at the next one', (hands) => hands.tap('down'))
+      await player.until('it is told on the right', `${about} !== ${JSON.stringify(first)}`)
+    },
+  },
   {
     name: 'Find a skill by its tags', scene: 'dry-cellar-tavern', run: async (player) => {
       const on = 'studio.desk.tags.join()'
@@ -921,6 +935,10 @@ export const TASKS: Task[] = [
       await player.do('Take the first feat', (hands) => hands.tap('a'))
       await player.until('it is chosen', `${plan}.choices`)
       await player.do('See what changes', async (hands) => { await player.says('b', /To the list/); hands.tap('b'); hands.wait(0.1); await player.says('b', /What changes/); hands.tap('b') })
+      await chapter('level')
+      await player.do('See what they have learned so far', (hands) => hands.tap('lb'))
+      await chapter('learned')
+      await player.do('Back to the overview', (hands) => hands.tap('rb'))
       await chapter('level')
       await player.do('Take the level', async (hands) => { await player.says('y', /Take level 4/); hands.tap('y') })
       await player.until('the next one is offered', `!${plan} && document.querySelector('dialog.cs')?.dataset.chapter === 'class'`)

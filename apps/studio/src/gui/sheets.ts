@@ -13,6 +13,7 @@ import { beastOf } from './beast.ts'
 import { companionsOf } from './companions.ts'
 import { formationOf } from './formation.ts'
 import { gearOf } from './gear.ts'
+import { featsOf } from './feats.ts'
 import { potionsOf } from './potions.ts'
 import { groundsPageOf } from './grounds.ts'
 import { preparationsOf, readyOf } from './preparing.ts'
@@ -99,6 +100,7 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
   dream: dreamOf,
   gear: gearOf,
   potions: potionsOf,
+  feats: featsOf,
   goods: waresOf,
   talk: talkOf,
   skills: skillsOf,

@@ -6,7 +6,7 @@ import type { Making } from './making.ts'
 import type { GlyphName } from '@fukuro/ui'
 import { FIGURES, POINTS } from './making.ts'
 
-export type ChapterId = 'species' | 'sex' | 'looks' | 'background' | 'stands' | 'name' | 'class' | 'archetype' | 'scores' | 'skills' | 'feats' | 'spells' | 'mythic' | `pick:${string}`
+export type ChapterId = 'species' | 'sex' | 'looks' | 'background' | 'stands' | 'name' | 'class' | 'archetype' | 'scores' | 'skills' | 'feats' | 'spells' | 'mythic' | 'learned' | `pick:${string}`
 export interface Chapter {
   id: ChapterId; name: string; group: string; glyph: GlyphName
   /** What is chosen, in words. Null: nothing. */

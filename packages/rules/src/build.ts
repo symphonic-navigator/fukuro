@@ -386,6 +386,40 @@ export const unmet = (w: World, id: string, pick: string): string[] => needsOf(w
 export const choiceCalled = (content: Content, feature: string, choice: string): string => asksOf(content, content.feature(feature))?.[choice]?.name ?? (content.find(choice) ?? content.school(choice))?.name ?? choice
 /** What somebody has this feature for, such as weapons. */
 const chosenFor = (w: World, id: string, feature: string): string[] => w.actives(id).flatMap((it) => (it.feature.id === feature && typeof it.instance.state['choice'] === 'string' ? [it.instance.state['choice']] : []))
+/** Does this feature want to know what it is for, such as the weapon of a weapon feat? */
+export const asksWhatFor = (content: Content, feature: string): boolean => JSON.stringify({ ...content.feature(feature), text: '' }).includes('$choice')
+/** What a pick comes down to: the features it brings along if it does nothing besides, such as the feat of a combat style. Otherwise itself. */
+export function givenBy(content: Content, pick: string): string[] {
+  const it = content.feature(splitChoice(pick)[0])
+  const more = [it.modifiers, it.rules, it.reductions, it.actions, it.attacks, it.reactions, Object.keys(it.resources), Object.keys(it.on)].some((list) => list.length > 0) || it.aura !== undefined || it.brings !== undefined
+  return it.features.length > 0 && !more ? it.features : [it.id]
+}
+/** Would this pick bring nothing new, because they have it by another way: from the class, from their people, or as a feat they have learned before? */
+export function hasElsewhere(w: World, id: string, pick: string): boolean {
+  const [feature] = splitChoice(pick)
+  const given = givenBy(w.content, pick)
+  // An option of a class can count without being picked, see `usual` of a choice. That is no other way to have it.
+  if (given[0] === feature && (w.content.feature(feature).kind !== 'feat' || asksWhatFor(w.content, feature))) return false
+  const lasting = Object.values(w.state.instances).filter((it) => it.source === 'build' && it.bearer.kind === 'creature' && it.bearer.id === id)
+  const from = (it: { id: string }) => it.id.slice(id.length + 1).split('>').slice(0, -1)
+  return given.every((it) => lasting.some((had) => had.feature === it && !from(had).includes(feature.slice('feature.'.length))))
+}
+/** Gives picks back that bring only what another pick has brought: nobody is offered those any more, but older saves can have them. Says what is open again. */
+export function takeBackDoubles(w: World, id: string): string[] {
+  const creature = w.creature(id)
+  const picks = () => [...creature.feats, ...creature.progressions.flatMap((p) => Object.values(p.choices).flat())]
+  const back: string[] = []
+  for (const entry of creature.progressions) for (const [choice, mine] of Object.entries(entry.choices)) for (const pick of [...mine]) {
+    const given = w.content.has(splitChoice(pick)[0]) ? givenBy(w.content, pick) : [pick]
+    if (given.includes(pick)) continue
+    const others = picks().filter((it) => it !== pick && w.content.has(splitChoice(it)[0])).flatMap((it) => givenBy(w.content, it))
+    if (!given.every((it) => others.includes(it))) continue
+    entry.choices[choice] = entry.choices[choice]!.filter((it) => it !== pick)
+    back.push(pick)
+  }
+  if (back.length > 0) w.touch()
+  return back
+}
 /** What a feature can be for, if it asks for others with the same choice. Null: anything. */
 export function onlyFor(w: World, id: string, feature: string): string[] | null {
   const lists = w.content.feature(feature).prerequisites.flatMap((it) => ('feature' in it && it.same ? [chosenFor(w, id, it.feature)] : []))

@@ -1,8 +1,8 @@
 // A new hero from a few decisions: somebody picks a kind and some scores, and wishes in an order do the rest.
-import { addHero, buildFaults, spellbooks, splitChoice, type HeroSpec } from './build.ts'
+import { addHero, asksWhatFor, buildFaults, hasElsewhere, spellbooks, splitChoice, type HeroSpec } from './build.ts'
 import { change } from './commands.ts'
 import type { Content } from './content.ts'
-import { asksWhatFor, featureOptions, openPicks, roomLeft, type LevelUp, type OpenPicks } from './level.ts'
+import { featureOptions, openPicks, roomLeft, type LevelUp, type OpenPicks } from './level.ts'
 import { excess, fitOf, listOf, preparable, writtenIn, type Fit } from './prepare.ts'
 import { ABILITIES, bareId, type Ability, type Favor, type HeroKind, type ReadyHero } from './schema.ts'
 import { newGame, type GameState } from './state.ts'
@@ -98,7 +98,7 @@ export function makeHero(content: Content, kind: HeroKind, making: Making, { res
     for (const wish of wishes) {
       if (room <= 0) return
       const [feature, whatFor] = splitChoice(wish)
-      if (taken.has(wish) || !content.has(feature) || (whatFor === null && asksWhatFor(content, feature))) continue
+      if (taken.has(wish) || !content.has(feature) || (whatFor === null && asksWhatFor(content, feature)) || ask((w, id) => hasElsewhere(w, id, wish))) continue
       const before = wrong()
       list.push(wish)
       if (wrong() > before) list.pop()

@@ -790,6 +790,8 @@ export interface MomentNow {
   /** It has been read. It is still here for almost a second, time enough to fade. */
   going: boolean
 }
+/** A feat, or something that class, species or background bring. `from` says which of them, such as "Ranger, level 2: Combat Style". */
+export interface Learned { id: string; name: string; text: string; glyph: string; from: string }
 export interface Pages {
   /** What one knows of quests. `chosen` is the quest or the note that is read. */
   journal: {
@@ -887,6 +889,16 @@ export interface Pages {
     }
   }
   /** What the hero wears, and what lies in the bag. What is pointed at is tried on: <Figure> wears it, and the numbers move. */
+  /** What the hero has learned that is no number. `chosen` is the id of one of them. */
+  feats: {
+    data: {
+      /** Feats first, then what class, species and background bring. */
+      chapters: readonly { title: string; feats: readonly Learned[] }[]
+      /** The one that is looked at. */
+      about: Learned | null
+    }
+    orders: Record<string, never>
+  }
   /** What the hero can use up on themselves, just like that: potions, and later whatever else needs no aim. */
   potions: {
     data: {

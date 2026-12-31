@@ -5,7 +5,8 @@ import type { LevelUp } from '@fukuro/rules'
 import { Cap, lightUp, Plank, Told } from '@fukuro/ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { goTo } from '../../game/book.ts'
-import { nextIn, type ChapterId } from '../../game/chapters.ts'
+import { nextIn, type Chapter, type ChapterId } from '../../game/chapters.ts'
+import { learnedOf, type LearnedGroup } from '../../game/learned.ts'
 import { addRaise, openWords, skillsAsBefore } from '../../game/level.ts'
 import { numbersOf } from '../../game/numbers.ts'
 import type { Card } from '../../game/picking.ts'
@@ -47,13 +48,17 @@ export function LevelScreen({ studio, id }: { studio: Studio; id: string }) {
   const plan = (next: LevelUp) => { setTurned({ id, page: place.current }); setPast((before) => [...before.slice(1 - STEPS), { id, up }]); desk.plan(id, Object.keys(next).length > 0 ? next : null) }
   const rising = useMemo(() => new Rising(state, content, id, up, plan), [state, id, up])
   const { chapters, started, sheet } = rising
+  const learned = useMemo(() => learnedOf(state, content, id), [state, id])
+  const count = learned.reduce((sum, it) => sum + it.list.length, 0)
+  // It asks for nothing, so it is no chapter of the level: it only stands below them.
+  const list: readonly Chapter[] = count === 0 ? chapters : [...chapters, { id: 'learned', name: 'Learned', group: 'Already there', glyph: 'book', value: String(count), left: 0 }]
   useEffect(() => { if (!dialog.current!.open) { dialog.current!.showModal(); dialog.current!.focus({ preventScroll: true }) } }, [])
   // What is left of an older level: the points go on as before here, too, and can be moved. With a class that is chosen now it happens by itself.
   useEffect(() => { if (!desk.plans.has(id) && sheet.classes.length === 0 && sheet.open.skills > 0) desk.plan(id, skillsAsBefore(state, content, id, NOTHING)) }, [id])
   // A chapter can go away with the class that brought it. Whoever has a level waiting begins with the class.
   const begin: PageId = chapters.some((it) => it.id === 'class' && it.left > 0) ? 'class' : 'level'
   const wanted = turned?.id === id ? turned.page : begin
-  const here: PageId = wanted === 'level' || chapters.some((it) => it.id === wanted) ? wanted : 'level'
+  const here: PageId = wanted === 'level' || list.some((it) => it.id === wanted) ? wanted : 'level'
   place.current = here
   const next = nextIn(chapters, here)
   const open = chapters.filter((it) => it.left > 0).length
@@ -111,12 +116,12 @@ export function LevelScreen({ studio, id }: { studio: Studio; id: string }) {
         <HeroFrame aria-label="What changes" role="tab" face={person.face} picture={pictureOf(studio, person)} back={person.back} name={person.name} on={here === 'level'} onPress={() => go('level')}
           lines={[up.into ? <>Level {sheet.progress.level} → <b className="cs-new">{target}</b></> : `Level ${sheet.progress.level}`, classes]} numbers={basics(numbers)}>
           {many && <Who studio={studio} />}
-          <ChapterList chapters={chapters} page={here} go={go} />
+          <ChapterList chapters={list} page={here} go={go} />
         </HeroFrame>
-        <section className="cs-work" ref={work} key={`${id} ${here}`} aria-label={chapters.find((it) => it.id === here)?.name ?? 'What changes'}>
+        <section className="cs-work" ref={work} key={`${id} ${here}`} aria-label={list.find((it) => it.id === here)?.name ?? 'What changes'}>
           {here === 'level' ? <Overview rising={rising} name={person.name} next={next?.name ?? null} wrong={wrong} label={label} onward={onward} take={take} again={() => plan(NOTHING)} />
             : here === 'class' ? <ClassPage rising={rising} onward={onward} levels={(cls) => setLevels({ cls, archetype: null })} /> : here === 'archetype' ? <ArchetypePage rising={rising} levels={(archetype) => setLevels({ cls: up.into!, archetype })} />
-            : here === 'scores' ? <RaisePage rising={rising} /> : here === 'skills' ? <SkillsPage /> : here === 'feats' ? <FeatsPage /> : here === 'spells' ? <SpellsPage />
+            : here === 'scores' ? <RaisePage rising={rising} /> : here === 'skills' ? <SkillsPage /> : here === 'feats' ? <FeatsPage /> : here === 'spells' ? <SpellsPage /> : here === 'learned' ? <LearnedPage groups={learned} />
             : group && <PickList group={group} {...rising.nameOf(group)} />}
         </section>
         <footer className="cs-end">
@@ -210,6 +215,20 @@ function ArchetypePage({ rising, levels }: { rising: Rising; levels: (archetype:
         <Detail><h3>{looked.name}</h3><p><Told>{looked.text}</Told></p>{which && <Swaps content={content} cls={cls.id} archetype={which} />}<Plank data-ui-skip className="cs-all" onClick={() => levels(which)}>All levels</Plank></Detail>
       </div>
       <button type="button" hidden data-ui-key="y" data-ui-words="All levels" onClick={() => levels(which)} />
+    </>
+  )
+}
+/** What they had before this level, to look things up while choosing. */
+function LearnedPage({ groups }: { groups: readonly LearnedGroup[] }) {
+  const { at } = useLists()
+  const looked = groups.flatMap((it) => it.list).find((it) => it.id === at)
+  return (
+    <>
+      <Head title="Learned">Feats, and what class, species and background have brought so far.</Head>
+      <div className="cs-two">
+        <div className="cs-main"><Cards groups={groups.map(({ title, list }) => ({ name: title, cards: list.map(({ id, name, text, glyph }): Card => ({ id, name, text, glyph, group: title, tags: [], on: false, because: null })) }))} empty="" deedOf={() => ''} onPick={() => {}} /></div>
+        <Detail idle={!looked}>{looked ? <><h3>{looked.name}</h3>{looked.from && <p className="g-soft">{looked.from}</p>}<p><Told>{looked.text}</Told></p></> : <p className="g-soft">Put the light on something to read about it.</p>}</Detail>
+      </div>
     </>
   )
 }

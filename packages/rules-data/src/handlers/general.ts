@@ -366,7 +366,10 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
       if (!first) return
       if (ranged && ctx.content.item(ctx.state.items[first.weapon]?.base ?? 'item.dagger').weapon?.melee !== false) return
       event.attacks.splice(1, 0, { ...first, label: ctx.feature.name.toLowerCase() })
-      for (const attack of event.attacks) attack.penalty += penalty
+      if (penalty !== 0) for (const attack of event.attacks) {
+        attack.penalty += penalty
+        attack.because = [...(attack.because ?? []), { value: penalty, label: ctx.feature.name }]
+      }
     },
   }),
   defineHandler({

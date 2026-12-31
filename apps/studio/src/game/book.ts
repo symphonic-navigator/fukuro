@@ -16,6 +16,7 @@ export const CHAPTERS = [
   { id: 'gear', name: 'Gear', glyph: 'bag', key: 'I', screen: 'hero' },
   { id: 'potions', name: 'Potions', glyph: 'potion', key: 'Shift I', screen: 'hero' },
   { id: 'skills', name: 'Skills', glyph: 'book', key: 'K', screen: 'hero' },
+  { id: 'feats', name: 'Feats', glyph: 'rise', key: 'Shift K', screen: 'hero' },
   { id: 'spells', name: 'Spells', glyph: 'spiral', key: 'U', screen: 'hero' },
   { id: 'formation', name: 'Formation', glyph: 'together', key: '', screen: 'party' },
   { id: 'preparations', name: 'Preparations', glyph: 'ward', key: '', screen: 'party' },

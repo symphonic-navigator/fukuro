@@ -18,6 +18,8 @@ Read next to it: `sorcerer`, `bard` and `ranger` in `packages/rules-data/content
 ## Steps
 
 1. **The class.** Copy the one that is closest. The number in `table` is the level. `choices` offers every feature with the tag that stands there. What the class cannot do yet goes into `ahead`: [show-the-levels-of-a-class.md](show-the-levels-of-a-class.md).
+
+   An option that only brings a feat, such as a combat style of the ranger, is a feature of `kind: choice` with that feat in `features` and nothing else that it does. Then nobody is offered it who has the feat already, and nobody is offered the feat who has the option. As soon as the option does something of its own, it is always offered.
 2. **Spells without preparing.** `kind: spontaneous`, and two tables: `known` says how many spells somebody knows, `slots` how often they cast. The first number is for cantrips. Cantrips are always there, and nobody has to choose them. `list` may be the list of another class: sorcerers cast from that of the wizard.
 
    <!-- from: packages/rules-data/content/classes/sorcerer.yaml -->

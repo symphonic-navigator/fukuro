@@ -138,15 +138,16 @@ export function pickCards({ picked, options, room }: PickGroup, content: Content
   return options.map((it) => {
     const { glyph, shelf } = content.feature(it.id)
     const on = picked.some((f) => splitChoice(f)[0] === it.id)
-    return { id: it.id, name: it.name, text: it.text, glyph: drawn(glyph, 'prism'), ...placed(shelf), on, because: on || (it.because.length === 0 && !(it.taken && room > 0)) ? null : it.because.join(' ') || 'It is chosen already.' }
+    return { id: it.id, name: it.name, text: it.text, glyph: drawn(glyph, 'prism'), ...placed(shelf), on, because: on || (it.because.length === 0 && !(it.taken && room > 0)) ? null : it.because.join(' ') || 'Learned already.' }
   })
 }
 /** The only place there is changes hands. Of several, one has to be taken out first. */
 export function pressPick(up: LevelUp, { shelf, room, options }: PickGroup, content: Content, id: string): Pressed {
   const mine = picksOf(up, shelf)
   const on = mine.some((f) => splitChoice(f)[0] === id)
-  const because = options.find((it) => it.id === id)?.because ?? []
+  const { because = [], taken = false } = options.find((it) => it.id === id) ?? {}
   if (!on && because.length > 0) return { say: because.join(' ') }
+  if (!on && taken) return { say: 'They have learned that already.' }
   if (!on && mine.length >= room && room > 1) return { say: 'All places are taken. Take one out first.' }
   return { plan: togglePick(up, shelf, id, room, content) }
 }

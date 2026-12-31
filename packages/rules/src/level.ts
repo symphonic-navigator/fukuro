@@ -1,6 +1,6 @@
 // Going up a level: what there is to choose, whether the choice fits, and what it changes.
 import { z } from 'zod'
-import { assembleProgression, bookState, buildFaults, choiceOptions, classLevel, favorRoom, featRoom, levelCap, meets, onlyFor, raiseRoom, skillRoom, spellbooks, spellLevelIn, splitChoice, syncFeatures, unmet, withoutCantrips } from './build.ts'
+import { asksWhatFor, assembleProgression, bookState, buildFaults, choiceOptions, classLevel, favorRoom, featRoom, givenBy, hasElsewhere, levelCap, meets, onlyFor, raiseRoom, skillRoom, spellbooks, spellLevelIn, splitChoice, syncFeatures, unmet, withoutCantrips } from './build.ts'
 import type { Book } from './moments.ts'
 import { progressOf } from './experience.ts'
 import { ABILITIES, bareId, FAVORS, type Ability } from './schema.ts'
@@ -85,9 +85,6 @@ export function roomLeft(w: World, id: string): OpenPicks {
 export const lastingPicks = (picks: OpenPicks): OpenPicks => ({ ...picks, spells: picks.spells.filter((s) => s.kind === 'known') })
 export const isOpen = (picks: OpenPicks): boolean => picks.raises + picks.feats + picks.skills + picks.favored + picks.choices.filter((it) => !it.usual).length + picks.spells.length > 0
 
-/** Does this feature want to know what it is for, such as the weapon of a weapon feat? */
-export const asksWhatFor = (content: Content, feature: string): boolean => JSON.stringify({ ...content.feature(feature), text: '' }).includes('$choice')
-
 export interface FeatureOption { id: string; name: string; text: string; /** What is missing for it, in sentences. */ because: string[]; taken: boolean; /** What it was chosen for so far, such as the weapon of a weapon feat. Not twice for the same. */ had: string[]; /** All it can be chosen for, if it stands on another one for the same thing. */ only?: string[]; /** Feats that open the way to it, first things first, and itself last. Only if nothing but feats is missing. */ way?: string[] }
 /** Everything one can pick for a choice of a class or path, or as a feat. What does not fit yet says why. */
 export function featureOptions(w: World, id: string, of: { progression: string; choice: string } | 'feat'): FeatureOption[] {
@@ -120,7 +117,7 @@ export function featureOptions(w: World, id: string, of: { progression: string; 
     const only = free ? null : onlyFor(w, id, option)
     const mine = picked.flatMap(([feature, whatFor]) => (feature === option && whatFor !== null ? [whatFor] : []))
     const way = of === 'feat' && because.length > 0 ? wayTo(option) : null
-    return { id: option, name, text, because, ...(way ? { way } : {}), taken: had.has(option) && (!asksWhatFor(w.content, option) || (only !== null && only.every((it) => mine.includes(it)))), had: mine, ...(only ? { only } : {}) }
+    return { id: option, name, text, because, ...(way ? { way } : {}), taken: hasElsewhere(w, id, option) || had.has(option) && (!asksWhatFor(w.content, option) || (only !== null && only.every((it) => mine.includes(it)))), had: mine, ...(only ? { only } : {}) }
   }).sort((a, b) => (a.name < b.name ? -1 : 1))
 }
 
@@ -229,9 +226,15 @@ export function levelProblem(w: World, id: string, up: LevelUp): string | null {
 
   const trial = new World(copyState(w.state), content)
   const had = [...creature.feats, ...creature.progressions.flatMap((p) => Object.values(p.choices).flat())]
+  // What the level brings by itself counts before what is picked with it.
+  const risen = up.into === undefined || picked.length === 0 ? w : new World(copyState(w.state), content)
+  if (risen !== w) apply(risen, id, { into: up.into, ...(up.archetypes ? { archetypes: up.archetypes } : {}) })
   for (const [i, pick] of picked.entries()) {
     const again = had.includes(pick) || picked.indexOf(pick) !== i
-    if (again) return `${content.feature(splitChoice(pick)[0]).name} is there already`
+    // Two picks of one plan can bring the same, too.
+    const others = picked.filter((_, n) => n < i).flatMap((it) => givenBy(content, it))
+    const double = !asksWhatFor(content, splitChoice(pick)[0]) && givenBy(content, pick).every((it) => others.includes(it))
+    if (again || double || hasElsewhere(risen, id, pick)) return `${content.feature(splitChoice(pick)[0]).name} is there already`
   }
   apply(trial, id, up)
   const books = spellbooks(trial, id).map((b) => b.id)
