@@ -74,7 +74,7 @@ The character screen fills the whole window. Who the hero is stands on the left,
    looks: { figure: figure.person-woman, shape: 'height 172, weight 0.35', style: topknot, hair: '#a5522a', skin: '#c98f66', outfit: traveller, cloth: '#2f4f43' }
    ```
 
-   `figure.person-man` can have a `beard` (`short`, `full`, `patriarch`, `goatee`, `moustache`, `walrus`, `chinstrap`, `chops`). `eyes` is the color of both, `otherEye` that of the right one alone; `iris` and `pupil` say what they are like. Without `looks`, people of every ancestry get a face that depends on their name, and clothes of their class.
+   `figure.person-man` can have a `beard` (`short`, `full`, `patriarch`, `goatee`, `moustache`, `walrus`, `chinstrap`, `chops`). `eyes` is the color of both, `otherEye` that of the right one alone; `iris` and `pupil` say what they are like, and `eyeGlow: glowing` makes them glow. Without `looks`, people of every ancestry get a face that depends on their name, and clothes of their class.
 
 8. A caster has written spells down, but none in mind yet. So the game begins, and then the page **Spells** opens, where every day is prepared. A game that wants to begin without it says so in `game.yaml`; then what suits the class is prepared already.
 

@@ -23,7 +23,7 @@ How it works:
 |---|---|
 | `packages/body/src/features.ts` | `FEATURES`: features of a face that no file has, one line each: brow bone, crooked nose, double chin |
 | `packages/body/src/form.ts` | `BODY`, `FACE`: the sliders. `QUIET`: what only data says, such as `legs`. `FACES`: kinds of faces to begin with |
-| `assets/heroes/src/person.ts` | `CLOTHES`, `PERSON_HAIR`, `EYES`, `IRIS_KINDS`, `PUPIL_KINDS`: what there is, and the usual colors. `PEOPLE`: figures to begin with |
+| `assets/heroes/src/person.ts` | `CLOTHES`, `PERSON_HAIR`, `EYES`, `IRIS_KINDS`, `PUPIL_KINDS`, `GLOW_KINDS`: what there is, and the usual colors. `PEOPLE`: figures to begin with |
 | `apps/studio/src/game/anybody.ts` | Colors in the editor: `SKINS`, `HAIRS`, `CLOTHS`, `TRIMS`. Also people by chance |
 | `content/heroes`, `content/ancestries` | `looks`: how ready-made people look. `look`: what makes a dwarf, a halfling, an elf |
 | `packages/body/src/shape.ts` | `AGED`: which sliders the years push, and how far |
@@ -83,7 +83,8 @@ Add it to the list in `anybody.ts`, or to `EYES`. Players can pick any other col
 **A new iris or pupil.**
 
 1. Add its name to `IRISES` or `PUPILS` in `packages/render/src/person.ts`, at the end, and draw it in `gazeOf`: the place on the eye comes as `at`, 1 is the edge of the iris.
-2. Add id and name to `IRIS_KINDS` or `PUPIL_KINDS` in `assets/heroes/src/person.ts`. The editor shows it. `beast: true`: only peoples that name it in `choices` or `looks` have it, such as the pupils of a cat.
+2. Add id and name to `IRIS_KINDS` or `PUPIL_KINDS` in `assets/heroes/src/person.ts`. The editor shows it. `foreign: true`: every player can choose it, but chance never does, such as the pupils of a cat. `theirs: true`: only peoples that name it in `choices` or `looks` have it, such as the pupils of a goat.
+3. Whether eyes glow is a choice of its own, `eyeGlow`, and works with every iris and pupil. Do not make an iris only for that. An iris that glows as long as nobody says otherwise stands in `glowsItself` in `packages/render/src/person.ts`.
 
 **Other wrinkles or freckles.**
 
@@ -160,7 +161,7 @@ An entry in `BEARDS` or `HAIR` of `assets/heroes/src/hair.ts`. No file is needed
 **A look in a scene.**
 
 ```yaml
-looks: { figure: figure.person-man, shape: 'height 176, weight 0.4, jawWidth 0.5, age 52, freckles 0.4', style: topknot, beard: full, hair: '#a5522a', skin: '#c98f66', eyes: '#3f73a6', otherEye: '#c98a1e', iris: rays, pupil: cat, outfit: leather, cloth: '#3a2a22', trim: '#a9adb3' }
+looks: { figure: figure.person-man, shape: 'height 176, weight 0.4, jawWidth 0.5, age 52, freckles 0.4', style: topknot, beard: full, hair: '#a5522a', skin: '#c98f66', eyes: '#3f73a6', otherEye: '#c98a1e', iris: rays, pupil: cat, eyeGlow: glowing, outfit: leather, cloth: '#3a2a22', trim: '#a9adb3' }
 ```
 
 `wings` (`feather`, `bat`, `gossamer`), `tail` (`cat-sleek`, `cat`, `cat-bushy`, `fox`, `imp`), `ears` (`cat`, `cat-tufted`, `cat-folded`), `wingColor`, `tailColor` and `moves` can stand there too: [make-a-movement.md](make-a-movement.md).
