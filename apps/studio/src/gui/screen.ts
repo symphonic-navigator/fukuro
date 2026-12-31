@@ -182,7 +182,7 @@ export function momentOf(studio: Studio): Pages['moment'] {
   const { messages } = studio.session!
   return {
     data: { moments: momentsShown(studio).map(({ id, kind, title, text, sub, going }) => ({ id, kind: kind as MomentNow['kind'], title, text, sub, going })) },
-    orders: { dismiss: (id) => messages.burst(id), hold: (on) => messages.hold(on) },
+    orders: { dismiss: (id) => messages.burst(id) },
   }
 }
 /** What stands large in the picture and can be put away now. Null: nothing. */

@@ -135,3 +135,13 @@ test('two enemies of the same name are two messages', () => {
   expect([messages.add('slain', 'Mira has slain', 'Dire Rat'), messages.add('slain', 'Mira has slain', 'Dire Rat')]).toEqual([true, true])
   expect(messages.all.length).toBe(2)
 })
+test('a mouse on a message holds what has happened, but nothing that stands in the middle of the picture: a mouse often rests there', () => {
+  const messages = new Messages(() => {})
+  messages.add('quest', 'New quest', 'The Dry Cellar')
+  messages.add('found', 'Brana notices', 'Fresh earth')
+  messages.add('warn', '', 'Too far away')
+  messages.hold(true)
+  expect(messages.all.map((it) => [it.kind, messages.holds(it)])).toEqual([['quest', true], ['found', false], ['warn', false]])
+  messages.hold(false)
+  expect(messages.all.some((it) => messages.holds(it))).toBe(false)
+})
