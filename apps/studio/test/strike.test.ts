@@ -7,7 +7,7 @@ import { addItem, change, currentActor, hopedDice } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions } from '@fukuro/rules-data/node'
 import { loadFolder } from '@fukuro/story/node'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
@@ -242,16 +242,18 @@ describe('a blow on the road', () => {
     await strike()
     expect([own(), said, commander.armed]).toEqual([[], ['out of reach, and no move action is left'], null])
   })
-  it('what takes a whole turn is ready after the surprise, for the same enemy', async () => {
+  it('a full attack opens with a single attack, and is ready after the surprise, for the same enemy', async () => {
     const game = await open(SceneSchema.parse({ name: 'T', size: [40, 16], creatures: [{ key: 'brana', hero: hero('fighter', 6), at: [13, 6] }, { key: 'ogre', monster: 'creature.ogre', at: [14, 6] }] }), 'brana')
     const { tale, session, commander, me, ids } = game
     const full = kit(session.snapshot.state, content, me).find((a) => a.name === 'Full attack')!
     expect(tale.begin(me, full)).toBeNull()
     tale.point(on(game, ids['ogre']!))
-    expect(tale.hint()!.lines.join()).toMatch(/takes a whole turn/)
+    expect(tale.hint()!.lines.join()).toMatch(/takes a whole turn: a single attack opens the fight/)
+    const orders = vi.spyOn(session, 'order')
     void tale.click(on(game, ids['ogre']!))
     await settle()
     expect([session.snapshot.state.encounter!.surprise, commander.armed]).toEqual([true, null])
+    expect(orders.mock.calls.map(([it]) => it as { type: string; actor?: string }).filter((it) => it.actor === me)).toMatchObject([{ type: 'attack', target: ids['ogre'] }])
     void session.order({ type: 'end-turn', actor: me })
     for (let i = 0; i < 40 && !(commander.actor === me && !session.snapshot.state.encounter!.surprise); i++) await settle()
     await settle()

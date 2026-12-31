@@ -4,6 +4,7 @@
 import type { Board, Commander } from '../game/commander.ts'
 import { isGroup, opens, PLACES } from '@fukuro/crpg'
 import type { Hit, Stage } from '@fukuro/render'
+import { WAYS_IN_ROW } from '../story/meeting.ts'
 import { type Deed, DeedRunner, hintsOf, isField, keyed, KeyPad, markPlace, PadFocus, PadReader, resolve, together, wheelIndex, type Control, type Deeds, type Direction, type Layer, type PadState, type RawPad, WordWalk } from '@fukuro/ui'
 import { behind, goBack, goTo, isJoined, nameOf, openChapter, screenOf, toggle, turnPage, type ChapterId } from '../game/book.ts'
 import { isBehind, STRIP, WHEEL_SIZE, type WheelKind } from '../game/desk.ts'
@@ -577,8 +578,10 @@ export class Pilot {
     const quiet = { ...nothing, 'left-stick': { words: '', quiet: true } }
     if (what === 'sight') return { name: 'sight', stops: true, deeds: { ...quiet, a: { words: tale.sneaking ? 'Sneak on' : 'Sneak up', run: calm(() => tale.sneakUp()) }, x: { words: 'Strike first', run: calm(() => tale.planStrike()) }, b: { words: tale.sneaking ? '' : 'Walk on', run: calm(() => tale.goOnWalking()) } } }
     const [hero, enemy] = [this.#studio.desk!.party.length > 1 ? 'Other hero' : '', foes.length > 1 ? 'Other enemy' : '']
+    const some = (tale.plan?.ways.length ?? 0) > 1
+    const way = (by: number) => ({ words: '', quiet: true, run: () => tale.nextWay(by) })
     return { name: 'strike-first', stops: true, deeds: {
-      ...quiet, a: { words: 'Begin the fight', run: calm(() => tale.strikeNow()) }, b: { words: 'Not yet', run: calm(() => tale.goOnWalking()) },
+      ...quiet, ...(some ? { dpad: { words: 'Other skill' }, left: way(-1), right: way(1), up: way(-WAYS_IN_ROW), down: way(WAYS_IN_ROW) } : {}), a: { words: 'Begin the fight', run: calm(() => tale.strikeNow()) }, b: { words: 'Not yet', run: calm(() => tale.goOnWalking()) },
       lt: { words: hero, run: () => tale.nextStriker(-1) }, rt: { words: hero, run: () => tale.nextStriker(1) }, lb: { words: enemy, run: () => tale.nextStruck(-1) }, rb: { words: enemy, run: () => tale.nextStruck(1) },
     } }
   }

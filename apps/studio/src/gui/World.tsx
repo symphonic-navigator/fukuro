@@ -38,13 +38,14 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
   const { showing } = tale
   const beside = studio.side === 'log'
   const meets = tale.meeting !== null
+  const plans = tale.meeting?.do === 'strike'
   useEffect(() => {
     if (talking) return
-    const cover = () => { const u = unitSize(); if (showing) studio.cover(0, 0, 0, 0); else studio.cover(0, uiWidth() < 900 || !beside ? 0 : 27 * u, (studio.leave ? 0 : 60) + 2 * u, (meets ? 24 : uiHeight() <= 30 * u ? 9 : uiWidth() <= 80 * u ? 16 : 11) * u) }
+    const cover = () => { const u = unitSize(); if (showing) studio.cover(0, 0, 0, 0); else studio.cover(0, uiWidth() < 900 || !beside ? 0 : 27 * u, (studio.leave ? 0 : 60) + 2 * u, (meets ? (plans ? 36 : 24) : uiHeight() <= 30 * u ? 9 : uiWidth() <= 80 * u ? 16 : 11) * u) }
     cover()
     addEventListener('resize', cover)
     return () => removeEventListener('resize', cover)
-  }, [studio, talking, showing, beside, meets])
+  }, [studio, talking, showing, beside, meets, plans])
   // The picture for the map is there when somebody opens it.
   const { scene } = tale.game.world
   useEffect(() => { void studio.sheets(scene) }, [studio, scene])
@@ -61,7 +62,7 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
   const free = !talking && !open
   // A spell that harms is aimed as in a fight, with the die in the corner.
   const hint = free ? tale.hint() : null
-  const at = tale.strike ? tale.hit?.actor ?? null : null
+  const at = tale.meeting?.do === 'strike' ? tale.meeting.at : tale.strike ? tale.hit?.actor ?? null : null
   return (
     <>
       {!talking && !tale.goods && !tale.map && !tale.night && <><PlaceMarks studio={studio} tale={tale} /><Spots studio={studio} tale={tale} /></>}

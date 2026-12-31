@@ -13,7 +13,7 @@ import { COINS, pictureOfThing } from '../gui/things.ts'
 import { Rises } from '../game/rises.ts'
 import type { Line } from '../game/teller.ts'
 import type { Message, MessageKind } from '../game/messages.ts'
-import { groupWords, reachWords, sightWords, strikeWords, whyWords, type Began, type Meeting, type Why } from './meeting.ts'
+import { groupWords, reachWords, sightWords, strikeWords, surprises, whyWords, type Began, type Meeting, type Why } from './meeting.ts'
 import { listed } from './peril.ts'
 import { knownTo, toldOf, wayShown } from './shown.ts'
 import { along, cutSquares, findWay, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
@@ -27,7 +27,7 @@ import { actorOf, actorsOf, healthOf, lightCarriedBy, SIDE_COLORS } from '../gam
 import type { FindsWays } from '../game/minds.ts'
 import { withArranged, type Session } from '../game/session.ts'
 import { Readying } from './ready.ts'
-import { Strike } from './strike.ts'
+import { Plan, Strike } from './strike.ts'
 import { withKept } from '../game/preparing.ts'
 import { groundsOf } from '../game/grounds.ts'
 import { Showing, type Moving, type SequenceCamera } from './showing.ts'
@@ -759,6 +759,7 @@ export class Tale {
   }
   aimsAtCorner(): boolean { return this.strike?.commander.aimsAtCorner() ?? false }
   hint(): Hint | null {
+    if (this.meeting?.do === 'strike') return this.plan?.way ? this.plan.commander.hint() : null
     if (this.strike && !this.strike.blow && this.roaming) return this.#strikeHint(this.strike)
     const aim = this.aim(this.hit)
     if (this.deed && this.roaming) {
@@ -791,9 +792,11 @@ export class Tale {
     const walks = own.lines.some((line) => /^(Walks|5-foot step)/.test(line))
     const whole = cost === 'full-round' && shortcut.kind !== 'charge'
     // A plain attack may still become a charge.
-    const reach = surprised && plain ? reachWords(this.game.world, this.deps, who, aim.id) : null
+    const single = surprised && shortcut.kind === 'full-attack'
+    const reach = surprised && (plain || single) ? reachWords(this.game.world, this.deps, who, aim.id) : null
     const far = problem !== undefined && (reach === null || (shortcut.kind === 'charge' && !reach.startsWith('Too far'))) ? `From here it does not work: ${problem}` : null
     const begins = !surprised ? 'They are on their guard: the initiative decides, and it is ready on the first turn.'
+      : single ? 'They have noticed nothing, but this takes a whole turn: a single attack opens the fight, and it is ready after the round of surprise.'
       : whole ? 'They have noticed nothing, but this takes a whole turn: it is ready after the round of surprise.'
         : far !== null || (reach?.startsWith('Too far') ?? walks) ? 'They have noticed nothing: each of you has one action.' : 'Surprise! It strikes before they can do anything, and then each of you has one action.'
     const lines = own.lines.filter((line) => !/^(Walks|5-foot step)/.test(line))
@@ -824,6 +827,8 @@ export class Tale {
     return { zone, ground, raised: Object.fromEntries(all.filter((s) => heights[s]).map((s) => [s, heights[s]!])) }
   }
   overlays(): Overlays {
+    const { meeting, plan } = this
+    if (meeting?.do === 'strike') { const shown = plan?.way ? plan.commander.overlays() : { active: meeting.who }; return { ...shown, marked: [...new Set([...(shown.marked ?? []), meeting.at])] } }
     const aim = this.aim(this.hit)
     if (this.strike && this.roaming) {
       const shown = this.strike.commander.overlays()
@@ -909,7 +914,48 @@ export class Tale {
   /** What the player reads about it. */
   get meetingWords(): { title: string; lines: string[] } | null {
     const { meeting, game: { world } } = this
-    return meeting && (meeting.do === 'sight' ? sightWords(world, this.deps, meeting, (id) => this.nameOf(id)) : strikeWords(world, this.deps, meeting, (id) => this.nameOf(id)))
+    return meeting && (meeting.do === 'sight' ? sightWords(world, this.deps, meeting, (id) => this.nameOf(id)) : strikeWords(world, this.deps, meeting, (id) => this.nameOf(id), this.plan && { way: this.plan.way, waits: this.plan.waits, noCharge: this.plan.noCharge, others: this.#othersWho(meeting) }))
+  }
+  #plan: { meeting: Meeting; plan: Plan | null } | null = null
+  /** What the player has chosen on this plate. It stays with another hero or enemy, if it works there. */
+  #wanted: string | null = null
+  /** What whoever strikes first can do to the one who is meant, and which of it they will do. */
+  get plan(): Plan | null {
+    const { meeting } = this
+    if (meeting?.do !== 'strike') return null
+    if (this.#plan?.meeting !== meeting) {
+      const { world } = this.game
+      const plan = Plan.of(world, this.deps, meeting.who, meeting.at, surprises(world, this.deps, meeting.foes), this.#wanted)
+      this.#plan = { meeting, plan }
+    }
+    return this.#plan!.plan
+  }
+  /** Who of the party could do something to the one who is meant, if whoever is asked can do nothing. */
+  #othersWho(meeting: Meeting): string[] {
+    if (meeting.do !== 'strike' || !this.plan || this.plan.way) return []
+    if (this.#helpers?.meeting !== meeting) {
+      const short = surprises(this.game.world, this.deps, meeting.foes)
+      this.#helpers = { meeting, who: this.#strikers().filter((id) => id !== meeting.who && Plan.of(this.game.world, this.deps, id, meeting.at, short, null)?.way) }
+    }
+    return this.#helpers.who
+  }
+  #helpers: { meeting: Meeting; who: string[] } | null = null
+  #strikers(): string[] { return this.#active().filter((id) => !this.game.world.game.creatures[id]?.link) }
+  /** What they strike with: one of `plan.ways`, by its key. */
+  chooseWay(key: string): void {
+    const way = this.plan?.ways.find((it) => it.ability.key === key)
+    if (!way) return
+    this.#wanted = key
+    this.plan!.choose(way)
+    this.#o.changed()
+  }
+  /** So many places on in the list. A step to the side goes round, a step up or down stays in the list. */
+  nextWay(by: number): void {
+    const { ways, way } = this.plan ?? { ways: [], way: null }
+    if (!way) return
+    const at = ways.indexOf(way) + by
+    const next = Math.abs(by) === 1 ? ways[(at + ways.length) % ways.length] : ways[at]
+    if (next) this.chooseWay(next.ability.key)
   }
   /** On tiptoe from here. Nobody goes on where they were going: that way was not meant for tiptoes. */
   sneakUp(): void {
@@ -928,6 +974,7 @@ export class Tale {
     const foes = [...new Set([...meeting.foes, ...foesInSight(this.game.world, this.deps)])]
     const [at] = this.#strikable(foes, leader)
     if (at === undefined) return this.#complain('No way leads to them yet')
+    this.#wanted = null
     this.meeting = { do: 'strike', foes, who: leader, at }
     this.#o.changed()
   }
@@ -940,7 +987,7 @@ export class Tale {
   nextStriker(by: 1 | -1 = 1): void {
     const { meeting } = this
     if (meeting?.do !== 'strike') return
-    const all = this.#active().filter((id) => !this.game.world.game.creatures[id]?.link)
+    const all = this.#strikers()
     this.meeting = { ...meeting, who: all[(all.indexOf(meeting.who) + by + all.length) % all.length] ?? meeting.who }
     this.#o.changed()
   }
@@ -955,9 +1002,13 @@ export class Tale {
   strikeNow(): void {
     const { meeting } = this
     if (meeting?.do !== 'strike') return
+    const way = this.plan?.way ?? null
     this.meeting = null
+    this.#plan = null
+    // A spell begins it the way it does on the road.
+    if (way && !isBlow(way.ability, this.#o.content)) return void this.#cast(meeting.who, way.ability, way.command)
     this.#calm = this.game
-    void this.#fight([meeting.at], { first: meeting.who, blow: meeting.at })
+    void this.#fight([meeting.at], { first: meeting.who, blow: meeting.at, ...(way ? { what: way.ability.shortcut } : {}) })
   }
   /** One step back: from the blow to the choice, and from there on the way as before. */
   goOnWalking(): void {

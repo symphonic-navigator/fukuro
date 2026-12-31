@@ -1,8 +1,10 @@
 // Enemies in sight: what each of them knows, and what the player wants to do about it. And the moment in which a fight begins.
-import { Frame, Plank, toUi } from '@fukuro/ui'
-import { useEffect, useRef, type RefObject } from 'react'
+import { Frame, Glyph, Plank, toUi } from '@fukuro/ui'
+import { useEffect, useRef, type CSSProperties, type RefObject } from 'react'
+import { symbolOf } from '../game/symbols.ts'
+import { WAYS_IN_ROW } from '../story/meeting.ts'
 import type { Tale } from '../story/tale.ts'
-import type { Studio } from '../studio.ts'
+import { content, type Studio } from '../studio.ts'
 
 /** Runs in every picture as long as it is there. */
 function useEveryPicture(run: () => void, on = true): void {
@@ -58,6 +60,23 @@ export function Unaware({ studio }: { studio: Studio }) {
   if (all.length === 0) return null
   return <div ref={ref} className="g-eyes">{all.map((id) => <span key={id} className="g-unaware" data-eye={id} data-ours={creatures[id]!.side === 'heroes' || undefined}><Eye full={0} /><b>Surprised</b></span>)}</div>
 }
+/** What the first strike can be. Only what works against them from here: how it would go stands on the card. */
+function Openers({ studio, tale }: { studio: Studio; tale: Tale }) {
+  const { ways, way } = tale.plan ?? { ways: [], way: null }
+  const lit = useRef<HTMLButtonElement>(null)
+  const key = way?.ability.key
+  useEffect(() => { lit.current?.scrollIntoView({ block: 'nearest' }) }, [key])
+  if (ways.length === 0) return null
+  return (
+    <div className="g-openers no-keys" role="radiogroup" aria-label="With what" style={{ '--n': WAYS_IN_ROW } as CSSProperties}>
+      {ways.map((it) => {
+        const { ability } = it
+        const symbol = symbolOf(ability, studio.session!.snapshot.state, content)
+        return <button key={ability.key} ref={it === way ? lit : undefined} type="button" role="radio" aria-checked={it === way} data-opener={ability.key} title={ability.text} onClick={() => tale.chooseWay(ability.key)}><Glyph name={symbol.glyph} color={symbol.color} size="1.7em" /><span>{ability.name}</span>{(it.chance !== null || ability.left !== null) && <em>{it.chance !== null && <b>{it.chance}%</b>}{ability.left !== null && <small>{ability.left} left</small>}</em>}</button>
+      })}
+    </div>
+  )
+}
 /** Time stands still. The camera and the table stay as they are. */
 export function MeetingPlate({ studio, tale }: { studio: Studio; tale: Tale }) {
   const meeting = tale.meeting!
@@ -69,6 +88,7 @@ export function MeetingPlate({ studio, tale }: { studio: Studio; tale: Tale }) {
       <Frame kind="small" role="group" aria-label={title} className="g-ask">
         <h3>{title}</h3>
         <div role="status">{lines.map((line) => <p key={line}>{line}</p>)}</div>
+        {strike && <Openers studio={studio} tale={tale} />}
         {strike && (party || meeting.foes.length > 1) && (
           <div className="pick">
             {party && <button type="button" className="btn" title="Somebody else strikes (Tab)" onClick={() => tale.nextStriker()}>Other hero</button>}
@@ -76,7 +96,7 @@ export function MeetingPlate({ studio, tale }: { studio: Studio; tale: Tale }) {
           </div>
         )}
         <div className="to">
-          {strike ? <Plank title="Enter" onClick={() => tale.strikeNow()}>Begin the fight</Plank> : <><Plank title="Enter" onClick={() => tale.sneakUp()}>{tale.sneaking ? 'Sneak on' : 'Sneak up'}</Plank><Plank title="Choose who strikes, and at whom (X)" onClick={() => tale.planStrike()}>Strike first</Plank></>}
+          {strike ? <Plank title="Enter" onClick={() => tale.strikeNow()}>Begin the fight</Plank> : <><Plank title="Enter" onClick={() => tale.sneakUp()}>{tale.sneaking ? 'Sneak on' : 'Sneak up'}</Plank><Plank title="Choose who strikes, at whom, and with what (X)" onClick={() => tale.planStrike()}>Strike first</Plank></>}
           {(strike || !tale.sneaking) && <button type="button" className="btn" title="Esc" onClick={() => tale.goOnWalking()}>{strike ? 'Not yet' : 'Walk on'}</button>}
         </div>
       </Frame>
