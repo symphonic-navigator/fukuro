@@ -227,6 +227,29 @@ describe('that change minds and senses', () => {
     expect(t.has(b, 'feature.suggested')).toBe(false)
     expect(content.action('action.suggestion').spell!.lists).toEqual({ bard: 2, wizard: 3 })
   })
+  it('Calm Animals: 2d4 and the level in hit dice, the weakest first', () => {
+    const { t, a, b, cast, beside } = field(1, 'calm-animals', 1, { domains: ['animal', 'war'], enemy: 'creature.wolf' })
+    const second = t.monster('creature.wolf')
+    t.edit((w) => { w.state.encounter = null })
+    t.fight({ [a]: [2, 2], [b]: [6, 2], [second]: [6, 3] }).turnOf(a)
+    beside(b, 6, 2)
+    // 1 and 1 on the dice and level 1: 3 hit dice, enough for one wolf with 2.
+    t.dice(1, 1, 1)
+    cast(undefined, [6, 2])
+    expect([b, second].filter((it) => t.has(it, 'feature.calmed'))).toHaveLength(1)
+  })
+  it('Hold Animal and Dominate Animal: a round per level, and only animals', () => {
+    for (const [spell, of, feature] of [['hold-animal', 2, 'held'], ['dominate-animal', 3, 'dominated']] as const) {
+      const { t, b, friend, a, cast, lasts } = field(5, spell, of, { domains: ['animal', 'war'], enemy: 'creature.wolf' })
+      expect(t.refused({ type: 'cast', actor: a, book: 'class.cleric', spell: `action.${spell}`, level: of, targets: [friend] })).toBeTruthy()
+      if (spell === 'hold-animal') t.dice(1)
+      cast([b])
+      // The words of Dominate Animal take a whole round, and nobody disturbs them.
+      if (spell === 'dominate-animal') { t.do({ type: 'end-turn', actor: a }); while (t.state.encounter!.order[t.state.encounter!.current]!.creature !== a) { t.dice(1); t.do({ type: 'end-turn', actor: t.state.encounter!.order[t.state.encounter!.current]!.creature }) } }
+      expect([spell, t.has(b, `feature.${feature}`)]).toEqual([spell, true])
+      if (spell === 'hold-animal') expect(lasts('held')).toBe(5)
+    }
+  })
   it('Touch of Idiocy: 1d6 less Intelligence, Wisdom and Charisma, never below 1', () => {
     const { t, b, cast, beside } = field(3, 'touch-of-idiocy', 2, { domains: ['madness', 'war'] })
     beside(b, 3, 2)

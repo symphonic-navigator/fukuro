@@ -1,0 +1,10 @@
+id: action.hold-animal
+name: Hold Animal
+text: An animal freezes in place, with a new save every turn.
+tags: [nasty]
+target: { kind: creature, range: "100 + 10 * caster.level", only: [animal] }
+save: { type: will, effect: negates }
+apply: [{ feature: feature.held, duration: { rounds: caster.level } }]
+spell: { lists: { ranger: 2 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
+glyph: lock
+shelf: [Control, Mind]
