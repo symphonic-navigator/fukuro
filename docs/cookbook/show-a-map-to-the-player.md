@@ -38,6 +38,7 @@ Use this to put names on the map of a scene, to say where a quest goes on, to la
    | `cellar-door` | A spot, landmark, passage, camp, place, object or creature of a scene, by its key |
    | `old-cellar/ladder` | The same, in this one scene, if several have the key |
    | `[a, b]` | Several. The needle takes the nearest |
+   | `{ at: a, when: … }` | Only while the condition is met, alone or in a list. For a door that is still shut, or a way that opens later |
 
    If it is in another scene, the map shows the way there. Leave `where` out if the player shall search: then the journal says that nobody knows.
 
@@ -85,5 +86,6 @@ pnpm dev                      # Play, get a quest, press M and J
 - A landmark, a thing and a passage with the same name, less than three squares apart, are one mark. With different names they are two.
 - Put a landmark beside the place where people of a quest stand, not on top of them. Their names would lie over each other.
 - `where` gives away where somebody is. The journal should say as much.
+- A spot is a goal even if nothing can be done there yet. Two quests that follow each other, a key and then the way home, need `when` at the second one, and the first as a [part](make-a-quest-of-parts.md) of it. Otherwise the needle shows whoever follows the main quest a way that is still shut.
 - `Atlas` of `@fukuro/crpg` is for authors and knows everything. The one in `apps/studio/src/story` is the open map of the player.
 - The party explores while it walks. What happens in a fight is added when it takes its next step.

@@ -386,7 +386,7 @@ export function checkContent(content: StoryContent): Problem[] {
       inner(q, s.id, ['stages', i])
       s.objectives.forEach((o, j) => {
         inner(q, o.id, ['stages', i, 'objectives', j])
-        o.where?.forEach((id) => {
+        o.where?.forEach(({ at: id }) => {
           const [kind, path] = [kindOf(id), ['stages', i, 'objectives', j, 'where']]
           // Everything else is the key of something in a scene, and only the game knows those.
           if (kind === 'character' || kind === 'place' || kind === 'dialogue') checkRef(q, { kind, id, path, writes: false }, [])
