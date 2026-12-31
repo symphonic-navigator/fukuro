@@ -1,6 +1,6 @@
 id: action.color-spray
 name: Color Spray
-text: "Clashing colors in a 15-foot cone. Up to 2 hit dice: unconscious, then blind, then stunned. Up to 4: blind and stunned. More: stunned for a round."
+text: "Clashing colors in a 15-foot cone. Up to 2 hit dice: unconscious for 2d4 rounds, then blind for 1d4, then stunned for one. Up to 4: blind for 1d4 rounds, then stunned for one. More: stunned for a round."
 tags: [pattern]
 target: { kind: cone, size: 15 }
 save: { type: will, effect: negates }

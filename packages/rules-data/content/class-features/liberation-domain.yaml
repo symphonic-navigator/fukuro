@@ -6,5 +6,5 @@ tags: [domain]
 resources: { liberation: { max: "class.cleric", per: rest } }
 on:
   spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.remove-fear: 1, action.remove-paralysis: 2 } } }
-  turn.started: { band: early, handler: slip-free, params: { features: [feature.held, feature.paralyzed, feature.entangled, feature.webbed, feature.slowed], uses: liberation } }
+  turn.started: { band: early, handler: slip-free, params: { features: [feature.held, feature.paralyzed, feature.entangled, feature.webbed, feature.overgrown, feature.stuck-fast, feature.slowed], uses: liberation } }
 glyph: unravel

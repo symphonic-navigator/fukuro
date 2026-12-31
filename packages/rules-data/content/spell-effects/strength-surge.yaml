@@ -1,6 +1,8 @@
 id: feature.strength-surge
 name: Strength Surge
+text: More on melee attacks and combat maneuvers.
 kind: spell-effect
 modifiers:
   - { stat: attack, value: state.bonus, when: { tag: melee } }
   - { stat: cmb, value: state.bonus }
+glyph: fist

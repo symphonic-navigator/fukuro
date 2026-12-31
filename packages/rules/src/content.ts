@@ -6,12 +6,12 @@ import { RULES, STATS, TAGS, closest, lookupName, type NameInfo, type RuleInfo }
 import {
   ABILITIES, SCHEMAS, kindOf, KINDS, type Action, type Ancestry, type Archetype, type Background, type CreatureDef, type Definition, type DifficultyDef, type DifficultyRow, type Feature,
   type Item, type Kind, type KindDef, type Leaning, type Listener, type Progression, type Skill, type MeaningDef, type TermDef, type TraitDef, type When,
-  PatternSchema, FeatureSchema, bareId, type Pattern, type NaturalAttack, type SlotDef, type DamageTypeDef, type SchoolDef, type CoinDef, type MoodDef, type ReadyHero, type HeroKind, type Reaction, type Ground, type Trap,
+  PatternSchema, FeatureSchema, bareId, type Pattern, type NaturalAttack, type SlotDef, type DamageTypeDef, type Duration, type SchoolDef, type CoinDef, type MoodDef, type ReadyHero, type HeroKind, type Reaction, type Ground, type Trap,
 } from './schema.ts'
 import { ExperienceSchema, type Experience, type ExperienceSettings } from './experience.ts'
 import { fill, lay, type Written } from './layers.ts'
 import type { Offer, ReactionContext } from './reactions.ts'
-import type { ActionContext, HandlerContext } from './world.ts'
+import type { ActionContext, HandlerContext, World } from './world.ts'
 import type { Json } from './schema.ts'
 
 /** What a script on the ground knows when it says something about itself. Nothing of it can be changed. */
@@ -35,6 +35,8 @@ export interface Handler<M extends Moment = Moment, P extends z.ZodType = z.ZodT
   /** The code itself, if `run` only wraps it. The fingerprint is made of it. */
   text?: string
 }
+/** What an action handler gets when it is asked how long its work lasts: who does it, with which action. */
+export interface Lasts<P = unknown> { readonly w: World; readonly self: string; readonly action: Action; readonly params: P }
 export interface ActionHandler<P extends z.ZodType = z.ZodType> {
   type: 'action'
   name: string
@@ -47,6 +49,8 @@ export interface ActionHandler<P extends z.ZodType = z.ZodType> {
   lacks?(ctx: ActionContext<z.infer<P>>, target: string): string | null
   /** `run` leaves nothing to a die or to somebody else: it always works on whoever it reaches. The interface shows 100% then. */
   certain?: true
+  /** How long the main thing that `run` leaves behind lasts, for the card of the skill. `rolled`: so many rounds, or hours, by these dice. Only reads. */
+  lasts?(it: Lasts<z.infer<P>>): Duration | { rolled: string; of?: 'rounds' | 'hours' } | null
   text?: string
 }
 /** The code behind a reaction, in halves: what it could do, and doing it. */

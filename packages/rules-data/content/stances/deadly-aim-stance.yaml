@@ -1,7 +1,9 @@
 id: feature.deadly-aim-stance
 name: Deadly Aim
+text: Less on ranged attack rolls, more on ranged damage.
 kind: stance
 tags: [deadly-aim]
 modifiers:
   - { stat: attack, value: "-(1 + floor(bab / 4))", when: { tag: ranged } }
   - { stat: damage.weapon, value: "2 * (1 + floor(bab / 4))", when: { all: [{ tag: ranged }, { not: { tag: touch } }] } }
+glyph: aim
