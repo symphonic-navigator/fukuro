@@ -100,6 +100,10 @@ export const ItemStateSchema = z.strictObject({
   masterwork: z.boolean(),
   /** How often it can still be used. Without it: as often as a new one. */
   charges: z.number().int().optional(),
+  /** What was used today of what it lends, such as `stubborn-belt` or `slots.1`. It goes along when somebody else puts it on. See owed.ts. */
+  owed: z.record(z.string(), z.number()).optional(),
+  /** What of that counts with whoever wears it now. */
+  counted: z.record(z.string(), z.number()).optional(),
   where: z.discriminatedUnion('at', [
     z.strictObject({ at: z.literal('worn'), creature: z.string(), slot: z.string() }),
     z.strictObject({ at: z.literal('carried'), creature: z.string() }),
@@ -249,6 +253,8 @@ export const BattleMapSchema = z.strictObject({
   /** Squares with little light, and with none. */
   dim: z.array(z.string()).optional(),
   dark: z.array(z.string()).optional(),
+  /** Which house a square belongs to; without a number it lies outside. Hidden things are only noticed in passing from the same house. Without the list nobody asks. */
+  houses: z.record(z.string(), z.number().int()).optional(),
   /** Steps between layers, ladders, jumps. The cost is in feet. */
   links: z.array(z.strictObject({ from: z.string(), to: z.string(), kind: z.string(), cost: z.number(), oneWay: z.boolean().optional() })).optional(),
 })

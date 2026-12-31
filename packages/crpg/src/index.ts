@@ -16,6 +16,7 @@ export { aroundOf, gameOf, sameAround, withAround, type Around, type ScriptGame,
 export * from './shows.ts'
 export * from './scene.ts'
 export * from './ground.ts'
+export * from './houses.ts'
 export * from './seats.ts'
 export * from './hills.ts'
 export * from './regions.ts'

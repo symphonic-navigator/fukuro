@@ -58,10 +58,21 @@ const look = (w: World, who: string, secret: Secret, distance: number, how: 'not
   return check.success
 }
 
+export interface Looking {
+  from?: Point[]
+  map?: BattleMap | undefined
+  /** Who looks around with them, where everybody has one try at each level. */
+  company?: readonly string[]
+  /** Where somebody of the company is. */
+  at?: (who: string) => Point | null | undefined
+  /** Squares are coarse: a wall that stands askew leaves gaps between them. Whoever knows better says here what is really in view. */
+  view?: (secret: Secret) => boolean
+}
 const band = (distance: number): number => Math.floor(distance / 10)
 /** Whether somebody who sees the place of a secret from so far away rolls for it, or has done so already. */
 export function mayNotice(w: World, who: string, secret: Secret, distance: number): boolean {
-  if (distance > secret.range) return false
+  // Range 0 is for things that are searched for, or that a story shows: not even whoever stands on them notices anything.
+  if (secret.range <= 0 || distance > secret.range) return false
   if (w.state.noticing === 'once-a-level') return w.stat(who, 'level').total > (secret.rolled?.[who] ?? -Infinity) && !w.skillProblem(who, secret.skill, secret.dc)
   return band(distance) < (secret.tried[who] ?? Infinity) && !w.skillProblem(who, secret.skill, secret.dc + band(distance))
 }
@@ -72,11 +83,16 @@ export function mayNotice(w: World, who: string, secret: Secret, distance: numbe
  *
  * With `noticing: 'once-a-level'` everybody of the `company` rolls as soon as one of them sees the place: once for each
  * thing, again after a new level, and the distance counts for nothing.
+ *
+ * Where the map knows its houses, nobody notices what lies in another one, or outside while they are inside. Traps are
+ * left out of this: nobody shall step on one behind a door because they were not allowed to look.
  */
-export function notice(w: World, who: string, from = space.squaresOf(w, who), map = w.state.encounter?.map, company: readonly string[] = comrades(w, who)): void {
+export function notice(w: World, who: string, { from = space.squaresOf(w, who), map = w.state.encounter?.map, company = comrades(w, who), at = (id) => w.state.encounter?.positions[id], view = () => true }: Looking = {}): void {
   if (!map) return
+  const near = (place: Point | null | undefined, secret: Secret) => !map.houses || !place || w.state.zones[secret.id]?.trap !== undefined || space.houseOf(map, place) === space.houseOf(map, secret.at)
   for (const { secret, distance } of inSight(w, who, from, map)) {
-    if (w.state.noticing === 'once-a-level') { together(w, [...new Set([who, ...company])].filter((id) => !w.rule(id, 'blind') && mayNotice(w, id, secret, distance)), secret); continue }
+    if (!near(from[0], secret) || !view(secret)) continue
+    if (w.state.noticing === 'once-a-level') { together(w, [...new Set([who, ...company])].filter((id) => !w.rule(id, 'blind') && (id === who || near(at(id), secret)) && mayNotice(w, id, secret, distance)), secret); continue }
     if (!mayNotice(w, who, secret, distance)) continue
     secret.tried[who] = band(distance)
     look(w, who, secret, distance, 'noticing')

@@ -2,6 +2,7 @@
 import { keepUp, keptThrough } from './upkeep.ts'
 import { change, execute, look, moveSpeed, space, type AnyCommand, type BattleMap, type Content, type GameEvent, type GameState, type Json, type Point, type World } from '@fukuro/rules'
 import { type Squares, findWay, hearing, LIGHTS, lightAt, sees, WALKER, type Location } from '@fukuro/world'
+import { withHouses } from './houses.ts'
 import { ambientOf, layerSecrets, standIn } from './ground.ts'
 import { goAndSee, isHidden, keepWatch, liesStill, lightOf, settingsOf, unawareOf } from './meet.ts'
 import { countFight } from './experience.ts'
@@ -39,7 +40,8 @@ const now = (world: StoryWorld) => ({ objects: world.objects })
 /** The squares as they are at this moment: doors, light, and those who take no part and stand in the way. Whoever only lies there does not. */
 export function squaresNow(world: StoryWorld, deps: RunDeps, fighting: readonly string[]): { map: BattleMap; squareFor(id: string): Point | null; squareOf: Squares['squareOf'] } {
   const { ground, content } = deps
-  const { map, squareOf, spots } = squaresWith(ground, world.objects)
+  const { map: plain, squareOf, spots } = squaresWith(ground, world.objects)
+  const map = settingsOf(deps).throughDoors ? plain : withHouses(ground, plain)
   const squareFor = (id: string): Point | null => { const at = world.places[id]; return at ? squareUnder(squareOf, at, sideOf(world.game, content, id)) : null }
   const standing = look(world.game, content, (w) => visible(world).filter((id) => !fighting.includes(id) && !w.rule(id, 'keeps-out') && !space.isUnderfoot(w, id) && !isHidden(world, deps, id))).flatMap((id) => { const at = squareFor(id); return at ? [keyOf(at)] : [] })
   const lighting = lightOf(world, deps)

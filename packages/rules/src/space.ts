@@ -89,6 +89,8 @@ export function isFloor(m: BattleMap, p: Point): boolean {
 /** The same place at the rim, for whoever is down in a pit. */
 export const surface = ({ x, y, layer }: Point): Point => ({ x, y, layer })
 export const isOpen = (m: BattleMap, p: Point): boolean => isFloor(m, p) && !boardOf(m).obstacles.has(keyOf(p))
+/** The house a place lies in, or null outside. */
+export const houseOf = (m: BattleMap, p: Point): number | null => m.houses?.[keyOf(surface(p))] ?? null
 export const isTight = (m: BattleMap, p: Point): boolean => boardOf(m).tight.has(keyOf(p))
 /** All floors above each other on a square, the lowest layer first. */
 export function floorsAt(m: BattleMap, x: number, y: number): Point[] {

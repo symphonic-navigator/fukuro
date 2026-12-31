@@ -1,9 +1,10 @@
 // Who notices whom while nobody fights, and what people do who walk their rounds or have heard something.
 // An enemy who notices the party begins the fight; this file only says so.
-import { change, isWonOver, look, notice as noticeSecrets, space, type World } from '@fukuro/rules'
-import { cutWay, findWay, hearing, layRound, LIGHTS, lightAt, roundAt, sees, shutAt, steer, WALKER, type Light, type Lighting, type LightSource, type Location, type Round } from '@fukuro/world'
+import { change, isWonOver, look, notice as noticeSecrets, space, type Secret, type World } from '@fukuro/rules'
+import { CELLS, cutWay, findWay, hearing, layRound, LIGHTS, lightAt, roundAt, sees, shutAt, steer, WALKER, type Light, type Lighting, type LightSource, type Location, type Round } from '@fukuro/world'
 import { squaresWith } from './fixtures.ts'
 import { ambientOf, lampsOf, locationIn, standIn } from './ground.ts'
+import { withHouses } from './houses.ts'
 import { isLost, keepOut } from './party.ts'
 import type { Scene, SceneCreature, SceneObject, ScenePatrol } from './scene.ts'
 import { BEATS_PER_ROUND } from './beats.ts'
@@ -292,14 +293,30 @@ export function lookOut(draft: Draft): void {
   const heroes = marching(draft.world, draft.deps.content)
   if (trapsNear(draft, heroes)) findSecrets(draft, heroes)
 }
+/** Somewhere in the square of a hidden thing. One in the middle of a wall shows nothing of itself: then the squares decide. */
+const CORNERS = [0.5, 0.15, 0.85]
+function inView(ground: RunDeps['ground'], from: Location, secret: Secret, spots: ReadonlyMap<string, Location>, now: { objects: StoryWorld['objects'] }): boolean {
+  return [secret.at, ...(secret.around ?? [])].some((square) => {
+    const height = ground.heightAt(spots.get(space.keyOf(square)) ?? { x: square.x + 0.5, y: square.y + 0.5, layer: square.layer })
+    const free = CORNERS.flatMap((dx) => CORNERS.flatMap((dy): Location[] => {
+      const [x, y] = [square.x + dx, square.y + dy]
+      const cell = Math.floor(y * CELLS) * ground.width + Math.floor(x * CELLS)
+      return ground.blocksOf(cell).some((b) => b.sight && b.bottom < height + 5 && b.top > height + 2) ? [] : [{ x, y, layer: square.layer }]
+    }))
+    return free.length === 0 || free.some((at) => sees(ground, from, at, now) !== 'blocked')
+  })
+}
 function findSecrets(draft: Draft, heroes: readonly string[]): void {
   const { world, deps: { ground, content } } = draft
   if (!Object.values(world.game.secrets).some((s) => s.found === null)) return
   const moved = heroes.filter((id) => moves(draft, id))
   if (moved.length === 0) return
-  const { map, squareOf } = squaresWith(ground, world.objects)
+  const { map: plain, squareOf, spots } = squaresWith(ground, world.objects)
+  const map = settingsOf(draft.deps).throughDoors ? plain : withHouses(ground, plain)
+  const now = { objects: world.objects }
+  const at = (id: string) => (world.places[id] ? squareOf(world.places[id]!) : null)
   const far = (a: string, b: string) => { const [p, q] = [world.places[a]!, world.places[b]!]; return Math.hypot(p.x - q.x, p.y - q.y) * 5 }
-  const done = change(world.game, content, (w) => { for (const id of moved) { const at = squareOf(world.places[id]!); if (at) noticeSecrets(w, id, [at], map, heroes.filter((other) => far(id, other) <= COMPANY)) } })
+  const done = change(world.game, content, (w) => { for (const id of moved) { const from = at(id); if (from) noticeSecrets(w, id, { from: [from], map, at, company: heroes.filter((other) => far(id, other) <= COMPANY), view: (secret) => inView(ground, world.places[id]!, secret, spots, now) }) } })
   const unknown = unknownTraps(world.game)
   world.game = done.state
   for (const event of done.events) draft.events.push({ type: 'rules', event })
