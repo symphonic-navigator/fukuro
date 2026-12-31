@@ -253,6 +253,11 @@ export class Session {
     if (lines.length > 0) this.#set({ log: [...this.#now.log, ...lines].slice(-LONGEST) })
     // Help that has run out without a word is missed when it is needed. The log has said it already.
     for (const e of events) {
+      // Whoever plays looks at the ground before the heroes, not at the log.
+      if (e.type === 'found' && state.creatures[e.who]?.side === 'heroes') {
+        const trap = state.zones[e.secret]?.trap !== undefined
+        this.messages.add(trap ? 'danger' : 'found', e.check ? `${state.creatures[e.who]!.name} notices${trap ? ' a trap' : ''}` : 'Discovered', e.name, [], state.secrets[e.secret]?.text ?? '')
+      }
       if (e.type !== 'removed' || e.reason !== 'over' || state.creatures[e.target]?.side !== 'heroes' || this.content.feature(e.feature).kind !== 'spell-effect') continue
       this.messages.add('ended', 'No longer at work', `${this.content.feature(e.feature).name} (${state.creatures[e.target]!.name})`)
     }

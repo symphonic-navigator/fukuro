@@ -1,0 +1,5 @@
+id: feature.heard-enough
+name: Heard Enough
+text: Did not fall for the song, and will not for a day.
+kind: spell-effect
+glyph: spiral

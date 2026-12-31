@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { agedBy, anyShape, BODY, EYE_SHAPES, eyesOfShape, faceOfShape, FACES, readShape, SLIDERS, startShape, withFace, withShape, writeShape } from '../src/index.ts'
+import { agedBy, anyShape, BODY, EYE_SHAPES, eyesOfShape, faceOfShape, FACES, FACIAL, readShape, SLIDERS, startShape, withFace, withShape, writeShape } from '../src/index.ts'
 
 /** The same numbers every time. */
 export function dice(seed: number) {
@@ -55,4 +55,17 @@ it('somebody by chance can be kept between two ages', () => {
 it('knows which shape the eyes have, until a slider moves', () => {
   for (const { name, shape } of EYE_SHAPES) expect(eyesOfShape(withShape(startShape('man'), shape))).toBe(name)
   expect(eyesOfShape(withShape(startShape('man'), { eyeTilt: 0.35 }))).toBeNull()
+})
+it('there are many faces, and no two of them are nearly the same', () => {
+  for (const start of ['woman', 'man'] as const) {
+    const all = FACES[start].map(({ name }) => ({ name, shape: withFace(startShape(start), start, name) }))
+    expect(all.length).toBeGreaterThanOrEqual(15)
+    for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) {
+      const apart = Math.hypot(...FACIAL.map((key) => a.shape[key]! - b.shape[key]!))
+      expect(apart, `${start}: ${a.name} and ${b.name}`).toBeGreaterThan(1.2)
+    }
+  }
+})
+it('every face stays within the sliders', () => {
+  for (const start of ['woman', 'man'] as const) for (const { name, shape } of FACES[start]) expect(withShape(startShape(start), shape), name).toMatchObject(shape)
 })

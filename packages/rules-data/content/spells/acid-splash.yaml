@@ -1,0 +1,10 @@
+id: action.acid-splash
+name: Acid Splash
+text: A small ball of acid. 1d3 acid damage.
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)" }
+attack: ranged-touch
+damage:
+  - { dice: 1d3, type: acid }
+spell: { lists: { wizard: 0 }, school: conjuration, descriptors: [acid] }
+glyph: splash
+shelf: [Damage, Acid]

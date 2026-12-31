@@ -25,6 +25,8 @@ const read = readScene(readFileSync(new URL('../../../scenes/dry-cellar-tavern.y
 if (!read.ok) throw new Error(read.problem)
 const tavern = read.scene
 const plain = openStory(content, { definitions: [] })
+/** The same tavern in a game where the loot opens by itself. */
+const looting = openStory(content, { definitions: withGameSettings(folders.tavern.definitions, { loot: { 'opens-after-a-fight': true } }) })
 const { footprint, land } = new Catalog(BASE_ASSETS)
 
 function open({ saved, state, leader = null, scene = tavern, linger, tell, haste, more = {} }: { more?: Partial<TaleOptions>; haste?: number; tell?: TaleOptions['tell']; saved?: SavedTale; state?: Session['snapshot']['state']; leader?: string | null; scene?: Scene; linger?: number } = {}) {
@@ -556,6 +558,44 @@ describe('from a conversation into a fight', () => {
     expect(session.snapshot.log.map((l) => l.text).filter((l) => l.startsWith('Left behind'))).toEqual(['Left behind: Pepper and 2 × Rat tail'])
     expect(new Set(gained).size).toBe(1)
     expect(session.snapshot.log.filter((l) => l.text.startsWith('Experience: ')).length).toBeGreaterThan(0)
+  })
+  describe('in a game where the loot opens by itself', () => {
+    const won = async (more: Partial<TaleOptions> = {}) => {
+      const game = open({ more: { story: looting, ending: () => ({ title: 'Victory', sub: '' }), ...more } })
+      await toTheRats(game)
+      await say(game, 'fight-rats')
+      await win(game)
+      await game.tale.goOn()
+      return game
+    }
+    it('everything the rats had shows in one window, and the conversation waits until it is closed', async () => {
+      const { tale, session } = await won()
+      expect(tale.talk).toBeNull()
+      expect(tale.roaming).toBe(false)
+      tale.tick(0.1)
+      expect(tale.goods!.name).toBe('What they left behind')
+      expect(tale.goods!.lines('there').map((l) => [l.name, l.count]).sort()).toEqual([['Pepper', 1], ['Rat tail', 2]])
+      expect(session.snapshot.log.some((l) => l.text.startsWith('Left behind'))).toBe(false)
+      tale.goods!.together()
+      await new Promise((done) => setTimeout(done))
+      expect(tale.goods).toBeNull()
+      expect(tale.talk!.view.lines[0]!.text).toContain('Barrels')
+      expect(tale.piles.map((p) => p.state)).toEqual(['looted', 'looted'])
+    })
+    it('it waits for the words about the victory, and what nobody takes stays there', async () => {
+      const [said, now] = [[] as string[], { cheers: true }]
+      const { tale } = await won({ ended: (_, { title }) => { said.push(title) }, cheers: () => now.cheers })
+      for (let i = 0; i < 50; i++) tale.tick(0.1)
+      expect([said, tale.goods, tale.roaming]).toEqual([['Victory'], null, false])
+      now.cheers = false
+      tale.tick(0.1)
+      tale.goods!.leave()
+      await new Promise((done) => setTimeout(done))
+      // The words have been there already: the conversation does not repeat them.
+      expect(tale.lines.map((l) => l.text).join()).toMatch(/Barrels/)
+      expect(tale.lines.map((l) => l.text).join()).not.toMatch(/Victory/)
+      expect(tale.piles.some((p) => p.state === 'full')).toBe(true)
+    })
   })
   it('whoever lies there after a won fight gets up with an injury, and the screen says so', async () => {
     const game = open()

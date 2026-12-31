@@ -14,9 +14,9 @@ export interface PartyOrder extends Spoke {
 }
 const NOBODY = 'Nobody else is here'
 /** To add or change one: docs/cookbook/add-a-controller-button.md. */
-export function orderItems(tale: Tale, desk: Pick<Desk, 'party'>): PartyOrder[] {
+export function orderItems(tale: Tale, desk: Pick<Desk, 'party' | 'heroes'>): PartyOrder[] {
   const busy = tale.roaming ? null : 'Not now'
-  const company = busy ?? (desk.party.length > 1 ? null : NOBODY)
+  const company = busy ?? (desk.heroes.length > 1 ? null : NOBODY)
   const { leader, sneaking, inRounds, armed } = tale
   const { isSplit: split } = tale
   // Orders reach whoever walks with the leader.
@@ -37,9 +37,9 @@ export function formationItems(tale: Tale, desk: Pick<Desk, 'party'>): PartyOrde
   })
 }
 /** One hero on their own, or back to the others: Shift and P, Ctrl and a click on the face, the cross held to the left. */
-export function aloneItem(tale: Tale, desk: Pick<Desk, 'party'>): PartyOrder {
+export function aloneItem(tale: Tale, desk: Pick<Desk, 'heroes'>): PartyOrder {
   const { leader } = tale
   const on = leader !== null && tale.isAlone(leader)
   const name = leader === null ? '' : tale.nameOf(leader)
-  return { id: 'alone', name: on ? `${name} joins the others` : `${name} goes alone`, glyph: 'pin', note: on ? 'Back to those who walk together' : 'The others stay where they are', on, problem: !tale.roaming ? 'Not now' : desk.party.length > 1 ? null : NOBODY, run: () => { if (leader !== null) tale.stay(leader, !on) } }
+  return { id: 'alone', name: on ? `${name} joins the others` : `${name} goes alone`, glyph: 'pin', note: on ? 'Back to those who walk together' : 'The others stay where they are', on, problem: !tale.roaming ? 'Not now' : desk.heroes.length > 1 ? null : NOBODY, run: () => { if (leader !== null) tale.stay(leader, !on) } }
 }

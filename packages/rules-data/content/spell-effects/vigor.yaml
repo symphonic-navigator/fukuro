@@ -1,0 +1,8 @@
+id: feature.vigor
+name: Vigor
+text: +1 on one damage roll in melee.
+kind: spell-effect
+modifiers: [{ stat: damage.weapon, value: 1, type: competence, when: { tag: melee } }]
+on:
+  damage.dealt: { as: source, handler: end-feature, when: { tag: melee } }
+glyph: fist

@@ -8,6 +8,7 @@ import * as combat from './combat.ts'
 import { isAtHand, placeFor } from './containers.ts'
 import { deviceAimProblem, deviceCost, deviceOf, deviceProblem, useDevice } from './devices.ts'
 import { LevelUpShape, levelProblem, levelUp } from './level.ts'
+import { LONGEST_NAME } from './pets.ts'
 import { RetrainShape, retrain, retrainProblem } from './retrain.ts'
 import type { Content } from './content.ts'
 import type { GameEvent } from './events.ts'
@@ -92,7 +93,7 @@ const free = (w: World, id: string, rule: 'can-attack' | 'can-cast' | 'can-move'
   w.rule(id, rule) ? null : { 'can-attack': 'cannot attack now', 'can-cast': 'cannot cast now', 'can-move': 'cannot move now' }[rule]
 /** Why somebody cannot charge now, whoever it would be. */
 export const chargeHurdle = (w: World, id: string): string | null => firstProblem(
-  free(w, id, 'can-move'), free(w, id, 'can-attack'), costProblem(w, id, 'full-round'), turnOf(w, id).stepped ? 'has already taken a 5-foot step' : null, w.rule(id, 'prone') ? 'is lying on the ground' : null,
+  free(w, id, 'can-move'), free(w, id, 'can-attack'), w.rule(id, 'can-charge') ? null : 'cannot charge now', costProblem(w, id, 'full-round'), turnOf(w, id).stepped ? 'has already taken a 5-foot step' : null, w.rule(id, 'prone') ? 'is lying on the ground' : null,
   () => (combat.profile(w, id, combat.mainWeapon(w, id)).ranged ? 'needs a melee weapon' : null),
 )
 const firstProblem = (...problems: (string | null | (() => string | null))[]): string | null => {
@@ -425,9 +426,11 @@ export const COMMANDS = {
     problem(w, c) {
       if (!actionsOf(w, c.actor).includes(c.action)) return 'does not have this ability'
       const action = w.content.action(c.action)
+      const paid = costProblem(w, c.actor, costOf(w, c.actor, action))
+      // Stopping needs nobody to aim at.
+      if (paid || switchesOff(w, c.actor, action)) return paid
       return firstProblem(
-        costProblem(w, c.actor, costOf(w, c.actor, action)),
-        action.uses && !switchesOff(w, c.actor, action) && w.usesLeft(c.actor, action.uses) < 1 ? 'no uses left' : null,
+        action.uses && w.usesLeft(c.actor, action.uses) < 1 ? 'no uses left' : null,
         needProblem(w, c.actor, action),
         aidProblem(w, c.actor, action),
         aimProblem(w, { actor: c.actor, action, casterLevel: w.stat(c.actor, 'level').total }, c as Aim),
@@ -827,6 +830,13 @@ export const COMMANDS = {
     turn: false,
     problem: (w, c) => firstProblem(w.state.creatures[c.actor] ? null : 'someone in the list does not exist', w.state.encounter ? 'not during a fight' : null, () => retrainProblem(w, c.actor, c)),
     run: (w, c) => retrain(w, c.actor, c),
+  }),
+  name: command({
+    doc: 'Gives a companion a name of its own.',
+    schema: z.strictObject({ type: z.literal('name'), actor, name: z.string().trim().min(1).max(LONGEST_NAME) }),
+    turn: false,
+    problem: (w, c) => firstProblem(w.state.creatures[c.actor] ? null : 'someone in the list does not exist', w.state.encounter ? 'not during a fight' : null, () => (w.creature(c.actor).link?.by === undefined ? 'only a companion can be named' : null)),
+    run: (w, c) => { w.creature(c.actor).name = c.name; w.touch() },
   }),
   rest: command({
     doc: 'Sleep for eight hours. That heals everything, or by the rulebook 1 hit point per level.',

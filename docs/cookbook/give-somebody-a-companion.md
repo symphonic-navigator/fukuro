@@ -1,0 +1,88 @@
+# Give somebody a companion
+
+Use this when a class, a feat or anything else that is a feature brings a creature along: an animal companion, a familiar, a steed, a rat behind the boiler. It is there as long as the feature is, grows with its master, and fights beside them. For a creature that a scene puts beside somebody, `belongsTo` in the scene is enough.
+
+## Files
+
+| File | What you do there |
+|---|---|
+| `content/creatures/<name>.yaml` | What it is: scores, attacks, speed, looks, and what it picks by itself |
+| `content/classes/<name>.yaml` | How it grows: a class with `companion: true`, which no hero can choose |
+| `content/feats/` or `class-features/<name>.yaml` | The feature that brings it |
+
+## Steps
+
+1. **What it is.** A stat block like any other. Hit dice, attack and saves are `0` if the class shall count them. `wishes` is what it picks as it grows, the first things first: a feat for every second hit die, ranks shared by the skills, and one score up with every four hit dice. Nobody asks the player for that.
+
+   <!-- from: apps/studio/test/other-game/content/coal-rat.yaml -->
+   ```yaml
+   hitDice: 0
+   hitDie: 8
+   bab: 0
+   saves: { fort: 0, ref: 0, will: 0 }
+   attacks: [{ name: teeth, damage: 1d4, types: [piercing] }]
+   wishes: { skills: [engines], raise: [dex] }
+   ```
+
+   Is there such a creature already? Say `under: creature.<name>` and write only what is different.
+
+2. **How it grows.** Its level is not its hit dice: `dice` says how many it has at level 1, 2, 3 and so on. Features go into `table`, as in any class.
+
+   <!-- from: apps/studio/test/other-game/content/grown-coal-rat.yaml -->
+   ```yaml
+   companion: true
+   hitDie: 8
+   bab: three-quarters
+   goodSaves: [ref]
+   skillPoints: 1
+   # Two dice at first, then one more with every second level.
+   dice: [2, 2, 3, 3, 4, 4, 5, 5]
+   ```
+
+3. **Numbers that are set.** `bases` says what a number is, instead of adding something to it: `hp`, `bab`, `save.fort`, `save.ref`, `save.will`, `natural-armor`, `score.<ability>`, and `ranks` for every skill. `own` is what it would be without this, `level` the level in this class. `master.` in front of any value asks the master, and `base.will` is a save before ability and magic.
+
+   <!-- from: apps/studio/test/other-game/content/grown-coal-rat.yaml -->
+   ```yaml
+   bases:
+     natural-armor: "own + floor(level / 2)"
+     save.will: "max(own, master.base.will)"
+   ```
+
+   A familiar has `hp: "floor(master.stat.hp / 2)"`, `bab: master.bab` and `ranks: "max(own, master.ranks)"`.
+
+4. **The feature that brings it.** `as` is the sort: nobody has two of one sort. `level` is worked out for the master, and below 1 there is no companion. `returns: rest` is the default: one that has died is back after the next night, with its name. `never` leaves it dead.
+
+   <!-- from: apps/studio/test/other-game/content/coal-rat-friend.yaml -->
+   ```yaml
+   brings: { as: coal-rat, creature: creature.coal-rat, class: class.coal-rat, level: class.stoker, returns: never }
+   ```
+
+5. **Several classes for one companion.** Let `level` be the stat `companion.<as>`, and let every class add its share with a modifier: `{ stat: companion.animal, value: "class.ranger - 3" }`. They stack.
+
+6. **What the master has of it.** Ordinary modifiers on the same feature. The condition `companion` is true while it is there and alive.
+
+   <!-- from: apps/studio/test/other-game/content/coal-rat-friend.yaml -->
+   ```yaml
+   modifiers: [{ stat: skill.engines, value: 2, when: { companion: coal-rat } }]
+   ```
+
+   The other way round, from the master to the animal: an `aura` with `affects: linked`.
+
+7. **One of many.** Give each animal its own feature with the same `as` and the same tag, and let a class choose by that tag. Whoever learns anew and takes another one gets that one instead.
+
+## Check
+
+```sh
+pnpm validate
+npx vitest run packages/rules/test/pets.test.ts packages/crpg/test/pets.test.ts    # in the engine
+```
+
+A test asks `petOf(state, master, 'animal')`. Then look: `pnpm dev`, take the level, and the animal stands beside its master and in the party bar. Its page **Hero** has **Give a name**. Put it into a fight, and put its master on the other side with [lose-a-companion.md](lose-a-companion.md): it goes along.
+
+## Pitfalls
+
+- It takes its own turn, and the player plays it. Tricks and the skill Handle Animal are not asked for.
+- Whatever it picked is chosen anew with every level. Do not write into its `feats` or `skills` from a script: give it a feature instead.
+- With `hitDice` in the stat block **and** `dice` in the class it has both. That is right for a familiar, and wrong for an animal companion.
+- In most games the party only falls, and so do its animals: `returns` matters only where they can die.
+- A game whose saves name an animal keeps its ID for good, or brings old saves up to date: [bring-old-saves-up-to-date.md](bring-old-saves-up-to-date.md).

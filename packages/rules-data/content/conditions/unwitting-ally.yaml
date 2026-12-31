@@ -1,0 +1,7 @@
+id: feature.unwitting-ally
+name: Unwitting Ally
+text: Stands so badly that it helps the other side to flank, and not its own.
+kind: condition
+tags: [charm, mind-affecting]
+rules: [{ rule: flanks-for-enemies, set: true }]
+glyph: flank

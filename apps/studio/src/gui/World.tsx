@@ -179,7 +179,7 @@ function RoadDeck({ studio, tale }: { studio: Studio; tale: Tale }) {
   const { shapes } = tale
   const now = shapes.findIndex((it) => it.id === tale.formation)
   const shape = `You walk as: ${shapes[now]?.name ?? ''}`
-  const orders = orderItems(tale, desk).filter((it) => it.id !== 'split' || desk.party.length > 1).concat(tale.isSplit ? [aloneItem(tale, desk)] : [])
+  const orders = orderItems(tale, desk).filter((it) => it.id !== 'split' || desk.heroes.length > 1).concat(tale.isSplit ? [aloneItem(tale, desk)] : [])
   return (
     <div className="g-deck" data-road>
       <Piece studio={studio} name="party" />

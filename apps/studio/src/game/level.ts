@@ -1,5 +1,5 @@
 // A level as somebody is still choosing it. Nothing here touches the game: it goes there as one command, when everything is said.
-import { ABILITIES, asksOf, bareId, featureOptions, highestSlot, isClassSkill, lastingPicks, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, preparable, profile, progressOf, skillRanks, spellLevelIn, spellbooks, splitChoice, writtenIn, type Ability, type Content, type Favor, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
+import { ABILITIES, asksOf, bareId, featureOptions, heroClasses, highestSlot, isClassSkill, lastingPicks, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, preparable, profile, progressOf, skillRanks, spellLevelIn, spellbooks, splitChoice, swappable, writtenIn, type Ability, type Content, type Favor, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
 
 /** Where a feature is picked: as a feat, or for a choice of a class. */
 export type Shelf = 'feat' | { progression: string; choice: string }
@@ -81,9 +81,22 @@ export function addSpell({ spells = {}, ...up }: LevelUp, { book, kind, level }:
   const prepared = [...(mine.prepared ?? [])]
   if (kind === 'known') by > 0 ? known.push(spell) : known.splice(known.indexOf(spell), 1)
   else by > 0 ? prepared.push({ spell, level }) : prepared.splice(prepared.findIndex((p) => p.spell === spell && p.level === level), 1)
-  const next = { ...(known.length > 0 ? { known } : {}), ...(prepared.length > 0 ? { prepared } : {}) }
+  const next = { ...(known.length > 0 ? { known } : {}), ...(mine.dropped ? { dropped: mine.dropped } : {}), ...(prepared.length > 0 ? { prepared } : {}) }
   const all = Object.keys(next).length > 0 ? { ...others, [book]: next } : others
   return Object.keys(all).length > 0 ? { ...up, spells: all } : up
+}
+
+/** Gives up a known spell for another of the same level, or keeps it after all. What was learned in the place of the one before goes with it. */
+export function swapSpell(up: LevelUp, { spells: groups }: Pick<LevelSheet, 'spells'>, book: string, spell: string): LevelUp {
+  let next = up
+  const before = groups.find((it) => it.book === book && it.swap?.given)
+  const last = before && (up.spells?.[book]?.known ?? []).findLast((it) => before.rows.some((row) => row.id === it))
+  if (before?.swap?.room === 0 && last) next = addSpell(next, before, last, -1)
+  const { spells = {}, ...rest } = next
+  const { [book]: { dropped: _, ...mine } = {}, ...others } = spells
+  const kept = before?.swap?.given === spell ? mine : { ...mine, dropped: [spell] }
+  const all = Object.keys(kept).length > 0 ? { ...others, [book]: kept } : others
+  return Object.keys(all).length > 0 ? { ...rest, spells: all } : rest
 }
 
 // ---- what the window shows ----
@@ -92,7 +105,9 @@ export interface ClassOption { id: string; name: string; level: number; text: st
 export interface Row { id: string; name: string; text: string; /** What there is already, and what is new. */ had: number; now: number; most: number; /** One of their class, or trained in it before. */ own?: boolean }
 export interface PickGroup { shelf: Shelf; room: number; picked: string[]; options: FeatureOption[] }
 /** `upTo`: spells of level 1 to `level`, for a book that is written. */
-export interface SpellGroup { book: string; name: string; kind: 'known' | 'prepared'; level: number; upTo?: true; room: number; rows: Row[] }
+export interface SpellGroup { book: string; name: string; kind: 'known' | 'prepared'; level: number; upTo?: true; room: number; rows: Row[]
+  /** One of these can be given up with this level, for another in this group. `room`: places that are still empty. */
+  swap?: { spells: { id: string; name: string }[]; given: string | null; room: number } }
 export interface LevelSheet {
   progress: Progress
   /** Classes to go up in, if there is a level to take. Their own come first. */
@@ -126,7 +141,7 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
   const [old, fresh] = [readNumbers(state, content, id), readNumbers(after, content, id)]
   const before = new Map([...old.stats, ...old.slots])
   const own = new Map(creature.progressions.map((p) => [p.id, p.level]))
-  const classes = progress.ready < 1 ? [] : content.ofKind('class').map((c): ClassOption => ({
+  const classes = progress.ready < 1 ? [] : heroClasses(content).map((c): ClassOption => ({
     id: c.id, name: c.name, level: (own.get(c.id) ?? 0) + 1, text: c.text ?? '', archetypes: own.has(c.id) ? [] : content.ofKind('archetype').filter((a) => a.of === c.id).map((a) => ({ id: a.id, name: a.name, text: a.text ?? '' })),
   })).sort((a, b) => Number(own.has(b.id)) - Number(own.has(a.id)) || (a.name < b.name ? -1 : 1))
   return look(after, content, (w) => {
@@ -156,7 +171,10 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
       const plan = up.spells?.[book.id]
       const mine = kind === 'known' ? (plan?.known ?? []).filter((s) => spellLevelIn(w, book, s) === slot) : (plan?.prepared ?? []).filter((p) => p.level === slot).map((p) => p.spell)
       const left = open.spells.find((s) => s.book === book.id && s.kind === kind && s.level === slot && !s.upTo)?.count ?? 0
-      if (mine.length + left === 0) return []
+      // One spell for the whole book: what is given up on another level leaves none here.
+      const given = plan?.dropped?.[0] ?? null
+      const may = kind === 'known' ? swappable(w, book, up.into, creature.spellbooks[book.id]?.known ?? []).filter((s) => spellLevelIn(w, book, s) === slot) : []
+      if (mine.length + left === 0 && may.length === 0) return []
       const books = w.creature(id).spellbooks[book.id]
       const offered = kind === 'known' ? null : new Set(preparable(w, id, book).map((s) => s.spell))
       const rows = content.ofKind('action').flatMap((a) => {
@@ -166,7 +184,7 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
         const all = kind === 'known' ? Math.max((books?.known ?? []).filter((s) => s === a.id).length, book.extra.some((e) => e.spell === a.id) ? 1 : 0) : (books?.prepared ?? []).filter((p) => p.spell === a.id && p.level === slot).length
         return [{ at, row: { id: a.id, name: a.name, text: a.text ?? '', had: all - now, now, most: kind === 'known' ? Math.max(0, 1 - (all - now)) : now + left } }]
       }).sort((a, b) => b.at - a.at || (a.row.name < b.row.name ? -1 : 1)).map((r) => r.row)
-      return [{ book: book.id, name: nameOfBook(book.id), kind, level: slot, room: mine.length + left, rows }]
+      return [{ book: book.id, name: nameOfBook(book.id), kind, level: slot, room: mine.length + left, rows, ...(may.length > 0 ? { swap: { spells: may.map((s) => ({ id: s, name: content.action(s).name })), given: given !== null && may.includes(given) ? given : null, room: left } } : {}) }]
     }))
     return {
       progress, classes, open, problem, favored: open.favored > 0 || up.favored ? { name: favorite ? content.progression(favorite).name : 'their class', picked: up.favored ?? null } : null, spells: [...written, ...spells],

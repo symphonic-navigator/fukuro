@@ -1,5 +1,5 @@
 /** @jsxImportSource @fukuro/game */
-// What has just happened: small messages at the side, and plain words above the action bar. They glide up, and burst once they have been read.
+// What has just happened: small messages at the side. They glide up, and burst once they have been read.
 import { definePart, type Notice } from '@fukuro/game'
 import { ItemPicture } from '@fukuro/game/ui'
 import type { CSSProperties } from '@fukuro/game/react'
@@ -30,16 +30,13 @@ const MOST_PICTURES = 4
 /** What the party has gained. The program puts such a message on top. */
 const Gains = ({ of: { pictures } }: { of: Notice }) => pictures.length > 0 && <span className="news-things" aria-hidden>{pictures.slice(0, MOST_PICTURES).map((it, i) => <span key={i}><ItemPicture of={it} /></span>)}</span>
 
-/** A plain word belongs to what the player is doing, so it stands where they look. */
-const isWord = ({ kind }: Notice) => kind === 'note' || kind === 'bad' || kind === 'said'
-
 export default definePart({
   id: 'news',
-  doc: 'What has just happened: found, learned, a new quest, and why something does not work.',
+  doc: 'What has just happened: found, learned, a new quest.',
   show({ data: { messages }, orders }) {
-    const list = (className: string, some: readonly Notice[]) => (
-      <ul className={className} aria-live="polite" onPointerLeave={() => orders.hold(false)}>
-        {some.map((it) => (
+    return (
+      <ul className="news" aria-live="polite" onPointerLeave={() => orders.hold(false)}>
+        {messages.map((it) => (
           <li key={it.id} data-kind={it.kind} data-gain={it.pictures.length === 0 ? undefined : it.pictures.length === 1 ? 'one' : 'many'} data-going={it.going || undefined}>
             <Gains of={it} />
             <button type="button" tabIndex={-1} data-ui-skip title="Away with it" onPointerEnter={() => orders.hold(true)} onClick={() => { orders.hold(false); orders.dismiss(it.id) }}><Words of={it} /></button>
@@ -48,6 +45,5 @@ export default definePart({
         ))}
       </ul>
     )
-    return <>{list('news', messages.filter((it) => !isWord(it)))}{list('news-words', messages.filter(isWord))}</>
   },
 })
