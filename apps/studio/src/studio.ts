@@ -967,6 +967,8 @@ export class Studio {
   setPad(part: Partial<PadView>): void {
     const old = this.pad
     this.pad = { ...old, ...part }
+    // The mouse is put away, wherever it lies. On the bar it would go on looking at a skill, and hide the squares one can walk to.
+    if (this.pad.active) this.desk?.lookAt(null)
     if (!looksSame(old, this.pad)) this.#changed()
   }
   showSide(side: Side): void {
