@@ -1,7 +1,7 @@
 /** @jsxImportSource @fukuro/game */
 // A conversation: who speaks, what was said, what one can answer, and the die before it falls.
 import { definePart, type Answer, type PartProps, type Reaction, type RollAhead, type RollHelp } from '@fukuro/game'
-import { Answers, Cap, Die, Face, FaceBand, Frame, Glyph, Plank, Reading, RollQuestion, Row, Scale, toneOf } from '@fukuro/game/ui'
+import { Answers, Cap, Die, Face, FaceBand, Frame, Glyph, Plank, Reading, RollQuestion, Row, Scale, Speaker, toneOf } from '@fukuro/game/ui'
 
 /** Whoever goes on talking is named once, and all of it stands beside the name. What nobody says stands alone, in italics. */
 function Talk({ data: { moment, speaker, reactions, turns, count, question, answers, busy, roll }, orders, chosen, choose }: PartProps<'talk'>) {
@@ -11,7 +11,7 @@ function Talk({ data: { moment, speaker, reactions, turns, count, question, answ
     <>
       {about && <Card of={about} />}
       {reactions.length > 0 && <div className="g-reactions" aria-live="polite">{reactions.map((it) => <Reacted key={`${moment} ${it.name}`} of={it} />)}</div>}
-      {speaker && <div className="g-speakers"><div data-on={speaker.speaks || undefined}><Face id={speaker.id} framed /><b>{speaker.name}</b>{speaker.regards.map((it) => <span key={it.id} className="g-regard" title={it.name}>{it.step && <em data-tone={toneOf(it.good)}>{it.step}</em>}<Scale of={it} /></span>)}</div></div>}
+      {speaker && <div className="g-speakers"><div data-on={speaker.speaks || undefined}><Speaker id={speaker.id} /><b>{speaker.name}</b>{speaker.regards.map((it) => <span key={it.id} className="g-regard" title={it.name}>{it.step && <em data-tone={toneOf(it.good)}>{it.step}</em>}<Scale of={it} /></span>)}</div></div>}
       <div className="g-talking">
         <Reading count={count} orders={orders}>
           {turns.map((it) => (

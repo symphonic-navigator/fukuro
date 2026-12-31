@@ -17,6 +17,7 @@ import { Land } from './Land.tsx'
 import { LandAround } from './LandAround.tsx'
 import { leanIn } from './look.ts'
 import { Mirror } from './Mirror.tsx'
+import { SpeakingFace } from './SpeakingFace.tsx'
 import { FaceOf, Foot } from './parts.tsx'
 import { partyOf, sheetOf } from './sheets.ts'
 import { handOf } from './talk.ts'
@@ -32,6 +33,10 @@ export function hostOf(studio: Studio): PageHost {
       if (!shown.creatures[id]) return null
       const face = <FaceOf studio={studio} person={personOf(shown, id)} whole={whole} />
       return framed ? <Frame kind="small" as="span" lean={leanIn(studio, id)}>{face}{inside}</Frame> : <>{face}{inside}</>
+    },
+    speaker(id) {
+      const shown = shownBy(studio)
+      return shown.creatures[id] ? <Frame kind="small" as="span" lean={leanIn(studio, id)}><SpeakingFace key={id} studio={studio} person={personOf(shown, id)} /></Frame> : null
     },
     foot: () => <Foot studio={studio} plain />,
     belt: () => null,

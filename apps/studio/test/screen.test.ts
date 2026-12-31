@@ -62,6 +62,19 @@ test('the order of turns: everybody once, a press on an enemy shows who they are
   turns().orders.look('orc')
   expect(seen).toEqual(['inspect orc', 'focus orc', 'look orc'])
 })
+test('why there is a fight makes room for chances and names, as soon as somebody chooses a skill', async () => {
+  const { studio, turns, bar, desk } = await fight()
+  Object.assign(studio, { shownWhy: { title: 'Brana strikes first', line: 'Nobody has seen her.' } })
+  expect(turns().data.why).toMatchObject({ title: 'Brana strikes first' })
+  const { id } = bar().data.places.find((it) => it?.group === null)!
+  bar().orders.press(id)
+  expect(turns().data.why).toBeNull()
+  bar().orders.cancel()
+  desk.dim()
+  expect(turns().data.why).not.toBeNull()
+  desk.lookAt({ slot: 0 })
+  expect(turns().data.why).toBeNull()
+})
 test('the bar has twelve places; a press arms, and says what is being aimed', async () => {
   const { bar, commander, turns } = await fight()
   expect(bar().data).toMatchObject({ mine: true, fight: true, aiming: null, turn: null, computer: false })

@@ -51,8 +51,8 @@ export interface HumanoidLook extends Look {
 }
 export interface BeastLook extends Look {
   asset: 'figure.beast'
-  /** `figure.bird` and `figure.snake` take the same words, without a kind. */
-  kind: 'dog' | 'wolf' | 'rat' | 'beetle' | 'cat' | 'badger' | 'horse'
+  /** `figure.bird`, `figure.snake` and `figure.toad` take the same words, without a kind. */
+  kind: 'dog' | 'wolf' | 'rat' | 'beetle' | 'cat' | 'badger' | 'weasel' | 'horse'
   /** Shoulder height in units. */
   size?: number
   fur?: string
@@ -465,19 +465,20 @@ function beast(raw: Look): Figure {
   const rat = kind === 'rat'
   const cat = kind === 'cat'
   const badger = kind === 'badger'
-  const high = beetle ? 0.2 : rat ? 0.24 : badger ? 0.25 : 0.4
+  const weasel = kind === 'weasel'
+  const high = beetle ? 0.2 : rat ? 0.24 : badger ? 0.25 : weasel ? 0.2 : 0.4
   const body = joint(0, high, 0, root)
-  const long = rat ? 0.34 : 0.36
+  const long = rat ? 0.34 : weasel ? 0.52 : 0.36
   if (beetle) {
     put(new SphereGeometry(0.24, 18, 12).scale(1, 0.72, 1.35), paint(fur, { rough: 0.25, metal: 0.35, noise: 0.15 }), body, 0, 0.03, -0.06)
     put(new BoxGeometry(0.008, 0.02, 0.5), paint('#1a0f0a'), body, 0, 0.2, -0.08)
     for (const side of [-1, 1]) put(new SphereGeometry(0.05, 12, 8), paint('#ff8a2e', { glow: 4, noise: 0 }), body, side * 0.12, 0.06, 0.22)
   } else {
-    put(new CapsuleGeometry(badger ? 0.17 : cat ? 0.11 : 0.125, long, 5, 14).rotateX(Math.PI / 2), coat, body)
-    put(new SphereGeometry(rat ? 0.12 : 0.155, 14, 10).scale(0.95, 1.05, 1.1), coat, body, 0, rat ? 0 : 0.025, rat ? -0.13 : 0.15)
-    put(new CapsuleGeometry(0.095, long * 0.7, 4, 10).rotateX(Math.PI / 2), under, body, 0, -0.05, 0.02)
+    put(new CapsuleGeometry(badger ? 0.17 : cat ? 0.11 : weasel ? 0.085 : 0.125, long, 5, 14).rotateX(Math.PI / 2), coat, body)
+    put(new SphereGeometry(rat ? 0.12 : weasel ? 0.09 : 0.155, 14, 10).scale(0.95, 1.05, 1.1), coat, body, 0, rat ? 0 : 0.025, rat ? -0.13 : 0.15)
+    put(new CapsuleGeometry(weasel ? 0.07 : 0.095, long * 0.7, 4, 10).rotateX(Math.PI / 2), under, body, 0, -0.05, 0.02)
   }
-  const neck = joint(0, beetle ? 0 : rat ? 0.03 : 0.1, beetle ? 0.26 : 0.27, body)
+  const neck = joint(0, beetle ? 0 : rat ? 0.03 : 0.1, beetle ? 0.26 : weasel ? 0.32 : 0.27, body)
   const dark = paint('#14100e', { rough: 0.4 })
   if (beetle) {
     put(new SphereGeometry(0.1, 12, 8).scale(1.1, 0.8, 1), dark, neck, 0, 0, 0.03)
@@ -488,8 +489,10 @@ function beast(raw: Look): Figure {
   } else {
     put(new SphereGeometry(0.1, 14, 10).scale(0.95, 0.95, 1.1), coat, neck, 0, 0.07, 0.05)
     put(new CylinderGeometry(0.075, 0.1, 0.17, 10).rotateX(0.9), coat, neck, 0, 0.02, -0.03)
-    put(new CylinderGeometry(0.034, 0.062, cat ? 0.08 : 0.15, 9).rotateX(Math.PI / 2), under, neck, 0, 0.045, cat ? 0.15 : 0.17)
-    put(new SphereGeometry(0.023, 8, 6), rat ? paint('#c98b86') : dark, neck, 0, 0.055, cat ? 0.19 : 0.25)
+    put(new CylinderGeometry(0.034, 0.062, cat || weasel ? 0.08 : 0.15, 9).rotateX(Math.PI / 2), under, neck, 0, 0.045, cat || weasel ? 0.15 : 0.17)
+    put(new SphereGeometry(0.023, 8, 6), rat ? paint('#c98b86') : dark, neck, 0, 0.055, cat || weasel ? 0.19 : 0.25)
+    // The white throat of a weasel.
+    if (weasel) put(new SphereGeometry(0.08, 12, 9).scale(0.9, 1, 1), under, neck, 0, 0.015, 0.045)
     // The white face of a badger with its two dark stripes.
     if (badger) {
       put(new SphereGeometry(0.102, 14, 10).scale(0.93, 0.9, 1.12), paint('#e6e1d6', { rough: 1 }), neck, 0, 0.078, 0.058)
@@ -497,12 +500,12 @@ function beast(raw: Look): Figure {
     }
     for (const side of [-1, 1]) {
       put(new SphereGeometry(0.014, 8, 6), eyes ? paint(eyes, { glow: 4, noise: 0 }) : kind === 'wolf' || cat ? paint(cat ? '#b9d94a' : '#ffcf4a', { glow: 1.5, noise: 0 }) : dark, neck, side * 0.045, 0.1, 0.125)
-      if (badger) put(new SphereGeometry(0.032, 10, 8), coat, neck, side * 0.07, 0.135, 0)
+      if (badger || weasel) put(new SphereGeometry(0.032, 10, 8), coat, neck, side * 0.07, 0.135, 0)
       else if (rat) put(new SphereGeometry(0.05, 10, 8).scale(1, 1, 0.3), paint('#b98d84'), neck, side * 0.075, 0.15, 0.02)
       else put(new ConeGeometry(0.036, cat ? 0.08 : 0.11, 5), coat, neck, side * 0.055, cat ? 0.17 : 0.185, 0.01).rotation.z = -side * (kind === 'dog' ? 0.7 : 0.15)
     }
   }
-  const tail = joint(0, beetle ? 0 : 0.05, -0.3, body)
+  const tail = joint(0, beetle ? 0 : 0.05, weasel ? -0.36 : -0.3, body)
   if (rat) put(new ConeGeometry(0.02, 0.5, 6).rotateX(-Math.PI / 2 - 0.15), paint('#b98d84'), tail, 0, -0.04, -0.24)
   if (flames) {
     const fire = paint(flames, { glow: 3.5, noise: 0.3 })
@@ -673,6 +676,53 @@ function bird(raw: Look): Figure {
   }
 }
 
+/** A toad: it sits. When it goes, it hops. */
+function toad(raw: Look): Figure {
+  const { size = 0.16, fur = '#5f6b3a', belly = '#c8c08a', eyes = '#d9a02e' } = raw as BeastLook
+  const object = new Group()
+  const root = joint(0, 0, 0, object)
+  root.scale.setScalar(size / 0.16)
+  const [skin, under, dark] = [paint(fur, { rough: 0.75, noise: 0.5, scale: 45 }), paint(belly, { rough: 0.7 }), paint('#15120c', { rough: 0.3, noise: 0 })]
+  const body = joint(0, 0.075, 0, root)
+  put(new SphereGeometry(0.075, 14, 10).scale(1.08, 0.78, 1.15), skin, body)
+  const throat = joint(0, -0.018, 0.045, body)
+  put(new SphereGeometry(0.052, 12, 9).scale(1.1, 0.75, 1), under, throat)
+  const head = joint(0, 0.03, 0.065, body)
+  put(new SphereGeometry(0.052, 12, 9).scale(1.2, 0.62, 0.95), skin, head)
+  for (const [x, y, z, r] of [[0.03, 0.05, -0.03, 0.011], [-0.035, 0.045, -0.045, 0.013], [0.005, 0.056, -0.06, 0.009], [-0.012, 0.055, -0.005, 0.01], [0.05, 0.03, -0.05, 0.01]] as const) put(new SphereGeometry(r, 6, 5), skin, body, x, y, z)
+  for (const side of [-1, 1]) {
+    put(new SphereGeometry(0.019, 10, 8), skin, head, side * 0.036, 0.026, 0.008)
+    put(new SphereGeometry(0.015, 10, 8), paint(eyes, { glow: 0.5, noise: 0 }), head, side * 0.041, 0.029, 0.013)
+    put(new BoxGeometry(0.004, 0.005, 0.016), dark, head, side * 0.054, 0.03, 0.017)
+  }
+  const legs = [-1, 1].map((side) => {
+    const hind = joint(side * 0.066, -0.025, -0.035, body)
+    put(new SphereGeometry(0.036, 10, 8).scale(0.7, 0.75, 1.25), skin, hind, side * 0.01, 0, 0.01)
+    put(new BoxGeometry(0.026, 0.01, 0.07), skin, hind, side * 0.018, -0.043, 0.03)
+    const fore = joint(side * 0.05, -0.02, 0.055, body)
+    put(new SphereGeometry(0.016, 8, 6).scale(1, 2, 1), skin, fore, side * 0.008, -0.02, 0)
+    put(new BoxGeometry(0.03, 0.008, 0.03), skin, fore, side * 0.014, -0.049, 0.012)
+    return { hind, fore }
+  })
+  assemble(object, false)
+  return {
+    object, height: size, falls: 'side',
+    pose(name, t) {
+      const reset = (leap: number) => {
+        root.position.set(0, leap * 0.11, 0)
+        body.rotation.set(-0.18 - leap * 0.15, 0, 0)
+        for (const { hind, fore } of legs) { hind.rotation.x = leap * 1.3; fore.rotation.x = -leap * 0.7 }
+      }
+      const hop = name === 'walk' ? Math.max(0, Math.sin(t * 7)) : name === 'swing' || name === 'shoot' || name === 'cast' ? keys(t, [0, 0], [0.4, 1], [0.7, 0], [1, 0]) : 0
+      reset(hop)
+      if (name === 'hurt' || name === 'dodge') root.position.z = -keys(t, [0, 0], [0.3, 0.06], [1, 0])
+      const breath = 1 + Math.max(0, Math.sin(t * 2.6)) * 0.22
+      throat.scale.set(breath, breath, breath)
+      head.rotation.y = name === 'walk' ? 0 : Math.sin(t * 0.4) * 0.12
+    },
+  }
+}
+
 /** A snake: links on one line, which wind through a wave. */
 function snake(raw: Look): Figure {
   const { size = 0.5, fur = '#6d6b3a', belly = '#c9bd84', eyes = '#ffb52e', mark = '#2f2c1a' } = raw as BeastLook & { mark?: string }
@@ -818,6 +868,7 @@ function mimic(raw: Look): Figure {
 export const FIGURES: FigureAsset[] = [
   { id: 'figure.bird', name: 'Bird', group: 'figure', build: bird },
   { id: 'figure.snake', name: 'Snake', group: 'figure', build: snake },
+  { id: 'figure.toad', name: 'Toad', group: 'figure', build: toad },
   { id: 'figure.humanoid', name: 'Humanoid', group: 'figure', build: humanoid },
   { id: 'figure.beast', name: 'Beast', group: 'figure', build: beast },
   { id: 'figure.spider', name: 'Spider', group: 'figure', build: spider },

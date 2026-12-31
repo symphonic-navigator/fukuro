@@ -1,0 +1,7 @@
+id: feature.alertness
+name: Alertness
+text: +2 on Perception and Sense Motive, and +4 with a skill in which you have 10 ranks.
+kind: feat
+modifiers: [{ stat: skill.all, value: "2 + 2 * floor(min(ranks, 10) / 10)", when: { tag: [skill.perception, skill.sense-motive] } }]
+glyph: eye
+shelf: [Everybody, Skills]

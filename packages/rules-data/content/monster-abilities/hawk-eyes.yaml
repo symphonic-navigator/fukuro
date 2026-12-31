@@ -1,0 +1,5 @@
+id: feature.hawk-eyes
+name: Eyes of a Hawk
+text: "+8 on Perception."
+kind: monster-ability
+modifiers: [{ stat: skill.perception, value: 8, type: racial }]

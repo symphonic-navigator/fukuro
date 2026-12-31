@@ -1,0 +1,19 @@
+id: creature.familiar-toad
+name: Toad
+text: Has thought about it, and is against it.
+cr: 0
+fame: common
+type: animal
+alignment: N
+size: diminutive
+speed: 5
+scores: { str: 1, dex: 12, con: 6, int: 1, wis: 15, cha: 4 }
+# Its class counts everything: docs/cookbook/give-somebody-a-companion.md
+hitDice: 0
+hitDie: 8
+bab: 0
+saves: { fort: 0, ref: 0, will: 0 }
+attacks: []
+features: [feature.low-light-vision, feature.natural-weapons, feature.weapon-finesse, feature.tiny, feature.smaller-still, feature.born-hider, "feature.skill-focus:skill.perception"]
+skills: { stealth: 1 }
+look: { asset: figure.toad, size: 0.16, fur: "#5f6b3a", belly: "#c8c08a", steps: paws }

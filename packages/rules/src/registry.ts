@@ -76,6 +76,8 @@ export const RULES: Record<string, RuleInfo> = {
   'never-flat-footed': { default: false, doc: 'True: keeps the Dexterity bonus while flat-footed or attacked unseen.' },
   'acts-in-surprise': { default: false, doc: 'True: acts in the surprise round even if they have noticed nothing.' },
   'cannot-be-flanked': { default: false, doc: 'True: flanking gives no bonus against this creature.' },
+  'keeps-out': { default: false, doc: 'True: takes no part in a fight that begins. It waits where it stands, is in nobody\'s way, and nobody can hurt it.' },
+  'carries-touch': { default: false, doc: 'True, for a companion: spells of its master with the range touch also reach from where it stands, as long as it can act.' },
   'flanks-for-enemies': { default: false, doc: 'True: when somebody is flanked it counts as a friend of its enemies, and not of its own side.' },
   invisible: { default: false, doc: 'True: cannot be seen by those without a special sense.' },
   outlined: { default: false, doc: 'True: can be seen although it is invisible, such as covered in glittering dust.' },

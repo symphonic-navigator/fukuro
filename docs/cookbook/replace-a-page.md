@@ -75,6 +75,7 @@ Use this when a game should show a page of the book its own way: the companions 
    |---|---|
    | `Page` | The page itself, with the line of buttons at the bottom. Its children are columns: `section`, `aside` |
    | `Scroll` | One column that scrolls |
+   | `Speaker` | In a conversation: the face of whoever one talks with, `<Speaker id={speaker.id} />`. It looks at the player and speaks |
    | `Face` | A portrait: `<Face id={it.id} size={6} framed />`. Without `size` it is as wide as its place. `whole` shows all of the picture, for a large one |
    | `Creature` | The picture of a creature of the bestiary: `<Creature of={it.key} />` |
    | `Land` | The land on the page `map`, which mouse, fingers and controller move: `<Land marks={marks} sign={(it) => it.name} />`. What stands between its tags lies in the place of our picture, such as a drawn map |

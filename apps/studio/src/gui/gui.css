@@ -8,7 +8,7 @@
 .g-soft { color: var(--soft) } .g-bad { color: var(--bad) } .g-good { color: var(--good) }
 .gui h2 { font-size: calc(2.5 * var(--u)) } .gui h3 { font-size: calc(1.6 * var(--u)) }
 .g-face { position: relative; display: block; overflow: hidden; aspect-ratio: 5 / 6; background: #1c2a2c; border-radius: calc(0.25 * var(--u)) }
-.g-face > * { width: 100%; height: 100% } .g-face[data-down] { filter: grayscale(1) brightness(.6) }
+.g-face > * { width: 100%; height: 100% } .g-face[data-alive] > .ui-portrait { position: absolute; inset: 0 } .g-face > canvas { display: none } .g-face[data-alive] > canvas { display: block; z-index: 1 } .g-face[data-down] { filter: grayscale(1) brightness(.6) }
 .g-foot { position: absolute; left: 0; right: 0; bottom: 0; padding: calc(4 * var(--u)) calc(1 * var(--u)) calc(calc(0.55 * var(--u)) + var(--g-bottom)); background: linear-gradient(transparent, #050b0dd9 75%); z-index: 3; pointer-events: none } .g-foot > * { pointer-events: auto }
 .g-foot .ui-caps i { font-style: normal } .g-foot .ui-caps { width: fit-content; max-width: 100%; margin-inline: auto }
 /* What does not fit into one line would lie behind the skills, however large the window is: it is left out. The most important comes first. */
@@ -147,6 +147,11 @@
 .g-hand { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; padding: calc(.35 * var(--u)); border-radius: calc(.5 * var(--u)); background: #0a1517f2; box-shadow: 0 0 0 calc(.14 * var(--u)) var(--lamp), calc(.3 * var(--u)) calc(.5 * var(--u)) calc(1.2 * var(--u)) #000c } .g-hand svg { width: calc(2.6 * var(--u)); height: calc(2.6 * var(--u)); display: block } .g-hand b { position: absolute; right: calc(-.5 * var(--u)); top: calc(-.5 * var(--u)); min-width: calc(1.5 * var(--u)); height: calc(1.5 * var(--u)); border-radius: calc(1 * var(--u)); background: #cdb58a; color: #1d1512; display: grid; place-items: center; font-size: calc(1.05 * var(--u)) }
 .g-ends { display: grid; justify-items: end; gap: calc(0.5 * var(--u)); flex: none } .g-ends .btn { background: #0a1517cc } .g-gather { display: flex; align-items: center; gap: calc(0.45 * var(--u)) } .g-gather[data-not] { opacity: 0.6 }
 .g-slot-facts { position: absolute; right: 0; bottom: calc(100% + calc(2 * var(--u))); width: calc(21 * var(--u)); padding: calc(.9 * var(--u)) calc(1.1 * var(--u)); border-radius: calc(.5 * var(--u)); background: #0a1517f2; box-shadow: 0 0 0 calc(.1 * var(--u)) #ffffff30; z-index: 1; pointer-events: none !important } .g-slot-facts[data-left] { right: auto; left: 0 }
+/* More to say than there is room above the bar: two columns. gui/fit-card.ts decides. */
+.g-slot-facts { scroll-margin-top: var(--g-top, 0px) }
+.g-slot-facts[data-wide] { width: min(calc(38 * var(--u)), calc(100vw - 2 * var(--u))); column-gap: calc(1.8 * var(--u)) }
+.g-slot-facts[data-wide]:not([data-would]) { columns: 2 } .g-slot-facts[data-wide]:not([data-would]) .ui-facts { display: block } .g-slot-facts[data-wide]:not([data-would]) .ui-facts > * + * { margin-top: calc(.5 * var(--u)) } .g-slot-facts[data-wide] :is(dl div, .ui-facts-head, p) { break-inside: avoid }
+.g-slot-facts[data-wide][data-would] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start } .g-slot-facts[data-wide] .g-dry-run { margin-top: 0; padding-top: 0; border-top: 0 }
 
 /* ---- the book ---- */
 .g-book { position: absolute; inset: 0; z-index: 30; background: radial-gradient(#04090be6, #04090bfa); animation: g-fade .18s } @keyframes g-fade { from { opacity: 0 } }
@@ -362,8 +367,9 @@
 
 /* ---- the bar where there is little room: one line of buttons, the card at the top, and only one row above the bar ---- */
 @media not (pointer: coarse) { :is([data-room~=narrow], [data-room~=low], [data-room~=tight]) .g-book > .g-foot > .ui-caps { max-height: calc(1.9 * var(--u)); overflow: hidden } }
-:is([data-room~=narrow], [data-room~=low]) .g-slot-facts { position: fixed; top: calc(var(--g-top, 0px) + calc(1 * var(--u))); bottom: auto; right: calc(calc(1 * var(--u)) + var(--g-right)); width: calc(18 * var(--u)); max-height: calc(100vh - var(--g-top, 0px) - calc(12.4 * var(--u))); overflow: hidden; z-index: 6 }
+:is([data-room~=narrow], [data-room~=low]) .g-slot-facts { position: fixed; top: calc(var(--g-top, 0px) + calc(1 * var(--u))); bottom: auto; right: calc(calc(1 * var(--u)) + var(--g-right)); width: calc(18 * var(--u)); max-height: calc(100vh - var(--g-top, 0px) - calc(12.4 * var(--unit))); overflow: hidden; z-index: 6 }
 :is([data-room~=narrow], [data-room~=low]) .g-slot-facts[data-left] { right: auto; left: calc(calc(1 * var(--u)) + var(--g-left)) }
+:is([data-room~=narrow], [data-room~=low]):not([data-room~=tight]) .g-slot-facts[data-wide] { width: min(calc(36 * var(--u)), calc(100vw - 2 * var(--u) - var(--g-left) - var(--g-right))) }
 [data-room~=tight] .g-slot-facts, [data-room~=tight] .g-slot-facts[data-left] { left: calc(calc(1 * var(--u)) + var(--g-left)); right: calc(calc(1 * var(--u)) + var(--g-right)); width: auto }
 :is([data-room~=narrow], [data-room~=low]) .g-slot-facts[data-would] .ui-facts > :not(.ui-facts-head) { display: none }
 [data-room~=narrow]:not([data-room~=tight]) .g-deck:not([data-road]) .g-ends { position: absolute; right: 0; bottom: calc(2 * min(calc(4.1 * var(--u)), 9vh) + calc(2.8 * var(--u))); display: flex; flex-direction: row; align-items: center; z-index: 1 }
