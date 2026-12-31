@@ -82,7 +82,7 @@ You never put the camera by or fetch it back. The engine does (`camera.push(true
 | An effect fails | The game as it was before the sequence, and a message. A conversation that waited for it is over |
 | The player leaves or loads another game | Nothing of it |
 
-## Let somebody come running
+### Let somebody come running
 
 `stage.walk` is only what one sees. Where somebody stands afterwards is an effect, `go-to`, so that whoever skips finds them at the same place. `to` is `party`, for a place beside whoever leads it, `home`, for their own place in the scene, or the key of a spot, an object or a passage.
 
