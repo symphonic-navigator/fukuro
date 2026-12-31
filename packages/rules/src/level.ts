@@ -184,6 +184,7 @@ export function levelProblem(w: World, id: string, up: LevelUp): string | null {
   if (classLevel(creature) === 0) return `${creature.name} has no class`
   if (up.into !== undefined) {
     if (!content.has(up.into)) return `there is no class "${up.into}"`
+    if (content.progression(up.into).companion) return `${content.progression(up.into).name} is only for companions`
     if (classLevel(creature) >= levelCap(w, id)) return `level ${levelCap(w, id)} is the highest there is`
     const { ready, next, experience } = progressOf(w, id)
     if (ready < 1) return `not enough experience: ${experience} of ${next}`

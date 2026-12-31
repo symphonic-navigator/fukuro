@@ -8,6 +8,7 @@ import * as combat from './combat.ts'
 import { isAtHand, placeFor } from './containers.ts'
 import { deviceAimProblem, deviceCost, deviceOf, deviceProblem, useDevice } from './devices.ts'
 import { LevelUpShape, levelProblem, levelUp } from './level.ts'
+import { LONGEST_NAME } from './pets.ts'
 import { RetrainShape, retrain, retrainProblem } from './retrain.ts'
 import type { Content } from './content.ts'
 import type { GameEvent } from './events.ts'
@@ -829,6 +830,13 @@ export const COMMANDS = {
     turn: false,
     problem: (w, c) => firstProblem(w.state.creatures[c.actor] ? null : 'someone in the list does not exist', w.state.encounter ? 'not during a fight' : null, () => retrainProblem(w, c.actor, c)),
     run: (w, c) => retrain(w, c.actor, c),
+  }),
+  name: command({
+    doc: 'Gives a companion a name of its own.',
+    schema: z.strictObject({ type: z.literal('name'), actor, name: z.string().trim().min(1).max(LONGEST_NAME) }),
+    turn: false,
+    problem: (w, c) => firstProblem(w.state.creatures[c.actor] ? null : 'someone in the list does not exist', w.state.encounter ? 'not during a fight' : null, () => (w.creature(c.actor).link?.by === undefined ? 'only a companion can be named' : null)),
+    run: (w, c) => { w.creature(c.actor).name = c.name; w.touch() },
   }),
   rest: command({
     doc: 'Sleep for eight hours. That heals everything, or by the rulebook 1 hit point per level.',

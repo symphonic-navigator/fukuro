@@ -14,7 +14,7 @@ function told({ roaming = true } = {}) {
   }
   return tale
 }
-const wheel = (tale: ReturnType<typeof told>, party = ['ada', 'bo']) => orderItems(tale as unknown as Tale, { party })
+const wheel = (tale: ReturnType<typeof told>, party = ['ada', 'bo']) => orderItems(tale as unknown as Tale, { party, heroes: party })
 
 test('the orders keep their order, whatever is on', () => {
   const tale = told()
@@ -44,14 +44,14 @@ test('the shapes are a list of their own, and the one that is on says so', () =>
 })
 test('one of them can go alone, and go back to the others', () => {
   const tale = told()
-  const item = () => aloneItem(tale as unknown as Tale, { party: ['ada', 'bo'] })
+  const item = () => aloneItem(tale as unknown as Tale, { heroes: ['ada', 'bo'] })
   expect([item().name, item().on, item().problem]).toEqual(['ada goes alone', false, null])
   item().run()
   expect([item().name, item().on, tale.alone]).toEqual(['ada joins the others', true, ['ada']])
   expect(wheel(tale).find((it) => it.id === 'sneak')!.note).toBe('ada alone on tiptoe, at half the pace')
   item().run()
   expect(tale.alone).toEqual([])
-  expect(aloneItem(tale as unknown as Tale, { party: ['ada'] }).problem).toBe('Nobody else is here')
+  expect(aloneItem(tale as unknown as Tale, { heroes: ['ada'] }).problem).toBe('Nobody else is here')
 })
 test('whoever is alone has nobody to part from, but can sneak', () => {
   expect(wheel(told(), ['ada']).filter((it) => it.problem === null).map((it) => it.id)).toEqual(['attack', 'sneak', 'rounds'])
