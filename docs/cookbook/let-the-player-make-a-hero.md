@@ -63,7 +63,7 @@ The character screen fills the whole window. Who the hero is stands on the left,
 
    <!-- from: assets/heroes/src/hair.ts -->
    ```ts
-     { id: 'short', name: 'Short beard', locks: 170, long: 0.2, wide: 0.1, lift: 0.025, flow: (at, out) => out.set(at.x * 0.2, -1, at.z * 0.3), line: beardline },
+     { id: 'short', name: 'Short beard', locks: 170, long: 0.2, wide: 0.1, lift: 0.025, flow: (at, out) => out.set(at.x * 0.2, -1, at.z * 0.3), patches: [jaw] },
    ```
 
 6. Voices are recordings named `hero-<name>-<moment>-<n>.mp3`, with the moments `start`, `move`, `strike`, `hurt`, `won` and `down`. As soon as one is there, the page **Name, portrait** has a choice of voices. What the hero answers in conversations can have the same voices: [give-a-story-voices.md](give-a-story-voices.md).
@@ -74,7 +74,7 @@ The character screen fills the whole window. Who the hero is stands on the left,
    looks: { figure: figure.person-woman, shape: 'height 172, weight 0.35', style: topknot, hair: '#a5522a', skin: '#c98f66', outfit: traveller, cloth: '#2f4f43' }
    ```
 
-   `figure.person-man` can have a `beard` (`short`, `full`). `eyes` is the color of both, `otherEye` that of the right one alone; `iris` and `pupil` say what they are like. Without `looks`, people of every ancestry get a face that depends on their name, and clothes of their class.
+   `figure.person-man` can have a `beard` (`short`, `full`, `patriarch`, `goatee`, `moustache`, `walrus`, `chinstrap`, `chops`). `eyes` is the color of both, `otherEye` that of the right one alone; `iris` and `pupil` say what they are like, and `eyeGlow: glowing` makes them glow. Without `looks`, people of every ancestry get a face that depends on their name, and clothes of their class.
 
 8. A caster has written spells down, but none in mind yet. So the game begins, and then the page **Spells** opens, where every day is prepared. A game that wants to begin without it says so in `game.yaml`; then what suits the class is prepared already.
 

@@ -24,5 +24,5 @@ equipment:
   - { item: item.studded-leather, until: 1 }
   - { item: item.chain-shirt, from: 2 }
   - { item: item.shortbow }
-looks: { figure: figure.person-woman, skin: "#c98f66", hair: "#a5522a", style: tousled, eyes: "#4f8a86", iris: sunburst, outfit: doublet, cloth: "#14606b", trim: "#d9a52e",
-  shape: "height 104, legs 0.88, age 26, freckles 0.7, build 0.5, eyeSize 0.6, cheeks 0.5, noseLength -0.4, elfEars 0.35, earSize 0.5, smile 0.9, browAngle 0.2" }
+looks: { figure: figure.person-woman, skin: "#c98f66", hair: "#a5522a", style: curls, eyes: "#4f8a86", iris: sunburst, outfit: doublet, cloth: "#14606b", trim: "#d9a52e",
+  shape: "height 104, legs 0.88, age 26, freckles 0.7, build 0.5, eyeSize 0.6, cheeks 0.5, noseLength -0.4, noseTip 0.5, mouthWidth 0.6, eyeSpacing 0.3, elfEars 0.35, earSize 0.5, smile 0.9, browAngle 0.2" }
