@@ -1,5 +1,5 @@
 // What the fallen leave behind, and things that lie on the ground.
-import { BAG, change, container, defaultSlot, equip, itemsIn, keeperOf, look, type Content, type GameState, type Point, type World } from '@fukuro/rules'
+import { BAG, change, container, defaultSlot, equip, itemsIn, keeperOf, look, moveItem, type Content, type GameState, type Point, type World } from '@fukuro/rules'
 import { sees, type Ground, type Location } from '@fukuro/world'
 import { allTakeBack, belongsToParty, isJunk, moneyIn, moveItems, mustStay, sortStacks, stacksOf, whyKept, type GoodsDeps, type Moved, type Stack } from './goods.ts'
 import { purseOf } from './party.ts'
@@ -53,7 +53,7 @@ export function layBodies(before: StoryWorld, content: Content, fallen: readonly
   const { state } = change(world.game, content, (w) => {
     for (const id of fresh) {
       const body = container(w, bodyOf(id))
-      for (const item of Object.values(w.state.items)) if ((item.where.at === 'worn' || item.where.at === 'carried') && item.where.creature === id) item.where = { at: 'in', container: bodyOf(id) }
+      for (const item of Object.values(w.state.items)) if ((item.where.at === 'worn' || item.where.at === 'carried') && item.where.creature === id) moveItem(w, item.id, { at: 'in', container: bodyOf(id) })
       const purse = w.state.containers[purseOf(id)]
       if (purse) { body.money += purse.money; delete w.state.containers[purseOf(id)] }
     }
