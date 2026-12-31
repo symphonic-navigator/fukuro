@@ -404,11 +404,11 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
   }
 }
 
-/** A figure of a game from a model file of its own. Until the file is there nobody is to be seen. `more`: what the figure can do besides, such as `speak`. */
-export function modelAsset({ id, name, tags, info, file, more }: { id: string; name: string; tags?: readonly string[]; info: ModelInfo; file(): Promise<ArrayBuffer>; more?(figure: Figure, model: Model): Partial<Figure> }): FigureAsset {
+/** A figure of a game from a model file of its own. Until the file is there nobody is to be seen. `more`: what the figure can do besides, such as `speak`. `face`: portraits show the face and not all of the figure. */
+export function modelAsset({ id, name, tags, face, info, file, more }: { id: string; name: string; tags?: readonly string[]; face?: boolean; info: ModelInfo; file(): Promise<ArrayBuffer>; more?(figure: Figure, model: Model): Partial<Figure> }): FigureAsset {
   let [model, coming]: [Model | null, Promise<void> | null] = [null, null]
   return {
-    id, name, ...(tags ? { tags } : {}), group: 'figure',
+    id, name, ...(tags ? { tags } : {}), ...(face ? { face } : {}), group: 'figure',
     loading: () => (model ? null : (coming ??= file().then((bytes) => readModel(bytes, info)).then((ready) => { model = ready }))),
     build(look) {
       if (!model) return { object: new Group(), height: info.height, pose() {} }

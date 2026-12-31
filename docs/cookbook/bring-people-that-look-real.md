@@ -28,7 +28,7 @@ Use this when a game brings its own model files for people, without touching the
    }
    export const people = (engine: Engine): Asset[] => [
      modelAsset({
-       id: 'figure.ferryman', name: 'Ferryman', info: FERRYMAN, file: () => engine.file('ferryman.glb'),
+       id: 'figure.ferryman', name: 'Ferryman', face: true, info: FERRYMAN, file: () => engine.file('ferryman.glb'),
        more: ({ object }) => { const speak = speakWith(object); return speak ? { speak } : {} },
      }),
    ]
@@ -40,7 +40,9 @@ Use this when a game brings its own model files for people, without touching the
 
 5. `more` adds what the file can do besides. `speakWith` moves the lips if the head has the targets for it: [let-lips-move.md](let-lips-move.md).
 
-6. Light makes half of it. Give the place a sky from a picture: `around` in [design-a-place.md](design-a-place.md). Without one the skin mirrors a few plain panels.
+6. `face: true` gives them a portrait of their face, which speaks when they do. The bone has to be called `Head`, and the mesh with the crown of the head `head`, or `body` if all is one. Without it the portrait shows the whole figure, which is right for beasts.
+
+7. Light makes half of it. Give the place a sky from a picture: `around` in [design-a-place.md](design-a-place.md). Without one the skin mirrors a few plain panels.
 
 ## Check
 

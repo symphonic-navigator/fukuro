@@ -64,6 +64,8 @@ export interface FigureAsset extends Common {
   build(look: Look): Figure
   /** Brings what `build` needs, such as a model file. Until it is there, `build` gives a stand-in. Null when nothing is missing. */
   loading?(look: Look): Promise<void> | null
+  /** It has a face worth a portrait, and a bone called "Head". Without it a portrait shows all of the figure. */
+  face?: boolean
 }
 /** A whole landscape in place of the floor: a cave, a hillside. It has one size, and ground that rises and falls. */
 export interface LandAsset extends Common {

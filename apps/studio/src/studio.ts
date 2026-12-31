@@ -1454,6 +1454,8 @@ export class Studio {
     const creature = this.session?.snapshot.shown.creatures[sitter.id]
     return this.pictureFrom(this.session?.portraits[sitter.id], { mood: this.tale?.moodOf(sitter.id), ...sitter, asked: creature && looksOf(creature, content.leanings) }, whole)
   }
+  /** Whether a figure from a game's own code says that it has a face for portraits. */
+  hasFace(look: Look): boolean { return catalog.get(look.asset, 'figure')?.face === true }
   /** A painted picture, or else a photo of the figure. Undefined: a drawn face has to do, for now or because the figure has none. */
   pictureFrom(portrait: Likeness | null | undefined, { id, look: figure, face, health = 1, mood, asked = [] }: Sitter, whole = false): Picture | undefined {
     if (isPainted(portrait)) {
@@ -1461,9 +1463,9 @@ export class Studio {
       if (src) return { src, ...(whole ? {} : { frame: portrait.frame }) }
     }
     const wishes = isPainted(portrait) ? {} : portrait ?? {}
-    const creature = creatureShot(figure)
+    const creature = creatureShot(figure, this.hasFace(figure))
     if (creature) { const src = this.faces.find(id, creature); return src ? { src, clear: true, square: true, back: wishes.back, ...(whole ? {} : { frame: CREATURE_FRAME }) } : undefined }
-    const photo = (now: number) => { const sitter = sitterOf(figure, expressionNow(wishes, { health: now, mood }), face.grown); return sitter && { look: sitter, face: shotOf(wishes, roomFor(sitter, face.grown)) } }
+    const photo = (now: number) => { const sitter = sitterOf(figure, expressionNow(wishes, { health: now, mood }), face.grown, this.hasFace(figure)); return sitter && { look: sitter, face: shotOf(wishes, roomFor(sitter, face.grown)) } }
     const wish = photo(health)
     // Whoever is hurt in a fight looks like it at once.
     const src = wish && this.faces.find(id, wish, photo(health > 0.5 ? 0 : 1)!)
@@ -1474,7 +1476,7 @@ export class Studio {
     const portrait = this.session?.portraits[id]
     const { quality, ownQuality } = this.settings
     if (isPainted(portrait) || !spendOf(quality === 'own' && ownQuality ? ownQuality : this.quality).faces) return null
-    const sitter = sitterOf(figure, expressionNow(portrait ?? {}, { health, mood: this.tale?.moodOf(id) }), face.grown)
+    const sitter = sitterOf(figure, expressionNow(portrait ?? {}, { health, mood: this.tale?.moodOf(id) }), face.grown, this.hasFace(figure))
     return sitter && { look: sitter, shot: shotOf(portrait ?? {}, roomFor(sitter, face.grown)) }
   }
   /** Puts something on, takes it off, picks it up: an order in a fight, done at once between fights. Says why not. */
