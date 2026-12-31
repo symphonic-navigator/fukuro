@@ -358,6 +358,15 @@ export function withinLimits(w: World, id: string, isBeyond: (from: Point[], to:
   const within = all.filter((p) => !isBeyond(from, [p]))
   return within.length === all.length ? [] : within.filter((p) => hasLine(m, from, [p]))
 }
+/** Every floor within so many feet of somebody, through walls too. Empty where that is the whole map: then there is no limit to show. */
+export function withinFeet(w: World, id: string, feet: number): Point[] {
+  const m = map(w)
+  const from = squaresOf(w, id)
+  const within = [...floorsNear(m, from, feet)].filter((p) => distanceOf(m, from, [p]) <= feet)
+  let all = 0
+  for (const _ of allFloors(m)) if (++all > within.length) return within
+  return []
+}
 /** Cover for an attack: walls and obstacles, and for ranged attacks also creatures in between. */
 export function coverFor(w: World, attacker: string, target: string, ranged: boolean): 0 | 1 | 2 {
   const m = map(w)

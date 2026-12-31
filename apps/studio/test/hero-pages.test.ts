@@ -2,13 +2,14 @@
 import { begin, prepare, SceneSchema, stacksOf } from '@fukuro/crpg'
 import { addItem, change, execute, placeFor, type AnyCommand } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
 import { gearOf, triedOn } from '../src/gui/gear.ts'
 import { heroPageOf } from '../src/gui/hero.ts'
 import { groundsPageOf } from '../src/gui/grounds.ts'
+import { potionsOf } from '../src/gui/potions.ts'
 import type { Studio } from '../src/studio.ts'
 
 const content = loadRules()
@@ -270,4 +271,47 @@ test('what is only carried still cannot be worn', () => {
   const { page, find, desk, used } = onTheRoad('item.salt')
   press(desk, page, find('Salt').id)
   expect([used, find('Salt').problem]).toEqual([[], 'nothing to wear'])
+})
+
+// ---- the page of potions ----
+
+const named = (studio: Studio) => potionsOf(studio).data.chapters.flatMap((it) => it.things.map((t) => `${t.count} ${t.name}`))
+test('the page of potions has one line for each sort, and nothing that is read, worn or aimed', () => {
+  const { studio } = onTheRoad('item.potion-of-haste', 'item.potion-of-cure-light-wounds', 'item.potion-of-haste', 'item.scroll-of-lightning-bolt', 'item.greataxe')
+  const { data } = potionsOf(studio)
+  expect(named(studio)).toEqual(['1 Potion of Cure Light Wounds', '2 Potion of Haste'])
+  expect([data.now, data.about!.name, data.costs]).toEqual(['item.potion-of-cure-light-wounds', 'Potion of Cure Light Wounds', []])
+  expect(JSON.parse(JSON.stringify(data))).toEqual(data)
+})
+test('on the road a press drinks, and the page stays open for the next one', () => {
+  const { studio, desk, used, who } = onTheRoad('item.potion-of-haste')
+  desk.open('potions')
+  potionsOf(studio).orders.use('item.potion-of-haste')
+  potionsOf(studio).orders.use('item.nonsense')
+  expect([used, desk.page]).toEqual([[`${who}: Potion of Haste`], 'potions'])
+})
+test('without a potion the page is empty and says nothing wrong', () => {
+  const { studio } = onTheRoad('item.greataxe')
+  expect(potionsOf(studio).data).toEqual({ chapters: [], now: null, about: null, costs: [] })
+})
+test('in a fight it costs the action, and the page gives the fight back', async () => {
+  const { studio, session, desk } = await fighting('item.potion-of-cure-light-wounds')
+  desk.open('potions')
+  expect(potionsOf(studio).data.costs).toEqual(['Takes a standard action.'])
+  potionsOf(studio).orders.use('item.potion-of-cure-light-wounds')
+  await vi.waitFor(() => expect(Object.values(session.snapshot.state.items).some((it) => it.base === 'item.potion-of-cure-light-wounds')).toBe(false))
+  expect([desk.page, desk.complaint]).toEqual([null, null])
+})
+test('while somebody else has the turn one can read, but not drink', async () => {
+  const { studio, session, desk } = await fighting('item.potion-of-cure-light-wounds')
+  session.put(change(session.snapshot.state, content, (w) => { w.state.encounter!.current = 2 }).state)
+  desk.open('potions')
+  expect(potionsOf(studio).data.chapters[0]!.things[0]!.problem).toBe('it is not their turn')
+  potionsOf(studio).orders.use('item.potion-of-cure-light-wounds')
+  expect([desk.page, desk.complaint]).toEqual(['potions', 'Not possible: it is not their turn.'])
+})
+test('a potion is as strong as whoever made it, not as whoever drinks it', () => {
+  const { studio } = onTheRoad('item.potion-of-cure-light-wounds')
+  // A fighter of level 3 drinks what somebody of level 1 has brewed: 1d8 + 1.
+  expect(potionsOf(studio).data.about!.facts).toEqual([{ name: 'Heals', value: '2 to 9, 5 on average' }])
 })

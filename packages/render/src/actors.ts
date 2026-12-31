@@ -6,7 +6,8 @@ import type { Catalog, Figure, LandAsset, PoseName } from './catalog.ts'
 import { ORDER } from './hollows.ts'
 import { boundFigure } from './shared.ts'
 import { landed, USUAL } from './steps.ts'
-import type { ActorView, Seat } from './view.ts'
+import { FateRing } from './fate.ts'
+import type { ActorView, Mark, Seat } from './view.ts'
 
 /** A foot, where a square is one unit. */
 export const FOOT = 0.2
@@ -150,7 +151,7 @@ export class Actor {
     if (view.space !== this.#space) {
       this.#space = view.space
       const wide = Math.max(0.6, view.space)
-      for (const part of [this.#base, this.#rim, this.#glow]) part.scale.set(wide, 1, wide)
+      for (const part of this.#feet) part.scale.set(wide, 1, wide)
     }
     this.#showStand()
     this.#showGlow()
@@ -176,6 +177,19 @@ export class Actor {
     const own = { movement, ...found, gone: 0 }
     this.#gesture = own
     return { seconds: found.seconds, stop: () => { if (this.#gesture === own) this.#gesture = null } }
+  }
+  #fate: FateRing | null = null
+  /** The parts that lie on the ground around the feet. */
+  get #feet(): Mesh[] { return [this.#base, this.#rim, this.#glow, ...(this.#fate ? [this.#fate.mesh] : [])] }
+  /** What a skill would do to them. */
+  mark(mark: Mark | null, colors: { good: string; bad: string }): void {
+    if (!mark?.fate) return void (this.#fate && (this.#fate.mesh.visible = false))
+    if (!this.#fate) {
+      this.#fate = new FateRing()
+      this.#fate.mesh.scale.copy(this.#glow.scale)
+      this.object.add(this.#fate.mesh)
+    }
+    this.#fate.show(mark, colors)
   }
   highlight(active: boolean, marked: boolean, hovered: boolean): void {
     this.#glowLevel.value = marked ? 1 : active ? 0.9 : hovered ? 0.55 : 0
@@ -256,7 +270,7 @@ export class Actor {
     const ground = (this.lift > 0.05 ? Math.max(land, this.lift * FOOT) : land) - this.down * FOOT
     this.#sinkIn()
     this.object.position.y = ground
-    for (const part of [this.#base, this.#rim, this.#glow]) {
+    for (const part of this.#feet) {
       part.position.y = this.down > 0 ? 0 : Math.max(0, -ground)
       // On a slope the stand leans with it, or half of it would be in the ground.
       const [x, y] = Math.abs(ground - land) > 0.05 ? LEVEL : lean
@@ -268,7 +282,7 @@ export class Actor {
     const down = this.down > 0.05
     if (!down && !this.#sunk) return
     this.#sunk = down
-    this.object.traverse((child) => { if (child !== this.#glow) child.renderOrder = down && child instanceof Mesh ? ORDER.down : 0 })
+    this.object.traverse((child) => { if (child !== this.#glow && child !== this.#fate?.mesh) child.renderOrder = down && child instanceof Mesh ? ORDER.down : 0 })
   }
   #sunk = false
   /** Light of the landscape where it stands. */
@@ -285,7 +299,7 @@ export class Actor {
     this.#gone = true
     this.object.removeFromParent()
     dispose(this.object)
-    for (const { material } of [this.#rim, this.#glow]) (material as MeshBasicNodeMaterial).dispose()
+    for (const { material } of [this.#rim, this.#glow, ...(this.#fate ? [this.#fate.mesh] : [])]) (material as MeshBasicNodeMaterial).dispose()
   }
 }
 function dispose(object: Object3D): void {
