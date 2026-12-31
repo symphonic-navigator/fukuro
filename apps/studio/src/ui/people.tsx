@@ -21,7 +21,7 @@ export function personOf(state: GameState, id: string): Person {
   const hero = creature.side === 'heroes'
   const person = look(state, content, (w): Person => ({
     id, name: creature.name, face: faceOf(w, id), look: lookOf(w, id), hp: w.hp(id), max: w.stat(id, 'hp').total, up: w.isUp(id), dead: creature.dead, hero, color: colorOf(w, creature), back: hero ? '#24403c' : creature.side === 'bystanders' ? '#4a3a1c' : '#4a2320',
-    effects: lastingOn(w, id).map((it) => ({ name: it.name, harms: it.harms, left: it.left, brief: it.brief, rounds: it.rounds, gives: it.gives, words: lastingWords(it), ...symbolOfEffect(it.feature, it.harms, content) })),
+    effects: lastingOn(w, id).map((it) => ({ name: it.name, harms: it.harms, serious: it.serious, left: it.left, brief: it.brief, rounds: it.rounds, gives: it.gives, words: lastingWords(it), ...symbolOfEffect(it.feature, it.harms, content) })),
     level: growthOf(w, id),
   }))
   people.set(id, person)

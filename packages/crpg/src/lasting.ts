@@ -7,6 +7,8 @@ export interface Lasting {
   name: string
   text: string
   harms: boolean
+  /** So bad that nobody may miss it. */
+  serious: boolean
   /** Rounds until it ends by itself. Null: nobody counts them. */
   rounds: number | null
   /** How long, in a few words. */
@@ -28,6 +30,11 @@ export function statWords(stat: string, content: Content): string | null {
 const KINDS: ReadonlySet<Feature['kind']> = new Set(['condition', 'spell-effect', 'stance'])
 const signed = (n: number): string => (n < 0 ? `−${-n}` : `+${n}`)
 
+const GRAVE: Readonly<Record<string, (set: unknown) => boolean>> = { 'can-act': (set) => set === false, helpless: Boolean, prone: Boolean, blind: Boolean, control: Boolean }
+/** Whether players have to notice it at once. A condition can say so itself, or else what it does decides. */
+export const isSerious = ({ kind, serious, rules }: Pick<Feature, 'kind' | 'serious' | 'rules'>): boolean =>
+  serious ?? (kind === 'condition' && rules.some(({ rule, set }) => GRAVE[rule]?.(set) ?? false))
+
 function givenBy(w: World, id: string, { id: instance, feature }: Instance): string[] {
   const active = w.actives(id).find((a) => a.instance.id === instance)
   if (!active) return []
@@ -44,13 +51,14 @@ export function lastingOn(w: World, id: string, held: 'end' | 'run-on' = 'end'):
   const found = new Map<string, Lasting>()
   for (const instance of Object.values(w.state.instances)) {
     if (instance.bearer.kind !== 'creature' || instance.bearer.id !== id || instance.source === 'build') continue
-    const { id: feature, name, text = '', kind } = w.content.feature(instance.feature)
+    const of = w.content.feature(instance.feature)
+    const { id: feature, name, text = '', kind } = of
     if (!KINDS.has(kind)) continue
     const counted = instance.ends.flatMap((e) => (e.on === 'rounds' ? [e.left] : e.on === 'clock' ? [e.at - w.state.clock] : []))
     const rounds = counted.length > 0 ? Math.max(0, Math.min(...counted)) : null
     const old = found.get(feature)
     if (old && (old.rounds === null || (rounds !== null && rounds <= old.rounds))) continue
-    found.set(feature, { feature, name, text, harms: kind === 'condition', rounds, left: untilWords(w, instance, held), brief: untilBrief(w, instance, held), gives: givenBy(w, id, instance) })
+    found.set(feature, { feature, name, text, harms: kind === 'condition', serious: isSerious(of) && !w.creature(id).dead, rounds, left: untilWords(w, instance, held), brief: untilBrief(w, instance, held), gives: givenBy(w, id, instance) })
   }
   return [...found.values()]
 }
