@@ -1339,6 +1339,10 @@ export class Commander<B extends Board = Session> {
       sums: [{ title: `Maneuver ${signed(roll.bonus)}`, parts }, { title: `CMD ${roll.goal}`, parts: goalParts }],
     }
   }
+  /** What a hit with this does instead of damage, in the words of what lies on the weapon. */
+  #bringsWith(w: World, id: string, weapon: string): string[] {
+    return w.actives(id).filter((it) => it.item === weapon && it.feature.text).map((it) => it.feature.text!)
+  }
   #attackHint(command: AnyCommand & { target: string }, options: Options, state = this.session.snapshot.state): Hint {
     return look(state, this.session.content, (w) => {
       const { actor } = options
@@ -1355,7 +1359,7 @@ export class Commander<B extends Board = Session> {
         title: `${p.name}: ${w.name(command.target)}`, chance: hitChance(w, preview, actor),
         coats: coats(preview.parts, attackRoll(w, preview, actor, { tags: preview.tags, target: command.target, weapon: slot.weapon, ability: p.ability, strength: p.strength })),
         lines: [
-          `${signed(preview.bonus)} against AC ${preview.ac}`, `${p.dice}${damage.total ? ` ${signed(damage.total)}` : ''} damage, ${Math.floor(averageHit(w, actor, command.target, preview, slot.weapon))} on average, ${low < 20 ? `${low}–20` : '20'}/×${p.crit[1]}`,
+          `${signed(preview.bonus)} against AC ${preview.ac}`, ...(p.dice === '0' ? ['No damage', ...this.#bringsWith(w, actor, slot.weapon)] : [`${p.dice}${damage.total ? ` ${signed(damage.total)}` : ''} damage, ${Math.floor(averageHit(w, actor, command.target, preview, slot.weapon))} on average, ${low < 20 ? `${low}–20` : '20'}/×${p.crit[1]}`]),
           ...(preview.veil ? [this.#veiled(preview.veil)] : []),
           ...(full ? [`${options.fullAttack.running ? options.fullAttack.slots.length : slotsOf(w, actor, ('style' in command ? command.style : []) ?? []).length} attacks${options.fullAttack.running ? ' left' : ''}`] : []),
         ],
