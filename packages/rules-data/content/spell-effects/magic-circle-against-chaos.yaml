@@ -1,0 +1,6 @@
+id: feature.magic-circle-against-chaos
+name: Magic Circle against Chaos
+text: Protects friends within 10 feet.
+kind: spell-effect
+aura: { feature: feature.protection-from-chaos, affects: allies, radius: 10, self: true }
+glyph: ward

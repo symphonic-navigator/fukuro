@@ -1,0 +1,10 @@
+id: feature.hard-to-fool
+name: Hard to Fool
+text: "Once a day: rolls twice with Sense Motive and takes the better roll. The first check of the day has it."
+kind: choice
+tags: [rogue-talent]
+resources: { hard-to-fool: { max: 1, per: rest } }
+on:
+  roll.before: { handler: roll-twice, params: { uses: hard-to-fool }, when: { tag: skill.sense-motive } }
+glyph: eye
+shelf: [Talking]

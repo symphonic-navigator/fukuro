@@ -2,6 +2,8 @@ id: creature.small-earth-elemental
 name: Small Earth Elemental
 text: A piece of the mountain that has noticed you.
 cr: 1
+roams: [plane-of-earth]
+band: [1, 8]
 type: outsider
 subtypes: [earth, elemental, extraplanar]
 alignment: N

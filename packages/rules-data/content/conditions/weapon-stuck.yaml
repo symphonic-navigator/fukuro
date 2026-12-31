@@ -1,0 +1,9 @@
+id: feature.weapon-stuck
+name: Weapon Stuck
+text: The weapon sticks to the creature it has hit. It takes a Strength check with DC 17 to pry it off. When the creature is down it comes off by itself.
+kind: condition
+stacking: stack
+actions: [action.pry-loose]
+on:
+  creature.dropped: { as: anyone, handler: end-with-source, params: { gives-back: true } }
+glyph: lock

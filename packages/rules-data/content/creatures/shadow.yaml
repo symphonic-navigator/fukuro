@@ -2,6 +2,8 @@ id: creature.shadow
 name: Shadow
 text: A patch of darkness with hands. What it touches grows weak.
 cr: 3
+roams: [any]
+band: [1, 12]
 type: undead
 subtypes: [incorporeal]
 alignment: CE

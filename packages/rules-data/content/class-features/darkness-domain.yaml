@@ -1,0 +1,10 @@
+id: feature.darkness-domain
+name: Darkness Domain
+text: "Dims the eyes of enemies, or takes their sight."
+kind: choice
+tags: [domain]
+resources: { touch-of-darkness: { max: "3 + mod.wis", per: rest } }
+actions: [action.touch-of-darkness]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.obscuring-mist: 1, action.blindness: 2 } } }
+glyph: unseen

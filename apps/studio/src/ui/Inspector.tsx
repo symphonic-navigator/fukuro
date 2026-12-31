@@ -18,6 +18,7 @@ import { describeItem, fitsInto, itemsFor, nameOfSlot } from './items.ts'
 import { BlockList, BlockSheet, MindSection } from './blocks.tsx'
 import { AreaSheet, MusicSection } from './music.tsx'
 import { SoundSection } from './sound.tsx'
+import { TerritorySection, TerritorySheet } from './territories.tsx'
 import { TriggerSection, TriggerSheet } from './triggers.tsx'
 import { Numbers } from './Numbers.tsx'
 import { Dialog, Field, Pick, Section } from './parts.tsx'
@@ -32,6 +33,7 @@ export function Inspector({ studio }: { studio: Studio }) {
   if (selection?.kind === 'secret') return <SecretSheet key={editor.scene.secrets[selection.index]!.key} studio={studio} index={selection.index} />
   if (selection?.kind === 'spot') return <SpotSheet key={editor.scene.spots[selection.index]!.key} studio={studio} index={selection.index} />
   if (selection?.kind === 'music') return <AreaSheet key={editor.area!.key} studio={studio} area={editor.area!} index={selection.index} />
+  if (selection?.kind === 'territory') return <TerritorySheet key={editor.territory!.key} studio={studio} territory={editor.territory!} index={selection.index} />
   if (selection?.kind === 'trigger') return <TriggerSheet key={editor.trigger!.key} studio={studio} trigger={editor.trigger!} index={selection.index} />
   if (selection && selection.kind !== 'creature' && isBlock(selection.kind)) return <BlockSheet key={`${selection.kind}${selection.index}`} studio={studio} kind={selection.kind} index={selection.index} />
   return <SceneSheet studio={studio} />
@@ -80,6 +82,7 @@ function SceneSheet({ studio }: { studio: Studio }) {
       <RegionSection studio={studio} />
       <MusicSection studio={studio} />
       <SoundSection studio={studio} />
+      <TerritorySection studio={studio} />
       <TriggerSection studio={studio} />
       <ShowSection studio={studio} />
       <Section title={`On the table (${scene.creatures.length})`}>

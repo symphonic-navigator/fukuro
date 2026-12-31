@@ -1,0 +1,7 @@
+id: feature.resilient
+name: Resilient
+text: Stays up on hit points that are only lent.
+kind: spell-effect
+state: { amount: 0 }
+modifiers: [{ stat: hp, value: state.amount }]
+glyph: heart

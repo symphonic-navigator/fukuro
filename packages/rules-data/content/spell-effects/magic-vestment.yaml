@@ -1,0 +1,6 @@
+id: feature.magic-vestment
+name: Magic Armor
+text: Armor or clothes count as magic.
+kind: spell-effect
+modifiers: [{ stat: enhancement.armor, value: "max(1, min(5, floor(caster.level / 4)))" }]
+glyph: armor

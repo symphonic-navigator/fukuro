@@ -5,6 +5,6 @@ text: Undead within 30 feet take 1d6 damage per two levels, half after a Will sa
 tags: [channel, positive]
 target: { kind: burst, size: 30, only: [undead] }
 uses: channel
-save: { type: will, dc: "10 + floor(class.cleric / 2) + mod.cha", effect: half }
+save: { type: will, dc: "10 + floor(class.cleric / 2) + mod.cha + rule.awes-undead", effect: half }
 damage: [{ dice: 1d6, times: "floor((class.cleric + 1) / 2)", bonus: "rule.burns-undead * class.cleric", type: positive }]
 glyph: skull

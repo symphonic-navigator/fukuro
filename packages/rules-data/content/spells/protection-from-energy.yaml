@@ -1,0 +1,15 @@
+id: action.protection-from-energy
+name: Protection from Energy
+text: "Swallows all damage of one kind of energy, 12 points per level, up to 120. For 10 minutes per level or until it is used up."
+target: { kind: creature, who: allies, range: touch }
+save: { type: fort, effect: negates, harmless: true }
+handler: choose-one
+params:
+  features: [feature.protected-from-acid, feature.protected-from-cold, feature.protected-from-electricity, feature.protected-from-fire, feature.protected-from-sonic]
+  prompt: against what?
+  duration: { minutes: "10 * caster.level" }
+  state: { left: "min(120, 12 * caster.level)" }
+spell: { lists: { cleric: 3, ranger: 2, wizard: 3 }, school: abjuration, resistance: true }
+worth: 0
+glyph: ward
+shelf: [Protection, Lasts long]

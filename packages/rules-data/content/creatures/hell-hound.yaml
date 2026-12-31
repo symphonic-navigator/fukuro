@@ -2,6 +2,8 @@ id: creature.hell-hound
 name: Hell Hound
 text: Fetches souls. Do not throw sticks, they catch fire.
 cr: 3
+roams: [hell]
+band: [1, 12]
 type: outsider
 subtypes: [extraplanar, fire]
 alignment: LE

@@ -2,6 +2,8 @@ id: creature.fiendish-wolf
 name: Fiendish Wolf
 text: Eyes like coals. It does not howl, it laughs.
 cr: 1
+roams: [hell, abyss]
+band: [1, 12]
 type: magical beast
 subtypes: [extraplanar]
 alignment: NE

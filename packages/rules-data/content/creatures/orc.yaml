@@ -2,6 +2,8 @@ id: creature.orc
 name: Orc
 text: Knows two solutions to every problem, and both are a falchion.
 cr: 0.33
+roams: [hills, mountains, underground]
+band: [1, 20]
 type: humanoid
 subtypes: [orc]
 alignment: CE

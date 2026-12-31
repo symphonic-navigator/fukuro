@@ -1,0 +1,13 @@
+id: action.lesser-restoration
+name: Lesser Restoration
+text: Gives back 1d4 points of one ability that was damaged, and takes away all tiredness.
+cost: 1-round
+rounds: 3
+target: { kind: creature, who: allies, range: touch }
+handler: restore
+params: { dice: 1d4, features: [feature.fatigued] }
+roll: No roll
+spell: { lists: { cleric: 2 }, school: conjuration, descriptors: [healing], resistance: true }
+worth: 3
+glyph: heal
+shelf: [Healing]

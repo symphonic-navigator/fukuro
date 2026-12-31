@@ -524,3 +524,23 @@ describe('sitting down', () => {
     expect(who(editor, 'brana').sits).toBeUndefined()
   })
 })
+
+test('a territory is drawn like a trigger, and squares without a danger are shown', () => {
+  const editor = make()
+  editor.use({ type: 'territory', with: 'outline' })
+  for (const [x, y] of [[0, 0], [4, 0], [4, 4], [0, 4]] as const) editor.click(at(x, y))
+  expect(editor.scene.territories).toEqual([{ key: 'territory', shapes: [], squares: [], outline: [[0, 0], [4, 0], [4, 4], [0, 4]] }])
+  expect(editor.overlays(false).squares!.target).toHaveLength(16)
+  const [width, height] = editor.scene.size
+  expect(editor.overlays(false).squares!.far).toHaveLength(width * height)
+  editor.edit((s) => { s.territories[0]!.danger = 2 })
+  expect(editor.overlays(false).squares!.far).toHaveLength(width * height - 16)
+  editor.select({ kind: 'territory', index: 0 })
+  expect(drag(editor, [2, 2], [3, 2])).toBe(true)
+  expect(editor.territory!.outline[0]).toEqual([1, 0])
+  const read = readScene(writeScene(editor.scene), content)
+  expect(read.ok && read.scene).toEqual(editor.scene)
+  editor.remove()
+  expect(editor.scene.territories).toEqual([])
+  expect(editor.scene.triggers).toEqual([])
+})

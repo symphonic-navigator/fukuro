@@ -19,6 +19,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | See a scene from above as text, and find out what is wrong with it | [look-at-a-scene-from-above.md](look-at-a-scene-from-above.md) |
 | Say what a spot is good for: hiding, shooting, a post, a way out | [add-a-place.md](add-a-place.md) |
 | Add barrels that burn, a catapult, an altar, falling rocks | [add-something-to-use-in-a-fight.md](add-something-to-use-in-a-fight.md) |
+| Say where the camera looks by itself: at targets, at what was found | [point-the-camera.md](point-the-camera.md) |
 | Change the words when a fight begins and ends, and the red edge meanwhile | [frame-a-fight.md](frame-a-fight.md) |
 | Direct a fight: waves, phases, rituals, goals | [direct-a-fight.md](direct-a-fight.md) |
 | Let a script have a say in what an enemy does | [add-a-fight-script.md](add-a-fight-script.md) |
@@ -54,6 +55,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let guards walk a round | [add-a-patrol.md](add-a-patrol.md) |
 | Say who belongs together, who fights together, and who hates whom, truces included | [add-a-faction.md](add-a-faction.md) |
 | Light a scene, let somebody hide or lie in wait | [let-somebody-hide.md](let-somebody-hide.md) |
+| Let a chest be a monster, or give an ambush away by its marks | [disguise-somebody-as-a-chest.md](disguise-somebody-as-a-chest.md) |
 | Let somebody carry a light: a torch, a spell, a blessing; and let a story give anybody a feature for a time | [let-somebody-carry-a-light.md](let-somebody-carry-a-light.md) |
 | Start a fight, let others join it, flee, and end it | [start-and-end-a-fight.md](start-and-end-a-fight.md) |
 | Say how enemies think: courage, tactics, whom they like to strike | [say-how-enemies-think.md](say-how-enemies-think.md) |
@@ -161,6 +163,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Ask the player before they leave a place, sleep or part with somebody, warn of quests that would fail, and call it off | [ask-before-a-step.md](ask-before-a-step.md) |
 | Close a quest when it is too late, or mend one that gets stuck | [close-a-quest.md](close-a-quest.md) |
 | Bring options into dialogues from outside, or decide who talks to whom | [change-a-dialogue-from-outside.md](change-a-dialogue-from-outside.md) |
+| Say how dangerous a part of the country is, and who comes over the party there at night | [say-how-dangerous-a-place-is.md](say-how-dangerous-a-place-is.md) |
 | Call something when the party comes to a place: a remark, a script | [react-to-where-the-party-walks.md](react-to-where-the-party-walks.md) |
 | Let somebody make a remark in passing, as text over their head and with a voice | [let-somebody-make-a-remark.md](let-somebody-make-a-remark.md) |
 | Let somebody take a thing in a conversation and put it on; run a script when a line or an answer comes | [let-somebody-put-something-on.md](let-somebody-put-something-on.md) |

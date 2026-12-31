@@ -1,5 +1,5 @@
 // Short-lived things: projectiles, bursts of light, sparks. Everything is a mesh that glows and goes.
-import { AdditiveBlending, Color, ConeGeometry, CylinderGeometry, Group, Light, Mesh, MeshBasicNodeMaterial, Object3D, SphereGeometry, Sprite, SpriteNodeMaterial, Vector3 } from 'three/webgpu'
+import { AdditiveBlending, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, Light, Mesh, MeshBasicNodeMaterial, Object3D, PlaneGeometry, type Node, SphereGeometry, Sprite, SpriteNodeMaterial, Vector3 } from 'three/webgpu'
 import { float, max, mx_noise_float, normalView, positionGeometry, positionViewDirection, positionWorld, pow, sin, time, uniform, uv, vec3 } from 'three/tsl'
 
 const glowing = (color: string, strength = 3) => {
@@ -84,6 +84,34 @@ export function motes(color: string): { object: Object3D; set(t: number): void }
         const radius = 0.55 * (1 - t * 0.6)
         mote.position.set(Math.cos(angle) * radius, 0.15 + t * 1.3 + Math.sin(i * 2.4) * 0.12, Math.sin(angle) * radius)
       })
+    },
+  }
+}
+/** How often it glows up. */
+const GLEAMS = 3
+/** What glows up where something was found: a pillar of light and a ring, a few times. */
+export function gleam(color: string): { object: Object3D; set(t: number): void } {
+  const group = new Group()
+  const level = uniform(0)
+  const tint = new Color(color)
+  const light = (strength: number, fade: Node<'float'>) => {
+    const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide })
+    material.colorNode = vec3(tint.r, tint.g, tint.b).mul(strength)
+    material.opacityNode = fade.mul(level)
+    return material
+  }
+  const pillar = new Mesh(new CylinderGeometry(0.62, 0.5, 2.4, 28, 1, true), light(1.6, pow(max(float(1).sub(uv().y), 0), 1.6).mul(pow(normalView.dot(positionViewDirection).abs(), 1.5)).mul(1.1)))
+  pillar.position.y = 1.2
+  const far = uv().sub(0.5).length().mul(2)
+  const pool = new Mesh(new PlaneGeometry(3, 3), light(2.2, pow(max(float(1).sub(far), 0), 1.6)))
+  pool.rotation.x = -Math.PI / 2
+  pool.position.y = 0.06
+  group.add(pillar, pool)
+  return {
+    object: group,
+    set(t) {
+      level.value = Math.sin(Math.PI * Math.min(1, t * 1.02)) ** 0.4 * (0.35 + 0.65 * Math.sin(Math.PI * GLEAMS * t) ** 2)
+      group.scale.set(1, 0.6 + 0.4 * Math.min(1, t * 4), 1)
     },
   }
 }

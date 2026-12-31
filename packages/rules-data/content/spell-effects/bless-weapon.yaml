@@ -1,0 +1,7 @@
+id: feature.bless-weapon
+name: Bless Weapon
+text: Weapons count as good and magic. Critical hits on the evil are always confirmed.
+kind: spell-effect
+tags: [counts-as-good, counts-as-magic]
+rules: [{ rule: crit-confirms, set: true, when: { all: [{ target-is: evil }, { tag: manufactured }] } }]
+glyph: bless

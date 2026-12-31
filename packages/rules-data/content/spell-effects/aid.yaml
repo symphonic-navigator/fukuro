@@ -1,0 +1,11 @@
+id: feature.aid
+name: Aid
+text: +1 on attack rolls and on saves against fear, and temporary hit points.
+kind: spell-effect
+modifiers:
+  - { stat: attack, value: 1, type: morale }
+  - { stat: save.all, value: 1, type: morale, when: { tag: fear } }
+on:
+  feature.applied: { as: target, handler: temporary-hit-points, params: { dice: 1d8, bonus: "min(10, caster.level)" } }
+  feature.ending: { as: target, handler: temporary-hit-points, params: { dice: 1d8, bonus: "min(10, caster.level)" } }
+glyph: heart

@@ -50,6 +50,8 @@ const turnOf = (w: World, id: string): Turn => {
   return turn
 }
 /** Why the cost can't be paid, or null. A standard action can be used as a move action. */
+/** What it costs somebody to get up from the ground. */
+export const standUpCost = (w: World, id: string): Cost => (w.rule(id, 'stands-up-freely') ? 'free' : 'move')
 export function costProblem(w: World, id: string, cost: Cost): string | null {
   // Between fights there is time enough.
   if (!w.state.encounter) return w.isUp(id) && w.rule(id, 'can-act') ? null : 'cannot act now'
@@ -249,12 +251,12 @@ export const COMMANDS = {
     },
   }),
   'stand-up': command({
-    doc: 'Get up from the ground. A move action that provokes.',
+    doc: 'Get up from the ground. A move action that provokes, or a free one with the rule stands-up-freely.',
     schema: z.strictObject({ type: z.literal('stand-up'), actor }),
     turn: true,
-    problem: (w, c) => firstProblem(w.has(c.actor, 'feature.prone') ? null : 'is not on the ground', () => costProblem(w, c.actor, 'move')),
+    problem: (w, c) => firstProblem(w.has(c.actor, 'feature.prone') ? null : 'is not on the ground', () => costProblem(w, c.actor, standUpCost(w, c.actor))),
     run(w, c) {
-      pay(w, c.actor, 'move')
+      pay(w, c.actor, standUpCost(w, c.actor))
       combat.provoke(w, c.actor, 'standing-up')
       if (w.isUp(c.actor)) w.removeFeature(c.actor, 'feature.prone', 'stood up')
     },
@@ -602,12 +604,7 @@ export const COMMANDS = {
       pay(w, c.actor, 'move')
       combat.provoke(w, c.actor, 'item')
       if (!w.isUp(c.actor)) return
-      w.itemState(c.item).where = placeFor(w, c.actor)
-      w.touch()
-      w.log({ type: 'item', item: c.item, creature: c.actor, change: 'picked-up' })
-      // Whoever has just lost it out of the hand has it in the hand again.
-      const back = missingPieces(w, c.actor).find(([slot, item]) => item === c.item && !inSlot(w, c.actor, slot))
-      if (back) equip(w, c.actor, c.item, back[0])
+      takeUp(w, c.actor, c.item)
     },
   }),
   search: command({
@@ -864,6 +861,15 @@ export function dropItem(w: World, item: string, from: string): void {
   w.itemState(item).where = { at: 'ground', point: at ? { ...at } : null }
   w.touch()
   w.log({ type: 'item', item, creature: from, change: 'dropped' })
+}
+/** An item from the ground comes back to somebody, wherever it lies. */
+export function takeUp(w: World, id: string, item: string): void {
+  w.itemState(item).where = placeFor(w, id)
+  w.touch()
+  w.log({ type: 'item', item, creature: id, change: 'picked-up' })
+  // Whoever has just lost it out of the hand has it in the hand again.
+  const back = missingPieces(w, id).find(([slot, it]) => it === item && !inSlot(w, id, slot))
+  if (back) equip(w, id, item, back[0])
 }
 /** Whoever is stopped inside someone else's square is pushed to the nearest free one. */
 function settle(w: World, id: string): void {

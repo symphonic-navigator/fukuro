@@ -1,0 +1,10 @@
+id: action.dazing-touch
+name: Dazing Touch
+shelf: [Control, Melee]
+text: Dazes a living creature you touch for a round, if it has no more hit dice than you have levels of cleric.
+tags: [mind-affecting]
+target: { kind: creature, who: enemies, range: touch, maxHitDice: class.cleric }
+attack: melee-touch
+uses: dazing-touch
+apply: [{ feature: feature.dazed, duration: { rounds: 1 } }]
+glyph: spiral

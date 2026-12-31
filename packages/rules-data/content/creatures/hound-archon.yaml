@@ -2,6 +2,8 @@ id: creature.hound-archon
 name: Hound Archon
 text: Heaven's watchdog walks upright and carries a greatsword. Loyal, just, and not to be argued with.
 cr: 4
+roams: [heaven]
+band: [1, 5]
 type: outsider
 subtypes: [archon, extraplanar]
 alignment: LG

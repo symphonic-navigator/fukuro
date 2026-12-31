@@ -191,13 +191,13 @@ export function MapWindow({ studio, onClose }: { studio: Studio; onClose: () => 
 }
 const hint = (tool: string): string | null => ({
   hill: 'Drag a rectangle for the hill, with its slopes.', floor: 'Drag a rectangle for the floor.', stairs: 'Drag from the lower end to the upper end.', door: 'Drag a line for the door.', place: 'Drag a rectangle, or click for a single square.', link: 'Drag from the lower end to the upper end.',
-  patrol: 'Every click adds a point to the round. Escape when it is complete.', object: 'Click to put it down.', camp: 'Click where the fire is.', passage: 'Click where the party leaves the scene.', trigger: 'Escape when the area is complete.', several: 'Drag a frame around things. A click adds one or takes it out. Drag one of them to move them all.',
+  patrol: 'Every click adds a point to the round. Escape when it is complete.', object: 'Click to put it down.', camp: 'Click where the fire is.', passage: 'Click where the party leaves the scene.', trigger: 'Escape when the area is complete.', territory: 'Escape when it is complete. Amber squares have no danger yet.', several: 'Drag a frame around things. A click adds one or takes it out. Drag one of them to move them all.',
 } as Record<string, string>)[tool] ?? null
 /** Where the chosen thing is: x, y, width, height. */
 function outlineOf(scene: Scene, picked: Picked): [number, number, number, number] | null {
   const { kind } = picked
   if (kind === 'creature') { const at = scene.creatures.find((c) => c.key === picked.key)?.at; return at ? [Math.floor(at[0]), Math.floor(at[1]), 1, 1] : null }
-  if (kind === 'music' || kind === 'trigger') return null
+  if (kind === 'music' || kind === 'trigger' || kind === 'territory') return null
   const it = (listOf(scene, kind) as { at?: number[]; from?: number[]; to?: number[]; size?: number[] }[])[picked.index]
   if (!it) return null
   if (it.from && it.to) return [Math.min(it.from[0]!, it.to[0]!) - 0.3, Math.min(it.from[1]!, it.to[1]!) - 0.3, Math.abs(it.from[0]! - it.to[0]!) + 0.6, Math.abs(it.from[1]! - it.to[1]!) + 0.6]

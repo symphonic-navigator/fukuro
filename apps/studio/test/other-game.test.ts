@@ -131,7 +131,7 @@ describe('a second game', () => {
 
 describe('its own scripts', () => {
   it('make a glove a weapon and a magic implement, and ask the story', async () => {
-    expect([scripts.problems, scripts.all.map((it) => it.name)]).toEqual([[], ['charge-the-glove', 'let-the-storm-go', 'show-the-glove', 'dress-for-work', 'hide-in-steam', 'scald', 'pressure', 'blow-off']])
+    expect([scripts.problems, scripts.all.map((it) => it.name)]).toEqual([[], ['charge-the-glove', 'let-the-storm-go', 'show-the-glove', 'dress-for-work', 'hide-in-steam', 'scald', 'pressure', 'blow-off', 'night-shift']])
     expect(problemsWith({ id: 'feature.x', name: 'X', kind: 'item-property', on: { 'attack.hit': { as: 'attacker', handler: 'charge-the-gloves' } } })).toContain('did you mean "charge-the-glove"')
     const ground = () => ({ blocks: 'none' as const, x: 0, y: 0 })
     const close = { ...scene, creatures: scene.creatures.map((c) => (c.key === 'hound' ? { ...c, at: [7, 8] as [number, number] } : c)) }

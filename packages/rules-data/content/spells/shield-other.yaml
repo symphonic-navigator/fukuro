@@ -1,0 +1,9 @@
+id: action.shield-other
+name: Shield Other
+text: "A friend gets +1 on armor class and saves, and half of all their wounds go to you. For an hour per level."
+target: { kind: creature, who: allies, self: false, range: "25 + 5 * floor(caster.level / 2)" }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.shield-other, duration: { hours: caster.level } }]
+spell: { lists: { cleric: 2 }, school: abjuration, resistance: true }
+glyph: together
+shelf: [Protection, Lasts long]

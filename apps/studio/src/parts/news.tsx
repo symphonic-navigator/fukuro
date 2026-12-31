@@ -23,7 +23,7 @@ const SHARDS = Array.from({ length: COLUMNS * ROWS }, (_, i): CSSProperties => {
     transformOrigin: `${((x + 0.5) / COLUMNS) * 100}% ${((y + 0.5) / ROWS) * 100}%`,
   } as CSSProperties
 })
-const Words = ({ of: { kind, title, text } }: { of: Notice }) => <>{title && <span>{title}{(kind === 'item' || kind === 'rested') && ':'}</span>}<b>{text}</b></>
+const Words = ({ of: { kind, title, text } }: { of: Notice }) => <>{title && <span>{title}{(kind === 'item' || kind === 'healed' || kind === 'rested') && ':'}</span>}<b>{text}</b></>
 
 /** So many pictures stand beside the names. More would push them out. */
 const MOST_PICTURES = 4

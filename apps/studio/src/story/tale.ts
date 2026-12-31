@@ -1,7 +1,7 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
   SEQUENCE_OUTCOME, type SequenceSound, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, afterLastBlow, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit, hasRaids, nightHere, raidTonight, type NightHere, feed, hungryAt, sleepThrough, supperOf, type Supper,
-  type Coat, type Companion, type FightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
+  type Coat, type Companion, type FightScript, type NightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   belongsToParty, leftBehind, coins, dropItems, forSale, isForSale, keeping, load, lookedAt, markNew, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, findsOf, isStrike, tells, throwsOf, fallTogether, type Ability,
   eyeOf, foesInSight, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
@@ -199,6 +199,8 @@ export interface TaleOptions {
   others?: OtherScenes
   /** Scripts of the game that have a say in what enemies do. */
   scripts?: readonly FightScript[]
+  /** Those that say who comes at night. */
+  nights?: readonly NightScript[]
 }
 /** Where the quest goes on that the player follows. An arrow, a needle or a line of words can be made of it; how it looks is not said here. */
 export interface Pointer {
@@ -368,7 +370,7 @@ export class Tale {
       return { ...game, world: options.renewed ? caughtUp(world, this.deps, game.story.fates) : world }
     }
     const matter = itemsThatMatter(story)
-    this.deps = { scene, ground, content, factions: factionsOf(story), settings: runSettingsOf(story.content.settings), matters: (item) => matter.has(item) || !story.mayLose(this.game, item), ...(options.scripts ? { scripts: options.scripts } : {}) }
+    this.deps = { scene, ground, content, factions: factionsOf(story), settings: runSettingsOf(story.content.settings), matters: (item) => matter.has(item) || !story.mayLose(this.game, item), ...(options.scripts ? { scripts: options.scripts } : {}), ...(options.nights ? { nights: options.nights } : {}) }
     const tale = this
     this.ready = new Readying({
       deps: this.deps, get game() { return tale.game }, get roaming() { return tale.roaming }, halt: () => this.#halt(), say: (text) => this.#mention(text), changed: () => this.#o.changed(), goOn: () => void this.#go(),
@@ -594,7 +596,7 @@ export class Tale {
   objectMiddle(object: SceneObject): Point2 { const { at, height } = middleOf(object); return { x: at[0], y: at[1], height } }
   /** The thing one points at: by its picture, or close to it. */
   #objectAt({ thing, point }: Hit): SceneObject | null {
-    const shown = (o: SceneObject) => objectShown(o, this.game.world.game)
+    const shown = (o: SceneObject) => objectShown(o, this.game.world)
     if (thing?.kind === 'object') { const it = this.scene.objects[thing.index]; return it && shown(it) ? it : null }
     if (!point) return null
     const near = this.scene.objects.filter(shown).map((o) => { const m = this.objectMiddle(o); return { o, far: Math.hypot(m.x - point.x, m.y - point.y) + Math.abs(m.height! - (point.height ?? 0)) / 3 } }).filter(({ far }) => far < 0.7)
@@ -678,7 +680,7 @@ export class Tale {
     const { world } = this.game
     const object = passageOpen(passage, world) ? undefined : this.scene.objects.find((o) => o.key === passage.through)
     const uses = object ? usesOf(world, this.scene, object.key) : []
-    return object && objectShown(object, world.game) && this.#isOfUse(object, uses) ? { do: 'use', object, uses } : { do: 'leave', passage }
+    return object && objectShown(object, world) && this.#isOfUse(object, uses) ? { do: 'use', object, uses } : { do: 'leave', passage }
   }
   /** The way that leads through an open door or trapdoor, the closest one if there are several. */
   #wayBehind(object: SceneObject): ScenePassage | null {
@@ -1586,7 +1588,8 @@ export class Tale {
     // The evening may have changed who is there and what is in the bag.
     const supper = supperOf(before, this.deps, this.story.host, before.resting?.fed ?? null)
     const here = nightHere(before, this.deps)
-    const { world: dark, raid } = raidTonight(before, this.deps)
+    const { world: dark, raid, problems } = raidTonight(before, this.deps)
+    this.#toldBuilder(problems)
     const world = sleepThrough(dark, this.#o.content, this.story.host, supper, { here, ...(raid ? { hours: raid.hours } : {}) })
     this.night = nightBetween(before.game, world.game, this.#o.content, hungryAt(supper))
     this.#watched = null
@@ -1596,6 +1599,13 @@ export class Tale {
     }
     this.#hear([{ type: 'rested', kind: 'night', ...(camp === undefined ? {} : { camp }) }], { ...world, resting: before.resting && { ...before.resting, phase: 'morning' } })
   }
+  /** Something for whoever builds the game, once each: it is in the log. */
+  #toldBuilder(problems: readonly string[]): void {
+    const fresh = problems.filter((text) => !this.#warned.has(text))
+    for (const text of fresh) this.#warned.add(text)
+    this.session.narrate(fresh.map((text) => ({ who: null, text })))
+  }
+  readonly #warned = new Set<string>()
   /** The night is over. */
   async wake(): Promise<void> {
     if (!this.night) return
@@ -1772,7 +1782,7 @@ export class Tale {
     for (const e of events) {
       if (e.type === 'suspects') this.#warn(e.sees ? `${this.nameOf(e.by)} has seen something, and comes to look` : `${this.nameOf(e.by)} has heard something`)
       if (e.type === 'calms' && this.people.includes(e.by)) this.#mention(`${this.nameOf(e.by)} has found nothing, and goes back`)
-      if (e.type === 'spotted') { this.#warn(`${this.nameOf(e.by)} notices ${this.nameOf(e.who)} lying in wait`); this.#show() }
+      if (e.type === 'spotted') { const posed = this.#posed(e.who); this.#warn(posed ? `${this.nameOf(e.by)} sees through it: the ${posed.toLowerCase()} is no ${posed.toLowerCase()}` : `${this.nameOf(e.by)} notices ${this.nameOf(e.who)} lying in wait`); this.#show() }
     }
     const smashed = events.find((e) => e.type === 'smashed')
     let note: string | undefined
@@ -1788,6 +1798,8 @@ export class Tale {
       if (!this.#o.opens) this.#warn(noticed.ambush ? 'An ambush!' : `${this.nameOf(noticed.by)} has noticed ${this.nameOf(noticed.who)}`)
       this.#calm = this.game
       const { by, who } = noticed
+      // Whoever comes out of hiding is there when the moment stands still, and not only with the first move.
+      if (noticed.ambush || this.#posed(by)) this.#show()
       return void this.#fight([by], { noticed: { by, who }, ...(noticed.ambush ? { first: by, unaware: this.#active() } : {}) })
     }
     const sighted = events.find((e) => e.type === 'sighted')
@@ -2165,9 +2177,12 @@ export class Tale {
       return changed()
     }
     // The die falls before anybody knows what came of it.
-    const { log } = (step.status === 'talking' || step.status === 'failed' ? step.talk.draft : step.commit.game).story
+    const next = step.status === 'talking' || step.status === 'failed' ? step.talk.draft : step.commit.game
+    const { log } = next.story
     const rolls = step.status === 'failed' ? [{ n: 0, at: 0, type: 'check', ...step.roll } as StoryEvent] : fallen ? [] : log.filter((e) => e.n > this.#seen && e.type === 'check')
     const rests = step.status === 'failed' ? [] : log.filter((e) => e.n > this.#seen && isRest(e))
+    const healed = step.status === 'failed' ? undefined : log.findLast((e) => e.n > this.#seen && e.type === 'healed')
+    const wounds = this.now.world.game
     this.#seen = Math.max(this.#seen, log.at(-1)?.n ?? 0)
     for (const event of rolls) {
       this.busy = true
@@ -2188,6 +2203,7 @@ export class Tale {
       return changed()
     }
     for (const event of rests) this.#tellRest(event)
+    if (healed && rests.length === 0) this.#tellHealed(wounds, next.world.game)
     if (step.status === 'talking') {
       this.moved = this.#movesOf(step.talk.draft)
       const before = this.game
@@ -2606,10 +2622,16 @@ export class Tale {
     const { leader } = this
     const closest = (id: string, all: readonly string[]) => [...all].sort((a, b) => this.#far(id, a) - this.#far(id, b))[0]
     const ours = first !== undefined && this.#active().includes(first)
-    const what: Began = noticed ? { how: unaware ? 'ambush' : 'noticed', by: noticed.by, whom: noticed.who, foes }
+    const what: Began = noticed ? { how: unaware ? 'ambush' : 'noticed', by: noticed.by, whom: noticed.who, foes, posed: this.#posed(noticed.by) }
       : ours ? { how: 'strike', by: first, whom: closest(first, foes), foes, ...(cast ? { with: cast.name } : {}) }
         : { how: this.#spoke ? 'talk' : 'story', by: leader ? closest(leader, foes) : undefined, whom: leader ?? undefined, foes }
     return whyWords(world, this.deps, fought, what, (id) => this.nameOf(id), this.#o.begins?.() ?? 'Combat')
+  }
+  /** The name of the thing somebody has posed as. */
+  #posed(id: string): string | undefined {
+    const key = this.scene.creatures.find((c) => this.game.world.ids[c.key] === id)?.['poses-as']
+    const thing = this.scene.objects.find((o) => o.key === key)
+    return thing && nameOfObject(thing)
   }
   #far(a: string, b: string): number { const [p, q] = [this.places[a], this.places[b]]; return p && q ? Math.hypot(p.x - q.x, p.y - q.y) : Infinity }
   /** Hears of a fight that has begun with a spell: who casts it, and the order itself if it goes off before anybody else can act. */
@@ -2975,6 +2997,13 @@ export class Tale {
     if (this.#rests.has(event)) return
     this.#rests.add(event)
     this.#add('rested', String(event['words'] ?? ''), 'The party is rested')
+  }
+  /** Who has got how many hit points back by the story. */
+  #tellHealed(before: GameState, now: GameState): void {
+    for (const { creature: id } of now.party) {
+      const back = (before.creatures[id]?.damage ?? 0) - (now.creatures[id]?.damage ?? 0)
+      if (back > 0) this.#add('healed', 'Healed', `${this.nameOf(id)} +${back}`)
+    }
   }
   #tellMoney(money: number): void {
     if (money !== 0) this.#add('item', money > 0 ? 'Received' : 'Paid', coins(Math.abs(money), this.#o.content), money > 0 ? [COINS] : [])

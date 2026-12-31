@@ -1,0 +1,9 @@
+id: feature.weapon-training
+name: Weapon Training
+text: Weapon Focus with a weapon of your choice.
+kind: choice
+tags: [rogue-talent]
+on:
+  progression.assembling: { handler: open-choice, params: { progression: class.rogue, choice: weapon-training-focus, name: Weapon Training, text: "+1 on attack rolls with one kind of weapon.", from: [feature.weapon-focus] } }
+glyph: aim
+shelf: [Fighting]

@@ -27,6 +27,8 @@ Use this for scenes in which one can sneak: lamps, dark corners, ambushes.
      - { key: look1, name: Lookout, hero: rogue 1, side: monsters, at: [8, 10], hides: true }
    ```
 
+   `tell: <key of a secret>` gives them away to whoever finds that secret. Somebody who sits there as a chest: [disguise-somebody-as-a-chest.md](disguise-somebody-as-a-chest.md).
+
 4. Let the party sneak up on somebody. `looks` is the point a creature looks at; without it, that is the middle of the scene. `absorbed: true` hears no steps, neither loud ones nor soft ones. Whoever stays behind its back can walk right up to it and strike first. What comes round to the front is seen.
 
    ```yaml

@@ -44,12 +44,16 @@ export function planOf(scene: Scene, footprintOf: FootprintOf, landOf: LandOf = 
     shapes.push({ kind: 'hole', area: between(start, to, wide), height: top })
   }
   const gates: Gate[] = []
+  const posed = new Set(scene.creatures.flatMap((c) => c['poses-as'] ?? []))
   for (const object of scene.objects) {
     const bottom = object.height ?? heightAt(...(object.kind === 'door' ? [(object.from[0] + object.to[0]) / 2, (object.from[1] + object.to[1]) / 2] as const : object.at))
     if (object.kind === 'door') gates.push({ object: object.key, shape: { kind: 'solid', area: between(object.from, object.to, object.thickness), bottom, top: bottom + WALL, blocks: 'sight' }, when: CLOSED, opens: ['closed'] })
     if (object.kind === 'chest') {
       const { x, y } = footprintOf(object.asset)
-      shapes.push({ kind: 'solid', area: { at: object.at, size: [2 * x, 2 * y], turn: object.turn }, bottom, top: bottom + LOW, blocks: 'movement' })
+      const shape: Gate['shape'] = { kind: 'solid', area: { at: object.at, size: [2 * x, 2 * y], turn: object.turn }, bottom, top: bottom + LOW, blocks: 'movement' }
+      // One that may turn out to be a creature is only in the way as long as it stands there.
+      if (posed.has(object.key)) gates.push({ object: object.key, shape, when: ['open', 'closed', 'locked', 'broken'] })
+      else shapes.push(shape)
     }
     if (object.kind === 'barrel' || object.kind === 'device') {
       const { blocks, x, y, round } = footprintOf(object.asset)

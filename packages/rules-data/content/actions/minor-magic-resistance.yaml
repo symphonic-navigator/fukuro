@@ -1,0 +1,6 @@
+id: action.minor-magic-resistance
+name: Resistance
+like: action.resistance
+provokes: true
+save: { dc: "10 + mod.int" }
+uses: minor-magic

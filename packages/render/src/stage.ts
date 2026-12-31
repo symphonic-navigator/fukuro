@@ -9,11 +9,13 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Actor, FOOT } from './actors.ts'
 import { Bearers, CARRIED_LIGHTS, type Glow } from './carried.ts'
+import { aimOf, type Aim } from './aim.ts'
 import { TableCamera, type Cover } from './camera.ts'
+import type { Place } from './framing.ts'
 import { groundSeen, lampTurns, nearestLamps, sunRound, type LampTurns, type Ray, type Round } from './nearby.ts'
 import type { Catalog, LampInfo, LandAsset, LandScape, PoseName } from './catalog.ts'
 import { BOLT, HAZE_LIGHT, NO_LIGHTNING, skyLight, type SkyLight, type Strike } from './lightning.ts'
-import { aura, beam, burst, disposeAll, motes, projectile } from './effects.ts'
+import { aura, beam, burst, disposeAll, gleam, motes, projectile } from './effects.ts'
 import { GroundSheets, type GroundPaint } from './grounds.ts'
 import { edgeLine } from './edge.ts'
 import { Guest, GUEST_LIGHTS, together } from './guest.ts'
@@ -32,7 +34,7 @@ import { Slices, strips } from './slices.ts'
 import { isSlim, sameSpend, spendOf, type OwnQuality, type Spend } from './spend.ts'
 import { upscale, type Small } from './upscale.ts'
 import { heardFrom, platformAt, type Heard } from './steps.ts'
-import type { ActorView, Cue, CueSound, Hit, Mood, Overlays, Point2, Pose, SceneView, ThingKind, WallView } from './view.ts'
+import type { ActorView, Cue, CueSound, Follow, Hit, Mood, Overlays, Point2, Pose, SceneView, ThingKind, WallView } from './view.ts'
 
 const LEVEL = [0, 0] as const
 /** A floor above the ground, or stairs: a rectangle along its own axes, with a height that may rise along the first one. */
@@ -50,6 +52,10 @@ export interface StageOptions { quality?: QualityChoice; upscale?: boolean; /** 
   /** The stage that was lost. The new one takes over its camera and whom that follows. */
   after?: Stage | null }
 
+/** Seconds that the camera stays at a shot after everything about it is over. */
+const LINGER = 0.6
+/** Seconds that something found glows, and the camera shows it. */
+const GLEAM_SECONDS = 2.4
 /** Soft corners are worked out with this share of the points on each side. */
 const CORNERS = 0.5
 /** What the renderer of three.js keeps to itself. If it is called something else one day, nothing is let go, and nothing breaks. */
@@ -135,8 +141,17 @@ export class Stage {
   #actors = new Map<string, Actor>()
   /** So many squares around the middle of the picture no things stand, such as while somebody is looked at closely. Their light stays. */
   clear = 0
-  /** The camera goes along with whoever has the turn. */
-  follow = true
+  /** Whom the camera goes along with. */
+  follow: Follow = 'target'
+  /** Something that was ordered is still being done. The camera waits with coming back until it is over. */
+  acting = false
+  /** Somebody else moves the camera, such as a conversation: what is found meanwhile only glows. */
+  busy = false
+  /** Whom and what the camera shows besides whoever leads. Seconds until it comes back. */
+  #aim: { left: number } | null = null
+  #glance: { who: string; at: Point2; left: number; /** Whoever has found it is too far away to be in the picture as well. */ alone: boolean } | null = null
+  /** The camera is at something that was found, and not at the party. Nobody should walk on meanwhile. */
+  get elsewhere(): boolean { return this.#glance?.alone === true }
   #leading: string | null = null
   #sun = new DirectionalLight()
   #sky = new HemisphereLight()
@@ -593,7 +608,7 @@ export class Stage {
       actor.sitOn(seat)
       actor.sneaks = sneaks
       if (light !== undefined) actor.view = { ...actor.view, light }
-      if (this.follow && id === this.#leading) this.camera.follow(x, y)
+      if (!this.#glance && this.#accompanied(id)) this.camera.follow(x, y)
     }
   }
   /** How high the floors are, for squares that lie on them. In feet. */
@@ -625,8 +640,9 @@ export class Stage {
     const found = this.#actors.get(actor)
     if (!found) return
     if (along) this.#leading = actor
+    this.#glance = null
     this.camera.loose = false
-    this.camera.look(found.center.x, found.center.y)
+    this.camera.glide(found.center.x, found.center.y)
   }
   /** Who says something right now. `mouth` is asked before each picture what their lips do. */
   setTalking(actor: string | null, mouth: (() => Mouth | null) | null = null): void {
@@ -636,17 +652,69 @@ export class Stage {
   gesture(who: string, movement: string): { seconds: number; stop(): void } | null { return this.#actors.get(who)?.gesture(movement) ?? null }
   /** Somebody has set the picture with care: it stays, whoever moves. */
   still = false
-  /** Back to whoever has the turn, as soon as they do something. */
+  /** The camera goes along with them. */
+  #accompanied(actor: string): boolean {
+    return actor === this.#leading && this.follow !== 'never' && (this.follow !== 'mine' || this.#actors.get(actor)?.view.ours === true)
+  }
+  /** Back to whoever has the turn, as soon as they do something. Whoever looks around while others act is left alone until the next turn. */
   #accompany(actor: string): void {
-    if (this.follow && !this.still && actor === this.#leading) this.focus(actor)
+    if (this.still || !this.#accompanied(actor) || (this.camera.loose && !this.#actors.get(actor)?.view.ours)) return
+    this.focus(actor)
+  }
+  #placeOf(id: string): Place | null {
+    const actor = this.#actors.get(id)
+    return actor ? { x: actor.center.x, y: actor.center.y, height: Math.max(actor.lift * FOOT, this.#height(actor.center.x, actor.center.y)), tall: actor.height } : null
+  }
+  /** Shows somebody together with what they aim at. Nothing happens if all of it can be seen already. */
+  aim({ who, at }: Aim): void {
+    if (this.follow !== 'target' || this.still || this.camera.loose) return
+    const from = who.map((id) => this.#placeOf(id)).filter((it) => it !== null)
+    const to = at.map((it): Place | null => typeof it === 'string' ? this.#placeOf(it) : { ...it, height: Math.max((it.height ?? 0) * FOOT, this.#height(it.x, it.y)) }).filter((it) => it !== null)
+    // Of whoever cannot be seen the camera gives nothing away.
+    if (from.length === 0 || to.length === 0) return
+    this.#glance = null
+    this.#aim = { left: LINGER }
+    this.camera.include([from[0]!, ...from.slice(1), ...to])
+  }
+  /** How high the ground is that the camera looks at. */
+  #groundOf(x: number, y: number): number { return Math.max(0, this.#level, this.#height(x, y)) }
+  #below(at: Point2, finder: Place | null) { return this.camera.below({ x: at.x, y: at.y, height: Math.max((at.height ?? 0) * FOOT, this.#height(at.x, at.y)), tall: 0.6 }, finder, (x, y) => this.#groundOf(x, y)) }
+  /** After a shot, and after a glance at what was found, it is as the player had it. */
+  #comeBack(dt: number): void {
+    const lead = this.#leading === null ? null : this.#actors.get(this.#leading)
+    if (this.#glance) {
+      const { who, at } = this.#glance
+      const place = this.#placeOf(who)
+      this.#glance.left -= dt
+      if (this.still || this.camera.loose || this.busy) this.#glance = null
+      else if (this.#glance.left > 0) {
+        const { x, y } = this.#below(at, place).at
+        this.camera.glide(x, y)
+      }
+      else {
+        this.#glance = null
+        this.camera.comeBack()
+        if (lead) this.camera.glide(lead.center.x, lead.center.y)
+      }
+      return
+    }
+    if (!this.#aim || this.acting || !lead?.view.ours) return
+    this.#aim.left -= dt * (Number.isFinite(this.speed) ? this.speed : 1)
+    if (this.#aim.left > 0) return
+    this.#aim = null
+    if (this.still || this.camera.loose) return
+    this.camera.comeBack()
+    this.camera.glide(lead.center.x, lead.center.y)
   }
 
   // ---- what happens ----
 
   /** Plays cues: the steps one after the other, the cues inside a step together. */
   async play(steps: Cue[][]): Promise<void> {
-    for (const step of steps) {
+    for (const [i, step] of steps.entries()) {
       if (this.#disposed) return
+      const aim = aimOf(steps, i)
+      if (aim) (aim.who.forEach((id) => this.#accompany(id)), this.aim(aim))
       await Promise.all(step.map((cue) => this.#cue(cue)))
     }
   }
@@ -734,14 +802,31 @@ export class Stage {
       return this.#tween(0.5, (t) => actor.object.scale.setScalar(Math.max(0.01, ease(t))))
     }
     if (cue.type === 'projectile') return this.#shoot(cue)
+    if (cue.type === 'gleam') {
+      const light = gleam(cue.color)
+      this.#sound(cue, 0, () => light.object.position)
+      light.object.position.set(cue.at.x, Math.max((cue.at.height ?? 0) * FOOT, this.#overlay.floorAt(cue.at.x, cue.at.y, 0) * FOOT, this.#height(cue.at.x, cue.at.y)), cue.at.y)
+      this.#effects.add(light.object)
+      if (this.follow !== 'never' && !this.still && !this.busy && !this.camera.loose && Number.isFinite(this.speed)) {
+        const finder = this.#placeOf(cue.who)
+        this.#glance = { who: cue.who, at: cue.at, left: GLEAM_SECONDS, alone: !this.#below(cue.at, finder).both }
+      }
+      // It is there for the eye, so it does not go faster with a faster game.
+      await this.#tween(GLEAM_SECONDS * (Number.isFinite(this.speed) ? Math.max(1, this.speed) : 1), light.set)
+      return disposeAll(light.object)
+    }
     const actor = this.#actors.get(cue.who)
     if (!actor) return
     this.#sound(cue, cue.type === 'strike' ? actor.figure.seconds?.[cue.style] ?? (cue.style === 'shoot' ? 0.55 : 0.5) : cue.type === 'cast' ? 0.8 : cue.type === 'posture' ? 0.35 : 0, () => actor.object.position)
-    if (cue.type === 'move' ? !cue.push : cue.type === 'strike' || cue.type === 'cast') this.#accompany(cue.who)
+    if (cue.type === 'move' && !cue.push) this.#accompany(cue.who)
     switch (cue.type) {
       case 'focus':
         this.#leading = cue.who
-        this.#accompany(cue.who)
+        this.#aim = null
+        if (this.still || !this.#accompanied(cue.who)) return
+        // Between others it stays back, or the picture would pump. The player has it as they left it.
+        if (actor.view.ours) this.camera.comeBack()
+        this.focus(cue.who)
         return
       case 'turn': {
         const to = typeof cue.to === 'string' ? this.#actors.get(cue.to)?.center : cue.to
@@ -771,7 +856,7 @@ export class Stage {
           actor.lift = low + (high - low) * (at - Math.floor(at))
           actor.down = deep + (down - deep) * (down > deep ? drop * drop : drop)
           if (!cue.push) actor.face(here.dx, here.dy)
-          if (this.follow && cue.who === this.#leading) this.camera.follow(here.x, here.y)
+          if (!this.#glance && this.#accompanied(cue.who)) this.camera.follow(here.x, here.y)
         })
         actor.walking = false
         return
@@ -1451,7 +1536,7 @@ export class Stage {
     // On a hill the camera looks at the hill, not at what is inside it.
     const leading = this.#actors.get(this.#leading ?? '')
     if (leading && !this.camera.loose) this.#level = leading.lift * FOOT
-    this.camera.target.y = Math.max(0, this.#level, this.#height(this.camera.target.x, this.camera.target.z))
+    this.camera.target.y = this.#groundOf(this.camera.target.x, this.camera.target.z)
     for (const it of this.#swings) {
       const broken = this.#states[it.key] === 'broken'
       const seen = !broken && this.#states[it.key] !== 'unseen'
@@ -1469,7 +1554,8 @@ export class Stage {
       it.share += (goal - it.share) * (1 - Math.exp(-dt * 7))
       swing(it.parts, it.share)
     }
-    this.camera.update(dt)
+    this.#comeBack(dt)
+    this.camera.update(dt, this.speed)
     this.#overlay.update(dt)
     this.#sheets.update(dt)
     this.#pointer.update(dt, this.#height)

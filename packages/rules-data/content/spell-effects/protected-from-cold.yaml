@@ -1,0 +1,8 @@
+id: feature.protected-from-cold
+name: Protected from Cold
+text: Swallows damage of this kind until it is used up.
+kind: spell-effect
+state: { left: 0 }
+on:
+  damage.reducing: { as: target, handler: absorb, params: { type: cold } }
+glyph: frost

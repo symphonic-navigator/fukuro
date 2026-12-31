@@ -1,0 +1,10 @@
+id: action.inflict-light-wounds
+name: Inflict Light Wounds
+text: A touch does 1d8 damage and 1 per level, up to 5. Heals the undead instead.
+target: { kind: creature, range: touch }
+attack: melee-touch
+save: { type: will, effect: half }
+damage: [{ dice: 1d8, bonus: "min(5, caster.level)", type: negative }]
+spell: { lists: { cleric: 1 }, school: necromancy, resistance: true }
+glyph: skull
+shelf: [Damage]

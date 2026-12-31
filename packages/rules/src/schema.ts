@@ -55,7 +55,7 @@ export interface When {
   'target-has'?: string
   /** The bearer flanks the other side together with somebody who has this feature. Only on melee attacks, and on what they do. */
   'partner-has'?: string
-  /** The other side is an "enemy" or "ally", or of this creature type, subtype or alignment axis (undead, goblinoid, evil, chaotic), or "$choice". */
+  /** The other side is an "enemy" or "ally", or of this creature type, subtype or alignment axis (undead, goblinoid, evil, chaotic), "$source" for whoever has caused this feature, or "$choice". */
   'target-is'?: string | string[]
   /** The bearer is of this type, subtype or alignment axis. */
   is?: string | string[]
@@ -127,6 +127,10 @@ const PrerequisiteSchema = z.union([
   /** `same`: chosen for the same thing, such as the same weapon. */
   z.strictObject({ feature: idOf('feature'), same: z.literal(true).optional() }),
   z.strictObject({ value: ExprSchema, min: z.number() }),
+  /** Only for somebody of this type, subtype or alignment axis, or of one of several. */
+  z.strictObject({ is: oneOrMany(z.string()) }),
+  /** For anybody but those. */
+  z.strictObject({ not: oneOrMany(z.string()) }),
 ])
 export type Prerequisite = z.infer<typeof PrerequisiteSchema>
 
@@ -241,6 +245,8 @@ export type Cost = (typeof COSTS)[number]
 export const ActionSchema = z.strictObject({
   id: idOf('action'),
   ...Named, ...Sign, ...Shelf,
+  /** Everything it does not say itself is as in that one, such as a spell that somebody can do without being a caster. It is no spell itself, so it says its own `save.dc`. */
+  like: idOf('action').optional(),
   cost: z.enum(COSTS).default('standard'),
   /** With the cost "1-round": how many whole turns it takes. It works just before the turn after them. Damage can break it, unless it has the tag "steady". */
   rounds: z.number().int().min(1).default(1),
@@ -249,6 +255,8 @@ export const ActionSchema = z.strictObject({
   target: z.strictObject({
     kind: z.enum(['self', 'creature', 'creatures', 'burst', 'cone', 'line', 'square']),
     who: z.enum(['anyone', 'allies', 'enemies']).default('anyone'),
+    /** False: never whoever does it, such as somebody who stands in the middle of the harm they send out. */
+    self: z.boolean().default(true),
     /** In feet. "touch" is the natural reach of the actor, "weapon" whatever the weapon in hand can hit. */
     range: z.union([z.literal('touch'), z.literal('weapon'), ExprSchema]).default(0),
     /** Radius of a burst, length of a cone or line, in feet. A burst with range 0 is centered on the actor. */
@@ -260,7 +268,7 @@ export const ActionSchema = z.strictObject({
     /** Creatures of these types cannot be affected. */
     except: z.array(z.string()).default([]),
     /** Creatures with more hit dice cannot be affected. */
-    maxHitDice: z.number().int().optional(),
+    maxHitDice: ExprSchema.optional(),
   }),
   attack: z.enum(['melee-touch', 'ranged-touch']).optional(),
   /** How many rays or missiles; each has its own attack roll and may have its own target. */
@@ -426,6 +434,8 @@ const ChoiceSchema = z.strictObject({
   /** Offers features with this tag, or exactly these. */
   tag: z.string().optional(),
   from: z.array(idOf('feature')).optional(),
+  /** What counts as long as nobody has picked anything: the first of these whose prerequisites are met. Heroes from before there was this choice lose nothing, and nobody is reminded of it. */
+  usual: z.array(idOf('feature')).min(1).optional(),
 }).refine((c) => (c.tag === undefined) !== (c.from === undefined), 'needs exactly one of tag and from')
 export type Choice = z.infer<typeof ChoiceSchema>
 
@@ -581,6 +591,10 @@ export const CreatureSchema = z.strictObject({
   under: idOf('creature').optional(),
   without: z.array(chosenFeature).default([]),
   fame: z.enum(FAMES).default('usual'),
+  /** The kinds of country it roams, such as forest or hell, by the tags of territories. "any": everywhere that nobody else calls their own. Whoever roams nowhere never comes by itself. */
+  roams: z.array(z.string().regex(/^[a-z0-9-]+$/)).default([]),
+  /** How many of them go about together, at least and at most. */
+  band: z.tuple([z.number().int().min(1), z.number().int().min(1)]).refine(([least, most]) => least <= most, 'the smaller number comes first').default([1, 1]),
   cr: z.number(),
   type: z.string(),
   subtypes: z.array(z.string()).default([]),

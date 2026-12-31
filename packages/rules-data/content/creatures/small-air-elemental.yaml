@@ -2,6 +2,8 @@ id: creature.small-air-elemental
 name: Small Air Elemental
 text: The wind has got up, and it has got up angry.
 cr: 1
+roams: [plane-of-air]
+band: [1, 8]
 type: outsider
 subtypes: [air, elemental, extraplanar]
 alignment: N
