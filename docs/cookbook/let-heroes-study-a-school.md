@@ -24,8 +24,8 @@ Use this when a class can specialise in some of its spells: a slot more for them
 2. The school is a feature with the tag of the choice. `own-slots` gives one slot more on every level that the class can cast, only for spells with `tag`, or for the ones in `spells`. `leave-out` keeps somebody from turning away from their own school.
 
    ```yaml
-   id: feature.evoker
-   name: Evoker
+   id: feature.flame-scholar
+   name: Flame Scholar
    kind: choice
    tags: [arcane-school]
    on:
