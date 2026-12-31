@@ -305,6 +305,19 @@ describe('what changes hands in a conversation', () => {
     await say(game, 'bye')
     expect(rests()).toEqual([['The blessing of the sausage', 'The party is rested'], ['', 'The party is rested']])
   })
+  it('tells at once how much a drink has healed, and nothing if nobody was hurt', async () => {
+    const heal = { do: 'heal', with: { dice: '1d1+2', party: true } }
+    const game = await withHedda([heal], [heal])
+    const healed = () => game.tale.news.filter((n) => n.kind === 'healed').map((n) => [n.title, n.text])
+    const main = game.tale.game.world.game.party[0]!.creature
+    const { world } = game.tale.game
+    game.tale.game = { ...game.tale.game, world: { ...world, game: { ...world.game, creatures: { ...world.game.creatures, [main]: { ...world.game.creatures[main]!, damage: 3 } } } } }
+    game.tale.talk = { ...game.tale.talk!, draft: { ...game.tale.talk!.draft, world: game.tale.game.world }, base: game.tale.game }
+    await say(game, 'get-sausage')
+    expect(healed()).toEqual([['Healed', `${game.tale.nameOf(main)} +3`]])
+    await say(game, 'bye')
+    expect(healed()).toHaveLength(1)
+  })
   it('says what is given away', async () => {
     const game = await withHedda()
     await say(game, 'get-sausage', 'bye')

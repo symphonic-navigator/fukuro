@@ -171,6 +171,7 @@ export class Player<W> {
       if (this.game.story.open) this.#converse(story.resume(this.game), step.choose)
       this.#world({ rolls: [], helped: false })
     } else if ('given' in step) this.#took(story.report(this.game, { world: world(), events: [], effects: [givenEffect(step)] }))
+    else if ('do' in step) this.#took(story.report(this.game, { world: world(), events: [], effects: [step] }))
     else if ('report' in step) this.#report({ ...step.with, type: step.report })
     else if ('reload' in step) this.game = story.load(story.save(this.game)).game
     else for (const condition of step.expect) {

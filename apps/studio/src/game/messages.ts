@@ -2,7 +2,7 @@
 // for their turn. What the party has gained goes before all of it, with its picture. A plain word, such as why something does not work, stands in the middle, and the next one takes its place.
 import type { ThingPicture } from '@fukuro/game'
 
-export type MessageKind = 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'rested' | 'ended' | 'said' | 'note' | 'bad'
+export type MessageKind = 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'healed' | 'rested' | 'ended' | 'said' | 'note' | 'bad'
 export interface Message { id: number; kind: MessageKind; title: string; text: string; /** Of what the party has gained by it. */ pictures: readonly ThingPicture[]; /** It has been read and is bursting. */ going: boolean; /** Counts up when the same is said again while it is still there. */ again: number }
 
 /** So many of what has happened are seen at once. More wait, so that nothing goes unread. */
@@ -14,7 +14,7 @@ const LEAST_FOR_GAINS = 8
 /** So many words in the middle. More, and the oldest makes room. */
 const MOST_WORDS = 2
 /** Their texts are names. Several under the same heading share one message, up to so many letters. */
-const LISTS: ReadonlySet<MessageKind> = new Set(['done', 'item', 'level', 'injury', 'ended'])
+const LISTS: ReadonlySet<MessageKind> = new Set(['done', 'item', 'level', 'injury', 'healed', 'ended'])
 const LONGEST_LIST = 90
 /** A plain word: it answers what the player has just done, or was called out. The log has it if it matters. */
 export const isWord = (kind: MessageKind): boolean => kind === 'note' || kind === 'bad' || kind === 'said'

@@ -545,6 +545,8 @@ export const PlayStepSchema = z.union([
   z.strictObject({ reload: z.literal(true) }),
   z.strictObject({ expect: z.array(ConditionSchema).min(1) }),
   z.strictObject({ given: idOf('state'), of: z.string().optional(), toward: z.string().optional(), is: JsonValue }),
+  /** An effect of the game, as if the story had done it: it puts the world where it is needed. */
+  z.strictObject({ do: z.string(), with: Params.default({}) }),
 ])
 export type PlayStep = z.infer<typeof PlayStepSchema>
 export const PlaythroughSchema = z.strictObject({

@@ -371,7 +371,7 @@
 .news-words :is(button, i) { justify-content: center; padding-inline: calc(2 * var(--u)); text-align: center; background: linear-gradient(90deg, transparent, #061012f0 12% 88%, transparent) }
 :is(.news, .news-words) button { min-height: 0; overflow: hidden; pointer-events: auto; cursor: pointer; animation: g-glide .34s cubic-bezier(.2, .9, .3, 1) } :is(.news, .news-words) [data-going] button { visibility: hidden; pointer-events: none }
 :is(.news, .news-words) i { position: absolute; inset: calc(0.3 * var(--u)) 0 0; font-style: normal; animation: g-shard .75s linear both }
-:is(.news, .news-words) span { opacity: .75 } .news [data-kind=quest] b { font: 500 calc(1.35 * var(--u)) / 1.1 var(--title) } .news :is([data-kind=quest], [data-kind=level], [data-kind=experience], [data-kind=rested]) b { color: var(--lamp) } .news :is([data-kind=injury], [data-kind=ended]) b { color: #ff9d8c }
+:is(.news, .news-words) span { opacity: .75 } .news [data-kind=quest] b { font: 500 calc(1.35 * var(--u)) / 1.1 var(--title) } .news :is([data-kind=quest], [data-kind=level], [data-kind=experience], [data-kind=healed], [data-kind=rested]) b { color: var(--lamp) } .news :is([data-kind=injury], [data-kind=ended]) b { color: #ff9d8c }
 /* What the party has gained: larger, with its pictures in a light, so that it is seen beside a conversation, too. The pictures stay in one piece and fade. */
 .news [data-gain] { grid-template-columns: auto 1fr; align-items: center; margin-bottom: calc(0.3 * var(--u)) }
 .news-things { display: flex; gap: calc(0.3 * var(--u)); padding-right: calc(0.3 * var(--u)); overflow: hidden; animation: g-glide .34s cubic-bezier(.2, .9, .3, 1) } .news [data-going] .news-things { animation: g-away .5s both }

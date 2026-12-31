@@ -204,6 +204,16 @@ expect: [{ quest: quest.q, is: active }]
   })
 })
 
+describe('a playthrough can do what the game does', () => {
+  const yaml = (effect: string) => `{ id: character.ann, summary: Ann., name: Ann }\n---\nid: playthrough.along\nsummary: She is there without a word.\ndo: [{ do: ${effect}, with: { character: character.ann } }]\nexpect: [{ in-party: character.ann }]\n`
+  it('so that the world is as it is needed', () => {
+    expect(check(yaml('join')).playthroughs.map((p) => p.because)).toEqual([null])
+  })
+  it('and a wrong word is found', () => {
+    expect(check(yaml('jion')).problems.filter((p) => p.severity === 'error').map((p) => p.code)).toEqual(['unknown-effect'])
+  })
+})
+
 describe('faults', () => {
   const only = (state: string) => check(`${state}\n---\n{ id: character.ann, summary: Ann., name: Ann }\n`).problems.filter((p) => p.severity === 'error').map((p) => p.code)
   const pair = (more: string) => `{ id: state.x, summary: X., owner: pair, kind: number, range: [0, 9]${more} }`
