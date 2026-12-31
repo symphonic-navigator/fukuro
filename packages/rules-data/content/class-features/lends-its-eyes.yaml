@@ -1,0 +1,6 @@
+id: feature.lends-its-eyes
+name: Lends Its Eyes
+text: "Its master has Alertness while it lives: +2 on Perception and Sense Motive."
+kind: class-feature
+aura: { feature: feature.alertness, affects: linked }
+glyph: eye

@@ -6,4 +6,5 @@ tags: [gets-loose]
 target: { kind: self }
 handler: break-free
 params: { feature: feature.stuck-fast }
+roll: Combat maneuver or Escape Artist
 glyph: lock

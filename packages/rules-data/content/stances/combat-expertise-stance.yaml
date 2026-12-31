@@ -1,8 +1,10 @@
 id: feature.combat-expertise-stance
 name: Combat Expertise
+text: Less on melee attacks and maneuvers, more armor class.
 kind: stance
 tags: [combat-expertise]
 modifiers:
   - { stat: attack, value: "-(1 + floor(bab / 4))", when: { tag: melee } }
   - { stat: cmb, value: "-(1 + floor(bab / 4))" }
   - { stat: ac, value: "1 + floor(bab / 4)", type: dodge }
+glyph: duel

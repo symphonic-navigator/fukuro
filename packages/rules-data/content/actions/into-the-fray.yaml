@@ -1,0 +1,8 @@
+id: action.into-the-fray
+name: Into the Fray
+shelf: [Switch on and off]
+text: As long as this is on, it takes part in fights, from the next one on. Off, it waits where nobody can hurt it.
+cost: free
+target: { kind: self }
+toggle: feature.into-the-fray
+glyph: paw

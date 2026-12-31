@@ -3,7 +3,7 @@ import { change, petOf, syncFeatures } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
-import { act, activeParty, arrivals, beginFight, groundOf, marching, openStory, prepare, sceneWorld, SceneSchema, visible, type RunDeps, type StoryWorld } from '../src/index.ts'
+import { act, activeParty, arrivals, beginFight, endFight, groundOf, marching, openStory, prepare, sceneWorld, SceneSchema, squaresNow, visible, type RunDeps, type StoryWorld } from '../src/index.ts'
 
 const content = rulesContent([...loadDefinitions(), ...[
   { id: 'creature.pack-dog', name: 'Pack dog', under: 'creature.dog', hitDice: 0, bab: 0, saves: { fort: 0, ref: 0, will: 0 } },
@@ -67,5 +67,47 @@ describe('a companion that comes with a feature', () => {
     const morning = show(host.apply(dead, { do: 'rest', with: {} }, null))
     expect(morning.game.creatures[dog]!.dead).toBe(false)
     expect(far(morning, dog, id('brana'))).toBeLessThan(2.5)
+  })
+})
+
+describe('a companion that keeps out of fights', () => {
+  const FAMILIAR = { spec: { ...hero('wizard', 3), classes: [{ id: 'class.wizard', level: 3, choices: { school: ['feature.universalist'], 'arcane-bond': ['feature.familiar-cat'] } }] } }
+  const scene = () => start(3, { creatures: [{ key: 'odile', hero: FAMILIAR.spec, at: [6, 6] }, { key: 'orc', monster: 'creature.orc', at: [12, 6] }] })
+  const cat = (world: StoryWorld, master: string) => petOf(world.game, master, 'familiar')!.id
+  it('stays where it is, is in nobody\'s way, and is still there afterwards', () => {
+    const { deps, world, id } = scene()
+    const pet = cat(world, id('odile'))
+    const begun = beginFight(world, [id('orc')], deps)
+    if (!begun.ok) throw new Error(begun.reason)
+    const { positions, map } = begun.state.encounter!
+    expect([id('odile') in positions, pet in positions]).toEqual([true, false])
+    const square = squaresNow(world, deps, []).squareFor(pet)!
+    expect(map.obstacles).not.toContain(`${square.x},${square.y}`)
+    const after = endFight(begun.world, begun.state, deps)
+    expect([after.places[pet] !== undefined, after.game.creatures[pet]!.dead]).toEqual([true, false])
+    expect(marching(after, content)).toContain(pet)
+  })
+  it('is no reason to raise an alarm', () => {
+    const { deps, world, id } = scene()
+    const pet = cat(world, id('odile'))
+    // It sits right before the orc, and its master is far away behind them.
+    const near: StoryWorld = { ...world, places: { ...world.places, [pet]: { ...world.places[id('orc')]!, x: 15 }, [id('odile')]: { ...world.places[id('odile')]!, x: 0.5, y: 11.5 } } }
+    const passed = (from: StoryWorld) => { const done = act(from, { do: 'pass', beats: 20 }, deps); if (!done.ok) throw new Error(done.because); return Object.keys(done.world.notices[id('orc')] ?? {}) }
+    expect(passed(near)).not.toContain(pet)
+    expect(passed(edit(near, (w) => { w.applyFeature(pet, 'feature.into-the-fray', { source: pet, ends: [] }) }))).toContain(pet)
+  })
+  it('fights if it has been told to', () => {
+    const { deps, world, id } = scene()
+    const pet = cat(world, id('odile'))
+    const called = edit(world, (w) => { w.applyFeature(pet, 'feature.into-the-fray', { source: pet, ends: [] }) })
+    const begun = beginFight(called, [id('orc')], deps)
+    if (!begun.ok) throw new Error(begun.reason)
+    expect(pet in begun.state.encounter!.positions).toBe(true)
+  })
+  it('keeps out of the fights of its master on the other side, too', () => {
+    const { deps, world, id } = start(3, { creatures: [{ key: 'brana', hero: hero('fighter', 3), at: [6, 6] }, { key: 'odile', hero: FAMILIAR.spec, side: 'monsters', at: [12, 6] }] })
+    const begun = beginFight(world, [id('odile')], deps)
+    if (!begun.ok) throw new Error(begun.reason)
+    expect(cat(world, id('odile')) in begun.state.encounter!.positions).toBe(false)
   })
 })

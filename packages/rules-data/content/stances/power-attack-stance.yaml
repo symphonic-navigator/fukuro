@@ -1,5 +1,6 @@
 id: feature.power-attack-stance
 name: Power Attack
+text: Less on melee attack rolls and maneuvers, more on melee damage.
 kind: stance
 tags: [power-attack]
 modifiers:

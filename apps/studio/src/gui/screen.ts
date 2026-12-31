@@ -103,7 +103,9 @@ export function turnsOf(studio: Studio): Pages['turns'] {
   const encounter = shown.encounter
   if (!encounter) return { data: { round: 0, surprise: false, why: null, blocks: [] }, orders: { press() {}, point() {}, look() {} } }
   const overture = studio.overture.now !== null
-  const why = !overture && encounter.round <= 1 && studio.shownWhy
+  // Whoever chooses a skill wants to see chances and names. The words lie just where they are.
+  const chooses = commander.armed !== null || commander.looksAt() !== null
+  const why = !overture && !chooses && encounter.round <= 1 && studio.shownWhy
   const current = currentActor(encounter)
   const { group } = commander
   const entries = encounter.order.filter((e) => shown.creatures[e.creature])

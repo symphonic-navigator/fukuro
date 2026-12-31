@@ -4,7 +4,7 @@ import { change, isWonOver, look, notice as noticeSecrets, space, type World } f
 import { cutWay, findWay, hearing, layRound, LIGHTS, lightAt, roundAt, sees, shutAt, steer, WALKER, type Light, type Lighting, type LightSource, type Location, type Round } from '@fukuro/world'
 import { squaresWith } from './fixtures.ts'
 import { ambientOf, lampsOf, locationIn, standIn } from './ground.ts'
-import { isLost } from './party.ts'
+import { isLost, keepOut } from './party.ts'
 import type { Scene, SceneCreature, SceneObject, ScenePatrol } from './scene.ts'
 import { BEATS_PER_ROUND } from './beats.ts'
 import { groundLies, shutFor } from './underfoot.ts'
@@ -155,10 +155,13 @@ export const eyeOf = (world: StoryWorld, id: string): number => {
 /** One look around by everybody. Says whether somebody has noticed the party, or the party somebody new: time stops there. `beats`: since the last one. */
 export function watch(draft: Draft, beats = GLANCE): boolean {
   const { world, deps } = draft
-  const heroes = marching(world, deps.content)
-  if (heroes.length === 0) return false
-  findSecrets(draft, heroes)
-  seeThrough(draft, heroes)
+  const all = marching(world, deps.content)
+  if (all.length === 0) return false
+  findSecrets(draft, all)
+  seeThrough(draft, all)
+  // Nobody raises an alarm because of somebody who takes no part.
+  const out = keepOut(world.game, deps.content, all)
+  const heroes = all.filter((id) => !out.has(id))
   const observers = watchers(world, deps).filter((id) => !liesStill(world, deps, id))
   const { sight, steps, sneaking, ambush, sure, sighting } = settingsOf(deps)
   const reach = Math.max(sight, steps, sneaking)

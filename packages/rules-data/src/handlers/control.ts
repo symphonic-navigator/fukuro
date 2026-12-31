@@ -70,6 +70,7 @@ export const CONTROL: AnyHandler[] = [
       check: z.string(), bonus: Amount.default(0), dc: Amount, 'in-fight': Amount.optional(), harder: z.record(z.string(), z.number()).default({}), 'highest-int': z.number().optional(),
       feature: FeatureId, hours: z.string(), tried: FeatureId,
     }),
+    lasts: ({ params }) => ({ rolled: params.hours, of: 'hours' }),
     refuses(ctx, target) {
       const { tried, feature } = ctx.params
       const { int } = ctx.creature(target).scores
@@ -89,6 +90,7 @@ export const CONTROL: AnyHandler[] = [
   }),
   defineActionHandler({
     name: 'for-rounds', doc: 'Those who fail the save get the feature for a number of rounds that is rolled, once for all.', params: z.strictObject({ feature: FeatureId, rounds: z.string() }),
+    lasts: ({ params }) => ({ rolled: params.rounds }),
     run(ctx) {
       if (ctx.failed.length === 0) return
       const rounds = ctx.roll(ctx.params.rounds, ctx.self, ctx.action.name, 1, { use: 'duration' })

@@ -7,4 +7,5 @@ cost: move
 target: { kind: self }
 needs: { when: { not: { has: feature.prone } }, else: has to stand up first }
 handler: climb-out
+roll: Climb check
 glyph: climb

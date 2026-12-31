@@ -1,0 +1,9 @@
+id: feature.adder-poison
+name: Adder Poison
+text: 1d2 Constitution damage each round until a Fortitude save succeeds.
+kind: condition
+tags: [poison]
+on:
+  feature.applied: { handler: poison, params: { ability: con, dice: 1d2, first: true } }
+  turn.started: { handler: poison, params: { ability: con, dice: 1d2 } }
+glyph: drop

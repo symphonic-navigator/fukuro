@@ -5,3 +5,4 @@ kind: spell-effect
 state: { target: "" }
 on:
   turn.started: { handler: spiritual-weapon }
+glyph: spirit
