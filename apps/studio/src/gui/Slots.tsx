@@ -1,7 +1,7 @@
 // The action bar: two rows of twelve places that stand as one, each place with a skill or a group. An open group stands above its place. In the book the upper row is changed.
 // What lies where and what a press does: game/desk.ts and docs/cookbook/change-the-action-bar.md.
 import { COLUMN, everything, front, GROUND_ROLES, isGroup, keyOf, nameOfPage, PLACES, SWITCHES, type Ability, type BarPlace, type What } from '@fukuro/crpg'
-import { Frame, Glyph, toUi } from '@fukuro/ui'
+import { Frame, Glyph, Sign, toUi } from '@fukuro/ui'
 import { useEffect, useRef, type CSSProperties, type PointerEvent as Pointer, type ReactNode } from 'react'
 import { carrierOf, landOn, nameOfPlace } from '../game/carry.ts'
 import { flips, LOCK, STRIP, type Cell } from '../game/desk.ts'
@@ -55,7 +55,7 @@ function Slot({ studio, place, ability, cell, group, what, mine, onLook, words }
       <button type="button" className="g-slot" data-lit={lit ? (carried ? 'hand' : '') : undefined} data-group={group ? '' : undefined} data-round={(!upper && place.slot >= SWITCHES) || undefined} data-stands-in={cell?.wanted ? '' : undefined} data-on={aimed || undefined} data-off={(ability?.problem || ability?.nobody) && !book ? '' : undefined} data-active={stance?.on === true || undefined} data-moving={moving || undefined} data-wanting={carried !== null || undefined}
         aria-label={`${name}${(ability?.problem ?? ability?.nobody) && !book ? `, ${ability!.problem ?? ability!.nobody}` : ''}`} aria-expanded={group ? desk.opened === place.slot : undefined} tabIndex={-1} onClick={press} onContextMenu={(e) => { e.preventDefault(); other() }} onDragStart={(e) => e.preventDefault()}
         data-holds="" data-wide={words !== undefined || undefined} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onPointerDown={(e) => { stop(); held.current = null; if (canPrefer && e.button === 0) held.current = setTimeout(() => { held.current = desk.prefer(place) ? 'locked' : null }, LOCK); if (!book && !group && e.button === 0 && desk.canLock(ability)) held.current = setTimeout(() => { held.current = desk.lock(place) ? 'locked' : null }, LOCK); if (what && book && !carried) carrierOf(desk).press(e, what, place, landOn(desk)) }}>
-        <Frame kind="slot" as="span">{symbol && <Glyph name={symbol.glyph} color={symbol.color} size={words === undefined ? '62%' : '2.6em'} />}{words}</Frame>
+        <Frame kind="slot" as="span">{symbol && <Sign of={symbol} size={words !== undefined ? '2.6em' : symbol.rank || symbol.art ? '80%' : '62%'} />}{words}</Frame>
         {stance && !(group && on > 0) && <i className="g-switch" data-now={stance.locked ? 'locked' : stance.on ? 'on' : 'off'} aria-hidden>{stance.locked ? <Glyph name="lock" size="78%" /> : <i />}</i>}
         {place.i === undefined && !book && (!active || keys) && <small>{upper ? '⇧' : ''}{KEYS[place.slot % PLACES]}</small>}
         {group && <i className="g-more" aria-hidden />}
@@ -119,7 +119,7 @@ function Strip({ studio, id, onLook }: { studio: Studio; id: string; onLook?: Pl
         const slot = STRIP + n
         return (
           <button key={ability.key} type="button" tabIndex={-1} className="g-slot g-mini" data-round data-active data-lit={desk.light?.slot === slot ? '' : undefined} aria-label={`${ability.name} is on. Switch it off`} onPointerMove={(e) => { if (looks(studio, e)) onLook?.({ slot }) }} onPointerLeave={() => onLook?.(null)} onClick={() => desk.switchOff(n)}>
-            <Frame kind="slot" as="span"><Glyph name={symbol.glyph} color={symbol.color} size="66%" /></Frame>{ability.locked && <i className="g-locked" aria-hidden><Glyph name="lock" size="80%" /></i>}
+            <Frame kind="slot" as="span"><Sign of={symbol} size={symbol.rank ? '84%' : '66%'} /></Frame>{ability.locked && <i className="g-locked" aria-hidden><Glyph name="lock" size="80%" /></i>}
           </button>
         )
       })}
@@ -194,6 +194,6 @@ export function Hand({ studio }: { studio: Studio }) {
   const all = everything(carried.what)
   const first = front(carried.what)!
   const known = studio.commander!.kitOf(desk.selected!).find((a) => a.key === keyOf(first))
-  const { glyph, color } = symbolOf(known ?? ({ shortcut: first, weapon: null, on: null } as Ability), studio.session!.snapshot.state, content)
-  return <div ref={ref} className="g-hand" aria-hidden><Glyph name={glyph} color={color} />{isGroup(carried.what) && <b>{all.length}</b>}</div>
+  const symbol = symbolOf(known ?? ({ shortcut: first, weapon: null, on: null } as Ability), studio.session!.snapshot.state, content)
+  return <div ref={ref} className="g-hand" aria-hidden><Sign of={symbol} />{isGroup(carried.what) && <b>{all.length}</b>}</div>
 }

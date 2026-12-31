@@ -2,13 +2,12 @@
 // The plan for what the party casts on itself: a line for each spell, a column for each hero, and beside it what the light is on.
 import { definePart, type Pages, type PartProps, type PrepRow, type PrepSupply } from '@fukuro/game'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from '@fukuro/game/react'
-import { Cap, Face, Glyph, hears, lightUp, Page, useHand, type GlyphName, Key, Told } from '@fukuro/game/ui'
+import { Cap, Face, Glyph, hears, lightUp, Page, Sign, useHand, type GlyphName, Key, Told } from '@fukuro/game/ui'
 
 type Data = Pages['preparations']['data']
 type Orders = Pages['preparations']['orders']
 const NIGHTS = 'nights'
 const ALWAYS = 'always'
-const Sign = ({ of: { glyph, color }, size }: { of: { glyph: string; color: string }; size: number }) => <Glyph name={glyph as GlyphName} color={color} size={size} />
 
 /** In words, for ears and for a closer look. */
 function supplyWords({ kind, level, left, of, lacks }: PrepSupply): string {

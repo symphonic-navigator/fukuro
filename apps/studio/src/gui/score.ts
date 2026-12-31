@@ -18,8 +18,7 @@ export function scoreOf(studio: Studio): Pages['score'] {
   const written = score.notes
   const signOf = ({ ability, note: { command } }: Pick<Written, 'ability' | 'note'>) => {
     if (!ability) return { glyph: command.type === 'move' ? 'step' : 'rise', color: '#f0c35a' }
-    const { glyph, color } = symbolOf(ability, state, content)
-    return { glyph, color }
+    return symbolOf(ability, state, content)
   }
   const noteOf = (n: Written): ScoreNote => {
     const { actor } = n.note.command

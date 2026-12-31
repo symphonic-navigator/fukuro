@@ -2,13 +2,12 @@
 // Preparing spells: on the left the slots of the day, in the middle what can go into them, on the right what the light is on.
 import { definePart, type Pages, type PartProps, type Spell } from '@fukuro/game'
 import { useLayoutEffect, useRef } from '@fukuro/game/react'
-import { Facts, Glyph, hears, lightUp, NameIt, Page, Question, Row, useHand, Who, type GlyphName, Key } from '@fukuro/game/ui'
+import { Facts, Glyph, hears, lightUp, NameIt, Page, Question, Row, Sign, useHand, Who, type GlyphName, Key } from '@fukuro/game/ui'
 
 type Data = Pages['spells']['data']
 type Orders = Pages['spells']['orders']
 interface Point { chosen: string | null; choose(key: string): void }
 const levelName = (level: number) => `Level ${level}`
-const Sign = ({ of: { glyph, color }, size }: { of: { glyph: string; color: string }; size: number }) => <Glyph name={glyph as GlyphName} color={color} size={size} />
 /** Waits for the next night. */
 const Moon = () => <svg className="g-moon" viewBox="0 0 24 24" aria-hidden><path d="M15 3A9.500 9.500 0 1 0 21 15.500 8 8 0 0 1 15 3Z" /></svg>
 /** The mouse chooses by pointing, a finger with its press, and the light by itself. */

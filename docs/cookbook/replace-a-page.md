@@ -83,7 +83,7 @@ Use this when a game should show a page of the book its own way: the companions 
    | `Land` | The land on the page `map`, which mouse, fingers and controller move: `<Land marks={marks} sign={(it) => it.name} />`. What stands between its tags lies in the place of our picture, such as a drawn map |
    | `Who` | The faces of the party, to change the hero |
    | `Lines` | Where [lines](add-a-line-to-a-page.md) may stand: `<Lines at="camp.person" about={it.id} />` |
-   | `Heading`, `Plank`, `Row`, `Choice`, `Bar`, `Glyph`, `Frame`, `Rule`, `Float` | Heading, button, row of a list, a value to change, bar, symbol, frame, line, the float of a quest that is followed |
+   | `Heading`, `Plank`, `Row`, `Choice`, `Bar`, `Glyph`, `Sign` (a skill with its strength), `Frame`, `Rule`, `Float` | Heading, button, row of a list, a value to change, bar, symbol, frame, line, the float of a quest that is followed |
    | `Facts` | Everything about a skill or a spell: `<Facts of={data.about} />` |
    | `ItemTile`, `ItemCard` | A thing as a tile, and everything about it: `<ItemTile of={it} />`, `<ItemCard of={data.about} />`. More: [show-items.md](show-items.md) |
    | `ItemPicture`, `ItemSigns` | Only the picture of a thing, and the small signs on it: marked, better, for sale, quest item |
