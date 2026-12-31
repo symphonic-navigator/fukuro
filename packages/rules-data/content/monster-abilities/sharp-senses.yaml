@@ -1,0 +1,5 @@
+id: feature.sharp-senses
+name: Sharp Senses
+text: "+4 on Perception."
+kind: monster-ability
+modifiers: [{ stat: skill.perception, value: 4, type: racial }]

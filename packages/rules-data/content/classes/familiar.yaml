@@ -1,0 +1,22 @@
+id: class.familiar
+name: Familiar
+text: Half animal, half thought. It grows cleverer with its master.
+companion: true
+hitDie: 8
+# Its own numbers are those of the animal, or those of its master if they are better.
+bases:
+  hp: "floor(master.stat.hp / 2)"
+  bab: master.bab
+  save.fort: "max(2, master.base.fort)"
+  save.ref: "max(2, master.base.ref)"
+  save.will: "max(0, master.base.will)"
+  ranks: "max(own, master.ranks)"
+  natural-armor: "own + 1 + floor((level - 1) / 2)"
+  score.int: "6 + floor((level - 1) / 2)"
+skills: [acrobatics, climb, fly, perception, stealth, swim]
+table:
+  1: [feature.evasion, feature.improved-evasion, feature.lends-its-eyes, feature.minds-itself]
+  3: [feature.carries-touch]
+ahead:
+  - { at: [5], name: Speak with Master, text: The two of them can talk in a language of their own. }
+glyph: paw

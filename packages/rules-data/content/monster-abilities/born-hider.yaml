@@ -1,0 +1,5 @@
+id: feature.born-hider
+name: Born to Hide
+text: "+4 on Stealth."
+kind: monster-ability
+modifiers: [{ stat: skill.stealth, value: 4, type: racial }]

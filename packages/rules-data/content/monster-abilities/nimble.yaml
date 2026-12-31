@@ -1,0 +1,5 @@
+id: feature.nimble
+name: Nimble
+text: "+8 on Acrobatics."
+kind: monster-ability
+modifiers: [{ stat: skill.acrobatics, value: 8, type: racial }]

@@ -292,6 +292,8 @@ Use them as `rule:` with `set:` or `add:`.
 | `never-flat-footed` | false | True: keeps the Dexterity bonus while flat-footed or attacked unseen. |
 | `acts-in-surprise` | false | True: acts in the surprise round even if they have noticed nothing. |
 | `cannot-be-flanked` | false | True: flanking gives no bonus against this creature. |
+| `keeps-out` | false | True: takes no part in a fight that begins. It waits where it stands, is in nobody's way, and nobody can hurt it. |
+| `carries-touch` | false | True, for a companion: spells of its master with the range touch also reach from where it stands, as long as it can act. |
 | `flanks-for-enemies` | false | True: when somebody is flanked it counts as a friend of its enemies, and not of its own side. |
 | `invisible` | false | True: cannot be seen by those without a special sense. |
 | `outlined` | false | True: can be seen although it is invisible, such as covered in glittering dust. |

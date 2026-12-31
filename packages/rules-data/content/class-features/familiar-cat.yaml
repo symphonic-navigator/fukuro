@@ -1,0 +1,8 @@
+id: feature.familiar-cat
+name: Cat
+text: "+3 on Stealth. It lets you believe that it is yours. It lends you its eyes: +2 on Perception and Sense Motive. It keeps out of fights until you tell it to come along. If it dies, it is back after the next night."
+kind: choice
+tags: [arcane-bond]
+brings: { as: familiar, creature: creature.familiar-cat, class: class.familiar, level: class.wizard }
+modifiers: [{ stat: skill.stealth, value: 3, when: { companion: familiar } }]
+glyph: paw

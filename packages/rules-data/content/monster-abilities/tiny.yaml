@@ -1,0 +1,5 @@
+id: feature.tiny
+name: Easily Overlooked
+text: "+8 on Stealth, because there is so little to see."
+kind: monster-ability
+modifiers: [{ stat: skill.stealth, value: 8, type: size }]
