@@ -12,6 +12,7 @@ Use this when somebody shall be a real 3D model with movements, and not a figure
 | `assets/heroes/tools/merge-clips.ts` | Puts one file per clip together |
 | `assets/heroes/tools/mask.ts`, `person.json` | Says which parts of the picture are hair, skin and cloth, so that they can get other colors |
 | `assets/heroes/tools/hang-bones.ts` | Hangs loose bones onto each other, for models from Blender's Rigify |
+| `assets/heroes/tools/open-mouth.ts` | Gives a closed head a mouth that can speak: [let-lips-move.md](let-lips-move.md) |
 | `assets/heroes/tools/rig-beast.ts`, `rat.json` | A skeleton and clips for beasts on four legs, for which services have none |
 
 ## Steps
