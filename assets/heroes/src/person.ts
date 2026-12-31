@@ -1,26 +1,31 @@
 // People whom sliders can shape. One body is everybody; which clothes and hair there are stands here, and their files lie in `files/`.
 import { BASE_ASSETS, heldWeapon, TWO_HANDED } from '@fukuro/assets-base'
 import { BodyFile, carriers, follow, readShape, startShape, withShape, type BodyInfo, type Start, type WornInfo } from '@fukuro/body'
-import { figureSkin, IRISES, personFigure, PUPILS, Wardrobe, type FigureAsset, type Grown, type Look, type ModelInfo, type PersonLook } from '@fukuro/render'
+import { figureSkin, glowsItself, IRISES, personFigure, PUPILS, Wardrobe, type FigureAsset, type Grown, type Look, type ModelInfo, type PersonLook } from '@fukuro/render'
 import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshStandardMaterial, Vector3, type Material } from 'three/webgpu'
 import { readMoves, WRITTEN, type Library } from '@fukuro/movement'
 import { earsIn, extrasOf } from './extras.ts'
 import { MAN, shieldAt } from './figures.ts'
 import { fileBytes, hasFile } from './files.ts'
-import { BEARDS, growHair, scalpOf, type HairStyle } from './hair.ts'
+import { BEARDS, growHair, HAIR, scalpOf, type HairStyle } from './hair.ts'
 
 /** Clothes, with the colors they have when nobody chooses others. Each has a file `person-<id>.body`. */
 export const CLOTHES = [
   { id: 'traveller', name: 'Traveller', main: '#5b6b34', second: '#3a4350' }, { id: 'leather', name: 'Leather armor', main: '#3a2a22', second: '#a9adb3' }, { id: 'mage-coat', name: 'Mage coat', main: '#26407c', second: '#c9ccd2' },
   { id: 'flame-coat', name: 'Flame coat', main: '#4a2470', second: '#c9a262' }, { id: 'doublet', name: 'Slashed doublet', main: '#14606b', second: '#d9a52e' }, { id: 'cowl', name: 'Cowl and jerkin', main: '#35502f', second: '#33221e' },
 ] as const
-/** Hair, each with a file of its own too. */
-export const PERSON_HAIR = [{ id: 'tousled', name: 'Tousled crop' }, { id: 'wavy', name: 'Wavy bob' }, { id: 'half-up', name: 'Long, half up' }, { id: 'topknot', name: 'Topknot' }, { id: 'sidecut', name: 'Sidecut' }] as const
+/** Hair, each with a file of its own too, except for those that code grows on the head. */
+export const PERSON_HAIR = [{ id: 'tousled', name: 'Tousled crop' }, { id: 'wavy', name: 'Wavy bob' }, { id: 'half-up', name: 'Long, half up' }, { id: 'topknot', name: 'Topknot' }, { id: 'sidecut', name: 'Sidecut' }, { id: 'curls', name: 'Curls' }, { id: 'crown', name: 'Bald on top' }] as const
 export const EYES = ['#5a3a20', '#7d6a2e', '#4f7a45', '#3f73a6', '#6f7f8c', '#7b56a8', '#c98a1e', '#8fc3e0', '#a8b8b0', '#2f8f86', '#2a1a12', '#b5502a', '#a32a2a'] as const
-/** What the inside of an eye looks like. The ids are those of the shader. */
-export const IRIS_KINDS = [{ id: 'plain', name: 'Plain' }, { id: 'rays', name: 'Rays' }, { id: 'ringed', name: 'Dark ring' }, { id: 'sunburst', name: 'Sunburst' }, { id: 'glowing', name: 'Glowing' }, { id: 'infernal', name: 'Infernal' }] as const satisfies readonly { id: (typeof IRISES)[number]; name: string }[]
-/** `beast`: only peoples that say so have them. */
-export const PUPIL_KINDS = [{ id: 'round', name: 'Round' }, { id: 'cat', name: 'Cat', beast: true }, { id: 'goat', name: 'Goat', beast: true }, { id: 'star', name: 'Star' }, { id: 'veiled', name: 'Veiled' }] as const satisfies readonly { id: (typeof PUPILS)[number]; name: string; beast?: true }[]
+/** `theirs`: only peoples that say so have it. `foreign`: everybody can choose it, and chance never does. */
+interface GazeKind { name: string; theirs?: true; foreign?: true }
+/** What the inside of an eye looks like. The ids are those of the shader. `glowing` is a plain one that glows: what older heroes have. */
+export const IRIS_KINDS: readonly (GazeKind & { id: (typeof IRISES)[number] })[] = [{ id: 'plain', name: 'Plain' }, { id: 'rays', name: 'Rays' }, { id: 'ringed', name: 'Dark ring' }, { id: 'sunburst', name: 'Sunburst' }, { id: 'glowing', name: 'Glowing', theirs: true }, { id: 'infernal', name: 'Infernal', foreign: true }]
+export const PUPIL_KINDS: readonly (GazeKind & { id: (typeof PUPILS)[number] })[] = [{ id: 'round', name: 'Round' }, { id: 'cat', name: 'Cat', foreign: true }, { id: 'goat', name: 'Goat', theirs: true }, { id: 'star', name: 'Star' }, { id: 'veiled', name: 'Veiled' }]
+/** Whether the eyes give light, whatever the iris and the pupil are. */
+export const GLOW_KINDS: readonly (GazeKind & { id: 'none' | 'glowing' })[] = [{ id: 'none', name: 'None' }, { id: 'glowing', name: 'Glowing', foreign: true }]
+/** Whether these eyes glow. Without a word of their own the iris says it. */
+export const glowOf = ({ iris, eyeGlow }: Readonly<Record<string, unknown>>): (typeof GLOW_KINDS)[number]['id'] => (GLOW_KINDS.find((it) => it.id === eyeGlow)?.id ?? (glowsItself(text(iris, '')) ? 'glowing' : 'none'))
 /** The clips that come with the body, and how long they are. Empty until its file is there. */
 export async function recordings(): Promise<Record<string, number>> {
   if (!hasFile(bodyFile)) return {}
@@ -38,14 +43,16 @@ const text = (value: unknown, usual: string): string => (typeof value === 'strin
 const oneOf = (list: readonly { id: string }[], value: unknown, usual: string): string => (value === 'none' || value === 'shaved' ? '' : list.some((it) => it.id === value) ? value as string : usual)
 
 /** Reads a look, whatever is in it. What is missing or unknown is as usual. */
-export function personOf(look: Readonly<Record<string, unknown>>, id: PersonId): PersonLook & { start: Start; beard: string | null } {
+export function personOf(look: Readonly<Record<string, unknown>>, id: PersonId): PersonLook & { start: Start; beard: string | null; /** Hair that code grows, when `hair` is empty. */ grows: string | null } {
   const { start, clothes: usualClothes, hair: usualHair } = PEOPLE[id]
   const clothes = oneOf(CLOTHES, look['clothes'], usualClothes)
   const usual = CLOTHES.find((it) => it.id === clothes) ?? CLOTHES[0]
+  const style = oneOf(PERSON_HAIR, look['style'], usualHair)
+  const grows = HAIR.some((it) => it.id === style) ? style : null
   return {
     // Nobody has two pairs of ears.
-    start, shape: withShape(readShape(look['shape'], start), earsIn(look) ? { humanEars: 0 } : {}), clothes, hair: oneOf(PERSON_HAIR, look['style'], usualHair), expression: text(look['expression'], 'calm'),
-    iris: text(look['iris'], 'plain'), pupil: text(look['pupil'], 'round'),
+    start, shape: withShape(readShape(look['shape'], start), earsIn(look) ? { humanEars: 0 } : {}), clothes, hair: grows ? '' : style, grows, expression: text(look['expression'], 'calm'),
+    iris: text(look['iris'], 'plain'), pupil: text(look['pupil'], 'round'), glows: glowOf(look) === 'glowing',
     colors: { skin: text(look['skin'], '#e0ab88'), eyes: text(look['eyes'], EYES[2]), otherEye: text(look['otherEye'], text(look['eyes'], EYES[2])), hair: text(look['brows'], text(look['hair'], '#6b3a1e')), main: text(look['cloth'], usual.main), second: text(look['trim'], usual.second) },
     beard: BEARDS.some((it) => it.id === look['beardStyle']) ? look['beardStyle'] as string : null,
   }
@@ -77,8 +84,8 @@ const missing = ({ clothes, hair }: PersonLook) => [...(wardrobe ? [] : ['']), .
 
 const beards = new Map<string, { geometry: BufferGeometry; near: Uint16Array; share: Uint8Array; from: Float32Array; moved: Float32Array }>()
 const materials = new Map<string, Material>()
-/** A beard grows on the face that a man has to begin with. From there it goes along with the skin below it. */
-function beardOn(clothes: Wardrobe, style: HairStyle, color: string): Grown {
+/** Beards and hair made by code grow on the head that a man has to begin with. From there they go along with the skin below them. */
+function growOn(clothes: Wardrobe, style: HairStyle, color: string): Grown {
   if (!beards.has(style.id)) {
     const { shaper } = clothes
     const { place, moved, joints } = shaper.shape(startShape('man'))
@@ -112,7 +119,7 @@ function person(id: PersonId): FigureAsset {
       return names.length === 0 ? null : Promise.all(names.map(bring)).then(() => {})
     },
     build(look: Look) {
-      const { colors, beard, ...who } = personOf(look, id)
+      const { colors, beard, grows, ...who } = personOf(look, id)
       // Nobody stands there undressed while a file is on its way.
       if (!wardrobe || missing({ ...who, colors }).length > 0) return standIn.build({ ...look, asset: standIn.id, horns: undefined })
       const kind = (look['weapon'] as string | null | undefined) ?? null
@@ -120,13 +127,15 @@ function person(id: PersonId): FigureAsset {
       const held = kind === 'bow' ? { left: thing } : { right: thing, both: kind !== null && TWO_HANDED.has(kind), stands: kind === 'staff' }
       const shield = look['shield'] as 'round' | null | undefined
       const chin = BEARDS.find((it) => it.id === beard)
+      const top = HAIR.find((it) => it.id === grows)
       return personFigure(wardrobe, { ...who, colors }, POSES, held, Number(look['height'] ?? 1), {
         ...(look['calm'] ? { calm: 0.12 } : {}), fists: { left: Boolean(shield) },
         moves: { all: movements, uses: { ...WRITTEN, ...readMoves(look['moves']) } },
         repertoire: () => movements,
         grown: [
           ...extrasOf(look, colors.hair, who.shape['earSize']),
-          ...(chin ? [beardOn(wardrobe, chin, text(look['beard'], colors.hair))] : []),
+          ...(top ? [growOn(wardrobe, top, colors.hair)] : []),
+          ...(chin ? [growOn(wardrobe, chin, text(look['beard'], colors.hair))] : []),
           ...(shield ? [(_moved: Float32Array, joints: Record<string, [number, number, number]>, scale: number) => ({ bone: 'LeftForeArm', thing: shieldAt(new Vector3(...joints['LeftForeArm']!), new Vector3(...joints['LeftHand']!), scale, shield, colors.main) })] : []),
         ],
       })

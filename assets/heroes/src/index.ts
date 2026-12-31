@@ -3,7 +3,7 @@ import { PERSON_ASSETS } from './person.ts'
 
 export const HERO_ASSETS = [...MODELS, ...PERSON_ASSETS]
 export { BRANA, HEDDA, IMP, MAN, RAT, WOLF, WOMAN } from './figures.ts'
-export { CLOTHES, EYES, isPerson, PEOPLE, PERSON_HAIR, IRIS_KINDS, PUPIL_KINDS, personOf, recordings, useMovements, type PersonId } from './person.ts'
+export { CLOTHES, EYES, isPerson, PEOPLE, PERSON_HAIR, GLOW_KINDS, glowOf, IRIS_KINDS, PUPIL_KINDS, personOf, recordings, useMovements, type PersonId } from './person.ts'
 export { EAR_KINDS, TAIL_KINDS, WING_KINDS } from './extras.ts'
 export { bytesOf, fetchFilesWith, fileBytes, hasFile } from './files.ts'
 export { BEARDS, growHair, HAIR, scalpOf, type HairStyle, type Scalp } from './hair.ts'

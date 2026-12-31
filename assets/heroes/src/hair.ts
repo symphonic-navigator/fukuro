@@ -42,6 +42,7 @@ export function scalpOf(corners: Vector3[]): Scalp {
   }
 }
 
+type Patch = (angle: number) => readonly [top: number, bottom: number] | null
 export interface HairStyle {
   id: string
   name: string
@@ -61,6 +62,10 @@ export interface HairStyle {
   ends?: number
   /** Hair grows above this height, by the angle from the front: 0 is the forehead, 180 the back. */
   line?(angle: number): number
+  /** Nothing grows above this height: 1 is the top of the head. */
+  bald?: number
+  /** For beards: the patches it is made of, such as one below the nose and one on the chin. Each says from where down to where it grows at an angle, or null. */
+  patches?: readonly Patch[]
 }
 const curve = (angle: number, ...points: [number, number][]): number => {
   for (let i = 1; i < points.length; i++) if (angle <= points[i]![0]) return MathUtils.lerp(points[i - 1]![1], points[i]![1], MathUtils.smoothstep(angle, points[i - 1]![0], points[i]![0]))
@@ -70,17 +75,30 @@ const curve = (angle: number, ...points: [number, number][]): number => {
 const hairline = (angle: number) => curve(angle, [0, 0.62], [35, 0.6], [58, 0.42], [74, 0.02], [88, 0.12], [112, 0.02], [135, -0.35], [180, -0.42])
 const beardline = (angle: number) => curve(angle, [0, -0.62], [22, -0.42], [45, -0.36], [70, 0.02], [80, 0.05])
 
+/** Whiskers all along the jaw. */
+const jaw: Patch = (angle) => (angle < 78 ? [beardline(angle), -1.02] : null)
+/** Between nose and mouth. */
+const lip: Patch = (angle) => (angle < 21 ? [-0.375 - angle * 0.002, -0.475 - angle * 0.002] : null)
+/** Bald on top, with a ring of hair from ear to ear. */
+const ring = (angle: number) => (angle < 62 ? 1.2 : hairline(angle))
 export const HAIR: HairStyle[] = [
   { id: 'cropped', name: 'Cropped', locks: 260, long: 0.42, wide: 0.13, lift: 0.05, flow: (at, out) => out.set(at.x * 0.5, -0.25, at.z > 0 ? 0.7 : -0.5) },
   { id: 'swept', name: 'Swept back', locks: 210, long: 1.05, wide: 0.17, lift: 0.1, flow: (at, out) => (at.z > -0.55 ? out.set(at.x * 0.35, at.z > 0.35 ? 0.5 : -0.35, -1) : out.set(-at.x * 0.3, -1, 0.45)), ends: -0.82 },
+  { id: 'crown', name: 'Bald on top', locks: 420, long: 0.36, wide: 0.13, lift: 0.09, curl: 0.18, flow: (at, out) => out.set(at.x * 0.5, -1, -0.45), line: ring, bald: 0.6 },
   { id: 'long', name: 'Long', locks: 240, long: 2.35, wide: 0.19, lift: 0.09, curl: 0.05, flow: (at, out) => (at.y > 0.62 ? out.set(at.x < 0.12 ? -1 : 1, -0.45, at.z > 0 ? -0.3 : -0.5) : out.set(at.z > 0.1 && Math.abs(at.x) < 0.8 ? Math.sign(at.x) * 0.5 : -at.x * 0.4, -1, at.z > 0 ? -0.5 : at.z < -0.85 ? 0.3 : 0)), ends: -1.6 },
   { id: 'curls', name: 'Curls', locks: 300, long: 0.95, wide: 0.15, lift: 0.17, curl: 0.55, flow: (at, out) => out.set(at.x, -0.35, at.z * 0.6) },
   { id: 'ponytail', name: 'Ponytail', locks: 200, long: 1.5, wide: 0.17, lift: 0.055, flow: (at, out) => out.set(0, 0.3, -1.25).sub(at), tied: { at: [0, 0.3, -1.12], tail: 1.7 } },
   { id: 'bun', name: 'Bun', locks: 200, long: 1.5, wide: 0.17, lift: 0.055, flow: (at, out) => out.set(0, 0.55, -1.1).sub(at), tied: { at: [0, 0.52, -1.05], tail: 0, knot: true } },
 ]
 export const BEARDS: HairStyle[] = [
-  { id: 'short', name: 'Short beard', locks: 170, long: 0.2, wide: 0.1, lift: 0.025, flow: (at, out) => out.set(at.x * 0.2, -1, at.z * 0.3), line: beardline },
-  { id: 'full', name: 'Full beard', locks: 190, long: 0.62, wide: 0.14, lift: 0.07, curl: 0.12, flow: (at, out) => out.set(-at.x * 0.35, -1, 0.25), line: beardline },
+  { id: 'short', name: 'Short beard', locks: 170, long: 0.2, wide: 0.1, lift: 0.025, flow: (at, out) => out.set(at.x * 0.2, -1, at.z * 0.3), patches: [jaw] },
+  { id: 'full', name: 'Full beard', locks: 190, long: 0.62, wide: 0.14, lift: 0.07, curl: 0.12, flow: (at, out) => out.set(-at.x * 0.35, -1, 0.25), patches: [jaw] },
+  { id: 'moustache', name: 'Moustache', locks: 700, long: 0.24, wide: 0.055, lift: 0.03, flow: (at, out) => out.set(Math.sign(at.x || 1) * 1.2, -0.75, 0), patches: [lip] },
+  { id: 'walrus', name: 'Walrus moustache', locks: 800, long: 0.42, wide: 0.075, lift: 0.055, curl: 0.05, flow: (at, out) => out.set(Math.sign(at.x || 1) * 0.55, -1, 0.1), patches: [lip] },
+  { id: 'goatee', name: 'Goatee', locks: 420, long: 0.34, wide: 0.08, lift: 0.045, flow: (at, out) => out.set(-at.x * 1.1, -1, 0.3), patches: [lip, (angle) => (angle < 19 ? [beardline(angle), -1.02] : null)] },
+  { id: 'patriarch', name: 'Beard and moustache', locks: 280, long: 0.36, wide: 0.12, lift: 0.045, curl: 0.06, flow: (at, out) => (at.y > -0.55 && at.z > 0.7 ? out.set(Math.sign(at.x || 1), -0.8, 0) : out.set(-at.x * 0.2, -1, 0.25)), patches: [lip, jaw] },
+  { id: 'chinstrap', name: 'Sailor', locks: 330, long: 0.3, wide: 0.1, lift: 0.05, flow: (at, out) => out.set(at.x * 0.1, -1, 0.3), patches: [(angle) => (angle < 78 ? [curve(angle, [0, -0.86], [30, -0.8], [55, -0.6], [70, 0.02], [80, 0.05]), -1.02] : null)] },
+  { id: 'chops', name: 'Mutton chops', locks: 380, long: 0.3, wide: 0.1, lift: 0.06, curl: 0.1, flow: (at, out) => (at.z > 0.75 ? out.set(Math.sign(at.x || 1) * 1.1, -0.8, 0) : out.set(at.x * 0.3, -1, 0.35)), patches: [lip, (angle) => (angle > 34 && angle < 78 ? [curve(angle, [34, -0.5], [48, -0.36], [70, 0.02], [80, 0.05]), -0.95] : null)] },
 ]
 
 const SEGMENTS = 11
@@ -89,11 +107,12 @@ export function growHair(style: HairStyle, scalp: Scalp): BufferGeometry {
   const [places, shades, faces]: [number[], number[], number[]] = [[], [], []]
   let seed = 11
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  const beard = style.line === beardline
+  const { patches } = style
+  const beard = patches !== undefined
   const line = style.line ?? hairline
   const grows = (at: Vector3) => {
     const angle = Math.abs(MathUtils.radToDeg(Math.atan2(at.x, at.z)))
-    return beard ? angle < 80 && at.y < line(angle) && at.y > -1.02 : at.y > line(angle)
+    return patches ? patches.some((it) => { const patch = it(angle); return patch !== null && at.y < patch[0] && at.y > patch[1] }) : at.y > line(angle) && at.y < (style.bald ?? 2)
   }
   /** Outside of the head, at least `lift` away from the skin. Lower down: outside of the neck. */
   const [direction, tmp] = [new Vector3(), new Vector3()]
@@ -146,22 +165,29 @@ export function growHair(style: HairStyle, scalp: Scalp): BufferGeometry {
     while (d < Math.PI - 0.02 && skin(a, d).y > y) d += 0.02
     return d
   }
-  for (let i = 0; i <= columns; i++) {
-    const a = (i / columns) * Math.PI * 2
-    const angle = Math.abs(MathUtils.radToDeg(Math.atan2(Math.sin(a), Math.cos(a))))
-    const edge = reaches(a, line(angle) + Math.sin((i % columns) * 12.9) * 0.025)
-    const bare = beard && angle > 78
-    const [from, to] = beard ? [edge, bare ? edge : Math.max(edge, reaches(a, -1))] : [0, edge]
-    for (let j = 0; j <= rows; j++) {
-      const at = skin(a, MathUtils.lerp(from, to, j / rows))
-      // At the edge it lies on the skin.
-      const rim = beard ? Math.min(j, rows - j) : rows - j
-      point(at.multiplyScalar(1 + (beard ? 0.006 : 0.04) * Math.min(1, 0.25 + rim * 0.4)), 0.5)
+  for (const patch of patches ?? [null]) {
+    const begin = places.length / 3
+    let before = false
+    for (let i = 0; i <= columns; i++) {
+      const a = (i / columns) * Math.PI * 2
+      const angle = Math.abs(MathUtils.radToDeg(Math.atan2(Math.sin(a), Math.cos(a))))
+      const here = patch && patch(angle)
+      const ragged = Math.sin((i % columns) * 12.9) * (patch === lip ? 0.008 : 0.025)
+      const edge = patch && !here ? 0 : reaches(a, (here ? here[0] : line(angle)) + ragged)
+      const [from, to] = beard ? [edge, here ? Math.max(edge, reaches(a, here[1])) : edge] : [style.bald === undefined ? 0 : Math.min(edge, reaches(a, style.bald)), edge]
+      for (let j = 0; j <= rows; j++) {
+        const at = skin(a, MathUtils.lerp(from, to, j / rows))
+        // At the edge it lies on the skin.
+        const rim = beard || style.bald !== undefined ? Math.min(j, rows - j) : rows - j
+        point(at.multiplyScalar(1 + (beard ? 0.006 : 0.04) * Math.min(1, 0.25 + rim * 0.4)), 0.5)
+      }
+      const grown = patch ? here !== null : style.bald === undefined || edge > from
+      if (i > 0 && before && grown) for (let j = 0; j < rows; j++) {
+        const n = begin + (i - 1) * (rows + 1) + j
+        faces.push(n, n + 1, n + rows + 1, n + rows + 1, n + 1, n + rows + 2)
+      }
+      before = grown
     }
-  }
-  for (let i = 0; i < columns; i++) for (let j = 0; j < rows; j++) {
-    const n = first + i * (rows + 1) + j
-    faces.push(n, n + 1, n + rows + 1, n + rows + 1, n + 1, n + rows + 2)
   }
 
   const last = places.length / 3
