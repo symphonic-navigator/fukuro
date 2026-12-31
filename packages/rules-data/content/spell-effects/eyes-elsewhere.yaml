@@ -1,0 +1,7 @@
+id: feature.eyes-elsewhere
+name: Distraction
+text: "The bard's Perform check counts in place of a failed save against patterns and false images."
+kind: spell-effect
+on:
+  save.after: { as: saver, handler: stand-in-for-save, params: { total: state.perform, seen: true }, when: { tag: [pattern, figment] } }
+glyph: mirror

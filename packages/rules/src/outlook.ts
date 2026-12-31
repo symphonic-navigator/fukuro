@@ -63,6 +63,7 @@ export function outlook(content: Content, id: string, archetypes: readonly strin
     seen.add(of)
     add({ level: Number(level), name: of === 0 ? 'Cantrips' : `Spells of level ${of}`, text: of === 0 ? 'Small magic. All of it is always there, and never used up.' : '', is: 'given', count: 1, plays: true })
   })
+  for (const level of casting?.swaps?.at ?? []) add({ level, name: 'Another spell', text: 'One known spell can be given up for another of the same level.', is: 'given', count: 1, plays: true })
   if (id.startsWith('class.')) for (let level = 1; level <= upTo; level++) {
     if (featLevel(level)) add({ level, name: 'Feat', text: 'Any feat whose conditions are met.', is: 'feat', count: 1, plays: true })
     if (level % RAISE_EVERY === 0) add({ level, name: 'Ability +1', text: 'One ability of your choice goes up by 1.', is: 'raise', count: 1, plays: true })

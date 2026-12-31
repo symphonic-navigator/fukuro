@@ -6,6 +6,7 @@ import BANNER from '../parts/banner.tsx'
 import BAR from '../parts/bar.tsx'
 import DREAM from '../parts/dream.tsx'
 import LOG from '../parts/log.tsx'
+import MOMENT from '../parts/moment.tsx'
 import NEWS from '../parts/news.tsx'
 import PARTY from '../parts/party.tsx'
 import QUEST from '../parts/quest.tsx'
@@ -19,8 +20,8 @@ import { PartPage, type PartPageProps } from './PartPage.tsx'
 import { Openings, TeamLines } from './Hint.tsx'
 import { Belt } from './Slots.tsx'
 
-const OURS = { party: PARTY, turns: TURNS, quest: QUEST, bar: BAR, log: LOG, news: NEWS, banner: BANNER, score: SCORE, dream: DREAM } as unknown as Record<PieceName, Part>
-type PieceName = 'party' | 'turns' | 'quest' | 'bar' | 'log' | 'news' | 'banner' | 'score' | 'dream'
+const OURS = { party: PARTY, turns: TURNS, quest: QUEST, bar: BAR, log: LOG, news: NEWS, moment: MOMENT, banner: BANNER, score: SCORE, dream: DREAM } as unknown as Record<PieceName, Part>
+type PieceName = 'party' | 'turns' | 'quest' | 'bar' | 'log' | 'news' | 'moment' | 'banner' | 'score' | 'dream'
 export function Piece({ studio, name, ...more }: { studio: Studio; name: PieceName } & Pick<PartPageProps, 'picked' | 'host'>) {
   const own = studio.parts.find((it) => it.id === name)
   const piece = (part: Part, instead: ReactNode) => <PartPage studio={studio} id={studio.desk?.selected ?? ''} part={part} instead={instead} {...more} />

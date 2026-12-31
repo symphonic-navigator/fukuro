@@ -18,7 +18,7 @@ import { levelsSheet } from './levels.ts'
 import { qualitySheet } from './quality.ts'
 import { reactionsSheet } from './reactions.ts'
 import { heroPageOf, whatOf } from './hero.ts'
-import { bannerOf, dreamOf, barOf, facesOf, logOf, newsOf, questOf, turnsOf } from './screen.ts'
+import { bannerOf, dreamOf, barOf, facesOf, logOf, momentOf, newsOf, questOf, turnsOf } from './screen.ts'
 import { scoreOf } from './score.ts'
 import { skillsOf } from './skills.ts'
 import { spellsOf } from './spells.ts'
@@ -88,6 +88,7 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
   quest: questOf,
   log: logOf,
   news: newsOf,
+  moment: momentOf,
   banner: bannerOf,
   dream: dreamOf,
   gear: gearOf,
