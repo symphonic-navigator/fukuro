@@ -27,6 +27,7 @@ Read next to it: `sorcerer`, `bard` and `ranger` in `packages/rules-data/content
      ability: cha
      kind: spontaneous
      arcane: true
+     swaps: { at: [4, 6, 8, 10, 12, 14, 16, 18, 20] }
      known:
        1: [4, 2]
        2: [5, 2]
@@ -41,6 +42,7 @@ Read next to it: `sorcerer`, `bard` and `ranger` in `packages/rules-data/content
        5: [1, 6, 4]
    ```
 
+   `swaps` says on which levels they may give up one known spell for another of the same level. `below: 1` keeps the highest level they can cast out of it, as with bards.
 3. **Spells that begin late.** `0` in `slots` means: only whoever has bonus spells for a high ability. `behind` takes levels off the caster level.
 
    <!-- from: packages/rules-data/content/classes/ranger.yaml -->
@@ -108,6 +110,15 @@ Read next to it: `sorcerer`, `bard` and `ranger` in `packages/rules-data/content
       target: { kind: self }
       uses: performance
       toggle: feature.song-of-courage
+      ```
+
+   - Bringing others under it works the same way, with a `target` and a `save` in the action: `fascinate`. The condition on them has `ends-with` and goes when the stance does. The stance has `ends-without` and stops when nobody is left. Whoever stops it aims at nobody.
+   - A roll that stands in for saves: `roll-skill` throws it into the `state` of the stance, `stand-in-for-save` in the feature of its aura lets it count, and `free-with-total` gives a new save to those who are held already. They go by the words of a spell, its `descriptors` and `tags`: `sonic`, `language`, `pattern`, `figment`. Give a spell whose effect is over at once the tag `instantaneous`.
+
+      <!-- from: packages/rules-data/content/spell-effects/deaf-to-spells.yaml -->
+      ```yaml
+      on:
+        save.after: { as: saver, handler: stand-in-for-save, params: { total: state.perform }, when: { tag: [sonic, language] } }
       ```
 
    - The stance has an `aura`, which gives friends a feature as long as they are near. `tags: [performance]` on all of them: only one of these at a time.

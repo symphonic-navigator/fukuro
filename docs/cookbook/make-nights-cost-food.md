@@ -46,6 +46,7 @@ Use this when resting shall not be free: everybody who comes along eats a ration
    - One ration for everybody who comes along, temporary companions too. Those who wait at home, the dead and animals need none.
    - Only what lies in the bag counts, not what is stored at home.
    - Are there too few, those eat first to whom the night gives something. On the page Camp the player presses on a name to say otherwise, also to save a ration for later.
+   - A camp with `supplies` feeds everybody, and the bag stays shut: [choose-how-a-game-rests.md](choose-how-a-game-rests.md).
    - Whoever goes without gets back no hit points, spells or daily uses, and their conditions stay. The eight hours pass for them too, so spells run out.
    - `{ do: rest }` in a story is a gift: it costs nothing and heals everybody.
 

@@ -14,6 +14,7 @@ import { Snapshot } from '../ui/Snapshot.tsx'
 import { CoatedDie } from '../ui/Dice.tsx'
 import { triedOn } from './gear.ts'
 import { Land } from './Land.tsx'
+import { LandAround } from './LandAround.tsx'
 import { leanIn } from './look.ts'
 import { Mirror } from './Mirror.tsx'
 import { FaceOf, Foot } from './parts.tsx'
@@ -47,6 +48,7 @@ export function hostOf(studio: Studio): PageHost {
     lines: (at, about) => studio.backstage.lines(at, about),
     creature: (key) => <Snapshot key={key} plain className="g-beast-picture" wish={() => { const look = lookOfKind(content, studio.shownWith().state, key); return look && { look, pixels: 288 } }} />,
     land: (props) => (studio.tale?.map ? <Land studio={studio} {...props} /> : null),
+    landAround: (props) => (studio.tale ? <LandAround key={studio.tale.game.world.scene} studio={studio} {...props} /> : null),
     above: (what) => createPortal(what, document.querySelector('.gui') ?? document.body),
     pad: studio.pad.type,
   }

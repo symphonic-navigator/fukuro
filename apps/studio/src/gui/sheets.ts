@@ -6,6 +6,7 @@ import type { GameState } from '@fukuro/rules'
 import { isGlyph, type GlyphName } from '@fukuro/ui'
 import { jump, isJoined } from '../game/book.ts'
 import type { MapMark as Mark } from '../story/atlas.ts'
+import type { Tale } from '../story/tale.ts'
 import { content, type Studio } from '../studio.ts'
 import { personOf } from '../ui/people.tsx'
 import { beastOf } from './beast.ts'
@@ -18,7 +19,7 @@ import { levelsSheet } from './levels.ts'
 import { qualitySheet } from './quality.ts'
 import { reactionsSheet } from './reactions.ts'
 import { heroPageOf, whatOf } from './hero.ts'
-import { bannerOf, dreamOf, barOf, facesOf, logOf, momentOf, newsOf, questOf, turnsOf } from './screen.ts'
+import { bannerOf, dreamOf, barOf, facesOf, logOf, minimapOf, momentOf, newsOf, questOf, turnsOf } from './screen.ts'
 import { scoreOf } from './score.ts'
 import { skillsOf } from './skills.ts'
 import { spellsOf } from './spells.ts'
@@ -43,6 +44,16 @@ const KINDS: Record<Mark['kind'], string> = { goal: 'A quest goes on here', hero
 /** The name of a mark, for the page and for the land. */
 export const idOf = ({ kind, key }: Mark): string => `${kind} ${key}`
 
+/** A mark of the map, as a page gets it. */
+export function markFor(tale: Tale, mark: Mark): MapMark {
+  const quest = mark.quest === null ? undefined : tale.journal.find((q) => q.quest === mark.quest)
+  return {
+    id: idOf(mark), kind: mark.kind, name: mark.name, words: mark.note ?? KINDS[mark.kind], glyph: mark.kind === 'landmark' ? (mark.sign && isGlyph(mark.sign) ? mark.sign : 'pin') : SIGNS[mark.kind] ?? null,
+    at: { x: mark.at.x, y: mark.at.y }, hero: mark.kind === 'hero' ? mark.key : null, leads: mark.kind === 'hero' && mark.key === tale.leader, quest: quest ? { id: quest.quest, name: quest.name, followed: tale.follows(quest.quest) } : null,
+    followed: mark.kind === 'pin' && tale.followedPin?.id === mark.key,
+  }
+}
+
 /** One of the party. Whoever fights along without belonging to it is found as well. */
 const oneOf = ({ session, backstage }: Studio, party: readonly Hero[], id: string): Hero => party.find((it) => it.id === id) ?? heroOf(session!.snapshot.shown, backstage.everybody().find((it) => it.id === id)!, true)
 
@@ -65,15 +76,8 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
     const tale = studio.tale!
     const map = tale.map!
     const { chosen, place, floor, map: { floors, size } } = map
-    const { journal, leader } = tale
-    const markOf = (mark: Mark): MapMark => {
-      const quest = mark.quest === null ? undefined : journal.find((q) => q.quest === mark.quest)
-      return {
-        id: idOf(mark), kind: mark.kind, name: mark.name, words: mark.note ?? KINDS[mark.kind], glyph: mark.kind === 'landmark' ? (mark.sign && isGlyph(mark.sign) ? mark.sign : 'pin') : SIGNS[mark.kind] ?? null,
-        at: { x: mark.at.x, y: mark.at.y }, hero: mark.kind === 'hero' ? mark.key : null, leads: mark.kind === 'hero' && mark.key === leader, quest: quest ? { id: quest.quest, name: quest.name, followed: tale.follows(quest.quest) } : null,
-        followed: mark.kind === 'pin' && tale.followedPin?.id === mark.key,
-      }
-    }
+    const { leader } = tale
+    const markOf = (mark: Mark) => markFor(tale, mark)
     const [to, from] = [chosen?.at ?? place, leader === null ? undefined : tale.places[leader]]
     return {
       data: { name: tale.scene.name, floors: floors.map((f) => f.name), floor, size, marks: map.marks.map(markOf), picked: chosen && markOf(chosen), spot: place, feet: to && from ? Math.round(Math.hypot(to.x - from.x, to.y - from.y)) * 5 : null, then: tale.mapDeed ? (tale.mapDeed.do === 'talk' ? 'talk' : 'look') : null, pinned: tale.pinHere !== null, journal: isJoined(studio) ? SHEETS.journal(studio, party).data : null },
@@ -86,6 +90,7 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
   turns: turnsOf,
   score: scoreOf,
   quest: questOf,
+  minimap: minimapOf,
   log: logOf,
   news: newsOf,
   moment: momentOf,
@@ -123,12 +128,14 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
   camp({ tale: open }, party) {
     const tale = open!
     const { roster } = tale
-    const { supper, restProblem } = tale
+    const { supper, restProblem, nightHere: here } = tale
+    const boon = here.boon && content.feature(here.boon.feature)
     const tonight = restProblem !== null ? [] : tale.tonight.map((it) => ({ id: it.id, name: tale.nameOf(it.id), words: morningWords(it) }))
     const wanting = tale.wanting.filter((w, i, all) => all.findIndex((other) => other.id === w.id) === i)
     return {
       data: { people: party.map((p) => ({ ...p, because: roster.find((c) => c.id === p.id)?.because ?? null })), wanting: wanting.map((w) => ({ key: w.dialogue, id: w.id, name: tale.nameOf(w.id), near: w.beside, plays: tale.speakUp.find((s) => s.id === w.id)?.at ?? null })), noSwap: tale.swapProblem, noRest: restProblem, tonight: tonight.filter((it) => it.words !== ''),
         rations: supper && { name: content.item(supper.item).name, have: supper.have, people: restProblem !== null ? [] : supper.people.map((p) => ({ ...p, name: tale.nameOf(p.id), words: tonight.find((it) => it.id === p.id)?.words ?? '' })) },
+        place: { camp: here.camp === null ? null : tale.camps.find((c) => c.key === here.camp)?.name ?? null, risk: tale.hasRaids ? here.risk : null, supplies: tale.deps.settings?.rations ? here.supplies : null, boon: boon ? { name: boon.name, text: boon.text ?? '', hours: here.boon!.hours } : null },
         canVisit: tale.mayVisit, visiting: tale.visiting },
       orders: { swap: (id) => tale.swap(id), rest: () => tale.rest(), feed: (id) => tale.feed(id), talk: (key) => tale.hearOut(key), visit: (on) => tale.visit(on) },
     }

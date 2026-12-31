@@ -498,3 +498,54 @@ describe('the beginning of a rest', () => {
     expect(tale.night).toHaveLength(2)
   })
 })
+
+describe('a night with somebody who comes', () => {
+  const RAID = `${TALKERS}---\nid: settings\nnights: { risk: 1 }\nrations: item.trail-ration\n---\nid: state.woken\nsummary: How long the party has slept that night.\nowner: world\nkind: number\n---\nid: reaction.woken\nsummary: They remember it.\nwhen: { happened: raided }\nagain: true\neffects: [{ change: state.woken, by: 1 }]\n`
+  const wild = { size: [60, 12], creatures: [
+    { key: 'brana', hero: hero('fighter', 3), name: 'Brana', at: [30, 5] }, { key: 'pell', character: 'character.pell', side: 'heroes', hero: hero('rogue', 3), name: 'Pell', at: [30, 7] },
+    { key: 'orc', monster: 'creature.orc', at: [57, 6], away: true },
+  ], nights: [{ raiders: ['orc'] }] }
+  it('is cut short: they read what they got back, and then they have to fight', async () => {
+    const it = open(wild, RAID)
+    const { tale, ids } = it
+    await tale.start()
+    tale.game = { ...tale.game, world: tale.story.host.give(tale.game.world, 'item.trail-ration', 2) }
+    hurt(it, ids['brana']!, 16)
+    expect(tale.nightHere).toMatchObject({ camp: null, risk: 1 })
+    await rest(tale)
+    const { hours } = tale.raid!
+    expect(tale.night![0]).toMatchObject({ id: ids['brana'], healed: hours * 2 })
+    expect([value(tale, 'state.woken'), value(tale, 'state.nights') ?? 0, tale.fighting]).toEqual([1, 0, false])
+    expect(tale.game.world.places[ids['orc']!]).toBeDefined()
+    await tale.wake()
+    await settle()
+    expect([tale.fighting, tale.raid, tale.game.world.resting]).toEqual([true, null, null])
+    expect(Object.keys(it.session.real.state.encounter!.positions)).toContain(ids['orc'])
+    // Nobody had breakfast.
+    expect(tale.supper!.have).toBe(2)
+  })
+  it('goes on with the fight after a save on that page', async () => {
+    const first = open(wild, RAID)
+    await first.tale.start()
+    await rest(first.tale)
+    expect(first.tale.raid).not.toBeNull()
+    const { tale } = open(wild, RAID, undefined, { story: first.tale.story.save(first.tale.game), fighting: false, calm: null })
+    await tale.start()
+    await settle()
+    expect(tale.fighting).toBe(true)
+  })
+  it('names those who come once', async () => {
+    const { tale } = open({ ...wild, creatures: [...wild.creatures, { key: 'orc-2', monster: 'creature.orc', at: [57, 8], away: true }], groups: [{ key: 'orcs', as: 'foe', members: ['orc', 'orc-2'] }], nights: [{ raiders: ['orcs'] }] }, RAID)
+    await tale.start()
+    await rest(tale)
+    await tale.wake()
+    await settle()
+    expect(tale.begun!.sub).toBe('Orc (2)')
+  })
+  it('does not happen at a camp', async () => {
+    const { tale } = open({ nights: [{ raiders: ['orc'] }], creatures: [{ key: 'brana', hero: hero('fighter', 3), name: 'Brana', at: [3, 5] }, { key: 'orc', monster: 'creature.orc', at: [28, 6], away: true }] }, RAID)
+    await tale.start()
+    await rest(tale)
+    expect([tale.raid, tale.night!.length]).toEqual([null, 1])
+  })
+})

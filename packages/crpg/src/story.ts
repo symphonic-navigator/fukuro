@@ -82,7 +82,7 @@ export const rationFault = (content: Content, said: unknown): string | null => (
 /** The settings of a story, as those who walk and fight ask for them. */
 export const runSettingsOf = (s: Settings): RunSettings => ({
   sight: s.sight, backs: s.backs, sure: s['time-to-notice'], sighting: s['stop-for-enemies'], ...s.noise, ambush: s.ambush, calm: s.calm, leftBehind: s['left-behind'], falling: s.falling, foesDie: s['enemies-falling'] === 'dies', noticing: s.noticing, aid: aidOf(s['first-aid']), cleverness: s.cleverness, tricks: s.tricks, reinforcements: s.reinforcements, karmic: s['karmic-dice'],
-  odds: { rolls: s['enemy-rolls'], toughness: s['enemy-hit-points'], damage: s['damage-to-party'], criticals: s['critical-hits'] }, held: s.held, careful: s.careful, rest: s.rest, swap: s.swap, rations: s.rations === 'none' ? null : s.rations, sets: s['weapon-sets'],
+  odds: { rolls: s['enemy-rolls'], toughness: s['enemy-hit-points'], damage: s['damage-to-party'], criticals: s['critical-hits'] }, held: s.held, careful: s.careful, rest: s.rest, swap: s.swap, rations: s.rations === 'none' ? null : s.rations, nights: s.nights as RunSettings['nights'], sets: s['weapon-sets'],
   reading: s['mind-reading'], places: s['show-places'], together: s['shared-initiative'], breakage: s.breakage, party: s['party-size'] === 'any' ? null : s['party-size'],
   prepare: prepareOf(s),
 })
@@ -92,6 +92,8 @@ const HEROES = 'heroes'
 const FOES = 'monsters'
 const OTHERS = 'bystanders'
 const ROUND = 6
+/** The hours of a whole night. */
+export const NIGHT = 8
 /** What it is like to have lost oneself. */
 const BERSERK = 'feature.berserk'
 
@@ -139,7 +141,7 @@ const EFFECTS = (night: () => RestOptions): NonNullable<StoryWords['effects']> =
     params: { 'fights?': 'number', 'each?': 'number' }, doc: 'The party gets experience. "fights": as much as for so many fights that fit it, such as 0.5. "each": so many points for every hero.',
     run: (w, p) => award(w, { reason: 'story', fights: Number(p['fights'] ?? 0), each: Number(p['each'] ?? 0) }),
   },
-  rest: { params: { 'hungry?': 'any', 'words?': 'text' }, doc: 'The party sleeps for eight hours, those at home too. One night heals everything, if nothing says otherwise, and it costs no rations. "hungry" is for the game: the creatures that get nothing back. "words" is what the player reads before "The party is rested".', tells: 'rested', run: (w, p) => rest(w, sleepers(w.state), { ...night(), hungry: Array.isArray(p['hungry']) ? p['hungry'].map(String) : [] }) },
+  rest: { params: { 'hungry?': 'any', 'hours?': 'number', 'words?': 'text' }, doc: 'The party sleeps for eight hours, those at home too. "hours": somebody wakes them after so many, and they get back only as much as those are worth. One night heals everything, if nothing says otherwise, and it costs no rations. "hungry" is for the game: the creatures that get nothing back. "words" is what the player reads before "The party is rested".', tells: 'rested', run: (w, p) => rest(w, sleepers(w.state), { ...night(), hours: Math.max(1, Math.min(NIGHT, Number(p['hours'] ?? NIGHT))), of: NIGHT, hungry: Array.isArray(p['hungry']) ? p['hungry'].map(String) : [] }) },
   renew: { params: { 'words?': 'text' }, doc: 'Everything a night gives, at once and for everybody who comes along: hit points, spells, uses, and no more injuries. No time passes, and nobody has slept: a blessing, a spring, a miracle. "words" says which, such as "The blessing of the spring": the player reads it before "The party is rested".', tells: 'renewed', run: (w) => rest(w, activeParty(w.state), { ...night(), heals: 'all', hours: 0 }) },
 })
 
@@ -236,6 +238,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         looted: { params: { who: 'text' }, doc: 'The party has searched somebody who has fallen: a character, or a creature of the rules.' },
         'rest-begins': { params: { kind: 'text', 'camp?': 'any' }, doc: 'The party sits down to rest, and has not slept yet. A dialogue that a reaction starts now comes before the sleep. "kind" is night. "camp" is the one of the scene, if it is at one.' },
         rested: { params: { 'kind?': 'text', 'camp?': 'any', 'words?': 'text' }, doc: 'The party has slept for eight hours. "kind" is night, or missing if the story itself has ordered the sleep. "camp" is the one of the scene, if it was at one.' },
+        raided: { params: { hours: 'number', 'camp?': 'any' }, doc: 'Somebody has torn the party from its sleep, and a fight begins. "hours": so long it has slept. "camp" is the one of the scene, if it was at one. "rested" does not happen in such a night.' },
         renewed: { params: { 'words?': 'text' }, doc: 'The story has given the party everything a night gives, without a night.' },
         'comes-along': { params: { who: 'text' }, doc: 'Somebody from the reserve comes along from now on: a character, or a creature of the rules.' },
         'stays-home': { params: { who: 'text' }, doc: 'Somebody stays at home from now on.' },

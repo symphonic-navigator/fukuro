@@ -1,6 +1,6 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, type SequenceSound, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, afterLastBlow, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit, feed, hungryAt, sleepThrough, supperOf, type Supper,
+  SEQUENCE_OUTCOME, type SequenceSound, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, afterLastBlow, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit, hasRaids, nightHere, raidTonight, type NightHere, feed, hungryAt, sleepThrough, supperOf, type Supper,
   type Coat, type Companion, type FightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   belongsToParty, leftBehind, coins, dropItems, forSale, isForSale, keeping, load, lookedAt, markNew, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, findsOf, isStrike, tells, throwsOf, fallTogether, type Ability,
@@ -214,6 +214,10 @@ export interface Pointer {
 const onward = (way: Guide['way'], from: { x: number; y: number }) => { const { toward, left } = bearing(way, from); return { toward, left } }
 /** Seconds after which the way is looked at again, and squares one may stray from it. */
 const [LOOK_AGAIN, STRAYED] = [1, 1.5]
+/** Seconds after which the small map may be worked out anew. */
+const NEAR_AGAIN = 1
+/** The floor the party is on, and what stands on it. */
+export interface Around { map: PlayerMap; marks: MapMark[] }
 export interface SavedTale { story: string; fighting: boolean; calm: { story: string } | null; /** How the fight that goes on began, for another try. Older saves do not know. */ entry?: { story: string; against: string[]; opening: Beginning }; /** Corners of squares, in saves from before people stood on places of their own. */ places?: Record<string, { x: number; y: number }> }
 export function readSavedTale(raw: unknown): SavedTale | undefined {
   const it = raw as Partial<SavedTale> | null | undefined
@@ -292,6 +296,8 @@ export class Tale {
   readonly ready: Readying
   /** The night that is just over, until somebody gets up. */
   night: Morning[] | null = null
+  /** That night was cut short after so many hours, and a fight begins when they get up. Null: they have slept until the morning. */
+  raid: { hours: number } | null = null
   fighting = false
   /** How the fight ended, until somebody has taken note of it. */
   outcome: 'won' | 'lost' | 'fled' | 'parted' | null = null
@@ -1423,8 +1429,12 @@ export class Tale {
   get tonight(): Morning[] {
     const { world } = this.game
     const { supper } = this
-    return nightBetween(world.game, sleepThrough(world, this.#o.content, this.story.host, supper).game, this.#o.content, hungryAt(supper))
+    return nightBetween(world.game, sleepThrough(world, this.#o.content, this.story.host, supper, { here: this.nightHere }).game, this.#o.content, hungryAt(supper))
   }
+  /** What this place does to a night: the risk, what there is to eat, and what it gives. */
+  get nightHere(): NightHere { return nightHere(this.game.world, this.deps) }
+  /** Whether somebody can come at night in this game at all. */
+  get hasRaids(): boolean { return hasRaids(this.deps) }
   /** What there is to eat tonight, and who gets it. Null: nobody has to eat in this game. */
   get supper(): Supper | null { return supperOf(this.game.world, this.deps, this.story.host, this.#fed) }
   /** Whom the player wants to have a ration. Null: whoever needs it most. */
@@ -1536,13 +1546,19 @@ export class Tale {
       this.#hear([{ type: 'rest-begins', kind: 'night', ...(camp === undefined ? {} : { camp }) }], { ...this.game.world, resting: { kind: 'night', phase: 'evening', since: this.game.story.log.at(-1)?.n ?? 0, ...fed } })
       void this.#go()
     }
-    const slept = { world: sleepThrough(this.game.world, this.#o.content, this.story.host, supper), events: [{ type: 'rested', kind: 'night', ...(camp === undefined ? {} : { camp }) }] }
+    const slept = { world: sleepThrough(this.game.world, this.#o.content, this.story.host, supper, { here: this.nightHere }), events: [{ type: 'rested', kind: 'night', ...(camp === undefined ? {} : { camp }) }] }
     if (!this.#ask(verdict, slept, (yes) => { if (yes) lieDown() })) lieDown()
   }
   /** Nothing of the story is left to do, and the party is at rest: somebody speaks up, or everybody sleeps, or it is over. */
   async #restOn(resting: NonNullable<World['resting']>): Promise<void> {
     // The night is still on the screen.
     if (this.night) return
+    if (resting.phase === 'raid') {
+      const by = (resting.by ?? []).filter((id) => this.game.world.game.creatures[id]?.dead === false)
+      if (by.length > 0) return this.#fight(by)
+      this.game = { ...this.game, world: { ...this.game.world, resting: null } }
+      return
+    }
     const { content } = this.story
     const heard = this.game.story.log.filter((e) => e.n > resting.since && e.type === 'talk' && content.find('dialogue', String(e['dialogue']))?.['wants-to-talk'] !== undefined).length
     const wish = heard < content.settings['scenes-at-rest'] ? this.wanting.find((w) => w.at === resting.phase && w.beside) : undefined
@@ -1569,17 +1585,24 @@ export class Tale {
     const camp = campOf(before, this.deps)?.key
     // The evening may have changed who is there and what is in the bag.
     const supper = supperOf(before, this.deps, this.story.host, before.resting?.fed ?? null)
-    const world = sleepThrough(before, this.#o.content, this.story.host, supper)
+    const here = nightHere(before, this.deps)
+    const { world: dark, raid } = raidTonight(before, this.deps)
+    const world = sleepThrough(dark, this.#o.content, this.story.host, supper, { here, ...(raid ? { hours: raid.hours } : {}) })
     this.night = nightBetween(before.game, world.game, this.#o.content, hungryAt(supper))
     this.#watched = null
+    if (raid) {
+      this.raid = { hours: raid.hours }
+      return this.#hear([{ type: 'raided', hours: raid.hours, ...(camp === undefined ? {} : { camp }) }], { ...world, resting: { ...before.resting!, phase: 'raid', by: raid.by } })
+    }
     this.#hear([{ type: 'rested', kind: 'night', ...(camp === undefined ? {} : { camp }) }], { ...world, resting: before.resting && { ...before.resting, phase: 'morning' } })
   }
   /** The night is over. */
   async wake(): Promise<void> {
     if (!this.night) return
-    this.night = null
+    const { raid } = this
+    ;[this.night, this.raid] = [null, null]
     this.#o.changed()
-    await this.ready.morning()
+    if (!raid) await this.ready.morning()
     await this.#go()
   }
 
@@ -1835,6 +1858,7 @@ export class Tale {
     if (this.#spoils && !this.#o.cheers?.()) this.#openSpoils()
     this.#showing?.run.tick(seconds)
     this.#sinceLook += seconds
+    if (this.#near) this.#near.for += seconds
     this.#atPin()
     if (this.hurdle) this.hurdle.for += seconds
     const speed = this.#o.speed?.() ?? 1
@@ -2066,6 +2090,7 @@ export class Tale {
     this.trial = null
     ;[this.talk, this.game, this.lines, this.thing, this.#seen] = [tried.talk, tried.game, tried.lines, tried.thing, tried.seen]
     this.ready.open = false
+    this.raid = null
     ;[this.fighting, this.outcome, this.goods, this.map, this.company, this.night, this.offer, this.deed, this.armed] = [false, null, null, null, false, null, null, null, false]
     this.strike = null
     ;[this.#entry, this.#lingering, this.#spoils] = [null, null, null]
@@ -2742,6 +2767,27 @@ export class Tale {
   #marksOn(map: PlayerMap) {
     const storeys = storeysOf(this.scene)
     return marksOf(map, this.questGoals, (at) => storeyAt(storeys, this.deps.ground.heightAt(at)), this.game.world.pins)
+  }
+  #near: { of: readonly unknown[]; around: Around; for: number } | null = null
+  /** What lies around the party, for the small map in the corner. It is asked for in every picture and takes time to work out: only when something on it has changed, and once a second at most. */
+  get landAround(): Around | null {
+    const { leader } = this
+    const at = leader === null ? undefined : this.places[leader]
+    if (!at) return null
+    const old = this.#near
+    if (old && old.for < NEAR_AGAIN) return old.around
+    const { world } = this.game
+    // The states of doors and levers are written anew with every beat, also when they stay the same.
+    const of = [world.explored, JSON.stringify(world.objects), world.piles, world.pins, world.following, world.here, world.creatures, world.game, leader, storeyAt(storeysOf(this.scene), at.height)]
+    if (old && old.of.every((it, i) => it === of[i])) { old.for = 0; return old.around }
+    const map = playerMap(world, this.deps)
+    this.#near = { of, for: 0, around: { map, marks: this.#marksOn(map)[map.here]! } }
+    return this.#near.around
+  }
+  /** Where somebody is in the picture right now, and which way they face: degrees, 0 toward greater y. */
+  standing(id: string): { x: number; y: number; height: number; facing: number } | null {
+    const at = this.places[id]
+    return at ? { ...this.#between(id), facing: at.facing } : null
   }
   /** The waypoint the player follows, or null. */
   get followedPin(): Pin | null { return pinOf(this.now.world, this.now.world.following) }

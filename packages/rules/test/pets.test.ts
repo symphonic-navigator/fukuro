@@ -109,16 +109,19 @@ describe('a companion that asks its master', () => {
 })
 
 describe('a companion that has died', () => {
-  const night = (feats: string[], by: string, fall = false) => {
+  const night = (feats: string[], by: string, fall = false, hours = 8) => {
     const { t, id, pet } = master(5, ...feats)
     t.edit((w) => { Object.assign(w.creature(pet(by)!.id), { name: 'Rex', dead: true, damage: 40 }); if (fall) w.creature(id).dead = true; w.touch() })
-    t.edit((w) => rest(w, [id, pet(by)!.id]))
+    t.edit((w) => rest(w, [id, pet(by)!.id], { hours, of: 8 }))
     return { t, id, pet: pet(by)! }
   }
   it('is back after a night, whole, and with its name', () => {
     const { t, id, pet } = night(['feature.animal-friend', 'feature.hound'], 'animal')
     expect(pet).toMatchObject({ name: 'Rex', dead: false, damage: 0 })
     expect(t.happened('returned')).toMatchObject([{ who: pet.id, to: id }])
+  })
+  it('does not come back in a night that is cut short', () => {
+    expect(night(['feature.animal-friend', 'feature.hound'], 'animal', false, 7).pet.dead).toBe(true)
   })
   it('stays dead if its feature says so, or if its master is dead', () => {
     expect(night(['feature.cat'], 'spirit').pet.dead).toBe(true)

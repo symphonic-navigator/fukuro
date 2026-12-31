@@ -41,6 +41,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let companions speak up at a rest, show who wants to talk, and do something before the party sleeps | [let-companions-speak-up-at-rest.md](let-companions-speak-up-at-rest.md) |
 | Change what a night heals, for one character or for all | [change-what-a-night-does.md](change-what-a-night-does.md) |
 | Change what one sees while the party falls asleep: how long, colors, a picture of your own | [change-what-one-sees-of-a-night.md](change-what-one-sees-of-a-night.md) |
+| Choose how a game rests: where, how dangerous, and what a resting place gives | [choose-how-a-game-rests.md](choose-how-a-game-rests.md) |
 | Make nights cost food: rations, who eats, who sells them | [make-nights-cost-food.md](make-nights-cost-food.md) |
 | Make fights easier or harder: cleverer enemies, smaller wounds, more of them | [make-fights-easier-or-harder.md](make-fights-easier-or-harder.md) |
 | Make a level of difficulty, or say what players may change for a level of their own | [make-a-level-of-difficulty.md](make-a-level-of-difficulty.md) |
@@ -67,6 +68,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Put scrolls and wands into chests and shops, or make another thing that carries spells | [add-scrolls-and-wands.md](add-scrolls-and-wands.md) |
 | Change the two rows of the action bar and the groups that fill themselves, or say who is healed by what harms others | [change-the-action-bar.md](change-the-action-bar.md) |
 | Add a class: spells without preparing, bloodlines, songs, favored enemies, fighting styles | [add-a-class.md](add-a-class.md) |
+| Add a cantrip: a small spell that never runs out; make somebody tired or dazzled; give temporary hit points | [add-a-cantrip.md](add-a-cantrip.md) |
 | Give somebody a companion that comes with a feature and grows with them: an animal, a familiar | [give-somebody-a-companion.md](give-somebody-a-companion.md) |
 | Say what kind of land a scene is, so that a ranger is at home there | [say-what-land-it-is.md](say-what-land-it-is.md) |
 | Add a people to play, with traits to choose from; let players choose among several peoples; favored classes | [add-a-people.md](add-a-people.md) |
@@ -99,7 +101,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Dig a pit that somebody falls into and has to climb out of | [dig-a-pit.md](dig-a-pit.md) |
 | Lay a trap, on the ground, a chest or a door; invent one | [add-a-trap.md](add-a-trap.md) |
 | Give ground a look of its own: moss, runes, slime, a sign over blessed water | [paint-the-ground.md](paint-the-ground.md) |
-| Say on whom a skill works, so that they stand on green and everybody else says why not | [say-on-whom-a-skill-works.md](say-on-whom-a-skill-works.md) |
+| Say on whom a skill works, so that they stand on green and everybody else says why not, and how far it goes | [say-on-whom-a-skill-works.md](say-on-whom-a-skill-works.md) |
 | Add a team skill, or something that works only beside or across from a friend | [add-a-team-skill.md](add-a-team-skill.md) |
 | Let somebody do something outside of their turn: counter, parry, raise a shield; or change what it costs | [add-a-reaction.md](add-a-reaction.md) |
 | Let code of a game decide something: rules, fights, dialogues, shops, music, lines on a page | [write-a-script.md](write-a-script.md) |

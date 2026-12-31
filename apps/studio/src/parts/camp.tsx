@@ -9,7 +9,7 @@ type Somebody = Pages['camp']['data']['people'][number]
 export default definePart({
   id: 'camp',
   doc: 'Who comes along, who stays at home, and the night.',
-  show({ data: { people, wanting, noSwap, noRest, tonight, rations, canVisit, visiting }, orders }) {
+  show({ data: { people, wanting, noSwap, noRest, tonight, rations, place, canVisit, visiting }, orders }) {
     const card = (p: Somebody) => {
       const why = noSwap !== null ? null : p.because
       const fixed = noSwap !== null || p.because !== null
@@ -37,6 +37,9 @@ export default definePart({
         <aside className="g-rest">
           <Heading>The night</Heading>
           <p>{noRest === null ? 'Eight hours of sleep. Wounds close, and spells come back.' : `No rest now: ${noRest}.`}</p>
+          {place.risk !== null && <p data-short={place.risk > 0 || undefined} className="g-risk"><Glyph name={place.risk > 0 ? 'sword' : 'done'} size={16} /><span><b>{place.risk > 0 ? `Risk of being attacked: ${Math.round(place.risk * 100)}%` : place.camp !== null ? 'You are safe here' : 'Nobody will come tonight'}</b>{place.risk > 0 && <small className="g-soft">If somebody comes, you get back as much as the hours you have slept are worth, and nobody eats.</small>}</span></p>}
+          {place.supplies !== null && <p className="g-risk"><Glyph name="done" size={16} /><span><b>There is food here for everybody</b><small className="g-soft">{place.supplies === 'always' ? 'Yours stays in the bag.' : `Yours stays in the bag. It is enough for ${place.supplies === 1 ? 'one night' : `${place.supplies} nights`}.`}</small></span></p>}
+          {place.boon && <p className="g-risk"><Glyph name="star" size={16} /><span><b>{place.boon.name}, for {place.boon.hours} hours</b><small className="g-soft">{place.boon.text}</small></span></p>}
           {rations && (
             <div className="g-rations">
               <p data-short={hungry > 0 || rations.have === 0 || undefined}><b>{rations.name}: {rations.have} left</b><small className="g-soft">{rations.have === 0 ? 'Nobody gets anything back from a night without food.' : 'Everybody eats one a night. Whoever goes without gets nothing back.'}</small></p>

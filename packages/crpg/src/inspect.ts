@@ -115,6 +115,14 @@ export function inspectScene(atlas: Atlas, more: { scripts?: readonly FightScrip
     if (both.length > 0) say('hint', 'post-and-patrol', `patrols.${patrol.key}`, `${both.join(', ')} walk${both.length === 1 ? 's' : ''} the round "${patrol.key}" and ha${both.length === 1 ? 's' : 've'} a post at "${place.key}". Without a fight they walk, in a fight they go to the post.`)
   }
 
+  // ---- nights ----
+  const levels = [...scene.nights.flatMap((night, i) => [{ where: `nights.${i + 1}`, says: night }, { where: `nights.${i + 1}.camps`, says: night.camps ?? {} }]), ...scene.camps.map((camp) => ({ where: `camps.${camp.key}`, says: camp }))]
+  for (const { where, says: { risk = 0, raiders, boon } } of levels) {
+    names(where, raiders ?? [], '"raiders"')
+    if (risk > 0 && !levels.some((level) => (level.says.raiders ?? []).length > 0)) say('hint', 'nobody-comes', where, 'There is a risk, but nobody who could come. Name creatures or groups in "raiders".')
+    if (boon && boon !== 'none' && !content.ofKind('feature').some((f) => f.id === boon.feature)) say('fault', 'unknown-feature', where, `A night here gives "${boon.feature}", which is no feature of the rules.`)
+  }
+
   // ---- things ----
   const action = (where: string, what: string, id: string | undefined) => { if (id !== undefined && !(content.has(id) && id.startsWith('action.'))) { say('fault', 'unknown-action', where, `${what} does "${id}", which is no action.`); return false } return id !== undefined }
   for (const object of scene.objects) {

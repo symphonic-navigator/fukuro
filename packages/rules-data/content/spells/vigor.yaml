@@ -1,0 +1,9 @@
+id: action.vigor
+name: Vigor
+text: +1 competence bonus on the next damage roll in melee.
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.vigor, duration: { minutes: 1 } }]
+spell: { lists: { cleric: 0 }, school: transmutation, resistance: true }
+glyph: fist
+shelf: [Strength for friends]

@@ -1,0 +1,11 @@
+id: feature.fatigued
+name: Fatigued
+text: -2 Strength and Dexterity, and too tired to charge.
+kind: condition
+tags: [fatigue]
+stacking: ignore
+modifiers:
+  - { stat: score.str, value: -2 }
+  - { stat: score.dex, value: -2 }
+rules: [{ rule: can-charge, set: false }]
+glyph: hourglass

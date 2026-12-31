@@ -1,0 +1,6 @@
+id: feature.countersong
+name: Countersong
+text: "A song against sounds and against magic that needs words: a good Perform check saves everybody close by."
+kind: class-feature
+actions: [action.countersong]
+glyph: notes

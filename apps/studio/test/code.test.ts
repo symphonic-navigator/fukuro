@@ -52,16 +52,18 @@ export default defineCode((engine) => ({
     expect([code.problems, [code.shows, code.looks].map((all) => all.map((one) => one.name))]).toEqual([[], [['passing-storm'], ['hand-drawn']]])
     expect(codeModule(join(tmpdir(), 'nowhere'))).toContain('code: undefined')
   })
-  it('the check says what is wrong', async () => {
-    const said = async (scene: string, code = CODE) => (await sceneProblems(gameFolder(gameWith(code, HALL + scene)))).join('\n')
-    expect(await said('')).toMatch(/the screen "title" wants the scene "moon", which is not there. There are: hall/)
-    expect(await said('shows: [{ show: drums }]')).toMatch(/there is no show "drums". There are: bells, passing-storm/)
-    expect(await said('shows: [{ show: bells, with: { loud: 1 }, area: attic }]')).toMatch(/runs in the area "attic", which is not in "music-areas". There are none/)
-    expect(await said('shows: [{ show: bells }]')).toMatch(/"bells" needs "loud": How loud/)
-    expect(await said('shows: [{ show: bells, with: { loud: 1 }, when: { state: state.night } }]')).toMatch(/asks for "state.night", but the scene has no story/)
-    expect(await said('look: painted')).toMatch(/no look "painted". There are: hand-drawn/)
-    expect(await said('', 'export default 3')).toMatch(/has to export defineCode/)
-    expect(await said('', 'throw new Error("oh no")')).toMatch(/code\/index.ts: oh no/)
+  // Each reads the whole game, about a second and a half. All in one test came close to the limit on a busy machine.
+  it.each<[scene: string, says: RegExp, code?: string]>([
+    ['', /the screen "title" wants the scene "moon", which is not there. There are: hall/],
+    ['shows: [{ show: drums }]', /there is no show "drums". There are: bells, passing-storm/],
+    ['shows: [{ show: bells, with: { loud: 1 }, area: attic }]', /runs in the area "attic", which is not in "music-areas". There are none/],
+    ['shows: [{ show: bells }]', /"bells" needs "loud": How loud/],
+    ['shows: [{ show: bells, with: { loud: 1 }, when: { state: state.night } }]', /asks for "state.night", but the scene has no story/],
+    ['look: painted', /no look "painted". There are: hand-drawn/],
+    ['', /has to export defineCode/, 'export default 3'],
+    ['', /code\/index.ts: oh no/, 'throw new Error("oh no")'],
+  ])('the check says what is wrong: %s %s', async (scene, says, code = CODE) => {
+    expect((await sceneProblems(gameFolder(gameWith(code, HALL + scene)))).join('\n')).toMatch(says)
   })
 })
 describe('shows in a scene', () => {

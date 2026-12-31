@@ -87,7 +87,7 @@ function join(scene: Scene, regions: Scene[]): Scene {
   return {
     ...scene, regions: [], ...(land === undefined ? {} : { land }), ...(looks.length > 0 ? { parts: Object.fromEntries(looks) } : {}), factions,
     'music-areas': every('music-areas'), triggers: every('triggers'), walls: every('walls'), props: every('props'), difficult: every('difficult'), ground: every('ground'), traps: every('traps'), creatures: every('creatures'), secrets: every('secrets'), spots: every('spots'), camps: every('camps'), landmarks: every('landmarks'),
-    passages: every('passages'), hills: every('hills'), floors: every('floors'), stairs: every('stairs'), objects: every('objects'), links: every('links'), groups: every('groups'), patrols: every('patrols'), places: every('places'), fights: every('fights'), items: every('items'),
+    passages: every('passages'), hills: every('hills'), floors: every('floors'), stairs: every('stairs'), objects: every('objects'), links: every('links'), groups: every('groups'), patrols: every('patrols'), nights: every('nights'), places: every('places'), fights: every('fights'), items: every('items'),
   }
 }
 
@@ -108,13 +108,14 @@ function moved(scene: Scene, [dx, dy]: At, gone: ReadonlySet<string>, within: Re
   const at = <T extends { at: At }>(it: T): T => ({ ...it, at: to(it.at) })
   const span = <T extends { from: At; to: At }>(it: T): T => ({ ...it, from: to(it.from), to: to(it.to) })
   const here = (keys: string[]) => keys.filter((key) => !gone.has(key))
+  const coming = ({ raiders }: { raiders?: string[] | undefined }) => (raiders ? { raiders: here(raiders) } : {})
   const creatures = scene.creatures.filter((c) => !gone.has(c.key)).map(at)
   const { music, sound, size: [width, height] } = scene
   const around: MusicArea[] = region && (music || sound) ? [{ key: `region ${dx} ${dy}`, shapes: [{ at: [dx + width / 2, dy + height / 2], size: [width, height] }], music: music ?? {}, ...(sound ? { sound } : {}) }] : []
   return {
     ...scene, creatures,
     walls: scene.walls.map(span), stairs: scene.stairs.map(span),
-    props: scene.props.map(at), secrets: scene.secrets.map(at), spots: scene.spots.map(at), camps: scene.camps.map(at), landmarks: scene.landmarks.map(at), hills: scene.hills.map(at), floors: scene.floors.map(at),
+    props: scene.props.map(at), secrets: scene.secrets.map(at), spots: scene.spots.map(at), camps: scene.camps.map((it) => ({ ...at(it), ...coming(it) })), landmarks: scene.landmarks.map(at), hills: scene.hills.map(at), floors: scene.floors.map(at),
     difficult: scene.difficult.map(square),
     ground: scene.ground.map(laid), traps: scene.traps.map((it) => ({ ...laid(it), ...(it.area ? { area: laid(it.area) } : {}) })),
     passages: scene.passages.filter((p) => !region || !within.has(p.to)).map(at),
@@ -122,6 +123,8 @@ function moved(scene: Scene, [dx, dy]: At, gone: ReadonlySet<string>, within: Re
     links: scene.links.map((it) => ({ ...it, from: spot(it.from), to: spot(it.to) })),
     groups: scene.groups.map((it) => ({ ...it, members: here(it.members) })).filter((it) => it.members.length > 0),
     patrols: scene.patrols.map((it) => ({ ...it, who: here(it.who), points: it.points.map(at) })).filter((it) => it.who.length > 0),
+    // What counts for the whole scene counts for this piece of the larger one.
+    nights: [...scene.nights].sort((a, b) => Math.sign(a.shapes.length) - Math.sign(b.shapes.length)).map((it) => ({ ...it, shapes: it.shapes.length > 0 ? it.shapes.map(at) : region ? [{ at: [dx + width / 2, dy + height / 2] as At, size: [width, height] as At }] : [], ...coming(it), ...(it.camps ? { camps: { ...it.camps, ...coming(it.camps) } } : {}) })),
     places: scene.places.map((it) => ({ ...at(it), post: here(it.post) })),
     // "Always" means here, and not in every fight of the whole country.
     fights: region ? scene.fights.map((it) => ({ ...it, with: it.with ?? creatures.map((c) => c.key) })) : scene.fights,
