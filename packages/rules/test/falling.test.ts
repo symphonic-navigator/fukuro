@@ -105,3 +105,54 @@ describe('a game where enemies are dead at once', () => {
     expect(at('brute', -1, ['feature.stubborn']).now()).toMatchObject({ dead: false, up: true })
   })
 })
+
+describe('somebody who has had enough instead of falling', () => {
+  const sulky = contentOf(pack('sulky', [...definitions, { id: 'feature.huff', name: 'In a Huff', kind: 'condition', tags: ['out-of-it'], rules: [{ rule: 'can-act', set: false }, { rule: 'threatens', set: false }] },
+    { id: 'feature.easily-offended', name: 'Easily Offended', kind: 'monster-ability', rules: [{ rule: 'gives-up', set: 'feature.huff' }] }], handlers))
+  const start = () => {
+    const t = new Table(sulky)
+    const mira = t.hero(soldier('Mira'))
+    const pip = t.hero(soldier('Pip'))
+    const brute = t.monster('creature.brute')
+    // By the rulebook, so that nothing but this rule keeps Pip alive.
+    t.edit((w) => { w.applyFeature(pip, 'feature.easily-offended', { source: pip }) })
+    t.fight({ [mira]: [2, 2], [pip]: [2, 3], [brute]: [3, 2] })
+    const hit = (amount: number) => t.edit((w) => w.damage({ target: pip, source: brute, parts: [{ amount, type: 'slashing', label: 'test' }] }))
+    const now = () => t.look((w) => ({ dead: w.creature(pip).dead, up: w.isUp(pip), gaveUp: w.gaveUp(pip), hp: w.hp(pip) }))
+    return { t, mira, pip, brute, hit, now }
+  }
+  it('neither dies nor lies there bleeding, and nobody hurts it any more', () => {
+    for (const blow of [0, 5, 300]) {
+      const { t, pip, hit, now } = start()
+      hit(t.look((w) => w.hp(pip)) + blow)
+      expect(now(), String(blow)).toEqual({ dead: false, up: false, gaveUp: true, hp: 0 })
+      expect(t.has(pip, 'feature.dying') || t.has(pip, 'feature.disabled')).toBe(false)
+      expect(hit(300)).toBe(0)
+      expect(now().hp).toBe(0)
+      expect(t.events.map((e) => e.type)).not.toContain('died')
+    }
+  })
+  it('nor does a spell or a lost level kill it', () => {
+    for (const blow of ['level', 'con', 'kill']) {
+      const { t, pip, brute, now } = start()
+      t.edit((w) => { if (blow === 'level') w.negativeLevels(pip, 40, brute); else if (blow === 'con') w.abilityDamage(pip, 'con', 40, brute); else w.kill(pip, brute) })
+      expect(now(), blow).toMatchObject({ dead: false, up: false, gaveUp: true })
+    }
+  })
+  it('any healing wins it over again, and it can have enough a second time', () => {
+    const { t, pip, hit, now } = start()
+    hit(300)
+    t.edit((w) => w.heal(pip, 3, pip))
+    expect(now()).toEqual({ dead: false, up: true, gaveUp: false, hp: 3 })
+    hit(3)
+    expect(now()).toMatchObject({ up: false, gaveUp: true })
+    expect(t.edit((w) => w.getUp(pip))).toBe(true)
+    expect(now()).toEqual({ dead: false, up: true, gaveUp: false, hp: 1 })
+  })
+  it('the last one who has had enough does not hold the fight open', () => {
+    const { t, mira, brute, hit } = start()
+    hit(300)
+    t.edit((w) => { w.kill(mira, brute) })
+    expect(t.look((w) => w.present().filter((id) => w.isUp(id)))).toEqual([brute])
+  })
+})

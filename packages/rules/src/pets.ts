@@ -23,6 +23,7 @@ function broughtTo(w: World, master: string): Map<string, NonNullable<Feature['b
     const at = Math.floor(w.value(brings.level, active, {}, master))
     if (at >= 1) brought.set(brings.as, { ...brings, at })
   }
+  for (const [by, { creature, unique }] of [...brought]) if (unique && [...brought].some(([other, it]) => other !== by && it.creature === creature)) brought.delete(by)
   return brought
 }
 

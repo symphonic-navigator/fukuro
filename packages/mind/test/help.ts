@@ -1,10 +1,11 @@
 // A fight for minds: who is there, what they are like, and what happens next.
-import { hero, loadRules } from '@fukuro/rules-data/node'
+import { rulesContent } from '@fukuro/rules-data'
+import { hero, loadDefinitions } from '@fukuro/rules-data/node'
 import { answer, currentActor, execute, FixtureSchema, type AnyCommand, type BattleMap, type GameEvent, type GameState } from '@fukuro/rules'
 import { openField, Table as Board } from '@fukuro/rules/testing'
 import { decide, dialsOf, DIFFICULTIES, goOnThinking, makeUpMinds, think, type Difficulty, type Manners, type Minds, type Said, type Table, type Thought } from '../src/index.ts'
 
-export const content = loadRules()
+export const content = rulesContent([...loadDefinitions(), { source: 'test', data: { id: 'feature.lovable', name: 'Lovable', kind: 'monster-ability', rules: [{ rule: 'harmless', set: true }] } }])
 export interface Fighter { /** "fighter:3" or "creature.orc". */ is: string; at: [number, number]; side?: 'heroes' | 'monsters'; like?: Manners; group?: string; leads?: boolean }
 interface Step { who: string; thought: Thought; events: GameEvent[] }
 export interface Arena {

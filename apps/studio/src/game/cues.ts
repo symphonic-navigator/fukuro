@@ -116,10 +116,11 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
           const itself = event.source === event.target && !isSerious(feature)
           if (feature.kind === 'condition') add(alarm ? word(event.target, feature.name, 'grave') : itself ? word(event.target, feature.name.toLowerCase(), 'info') : news(event.target, feature.name.toLowerCase(), false))
           if (event.feature === 'feature.prone' || event.feature === 'feature.asleep') add({ type: 'posture', who: event.target, posture: event.feature === 'feature.prone' ? 'prone' : 'lying' })
+          else if (feature.tags.includes('out-of-it')) add({ type: 'posture', who: event.target, posture: 'sitting' })
           add(...waveOf(event.target, event.feature))
           break
         }
-        case 'removed': if ((event.feature === 'feature.prone' || event.feature === 'feature.asleep') && !gone(event.target) && w.isUp(event.target)) add({ type: 'posture', who: event.target, posture: 'standing' }); break
+        case 'removed': if ((event.feature === 'feature.prone' || event.feature === 'feature.asleep' || content.feature(event.feature).tags.includes('out-of-it')) && !gone(event.target) && w.isUp(event.target)) add({ type: 'posture', who: event.target, posture: 'standing' }); break
         case 'immune': add(word(event.target, 'immune', 'miss')); break
         case 'resisted': add(word(event.target, 'resists', ours(event.target) ? 'good' : 'bad')); break
         case 'ability-damage': add(word(event.target, `${event.ability.toUpperCase()} −${event.amount}`, ours(event.target) ? 'harm' : 'dealt')); break

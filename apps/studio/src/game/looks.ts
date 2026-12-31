@@ -190,7 +190,7 @@ export function colorOf(w: World, creature: CreatureState): string {
   return creature.side === 'bystanders' ? SIDE_COLORS.bystanders : SIDE_COLORS.monsters
 }
 export const postureOf = (w: World, id: string): ActorView['posture'] =>
-  w.creature(id).dead ? 'dead' : !w.isUp(id) || w.has(id, 'feature.asleep') || w.has(id, 'feature.knocked-out') ? 'lying' : w.rule(id, 'prone') ? 'prone' : 'standing'
+  w.creature(id).dead ? 'dead' : w.gaveUp(id) ? 'sitting' : !w.isUp(id) || w.has(id, 'feature.asleep') || w.has(id, 'feature.knocked-out') ? 'lying' : w.rule(id, 'prone') ? 'prone' : 'standing'
 export function healthOf(w: World, id: string): number {
   const max = w.stat(id, 'hp').total
   return max <= 0 ? 0 : Math.max(0, Math.min(1, w.hp(id) / max))

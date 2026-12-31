@@ -14,7 +14,7 @@ export const FOOT = 0.2
 const LEVEL = [0, 0] as const
 const UP = new Vector3(0, 1, 0)
 const NORMAL = new Vector3()
-const FALLEN = { standing: 0, prone: 1, lying: 1, dead: 1 }
+const FALLEN = { standing: 0, prone: 1, lying: 1, dead: 1, sitting: 0 }
 /** The stand is the same for all. */
 const DARK = new MeshStandardNodeMaterial({ color: '#2a2d35', roughness: 0.55 })
 
@@ -202,7 +202,7 @@ export class Actor {
   /** What does not glow is not drawn. */
   #showGlow(): void { this.#glow.visible = this.view.color !== undefined && this.#glowLevel.value > 0 }
   /** Its shadow changes from picture to picture, more than by breathing. */
-  get moving(): boolean { return this.acting !== null || this.#gesture !== null || this.walking || Boolean(this.pace) || this.talking || this.#speaks > 0 || (this.#sat > 0.01 && this.#sat < 0.99) || this.#low !== (this.#crouches ? 1 : 0) || Math.abs(FALLEN[this.view.posture] - this.fallen) > 0.01 || Math.abs(this.#turning) > 0.02 }
+  get moving(): boolean { return this.acting !== null || this.#gesture !== null || this.walking || Boolean(this.pace) || this.talking || this.#speaks > 0 || (this.#sat > 0.01 && this.#sat < 0.99) || this.#low !== (this.#crouches || (this.view.posture === 'sitting' && this.figure.seconds?.sit === undefined) ? 1 : 0) || Math.abs(FALLEN[this.view.posture] - this.fallen) > 0.01 || Math.abs(this.#turning) > 0.02 }
   #turning = 0
   turnTo(x: number, y: number): void {
     const { x: cx, y: cy } = this.center
@@ -226,7 +226,9 @@ export class Actor {
     this.#showStand()
     const sitting = this.seat && this.#sat > 0 ? { height: Math.max(0, this.seat.height * FOOT - this.body.position.y), share: MathUtils.smoothstep(this.#sat, 0, 1) } : undefined
     const crouches = this.#crouches && this.#sat < 0.5
-    this.#low = MathUtils.clamp(this.#low + (crouches ? dt : -dt) * 4, 0, 1)
+    const rests = this.view.posture === 'sitting' && !this.walking && !this.pace
+    const settles = rests && this.figure.seconds?.sit !== undefined
+    this.#low = MathUtils.clamp(this.#low + (crouches || (rests && !settles) ? dt : -dt) * 4, 0, 1)
     const { walk = 0.16, run, sneak } = this.figure.seconds ?? {}
     // A body that cannot bend its knees is drawn lower.
     this.body.scale.y = sneak === undefined ? 1 - DUCKS * this.#low : 1
@@ -246,6 +248,7 @@ export class Actor {
       this.figure.pose('walk', now)
       this.#tread('walk', now, false)
     }
+    else if (settles) this.figure.pose('sit', now + this.#offset)
     else if (low) this.figure.pose('crouch', now + this.#offset)
     else if (this.talking && this.fallen < 0.5) this.figure.pose('talk', now, sitting)
     else this.figure.pose('idle', this.fallen > 0.5 ? 0 : now + this.#offset, sitting)

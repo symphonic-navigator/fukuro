@@ -39,11 +39,13 @@ export function helpUp(w: World, ids: readonly string[], falling: RunSettings['f
   for (const id of ids) {
     if (!w.state.creatures[id] || w.creature(id).dead) continue
     const { tended } = w.creature(id)
+    // Whoever has only had enough is not hurt.
+    const whole = tended || w.gaveUp(id)
     delete w.creature(id).tended
-    if (falling === 'second-time' && !tended && (!w.isUp(id) || w.hp(id) < 1 || w.has(id, 'feature.collapsed')) && w.has(id, INJURED)) {
+    if (falling === 'second-time' && !whole && (!w.isUp(id) || w.hp(id) < 1 || w.has(id, 'feature.collapsed')) && w.has(id, INJURED)) {
       if (w.state.encounter) w.state.encounter.partyCanDie = true
       w.kill(id, id)
-    } else if (w.getUp(id) && falling !== 'unhurt' && !tended && w.content.has(INJURED)) w.applyFeature(id, INJURED, { source: id, ends: [{ on: 'rest' }] })
+    } else if (w.getUp(id) && falling !== 'unhurt' && !whole && w.content.has(INJURED)) w.applyFeature(id, INJURED, { source: id, ends: [{ on: 'rest' }] })
   }
 }
 /** Rules that say somebody is not free to act. Being weaker, blind or poisoned is something else. */

@@ -1,5 +1,5 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
-import { addItem, ALL_KNOWN, answer, award, BAG, catchUp, change, checkKind, checkNames, container, keeperOf, COPPER, equip, execute, followMaster, heroClasses, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, unequip, rest, saveGame, seededDice, setTrap, skillRanks, slotsFor, standingOn, turnAgainst, whyNot, withOutside, type Command, type RestOptions, type Content, type ContentPack, type Ends, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
+import { addItem, ALL_KNOWN, answer, award, BAG, catchUp, change, checkKind, checkNames, container, keeperOf, COPPER, equip, execute, followMaster, heroClasses, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, unequip, rest, saveGame, seededDice, setTrap, skillRanks, slotsFor, standingOn, syncFeatures, turnAgainst, whyNot, withOutside, type Command, type RestOptions, type Content, type ContentPack, type Ends, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
 import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, SettingsSchema, withKnown, type AnyHook, type Problem, type Settings, type Story, type StoryContent } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
@@ -172,6 +172,7 @@ export const partsOfCheck = (world: StoryWorld, content: Content, check: Pick<Ch
 export function storyHost(content: Content, words: StoryWords = {}, said: HouseRules | (() => HouseRules) = HOUSE_RULES): Host<StoryWorld> {
   const house = typeof said === 'function' ? said : () => said
   const facts = { ...FACTS(content), ...words.facts }
+  const learned = new WeakMap<GameState, Map<string, Json>>()
   const effects = { ...EFFECTS(() => ({ heals: house().night, ...words.night })), ...words.effects }
   const edit = (world: StoryWorld, run: (w: World) => void): StoryWorld => ({ ...world, game: change(world.game, content, run).state })
   const creatureOf = creatureIn
@@ -214,7 +215,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
           params: { ...Object.fromEntries(content.leanings.map((l) => [`${bare(l.id)}?`, 'number' as const])), 'character?': 'character' as const, 'party?': 'flag' as const },
           doc: `Somebody leans more to one side: ${content.leanings.map((l) => `"${bare(l.id)}" below 0 is towards ${l.low.name}, above towards ${l.high.name}`).join('; ')}. Without a character it is whoever talks, or the main character. "party: true" is everybody.`,
         } }),
-        bestow: { changes: ['feature'], params: { feature: 'any', 'character?': 'character', 'hours?': 'number', 'minutes?': 'number', 'until-rest?': 'flag' }, doc: 'Something takes hold of somebody: a blessing, a curse, light that goes with them. "feature" is its id in the rules, such as feature.bless. It lasts for "hours" and "minutes" together, or until the next night, or for good if nothing is said. Without a character it is whoever talks, or the main character. Given again it begins anew.' },
+        bestow: { changes: ['feature'], params: { feature: 'any', 'character?': 'character', 'hours?': 'number', 'minutes?': 'number', 'until-rest?': 'flag' }, doc: 'Something takes hold of somebody: a blessing, a curse, light that goes with them. "feature" is its id in the rules, such as feature.bless. It lasts for "hours" and "minutes" together, or until the next night, or for good if nothing is said. A feature with "brings" brings its companion along at once. Without a character it is whoever talks, or the main character. Given again it begins anew.' },
         heal: { changes: ['hurt', 'feature'], tells: 'healed', params: { dice: 'text', 'character?': 'character', 'party?': 'flag', 'once?': 'any', 'hours?': 'number' }, doc: 'Somebody gets hit points back: "dice" says how many, such as 2d8 or 1d8+1, rolled for each of them. Without a character it is whoever talks, or the main character. "party: true" is everybody who comes along. Whoever is unhurt gets nothing. "once" is the id of a feature that marks whom it has healed, for "hours", or until the next night: whoever has it gets nothing more. The player reads how much everybody got.' },
         wound: { changes: ['hurt'], params: { points: 'number', 'character?': 'character', 'party?': 'flag' }, doc: 'Somebody loses hit points: a fall, cold water, a slap. Nobody falls by it, the last hit point stays. Without a character it is whoever talks, or the main character. "party: true" is everybody who comes along.' },
         equip: { changes: ['wears'], params: { item: 'item', 'character?': 'character' }, doc: 'Somebody of the party takes a thing that the party has and puts it on: out of the bag, from the chest at home, or from whoever wears it, in this order. What was in its place goes into the bag. If the party does not have it, or it does not fit them, nothing happens. { fact: wears } says how it came out. Without a character it is whoever talks, or the main character.' },
@@ -264,7 +265,13 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
     fact(world, name, character) {
       const creature = creatureOf(world, character)
       const fact = facts[name]
-      return creature === undefined || !fact || !world.game.creatures[creature] ? null : look(world.game, content, (w) => fact.read(w, creature))
+      if (creature === undefined || !fact || !world.game.creatures[creature]) return null
+      // Reactions ask after every step of a story, and the game is a new object as soon as anything in it changes.
+      const known = learned.get(world.game) ?? new Map<string, Json>()
+      learned.set(world.game, known)
+      const key = `${name} ${creature}`
+      if (!known.has(key)) known.set(key, look(world.game, content, (w) => fact.read(w, creature)))
+      return known.get(key)!
     },
     person(world, character) {
       const creature = world.game.creatures[creatureOf(world, character) ?? '']
@@ -334,7 +341,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
           if (bearer === undefined || !world.game.creatures[bearer]) return world
           const rounds = Math.ceil((Number(effect.with['hours'] ?? 0) * 3600 + Number(effect.with['minutes'] ?? 0) * 60) / ROUND)
           const ends: Ends[] = [...(rounds > 0 ? [{ on: 'clock' as const, at: world.game.clock + rounds }] : []), ...(effect.with['until-rest'] === true ? [{ on: 'rest' as const }] : [])]
-          return withLost(edit(world, (w) => { w.applyFeature(bearer, feature, { source: bearer, ends }) }))
+          return withLost(edit(world, (w) => { w.applyFeature(bearer, feature, { source: bearer, ends }); syncFeatures(w, bearer) }))
         }
         case 'heal': {
           const once = effect.with['once'] === undefined ? null : String(effect.with['once'])

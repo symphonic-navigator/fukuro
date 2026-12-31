@@ -110,6 +110,27 @@ Use this when a class, a feat or anything else that is a feature brings a creatu
 
 12. **One that touches for its master.** With the rule `carries-touch`, spells of the master with `range: touch` also reach from where it stands.
 
+13. **One that comes with the story**, whatever class the hero has: a dog that follows whoever feeds it. The feature that brings it belongs to no class. The story gives it away, for good:
+
+   ```yaml
+   # content/class-features/found-a-friend.yaml
+   id: feature.found-a-friend
+   name: Found a Friend
+   kind: choice
+   brings: { as: stray, creature: creature.stray-dog, class: class.animal-companion, level: level }
+   ```
+
+   ```yaml
+   # In a dialogue or a reaction
+   effects: [{ do: bestow, with: { feature: feature.found-a-friend, character: character.ann } }]
+   ```
+
+   Without `character` it is whoever talks. If the same animal stood in the scene until then, let that one go with `{ do: walk-off, with: { character: … } }`. Conditions ask for it with `{ fact: feature, of: main, includes: found-a-friend }`. Use an `as` of its own, and it does not take the place of the animal of a ranger. If a ranger could also choose this very animal, `unique: true` in `brings` keeps the second one away: the other feature counts.
+
+   If it shall be good company and no help in a fight, give it the rule `harmless` in a feature: enemies leave it alone as long as anybody else stands against them. Then measure with and without it: `pnpm sim`.
+
+14. **One that never falls**, but has had enough: the rule `gives-up`, see [let-heroes-fall-and-get-up.md](let-heroes-fall-and-get-up.md).
+
 ## Check
 
 ```sh

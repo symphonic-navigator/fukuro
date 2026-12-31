@@ -792,6 +792,12 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
   const leanings = [...definitions.values()].filter((d) => kindOf(d.id) === 'leaning') as Leaning[]
   const slots = [...definitions.values()].filter((d) => kindOf(d.id) === 'slot') as SlotDef[]
   const coins = ([...definitions.values()].filter((d) => kindOf(d.id) === 'coin') as CoinDef[]).sort((a, b) => b.worth - a.worth)
+  const byKind = new Map<string | undefined, Definition[]>()
+  for (const d of definitions.values()) {
+    const alike = byKind.get(kindOf(d.id))
+    if (alike) alike.push(d)
+    else byKind.set(kindOf(d.id), [d])
+  }
   const physical = new Set([...definitions.values()].filter((d) => kindOf(d.id) === 'damage-type' && (d as DamageTypeDef).physical).map((d) => bareId(d.id)))
   /** What stands in the state for a piece of ground or a trap is an effect like any other: this is its definition. */
   const grounds = new Map(([...definitions.values()].filter((d) => kindOf(d.id) === 'ground' || kindOf(d.id) === 'trap') as (Ground | Trap)[]).map(({ id, name, text, tags, glyph, state, on }) => [id, FeatureSchema.parse({ id: 'feature.x', name, text, tags, glyph, state, on, kind: 'spell-effect' })]).map(([id, it]) => [id, { ...(it as Feature), id }] as [string, Feature]))
@@ -811,7 +817,7 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
     has: (id) => definitions.has(id),
     find: (id) => definitions.get(id),
     all: () => [...definitions.values()],
-    ofKind: (kind) => [...definitions.values()].filter((d) => kindOf(d.id) === kind) as never[],
+    ofKind: (kind) => [...(byKind.get(kind) ?? [])] as never[],
     tagged: (tag) => byTag.get(tag) ?? [],
     feature: (id) => grounds.get(id) ?? (get(id, 'feature') as Feature),
     ground: (id) => get(id, 'ground') as Ground,
