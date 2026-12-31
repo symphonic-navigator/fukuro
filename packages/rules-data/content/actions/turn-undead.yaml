@@ -1,0 +1,10 @@
+id: action.turn-undead
+name: Turn Undead
+shelf: [Control, Many at once]
+text: Undead within 30 feet run from you for a minute, unless their will is stronger.
+tags: [channel]
+target: { kind: burst, size: 30, who: enemies, only: [undead] }
+uses: channel
+save: { type: will, dc: "10 + floor(stat.channel-level / 2) + mod.cha", effect: negates }
+apply: [{ feature: feature.turned, duration: { minutes: 1 } }]
+glyph: sun

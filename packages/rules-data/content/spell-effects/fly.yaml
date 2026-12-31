@@ -1,0 +1,10 @@
+id: feature.fly
+name: Fly
+text: "The target flies, 60 feet with every move. Nothing on the ground can hold it up, and nobody can trip it."
+kind: spell-effect
+modifiers: [{ stat: speed, value: "max(0, 60 - speed.base)" }]
+rules:
+  - { rule: flies, set: true }
+  - { rule: ignores-difficult-terrain, set: true }
+  - { rule: immune.trip, set: true }
+glyph: wing

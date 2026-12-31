@@ -7,4 +7,5 @@ tags: [scroll]
 aims: true
 teaches: true
 reader: { skill: skill.use-magic-device, dc: "20 + caster.level", level: true }
+madeWith: feature.scribe-scroll
 price: "25 * spell.level * caster.level"

@@ -495,6 +495,10 @@ export interface Spell {
   goes: number | null
   /** One more could be cast today. */
   atOnce: boolean
+  /** How many slots one of them takes. More than 1: the hero has turned away from its school. */
+  takes: number
+  /** Why no more of it fits, or null. */
+  full: string | null
 }
 /** What everybody prepares, under a name. */
 export interface SpellPlan {
@@ -1109,8 +1113,8 @@ export interface Pages {
       fresh: boolean
       /** Why nothing can be changed now, or null. */
       problem: string | null
-      /** The highest level first, here and in `levels`. `ready`: can be cast today, or if it is empty, filled today. */
-      slots: readonly { level: number; slots: readonly { spell: Pick<Spell, 'id' | 'name' | 'glyph' | 'color'> | null; ready: boolean }[] }[]
+      /** The highest level first, here and in `levels`. `ready`: can be cast today, or if it is empty, filled today. `more`: it belongs to the spell in the slot before it. `only`: it is empty, and kept for these spells, such as "Evocation". */
+      slots: readonly { level: number; slots: readonly { spell: Pick<Spell, 'id' | 'name' | 'glyph' | 'color'> | null; ready: boolean; more: boolean; only: string | null }[] }[]
       levels: readonly { level: number; spells: readonly Spell[] }[]
       /** Scrolls that can be copied into the book. */
       scrolls: readonly { id: string; name: string; glyph: string; color: string; level: number }[]
@@ -1123,6 +1127,8 @@ export interface Pages {
       /** What is looked at: `chosen`, or the first one. */
       now: string | null
       about: FactSheet | null
+      /** What can be made out of the spell that is looked at, such as a scroll, and the price in words. `because`: why not now, or null. */
+      makes: readonly { id: string; name: string; price: string; because: string | null }[]
       canUndo: boolean
       /** What came of the last press. `key` tells two of the same apart. */
       said: { text: string; key: number } | null
@@ -1140,6 +1146,8 @@ export interface Pages {
       more(spell: string): void
       /** `level`: out of a slot of this level. */
       less(spell: string, level?: number): void
+      /** Makes one of `makes`. */
+      make(id: string): void
       undo(): void
       openPlans(on: boolean): void
       /** Lays out the spells of everybody. */

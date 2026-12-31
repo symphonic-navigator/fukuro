@@ -1,0 +1,8 @@
+id: feature.scribe-scroll
+name: Scribe Scroll
+text: "Between the fights you write a spell that is ready on a scroll. It takes the spell for the day, and half of what the scroll is worth."
+kind: feat
+tags: [wizard-feat]
+prerequisites: [{ value: casting, min: 1 }]
+glyph: scroll
+shelf: [Magic]

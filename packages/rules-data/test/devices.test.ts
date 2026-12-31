@@ -1,5 +1,5 @@
 // Scrolls and wands of the real content. Prices, difficulties and dice come from the rulebook.
-import { chargesOf, checkContent, CORE, deviceOf, finishCast, hurdleOf, whyNot, worthOf, type HeroSpec } from '@fukuro/rules'
+import { chargesOf, checkContent, CORE, deviceOf, finishCast, hurdleOf, makeable, makingCost, whyNot, worthOf, type HeroSpec } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { describe, expect, it } from 'vitest'
 import { rulesPack } from '../src/index.ts'
@@ -31,6 +31,15 @@ describe('one for each spell', () => {
     expect(['ray-of-frost', 'sleep', 'web', 'fireball'].map((s) => gold(`item.wand-of-${s}`))).toEqual([375, 750, 4500, 11250])
     // Ten charges are a fifth of fifty.
     expect(gold('item.wand-of-sleep', 10)).toBe(150)
+  })
+  it('is written by whoever has Scribe Scroll, which every wizard has, for half of that', () => {
+    const t = new Table(content)
+    const [mage, priest] = [t.hero(hero('wizard', 3)), t.hero(hero('cleric', 3))]
+    t.look((w) => {
+      expect(['sleep', 'web'].map((s) => makingCost(w, `item.scroll-of-${s}`) / 100)).toEqual([12.5, 75])
+      expect(makeable(w, mage, 'action.web').map((it) => it.id)).toEqual(['item.scroll-of-web'])
+      expect(makeable(w, priest, 'action.bless')).toEqual([])
+    })
   })
   it('gives way to one written by hand, and can be left out', () => {
     const own = { name: 'game', definitions: [{ data: { id: 'item.scroll-of-sleep', name: 'Lullaby', slot: 'none', use: 'action.sleep' } }], without: ['item.wand'] }

@@ -1,0 +1,8 @@
+id: feature.anticipate-peril
+name: Anticipate Peril
+text: "A feeling that something is about to happen: up to +5 on the next initiative roll, 1 for each caster level. Then it is over."
+kind: spell-effect
+modifiers: [{ stat: initiative, value: "min(5, caster.level)", type: insight }]
+on:
+  roll.after: { handler: end-feature, params: { reason: it has happened }, when: { tag: initiative } }
+glyph: eye

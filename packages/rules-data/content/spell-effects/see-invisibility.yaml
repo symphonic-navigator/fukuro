@@ -1,0 +1,6 @@
+id: feature.see-invisibility
+name: See Invisibility
+text: "You see what cannot be seen, for 10 minutes per level."
+kind: spell-effect
+rules: [{ rule: sees-invisible, set: true }]
+glyph: eye

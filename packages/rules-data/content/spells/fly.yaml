@@ -1,0 +1,9 @@
+id: action.fly
+name: Fly
+text: "The target flies, 60 feet with every move. Nothing on the ground can hold it up, and nobody can trip it."
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.fly, duration: { minutes: caster.level } }]
+spell: { lists: { wizard: 3 }, school: transmutation, resistance: true }
+glyph: wing
+shelf: [Movement]

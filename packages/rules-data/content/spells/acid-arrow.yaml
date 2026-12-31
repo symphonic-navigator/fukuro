@@ -1,0 +1,10 @@
+id: action.acid-arrow
+name: Acid Arrow
+text: "An arrow of acid, 2d4 damage. It goes on burning, one round for every three caster levels, 2d4 each time. No spell resistance stops it."
+target: { kind: creature, range: "400 + 40 * caster.level" }
+attack: ranged-touch
+damage: [{ dice: 2d4, type: acid }]
+apply: [{ feature: feature.acid-arrow, duration: { rounds: "min(6, floor(caster.level / 3))" } }]
+spell: { lists: { wizard: 2 }, school: conjuration, descriptors: [creation, acid] }
+glyph: drop
+shelf: [Damage, Ranged]

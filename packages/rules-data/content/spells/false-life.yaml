@@ -1,0 +1,9 @@
+id: action.false-life
+name: False Life
+text: "1d10 temporary hit points, and 1 for every caster level up to 10. They last an hour per level."
+target: { kind: self }
+apply: [{ feature: feature.false-life, duration: { hours: caster.level } }]
+spell: { lists: { wizard: 2 }, school: necromancy }
+worth: "5.5 + min(caster.level, 10)"
+glyph: heart
+shelf: [Protection]

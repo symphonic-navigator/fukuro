@@ -1,0 +1,7 @@
+id: feature.commanded
+name: Commanded
+text: Serves whoever has called it to order, for a day.
+kind: condition
+tags: [channel]
+rules: [{ rule: control, set: serves }]
+glyph: skull

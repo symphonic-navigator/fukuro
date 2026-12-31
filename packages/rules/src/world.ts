@@ -94,6 +94,8 @@ export interface ActionContext<P = unknown> extends World {
   readonly dc: number
   /** Creatures that failed their save, if the action has one. */
   readonly failed: string[]
+  /** The damage that the action itself has dealt to all of them, for each no more than it takes to kill them. */
+  readonly dealt: number
   value(expr: Expr): number
   note(text: string, data?: Record<string, Json>): void
 }
@@ -331,7 +333,9 @@ export class World {
       const [family, ...rest] = name.split('.')
       const key = rest.join('.')
       if (family === 'master') { const to = creature && this.state.creatures[creature]?.link?.to; return to && this.state.creatures[to] ? this.value(key, undefined, query, to) : 0 }
+      if (name === 'casting') return creature ? Math.max(0, ...this.creature(creature).progressions.map(({ id, level }) => { const { casting } = this.content.progression(id); return casting ? level - casting.behind : 0 })) : 0
       if (name === 'climbed') return active && this.state.creatures[active.bearer] ? climbedBy(this, active.bearer) : 0
+      if (name === 'fighting') return this.state.encounter ? 1 : 0
       if (name === 'caster.level') return Number(active?.instance.state['casterLevel'] ?? query.casterLevel ?? (creature ? this.stat(creature, 'caster-level').total : 0))
       if (family === 'state') return Number(active?.instance.state[key] ?? 0)
       if (!creature) throw new RuleError(`the value "${name}" needs a creature`)
@@ -529,7 +533,7 @@ export class World {
     try {
       const ctx = this.extend<HandlerContext>({
         self: active.bearer, params: handler.params.parse(listener.params), feature: active.feature, instance: active.instance, item: active.item, zone: active.zone,
-        value: (expr: Expr) => this.value(expr, active),
+        value: this.valueFor((expr) => this.value(expr, active)),
         note: (text: string, data: Record<string, Json> = {}) => this.log({ type: 'note', who: active.bearer, feature: active.feature.id, text, data }),
         each: (who: string = active.bearer) => memoryOf(this, active.instance, who),
       })
@@ -538,6 +542,10 @@ export class World {
     } finally {
       depth.pop()
     }
+  }
+  /** `value` of a handler: short for its own feature or action. Whoever says for what it is worked out, as the world does for the features it asks, gets just that. */
+  valueFor(own: (expr: Expr) => number): World['value'] {
+    return (expr, ...forWhat) => (forWhat.length > 0 ? this.value(expr, ...forWhat) : own(expr))
   }
   /** This world plus some fields of its own. All shared data sits in `state` and `run`, so nothing is copied. */
   extend<T extends World>(fields: Omit<T, keyof World> & Partial<World>): T {

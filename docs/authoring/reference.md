@@ -20,7 +20,7 @@ Use them under `on:` in a feature.
 | `book-spells` | `spellbooks.assembling` | Bonus spells for a spellbook, each as soon as there are slots of its level. Without `book` they go into the first one. | `book?`: string, `spells`: map to number |
 | `break-trust` | `attack.declared`, `damage.dealt` | The feature ends as soon as whoever has caused it, or somebody on their side, attacks or hurts the bearer. Listen with `as: target`. |  |
 | `call-in` | `turn.started`, `turn.ended`, `creature.dropped` | Everyone with the feature loses it, and whoever still stands takes dice of damage for each copy it had, half after a save if one is given. Together with `apply-to-attacker` or `apply-on-hit`, marks first and pain later. | `feature`: feature id, `dice`: string, `type`: string, `save?`: fort or ref or will, `dc?`: number,string |
-| `catch` | `ground.felt` | Whoever is on this ground needs a save each round, or `feature` takes hold of them, such as plants that grab. Those who have it already are left alone. The DC is state.dc if a spell has made the ground. | `feature`: feature id, `save`: fort or ref or will, `dc?`: number,string |
+| `catch` | `ground.felt` | Whoever is on this ground needs a save each round, or `feature` takes hold of them, such as plants that grab. Those who have it already are left alone. With `rounds`, such as 1d4+1, it stays as long as they are on the ground and for so many rounds after. The DC is state.dc if a spell has made the ground. | `feature`: feature id, `save`: fort or ref or will, `dc?`: number,string, `rounds?`: string |
 | `change-night` | `rest.before` | Changes what a night gives back to the bearer. `heals` is the share of the hit points, 0.5 for half. `keeps` stays although it would be gone in the morning, `ends` goes although it would stay. | `heals?`: number, `keeps?`: list of feature id, `ends?`: list of feature id, `spells?`: boolean, `uses?`: boolean |
 | `confusion` | `turn.started`, `attack.declared`, `damage.dealt` | Rolls d100 at the start of a turn. 1 to 25: nothing. To 50: `babbles` takes hold. To 75: the bearer hurts itself with the dice in `hurts` and its Strength, and babbles. To 100: `lashes` takes hold. Whoever has been attacked since the last turn gets `lashes` with the attacker as its source, without a roll. Listen to the two other moments with `as: target`. | `babbles`: feature id, `lashes`: feature id, `hurts`: string |
 | `count` | any where something happens | Adds 1 to a value in the state of the feature. | `key`: string, `max?`: number |
@@ -43,17 +43,21 @@ Use them under `on:` in a feature.
 | `hold-weapon` | `damage.dealt` | A melee weapon that hurts the bearer sticks to it, unless its owner makes the save. The owner gets `feature`, which says how the weapon comes off again: with the action handler `pry-loose`, and with `end-with-source`. Natural weapons and fists do not stick. Listen with `as: target`. | `feature`: feature id, `save`: fort or ref or will, `dc`: number,string |
 | `hurt-bearer` | any where something happens | The bearer loses hit points, past all resistances. | `dice?`: string, `amount?`: number,string |
 | `lean` | any where something happens | Moves the bearer along a leaning, such as towards good (more than 0) or evil (less than 0). | `leaning`: leaning id, `by`: number,string |
+| `leave-out` | `choices.listing` | These features cannot be chosen, such as the own school as one to turn away from. | `features`: list of feature id |
 | `limit-tag` | `feature.applying` | While this feature is there, no other one with the tag takes hold. Listen with `as: target`. | `tag`: string |
 | `lose-feature` | any where something happens | Takes a feature off the bearer, such as flames when they step into water. | `feature`: feature id, `reason?`: string |
 | `lose-hero` | any where something happens | The bearer is lost for good: they leave the party and turn on it, with `feature` on them forever. Never happens to the main hero; for them only the moment hero.lost is told. Nothing happens to somebody who is not in the party. | `feature?`: feature id or null, `side?`: string |
 | `mirror-image` | `attack.hit` | The hit may strike one of state.images doubles instead. |  |
 | `more-experience` | `experience.gaining` | Changes the experience the bearer gets: times `factor`, then plus `add`. `reasons` limits it to some of fight, check, discovery, quest and story. | `factor?`: number, `add?`: number,string, `reasons?`: list of fight or check or discovery or quest or story |
+| `no-choice` | `progression.assembling` | Takes a choice away from a class, for whoever has nothing to choose there. | `progression`: string, `choice`: string |
 | `offer-action` | `actions.listing` | Everyone else within reach may use an action on the bearer, such as waking it. Listen with `as: anyone`. | `action`: string, `feet?`: number,string |
+| `offer-choice` | `progression.assembling` | Adds a choice to a class, for whoever has this feature: the same fields as a choice of a class. Its prerequisites are asked as always. | `progression`: string, `choice`: string, `at`: list of number, `tag`: string, `name`: string, `text?`: string |
 | `offer-chosen` | `actions.listing` | Gives the action that belongs to what the feature was chosen for: "$choice" in the id stands for it. | `action`: action id |
 | `only-the-newest` | `feature.applied` | Whoever has caused this can keep it on one creature at a time: it ends as soon as they cause the same one again, wherever that is. Listen with `as: anyone`. |  |
 | `open-choice` | `progression.assembling` | Whoever has this picks one thing more in their class or path, such as a feat of a kind. `choice` is a new name for it; `tag` or `from` says what there is, as in a class. | `progression`: text id, `choice`: text id, `name`: string, `text?`: string, `tag?`: string, `from?`: list of feature id |
 | `opening-for-partners` | `damage.dealt`, `attack.missed` | Friends who flank the target with the bearer may strike it at once as an attack of opportunity: all who have the feature `with`, or without it a single one, whom the bearer chooses. With `uses` it costs a use. | `with?`: feature id, `uses?`: string |
 | `other-pace` | `level.costing` | The bearer needs more or less experience for each level: times `factor`. | `factor`: number |
+| `own-slots` | `spellbooks.assembling` | One slot more for each level of spells that the class can cast, only for spells with `tag` (a school or a descriptor) or for these `spells`. `name` is what the player reads. | `book`: string, `name`: string, `tag?`: string, `spells?`: list of action id, `count?`: number |
 | `poison` | `feature.applied`, `turn.started` | Ability damage to the bearer. A save against state.dc ends it; `first` is the dose right after the bite, which has already had its save. | `ability`: str or dex or con or int or wis or cha, `dice`: string, `first?`: boolean |
 | `pour-around` | any where something happens | Pours a ground out around the bearer, or around every enemy it has a line to: `size` 5 is one square on every side. With a ground that has `lasts: 1` and `then`, it announces a blow. `dc` is handed to the ground as state.dc. | `ground`: ground id, `around?`: enemies or bearer, `feet?`: number,string, `size?`: number,string, `dc?`: number,string |
 | `push-leaning` | `leaning.changed` | One leaning pushes another: every point that `of` moves away from its start, beyond `beyond` on either side, moves `leaning` by `by`. The way back pushes nothing. | `of`: leaning id, `leaning`: leaning id, `beyond?`: number, `by`: number,string |
@@ -72,12 +76,13 @@ Use them under `on:` in a feature.
 | `share-damage` | `damage.taking` | Whoever has caused this feature takes half of all damage in place of the bearer, as long as they stand. Listen with `as: target`. |  |
 | `slip` | `ground.felt`, `movement.entered-square` | Slippery ground. Whoever walks on it needs a check once a round, or gets no further (`feature`) and falls unless they save against Reflex. 5 or more below the DC: they fall. Whoever has it come under them only saves. The DC of the save is state.dc if a spell has made it. Listen at both moments. | `dc`: number,string, `skill?`: string, `feature`: feature id |
 | `slip-free` | `turn.started` | Whoever begins a turn held by one of these features gets rid of all of them. It costs a use each time. | `features`: list of feature id, `uses`: string |
+| `spell-at-hand` | `spellbooks.assembling` | The spell that was chosen with the action handler `take-from-book` can be cast without a slot. Every cast takes a use of the resource `uses`. | `book`: string, `uses`: string |
 | `spiritual-weapon` | `turn.started` | The weapon strikes state.target, or the nearest enemy once that one is down. |  |
 | `stand-in-for-save` | `save.after` | Where a save of the bearer has failed, `total` counts instead if it is higher than what they had thrown. Listen with `as: saver`, and say with `when` against what. `seen`: only for those who can see whoever has caused it. | `total`: number,string, `seen?`: boolean |
 | `stay-up` | `creature.dropping` | Whoever is about to fall gets a feature that lends them hit points instead, if these are enough to keep them at 0 or above. It costs a use. | `feature`: feature id, `lends`: number,string, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration, `uses`: string |
 | `sticky-zone` | `movement.entered-square` | Whoever enters the zone needs a maneuver or Escape Artist check, or gets stuck. | `feature`: feature id |
 | `stop-regeneration` | `damage.dealt` | Some kinds of damage hold up regeneration until the end of the next recovery. | `types`: list of string |
-| `suffer` | `turn.started` | The bearer takes damage of a kind that resistances and immunities can stop, one die with so many sides. For burning, acid and the like. | `sides`: number,string, `type`: string |
+| `suffer` | `turn.started` | The bearer takes damage of a kind that resistances and immunities can stop: one die with so many `sides`, or these `dice`. For burning, acid and the like. | `sides?`: number,string, `dice?`: string, `type`: string |
 | `swap-action` | `actions.listing` | Puts a better action in the place of another. | `from`: action id, `to`: action id |
 | `take-back-ground` | any where something happens | All of a ground that the bearer has made is gone, such as when they fall. | `ground`: ground id |
 | `temporary-hit-points` | `feature.applied`, `feature.ending`, `damage.dealt` | At `feature.applied` the bearer gets temporary hit points, `dice` and `bonus` together. At `feature.ending` what is left of them goes. At `damage.dealt` the feature ends if none are left. Listen with `as: target`. | `dice?`: string, `bonus?`: number,string |
@@ -106,23 +111,27 @@ Use them as `handler:` in an action or spell, with `params:`.
 
 | Handler | What it does | Params |
 |---|---|---|
+| `apply-rolled` | Gives a feature with a number that is rolled, in its state as `amount`. Whoever makes the save of the action gets half of it. With `ability` it is never so much that less than 1 of that ability would be left. The feature needs `state: { amount: 0 }`. | `feature`: feature id, `dice`: string, `bonus?`: number,string, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration, `ability?`: str or dex or con or int or wis or cha |
 | `break-free` | A check to get rid of a feature that holds the creature. | `feature`: feature id |
+| `by-hit-dice` | One feature for those with up to `most` hit dice, another one for those with more, such as a ray that blinds the weak and dazzles the strong. | `most`: number,string, `weaker`: feature id, `stronger`: feature id, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
 | `by-side` | One feature for allies, another one for enemies. | `allies`: feature id, `enemies`: feature id, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
 | `call-spiritual-weapon` | Calls the weapon and strikes for the first time. | `feature`: feature id |
-| `choose-one` | Whoever does it chooses one of these features for the targets, by its name, such as the kind of energy a spell protects from. | `features`: list of feature id, `prompt?`: string, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration, `state?`: map to number,string |
+| `choose-one` | Whoever does it chooses one of these features for the targets, by its name, such as the kind of energy a spell protects from. With `instead: true` the one they had of these ends. | `features`: list of feature id, `prompt?`: string, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration, `instead?`: boolean, `state?`: map to number,string |
 | `cleave` | An attack that goes on to a neighbouring enemy if it hits. |  |
 | `climb-out` | One move action of climbing out of a pit: a quarter of the speed up the wall, with the check the pit asks for. 5 or more below it, and they fall back. For the action that the feature of a pit gives. |  |
 | `color-spray` | The fewer hit dice, the worse: unconscious, blind, stunned. | `out`: feature id, `blind`: feature id, `stunned`: feature id |
 | `command-word` | The caster picks the word: approach, flee, drop, fall or halt. | `halted`: feature id, `called`: feature id, `sent-away`: feature id |
 | `dispel` | A caster level check against the spells on the target, the strongest first; the first success ends one. | `maxBonus?`: number |
+| `drink-life` | Whoever does it gets `feature`, with the damage that the action has dealt in its state as `amount`. The feature needs `state: { amount: 0 }`. | `feature`: feature id, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
 | `end-features` | Ends features on the targets. | `features`: list of feature id, `reason?`: string |
 | `fly-weapon` | The melee weapon in hand attacks from afar, with a casting ability instead of Dexterity: `ability`. | `ability?`: str or dex or con or int or wis or cha |
 | `for-others` | Not for oneself. The rest stands in the action. |  |
 | `for-rounds` | Those who fail the save get the feature for a number of rounds that is rolled, once for all. | `feature`: feature id, `rounds`: string |
-| `hit-dice-pool` | Affects creatures up to a number of hit dice, the weakest first, each with a save. | `pool`: number,string, `save`: fort or ref or will, `feature`: feature id, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
+| `hit-dice-pool` | Affects creatures up to a number of hit dice, the weakest first, each with a save. A spell knows its DC, everything else says it in `dc`. With `in-all` those who have the feature already from whoever does it count against the pool, and are left alone. | `pool`: number,string, `save`: fort or ref or will, `dc?`: number,string, `feature`: feature id, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration, `in-all?`: boolean |
 | `know-by-touch` | The party learns about the target what a check with this total would have told: one part for reaching the DC, one more for each 5 above it. | `total`: number,string |
 | `needs-calm` | Works only on those who can see who does it and have nothing else to worry about: no enemy of theirs but the doer is within `feet`. Whoever has `mark` has had enough of it: give it with `apply` and `save: succeeded`. | `feet`: number,string, `mark?`: feature id |
 | `once-each` | Works on each creature only once: whoever it has reached gets `mark` for that long, and is refused as long as they have it. | `mark`: feature id, `duration?`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
+| `or-worse` | Gives `feature`. Those who have `has` already, and fewer hit dice than `below`, get `worse` for `worse-duration` instead. The rest of those who have it are left as they are. | `feature`: feature id, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration, `has`: feature id, `below`: number,string, `worse`: feature id, `worse-duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
 | `pry-loose` | A Strength check brings back a weapon that sticks to somebody, see `hold-weapon`. `feature` is the one that says so. Its DC is the one the weapon stuck with. | `feature`: feature id |
 | `push` | Pushes everybody who fails the save, or everybody it reaches if there is none, straight back: into fire, into a pit, over an edge. A wall and other creatures stop them. Nobody is moved who is more than one size larger. `feet` counts in squares of 5. | `feet?`: number,string |
 | `restore` | Gives back so many points of one ability that was damaged. With several, whoever does it chooses. Ends `features` as well. | `dice`: string, `features?`: list of feature id |
@@ -132,6 +141,7 @@ Use them as `handler:` in an action or spell, with `params:`.
 | `stabilize` | Stops the dying from bleeding. |  |
 | `strike` | One attack with the weapon in hand at the full bonus. The tags of the action are on it, so a feature can say what it does. Use it with `range: weapon`. |  |
 | `summon` | Calls one of these creatures to the chosen square. | `creatures`: list of creature id, `rounds`: number,string |
+| `take-from-book` | Whoever does it chooses a spell from their written spellbook, one of a level they can cast that takes no more than one slot. `feature` remembers it in its state as `spell`, for the handler `spell-at-hand`. | `feature`: feature id, `book`: string |
 | `win-over` | One check of the doer, `check` and `bonus`, against `dc` and the Charisma of the target, or `in-fight` once there is a fight. If it succeeds, `feature` takes hold for so many `hours`. `harder` adds to the DC for some types, `highest-int` leaves out those who can think, and `tried` marks for a day whoever has been asked. | `check`: string, `bonus?`: number,string, `dc`: number,string, `in-fight?`: number,string, `harder?`: map to number, `highest-int?`: number, `feature`: feature id, `hours`: string, `tried`: feature id |
 
 ## Stats
@@ -181,6 +191,8 @@ Use them as `stat:` in a modifier.
 | `skill.` | One skill, such as skill.acrobatics. |
 | `resist.` | Energy resistance, such as resist.fire; the highest counts. |
 | `resource.` | Maximum uses of a resource. |
+| `summon-rounds` | Rounds that creatures somebody calls stay longer. Tags: the school and the descriptors of the spell. |
+| `channel-level` | The level that counts for feats which use up channeled energy, such as the one that turns undead away. |
 | `companion.` | The level of a companion, such as companion.animal. Nothing at first: every class that has one adds its share, so they stack. |
 | `slots.` | Extra spell slots per spell level, such as slots.1. |
 
@@ -242,6 +254,7 @@ Use them as `tag:` in a condition. Tags of the weapon, spell or action are there
 | `footing` | on an Acrobatics check: keeping one's balance on narrow or uneven ground. Checks of a story say so with `tags: [footing]` |
 | `endurance` | on a check or a save: holding out, such as against hunger, heat, cold, a forced march or a long swim. Checks of a story say so with `tags: [endurance]` |
 | `peaceful` | on an ability: using it on somebody is no attack. Between fights it begins none |
+| `initiative` | on the roll for initiative |
 | `posing` | on a Disguise check: passing for a thing, such as a chest |
 | `grapple` | on a combat maneuver: holding somebody and squeezing them |
 | `stabilize` | on the Constitution check of somebody who is bleeding to death |
@@ -261,6 +274,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `can-act` | true | False: no actions at all (paralysed, asleep, stunned). |
 | `can-attack` | true | False: no attacks. |
 | `prepares-anytime` | false | True: spells that are prepared anew are ready at once, also after the first spell of the day. Slots that are used stay used. Tags: the class. |
+| `slots-needed` | 1 | How many slots a prepared spell takes, such as 2 for a school somebody has turned away from. Tags: the spell, its school and its descriptors, and the class. |
 | `can-cast` | true | False: no spells. |
 | `holds-weapons` | true | False: weapons in hand do not count, only natural attacks (a transformed body). |
 | `can-move` | true | False: stuck in place. |
@@ -276,9 +290,11 @@ Use them as `rule:` with `set:` or `add:`.
 | `flat-footed` | false | True: loses the Dexterity bonus to AC. |
 | `loses-dex` | false | True: denied the Dexterity bonus to AC without being flat-footed. |
 | `never-flat-footed` | false | True: keeps the Dexterity bonus while flat-footed or attacked unseen. |
+| `acts-in-surprise` | false | True: acts in the surprise round even if they have noticed nothing. |
 | `cannot-be-flanked` | false | True: flanking gives no bonus against this creature. |
 | `flanks-for-enemies` | false | True: when somebody is flanked it counts as a friend of its enemies, and not of its own side. |
 | `invisible` | false | True: cannot be seen by those without a special sense. |
+| `outlined` | false | True: can be seen although it is invisible, such as covered in glittering dust. |
 | `sees-invisible` | false | True: invisibility does not matter. |
 | `sheds-light` | 0 | Feet of normal light around it, such as from a torch. |
 | `darkvision` | 0 | Feet it sees in the dark. |

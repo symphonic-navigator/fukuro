@@ -1,0 +1,9 @@
+id: ground.stinking-cloud
+name: Stinking Cloud
+text: "Hides whoever is in it, and turns the stomach of everybody who breathes."
+in: air
+gives: feature.in-stench
+on:
+  ground.felt: { handler: catch, params: { feature: feature.sick-to-the-stomach, save: fort, rounds: 1d4+1 } }
+glyph: snail
+look: { like: steam }

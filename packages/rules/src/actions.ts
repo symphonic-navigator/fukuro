@@ -8,6 +8,7 @@ import type { Confirmation, EventOf, RollUse, Veil } from './events.ts'
 import { facesOf, goodFaces, type Roll } from './faces.ts'
 import { pour, touchGround } from './ground.ts'
 import { hurtThings, operate, operateProblem, pendingWork } from './fixtures.ts'
+import { fitOf, spellTags } from './prepare.ts'
 import { type Action, type Cost, type Ends, type Json } from './schema.ts'
 import { breakPeace } from './sides.ts'
 import * as space from './space.ts'
@@ -97,7 +98,10 @@ export function targetProblem(w: World, p: Pick<Performance, 'actor' | 'action' 
   if (target.who === 'enemies' && w.isOwn(p.actor, id)) return 'only against enemies'
   if (target.only.length > 0 && !w.is(id, target.only)) return `only affects ${target.only.join(', ')}`
   if (w.is(id, target.except)) return `does not affect ${target.except.join(', ')}`
-  if (target.maxHitDice !== undefined && w.stat(id, 'level').total > actionValue(w, p, target.maxHitDice)) return `only affects creatures with up to ${actionValue(w, p, target.maxHitDice)} hit dice`
+  if (target.maxHitDice !== undefined) {
+    const most = actionValue(w, p, target.maxHitDice)
+    if (w.stat(id, 'level').total > most) return `only affects creatures with up to ${most} hit dice`
+  }
   const cured = p.action.aid ? aidNeed(w, p.action.aid, id) : null
   if (cured) return cured
   if (p.action.tags.includes('only-dying') && !w.has(id, 'feature.dying')) return 'is not dying'
@@ -110,10 +114,10 @@ function askHandler(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterL
   if (handler?.type !== 'action' || !handler[what]) return null
   return handler[what](contextFor(w, { ...p, dc: actionDc(w, p.actor, p.action) }, handler.params.parse(p.action.params), { targets: [id] }), id)
 }
-const contextFor = (w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel' | 'dc'>, params: unknown, of: { targets: string[]; squares?: string[]; at?: Point | null; failed?: string[] }): ActionContext =>
+const contextFor = (w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel' | 'dc'>, params: unknown, of: { targets: string[]; squares?: string[]; at?: Point | null; failed?: string[]; dealt?: number }): ActionContext =>
   w.extend<ActionContext>({
-    self: p.actor, params, action: p.action, squares: [], at: null, failed: [], ...of, casterLevel: p.casterLevel, dc: p.dc,
-    value: (expr) => actionValue(w, p, expr),
+    self: p.actor, params, action: p.action, squares: [], at: null, failed: [], dealt: 0, ...of, casterLevel: p.casterLevel, dc: p.dc,
+    value: w.valueFor((expr) => actionValue(w, p, expr)),
     note: (text: string, data: Record<string, Json> = {}) => w.log({ type: 'note', who: p.actor, feature: p.action.id, text, data }),
   })
 function reachProblem(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, id: string): string | null {
@@ -203,6 +207,7 @@ export function perform(w: World, p: Performance): void {
   const reached: string[] = []
 
   let bonusGiven = false
+  let dealt = 0
 
   for (const target of targets) {
     if (w.creature(target).dead && !action.tags.includes('targets-dead')) continue
@@ -242,7 +247,10 @@ export function perform(w: World, p: Performance): void {
       const none = reflex && success && Boolean(w.rule(target, 'evasion', { tags }))
       const half = action.save?.effect === 'half' && (success || (reflex && Boolean(w.rule(target, 'improved-evasion', { tags }))))
       if (none) w.log({ type: 'note', who: target, feature: action.id, text: 'evades', data: {} })
-      else w.damage({ target, source: actor, parts, tags, half, critical, touches: squares.length === 0 })
+      else {
+        const most = Math.max(0, w.hp(target) + w.stat(target, 'score.con').total)
+        dealt += Math.min(most, w.damage({ target, source: actor, parts, tags, half, critical, touches: squares.length === 0 }))
+      }
     }
     if (action.heal) {
       const amount = healed ?? rollHealing(w, p)
@@ -270,7 +278,7 @@ export function perform(w: World, p: Performance): void {
   if (action.handler) {
     const handler = w.content.handlers.get(action.handler)
     if (handler?.type !== 'action') throw new Error(`there is no action handler "${action.handler}"`)
-    handler.run(contextFor(w, p, handler.params.parse(action.params), { targets: [...new Set(reached)], squares, at: aim.at ?? null, failed }))
+    handler.run(contextFor(w, p, handler.params.parse(action.params), { targets: [...new Set(reached)], squares, at: aim.at ?? null, failed, dealt }))
   }
 }
 type Reach = Pick<Performance, 'actor' | 'action' | 'casterLevel' | 'from'>
@@ -327,9 +335,11 @@ function rollDamage(w: World, p: Performance): Aimed[] {
 function applyAll(w: World, p: Performance, target: string, result: 'failed' | 'succeeded'): void {
   for (const entry of p.action.apply) {
     if (p.action.save && entry.save !== 'always' && entry.save !== result) continue
+    const to = entry.to === 'self' ? p.actor : target
+    if (entry.fresh && w.has(to, entry.feature)) continue
     const state: Record<string, Json> = { casterLevel: p.casterLevel, spellLevel: p.level, dc: p.dc, ...(p.action.spell ? { spell: p.action.id } : {}) }
     for (const [key, value] of Object.entries(entry.state)) state[key] = actionValue(w, p, value)
-    w.applyFeature(entry.to === 'self' ? p.actor : target, entry.feature, { source: p.actor, duration: entry.duration, state, query: { casterLevel: p.casterLevel } })
+    w.applyFeature(to, entry.feature, { source: p.actor, duration: entry.duration, state, query: { casterLevel: p.casterLevel } })
   }
 }
 /** Whether it takes a roll to touch them. A friend holds still for a hand, but nobody holds still for a ray. */
@@ -481,6 +491,8 @@ export interface CastOption {
   level: number
   /** How often it can still be cast. */
   left: number
+  /** So many of them take no slot, but a use of something else. */
+  lent?: number
   casterLevel: number
   dc: number
 }
@@ -493,15 +505,16 @@ export function castable(w: World, id: string): CastOption[] {
     for (const spell of cantripsOf(w, book)) add(spell, 0, Infinity)
     if (book.casting.kind === 'prepared') {
       const counted = new Map<string, CastOption>()
+      const { takes } = fitOf(w, id, book)
       // Without the ring that gave a slot, the last spell prepared for this level has to wait.
-      const open = book.slots.map((count, level) => Math.max(0, count - (state.spent[level] ?? 0) - state.prepared.filter((p) => p.level === level && p.used).length))
+      const open = book.slots.map((count, level) => Math.max(0, count - (state.spent[level] ?? 0) - state.prepared.reduce((sum, p) => sum + (p.level === level && p.used ? takes(p.spell) : 0), 0)))
       const ready = book.slots.map((_, level) => Math.min(open[level]!, state.prepared.filter((p) => p.level === level && !p.used).length))
       for (const { spell, level, used } of withoutCantrips(state.prepared)) {
         if (spellLevelIn(w, book, spell) === null) continue
         const key = `${spell}/${level}`
         const known = counted.get(key)
-        const left = used || !open[level] ? 0 : 1
-        if (left === 1) open[level]!--
+        const left = used || (open[level] ?? 0) < takes(spell) ? 0 : 1
+        if (left === 1) open[level]! -= takes(spell)
         if (known) known.left += left
         else {
           add(spell, level, left)
@@ -526,12 +539,15 @@ export function castable(w: World, id: string): CastOption[] {
         }
       }
     }
+    for (const { spell, level, uses } of book.lent ?? []) {
+      const lent = book.forbidden.includes(spell) ? 0 : w.usesLeft(id, uses)
+      if (lent < 1) continue
+      const there = options.find((it) => it.book === book.id && it.spell === spell && it.level === level)
+      if (there) Object.assign(there, { left: there.left + lent, lent: (there.lent ?? 0) + lent })
+      else { add(spell, level, lent); options.at(-1)!.lent = lent }
+    }
   }
   return options
-}
-const spellTags = (w: World, spell: string, book: Book): string[] => {
-  const action = w.content.action(spell)
-  return ['spell', book.list, book.casting.arcane ? 'arcane' : 'divine', spell, ...action.tags, ...(action.spell ? [action.spell.school, ...action.spell.descriptors] : [])]
 }
 export function casterLevel(w: World, id: string, book: Book, spell: string): number {
   return w.stat(id, 'caster-level', { casterLevel: book.casterLevel, tags: spellTags(w, spell, book) }).total
@@ -684,6 +700,10 @@ export function useSlot(w: World, id: string, book: Book, spell: string, level: 
   if (level === 0) return
   const state = bookState(w.creature(id), book.id)
   state.fresh = false
+  // What a slot can give comes first.
+  const lent = book.lent?.find((it) => it.spell === spell && it.level === level && w.usesLeft(id, it.uses) > 0)
+  const option = lent && castable(w, id).find((it) => it.book === book.id && it.spell === spell && it.level === level)
+  if (lent && option && option.left <= (option.lent ?? 0)) return void w.spend(id, lent.uses)
   if (book.casting.kind === 'prepared') {
     const slot = state.prepared.find((p) => p.spell === spell && p.level === level && !p.used)
     const other = state.prepared.findLast((p) => p.level === level && !p.used)

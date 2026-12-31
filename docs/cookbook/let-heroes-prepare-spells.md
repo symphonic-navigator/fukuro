@@ -53,9 +53,11 @@ Use this when a class prepares its spells for the day, from the whole list like 
      - { rule: prepares-anytime, set: true }
    ```
 
-6. The page needs nothing from you. It is in the book as soon as somebody in the party prepares spells, for every class and every level, with the highest level on top. Symbols come from the `glyph` of the spell, or else from what the spell does.
+6. Slots kept for some spells, and spells that take more than one: [let-heroes-study-a-school.md](let-heroes-study-a-school.md). In code, `fitOf` and `excess` say what fits, and `slotsNeeded` what a spell costs.
 
-   - A press puts a spell into a slot of its level, or of the next one above with room. X takes one out. Cantrips are only named, below the spells.
+7. The page needs nothing from you. It is in the book as soon as somebody in the party prepares spells, for every class and every level, with the highest level on top. Symbols come from the `glyph` of the spell, or else from what the spell does.
+
+   - A press puts a spell into a slot of its level, or of the next one above with room. If nothing fits, the page says why: `noRoom`. X takes one out. Cantrips are only named, below the spells.
    - Scrolls whose spells fit into the book stand on top, and a press copies them.
    - A list keeps what everybody has prepared, under a name. Lists are in the save as `spellLists`. `fitted` leaves out what somebody cannot prepare, so an old list never breaks.
    - Another button for the page: a method in `game/spells.ts` that calls `#do` with the commands, so that it can be taken back, and a line of markup as in [add-a-controller-button.md](add-a-controller-button.md).

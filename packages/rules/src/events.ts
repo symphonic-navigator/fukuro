@@ -109,6 +109,8 @@ export type EventBody =
   | { type: 'prepared'; who: string; book: string; waits: number }
   /** A spell from a scroll stands in a spellbook now. */
   | { type: 'copied'; who: string; book: string; spell: string }
+  /** Somebody has made a thing out of a spell. `paid`: in copper pieces. */
+  | { type: 'made'; who: string; item: string; base: string; name: string; spell: string; paid: number }
   | { type: 'rested'; who: string[]; /** If it was not eight. 0: a blessing. */ hours?: number }
   /** `reached`: with this, a new level is there for the taking. */
   | { type: 'experience'; who: string; amount: number; total: number; reason: ExperienceReason | 'joining'; about: string | null; reached: number | null }

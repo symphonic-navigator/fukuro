@@ -1,0 +1,9 @@
+id: action.telekinetic-fist
+name: Telekinetic Fist
+shelf: [Damage, Ranged]
+text: "A fist nobody sees strikes up to 30 feet away. 1d4 damage, and 1 for every two levels."
+target: { kind: creature, who: enemies, range: 30 }
+attack: ranged-touch
+uses: telekinetic-fist
+damage: [{ dice: 1d4, bonus: "floor(class.wizard / 2)", type: bludgeoning }]
+glyph: fist

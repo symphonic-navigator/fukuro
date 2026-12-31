@@ -1,0 +1,11 @@
+id: action.bonded-object
+name: Bonded Object
+shelf: [Magic]
+text: "Choose a spell from your spellbook. You can cast it now although you have not prepared it, once a day. As long as you have not cast it, you can choose another one."
+cost: free
+target: { kind: self }
+needs: { when: { at-least: [uses.bonded-object, 1] }, else: only once a day }
+handler: take-from-book
+params: { feature: feature.bonded-object, book: class.wizard }
+worth: 0
+glyph: ring

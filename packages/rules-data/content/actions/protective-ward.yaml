@@ -1,0 +1,9 @@
+id: action.protective-ward
+name: Protective Ward
+shelf: [Protection, Many at once]
+text: "A field that goes where you go: friends within 10 feet, and you, get +1 on armor class, +2 from level 5 on. Lasts as many rounds as your Intelligence bonus."
+target: { kind: self }
+uses: protective-ward
+apply: [{ feature: feature.protective-ward, duration: { rounds: "max(1, mod.int)" } }]
+worth: 5
+glyph: shield
