@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { change, currentActor, execute, look, rest, type AnyCommand, type GameState } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
-import { act, afterFight, BEATS_PER_ROUND, beginFight, endFight, eyeOf, fightRound, groundOf, isFoe, isHold, nearDanger, openStory, prepare, roundOf, SceneSchema, sceneWorld, squaresNow, stanceOf, unawareOf, type Footprint, type Opening, type Order, type RunDeps, type RunEvent, type StoryWorld } from '../src/index.ts'
+import { act, afterFight, BEATS_PER_ROUND, beginFight, endFight, eyeOf, fightRound, groundOf, isFoe, isHold, nearDanger, openStory, prepare, roundOf, SceneSchema, sceneWorld, settingsOf, squaresNow, stanceOf, unawareOf, type Footprint, type Opening, type Order, type RunDeps, type RunEvent, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()
 const footprint = (asset: string): Footprint => ({ blocks: asset === 'wall' ? 'sight' : asset === 'crate' ? 'movement' : 'none', x: 0.5, y: 0.5, ...(asset === 'lamp' ? { light: 20 } : {}) })
@@ -390,6 +390,13 @@ describe('who comes to a fight', () => {
     const g = shut.fight(['gob'])
     for (let i = 0; i < 5; i++) g.round()
     expect(g.inside()).toEqual(['gob', 'mira'])
+  })
+  it('a scene says how far a fight is heard in it, and leaves steps as they are', () => {
+    // The guard is about 100 feet away.
+    const coming = (fight: number) => { const t = play({ ...rooms('open'), noise: { fight } }, { settings: { fight: 120 } }); t.fight(['gob']); return t.world.brawl!.coming.length }
+    expect([coming(60), coming(150)]).toEqual([0, 1])
+    const t = play({ ...rooms('open'), noise: { fight: 50 } }, { settings: { steps: 25 } })
+    expect([settingsOf(t.deps).fight, settingsOf(t.deps).steps]).toEqual([50, 25])
   })
   it('a group is in the fight as a whole, also if nobody could hear it so far away', () => {
     const gang = [{ key: 'gang', members: ['gob', 'far'] }]

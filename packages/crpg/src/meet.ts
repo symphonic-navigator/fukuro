@@ -35,7 +35,8 @@ const FADES = 0.35
 /** Enemies so close to each other are one group, in feet. */
 const GROUP = 40
 
-export const settingsOf = (deps: RunDeps): RunSettings => ({ ...SETTINGS, ...deps.settings })
+/** The settings, and what this scene says otherwise. */
+export const settingsOf = (deps: RunDeps): RunSettings => ({ ...SETTINGS, ...deps.settings, ...deps.scene.noise })
 export const timeOf = (world: StoryWorld): number => world.game.clock * BEATS_PER_ROUND + world.beat
 
 // ---- light ----
