@@ -105,7 +105,7 @@ function goalFaults(story: string, quests: readonly QuestDef[], scenes: GameScen
   const told = scenes.names.filter((name) => scenes.within(name) === null && scenes.raw(name)?.story === story).sort()
   if (told[0] !== file) return []
   const keys = new Map(told.map((name) => [name, goalKeys(scenes.find(name) ?? scenes.raw(name)!)]))
-  return quests.flatMap((quest) => quest.stages.flatMap((stage) => stage.objectives.flatMap((objective) => (objective.where ?? []).flatMap((where) => {
+  return quests.flatMap((quest) => quest.stages.flatMap((stage) => stage.objectives.flatMap((objective) => (objective.where ?? []).flatMap(({ at: where }) => {
     const cut = where.lastIndexOf('/')
     const [name, key] = [where.slice(0, Math.max(0, cut)), where.slice(cut + 1)]
     // Names with a kind in front belong to the story, which looks after them itself.

@@ -53,6 +53,34 @@ function chair(kind: 'simple' | 'carved' | 'stool'): Object3D {
   } else for (const y of [0.65, 0.85]) result.add(box(w - 0.06, 0.08, 0.025, material, 0, y, -w / 2 + 0.03))
   return result
 }
+/** The same shape seen from within: its faces look the other way. */
+function inward(shape: BufferGeometry): BufferGeometry {
+  const [index, normal] = [shape.index!, shape.getAttribute('normal')]
+  for (let i = 0; i < index.count; i += 3) { const first = index.getX(i); index.setX(i, index.getX(i + 1)); index.setX(i + 1, first) }
+  for (let i = 0; i < normal.count; i++) normal.setXYZ(i, -normal.getX(i), -normal.getY(i), -normal.getZ(i))
+  return shape
+}
+/** Four boards around an empty middle. `y`: the middle of their height. */
+const frame = (w: number, h: number, d: number, thick: number, material: Material, y: number, z = 0): Object3D[] => [-1, 1].flatMap((side) => [
+  box(w, h, thick, material, 0, y, z + side * (d - thick) / 2), box(thick, h, d - 2 * thick, material, side * (w - thick) / 2, y, z),
+])
+/** It is hollow, and lined with cloth, for it stands open once somebody has looked into it. */
+function chest(): Object3D {
+  const [planks, planksAbove, cloth, gold] = [wood('#6b4423', 'x'), wood('#5d3a1d', 'x'), paint('#6e2430', { rough: 0.95, noise: 0.3, scale: 30 }), paint('#c08f35', { metal: 0.8, rough: 0.35 })]
+  const half = (r: number, w: number) => new CylinderGeometry(r, r, w, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2)
+  // The lid turns around its rear edge, if the chest is one that can be opened.
+  const lid = swinging(group(
+    mesh(half(0.24, 0.78), planksAbove, 0, 0.012, 0.24), ...frame(0.778, 0.012, 0.478, 0.035, planksAbove, 0.008, 0.24), mesh(inward(half(0.207, 0.71)), cloth, 0, 0.012, 0.24),
+  ), 'x', -105)
+  lid.position.set(0, 0.32, -0.24)
+  return group(
+    ...frame(0.78, 0.32, 0.48, 0.04, planks, 0.16), box(0.7, 0.03, 0.4, planks, 0, 0.015, 0),
+    // The cloth lies on the bottom and goes halfway up the walls.
+    box(0.7, 0.02, 0.4, cloth, 0, 0.05, 0), ...frame(0.7, 0.13, 0.4, 0.012, cloth, 0.115), lid,
+    // The bands go around the outside, not across the opening.
+    ...[-0.28, 0.28].flatMap((x) => [-1, 1].map((side) => box(0.06, 0.34, 0.03, gold, x, 0.17, side * 0.235))), box(0.12, 0.14, 0.03, gold, 0, 0.3, 0.25),
+  )
+}
 function barrel(): Object3D {
   const result = group(mesh(new SphereGeometry(0.36, 18, 10).scale(1, 1.3, 1), oak(), 0, 0.42, 0))
   // The belly is cut flat by two lids.
@@ -123,14 +151,7 @@ const RAW: PropAsset[] = [
     for (const a of [-1, 1]) for (const b of [-1, 1]) result.add(box(0.08, 0.74, 0.08, frame, a * 0.35, 0.37, b * 0.35), box(0.78, 0.08, 0.08, frame, 0, 0.37 + a * 0.33, b * 0.35), box(0.08, 0.08, 0.78, frame, a * 0.35, 0.37 + b * 0.33, 0))
     return result
   } },
-  { id: 'prop.chest', name: 'Chest', group: 'prop', tags: ['storage', 'wood'], height: 0.55, footprint: { blocks: 'movement', x: 0.42, y: 0.3 }, build() {
-    const gold = paint('#c08f35', { metal: 0.8, rough: 0.35 })
-    // The lid turns around its rear edge, if the chest is one that can be opened.
-    const lid = swinging(group(mesh(new CylinderGeometry(0.24, 0.24, 0.78, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), wood('#5d3a1d', 'x'), 0, 0.012, 0.24), box(0.77, 0.02, 0.47, paint('#2b1a10', { rough: 1 }), 0, 0.012, 0.24)), 'x', -105)
-    lid.position.set(0, 0.32, -0.24)
-    const inside = box(0.68, 0.01, 0.38, paint('#1c120b', { rough: 1 }), 0, 0.323, 0)
-    return group(box(0.78, 0.32, 0.48, wood('#6b4423', 'x'), 0, 0.16, 0), inside, lid, ...[-0.28, 0.28].map((x) => box(0.06, 0.34, 0.5, gold, x, 0.17, 0)), box(0.12, 0.14, 0.03, gold, 0, 0.3, 0.25))
-  } },
+  { id: 'prop.chest', name: 'Chest', group: 'prop', tags: ['storage', 'wood'], height: 0.55, footprint: { blocks: 'movement', x: 0.42, y: 0.3 }, build: chest },
   { id: 'prop.pillar', name: 'Pillar', group: 'prop', tags: ['stone', 'ruin'], height: 2.4, footprint: { blocks: 'sight', x: 0.55, y: 0.55, round: true }, build() {
     const stone = () => soft(paint('#8a8378', { rough: 0.9, noise: 0.25, scale: 6 }))
     return group(mesh(new CylinderGeometry(0.34, 0.37, 2.1, 16), stone(), 0, 1.15, 0), box(0.95, 0.16, 0.95, stone(), 0, 0.08, 0), box(0.9, 0.18, 0.9, stone(), 0, 2.29, 0))

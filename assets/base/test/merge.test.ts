@@ -1,4 +1,4 @@
-import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, type Object3D } from 'three/webgpu'
+import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, Raycaster, Vector3, type Object3D } from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
 import { swinging } from '@fukuro/render'
 import { mergeByMaterial } from '../src/merge.ts'
@@ -38,5 +38,16 @@ describe('merging the parts of a thing', () => {
     const { axis, open } = lid!.userData['swing'] as { axis: 'x' | 'y' | 'z'; open: number }
     lid!.rotation[axis] = open
     expect(heightOf(chest)).toBeGreaterThan(shut + 0.15)
+  })
+
+  it('an open chest is hollow, right to its corners', () => {
+    const chest = PROPS.find((it) => it.id === 'prop.chest')!.build()
+    const [lid] = swings(chest)
+    const { axis, open } = lid!.userData['swing'] as { axis: 'x' | 'y' | 'z'; open: number }
+    lid!.rotation[axis] = open
+    chest.updateMatrixWorld(true)
+    const under = (x: number, z: number) => new Raycaster(new Vector3(x, 3, z), new Vector3(0, -1, 0)).intersectObject(chest, true)[0]!.point.y
+    for (const x of [-0.28, 0, 0.28]) for (const z of [-0.1, 0, 0.17]) expect(under(x, z)).toBeLessThan(0.1)
+    expect(under(0, 0.22)).toBeGreaterThan(0.3)
   })
 })

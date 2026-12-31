@@ -106,8 +106,8 @@ export function sliceOf(content: StoryContent, wanted: readonly string[], asked 
   }
   for (const p of content.all('place')) units.push({ conditions: p.when ? [p.when] : [], writes: new Set([p.id]), reads: [] })
   for (const q of content.all('quest')) {
-    // What it is called changes nothing.
-    const sites = sitesOf(q).filter((s) => s.path[0] !== 'names')
+    // What it is called changes nothing, and nor does where the arrow points.
+    const sites = sitesOf(q).filter((s) => s.path[0] !== 'names' && s.path[4] !== 'where')
     units.push({ conditions: sites.flatMap((s) => (s.is === 'condition' ? [s.value] : [])), writes: new Set([q.id, ...written(content, [...q.outcomes, ...q['lock-outs']].flatMap((o) => o.effects))]), reads: [...q.needs.map((n) => n.character), ...(q['part-of'] === undefined ? [] : [q['part-of']])] })
   }
 

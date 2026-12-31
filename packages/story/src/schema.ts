@@ -362,6 +362,7 @@ export const DialogueSchema = z.strictObject({
 export type DialogueDef = z.infer<typeof DialogueSchema>
 
 const Branch = z.strictObject({ stage: z.string().optional(), outcome: z.string().optional(), when: ConditionSchema.optional() }).refine((b) => (b.stage === undefined) !== (b.outcome === undefined), 'needs either a stage or an outcome')
+const Goal = z.union([z.string().min(1).transform((at): { at: string; when?: z.output<typeof ConditionSchema> | undefined } => ({ at })), z.strictObject({ at: z.string().min(1), when: ConditionSchema.optional() })])
 export const ObjectiveSchema = z.strictObject({
   id: Inner, text: z.string(), done: ConditionSchema,
   /** The stage is done without it. */
@@ -372,9 +373,10 @@ export const ObjectiveSchema = z.strictObject({
   'must-hold': z.boolean().default(false),
   /**
    * Where the player finds it: on the map, and by the arrow for the quest they follow. IDs of characters, places or dialogues of the story, or the key of
-   * something in a scene, "scene/key" if it is in another one. Several, if any of them will do. Without it nobody is shown the way.
+   * something in a scene, "scene/key" if it is in another one. Several, if any of them will do. With `when`
+   * it counts only while that is met, for a way that is still shut. Without it nobody is shown the way.
    */
-  where: z.union([z.string().min(1).transform((it) => [it]), z.array(z.string().min(1)).min(1)]).optional(),
+  where: z.union([Goal.transform((it) => [it]), z.array(Goal).min(1)]).optional(),
 })
 export type ObjectiveDef = z.infer<typeof ObjectiveSchema>
 export const StageSchema = z.strictObject({
