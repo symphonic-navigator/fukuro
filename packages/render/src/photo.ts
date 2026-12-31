@@ -33,6 +33,8 @@ export class Photographer {
   /** The one whose face was taken last. Turning them once more costs only the drawing. */
   #sitter: { key: string; figure: Figure } | null = null
   #lights: ReturnType<typeof lightRoom> | null = null
+  /** Fails when the graphics chip is lost. */
+  #lost: Promise<never> | null = null
   #rest: ReturnType<typeof setTimeout> | undefined
   /** Waits until the page has time. */
   #pause: () => Promise<void>
@@ -43,6 +45,8 @@ export class Photographer {
   /** A picture as a data address, or null if there is nothing to see. `wanted` is asked right before: nobody may be looking any more. `soon`: somebody has their hand on it, so it does not wait until the page has time. */
   take(wish: Wish, wanted: () => boolean = () => true, soon = false): Promise<string | null> {
     this.#waiting++
+    // Whoever puts the camera away while a picture is being taken stops the whole line: what the graphics chip is preparing then never gets ready.
+    clearTimeout(this.#rest)
     const work = async () => {
       try {
         if (!soon) await this.#pause()
@@ -51,7 +55,6 @@ export class Photographer {
         console.warn('No picture of', wish, error)
         return null
       } finally {
-        clearTimeout(this.#rest)
         if (--this.#waiting === 0) this.#rest = setTimeout(() => this.close(), REST * 1000)
       }
     }
@@ -71,9 +74,19 @@ export class Photographer {
     // WebGL is enough here, and its picture can be read right after it was drawn.
     const renderer = new WebGPURenderer({ antialias: true, alpha: true, forceWebGL: true })
     await renderer.init()
+    const usual = renderer.onDeviceLost.bind(renderer)
+    this.#lost = new Promise((_, reject) => {
+      renderer.onDeviceLost = (info) => {
+        usual(info)
+        reject(new Error(`The graphics chip was lost: ${info.message}`))
+        // The next picture gets a camera of its own.
+        if (this.#lights === lights) this.close()
+      }
+    })
+    this.#lost.catch(() => {})
     renderer.setPixelRatio(1)
     renderer.shadowMap.enabled = true
-    this.#lights = lightRoom(renderer, this.#scene)
+    const lights = this.#lights = lightRoom(renderer, this.#scene)
     return renderer
   }
   async #take(wish: Wish): Promise<string | null> {
@@ -128,7 +141,8 @@ export class Photographer {
       // Drawn twice as large, so that single hairs stay smooth.
       renderer.setSize(wide * 2, high * 2, false)
       figure.seen?.((high * 2 * figure.height) / tall)
-      await renderer.compileAsync(this.#scene, camera)
+      // On a lost chip nothing ever gets ready.
+      await Promise.race([renderer.compileAsync(this.#scene, camera), this.#lost])
       // Otherwise bones and lights are taken over only once in every picture of the screen, and nobody waits for one here.
       renderer.updateFrame()
       renderer.render(this.#scene, camera)
