@@ -17,6 +17,7 @@ import type { Catalog, LampInfo, LandAsset, LandScape, PoseName } from './catalo
 import { BOLT, HAZE_LIGHT, NO_LIGHTNING, skyLight, type SkyLight, type Strike } from './lightning.ts'
 import { aura, beam, burst, disposeAll, gleam, motes, projectile } from './effects.ts'
 import { GroundSheets, type GroundPaint } from './grounds.ts'
+import { Due } from './due.ts'
 import { edgeLine } from './edge.ts'
 import { Guest, GUEST_LIGHTS, together } from './guest.ts'
 import { Labels } from './labels.ts'
@@ -101,7 +102,7 @@ export class Stage {
   /** Something dark lies over all of it: nothing is drawn, and nobody moves. */
   covered = false
   #calm = new Calm()
-  #drawnAt = -Infinity
+  #due = new Due()
   #slices = new Slices()
   /** The picture that is being drawn in slices. Whoever changes what a picture consists of sets it to null, and the rest is left out. */
   #turn: object | null = null
@@ -251,7 +252,7 @@ export class Stage {
     renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none'
     element.append(renderer.domElement, this.#labels.element)
     this.#scene.add(this.#world, this.#effects, this.#sheets.object, this.#overlay.object, this.#pointer.object, this.#sun, this.#sun.target, this.#sky)
-    this.#observer = new ResizeObserver(() => this.#resize())
+    this.#observer = new ResizeObserver(() => { this.#due.resized = true })
     this.#observer.observe(element)
     this.#buildPipeline()
     this.#resize()
@@ -1368,7 +1369,10 @@ export class Stage {
       return color
     }
   }
+  /** Empties the canvas, so a picture has to follow before the browser shows it. */
   #resize(): void {
+    this.#due.resized = false
+    this.#due.wiped()
     this.#turn = null
     this.#slices.forget()
     const width = Math.max(1, this.element.clientWidth)
@@ -1451,12 +1455,12 @@ export class Stage {
   }
   #frame(): void {
     const start = performance.now()
+    // Not when the browser says so: that is after the last picture, and it would show an empty canvas.
+    if (this.#due.resized && !this.#lost && !this.covered) this.#resize()
     if (this.#turn) return
     const half = this.calm ? this.#calm.limit : 0
     const limit = this.limit > 0 && half > 0 ? Math.min(this.limit, half) : this.limit || half
-    // A little early is in time: the screen asks at its own pace, and waiting for its next turn would halve the rate.
-    if (limit > 0 && start - this.#drawnAt < 1000 / limit - 4) return
-    this.#drawnAt = start
+    if (!this.#due.now(start, limit)) return
     this.#clock.update()
     // Without a picture nothing goes on: nobody would see it.
     if (this.#lost || this.covered) return
