@@ -63,7 +63,11 @@ export interface When {
   wearing?: 'none' | 'light' | 'medium' | 'heavy' | 'shield' | ('none' | 'light' | 'medium' | 'heavy' | 'shield')[]
   /** The value is at least this much. Both sides are ordinary values. */
   'at-least'?: [string | number, string | number]
+  /** The bearer has a living companion of this sort, such as "animal": the word after `as` in the `brings` of a feature. */
+  companion?: string
 }
+/** A sort of companion: "animal", "familiar". Nobody has two of one sort. */
+const companionName = z.string().regex(/^[a-z][a-z0-9-]*$/)
 const oneOrMany = <T extends z.ZodType>(item: T) => z.union([item, z.array(item).min(1)])
 export const WhenSchema: z.ZodType<When> = z.lazy(() =>
   z.strictObject({
@@ -79,6 +83,7 @@ export const WhenSchema: z.ZodType<When> = z.lazy(() =>
     is: oneOrMany(z.string()).optional(),
     wearing: oneOrMany(z.enum(['none', 'light', 'medium', 'heavy', 'shield'])).optional(),
     'at-least': z.tuple([ExprSchema, ExprSchema]).optional(),
+    companion: companionName.optional(),
   })) as z.ZodType<When>
 
 export const ModifierSchema = z.strictObject({
@@ -194,6 +199,18 @@ export const FeatureSchema = z.strictObject({
     radius: ExprSchema.optional(),
     self: z.boolean().default(false),
     when: WhenSchema.optional(),
+  }).optional(),
+  /** A companion that comes with the feature, grows with its master and goes when the feature goes. See docs/cookbook/give-somebody-a-companion.md. */
+  brings: z.strictObject({
+    /** What sort of companion it is. Its level is the stat `companion.<as>`, if `level` says so, and `companion: <as>` is true while it is there and alive. */
+    as: companionName,
+    creature: idOf('creature'),
+    /** What it grows by: a class with `companion: true`. */
+    class: idOf('class'),
+    /** Worked out for the master. Below 1 there is no companion. */
+    level: ExprSchema,
+    /** Whether one that has died is back after the next night. */
+    returns: z.enum(['rest', 'never']).default('rest'),
   }).optional(),
 })
 export type Feature = z.infer<typeof FeatureSchema>
@@ -449,6 +466,9 @@ export const AheadSchema = z.strictObject({
 })
 export type Ahead = z.infer<typeof AheadSchema>
 
+/** What a class can set, see `bases`. `ranks`: those in every skill. */
+export const BASES = ['hp', 'bab', 'save.fort', 'save.ref', 'save.will', 'natural-armor', 'ranks', ...ABILITIES.map((a) => `score.${a}` as const)] as const
+export type BaseName = (typeof BASES)[number]
 /** A class or a mythic path: a table of levels (or tiers). */
 export const ProgressionSchema = z.strictObject({
   id: idOf('class', 'path'),
@@ -464,6 +484,12 @@ export const ProgressionSchema = z.strictObject({
   table: z.record(z.string().regex(/^\d+$/), z.array(idOf('feature'))),
   choices: z.record(z.string(), ChoiceSchema).default({}),
   casting: CastingSchema.optional(),
+  /** Only for companions: nobody else can choose it. */
+  companion: z.literal(true).optional(),
+  /** Hit dice at level 1, 2, 3 and so on, if they are not as many as the levels. Hit points, base attack, saves, feats and skills go by them. */
+  dice: z.array(z.number().int().min(1)).min(1).optional(),
+  /** Numbers that are set instead of added up. `own` is what it would be without this, `level` the level in this class, and `master.` in front of a value asks the master of a companion. */
+  bases: z.partialRecord(z.enum(BASES), ExprSchema).optional(),
   ahead: z.array(AheadSchema).default([]),
 })
 export type Progression = z.infer<typeof ProgressionSchema>
@@ -574,6 +600,8 @@ export const CreatureSchema = z.strictObject({
     item: idOf('item'), slot: z.string().optional(), name: z.string().optional(), enhancement: z.number().int().optional(),
     masterwork: z.boolean().optional(), properties: z.array(chosenFeature).optional(),
   })).default([]),
+  /** What it picks by itself as it grows as a companion, the first things first: feats, skills that share its ranks, and scores that go up. */
+  wishes: z.strictObject({ feats: z.array(chosenFeature).default([]), skills: z.array(z.string()).default([]), raise: z.array(z.enum(ABILITIES)).default([]) }).optional(),
 })
 export type CreatureDef = z.infer<typeof CreatureSchema>
 

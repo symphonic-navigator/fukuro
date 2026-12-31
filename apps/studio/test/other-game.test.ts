@@ -13,7 +13,7 @@ import ownCode from './other-game/code/index.ts'
 import { Combat } from '../src/game/combat.ts'
 import { groundsOf } from '../src/game/grounds.ts'
 import { teamLines } from '../src/game/together.ts'
-import { addMonster, birthright, heroKinds, makeHero, Company, groundWords, harmfulSquares, disarmOdds, addItem, container, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, previewAid, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
+import { addMonster, petOf, rest, syncFeatures, birthright, heroKinds, makeHero, Company, groundWords, harmfulSquares, disarmOdds, addItem, container, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, previewAid, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import { rulesContent, rulesPack } from '@fukuro/rules-data'
 import { definitionsOf, laidDefinitions, loadDefinitions } from '@fukuro/rules-data/node'
 import { withGameSettings, type CheckRequest } from '@fukuro/story'
@@ -93,6 +93,17 @@ describe('a second game', () => {
       expect(events.some((e) => e.type === 'attack' && e.label === 'Rivet Gun')).toBe(true)
       expect(events.at(-1)!.type).toBe('combat-ended')
     }
+  })
+  it('has a companion of its own, that asks its master, helps them, and is not to be had again', () => {
+    const { state, ids } = prepare(scene, content, { seed: 1 })
+    const ada = Object.values(ids).find((id) => state.creatures[id]!.progressions[0]?.id === 'class.stoker')!
+    const taught = change(state, content, (w) => { w.creature(ada).progressions[0]!.level = 3; w.creature(ada).feats.push('feature.coal-rat-friend'); w.touch(); syncFeatures(w, ada) }).state
+    const rat = petOf(taught, ada, 'coal-rat')!
+    expect([rat.name, rat.side, rat.skills]).toEqual(['Coal Rat', 'heroes', { engines: 3 }])
+    const engines = (it: typeof state) => look(it, content, (w) => w.stat(ada, 'skill.engines').total)
+    const dead = change(taught, content, (w) => { w.creature(rat.id).dead = true; w.touch() }).state
+    expect(engines(taught) - engines(dead)).toBe(2)
+    expect(change(dead, content, (w) => rest(w, [ada, rat.id])).state.creatures[rat.id]!.dead).toBe(true)
   })
   it('has rules of its own house, said once for all stories', async () => {
     const { settings } = (await loadProject(join(dir, 'stories/beginning'), gameFolder(dir).settings)).content
@@ -404,6 +415,27 @@ describe('its own people and looks', () => {
     expect(look(state, content, (w) => lookOf(w, ids['one']!))).toMatchObject({ ears: 'cat', tail: 'cat-bushy', iris: 'sunburst', pupil: 'goat' })
     making.people('ancestry.tidefolk')
     expect(making.choice.looks).toMatchObject({ ears: '', tail: '', eyes: human })
+  })
+  it('a people can have eyes that glow unless somebody puts them out, and nobody takes them along to another people', () => {
+    const embers = { data: { id: 'ancestry.embers', name: 'Embers', size: 'medium', speed: 30, look: { looks: { iris: 'infernal' }, choices: { pupil: ['cat'] } } } }
+    const more = rulesContent([...definitionsOf(gameFolder(dir)), embers], scripts.pack)
+    const chosen = { ...scene, creatures: scene.creatures.map((c) => (c.key === 'one' ? { ...c, chosen: { peoples: ['tidefolk', 'embers'] } } : c)) }
+    const ends: (Scene | null)[] = []
+    const making = new Making(chosen, { content: more, changed: () => {}, done: (it) => ends.push(it) })
+    expect(making.choice.looks.eyeGlow).toBe('none')
+    making.people('ancestry.embers')
+    expect(making.choice.looks).toMatchObject({ eyeGlow: 'glowing', pupil: 'cat' })
+    making.surprise(() => 0.5)
+    expect(making.choice.looks.eyeGlow).toBe('glowing')
+    making.people('ancestry.tidefolk')
+    expect(making.choice.looks).toMatchObject({ eyeGlow: 'none', pupil: 'round' })
+    making.look({ eyeGlow: 'glowing', pupil: 'star' })
+    making.people('ancestry.embers')
+    making.look({ eyeGlow: 'none' })
+    making.fate(() => 0)
+    making.look({ eyeGlow: 'none' })
+    making.begin()
+    expect(ends[0]!.creatures.find((c) => c.key === 'one')!.hero!.looks).toMatchObject({ iris: 'infernal', eyeGlow: 'none' })
   })
   it('has a room of its own to sound in, and says itself who makes the music step back', () => {
     const { rooms, ducking } = mixOnTop(mixesOf(placesIn(gameFolder(dir), 'sounds')))

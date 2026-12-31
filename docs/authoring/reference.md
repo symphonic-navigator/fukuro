@@ -161,6 +161,7 @@ Use them as `stat:` in a modifier.
 | `resource.` | Maximum uses of a resource. |
 | `summon-rounds` | Rounds that creatures somebody calls stay longer. Tags: the school and the descriptors of the spell. |
 | `channel-level` | The level that counts for feats which use up channeled energy, such as the one that turns undead away. |
+| `companion.` | The level of a companion, such as companion.animal. Nothing at first: every class that has one adds its share, so they stack. |
 | `slots.` | Extra spell slots per spell level, such as slots.1. |
 
 ## Tags

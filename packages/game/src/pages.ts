@@ -860,8 +860,12 @@ export interface Pages {
       regards: readonly Regard[]
       /** The computer decides what this hero does in a fight. */
       computer: boolean
+      /** For companions, who can be given a name: how long it can be. Null for everybody else. */
+      naming: { longest: number } | null
     }
     orders: {
+      /** Only a companion can be named. */
+      name(name: string): void
       leaveToComputer(on: boolean): void
       openLevels(): void
       /** When this hero reacts by themselves, asks, or lets it be. */

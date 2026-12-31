@@ -46,6 +46,7 @@ export const STATS: Record<string, NameInfo> = {
   'resource.': { doc: 'Maximum uses of a resource.' },
   'summon-rounds': { doc: 'Rounds that creatures somebody calls stay longer. Tags: the school and the descriptors of the spell.' },
   'channel-level': { doc: 'The level that counts for feats which use up channeled energy, such as the one that turns undead away.' },
+  'companion.': { doc: 'The level of a companion, such as companion.animal. Nothing at first: every class that has one adds its share, so they stack.' },
   'slots.': { doc: 'Extra spell slots per spell level, such as slots.1.' },
 }
 

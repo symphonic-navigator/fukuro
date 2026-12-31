@@ -1,7 +1,7 @@
 // The player makes a hero before the game begins. This holds what was chosen so far and gives the scene with that hero in it. No window, no camera.
 // Nothing is chosen at first. Whatever nobody has said yet has a value to draw and to count with, but it is still open: `choice.said` knows the difference.
 // What there is to decide, chapter by chapter: chapters.ts.
-import { BEARDS, CLOTHES, EAR_KINDS, EYES, heroVoices, IRIS_KINDS, PEOPLE, PERSON_HAIR, type PersonId, PUPIL_KINDS, TAIL_KINDS } from '@fukuro/assets-heroes'
+import { BEARDS, CLOTHES, EAR_KINDS, EYES, GLOW_KINDS, glowOf, heroVoices, IRIS_KINDS, PEOPLE, PERSON_HAIR, type PersonId, PUPIL_KINDS, TAIL_KINDS } from '@fukuro/assets-heroes'
 import { FACES, FACIAL, readShape, withFace, withShape, writeShape, type Shape } from '@fukuro/body'
 import { prepare, type Prepared, type Scene, type SceneCreature } from '@fukuro/crpg'
 import type { Likeness } from '@fukuro/portraits'
@@ -19,7 +19,7 @@ export { EYES, IRIS_KINDS, PUPIL_KINDS }
 export const GROWTHS = { ears: EAR_KINDS, tail: TAIL_KINDS } as const
 export type Growth = keyof typeof GROWTHS
 /** How the eyes are drawn. */
-const GAZES = { iris: IRIS_KINDS, pupil: PUPIL_KINDS } as const
+const GAZES = { iris: IRIS_KINDS, pupil: PUPIL_KINDS, eyeGlow: GLOW_KINDS } as const
 export type Gaze = keyof typeof GAZES
 /** How old a hero is whom chance makes. The slider goes further. */
 export const HERO_AGES = [25, 35] as const
@@ -37,7 +37,7 @@ export const [LOWEST, HIGHEST] = [Math.min(...Object.keys(SCORE_COST).map(Number
 export const LONGEST_NAME = 24
 
 /** `eyes` is the color of both, unless `otherEye` says something else about the right one. `shape` is one line, such as "height 172, weight 0.35", with whatever the sliders have changed. */
-export interface Looks { figure: string; skin: string; hair: string; style: string; beard: string; eyes: string; otherEye: string; iris: string; pupil: string; /** Animal ears and a tail, for peoples that have them. */ ears: string; tail: string; outfit: string; cloth: string; trim: string; shape: string; voice: string }
+export interface Looks { figure: string; skin: string; hair: string; style: string; beard: string; eyes: string; otherEye: string; iris: string; pupil: string; /** Whether the eyes glow: `none` or `glowing`. */ eyeGlow: string; /** Animal ears and a tail, for peoples that have them. */ ears: string; tail: string; outfit: string; cloth: string; trim: string; shape: string; voice: string }
 export type Alignment = NonNullable<HeroSpec['alignment']>
 /** What somebody says about their hero. The scores, the name and whatever is picked from a list speak for themselves. */
 export type Said = 'species' | 'sex' | 'looks' | 'background' | 'stands' | 'class' | 'archetype' | 'freeScore' | 'otherScore' | 'favored'
@@ -82,13 +82,26 @@ const worn = (kind: HeroKind, id = kind.look?.['outfit']): Pick<Looks, 'outfit' 
   return { outfit: outfit.id, cloth: typeof kind.look?.['cloth'] === 'string' ? kind.look['cloth'] : outfit.main, trim: outfit.second }
 }
 
-/** The ears and the tail that one of this people has. What they do not have is empty. */
-const grown = ({ choices }: PeopleLooks, now: Partial<Looks> = {}): Pick<Looks, Growth> & Partial<Pick<Looks, Gaze>> => {
+/** Whether the eyes of this people glow as long as nobody says otherwise. */
+const usualGlow = ({ looks, choices }: PeopleLooks): string => glowOf({ iris: looks['iris'] ?? choices.iris?.[0], eyeGlow: looks['eyeGlow'] ?? choices.eyeGlow?.[0] })
+/** What the eyes of somebody are like of whose people nothing is known. */
+const ORDINARY = { iris: 'plain', pupil: 'round' } as const
+/** The ears, the tail and the eyes that one of this people has. What they do not have is empty. `was`: the people they were of before. */
+const grown = (will: PeopleLooks, now: Partial<Looks> = {}, was?: PeopleLooks): Pick<Looks, Growth | 'eyeGlow'> & Partial<Pick<Looks, Gaze>> => {
+  const { choices } = will
   const own = (word: Growth) => { const all = choices[word] ?? []; return all.includes(now[word] ?? '') ? now[word]! : all[0] ?? '' }
-  // Without a list of their own the eyes stay as they are.
-  const gaze = (['iris', 'pupil'] as const).flatMap((word) => { const all = choices[word]; return all?.length && !all.includes(now[word] ?? '') ? [[word, all[0]!]] : [] })
-  return { ears: own('ears'), tail: own('tail'), ...Object.fromEntries(gaze) }
+  const gaze = (['iris', 'pupil'] as const).flatMap((word) => {
+    const all = choices[word]
+    if (all?.length) return all.includes(now[word] ?? '') ? [] : [[word, all[0]!]]
+    // Eyes that came with a people stay with it. Those that somebody has chosen stay as they are.
+    const left = now[word] === was?.choices[word]?.[0] || GAZES[word].some((it) => it.id === now[word] && it.theirs)
+    return now[word] && left ? [[word, ORDINARY[word]]] : []
+  })
+  const kept = now.eyeGlow && was && now.eyeGlow !== usualGlow(was) && (choices.eyeGlow?.includes(now.eyeGlow) ?? true)
+  return { ears: own('ears'), tail: own('tail'), ...Object.fromEntries(gaze), eyeGlow: kept ? now.eyeGlow! : usualGlow(will) }
 }
+/** Looks from before the glow of the eyes was a choice of its own. */
+const settled = <T extends Partial<Looks>>(looks: T): T => (looks.iris && !looks.eyeGlow ? { ...looks, eyeGlow: glowOf(looks), ...(looks.iris === 'glowing' ? { iris: 'plain' } : {}) } : looks)
 const eyesOf = ({ eyes }: PeopleLooks): string => eyes[0] ?? EYES[2]
 
 export interface MakingDeps {
@@ -144,7 +157,7 @@ export class Making implements Chooser {
     this.peoples = peoplesFor(entry, content.ofKind('ancestry'))
     const people = this.peoples.find((it) => it.id === hero.ancestry) ?? this.peoples[0]!
     const kind = this.kinds.find((it) => it.class === hero.classes[0]?.id) ?? this.kinds[0]!
-    const { figure: before, style, outfit, ...looks }: Partial<Looks> = hero.looks ?? {}
+    const { figure: before, style, outfit, ...looks }: Partial<Looks> = settled(hero.looks ?? {})
     const figure = FIGURES.find((it) => it.id === before) ?? FIGURES.find((it) => before && it.name.toLowerCase() === before.slice('figure.'.length)) ?? FIGURES.find((it) => it.pronoun === hero.pronoun) ?? FIGURES[0]
     // Where there is only one, nobody has to choose.
     const said: Said[] = [...(this.peoples.length === 1 ? ['species' as const] : []), ...(this.kinds.length === 1 ? ['class' as const] : [])]
@@ -155,10 +168,10 @@ export class Making implements Chooser {
     if (again) {
       const { name, traits = [], background = null, looks: mine = {} } = hero
       const { looks: usual } = this.#first
-      const kept = Object.fromEntries(Object.entries(mine).filter(([key]) => key in usual)) as Partial<Looks>
+      const kept = Object.fromEntries(Object.entries(settled(mine)).filter(([key]) => key in usual)) as Partial<Looks>
       this.#first = { ...this.#first, said: [...new Set([...said, 'species', 'sex', 'looks', 'background', 'stands'] as const)], name, traits, background, portrait: entry.portrait ?? null, looks: { ...usual, ...kept, figure: usual.figure } }
     }
-    this.choice = from ?? this.#first
+    this.choice = from ? { ...from, looks: settled(from.looks) } : this.#first
   }
 
   // ---- choosing ----
@@ -253,7 +266,7 @@ export class Making implements Chooser {
     if (id === this.choice.ancestry) return {}
     const { looks } = this.choice
     const [was, will] = [this.theirs, peopleLooks(this.content, id)]
-    return { ancestry: id, traits: [], looks: { ...looks, ...grown(will, looks), ...(looks.eyes === eyesOf(was) ? { eyes: eyesOf(will) } : {}), shape: writeShape(withShape(this.#usual(this.#person, id), this.#changes), PEOPLE[this.#person].start) } }
+    return { ancestry: id, traits: [], looks: { ...looks, ...grown(will, looks, was), ...(looks.eyes === eyesOf(was) ? { eyes: eyesOf(will) } : {}), shape: writeShape(withShape(this.#usual(this.#person, id), this.#changes), PEOPLE[this.#person].start) } }
   }
   /** Tries something on without choosing it. Nothing: back to what is chosen. */
   try(what: 'species' | 'sex' | 'class' | null, id = ''): void {
@@ -267,11 +280,11 @@ export class Making implements Chooser {
   get theirs(): PeopleLooks { return peopleLooks(this.content, this.choice.ancestry) }
   /** The ears or tails there are for this people. */
   growths(word: Growth): { id: string; name: string }[] { return (this.theirs.choices[word] ?? []).flatMap((id) => GROWTHS[word].filter((it) => it.id === id)) }
-  /** What an iris or a pupil of this people can be like. Nothing: all of them have the same. A people that says nothing has everything but the eyes of animals. */
+  /** What an iris or a pupil of this people can be like. Nothing: all of them have the same. A people that says nothing has everything but what is left to those that name it. */
   gazes(word: Gaze): { id: string; name: string }[] {
     const { looks, choices } = this.theirs
     if (looks[word] !== undefined) return []
-    return GAZES[word].filter((it) => choices[word]?.includes(it.id) ?? !('beast' in it))
+    return GAZES[word].filter((it) => choices[word]?.includes(it.id) ?? !it.theirs)
   }
   /** Colors for the eyes: those of their people first. */
   get eyes(): string[] { return [...new Set([...this.theirs.eyes, ...EYES])] }
@@ -332,7 +345,7 @@ export class Making implements Chooser {
     const { shape, ...looks } = anybody(start, random, odd, HERO_AGES)
     const { choices, eyes } = this.theirs
     const other = Object.fromEntries(([...Object.keys(GROWTHS), ...Object.keys(GAZES)] as (Growth | Gaze)[]).flatMap((word) => (choices[word]?.length ? [[word, one(choices[word], random)]] : [])))
-    return { ...looks, ...other, ...(eyes.length > 0 ? { eyes: one(eyes, random) } : {}), shape: writeShape(asPeople(readShape(shape, start), this.choice.ancestry, this.content), start) }
+    return { ...looks, eyeGlow: usualGlow(this.theirs), ...other, ...(eyes.length > 0 ? { eyes: one(eyes, random) } : {}), shape: writeShape(asPeople(readShape(shape, start), this.choice.ancestry, this.content), start) }
   }
   /** Takes these looks: from now on they are somebody. */
   be(looks: Partial<Looks>): void { this.set({ looks: { ...this.choice.looks, ...looks }, ...this.#and('looks') }) }

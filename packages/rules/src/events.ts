@@ -89,6 +89,8 @@ export type EventBody =
       /** What it was called, for things that are gone afterwards. */
       name?: string }
   | { type: 'joined'; who: string; by: string; at: Point | null }
+  /** A companion that had died is with its master again. */
+  | { type: 'returned'; who: string; to: string }
   | { type: 'left'; who: string; how?: 'escaped' | 'spared' | 'let-go' }
   /** A hero is lost for good and turns on the party. `main`: the first one of the party, to whom nothing happens by itself. */
   | { type: 'lost'; who: string; by: string; main: boolean }

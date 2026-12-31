@@ -1,0 +1,13 @@
+id: class.coal-rat
+name: Coal Rat
+companion: true
+hitDie: 8
+bab: three-quarters
+goodSaves: [ref]
+skillPoints: 1
+# Two dice at first, then one more with every second level.
+dice: [2, 2, 3, 3, 4, 4, 5, 5]
+bases:
+  natural-armor: "own + floor(level / 2)"
+  save.will: "max(own, master.base.will)"
+table: {}
