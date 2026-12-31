@@ -101,16 +101,16 @@ if (more.tongue) {
   const ahead = unit(more.tongue.looks)
   const [places, sides, corners]: [number[], number[], number[]] = [[], [], []]
   // A leaf with a hollow along its middle, that lies backward in the mouth. Above and below are separate points.
-  const [along, wide] = [8, 4]
+  const [along, wide] = [14, 6]
   for (const under of [0, 1]) for (let i = 0; i <= along; i++) for (let k = 0; k <= wide; k++) {
-    const [t, u] = [i / along, (k / wide) * 2 - 1]
+    const [t, u] = [Math.sin(i / along * Math.PI / 2), (k / wide) * 2 - 1]
     const half = width / 2 * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.6) / 0.4) ** 2)) * (0.85 + t * 0.15)
     const high = width * (0.1 * u * u + (under ? -0.14 * (1 - u * u) : 0))
     for (let axis = 0; axis < 3; axis++) places.push(at[axis]! - ahead[axis]! * length * t + across![axis]! * half * u + (axis === 1 ? high : 0))
     sides.push(-0.2 * u * across![0], under ? -1 : 1, -0.2 * u * across![2])
     if (i === along || k === wide) continue
     const [a, b, c, d] = [0, 1, wide + 1, wide + 2].map((n) => under * (along + 1) * (wide + 1) + i * (wide + 1) + k + n) as [number, number, number, number]
-    corners.push(...(under ? [a, b, c, b, d, c] : [a, c, b, b, c, d]))
+    corners.push(...(under ? [a, c, b, b, c, d] : [a, b, c, b, d, c]))
   }
   const many = places.length / 3
   const pink = doc.createMaterial('Tongue').setBaseColorFactor([...color, 1]).setRoughnessFactor(0.6).setMetallicFactor(0).setDoubleSided(true)
