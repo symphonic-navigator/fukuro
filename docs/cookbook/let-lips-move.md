@@ -13,7 +13,9 @@ For people made of [one body](shape-people-from-one-body.md) you need to do noth
 | `packages/render/src/catalog.ts` | `Figure.speak`: what a figure needs so that its mouth can speak |
 | `packages/body/test/speech.test.ts` | The proof. Its recordings are made of tones, so they need no files |
 
-## A word that looks wrong
+## Steps
+
+### A word that looks wrong
 
 1. Open **Voices** in the Studio and listen to the line. The face of whoever says it is shown close up.
 2. See which sounds were found:
@@ -25,7 +27,7 @@ For people made of [one body](shape-people-from-one-body.md) you need to do noth
 3. Is it one word that is written unlike it is spoken? Add it to `WORDS`. Is it a rule of the language? Add the letters to `LETTERS`, longer ones before shorter ones. Only what one can see counts: B and P are the same mouth, and so are F and V.
 4. Add the word to the table in the test.
 
-## A figure of your own
+### A figure of your own
 
 Give the `Figure` that `build` returns a function `speak(mouth, much)`. It is called before each picture while somebody speaks, and a few times after that until `much` is 0.
 
