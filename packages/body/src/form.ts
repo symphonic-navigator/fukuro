@@ -11,11 +11,13 @@ export const BODY: readonly Slider[] = [
 ]
 export const FACE: readonly { name: string; sliders: readonly Slider[] }[] = [
   { name: 'Years and skin', sliders: [slider('age', 'Age', 20, 80, 25, 1), slider('freckles', 'Freckles', 0, 1, 0), slider('bare', 'Less make-up', 0, 1, 0)] },
-  { name: 'Shape', sliders: [slider('faceBuild', 'Feminine to masculine', 0, 1, 0), slider('faceWidth', 'Width'), slider('jawWidth', 'Jaw'), slider('chinLength', 'Chin length'), slider('chinForward', 'Chin forward'), slider('cheekbones', 'Cheekbones'), slider('cheeks', 'Cheeks')] },
-  { name: 'Eyes', sliders: [slider('eyeSize', 'Size'), slider('eyeSpacing', 'Distance'), slider('eyeTilt', 'Tilt'), slider('browHeight', 'Height of brows'), slider('browAngle', 'Angle of brows')] },
-  { name: 'Nose', sliders: [slider('noseLength', 'Length'), slider('noseWidth', 'Width'), slider('noseBridge', 'Bridge'), slider('noseTip', 'Tip')] },
-  { name: 'Mouth', sliders: [slider('mouthWidth', 'Width'), slider('lips', 'Lips'), slider('smile', 'Corners')] },
-  { name: 'Ears', sliders: [slider('earSize', 'Size'), slider('elfEars', 'Pointed', 0, 1.3, 0)] },
+  { name: 'Shape', sliders: [slider('faceBuild', 'Feminine to masculine', 0, 1, 0), slider('faceWidth', 'Width', -1.3, 1.3), slider('faceLength', 'Length'), slider('cheekbones', 'Cheekbones', -1, 1.3), slider('cheeks', 'Cheeks', -1.3, 1.3), slider('lopsided', 'Lopsided')] },
+  { name: 'Forehead', sliders: [slider('foreheadHeight', 'Height'), slider('foreheadRound', 'Roundness'), slider('temples', 'Temples'), slider('browRidge', 'Brow bone', -1, 1.3)] },
+  { name: 'Jaw and chin', sliders: [slider('jawWidth', 'Jaw', -1.2, 1.4), slider('jawAngle', 'Corners of the jaw'), slider('chinLength', 'Chin length'), slider('chinForward', 'Chin forward'), slider('chinWidth', 'Chin width'), slider('doubleChin', 'Double chin', 0, 1.5)] },
+  { name: 'Eyes', sliders: [slider('eyeSize', 'Size'), slider('eyeSpacing', 'Distance'), slider('eyeTilt', 'Tilt'), slider('eyeDepth', 'Depth'), slider('lids', 'Heavy lids', 0, 1, 0), slider('browHeight', 'Height of brows'), slider('browAngle', 'Angle of brows'), slider('browThick', 'Thickness of brows', -1, 1)] },
+  { name: 'Nose', sliders: [slider('noseSize', 'Size', -1, 1.5), slider('noseLength', 'Length'), slider('noseWidth', 'Width', -1, 1.8), slider('noseBridge', 'Bridge', -1.2, 1.2), slider('noseHump', 'Hump'), slider('noseTip', 'Tip'), slider('noseCrooked', 'Crooked')] },
+  { name: 'Mouth', sliders: [slider('mouthWidth', 'Width', -1, 1.3), slider('mouthHeight', 'Height'), slider('mouthForward', 'Forward'), slider('lips', 'Lips', -1, 1.3), slider('lowerLip', 'Lower lip'), slider('smile', 'Corners')] },
+  { name: 'Ears', sliders: [slider('earSize', 'Size'), slider('earsOut', 'Standing off', -0.4), slider('elfEars', 'Pointed', 0, 1.3, 0)] },
 ]
 /** What makes a people and not a person. No editor shows it, only data says it: a dwarf has short legs, and whoever has the ears of an animal has none of a human. */
 export const QUIET: readonly Slider[] = [slider('legs', 'Length of the legs', 0.6, 1.2, 1), slider('humanEars', 'Ears of a human', 0, 1, 1)]
@@ -62,6 +64,15 @@ export const FACES: Readonly<Record<Start, readonly { name: string; shape: Shape
     { name: 'Noble', shape: { faceWidth: -0.5, noseLength: 0.6, noseBridge: 1, noseTip: -0.4, browHeight: 0.7, eyeSize: -0.25, mouthWidth: -0.35, chinForward: 0.4, cheekbones: 0.4 } },
     { name: 'Bold', shape: { eyeTilt: 0.9, eyeSize: 0.35, mouthWidth: 0.6, lips: 0.9, cheekbones: 0.9, jawWidth: 0.45, noseLength: 0.35, noseWidth: 0.2, browAngle: 0.4 } },
     { name: 'Round', shape: { faceWidth: 0.7, cheeks: 0.8, jawWidth: 0.15, chinLength: -0.5, eyeSpacing: 0.35, eyeSize: 0.3, noseWidth: 0.3, noseLength: -0.35, mouthWidth: -0.55, lips: 0.5, smile: 0.2 } },
+    { name: 'Hawk', shape: { browThick: -0.4, faceWidth: -0.5, faceLength: 0.5, noseSize: 1, noseHump: 1, noseBridge: 0.7, noseTip: -0.8, noseWidth: -0.3, browRidge: 0.4, eyeDepth: 0.5, eyeSize: -0.3, cheeks: -0.8, cheekbones: 0.7, lips: -0.4, smile: -0.6, browAngle: 0.5 } },
+    { name: 'Full', shape: { browThick: -0.2, noseWidth: 1.4, noseBridge: -0.8, noseSize: 0.3, lips: 1.2, lowerLip: 0.9, mouthForward: 0.8, mouthWidth: 0.5, foreheadRound: 0.9, foreheadHeight: 0.4, cheekbones: 0.7, eyeSize: 0.2, smile: -0.5, faceWidth: 0.1 } },
+    { name: 'Moon', shape: { browThick: -0.6, faceWidth: 1, faceLength: -0.4, cheekbones: 1, cheeks: 0.5, noseBridge: -1.2, noseSize: -0.6, eyeDepth: -0.8, lids: 0.75, eyeTilt: 0.7, eyeSize: -0.6, eyeSpacing: 0.4, browHeight: 0.5, browRidge: -0.8, mouthWidth: -0.4, chinWidth: -0.4, smile: -0.4 } },
+    { name: 'Heart', shape: { temples: 0.9, foreheadHeight: 0.6, jawWidth: -1, chinWidth: -0.9, chinLength: 0.1, cheekbones: 0.8, eyeSize: 0.6, noseSize: -0.5, noseTip: 0.4, mouthWidth: -0.5, lips: 0.4 } },
+    { name: 'Square', shape: { browThick: 0.7, jawWidth: 0.9, jawAngle: 0.6, chinWidth: 0.9, faceWidth: 0.3, temples: 0.3, browHeight: -0.5, browAngle: -0.3, noseLength: 0.3, noseWidth: 0.4, eyeSize: -0.3, mouthWidth: 0.5, lips: -0.2, smile: -0.7 } },
+    { name: 'Long', shape: { faceLength: 1, foreheadHeight: 0.8, faceWidth: -0.7, temples: -0.5, noseLength: 0.9, noseSize: 0.3, mouthHeight: -0.4, eyeTilt: -0.6, lids: 0.5, cheeks: -0.3, smile: -0.7, lips: -0.1, chinWidth: -0.2 } },
+    { name: 'Motherly', shape: { browThick: -0.5, faceWidth: 0.8, cheeks: 1.2, doubleChin: 1.2, faceLength: -0.2, noseSize: 0.5, noseWidth: 0.7, noseTip: 0.4, eyeSize: -0.2, eyeTilt: -0.5, browHeight: 0.4, jawWidth: 0.6, jawAngle: 0.4, lips: 0.1, chinWidth: 0.8 } },
+    { name: 'Pixie', shape: { browThick: -0.7, faceLength: -0.7, foreheadHeight: 0.3, eyeSize: 0.8, eyeSpacing: 0.6, eyeTilt: 0.4, noseSize: -0.5, noseTip: 0.6, noseLength: -0.7, chinWidth: -0.8, chinLength: -0.4, mouthWidth: 0.7, lips: -0.4, jawWidth: -0.4, cheekbones: 0.4 } },
+    { name: 'Weathered', shape: { browThick: 0.4, browRidge: 0.7, eyeDepth: 0.9, eyeSize: -0.5, cheeks: -1.1, cheekbones: 1.1, noseCrooked: 0.7, noseWidth: 0.5, lopsided: 0.6, jawWidth: 0.3, chinForward: 0.6, lips: -0.7, mouthHeight: -0.3, smile: -0.6 } },
   ],
   man: [
     { name: 'Classic', shape: {} },
@@ -70,6 +81,16 @@ export const FACES: Readonly<Record<Start, readonly { name: string; shape: Shape
     { name: 'Gaunt', shape: { cheeks: -1, cheekbones: 1, faceWidth: -0.6, jawWidth: -0.3, noseLength: 0.6, noseBridge: 0.8, chinLength: 0.5, eyeSize: -0.2, lips: -0.5 } },
     { name: 'Noble', shape: { faceWidth: -0.4, noseBridge: 0.9, noseWidth: -0.5, noseLength: 0.3, browHeight: 0.5, browAngle: 0.4, chinForward: 0.4, cheekbones: 0.6, eyeTilt: 0.3 } },
     { name: 'Broad', shape: { faceWidth: 0.8, jawWidth: 0.6, cheeks: 0.5, noseWidth: 0.7, noseBridge: -0.4, lips: 0.6, mouthWidth: -0.2, eyeSpacing: 0.3 } },
+    { name: 'Hawk', shape: { browThick: 0.3, faceWidth: -0.5, faceLength: 0.4, noseSize: 1.2, noseHump: 1, noseBridge: 0.7, noseTip: -0.9, noseWidth: -0.2, browRidge: 0.6, eyeDepth: 0.6, eyeSize: -0.3, cheeks: -0.7, lips: -0.5, smile: -0.8, browAngle: 0.4, chinWidth: -0.5 } },
+    { name: 'Full', shape: { browThick: -0.5, noseWidth: 1.6, noseBridge: -0.8, noseSize: 0.3, lips: 1.3, lowerLip: 1, mouthForward: 0.9, mouthWidth: 0.5, foreheadRound: 0.8, foreheadHeight: 0.4, cheekbones: 0.6, jawWidth: -0.2, chinWidth: -0.3, eyeSize: 0.3, browHeight: 0.3, smile: -0.6 } },
+    { name: 'Moon', shape: { browThick: -0.8, faceWidth: 1.1, faceLength: -0.4, cheekbones: 1.1, cheeks: 0.4, noseBridge: -1.2, noseSize: -0.5, eyeDepth: -0.8, lids: 0.8, eyeTilt: 0.8, eyeSize: -0.5, eyeSpacing: 0.4, browHeight: 0.6, browRidge: -1, chinWidth: -0.4, smile: -0.6 } },
+    { name: 'Heart', shape: { browThick: -0.7, faceBuild: 0.8, temples: 0.8, foreheadHeight: 0.8, jawWidth: -1.2, jawAngle: -0.7, chinWidth: -1, chinLength: 0.1, cheekbones: 0.8, eyeSize: 0.4, noseSize: -0.4, mouthWidth: -0.4, smile: -0.3 } },
+    { name: 'Boxer', shape: { browThick: 0.3, noseCrooked: 1, noseBridge: -0.9, noseWidth: 1.2, browRidge: 1.2, eyeDepth: 0.8, eyeSize: -0.6, jawWidth: 1.2, jawAngle: 0.9, chinWidth: 1, lopsided: 0.7, foreheadHeight: -0.6, browHeight: -0.5, smile: -0.9, lowerLip: 0.4 } },
+    { name: 'Long', shape: { browThick: -0.7, faceLength: 1, foreheadHeight: 0.9, faceWidth: -0.7, temples: -0.4, noseLength: 1, noseSize: 0.4, eyeTilt: -0.7, lids: 0.6, cheeks: -0.4, smile: -0.9, jawWidth: -0.4, chinWidth: -0.2, browAngle: -0.6, browHeight: 0.3 } },
+    { name: 'Jolly', shape: { browThick: 0.8, faceWidth: 0.8, cheeks: 1.3, doubleChin: 1.4, faceLength: -0.3, noseSize: 1.1, noseWidth: 0.9, noseTip: 0.5, noseBridge: -0.4, eyeSize: -0.4, browHeight: 0.5, jawWidth: 0.5, chinWidth: 0.8, chinForward: -0.2, smile: 0.4 } },
+    { name: 'Weathered', shape: { browThick: 0.9, browRidge: 0.9, eyeDepth: 1, eyeSize: -0.6, cheeks: -1.3, cheekbones: 1.2, noseSize: 0.5, noseHump: 0.5, lopsided: 0.7, chinForward: 0.7, mouthHeight: -0.4, mouthForward: -0.6, lips: -0.9, smile: -0.7, foreheadRound: -0.7 } },
+    { name: 'Weasel', shape: { browThick: -0.9, faceWidth: -0.8, chinLength: -0.7, chinForward: -1, chinWidth: -0.7, jawWidth: -0.7, jawAngle: -0.6, noseSize: 0.9, noseLength: 0.3, mouthForward: 0.6, eyeSpacing: -0.7, eyeSize: -0.3, browAngle: 0.6, foreheadRound: -0.8, lips: -0.6 } },
+    { name: 'Giant', shape: { browThick: 1, faceLength: 0.7, foreheadHeight: -0.8, foreheadRound: -0.8, browRidge: 1.3, browHeight: -0.8, eyeSize: -0.8, eyeSpacing: -0.2, jawWidth: 1.4, jawAngle: 1, chinWidth: 1, chinForward: 0.9, noseSize: 0.8, noseWidth: 0.8, mouthWidth: 0.7, smile: -0.9 } },
   ],
 }
 /** Shapes of the eyes to begin with. They set size and tilt; everything else about a face stays. */
@@ -81,7 +102,7 @@ export const EYE_SHAPES: readonly { name: string; shape: Shape }[] = [
 export const eyesOfShape = (shape: Shape): string | null => EYE_SHAPES.find((it) => Object.entries(it.shape).every(([key, value]) => shape[key] === value))?.name ?? null
 
 /** The sliders that a kind of face sets. Ears, age and freckles stay as they are. */
-export const FACIAL: readonly string[] = FACE.flatMap((it) => it.sliders.map((s) => s.key)).filter((key) => !['elfEars', 'earSize', 'age', 'freckles', 'bare'].includes(key))
+export const FACIAL: readonly string[] = FACE.flatMap((it) => it.sliders.map((s) => s.key)).filter((key) => !['elfEars', 'earSize', 'earsOut', 'age', 'freckles', 'bare'].includes(key))
 /** The face of a type on this body. Ears, age and skin stay. */
 export function withFace(shape: Shape, start: Start, name: string): Shape {
   const face = FACES[start].find((it) => it.name === name)
@@ -107,5 +128,6 @@ export function anyShape(start: Start, random: () => number, ages?: readonly [le
   wishes['freckles'] = Math.max(0, random() * 1.5 - 0.8)
   // The last throw: what somebody's name has thrown before stays what it was.
   wishes['seat'] = near() * 0.8
+  wishes['earsOut'] = near() * 0.7
   return withShape(usual, wishes)
 }

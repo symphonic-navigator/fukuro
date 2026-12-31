@@ -47,6 +47,7 @@ export const STATS: Record<string, NameInfo> = {
   'skill.': { doc: 'One skill, such as skill.acrobatics.' },
   'resist.': { doc: 'Energy resistance, such as resist.fire; the highest counts.' },
   'resource.': { doc: 'Maximum uses of a resource.' },
+  'companion.': { doc: 'The level of a companion, such as companion.animal. Nothing at first: every class that has one adds its share, so they stack.' },
   'slots.': { doc: 'Extra spell slots per spell level, such as slots.1.' },
 }
 

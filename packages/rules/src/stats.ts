@@ -1,6 +1,7 @@
 // The starting point of every number, before features add their modifiers.
 import type { Part, BonusType } from './bonus.ts'
-import { ABILITIES, SIZES, type Ability, type Size, type Skill } from './schema.ts'
+import { evalExpr } from './expr.ts'
+import { ABILITIES, SIZES, type Ability, type BaseName, type Progression, type Size, type Skill } from './schema.ts'
 import type { Content } from './content.ts'
 import { oddsOnHitPoints, oddsOnRolls } from './odds.ts'
 import type { CreatureState } from './state.ts'
@@ -32,13 +33,24 @@ export function resizeDamage(dice: string, steps: number): string {
 
 const BAB = { full: 1, 'three-quarters': 0.75, half: 0.5, none: 0 }
 
+/** Hit dice of a class: as many as levels, if it does not say otherwise. */
+export const diceOf = ({ dice }: Pick<Progression, 'dice'>, level: number): number => dice?.[Math.min(level, dice.length) - 1] ?? level
+/** What a class sets instead of `own`, such as the hit points of a familiar. */
+export function baseOf(w: World, creature: CreatureState, base: BaseName, own: number, query: Query = {}): number {
+  return creature.progressions.reduce((sum, { id, level }) => {
+    const expr = w.content.progression(id).bases?.[base]
+    return expr === undefined ? sum : evalExpr(expr, (name) => (name === 'own' ? sum : name === 'level' ? level : w.value(name, undefined, query, creature.id)))
+  }, own)
+}
+
 export function saveBase(w: World, creature: CreatureState, type: 'fort' | 'ref' | 'will'): number {
   const block = creature.definition ? w.content.creature(creature.definition).saves[type] : 0
-  return creature.progressions.reduce((sum, { id, level }) => {
+  return baseOf(w, creature, `save.${type}`, creature.progressions.reduce((sum, { id, level }) => {
     const progression = w.content.progression(id)
     if (!id.startsWith('class.')) return sum
-    return sum + (progression.goodSaves.includes(type) ? 2 + Math.floor(level / 2) : Math.floor(level / 3))
-  }, block)
+    const dice = diceOf(progression, level)
+    return sum + (progression.goodSaves.includes(type) ? 2 + Math.floor(dice / 2) : Math.floor(dice / 3))
+  }, block))
 }
 
 /** The undead have no constitution; charisma stands in for it. */
@@ -57,15 +69,22 @@ function maxHp(w: World, creature: CreatureState): Part[] {
   }
   let extra = 0
   for (const { id, level } of creature.progressions) {
-    const { hitDie, hitPoints } = w.content.progression(id)
+    const progression = w.content.progression(id)
+    const { hitDie, hitPoints } = progression
     extra += hitPoints * level
     if (hitDie === 0) continue
+    const many = diceOf(progression, level)
+    // Companions have the average of all dice, like the creatures of a stat block.
+    if (progression.companion) { dice += Math.floor(many * (hitDie + 1) / 2); count += many; first = false; continue }
     // Maximum at the very first level, then the average rounded up.
     dice += first ? hitDie + (level - 1) * (hitDie / 2 + 1) : level * (hitDie / 2 + 1)
     first = false
     count += level
   }
   const favored = Object.values(creature.favored ?? {}).reduce((sum, it) => sum + it.hp, 0)
+  const own = Math.max(count, dice + con * count) + extra + favored
+  const set = baseOf(w, creature, 'hp', own)
+  if (set !== own) return [part(Math.max(1, set), 'as a companion', 'bases'), part(-5 * creature.negativeLevels, 'negative levels', 'negative')]
   const parts = [part(dice, 'hit dice'), part(con * count, ABILITY_NAMES[vigor(creature)], 'con'), part(extra, 'mythic'), part(favored, 'favored class')]
   const sum = dice + con * count
   if (sum < count) parts.push(part(count - sum, 'at least 1 per level', 'minimum'))
@@ -108,7 +127,7 @@ export const skillRanks = (w: World, id: string, skill: string): number => {
   const found = w.content.skill(skill)
   const { skills } = w.creature(id)
   // Saves from before 2026-12-29 can have ranks from a new level under the whole id.
-  return found ? Math.max(...w.content.skillNames(found.id).map((name) => (skills[name] ?? 0) + (skills[`skill.${name}`] ?? 0))) : 0
+  return found ? baseOf(w, w.creature(id), 'ranks', Math.max(...w.content.skillNames(found.id).map((name) => (skills[name] ?? 0) + (skills[`skill.${name}`] ?? 0))), { tags: [found.id] }) : 0
 }
 
 /** By one of their classes, or because something says so, such as a bloodline. */
@@ -157,7 +176,7 @@ function writtenParts(w: World, creature: CreatureState, name: string, query: Qu
   const key = rest.join('.')
   switch (family) {
     case 'score':
-      return [part(creature.scores[key as Ability] ?? 0, 'base'), part(-(creature.abilityDamage[key as Ability] ?? 0), 'ability damage')]
+      return [part(baseOf(w, creature, name as BaseName, creature.scores[key as Ability] ?? 0), 'base'), part(-(creature.abilityDamage[key as Ability] ?? 0), 'ability damage')]
     case 'ability-check':
       return [ability(key as Ability), negative]
     case 'save': {
@@ -185,17 +204,21 @@ function writtenParts(w: World, creature: CreatureState, name: string, query: Qu
   switch (name) {
     case 'level': {
       const dice = creature.definition ? w.content.creature(creature.definition).hitDice : 0
-      return [part(dice + creature.progressions.filter((p) => p.id.startsWith('class.')).reduce((sum, p) => sum + p.level, 0), 'levels'), negative]
+      return [part(dice + creature.progressions.filter((p) => p.id.startsWith('class.')).reduce((sum, p) => sum + diceOf(w.content.progression(p.id), p.level), 0), 'levels'), negative]
     }
     case 'mythic.tier':
       return [part(creature.progressions.filter((p) => p.id.startsWith('path.')).reduce((sum, p) => sum + p.level, 0), 'tiers')]
-    case 'bab':
-      return [
+    case 'bab': {
+      const parts = [
         ...(creature.definition ? [part(w.content.creature(creature.definition).bab, 'hit dice')] : []),
-        ...creature.progressions.map((p) => part(Math.floor(BAB[w.content.progression(p.id).bab] * p.level), w.content.progression(p.id).name)),
+        ...creature.progressions.map((p) => { const its = w.content.progression(p.id); return part(Math.floor(BAB[its.bab] * diceOf(its, p.level)), its.name) }),
       ]
+      const own = parts.reduce((sum, it) => sum + it.value, 0)
+      const set = baseOf(w, creature, 'bab', own)
+      return set === own ? parts : [part(set, 'as a companion', 'bases')]
+    }
     case 'challenge': {
-      const levels = creature.progressions.filter((p) => p.id.startsWith('class.')).reduce((sum, p) => sum + p.level, 0)
+      const levels = creature.progressions.filter((p) => p.id.startsWith('class.')).reduce((sum, p) => sum + diceOf(w.content.progression(p.id), p.level), 0)
       const tiers = creature.progressions.filter((p) => p.id.startsWith('path.')).reduce((sum, p) => sum + p.level, 0)
       // Somebody with nothing but class levels counts one less than their level, and 1/2 at the first.
       const own = creature.definition ? w.content.creature(creature.definition).cr + levels : Math.max(0.5, levels - 1)
@@ -229,7 +252,7 @@ function writtenParts(w: World, creature: CreatureState, name: string, query: Qu
       const helpless = w.rule(id, 'helpless')
       parts.push(part(helpless ? -5 : Math.min(w.mod(id, 'dex'), maxDex), helpless ? 'helpless' : ABILITY_NAMES.dex, 'dex'))
       parts.push(part(sizeModifier(sizeOf(w, id)), 'size'))
-      if (creature.definition) parts.push(part(w.content.creature(creature.definition).naturalArmor, 'natural armor', 'natural', 'natural-armor'))
+      if (creature.definition) parts.push(part(baseOf(w, creature, 'natural-armor', w.content.creature(creature.definition).naturalArmor), 'natural armor', 'natural', 'natural-armor'))
       return parts
     }
     case 'hp': return maxHp(w, creature)

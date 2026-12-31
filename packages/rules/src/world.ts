@@ -330,6 +330,7 @@ export class World {
     return evalExpr(expr, (name) => {
       const [family, ...rest] = name.split('.')
       const key = rest.join('.')
+      if (family === 'master') { const to = creature && this.state.creatures[creature]?.link?.to; return to && this.state.creatures[to] ? this.value(key, undefined, query, to) : 0 }
       if (name === 'climbed') return active && this.state.creatures[active.bearer] ? climbedBy(this, active.bearer) : 0
       if (name === 'caster.level') return Number(active?.instance.state['casterLevel'] ?? query.casterLevel ?? (creature ? this.stat(creature, 'caster-level').total : 0))
       if (family === 'state') return Number(active?.instance.state[key] ?? 0)
@@ -338,6 +339,7 @@ export class World {
       if (name === 'hp') return this.hp(creature)
       if (name === 'allies-beside') return this.alliesBeside(active && this.state.creatures[active.bearer] ? active.bearer : creature)
       if (name === 'ranks') { const skill = query.tags?.find((tag) => tag.startsWith('skill.')); return skill ? skillRanks(this, creature, skill) : 0 }
+      if (family === 'base') return saveBase(this, this.creature(creature), key as 'fort' | 'ref' | 'will')
       if (name === 'speed.base') return baseSpeed(this, this.creature(creature))
       if (family === 'class' || family === 'path') return this.creature(creature).progressions.find((p) => p.id === name)?.level ?? 0
       if (family === 'mod') return this.mod(creature, key as Ability)
@@ -381,6 +383,7 @@ export class World {
       if (!kinds.some((kind) => kind !== 'shield')) kinds.push('none')
       if (!asList(when.wearing).some((kind) => kinds.includes(kind))) return false
     }
+    if (when.companion !== undefined && !Object.values(this.state.creatures).some((c) => c.link?.to === bearer && c.link.by === when.companion && !c.dead)) return false
     if (when['at-least']) {
       const [left, right] = when['at-least']
       if (this.value(left, active, query) < this.value(right, active, query)) return false

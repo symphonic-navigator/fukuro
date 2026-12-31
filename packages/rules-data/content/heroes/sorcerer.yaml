@@ -21,4 +21,4 @@ equipment:
   - { item: item.spear }
   - { item: item.light-crossbow }
 looks: { figure: figure.person-man, skin: "#d9a07e", hair: "#231a1c", style: tousled, eyes: "#a63a2a", iris: rays, outfit: flame-coat, cloth: "#4a2470", trim: "#c9a262",
-  shape: "height 182, age 33, weight -0.4, cheekbones 0.8, faceWidth -0.4, jawWidth 0.2, noseLength 0.3, browAngle 0.6, smile 0.4" }
+  shape: "height 182, age 33, weight -0.4, cheekbones 0.9, faceWidth -0.5, temples 0.5, foreheadHeight 0.5, jawWidth -0.6, chinWidth -0.7, noseLength 0.3, noseWidth -0.5, noseBridge 0.6, eyeTilt 0.6, browAngle 0.7, browThick -0.5, smile 0.3" }

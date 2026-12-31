@@ -397,10 +397,10 @@ function checkReferences(definition: Definition, exists: (id: string) => boolean
   walk({ ...definition, id: undefined }, '')
 }
 
-const VALUE_NAMES = ['level', 'bab', 'hp', 'mythic.tier', 'caster.level', 'spell.level', 'speed.base', 'climbed', 'allies-beside', 'ranks']
+const VALUE_NAMES = ['level', 'bab', 'hp', 'mythic.tier', 'caster.level', 'spell.level', 'speed.base', 'climbed', 'allies-beside', 'ranks', 'base.fort', 'base.ref', 'base.will']
 const VALUE_FAMILIES = ['class.', 'path.', 'mod.', 'score.', 'state.', 'stat.', 'rule.', 'uses.', 'param.', 'leaning.', 'worn.']
 
-interface Names { resources: Set<string>; tags: Set<string>; states: Map<string, Set<string>>; skills: Set<string>; leanings: Set<string>; touches: Set<string> }
+interface Names { resources: Set<string>; tags: Set<string>; states: Map<string, Set<string>>; skills: Set<string>; leanings: Set<string>; touches: Set<string>; companions: Set<string> }
 /** Names that content makes up itself and uses in other places. */
 function gatherNames(definitions: Map<string, Definition>, skillIds: Set<string>): Names {
   const resources = new Set<string>()
@@ -428,7 +428,8 @@ function gatherNames(definitions: Map<string, Definition>, skillIds: Set<string>
       action.apply.forEach(({ feature, state }) => addState(feature, Object.keys(state)))
     }
   }
-  return { resources, tags, states, skills: new Set([...skillIds].map(bareSkill)), leanings: new Set([...definitions.keys()].filter((id) => kindOf(id) === 'leaning')),
+  const companions = new Set([...definitions.values()].flatMap((d) => (kindOf(d.id) === 'feature' ? [(d as Feature).brings?.as ?? []].flat() : [])))
+  return { resources, tags, states, companions, skills: new Set([...skillIds].map(bareSkill)), leanings: new Set([...definitions.keys()].filter((id) => kindOf(id) === 'leaning')),
     touches: new Set([...definitions.values()].flatMap((d) => (kindOf(d.id) === 'damage-type' ? [bareId(d.id)] : kindOf(d.id) === 'ground' ? (d as Ground).touches ?? [] : []))) }
 }
 const bareSkill = (id: string): string => id.slice('skill.'.length)
@@ -446,9 +447,11 @@ function checkMeaning(
     const guess = closest(name, all)
     report(path, `there is no ${what} "${name}"${guess ? `, did you mean "${guess}"?` : ''}`)
   }
-  const value = (expr: Expr | undefined, path: string) => {
+  const value = (expr: Expr | undefined, path: string, more: readonly string[] = []) => {
     if (expr === undefined) return
-    for (const name of exprNames(expr)) {
+    for (const asked of exprNames(expr)) {
+      const name = asked.startsWith('master.') ? asked.slice('master.'.length) : asked
+      if (more.includes(name)) continue
       const family = VALUE_FAMILIES.find((prefix) => name.startsWith(prefix))
       if (family === 'uses.') { oneOf(name.slice(5), known.resources, path, 'resource'); continue }
       if (family === 'state.') { oneOf(name.slice(6), ownState, path, 'state in this feature called'); continue }
@@ -459,7 +462,7 @@ function checkMeaning(
       if (fine && name.startsWith('stat.skill.') && name !== 'stat.skill.all') oneOf(name.slice('stat.skill.'.length), known.skills, path, 'skill')
       if (!fine) {
         const guess = closest(name, [...VALUE_NAMES, ...ABILITIES.map((a) => `mod.${a}`)])
-        report(path, `the value "${name}" is not known${guess ? `, did you mean "${guess}"?` : `; known: ${[...VALUE_NAMES, ...VALUE_FAMILIES.map((f) => `${f}…`)].join(', ')}`}`)
+        report(path, `the value "${name}" is not known${guess ? `, did you mean "${guess}"?` : `; known: ${[...VALUE_NAMES, ...VALUE_FAMILIES.map((f) => `${f}…`), 'master.… (the same of the master of a companion)'].join(', ')}`}`)
       }
     }
   }
@@ -486,6 +489,7 @@ function checkMeaning(
     condition(when.not, `${path}.not`)
     for (const tag of asList(when.tag ?? [])) if (tag !== '$choice') oneOf(tag, known.tags, `${path}.tag`, 'tag')
     when['at-least']?.forEach((v) => value(v, `${path}.at-least`))
+    if (when.companion !== undefined) oneOf(when.companion, known.companions, `${path}.companion`, 'feature that brings a companion as')
   }
   const statName = (name: string, path: string) => {
     if (name.startsWith('skill.') && name !== 'skill.all') return oneOf(bareSkill(name), known.skills, path, 'skill')
@@ -572,6 +576,11 @@ function checkMeaning(
         const lent = known.definitions.get(feature.aura.feature)
         if (lent && 'rules' in lent && (lent as Feature).rules.some((r) => r.rule === 'control')) report('aura.feature', `an aura cannot take over anybody. Let "${feature.aura.feature}" be applied, for example at round.started`)
       }
+      if (feature.brings) {
+        value(feature.brings.level, 'brings.level')
+        const its = known.definitions.get(feature.brings.class) as Progression | undefined
+        if (its && !its.companion) report('brings.class', `${its.name} is a class for heroes. One for companions says "companion: true"`)
+      }
       attacks(feature.attacks)
       listenersOf(feature.on)
       break
@@ -641,6 +650,7 @@ function checkMeaning(
     case 'path':
       (definition as Progression).skills.forEach((name, i) => oneOf(name, known.skills, `skills.${i}`, 'skill'))
       ahead(definition as Progression)
+      for (const [base, expr] of Object.entries((definition as Progression).bases ?? {})) value(expr, `bases.${base}`, ['own'])
       break
     case 'archetype': {
       const { of } = definition as Archetype
@@ -651,6 +661,7 @@ function checkMeaning(
     }
     case 'creature':
       Object.keys((definition as CreatureDef).skills).forEach((name) => oneOf(name, known.skills, `skills.${name}`, 'skill'))
+      for (const [i, name] of ((definition as CreatureDef).wishes?.skills ?? []).entries()) oneOf(name, known.skills, `wishes.skills.${i}`, 'skill')
       attacks((definition as CreatureDef).attacks);
       (definition as CreatureDef).equipment.forEach((it, i) => { if (it.slot !== undefined) listed('slot', it.slot, `equipment.${i}.slot`, 'slot') })
       noCircle('these creatures are versions of each other, in a circle')
