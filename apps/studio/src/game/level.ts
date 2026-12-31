@@ -1,5 +1,5 @@
 // A level as somebody is still choosing it. Nothing here touches the game: it goes there as one command, when everything is said.
-import { ABILITIES, asksOf, bareId, featureOptions, highestSlot, isClassSkill, lastingPicks, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, preparable, profile, progressOf, skillRanks, spellLevelIn, spellbooks, splitChoice, writtenIn, type Ability, type Content, type Favor, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
+import { ABILITIES, asksOf, bareId, featureOptions, heroClasses, highestSlot, isClassSkill, lastingPicks, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, preparable, profile, progressOf, skillRanks, spellLevelIn, spellbooks, splitChoice, writtenIn, type Ability, type Content, type Favor, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
 
 /** Where a feature is picked: as a feat, or for a choice of a class. */
 export type Shelf = 'feat' | { progression: string; choice: string }
@@ -126,7 +126,7 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
   const [old, fresh] = [readNumbers(state, content, id), readNumbers(after, content, id)]
   const before = new Map([...old.stats, ...old.slots])
   const own = new Map(creature.progressions.map((p) => [p.id, p.level]))
-  const classes = progress.ready < 1 ? [] : content.ofKind('class').map((c): ClassOption => ({
+  const classes = progress.ready < 1 ? [] : heroClasses(content).map((c): ClassOption => ({
     id: c.id, name: c.name, level: (own.get(c.id) ?? 0) + 1, text: c.text ?? '', archetypes: own.has(c.id) ? [] : content.ofKind('archetype').filter((a) => a.of === c.id).map((a) => ({ id: a.id, name: a.name, text: a.text ?? '' })),
   })).sort((a, b) => Number(own.has(b.id)) - Number(own.has(a.id)) || (a.name < b.name ? -1 : 1))
   return look(after, content, (w) => {

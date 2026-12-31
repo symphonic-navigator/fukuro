@@ -1,0 +1,6 @@
+id: feature.coal-rat-friend
+name: Friend of a Coal Rat
+text: A coal rat goes where you go. As long as it lives, you find a fault in the engines more easily.
+kind: feat
+brings: { as: coal-rat, creature: creature.coal-rat, class: class.coal-rat, level: class.stoker, returns: never }
+modifiers: [{ stat: skill.engines, value: 2, when: { companion: coal-rat } }]
