@@ -37,7 +37,7 @@ export interface Grip { at: Triple; up: Triple; edge: Triple }
 type Triple = [number, number, number]
 type Triad = [string, string, string]
 export interface Sampled { duration: number; tracks: { bone: string; turn: Interpolant }[]; hips: Interpolant | null; /** The most usual pose of the clip, by bone. */ middle?: Map<string, Quaternion>; /** Where the hips belong so that the feet stand around the middle. */ stand?: Vector3; /** From the workshop: the hips go where it says, and nobody lets the arms hang on top of it. */ whole?: true }
-export interface Model { scene: Object3D; scale: number; clips: Map<string, Sampled>; info: ModelInfo; /** Grips as seen from their bones. */ grips: { right: Matrix4; left: Matrix4 }; /** The materials of the file that can get other colors, by mesh, and those made of them. */ files: Map<string, Material>; tinted: Map<string, Material> }
+export interface Model { scene: Object3D; scale: number; /** How far the file has to go up to stand on the ground, in its own units. */ lift: number; clips: Map<string, Sampled>; info: ModelInfo; /** Grips as seen from their bones. */ grips: { right: Matrix4; left: Matrix4 }; /** The materials of the file that can get other colors, by mesh, and those made of them. */ files: Map<string, Material>; tinted: Map<string, Material> }
 
 export function clipTime(use: ClipUse, duration: number, name: PoseName, t: number): number {
   const { from = 0, to = duration, rate = 1 } = use
@@ -89,7 +89,9 @@ export function modelOf(scene: Object3D, animations: AnimationClip[], info: Mode
     const [up, edge] = [new Vector3(...own.up).normalize(), new Vector3(...own.edge)]
     return upright(up, edge).setPosition(...own.at).premultiply(scene.getObjectByName(info.bones[hand])!.matrixWorld.clone().invert())
   }
-  return { scene, scale: info.height / (high - low), clips, info, grips: { right: grip('right'), left: grip('left') }, files, tinted: new Map() }
+  // Services like to put the origin into the middle of the body. A toe that is a little too deep is meant that way.
+  const lift = low < -0.05 * (high - low) ? -low : 0
+  return { scene, scale: info.height / (high - low), lift, clips, info, grips: { right: grip('right'), left: grip('left') }, files, tinted: new Map() }
 }
 /** The triangles that move with a bone, three corners each, on the model as it stands in the file. Such as the head, for hair to grow on. */
 export function cornersOf(model: Model, bone: string): Vector3[] {
@@ -253,6 +255,7 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
   const scale = model.scale * size
   const figureHeight = info.height * size
   body.scale.multiplyScalar(scale)
+  body.position.y += model.lift * scale
   object.add(body)
   body.traverse((child) => { if (child instanceof SkinnedMesh) child.frustumCulled = false })
   const bone = (name: string) => body.getObjectByName(name)!

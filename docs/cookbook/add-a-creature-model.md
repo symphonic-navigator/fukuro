@@ -98,5 +98,6 @@ pnpm dev       # /gallery.html?gl&poses=figure.<name> shows all poses
 - A pose without a clip shows the one for `idle`. `talk` is worth a clip for everybody who says a lot.
 - After a change to the bones look at all clips from the side. Feet that slip under the ground show there first.
 - Beasts need `falls: 'side'`, or they fall onto their tail.
+- The origin may lie in the middle of the body, as services like to do it: the game puts such a model on the ground.
 - A model that looks toward +x has to be turned before it is rigged.
 - Clips from a body with other bones don't fit. Clips from another person with the same bones do, but look at the feet and at two-handed blows.
