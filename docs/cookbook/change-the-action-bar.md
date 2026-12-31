@@ -62,7 +62,7 @@ Write it as in [the authoring guide](../authoring/README.md) and it has its plac
 | What the action says | Where it lies |
 |---|---|
 | A cantrip that harms | Place 2 for casters, else 3 |
-| A cantrip that helps for a while | Place 7. Outside of turns "All little blessings" lies there in front and casts them all on one friend; in turns it is the one used last. Both are remembered |
+| A cantrip that helps for a while | Place 7. Outside of turns "All little blessings" lies there in front and means all of them; in turns it is the one used last. Both are remembered. On the road a click [switches it on for good](let-the-party-prepare.md), and once more off |
 | `uses`, from a class | Places 5 and 6. What costs from the same store shares a place |
 | Only a thing that is worn or held brings it (`kind: item-property`), and it is no switch | The upper row, "What you wear". The lower row stays the same whatever somebody puts on |
 | `pours` | The group "Ground that holds them" |

@@ -10,6 +10,7 @@ import { newRun, SETTINGS, type RunSettings, type RunState } from './run.ts'
 import { helped, helpsWith, totalWithHelp } from './help.ts'
 import { pointsLeft, withPoints, type RerollRules } from './points.ts'
 import { readPreparations } from './preparing.ts'
+import { keepUp } from './upkeep.ts'
 import { fetched, isElsewhere, leftThere, sendElsewhere, setElsewhere, showElsewhere, TOLD } from './elsewhere.ts'
 import { around } from './script-game.ts'
 import { placeFor } from './wear.ts'
@@ -65,10 +66,10 @@ export function houseRulesOf(definitions: readonly { data: unknown }[]): HouseRu
   const read = SettingsSchema.pick({ rerolls: true, preparations: true }).safeParse({ rerolls: settings?.['rerolls'], preparations: settings?.['preparations'] })
   return {
     night: settings?.['night'] === 'rulebook' ? 'rulebook' : 'all', party: size === 'any' ? null : typeof size === 'number' ? size : HOUSE_RULES.party,
-    ...(settings?.['help-with-rolls'] === true ? { help: true } : {}), ...(read.success && read.data.rerolls !== 'none' ? { rerolls: read.data.rerolls } : {}), ...(read.success && read.data.preparations['until-night'] ? { prepare: prepareOf(read.data) } : {}),
+    ...(settings?.['help-with-rolls'] === true ? { help: true } : {}), ...(read.success && read.data.rerolls !== 'none' ? { rerolls: read.data.rerolls } : {}), ...(read.success ? { prepare: prepareOf(read.data) } : {}),
   }
 }
-const prepareOf = (s: Pick<Settings, 'preparations'>): RunSettings['prepare'] => ({ open: s.preparations.open, time: s.preparations['takes-time'], nights: s.preparations['after-a-night'], long: s.preparations['until-night'], first: s.preparations['begins-with'] })
+const prepareOf = (s: Pick<Settings, 'preparations'>): RunSettings['prepare'] => ({ open: s.preparations.open, always: s.preparations['all-the-time'], time: s.preparations['takes-time'], nights: s.preparations['after-a-night'], long: s.preparations['until-night'], first: s.preparations['begins-with'] })
 /** The action a game means with "first-aid". */
 const aidOf = (said: string): string | null => (said === 'none' ? null : said === 'rulebook' ? SETTINGS.aid : said)
 /** What is wrong with the first aid a game or a level names, or null. */
@@ -467,7 +468,9 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
       const rolled = result.events.findLast((e) => e.type === 'check')
       if (rolled?.type !== 'check') throw new Error('The rules rolled no check.')
       const { success, natural, bonus, total } = rolled
-      return { status: 'rolled', world: { ...world, game: check.seed === null ? result.state : { ...result.state, dice } }, success, natural: natural || null, bonus, total, ...about }
+      const after = { ...world, game: check.seed === null ? result.state : { ...result.state, dice } }
+      // The next roll finds them again. Somebody who minds magic would see it, so nobody does it in front of them.
+      return { status: 'rolled', world: (check.notices ?? []).length > 0 ? after : keepUp(after, { content, settings: { ...(prepare ? { prepare } : {}) } }), success, natural: natural || null, bonus, total, ...about }
     },
     helps: (world, check) => (house().help ? helpsWith(world, content, check, house().prepare) : { given: [], offers: [], best: [], most: [] }),
     again(world, roller) {

@@ -1,4 +1,5 @@
 // A fight inside the running world: who takes part, who comes later, what everybody else does meanwhile, and what is left afterwards.
+import { keepUp, keptThrough } from './upkeep.ts'
 import { change, execute, look, moveSpeed, space, type AnyCommand, type BattleMap, type Content, type GameEvent, type GameState, type Json, type Point, type World } from '@fukuro/rules'
 import { type Squares, findWay, hearing, LIGHTS, lightAt, sees, WALKER, type Location } from '@fukuro/world'
 import { ambientOf, layerSecrets, standIn } from './ground.ts'
@@ -60,7 +61,9 @@ export function inTouch(world: StoryWorld, { ground, content }: RunDeps, id: str
  * Begins a fight where everybody stands. `against`: characters of the story or creatures. The party is in it as a whole.
  * Their enemies are in it with everybody who belongs to their group; whoever else hears or sees it comes, if it is their fight.
  */
-export function beginFight(before: StoryWorld, against: readonly string[], deps: RunDeps, opening: Opening = {}): Begun {
+export function beginFight(met: StoryWorld, against: readonly string[], deps: RunDeps, opening: Opening = {}): Begun {
+  // Everybody goes into it with their little blessings, and those are fresh.
+  const before = keepUp(met, deps, { fresh: true })
   const { ground, content, scene } = deps
   const called = withTheirs(before.game, against.flatMap((who) => before.creatures[who] ?? (before.game.creatures[who] ? who : [])))
   const world: StoryWorld = { ...before, places: { ...before.places }, spotted: [...new Set([...before.spotted, ...called])], errands: {}, walks: {}, eyes: {}, rounds: null }
@@ -94,7 +97,7 @@ export function beginFight(before: StoryWorld, against: readonly string[], deps:
   const result = execute(state, { type: 'start-combat', map, positions, unaware: [...unaware], enmity, fixtures, coming: awaited, ...(settingsOf(deps).together ? { together: alike(world, fighting) } : {}), ...(opening.first === undefined ? {} : { first: opening.first }), partyCanDie: settingsOf(deps).falling === 'dies', place: scene.name }, content)
   if (result.status !== 'done') return { ok: false, reason: result.status === 'rejected' ? result.reason : 'the rules ask something first' }
   const brawl: Brawl = { attacked, at: { x: centre.x, y: centre.y, layer: centre.layer }, coming, quiet: 0, round: result.state.encounter!.round, sides: Object.fromEntries(fighting.map((id) => [id, before.game.creatures[id]!.side])) }
-  return { ok: true, state: result.state, events: result.events, world: { ...world, brawl } }
+  return { ok: true, ...keptThrough(before, result.state, result.events, deps), world: { ...world, brawl } }
 }
 /** Creatures from the same stat block, on the same side. */
 function alike(world: StoryWorld, ids: readonly string[]): string[][] {

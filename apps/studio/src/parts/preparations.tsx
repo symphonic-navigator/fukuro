@@ -7,6 +7,7 @@ import { Cap, Face, Glyph, hears, lightUp, Page, useHand, type GlyphName, Key, T
 type Data = Pages['preparations']['data']
 type Orders = Pages['preparations']['orders']
 const NIGHTS = 'nights'
+const ALWAYS = 'always'
 const Sign = ({ of: { glyph, color }, size }: { of: { glyph: string; color: string }; size: number }) => <Glyph name={glyph as GlyphName} color={color} size={size} />
 
 /** In words, for ears and for a closer look. */
@@ -72,7 +73,7 @@ function About({ data: { about, part, parts, nights, now }, orders, supply }: { 
       <p className="g-prep-effect" data-good={about.good || undefined}><b>{about.whose}: </b>{about.effect}.</p>
       <dl>
         {turner('Cast by', about.byWords, ['lt', 'rt'], about.canTurnCaster ? (by) => orders.turnCaster(about.id, by) : null)}
-        {turner('When', about.when, ['rs'], (by) => orders.turnPart(about.id, by))}
+        {turner('When', about.when, ['rs'], about.canTurnPart ? (by) => orders.turnPart(about.id, by) : null)}
       </dl>
       {about.supplies.length > 1 && <ul className="g-prep-supplies">{about.supplies.map((it) => <li key={it.who} data-by={it.who === supply?.who || undefined}><Pill of={it} /></li>)}</ul>}
       {about.problem && <p className="g-bad">{about.problem}</p>}
@@ -88,7 +89,8 @@ function Said({ said }: { said: Data['said'] }) {
   return <div role="status">{said && said.key !== old.current && <p key={said.key} className="g-spells-said">{said.text}</p>}</div>
 }
 function Preparations({ data, orders, choose }: PartProps<'preparations'>) {
-  const { people, parts, part, nights, now, about, canUndo, suggested, said } = data
+  const { people, parts, part, always, planned, nights, now, about, canUndo, suggested, said } = data
+  const forAll = always?.on ? 'All of it off' : 'All of it for everybody'
   const hand = useHand()
   const sheet = useRef<HTMLElement | null>(null)
   const light = (key: string) => ({ 'data-about': key, onPointerEnter: (e: { pointerType: string }) => { if (e.pointerType !== 'touch' && hand === 'mouse' && key !== now) choose(key) } })
@@ -109,15 +111,16 @@ function Preparations({ data, orders, choose }: PartProps<'preparations'>) {
   return (
     <Page name="preparations" style={{ '--people': people.length } as CSSProperties}>
       <header className="g-prep-head">
-        <div><h2>Preparations</h2><p>Who gets what, and when</p></div>
-        <span data-ui-skip>{suggest}<button type="button" tabIndex={-1} className="btn" disabled={!canUndo} title="Takes the last change back (Z)" onClick={() => orders.undo()}>{hand === 'keys' && <Key>Z</Key>} Undo</button></span>
+        <div><h2>Preparations</h2><p>{planned ? 'Who gets what, and when' : 'What costs nothing, and stays on'}</p></div>
+        <span data-ui-skip>{planned && suggest}<button type="button" tabIndex={-1} className="btn" disabled={!canUndo} title="Takes the last change back (Z)" onClick={() => orders.undo()}>{hand === 'keys' && <Key>Z</Key>} Undo</button></span>
       </header>
       <section className="g-prep-sheet" ref={(it) => { sheet.current = it; return hears({ 'ui-turn': turnPart })(it) }} data-ui-stick data-ui-group="plan">
         <div className="g-prep-faces"><span />{people.map((p) => <span key={p.id} data-here={now?.endsWith(` ${p.id}`) || undefined}><Face id={p.id} /><small>{p.name}</small><b title="Armor class" data-up={p.to > p.from || undefined}>{p.to}</b></span>)}</div>
         {parts.map((it) => (
           <section key={it.id} data-here={it.id === part || undefined}>
-            <header><h3>{it.name}</h3><small>{it.casts > 0 ? it.counted : 'Nothing planned'}{it.fights && <>, enough for <b>{it.fights}</b> a day</>}</small>{it.short > 0 && <small className="g-bad">{it.short} line{it.short === 1 ? '' : 's'} more than you can do</small>}
-              {it.casts > 0 && <button type="button" tabIndex={-1} data-ui-skip className="btn" onClick={() => orders.prepare(it.id)}>Do it now</button>}</header>
+            <header><h3>{it.name}</h3>{it.id === ALWAYS ? <small>Costs nothing. Stays on, and fresh for every fight</small> : <small>{it.casts > 0 ? it.counted : 'Nothing planned'}{it.fights && <>, enough for <b>{it.fights}</b> a day</>}</small>}{it.short > 0 && <small className="g-bad">{it.short} line{it.short === 1 ? '' : 's'} more than you can do</small>}
+              {it.casts > 0 && <button type="button" tabIndex={-1} data-ui-skip className="btn" onClick={() => orders.prepare(it.id)}>Do it now</button>}
+              {it.id === ALWAYS && it.rows.length > 0 && <button type="button" tabIndex={-1} data-ui-skip className="btn" onClick={() => orders.toggleKept()}>{forAll}</button>}</header>
             {it.id === 'day' && nights !== null && <button type="button" tabIndex={-1} className="g-prep-nights" {...light(NIGHTS)} data-deed={nights ? 'Switch it off' : 'Switch it on'} aria-pressed={nights} data-lit={now === NIGHTS || undefined} onClick={() => { choose(NIGHTS); orders.setNights(!nights) }}><i data-on={nights || undefined}>{nights && <Glyph name="done" size={16} />}</i>By itself, after every night</button>}
             {it.rows.map((r) => <Line key={r.id} row={r} now={now} kin={r.id !== spell && r.supply.kind === 'shared' && r.supply.pool === row?.supply.pool} orders={orders} choose={choose} light={light} />)}
             {it.rows.length === 0 && <p className="g-soft">{it.id === 'worst' ? 'Keep your best for a boss. Move a line here with “When”.' : 'Nothing belongs here yet.'}</p>}
@@ -125,15 +128,15 @@ function Preparations({ data, orders, choose }: PartProps<'preparations'>) {
         ))}
       </section>
       <About data={data} orders={orders} supply={row?.supply ?? null} />
-      {spell && row && row.aim !== 'all' && <button type="button" hidden data-ui-key="x" data-ui-words="All it helps" data-ui-hold="Suggest" ref={hears({ 'ui-hold': () => orders.suggest() })} onClick={() => orders.toggleAll(spell)} />}
-      {!(spell && row && row.aim !== 'all') && <button type="button" hidden data-ui-key="x" data-ui-words="" data-ui-hold="Suggest" ref={hears({ 'ui-hold': () => orders.suggest() })} />}
-      <button type="button" hidden data-ui-key="y" data-ui-words="Do it now" onClick={() => orders.prepare(part)} />
+      {spell && row && row.aim !== 'all' && <button type="button" hidden data-ui-key="x" data-ui-words="All it helps" data-ui-hold={planned ? 'Suggest' : undefined} ref={hears(planned ? { 'ui-hold': () => orders.suggest() } : {})} onClick={() => orders.toggleAll(spell)} />}
+      {!(spell && row && row.aim !== 'all') && <button type="button" hidden data-ui-key="x" data-ui-words="" data-ui-hold={planned ? 'Suggest' : undefined} ref={hears(planned ? { 'ui-hold': () => orders.suggest() } : {})} />}
+      {part === ALWAYS ? <button type="button" hidden data-ui-key="y" data-ui-words={forAll} onClick={() => orders.toggleKept()} /> : <button type="button" hidden data-ui-key="y" data-ui-words="Do it now" onClick={() => orders.prepare(part)} />}
       {spell && about?.canTurnCaster ? <><button type="button" hidden data-ui-key="lt" data-ui-words="Caster" onClick={() => orders.turnCaster(spell, -1)} /><button type="button" hidden data-ui-key="rt" data-ui-words="Caster" onClick={() => orders.turnCaster(spell, 1)} /></> : null}
-      {spell && <button type="button" hidden data-ui-key="rs" data-ui-words="When" onClick={() => turnPart(1)} />}
+      {spell && about?.canTurnPart && <button type="button" hidden data-ui-key="rs" data-ui-words="When" onClick={() => turnPart(1)} />}
       <button type="button" hidden data-ui-key="ls" data-ui-words="" onClick={leap} />
       <button type="button" hidden data-ui-key="back" data-ui-words={hand === 'pad' && canUndo ? 'Undo' : ''} onClick={() => orders.undo()} />
       <Said said={said} />
     </Page>
   )
 }
-export default definePart({ id: 'preparations', doc: 'What the party casts on itself: for the day, before a fight and for the worst.', show: Preparations })
+export default definePart({ id: 'preparations', doc: 'What the party casts on itself: all the time, for the day, before a fight and for the worst.', show: Preparations })
