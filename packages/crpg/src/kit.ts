@@ -80,9 +80,17 @@ const alone = (id: string): Encounter => ({
   map: { width: 9, height: 9, walls: [], obstacles: [], difficult: [] }, positions: { [id]: { x: 4, y: 4, layer: 0 } }, order: [{ creature: id, initiative: 0 }], current: -1, round: 1, surprise: false, unaware: [], acted: [id], turns: {}, opportunities: {}, ready: {},
   delaying: [], waiting: [], casting: {}, finished: [], fixtures: {}, coming: [], winner: null, outcome: null, enmity: [], truces: [], gone: [], recognised: [], place: null, first: null, partyCanDie: true,
 })
-/** Between fights one can attack somebody or cast something that harms, which begins one, aim at the ground, and do what is meant for oneself or for friends. */
-function onTheRoad({ group, action, problem }: Ability, content: Content): string | null {
-  if (action === null) return group === 'attack' ? problem : 'only in a fight'
+/** It is done with the weapon in hand, or with bare hands, to one enemy: an attack, a charge, a trip, a blow that goes on to the next. On the road the first one begins a fight. */
+export function isBlow({ shortcut, action }: Pick<Ability, 'shortcut' | 'action'>, content: Content): boolean {
+  if (action === null) return ['attack', 'full-attack', 'charge', 'trip', 'disarm', 'bull-rush'].includes(shortcut.kind)
+  const definition = content.action(action)
+  return definition.target.range === 'weapon' && isHarmful(definition)
+}
+/** Between fights one can strike somebody or cast something that harms, which begins one, aim at the ground, and do what is meant for oneself or for friends. */
+function onTheRoad(ability: Ability, content: Content): string | null {
+  const { action, problem } = ability
+  if (isBlow(ability, content)) return problem
+  if (action === null) return 'only in a fight'
   const definition = content.action(action)
   return needsSquares(definition) ? problem : (onlyInFight(definition) ?? problem)
 }
@@ -90,7 +98,7 @@ export function kit(state: GameState, content: Content, id: string): Ability[] {
   // On the road: what a fight could begin with, and of each thing whether it is of use there too.
   if (!state.encounter) {
     if (!state.creatures[id]) return []
-    const all = kit({ ...state, encounter: alone(id) }, content, id).map((a) => ({ ...a, problem: onTheRoad(a, content) }))
+    const all = kit({ ...state, encounter: alone(id) }, content, id).map((a) => ({ ...a, problem: onTheRoad(a, content), nobody: null }))
     const small = all.filter((a) => isBlessing(a, content))
     if (small.length < 2) return all
     // Nobody counts the seconds here. In a fight each of them takes a turn.

@@ -182,13 +182,13 @@ describe('walking through the tavern', () => {
     expect(left).toBeLessThanOrEqual(15 - 4)
     expect([tale.game.world.game.creatures[brana]!.damage, seen.cues.length > 0]).toEqual([left, true])
   })
-  it('what is made for fights says so on the road, and an attack waits for somebody to click on', async () => {
+  it('what only guards says so on the road, and an attack waits for somebody to click on', async () => {
     const { tale, ids, session } = open()
     const brana = ids['brana']!
     await tale.start()
     const all = kit(session.snapshot.state, content, brana)
     const attack = all.find((a) => a.shortcut.kind === 'attack')!
-    expect(tale.begin(brana, all.find((a) => a.name === 'Trip')!)).toBe('only in a fight')
+    expect(tale.begin(brana, all.find((a) => a.name === 'Total defense')!)).toBe('only in a fight')
     expect([tale.begin(brana, attack), tale.armed, tale.isReady(attack)]).toEqual([null, true, true])
     tale.cancel()
     expect(tale.armed).toBe(false)

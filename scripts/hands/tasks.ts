@@ -67,6 +67,26 @@ export const TASKS: Task[] = [
       await player.until('the first one acts', '!studio.overture.now && studio.commander.actor', 5)
     },
   },
+  {
+    name: 'Choose a charge on the road, then at whom', scene: 'night-at-the-well', run: async (player) => {
+      const whom = `(${TALE}.aim(${TALE}.hit)?.do === "attack" ? ${TALE}.hit.actor : null)`
+      const spot = `[${TALE}.places[${TALE}.leader].x, ${TALE}.places[${TALE}.leader].y].join()`
+      await player.until('time stands still', `${TALE}.meeting`, 5)
+      await player.do('Walk on', async (hands) => { await player.says('b', /Walk on/); hands.tap('b') })
+      await player.do('Into the skills', (hands) => hands.tap('x'), { often: true })
+      await player.do('Find the charge', async (hands) => { hands.tap('down'); await lightOn(player, /Charge/, 'right') }, { often: true })
+      await player.do('Take it', (hands) => hands.tap('a'), { often: true })
+      await player.until('it means an enemy', `${TALE}.strike?.blow && ${whom} !== null`)
+      const [first, before] = [await player.ask<string>(whom), await player.ask<string>(spot)]
+      await player.do('Another one', async (hands) => { await player.says('rb', /Next one/); hands.tap('rb') }, { often: true })
+      await player.until('it means another one', `${whom} !== null && ${whom} !== ${JSON.stringify(first)}`)
+      await player.do('Back to the first, with the stick', async (hands) => { const at = await towards(player, `${TALE}.middleOf(${JSON.stringify(first)})`); hands.push('left', at); hands.wait(0.3); hands.let('left') }, { often: true })
+      if ((await player.ask<string>(spot)) !== before) throw new Error('The party has walked away meanwhile.')
+      await player.until('it means somebody again', `${whom} !== null`)
+      await player.do('Charge', async (hands) => { await player.says('a', /Charge/); hands.tap('a') }, { often: true })
+      await player.until('a fight begins', `${TALE}.fighting`, 5)
+    },
+  },
   // A hint stays as long as what it is about: somebody without a mouse has to get rid of it too.
   {
     name: 'Put a hint away while walking', scene: 'raven-bluff', run: async (player) => {
