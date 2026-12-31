@@ -48,6 +48,7 @@ const AT_SOMEBODY = ['trip', 'disarm', 'charge', 'bull-rush', 'delay']
 const WINDOW = '[data-ui-window]'
 const SHEET = '[data-pad=score]'
 const LOG = '.g-log'
+const CLOSE_LOG = 'Close the log'
 /** How long the left stick is held down until there are no more hints. Nobody shall do that by accident while walking. */
 const ENOUGH = 0.8
 /** How long the stick goes on pushing at the edge of the scene until it leads onto the sheet. */
@@ -269,7 +270,8 @@ export class Pilot {
     if (now.released.has('lb') || now.released.has('rb')) this.#studio.desk?.unpeek()
     this.#show()
     // After a press other things may be possible already.
-    this.#studio.setPad({ hints: hintsOf(this.#deeds()), holding: this.#runner.holding === 'y' ? 'y' : null, words: this.#studio.pad.hud && !this.#inBar() ? this.#focus.words : null })
+    // A line of the log can be read where it stands. Below it would only take the room of the hints.
+    this.#studio.setPad({ hints: hintsOf(this.#deeds()), holding: this.#runner.holding === 'y' ? 'y' : null, words: this.#studio.pad.hud && !this.#inBar() && !this.#focus.element?.closest('.g-log-lines') ? this.#focus.words : null })
   }
   /** However a fight ends, and whoever has the mouse then: from now on the stick walks. */
   #afterFight(dt: number): void {
@@ -612,11 +614,12 @@ export class Pilot {
     const { hurdle, disarmable } = tale
     const { firstHint } = this.#studio
     const away = inTheWay(this.#studio)
+    const shut = this.#shut
     return { name: 'roaming', deeds: {
-      back: { words: 'Map', quiet: full, run: () => { goTo(this.#studio, 'map') }, hold: { words: '', keys: 'L', run: () => this.#log() } },
+      back: { words: 'Map', quiet: full && !shut, run: () => { goTo(this.#studio, 'map') }, hold: { words: this.#studio.side === 'log' ? CLOSE_LOG : '', keys: 'L', run: () => this.#log() } },
       'left-stick': { words: deed ? 'Choose' : this.#stick === 'move' && !strike ? 'Walk' : 'Point', quiet: !strike && !deed },
       a: hurdle ? { words: hurdle.found ? 'Go on' : tale.guarded ? 'Open it anyway' : 'Walk through', run: () => { if (this.#calm === 0) void tale.goThrough() } } : { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : aim.do === 'cast' ? (aim.because === null ? strike!.ability.name : '') : aim.do === 'aid' ? deed!.ability.name : tale.armed || aim.do === 'attack' ? strike?.ability.name ?? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'trap' ? 'Disarm' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
-      b: hurdle ? { words: 'Stay here', run: () => tale.decline() } : { words: tale.aims ? 'Back' : this.#picked ? 'Never mind' : away ? AWAY : firstHint ? GOT_IT : '', run: () => { if (!tale.aims && !this.#picked && away) return away(); if (!tale.aims && !this.#picked && firstHint) return this.#studio.readHint(); desk.unaim(true); if (!tale.deed && !tale.strike) this.#home(tale) }, ...(tale.aims || this.#picked ? {} : this.#sets('')) },
+      b: hurdle ? { words: 'Stay here', run: () => tale.decline() } : { words: tale.aims ? 'Back' : this.#picked ? 'Never mind' : away ? AWAY : firstHint ? GOT_IT : shut?.words ?? '', run: () => { if (!tale.aims && !this.#picked && away) return away(); if (!tale.aims && !this.#picked && firstHint) return this.#studio.readHint(); if (!tale.aims && !this.#picked && shut) return shut.run(); desk.unaim(true); if (!tale.deed && !tale.strike) this.#home(tale) }, ...(tale.aims || this.#picked ? {} : this.#sets('')) },
       x: disarmable ? { words: `Disarm (${tale.disarmWords(disarmable)})`, run: () => { if (this.#calm === 0) void tale.disarm(disarmable.key) } } : tale.aims ? { words: '', run: () => desk.backToBar() } : this.#skills(),
       left: { ...(hasSets(this.#studio) && !tale.aims ? { words: 'Weapons', run: () => nextFilledSet(this.#studio) } : { words: '', quiet: true, run: () => this.#changeStick(tale) }), ...(desk.party.length > 1 ? { hold: { words: '', keys: 'Shift P', run: () => aloneItem(tale, desk).run() } } : {}) }, up: { ...straight('formation', 'Formation'), ...(!tale.aims && whoRises(this.#studio).length > 0 ? { hold: { words: 'New level', keys: 'Shift H', run: () => void openLevel(this.#studio) } } : {}) }, right: straight('gear', 'Gear'), down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', run: () => tale.sneak() },
       y: tale.finish !== null ? { words: tale.finish, run: () => tale.confirm() } : tale.inRounds ? { words: 'End round', run: () => tale.endRound(), ...ready } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: tale.canTakeAll(this.#hit) ? 'Take all' : '', run: () => { const hit = this.#hit; this.#picked = null; void tale.takeAll(hit) }, ...ready },
@@ -772,6 +775,7 @@ export class Pilot {
   #table(): Layer {
     const { desk, commander, firstHint } = this.#studio
     const away = inTheWay(this.#studio)
+    const shut = this.#shut
     const { actor, armed, chosen, session } = commander!
     const wheel = (kind: WheelKind) => () => desk!.setWheel({ kind, picked: null })
     const closely = { words: desk!.bestiary.foes.length > 0 ? 'Look closely' : '', run: () => void this.#studio.lookClosely(this.#hit?.actor) }
@@ -779,10 +783,10 @@ export class Pilot {
       lt: { words: desk!.party.length > 1 ? 'Other hero' : '', quiet: true, run: () => desk!.next(-1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
       rt: { words: desk!.party.length > 1 ? 'Other hero' : '', quiet: true, run: () => desk!.next(1), hold: { words: '', after: WHEEL, run: wheel('party') } },
       x: this.#skills(), ...nothing,
-      back: { words: 'Combat log', quiet: true, run: () => this.#log() },
+      back: this.#logs(),
       ls: { words: 'Back to the acting one', quiet: true, run: () => { if (actor) (this.#at = commander!.middleOf(actor) ?? this.#at, this.#stage.camera.look(this.#at.x, this.#at.y)) }, ...this.#enough() },
     }
-    if (!actor) return { name: 'watching', deeds: { ...panels, y: session.snapshot.busy ? { words: 'Skip', run: () => session.skip() } : closely } }
+    if (!actor) return { name: 'watching', deeds: { ...panels, ...(shut ? { b: shut } : {}), y: session.snapshot.busy ? { words: 'Skip', run: () => session.skip() } : closely } }
     const seen = (at: Parameters<Stage['toScreen']>[0]) => this.#stage.toScreen(at)
     const target = (way: 1 | -1) => ({ words: 'Next one', run: () => {
       const next = neighbour(commander!.targetsAcross((at) => seen(at).x), commander!.hitAt(this.#spot).actor, way)
@@ -803,7 +807,7 @@ export class Pilot {
         if (this.#hit?.actor) this.#studio.inspect(this.#hit.actor)
         commander!.click(this.#hit)
       } },
-      b: { words: armed ? 'Back' : session.score.open ? session.score.notes.some((n) => n.fate === 'open') ? 'Take back' : 'Put it away' : away ? AWAY : firstHint ? GOT_IT : '', run: () => { if (!armed && !session.score.open && away) return away(); if (!armed && !session.score.open && firstHint) return this.#studio.readHint(); if (!desk!.unaim(true) && !session.score.undo()) session.score.close() }, ...(armed || session.score.open ? {} : this.#sets('Weapon sets')) },
+      b: { words: armed ? 'Back' : session.score.open ? session.score.notes.some((n) => n.fate === 'open') ? 'Take back' : 'Put it away' : away ? AWAY : firstHint ? GOT_IT : shut?.words ?? '', run: () => { if (!armed && !session.score.open && away) return away(); if (!armed && !session.score.open && firstHint) return this.#studio.readHint(); if (!armed && !session.score.open && shut) return shut.run(); if (!desk!.unaim(true) && !session.score.undo()) session.score.close() }, ...(armed || session.score.open ? {} : this.#sets('Weapon sets')) },
       ...(armed ? { x: { words: '', run: () => desk!.backToBar() } } : {}),
       y: session.score.open
         ? { words: chosen.length > 0 ? 'Do it' : 'Sheet', run: () => { if (chosen.length > 0) commander!.confirm(); else this.#climb() }, ...this.#plays() }
@@ -904,8 +908,9 @@ export class Pilot {
       Object.assign(deeds, asked.matches('[data-page=hero]') ? { 'right-stick': { words: 'Turn, read' } } : this.#scroller(asked) ? { 'right-stick': { words: 'Scroll', quiet: true } } : {}, { b: { words: asked instanceof HTMLDialogElement ? 'Close' : '', run: () => { if (this.#studio.choosingNow && asked.matches('[data-ui-window]')) this.#studio.choosingNow.leave(); else if (asked instanceof HTMLDialogElement) asked.close() } } }, this.#own(asked))
       return { name: 'buttons', deeds }
     }
-    const inLog = this.#focus.element?.closest('.g-side') ? { back: { words: 'Close the log', quiet: true, run: () => this.#log() }, 'right-stick': { words: 'Scroll', quiet: true } } : {}
-    return { name: 'buttons', deeds: { ...deeds, ...inLog, b: { words: 'Back', run: () => this.#leave() }, x: { words: '', run: () => this.#leave() }, y: { words: '', ...this.#ends() }, ...this.#own(null) } }
+    const shut = this.#focus.element?.closest('.g-side') ? this.#shut : null
+    const beside = shut ? { back: this.#logs(), 'right-stick': { words: 'Scroll', quiet: true } } : {}
+    return { name: 'buttons', deeds: { ...deeds, ...beside, b: shut ?? { words: 'Back', run: () => this.#leave() }, x: { words: '', run: () => this.#leave() }, y: { words: '', ...this.#ends() }, ...this.#own(null) } }
   }
   #editing(): Layer {
     const { editor } = this.#studio
@@ -951,6 +956,14 @@ export class Pilot {
 
   // ---- buttons on the screen ----
 
+  /** The button of the log. */
+  #logs(): Deed { return { words: this.#studio.side === 'log' ? CLOSE_LOG : 'Combat log', run: () => this.#log() } }
+  /** What puts the panel at the side away, while one is there: the log, or the numbers of somebody in the fight. */
+  get #shut(): { words: string; run: () => void } | null {
+    const { side, session } = this.#studio
+    if (side === null || (side === 'numbers' && !session?.snapshot.shown.encounter)) return null
+    return { words: side === 'log' ? CLOSE_LOG : 'Close', run: () => { this.#leave(); this.#studio.showSide(null) } }
+  }
   /** Opens the log with the light on its newest line, or closes it. */
   #log(): void {
     const open = this.#studio.side === 'log'
