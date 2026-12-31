@@ -4,8 +4,8 @@ import { Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Linear
 import { abs, atan, attribute, cos, cross, dFdx, dFdy, dot, equal, float, inverseSqrt, max, min, mix, normalMap, normalView, positionView, select, sin, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl'
 import { bake, earsAlone, tailAlone, wingsAlone, type Library, type Mover, type Moves } from '@fukuro/movement'
 import { LASTING, type Figure, type PoseName } from './catalog.ts'
-import { figureGlow, modelFigure, sampledOf, upright, type Dress, type Learned, type Model, type ModelInfo, type Sampled } from './model.ts'
-import { dissolving } from './shared.ts'
+import { modelFigure, sampledOf, upright, type Dress, type Learned, type Model, type ModelInfo, type Sampled } from './model.ts'
+import { figureGlow, dissolving } from './shared.ts'
 
 /** How many triangles somebody has: all of them close up, fewer at the size they have while playing, and few in a crowd. */
 type Detail = 'close' | 'middle' | 'far'

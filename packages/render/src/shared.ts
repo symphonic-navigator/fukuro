@@ -1,6 +1,6 @@
 // Shader pieces that assets and stage share.
-import { bool, float, positionLocal, screenCoordinate, interleavedGradientNoise, uniform } from 'three/tsl'
-import { Matrix4, SkinnedMesh, Sphere, Vector3, type MeshStandardNodeMaterial, type Object3D } from 'three/webgpu'
+import { abs, bool, dot, float, interleavedGradientNoise, max, mix, normalView, normalWorld, normalize, positionLocal, positionView, screenCoordinate, uniform, vec3 } from 'three/tsl'
+import { Matrix4, SkinnedMesh, Sphere, Vector3, type MeshStandardNodeMaterial, type Node, type Object3D } from 'three/webgpu'
 
 /** Walls between camera and creatures are cut at this height. The stage sets userData.cut on each wall. */
 const cut = uniform(99).onObjectUpdate(({ object }) => (object?.userData['cut'] as number | undefined) ?? 99)
@@ -41,4 +41,11 @@ export function boundFigure(object: Object3D, height: number): void {
     child.boundingSphere = new Sphere(new Vector3(0, height * 0.5, 0), height * 0.9 + 0.7).applyMatrix4(inverse.copy(child.matrixWorld).invert())
     child.frustumCulled = true
   })
+}
+/** What every figure has besides the lamps: a bright edge, and the light of the landscape. For the `emissiveNode` of its material. */
+export function figureGlow(color: Node<'vec3'>): Node<'vec3'> {
+  const rim = float(1).sub(abs(dot(normalView, normalize(positionView)))).pow(3)
+  // A cave has no sky for metal to mirror, so a little of its own color stands in for it.
+  return color.mul(0.07).add(mix(color, vec3(0.5), 0.15).mul(rim).mul(0.3))
+    .add(color.mul(landGlow).mul(max(dot(normalWorld, landGlowFrom), 0).mul(0.8).add(0.2)))
 }

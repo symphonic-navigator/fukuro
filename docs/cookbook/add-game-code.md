@@ -57,7 +57,7 @@ Use this first when a game needs something the engine does not have for the eyes
    | `@fukuro/game` | `defineCode`, `defineShow`, `definePanel`, `defineLook`, `defineGroundPaint`, `defineScreen`, `definePart`, `defineLine`, `defineFightScript`, `personIn`, all types |
    | `@fukuro/game/three` | three.js |
    | `@fukuro/game/tsl` | The shader language of three.js |
-   | `@fukuro/game/land` | Noise, textures that repeat, rain: [design-a-place.md](design-a-place.md) |
+   | `@fukuro/game/land` | Noise, textures that repeat, rain: [design-a-place.md](design-a-place.md). `figureGlow` for creatures drawn in code, see below |
    | `@fukuro/game/ui` | What pages are made of: frames, buttons, rows, portraits |
    | `@fukuro/game/react` | `useState`, `useEffect` and the others |
 
@@ -80,3 +80,4 @@ pnpm dev    # changes to the code show at once
 - Nothing may happen while the file is being loaded, except for making constants. The check runs it without a browser, so there is no `document` and no `window`.
 - Shaders are written in the shader language of three.js, not as text in GLSL or WGSL. Then they work on both kinds of graphics.
 - Code cannot change the rules or the state, except with effects of the story in a panel. A fight script only says what somebody wants; whether it is possible, the rules decide.
+- A creature drawn in code gets only the lamps and the mood of the scene, not the light of the landscape that all other figures have. Under one strong color, such as the red of a lava cave, its own colors are lost. Give its material `material.emissiveNode = figureGlow(vertexColor().rgb)`, or the color it has instead of `vertexColor()`. `figureGlow` comes from `@fukuro/game/land`, `vertexColor` from `@fukuro/game/tsl`.
