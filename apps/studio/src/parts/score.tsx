@@ -3,7 +3,7 @@
 // Light paper, so that nobody takes what is written for what has happened.
 import { definePart, type ScoreNote, type ScoreRope } from '@fukuro/game'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from '@fukuro/game/react'
-import { Face, Frame, Glyph, Plank, type GlyphName } from '@fukuro/game/ui'
+import { Face, Frame, Glyph, Plank, Sign, type GlyphName } from '@fukuro/game/ui'
 
 type Spot = readonly [number, number]
 interface Box { left: number; right: number; y: number }
@@ -46,7 +46,7 @@ function Card({ n, box, beat, small, lit, fresh, still, point, pick, move, remov
       onPointerMove={go} onPointerCancel={end} onPointerUp={() => { const it = drag.current; end(); const steps = it ? Math.round(it.by / beat) : 0; if (steps !== 0) move(steps) }}
       onClick={() => { if (!dragged.current && !(still && n.fate === 'open')) pick() }}
       onContextMenu={(e) => { e.preventDefault(); if (!still) remove() }}>
-      <Frame kind="slot" as="span"><Glyph name={n.glyph as GlyphName} size="64%" color={n.color} /></Frame>
+      <Frame kind="slot" as="span"><Sign of={n} size={n.rank || n.art ? '80%' : '64%'} /></Frame>
       {!small && <span className="g-slip"><b>{n.title}</b>{n.target && <span>{n.target}</span>}</span>}
       {(mark || n.die || n.sure || n.problem) && <em data-is={n.fate}>{mark ?? (n.problem ? 'no' : percent(n.good))}</em>}
     </button>
@@ -152,7 +152,7 @@ export default definePart({
           <h3>Who could help?</h3>
           {offers!.map((o, i) => (
             <button type="button" key={i} data-first={i === 0 || undefined} data-deed="Write it in front" onClick={() => orders.accept(i)}>
-              <Face id={o.who} size={2.1} /><Glyph name={o.glyph as GlyphName} size="1.5em" color={o.color} />
+              <Face id={o.who} size={2.1} /><Sign of={o} size="1.5em" />
               <span>{o.title}<small>{o.works}</small></span><b>{o.worth}{o.more && <small>{o.more}</small>}</b>
             </button>
           ))}
@@ -167,7 +167,7 @@ export default definePart({
       const open = it.fate === 'open'
       return (
         <Frame kind="small" className="g-written-about" data-side={boxOf(it).left > size.w * 0.42 ? 'left' : undefined}>
-          <header><Glyph name={it.glyph as GlyphName} size="2.3em" color={it.color} /><div><b>{it.title}</b><span>{voices.find((v) => v.id === it.who)?.name}{it.target && `, ${it.target}`}</span></div>{(it.die || it.sure) && !it.problem && it.fate !== 'spared' && <strong>{percent(it.good)}</strong>}</header>
+          <header><Sign of={it} size="2.3em" /><div><b>{it.title}</b><span>{voices.find((v) => v.id === it.who)?.name}{it.target && `, ${it.target}`}</span></div>{(it.die || it.sure) && !it.problem && it.fate !== 'spared' && <strong>{percent(it.good)}</strong>}</header>
           {it.fate === 'spared' ? <p className="g-soft">Not needed any more, so it was not played. Nothing is spent for it.</p> : it.problem ? <p className="g-bad">Not possible: {it.problem}.</p> : it.die && <Sides it={it} helps={helps} />}
           {!it.problem && helps.length + gives.length > 0 && <ul>
             {helps.length > 0 && it.die && <li><Face id={it.who} size={1.9} /><span>{it.die === 'theirs' ? 'By itself' : 'Alone'}</span><b>{percent(alone)}</b></li>}

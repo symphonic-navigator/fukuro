@@ -1,6 +1,6 @@
 // What clothes make of people: the numbers that things change, and trying something on before putting it on.
 // The rules do it on a copy, so nothing has to be listed here when a new ring or belt comes along.
-import { change, equip, giveItem, look, mainWeapon, parseDice, profile, slotsFor, spellbooks, unequip, type Content, type GameState, type ItemSpec, type Slot, type World } from '@fukuro/rules'
+import { BAG, change, equip, giveItem, inSlot, isTwoHanded, itemsIn, keeperOf, look, mainWeapon, parseDice, profile, slotsFor, spellbooks, unequip, type Content, type GameState, type ItemSpec, type Slot, type World } from '@fukuro/rules'
 
 export interface Measure {
   key: string
@@ -60,6 +60,25 @@ export function placeFor(w: World, id: string, item: string): Slot | null {
   // The second hand is not for a second weapon unless somebody says so.
   if (slots[0] === 'main-hand') return slots[0]
   return slots.find((slot) => !taken.has(slot)) ?? slots[0] ?? null
+}
+/** Somebody with a free hand takes a weapon and a shield out of the bag, the best they are trained with. What is in a weapon set of somebody else stays there. */
+export function arm(w: World, id: string): void {
+  const free = itemsIn(w.state, BAG).filter((it) => { const keeper = keeperOf(w.state, it.id); return keeper === null || keeper.creature === id })
+  const trained = (kind: string, base: string) => Boolean(w.rule(id, 'proficient', { tags: [kind, base] }))
+  const best = <T extends { id: string }>(list: T[], ...worth: ((it: T) => number)[]) =>
+    list.sort((a, b) => worth.reduce((so, of) => so || of(b) - of(a), 0) || (a.id < b.id ? -1 : 1))[0]
+  const shields = free.flatMap((it) => { const { armor } = w.content.item(it.base); return armor && slotsFor(w, it.id).includes('off-hand') && trained(armor.kind, it.base) ? [{ id: it.id, bonus: armor.bonus + it.enhancement }] : [] })
+  const shield = inSlot(w, id, 'off-hand') ? undefined : best(shields, (it) => it.bonus)
+  if (!inSlot(w, id, 'main-hand')) {
+    const weapons = free.flatMap((it) => { const { weapon } = w.content.item(it.base); return weapon && slotsFor(w, it.id).includes('main-hand') && trained(weapon.training, it.base) ? [{ id: it.id, weapon, plus: it.enhancement }] : [] })
+    const mean = (dice: string) => { const { count, sides, bonus } = parseDice(dice); return (count * (sides + 1)) / 2 + bonus }
+    // Whoever holds a shield, or could take one, keeps a hand for it.
+    const shielded = shield !== undefined || inSlot(w, id, 'off-hand') !== undefined
+    const weapon = best(weapons, (it) => Number(!shielded || it.weapon.hands !== 'two'), (it) => Number(it.weapon.melee), (it) => mean(it.weapon.damage) + it.plus)
+    // Nothing is put away for it.
+    if (weapon && !(weapon.weapon.hands === 'two' && inSlot(w, id, 'off-hand'))) equip(w, id, weapon.id, 'main-hand')
+  }
+  if (shield && !isTwoHanded(w, inSlot(w, id, 'main-hand'))) equip(w, id, shield.id, 'off-hand')
 }
 export type Garment = { item: string } | { spec: ItemSpec }
 /** The world as it would be with this on. Works for things that nobody owns yet, such as the goods of a merchant. Null if it can't be worn. */

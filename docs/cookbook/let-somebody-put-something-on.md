@@ -26,6 +26,12 @@ Use this when a companion takes their old things back, a guard makes everybody w
    - It has to be somebody of the party. If they join at the same moment, `join` comes first.
    - Without `character` it is whoever talks.
 
+   If they shall not stand there with empty hands, whatever the party has brought, add `arm`: they take a weapon and a shield out of the bag, the best of each that they are trained with. It fills only a free hand, so after `equip` it is what they do without their own things. It never takes what somebody else wears or has in a weapon set.
+
+   ```yaml
+       - { do: arm, with: { character: character.smith } }
+   ```
+
 2. Let the lines ask how it came out. Effects of a node happen before its lines are said, so `wears` knows it already:
 
    ```yaml

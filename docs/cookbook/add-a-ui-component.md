@@ -12,7 +12,7 @@ Look first at what is there:
 | `Choice` | A row with a value that goes on to the left and to the right |
 | `SpokeWheel` | Eight places in a circle that never change |
 | `Heading`, `Rule`, `Bar`, `Meter`, `Facts`, `Float`, `Needle` | Titles, lines, amounts, the mark of the quest |
-| `Glyph`, `Portrait`, `ItemSlot`, `PartyCard`, `CostMark` | Symbols, faces, things, people, what an action costs |
+| `Glyph`, `Sign`, `Portrait`, `ItemSlot`, `PartyCard`, `CostMark` | Symbols, faces, things, people, what an action costs |
 | `Cap`, `Hints` | A button of whatever the player holds, and the line at the bottom |
 
 ## Files

@@ -52,6 +52,22 @@ test('the faces say what is left of a turn, and a press selects, or aims at them
   expect(desk.selected).toBe(dagna!.id)
   expect(commander.actor).toBe('brana')
 })
+test('somebody who has ended their turn says so, and what is left of it; a press leads back', async () => {
+  const { faces, turns, desk, session, commander } = await fight()
+  session.put({ ...session.real.state, encounter: { ...session.real.state.encounter!, goOn: true, order: ['brana', 'dagna', 'orc'].map((creature, i) => ({ creature, initiative: 20 - i })), current: 0 } })
+  await session.order({ type: 'total-defense', actor: 'brana' })
+  await session.order({ type: 'end-turn', actor: 'brana' })
+  desk.follow()
+  expect(commander.actor).toBe('dagna')
+  const of = (id: string) => faces().data.people.find((p) => p.id === id)!
+  expect(of('brana')).toMatchObject({ ended: true, ready: true, left: [{ cost: 'standard', spent: true }, { cost: 'move', spent: false }, { cost: 'swift', spent: false }], note: 'Has ended the turn, and can still go on with it' })
+  expect(of('dagna')).toMatchObject({ ended: false })
+  expect(turns().data.blocks.find((b) => b.length === 2)!.map((p) => [p.id, p.ended])).toEqual([['brana', true], ['dagna', false]])
+  desk.next(1)
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(commander.actor).toBe('brana')
+  expect(of('brana')).toMatchObject({ ended: false })
+})
 test('the order of turns: everybody once, a press on an enemy shows who they are', async () => {
   const { turns, seen } = await fight()
   const { blocks } = turns().data

@@ -619,10 +619,10 @@ export function newTurn(w: World, id: string, surprise: boolean): Turn {
     moved: false, stepped: false, attacks: [], hits: [], started: true,
   }
 }
-export function startCombat(w: World, positions: Record<string, Point>, map: Encounter['map'], unaware: string[], more: { enmity?: Enmity[]; first?: string | undefined; fixtures?: Record<string, Fixture>; coming?: string[]; together?: readonly (readonly string[])[]; partyCanDie?: boolean; place?: string | undefined } = {}): void {
+export function startCombat(w: World, positions: Record<string, Point>, map: Encounter['map'], unaware: string[], more: { enmity?: Enmity[]; first?: string | undefined; fixtures?: Record<string, Fixture>; coming?: string[]; together?: readonly (readonly string[])[]; partyCanDie?: boolean; goOn?: boolean; place?: string | undefined } = {}): void {
   const ids = Object.keys(positions)
   w.state.encounter = {
-    map, outcome: null, enmity: [], truces: [], gone: [], first: null, recognised: [], positions: {}, order: [], current: -1, round: 0, surprise: unaware.length > 0 && unaware.length < ids.length, unaware: unaware.filter((id) => !w.rule(id, 'acts-in-surprise')), acted: [], turns: {}, opportunities: {}, ready: {}, delaying: [], finished: [], fixtures: more.fixtures ?? {}, coming: more.coming ?? [], waiting: [], casting: {}, winner: null, partyCanDie: more.partyCanDie ?? true, place: more.place ?? null,
+    map, outcome: null, enmity: [], truces: [], gone: [], first: null, recognised: [], positions: {}, order: [], current: -1, round: 0, surprise: unaware.length > 0 && unaware.length < ids.length, unaware: unaware.filter((id) => !w.rule(id, 'acts-in-surprise')), acted: [], turns: {}, opportunities: {}, ready: {}, delaying: [], finished: [], fixtures: more.fixtures ?? {}, coming: more.coming ?? [], waiting: [], goOn: more.goOn ?? false, ended: [], casting: {}, winner: null, partyCanDie: more.partyCanDie ?? true, place: more.place ?? null,
   }
   const encounter = w.state.encounter
   setEnmity(encounter, more.enmity ?? [])
@@ -709,6 +709,7 @@ function takeOut(w: World, id: string, how: 'escaped' | 'spared' | 'let-go'): vo
   if (index >= 0 && index < encounter.current) encounter.current--
   for (const list of [encounter.positions, encounter.turns, encounter.casting, encounter.ready, encounter.opportunities]) delete list[id]
   encounter.waiting = encounter.waiting.filter((other) => other !== id)
+  encounter.ended = encounter.ended.filter((other) => other !== id)
   encounter.gone.push(id)
   w.touch()
   w.log({ type: 'left', who: id, how })
@@ -769,14 +770,31 @@ export function summon(w: World, by: string, definition: string, at: Point, roun
 
 export const currentActor = (encounter: Encounter): string | null => encounter.order[encounter.current]?.creature ?? null
 
-export function endTurn(w: World): void {
+/** `able`: whoever acts ends it by choice, and could go on. */
+export function endTurn(w: World, able = true): void {
   const encounter = fight(w)
   const actor = currentActor(encounter)
   if (actor) {
-    finishAttacks(w, actor)
-    turnOver(w, actor)
+    const follows = following(w, actor).length > 0
+    if (able && follows && encounter.goOn && w.handOf(actor) === 'player') encounter.ended.push(actor)
+    else {
+      if (!follows) endForGood(w)
+      finishAttacks(w, actor)
+      turnOver(w, actor)
+    }
   }
   if (!checkVictory(w)) nextTurn(w)
+}
+/** Somebody else acts now: nobody goes back to these turns any more, and what comes at the end of a turn happens. */
+function endForGood(w: World): void {
+  const encounter = fight(w)
+  const { ended } = encounter
+  encounter.ended = []
+  for (const id of ended) {
+    if (!w.state.creatures[id] || w.creature(id).dead) continue
+    finishAttacks(w, id)
+    turnOver(w, id)
+  }
 }
 function turnOver(w: World, id: string): void {
   w.emit('turn.ended', { who: id })
@@ -795,6 +813,11 @@ export const passTurn = (w: World): void => nextTurn(w)
 function nextTurn(w: World): void {
   const encounter = fight(w)
   for (let guard = 0; guard < 2000; guard++) {
+    const [first] = encounter.ended
+    if (first !== undefined && (!w.state.creatures[first] || following(w, first).length === 0)) {
+      endForGood(w)
+      if (checkVictory(w)) return
+    }
     encounter.current++
     if (encounter.current >= encounter.order.length || encounter.round === 0) {
       if (encounter.round > 0 || encounter.current > 0) encounter.surprise = false
@@ -824,17 +847,24 @@ function nextTurn(w: World): void {
 }
 /**
  * Who can act right now, one after another or in turns: the acting creature and those that follow it without anybody in between,
- * if they are on its side and played by the same hand. The acting creature comes first.
+ * if they are on its side and played by the same hand. The acting creature comes first. Last come those who have ended their turn and could still go on.
  */
 export function together(w: World): string[] {
   const { encounter, creatures } = w.state
   const actor = encounter && encounter.winner === null ? currentActor(encounter) : null
   if (!encounter || !actor) return []
   const [side, hand] = [w.sideOf(actor), w.handOf(actor)]
-  const group = [actor]
+  return [actor, ...following(w, actor), ...encounter.ended.filter((id) => creatures[id] && w.isUp(id) && w.sideOf(id) === side && w.handOf(id) === hand)]
+}
+/** Who acts next, without anybody in between who is not of the same side and hand as `like`. */
+function following(w: World, like: string): string[] {
+  const encounter = fight(w)
+  const { creatures } = w.state
+  const [side, hand] = [w.sideOf(like), w.handOf(like)]
+  const group: string[] = []
   for (const { creature: id } of encounter.order.slice(encounter.current + 1)) {
     const creature = creatures[id]
-    if (!creature || creature.dead) continue
+    if (!creature || creature.dead || encounter.ended.includes(id)) continue
     if (w.sideOf(id) !== side || w.handOf(id) !== hand) break
     if (w.isUp(id) && !(encounter.surprise && encounter.unaware.includes(id))) group.push(id)
   }
@@ -844,7 +874,12 @@ export function together(w: World): string[] {
 export function switchTurn(w: World, to: string): void {
   const encounter = fight(w)
   encounter.waiting.push(currentActor(encounter)!)
+  if (encounter.ended.includes(to)) {
+    encounter.ended = encounter.ended.filter((id) => id !== to)
+    encounter.waiting.push(to)
+  }
   const index = encounter.order.findIndex((entry) => entry.creature === to)
+  if (index < encounter.current) encounter.current--
   const [entry] = encounter.order.splice(index, 1)
   encounter.order.splice(encounter.current, 0, entry!)
   w.touch()
@@ -972,6 +1007,8 @@ export function moveBefore(w: World, id: string, cause: string): void {
   const encounter = fight(w)
   const own = encounter.order.findIndex((entry) => entry.creature === id)
   if (own < 0 || id === cause || !encounter.order.some((entry) => entry.creature === cause)) return
+  // Their turn of this round lies behind them, and that of the other one ahead: they come first already, and would only act twice.
+  if (own < encounter.current && encounter.order.findIndex((entry) => entry.creature === cause) > encounter.current) return
   const acting = currentActor(encounter)
   const [entry] = encounter.order.splice(own, 1)
   encounter.order.splice(encounter.order.findIndex((e) => e.creature === cause), 0, entry!)

@@ -14,7 +14,7 @@ export interface Gathering {
 }
 /** Has somebody done something in this turn that can't be put off? Whoever has not begun still can. */
 function mayWait({ encounter }: GameState, id: string): boolean {
-  if (currentActor(encounter!) !== id && !encounter!.waiting.includes(id)) return true
+  if (currentActor(encounter!) !== id && !encounter!.waiting.includes(id) && !encounter!.ended.includes(id)) return true
   const turn = encounter!.turns[id]
   return turn !== undefined && turn.standard >= 1 && !turn.moved && !turn.stepped
 }

@@ -680,7 +680,7 @@ export const COMMANDS = {
     },
   }),
   switch: command({
-    doc: 'Let a friend act in the middle of the turn. Possible among creatures of one side that follow each other in the order and are played by the same hand. The turn waits and goes on later.',
+    doc: 'Let a friend act in the middle of the turn. Possible among creatures of one side that follow each other in the order and are played by the same hand. The turn waits and goes on later. With `goOn` in the fight this also leads back to a turn that has been ended, as long as only such friends have acted since.',
     schema: z.strictObject({ type: z.literal('switch'), actor, to: z.string() }),
     turn: true,
     problem: (w, c) => firstProblem(
@@ -691,22 +691,22 @@ export const COMMANDS = {
     run: (w, c) => combat.switchTurn(w, c.to),
   }),
   'end-turn': command({
-    doc: 'Finish the turn.',
+    doc: 'Finish the turn. See `switch` for the way back.',
     schema: z.strictObject({ type: z.literal('end-turn'), actor }),
     turn: true,
     problem: () => null,
     run: (w) => combat.endTurn(w),
   }),
   'start-combat': command({
-    doc: 'Begin a fight: everyone goes to the nearest free square, initiative is rolled. The unaware miss the surprise round, and `first` strikes first in it. `enmity` says which sides are friends (0) or hate each other most (2); the others are enemies. `fixtures`: things to use and to break. `coming`: who is still expected; the fight does not end before they have come. `together`: groups that roll once and act one after another. `partyCanDie: false`: the party and its pets fall, but do not die. `place`: what it is called here, for remembering where somebody was met first.',
-    schema: z.strictObject({ type: z.literal('start-combat'), map: BattleMapSchema, positions: z.record(z.string(), PointSchema), unaware: z.array(z.string()).default([]), enmity: z.array(EnmitySchema).default([]), first: z.string().optional(), fixtures: z.record(z.string(), FixtureSchema).default({}), coming: z.array(z.string()).default([]), together: z.array(z.array(z.string())).default([]), partyCanDie: z.boolean().default(true), place: z.string().optional() }),
+    doc: 'Begin a fight: everyone goes to the nearest free square, initiative is rolled. The unaware miss the surprise round, and `first` strikes first in it. `enmity` says which sides are friends (0) or hate each other most (2); the others are enemies. `fixtures`: things to use and to break. `coming`: who is still expected; the fight does not end before they have come. `together`: groups that roll once and act one after another. `partyCanDie: false`: the party and its pets fall, but do not die. `goOn`: a turn that the player has ended can be taken up again with `switch`, as long as only friends have acted since. `place`: what it is called here, for remembering where somebody was met first.',
+    schema: z.strictObject({ type: z.literal('start-combat'), map: BattleMapSchema, positions: z.record(z.string(), PointSchema), unaware: z.array(z.string()).default([]), enmity: z.array(EnmitySchema).default([]), first: z.string().optional(), fixtures: z.record(z.string(), FixtureSchema).default({}), coming: z.array(z.string()).default([]), together: z.array(z.array(z.string())).default([]), partyCanDie: z.boolean().default(true), goOn: z.boolean().default(false), place: z.string().optional() }),
     turn: false,
     problem: (w, c) => firstProblem(
       w.state.encounter && w.state.encounter.winner === null ? 'a fight is already going on' : null,
       Object.keys(c.positions).every((id) => w.state.creatures[id]) ? null : 'someone in the list does not exist',
       () => (new Set(Object.keys(c.positions).filter((id) => w.isUp(id)).map((id) => w.sideOf(id))).size < 2 ? 'a fight needs two sides' : null),
     ),
-    run: (w, c) => combat.startCombat(w, c.positions, c.map, c.unaware, { enmity: c.enmity, first: c.first, fixtures: c.fixtures, coming: c.coming, together: c.together, partyCanDie: c.partyCanDie, place: c.place }),
+    run: (w, c) => combat.startCombat(w, c.positions, c.map, c.unaware, { enmity: c.enmity, first: c.first, fixtures: c.fixtures, coming: c.coming, together: c.together, partyCanDie: c.partyCanDie, goOn: c.goOn, place: c.place }),
   }),
   'join-combat': command({
     doc: 'Creatures come into a running fight. They roll initiative and act when the order comes to them. `sides` says on which side they fight, if it is not the one they had.',
@@ -978,7 +978,7 @@ function runCommand(state: GameState, raw: Command, answers: Answer[], content: 
 function afterwards(w: World): void {
   if (combat.checkVictory(w)) return
   const actor = combat.currentActor(combat.fight(w))
-  if (actor && (!w.isUp(actor) || !w.rule(actor, 'can-act'))) combat.endTurn(w)
+  if (actor && (!w.isUp(actor) || !w.rule(actor, 'can-act'))) combat.endTurn(w, false)
 }
 
 /** Who would get an attack of opportunity if this were done, one command after the other. Found out on a copy: nobody strikes, and nothing happens. */

@@ -5,7 +5,7 @@ import { useHost, type LandAroundProps, type LandProps } from './host.tsx'
 import type { LineOnPage } from './lines.ts'
 import type { Effected, FactSheet, HeroLeaning, LevelProgress, Thing, ThingPicture, ThingReady, ThingSheet } from './pages.ts'
 
-export { Key, keysIn, Told, Bar, Choice, CostMark, Float, Frame, Glyph, Heading, healthColor, hears, Needle, ItemIcon, ItemSigns, lightUp, picking, picks, Plank, Row, Rule, signed, Slide, useHand } from '@fukuro/ui'
+export { Key, keysIn, Told, Bar, Choice, CostMark, Float, Frame, Glyph, Heading, healthColor, hears, Needle, ItemIcon, ItemSigns, lightUp, picking, picks, Plank, Row, Rule, Sign, signed, Slide, useHand } from '@fukuro/ui'
 export type { Control, GlyphName, Press } from '@fukuro/ui'
 
 export { PageHosts, type LandAroundProps, type LandProps, type PageHost } from './host.tsx'
@@ -75,8 +75,8 @@ export const Tags = ({ of, area = '.g-page', first, onTag, onClear }: { of: read
 /** A button of whatever the player holds right now. */
 export const Cap = ({ name }: { name: Control }) => <AnyCap name={name} type={useHost().pad} />
 /** Facts about a skill, a spell or anything else: its symbol, its name, what it does. Children stand below. */
-export const Facts = ({ of: { glyph, color, name, line, cost, text, facts, problem }, children }: { of: FactSheet; children?: ReactNode }) =>
-  <AnyFacts glyph={glyph as GlyphName} color={color} name={name} line={line} {...(cost ? { cost: cost as Mark } : {})} text={text} facts={facts.map(({ name: what, value }) => [what, value])} problem={problem}>{children}</AnyFacts>
+export const Facts = ({ of: { glyph, color, rank, art, name, line, cost, text, facts, problem }, children }: { of: FactSheet; children?: ReactNode }) =>
+  <AnyFacts glyph={glyph as GlyphName} color={color} rank={rank ?? null} art={art ?? null} name={name} line={line} {...(cost ? { cost: cost as Mark } : {})} text={text} facts={facts.map(({ name: what, value }) => [what, value])} problem={problem}>{children}</AnyFacts>
 const seen = ({ art, aura, sign, quality }: ThingPicture) => ({ art: art as ItemArtName, aura: aura as AuraName | null, sign: sign as GlyphName | null, quality: quality as Quality })
 /** The picture of a thing, without a frame. */
 export const ItemPicture = ({ of, size }: { of: ThingPicture; size?: string | number }) => { const { quality: _, ...picture } = seen(of); return <ItemIcon {...picture} {...(size === undefined ? {} : { size })} /> }

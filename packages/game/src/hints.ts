@@ -8,6 +8,7 @@ export const HINT_MOMENTS = {
   turn: 'A hero of the player acts in a fight.',
   openings: 'What is pointed at would give enemies a free strike.',
   partner: 'A hero acts, and a friend stands in the fight as well.',
+  ended: 'A hero has ended their turn and could still go back to it, because a friend acts next.',
   spells: 'A hero who can cast acts in a fight.',
   effect: 'A spell or a condition is at work on a hero.',
   down: 'A hero has fallen in a fight.',
@@ -43,6 +44,10 @@ export const HINTS: readonly FirstHint[] = [
     touch: 'In one turn you have a move, an action and something swift. The first tap shows what would happen, the second one does it.' } },
   { id: 'openings', at: 'openings', title: 'A free strike for the enemy', text: 'Whoever walks out of the reach of an enemy, or shoots, casts or drinks beside one, may be struck first. One single square is a careful step and always safe.' },
   { id: 'flanking', at: 'partner', title: 'Two are better than one', text: 'With one hero on each side of an enemy both strike with +2.' },
+  { id: 'go-back', at: 'ended', title: 'Ended too early?', text: {
+    keys: 'As long as only your heroes have acted since, a turn can still go on. Click the portrait with the check mark, or press Tab.',
+    pad: 'As long as only your heroes have acted since, a turn can still go on. The left and the right trigger go from hero to hero, also back to the one with the check mark.',
+    touch: 'As long as only your heroes have acted since, a turn can still go on. Tap the portrait with the check mark.' } },
   { id: 'spells', at: 'spells', title: 'Spells', text: 'Most spells are used up when they are cast, and come back after a rest. The small number on them says how many are left.' },
   { id: 'effects', at: 'effect', title: 'What is at work', text: 'The small signs over a portrait are spells and conditions. The number is how many rounds are left. The page of the hero has all of it.' },
   { id: 'down', at: 'down', title: 'Down, but not lost', text: 'Heal whoever lies on the ground, and they fight on. If the others win without them, they get up again.' },

@@ -1,14 +1,15 @@
 // Which symbol and which colour stands for what a hero can do, and the drawn face of a creature.
-import type { Ability } from '@fukuro/crpg'
+import { strengthOf, type Ability } from '@fukuro/crpg'
 import type { Look } from '@fukuro/render'
 import { growsOn, leaningShown, leanOf, shareOf, type Action, type Content, type GameState, type World } from '@fukuro/rules'
-import { isGlyph, type Face, type GlyphName, type Mark } from '@fukuro/ui'
+import { isGlyph, type Face, type GlyphName, type ItemArtName, type Mark } from '@fukuro/ui'
 import { ELEMENT_COLORS } from '@fukuro/assets-base'
 import { colorOfAction } from './cues.ts'
 import { HELD } from './held.ts'
+import { artOf } from './item-looks.ts'
 import { lookOf, shapeOf } from './looks.ts'
 
-export interface Symbol { glyph: GlyphName; color: string }
+export interface Symbol { glyph: GlyphName; color: string; /** How strong it is among its kind. Nobody writes it down: packages/crpg/src/strength.ts. */ rank?: number | null; art?: ItemArtName }
 
 const drawn = (name: string | undefined): GlyphName | undefined => (name !== undefined && isGlyph(name) ? name : undefined)
 /** The sign of a class, for whoever chooses one. */
@@ -21,7 +22,7 @@ const STEEL = '#e8dcc4', MOVE = '#f0c35a', TACTIC = '#9fbce0', STANCE = '#f09a5e
 /** Its own sign, or one from what it does. */
 export function symbolOfAction(action: Action, content: Content): Symbol {
   const guess = action.damage.map((d) => drawn(content.damageType(d.type)?.glyph)).find(Boolean) ?? (action.heal ? 'heal' : action.spell && drawn(content.school(action.spell.school)?.glyph)) ?? 'star'
-  return { glyph: drawn(action.glyph) ?? guess, color: colorOfAction(action, content) }
+  return { glyph: drawn(action.glyph) ?? guess, color: colorOfAction(action, content), rank: strengthOf(action.id, content) }
 }
 export function symbolOf({ shortcut, weapon, on, name = '' }: Ability, state: GameState, content: Content): Symbol {
   switch (shortcut.kind) {
@@ -37,8 +38,12 @@ export function symbolOf({ shortcut, weapon, on, name = '' }: Ability, state: Ga
     case 'order': return { glyph: MOVES[shortcut.order]!, color: TACTIC }
     case 'ready': return { glyph: (content.has(shortcut.reaction) && drawn(content.reaction(shortcut.reaction).glyph)) || 'hourglass', color: TACTIC }
     case 'delay': return { glyph: 'hourglass', color: TACTIC }
-    case 'device': return { glyph: content.has(shortcut.base) ? symbolOfAction(content.action(content.item(shortcut.base).use!), content).glyph : 'scroll', color: DEVICE }
-    case 'potion': return { glyph: 'potion', color: POTION }
+    case 'device': return content.has(shortcut.base) ? { ...symbolOfAction(content.action(content.item(shortcut.base).use!), content), color: DEVICE } : { glyph: 'scroll', color: DEVICE }
+    case 'potion': {
+      // The bottle, as it lies in the bag. What is in it says how strong it is.
+      const use = content.has(shortcut.base) ? content.item(shortcut.base).use : undefined
+      return { glyph: 'potion', color: POTION, rank: use === undefined ? null : strengthOf(use, content), art: artOf(shortcut.base, content) }
+    }
     case 'spell': case 'action': {
       const id = shortcut.kind === 'spell' ? shortcut.spell : shortcut.action
       if (!content.has(id)) return { glyph: 'star', color: STEEL }

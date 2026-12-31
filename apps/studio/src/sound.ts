@@ -95,9 +95,12 @@ export function mouthNow(): Mouth | null {
   // What is computed now is heard a little later.
   return mouthAt(voice.speech, context.currentTime - voice.began - (context.outputLatency || context.baseLatency || 0))
 }
+/** Cuts off whoever speaks. */
 let hushed: (() => void) | null = null
-/** One voice at a time; a new line cuts off the old one. Without sound the game goes on in silence. `text`: what is said in it, for the lips. Gives back how to stop it. */
-export function playFile(name: string, volume: number, done?: () => void, who = 'narrator', as: 'voices' | 'calls' = 'voices', text?: string): () => void {
+/** Somebody speaks or shouts, or is about to. */
+export const voiceSounds = (): boolean => hushed !== null
+/** One voice at a time; a new line cuts off the old one, whose `done` hears of it. Without sound the game goes on in silence. `text`: what is said in it, for the lips. Gives back how to stop it, which calls no `done`. */
+export function playFile(name: string, volume: number, done?: (cut?: boolean) => void, who = 'narrator', as: 'voices' | 'calls' = 'voices', text?: string): () => void {
   hushed?.()
   let speaking: typeof voice = null
   let [source, over, free]: [AudioBufferSourceNode | null, boolean, () => void] = [null, false, () => {}]
@@ -105,9 +108,13 @@ export function playFile(name: string, volume: number, done?: () => void, who = 
     over = true
     source?.stop()
     free()
-    if (hushed === stop) hushed = null
+    if (hushed === cut) hushed = null
   }
-  hushed = stop
+  const cut = () => {
+    stop()
+    done?.(true)
+  }
+  hushed = cut
   void (async () => {
     const own = await awake()
     const buffer = await decoded(own, name)
@@ -124,14 +131,18 @@ export function playFile(name: string, volume: number, done?: () => void, who = 
       if (voice === speaking) voice = null
       if (over) return
       over = true
-      if (hushed === stop) hushed = null
+      if (hushed === cut) hushed = null
       done?.()
     }
     source.start()
     speaking = voice = { who, loud: volume, gain, began: own.currentTime, speech }
   })().catch((reason: unknown) => {
     console.warn('No sound:', reason)
-    if (!over) done?.()
+    if (over) return
+    over = true
+    free()
+    if (hushed === cut) hushed = null
+    done?.()
   })
   return stop
 }

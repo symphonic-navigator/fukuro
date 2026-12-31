@@ -109,3 +109,11 @@ test('a hero alone has nobody to gather', () => {
   const { state } = change(table('brana', 'ogre', 'pell', 'orc'), content, (w) => { for (const id of ['pell', 'dagna']) w.applyFeature(id, 'feature.paralyzed', { source: 'orc', duration: { rounds: 5 } }) })
   expect(apart(state, content)).toEqual({ is: 'alone' })
 })
+test('an ended turn that has done something cannot be put off, one that has not still can', () => {
+  const start = change(table('brana', 'pell', 'ogre', 'dagna', 'orc'), content, (w) => { w.state.encounter!.goOn = true }).state
+  const idle = end(start)
+  expect(group(idle)).toEqual(['brana', 'pell'])
+  expect(gather(run(idle, { type: 'switch', actor: 'pell', to: 'brana' }), content, { at: 'dagna', waits: ['brana'] })).toEqual({ type: 'delay', actor: 'brana', after: 'dagna' })
+  const spent = end(run(start, { type: 'total-defense', actor: 'brana' }))
+  expect(gather(spent, content, { at: 'dagna', waits: ['brana'] })).toBeNull()
+})

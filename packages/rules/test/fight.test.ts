@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkBuild, needsOf, currentActor, defineActionHandler, defineHandler, equip, fullAttack, giveItem, optionsFor, outcomeFor, space, spellbooks, takeImmediate, together, whoMayStrike, whyNot } from '../src/index.ts'
+import { checkBuild, needsOf, currentActor, defineActionHandler, defineHandler, equip, fullAttack, giveItem, loadGame, moveBefore, optionsFor, saveGame, outcomeFor, space, spellbooks, takeImmediate, together, whoMayStrike, whyNot } from '../src/index.ts'
 import { contentOf, openField, pack, Table } from '../src/testing.ts'
 import { content, definitions, handlers, soldier, table } from './fixtures.ts'
 
@@ -607,5 +607,121 @@ describe('heroes who act one after another', () => {
     t.do({ type: 'end-turn', actor: tarn })
     expect(now()).toBe(mira)
     expect(t.has(mira, 'feature.total-defense')).toBe(true)
+  })
+})
+
+describe('a turn that has been ended', () => {
+  const rich = contentOf(pack('test', [...definitions, { id: 'feature.breather', name: 'Breather', kind: 'condition', on: { 'turn.ended': { handler: 'breathe' } } }],
+    [...handlers, defineHandler({ name: 'breathe', on: 'turn.ended', doc: 'Heals at the end of each turn.', run(ctx) { ctx.heal(ctx.self, 1, ctx.self) } })]))
+  const four = (map: Record<string, [number, number]> = {}) => {
+    const t = new Table(rich)
+    const [mira, tarn, vex] = ['Mira', 'Tarn', 'Vex'].map((name) => t.hero(soldier(name))) as [string, string, string]
+    const brute = t.monster('creature.brute')
+    t.fight({ [mira]: [2, 2], [tarn]: [2, 5], [brute]: [15, 5], [vex]: [2, 8], ...map })
+    t.edit((w) => { w.state.encounter!.goOn = true })
+    return { t, mira, tarn, vex, brute, now: () => currentActor(t.state.encounter!), end: (id: string) => t.do({ type: 'end-turn', actor: id }) }
+  }
+  /** Mira, Tarn, then the brute, then Vex. */
+  it('can go on while friends act right after it, with what was left of it', () => {
+    const { t, mira, tarn, brute, now, end } = four()
+    t.do({ type: 'move', actor: mira, path: [{ x: 3, y: 2 }, { x: 4, y: 2 }] })
+    end(mira)
+    expect(now()).toBe(tarn)
+    expect(t.look(together)).toEqual([tarn, mira])
+    t.do({ type: 'move', actor: tarn, path: [{ x: 3, y: 5 }, { x: 4, y: 5 }] })
+    t.do({ type: 'switch', actor: tarn, to: mira })
+    expect(now()).toBe(mira)
+    expect(t.state.encounter!.turns[mira]).toMatchObject({ move: 0, standard: 1, moved: true })
+    t.do({ type: 'total-defense', actor: mira })
+    end(mira)
+    expect(now()).toBe(tarn)
+    expect(t.state.encounter!.turns[tarn]).toMatchObject({ move: 0, standard: 1 })
+    end(tarn)
+    expect(now()).toBe(brute)
+    expect(t.state.encounter).toMatchObject({ ended: [], waiting: [], round: 1 })
+  })
+  it('keeps the places in the order', () => {
+    const { t, mira, tarn, brute, vex, end } = four()
+    end(mira)
+    t.do({ type: 'switch', actor: tarn, to: mira })
+    expect(t.state.encounter!.order.map((e) => e.creature)).toEqual([mira, tarn, brute, vex])
+  })
+  it('is over for good as soon as somebody else acts, and in a new round', () => {
+    const { t, mira, tarn, vex, brute, now, end } = four()
+    end(mira)
+    end(tarn)
+    end(brute)
+    expect(now()).toBe(vex)
+    expect(t.look(together)).toEqual([vex])
+    expect(t.refused({ type: 'switch', actor: vex, to: tarn })).toBe('does not act together with Vex')
+    end(vex)
+    expect(now()).toBe(mira)
+    expect(t.look(together)).toEqual([mira, tarn])
+  })
+  it('begins once and ends once, when the last of them is done', () => {
+    const { t, mira, tarn, end } = four()
+    t.edit((w) => { w.applyFeature(mira, 'feature.total-defense', { source: mira, duration: { rounds: 1 } }) })
+    const ends = () => t.state.creatures[mira]!.damage
+    t.edit((w) => { w.creature(mira).damage = 8; w.applyFeature(mira, 'feature.breather', { source: mira }) })
+    end(mira)
+    expect(ends()).toBe(8)
+    t.do({ type: 'switch', actor: tarn, to: mira })
+    end(mira)
+    expect(ends()).toBe(8)
+    expect(t.has(mira, 'feature.total-defense')).toBe(true)
+    end(tarn)
+    expect(ends()).toBe(7)
+  })
+  it('is over at once if nobody follows who can act', () => {
+    const { t, mira, tarn, brute, now, end } = four()
+    t.edit((w) => { w.creature(tarn).damage = 14; w.checkDown(tarn, tarn, null) })
+    end(mira)
+    expect(now()).toBe(brute)
+    expect(t.state.encounter!.ended).toEqual([])
+  })
+  it('stays ended for whoever is brought down, and for the others it stays open', () => {
+    const { t, mira, tarn, end } = four()
+    end(mira)
+    t.edit((w) => { w.creature(mira).damage = 14; w.checkDown(mira, tarn, null) })
+    expect(t.look(together)).toEqual([tarn])
+    expect(t.refused({ type: 'switch', actor: tarn, to: mira })).toBe('cannot act now')
+  })
+  it('is final for everybody if the one after it waits for an enemy', () => {
+    const { t, mira, tarn, brute, now, end } = four()
+    end(mira)
+    t.do({ type: 'delay', actor: tarn, after: brute })
+    expect(now()).toBe(brute)
+    expect(t.state.encounter!.ended).toEqual([])
+  })
+  it('does not come a second time in a round after a readied blow against somebody who acts later', () => {
+    const { t, mira, tarn, brute, now, end } = four()
+    end(mira)
+    t.edit((w) => moveBefore(w, mira, brute))
+    end(tarn)
+    expect(now()).toBe(brute)
+    expect(t.state.encounter!.ended).toEqual([])
+    expect(t.state.encounter!.order.slice(0, 3).map((e) => e.creature)).toEqual([mira, tarn, brute])
+  })
+  it('is open for the player alone', () => {
+    const { t, mira, tarn, end } = four()
+    t.edit((w) => { for (const id of [mira, tarn]) w.creature(id).controller = 'ai' })
+    end(mira)
+    expect(t.look(together)).toEqual([tarn])
+  })
+  it('is final unless the fight says otherwise', () => {
+    const { t, mira, tarn, end } = four()
+    t.edit((w) => { w.state.encounter!.goOn = false })
+    end(mira)
+    expect(t.look(together)).toEqual([tarn])
+  })
+  it('is saved, and older saves have none', () => {
+    const { t, mira, end } = four()
+    end(mira)
+    const loaded = loadGame(saveGame(t.state), rich)
+    expect(loaded.ok && loaded.state.encounter).toMatchObject({ goOn: true, ended: [mira] })
+    const old = JSON.parse(saveGame(t.state)) as { state: { encounter: Record<string, unknown> } }
+    for (const key of ['goOn', 'ended']) delete old.state.encounter[key]
+    const again = loadGame(JSON.stringify(old), rich)
+    expect(again.ok && again.state.encounter).toMatchObject({ goOn: false, ended: [] })
   })
 })

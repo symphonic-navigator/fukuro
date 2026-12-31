@@ -13,7 +13,7 @@ import { readPreparations } from './preparing.ts'
 import { keepUp } from './upkeep.ts'
 import { fetched, isElsewhere, leftThere, sendElsewhere, setElsewhere, showElsewhere, TOLD } from './elsewhere.ts'
 import { around } from './script-game.ts'
-import { placeFor } from './wear.ts'
+import { arm, placeFor } from './wear.ts'
 import type { TrapState } from './traps.ts'
 import { SET_STATES, STANCES, type Faction, type ObjectState, type Stance } from './scene.ts'
 
@@ -82,7 +82,7 @@ export function aidFault(content: Content, said: unknown): string | null {
 export const rationFault = (content: Content, said: unknown): string | null => (typeof said !== 'string' || said === 'none' || content.has(said) ? null : `there is no item "${said}"`)
 /** The settings of a story, as those who walk and fight ask for them. */
 export const runSettingsOf = (s: Settings): RunSettings => ({
-  sight: s.sight, backs: s.backs, sure: s['time-to-notice'], sighting: s['stop-for-enemies'], ...s.noise, ambush: s.ambush, calm: s.calm, leftBehind: s['left-behind'], falling: s.falling, foesDie: s['enemies-falling'] === 'dies', noticing: s.noticing, tries: s.tries, throughDoors: s['noticing-through-doors'], aid: aidOf(s['first-aid']), cleverness: s.cleverness, tricks: s.tricks, reinforcements: s.reinforcements, karmic: s['karmic-dice'],
+  sight: s.sight, backs: s.backs, sure: s['time-to-notice'], sighting: s['stop-for-enemies'], ...s.noise, ambush: s.ambush, calm: s.calm, leftBehind: s['left-behind'], falling: s.falling, goOn: s['ended-turns'] === 'can-go-on', foesDie: s['enemies-falling'] === 'dies', noticing: s.noticing, tries: s.tries, throughDoors: s['noticing-through-doors'], aid: aidOf(s['first-aid']), cleverness: s.cleverness, tricks: s.tricks, reinforcements: s.reinforcements, karmic: s['karmic-dice'],
   odds: { rolls: s['enemy-rolls'], toughness: s['enemy-hit-points'], damage: s['damage-to-party'], criticals: s['critical-hits'] }, held: s.held, careful: s.careful, rest: s.rest, swap: s.swap, rations: s.rations === 'none' ? null : s.rations, nights: s.nights as RunSettings['nights'], sets: s['weapon-sets'],
   reading: s['mind-reading'], places: s['show-places'], together: s['shared-initiative'], breakage: s.breakage, party: s['party-size'] === 'any' ? null : s['party-size'],
   prepare: prepareOf(s),
@@ -219,6 +219,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         heal: { changes: ['hurt', 'feature'], tells: 'healed', params: { dice: 'text', 'character?': 'character', 'party?': 'flag', 'once?': 'any', 'hours?': 'number' }, doc: 'Somebody gets hit points back: "dice" says how many, such as 2d8 or 1d8+1, rolled for each of them. Without a character it is whoever talks, or the main character. "party: true" is everybody who comes along. Whoever is unhurt gets nothing. "once" is the id of a feature that marks whom it has healed, for "hours", or until the next night: whoever has it gets nothing more. The player reads how much everybody got.' },
         wound: { changes: ['hurt'], params: { points: 'number', 'character?': 'character', 'party?': 'flag' }, doc: 'Somebody loses hit points: a fall, cold water, a slap. Nobody falls by it, the last hit point stays. Without a character it is whoever talks, or the main character. "party: true" is everybody who comes along.' },
         equip: { changes: ['wears'], params: { item: 'item', 'character?': 'character' }, doc: 'Somebody of the party takes a thing that the party has and puts it on: out of the bag, from the chest at home, or from whoever wears it, in this order. What was in its place goes into the bag. If the party does not have it, or it does not fit them, nothing happens. { fact: wears } says how it came out. Without a character it is whoever talks, or the main character.' },
+        arm: { changes: ['wears'], params: { 'character?': 'character' }, doc: 'Somebody of the party who has a hand free takes a weapon and a shield out of the bag, the best of each that they are trained with. What they hold already stays, and what others wear or have in a weapon set does too. With nothing fitting in the bag nothing happens. Without a character it is whoever talks, or the main character.' },
         part: { params: { character: 'character' }, doc: 'Somebody leaves the party, but stays where they are.' },
         lose: { params: { character: 'character', 'berserk?': 'flag' }, doc: 'A companion is lost for good and turns against the party, with all they wear. They strike at whoever is closest; with "berserk: false" they fight with a clear head, on the side of the enemies. The main character is never lost. "join" brings somebody back.' },
         arrive: { changes: 'nothing', params: { character: 'character', 'in?': 'any' }, doc: 'Somebody comes to where the party is. With "in", the name of the file of another scene, they go there instead, and the party finds them at their place, whether it has been there or not.' },
@@ -386,6 +387,11 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
             unequip(w, id)
             equip(w, wearer, id, slot)
           })
+        }
+        case 'arm': {
+          const taker = creatureOf(world, String(effect.with['character'] ?? who ?? party(world).main))
+          if (taker === undefined || !world.game.party.some((m) => m.creature === taker)) throw new Error(`arm: ${character} does not belong to the party.`)
+          return edit(world, (w) => arm(w, taker))
         }
         case 'part': {
           const next = creature === undefined ? world : edit(world, (w) => { leaveParty(w, creature); w.creature(creature).side = OTHERS; w.touch() })

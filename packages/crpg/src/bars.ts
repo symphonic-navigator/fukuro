@@ -155,7 +155,8 @@ const themeOf = (a: Ability, content: Content): Theme => { const action = action
 
 interface Variants { name: string; of: string[] }
 const variants = new WeakMap<Content, Map<string, Variants>>()
-const words = (name: string): string[] => name.split(/[\s,:]+/).filter((w) => w.length > 2 && !/^(of|the|and|for)$/i.test(w))
+/** The words of a name that say something. */
+export const wordsOf = (name: string): string[] => name.split(/[\s,:]+/).filter((w) => w.length > 2 && !/^(of|the|and|for)$/i.test(w))
 /** What it does, without how much and how far. Two spells of one form that share a word in their names are variants of each other. */
 const formOf = ({ target, save, damage, heal, apply, pours, zone, attack, shots, handler, params, tags, toggle, spell }: Action): string =>
   JSON.stringify([target.kind, target.only, target.except, save && [save.type, save.effect, save.harmless], damage.map((d) => d.type), heal !== undefined, apply.map((a) => a.feature), pours, zone?.feature, attack, shots !== undefined, handler, params, [...tags].sort(), toggle, spell?.school])
@@ -168,7 +169,7 @@ function variantsOf(content: Content): Map<string, Variants> {
     const form = formOf(action)
     const some = piles.get(form) ?? []
     piles.set(form, some)
-    const common = (it: Variants) => words(it.name).filter((w) => words(action.name).includes(w))
+    const common = (it: Variants) => wordsOf(it.name).filter((w) => wordsOf(action.name).includes(w))
     const pile = some.find((it) => common(it).length > 0)
     if (pile) [pile.name, pile.of] = [common(pile).join(' '), [...pile.of, action.id]]
     else some.push({ name: action.name, of: [action.id] })
