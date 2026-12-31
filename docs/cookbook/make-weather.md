@@ -45,6 +45,8 @@ Use this when it shall rain, blow or thunder in a scene, or when a landscape of 
 
    Where the leader stands decides. Under a roof thunder is dull, and hardly any light falls in.
 
+   The same roofs say what a house is for hidden things: [hide-something.md](hide-something.md).
+
 3. A landscape that lights itself does not see the lamps of the scene, so it has to be told. Give what `build` returns a `setSky({ level, from })`: `level` is from 0 to 1, `from` points to the lightning. Add `BOLT` times `level` to what the sky lights, and mix the haze with `BOLT` by `level * HAZE_LIGHT`, as the stage does with the background. Both come from `@fukuro/game/land`. A show with a sky of its own reads `stage.lightning`: [add-a-show.md](add-a-show.md).
 
 ## Check
