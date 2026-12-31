@@ -7,6 +7,8 @@ import {
   eyeOf, foesInSight, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
   fileNotes, notesOf, readNote,
 } from '@fukuro/crpg'
+import type { ThingPicture } from '@fukuro/game'
+import { COINS, pictureOfThing } from '../gui/things.ts'
 import { Rises } from '../game/rises.ts'
 import type { Line } from '../game/teller.ts'
 import type { Message, MessageKind } from '../game/messages.ts'
@@ -2615,7 +2617,7 @@ export class Tale {
     if (text) this.session.write({ tone: 'turn', kind: 'message', text, details: [] })
     if (outcome === 'won') {
       const { stacks, money } = leftBehind(this.game.world, ended, this.goodsDeps)
-      if (stacks.length > 0 || money > 0) this.#add('item', 'Left behind', firstInWords(stacks, this.deps.content, money))
+      if (stacks.length > 0 || money > 0) this.#add('item', 'Left behind', firstInWords(stacks, this.deps.content, money), [...stacks.slice(0, 4).map((it) => pictureOfThing({ ...it.spec, base: it.spec.item }, this.deps.content)), ...(money > 0 ? [COINS] : [])])
     }
     this.fighting = false
     this.outcome = null
@@ -2842,7 +2844,7 @@ export class Tale {
     const from = this.#between(leader!)
     return { goal: guide.goal, who: leader!, from, ...onward(guide.way, from) }
   }
-  #add(kind: MessageKind, title: string, text: string): void { this.session.announce(kind, title, text) }
+  #add(kind: MessageKind, title: string, text: string, pictures?: readonly ThingPicture[]): void { this.session.announce(kind, title, text, pictures) }
   /** What the party has learned since the last time, and who can go up a level now. */
   #counted(): void {
     const { game: state } = this.game.world
@@ -2885,8 +2887,8 @@ export class Tale {
   #tellItem(item: string, count: number, gone = 'Gone'): void {
     const many = Math.abs(count)
     // The bag has nothing to show for it, so it says where to look.
-    if (count > 0 && this.#isNote(item)) return this.#add('item', 'New in the journal', this.story.content.nameOf(item))
-    if (many > 0) this.#add('item', count > 0 ? 'Received' : gone, `${this.story.content.nameOf(item)}${many > 1 ? ` × ${many}` : ''}`)
+    if (count > 0 && this.#isNote(item)) return this.#add('item', 'New in the journal', this.story.content.nameOf(item), [pictureOfThing({ base: item }, this.#o.content)])
+    if (many > 0) this.#add('item', count > 0 ? 'Received' : gone, `${this.story.content.nameOf(item)}${many > 1 ? ` × ${many}` : ''}`, count > 0 ? [pictureOfThing({ base: item }, this.#o.content)] : [])
   }
   /** Those the player has been told of. A conversation tells of them before it commits. */
   readonly #rests = new WeakSet<StoryEvent>()
@@ -2897,7 +2899,7 @@ export class Tale {
     this.#add('rested', String(event['words'] ?? ''), 'The party is rested')
   }
   #tellMoney(money: number): void {
-    if (money !== 0) this.#add('item', money > 0 ? 'Received' : 'Paid', coins(Math.abs(money), this.#o.content))
+    if (money !== 0) this.#add('item', money > 0 ? 'Received' : 'Paid', coins(Math.abs(money), this.#o.content), money > 0 ? [COINS] : [])
   }
   /** `told`: how many of an item the player knows about already, fewer than none if they are gone. */
   #tell(events: readonly StoryEvent[], told = new Map<string, number>(), gone = 'Gone'): void {

@@ -371,6 +371,16 @@
 :is(.news, .news-words) button { min-height: 0; overflow: hidden; pointer-events: auto; cursor: pointer; animation: g-glide .34s cubic-bezier(.2, .9, .3, 1) } :is(.news, .news-words) [data-going] button { visibility: hidden; pointer-events: none }
 :is(.news, .news-words) i { position: absolute; inset: calc(0.3 * var(--u)) 0 0; font-style: normal; animation: g-shard .75s linear both }
 :is(.news, .news-words) span { opacity: .75 } .news [data-kind=quest] b { font: 500 calc(1.35 * var(--u)) / 1.1 var(--title) } .news :is([data-kind=quest], [data-kind=level], [data-kind=experience], [data-kind=rested]) b { color: var(--lamp) } .news :is([data-kind=injury], [data-kind=ended]) b { color: #ff9d8c }
+/* What the party has gained: larger, with its pictures in a light, so that it is seen beside a conversation, too. The pictures stay in one piece and fade. */
+.news [data-gain] { grid-template-columns: auto 1fr; align-items: center; margin-bottom: calc(0.3 * var(--u)) }
+.news-things { display: flex; gap: calc(0.3 * var(--u)); padding-right: calc(0.3 * var(--u)); overflow: hidden; animation: g-glide .34s cubic-bezier(.2, .9, .3, 1) } .news [data-going] .news-things { animation: g-away .5s both }
+.news .news-things > span { opacity: 1; width: calc(3.6 * var(--u)); height: calc(3.6 * var(--u)); padding: calc(0.3 * var(--u)); border: 1px solid var(--lamp); border-radius: calc(0.4 * var(--u)); background: #071315e0; animation: g-gained 1.1s .3s ease-in-out 3 alternate both }
+.news [data-gain] :is(button, i) { flex-direction: column; align-items: flex-start; padding-block: calc(0.45 * var(--u)) calc(0.55 * var(--u)) } .news [data-gain] b { font: 500 calc(1.5 * var(--u)) / 1.15 var(--title); color: var(--lamp) }
+.news [data-gain] i { inset: auto; grid-area: 1 / 2; position: relative }
+/* Several: a row of small pictures, and the names below it in plain letters, so that a long list stays flat. */
+.news [data-gain=many] { grid-template-columns: 1fr } .news [data-gain=many] i { grid-area: 2 / 1 } .news [data-gain=many] .news-things > span { width: calc(2.8 * var(--u)); height: calc(2.8 * var(--u)) }
+.news [data-gain=many] :is(button, i) { margin-top: calc(0.2 * var(--u)) } .news [data-gain=many] b { font: 600 calc(1.1 * var(--u)) / 1.25 var(--ui-text) }
+@keyframes g-gained { from { box-shadow: inset 0 0 0 0 transparent } to { box-shadow: inset 0 0 calc(1.4 * var(--u)) calc(0.2 * var(--u)) color-mix(in srgb, var(--lamp) 70%, transparent) } }
 .news-words b { font-size: calc(1.2 * var(--u)) } .news-words :is([data-kind=note], [data-kind=bad]) b { font: 500 calc(1.3 * var(--u)) / 1.2 var(--title) } .news-words [data-kind=bad] b { color: #ffc2b2 }
 @keyframes g-room { from { grid-template-rows: 0fr; padding-top: 0 } } @keyframes g-close { to { grid-template-rows: 0fr; padding-top: 0 } }
 @keyframes g-glide { from { transform: translateY(calc(3.2 * var(--u))); opacity: 0 } 45% { opacity: 1 } }

@@ -1,10 +1,16 @@
 // What the player is told in passing. Nothing of it may cover the picture: what has happened stands at the side, three at once, and the others wait
-// for their turn. A plain word, such as why something does not work, stands in the middle, and the next one takes its place.
+// for their turn. What the party has gained goes before all of it, with its picture. A plain word, such as why something does not work, stands in the middle, and the next one takes its place.
+import type { ThingPicture } from '@fukuro/game'
+
 export type MessageKind = 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'rested' | 'ended' | 'said' | 'note' | 'bad'
-export interface Message { id: number; kind: MessageKind; title: string; text: string; /** It has been read and is bursting. */ going: boolean; /** Counts up when the same is said again while it is still there. */ again: number }
+export interface Message { id: number; kind: MessageKind; title: string; text: string; /** Of what the party has gained by it. */ pictures: readonly ThingPicture[]; /** It has been read and is bursting. */ going: boolean; /** Counts up when the same is said again while it is still there. */ again: number }
 
 /** So many of what has happened are seen at once. More wait, so that nothing goes unread. */
 const MOST = 3
+/** Besides them, one that tells what the party has gained: it waits for nobody but its own kind. */
+const MOST_GAINS = 1
+/** Short as it is, it comes in the middle of other things to read. In seconds. */
+const LEAST_FOR_GAINS = 8
 /** So many words in the middle. More, and the oldest makes room. */
 const MOST_WORDS = 2
 /** Their texts are names. Several under the same heading share one message, up to so many letters. */
@@ -12,6 +18,8 @@ const LISTS: ReadonlySet<MessageKind> = new Set(['done', 'item', 'level', 'injur
 const LONGEST_LIST = 90
 /** A plain word: it answers what the player has just done, or was called out. The log has it if it matters. */
 export const isWord = (kind: MessageKind): boolean => kind === 'note' || kind === 'bad' || kind === 'said'
+/** The party has something that it did not have before. */
+const isGain = ({ pictures }: Pick<Message, 'pictures'>) => pictures.length > 0
 /** So long it takes to burst, in seconds. */
 export const BURST = 0.95
 
@@ -25,9 +33,9 @@ export class Messages {
 
   constructor(changed: () => void) { this.#changed = changed }
   /** False: exactly this is the newest already, and stays longer now. */
-  add(kind: MessageKind, title: string, text: string): boolean {
-    const word = isWord(kind)
-    const last = [...this.all, ...this.#waiting].findLast((it) => !it.going && isWord(it.kind) === word)
+  add(kind: MessageKind, title: string, text: string, pictures: readonly ThingPicture[] = []): boolean {
+    const [word, gain] = [isWord(kind), isGain({ pictures })]
+    const last = [...this.all, ...this.#waiting].findLast((it) => !it.going && isWord(it.kind) === word && isGain(it) === gain)
     const more = last?.kind === kind && last.title === title
     // Two of the same thing are two things.
     if (more && last.text === text && kind !== 'item' && kind !== 'experience') {
@@ -35,10 +43,10 @@ export class Messages {
       return false
     }
     if (more && LISTS.has(kind) && last.text.length + text.length < LONGEST_LIST) {
-      this.#set(last.id, { text: `${last.text}, ${text}`, again: last.again + 1 })
+      this.#set(last.id, { text: `${last.text}, ${text}`, pictures: [...new Map([...last.pictures, ...pictures].map((it) => [JSON.stringify(it), it])).values()], again: last.again + 1 })
       return true
     }
-    const one: Message = { id: ++this.#count, kind, title, text, going: false, again: 0 }
+    const one: Message = { id: ++this.#count, kind, title, text, pictures, going: false, again: 0 }
     if (!word) {
       this.#waiting = [...this.#waiting, one]
       this.#next()
@@ -52,17 +60,20 @@ export class Messages {
   }
   /** Whoever waits comes as soon as there is room. */
   #next(): void {
-    const room = MOST - this.all.filter((it) => !isWord(it.kind)).length
-    if (room <= 0 || this.#waiting.length === 0) return
-    this.all = [...this.all, ...this.#waiting.slice(0, room)]
-    this.#waiting = this.#waiting.slice(room)
+    const here = this.all.filter((it) => !isWord(it.kind))
+    const take = (gain: boolean, most: number) => this.#waiting.filter((it) => isGain(it) === gain).slice(0, Math.max(0, most - here.filter((it) => isGain(it) === gain).length))
+    const [gains, others] = [take(true, MOST_GAINS), take(false, MOST)]
+    if (gains.length + others.length === 0) return
+    this.all = [...gains, ...this.all, ...others]
+    this.#waiting = this.#waiting.filter((it) => !gains.includes(it) && !others.includes(it))
   }
   /** In seconds. Whoever reads begins at the top, so those above it in the same place count as well. */
   timeFor(id: number): number {
-    const word = this.all.some((it) => it.id === id && isWord(it.kind))
+    const one = this.all.find((it) => it.id === id)
+    const word = one !== undefined && isWord(one.kind)
     const here = this.all.filter((it) => !it.going && isWord(it.kind) === word)
     const letters = here.slice(0, here.findIndex((it) => it.id === id) + 1).reduce((sum, it) => sum + it.title.length + it.text.length, 0)
-    return Math.min(16, Math.max(4.5, 2.5 + letters * 0.06))
+    return Math.min(16, Math.max(one && isGain(one) ? LEAST_FOR_GAINS : 4.5, 2.5 + letters * 0.06))
   }
   burst(id: number): void {
     if (!this.all.some((it) => it.id === id && !it.going)) return

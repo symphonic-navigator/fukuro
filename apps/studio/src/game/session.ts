@@ -6,6 +6,7 @@ import {
 import { LikenessSchema, packed, readPictures, type Likeness, type Pictures } from '@fukuro/portraits'
 import { brainHere, decide, DIFFICULTIES, goingOn, makingUp, newMinds, ponder, thinking, type Brain, type Difficulty, type Intention, type Minds, type Said, type Thought } from '@fukuro/mind'
 import { describeAll, describeSaid, findsOf, handOver, onTheWay, readBars, readMinds, readSpellLists, refit, runUp, SceneSchema, steeredBy, tableOf, fallTogether, wentWell, tells, throwsOf, type SceneTable, type HeroBars, type SpellList, type LiveFight, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
+import type { ThingPicture } from '@fukuro/game'
 import type { ActorView, Cue } from '@fukuro/render'
 import { z } from 'zod'
 import { cuesFor } from './cues.ts'
@@ -176,8 +177,8 @@ export class Session {
     if (lines.length > 0) this.#set({ log: [...this.#now.log, ...lines.map((line) => ({ ...line, seq: this.#lineId++ }))].slice(-LONGEST) })
   }
   /** Something has happened: the player sees it, and finds it in the log later. */
-  announce(kind: MessageKind, title: string, text: string): void {
-    if (this.messages.add(kind, title, text)) this.write({ tone: TONES[kind] ?? 'plain', kind: 'message', text: title ? `${title}: ${text}` : text, details: [] })
+  announce(kind: MessageKind, title: string, text: string, pictures: readonly ThingPicture[] = []): void {
+    if (this.messages.add(kind, title, text, pictures)) this.write({ tone: TONES[kind] ?? 'plain', kind: 'message', text: title ? `${title}: ${text}` : text, details: [] })
   }
   /** Words that nobody in the rules has said. */
   narrate(lines: { who: string | null; text: string }[]): void {
