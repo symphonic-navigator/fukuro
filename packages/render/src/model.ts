@@ -1,12 +1,12 @@
 // Figures from model files: a skinned mesh with clips, moved by the same poses as the figures built by code.
 import { AnimationClip, Color, Group, MathUtils, Matrix4, Mesh, MeshStandardMaterial, MeshStandardNodeMaterial, NoColorSpace, Object3D, Quaternion, QuaternionKeyframeTrack, SkinnedMesh, Vector3, VectorKeyframeTrack, type Interpolant, type Material, type Node } from 'three/webgpu'
-import { abs, dot, float, max, mix, normalView, normalWorld, normalize, positionView, smoothstep, texture, uniform, vec3, vertexColor } from 'three/tsl'
+import { dot, float, max, mix, normalize, smoothstep, texture, uniform, vec3, vertexColor } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { Baked, Mover, Stance } from '@fukuro/movement'
 import { LASTING, type Figure, type PoseName, type Sitting } from './catalog.ts'
 import { treadOf, type Tread } from './steps.ts'
-import { dissolving, landGlow, landGlowFrom } from './shared.ts'
+import { dissolving, figureGlow } from './shared.ts'
 
 /** Which piece of which clip a pose is, in seconds. A blow lands at `hit`, halfway through the pose. */
 export interface ClipUse { clip: string; from?: number; hit?: number; to?: number; /** Plays this much faster. */ rate?: number }
@@ -194,14 +194,6 @@ export function figureSkin(old: Material, own?: Record<Part, string>, tints: Tin
   material.emissiveNode = figureGlow(color)
   return dissolving(material)
 }
-/** What every figure has besides the lamps: a bright edge, and the light of the landscape. */
-export function figureGlow(color: Node<'vec3'>): Node<'vec3'> {
-  const rim = float(1).sub(abs(dot(normalView, normalize(positionView)))).pow(3)
-  // A cave has no sky for metal to mirror, so a little of its own color stands in for it.
-  return color.mul(0.07).add(mix(color, vec3(0.5), 0.15).mul(rim).mul(0.3))
-    .add(color.mul(landGlow).mul(max(dot(normalWorld, landGlowFrom), 0).mul(0.8).add(0.2)))
-}
-
 const linear = (color: string) => { const { r, g, b } = new Color(color); return vec3(r, g, b) }
 
 const BLEND = 0.16
