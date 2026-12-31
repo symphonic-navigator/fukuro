@@ -45,7 +45,7 @@ Use this when the game shall take the camera for a moment: a gate falls, somebod
    | `look({ on, rotation, tilt, zoom }, seconds)` | Moves the camera. `on` is a character, `speaker`, the key of a spot or an object, or `[x, y]`. What you leave out stays. Without seconds it is a cut |
    | `wait(seconds)` | Holds the picture |
    | `move(who, movement)` | Somebody does a [movement](make-a-movement.md) once, such as `await stage.move('character.warden', 'curtsy')`. It goes on when the movement is over; without `await` other things happen meanwhile. `who` is a character, or `speaker` for whoever leads the party |
-   | `walk(who, { from, to, run })` | Somebody walks or runs, around walls and through doors, until they are there. `from` and `to` are a character, `speaker`, the key of a spot, an object or a passage, or `[x, y]`. What you leave out is where they stand. Only for the eyes: see [Let somebody come running](#let-somebody-come-running) |
+   | `walk(who, { from, to, run })` | Somebody walks or runs, around walls and through doors, until they are there. `from` and `to` are a character, `speaker`, the key of a spot, an object or a passage, or `[x, y]`. What you leave out is where they stand. Only for the eyes: see "Let somebody come running" below |
    | `sound(name, { loud, pitch, muffle })` | Plays a [sound](add-a-sound.md) and does not wait for it, such as `stage.sound('gong', { pitch: 0.7 })` |
    | `next()` | The next one of `effects` happens now. Those without a `next()` happen at the end |
    | `with` | What the story said |
@@ -82,7 +82,7 @@ You never put the camera by or fetch it back. The engine does (`camera.push(true
 | An effect fails | The game as it was before the sequence, and a message. A conversation that waited for it is over |
 | The player leaves or loads another game | Nothing of it |
 
-### Let somebody come running
+**Let somebody come running.**
 
 `stage.walk` is only what one sees. Where somebody stands afterwards is an effect, `go-to`, so that whoever skips finds them at the same place. `to` is `party`, for a place beside whoever leads it, `home`, for their own place in the scene, or the key of a spot, an object or a passage.
 
