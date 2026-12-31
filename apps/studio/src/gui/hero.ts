@@ -1,6 +1,6 @@
 // The page of a hero, ready to be shown: the numbers, what they are made of, and who decides in a fight.
 import type { Hero, Pages } from '@fukuro/game'
-import { look, progressOf, type Content, type GameState } from '@fukuro/rules'
+import { LONGEST_NAME, look, progressOf, type Content, type GameState } from '@fukuro/rules'
 import { numbersOf, signed, type Figure, type Numbers } from '../game/numbers.ts'
 import type { Studio } from '../studio.ts'
 import { regardsAt } from './regards.ts'
@@ -16,6 +16,8 @@ export function whatOf(state: GameState, content: Content, id: string): { classe
 }
 /** How far it is to the next level. Null: goes up no levels. */
 export function progressFor(state: GameState, content: Content, id: string): Pages['hero']['data']['progress'] {
+  // A companion goes up with its master.
+  if (state.creatures[id]!.link) return null
   const { level, experience, from, next, ready } = look(state, content, (w) => progressOf(w, id))
   if (level === 0) return null
   return { level, words: next === null ? 'the highest there is' : `${count(experience)} of ${count(next)}`, share: next === null ? 1 : Math.min(1, (experience - from) / Math.max(1, next - from)), ready }
@@ -32,7 +34,8 @@ export function numbersFor(state: GameState, id: string, content: Content): Numb
 const figureOf = ({ key, name, value, text, parts, note, dim }: Figure): Pages['hero']['data']['main'][number] => ({
   id: key, name, value, text, note: note ?? null, dim: dim ?? false, parts: parts.filter((it) => it.value !== 0).map((it) => ({ name: it.label, kind: it.type === 'untyped' ? null : it.type, value: signed(it.value), counts: it.counts })),
 })
-export function heroPageOf({ desk: open, session: running, tale }: Studio, hero: Hero): Pages['hero'] {
+export function heroPageOf(studio: Studio, hero: Hero): Pages['hero'] {
+  const { desk: open, session: running, tale } = studio
   const [desk, session] = [open!, running!]
   const { content, snapshot: { shown } } = session
   const { id } = hero
@@ -44,9 +47,10 @@ export function heroPageOf({ desk: open, session: running, tale }: Studio, hero:
       hero, acting: n.acting, main, scores, skills, about: [...main, ...scores, ...skills].find((it) => it.id === desk.chosen) ?? main[0]!, progress: progressFor(shown, content, id),
       effects: hero.effects.map((it) => ({ ...it, text: n.effects.find((e) => e.name === it.name)?.text ?? null })), abilities: n.traits,
       leanings: n.leanings, regards: tale ? regardsAt(tale, 'sheet', id) : [],
-      computer: creature.controller === 'ai',
+      computer: creature.controller === 'ai', naming: creature.link?.by === undefined || shown.encounter ? null : { longest: LONGEST_NAME },
     },
     orders: {
+      name: (name) => { if (name.trim() !== '') studio.dress({ type: 'name', actor: id, name: name.trim() }) },
       leaveToComputer: (on) => session.setController(id, on ? 'ai' : 'player'),
       openLevels: () => desk.open('level'), openReactions: () => desk.open('reactions'), openPortrait: () => desk.open('portrait'),
     },

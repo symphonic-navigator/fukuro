@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { BURST, type Message, type Messages } from '../game/messages.ts'
 import type { Studio } from '../studio.ts'
 import { Piece } from './Pieces.tsx'
-import { newsNow } from './screen.ts'
+import { momentsShown, newsNow } from './screen.ts'
 
 export function News({ studio }: { studio: Studio }) {
   const messages = studio.session?.messages
@@ -11,8 +11,9 @@ export function News({ studio }: { studio: Studio }) {
   if (!messages || studio.tale?.showing) return null
   return (
     <>
-      {newsNow(studio).map((it) => <Clock key={it.id} of={it} messages={messages} />)}
+      {[...newsNow(studio), ...momentsShown(studio)].map((it) => <Clock key={it.id} of={it} messages={messages} />)}
       <Piece studio={studio} name="news" />
+      <Piece studio={studio} name="moment" />
     </>
   )
 }

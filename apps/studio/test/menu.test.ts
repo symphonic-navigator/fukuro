@@ -9,7 +9,7 @@ const PARTS = [{ id: 'stars', page: { name: 'Stars', glyph: 'star', wheel: ['rou
 function table(fighting: boolean, { parts = PARTS as unknown[], spells = true, preparing = true } = {}) {
   const tale = { fighting, roaming: !fighting, map: null, company: false, leader: null, sneaking: false, inRounds: false, armed: false, isSplit: false, formation: 'line', shapes: shapesOf({ march: { formation: 'line' } } as never) }
   const desk = {
-    party: ['a', 'b'], spells: { isThere: spells }, preparing: { isThere: preparing }, wheel: null as unknown, said: '', page: null as string | null, trail: [] as unknown[], bestiary: { isFoe: () => false },
+    party: ['a', 'b'], heroes: ['a', 'b'], spells: { isThere: spells }, preparing: { isThere: preparing }, wheel: null as unknown, said: '', page: null as string | null, trail: [] as unknown[], bestiary: { isFoe: () => false },
     setWheel(wheel: unknown) { desk.wheel = wheel }, complain(words: string) { desk.said = words }, open(id: string) { desk.page = id },
   }
   return { parts, tale, desk, commander: { hit: null }, session: { snapshot: { shown: { creatures: {} } } } } as unknown as Studio

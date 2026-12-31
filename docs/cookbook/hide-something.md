@@ -30,9 +30,7 @@ Use this for secret doors, treasures and clues: anything the heroes must notice 
 
 2. That is all. Each hero rolls when the thing comes into range and sight, and again each time they get 10 feet nearer. The log shows a failed roll too, but never what was missed. Searching is a move action, reaches 10 feet and can be repeated.
 
-   A find lays its rolls beside the figure and into the log. Nobody has to wait for them.
-
-   The place glows for a moment, and the camera shows it: [point-the-camera.md](point-the-camera.md).
+   A find pops up large in the picture: who has noticed it, the `name`, and the `text` below it. So write a `text` that can be read at a glance. The place glows, the camera shows it ([point-the-camera.md](point-the-camera.md)), and the sound `found` is heard. A trap comes in red. It goes by itself, or with a click, Esc or B on the controller. The rolls lie beside the figure and stand in the log. Nobody has to wait for them. To show it another way, replace the piece `moment`: [replace-a-piece-of-the-screen.md](replace-a-piece-of-the-screen.md).
 
    Shall everybody have one try, and another one after the next level? That is a rule for a whole game:
 
