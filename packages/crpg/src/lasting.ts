@@ -1,6 +1,7 @@
 // What is at work on somebody, as the player reads it: what it gives, and how long it still lasts. Nothing of it is a secret.
 import type { Active, Content, Feature, Instance, World } from '@fukuro/rules'
 import { untilBrief, untilWords } from './control.ts'
+import { dyingOf, dyingWords, pointsOf } from './dying.ts'
 
 export interface Lasting {
   feature: string
@@ -77,6 +78,9 @@ export function lastingOn(w: World, id: string, held: 'end' | 'run-on' = 'end'):
     const near = lent.feature.kind === 'class-feature' && w.content.feature(lent.instance.feature).aura?.radius !== undefined
     if (KINDS.has(lent.feature.kind) || near) add(lent.feature, lent.instance, givenBy(w, [lent]), lent)
   }
+  // Here the text of the condition is the same for everybody, but what counts is how it stands with this one.
+  const [dying, sign] = [found.get('feature.dying'), dyingOf(w, id)]
+  if (dying && sign) Object.assign(dying, { text: dyingWords(w, id), left: sign.stable ? 'stable' : 'bleeding', brief: pointsOf(sign.hp) })
   return [...found.values()]
 }
 /** All of it in one line: "Shield of Faith: armor class +2, 9 more rounds." */
