@@ -9,4 +9,4 @@ modifiers:
   - { stat: speed, value: "-(speed.base / 2)" }
 # Nobody gets more tired than this.
 rules: [{ rule: can-charge, set: false }, { rule: immune.fatigue, set: true }]
-glyph: snail
+glyph: ball-and-chain

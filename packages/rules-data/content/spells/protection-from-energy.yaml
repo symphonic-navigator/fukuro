@@ -11,5 +11,5 @@ params:
   state: { left: "min(120, 12 * caster.level)" }
 spell: { lists: { cleric: 3, ranger: 2, wizard: 3 }, school: abjuration, resistance: true }
 worth: 0
-glyph: ward
+glyph: umbrella
 shelf: [Protection, Lasts long]

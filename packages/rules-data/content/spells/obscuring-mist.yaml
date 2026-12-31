@@ -6,5 +6,5 @@ pours: { ground: ground.mist, duration: { minutes: caster.level } }
 roll: No roll
 spell: { lists: { cleric: 1, wizard: 1 }, school: conjuration, descriptors: [creation] }
 worth: 2
-glyph: unseen
+glyph: mist
 shelf: [Ground, Protection, Many at once]

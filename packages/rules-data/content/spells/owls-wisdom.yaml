@@ -5,5 +5,5 @@ target: { kind: creature, who: allies, range: touch }
 save: { type: will, effect: negates, harmless: true }
 apply: [{ feature: feature.owls-wisdom, duration: { minutes: caster.level } }]
 spell: { lists: { cleric: 2, ranger: 2, wizard: 2 }, school: transmutation, resistance: true }
-glyph: eye
+glyph: owl
 shelf: [Strength for friends]

@@ -7,5 +7,5 @@ handler: choose-one
 params: { features: [feature.magic-vestment, feature.magic-shield], prompt: "armor or shield?", duration: { hours: caster.level } }
 spell: { lists: { cleric: 3 }, school: transmutation, resistance: true }
 worth: 3
-glyph: armor
+glyph: robe
 shelf: [Protection, Lasts long]

@@ -9,5 +9,5 @@ params: { dice: 1d4, features: [feature.fatigued] }
 roll: No roll
 spell: { lists: { cleric: 2 }, school: conjuration, descriptors: [healing], resistance: true }
 worth: 3
-glyph: heal
+glyph: renew
 shelf: [Healing]

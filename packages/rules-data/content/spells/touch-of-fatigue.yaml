@@ -6,5 +6,5 @@ attack: melee-touch
 save: { type: fort, effect: negates }
 apply: [{ feature: feature.fatigued, duration: { rounds: caster.level }, fresh: true }]
 spell: { lists: { wizard: 0 }, school: necromancy, components: VSM, resistance: true }
-glyph: hourglass
+glyph: weight
 shelf: [Control]

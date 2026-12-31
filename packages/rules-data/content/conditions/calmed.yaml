@@ -17,4 +17,4 @@ on:
     - { as: target, handler: lose-feature, params: { feature: feature.raging, reason: calm } }
   attack.declared: { as: target, handler: end-feature, params: { reason: attacked } }
   damage.dealt: { as: target, handler: end-feature, params: { reason: hurt } }
-glyph: lyre
+glyph: calm

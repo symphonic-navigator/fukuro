@@ -7,5 +7,5 @@ apply:
   - { feature: feature.covered-in-glitter, duration: { rounds: caster.level }, save: always }
   - { feature: feature.blinded-by-dust, duration: { rounds: caster.level } }
 spell: { lists: { bard: 2, wizard: 2 }, school: conjuration, descriptors: [creation] }
-glyph: star
+glyph: glitter
 shelf: [Control, Many at once]

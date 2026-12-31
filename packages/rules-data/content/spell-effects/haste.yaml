@@ -9,4 +9,4 @@ modifiers:
   - { stat: speed, value: "min(30, speed.base)", type: enhancement }
 on:
   attacks.assembling: { handler: extra-attack }
-glyph: wing
+glyph: swift

@@ -5,4 +5,4 @@ kind: spell-effect
 modifiers:
   - { stat: attack, value: "min(3, max(1, floor(caster.level / 3)))", type: luck }
   - { stat: damage.weapon, value: "min(3, max(1, floor(caster.level / 3)))", type: luck }
-glyph: star
+glyph: radiance

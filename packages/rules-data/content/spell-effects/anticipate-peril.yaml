@@ -5,4 +5,4 @@ kind: spell-effect
 modifiers: [{ stat: initiative, value: "min(5, caster.level)", type: insight }]
 on:
   roll.after: { handler: end-feature, params: { reason: it has happened }, when: { tag: initiative } }
-glyph: eye
+glyph: alarm

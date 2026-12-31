@@ -5,6 +5,6 @@ target: { kind: burst, range: "25 + 5 * floor(caster.level / 2)", size: 5 }
 pours: { ground: ground.grease, duration: { minutes: caster.level } }
 roll: Reflex negates
 spell: { lists: { bard: 1, wizard: 1 }, school: conjuration, descriptors: [creation] }
-glyph: drop
+glyph: puddle
 worth: 3
 shelf: [Ground, Control, Many at once]

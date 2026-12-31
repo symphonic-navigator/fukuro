@@ -6,4 +6,4 @@ modifiers:
   - { stat: attack, value: 2, type: morale }
   - { stat: save.all, value: 2, type: morale }
   - { stat: skill.all, value: 2, type: morale }
-glyph: star
+glyph: medal

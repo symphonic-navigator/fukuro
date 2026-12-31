@@ -5,5 +5,5 @@ target: { kind: creature, who: allies, range: touch }
 save: { type: will, effect: negates, harmless: true }
 apply: [{ feature: feature.eagles-splendor, duration: { minutes: caster.level } }]
 spell: { lists: { bard: 2, cleric: 2, wizard: 2 }, school: transmutation, resistance: true }
-glyph: wing
+glyph: eagle
 shelf: [Strength for friends]

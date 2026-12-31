@@ -10,4 +10,4 @@ modifiers:
 rules: [{ rule: can-charge, set: false }]
 on:
   feature.applying: { as: target, handler: worsen, params: { becomes: { feature.fatigued: feature.exhausted, feature.exhausted: feature.exhausted } } }
-glyph: hourglass
+glyph: weight

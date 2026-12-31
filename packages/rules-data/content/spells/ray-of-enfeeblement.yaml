@@ -8,5 +8,5 @@ handler: apply-rolled
 params: { feature: feature.enfeebled, dice: 1d6, bonus: "min(5, floor(caster.level / 2))", duration: { rounds: caster.level }, ability: str }
 worth: 5
 spell: { lists: { wizard: 1 }, school: necromancy, resistance: true }
-glyph: ray
+glyph: weaken
 shelf: [Control, Ranged]

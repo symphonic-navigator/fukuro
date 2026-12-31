@@ -5,5 +5,5 @@ target: { kind: creature, who: allies, range: touch }
 save: { type: will, effect: negates, harmless: true }
 apply: [{ feature: feature.resistance, duration: { minutes: 1 } }]
 spell: { lists: { bard: 0, cleric: 0, wizard: 0 }, school: abjuration, resistance: true }
-glyph: ward
+glyph: anvil
 shelf: [Protection, Strength for friends]

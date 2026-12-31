@@ -3,4 +3,4 @@ name: Lawful
 text: Weapons count as lawful.
 kind: spell-effect
 tags: [counts-as-lawful]
-glyph: sword
+glyph: ringed-sword

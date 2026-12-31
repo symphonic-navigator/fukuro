@@ -19,4 +19,4 @@ rules:
 on:
   feature.applying: { as: target, handler: worsen, params: { becomes: { feature.shaken: feature.panicked, feature.frightened: feature.panicked } } }
   feature.applied: { as: target, handler: drop-held }
-glyph: skull
+glyph: ghost

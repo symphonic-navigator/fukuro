@@ -5,5 +5,5 @@ target: { kind: creature, who: allies, range: touch }
 save: { type: will, effect: negates, harmless: true }
 apply: [{ feature: feature.foxs-cunning, duration: { minutes: caster.level } }]
 spell: { lists: { bard: 2, wizard: 2 }, school: transmutation, resistance: true }
-glyph: book
+glyph: fox
 shelf: [Strength for friends]

@@ -11,4 +11,4 @@ on:
   attack.missed: { handler: end-feature }
   save.after: { handler: end-feature }
   check.after: { handler: end-feature, when: { tag: skill } }
-glyph: word
+glyph: compass

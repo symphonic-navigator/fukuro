@@ -7,5 +7,5 @@ target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", only: [anim
 save: { type: will, effect: negates }
 apply: [{ feature: feature.dominated, duration: { rounds: caster.level } }]
 spell: { lists: {}, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
-glyph: eye-spell
+glyph: puppet-paw
 shelf: [Control, Mind]

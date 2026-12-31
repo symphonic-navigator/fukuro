@@ -5,5 +5,5 @@ target: { kind: creature, who: allies, range: touch }
 save: { type: will, effect: negates, harmless: true }
 apply: [{ feature: feature.protection-from-evil, duration: { minutes: caster.level } }]
 spell: { lists: { cleric: 1, wizard: 1 }, school: abjuration, descriptors: [good] }
-glyph: ward
+glyph: ward-evil
 shelf: [Protection]

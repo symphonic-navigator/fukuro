@@ -6,5 +6,5 @@ roll: No roll
 handler: end-features
 params: { features: [feature.held, feature.paralyzed, feature.slowed], reason: free again }
 spell: { lists: { cleric: 2 }, school: conjuration, descriptors: [healing], resistance: true }
-glyph: unravel
+glyph: broken-chain
 shelf: [Healing]

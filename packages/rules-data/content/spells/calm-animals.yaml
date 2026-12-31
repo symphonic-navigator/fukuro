@@ -6,5 +6,5 @@ handler: hit-dice-pool
 params: { dice: 2d4, pool: caster.level, save: will, feature: feature.calmed, duration: { minutes: caster.level } }
 roll: Will negates
 spell: { lists: { ranger: 1 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
-glyph: paw
+glyph: calm-paw
 shelf: [Control, Mind, Many at once]

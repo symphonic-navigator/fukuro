@@ -7,5 +7,5 @@ damage: [{ dice: "1d6", times: "min(10, floor(caster.level / 2))", type: negativ
 spell: { lists: { wizard: 3 }, school: necromancy, resistance: true }
 handler: drink-life
 params: { feature: feature.stolen-life, duration: { hours: 1 } }
-glyph: heart
+glyph: fangs
 shelf: [Damage, Protection]

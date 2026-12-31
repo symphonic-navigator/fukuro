@@ -6,4 +6,4 @@ tags: [counts-as-magic]
 modifiers:
   - { stat: attack, value: 1, type: enhancement, when: { tag: manufactured } }
   - { stat: damage.weapon, value: 1, type: enhancement, when: { tag: manufactured } }
-glyph: sword
+glyph: magic-sword

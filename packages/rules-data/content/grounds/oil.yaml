@@ -7,5 +7,5 @@ touched:
 on:
   ground.felt: { handler: slip, params: { dc: 10, feature: feature.off-balance } }
   movement.entered-square: { handler: slip, params: { dc: 10, feature: feature.off-balance } }
-glyph: drop
+glyph: puddle
 look: { like: oil, color: "#3a2a12", steps: mud }

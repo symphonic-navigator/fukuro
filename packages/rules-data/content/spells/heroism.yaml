@@ -5,5 +5,5 @@ target: { kind: creature, who: allies, range: touch }
 save: { type: will, effect: negates, harmless: true }
 apply: [{ feature: feature.heroism, duration: { minutes: 10 * caster.level } }]
 spell: { lists: { bard: 2, wizard: 3 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
-glyph: star
+glyph: medal
 shelf: [Strength for friends, Lasts long]

@@ -6,5 +6,5 @@ pours: { ground: ground.stinking-cloud, duration: { rounds: caster.level } }
 roll: Fortitude negates
 spell: { lists: { wizard: 3 }, school: conjuration, descriptors: [creation, poison] }
 worth: 10
-glyph: snail
+glyph: stench
 shelf: [Ground, Control, Many at once]

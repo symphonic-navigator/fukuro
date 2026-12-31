@@ -3,4 +3,4 @@ name: Bear's Endurance
 text: +4 enhancement bonus to Constitution.
 kind: spell-effect
 modifiers: [{ stat: score.con, value: 4, type: enhancement }]
-glyph: heart
+glyph: bear

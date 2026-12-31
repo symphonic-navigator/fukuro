@@ -106,7 +106,7 @@ test('the page of grounds shows what they have met, begins with the first one, a
   const page = () => groundsPageOf(studio).data
   expect([desk.hasMetGround, page()]).toEqual([false, { grounds: [], now: null }])
   session.put({ ...session.snapshot.state, groundsMet: ['ground.oil', 'ground.fire'] })
-  expect([desk.hasMetGround, page().now, page().grounds.map((it) => [it.name, it.glyph, it.sign])]).toEqual([true, 'ground.fire', [['Fire', 'flame', null], ['Oil', 'drop', null]]])
+  expect([desk.hasMetGround, page().now, page().grounds.map((it) => [it.name, it.glyph, it.sign])]).toEqual([true, 'ground.fire', [['Fire', 'flame', null], ['Oil', 'puddle', null]]])
   desk.open('grounds')
   desk.choose('ground.oil')
   expect(page().now).toBe('ground.oil')

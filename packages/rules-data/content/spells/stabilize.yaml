@@ -7,5 +7,5 @@ worth: 1
 handler: stabilize
 roll: No roll
 spell: { lists: { cleric: 0 }, school: conjuration }
-glyph: drop
+glyph: pulse
 shelf: [Healing]

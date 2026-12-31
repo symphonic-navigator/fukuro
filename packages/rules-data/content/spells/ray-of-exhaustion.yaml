@@ -8,5 +8,5 @@ apply:
   - { feature: feature.exhausted, duration: { minutes: caster.level } }
   - { feature: feature.fatigued, duration: { minutes: caster.level }, save: succeeded }
 spell: { lists: { wizard: 3 }, school: necromancy, resistance: true }
-glyph: ray
+glyph: ball-and-chain
 shelf: [Control, Ranged]

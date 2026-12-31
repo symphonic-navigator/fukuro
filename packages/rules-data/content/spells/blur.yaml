@@ -5,5 +5,5 @@ target: { kind: creature, who: allies, range: touch }
 save: { type: will, effect: negates, harmless: true }
 apply: [{ feature: feature.blur, duration: { minutes: caster.level } }]
 spell: { lists: { bard: 2, wizard: 2 }, school: illusion, descriptors: [glamer], resistance: true }
-glyph: mirror
+glyph: blur
 shelf: [Protection]

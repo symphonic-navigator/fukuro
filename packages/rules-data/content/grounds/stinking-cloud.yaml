@@ -5,5 +5,5 @@ in: air
 gives: feature.in-stench
 on:
   ground.felt: { handler: catch, params: { feature: feature.sick-to-the-stomach, save: fort, rounds: 1d4+1 } }
-glyph: snail
+glyph: stench
 look: { like: steam }

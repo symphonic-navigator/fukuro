@@ -5,4 +5,4 @@ kind: spell-effect
 modifiers:
   - { stat: ac, value: 2, type: deflection, when: { target-is: chaotic } }
   - { stat: save.all, value: 2, type: resistance, when: { target-is: chaotic } }
-glyph: ward
+glyph: ward-chaos

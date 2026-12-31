@@ -7,4 +7,4 @@ on:
   feature.applied: { as: target, handler: temporary-hit-points, params: { dice: 1d10, bonus: "min(10, state.casterLevel)" } }
   damage.dealt: { as: target, handler: temporary-hit-points }
   feature.ending: { as: target, handler: temporary-hit-points }
-glyph: heart
+glyph: half-heart

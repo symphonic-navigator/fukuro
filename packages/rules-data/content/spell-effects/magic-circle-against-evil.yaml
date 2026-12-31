@@ -3,4 +3,4 @@ name: Magic Circle against Evil
 text: Protects friends within 10 feet.
 kind: spell-effect
 aura: { feature: feature.protection-from-evil, affects: allies, radius: 10, self: true }
-glyph: ward
+glyph: circle-evil
