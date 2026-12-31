@@ -3,6 +3,7 @@ import { findWay, WALKER, type Ground } from '@fukuro/world'
 import { closest, terrainsOf, type Content } from '@fukuro/rules'
 import { nameOf } from '@fukuro/story'
 import { standIn } from './ground.ts'
+import { placeCalled } from './tale.ts'
 import { roundOf } from './meet.ts'
 import type { Scene } from './scene.ts'
 import { seatFor, seatsOf, type PlacedSeat } from './seats.ts'
@@ -138,6 +139,9 @@ export function journeyFaults(value: unknown, others: OtherScenes, of: string): 
     const fault = wayFault(others, given['to'], typeof given['arrive'] === 'string' ? given['arrive'] : null, null)
     if (fault) own.push(`${of}: the journey ${fault}`)
   }
+  const goal = does === 'go-to' ? given['to'] : undefined
+  // The effect does not say in which scene, so any of them will do.
+  if (typeof goal === 'string' && !['party', 'home'].includes(goal) && others.names.every((name) => { const there = others.find(name); return !there || !placeCalled(there, goal) })) own.push(`${of}: ${String(given['character'])} is sent to "${goal}", and no scene has a spot, an object or a passage of that name. Or write party or home.`)
   const to = does === 'arrive' ? given['in'] : undefined
   if (typeof to === 'string') {
     const who = String(given['character'])
