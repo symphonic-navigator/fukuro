@@ -41,6 +41,16 @@ Use this when somebody in your game shall look like a photograph and not like a 
 
 7. Light makes half of it. Give the place a sky from a picture: `around` in [design-a-place.md](design-a-place.md). Without one the skin mirrors a few plain panels.
 
+8. Things of the place, such as a hut or a boat, come out of files as well. Read them with `readGlb`, never with a loader of your own:
+
+   ```ts
+   import { readGlb } from '@fukuro/game/figures'
+
+   const { scene } = await readGlb(await engine.file('hut.glb'))
+   ```
+
+   It works in a page that may not fetch. It reads one file after the other, and again if the browser has dropped a picture on the way: with many large pictures at once some do, and the thing stands there white.
+
 ## Check
 
 ```sh

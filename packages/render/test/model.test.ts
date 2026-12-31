@@ -2,7 +2,7 @@ import { AnimationClip, Bone, BoxGeometry, Float32BufferAttribute, Group, MathUt
 import { expect, test } from 'vitest'
 import { Actor } from '../src/actors.ts'
 import { Catalog, clipTime, figureSkin, modelFigure, modelOf, type ActorView, type Figure, type FigureAsset, type ModelInfo } from '../src/index.ts'
-import { sampledOf, type Learned } from '../src/model.ts'
+import { carefully, sampledOf, type Learned } from '../src/model.ts'
 
 const INFO: ModelInfo = { height: 1.2, bones: { hips: 'Hips', right: 'Right', left: 'Left' }, poses: { idle: { clip: 'stand' }, swing: { clip: 'chop', from: 0.5, hit: 1.5, to: 2 } }, seconds: { swing: 0.8 } }
 const about = (degrees: number) => new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), (degrees * Math.PI) / 180).toArray()
@@ -308,4 +308,25 @@ test('what the file says gives light only shines if the figure asks for it', () 
   const pictures = (material: { emissiveNode: unknown }) => { let count = 0; (material.emissiveNode as { traverse(see: (node: { isTextureNode?: boolean }) => void): void }).traverse((node) => { if (node.isTextureNode) count++ }); return count }
   expect(pictures(plain)).toBe(0)
   expect(pictures(shining)).toBe(1)
+})
+
+test('files are read one after the other, and again while something of them got lost', async () => {
+  const seen: string[] = []
+  const reading = (name: string, losses: number) => carefully(async (lost) => {
+    seen.push(`${name} begins`)
+    await Promise.resolve()
+    if (losses-- > 0) lost()
+    seen.push(`${name} ends`)
+    return name
+  }, 3, 0)
+  expect(await Promise.all([reading('hut', 1), reading('boat', 0)])).toEqual(['hut', 'boat'])
+  expect(seen).toEqual(['hut begins', 'hut ends', 'hut begins', 'hut ends', 'boat begins', 'boat ends'])
+})
+test('a file that never comes whole is taken as it is, and a broken one does not stop the next', async () => {
+  let times = 0
+  const poor = carefully(async (lost) => { times++; lost(); return 'poor' }, 3, 0)
+  const broken = carefully(async () => { throw new Error('no model') }, 3, 0)
+  const next = carefully(async () => 'next', 3, 0)
+  await expect(broken).rejects.toThrow('no model')
+  expect([await poor, times, await next]).toEqual(['poor', 3, 'next'])
 })
