@@ -105,6 +105,7 @@ export const RULES: Record<string, RuleInfo> = {
   'extra-swift-actions': { default: 0, doc: 'Additional swift actions each turn.' },
   'max-iterative-attacks': { default: 4, doc: 'How many attacks the base attack bonus can give.' },
   'two-weapon-penalty-reduction': { default: 0, doc: '1: the feat, off-hand penalty shrinks. Higher values give more off-hand attacks.' },
+  'secondary-penalty-reduction': { default: 0, doc: 'How much of the -5 on secondary natural attacks is taken away: 3 with Multiattack.' },
   'finesse': { default: false, doc: 'True: light weapons use Dexterity for attack rolls.' },
   'into-melee-penalty': { default: -4, doc: 'Penalty for shooting at someone engaged in melee.' },
   'natural-one-misses': { default: true, doc: 'False: a natural 1 is only a low roll.' },

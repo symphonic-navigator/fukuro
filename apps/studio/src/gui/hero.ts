@@ -4,6 +4,7 @@ import { LONGEST_NAME, look, progressOf, type Content, type CreatureState, type 
 import { numbersOf, signed, type Figure, type Numbers } from '../game/numbers.ts'
 import type { Studio } from '../studio.ts'
 import { regardsAt } from './regards.ts'
+import { growthOf } from './screen.ts'
 
 const count = (n: number): string => n.toLocaleString('en')
 /** What somebody is and has learned, in words. */
@@ -55,6 +56,7 @@ export function heroPageOf(studio: Studio, hero: Hero): Pages['hero'] {
       effects: hero.effects.map((it) => ({ ...it, text: n.effects.find((e) => e.name === it.name)?.text ?? null })), abilities: n.traits,
       leanings: n.leanings, regards: tale ? regardsAt(tale, 'sheet', id) : [],
       computer: creature.controller === 'ai', naming: creature.link?.by === undefined || shown.encounter ? null : { longest: LONGEST_NAME },
+      choosing: creature.link?.by === undefined ? null : look(shown, content, (w) => growthOf(w, id)),
       companions: companionsWith(shown, id).map((it) => { const { classes, kin } = whatOf(shown, content, it.id); return { id: it.id, name: it.name, what: [classes, kin].filter(Boolean).join(', ') } }),
     },
     orders: {

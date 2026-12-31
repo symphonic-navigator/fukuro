@@ -1,7 +1,8 @@
 // The pages of a hero and of gear: what they are given and what their orders do. They know no more than a page of a game.
 import { begin, prepare, SceneSchema, stacksOf } from '@fukuro/crpg'
-import { addHero, addItem, change, execute, newGame, placeFor, type AnyCommand, type HeroSpec } from '@fukuro/rules'
-import { hero, loadRules } from '@fukuro/rules-data/node'
+import { addHero, addItem, change, execute, levelUp, newGame, placeFor, type AnyCommand, type HeroSpec } from '@fukuro/rules'
+import { rulesContent } from '@fukuro/rules-data'
+import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { expect, test, vi } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { learnedOf } from '../src/game/learned.ts'
@@ -364,4 +365,21 @@ test('an animal says whom it goes with, its master shows it, and a press leads f
   expect(desk.selected).toBe(wolf)
   page(wolf).orders.show(ranger4)
   expect(desk.selected).toBe(ranger4)
+})
+
+test('the page of an animal leads to what is still to be chosen for it, and its master only goes up levels', () => {
+  const open = rulesContent(loadDefinitions().map((it) => ((it.data as { id: string }).id === 'class.animal-companion' ? { ...it, data: { ...(it.data as object), choices: { trick: { at: [1], from: ['feature.dodge', 'feature.power-attack'] } } } } : it)))
+  const ranger = hero('ranger', 4)
+  const scene = SceneSchema.parse({ name: 'T', size: [8, 8], creatures: [{ key: 'ranger', hero: { ...ranger, feats: [...(ranger.feats ?? []), 'feature.bond-wolf'] }, at: [1, 1] }] })
+  const { state, ids } = prepare(scene, open, { seed: 1 })
+  const wolf = Object.values(state.creatures).find((it) => it.link?.to === ids['ranger'])!.id
+  const session = new Session(open, quiet, { scene, ids, state: { ...state, party: [{ creature: ids['ranger']!, as: 'active' }] } })
+  const desk = new Desk(new Commander(session))
+  const studio = { desk, session, commander: desk.commander, tale: null } as unknown as Studio
+  const page = (id: string) => heroPageOf(studio, { id, effects: [], goesWith: null } as unknown as Hero)
+  expect([page(wolf).data.choosing, page(wolf).data.progress, page(ids['ranger']!).data.choosing]).toEqual(['something is still to be chosen', null, null])
+  page(wolf).orders.openLevels()
+  expect(desk.page).toBe('level')
+  session.put(change(session.snapshot.state, open, (w) => levelUp(w, wolf, { choices: { 'class.animal-companion': { trick: ['feature.dodge'] } } })).state)
+  expect(page(wolf).data.choosing).toBeNull()
 })

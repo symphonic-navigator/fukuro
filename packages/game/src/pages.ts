@@ -879,6 +879,8 @@ export interface Pages {
       computer: boolean
       /** For companions, who can be given a name: how long it can be. Null for everybody else. */
       naming: { longest: number } | null
+      /** "something is still to be chosen" for a companion, whose levels come with those of its master. `openLevels` leads there. Null: nothing, or it is no companion. */
+      choosing: string | null
       /** Who belongs to this hero. `what`: "Animal Companion 3, animal". */
       companions: readonly { id: string; name: string; what: string }[]
     }

@@ -1,0 +1,6 @@
+id: feature.multiattack
+name: Multiattack
+text: Natural attacks that go along with others have -2 on the roll instead of -5.
+kind: monster-ability
+rules: [{ rule: secondary-penalty-reduction, set: 3 }]
+glyph: claw

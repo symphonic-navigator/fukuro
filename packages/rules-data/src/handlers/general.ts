@@ -1,5 +1,5 @@
 // Handlers that many definitions share. Look here before writing a new one.
-import { defineHandler, facesOf, HAPPENINGS, knockProne, maneuver, opportunitiesLeft, partnersIn, provoke, type resolveAttack, space, spellLevelIn, tripProblem, type ActionHandler, type Handler } from '@fukuro/rules'
+import { bullRush, defineHandler, facesOf, HAPPENINGS, knockProne, maneuver, opportunitiesLeft, partnersIn, provoke, type resolveAttack, rushProblem, space, spellLevelIn, tripProblem, type ActionHandler, type Handler } from '@fukuro/rules'
 import { z } from 'zod'
 import { AbilityName, ActionId, Amount, FeatureId, Lasting } from './params.ts'
 
@@ -392,6 +392,21 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
       const { target } = event
       if (!ctx.state.encounter || !ctx.isUp(target) || ctx.aboutTo(target) || tripProblem(ctx, ctx.self, target)) return
       if (maneuver(ctx, ctx.self, target, 'trip', { provokes: false }).success) knockProne(ctx, target, ctx.self)
+    },
+  }),
+  defineHandler({
+    name: 'follow-up-push', on: ['damage.dealt', 'attacks.finished'],
+    doc: 'After a hit, tries to push the target back as a free action that does not provoke. In a full attack only after the last blow, so that none is lost: listen to both moments for that. With `uses` a try costs a use.',
+    params: z.strictObject({ uses: z.string().optional() }),
+    run(ctx, event) {
+      const { uses } = ctx.params
+      if (!ctx.state.encounter) return
+      // Blows are still to come. Then the end of the attack asks again.
+      if ('target' in event && (ctx.state.encounter.turns[ctx.self]?.attacks.length ?? 0) > 0) return
+      const target = 'target' in event ? event.target : event.hits.findLast((it) => ctx.isUp(it.target))?.target
+      if (target === undefined || !ctx.isUp(target) || ctx.aboutTo(target) || rushProblem(ctx, ctx.self, target)) return
+      if (uses !== undefined && !ctx.spend(ctx.self, uses)) return
+      bullRush(ctx, ctx.self, target, { provokes: false })
     },
   }),
   defineHandler({

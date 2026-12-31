@@ -12,8 +12,9 @@ import { openCode } from '@fukuro/game'
 import ownCode from './other-game/code/index.ts'
 import { Combat } from '../src/game/combat.ts'
 import { groundsOf } from '../src/game/grounds.ts'
+import { Rising } from '../src/game/rising.ts'
 import { teamLines } from '../src/game/together.ts'
-import { addMonster, petOf, rest, syncFeatures, birthright, heroKinds, makeHero, Company, groundWords, harmfulSquares, disarmOdds, addItem, container, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, previewAid, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
+import { addMonster, levelUp, petOf, rest, syncFeatures, birthright, heroKinds, makeHero, Company, groundWords, harmfulSquares, disarmOdds, addItem, container, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, previewAid, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState, type LevelUp } from '@fukuro/rules'
 import { rulesContent, rulesPack } from '@fukuro/rules-data'
 import { definitionsOf, laidDefinitions, loadDefinitions } from '@fukuro/rules-data/node'
 import { withGameSettings, type CheckRequest } from '@fukuro/story'
@@ -104,6 +105,20 @@ describe('a second game', () => {
     const dead = change(taught, content, (w) => { w.creature(rat.id).dead = true; w.touch() }).state
     expect(engines(taught) - engines(dead)).toBe(2)
     expect(change(dead, content, (w) => rest(w, [ada, rat.id])).state.creatures[rat.id]!.dead).toBe(true)
+  })
+  it('lets the player choose what its companion gets used to, and it keeps that while it grows', () => {
+    const { state, ids } = prepare(scene, content, { seed: 1 })
+    const ada = Object.values(ids).find((id) => state.creatures[id]!.progressions[0]?.id === 'class.stoker')!
+    const at = (from: typeof state, level: number) => change(from, content, (w) => { const it = w.creature(ada); it.progressions[0]!.level = level; if (!it.feats.includes('feature.coal-rat-friend')) it.feats.push('feature.coal-rat-friend'); w.touch(); syncFeatures(w, ada) }).state
+    const third = at(state, 3)
+    const rat = petOf(third, ada, 'coal-rat')!.id
+    const rising = (it: typeof state, up: LevelUp = {}) => new Rising(it, content, rat, up, () => {})
+    expect(rising(at(state, 2)).chapters).toEqual([])
+    expect(rising(third).chapters).toMatchObject([{ name: 'Habit', left: 1 }])
+    const pick = { choices: { 'class.coal-rat': { habit: ['feature.bites-twice'] } } }
+    expect(rising(third, pick).sheet.problem).toBeNull()
+    const chosen = change(third, content, (w) => levelUp(w, rat, pick)).state
+    expect([rising(chosen).chapters, petOf(at(chosen, 5), ada, 'coal-rat')!.progressions[0]!.choices]).toEqual([[], { habit: ['feature.bites-twice'] }])
   })
   it('has rules of its own house, said once for all stories', async () => {
     const { settings } = (await loadProject(join(dir, 'stories/beginning'), gameFolder(dir).settings)).content

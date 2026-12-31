@@ -1,7 +1,7 @@
 // A hero goes up a level, on the same screen on which heroes are made: who it is on the left, always, and on the right the one thing somebody is at. Nothing is chosen
 // at first but the skill points, which go on as before. All thinking is done in game/rising.ts and game/picking.ts; the plan waits on the desk until it is taken. Recipe: docs/cookbook/set-the-pace-of-levels.md.
 import { Progress } from '@fukuro/game/ui'
-import type { LevelUp } from '@fukuro/rules'
+import { look, type LevelUp } from '@fukuro/rules'
 import { Cap, lightUp, Plank, Told } from '@fukuro/ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { goTo } from '../../game/book.ts'
@@ -14,8 +14,9 @@ import { MEANS, pickChapter, pressRaise, raiseCards, Rising } from '../../game/r
 import { symbolOfClass } from '../../game/symbols.ts'
 import { content, type Studio } from '../../studio.ts'
 import { personOf, pictureOf } from '../../ui/people.tsx'
-import { progressFor } from '../hero.ts'
+import { companionsWith, progressFor } from '../hero.ts'
 import { Foot } from '../parts.tsx'
+import { growthOf } from '../screen.ts'
 import { Who } from '../Who.tsx'
 import { Levels } from './Levels.tsx'
 import { changed, FeatsPage, SkillsPage, SpellsPage, usePress } from './Lists.tsx'
@@ -78,16 +79,20 @@ export function LevelScreen({ studio, id }: { studio: Studio; id: string }) {
   const take = () => {
     if (!started || wrong) return setSaid(wrong ?? 'Choose something first.')
     const { after } = rising
+    const waiting = new Set(asking(studio, id))
     const no = studio.dress({ type: 'level-up', actor: id, ...up })
     if (no) return setSaid(no)
     setPast((before) => before.filter((it) => it.id !== id))
     setTurned(null)
     desk.plan(id, null)
     const news = up.into ? `${person.name} is level ${target}.` : `${person.name} has learned it.`
-    if (after === 'level') return setSaid(`${news} There is another level to take.`)
-    if (after === 'spells' && goTo(studio, 'spells')) return studio.say(`${news} Choose the spells to have in mind.`)
+    // Whoever goes up with them may have something to choose now.
+    const also = asking(studio, id).filter((it) => !waiting.has(it)).map((it) => studio.session!.snapshot.state.creatures[it]!.name)
+    const more = also.length > 0 ? `${news} ${also.join(' and ')}: something is still to be chosen.` : news
+    if (after === 'level') return setSaid(`${more} There is another level to take.`)
+    if (after === 'spells' && goTo(studio, 'spells')) return studio.say(`${more} Choose the spells to have in mind.`)
     desk.open('hero')
-    studio.say(news)
+    studio.say(more)
   }
   const mine = past.filter((it) => it.id === id)
   const undo = () => {
@@ -145,6 +150,11 @@ export function LevelScreen({ studio, id }: { studio: Studio; id: string }) {
   )
 }
 
+/** The companions of somebody for whom there is something to choose. */
+function asking({ session }: Studio, master: string): string[] {
+  const { state } = session!.snapshot
+  return look(state, content, (w) => companionsWith(state, master).map((it) => it.id).filter((it) => growthOf(w, it) !== null))
+}
 /** Before it is taken: what it is now, and what it becomes. */
 function Overview({ rising, name, next, wrong, label, onward, take, again }: { rising: Rising; name: string; next: string | null; wrong: string | null; label: string; onward: () => void; take: () => void; again: () => void }) {
   const { state, id, sheet: { progress, numbers, gains, open, classes }, chapters, started } = rising
@@ -158,7 +168,7 @@ function Overview({ rising, name, next, wrong, label, onward, take, again }: { r
       <h2>{title}</h2>
       {progress.level === 0 && <p>Whoever has no class does not go up levels.</p>}
       {way && <Progress of={way} />}
-      {progress.level > 0 && chapters.length === 0 && <p>{master ? `${name} grows with ${master}, and learns by itself.` : progress.next === null ? 'There is nothing left to learn.' : `${(progress.next - progress.experience).toLocaleString('en')} more experience, and ${name} goes up a level. Fights bring it, and so do quests, conversations, checks and discoveries.`}</p>}
+      {progress.level > 0 && chapters.length === 0 && <p>{master ? `${name} grows with ${master}. There is nothing to choose right now.` : progress.next === null ? 'There is nothing left to learn.' : `${(progress.next - progress.experience).toLocaleString('en')} more experience, and ${name} goes up a level. Fights bring it, and so do quests, conversations, checks and discoveries.`}</p>}
       {started && <section><h3>What changes</h3>{numbers.length + gains.length === 0 ? <p className="g-soft">No number yet.</p> : <Compare list={numbers.map((it) => ({ name: it.name, from: String(it.before), to: String(it.after) }))} />}</section>}
       {gains.length > 0 && <section><h3>What is new</h3><Gifts list={gains.map(({ name, text }) => ({ name, text }))} /></section>}
       {left.length > 0 && <p className="g-soft">Still to choose: {left.join(', ')}.{started ? ' It can wait.' : ''}</p>}

@@ -185,6 +185,11 @@ export function rushProblem(w: World, id: string, target: string): string | null
   if (space.sideOf(w, target) > space.sideOf(w, id) + 1) return 'too big'
   return combat.canReach(w, id, target, combat.mainWeapon(w, id))
 }
+/** Pushes somebody straight back if the roll says so: 5 feet, and 5 more for every 5 above their defense. */
+export function bullRush(w: World, id: string, target: string, options: { provokes?: boolean } = {}): void {
+  const { success, margin } = maneuver(w, id, target, 'bull-rush', options)
+  if (success) combat.push(w, target, id, 1 + Math.max(0, Math.floor(margin / 5)))
+}
 /** Would leaving the square they stand on give somebody a chance to strike? */
 const provokesFrom = (w: World, id: string): boolean => {
   if (!w.rule(id, 'provokes-by-moving')) return false
@@ -404,8 +409,7 @@ export const COMMANDS = {
     problem: (w, c) => firstProblem(free(w, c.actor, 'can-attack'), costProblem(w, c.actor, 'standard'), w.state.creatures[c.target] ? null : 'no such target', () => rushProblem(w, c.actor, c.target)),
     run(w, c) {
       pay(w, c.actor, 'standard')
-      const { success, margin } = maneuver(w, c.actor, c.target, 'bull-rush')
-      if (success) combat.push(w, c.target, c.actor, 1 + Math.max(0, Math.floor(margin / 5)))
+      bullRush(w, c.actor, c.target)
     },
   }),
   cast: command({

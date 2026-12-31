@@ -1,5 +1,5 @@
 // Companions that come with a feature: an animal, a familiar. They grow with their master, and go when the feature goes.
-import { addMonster, freeId, RAISE_EVERY, syncFeatures, unmet } from './build.ts'
+import { addMonster, assembleProgression, freeId, RAISE_EVERY, splitChoice, syncFeatures, unmet } from './build.ts'
 import { placeFor } from './containers.ts'
 import { moveItem } from './owed.ts'
 import { bareId, type Feature } from './schema.ts'
@@ -56,12 +56,26 @@ function letGo(w: World, pet: Pet): void {
   w.touch()
 }
 
-/** Everything that comes with levels is chosen anew, in the same order each time. So it does not matter by which way it came to its level. */
+/**
+ * Everything that comes with levels is chosen anew, in the same order each time. So it does not matter by which way it came to its level.
+ * Only what the player has picked for the choices of its class stays, as far as the level goes. Each such pick takes the place of a feat it would have picked by itself.
+ */
 function grow(w: World, pet: Pet, into: string, level: number): void {
   const block = w.content.creature(pet.definition!)
   const { feats = [], skills = [], raise = [] } = block.wishes ?? {}
+  const [old] = pet.progressions
+  const theirs = old?.id === into ? old.choices : {}
   for (const ability of pet.raised) pet.scores[ability] = (pet.scores[ability] ?? 0) - 1
   Object.assign(pet, { progressions: [{ id: into, level, archetypes: [], choices: {} }], feats: [], raised: [], skills: { ...block.skills } })
+  w.touch()
+  const [entry] = pet.progressions
+  let asked = 0
+  for (const [choice, { at }] of Object.entries(assembleProgression(w, pet.id, entry!).choices)) {
+    const room = at.filter((n) => n <= level).length
+    const kept = (theirs[choice] ?? []).filter((it) => w.content.has(splitChoice(it)[0])).slice(0, room)
+    if (kept.length > 0) entry!.choices[choice] = kept
+    asked += room
+  }
   w.touch()
   syncFeatures(w, pet.id)
   const dice = w.stat(pet.id, 'level').total + pet.negativeLevels
@@ -75,8 +89,8 @@ function grow(w: World, pet: Pet, into: string, level: number): void {
     for (let i = 0; i < Math.min(points, dice * skills.length); i++) { const skill = bareId(skills[i % skills.length]!); pet.skills[skill] = (pet.skills[skill] ?? 0) + 1 }
   }
   w.touch()
-  for (let room = Math.ceil(dice / 2); room > 0; room--) {
-    const next = feats.find((feat) => !pet.feats.includes(feat) && unmet(w, pet.id, feat).length === 0)
+  for (let room = Math.ceil(dice / 2) - asked; room > 0; room--) {
+    const next = feats.find((feat) => !pet.feats.includes(feat) && !Object.values(entry!.choices).some((picks) => picks.includes(feat)) && unmet(w, pet.id, feat).length === 0)
     if (next === undefined) break
     pet.feats.push(next)
     syncFeatures(w, pet.id)

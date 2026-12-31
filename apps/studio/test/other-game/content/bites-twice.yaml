@@ -1,0 +1,5 @@
+id: feature.bites-twice
+name: Bites Twice
+text: One more on attack rolls. The first bite was only to see what you are.
+kind: choice
+modifiers: [{ stat: attack, value: 1 }]
