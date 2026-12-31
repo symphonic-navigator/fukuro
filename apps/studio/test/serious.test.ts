@@ -49,8 +49,26 @@ it('a boss falls slowly, with its whole name', () => {
   const boss = buildContent([CORE, rulesPack(loadDefinitions()), pack('samples', [{ ...content.creature('creature.dire-rat'), id: 'creature.rat-king', name: 'The King of Rats', boss: true }])])
   const { state: after, events } = change({ ...state, creatures: { ...state.creatures, [ids['rat']!]: { ...state.creatures[ids['rat']!]!, definition: 'creature.rat-king' } } }, boss, (w) => { w.damage({ target: ids['rat']!, source: ids['mira']!, parts: [{ amount: 200, type: 'slashing', label: 'test' }] }) })
   expect(cuesFor(events, after, boss).flat().find((c) => c.type === 'moment')).toMatchObject({ kind: 'boss', title: 'The King of Rats', slow: 0.25 })
+  // It has its own words already.
+  expect(cuesFor(events, after, boss).flat().some((c) => c.type === 'fate')).toBe(false)
 })
 it('a lost spell is called by its name', () => {
   const cues = shown((w) => { w.log({ type: 'note', who: ids['mira']!, feature: 'action.bless', text: 'is lost', data: { lost: true } }) })
   expect(cues).toContainEqual({ type: 'text', who: ids['mira'], text: 'Bless lost', tone: 'grave' })
+})
+
+const fates = (cues: ReturnType<typeof shown>) => cues.flatMap((c) => (c.type === 'fate' ? [[c.kind, c.title, c.text]] : []))
+it('says who has slain an enemy, once for all who fall together', () => {
+  expect(fates(hurt('rat', 200))).toEqual([['slain', 'Mira has slain', 'Dire Rat']])
+  expect(fates(hurt('rat', 1))).toEqual([])
+})
+it('says sadly that one of us is dying or dead', () => {
+  expect(fates(hurt('mira', 12))).toEqual([['lost', '', 'Mira is dying']])
+  expect(fates(shown((w) => { w.kill(ids['mira']!, ids['rat']!) }, { ...state, encounter: { ...state.encounter!, partyCanDie: true } }))).toEqual([['lost', '', 'Mira is dead']])
+  const both = shown((w) => { for (const key of ['mira', 'pell']) w.damage({ target: ids[key]!, source: ids['rat']!, parts: [{ amount: 12, type: 'fire', label: 'test' }] }) })
+  expect(fates(both)).toEqual([['lost', '', 'Mira and Pell are dying']])
+})
+it('those words come after everybody has seen the fall', () => {
+  const kinds = hurt('mira', 12).map((c) => c.type)
+  expect(kinds.indexOf('fate')).toBeGreaterThan(kinds.indexOf('moment'))
 })

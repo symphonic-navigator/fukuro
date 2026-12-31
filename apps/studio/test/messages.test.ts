@@ -129,3 +129,9 @@ test('a warning stays when the next click is answered', () => {
   said(messages, 'note', 'There is nothing in it')
   expect(texts(messages)).toEqual(['The wolf has heard something', 'There is nothing in it'])
 })
+
+test('two enemies of the same name are two messages', () => {
+  const messages = new Messages(() => {})
+  expect([messages.add('slain', 'Mira has slain', 'Dire Rat'), messages.add('slain', 'Mira has slain', 'Dire Rat')]).toEqual([true, true])
+  expect(messages.all.length).toBe(2)
+})
