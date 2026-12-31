@@ -12,7 +12,7 @@ Use this when a class, a feat or anything else that is a feature brings a creatu
 
 ## Steps
 
-1. **What it is.** A stat block like any other. Hit dice, attack and saves are `0` if the class shall count them. `wishes` is what it picks as it grows, the first things first: a feat for every second hit die, ranks shared by the skills, and one score up with every four hit dice. Nobody asks the player for that.
+1. **What it is.** A stat block like any other. Hit dice, attack and saves are `0` if the class shall count them. `wishes` is what it picks as it grows, the first things first: a feat for every second hit die, ranks shared by the skills, and one score up with every four hit dice. Nobody asks the player for that. If the player shall have a say, see step 17.
 
    <!-- from: apps/studio/test/other-game/content/coal-rat.yaml -->
    ```yaml
@@ -148,6 +148,28 @@ Use this when a class, a feat or anything else that is a feature brings a creatu
 
 16. **Whom it belongs to.** It belongs to whoever has the feature, and nobody has to write that down anywhere: `link.to` of the creature is the master. It goes where they go, stays at home when they do, and is gone when the feature is. A story that gives one to the hero of the player says `character: main` in `bestow`. A page of a game finds the master in `goesWith` of every hero, and the animals of a hero in `companions` of the page `hero`. In code, `withPets` puts them behind their masters.
 
+17. **Let the player choose.** An animal picks by itself, unless its class has `choices`, as the class of a hero has. `at` are levels in this class. Each pick takes the place of one feat it would have picked, whether it is chosen already or not.
+
+   <!-- from: apps/studio/test/other-game/content/grown-coal-rat.yaml -->
+   ```yaml
+   choices:
+     habit: { name: Habit, text: What it has got used to beside the boiler., at: [3, 6], from: [feature.likes-it-hot, feature.bites-twice] }
+   ```
+
+   With `tag` instead of `from` it offers whatever has this tag. Give things that only this animal can learn `kind: choice`, or every hero is offered them as a feat. What is chosen stays while it grows, and goes with the level that brought it. Its face shows the sign that something is still to be chosen, its page **Hero** leads there, and in a script it is the command `level-up` with the animal as `actor` and no `into`.
+
+18. **Two attacks at once.** A second kind of attack gets `secondary: true` and goes along with the first in a full attack, at -5. One that comes with a level stands in the `attacks` of a feature in `table`. `feature.multiattack` makes it -2. A bite that pushes back whom it hits, as that of a wolf trips:
+
+   <!-- from: packages/rules-data/test/handlers.test.ts -->
+   ```ts
+   feature('pushy', { resources: { shove: { max: 1, per: 'round' } }, on: {
+     'damage.dealt': { as: 'source', handler: 'follow-up-push', params: { uses: 'shove' }, when: { tag: 'natural' } },
+     'attacks.finished': { handler: 'follow-up-push', params: { uses: 'shove' } },
+   } }),
+   ```
+
+   It needs both moments: in a full attack it waits for the last blow, so that none is lost.
+
 ## Check
 
 ```sh
@@ -160,7 +182,7 @@ A test asks `petOf(state, master, 'animal')`. Then look: `pnpm dev`, take the le
 ## Pitfalls
 
 - It takes its own turn, and the player plays it. Tricks and the skill Handle Animal are not asked for.
-- Whatever it picked is chosen anew with every level. Do not write into its `feats` or `skills` from a script: give it a feature instead.
+- Whatever it picked by itself is chosen anew with every level. Only what the player has chosen in step 17 stays. Do not write into its `feats` or `skills` from a script: give it a feature instead.
 - With `hitDice` in the stat block **and** `dice` in the class it has both. That is right for a familiar, and wrong for an animal companion.
 - In most games the party only falls, and so do its animals: `returns` matters only where they can die.
 - A game whose saves name an animal keeps its ID for good, or brings old saves up to date: [bring-old-saves-up-to-date.md](bring-old-saves-up-to-date.md).

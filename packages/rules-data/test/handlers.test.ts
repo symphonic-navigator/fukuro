@@ -1,6 +1,6 @@
 // The shared handlers that no content of our own uses yet, each on a small made-up feature.
 import { describe, expect, it } from 'vitest'
-import { buildContent, changeMap, CORE, space, spellbooks } from '@fukuro/rules'
+import { buildContent, changeMap, CORE, fullAttack, space, spellbooks } from '@fukuro/rules'
 import { pack, Table } from '@fukuro/rules/testing'
 import { rulesPack } from '../src/index.ts'
 import { hero, loadDefinitions } from '../src/node.ts'
@@ -27,6 +27,11 @@ const content = buildContent([CORE, rulesPack(loadDefinitions()), pack('samples'
   feature('sweeper', { resources: { sweep: { max: 1, per: 'rest' } }, actions: ['action.sweep', 'action.shoo'] }),
   { id: 'action.sweep', name: 'Sweep', cost: 'swift', target: { kind: 'creature', who: 'enemies', range: 'touch' }, uses: 'sweep', save: { type: 'ref', dc: '10 + floor(level / 2) + mod.dex', effect: 'negates' }, handler: 'push' },
   { id: 'action.shoo', name: 'Shoo', target: { kind: 'creature', who: 'enemies', range: 'touch' }, handler: 'push', params: { feet: 10 } },
+  feature('tail', { attacks: [{ name: 'Tail', damage: '1d4', types: ['bludgeoning'], secondary: true }] }),
+  feature('pushy', { resources: { shove: { max: 1, per: 'round' } }, on: {
+    'damage.dealt': { as: 'source', handler: 'follow-up-push', params: { uses: 'shove' }, when: { tag: 'natural' } },
+    'attacks.finished': { handler: 'follow-up-push', params: { uses: 'shove' } },
+  } }),
   { id: 'action.cure-everything', name: 'Cure everything', target: { kind: 'self' }, spell: { lists: {}, school: 'universal' } },
   { id: 'action.much-later', name: 'Much later', target: { kind: 'self' }, spell: { lists: {}, school: 'universal' } },
 ])])
@@ -126,5 +131,39 @@ describe('shared handlers', () => {
     expect([t.state.creatures[a]!.damage, t.has(a, 'feature.injured'), t.has(a, 'feature.haunted')]).toEqual([5, true, false])
     t.do({ type: 'rest', creatures: [a] })
     expect([t.state.creatures[a]!.damage, t.has(a, 'feature.injured')]).toEqual([0, false])
+  })
+  it('with Multiattack the second kind of attack has -2 instead of -5', () => {
+    const t = new Table(content)
+    const id = t.monster('creature.wolf')
+    t.edit((w) => { w.applyFeature(id, 'feature.tail', { source: id }) })
+    const all = () => t.look((w) => fullAttack(w, id)).map((it) => [it.label, it.penalty, it.because?.[0]?.value])
+    expect(all()).toEqual([['bite', 0, undefined], ['tail', -5, -5]])
+    t.edit((w) => { w.applyFeature(id, 'feature.multiattack', { source: id }) })
+    expect(all()).toEqual([['bite', 0, undefined], ['tail', -2, -2]])
+  })
+  describe('a push after a bite', () => {
+    const wolf = (...more: string[]) => {
+      const t = new Table(content)
+      const [id, foe] = [t.monster('creature.dog'), t.monster('creature.orc', { side: 'heroes' })]
+      t.edit((w) => { for (const it of ['pushy', ...more]) w.applyFeature(id, `feature.${it}`, { source: id }) })
+      t.fight({ [id]: [3, 3], [foe]: [4, 3] }).turnOf(id)
+      return { t, id, foe, x: () => t.state.encounter!.positions[foe]!.x }
+    }
+    it('follows a hit, with the roll of a bull rush and without provoking', () => {
+      const { t, id, foe, x } = wolf()
+      t.dice(19, 1, 20).do({ type: 'attack', actor: id, target: foe })
+      expect(t.happened('check')).toMatchObject([{ check: 'bull-rush', success: true }])
+      expect(x()).toBeGreaterThan(4)
+      expect(t.happened('attack')).toHaveLength(1)
+    })
+    it('waits for the last blow, comes also if that one misses, and once a round', () => {
+      const { t, id, foe, x } = wolf('tail')
+      t.dice(19, 1, 1).do({ type: 'full-attack', actor: id, target: foe })
+      expect([t.happened('check'), x()]).toEqual([[], 4])
+      t.dice(2, 20).do({ type: 'full-attack', actor: id, target: foe })
+      expect(t.happened('check')).toHaveLength(1)
+      expect(x()).toBeGreaterThan(4)
+      expect(t.look((w) => w.usesLeft(id, 'shove'))).toBe(0)
+    })
   })
 })

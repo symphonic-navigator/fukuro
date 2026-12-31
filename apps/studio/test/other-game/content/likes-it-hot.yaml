@@ -1,0 +1,5 @@
+id: feature.likes-it-hot
+name: Likes It Hot
+text: Three more hit points, from sleeping on the boiler.
+kind: choice
+modifiers: [{ stat: hp, value: 3 }]

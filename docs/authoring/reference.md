@@ -35,6 +35,7 @@ Use them under `on:` in a feature.
 | `ends-without` | `feature.applied`, `feature.ending` | Ends when nobody has `feature` from the bearer any more, or when nobody has got it in the beginning. Listen with `as: anyone`. | `feature`: feature id, `reason?`: string |
 | `extra-attack` | `attacks.assembling` | One more attack in a full attack at the full bonus. With `penalty` all attacks suffer it; `style: true` means the player has to choose it. | `penalty?`: number, `style?`: boolean, `ranged?`: boolean |
 | `extra-damage` | `damage.building` | Adds dice of damage. They are not multiplied by a critical hit. For a weapon property use: when: { using: this-item }. | `dice?`: string, `times?`: number,string, `bonus?`: number,string, `type`: string, `precision?`: boolean, `critical?`: boolean |
+| `follow-up-push` | `damage.dealt`, `attacks.finished` | After a hit, tries to push the target back as a free action that does not provoke. In a full attack only after the last blow, so that none is lost: listen to both moments for that. With `uses` a try costs a use. | `uses?`: string |
 | `follow-up-trip` | `damage.dealt` | After a hit, tries to trip the target as a free action that does not provoke. |  |
 | `free-with-total` | any where something happens | Everybody who has `among` from the bearer gets another save against the spells that already hold them, with `total` as its result. Only spells that allow a save, last for a time, and have one of the `tags`. Mark a spell whose effect is over in an instant with the tag `instantaneous`: what it leaves behind stays. `seen`: only for those who can see the bearer. | `among`: feature id, `tags`: list of string, `total`: number,string, `seen?`: boolean |
 | `gain` | any where something happens | Adds uses to a resource, up to its maximum. With `empty: true` the resource begins at 0. At feature.applied it counts only the feature itself, not others that come to the bearer. | `uses`: string, `amount?`: number,string |
@@ -322,6 +323,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `extra-swift-actions` | 0 | Additional swift actions each turn. |
 | `max-iterative-attacks` | 4 | How many attacks the base attack bonus can give. |
 | `two-weapon-penalty-reduction` | 0 | 1: the feat, off-hand penalty shrinks. Higher values give more off-hand attacks. |
+| `secondary-penalty-reduction` | 0 | How much of the -5 on secondary natural attacks is taken away: 3 with Multiattack. |
 | `finesse` | false | True: light weapons use Dexterity for attack rolls. |
 | `into-melee-penalty` | -4 | Penalty for shooting at someone engaged in melee. |
 | `natural-one-misses` | true | False: a natural 1 is only a low roll. |

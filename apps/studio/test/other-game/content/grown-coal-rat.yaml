@@ -11,3 +11,6 @@ bases:
   natural-armor: "own + floor(level / 2)"
   save.will: "max(own, master.base.will)"
 table: {}
+# The player picks this one, once it is at level 3.
+choices:
+  habit: { name: Habit, text: What it has got used to beside the boiler., at: [3, 6], from: [feature.likes-it-hot, feature.bites-twice] }

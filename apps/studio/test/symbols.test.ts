@@ -22,6 +22,10 @@ test('an animal with a figure of its own has no human face', () => {
   expect(faceFrom({ asset: 'figure.rat', kind: 'rat', fur: '#54483e' })).toMatchObject({ kind: 'beast', fur: '#54483e' })
   expect(faceFrom({ asset: 'figure.humanoid', skin: '#a5836a' }).kind).toBeUndefined()
 })
+test('natural attacks look like what they are, and those that come with a feature have its sign', () => {
+  const glyph = (hand: string, name: string) => symbolOf({ shortcut: { kind: 'attack', hand, thrown: false }, weapon: null, on: null, name } as Ability, { items: {} } as GameState, content).glyph
+  expect([glyph('natural:0', 'Bite'), glyph('natural:1', 'Claw'), glyph('natural:multiattack/0', 'Maul'), glyph('natural:2', 'Slam'), glyph('unarmed', 'Unarmed strike')]).toEqual(['bite', 'claw', 'claw', 'fist', 'fist'])
+})
 test('every potion shows its own bottle in the bar, and how strong it is among its kind', () => {
   const potions = content.ofKind('item').filter((it) => it.tags.includes('potion'))
   const signs = potions.map(({ id }) => symbolOf({ shortcut: { kind: 'potion', base: id }, weapon: null, on: null } as Ability, {} as GameState, content))

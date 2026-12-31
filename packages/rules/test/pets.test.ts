@@ -1,6 +1,6 @@
 // Companions that come with a feature. The numbers of the animal are those of the rulebook's table for companions.
 import { describe, expect, it } from 'vitest'
-import { change, checkContent, followMaster, levelProblem, newGame, petOf, rest, syncFeatures } from '../src/index.ts'
+import { change, checkContent, followMaster, lastingPicks, levelProblem, levelUp, newGame, openPicks, petOf, rest, syncFeatures } from '../src/index.ts'
 import { CORE } from '../src/core.ts'
 import { contentOf, pack, Table } from '../src/testing.ts'
 import { definitions, handlers, soldier } from './fixtures.ts'
@@ -29,6 +29,9 @@ const more = [
   { id: 'feature.horse', name: 'Horse', kind: 'feat', brings: { as: 'animal', creature: 'creature.horse', class: 'class.beast', level: 'stat.companion.animal' } },
   { id: 'feature.animal-friend', name: 'Friend of animals', kind: 'feat', modifiers: [{ stat: 'companion.animal', value: 'class.soldier - 3' }] },
   { id: 'feature.second-class', name: 'Another class', kind: 'feat', modifiers: [{ stat: 'companion.animal', value: 2 }] },
+  { id: 'feature.shoves', name: 'Shoves', kind: 'choice', modifiers: [{ stat: 'cmb', value: 2 }] },
+  { id: 'class.clever-beast', name: 'Clever beast', companion: true, hitDie: 8, bab: 'three-quarters', table: {}, choices: { trick: { name: 'Trick', at: [3, 5], from: ['feature.hardy', 'feature.shoves', 'feature.dodgy', 'feature.quick'] } } },
+  { id: 'feature.clever-hound', name: 'Clever hound', kind: 'feat', brings: { as: 'animal', creature: 'creature.hound', class: 'class.clever-beast', level: 'level' } },
   { id: 'feature.cat', name: 'Cat', kind: 'feat', brings: { as: 'spirit', creature: 'creature.cat', class: 'class.spirit', level: 'level', returns: 'never' }, modifiers: [{ stat: 'save.fort', value: 2, when: { companion: 'spirit' } }] },
 ]
 const content = contentOf(pack('beasts', more, handlers))
@@ -88,6 +91,59 @@ describe('a companion that comes with a feature', () => {
     expect(pet()).toMatchObject({ side: 'monsters', controller: 'ai' })
   })
   it('is no class for heroes', () => expect(friend(4).t.look((w) => levelProblem(w, 'mira', { into: 'class.beast' }))).toBe('Beast is only for companions'))
+})
+
+describe('a companion for which the player chooses', () => {
+  const clever = (level: number) => {
+    const all = master(level, 'feature.clever-hound')
+    const { t, pet } = all
+    const open = () => t.look((w) => lastingPicks(openPicks(w, pet()!.id)))
+    const pick = (...features: string[]) => ({ choices: { 'class.clever-beast': { trick: features } } })
+    const choose = (...features: string[]) => t.edit((w) => levelUp(w, pet()!.id, pick(...features)))
+    const wrong = (...features: string[]) => t.look((w) => levelProblem(w, pet()!.id, pick(...features)))
+    const levelOf = (n: number) => all.again((c) => { c.progressions[0]!.level = n })
+    return { ...all, open, choose, wrong, levelOf }
+  }
+  it('is asked about at the levels its class says, and about nothing else', () => {
+    expect([1, 2, 3, 4, 5].map((n) => clever(n).open().choices.reduce((sum, it) => sum + it.count, 0))).toEqual([0, 0, 1, 1, 2])
+    expect(clever(5).open()).toMatchObject({ raises: 0, feats: 0, skills: 0, favored: 0, spells: [] })
+  })
+  it('picks one feat less by itself for each of them, whether it is chosen yet or not', () => {
+    // Hit dice 1, 3 and 5 bring a feat. The third and the fifth are up to the player.
+    expect([1, 3, 5].map((n) => clever(n).pet()!.feats)).toEqual([['feature.quick'], ['feature.mean'], ['feature.mean']])
+  })
+  it('keeps what was chosen while it grows', () => {
+    const { t, pet, open, choose, wrong, levelOf } = clever(3)
+    expect(wrong('feature.mean')).not.toBeNull()
+    expect(wrong('feature.shoves')).toBeNull()
+    choose('feature.shoves')
+    expect([t.has(pet()!.id, 'feature.shoves'), open().choices]).toEqual([true, []])
+    levelOf(5)
+    expect([t.has(pet()!.id, 'feature.shoves'), open().choices]).toMatchObject([true, [{ choice: 'trick', count: 1 }]])
+    expect(wrong('feature.shoves')).toMatch(/already/)
+    choose('feature.hardy')
+    expect(pet()!.progressions[0]!.choices).toEqual({ trick: ['feature.shoves', 'feature.hardy'] })
+  })
+  it('loses with a level what came with it, the last first', () => {
+    const { t, pet, choose, levelOf } = clever(5)
+    choose('feature.shoves', 'feature.hardy')
+    levelOf(4)
+    expect(pet()!.progressions[0]!.choices).toEqual({ trick: ['feature.shoves'] })
+    expect(t.has(pet()!.id, 'feature.hardy')).toBe(false)
+    levelOf(2)
+    expect(pet()!.progressions[0]!.choices).toEqual({})
+  })
+  it('does not pick by itself what the player has chosen', () => {
+    const { t, pet, choose, levelOf } = clever(3)
+    choose('feature.quick')
+    levelOf(1)
+    levelOf(3)
+    expect(pet()!.feats).toEqual(['feature.mean'])
+    choose('feature.quick')
+    levelOf(7)
+    // Hit die 7 brings one more of its own.
+    expect([pet()!.feats, t.has(pet()!.id, 'feature.quick')]).toEqual([['feature.mean', 'feature.hardy'], true])
+  })
 })
 
 describe('a companion that asks its master', () => {

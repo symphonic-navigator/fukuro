@@ -390,6 +390,8 @@ export function attackStyles(w: World, id: string): { id: string; name: string }
   for (const active of w.actives(id)) if (active.feature.tags.includes('full-attack-style') && !styles.some((s) => s.id === active.feature.id)) styles.push({ id: active.feature.id, name: active.feature.name })
   return styles
 }
+/** On natural attacks that go along with others: -5, or less for whoever has learned to use them together. */
+export const secondaryPenalty = (w: World, id: string): number => Math.min(0, -5 + Number(w.rule(id, 'secondary-penalty-reduction')))
 export function fullAttack(w: World, id: string, style: string[] = []): AttackSlot[] {
   const attacks: AttackSlot[] = []
   const main = held(w, id, 'main-hand')
@@ -411,11 +413,12 @@ export function fullAttack(w: World, id: string, style: string[] = []): AttackSl
     for (let i = 0; i < count; i++) attacks.push({ weapon, label: i === 0 ? 'first attack' : `attack ${i + 1}`, penalty: mainPenalty - 5 * i, ...(mainPenalty ? { because: [{ value: mainPenalty, label: 'two weapons' }] } : {}), offHand: false })
     if (both) for (let i = 0; i < Math.max(1, trained); i++) attacks.push({ weapon: off, label: 'off hand', penalty: offPenalty - 5 * i, because: [{ value: offPenalty, label: 'two weapons' }], offHand: true })
   }
+  const second = secondaryPenalty(w, id)
   natural.forEach(({ ref, attack }) => {
     // Hands that hold a weapon can't claw at the same time.
     if (main && /claw|slam|talon/i.test(attack.name)) return
     for (let i = 0; i < attack.count; i++) {
-      attacks.push({ weapon: ref, label: attack.name.toLowerCase(), penalty: attack.secondary || main ? -5 : 0, ...(attack.secondary || main ? { because: [{ value: -5, label: 'secondary attack' }] } : {}), offHand: false })
+      attacks.push({ weapon: ref, label: attack.name.toLowerCase(), penalty: attack.secondary || main ? second : 0, ...((attack.secondary || main) && second !== 0 ? { because: [{ value: second, label: 'secondary attack' }] } : {}), offHand: false })
     }
   })
   return w.emit('attacks.assembling', { attacker: id, attacks, style }).attacks

@@ -26,8 +26,10 @@ export function growthOf(w: World, id: string): string | null {
 }
 function growth(w: World, id: string): string | null {
   const creature = w.state.creatures[id]!
-  if (creature.dead || creature.progressions.length === 0 || !w.state.party.some((m) => m.creature === id)) return null
-  return progressOf(w, id).ready > 0 ? 'a level is ready' : isOpen(lastingPicks(openPicks(w, id))) ? 'something is still to be chosen' : null
+  // A companion goes up with its master. What its class lets the player choose is asked for like anything else.
+  const pet = creature.link?.by !== undefined
+  if (creature.dead || creature.progressions.length === 0 || !w.state.party.some((m) => m.creature === (pet ? creature.link!.to : id))) return null
+  return !pet && progressOf(w, id).ready > 0 ? 'a level is ready' : isOpen(lastingPicks(openPicks(w, id))) ? 'something is still to be chosen' : null
 }
 interface Known { hp: number; maxHp: number; up: boolean; color: string; growth: string | null; rises: boolean; plight: PersonPlight | null; dying: string | null }
 /** Reading a creature costs a little, and the pieces are drawn often. They are only read again when something has changed. */
@@ -39,7 +41,7 @@ function knownOf({ tale }: Studio, state: GameState, content: Content, id: strin
   if (!it) all.set(id, (it = look(state, content, (w): Known => {
     const plight = plightOf(w, id, tale ? settingsOf(tale.deps).held : undefined)
     return {
-      hp: w.hp(id), maxHp: w.stat(id, 'hp').total, up: w.isUp(id), color: colorOf(w, w.state.creatures[id]!), growth: growthOf(w, id), rises: growthOf(w, id) !== null && progressOf(w, id).ready > 0,
+      hp: w.hp(id), maxHp: w.stat(id, 'hp').total, up: w.isUp(id), color: colorOf(w, w.state.creatures[id]!), growth: growthOf(w, id), rises: growthOf(w, id) === 'a level is ready',
       dying: dyingWords(w, id) || null,
       plight: plight && { kind: plight.kind ?? 'confused', name: plight.name, text: plight.text, left: plight.left, words: plightWords(w, plight), ...symbolOfEffect(plight.feature, true, content) },
     }
