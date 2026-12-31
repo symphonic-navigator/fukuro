@@ -534,6 +534,14 @@ describe('a night with somebody who comes', () => {
     await settle()
     expect(tale.fighting).toBe(true)
   })
+  it('names those who come once', async () => {
+    const { tale } = open({ ...wild, creatures: [...wild.creatures, { key: 'orc-2', monster: 'creature.orc', at: [57, 8], away: true }], groups: [{ key: 'orcs', as: 'foe', members: ['orc', 'orc-2'] }], nights: [{ raiders: ['orcs'] }] }, RAID)
+    await tale.start()
+    await rest(tale)
+    await tale.wake()
+    await settle()
+    expect(tale.begun!.sub).toBe('Orc (2)')
+  })
   it('does not happen at a camp', async () => {
     const { tale } = open({ nights: [{ raiders: ['orc'] }], creatures: [{ key: 'brana', hero: hero('fighter', 3), name: 'Brana', at: [3, 5] }, { key: 'orc', monster: 'creature.orc', at: [28, 6], away: true }] }, RAID)
     await tale.start()
