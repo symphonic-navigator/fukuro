@@ -115,7 +115,7 @@ export const FOOT: Readonly<Record<'road' | 'sight' | 'strike' | 'opening' | 'fi
     { key: 'N', words: 'Rest', does: (studio) => void goTo(studio, 'camp'), urgent: ({ tale }) => tale?.tired === true },
     { key: 'Alt', words: 'Look around', does: (studio) => studio.set({ showUses: !studio.settings.showUses }) }, SKILLS, { key: 'V', words: 'Sneak', does: ({ tale }) => tale?.sneak() },
     { key: 'Space', words: 'Get ready', does: ({ desk }) => desk?.preparing.open(), when: isThere },
-    { key: 'P', words: 'Split up', does: ({ tale }) => tale?.split(), when: ({ desk, tale }) => (desk?.party.length ?? 0) > 1 && tale?.isSplit !== true },
+    { key: 'P', words: 'Split up', does: ({ tale }) => tale?.split(), when: ({ desk, tale }) => (desk?.heroes.length ?? 0) > 1 && tale?.isSplit !== true },
     { key: 'P', words: 'All together', does: ({ tale }) => tale?.split(false), when: ({ tale }) => tale?.isSplit === true, urgent: () => true },
     { key: 'O', words: 'Orders', held: true, does: ({ desk }) => desk?.setWheel({ kind: 'orders', picked: null }) }, MENU, AGAIN,
   ],

@@ -1,0 +1,17 @@
+# What it is without its master: hit dice, attack and saves come from class.coal-rat.
+id: creature.coal-rat
+name: Coal Rat
+text: Lives behind the boiler, and hears a loose valve before anybody else does.
+cr: 0
+type: animal
+alignment: N
+size: small
+speed: 40
+scores: { str: 8, dex: 17, con: 13, int: 2, wis: 13, cha: 4 }
+hitDice: 0
+hitDie: 8
+bab: 0
+saves: { fort: 0, ref: 0, will: 0 }
+attacks: [{ name: teeth, damage: 1d4, types: [piercing] }]
+wishes: { skills: [engines], raise: [dex] }
+look: { asset: figure.beast, kind: rat, size: 0.4, fur: "#23201f" }

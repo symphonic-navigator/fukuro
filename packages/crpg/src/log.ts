@@ -156,6 +156,7 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
     case 'item': return event.creature === null ? null : line('quiet', `${name(event.creature)}: ${event.name ?? itemName(event.item)} ${event.change === 'silent' ? 'stays silent, and is not used up' : event.change.replace('-', ' ')}${event.left ? `, ${event.left} ${event.left === 1 ? 'charge' : 'charges'} left` : ''}.`)
     case 'joined': return event.who === event.by ? null : line('plain', `${name(event.who)} appears.`)
     case 'begs': return line('quiet', event.granted ? `${name(event.who)} begs for mercy, and is spared.` : `${name(event.who)} begs for mercy in vain.`)
+    case 'returned': return line('good', `${name(event.who)} is with ${name(event.to)} again.`)
     case 'left': return line('quiet', event.how === 'escaped' ? `${name(event.who)} gets away.` : event.how === 'let-go' ? `${name(event.who)} comes to their senses and leaves.` : event.how === 'spared' ? `${name(event.who)} drops everything and leaves.` : `${name(event.who)} is gone.`)
     case 'truce': {
       const [a, b] = event.sides.map(sideName) as [string, string]
