@@ -12,9 +12,9 @@ export const HIGHEST = 1120
 export const FACE_FRAME = { x: 0.07, y: 0.045, side: 0.86 }
 
 /** What of a look can be seen on a photo. Weapons, size and movements cannot, so they make no new one. */
-const SEEN = ['asset', 'skin', 'hair', 'brows', 'style', 'beard', 'beardStyle', 'eyes', 'otherEye', 'iris', 'pupil', 'clothes', 'cloth', 'trim', 'shape', 'wings', 'wingColor', 'ears', 'tail', 'tailColor'] as const
+const SEEN = ['asset', 'skin', 'hair', 'brows', 'style', 'beard', 'beardStyle', 'eyes', 'otherEye', 'iris', 'pupil', 'eyeGlow', 'clothes', 'cloth', 'trim', 'shape', 'wings', 'wingColor', 'ears', 'tail', 'tailColor'] as const
 /** What has grown shows in the eyes too. */
-const GROWN = { halo: { grown: 'halo', eyes: '#ffe08a', otherEye: '#ffe08a', iris: 'glowing' }, horns: { grown: 'horns', eyes: '#ff6a2a', otherEye: '#ff6a2a', iris: 'glowing' } } as const
+const GROWN = { halo: { grown: 'halo', eyes: '#ffe08a', otherEye: '#ffe08a', iris: 'plain', eyeGlow: 'glowing' }, horns: { grown: 'horns', eyes: '#ff6a2a', otherEye: '#ff6a2a', iris: 'plain', eyeGlow: 'glowing' } } as const
 
 /** Whoever sits in front of the camera. Null for those who have no face to photograph: they are drawn. */
 export function sitterOf(look: Look, expression = 'calm', grown?: Face['grown']): Look | null {

@@ -1,7 +1,7 @@
 // What definitions say about their looks, against what can be drawn. The rules carry these words along and never read them, so nobody else would see a typo.
 // The words themselves: docs/cookbook/say-what-things-look-like.md.
 import { SHIELDS } from '@fukuro/assets-base'
-import { CLOTHES, EAR_KINDS, HERO_ASSETS, IRIS_KINDS, PUPIL_KINDS, TAIL_KINDS, WING_KINDS } from '@fukuro/assets-heroes'
+import { CLOTHES, EAR_KINDS, GLOW_KINDS, HERO_ASSETS, IRIS_KINDS, PUPIL_KINDS, TAIL_KINDS, WING_KINDS } from '@fukuro/assets-heroes'
 import { SLIDERS } from '@fukuro/body'
 import { GROUND_PAINTS, type Catalog, type GroundPaint } from '@fukuro/render'
 import { closest, type Content } from '@fukuro/rules'
@@ -12,9 +12,9 @@ import { HELD } from './game/held.ts'
 const isRecord = (it: unknown): it is Record<string, unknown> => typeof it === 'object' && it !== null && !Array.isArray(it)
 const WORDS = { feature: ['glow', 'light', 'counts'], ancestry: ['beards', 'body', 'looks', 'choices', 'eyes', 'painted'], item: ['held', 'picture', 'sounds'], slot: ['picture'], 'hero-kind': ['outfit', 'cloth'], ground: ['like', 'color', 'sign', 'signColor', 'steps', 'arrives'] } as const
 /** What people can have, for all of a people or to choose from. */
-const GROWN = { ears: EAR_KINDS, tail: TAIL_KINDS, wings: WING_KINDS, iris: IRIS_KINDS, pupil: PUPIL_KINDS } as const
+const GROWN = { ears: EAR_KINDS, tail: TAIL_KINDS, wings: WING_KINDS, iris: IRIS_KINDS, pupil: PUPIL_KINDS, eyeGlow: GLOW_KINDS } as const
 /** What a people can leave to each of them. */
-const CHOSEN = ['ears', 'tail', 'iris', 'pupil']
+const CHOSEN = ['ears', 'tail', 'iris', 'pupil', 'eyeGlow']
 const COLOR = /^#[0-9a-f]{6}$/i
 /** `pictures`: names of items the game has drawn itself. `paints`: how its own ground looks. */
 export function lookFaults(content: Content, catalog: Catalog, pictures: readonly string[] = [], paints: readonly Pick<GroundPaint, 'name'>[] = []): string[] {

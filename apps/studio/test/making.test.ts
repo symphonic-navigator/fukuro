@@ -55,9 +55,28 @@ describe('the player makes a hero', () => {
       expect(making.shape['age']).toBeGreaterThanOrEqual(25)
       expect(making.shape['age']).toBeLessThanOrEqual(35)
       expect(['cat', 'goat']).not.toContain(making.choice.looks.pupil)
+      expect(['glowing', 'infernal']).not.toContain(making.choice.looks.iris)
+      expect(making.choice.looks.eyeGlow).toBe('none')
     }
-    expect(making.gazes('pupil').map((it) => it.id)).toEqual(['round', 'star', 'veiled'])
-    expect(making.gazes('iris').map((it) => it.id)).toContain('rays')
+  })
+  it('the pupils of a cat and eyes that glow are there for everybody who wants them', () => {
+    const { making, ends } = whole('hero-kind.wizard')
+    expect(making.gazes('pupil').map((it) => it.id)).toEqual(['round', 'cat', 'star', 'veiled'])
+    expect(making.gazes('eyeGlow').map((it) => it.id)).toEqual(['none', 'glowing'])
+    // Whether an eye glows is a choice of its own, so no iris is called like that.
+    expect(making.gazes('iris').map((it) => it.id)).toEqual(['plain', 'rays', 'ringed', 'sunburst', 'infernal'])
+    making.look({ pupil: 'cat', eyeGlow: 'glowing' })
+    making.begin()
+    const { state, ids } = prepare(ends[0]!, content)
+    expect(look(state, content, (w) => lookOf(w, ids['me']!))).toMatchObject({ pupil: 'cat', eyeGlow: 'glowing' })
+  })
+  it('an older hero whose iris glowed comes back with eyes that glow', () => {
+    const older = scene()
+    const entry = older.creatures.find((c) => c.chosen)!
+    const again = (iris: string) => new Making({ ...older, creatures: [{ ...entry, hero: { ...entry.hero!, looks: { iris } } }] }, { content, changed: () => {}, done: () => {} }).choice.looks
+    expect(again('glowing')).toMatchObject({ iris: 'plain', eyeGlow: 'glowing' })
+    expect(again('infernal')).toMatchObject({ iris: 'infernal', eyeGlow: 'glowing' })
+    expect(again('rays')).toMatchObject({ iris: 'rays', eyeGlow: 'none' })
   })
   it('finds the hero who is left to the player', () => {
     expect(chosenIn(scene())?.key).toBe('me')

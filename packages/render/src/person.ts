@@ -35,13 +35,16 @@ async function pictureOf(file: BodyFile, slice: Slice, color: boolean): Promise<
 export interface PersonColors { skin: string; /** The left eye, and the right one too unless `otherEye` says otherwise. */ eyes: string; otherEye?: string; hair: string; /** First and second color of the clothes. */ main: string; second: string }
 /** What the inside of an eye can look like. The first is what most people have. */
 export const IRISES = ['plain', 'rays', 'ringed', 'sunburst', 'glowing', 'infernal'] as const
+/** An iris that glows as long as nobody says otherwise. */
+export const glowsItself = (iris: string | undefined): boolean => iris === 'glowing' || iris === 'infernal'
 export const PUPILS = ['round', 'cat', 'goat', 'star', 'veiled'] as const
-interface Paint { skin: Vector3; eyes: Vector3; otherEye: Vector3; /** Number of the iris, number of the pupil, and how bare of make-up the face is. */ gaze: Vector3; /** Age and freckles from 0 to 1, and how much shaved hair shows. */ signs: Vector3; brow: Vector3; hair: Vector3; main: Vector3; second: Vector3; blink: number; /** 1: their own ears are gone, and with them whatever the picture shows there. */ earless: number; /** What the expression draws, see `mimicked`. */ lids: Vector4; look: Vector4; creases: Vector4; mouth: Vector4 }
+interface Paint { skin: Vector3; eyes: Vector3; otherEye: Vector3; /** Number of the iris, number of the pupil, and how bare of make-up the face is. */ gaze: Vector3; /** Age and freckles from 0 to 1, and how much shaved hair shows. */ signs: Vector3; brow: Vector3; hair: Vector3; main: Vector3; second: Vector3; blink: number; /** 1: their own ears are gone, and with them whatever the picture shows there. */ earless: number; /** 1: the eyes give light. */ gleam: number; /** What the expression draws, see `mimicked`. */ lids: Vector4; look: Vector4; creases: Vector4; mouth: Vector4 }
 const plain = new Vector3(0.5, 0.5, 0.5)
-const told = (key: Exclude<keyof Paint, 'blink' | 'earless' | keyof typeof MIMIC>) => uniform(new Vector3()).onObjectUpdate(({ object }) => (object?.userData['paint'] as Paint | undefined)?.[key] ?? plain)
+const told = (key: Exclude<keyof Paint, 'blink' | 'earless' | 'gleam' | keyof typeof MIMIC>) => uniform(new Vector3()).onObjectUpdate(({ object }) => (object?.userData['paint'] as Paint | undefined)?.[key] ?? plain)
 const PAINT = { skin: told('skin'), eyes: told('eyes'), otherEye: told('otherEye'), gaze: told('gaze'), signs: told('signs'), brow: told('brow'), hair: told('hair'), main: told('main'), second: told('second') }
 const blink = uniform(0).onObjectUpdate(({ object }) => (object?.userData['paint'] as Paint | undefined)?.blink ?? 0)
 const earless = uniform(0).onObjectUpdate(({ object }) => (object?.userData['paint'] as Paint | undefined)?.earless ?? 0)
+const gleam = uniform(0).onObjectUpdate(({ object }) => (object?.userData['paint'] as Paint | undefined)?.gleam ?? 0)
 const none = new Vector4()
 const mimed = (key: 'lids' | 'look' | 'creases' | 'mouth') => uniform(new Vector4()).onObjectUpdate(({ object }) => (object?.userData['paint'] as Paint | undefined)?.[key] ?? none)
 const MIMIC = { /** Upper lid of the left and the right eye, lower lid of both. */ lids: mimed('lids'), /** Slant of the lids, how wide the eyes are, and where they look. */ look: mimed('look'), /** Between the brows, forehead, beside the eyes, around the mouth. */ creases: mimed('creases'), /** Open upward, downward, to the sides, and which teeth. In meters. */ mouth: mimed('mouth') }
@@ -51,9 +54,9 @@ function mimicked({ lids, lower, slant, gaze, frown, forehead, crow, folds, open
 }
 /** A color of the list as it looks on a figure: pictures already have their own light and shade. */
 const shade = (color: string, share: number) => { const { r, g, b } = new Color(color); return new Vector3(r, g, b).multiplyScalar(share) }
-function paintOf({ skin, eyes, otherEye = eyes, hair, main, second }: PersonColors, { iris = 'plain', pupil = 'round' }: { iris?: string; pupil?: string }, bare: number, signs: Vector3, drawn: Drawn): Paint {
+function paintOf({ skin, eyes, otherEye = eyes, hair, main, second }: PersonColors, { iris = 'plain', pupil = 'round', glows = glowsItself(iris) }: Pick<PersonLook, 'iris' | 'pupil' | 'glows'>, bare: number, signs: Vector3, drawn: Drawn): Paint {
   const number = (list: readonly string[], name: string) => Math.max(0, list.indexOf(name))
-  return { ...mimicked(drawn), signs, gaze: new Vector3(number(IRISES, iris), number(PUPILS, pupil), bare), otherEye: shade(otherEye, 1), skin: shade(skin, 0.6), eyes: shade(eyes, 1), brow: shade(hair, 0.5).lerp(shade('#1a0d08', 1), 0.3), hair: shade(hair, 0.85), main: shade(main, 0.7), second: shade(second, 0.7), blink: 0, earless: 0 }
+  return { ...mimicked(drawn), signs, gaze: new Vector3(number(IRISES, iris), number(PUPILS, pupil), bare), otherEye: shade(otherEye, 1), skin: shade(skin, 0.6), eyes: shade(eyes, 1), brow: shade(hair, 0.5).lerp(shade('#1a0d08', 1), 0.3), hair: shade(hair, 0.85), main: shade(main, 0.7), second: shade(second, 0.7), blink: 0, earless: 0, gleam: glows ? 1 : 0 }
 }
 
 // ---- materials ----
@@ -70,7 +73,7 @@ function gazeOf(at: Node<'vec2'>, side: Node<'float'>, color: Node<'vec3'>): { c
   const angle = atan(at.y, at.x)
   const [kind, hole] = [PAINT.gaze.x, PAINT.gaze.y]
   const is = (which: Node<'float'>, n: number) => select(equal(which, float(n)), float(1), float(0))
-  const [rays, ringed, sunburst, glowing] = [is(kind, 1), is(kind, 2), is(kind, 3), is(kind, 4).add(is(kind, 5))]
+  const [rays, ringed, sunburst] = [is(kind, 1), is(kind, 2), is(kind, 3)]
   // Fibers run from the pupil outward, in three widths that never meet at the same places.
   const fibers = sin(angle.mul(17).add(sin(angle.mul(5)).mul(1.3))).mul(0.5).add(sin(angle.mul(31).add(far.mul(5))).mul(0.3)).add(sin(angle.mul(53).sub(far.mul(3))).mul(0.2))
   const strong = mix(float(0.13), float(0.42), max(rays, sunburst.mul(0.6)))
@@ -79,7 +82,9 @@ function gazeOf(at: Node<'vec2'>, side: Node<'float'>, color: Node<'vec3'>): { c
   let result: Node<'vec3'> = color.mul(gather).mul(fibers.mul(strong).mul(smoothstep(0.2, 0.5, far)).add(1))
   result = mix(result, vec3(0.75, 0.36, 0.05).mul(gather).mul(fibers.mul(0.3).add(1)), sunburst.mul(fall(0.42, 0.72, far.add(fibers.mul(0.09)))))
   result = mix(result, result.mul(0.16), smoothstep(mix(float(0.8), float(0.6), ringed), mix(float(1), float(0.74), ringed), far))
-  result = mix(result, color.mul(1.7).add(0.06), glowing.mul(fall(0.35, 0.95, far)))
+  // Light fills the eye, and whatever is drawn in the iris still shows in it.
+  const drawn = max(max(rays, ringed), sunburst)
+  result = mix(result, mix(color.mul(1.7).add(0.06), result.mul(2), drawn.mul(0.65)), gleam.mul(fall(0.35, 0.95, far)))
   // How far a place is from the pupil, below 1 in it.
   const [wide, high] = [abs(at.x), abs(at.y)]
   const round = far.div(0.4)
@@ -94,7 +99,7 @@ function gazeOf(at: Node<'vec2'>, side: Node<'float'>, color: Node<'vec3'>): { c
   const spark = (x: number, y: number, r: number) => fall(r * 0.55, r, vec2(at.x.mul(side).sub(x), at.y.sub(y)).length())
   result = mix(result, vec3(0.92, 0.95, 1), spark(-0.26, 0.36, 0.23).mul(mix(float(0.92), float(0.35), veiled)))
   result = mix(result, vec3(0.8, 0.86, 0.92), spark(0.3, -0.42, 0.13).mul(0.3))
-  return { color: result, inside: fall(0.94, 1.04, far), glow: glowing.mul(fall(0.3, 1, far)) }
+  return { color: result, inside: fall(0.94, 1.04, far), glow: gleam.mul(fall(0.3, 1, far)) }
 }
 
 /** Bends a normal as a picture says that is not laid out like the others: `place` is where it is read, and red and green of `bent` point along its two directions. */
@@ -342,7 +347,7 @@ const interpolant = (track: unknown) => (track as { createInterpolant(): Interpo
 
 // ---- one person ----
 
-export interface PersonLook { shape: Shape; /** The id of one of `EXPRESSIONS`. Without it, and for any other: calm. */ expression?: string; clothes: string; hair: string; colors: PersonColors; /** Some of `IRISES` and `PUPILS`. */ iris?: string; pupil?: string }
+export interface PersonLook { shape: Shape; /** The id of one of `EXPRESSIONS`. Without it, and for any other: calm. */ expression?: string; clothes: string; hair: string; colors: PersonColors; /** Some of `IRISES` and `PUPILS`. */ iris?: string; pupil?: string; /** Whether the eyes give light. Without it the iris says so. */ glows?: boolean }
 /** Something that grows on the skin and is no part of a file, such as a beard. `moved`: how far each point of the skin is from where it is on the woman. `place`: where it is. */
 export type Grown = (moved: Float32Array, joints: Record<string, Vec>, scale: number, place: Float32Array) => { bone: string; thing: Object3D }
 /** `poses` says which pose is which piece of which clip. */
