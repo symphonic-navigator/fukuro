@@ -26,6 +26,21 @@ it('stands over the head as long as it lasts, and nothing mild does', () => {
 it('says only that somebody is dying, not also that they lie there', () => {
   expect(over('mira', 'feature.prone', 'feature.dying')).toEqual(['Dying'])
 })
+const lying = (key: string, below: number, more: (w: Parameters<Parameters<typeof change>[2]>[0]) => void = () => {}, from = state) => {
+  const { state: after } = change(from, content, (w) => { w.damage({ target: ids[key]!, source: ids['rat']!, parts: [{ amount: w.hp(ids[key]!) + below, type: 'fire', label: 'test' }] }); more(w) })
+  return look(after, content, (w) => ({ view: actorOf(w, ids[key]!, { x: 1, y: 1 }), end: -w.stat(ids[key]!, 'death-point').total }))
+}
+it('shows at one of ours how far it is to death, and the chance of the next roll', () => {
+  const { view, end } = lying('mira', 5)
+  expect(view.states).toEqual(['Dying'])
+  expect(view.dying).toMatchObject({ text: `−5 / −${-end}`, share: 5 / -end, stable: false, deadly: true })
+  expect(view.dying!.hope).toMatch(/^\d+% to stabilize$/)
+  expect(lying('mira', 5, () => {}, { ...state, encounter: { ...state.encounter!, partyCanDie: false } }).view.dying!.deadly).toBe(false)
+})
+it('does not warn of somebody who bleeds no more, and says so', () => {
+  const { view } = lying('mira', 5, (w) => { w.creature(ids['mira']!).stable = true })
+  expect([view.states, view.dying!.hope]).toEqual([undefined, 'Stable'])
+})
 it('is a warning on us, and good news on an enemy', () => {
   expect(called('mira', 'feature.prone')).toEqual([['Prone', 'grave']])
   expect(called('rat', 'feature.prone')).toEqual([['prone', 'good']])
