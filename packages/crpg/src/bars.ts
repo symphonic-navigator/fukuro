@@ -3,7 +3,7 @@
 import { isHarmful, type Action, type Content, type GameState } from '@fukuro/rules'
 import { z } from 'zod'
 import { BarSchema, bundle, everything, front, isGroup, MOST, PLACES, readBar, type Bar, type SkillGroup, type What } from './bar.ts'
-import { helpsSkillsAlone, isBlessing, keyOf, type Ability, type Shortcut } from './kit.ts'
+import { helpsSkillsAlone, isBlessing, keyOf, STAND_UP, type Ability, type Shortcut } from './kit.ts'
 
 export const blank = (): Bar => Array<null>(PLACES).fill(null)
 /** The same skill, whatever level it is cast at. */
@@ -97,6 +97,35 @@ export function lower(kit: readonly Ability[], content: Content, { turns, slow }
   ]
   return places.map((it) => it.map((a) => a.shortcut))
 }
+
+// ---- on the ground ----
+
+/** What each place is for while somebody lies on the ground. The turn itself stays where it always is. */
+export const GROUND_ROLES: readonly { id: string; name: string }[] = [
+  { id: 'stand-up', name: 'Stand up' }, { id: 'crawl', name: 'Crawl' }, { id: 'strike', name: 'Attack from the ground' }, { id: 'other', name: 'Other attacks' },
+  { id: 'harm', name: 'Spells that harm' }, { id: 'help', name: 'Spells that help' }, { id: 'own', name: 'Of the class, and things' }, { id: 'turn', name: 'The turn itself' }, { id: 'switches', name: 'Switched on and off' },
+]
+const notLying = (a: Ability): boolean => a.problem !== null && /prone/.test(a.problem)
+/** The one row there is while somebody lies on the ground: getting up first, then what can be done from down there. What needs feet is left out. */
+export function ground(kit: readonly Ability[], content: Content, how: { slow: boolean }): Shortcut[][] {
+  const known = new Map(kit.map((a) => [a.key, a]))
+  const feet = (s: Shortcut) => s.kind === 'charge' || s.kind === 'withdraw'
+  const [strike, near, other, aid, own, more, small, turn, ...switches] = lower(kit, content, { turns: true, ...how }).map((it) => it.filter((s) => !feet(s))) as [Shortcut[], Shortcut[], Shortcut[], Shortcut[], Shortcut[], Shortcut[], Shortcut[], Shortcut[], ...Shortcut[][]]
+  // A bow is of no use down there: the first weapon that works comes first.
+  const attacks = [...strike, ...other.filter((s) => s.kind === 'attack')].sort((a, b) => Number(notLying(known.get(keyOf(a))!)) - Number(notLying(known.get(keyOf(b))!)))
+  const spells = upper(kit, content).filter((a) => a.shortcut.kind === 'spell').map((a) => castable(a.shortcut, kit)).filter((s) => known.get(keyOf(s))?.left !== 0)
+  const harmful = (s: Shortcut) => { const action = actionOf(s, content); return action !== null && (isHarmful(action) || action.pours !== undefined) }
+  const things = kit.filter((a) => a.shortcut.kind === 'potion' || a.shortcut.kind === 'device' || (a.shortcut.kind === 'action' && !below(a.shortcut, content))).map((a) => a.shortcut)
+  const heals = (s: Shortcut) => Number(actionOf(s, content)?.heal === undefined)
+  const places: Shortcut[][] = [
+    [STAND_UP], [{ kind: 'crawl' }], attacks.slice(0, 1), [...attacks.slice(1), ...other.filter((s) => s.kind !== 'attack' && s.kind !== 'spell')],
+    [...[...near, ...other].filter((s) => s.kind === 'spell'), ...spells.filter(harmful)], [...spells.filter((s) => !harmful(s)).sort((a, b) => heals(a) - heals(b)), ...small, ...aid.filter((s) => s.kind === 'spell')],
+    [...own, ...more, ...aid.filter((s) => s.kind !== 'spell'), ...things], turn, switches.flat(),
+  ]
+  // A group holds twelve. Everything else is in the book.
+  return Array.from({ length: PLACES }, (_, n) => (places[n] ?? []).slice(0, MOST))
+}
+
 const helpsTheFallen = (action: Action): boolean => action.heal !== undefined || action.tags.includes('only-dying')
 
 // ---- families: groups that fill themselves ----
@@ -314,9 +343,9 @@ export function readBars(raw: unknown, content: Content): Record<string, HeroBar
   }))
 }
 /** A lower place as one thing. Of two that were used last, it remembers one for real time and one for turns where that makes a difference. */
-export const frontKey = (slot: number, turns: boolean): string => (slot === BLESSINGS ? `${slot} ${turns ? 'turns' : 'time'}` : String(slot))
+export const frontKey = (slot: number, turns: boolean, lying = false): string => (lying ? `ground ${slot}` : slot === BLESSINGS ? `${slot} ${turns ? 'turns' : 'time'}` : String(slot))
 /** The lower row as it lies there, with what was used last in front. */
-export const lowerBar = (places: readonly Shortcut[][], fronts: Record<string, string>, turns: boolean): Bar => places.map((of, slot) => {
-  const last = fronts[frontKey(slot, turns)]
+export const lowerBar = (places: readonly Shortcut[][], fronts: Record<string, string>, turns: boolean, lying = false): Bar => places.map((of, slot) => {
+  const last = fronts[frontKey(slot, turns, lying)]
   return bundle(of, of.find((s) => keyOf(s) === last) ?? null)
 })

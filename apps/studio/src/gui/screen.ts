@@ -273,10 +273,11 @@ export function barOf(studio: Studio, hero: Hero): Pages['bar'] {
   const all = desk.cells(id).map((cell, slot): BarPart | null => (cell ? { ...thing(cell.front, `${slot}`), title: cell.title, wanted: cell.wanted?.name ?? null, group: cell.group ? cell.all.map((it, i) => thing(it, `${slot}:${i}`)) : null, open: cell.group && desk.opened === slot } : null))
   const current = shown.encounter ? currentActor(shown.encounter) : null
   const options = mine && !desk.onTheRoad ? commander.options : null
+  const ground = desk.lies(id)
   return {
     data: {
-      hero, mine, fight: !desk.onTheRoad, places: all.slice(0, PLACES), own: all.slice(PLACES),
-      pages: desk.pages(id).map((page, n) => ({ name: nameOfPage(page, commander.kitOf(id), content), open: n === desk.pageOf(id), mark: page.mark ?? null })), on: desk.onNow(id).map((it, n) => thing(it, `${STRIP + n}`)),
+      hero, mine, fight: !desk.onTheRoad, ground, places: all.slice(0, PLACES), own: all.slice(PLACES),
+      pages: ground ? [] : desk.pages(id).map((page, n) => ({ name: nameOfPage(page, commander.kitOf(id), content), open: n === desk.pageOf(id), mark: page.mark ?? null })), on: desk.onNow(id).map((it, n) => thing(it, `${STRIP + n}`)),
       aiming: aimingOf(studio, id), plight: knownOf(studio, shown, content, id).plight, computer: steeredBy(shown, content, id) === 'ai', sets: setsBeside(studio, id),
       actions: options && ACTIONS.map(([cost, name]) => ({ cost, name, spent: options.turn[cost] < 1 })),
       turn: desk.onTheRoad || options ? null : score.playing ? 'The score plays' : current === id ? 'Acting' : `${current ? shown.creatures[current]?.name : 'Nobody'} acts`,

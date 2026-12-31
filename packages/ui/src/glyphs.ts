@@ -21,6 +21,8 @@ export const GLYPHS = {
   volley: ['o M4 22 18 8M10 26 24 12M4 12 10 6', 'f M14 4h8v8Z', 'f M20 8h8v8Z', 'f M7 3h6v6Z'],
   charge: ['f M12 6 26 16 12 26 15 16Z', 'o M4 9h5M3 16h7M4 23h5'],
   step: ['f M10 4h8v11c0 3 9 3 9 8v3H10Z', 'o M4 13 7 10M3 20h4'],
+  'stand-up': ['f M16 3 26 14h-6v9h-8v-9H6Z', 'o M5 28h22'],
+  crawl: ['f M20 11 29 18l-9 7v-4H8v-6h12Z', 'o M3 28h26'],
   withdraw: ['f M13 5v6c10 0 15 6 15 16-4-6-8-8-15-8v6L3 15Z'],
   trip: ['f M7 6a3 3 0 1 0 .01 0Z', 'o M10 12 19 17 27 13M19 17 21 24M13 14 9 20', 'o M4 28h24'],
   shove: ['f M9 5a3 3 0 1 0 .01 0Z', 'o M9 12 12 20 7 27M11 14l8 1M12 20l5 7', 'o M22 9v14M26 12l4 4-4 4'],

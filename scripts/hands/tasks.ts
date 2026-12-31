@@ -634,6 +634,19 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Get up from the ground', scene: 'counting-house', run: async (player) => {
+      await myTurn(player)
+      await player.ask(`(() => {
+        const state = structuredClone(studio.session.snapshot.state), id = studio.commander.actor
+        state.instances['on-the-ground'] = { id: 'on-the-ground', feature: 'feature.prone', bearer: { kind: 'creature', id }, source: id, ends: [], state: {} }
+        studio.session.put(state)
+      })()`)
+      await player.until('the bar is that of the ground', `document.querySelector('.g-bars[data-ground]')`, 2)
+      await player.do('Into the bar, and up', async (hands) => { hands.tap('x'); await player.says('a', /Use it/); hands.tap('a') }, { often: true })
+      await player.until('they stand, and the usual bars are back', `!studio.session.snapshot.busy && !studio.desk.lies(studio.desk.selected) && !document.querySelector('.g-bars[data-ground]')`, 20)
+    },
+  },
+  {
     name: 'Cast a spell with a group of the bar', scene: 'counting-house', run: async (player) => {
       await player.until('the wizard acts', 'studio.commander?.actor && !studio.session.snapshot.busy', 40)
       await player.do('Another hero', (hands) => hands.tap('rt'), { often: true })
