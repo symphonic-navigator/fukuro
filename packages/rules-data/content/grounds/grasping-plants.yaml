@@ -1,0 +1,10 @@
+id: ground.grasping-plants
+name: Grasping Plants
+text: They hold on to every foot. Whoever is among them needs a Reflex save each round.
+difficult: true
+on:
+  ground.felt: { handler: catch, params: { feature: feature.overgrown, save: ref, dc: 11 } }
+  ground.left: { handler: lose-feature, params: { feature: feature.overgrown, reason: out of the plants } }
+  ground.gone: { handler: lose-feature, params: { feature: feature.overgrown, reason: the plants let go } }
+glyph: leaf
+look: { like: web, color: "#4f7a35" }

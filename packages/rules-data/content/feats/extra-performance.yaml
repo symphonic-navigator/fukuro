@@ -1,0 +1,8 @@
+id: feature.extra-performance
+name: Extra Performance
+text: 6 more rounds of bardic performance a day.
+kind: feat
+prerequisites: [{ feature: feature.bardic-performance }]
+modifiers: [{ stat: resource.performance, value: 6 }]
+glyph: lyre
+shelf: [Magic, Team]

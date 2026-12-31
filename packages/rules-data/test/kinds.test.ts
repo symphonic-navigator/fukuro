@@ -15,7 +15,8 @@ describe('ways to begin', () => {
     expect([pointsFor(even(10)), pointsFor({ ...even(10), str: 18, cha: 7 }), pointsFor({ ...even(10), dex: 14, con: 14 })]).toEqual([0, 13, 10])
     expect(pointsFor({ ...even(10), str: 19 })).toBe(Infinity)
     expect(Object.keys(SCORE_COST)).toHaveLength(12)
-    expect(HERO_KINDS.map((k) => pointsFor(k.scores))).toEqual([20, 20, 20, 20])
+    expect(HERO_KINDS.map((k) => pointsFor(k.scores))).toEqual(HERO_KINDS.map(() => 20))
+    expect(HERO_KINDS.map((k) => k.name)).toEqual(['Fighter', 'Rogue', 'Cleric', 'Wizard', 'Sorcerer', 'Bard', 'Ranger'])
   })
   it.each(HERO_KINDS)('a $id is complete', (k) => {
     const { spec, faults } = makeHero(content, k, { ...human, pronoun: 'she' })

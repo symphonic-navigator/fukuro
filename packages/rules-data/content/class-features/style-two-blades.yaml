@@ -1,0 +1,7 @@
+id: feature.style-two-blades
+name: "Two Weapons: Two-Weapon Fighting"
+text: "Fights better with a weapon in each hand."
+kind: choice
+tags: [combat-style]
+features: [feature.two-weapon-fighting]
+glyph: blades

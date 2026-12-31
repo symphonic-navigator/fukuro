@@ -1,0 +1,7 @@
+id: feature.versatile-winds
+name: Winds
+text: "Flute and pipe, for people and for goats. Diplomacy and Handle Animal count as good as Perform, if that is better."
+kind: choice
+tags: [versatile-performance]
+rules: [{ rule: skill-by, set: skill.perform, when: { tag: [skill.diplomacy, skill.handle-animal] } }]
+glyph: notes

@@ -1,0 +1,17 @@
+id: feature.infernal-bloodline
+name: Infernal Bloodline
+text: "Somebody in your family made a deal. A touch that corrupts, charms that are harder to resist (+2 to their DC), and Diplomacy as a class skill. From level 3 on fire resistance 5, +2 on saves against poison, and Protection from Good. From level 5 on Scorching Ray."
+kind: choice
+tags: [bloodline]
+resources: { corrupting-touch: { max: "3 + mod.cha", per: rest } }
+actions: [action.corrupting-touch]
+rules: [{ rule: class-skill, set: true, when: { tag: skill.diplomacy } }]
+modifiers:
+  - { stat: spell-dc, value: 2, when: { tag: charm } }
+  - { stat: resist.fire, value: 5, when: { at-least: [class.sorcerer, 3] } }
+  - { stat: save.all, value: 2, when: { all: [{ tag: poison }, { at-least: [class.sorcerer, 3] }] } }
+on:
+  spellbooks.assembling:
+    - { handler: book-spells, params: { book: class.sorcerer, spells: { action.protection-from-good: 1 } }, when: { at-least: [class.sorcerer, 3] } }
+    - { handler: book-spells, params: { book: class.sorcerer, spells: { action.scorching-ray: 2 } }, when: { at-least: [class.sorcerer, 5] } }
+glyph: flame

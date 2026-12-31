@@ -1,0 +1,7 @@
+id: feature.style-great-weapon-cleave
+name: "Great Weapon: Cleave"
+text: "A hit carries over to a second enemy next to the first."
+kind: choice
+tags: [combat-style]
+features: [feature.cleave]
+glyph: cleave

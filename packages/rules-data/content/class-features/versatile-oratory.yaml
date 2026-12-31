@@ -1,0 +1,7 @@
+id: feature.versatile-oratory
+name: Oratory
+text: "Finds the word, and hears what others leave out. Diplomacy and Sense Motive count as good as Perform, if that is better."
+kind: choice
+tags: [versatile-performance]
+rules: [{ rule: skill-by, set: skill.perform, when: { tag: [skill.diplomacy, skill.sense-motive] } }]
+glyph: speech

@@ -5,6 +5,6 @@ target: { kind: creatures, who: allies, range: "25 + 5 * floor(caster.level / 2)
 save: { type: fort, effect: negates, harmless: true }
 apply:
   - { feature: feature.haste, duration: { rounds: caster.level } }
-spell: { lists: { wizard: 3 }, school: transmutation, resistance: true }
+spell: { lists: { bard: 3, wizard: 3 }, school: transmutation, resistance: true }
 glyph: wing
 shelf: [Strength for friends, Many at once]

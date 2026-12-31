@@ -1,7 +1,7 @@
 // Everything a creature can be told to do in a fight. Each command first says whether it is possible.
 import { z } from 'zod'
 import { aidProblem } from './aid.ts'
-import { actionsOf, aimProblem, begin, cast, castable, costOf, lose, needProblem, useAction, type Aim } from './actions.ts'
+import { actionsOf, aimProblem, begin, cast, castable, costOf, lose, needProblem, switchesOff, useAction, type Aim } from './actions.ts'
 import { equip, inSlot, removeItem, rest, slotsFor, unequip } from './build.ts'
 import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
 import * as combat from './combat.ts'
@@ -427,7 +427,7 @@ export const COMMANDS = {
       const action = w.content.action(c.action)
       return firstProblem(
         costProblem(w, c.actor, costOf(w, c.actor, action)),
-        action.uses && w.usesLeft(c.actor, action.uses) < 1 ? 'no uses left' : null,
+        action.uses && !switchesOff(w, c.actor, action) && w.usesLeft(c.actor, action.uses) < 1 ? 'no uses left' : null,
         needProblem(w, c.actor, action),
         aidProblem(w, c.actor, action),
         aimProblem(w, { actor: c.actor, action, casterLevel: w.stat(c.actor, 'level').total }, c as Aim),
@@ -435,8 +435,9 @@ export const COMMANDS = {
     },
     run(w, c) {
       const action = w.content.action(c.action)
+      const off = switchesOff(w, c.actor, action)
       pay(w, c.actor, costOf(w, c.actor, action))
-      if (action.uses && !w.spend(c.actor, action.uses)) return
+      if (action.uses && !off && !w.spend(c.actor, action.uses)) return
       if (action.provokes) combat.provoke(w, c.actor, action.aid ? 'opening' : 'casting')
       if (!w.isUp(c.actor)) return
       if (w.state.encounter && action.cost === '1-round') begin(w, c, action.rounds)

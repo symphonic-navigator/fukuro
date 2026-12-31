@@ -1,0 +1,9 @@
+id: feature.rolling-with-laughter
+name: Rolling with Laughter
+text: Lies on the ground and laughs. A Will save each turn ends it, but takes the whole turn.
+kind: condition
+tags: [compulsion, mind-affecting]
+rules: [{ rule: can-act, set: false }, { rule: threatens, set: false }]
+on:
+  turn.started: { handler: save-to-end, params: { save: will, dc: state.dc, tags: [enchantment, spell], costs-turn: true } }
+glyph: laugh

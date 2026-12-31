@@ -1,0 +1,7 @@
+id: feature.versatile-strings
+name: Strings
+text: "Lute, lyre, fiddle: everybody becomes a little softer. Bluff and Diplomacy count as good as Perform, if that is better."
+kind: choice
+tags: [versatile-performance]
+rules: [{ rule: skill-by, set: skill.perform, when: { tag: [skill.bluff, skill.diplomacy] } }]
+glyph: lyre

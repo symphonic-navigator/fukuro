@@ -1,0 +1,7 @@
+id: feature.versatile-singing
+name: Singing
+text: "Hears every false note, also between the lines. Bluff and Sense Motive count as good as Perform, if that is better."
+kind: choice
+tags: [versatile-performance]
+rules: [{ rule: skill-by, set: skill.perform, when: { tag: [skill.bluff, skill.sense-motive] } }]
+glyph: lyre

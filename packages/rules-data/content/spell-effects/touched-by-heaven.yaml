@@ -1,0 +1,5 @@
+id: feature.touched-by-heaven
+name: Touched by Heaven
+text: Heavenly fire has healed them today, and will not do it again before the next night.
+kind: spell-effect
+glyph: sun

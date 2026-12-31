@@ -23,6 +23,8 @@ export function listOf(w: World, book: Book): SlotPlan[] {
   const top = highestSlot(book)
   return w.content.ofKind('action').flatMap((action) => {
     const level = action.spell ? spellLevelIn(w, book, action.id) : null
+    // What a class or a bloodline gives is there without being learned.
+    if (book.knows && book.extra.some((e) => e.spell === action.id)) return []
     return level === null || level > top ? [] : [{ spell: action.id, level }]
   }).sort((a, b) => a.level - b.level || (w.content.action(a.spell).name < w.content.action(b.spell).name ? -1 : 1))
 }

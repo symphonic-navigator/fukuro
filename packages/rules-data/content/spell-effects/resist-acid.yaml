@@ -1,0 +1,6 @@
+id: feature.resist-acid
+name: Resist Acid
+text: Takes less damage of this kind.
+kind: spell-effect
+modifiers: [{ stat: resist.acid, value: "10 + 10 * min(1, floor(caster.level / 7)) + 10 * min(1, floor(caster.level / 11))" }]
+glyph: drop

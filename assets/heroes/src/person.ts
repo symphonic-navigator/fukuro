@@ -12,6 +12,7 @@ import { BEARDS, growHair, scalpOf, type HairStyle } from './hair.ts'
 /** Clothes, with the colors they have when nobody chooses others. Each has a file `person-<id>.body`. */
 export const CLOTHES = [
   { id: 'traveller', name: 'Traveller', main: '#5b6b34', second: '#3a4350' }, { id: 'leather', name: 'Leather armor', main: '#3a2a22', second: '#a9adb3' }, { id: 'mage-coat', name: 'Mage coat', main: '#26407c', second: '#c9ccd2' },
+  { id: 'flame-coat', name: 'Flame coat', main: '#4a2470', second: '#c9a262' }, { id: 'doublet', name: 'Slashed doublet', main: '#14606b', second: '#d9a52e' }, { id: 'cowl', name: 'Cowl and jerkin', main: '#35502f', second: '#33221e' },
 ] as const
 /** Hair, each with a file of its own too. */
 export const PERSON_HAIR = [{ id: 'tousled', name: 'Tousled crop' }, { id: 'wavy', name: 'Wavy bob' }, { id: 'half-up', name: 'Long, half up' }, { id: 'topknot', name: 'Topknot' }, { id: 'sidecut', name: 'Sidecut' }] as const

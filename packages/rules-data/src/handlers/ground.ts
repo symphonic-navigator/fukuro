@@ -57,6 +57,18 @@ export const GROUND: AnyHandler[] = [
     run(ctx, event) { if (event.amount > 0 && !event.tags.includes('ground') && !event.tags.includes('falling')) holdOn(ctx, ctx.self) },
   }),
   defineHandler({
+    name: 'catch', on: 'ground.felt',
+    doc: 'Whoever is on this ground needs a save each round, or `feature` takes hold of them, such as plants that grab. Those who have it already are left alone. The DC is state.dc if a spell has made the ground.',
+    params: z.strictObject({ feature: FeatureId, save: z.enum(['fort', 'ref', 'will']), dc: Amount.default(10) }),
+    run(ctx) {
+      const { self, params: { feature, save } } = ctx
+      if (!ctx.isUp(self) || ctx.has(self, feature)) return
+      const dc = Number(ctx.instance.state['dc'] ?? ctx.value(ctx.params.dc))
+      const source = ctx.state.creatures[ctx.instance.source] ? ctx.instance.source : self
+      if (!ctx.save(self, save, dc, { source, against: ctx.feature.name })) ctx.applyFeature(self, feature, { source, state: { dc } })
+    },
+  }),
+  defineHandler({
     name: 'slip', on: ['ground.felt', 'movement.entered-square'],
     doc: 'Slippery ground. Whoever walks on it needs a check once a round, or gets no further (`feature`) and falls unless they save against Reflex. 5 or more below the DC: they fall. Whoever has it come under them only saves. The DC of the save is state.dc if a spell has made it. Listen at both moments.',
     params: z.strictObject({ dc: Amount, skill: z.string().default('acrobatics'), feature: FeatureId }),

@@ -6,6 +6,6 @@ save: { type: will, effect: partial }
 apply: [{ feature: feature.shaken, duration: { rounds: 1 }, save: succeeded }]
 handler: for-rounds
 params: { feature: feature.frightened, rounds: 1d4 }
-spell: { lists: { cleric: 1, wizard: 1 }, school: necromancy, descriptors: [fear, mind-affecting], resistance: true }
+spell: { lists: { bard: 1, cleric: 1, wizard: 1 }, school: necromancy, descriptors: [fear, mind-affecting], resistance: true }
 glyph: skull
 shelf: [Control, Fear, Mind]

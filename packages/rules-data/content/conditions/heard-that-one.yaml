@@ -1,0 +1,5 @@
+id: feature.heard-that-one
+name: Heard That One
+text: The laughing touch does nothing to them for a day.
+kind: spell-effect
+glyph: laugh

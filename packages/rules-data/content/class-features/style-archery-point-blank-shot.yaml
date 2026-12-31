@@ -1,0 +1,7 @@
+id: feature.style-archery-point-blank-shot
+name: "Archery: Point-Blank Shot"
+text: "+1 on attack and damage with ranged weapons within 30 feet."
+kind: choice
+tags: [combat-style]
+features: [feature.point-blank-shot]
+glyph: bow

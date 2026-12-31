@@ -114,7 +114,9 @@ The number in `table` is the level (or tier), and everything listed there is gai
 
 Archetypes fit together as long as they don't remove the same feature.
 
-A new class is ready to play when there is a `hero-kind` for it, and a `hero` whom scenes can name. Ours are checked by a test, level 1 to 5.
+What a feature can be chosen for (`feature.x:undead`) stands in its `asks`; `target-is: $choice` asks for it. `casting.behind` takes levels off the caster level. A stance whose action has `uses` costs rounds: it needs a fight, and ending it is free.
+
+A new class is ready to play when there is a `hero-kind` for it, and a `hero` whom scenes can name. Ours are checked by a test, level 1 to 5. Step by step: [recipe](../cookbook/add-a-class.md).
 
 ## Handlers
 

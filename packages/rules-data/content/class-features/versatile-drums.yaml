@@ -1,0 +1,7 @@
+id: feature.versatile-drums
+name: Drums
+text: "People and animals feel them in their bellies. Handle Animal and Intimidate count as good as Perform, if that is better."
+kind: choice
+tags: [versatile-performance]
+rules: [{ rule: skill-by, set: skill.perform, when: { tag: [skill.handle-animal, skill.intimidate] } }]
+glyph: notes

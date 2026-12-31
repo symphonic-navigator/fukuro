@@ -1,0 +1,17 @@
+id: feature.celestial-bloodline
+name: Celestial Bloodline
+text: "Heaven once looked in on your family. Fire that burns the evil and heals the good, called creatures that are harder to hurt, and Heal as a class skill. From level 3 on resistance 5 against acid and cold, and Bless. From level 5 on Resist Energy."
+kind: choice
+tags: [bloodline]
+resources: { heavenly-fire: { max: "3 + mod.cha", per: rest } }
+actions: [action.heavenly-fire, action.heavenly-fire-healing]
+rules: [{ rule: class-skill, set: true, when: { tag: skill.heal } }]
+modifiers:
+  - { stat: resist.acid, value: 5, when: { at-least: [class.sorcerer, 3] } }
+  - { stat: resist.cold, value: 5, when: { at-least: [class.sorcerer, 3] } }
+on:
+  feature.applied: { as: source, handler: also-apply, params: { to: feature.summoned, feature: feature.heavenly-guard, state: { amount: "max(1, floor(class.sorcerer / 2))" } } }
+  spellbooks.assembling:
+    - { handler: book-spells, params: { book: class.sorcerer, spells: { action.bless: 1 } }, when: { at-least: [class.sorcerer, 3] } }
+    - { handler: book-spells, params: { book: class.sorcerer, spells: { action.resist-energy: 2 } }, when: { at-least: [class.sorcerer, 5] } }
+glyph: sun

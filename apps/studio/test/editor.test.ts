@@ -124,7 +124,7 @@ test.each(readdirSync(dir))('the scene %s can be read, written and fought', (fil
 }, 20_000)
 test('a broken scene says what is wrong', () => {
   expect(readScene('name: [', content)).toMatchObject({ ok: false })
-  expect(readScene('name: X\nsize: [10, 10]\ncreatures: [{ key: a, hero: bard 2, at: [1, 1] }]', content)).toMatchObject({ problem: expect.stringContaining('bard') })
+  expect(readScene('name: X\nsize: [10, 10]\ncreatures: [{ key: a, hero: juggler 2, at: [1, 1] }]', content)).toMatchObject({ problem: expect.stringContaining('juggler') })
   expect(readScene('name: X\nsize: [10, 10]\ncreatures: [{ key: a, monster: creature.dragon, at: [1, 1] }]', content)).toMatchObject({ problem: expect.stringContaining('creature.dragon') })
 })
 test('hidden things are placed, moved, changed and removed like everything else', () => {

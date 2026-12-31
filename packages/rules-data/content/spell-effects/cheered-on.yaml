@@ -1,0 +1,8 @@
+id: feature.cheered-on
+name: Cheered On
+text: More on skill checks, but not on Stealth.
+kind: spell-effect
+state: { bonus: 2 }
+tags: [mind-affecting]
+modifiers: [{ stat: skill.all, value: state.bonus, type: competence, when: { not: { tag: skill.stealth } } }]
+glyph: speech

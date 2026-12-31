@@ -1,0 +1,43 @@
+id: class.ranger
+name: Ranger
+text: Hunts what they hate, reads tracks like a book, and strikes from afar or with two blades.
+hitDie: 10
+bab: full
+goodSaves: [fort, ref]
+skills: [climb, craft, handle-animal, heal, intimidate, knowledge-dungeoneering, knowledge-geography, knowledge-nature, perception, profession, ride, spellcraft, stealth, survival, swim]
+skillPoints: 6
+table:
+  1: [feature.simple-weapons, feature.martial-weapons, feature.light-armor, feature.medium-armor, feature.shields, feature.track]
+choices:
+  favored-enemy: { at: [1, 5], tag: favored-enemy, name: Favored Enemy, text: "A kind of creature you have learned all about. +2 on attacks and damage against it, and on skills that have to do with it." }
+  favored-enemy-better: { at: [5], tag: favored-enemy-better, name: Sworn Enemy, text: "Another +2 against one of your favored enemies." }
+  combat-style: { at: [2], tag: combat-style, name: Combat Style, text: "A feat of your way to fight, whether you meet what it asks for or not." }
+casting:
+  list: ranger
+  ability: wis
+  kind: prepared
+  arcane: false
+  behind: 3
+  slots:
+    4: [0, 0]
+    5: [0, 1]
+glyph: leaf
+look: { cloth: "#35502f", trim: "#33221e", outfit: cowl }
+# Levels to come, for the page that shows them all: docs/cookbook/show-the-levels-of-a-class.md
+ahead:
+  - { at: [1], name: Wild Empathy, text: "Can win over animals as others win over people." }
+  - { at: [3], name: Endurance, text: "Marches, holds their breath and goes hungry longer than others." }
+  - { at: [3, 8, 13, 18], name: Favored Terrain, text: "At home in one more kind of land.", choice: true }
+  - { at: [4], name: "Hunter's Bond", text: "An animal that comes along, or a closer bond with friends.", choice: true }
+  - { at: [6, 10, 14, 18], name: Combat Style, text: "Another feat of your way to fight.", choice: true, of: combat-style }
+  - { at: [7, 10, 13], name: "Spells of level {n}", from: 2, text: "The first spells of this level." }
+  - { at: [7], name: Woodland Stride, text: "Undergrowth does not slow them." }
+  - { at: [8], name: Swift Tracker, text: "Follows tracks at full speed." }
+  - { at: [9], name: Evasion, text: "No damage at all after a successful Reflex save." }
+  - { at: [10, 15, 20], name: Favored Enemy, text: "Another kind of creature, and more against one of the others.", choice: true, of: favored-enemy }
+  - { at: [11], name: Quarry, text: "One enemy who cannot get away." }
+  - { at: [12], name: Camouflage, text: "Hides wherever they are at home." }
+  - { at: [16], name: Improved Evasion, text: "Only half the damage after a failed Reflex save." }
+  - { at: [17], name: Hide in Plain Sight, text: "Can hide while others look on." }
+  - { at: [19], name: Improved Quarry, text: "Finds the quarry faster and strikes it better." }
+  - { at: [20], name: Master Hunter, text: "One arrow can be enough for a favored enemy." }

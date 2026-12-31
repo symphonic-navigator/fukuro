@@ -1,0 +1,6 @@
+id: feature.bardic-knowledge
+name: Bardic Knowledge
+text: Has heard about everything. Half the level, at least 1, on all fields of Knowledge, also without training.
+kind: class-feature
+modifiers: [{ stat: skill.all, value: "max(1, floor(class.bard / 2))", when: { tag: knowledge } }]
+rules: [{ rule: untrained, set: true, when: { tag: knowledge } }]

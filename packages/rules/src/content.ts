@@ -270,12 +270,26 @@ export function checkContent(packs: ContentPack[]): { content: Content | null; i
   return { content: makeContent(definitions, handlers, stats, rules, replaced, studies, experience.data, packs.some((pack) => pack.outside)), issues }
 }
 
-/** What a pattern stands for: one item for each spell. A spell on several lists counts with its lowest level, and is written down by the lowest caster who could. */
+/** How much of their life the casters of a list give to magic: their highest spells, for each level it took. */
+function devotion(list: string, classes: readonly Progression[]): number {
+  return Math.max(0, ...classes.filter(({ casting }) => casting?.list === list).map(({ casting }) => {
+    const top = Math.max(...Object.keys(casting!.slots).map(Number))
+    return (casting!.slots[top]!.length - 1) / top
+  }))
+}
+/** The level a spell has on a scroll or in a wand. Those who live for magic make them, so the lists of bards and rangers count only for spells nobody else has. Of lists alike in that the lowest level counts. */
+export function madeAt({ lists }: { lists: Record<string, number> }, classes: readonly Progression[]): number {
+  const all = Object.entries(lists).map(([list, level]) => ({ level, much: devotion(list, classes) }))
+  const most = Math.max(...all.map((it) => it.much))
+  return all.length === 0 ? 1 : Math.min(...all.filter((it) => it.much === most).map((it) => it.level))
+}
+/** What a pattern stands for: one item for each spell, written down by the lowest caster who could. */
 function itemsOf({ each: _, upTo, except, price, reader, ...item }: Pattern, definitions: Map<string, Definition>): Item[] {
+  const classes = [...definitions.values()].filter((it) => kindOf(it.id) === 'class') as Progression[]
   return [...definitions.values()].flatMap((definition): Item[] => {
     const { spell, id, name } = definition as Action
     if (kindOf(id) !== 'action' || !spell || except.includes(id)) return []
-    const level = Math.min(...Object.values(spell.lists))
+    const level = madeAt(spell, classes)
     if (level > upTo) return []
     const caster = Math.max(1, 2 * level - 1)
     const worth = (expr: Expr) => evalExpr(expr, (value) => (value === 'caster.level' ? caster : Math.max(0.5, level)))
@@ -809,3 +823,5 @@ function fingerprint(definitions: Map<string, Definition>, handlers: Map<string,
 }
 
 export { evalExpr }
+/** What somebody can say a feature is for, see `asks`. One that stands on another for the same thing asks what that one asks. */
+export const asksOf = (content: Content, feature: Feature): Feature['asks'] => feature.asks ?? feature.prerequisites.flatMap((it) => ('feature' in it && it.same ? [content.feature(it.feature).asks] : [])).find((it) => it !== undefined)

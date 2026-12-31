@@ -1,0 +1,8 @@
+id: feature.bardic-performance
+name: Bardic Performance
+text: "Plays or sings in a fight, for 4 rounds a day and the Charisma bonus, and 2 more with each level. It takes a standard action to begin, and nothing to go on. One song at a time."
+kind: class-feature
+resources: { performance: { max: "2 + 2 * class.bard + mod.cha", per: rest } }
+on:
+  turn.started: { handler: upkeep, params: { tag: performance, uses: performance } }
+glyph: lyre

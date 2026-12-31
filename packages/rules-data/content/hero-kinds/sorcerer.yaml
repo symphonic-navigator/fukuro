@@ -1,0 +1,17 @@
+id: hero-kind.sorcerer
+name: Sorcerer
+text: Never studied a day in their life. The magic was simply there.
+can: ["Few spells, cast again and again", "Hell, heaven or fairies in the blood"]
+order: 5
+class: class.sorcerer
+scores: { str: 8, dex: 14, con: 14, int: 10, wis: 12, cha: 16 }
+freeScore: cha
+look: { outfit: flame-coat, cloth: "#4a2470" }
+feats: [feature.improved-initiative, feature.toughness, feature.dodge, feature.combat-casting, feature.iron-will]
+choices:
+  bloodline: [feature.infernal-bloodline]
+skills: [spellcraft, bluff, intimidate, use-magic-device, knowledge-arcana, appraise, fly]
+spells:
+  - []
+  - [action.magic-missile, action.mage-armor, action.charm-person, action.sleep, action.burning-hands, action.shield, action.grease]
+equipment: [{ item: item.spear }, { item: item.light-crossbow }]

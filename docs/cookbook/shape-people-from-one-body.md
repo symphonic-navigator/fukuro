@@ -29,6 +29,7 @@ How it works:
 | `content/classes`, `content/hero-kinds` | `outfit` and `cloth`: what a class wears, and what one begins with |
 | `assets/heroes/files/person.body`, `person-<name>.body` | The body, and one file for each piece. Not in the repository |
 | `assets/heroes/tools/pack-body.ts` | Makes these files from a study |
+| `assets/heroes/tools/fit-clothes.py` | Fits clothes from a model file to the body and puts them into the study |
 | `assets/heroes/tools/face-marks.ts` | Draws wrinkles, freckles, spots, shaved hair |
 | `assets/heroes/tools/shave-side.ts` | Makes the sidecut out of the long hair |
 | `assets/heroes/tools/tuck-in.ts` | Moves a lower layer of cloth deeper, so that it stays below the upper one |
@@ -84,8 +85,21 @@ Add a name and some sliders to `FACES`. All that is not in it stands in the midd
 
 **New clothes or a new hairstyle.**
 
-1. Bring the piece into the study: fitted to the plain woman of the body file, bound to the skin and to the bones, with the triangles of the body that it hides. That part is no tool of this repository yet. The format is `StudyWorn` in `pack-body.ts`.
-2. Give it a name in `NAMES` there, and pack only this one. It takes about 20 seconds:
+1. For clothes, get a model of **the same woman wearing them**: draw a picture first, with a picture of the plain woman as reference, then let a model be made of it. Ask for the same bald woman in the same pose with arms held away, from the front, on plain gray, hands and face bare. Cloth in two clear colors, one for each dye. No bag, weapon or cape that touches the arms. The nearer she is to the plain woman, the better the fit.
+2. Bring them into the study. The tool finds the bare skin, lays it on the skin of the body, takes the cloth along, cuts face and hands away and ties the rest to skin and bones:
+
+   ```sh
+   uv run tools/fit-clothes.py <study> <the plain woman.glb> cloak.glb O7 cloak.json
+   ```
+
+   `cloak.json` says what no tool can guess; the head of the script explains every word:
+
+   ```json
+   { "main": [[255, 325, 0.25, 1, 0.16, 1]], "second": [[28, 58, 0.3, 1, 0.25, 1]], "loose": 0.2, "cuff": 0, "collar": 1.40, "neck": 1.36 }
+   ```
+
+   Read what it prints. "Bare skin off" has to end below 1 mm. If not, the tool took cloth for skin: make `main` and `second` wider, or raise `neck`. The hairstyles were not made with it: the format is `StudyWorn` in `pack-body.ts`.
+3. Give it a name in `NAMES` of `pack-body.ts`, and pack only this one. It takes about 20 seconds:
 
    ```sh
    cd assets/heroes
@@ -93,14 +107,14 @@ Add a name and some sliders to `FACES`. All that is not in it stands in the midd
    node tools/pack-body.ts <study> files/woman.glb files/man.glb files body   # the body has to know the pair
    ```
 
-3. Add a line to `CLOTHES` or `PERSON_HAIR`. The id is the name in the file name.
+4. Add a line to `CLOTHES` or `PERSON_HAIR`. The id is the name in the file name.
 
    <!-- from: assets/heroes/src/person.ts -->
    ```ts
    export const PERSON_HAIR = [{ id: 'tousled', name: 'Tousled crop' }, { id: 'wavy', name: 'Wavy bob' }, { id: 'half-up', name: 'Long, half up' }, { id: 'topknot', name: 'Topknot' }, { id: 'sidecut', name: 'Sidecut' }] as const
    ```
 
-4. Check clothes, first by numbers and then by eye:
+5. Check clothes, first by numbers and then by eye:
 
    ```sh
    node tools/check-clothes.ts cloak
@@ -151,6 +165,8 @@ A person has three sets of triangles. Close up it is all that can be seen (70,00
 - Without the files a simple figure stands there, and the editor still works.
 - `packages/body` knows neither three.js nor the rules. Keep it so: tools and tests use it without a window.
 - Never make a material for one person. Colors come from `userData.paint`, so ten people share one shader.
+- Long hair and a high collar or a hood go through each other. Look at `half-up` and `sidecut` from behind.
+- A hem that jumps out while walking hangs on a shin: `loose` ends too high.
 - Simplifying layers that nearly touch lets the lower one through. The pack tool leaves out what one hardly sees; look at the sheet with `&size=190` and `&size=400`.
 - A number in `BODIES` of `check-clothes.ts` is as far as a slider goes. Give a slider more room, and change it there too.
 - The youngest are 20. A child is a small, slim body with a round face, and `bare 1` takes the make-up away.

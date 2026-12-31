@@ -111,6 +111,14 @@ export const skillRanks = (w: World, id: string, skill: string): number => {
   return found ? Math.max(...w.content.skillNames(found.id).map((name) => (skills[name] ?? 0) + (skills[`skill.${name}`] ?? 0))) : 0
 }
 
+/** By one of their classes, or because something says so, such as a bloodline. */
+export function isClassSkill(w: World, id: string, skill: string): boolean {
+  const kind = checkKind(w.content, skill)
+  if (!kind?.skill) return false
+  const names = w.content.skillNames(kind.id)
+  return w.creature(id).progressions.some((p) => w.content.progression(p.id).skills.some((name) => names.includes(name))) || Boolean(w.rule(id, 'class-skill', { tags: kind.tags }))
+}
+
 export function armorCheckPenalty(w: World, id: string): number {
   const eased = w.stat(id, 'armor-check').total
   return w.worn(id).reduce((sum, item) => {
@@ -160,9 +168,8 @@ function writtenParts(w: World, creature: CreatureState, name: string, query: Qu
     case 'skill': {
       const skill = key === 'all' ? null : w.content.skill(key)
       if (!skill) return []
-      const names = w.content.skillNames(skill.id)
       const ranks = skillRanks(w, id, key)
-      const trained = ranks > 0 && creature.progressions.some((p) => w.content.progression(p.id).skills.some((name) => names.includes(name)))
+      const trained = ranks > 0 && isClassSkill(w, id, skill.id)
       return [
         part(ranks, 'ranks'), ...(skill.ability ? [ability(skill.ability)] : []), part(trained ? 3 : 0, 'class skill'),
         part(skill.armor ? armorCheckPenalty(w, id) : 0, 'armor'), negative,

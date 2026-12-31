@@ -1,0 +1,9 @@
+id: action.hideous-laughter
+name: Hideous Laughter
+text: The target falls down laughing and does nothing else, for a round per level. A new save every turn. Whoever is too dull for jokes does not notice.
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", except: [undead, construct, vermin, animal, ooze, plant] }
+save: { type: will, effect: negates }
+apply: [{ feature: feature.prone }, { feature: feature.rolling-with-laughter, duration: { rounds: caster.level } }]
+spell: { lists: { bard: 1, wizard: 2 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
+glyph: laugh
+shelf: [Control, Mind]

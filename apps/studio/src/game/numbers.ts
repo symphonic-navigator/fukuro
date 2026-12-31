@@ -1,5 +1,5 @@
 // The numbers of a creature, each with the parts it is made of. The hero's page in the book and the panels beside a fight show the same ones.
-import { alignmentWord, currentActor, leaningShown, leanOf, look, mainWeapon, profile, skillRanks, type Content, type CountedPart, type GameState } from '@fukuro/rules'
+import { alignmentWord, currentActor, leaningShown, leanOf, look, mainWeapon, profile, type Content, type CountedPart, type GameState } from '@fukuro/rules'
 import type { HeroLeaning } from '@fukuro/game'
 import { signed } from '@fukuro/ui'
 
@@ -38,7 +38,7 @@ export function numbersOf(state: GameState, id: string, content: Content): Numbe
         figure('initiative', 'Initiative', 'Is added to the die that says who goes first in a fight.', w.stat(id, 'initiative')), figure('speed', 'Speed', 'How far somebody gets with one move.', speed, `${speed.total} ft`),
       ],
       scores: SCORES.map(([key, name, text]) => { const sum = creature.scores[key] === null ? null : w.stat(id, `score.${key}`); return { key, name, text, value: sum ? String(sum.total) : '–', parts: sum?.parts ?? [], ...(sum ? { note: signed(Math.floor((sum.total - 10) / 2)) } : {}) } }),
-      skills: content.ofKind('skill').map((s): Figure => { const untrained = s.untrained === false && skillRanks(w, id, s.id) === 0; const sum = w.stat(id, s.id); return { key: s.id, name: s.name, text: untrained ? 'Only for those who have learned it.' : s.text ?? '', value: untrained ? '–' : signed(sum.total), parts: untrained ? [] : sum.parts, dim: untrained } }).sort((a, b) => (a.name < b.name ? -1 : 1)),
+      skills: content.ofKind('skill').map((s): Figure => { const untrained = w.lacksTraining(id, s.id); const sum = w.stat(id, s.id); return { key: s.id, name: s.name, text: untrained ? 'Only for those who have learned it.' : s.text ?? '', value: untrained ? '–' : signed(sum.total), parts: untrained ? [] : sum.parts, dim: untrained } }).sort((a, b) => (a.name < b.name ? -1 : 1)),
       effects: Object.values(state.instances).filter((i) => i.bearer.kind === 'creature' && i.bearer.id === id && i.source !== 'build').map((i) => content.feature(i.feature)).map(({ name, text }) => ({ name, text: text ?? '' })),
       traits: [...new Map(w.actives(id).filter((a) => a.owner === id && a.instance.source === 'build' && a.feature.text).map((a) => [a.feature.id, { id: a.feature.id, name: a.feature.name, text: a.feature.text! }])).values()],
       leanings: content.leanings.filter((l) => leaningShown(l, 'sheet')).map((l): HeroLeaning => {

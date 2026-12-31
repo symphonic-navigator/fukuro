@@ -1,0 +1,9 @@
+id: action.protection-from-evil
+name: Protection from Evil
+text: "+2 on armor class and saves against evil creatures, for a minute per level."
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.protection-from-evil, duration: { minutes: caster.level } }]
+spell: { lists: { cleric: 1, wizard: 1 }, school: abjuration, descriptors: [good] }
+glyph: ward
+shelf: [Protection]

@@ -1,0 +1,6 @@
+id: feature.inspire-courage
+name: Inspire Courage
+text: "A song for friends: +1 on attacks, damage, and saves against charm and fear. +2 from level 5 on."
+kind: class-feature
+actions: [action.inspire-courage]
+glyph: lyre

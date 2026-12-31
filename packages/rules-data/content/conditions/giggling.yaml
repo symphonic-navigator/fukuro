@@ -1,0 +1,7 @@
+id: feature.giggling
+name: Giggling
+text: Laughs too hard for anything but a move action.
+kind: condition
+tags: [mind-affecting]
+rules: [{ rule: move-only, set: true }]
+glyph: laugh

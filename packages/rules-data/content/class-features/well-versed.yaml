@@ -1,0 +1,5 @@
+id: feature.well-versed
+name: Well-Versed
+text: "+4 on saves against the songs of others, against sounds, and against magic that needs words."
+kind: class-feature
+modifiers: [{ stat: save.all, value: 4, when: { tag: [performance, sonic, language] } }]

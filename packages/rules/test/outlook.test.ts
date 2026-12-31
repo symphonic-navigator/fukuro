@@ -12,6 +12,7 @@ const more = [
       { at: [6, 10], name: 'Tough +{n}', from: 2, text: 'Tougher.', of: 'feature.tough', plays: true },
       { at: [20], name: 'The Last Word', text: 'Nobody answers.' },
     ] },
+  { id: 'class.warden', name: 'Warden', bab: 'full', table: {}, casting: { list: 'mage', ability: 'wis', kind: 'prepared', arcane: false, slots: { 4: [0, 0], 5: [0, 1] } } },
   { id: 'archetype.hermit', name: 'Hermit', of: 'class.sage', removes: ['feature.tough'], adds: { 2: ['feature.wall'] }, ahead: [{ at: [20], name: 'Silence', text: 'Not a word.', instead: ['The Last Word'] }] },
   { id: 'archetype.doubter', name: 'Doubter', of: 'class.sage', casting: null, extraPicks: { trick: 1 } },
 ]
@@ -28,6 +29,10 @@ describe('looking ahead', () => {
     expect(all.filter((s) => s.is === 'raise').map((s) => s.level)).toEqual([4, 8, 12, 16, 20])
     expect([at(all, 6), at(all, 10)]).toEqual([['Tough +2'], ['Tough +3']])
     expect(all.find((s) => s.name === 'The Last Word')!.plays).toBe(false)
+  })
+  it('promises small magic only to those who get some', () => {
+    // The rulebook: rangers and paladins cast from level 4 on, at first only with a high score, and have no cantrips or orisons.
+    expect(outlook(content, 'class.warden').filter((s) => s.is === 'given').map((s) => [s.level, s.name])).toEqual([[4, 'Spells of level 1']])
   })
   it('shows what an archetype takes and what it brings', () => {
     const all = outlook(content, 'class.sage', ['archetype.hermit'])

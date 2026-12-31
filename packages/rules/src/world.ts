@@ -4,7 +4,7 @@ import { CONTROLS, type Control, type ControlKind } from './control.ts'
 import { atPeace, diesAtOnce } from './sides.ts'
 import { partnersIn } from './combat.ts'
 import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
-import { asList, type Content } from './content.ts'
+import { asksOf, asList, type Content } from './content.ts'
 import { rollDie } from './dice.ts'
 import { facesOf } from './faces.ts'
 import type { EventBody, GameEvent, RollUse } from './events.ts'
@@ -28,6 +28,8 @@ export interface Query {
   ability?: Ability
   strength?: number
   casterLevel?: number
+  /** Only this skill itself, even if another one could stand in for it. */
+  ownSkill?: boolean
 }
 /** A feature that currently works for a creature. */
 export interface Active {
@@ -366,8 +368,10 @@ export class World {
     if (when['partner-has'] !== undefined && !(query.target && query.tags?.includes('flanking') && partnersIn(this, bearer, query.target).some((id) => this.own(id).some((a) => a.feature.id === when['partner-has'])))) return false
     if (when['target-is'] !== undefined) {
       const { target } = query
-      const kinds = asList(when['target-is']).map((what) => (what === '$choice' ? String(active.instance.state['choice']) : what))
-      if (!target || !(this.is(target, kinds) || kinds.includes(this.isAlly(bearer, target) ? 'ally' : 'enemy'))) return false
+      const choice = String(active.instance.state['choice'])
+      const means = asksOf(this.content, active.feature)?.[choice]?.is ?? [choice]
+      const fits = (what: string) => this.is(target!, what) || what === (this.isAlly(bearer, target!) ? 'ally' : 'enemy')
+      if (!target || !asList(when['target-is']).some((what) => (what === '$choice' ? means.every(fits) : fits(what)))) return false
     }
     if (when.wearing !== undefined) {
       const kinds: string[] = this.worn(bearer).map((item) => this.content.item(item.base).armor?.kind ?? '').filter(Boolean)
@@ -387,6 +391,11 @@ export class World {
     // What helps only one skill is found also by whoever asks for the number alone.
     const kind = name !== 'skill.all' && (name.startsWith('skill.') || name.startsWith('ability-check.')) ? checkKind(this.content, name) : null
     const query: Query = kind ? { ...given, tags: [...new Set([...kind.tags, ...(given.tags ?? [])])] } : given
+    const other = kind?.skill ? this.skillBy(id, name, query) : null
+    if (other) {
+      const [own, better] = [this.stat(id, name, { ...given, ownSkill: true }), this.stat(id, other.id, { ...given, ownSkill: true })]
+      return better.total > own.total ? { ...better, parts: better.parts.map((part) => ({ ...part, label: `${other.name}: ${part.label}` })) } : own
+    }
     const { statDepth } = this.run
     const step = `${name} of ${id}`
     if (statDepth.length >= MAX_DEPTH) throw new RuleError(`values depend on each other in a circle: ${statDepth.slice(-6).join(' → ')}`)
@@ -396,6 +405,13 @@ export class World {
     } finally {
       statDepth.pop()
     }
+  }
+  /** The skill that may stand in for this one, see the rule skill-by. */
+  private skillBy(id: string, name: string, query: Query): Skill | null {
+    if (query.ownSkill) return null
+    const other = String(this.rule(id, 'skill-by', query))
+    const found = other ? this.content.skill(other) : null
+    return found && found.id !== name ? found : null
   }
   modifiers(id: string, name: string, query: Query = {}): Part[] {
     const family = name.startsWith('save.') ? 'save.all' : name.startsWith('skill.') ? 'skill.all' : null
@@ -643,10 +659,15 @@ export class World {
     const kind = checkKind(this.content, name)
     if (!kind) return `this game has no skill "${name}"`
     if (!this.isUp(id) || !this.rule(id, 'can-act')) return 'cannot do anything now'
-    const { skill } = kind
-    if (!skill) return null
-    if (skill.untrained === true || skillRanks(this, id, name) > 0) return null
-    return skill.untrained === false || dc > skill.untrained ? `needs training in ${skill.name}` : null
+    return kind.skill && this.lacksTraining(id, name, dc) ? `needs training in ${kind.skill.name}` : null
+  }
+  /** Whether a creature would first have to learn a skill, also while it lies on the ground. */
+  lacksTraining(id: string, name: string, dc = -Infinity): boolean {
+    const kind = checkKind(this.content, name)
+    if (!kind?.skill || kind.skill.untrained === true || skillRanks(this, id, name) > 0 || this.rule(id, 'untrained', { tags: kind.tags })) return false
+    const other = this.skillBy(id, kind.id, { tags: kind.tags })
+    if (other && skillRanks(this, id, other.id) > 0) return false
+    return kind.skill.untrained === false || dc > kind.skill.untrained
   }
   /**
    * A check with a skill or a bare ability against a DC. Unlike with saves, a natural 20 is no automatic success and a 1 no failure, unless `twenty` or `one` says so.

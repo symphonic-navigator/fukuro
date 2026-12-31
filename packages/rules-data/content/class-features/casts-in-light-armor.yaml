@@ -1,0 +1,5 @@
+id: feature.casts-in-light-armor
+name: Casts in Light Armor
+text: Light armor and shields do not disturb the spells of a bard.
+kind: class-feature
+rules: [{ rule: spell-failure, set: false, when: { all: [{ tag: class.bard }, { not: { wearing: [medium, heavy] } }] } }]

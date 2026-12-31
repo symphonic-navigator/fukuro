@@ -1,0 +1,6 @@
+id: feature.resist-cold
+name: Resist Cold
+text: Takes less damage of this kind.
+kind: spell-effect
+modifiers: [{ stat: resist.cold, value: "10 + 10 * min(1, floor(caster.level / 7)) + 10 * min(1, floor(caster.level / 11))" }]
+glyph: frost

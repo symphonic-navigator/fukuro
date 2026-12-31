@@ -57,8 +57,9 @@ export function outlook(content: Content, id: string, archetypes: readonly strin
   // The first spells of each level. An archetype can change how somebody casts, or take it away.
   const casting = others.reduce<typeof it.casting | null>((now, a) => (a.casting === null ? null : a.casting && now ? { ...now, ...a.casting } as typeof it.casting : now), it.casting)
   const seen = new Set<number>()
-  for (const [level, slots] of Object.entries(casting?.slots ?? {}).sort(([a], [b]) => Number(a) - Number(b))) slots.forEach((_, of) => {
-    if (seen.has(of)) return
+  for (const [level, slots] of Object.entries(casting?.slots ?? {}).sort(([a], [b]) => Number(a) - Number(b))) slots.forEach((count, of) => {
+    // Extra spells for a high score come with a zero in the table, but small magic does not: a zero there says that there is none.
+    if (seen.has(of) || (of === 0 && count === 0)) return
     seen.add(of)
     add({ level: Number(level), name: of === 0 ? 'Cantrips' : `Spells of level ${of}`, text: of === 0 ? 'Small magic. All of it is always there, and never used up.' : '', is: 'given', count: 1, plays: true })
   })

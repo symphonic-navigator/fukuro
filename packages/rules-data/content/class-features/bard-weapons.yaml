@@ -1,0 +1,5 @@
+id: feature.bard-weapons
+name: Bard Weapons
+text: Trained with longswords, rapiers, short swords and shortbows.
+kind: class-feature
+rules: [{ rule: proficient, set: true, when: { tag: [item.longsword, item.rapier, item.short-sword, item.shortbow] } }]

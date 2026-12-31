@@ -1,0 +1,28 @@
+id: hero.bard
+name: Linnet
+text: Halfling bard with a fiddle, a rapier and an opinion. Everybody around her fights better.
+ancestry: ancestry.halfling
+alignment: CG
+class: class.bard
+scores: { str: 10, dex: 16, con: 14, int: 12, wis: 10, cha: 17 }
+choices:
+  versatile-performance: { 2: [feature.versatile-strings] }
+feats: { 1: [feature.weapon-finesse], 3: [feature.extra-performance], 5: [feature.improved-initiative] }
+raised: { 4: [cha] }
+skills: [perform, diplomacy, perception, spellcraft, use-magic-device, stealth, knowledge-local]
+spells:
+  known:
+    1: [action.cure-light-wounds, action.hideous-laughter]
+    2: [action.grease]
+    3: [action.sleep]
+    4: [action.heroism, action.mirror-image]
+    5: [action.invisibility]
+equipment:
+  - { item: item.rapier, until: 1 }
+  - { item: item.rapier, masterwork: true, from: 2, until: 2 }
+  - { item: item.rapier, enhancement: 1, from: 3 }
+  - { item: item.studded-leather, until: 1 }
+  - { item: item.chain-shirt, from: 2 }
+  - { item: item.shortbow }
+looks: { figure: figure.person-woman, skin: "#c98f66", hair: "#a5522a", style: tousled, eyes: "#4f8a86", iris: sunburst, outfit: doublet, cloth: "#14606b", trim: "#d9a52e",
+  shape: "height 104, legs 0.88, age 26, freckles 0.7, build 0.5, eyeSize 0.6, cheeks 0.5, noseLength -0.4, elfEars 0.35, earSize 0.5, smile 0.9, browAngle 0.2" }

@@ -1,0 +1,10 @@
+id: feature.overgrown
+name: Overgrown
+text: Entangled by plants. Half speed, -2 on attack rolls, -4 Dexterity, until it tears loose.
+kind: condition
+modifiers:
+  - { stat: attack, value: -2 }
+  - { stat: score.dex, value: -4 }
+  - { stat: speed, value: "-(speed.base / 2)" }
+actions: [action.tear-loose]
+glyph: leaf

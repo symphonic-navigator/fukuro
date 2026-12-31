@@ -18,7 +18,7 @@ function usePointing(choose: (key: string) => void) {
 }
 
 function Spells({ data, orders, party, selected, chosen, choose }: PartProps<'spells'>) {
-  const { book, books, written, fresh, problem, slots, levels, scrolls, missing, always, now, canUndo, plans, naming } = data
+  const { book, books, written, fresh, problem, slots, levels, scrolls, missing, always, known, now, canUndo, plans, naming } = data
   const hand = useHand()
   const pointing = usePointing(choose)
   const list = useRef<HTMLElement | null>(null)
@@ -38,7 +38,8 @@ function Spells({ data, orders, party, selected, chosen, choose }: PartProps<'sp
   // A scroll that was copied leaves the list: the light goes to the spell it has brought.
   const before = useRef(scrolls.length)
   useLayoutEffect(() => { if (scrolls.length !== before.current) lightUp(rowOf(chosen), hand !== 'mouse'); before.current = scrolls.length }, [scrolls.length])
-  if (!book) return <Page name="spells"><header className="g-spells-head"><Who /></header><p className="g-none">{name} prepares no spells.</p></Page>
+  if (!book && known.length > 0) return <Known data={data} name={name} pointing={pointing} />
+  if (!book) return <Page name="spells"><header className="g-spells-head"><Who /></header><p className="g-none">{name} casts no spells.</p></Page>
   /** To the next level, from wherever the light is. */
   const leap = (way: 1 | -1) => {
     const parts = [...list.current!.querySelectorAll('section')]
@@ -88,6 +89,32 @@ function Spells({ data, orders, party, selected, chosen, choose }: PartProps<'sp
       <button type="button" hidden data-ui-key="back" data-ui-words={hand === 'pad' && canUndo ? 'Undo' : ''} onClick={() => orders.undo()} />
       <Said data={data} />
       {naming ? <NameIt key={naming.plan} title="Name of the list" value={naming.name} most={naming.longest} onDone={(to) => orders.rename(to)} /> : plans && <Plans data={data} plans={plans} orders={orders} chosen={chosen} choose={choose} />}
+    </Page>
+  )
+}
+/** For those who prepare nothing: what they know, and the power that is left for today. */
+function Known({ data: { known, now, about }, name, pointing }: { data: Data; name: string; pointing: (about: string) => object }) {
+  return (
+    <Page name="spells">
+      <header className="g-spells-head"><Who /><p className="g-spells-day" data-fresh>{name} prepares nothing, and decides at every cast which spell it is.</p></header>
+      <aside className="g-slots" data-ui-skip aria-label="Left today">
+        <header><h2>Left today</h2><p>A night brings all of it back</p></header>
+        {known.flatMap((book) => book.levels.filter((it) => it.of > 0).map(({ level, left, of }) => (
+          <section key={`${book.id} ${level}`}><h3>{levelName(level)}<small>{left} of {of}</small></h3><div className="g-spell-power">{Array.from({ length: of }, (_, i) => <i key={i} data-left={i < left || undefined} />)}</div></section>
+        )))}
+      </aside>
+      <section className="g-spells" data-ui-group="spells" data-ui-stick aria-label="Known spells">
+        {known.map((book) => (
+          <div key={book.id}>
+            <header><h2>{book.name} spells</h2><p>What {name} knows by heart. A new level brings more.</p></header>
+            {book.levels.filter((it) => it.spells.length > 0).map(({ level, spells }) => <section key={level}><h3>{levelName(level)}</h3>{spells.map((it) => (
+              <Row key={it.id} className="g-spell" data-in on={it.id === now} {...pointing(it.id)} data-ui-start={it.id === now ? '' : undefined}><Sign of={it} size={26} /><span className="words"><b>{it.name}</b></span></Row>
+            ))}</section>)}
+            {book.always.length > 0 && <p className="g-soft g-spells-missing">Cantrips are never used up: {book.always.join(', ')}.</p>}
+          </div>
+        ))}
+      </section>
+      <aside className="g-about" data-ui-scroll>{about && <Facts of={about} />}</aside>
     </Page>
   )
 }

@@ -4,7 +4,7 @@ text: Covers a 10-foot square with grease. Whoever stands there needs a Reflex s
 target: { kind: burst, range: "25 + 5 * floor(caster.level / 2)", size: 5 }
 pours: { ground: ground.grease, duration: { minutes: caster.level } }
 roll: Reflex negates
-spell: { lists: { wizard: 1 }, school: conjuration, descriptors: [creation] }
+spell: { lists: { bard: 1, wizard: 1 }, school: conjuration, descriptors: [creation] }
 glyph: drop
 worth: 3
 shelf: [Ground, Control, Many at once]

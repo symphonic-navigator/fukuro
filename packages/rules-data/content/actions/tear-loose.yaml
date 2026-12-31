@@ -1,0 +1,10 @@
+id: action.tear-loose
+name: Tear Loose
+shelf: [Movement]
+text: Get out of the plants with a combat maneuver or Escape Artist check.
+cost: move
+tags: [gets-loose]
+target: { kind: self }
+handler: break-free
+params: { feature: feature.overgrown }
+glyph: leaf

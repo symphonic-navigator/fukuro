@@ -162,12 +162,12 @@ export function SpellsPage() {
     return [...(spell ? [['School', content.school(spell.school)?.name ?? capital(spell.school)] as [string, string]] : []),
       ...look(state, content, (w) => actionFacts(w, action, id, Math.max(1, spellbooks(w, id).find((it) => it.id === group!.book)?.casterLevel ?? 1))), ...(save && !save.harmless ? [['Save', saveWords(save)] as [string, string]] : [])]
   }, [action?.id, who.stamp])
-  if (!known || !group) return <><Head title="Spells">What you write down is yours for good.</Head><div className="cs-two"><div className="cs-main"><Closed>Which ones there are depends on class and species.</Closed></div></div></>
+  if (!known || !group) return <><Head title="Spells">What you learn is yours for good.</Head><div className="cs-two"><div className="cs-main"><Closed>Which ones there are depends on class and species.</Closed></div></div></>
   const count = ({ rows }: NonNullable<typeof group>) => rows.reduce((sum, it) => sum + it.now, 0)
   const pick = (id: string) => void press(pressSpell(who.picks, group, id))
   return (
     <>
-      <Head title="Spells">What you write down is yours for good. Which of them you have in mind, you decide {who.fresh ? 'on your first morning' : 'every morning'}.</Head>
+      <Head title="Spells">{group.upTo ? `What you write down is yours for good. Which of them you have in mind, you decide ${who.fresh ? 'on your first morning' : 'every morning'}.` : 'What you know is yours for good. Every morning you have the power for some spells, and decide only when you cast which ones.'}</Head>
       <div className="cs-two">
         <div className="cs-main" key={turned}>
           {groups.length > 1 && <Leaves leaves={groups.map((it, i) => ({ id: String(i), name: it.level > 0 ? `${groups.some((other) => other.book !== it.book) ? `${it.name}, level` : 'Level'} ${it.level}` : it.name, left: it.room - count(it) }))} now={turned} type={studio.pad.type} onTurn={setTurned} />}

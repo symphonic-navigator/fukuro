@@ -1,0 +1,7 @@
+id: feature.style-archery-rapid-shot
+name: "Archery: Rapid Shot"
+text: "One more shot in a full attack, all of them at -2."
+kind: choice
+tags: [combat-style]
+features: [feature.rapid-shot]
+glyph: volley

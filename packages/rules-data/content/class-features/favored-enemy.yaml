@@ -1,0 +1,31 @@
+id: feature.favored-enemy
+name: Favored Enemy
+text: "+2 on attack and damage rolls against one kind of creature, and on Bluff, Knowledge, Perception, Sense Motive and Survival that has to do with it."
+kind: choice
+tags: [favored-enemy]
+asks:
+  aberrations: { name: Aberrations, is: [aberration] }
+  animals: { name: Animals, is: [animal] }
+  constructs: { name: Constructs, is: [construct] }
+  dragons: { name: Dragons, is: [dragon] }
+  dwarves: { name: Dwarves, is: [dwarf] }
+  elementals: { name: Elementals, is: [elemental] }
+  elves: { name: Elves, is: [elf] }
+  evil-outsiders: { name: Evil outsiders, is: [outsider, evil] }
+  fey: { name: Fey, is: [fey] }
+  giants: { name: Giants, is: [giant] }
+  goblinoids: { name: Goblinoids, is: [goblinoid] }
+  good-outsiders: { name: Good outsiders, is: [outsider, good] }
+  halflings: { name: Halflings, is: [halfling] }
+  humans: { name: Humans, is: [human] }
+  magical-beasts: { name: Magical beasts, is: [magical beast] }
+  oozes: { name: Oozes, is: [ooze] }
+  orcs: { name: Orcs, is: [orc] }
+  plants: { name: Plants, is: [plant] }
+  undead: { name: Undead, is: [undead] }
+  vermin: { name: Vermin, is: [vermin] }
+modifiers:
+  - { stat: attack, value: 2, when: { target-is: $choice } }
+  - { stat: damage.weapon, value: 2, when: { target-is: $choice } }
+  - { stat: skill.all, value: 2, when: { all: [{ target-is: $choice }, { tag: [skill.bluff, knowledge, skill.perception, skill.sense-motive, skill.survival] }] } }
+glyph: aim

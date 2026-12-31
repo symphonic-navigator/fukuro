@@ -1,0 +1,11 @@
+id: feature.favored-enemy-better
+name: Sworn Enemy
+text: "Another +2 against one kind of favored enemy, on everything that counts against it."
+kind: choice
+tags: [favored-enemy-better]
+prerequisites: [{ feature: feature.favored-enemy, same: true }]
+modifiers:
+  - { stat: attack, value: 2, when: { target-is: $choice } }
+  - { stat: damage.weapon, value: 2, when: { target-is: $choice } }
+  - { stat: skill.all, value: 2, when: { all: [{ target-is: $choice }, { tag: [skill.bluff, knowledge, skill.perception, skill.sense-motive, skill.survival] }] } }
+glyph: aim

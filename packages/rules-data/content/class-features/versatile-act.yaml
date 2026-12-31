@@ -1,0 +1,7 @@
+id: feature.versatile-act
+name: Acting
+text: "Plays a part, on every stage and off it. Bluff and Disguise count as good as Perform, if that is better."
+kind: choice
+tags: [versatile-performance]
+rules: [{ rule: skill-by, set: skill.perform, when: { tag: [skill.bluff, skill.disguise] } }]
+glyph: speech

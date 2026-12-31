@@ -1,0 +1,7 @@
+id: feature.style-great-weapon-power-attack
+name: "Great Weapon: Power Attack"
+text: "Trades accuracy for damage in melee."
+kind: choice
+tags: [combat-style]
+features: [feature.power-attack]
+glyph: power

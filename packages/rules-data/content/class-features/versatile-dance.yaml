@@ -1,0 +1,7 @@
+id: feature.versatile-dance
+name: Dance
+text: "Light on their feet, wherever it is. Acrobatics and Fly count as good as Perform, if that is better."
+kind: choice
+tags: [versatile-performance]
+rules: [{ rule: skill-by, set: skill.perform, when: { tag: [skill.acrobatics, skill.fly] } }]
+glyph: notes
