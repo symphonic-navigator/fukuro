@@ -2,7 +2,7 @@
 // Everything a hero can do, above the action bar. A press takes something in the hand, the next one lays it into the bar. Marked together they go as a group.
 import { definePart, type Skill } from '@fukuro/game'
 import { useLayoutEffect, useRef } from '@fukuro/game/react'
-import { Facts, Glyph, hears, Page, picking, picks, Row, Tags, useHand, Who, type GlyphName } from '@fukuro/game/ui'
+import { Facts, Glyph, hears, Page, picking, picks, Row, Sign, Tags, useHand, Who, type GlyphName } from '@fukuro/game/ui'
 
 export default definePart({
   id: 'skills',
@@ -19,7 +19,7 @@ export default definePart({
         ref={hears({ 'ui-mark': (on?: boolean) => orders.mark(it.key, on) })} {...picking}
         data-holds="" onPointerDown={(e) => { picking.onPointerDown(e); orders.drag(it.key, e) }} onPointerEnter={(e) => { if (e.pointerType !== 'touch' && !carrying && mouse) choose(it.key) }}
         onClick={(e) => { if (!picks(e)) orders.take(it.key) }}>
-        <Glyph name={it.glyph as GlyphName} color={it.color} size={30} /><span className="words"><b>{it.name}</b>{it.members && <small>{it.members.join(', ')}</small>}</span><small>{it.members ? it.members.length : it.left === null ? it.cost.replace(' action', '') : `${it.left} left`}</small>
+        <Sign of={it} size={30} /><span className="words"><b>{it.name}</b>{it.members && <small>{it.members.join(', ')}</small>}</span><small>{it.members ? it.members.length : it.left === null ? it.cost.replace(' action', '') : `${it.left} left`}</small>
         {it.marked ? <i className="g-tick"><Glyph name="done" /></i> : <i className="g-in-bar" data-in={it.inBar || undefined} title={it.inBar ? 'In the bar' : undefined} />}
       </Row>
     )

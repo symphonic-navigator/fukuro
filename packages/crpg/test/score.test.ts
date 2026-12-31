@@ -175,3 +175,10 @@ test('what needs no die is sure, until spell resistance has a say', () => {
   expect(outlook(guarded)).toMatchObject({ problem: null, die: null, sure: false })
   expect(by(rehearse(strike('brana')).notes, 0).sure).toBe(false)
 })
+test('whoever has ended their turn and could go on can still be written in, and the bar line still holds', () => {
+  let s = change(late, content, (w) => { w.state.encounter!.goOn = true; w.state.encounter!.order = ['ogre', 'goblin', 'dagna', 'brana', 'pell'].map((creature, i) => ({ creature, initiative: 20 - i })); w.state.encounter!.current = 2 }).state
+  // Dagna is done, Brana acts. The ogre comes first in the next round.
+  s = (execute(s, { type: 'end-turn', actor: 'dagna' }, content) as { state: GameState }).state
+  expect(seats(s, content).map((it) => it.who)).toEqual(['dagna', 'brana', 'pell'])
+  expect(nextBar(s, content)).toMatchObject({ state: null, who: 'ogre' })
+})

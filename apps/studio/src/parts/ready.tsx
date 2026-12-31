@@ -1,7 +1,7 @@
 /** @jsxImportSource @fukuro/game */
 // The card that gets the party ready: for the day, before a fight, for the worst. One press does all that is missing.
 import { definePart } from '@fukuro/game'
-import { Face, Glyph, Page, Row, useHand, type GlyphName, Key } from '@fukuro/game/ui'
+import { Face, Glyph, Page, Row, Sign, useHand, type GlyphName, Key } from '@fukuro/game/ui'
 
 export default definePart({
   id: 'ready',
@@ -28,7 +28,7 @@ export default definePart({
         </section>
         <section className="g-ready-then" data-ui-scroll>
           <ul className="g-ready-people" aria-label="Armor class">{people.map(({ id, name, from, to }) => <li key={id}><Face id={id} /><b data-up={to > from || undefined}><Glyph name="ward" size={14} />{to}</b><small>{to > from ? `was ${from}` : name}</small></li>)}</ul>
-          {casters.length > 0 && <ul className="g-ready-casters">{casters.map((it) => <li key={it.id}><b>{it.name}</b><span>{it.spells.map((s) => <span key={s.id} title={s.count > 1 ? `${s.name}, ${s.count} times` : s.name}><Glyph name={s.glyph as GlyphName} color={s.color} size={24} />{s.count > 1 && <sub>{s.count}</sub>}</span>)}</span></li>)}</ul>}
+          {casters.length > 0 && <ul className="g-ready-casters">{casters.map((it) => <li key={it.id}><b>{it.name}</b><span>{it.spells.map((s) => <span key={s.id} title={s.count > 1 ? `${s.name}, ${s.count} times` : s.name}><Sign of={s} size={24} />{s.count > 1 && <sub>{s.count}</sub>}</span>)}</span></li>)}</ul>}
           {casters.length === 0 && missing.length === 0 && <p className="g-soft">{parts.find((it) => it.id === now)?.whole ? 'All of it is in place. Nothing is cast twice.' : 'Nothing is planned for it yet.'}</p>}
           {missing.length > 0 && <ul className="g-ready-missing">{missing.map((it, i) => <li key={i}><b>{it.name}</b> on {it.whom}: {it.why}.</li>)}</ul>}
         </section>

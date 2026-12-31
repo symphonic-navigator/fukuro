@@ -45,7 +45,7 @@ export function momentOf(world: StoryWorld, deps: RunDeps, who: string, { all = 
     layerSecrets(w, scene, ground, squareOf)
     w.state.encounter = {
       calm: true, map, positions: {}, order: [], current: 0, round: 1, surprise: short, unaware: [], acted: here.filter(ours), turns: {}, opportunities: {}, ready: {}, delaying: [], waiting: [], casting: {}, finished: [],
-      fixtures: fixturesOf(world, deps, strangers), coming: [], winner: null, outcome: null, enmity, truces: [], gone: [], recognised: [], place: null, first: null, partyCanDie: settingsOf(deps).falling === 'dies',
+      fixtures: fixturesOf(world, deps, strangers), coming: [], goOn: false, ended: [], winner: null, outcome: null, enmity, truces: [], gone: [], recognised: [], place: null, first: null, partyCanDie: settingsOf(deps).falling === 'dies',
     }
     const { encounter } = w.state
     for (const { id, at } of standing) {

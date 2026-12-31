@@ -369,7 +369,8 @@ export class Session {
   async finishTurns(who?: readonly string[]): Promise<boolean> {
     const acting = () => { const { encounter } = this.#now.state; return encounter && encounter.winner === null ? currentActor(encounter) : null }
     const group = () => look(this.#now.state, this.content, (w) => together(w))
-    const left = new Set(group().filter((id) => who?.includes(id) ?? true))
+    // Whoever has ended their turn already need not do it again.
+    const left = new Set(group().filter((id) => (who?.includes(id) ?? true) && !this.#now.state.encounter!.ended.includes(id)))
     for (let actor = acting(); actor !== null && left.size > 0; actor = acting()) {
       if (!left.delete(actor)) {
         // Somebody has the turn who shall keep it: they wait for a moment.

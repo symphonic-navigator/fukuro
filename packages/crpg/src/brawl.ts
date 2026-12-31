@@ -96,7 +96,7 @@ export function beginFight(met: StoryWorld, against: readonly string[], deps: Ru
   const enmity = enmities(world, deps, fighting)
   const fixtures = fixturesOf(world, deps, strangers(world, deps, fighting))
   const awaited = expected(scene, world, fighting).filter((id) => !fighting.includes(id))
-  const result = execute(state, { type: 'start-combat', map, positions, unaware: [...unaware], enmity, fixtures, coming: awaited, ...(settingsOf(deps).together ? { together: alike(world, fighting) } : {}), ...(opening.first === undefined ? {} : { first: opening.first }), partyCanDie: settingsOf(deps).falling === 'dies', place: scene.name }, content)
+  const result = execute(state, { type: 'start-combat', map, positions, unaware: [...unaware], enmity, fixtures, coming: awaited, ...(settingsOf(deps).together ? { together: alike(world, fighting) } : {}), ...(opening.first === undefined ? {} : { first: opening.first }), partyCanDie: settingsOf(deps).falling === 'dies', goOn: settingsOf(deps).goOn, place: scene.name }, content)
   if (result.status !== 'done') return { ok: false, reason: result.status === 'rejected' ? result.reason : 'the rules ask something first' }
   const brawl: Brawl = { attacked, at: { x: centre.x, y: centre.y, layer: centre.layer }, coming, quiet: 0, round: result.state.encounter!.round, sides: Object.fromEntries(fighting.map((id) => [id, before.game.creatures[id]!.side])) }
   return { ok: true, ...keptThrough(before, result.state, result.events, deps), world: { ...world, brawl } }

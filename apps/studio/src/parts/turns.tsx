@@ -8,8 +8,8 @@ export default definePart({
   doc: 'The order of turns in a fight.',
   show({ data: { round, surprise, why, blocks }, orders }) {
     const face = (p: TurnFace) => (
-      <button key={p.id} type="button" data-plight={p.plight ? '' : undefined} data-theirs={!p.mine || undefined} aria-current={p.current} data-target={p.aimed || undefined} data-out={!p.up || undefined} data-unaware={p.unaware || undefined}
-        title={`${p.name}, ${p.dead ? 'dead' : `${p.hp} of ${p.maxHp} hit points`}${p.unaware ? '. Has not noticed the fight yet' : ''}${p.plight ? `. ${p.plight.words}` : ''}`} aria-label={p.plight ? `${p.name}. ${p.plight.words}` : p.name}
+      <button key={p.id} type="button" data-plight={p.plight ? '' : undefined} data-theirs={!p.mine || undefined} aria-current={p.current} data-target={p.aimed || undefined} data-out={!p.up || undefined} data-unaware={p.unaware || undefined} data-ended={p.ended || undefined}
+        title={`${p.name}, ${p.dead ? 'dead' : `${p.hp} of ${p.maxHp} hit points`}${p.unaware ? '. Has not noticed the fight yet' : p.ended ? '. Has ended the turn, and can still go on with it' : ''}${p.plight ? `. ${p.plight.words}` : ''}`} aria-label={p.plight ? `${p.name}. ${p.plight.words}` : p.name}
         data-holds="" onPointerEnter={(e) => { if (e.pointerType !== 'touch') orders.point(p.id) }} onPointerLeave={() => orders.point(null)} onContextMenu={(e) => { e.preventDefault(); orders.look(p.id) }} onClick={() => orders.press(p.id)}>
         <Face id={p.id} />
         {p.plight && <span className="g-order-plight"><Glyph name={p.plight.glyph as GlyphName} color={p.plight.color} size="100%" /></span>}

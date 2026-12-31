@@ -65,7 +65,7 @@ export function nextBar(state: GameState, content: Content): { state: GameState 
   if (!first) return { state: null, who: null }
   const hand = (s: GameState, id: string) => look(s, content, (w) => `${w.sideOf(id)} ${w.handOf(id)}`)
   const ours = hand(state, first)
-  const left = new Set(look(state, content, (w) => together(w)))
+  const left = new Set(look(state, content, (w) => together(w)).filter((id) => !encounter!.ended.includes(id)))
   let now = state
   for (let actor: string | null = first; actor !== null && left.delete(actor); actor = now.encounter && currentActor(now.encounter)) {
     let result = execute(now, { type: 'end-turn', actor }, content)
