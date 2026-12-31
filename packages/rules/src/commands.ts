@@ -98,7 +98,7 @@ const free = (w: World, id: string, rule: 'can-attack' | 'can-cast' | 'can-move'
 export const chargeCost = (w: World, id: string): Cost => (combat.isShort(w, id) ? 'standard' : 'full-round')
 /** Why somebody cannot charge now, whoever it would be. */
 export const chargeHurdle = (w: World, id: string): string | null => firstProblem(
-  free(w, id, 'can-move'), free(w, id, 'can-attack'), w.rule(id, 'can-charge') ? null : 'cannot charge now', costProblem(w, id, chargeCost(w, id)), turnOf(w, id).stepped ? 'has already taken a 5-foot step' : null, w.rule(id, 'prone') ? 'is lying on the ground' : null,
+  free(w, id, 'can-move'), free(w, id, 'can-attack'), w.rule(id, 'can-charge') ? null : 'cannot charge now', costProblem(w, id, chargeCost(w, id)), w.state.encounter && turnOf(w, id).moved ? 'has already moved' : null, turnOf(w, id).stepped ? 'has already taken a 5-foot step' : null, w.rule(id, 'prone') ? 'is lying on the ground' : null,
   () => (combat.profile(w, id, combat.mainWeapon(w, id)).ranged ? 'needs a melee weapon' : null),
 )
 const firstProblem = (...problems: (string | null | (() => string | null))[]): string | null => {

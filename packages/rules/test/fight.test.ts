@@ -292,6 +292,26 @@ describe('movement', () => {
     t.do({ type: 'move', actor: mira, path: [{ x: 3, y: 5, layer: 0 }, { x: 4, y: 5, layer: 0 }] })
     expect(t.refused({ type: 'charge', actor: mira, target: brute })).toBe('needs a whole turn')
   })
+  it('charges as far as the speed in every round with a single action, and not after a move', () => {
+    const start = (x: number) => {
+      const t = table()
+      const [mira, brute] = [t.hero(soldier('Mira')), t.monster('creature.brute')]
+      t.fight({ [mira]: [2, 5], [brute]: [x, 5] }).turnOf(mira)
+      const slow = () => t.edit((w) => { w.applyFeature(mira, 'feature.disabled', { source: mira }) })
+      return { t, mira, slow, charge: { type: 'charge', actor: mira, target: brute } as const }
+    }
+    const far = start(12)
+    expect(whyNot(far.t.state, far.charge, far.t.content)).toBeNull()
+    far.slow()
+    expect(far.t.refused(far.charge)).toMatch(/straight line/)
+    const near = start(6)
+    near.slow()
+    expect(whyNot(near.t.state, near.charge, near.t.content)).toBeNull()
+    const moved = start(8)
+    moved.t.do({ type: 'move', actor: moved.mira, path: [{ x: 3, y: 5, layer: 0 }, { x: 4, y: 5, layer: 0 }] })
+    moved.slow()
+    expect(moved.t.refused(moved.charge)).toBe('has already moved')
+  })
   it('lets large creatures reach further, and spears not next to the wielder', () => {
     const t = table()
     const mira = t.hero(soldier('Mira', { equipment: [{ item: 'item.spear' }] }))

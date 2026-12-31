@@ -2,6 +2,7 @@
 import { actionsOf, areaOf, castable, costOf, isLocked, maxTargets, needProblem, rangeOf, spellFailure, switchesOff, targetProblem, type CastOption } from './actions.ts'
 import { spellbooks } from './build.ts'
 import * as combat from './combat.ts'
+import { chargeFeet } from './combat.ts'
 import { atHand } from './containers.ts'
 import { aidNeed, aidProblem, previewAid } from './aid.ts'
 import { facesOf, goodFaces } from './faces.ts'
@@ -66,6 +67,8 @@ export interface Options {
   charge: TargetOption[]
   /** The whole turn, or the only action somebody has. */
   chargeCost: Cost
+  /** How far that goes, in feet. */
+  chargeFeet: number
   trip: TargetOption[]
   disarm: TargetOption[]
   'bull-rush': TargetOption[]
@@ -151,7 +154,7 @@ export function optionsFor(w: World, actor: string): Options {
     fullAttack: { problem: fullProblem, slots, running, targets: enemies.filter((target) => slots.some((slot) => combat.canReach(w, actor, target, slot.weapon) === null)) },
     ...movement(w, actor, turn),
     hurdles: { charge: chargeHurdle(w, actor), trip: attackProblem, disarm: attackProblem, 'bull-rush': attackProblem },
-    charge: simple('charge'), chargeCost: chargeCost(w, actor), trip: simple('trip'), disarm: simple('disarm'), 'bull-rush': simple('bull-rush'),
+    charge: simple('charge'), chargeCost: chargeCost(w, actor), chargeFeet: chargeFeet(w, actor), trip: simple('trip'), disarm: simple('disarm'), 'bull-rush': simple('bull-rush'),
     actions: actionsOf(w, actor).map((id) => aimed(id, w.stat(actor, 'level').total)),
     spells,
     potions: things.filter(({ device }) => !device.definition.aims).map(({ item, device }) => ({
