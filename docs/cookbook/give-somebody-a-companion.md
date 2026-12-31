@@ -133,7 +133,7 @@ Use this when a class, a feat or anything else that is a feature brings a creatu
 
    <!-- from: packages/crpg/test/pets.test.ts -->
    ```ts
-   rules: [{ rule: 'rolls-along', set: true }, { rule: 'knows-aid', set: true }, { rule: 'holds-out', set: false }]
+   rules: [{ rule: 'rolls-along', set: true }, { rule: 'knows-aid', set: true }, { rule: 'holds-out', set: false }],
    ```
 
    | Rule | What it does |
