@@ -120,7 +120,8 @@ const contextFor = (w: World, p: Pick<Performance, 'actor' | 'action' | 'casterL
     value: w.valueFor((expr) => actionValue(w, p, expr)),
     note: (text: string, data: Record<string, Json> = {}) => w.log({ type: 'note', who: p.actor, feature: p.action.id, text, data }),
   })
-function reachProblem(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, id: string): string | null {
+/** Why somebody is out of reach of it: too far, behind a wall, unseen. Null: within. */
+export function reachProblem(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, id: string): string | null {
   const { target } = p.action
   if (!w.state.encounter || id === p.actor) return null
   if (!sees(w, p.actor, id)) return 'cannot be seen'
@@ -417,13 +418,30 @@ export function outcomeFor(w: World, actor: string, action: Action, target: stri
   if (immune) return { does: 'nothing', why: immune }
   if (action.heal) return action.tags.includes('positive') && w.rule(target, 'heals-from-negative') ? { does: 'harms', why: 'positive' } : { does: 'helps', why: null }
   const kind = isHarmful(action) ? 'harms' : 'helps'
-  if (action.damage.length === 0) return { does: kind, why: null }
+  if (action.damage.length === 0) {
+    const given = action.apply.filter((a) => a.to === 'target')
+    // Whoever is immune to all it would put on them does not care.
+    const shrug = (feature: string) => w.content.feature(feature).tags.find((tag) => w.rule(target, `immune.${tag}`))
+    if (!action.handler && !action.toggle && given.length > 0 && given.length === action.apply.length && given.every((a) => shrug(a.feature))) return { does: 'nothing', why: shrug(given[0]!.feature)! }
+    return { does: kind, why: null }
+  }
   const query = { tags: tagsOf(action), target: actor }
   const fates = action.damage.filter((d) => hurts(w, d, target)).map((d) => ({ type: d.type, ...damageFate(w, target, [d.type], query, Boolean(w.rule(actor, 'ignores-immunity', { ...query, target }))) }))
   if (fates.some((f) => f.fate === 'hurts')) return { does: 'harms', why: null }
   const heals = fates.find((f) => f.fate === 'heals')
   if (heals) return { does: 'helps', why: heals.type }
   return action.apply.some((a) => a.to === 'target') ? { does: 'harms', why: null } : { does: 'nothing', why: fates[0]?.type ?? null }
+}
+/** Why it leaves somebody cold wherever they stand, in a few small words, or null: what they are, how strong they are, what they are immune to, or that they have no wounds. */
+export function unmoved(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, id: string): string | null {
+  const { target, heal, apply, handler } = p.action
+  if (target.only.length > 0 && !w.is(id, target.only)) return `not ${target.only.join(' or ')}`
+  const spared = target.except.find((kind) => w.is(id, [kind]))
+  if (spared) return spared
+  if (target.maxHitDice !== undefined && w.stat(id, 'level').total > actionValue(w, p, target.maxHitDice)) return `over ${actionValue(w, p, target.maxHitDice)} hit dice`
+  const outcome = outcomeFor(w, p.actor, p.action, id)
+  if (outcome.does === 'nothing') return outcome.why ? `immune to ${outcome.why}` : 'unaffected'
+  return heal && apply.length === 0 && !handler && outcome.does === 'helps' && w.creature(id).damage === 0 ? 'unhurt' : null
 }
 function touchAttack(w: World, p: Performance, target: string, tags: string[]): 'hit' | 'critical' | 'miss' {
   const { attack, ac, veil: hidden, tags: attackTags, ranged, roll: { goal: against, threat } } = previewTouch(w, p, target, tags)
