@@ -426,9 +426,11 @@ export const COMMANDS = {
     problem(w, c) {
       if (!actionsOf(w, c.actor).includes(c.action)) return 'does not have this ability'
       const action = w.content.action(c.action)
+      const paid = costProblem(w, c.actor, costOf(w, c.actor, action))
+      // Stopping needs nobody to aim at.
+      if (paid || switchesOff(w, c.actor, action)) return paid
       return firstProblem(
-        costProblem(w, c.actor, costOf(w, c.actor, action)),
-        action.uses && !switchesOff(w, c.actor, action) && w.usesLeft(c.actor, action.uses) < 1 ? 'no uses left' : null,
+        action.uses && w.usesLeft(c.actor, action.uses) < 1 ? 'no uses left' : null,
         needProblem(w, c.actor, action),
         aidProblem(w, c.actor, action),
         aimProblem(w, { actor: c.actor, action, casterLevel: w.stat(c.actor, 'level').total }, c as Aim),

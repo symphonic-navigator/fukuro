@@ -4,8 +4,8 @@ import { hero, loadRules } from '@fukuro/rules-data/node'
 import { prepare, SceneSchema } from '@fukuro/crpg'
 import { describe, expect, it } from 'vitest'
 import { nextIn } from '../src/game/chapters.ts'
-import { picksOf } from '../src/game/level.ts'
-import { canGoOn, featCards, inPlaces, pressFeat, pressSkill, pressSpell, skillCards, skillsIn, type Pressed } from '../src/game/picking.ts'
+import { picksOf, swapSpell } from '../src/game/level.ts'
+import { canGoOn, featCards, inPlaces, pressFeat, pressSkill, pressSpell, skillCards, skillsIn, spellCards, type Pressed } from '../src/game/picking.ts'
 import { pressRaise, raiseCards, Rising } from '../src/game/rising.ts'
 
 const content = loadRules()
@@ -22,6 +22,34 @@ function begin(...how: Parameters<typeof game>) {
   return { state, id, now, press, get up() { return up }, set up(next: LevelUp) { up = next } }
 }
 const left = (rising: Rising) => Object.fromEntries(rising.chapters.map((it) => [it.id, it.left]))
+
+describe('one known spell for another', () => {
+  const book = 'class.sorcerer'
+  it('level 4 of a sorcerer: one more place where one is given up, and what was learned there goes when it is kept after all', () => {
+    const it4 = begin('sorcerer', 3, 9000)
+    const had = [...it4.state.creatures[it4.id]!.spellbooks[book]!.known]
+    it4.now().rise(book)
+    const group = (level: number) => it4.now().sheet.spells.find((g) => g.level === level)!
+    // Level 1 has no new place, only the change; level 2 has one new place and nothing to change yet.
+    expect([group(1).room, group(1).swap!.spells.map((s) => s.id).sort(), group(1).swap!.given]).toEqual([0, [...had].sort(), null])
+    expect([group(2).room, group(2).swap]).toEqual([1, undefined])
+    expect(left(it4.now())['spells']).toBe(1)
+    // What they know is not offered again.
+    expect(spellCards(group(1), content).filter((c) => had.includes(c.id))).toEqual([])
+
+    it4.up = swapSpell(it4.up, it4.now().sheet, book, had[0]!)
+    expect([group(1).room, group(1).swap!.given, left(it4.now())['spells']]).toEqual([1, had[0], 2])
+    const [card] = spellCards(group(1), content)
+    expect(had).not.toContain(card!.id)
+    it4.press(pressSpell(it4.up, group(1), card!.id))
+    expect([it4.up.spells![book], it4.now().sheet.problem]).toEqual([{ known: [card!.id], dropped: [had[0]] }, null])
+    // Another one instead: the place is free again.
+    it4.up = swapSpell(it4.up, it4.now().sheet, book, had[1]!)
+    expect(it4.up.spells![book]).toEqual({ dropped: [had[1]] })
+    it4.up = swapSpell(it4.up, it4.now().sheet, book, had[1]!)
+    expect(it4.up.spells).toBeUndefined()
+  })
+})
 
 describe('a level', () => {
   it('begins with nothing chosen, not even the class they have', () => {

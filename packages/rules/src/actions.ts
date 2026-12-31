@@ -37,6 +37,8 @@ export interface Performance {
 
 /** It is on: using it now would switch it off, which is always free and costs no use. */
 export const switchesOff = (w: World, id: string, { toggle }: Action): boolean => toggle !== undefined && w.has(id, toggle)
+/** What is left of an action that is only switched off: nobody is aimed at, and nothing else happens. */
+const justOff = ({ save: _save, attack: _attack, handler: _handler, shots: _shots, heal: _heal, zone: _zone, pours: _pours, ...action }: Action): Action => ({ ...action, target: { ...action.target, kind: 'self', who: 'anyone', only: [], except: [] }, damage: [], apply: [] })
 export function costOf(w: World, id: string, action: Action): Cost {
   if (switchesOff(w, id, action)) return 'free'
   return w.emit('action.paying', { who: id, action: action.id, tags: action.tags, cost: action.cost }).cost
@@ -651,7 +653,8 @@ export function finishCast(w: World, id: string): void {
 /** What a save against a special action has to reach. */
 export const actionDc = (w: World, actor: string, action: Action): number => (action.save?.dc === undefined ? 10 : w.value(action.save.dc, undefined, { casterLevel: w.stat(actor, 'level').total }, actor))
 /** A special action does what it does, with everything paid. */
-export function useAction(w: World, actor: string, action: Action, aim: Aim): void {
+export function useAction(w: World, actor: string, given: Action, aim: Aim): void {
+  const action = switchesOff(w, actor, given) ? justOff(given) : given
   const casterLevel = w.stat(actor, 'level').total
   perform(w, { actor, action, aim, casterLevel, dc: actionDc(w, actor, action), tags: [], level: 0 })
 }

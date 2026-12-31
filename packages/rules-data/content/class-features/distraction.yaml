@@ -1,0 +1,6 @@
+id: feature.distraction
+name: Distraction
+text: "Antics against patterns and false images: a good Perform check saves everybody close by."
+kind: class-feature
+actions: [action.distraction]
+glyph: mirror
