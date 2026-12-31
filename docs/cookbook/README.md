@@ -73,6 +73,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add a people to play, with traits to choose from; let players choose among several peoples; favored classes | [add-a-people.md](add-a-people.md) |
 | Say what a weapon, spell, class, people or creature looks like, or bring ready-made heroes | [say-what-things-look-like.md](say-what-things-look-like.md) |
 | Draw a new symbol for a skill, spell or condition | [add-a-symbol.md](add-a-symbol.md) |
+| Let a bad condition blink, or keep one quiet | [make-a-condition-blink.md](make-a-condition-blink.md) |
 | Draw an item, or how a magic property looks | [draw-an-item.md](draw-an-item.md) |
 | Show items in a window: tiles, comparison, dragging | [show-items.md](show-items.md) |
 | Add a part to the interface library | [add-a-ui-component.md](add-a-ui-component.md) |

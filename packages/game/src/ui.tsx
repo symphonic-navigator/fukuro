@@ -31,11 +31,13 @@ export function Effects({ of, most = 12 }: { of: readonly Effected[]; most?: num
   if (of.length === 0) return null
   // The same from two people is there once: it counts only once.
   const each = of.filter((it, i) => of.findIndex((o) => o.name === it.name) === i)
-  const all = [...each.filter((it) => !it.harms), ...each.filter((it) => it.harms)]
+  // What is serious is next to the face, and never among those that only count.
+  const rank = (it: Effected) => (it.serious ? 0 : it.harms ? 2 : 1)
+  const all = [...each].sort((a, b) => rank(a) - rank(b))
   const shown = all.length > most ? all.slice(0, most - 1) : all
   return (
     <span className="g-effects" aria-label={all.map((it) => (it.left ? `${it.name}, ${it.left}` : it.name)).join(', ')}>
-      {shown.map((it, i) => <span key={i} data-harms={it.harms || undefined} data-ends={it.rounds != null && it.rounds <= SOON ? '' : undefined} title={it.words ?? it.name}>{it.brief && <small>{it.brief}</small>}<i><Glyph name={it.glyph as GlyphName} color={it.color} size="82%" /></i></span>)}
+      {shown.map((it) => <span key={it.name} data-harms={it.harms || undefined} data-serious={it.serious || undefined} data-ends={it.rounds != null && it.rounds <= SOON ? '' : undefined} title={it.words ?? it.name}>{it.brief && <small>{it.brief}</small>}<i><Glyph name={it.glyph as GlyphName} color={it.color} size="82%" /></i></span>)}
       {all.length > shown.length && <i title={all.slice(shown.length).map((it) => it.name).join(', ')}>+{all.length - shown.length}</i>}
     </span>
   )

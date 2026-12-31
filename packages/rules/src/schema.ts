@@ -160,6 +160,8 @@ export const FeatureSchema = z.strictObject({
   id: idOf('feature'),
   ...Named, ...Sign, ...Look, ...Shelf,
   kind: z.enum(FEATURE_KINDS),
+  /** Blinks, so that nobody misses it. Without this, conditions that take away control, sight or the chance to act do. The rules carry it along and never read it. */
+  serious: z.boolean().optional(),
   /** The whole feature only works while this holds. */
   when: WhenSchema.optional(),
   modifiers: z.array(ModifierSchema).default([]),
