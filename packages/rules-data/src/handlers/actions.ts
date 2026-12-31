@@ -1,5 +1,5 @@
 // Handlers for actions and spells.
-import { canReach, climb, defineActionHandler, facesOf, mainWeapon, profile, provoke, push, resolveAttack, sees, space, type ActionContext, type ActionHandler } from '@fukuro/rules'
+import { canReach, climb, defineActionHandler, facesOf, highestSlot, mainWeapon, preparable, profile, provoke, push, resolveAttack, sees, slotsNeeded, space, spellbooks, type ActionContext, type ActionHandler } from '@fukuro/rules'
 import { z } from 'zod'
 import { escapes } from './general.ts'
 import { AbilityName, Amount, FeatureId, Lasting } from './params.ts'
@@ -65,6 +65,18 @@ export const ACTIONS: ActionHandler<any>[] = [
       const feature = ctx.ask({ kind: 'choose-one', decider: ctx.self, prompt: `${ctx.action.name}: ${ctx.params.prompt}`, options })
       if (ctx.params.instead) for (const id of ctx.targets) for (const other of ctx.params.features) if (other !== feature) ctx.removeFeature(id, other, 'chosen anew')
       give(ctx, ctx.targets, feature, ctx.params.duration)
+    },
+  }),
+  defineActionHandler({
+    name: 'take-from-book', certain: true, doc: 'Whoever does it chooses a spell from their written spellbook, one of a level they can cast that takes no more than one slot. `feature` remembers it in its state as `spell`, for the handler `spell-at-hand`.',
+    params: z.strictObject({ feature: FeatureId, book: z.string() }),
+    run(ctx) {
+      const book = spellbooks(ctx, ctx.self).find((it) => it.id === ctx.params.book)
+      const options = (book ? preparable(ctx, ctx.self, book) : []).filter(({ spell, level }) => level <= highestSlot(book!) && slotsNeeded(ctx, ctx.self, book!, spell) === 1)
+        .sort((a, b) => b.level - a.level).map(({ spell, level }) => ({ id: spell, label: `${ctx.content.action(spell).name} (level ${level})` }))
+      if (options.length === 0) return ctx.refuse('has no spell in the book')
+      ctx.instanceOf(ctx.params.feature, ctx.self).state['spell'] = ctx.ask({ kind: 'choose-one', decider: ctx.self, prompt: `${ctx.action.name}: which spell?`, options })
+      ctx.touch()
     },
   }),
   defineActionHandler({

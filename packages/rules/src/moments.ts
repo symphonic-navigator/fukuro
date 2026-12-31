@@ -53,6 +53,8 @@ export interface Book {
   forbidden: string[]
   /** Slots among those above that only some spells may go into, such as the one of a specialist for their school. */
   reserved?: Reserved[]
+  /** Spells that can be cast without a slot, for one use of a resource, such as from a ring that knows the whole book. `level`: of the spell. */
+  lent?: { spell: string; level: number; uses: string }[]
   /** Spontaneous casters: how many spells may be known per level. */
   knows?: number[]
 }

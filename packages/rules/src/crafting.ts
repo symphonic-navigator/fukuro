@@ -21,7 +21,7 @@ export function makingProblem(w: World, id: string, { book, spell, level, item }
   if (!w.has(id, definition.madeWith)) return `needs ${w.content.feature(definition.madeWith).name}`
   const option = castable(w, id).find((it) => it.book === book && it.spell === spell && it.level === level)
   if (!option) return 'does not have this spell ready'
-  if (option.left < 1) return 'no such spell left today'
+  if (option.left - (option.lent ?? 0) < 1) return 'no such spell left today'
   const needs = definition.useLevel ?? 1
   if (option.casterLevel < needs) return `needs a caster of level ${needs}`
   if (!sharesPurse(w, id)) return 'has no purse'

@@ -1,5 +1,5 @@
 // Handlers that many definitions share. Look here before writing a new one.
-import { defineHandler, facesOf, HAPPENINGS, knockProne, maneuver, partnersIn, provoke, type resolveAttack, space, tripProblem, type ActionHandler, type Handler } from '@fukuro/rules'
+import { defineHandler, facesOf, HAPPENINGS, knockProne, maneuver, partnersIn, provoke, type resolveAttack, space, spellLevelIn, tripProblem, type ActionHandler, type Handler } from '@fukuro/rules'
 import { z } from 'zod'
 import { AbilityName, ActionId, Amount, FeatureId, Lasting } from './params.ts'
 
@@ -135,6 +135,17 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     params: z.strictObject({ book: z.string(), spells: z.record(z.string().regex(/^action\./), z.number().int().min(0)) }),
     run(ctx, event) {
       for (const [spell, level] of Object.entries(ctx.params.spells)) event.books.find((b) => b.id === ctx.params.book)?.conversions.push({ spell, level })
+    },
+  }),
+  defineHandler({
+    name: 'spell-at-hand', on: 'spellbooks.assembling',
+    doc: 'The spell that was chosen with the action handler `take-from-book` can be cast without a slot. Every cast takes a use of the resource `uses`.',
+    params: z.strictObject({ book: z.string(), uses: z.string() }),
+    run(ctx, event) {
+      const book = event.books.find((b) => b.id === ctx.params.book)
+      const spell = ctx.instance.state['spell']
+      const level = book && typeof spell === 'string' && ctx.content.has(spell) ? spellLevelIn(ctx, book, spell) : null
+      if (level) (book!.lent ??= []).push({ spell: spell as string, level, uses: ctx.params.uses })
     },
   }),
   defineHandler({

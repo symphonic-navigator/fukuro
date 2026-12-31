@@ -470,6 +470,8 @@ export interface CastOption {
   level: number
   /** How often it can still be cast. */
   left: number
+  /** So many of them take no slot, but a use of something else. */
+  lent?: number
   casterLevel: number
   dc: number
 }
@@ -515,6 +517,13 @@ export function castable(w: World, id: string): CastOption[] {
           if (level === needs || left > 0) add(spell, level, Math.max(0, left))
         }
       }
+    }
+    for (const { spell, level, uses } of book.lent ?? []) {
+      const lent = book.forbidden.includes(spell) ? 0 : w.usesLeft(id, uses)
+      if (lent < 1) continue
+      const there = options.find((it) => it.book === book.id && it.spell === spell && it.level === level)
+      if (there) Object.assign(there, { left: there.left + lent, lent: (there.lent ?? 0) + lent })
+      else { add(spell, level, lent); options.at(-1)!.lent = lent }
     }
   }
   return options
@@ -669,6 +678,10 @@ export function useSlot(w: World, id: string, book: Book, spell: string, level: 
   if (level === 0) return
   const state = bookState(w.creature(id), book.id)
   state.fresh = false
+  // What a slot can give comes first.
+  const lent = book.lent?.find((it) => it.spell === spell && it.level === level && w.usesLeft(id, it.uses) > 0)
+  const option = lent && castable(w, id).find((it) => it.book === book.id && it.spell === spell && it.level === level)
+  if (lent && option && option.left <= (option.lent ?? 0)) return void w.spend(id, lent.uses)
   if (book.casting.kind === 'prepared') {
     const slot = state.prepared.find((p) => p.spell === spell && p.level === level && !p.used)
     const other = state.prepared.findLast((p) => p.level === level && !p.used)
