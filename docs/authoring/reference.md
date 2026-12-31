@@ -70,6 +70,7 @@ Use them under `on:` in a feature.
 | `suffer` | `turn.started` | The bearer takes damage of a kind that resistances and immunities can stop, one die with so many sides. For burning, acid and the like. | `sides`: number,string, `type`: string |
 | `swap-action` | `actions.listing` | Puts a better action in the place of another. | `from`: action id, `to`: action id |
 | `take-back-ground` | any where something happens | All of a ground that the bearer has made is gone, such as when they fall. | `ground`: ground id |
+| `temporary-hit-points` | `feature.applied`, `feature.ending`, `damage.dealt` | At `feature.applied` the bearer gets temporary hit points, `dice` and `bonus` together. At `feature.ending` what is left of them goes. At `damage.dealt` the feature ends if none are left. Listen with `as: target`. | `dice?`: string, `bonus?`: number,string |
 | `then-apply` | `feature.ending` | When this feature ends, another one follows, such as fatigue after a rage. | `feature`: feature id, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
 | `trap-attack` | `trap.sprung` | The trap attacks whoever it hits, against their armor class: a bolt, a blade, a falling stone. `also`: more damage on a hit, not multiplied less or more than the rest. `count`: how many attacks, as dice. | `attack`: number, `dice`: string, `type?`: string, `critical?`: { from: number, times: number }, `ranged?`: boolean, `also?`: list of { dice: string, type: string }, `count?`: string |
 | `trap-fall` | `trap.sprung` | The floor gives way: a fall of so many feet, unless a Reflex save helps. `spikes`: what waits at the bottom, as with trap-attack. Whoever flies stays up. | `feet`: number, `dc`: number,string, `spikes?`: { attack: number, dice: string, type: string, critical: { from: number, times: number }, count: string } |
@@ -239,6 +240,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `can-cast` | true | False: no spells. |
 | `holds-weapons` | true | False: weapons in hand do not count, only natural attacks (a transformed body). |
 | `can-move` | true | False: stuck in place. |
+| `can-charge` | true | False: cannot charge (fatigued). |
 | `single-action` | false | True: one standard or one move action per turn (staggered, zombies). |
 | `move-only` | false | True: only one move action per turn (nauseated). |
 | `helpless` | false | True: Dexterity counts as 0 and melee attacks get +4. |
@@ -251,6 +253,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `loses-dex` | false | True: denied the Dexterity bonus to AC without being flat-footed. |
 | `never-flat-footed` | false | True: keeps the Dexterity bonus while flat-footed or attacked unseen. |
 | `cannot-be-flanked` | false | True: flanking gives no bonus against this creature. |
+| `flanks-for-enemies` | false | True: when somebody is flanked it counts as a friend of its enemies, and not of its own side. |
 | `invisible` | false | True: cannot be seen by those without a special sense. |
 | `sees-invisible` | false | True: invisibility does not matter. |
 | `sheds-light` | 0 | Feet of normal light around it, such as from a torch. |

@@ -160,6 +160,29 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     },
   }),
   defineHandler({
+    name: 'temporary-hit-points', on: ['feature.applied', 'feature.ending', 'damage.dealt'],
+    doc: 'At `feature.applied` the bearer gets temporary hit points, `dice` and `bonus` together. At `feature.ending` what is left of them goes. At `damage.dealt` the feature ends if none are left. Listen with `as: target`.',
+    params: z.strictObject({ dice: z.string().optional(), bonus: Amount.default(0) }),
+    run(ctx, event) {
+      const creature = ctx.creature(ctx.self)
+      if (!('feature' in event)) {
+        if (creature.temporary === 0) ctx.removeInstance(ctx.instance.id, 'used up')
+        return
+      }
+      if (event.feature !== ctx.feature.id) return
+      if (!('instance' in event)) {
+        // Whatever somebody else has given, and is worth more, stays.
+        if (creature.temporary <= Number(ctx.instance.state['given'] ?? 0)) creature.temporary = 0
+        return
+      }
+      const { dice, bonus } = ctx.params
+      const amount = dice ? ctx.roll(dice, ctx.self, ctx.feature.name, 1, { bonus: ctx.value(bonus) }) : ctx.value(bonus)
+      ctx.instance.state['given'] = amount > creature.temporary ? Math.floor(amount) : 0
+      ctx.temporaryHp(ctx.self, amount)
+      ctx.touch()
+    },
+  }),
+  defineHandler({
     name: 'save-to-end', on: ['turn.started', 'turn.ended'], doc: 'A save ends the feature. With `costs-turn` a success takes the rest of the turn.',
     params: z.strictObject({ save: z.enum(['fort', 'ref', 'will']), dc: Amount, tags: z.array(z.string()).default([]), 'costs-turn': z.boolean().default(false) }),
     run(ctx) {

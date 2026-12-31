@@ -66,7 +66,7 @@ describe('casting without preparing', () => {
   })
   it('has all cantrips of the list, and cannot learn more than the table says', () => {
     const cantrips = (cls: string) => { const { t, id } = at(plain(cls, 1)); return t.look((w) => castable(w, id)).filter((o) => o.level === 0).map((o) => o.spell.slice(7)) }
-    expect(cantrips('bard')).toEqual(['daze', 'light', 'resistance'])
+    expect(cantrips('bard')).toEqual(['daze', 'flare', 'light', 'lullaby', 'resistance', 'unwitting-ally'])
     expect(cantrips('sorcerer')).toContain('ray-of-frost')
     expect(faultsOf(plain('sorcerer', 1, { bloodline: ['feature.fey-bloodline'] }, { spells: { 'class.sorcerer': { known: ['action.sleep', 'action.grease', 'action.shield'] } } })).join(' ')).toMatch(/3 spells of level 1 known, but only 2/)
   })

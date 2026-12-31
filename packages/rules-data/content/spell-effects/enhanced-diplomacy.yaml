@@ -1,0 +1,10 @@
+id: feature.enhanced-diplomacy
+name: Enhanced Diplomacy
+text: +2 on one Diplomacy or Intimidate check.
+kind: spell-effect
+modifiers:
+  - { stat: skill.diplomacy, value: 2, type: competence }
+  - { stat: skill.intimidate, value: 2, type: competence }
+on:
+  check.after: { handler: end-feature, when: { tag: [skill.diplomacy, skill.intimidate] } }
+glyph: mug

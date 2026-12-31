@@ -810,8 +810,9 @@ export function* flankersWith(w: World, attacker: string, target: string, threat
   const side = sideOf(w, target)
   const base = w.state.encounter!.positions[target]!
   const targetSquares = squaresOf(w, target)
+  const turned = (id: string) => Boolean(w.rule(id, 'flanks-for-enemies'))
   for (const ally of w.present()) {
-    if (ally === attacker || ally === target || !w.isAlly(ally, attacker) || !w.isUp(ally) || !threatens(w, ally, targetSquares, threat(w, ally))) continue
+    if (ally === attacker || ally === target || w.isAlly(ally, attacker) === (turned(ally) !== turned(attacker)) || !w.isUp(ally) || !threatens(w, ally, targetSquares, threat(w, ally))) continue
     if (squaresOf(w, attacker).some((a) => squaresOf(w, ally).some((b) => opposite(a, b, base, side)))) yield ally
   }
 }
