@@ -1,5 +1,5 @@
 // Preparing spells: what the page shows and what its buttons do. What is possible and when it counts is up to the rules; the page as data is packages/crpg/src/spells.ts.
-import { changesTo, fitted, lineOf, LONGEST_LIST_NAME, MOST_LISTS, oneLess, oneMore, plansNow, preparedBooks, spellPage, stepBetween, takeBack, type SpellList, type SpellPage, type SpellStep } from '@fukuro/crpg'
+import { changesTo, fitted, lineOf, LONGEST_LIST_NAME, MOST_LISTS, noRoom, oneLess, oneMore, plansNow, preparedBooks, spellPage, stepBetween, takeBack, type SpellList, type SpellPage, type SpellStep } from '@fukuro/crpg'
 import type { GameState, SlotPlan } from '@fukuro/rules'
 import type { Desk } from './desk.ts'
 
@@ -98,8 +98,8 @@ export class SpellDesk {
     const line = page && lineOf(page, spell)
     if (!line) return
     const plan = oneMore(page, spell)
-    if (!plan) return this.say(this.problem ?? `No slot is free from level ${line.level} on. Take a spell out first.`)
-    if (this.#prepare(plan) && line.goes! > line.level) this.say(`${line.name} takes a slot of level ${line.goes}.`)
+    if (!plan) return this.say(this.problem ?? `${noRoom(page, spell)} Take a spell out first.`)
+    if (this.#prepare(plan) && line.goes! > line.level) this.say(`${line.name} takes ${line.takes === 1 ? 'a slot' : `${line.takes} slots`} of level ${line.goes}.`)
     this.#changed()
   }
   less(spell: string, level?: number): void {
@@ -144,7 +144,7 @@ export class SpellDesk {
     if (orders.length === 0) return this.say('It lies like that already.')
     if (!this.#do(...orders)) return
     this.listing = false
-    const waits = this.people.reduce((n, who) => n + this.booksOf(who).reduce((m, book) => m + this.#pageOf(who, book)!.slots.slice(1).flat().filter((s) => s.spell && !s.ready).length, 0), 0)
+    const waits = this.people.reduce((n, who) => n + this.booksOf(who).reduce((m, book) => m + this.#pageOf(who, book)!.slots.slice(1).flat().filter((s) => s.spell && !s.ready && !s.more).length, 0), 0)
     this.say(waits > 0 ? `Done. ${waits === 1 ? 'One slot waits' : `${waits} slots wait`} for the next night.` : 'Done. All of it is ready.')
   }
   /** Remembers what lies in the slots of everybody now, in the place of a list or as a new one. */

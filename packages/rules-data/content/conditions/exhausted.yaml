@@ -1,0 +1,10 @@
+id: feature.exhausted
+name: Exhausted
+text: "-6 on Strength and Dexterity, half the speed, no charging."
+kind: condition
+tags: [fatigue]
+modifiers:
+  - { stat: score.str, value: -6 }
+  - { stat: score.dex, value: -6 }
+  - { stat: speed, value: "-(speed.base / 2)" }
+glyph: snail

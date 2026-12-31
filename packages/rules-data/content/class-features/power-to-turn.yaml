@@ -1,0 +1,7 @@
+id: feature.power-to-turn
+name: Turn Undead
+text: The undead run from you.
+kind: choice
+tags: [power-over-undead]
+features: [feature.turn-undead]
+glyph: skull

@@ -1,0 +1,16 @@
+id: feature.abjurer
+name: Abjuration School
+text: "Resists one kind of energy, 5 points of each blow, and can choose another kind every day. Can shield friends nearby. One spell more of this school fits into each spell level."
+kind: choice
+tags: [arcane-school]
+modifiers:
+  # Until something else is chosen.
+  - { stat: resist.fire, value: "5 + 5 * min(1, floor(class.wizard / 11))", when: { not: { any: [{ has: feature.warded-against-acid }, { has: feature.warded-against-cold }, { has: feature.warded-against-electricity }, { has: feature.warded-against-fire }, { has: feature.warded-against-sonic }] } } }
+resources:
+  ward-choice: { max: 1, per: rest }
+  protective-ward: { max: "3 + mod.int", per: rest }
+actions: [action.choose-ward, action.protective-ward]
+on:
+  spellbooks.assembling: { handler: own-slots, params: { book: class.wizard, name: Abjuration, tag: abjuration } }
+  choices.listing: { handler: leave-out, params: { features: [feature.opposed-abjuration] } }
+glyph: ward

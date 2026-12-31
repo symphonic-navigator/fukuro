@@ -138,6 +138,35 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     },
   }),
   defineHandler({
+    name: 'own-slots', on: 'spellbooks.assembling',
+    doc: 'One slot more for each level of spells that the class can cast, only for spells with `tag` (a school or a descriptor) or for these `spells`. `name` is what the player reads.',
+    params: z.strictObject({ book: z.string(), name: z.string(), tag: z.string().optional(), spells: z.array(ActionId).optional(), count: z.number().int().min(1).default(1) }),
+    run(ctx, event) {
+      const { book: id, count, ...what } = ctx.params
+      const book = event.books.find((b) => b.id === id)
+      if (!book) return
+      const slots = book.slots.map((_, level) => (level > 0 ? count : 0))
+      book.slots = book.slots.map((n, level) => n + slots[level]!)
+      ;(book.reserved ??= []).push({ ...what, slots })
+    },
+  }),
+  defineHandler({
+    name: 'leave-out', on: 'choices.listing', doc: 'These features cannot be chosen, such as the own school as one to turn away from.', params: z.strictObject({ features: z.array(FeatureId).min(1) }),
+    run(ctx, event) { event.options = event.options.filter((id) => !ctx.params.features.includes(id)) },
+  }),
+  defineHandler({
+    name: 'no-choice', on: 'progression.assembling', doc: 'Takes a choice away from a class, for whoever has nothing to choose there.', params: z.strictObject({ progression: z.string(), choice: z.string() }),
+    run(ctx, event) { if (event.progression === ctx.params.progression) delete event.choices[ctx.params.choice] },
+  }),
+  defineHandler({
+    name: 'offer-choice', on: 'progression.assembling', doc: 'Adds a choice to a class, for whoever has this feature: the same fields as a choice of a class. Its prerequisites are asked as always.',
+    params: z.strictObject({ progression: z.string(), choice: z.string(), at: z.array(z.number().int().min(1)).min(1), tag: z.string(), name: z.string(), text: z.string().optional() }),
+    run(ctx, event) {
+      const { progression, choice, ...what } = ctx.params
+      if (event.progression === progression) event.choices[choice] = structuredClone(what) as typeof event.choices[string]
+    },
+  }),
+  defineHandler({
     name: 'swap-action', on: 'actions.listing', doc: 'Puts a better action in the place of another.', params: z.strictObject({ from: ActionId, to: ActionId }),
     run(ctx, event) { event.actions = event.actions.map((id) => (id === ctx.params.from ? ctx.params.to : id)) },
   }),

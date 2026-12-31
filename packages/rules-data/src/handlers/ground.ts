@@ -58,14 +58,16 @@ export const GROUND: AnyHandler[] = [
   }),
   defineHandler({
     name: 'catch', on: 'ground.felt',
-    doc: 'Whoever is on this ground needs a save each round, or `feature` takes hold of them, such as plants that grab. Those who have it already are left alone. The DC is state.dc if a spell has made the ground.',
-    params: z.strictObject({ feature: FeatureId, save: z.enum(['fort', 'ref', 'will']), dc: Amount.default(10) }),
+    doc: 'Whoever is on this ground needs a save each round, or `feature` takes hold of them, such as plants that grab. Those who have it already are left alone. With `rounds`, such as 1d4+1, it stays as long as they are on the ground and for so many rounds after. The DC is state.dc if a spell has made the ground.',
+    params: z.strictObject({ feature: FeatureId, save: z.enum(['fort', 'ref', 'will']), dc: Amount.default(10), rounds: z.string().optional() }),
     run(ctx) {
-      const { self, params: { feature, save } } = ctx
-      if (!ctx.isUp(self) || ctx.has(self, feature)) return
+      const { self, params: { feature, save, rounds } } = ctx
+      const has = ctx.has(self, feature)
+      if (!ctx.isUp(self) || (has && rounds === undefined)) return
       const dc = Number(ctx.instance.state['dc'] ?? ctx.value(ctx.params.dc))
       const source = ctx.state.creatures[ctx.instance.source] ? ctx.instance.source : self
-      if (!ctx.save(self, save, dc, { source, against: ctx.feature.name })) ctx.applyFeature(self, feature, { source, state: { dc } })
+      if (!has && ctx.save(self, save, dc, { source, against: ctx.feature.name, tags: ctx.content.feature(feature).tags })) return
+      ctx.applyFeature(self, feature, { source, state: { dc }, ...(rounds === undefined ? {} : { duration: { rounds: ctx.roll(rounds, source, ctx.feature.name, 1, { use: 'duration' }) } }) })
     },
   }),
   defineHandler({

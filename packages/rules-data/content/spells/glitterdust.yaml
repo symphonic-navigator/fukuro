@@ -1,0 +1,11 @@
+id: action.glitterdust
+name: Glitterdust
+text: "Golden dust settles on everybody within 10 feet, for a round per level. Whoever fails is blind, with a new save at the end of each turn. Nothing covered in it can hide or stay unseen."
+target: { kind: burst, range: "100 + 10 * caster.level", size: 10 }
+save: { type: will, effect: partial }
+apply:
+  - { feature: feature.covered-in-glitter, duration: { rounds: caster.level }, save: always }
+  - { feature: feature.blinded-by-dust, duration: { rounds: caster.level } }
+spell: { lists: { bard: 2, wizard: 2 }, school: conjuration, descriptors: [creation] }
+glyph: star
+shelf: [Control, Many at once]

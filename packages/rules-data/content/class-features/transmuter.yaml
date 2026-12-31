@@ -1,0 +1,16 @@
+id: feature.transmuter
+name: Transmutation School
+text: "A better body: +1 on Strength, Dexterity or Constitution, +2 from level 5 on, chosen anew every day. A fist made of will strikes from afar. One spell more of this school fits into each spell level."
+kind: choice
+tags: [arcane-school]
+modifiers:
+  # Until something else is chosen.
+  - { stat: score.con, value: "1 + floor(class.wizard / 5)", type: enhancement, when: { not: { any: [{ has: feature.stronger-body }, { has: feature.nimbler-body }, { has: feature.tougher-body }] } } }
+resources:
+  body-choice: { max: 1, per: rest }
+  telekinetic-fist: { max: "3 + mod.int", per: rest }
+actions: [action.choose-body, action.telekinetic-fist]
+on:
+  spellbooks.assembling: { handler: own-slots, params: { book: class.wizard, name: Transmutation, tag: transmutation } }
+  choices.listing: { handler: leave-out, params: { features: [feature.opposed-transmutation] } }
+glyph: grow

@@ -10,6 +10,7 @@ table:
   1: [feature.wizard-weapons]
 choices:
   school: { at: [1], tag: arcane-school, name: Arcane School, text: "One school of magic that you know better than the others, or all of them alike." }
+  opposition-school: { at: [1, 1], tag: opposition-school, name: Opposition School, text: "Two schools you turn away from to know the other one better. Their spells take two slots to prepare." }
   bonus-feat: { at: [5], tag: wizard-feat, name: Magic Feat, text: "A feat for magic, on top of the usual ones." }
 casting:
   list: wizard

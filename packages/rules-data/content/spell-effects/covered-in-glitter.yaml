@@ -1,0 +1,7 @@
+id: feature.covered-in-glitter
+name: Covered in Glitter
+text: "Shines all over: can be seen even if invisible, and -40 on sneaking."
+kind: spell-effect
+modifiers: [{ stat: skill.stealth, value: -40 }]
+rules: [{ rule: outlined, set: true }]
+glyph: star

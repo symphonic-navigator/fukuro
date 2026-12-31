@@ -27,6 +27,15 @@ export interface DamageWork {
   times: number
   parts: CountedPart[]
 }
+/** Slots for spells with this tag (a school or a descriptor), or for these spells. */
+export interface Reserved {
+  /** What they are for, for the player. */
+  name: string
+  tag?: string | undefined
+  spells?: string[] | undefined
+  /** How many per spell level. */
+  slots: number[]
+}
 export interface Book {
   id: string
   list: string
@@ -42,6 +51,8 @@ export interface Book {
   conversions: { spell: string; level: number }[]
   /** Spells that cannot be prepared, learned or cast. */
   forbidden: string[]
+  /** Slots among those above that only some spells may go into, such as the one of a specialist for their school. */
+  reserved?: Reserved[]
   /** Spontaneous casters: how many spells may be known per level. */
   knows?: number[]
 }

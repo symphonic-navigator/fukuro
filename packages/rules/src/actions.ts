@@ -8,6 +8,7 @@ import type { Confirmation, EventOf, RollUse, Veil } from './events.ts'
 import { facesOf, goodFaces, type Roll } from './faces.ts'
 import { pour, touchGround } from './ground.ts'
 import { hurtThings, operate, operateProblem, pendingWork } from './fixtures.ts'
+import { fitOf, spellTags } from './prepare.ts'
 import { type Action, type Cost, type Ends, type Json } from './schema.ts'
 import { breakPeace } from './sides.ts'
 import * as space from './space.ts'
@@ -94,7 +95,10 @@ export function targetProblem(w: World, p: Pick<Performance, 'actor' | 'action' 
   if (target.who === 'enemies' && w.isOwn(p.actor, id)) return 'only against enemies'
   if (target.only.length > 0 && !w.is(id, target.only)) return `only affects ${target.only.join(', ')}`
   if (w.is(id, target.except)) return `does not affect ${target.except.join(', ')}`
-  if (target.maxHitDice !== undefined && w.stat(id, 'level').total > target.maxHitDice) return `only affects creatures with up to ${target.maxHitDice} hit dice`
+  if (target.maxHitDice !== undefined) {
+    const most = actionValue(w, p, target.maxHitDice)
+    if (w.stat(id, 'level').total > most) return `only affects creatures with up to ${most} hit dice`
+  }
   const cured = p.action.aid ? aidNeed(w, p.action.aid, id) : null
   if (cured) return cured
   if (p.action.tags.includes('only-dying') && !w.has(id, 'feature.dying')) return 'is not dying'
@@ -478,15 +482,16 @@ export function castable(w: World, id: string): CastOption[] {
     for (const spell of cantripsOf(w, book)) add(spell, 0, Infinity)
     if (book.casting.kind === 'prepared') {
       const counted = new Map<string, CastOption>()
+      const { takes } = fitOf(w, id, book)
       // Without the ring that gave a slot, the last spell prepared for this level has to wait.
-      const open = book.slots.map((count, level) => Math.max(0, count - (state.spent[level] ?? 0) - state.prepared.filter((p) => p.level === level && p.used).length))
+      const open = book.slots.map((count, level) => Math.max(0, count - (state.spent[level] ?? 0) - state.prepared.reduce((sum, p) => sum + (p.level === level && p.used ? takes(p.spell) : 0), 0)))
       const ready = book.slots.map((_, level) => Math.min(open[level]!, state.prepared.filter((p) => p.level === level && !p.used).length))
       for (const { spell, level, used } of withoutCantrips(state.prepared)) {
         if (spellLevelIn(w, book, spell) === null) continue
         const key = `${spell}/${level}`
         const known = counted.get(key)
-        const left = used || !open[level] ? 0 : 1
-        if (left === 1) open[level]!--
+        const left = used || (open[level] ?? 0) < takes(spell) ? 0 : 1
+        if (left === 1) open[level]! -= takes(spell)
         if (known) known.left += left
         else {
           add(spell, level, left)
@@ -513,10 +518,6 @@ export function castable(w: World, id: string): CastOption[] {
     }
   }
   return options
-}
-const spellTags = (w: World, spell: string, book: Book): string[] => {
-  const action = w.content.action(spell)
-  return ['spell', book.list, book.casting.arcane ? 'arcane' : 'divine', spell, ...action.tags, ...(action.spell ? [action.spell.school, ...action.spell.descriptors] : [])]
 }
 export function casterLevel(w: World, id: string, book: Book, spell: string): number {
   return w.stat(id, 'caster-level', { casterLevel: book.casterLevel, tags: spellTags(w, spell, book) }).total

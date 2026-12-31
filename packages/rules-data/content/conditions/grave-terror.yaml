@@ -1,0 +1,7 @@
+id: feature.grave-terror
+name: Grave Terror
+text: Has seen the own grave, and runs.
+kind: condition
+tags: [fear, mind-affecting]
+features: [feature.frightened]
+glyph: skull

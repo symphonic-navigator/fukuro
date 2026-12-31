@@ -7,7 +7,7 @@ import { birthright, birthrightOf, insteadOf, tradesClash } from './people.ts'
 import { alignmentAt, freshLean, standingOn } from './leanings.ts'
 import { placeFor } from './containers.ts'
 import { layOutWeapons, notePutAway, noteTaken } from './sets.ts'
-import { bookName, highestSlot, writingLimit, writtenIn } from './prepare.ts'
+import { bookName, excess, fitOf, highestSlot, reserveText, writingLimit, writtenIn } from './prepare.ts'
 import { asksOf, type Content } from './content.ts'
 import type { World } from './world.ts'
 
@@ -486,14 +486,16 @@ export function buildFaults(w: World, id: string): BuildFault[] {
         else if (needs > highestSlot(book)) fault(`${book.id} ${spell} early`, `${w.content.action(spell).name} is still too difficult.`)
       }
     }
-    const perLevel = new Map<number, number>()
     for (const { spell, level: slot } of withoutCantrips(state.prepared)) {
-      perLevel.set(slot, (perLevel.get(slot) ?? 0) + 1)
       const needs = spellLevelIn(w, book, spell)
       if (needs === null) fault(`${book.id} ${spell}`, `${w.content.action(spell).name} is not on the spell list.`)
       else if (needs > slot) fault(`${book.id} ${spell} ${slot}`, `${w.content.action(spell).name} does not fit into a slot of level ${slot}.`)
     }
-    for (const [slot, count] of perLevel) if (count > (book.slots[slot] ?? 0)) fault(`${book.id} slots ${slot}`, `${count} spells of level ${slot} prepared, but only ${book.slots[slot] ?? 0} slots.`, count - (book.slots[slot] ?? 0))
+    const fit = fitOf(w, id, book)
+    for (const slot of new Set(withoutCantrips(state.prepared).map((p) => p.level))) {
+      const { by, all, reserve } = excess(fit, state.prepared, slot)
+      if (by > 0) fault(`${book.id} slots ${slot}`, reserve ? `${reserveText(reserve, slot, true)}.` : `${all} slots of level ${slot} filled, but only ${book.slots[slot] ?? 0} there.`, by)
+    }
   }
   return faults
 }

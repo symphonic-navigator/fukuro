@@ -1,0 +1,12 @@
+id: feature.conjurer
+name: Conjuration School
+text: "What you call stays longer: one round for every two levels. Can throw acid that no spell resistance stops. One spell more of this school fits into each spell level."
+kind: choice
+tags: [arcane-school]
+modifiers: [{ stat: summon-rounds, value: "max(1, floor(class.wizard / 2))" }]
+resources: { acid-dart: { max: "3 + mod.int", per: rest } }
+actions: [action.acid-dart]
+on:
+  spellbooks.assembling: { handler: own-slots, params: { book: class.wizard, name: Conjuration, tag: conjuration } }
+  choices.listing: { handler: leave-out, params: { features: [feature.opposed-conjuration] } }
+glyph: paw

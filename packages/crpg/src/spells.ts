@@ -1,10 +1,16 @@
 // What lies in the slots of those who prepare spells, as a page needs it: slots, what can go into them, scrolls to copy, and named lists for the whole party.
 // The rules decide what is possible and when it counts: packages/rules/src/prepare.ts. Recipe: docs/cookbook/let-heroes-prepare-spells.md.
-import { bookName, cantripsOf, emptySlots, highestSlot, isAtHand, isFresh, listOf, look, preparable, spellbooks, spellDc, usefulSlots, withoutCantrips, writtenIn, type Book, type Content, type GameState, type ItemState, type SlotPlan, type SpellbookState } from '@fukuro/rules'
+import { bookName, cantripsOf, emptySlots, excess, fitOf, highestSlot, isAtHand, isFresh, listOf, look, preparable, spellbooks, spellDc, usefulSlots, withoutCantrips, writtenIn, type Book, type Content, type Fit, type GameState, type ItemState, type SlotPlan, type SpellbookState } from '@fukuro/rules'
 import { z } from 'zod'
 
 /** `ready`: it can be cast today, or if it is empty, filled today. */
-export interface SpellSlot { spell: string | null; ready: boolean }
+export interface SpellSlot {
+  spell: string | null; ready: boolean
+  /** It belongs to the spell in the slot before it, which takes more than one. */
+  more?: true
+  /** Only these spells may go into it, such as "Evocation". */
+  only?: string
+}
 export interface SpellLine {
   spell: string; name: string
   /** Its own level. */
@@ -14,6 +20,10 @@ export interface SpellLine {
   ready: number
   /** The level of the slot one more would go into: its own, or the next one above with room. */
   goes: number | null
+  /** How many slots one of them takes. */
+  takes: number
+  /** For which of the kept slots it is right, by their place in `reserved` of the page. */
+  keeps: number[]
   /** One more could be cast today. */
   atOnce: boolean
   /** What a save against it has to reach. Null: there is none. */
@@ -28,6 +38,8 @@ export interface SpellPage {
   /** No spell was cast today: every change counts at once. */
   fresh: boolean
   plan: SlotPlan[]
+  /** Slots that only some spells go into, such as those of a specialist for their school, and how many by level. */
+  reserved: { name: string; slots: number[] }[]
   /** By level. */
   slots: SpellSlot[][]
   lines: SpellLine[][]
@@ -42,9 +54,8 @@ const prepares = (book: Book): boolean => book.casting.kind === 'prepared' && hi
 /** The books somebody prepares spells in, by id. */
 export const preparedBooks = (state: GameState, content: Content, who: string): string[] => (state.creatures[who] && state.creatures[who].progressions.length > 0 ? look(state, content, (w) => spellbooks(w, who).filter(prepares).map((b) => b.id)) : [])
 const planIn = (state: GameState, who: string, book: string): SlotPlan[] => withoutCantrips(state.creatures[who]?.spellbooks[book]?.prepared ?? []).map(({ spell, level }) => ({ spell, level }))
-const at = (plan: readonly SlotPlan[], level: number): number => plan.filter((p) => p.level === level).length
-function roomFrom(slots: readonly number[], plan: readonly SlotPlan[], level: number): number | null {
-  for (let l = level; l < slots.length; l++) if (at(plan, l) < (slots[l] ?? 0)) return l
+function roomFrom(fit: Fit, plan: readonly SlotPlan[], spell: string, level: number): number | null {
+  for (let l = level; l < fit.slots.length; l++) if (excess(fit, [...plan, { spell, level: l }], l).by === 0) return l
   return null
 }
 
@@ -55,6 +66,7 @@ export function spellPage(state: GameState, content: Content, who: string, id: s
     const own = withoutCantrips(state.creatures[who]!.spellbooks[id]?.prepared ?? [])
     const plan = planIn(state, who, id)
     const slots = usefulSlots(book)
+    const fit = fitOf(w, who, book)
     const empty = slots.map((_, level) => emptySlots(w, who, book, level))
     const fresh = isFresh(w, who, id)
     const can = preparable(w, who, book)
@@ -68,15 +80,25 @@ export function spellPage(state: GameState, content: Content, who: string, id: s
     }).sort((a, b) => b.level - a.level || (`${a.name} ${a.item}` < `${b.name} ${b.item}` ? -1 : 1)).filter((c, i, all) => all[i - 1]?.spell !== c.spell)
     return {
       book: id, name: bookName(w, id), level: book.level, written: Boolean(book.casting.written), fresh, plan, copies,
+      reserved: fit.reserved.map(({ name, slots }) => ({ name, slots: [...slots] })),
       slots: slots.map((n, level) => {
         const mine = own.filter((p) => p.level === level)
-        return Array.from({ length: Math.max(n, mine.length) }, (_, i) => (mine[i] ? { spell: mine[i].spell, ready: !mine[i].used } : { spell: null, ready: i - mine.length < empty[level]! }))
+        const full = mine.flatMap((p): SpellSlot[] => Array.from({ length: fit.takes(p.spell) }, (_, i) => ({ spell: p.spell, ready: !p.used, ...(i > 0 ? { more: true } : {}) })))
+        const free = Array.from({ length: Math.max(0, n - full.length) }, (_, i): SpellSlot => ({ spell: null, ready: i < empty[level]! }))
+        // What is kept for some spells and has none of them yet stands at the end.
+        let end = free.length
+        for (const { name, slots: kept, has } of fit.reserved) {
+          const open = (kept[level] ?? 0) - mine.reduce((sum, p) => sum + (has(p.spell) ? fit.takes(p.spell) : 0), 0)
+          for (let i = 0; i < open && end > 0; i++) free[--end]!.only = name
+        }
+        return [...full, ...free]
       }),
       lines: slots.map((_, level) => can.filter((s) => s.level === level).map(({ spell }): SpellLine => {
         const mine = own.filter((p) => p.spell === spell)
-        const goes = roomFrom(slots, plan, level)
+        const goes = roomFrom(fit, plan, spell, level)
+        const takes = fit.takes(spell)
         const { name, save } = content.action(spell)
-        return { spell, name, level, count: mine.length, ready: mine.filter((p) => !p.used).length, goes, atOnce: goes !== null && (fresh || empty[goes]! > 0), dc: save ? spellDc(w, who, book, spell, 0) : null }
+        return { spell, name, level, count: mine.length, ready: mine.filter((p) => !p.used).length, goes, takes, keeps: fit.reserved.flatMap((r, i) => (r.has(spell) ? [i] : [])), atOnce: goes !== null && (fresh || empty[goes]! >= takes), dc: save ? spellDc(w, who, book, spell, 0) : null }
       })),
       missing: book.casting.written ? listOf(w, book).filter((s) => s.level > 0 && !written.includes(s.spell) && !copies.some((c) => c.spell === s.spell)).map((s) => content.action(s.spell).name) : [],
       always: cantripsOf(w, book).map((spell) => content.action(spell).name),
@@ -87,6 +109,17 @@ export function spellPage(state: GameState, content: Content, who: string, id: s
 // ---- one plan ----
 
 export const lineOf = (page: SpellPage, spell: string | null): SpellLine | null => page.lines.flat().find((l) => l.spell === spell) ?? null
+/** Why no more of it fits, or null if there is room. */
+export function noRoom({ slots, reserved, lines }: SpellPage, spell: string): string | null {
+  const line = lines.flat().find((l) => l.spell === spell)
+  if (!line || line.goes !== null) return null
+  const own = line.keeps.map((i) => reserved[i]!.name)
+  const free = slots.slice(line.level).map((all) => all.filter((s) => s.spell === null))
+  if (free.flat().length === 0) return `No slot is free from level ${line.level} on.`
+  const right = free.map((all) => all.filter((s) => s.only === undefined || own.includes(s.only)).length)
+  if (Math.max(...right) > 0) return `It takes ${line.takes} slots of one level, and nowhere are so many free.`
+  return `What is still free is only for ${[...new Set(free.flat().map((s) => s.only))].join(' and ')}.`
+}
 /** The plan with one more of it, or null if there is no room. */
 export function oneMore(page: SpellPage, spell: string): SlotPlan[] | null {
   const goes = lineOf(page, spell)?.goes ?? null
@@ -125,15 +158,15 @@ export const plansNow = (state: GameState, content: Content, people: readonly st
   return books.length > 0 ? [[who, Object.fromEntries(books.map((book) => [book, planIn(state, who, book)]))]] : []
 }))
 /** A plan of a list as far as it can be done: what is not in the book, and slots that are not there, are left out. */
-export function fitted({ lines, slots }: SpellPage, plan: readonly SlotPlan[]): SlotPlan[] {
-  const own = new Map(lines.flat().map((l) => [l.spell, l.level]))
-  const used = slots.map(() => 0)
-  return plan.filter(({ spell, level }) => {
-    const needs = own.get(spell)
-    if (needs === undefined || needs > level || used[level]! >= (slots[level]?.length ?? 0)) return false
-    used[level]!++
-    return true
-  })
+export function fitted({ lines, slots, reserved }: SpellPage, plan: readonly SlotPlan[]): SlotPlan[] {
+  const own = new Map(lines.flat().map((l) => [l.spell, l]))
+  const fit: Fit = { slots: slots.map((s) => s.length), takes: (spell) => own.get(spell)?.takes ?? 1, reserved: reserved.map((r, i) => ({ ...r, has: (spell) => Boolean(own.get(spell)?.keeps.includes(i)) })) }
+  const taken: SlotPlan[] = []
+  for (const it of plan) {
+    const line = own.get(it.spell)
+    if (line && line.level <= it.level && excess(fit, [...taken, it], it.level).by === 0) taken.push(it)
+  }
+  return taken
 }
 
 // ---- taking it back ----

@@ -1,0 +1,11 @@
+id: action.blinding-ray
+name: Blinding Ray
+shelf: [Control, Ranged]
+text: "A ray that blinds for a round. Those with more hit dice than you have levels as a wizard are only dazzled."
+target: { kind: creature, who: enemies, range: 30 }
+attack: ranged-touch
+uses: blinding-ray
+handler: by-hit-dice
+params: { most: class.wizard, weaker: feature.blinded, stronger: feature.dazzled, duration: { rounds: 1 } }
+worth: 6
+glyph: ray

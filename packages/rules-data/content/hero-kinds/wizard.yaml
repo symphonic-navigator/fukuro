@@ -10,6 +10,8 @@ look: { outfit: mage-coat, cloth: "#2f4390" }
 feats: [feature.improved-initiative, feature.dodge, feature.toughness, feature.combat-casting, feature.iron-will]
 choices:
   school: [feature.evoker]
+  opposition-school: [feature.opposed-necromancy, feature.opposed-divination, feature.opposed-abjuration]
+  power-over-undead: [feature.power-to-turn]
 skills: [spellcraft, knowledge-arcana, knowledge-history, knowledge-planes, knowledge-dungeoneering, linguistics, knowledge-religion, knowledge-nature, knowledge-local, appraise]
 spells:
   - []

@@ -1,0 +1,7 @@
+id: feature.sick-to-the-stomach
+name: Sick to the Stomach
+text: Only one move action per turn, for as long as the stench is there and a little longer.
+kind: condition
+tags: [poison]
+features: [feature.nauseated]
+glyph: snail

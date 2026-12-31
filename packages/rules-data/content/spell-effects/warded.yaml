@@ -1,0 +1,6 @@
+id: feature.warded
+name: Warded
+text: A field of magic turns blows aside.
+kind: spell-effect
+modifiers: [{ stat: ac, value: "1 + floor(class.wizard / 5)", type: deflection }]
+glyph: shield

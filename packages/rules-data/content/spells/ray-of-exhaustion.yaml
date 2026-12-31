@@ -1,0 +1,12 @@
+id: action.ray-of-exhaustion
+name: Ray of Exhaustion
+text: "The target is exhausted for a minute per level: -6 on Strength and Dexterity, half the speed. After a Fortitude save only fatigued."
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)" }
+attack: ranged-touch
+save: { type: fort, effect: partial }
+apply:
+  - { feature: feature.exhausted, duration: { minutes: caster.level } }
+  - { feature: feature.fatigued, duration: { minutes: caster.level }, save: succeeded }
+spell: { lists: { wizard: 3 }, school: necromancy, resistance: true }
+glyph: ray
+shelf: [Control, Ranged]

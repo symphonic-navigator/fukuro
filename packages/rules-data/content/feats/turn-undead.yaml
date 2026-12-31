@@ -1,0 +1,8 @@
+id: feature.turn-undead
+name: Turn Undead
+text: "One use of your channeled energy, and undead within 30 feet run from you for a minute. Will negates. Those who can think try again every round."
+kind: feat
+prerequisites: [{ feature: feature.channel-energy }]
+actions: [action.turn-undead]
+glyph: sun
+shelf: [Magic]

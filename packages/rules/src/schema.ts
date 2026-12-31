@@ -241,7 +241,7 @@ export const ActionSchema = z.strictObject({
     /** Creatures of these types cannot be affected. */
     except: z.array(z.string()).default([]),
     /** Creatures with more hit dice cannot be affected. */
-    maxHitDice: z.number().int().optional(),
+    maxHitDice: ExprSchema.optional(),
   }),
   attack: z.enum(['melee-touch', 'ranged-touch']).optional(),
   /** How many rays or missiles; each has its own attack roll and may have its own target. */

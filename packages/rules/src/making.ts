@@ -3,7 +3,7 @@ import { addHero, buildFaults, spellbooks, splitChoice, type HeroSpec } from './
 import { change } from './commands.ts'
 import type { Content } from './content.ts'
 import { asksWhatFor, featureOptions, openPicks, roomLeft, type LevelUp, type OpenPicks } from './level.ts'
-import { listOf, preparable, writtenIn } from './prepare.ts'
+import { excess, fitOf, listOf, preparable, writtenIn, type Fit } from './prepare.ts'
 import { ABILITIES, bareId, type Ability, type Favor, type HeroKind, type ReadyHero } from './schema.ts'
 import { newGame, type GameState } from './state.ts'
 import type { World } from './world.ts'
@@ -106,18 +106,24 @@ export function makeHero(content: Content, kind: HeroKind, making: Making, { res
     }
   }
   const feats = (wishes: readonly string[]) => fill(spec.feats, wishes, ask(roomLeft).feats)
-  const choices = (wishes: (choice: string) => readonly string[]) => { for (const { choice, count } of ask(roomLeft).choices) fill(entry.choices[choice] ??= [], wishes(choice), count) }
+  const choices = (wishes: (choice: string) => readonly string[]) => { for (const { choice, count } of ask(roomLeft).choices) {
+    fill(entry.choices[choice] ??= [], wishes(choice), count)
+    // What was picked before may have taken this choice away.
+    if (entry.choices[choice].length === 0 && !ask(roomLeft).choices.some((c) => c.choice === choice)) delete entry.choices[choice]
+  } }
   const { feats: myFeats, choices: { [kind.class]: myChoices = {} } = {}, skills: mySkills, spells: mySpells = {} } = picks
   // One pick can open the way for another, wherever that one stands.
   const byHand = () => { for (let before = -1; before < taken.size;) { before = taken.size; choices((choice) => myChoices[choice] ?? []); feats(myFeats ?? []) } }
   byHand()
   const wishedFeats = () => { if (!myFeats || rest) feats(kind.feats) }
   wishedFeats()
-  choices((choice) => (!myChoices[choice] || rest ? kind.choices[choice] ?? [] : []))
+  // One choice can bring another one, such as what a school of magic asks for.
+  const inTurn = (wishes: (choice: string) => readonly string[]) => { for (let before = -1; before < taken.size;) { before = taken.size; choices((choice) => (!myChoices[choice] || rest ? wishes(choice) : [])) } }
+  inTurn((choice) => kind.choices[choice] ?? [])
   wishedFeats()
   byHand()
   // The wishes are not enough: anything that fits, rather than nothing.
-  choices((choice) => (!myChoices[choice] || rest ? ask((w, id) => featureOptions(w, id, { progression: kind.class, choice })).map((o) => o.id) : []))
+  inTurn((choice) => ask((w, id) => featureOptions(w, id, { progression: kind.class, choice })).map((o) => o.id))
   if ((!myFeats || rest) && ask(roomLeft).feats > 0) feats(ask((w, id) => featureOptions(w, id, 'feat')).map((o) => o.id))
 
   const skills = (names: readonly string[]) => {
@@ -136,22 +142,30 @@ export function makeHero(content: Content, kind: HeroKind, making: Making, { res
   for (const { book, kind: how, level, upTo } of ask(roomLeft).spells) {
     const own = ((spec.spells ??= {})[book] ??= {})
     const room = ask(roomLeft).spells.find((s) => s.book === book && s.kind === how && s.level === level && s.upTo === upTo)?.count ?? 0
-    const [all, had] = ask((w, id) => {
+    const [all, had, fit] = ask((w, id) => {
       const it = spellbooks(w, id).find((b) => b.id === book)!
-      const list = how === 'known' ? listOf(w, it) : preparable(w, id, it)
-      return [list.filter((s) => (upTo ? s.level > 0 : s.level === level)).map((s) => s.spell), upTo ? writtenIn(w, id, it) : []]
+      const list = (how === 'known' ? listOf(w, it) : preparable(w, id, it)).filter((s) => (upTo ? s.level > 0 : s.level === level)).map((s) => s.spell)
+      const { slots, takes, reserved } = fitOf(w, id, it)
+      // Read out here: outside of this call there is no world to ask.
+      const cost = new Map(list.map((spell) => [spell, takes(spell)]))
+      const own = reserved.map((r) => ({ ...r, spells: new Set(list.filter(r.has)) }))
+      return [list, upTo ? writtenIn(w, id, it) : [], { slots, takes: (spell: string) => cost.get(spell) ?? 1, reserved: own.map(({ name, slots: n, spells }) => ({ name, slots: n, has: (spell: string) => spells.has(spell) })) } satisfies Fit] as const
     })
     const mine = mySpells[book]?.[how]
     const byHand = how === 'known' ? mySpells[book]?.known ?? [] : (mySpells[book]?.prepared ?? []).filter((p) => p.level === level).map((p) => p.spell)
     const again = how === 'prepared'
     const list: string[] = []
-    const take = (spells: readonly string[]) => { for (const spell of spells) if (list.length < room && all.includes(spell) && !had.includes(spell) && (again || !list.includes(spell))) list.push(spell) }
+    const fits = (spell: string) => (again ? excess(fit, [...list, spell].map((it) => ({ spell: it, level })), level).by === 0 : list.length < room && !list.includes(spell))
+    const take = (spells: readonly string[]) => { for (const spell of spells) if (all.includes(spell) && !had.includes(spell) && fits(spell)) list.push(spell) }
     take(byHand)
     if (!mine || rest) {
       const wishes = (upTo ? kind.spells.slice(1, level + 1).flat() : kind.spells[level] ?? []).filter((s) => all.includes(s))
-      const others = wishes.length > 0 && again ? wishes : [...wishes, ...all]
-      take(others.filter((s) => !list.includes(s)))
-      if (again && others.length > 0) while (list.length < room) take(others)
+      // What costs two slots comes last.
+      const others = [...new Set([...wishes, ...all])].sort((a, b) => fit.takes(a) - fit.takes(b) || Number(wishes.includes(b)) - Number(wishes.includes(a)))
+      // Slots that are kept for some spells want one of them.
+      for (const { has } of fit.reserved) if (!list.some(has)) take(others.filter(has).slice(0, 1))
+      take(others.filter((s) => !list.includes(s) && (!again || wishes.length === 0 || wishes.includes(s))))
+      if (again) for (let before = -1; before < list.length;) { before = list.length; take(others) }
     }
     if (how === 'known') own.known = [...(own.known ?? []), ...list]
     else own.prepared = [...(own.prepared ?? []), ...list.map((spell) => ({ spell, level }))]

@@ -1,0 +1,16 @@
+id: feature.diviners-fortune
+name: Diviner's Fortune
+text: "Knows a moment ahead what is going to happen: a bonus on attacks, skills, ability checks and saves."
+kind: spell-effect
+state: { bonus: 1 }
+modifiers:
+  - { stat: attack, value: state.bonus, type: insight }
+  - { stat: save.all, value: state.bonus, type: insight }
+  - { stat: skill.all, value: state.bonus, type: insight }
+  - { stat: ability-check.str, value: state.bonus, type: insight }
+  - { stat: ability-check.dex, value: state.bonus, type: insight }
+  - { stat: ability-check.con, value: state.bonus, type: insight }
+  - { stat: ability-check.int, value: state.bonus, type: insight }
+  - { stat: ability-check.wis, value: state.bonus, type: insight }
+  - { stat: ability-check.cha, value: state.bonus, type: insight }
+glyph: star

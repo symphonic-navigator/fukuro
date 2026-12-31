@@ -2,11 +2,17 @@
 import { canReach, climb, defineActionHandler, facesOf, mainWeapon, profile, provoke, push, resolveAttack, sees, space, type ActionContext, type ActionHandler } from '@fukuro/rules'
 import { z } from 'zod'
 import { escapes } from './general.ts'
-import { Amount, FeatureId, Lasting } from './params.ts'
+import { AbilityName, Amount, FeatureId, Lasting } from './params.ts'
 
 /** Whom a blow that has hit `first` can go on to. `beside`: where they stood, as they may have fallen since. */
 const besides = (ctx: ActionContext, first: string, beside = space.squaresOf(ctx, first)): string[] =>
   ctx.present().filter((id) => id !== first && !ctx.isAlly(id, ctx.self) && ctx.isUp(id) && space.isAdjacent(space.map(ctx), beside, space.squaresOf(ctx, id)) && !canReach(ctx, ctx.self, id, mainWeapon(ctx, ctx.self)))
+
+/** Puts a feature on them, as the building blocks of an action do. */
+function give(ctx: ActionContext, targets: readonly string[], feature: string, duration: z.output<typeof Lasting>, state: Record<string, number> = {}): void {
+  const { casterLevel, dc, action } = ctx
+  for (const id of targets) ctx.applyFeature(id, feature, { source: ctx.self, duration, state: { casterLevel, dc, ...(action.spell ? { spell: action.id } : {}), ...state }, query: { casterLevel } })
+}
 
 export const ACTIONS: ActionHandler<any>[] = [
   defineActionHandler({
@@ -52,12 +58,48 @@ export const ACTIONS: ActionHandler<any>[] = [
     run() {},
   }),
   defineActionHandler({
-    name: 'choose-one', certain: true, doc: 'Whoever does it chooses one of these features for the targets, by its name, such as the kind of energy a spell protects from.',
-    params: z.strictObject({ features: z.array(FeatureId).min(2), prompt: z.string().default('Which one?'), duration: Lasting }),
+    name: 'choose-one', certain: true, doc: 'Whoever does it chooses one of these features for the targets, by its name, such as the kind of energy a spell protects from. With `instead: true` the one they had of these ends.',
+    params: z.strictObject({ features: z.array(FeatureId).min(2), prompt: z.string().default('Which one?'), duration: Lasting, instead: z.boolean().default(false) }),
     run(ctx) {
       const options = ctx.params.features.map((id) => ({ id, label: ctx.content.feature(id).name }))
       const feature = ctx.ask({ kind: 'choose-one', decider: ctx.self, prompt: `${ctx.action.name}: ${ctx.params.prompt}`, options })
-      for (const id of ctx.targets) ctx.applyFeature(id, feature, { source: ctx.self, duration: ctx.params.duration, state: { casterLevel: ctx.casterLevel, dc: ctx.dc, spell: ctx.action.id }, query: { casterLevel: ctx.casterLevel } })
+      if (ctx.params.instead) for (const id of ctx.targets) for (const other of ctx.params.features) if (other !== feature) ctx.removeFeature(id, other, 'chosen anew')
+      give(ctx, ctx.targets, feature, ctx.params.duration)
+    },
+  }),
+  defineActionHandler({
+    name: 'by-hit-dice', doc: 'One feature for those with up to `most` hit dice, another one for those with more, such as a ray that blinds the weak and dazzles the strong.',
+    params: z.strictObject({ most: Amount, weaker: FeatureId, stronger: FeatureId, duration: Lasting }),
+    run(ctx) {
+      const { most, weaker, stronger, duration } = ctx.params
+      for (const id of ctx.targets) give(ctx, [id], ctx.stat(id, 'level').total > ctx.value(most) ? stronger : weaker, duration)
+    },
+  }),
+  defineActionHandler({
+    name: 'or-worse', doc: 'Gives `feature`. Those who have `has` already, and fewer hit dice than `below`, get `worse` for `worse-duration` instead. The rest of those who have it are left as they are.',
+    params: z.strictObject({ feature: FeatureId, duration: Lasting, has: FeatureId, below: Amount, worse: FeatureId, 'worse-duration': Lasting }),
+    run(ctx) {
+      const { feature, duration, has, below, worse } = ctx.params
+      for (const id of ctx.targets) {
+        if (!ctx.has(id, has)) give(ctx, [id], feature, duration)
+        else if (ctx.stat(id, 'level').total < ctx.value(below)) give(ctx, [id], worse, ctx.params['worse-duration'])
+        else ctx.note('is afraid already, and too strong for more')
+      }
+    },
+  }),
+  defineActionHandler({
+    name: 'apply-rolled', doc: 'Gives a feature with a number that is rolled, in its state as `amount`. Whoever makes the save of the action gets half of it. With `ability` it is never so much that less than 1 of that ability would be left. The feature needs `state: { amount: 0 }`.',
+    params: z.strictObject({ feature: FeatureId, dice: z.string(), bonus: Amount.default(0), duration: Lasting, ability: AbilityName.optional() }),
+    run(ctx) {
+      const { feature, dice, bonus, duration, ability } = ctx.params
+      for (const id of ctx.targets) {
+        // The same spell again counts as if it came for the first time.
+        const own = ctx.actives(id).find((it) => it.feature.id === feature)
+        const rolled = ctx.roll(dice, ctx.self, ctx.action.name, 1, { bonus: ctx.value(bonus) })
+        const half = ctx.action.save !== undefined && !ctx.failed.includes(id) ? Math.floor(rolled / 2) : rolled
+        const amount = ability ? Math.min(half, Math.max(0, ctx.stat(id, `score.${ability}`).total + Number(own?.instance.state['amount'] ?? 0) - 1)) : half
+        if (amount > 0) give(ctx, [id], feature, duration, { amount })
+      }
     },
   }),
   defineActionHandler({
@@ -94,19 +136,21 @@ export const ACTIONS: ActionHandler<any>[] = [
     run(ctx) { for (const id of ctx.targets) for (const feature of ctx.params.features) ctx.removeFeature(id, feature, ctx.params.reason) },
   }),
   defineActionHandler({
-    name: 'hit-dice-pool', doc: 'Affects creatures up to a number of hit dice, the weakest first, each with a save.',
-    params: z.strictObject({ pool: Amount, save: z.enum(['fort', 'ref', 'will']), feature: FeatureId, duration: Lasting }),
+    name: 'hit-dice-pool', doc: 'Affects creatures up to a number of hit dice, the weakest first, each with a save. A spell knows its DC, everything else says it in `dc`. With `in-all` those who have the feature already from whoever does it count against the pool, and are left alone.',
+    params: z.strictObject({ pool: Amount, save: z.enum(['fort', 'ref', 'will']), dc: Amount.optional(), feature: FeatureId, duration: Lasting, 'in-all': z.boolean().default(false) }),
     run(ctx) {
       const { pool, save, feature, duration } = ctx.params
       const dice = (id: string) => ctx.stat(id, 'level').total
       const { tags } = ctx.content.feature(feature)
       const spell = ctx.action.spell
-      let left = ctx.value(pool)
-      for (const id of [...ctx.targets].sort((a, b) => dice(a) - dice(b) || (a < b ? -1 : 1))) {
+      const dc = ctx.params.dc === undefined ? ctx.dc : ctx.value(ctx.params.dc)
+      const had = ctx.params['in-all'] ? Object.values(ctx.state.instances).filter((it) => it.feature === feature && it.source === ctx.self && it.bearer.kind === 'creature').map((it) => it.bearer.id) : []
+      let left = ctx.value(pool) - had.filter((id) => ctx.state.creatures[id] && !ctx.creature(id).dead).reduce((sum, id) => sum + dice(id), 0)
+      for (const id of ctx.targets.filter((it) => !had.includes(it)).sort((a, b) => dice(a) - dice(b) || (a < b ? -1 : 1))) {
         if (dice(id) > left) break
         left -= dice(id)
-        if (ctx.save(id, save, ctx.dc, { source: ctx.self, against: ctx.action.name, tags: [...tags, ...(spell ? ['spell', spell.school, ...spell.descriptors] : [])] })) continue
-        ctx.applyFeature(id, feature, { source: ctx.self, duration, state: { casterLevel: ctx.casterLevel, dc: ctx.dc, spell: ctx.action.id }, query: { casterLevel: ctx.casterLevel } })
+        if (ctx.save(id, save, dc, { source: ctx.self, against: ctx.action.name, tags: [...tags, ...(spell ? ['spell', spell.school, ...spell.descriptors] : [])] })) continue
+        give(ctx, [id], feature, duration, { dc })
       }
     },
   }),

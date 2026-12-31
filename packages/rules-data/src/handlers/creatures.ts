@@ -90,11 +90,11 @@ export const CREATURES: AnyHandler[] = [
   }),
   defineHandler({
     name: 'suffer', on: 'turn.started',
-    doc: 'The bearer takes damage of a kind that resistances and immunities can stop, one die with so many sides. For burning, acid and the like.',
-    params: z.strictObject({ sides: Amount, type: z.string() }),
+    doc: 'The bearer takes damage of a kind that resistances and immunities can stop: one die with so many `sides`, or these `dice`. For burning, acid and the like.',
+    params: z.strictObject({ sides: Amount.optional(), dice: z.string().optional(), type: z.string() }).refine((it) => (it.sides === undefined) !== (it.dice === undefined), 'needs one of sides and dice'),
     run(ctx) {
-      const { sides, type } = ctx.params
-      const amount = ctx.roll(`1d${ctx.value(sides)}`, ctx.instance.source, ctx.feature.name, 1, { use: 'damage' })
+      const { sides, dice, type } = ctx.params
+      const amount = ctx.roll(dice ?? `1d${ctx.value(sides!)}`, ctx.instance.source, ctx.feature.name, 1, { use: 'damage' })
       ctx.damage({ target: ctx.self, source: ctx.instance.source, parts: [{ amount, type: type as 'fire', label: ctx.feature.name }] })
     },
   }),

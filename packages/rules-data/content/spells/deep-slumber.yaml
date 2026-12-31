@@ -1,0 +1,12 @@
+id: action.deep-slumber
+name: Deep Slumber
+text: Puts up to 10 hit dice of living creatures in a 10-foot burst to sleep, the weakest first.
+cost: 1-round
+tags: [nasty]
+target: { kind: burst, range: "25 + 5 * floor(caster.level / 2)", size: 10, except: [undead, construct] }
+handler: hit-dice-pool
+params: { pool: 10, save: will, feature: feature.asleep, duration: { minutes: caster.level } }
+roll: Will negates
+spell: { lists: { bard: 3, wizard: 3 }, school: enchantment, descriptors: [compulsion, mind-affecting, sleep], resistance: true }
+glyph: sleep
+shelf: [Control, Mind, Many at once]

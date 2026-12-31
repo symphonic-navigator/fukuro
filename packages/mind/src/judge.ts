@@ -251,7 +251,7 @@ function effectOn(j: Judge, use: Use, id: string): { hurt: number; hold: number;
   if (tags.some((tag) => w.rule(id, `immune.${tag}`)) || w.is(id, action.target.except) || (action.target.only.length > 0 && !w.is(id, action.target.only))) return { hurt: 0, hold: 0, about: [] }
   const pool = Number(action.params['pool'] ?? Infinity)
   const level = j.guess[id]?.level ?? w.stat(id, 'level').total
-  if (level > pool || (action.target.maxHitDice !== undefined && level > action.target.maxHitDice)) return { hurt: 0, hold: 0, about: [] }
+  if (level > pool || (action.target.maxHitDice !== undefined && level > value(action.target.maxHitDice, 0))) return { hurt: 0, hold: 0, about: [] }
   const parts = action.damage.filter((d) => (d.only.length === 0 || w.is(id, d.only)) && !w.is(id, d.except) && damageFate(w, id, [d.type]).fate === 'hurts')
   const damage = parts.reduce((sum, d) => sum + (d.dice ? averageOf(d.dice) * value(d.times, 1) : 0) + value(d.bonus, 0), 0)
   const kind = action.save?.type ?? (typeof action.params['save'] === 'string' ? (action.params['save'] as 'will') : null)

@@ -1,0 +1,6 @@
+id: feature.warded-against-cold
+name: Cold
+text: "Takes 5 points off every blow of this kind, 10 from level 11 on."
+kind: class-feature
+modifiers: [{ stat: resist.cold, value: "5 + 5 * min(1, floor(class.wizard / 11))" }]
+glyph: frost

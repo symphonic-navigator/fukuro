@@ -1,5 +1,5 @@
 // The page of spells, ready to be shown: slots, what can go into them, scrolls to copy, and the lists. What the buttons do: game/spells.ts.
-import { LONGEST_LIST_NAME, lineOf, type SpellLine, type SpellPage } from '@fukuro/crpg'
+import { LONGEST_LIST_NAME, lineOf, noRoom, type SpellLine, type SpellPage } from '@fukuro/crpg'
 import type { FactSheet, Pages } from '@fukuro/game'
 import { cantripsOf, castable, look, spellbooks, spellLevelIn, type Content, type GameState } from '@fukuro/rules'
 import { actionFacts } from './action-facts.ts'
@@ -46,8 +46,8 @@ export function spellsOf({ desk: open, session }: Studio): Pages['spells'] {
   return {
     data: {
       book: page && { id: page.book, name: page.name }, books: spells.booksOf(desk.selected!).map((id) => ({ id, name: content.progression(id).name })), written: page?.written ?? false, fresh: page?.fresh ?? true, problem: spells.problem,
-      slots: fromTop(page?.slots ?? []).map(({ level, all }) => ({ level, slots: all.map(({ spell, ready }) => ({ spell: spell === null ? null : signed(spell), ready })) })),
-      levels: levels.map(({ level, all }) => ({ level, spells: all.map(({ spell, count, ready, goes, atOnce }) => ({ ...signed(spell), level, count, ready, goes, atOnce })) })),
+      slots: fromTop(page?.slots ?? []).map(({ level, all }) => ({ level, slots: all.map(({ spell, ready, more = false, only = null }) => ({ spell: spell === null ? null : signed(spell), ready, more, only })) })),
+      levels: levels.map(({ level, all }) => ({ level, spells: all.map(({ spell, count, ready, goes, atOnce, takes }) => ({ ...signed(spell), level, count, ready, goes, atOnce, takes, full: noRoom(page!, spell) })) })),
       scrolls: (page?.copies ?? []).map(({ item, spell, name, level }) => ({ ...signed(spell), id: item, name, level })), missing: page?.missing ?? [], always: page?.always ?? [],
       known: known.map(({ levels, ...book }) => ({ ...book, levels: levels.map(({ casts, ...level }) => ({ ...level, spells: casts.map((it) => signed(it.spell)) })) })),
       now, about: line ? factsOf(content, line.spell, line.level, line, shown, desk.selected!, page!.book) : scroll ? factsOf(content, scroll.spell, scroll.level, null, shown, desk.selected!, page!.book) : cast ? factsOf(content, cast.spell, cast.level, cast, shown, desk.selected!, cast.book) : null, canUndo: spells.canUndo, said: spells.said, people: spells.people.map((who) => shown.creatures[who]!.name),

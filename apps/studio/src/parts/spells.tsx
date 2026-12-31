@@ -65,10 +65,10 @@ function Spells({ data, orders, party, selected, chosen, choose }: PartProps<'sp
         {slots.map(({ level: l, slots: all }) => (
           <section key={l} data-level={l} data-here={spell?.goes === l || undefined}>
             <h3>{levelName(l)}<small>{all.filter((s) => s.spell).length} of {all.length}</small></h3>
-            <div>{all.map(({ spell: it, ready }, i) => (
-              <button key={i} type="button" tabIndex={-1} className="g-spell-slot" data-empty={it === null || undefined} data-lit={(it !== null && it.id === now) || undefined} data-waits={!ready || undefined}
-                title={it ? `${it.name}${ready ? '' : ', after the next night'}. A click takes it out.` : ready ? 'Empty, and can be filled today' : 'Empty until the next night'}
-                onClick={() => { if (it) { choose(it.id); orders.less(it.id, l) } }}>{it && <Sign of={it} size={26} />}{!ready && <Moon />}</button>
+            <div>{all.map(({ spell: it, ready, more, only }, i) => (
+              <button key={i} type="button" tabIndex={-1} className="g-spell-slot" data-empty={it === null || undefined} data-lit={(it !== null && it.id === now) || undefined} data-waits={!ready || undefined} data-more={more || undefined} data-only={only !== null || undefined}
+                title={it ? `${it.name}${more ? ', which takes more than one slot' : ''}${ready ? '' : ', after the next night'}. A click takes it out.` : `${only ? `Only for ${only}. ` : ''}${ready ? 'Empty, and can be filled today' : 'Empty until the next night'}`}
+                onClick={() => { if (it) { choose(it.id); orders.less(it.id, l) } }}>{it && <Sign of={it} size={26} />}{only !== null && <small>{only}</small>}{!ready && <Moon />}</button>
             ))}</div>
           </section>
         ))}
@@ -123,13 +123,14 @@ function Said({ data: { said } }: { data: Data }) {
   const old = useRef(said?.key)
   return <div role="status">{said && said.key !== old.current && <p key={said.key} className="g-spells-said">{said.text}</p>}</div>
 }
-function Line({ spell: { id, name, level, count, ready, goes, ...it }, on, orders, choose, pointing }: { spell: Spell; on: boolean; orders: Orders; choose: Point['choose']; pointing: object }) {
+function Line({ spell: { id, name, level, count, ready, goes, takes, ...it }, on, orders, choose, pointing }: { spell: Spell; on: boolean; orders: Orders; choose: Point['choose']; pointing: object }) {
   const by = (way: 1 | -1) => { choose(id); way > 0 ? orders.more(id) : orders.less(id) }
   const step = (way: 1 | -1) => <i role="button" aria-label={`One ${name} ${way > 0 ? 'more' : 'less'}`} data-off={(way > 0 ? goes === null : count === 0) || undefined} onClick={(e) => { e.stopPropagation(); by(way) }}>{way > 0 ? '+' : '−'}</i>
   return (
     <Row className="g-spell" on={on} data-in={count > 0 || undefined} {...pointing} data-ui-start={on ? '' : undefined} data-ui-turn data-deed="One more" ref={hears({ 'ui-turn': by })} onClick={() => { choose(id); orders.press(id) }}>
       <Sign of={it} size={26} /><span className="words"><b>{name}</b></span>
       {on && goes !== null && goes > level && <small className="g-spell-up">into level {goes}</small>}
+      {takes > 1 && <small className="g-spell-takes" title="Every one of them takes so many slots">{takes} slots</small>}
       <span className="g-spell-count">{step(-1)}<b data-none={count === 0 || undefined}>{count}{count > ready && <Moon />}</b>{step(1)}</span>
     </Row>
   )
@@ -141,7 +142,8 @@ function About({ data: { about, fresh }, spell, name }: { data: Data; spell: Spe
     <aside className="g-about" data-ui-scroll>
       <Facts of={about}>
         {!spell && <p className="g-spells-note" data-good>Copying it uses up the scroll. From then on {name} can prepare it every day.</p>}
-        {spell && <p className="g-spells-note" data-good={spell.atOnce || undefined}>{spell.goes === null ? `No slot is free from level ${spell.level} on.` : `One more ${spell.goes > spell.level ? `goes into level ${spell.goes}` : 'fits'}${spell.atOnce ? ' and is ready at once.' : ', and is ready after the next night.'}`}</p>}
+        {spell && <p className="g-spells-note" data-good={spell.atOnce || undefined}>{spell.goes === null ? spell.full : `One more ${spell.goes > spell.level ? `goes into level ${spell.goes}` : 'fits'}${spell.atOnce ? ' and is ready at once.' : ', and is ready after the next night.'}`}</p>}
+        {spell && spell.takes > 1 && <p className="g-spells-note">{name} has turned away from this school: each of its spells takes {spell.takes} slots.</p>}
         {spell && waits > 0 && <p className="g-spells-note"><Moon /> {waits === 1 ? 'One of them waits' : `${waits} of them wait`} for the next night{fresh ? '' : ', cast or swapped'}.</p>}
       </Facts>
     </aside>

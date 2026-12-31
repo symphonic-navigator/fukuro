@@ -1,0 +1,13 @@
+id: feature.diviner
+name: Divination School
+text: "Sees trouble coming: always acts when others are taken by surprise, and has a bonus on initiative of half the level. A touch brings a friend good fortune. One spell more of this school fits into each spell level."
+kind: choice
+tags: [arcane-school]
+modifiers: [{ stat: initiative, value: "max(1, floor(class.wizard / 2))" }]
+rules: [{ rule: acts-in-surprise, set: true }]
+resources: { diviners-fortune: { max: "3 + mod.int", per: rest } }
+actions: [action.diviners-fortune]
+on:
+  spellbooks.assembling: { handler: own-slots, params: { book: class.wizard, name: Divination, tag: divination } }
+  choices.listing: { handler: leave-out, params: { features: [feature.opposed-divination] } }
+glyph: eye

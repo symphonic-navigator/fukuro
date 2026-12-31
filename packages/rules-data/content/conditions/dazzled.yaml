@@ -1,0 +1,8 @@
+id: feature.dazzled
+name: Dazzled
+text: "Too much light: -1 on attack rolls and on Perception."
+kind: condition
+modifiers:
+  - { stat: attack, value: -1 }
+  - { stat: skill.perception, value: -1 }
+glyph: light

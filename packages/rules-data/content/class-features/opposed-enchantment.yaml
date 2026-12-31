@@ -1,0 +1,7 @@
+id: feature.opposed-enchantment
+name: Enchantment
+text: "You have turned away from enchantment: each of its spells takes two slots to prepare."
+kind: choice
+tags: [opposition-school]
+rules: [{ rule: slots-needed, set: 2, when: { all: [{ tag: enchantment }, { tag: class.wizard }] } }]
+glyph: spiral

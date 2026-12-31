@@ -1,12 +1,13 @@
 // Going up a level: what there is to choose, whether the choice fits, and what it changes.
 import { z } from 'zod'
 import { assembleProgression, bookState, buildFaults, choiceOptions, classLevel, favorRoom, featRoom, levelCap, onlyFor, raiseRoom, skillRoom, spellbooks, spellLevelIn, splitChoice, syncFeatures, unmet, withoutCantrips } from './build.ts'
+import type { Book } from './moments.ts'
 import { progressOf } from './experience.ts'
 import { ABILITIES, bareId, FAVORS, type Ability } from './schema.ts'
 import { copyState, type GameState } from './state.ts'
 import { skillRanks } from './stats.ts'
 import type { Content } from './content.ts'
-import { emptySlots, highestSlot, preparable, usefulSlots, writingRoom } from './prepare.ts'
+import { emptySlots, excess, fitOf, highestSlot, preparable, slotsNeeded, usefulSlots, writingRoom } from './prepare.ts'
 import { World } from './world.ts'
 
 const chosen = z.string().regex(/^feature\.[a-z0-9-]+(:[a-z0-9.-]+)?$/)
@@ -60,7 +61,7 @@ export function roomLeft(w: World, id: string): OpenPicks {
     const room = book.knows ?? usefulSlots(book)
     room.forEach((n, level) => {
       if (level === 0) return
-      const used = kind === 'known' ? (state?.known ?? []).filter((spell) => spellLevelIn(w, book, spell) === level).length : (state?.prepared ?? []).filter((p) => p.level === level).length
+      const used = kind === 'known' ? (state?.known ?? []).filter((spell) => spellLevelIn(w, book, spell) === level).length : (state?.prepared ?? []).reduce((sum, p) => sum + (p.level === level ? slotsNeeded(w, id, book, p.spell) : 0), 0)
       if (n > used) spells.push({ book: book.id, kind, level, count: n - used })
     })
   }
@@ -122,6 +123,21 @@ export function featureOptions(w: World, id: string, of: { progression: string; 
   }).sort((a, b) => (a.name < b.name ? -1 : 1))
 }
 
+const tooMuch = (w: World, id: string, book: Book): number[] => { const fit = fitOf(w, id, book); return book.slots.map((_, level) => excess(fit, w.creature(id).spellbooks[book.id]?.prepared ?? [], level).by) }
+/** A choice can make spells that lie in the slots take more room, such as a school somebody turns away from. What does not fit any more is taken out. */
+function takeOut(w: World, id: string, book: Book, before: readonly number[]): void {
+  const state = w.creature(id).spellbooks[book.id]
+  if (!state) return
+  tooMuch(w, id, book).forEach((_, level) => {
+    while (tooMuch(w, id, book)[level]! > (before[level] ?? 0)) {
+      const mine = state.prepared.filter((p) => p.level === level)
+      const out = mine.findLast((p) => slotsNeeded(w, id, book, p.spell) > 1) ?? mine.at(-1)!
+      state.prepared.splice(state.prepared.indexOf(out), 1)
+      if (out.used) { while (state.spent.length <= level) state.spent.push(0); state.spent[level]!++ }
+    }
+  })
+}
+
 /** Puts the choice into the build, without asking whether it fits. */
 function apply(w: World, id: string, { into, archetypes = [], choices = {}, feats = [], favored, raise = [], skills = {}, spells = {} }: LevelUp): void {
   const creature = w.creature(id)
@@ -145,17 +161,20 @@ function apply(w: World, id: string, { into, archetypes = [], choices = {}, feat
     creature.scores[ability] = (creature.scores[ability] ?? 0) + 1
   }
   for (const [skill, ranks] of Object.entries(skills)) creature.skills[bareId(skill)] = (creature.skills[bareId(skill)] ?? 0) + ranks
+  const room = new Map(spellbooks(w, id).map((book) => [book.id, tooMuch(w, id, book)]))
   w.touch()
   syncFeatures(w, id)
   const books = spellbooks(w, id)
+  for (const book of books) takeOut(w, id, book, room.get(book.id) ?? [])
   for (const [name, { known = [], prepared = [] }] of Object.entries(spells)) {
     const state = bookState(creature, name)
     state.known.push(...known)
     const book = books.find((b) => b.id === name)
     // A slot whose spell was taken out today stays empty until the next night, whatever goes into it.
     for (const p of withoutCantrips(prepared)) {
-      const used = book !== undefined && emptySlots(w, id, book, p.level) <= 0 && (state.spent[p.level] ?? 0) > 0
-      if (used) state.spent[p.level]!--
+      const takes = book ? slotsNeeded(w, id, book, p.spell) : 1
+      const used = book !== undefined && emptySlots(w, id, book, p.level) < takes && (state.spent[p.level] ?? 0) > 0
+      if (used) state.spent[p.level] = Math.max(0, state.spent[p.level]! - takes)
       state.prepared.push({ ...p, used })
     }
     state.prepared.sort((a, b) => a.level - b.level)

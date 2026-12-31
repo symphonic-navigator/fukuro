@@ -1,5 +1,5 @@
 // A level as somebody is still choosing it. Nothing here touches the game: it goes there as one command, when everything is said.
-import { ABILITIES, asksOf, bareId, featureOptions, highestSlot, isClassSkill, lastingPicks, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, preparable, profile, progressOf, skillRanks, spellLevelIn, spellbooks, splitChoice, writtenIn, type Ability, type Content, type Favor, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
+import { ABILITIES, asksOf, bareId, excess, featureOptions, fitOf, highestSlot, isClassSkill, lastingPicks, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, preparable, profile, progressOf, skillRanks, spellLevelIn, spellbooks, splitChoice, writtenIn, type Ability, type Content, type Favor, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
 
 /** Where a feature is picked: as a feat, or for a choice of a class. */
 export type Shelf = 'feat' | { progression: string; choice: string }
@@ -159,12 +159,16 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
       if (mine.length + left === 0) return []
       const books = w.creature(id).spellbooks[book.id]
       const offered = kind === 'known' ? null : new Set(preparable(w, id, book).map((s) => s.spell))
+      const fit = fitOf(w, id, book)
+      const laid = books?.prepared ?? []
+      /** So many more of it fit into the slots of this level. */
+      const moreOf = (spell: string): number => { let n = 0; while (n < left && excess(fit, [...laid, ...Array.from({ length: n + 1 }, () => ({ spell, level: slot }))], slot).by === 0) n++; return n }
       const rows = content.ofKind('action').flatMap((a) => {
         const at = a.spell ? spellLevelIn(w, book, a.id) : null
         if (at === null || offered?.has(a.id) === false || (kind === 'known' ? at !== slot : at > slot)) return []
         const now = mine.filter((s) => s === a.id).length
         const all = kind === 'known' ? Math.max((books?.known ?? []).filter((s) => s === a.id).length, book.extra.some((e) => e.spell === a.id) ? 1 : 0) : (books?.prepared ?? []).filter((p) => p.spell === a.id && p.level === slot).length
-        return [{ at, row: { id: a.id, name: a.name, text: a.text ?? '', had: all - now, now, most: kind === 'known' ? Math.max(0, 1 - (all - now)) : now + left } }]
+        return [{ at, row: { id: a.id, name: a.name, text: a.text ?? '', had: all - now, now, most: kind === 'known' ? Math.max(0, 1 - (all - now)) : now + moreOf(a.id) } }]
       }).sort((a, b) => b.at - a.at || (a.row.name < b.row.name ? -1 : 1)).map((r) => r.row)
       return [{ book: book.id, name: nameOfBook(book.id), kind, level: slot, room: mine.length + left, rows }]
     }))

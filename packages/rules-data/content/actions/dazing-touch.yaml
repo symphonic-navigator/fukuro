@@ -1,0 +1,9 @@
+id: action.dazing-touch
+name: Dazing Touch
+shelf: [Control, Melee]
+text: A touch, and somebody living does nothing for a round. Not for those with more hit dice than you have levels as a wizard.
+target: { kind: creature, who: enemies, range: touch, except: [undead, construct], maxHitDice: class.wizard }
+attack: melee-touch
+uses: dazing-touch
+apply: [{ feature: feature.dazed, duration: { rounds: 1 } }]
+glyph: spiral

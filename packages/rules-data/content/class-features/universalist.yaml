@@ -6,3 +6,6 @@ tags: [arcane-school]
 resources:
   hand-of-the-apprentice: { max: "3 + mod.int", per: rest }
 actions: [action.hand-of-the-apprentice]
+on:
+  progression.assembling: { handler: no-choice, params: { progression: class.wizard, choice: opposition-school } }
+glyph: book

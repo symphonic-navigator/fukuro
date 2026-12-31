@@ -1,0 +1,11 @@
+id: action.choose-ward
+name: Choose Your Ward
+shelf: [Protection, Lasts long]
+text: "Once a day: which kind of energy hurts you less. It stays until you choose anew."
+target: { kind: self }
+uses: ward-choice
+needs: { when: { not: { at-least: [fighting, 1] } }, else: not in a fight }
+handler: choose-one
+params: { features: [feature.warded-against-acid, feature.warded-against-cold, feature.warded-against-electricity, feature.warded-against-fire, feature.warded-against-sonic], prompt: "against what?", duration: permanent, instead: true }
+worth: 0
+glyph: ward

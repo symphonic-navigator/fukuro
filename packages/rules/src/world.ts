@@ -328,6 +328,7 @@ export class World {
       const [family, ...rest] = name.split('.')
       const key = rest.join('.')
       if (name === 'climbed') return active && this.state.creatures[active.bearer] ? climbedBy(this, active.bearer) : 0
+      if (name === 'fighting') return this.state.encounter ? 1 : 0
       if (name === 'caster.level') return Number(active?.instance.state['casterLevel'] ?? query.casterLevel ?? (creature ? this.stat(creature, 'caster-level').total : 0))
       if (family === 'state') return Number(active?.instance.state[key] ?? 0)
       if (!creature) throw new RuleError(`the value "${name}" needs a creature`)

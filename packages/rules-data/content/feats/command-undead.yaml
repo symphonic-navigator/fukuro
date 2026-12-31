@@ -1,0 +1,8 @@
+id: feature.command-undead
+name: Command Undead
+text: "One use of your channeled energy, and undead within 30 feet serve you for a day, together no more hit dice than your level. Will negates."
+kind: feat
+prerequisites: [{ feature: feature.power-to-command }]
+actions: [action.command-undead]
+glyph: skull
+shelf: [Magic]

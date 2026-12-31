@@ -1,0 +1,11 @@
+id: action.choose-body
+name: Physical Enhancement
+shelf: [Strength for friends, Lasts long]
+text: "Once a day: which ability of your body is better than it was. It stays until you choose anew."
+target: { kind: self }
+uses: body-choice
+needs: { when: { not: { at-least: [fighting, 1] } }, else: not in a fight }
+handler: choose-one
+params: { features: [feature.stronger-body, feature.nimbler-body, feature.tougher-body], prompt: "which ability?", duration: permanent, instead: true }
+worth: 0
+glyph: grow

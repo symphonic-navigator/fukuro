@@ -1,6 +1,6 @@
 // The page for preparing spells: what its buttons do, taking it back, and the lists for the whole party.
 import { prepare, SceneSchema } from '@fukuro/crpg'
-import { change, execute, giveItem, rest, type AnyCommand, type GameState } from '@fukuro/rules'
+import { change, execute, giveItem, rest, syncFeatures, type AnyCommand, type GameState } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
@@ -145,4 +145,22 @@ test('those who prepare nothing see what they know, and what is left of the day'
   expect([book, known.map((it) => it.levels.map(({ level, left, of, spells }) => [level, left, of, spells.length]))]).toEqual([null, [[[2, 4, 4, 1], [1, 5, 7, 4]]]])
   expect([known[0]!.always.length > 3, about?.name === content.action(now!).name]).toEqual([true, true])
   expect(page(brana).known).toEqual([])
+})
+test('a spell of a school somebody has turned away from says that it takes two slots, and a slot of the own school what it is for', () => {
+  const { spells, desk, iselin, studio, now, put } = road()
+  put(change(now(), content, (w) => { w.creature(iselin).progressions[0]!.choices['opposition-school'] = ['feature.opposed-abjuration', 'feature.opposed-necromancy']; syncFeatures(w, iselin) }).state)
+  desk.select(iselin)
+  spells.less(a('mirror-image'))
+  spells.less(a('scorching-ray'))
+  const { data } = spellsOf(studio)
+  const second = data.slots.find((l) => l.level === 2)!.slots
+  expect(second.map((s) => s.only)).toEqual([null, null, 'Evocation'])
+  const shield = () => spellsOf(studio).data.levels.flatMap((l) => l.spells).find((s) => s.id === a('shield'))!
+  expect([shield().takes, shield().goes, shield().full]).toEqual([2, null, 'It takes 2 slots of one level, and nowhere are so many free.'])
+  spells.less(a('web'))
+  spells.press(a('shield'))
+  expect(spells.said?.text).toBe('Shield takes 2 slots of level 2.')
+  expect(spellsOf(studio).data.slots.find((l) => l.level === 2)!.slots.map((s) => [s.spell?.id ?? null, s.more])).toEqual([[a('shield'), false], [a('shield'), true], [null, false]])
+  spells.press(a('sleep'))
+  expect(spells.said?.text).toBe('What is still free is only for Evocation. Take a spell out first.')
 })

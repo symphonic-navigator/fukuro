@@ -62,6 +62,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Draw a floor, stairs, or a thing that moves | [draw-a-floor-or-stairs.md](draw-a-floor-or-stairs.md) |
 | Let heroes heal, bless and drink potions while nobody fights | [let-heroes-use-abilities-on-the-road.md](let-heroes-use-abilities-on-the-road.md) |
 | Let heroes prepare other spells after a night, or keep a spellbook | [let-heroes-prepare-spells.md](let-heroes-prepare-spells.md) |
+| Let a class study a school and turn away from others: slots kept for some spells, spells that take two, powers chosen anew each day | [let-heroes-study-a-school.md](let-heroes-study-a-school.md) |
 | Let the party cast its lasting spells on everybody with one press | [let-the-party-prepare.md](let-the-party-prepare.md) |
 | Add a formation the party can walk in | [add-a-formation.md](add-a-formation.md) |
 | Put scrolls and wands into chests and shops, or make another thing that carries spells | [add-scrolls-and-wands.md](add-scrolls-and-wands.md) |

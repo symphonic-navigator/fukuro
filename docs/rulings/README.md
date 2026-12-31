@@ -16,7 +16,7 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Ground | Oil burns 2 rounds for 1d3. On oil and grease one check of DC 10 (Acrobatics) a round, or no further and a save against Reflex, else prone. Ice costs double and makes Acrobatics harder by 5. Steam gives 20 % concealment, like smoke. | `packages/rules-data/test/ground.test.ts` |
 | Ground, beyond the rulebook | All fire, cold and electricity in an area touches the ground, and what strikes one creature touches the ground under it. Water freezes, boils to steam, and carries lightning to others in it for half. Ice needs a check of DC 5 before the -5. Any other fire: 1d6, for 3 rounds. A ground is felt once a round. A game takes any of it out with `without:` or changes it. | `packages/rules-data/test/ground.test.ts` |
 | Wizard's bonus feat at level 5 | Spell Focus and Combat Casting may be chosen, because metamagic and crafting feats don't exist yet. | |
-| Opposition schools, arcane bond | Later. | |
+| Arcane bond | Later. | |
 | One-handed weapons in both hands | Always count as one-handed. Later. | |
 | Rusty equipment of skeletons | The broken weapon and armor are items of their own. | |
 | Mirror Image | Only hits can destroy a double; near misses don't. | `packages/rules-data/test/content.test.ts` |
@@ -87,3 +87,12 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Favored enemies | Two tags where the rulebook has two words: an evil outsider has to be both. What fits twice counts once, the highest. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Combat style | Works in heavy armor too. Wild Empathy, Endurance, Favored Terrain and Hunter's Bond: later. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Scrolls and wands of spells with several levels | The level is that of the class that casts most. The lists of bards and rangers count only if nobody else has the spell. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Specialist's extra slot | Only for spells of the school, on every level that can be cast. A spell of a lower level fits in as well: there is no divination of the third level yet. | `packages/rules-data/test/schools.test.ts` |
+| Opposition schools | Two of them, with two slots for each of their spells. The penalty on making magic items comes with making them. The ready-made evoker has turned away from necromancy and divination. | `packages/rules-data/test/schools.test.ts` |
+| Resistance of the abjurer, Physical Enhancement | Chosen once a day, outside of fights, and it stays until it is chosen anew. Before the first choice: fire, and Constitution. | `packages/rules-data/test/schools.test.ts` |
+| Forewarned | Whoever always acts in the surprise round does so although they have noticed nothing. | `packages/rules-data/test/schools.test.ts` |
+| Extended Illusions | Does nothing yet, because no illusion here needs concentration. | |
+| Turn Undead, Command Undead | Command lasts a day for all undead, also for those without a mind. An opposed check for undead that two command: later. | `packages/rules-data/test/schools.test.ts` |
+| Powers of schools from level 6 and 8 on | Later. | |
+| Stinking Cloud | One new save each round for those who are not sick yet. Whoever is stays so while inside, and 1d4+1 rounds after the last one. | `packages/rules-data/test/schools.test.ts` |
+| Fly | 60 feet, above the ground and everything on it. Height does not count. | `packages/rules-data/test/schools.test.ts` |
