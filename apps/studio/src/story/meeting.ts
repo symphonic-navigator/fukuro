@@ -43,6 +43,12 @@ export function sightWords(world: StoryWorld, deps: RunDeps, { foes, who }: Meet
   const know = aware.length > 0 ? `${groupWords(aware, nameOf)} ${aware.length > 1 ? 'are' : 'is'} on guard` : looking.length > 0 ? `${groupWords(looking, nameOf)} ${looking.length > 1 ? 'are' : 'is'} looking your way` : foes.length > 1 ? 'They have not noticed you' : 'You have not been noticed'
   return { title: groupWords(foes, nameOf), lines: [know, ...restWords(broughtAlong(world, deps, foes), foes), `${feetBetween(world, who, nearest(world, who, foes))} feet away. Time stands still until you choose.`] }
 }
+/** Whether the one action of the surprise round is enough for a blow. With it one charges as far as one walks. */
+export function reachWords(world: StoryWorld, deps: RunDeps, who: string, at: string): string {
+  const feet = feetBetween(world, who, at)
+  const { ranged, speed } = look(world.game, deps.content, (w) => ({ ranged: profile(w, who, mainWeapon(w, who)).ranged, speed: w.stat(who, 'speed').total }))
+  return ranged ? 'With their weapon they can shoot from here.' : feet <= 10 ? 'Close enough to strike at once.' : feet - 5 <= speed ? 'Near enough to charge with that one action.' : `Too far for that one action: a charge reaches ${speed} feet.`
+}
 /** What comes of it if `who` strikes first. */
 export function strikeWords(world: StoryWorld, deps: RunDeps, { foes, who, at }: Extract<Meeting, { do: 'strike' }>, nameOf: Named): { title: string; lines: string[] } {
   const rest = broughtAlong(world, deps, foes)
@@ -50,12 +56,9 @@ export function strikeWords(world: StoryWorld, deps: RunDeps, { foes, who, at }:
   const unaware = unawareOf(world, all)
   const guard = all.filter((id) => !unaware.includes(id))
   const feet = feetBetween(world, who, at)
-  const { ranged, speed } = look(world.game, deps.content, (w) => ({ ranged: profile(w, who, mainWeapon(w, who)).ranged, speed: w.stat(who, 'speed').total }))
-  // In the surprise round there is one standard action, and with it one charges as far as one walks.
-  const reach = ranged ? 'With their weapon they can shoot from here.' : feet <= 10 ? 'Close enough to strike at once.' : feet - 5 <= speed ? 'Near enough to charge with that one action.' : `Too far for that one action: a charge reaches ${speed} feet.`
   return {
     title: unaware.length > 0 ? `${nameOf(who)} strikes first` : `${nameOf(who)} attacks`,
-    lines: [`At ${nameOf(at)}, ${feet} feet away`, ...restWords(rest, foes), ...(unaware.length === 0 ? ['They are on their guard: the initiative decides who begins.'] : [unaware.length === all.length ? 'They have noticed nothing: each of you has one action before they do.' : `${groupWords(unaware, nameOf)} ${unaware.length > 1 ? 'have' : 'has'} noticed nothing. ${groupWords(guard, nameOf)} ${guard.length > 1 ? 'are' : 'is'} on guard, and acts in the surprise round too.`, reach])],
+    lines: [`At ${nameOf(at)}, ${feet} feet away`, ...restWords(rest, foes), ...(unaware.length === 0 ? ['They are on their guard: the initiative decides who begins.'] : [unaware.length === all.length ? 'They have noticed nothing: each of you has one action before they do.' : `${groupWords(unaware, nameOf)} ${unaware.length > 1 ? 'have' : 'has'} noticed nothing. ${groupWords(guard, nameOf)} ${guard.length > 1 ? 'are' : 'is'} on guard, and acts in the surprise round too.`, reachWords(world, deps, who, at)])],
   }
 }
 

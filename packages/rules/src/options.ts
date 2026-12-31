@@ -6,7 +6,7 @@ import { atHand } from './containers.ts'
 import { aidNeed, aidProblem, previewAid } from './aid.ts'
 import { facesOf, goodFaces } from './faces.ts'
 import { chargesOf, deviceCost, deviceOf, deviceProblem, hurdleOf } from './devices.ts'
-import { begunWalk, chargeHurdle, COMMANDS, costProblem, moveSpeed, rushProblem, standUpCost, tripProblem } from './commands.ts'
+import { begunWalk, chargeCost, chargeHurdle, COMMANDS, costProblem, moveSpeed, rushProblem, standUpCost, tripProblem } from './commands.ts'
 import { BROKEN, fixturesFor, operateProblem, pendingWork, smashChance, smashProblem, type Work } from './fixtures.ts'
 import { avoided, edgesAt, harmfulSquares } from './harm.ts'
 import type { Cost } from './schema.ts'
@@ -64,6 +64,8 @@ export interface Options {
   /** Why a maneuver cannot be used now, whoever it would be for. The lists below say it for each enemy. */
   hurdles: Record<'charge' | 'trip' | 'disarm' | 'bull-rush', string | null>
   charge: TargetOption[]
+  /** The whole turn, or the only action somebody has. */
+  chargeCost: Cost
   trip: TargetOption[]
   disarm: TargetOption[]
   'bull-rush': TargetOption[]
@@ -149,7 +151,7 @@ export function optionsFor(w: World, actor: string): Options {
     fullAttack: { problem: fullProblem, slots, running, targets: enemies.filter((target) => slots.some((slot) => combat.canReach(w, actor, target, slot.weapon) === null)) },
     ...movement(w, actor, turn),
     hurdles: { charge: chargeHurdle(w, actor), trip: attackProblem, disarm: attackProblem, 'bull-rush': attackProblem },
-    charge: simple('charge'), trip: simple('trip'), disarm: simple('disarm'), 'bull-rush': simple('bull-rush'),
+    charge: simple('charge'), chargeCost: chargeCost(w, actor), trip: simple('trip'), disarm: simple('disarm'), 'bull-rush': simple('bull-rush'),
     actions: actionsOf(w, actor).map((id) => aimed(id, w.stat(actor, 'level').total)),
     spells,
     potions: things.filter(({ device }) => !device.definition.aims).map(({ item, device }) => ({

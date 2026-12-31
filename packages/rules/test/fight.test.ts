@@ -269,6 +269,29 @@ describe('movement', () => {
     expect(t.happened('attack')[0]!.bonus).toBe(6)
     expect(t.stat(mira, 'ac')).toBe(9)
   })
+  it('charges with a single action too, but only as far as the speed', () => {
+    const surprise = (x: number) => {
+      const t = table()
+      const mira = t.hero(soldier('Mira'))
+      const brute = t.monster('creature.brute')
+      t.fight({ [mira]: [2, 5], [brute]: [x, 5] }, undefined, [brute]).turnOf(mira)
+      return { t, mira, brute, charge: { type: 'charge', actor: mira, target: brute } as const }
+    }
+    const speed = (({ t, mira }) => t.stat(mira, 'speed'))(surprise(5))
+    const near = surprise(2 + speed / 5 + 1)
+    expect(near.t.state.encounter!.surprise).toBe(true)
+    near.t.dice(10, 4).do(near.charge)
+    expect(near.t.happened('attack')).toHaveLength(1)
+    const far = surprise(2 + speed / 5 + 2)
+    expect(far.t.refused(far.charge)).toMatch(/straight line/)
+  })
+  it('does not charge with what is left of a whole turn', () => {
+    const t = table()
+    const [mira, brute] = [t.hero(soldier('Mira')), t.monster('creature.brute')]
+    t.fight({ [mira]: [2, 5], [brute]: [8, 5] }).turnOf(mira)
+    t.do({ type: 'move', actor: mira, path: [{ x: 3, y: 5, layer: 0 }, { x: 4, y: 5, layer: 0 }] })
+    expect(t.refused({ type: 'charge', actor: mira, target: brute })).toBe('needs a whole turn')
+  })
   it('lets large creatures reach further, and spears not next to the wielder', () => {
     const t = table()
     const mira = t.hero(soldier('Mira', { equipment: [{ item: 'item.spear' }] }))

@@ -6,6 +6,7 @@ import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions } from '@fukuro/rules-data/node'
 import { withGameSettings } from '@fukuro/story'
 import { expect, it, vi } from 'vitest'
+import { Commander } from '../src/game/commander.ts'
 import { Overture } from '../src/game/overture.ts'
 import { Session } from '../src/game/session.ts'
 import { taleKey } from '../src/story/keys.ts'
@@ -16,11 +17,11 @@ const content = rulesContent(loadDefinitions())
 const { footprint, land } = new Catalog(BASE_ASSETS)
 const slow = { 'time-to-notice': 2.2, 'stop-for-enemies': true }
 /** Two heroes, and goblins down a meadow. They look to the middle of it, so to the other side of a long one. */
-function open({ settings = slow as object, away = true, goblins = [[18, 10]] as [number, number][], group = false, more = {} as Partial<TaleOptions> } = {}) {
+function open({ settings = slow as object, away = true, goblins = [[18, 10]] as [number, number][], group = false, weapon = null as string | null, from = 4, more = {} as Partial<TaleOptions> } = {}) {
   const scene = SceneSchema.parse({
     name: 'Meadow', size: [away ? 60 : 20, 20],
     creatures: [
-      { key: 'mira', hero: hero('fighter', 3, 'Mira'), at: [4, 10] },
+      { key: 'mira', hero: { ...hero('fighter', 3, 'Mira'), ...(weapon ? { equipment: [{ item: weapon }] } : {}) }, at: [from, 10] },
       { key: 'bram', hero: hero('fighter', 3, 'Bram'), at: [3, 10] },
       ...goblins.map((at, i) => ({ key: `gob${i}`, monster: 'creature.goblin', at })),
     ],
@@ -91,6 +92,27 @@ it('the player hears of the whole group before the fight, and the fight is again
   await t.pass(0.2)
   expect(Object.keys(t.session.real.state.encounter!.positions)).toContain(t.ids['gob1'])
   expect(t.tale.begun!.sub).toMatch(/feet away\. Against Goblin \(2\)$/)
+})
+it('the blow that begins a fight falls without a second order: a charge, a shot, and a word if it is too far', async () => {
+  const strike = async (weapon: string | null, from: number) => {
+    const t = open({ weapon, from })
+    await t.tale.start()
+    const commander = new Commander(t.session)
+    const fails = vi.fn()
+    t.tale.strikes = (who, at) => commander.strike(who, at, fails)
+    const orders = vi.spyOn(t.session, 'order')
+    void t.tale.click(t.tale.hitAt(t.tale.middleOf(t.ids['gob0']!)!))
+    await t.pass(3)
+    return { t, fails, orders: orders.mock.calls.map(([it]) => it as { type: string; actor?: string }) }
+  }
+  const near = await strike(null, 14)
+  expect(near.orders[0]).toMatchObject({ type: 'charge', actor: near.t.ids['mira'], target: near.t.ids['gob0'] })
+  const bow = await strike('item.longbow', 8)
+  expect(bow.orders[0]).toMatchObject({ type: 'attack', actor: bow.t.ids['mira'], target: bow.t.ids['gob0'] })
+  // Once, and then the others have their action.
+  expect(bow.orders.filter((it) => it.actor === bow.t.ids['mira'] && it.type === 'attack')).toHaveLength(1)
+  const far = await strike(null, 8)
+  expect([far.orders.length, far.fails.mock.calls.length]).toEqual([0, 1])
 })
 it('one step back leads from the blow to the choice', async () => {
   const t = open()
