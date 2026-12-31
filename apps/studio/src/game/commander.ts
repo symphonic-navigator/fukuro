@@ -199,6 +199,12 @@ export class Commander<B extends Board = Session> {
     const actor = currentActor(state.encounter)
     return actor && steeredBy(state, this.session.content, actor) === 'player' ? actor : null
   }
+  /** Whose turn it is by the rules, if the player leads them, also while a film still plays. */
+  get upNext(): string | null {
+    const { encounter } = this.session.snapshot.state
+    const actor = encounter && encounter.winner === null ? currentActor(encounter) : null
+    return actor && steeredBy(this.session.snapshot.state, this.session.content, actor) === 'player' ? actor : null
+  }
   #read<T>(read: (w: World) => T): T { return look(this.session.snapshot.state, this.session.content, read) }
   get options(): Options | null { return this.#known().options }
   #known() {
@@ -228,6 +234,13 @@ export class Commander<B extends Board = Session> {
   }
   /** Who can act right now and may take over from each other. */
   get group(): string[] { return this.actor ? this.#read((w) => together(w)) : [] }
+  /** Everybody whose time it is, whoever leads them, also while a film still plays. */
+  get sharing(): string[] {
+    const { state } = this.session.snapshot
+    if (this.#sharing?.state !== state) this.#sharing = { state, ids: this.#read((w) => together(w)) }
+    return this.#sharing.ids
+  }
+  #sharing: { state: GameState; ids: string[] } | null = null
   /** Lets another one of the group go on. */
   switchTo(id: string): boolean {
     const { actor, group } = this

@@ -276,7 +276,7 @@ export function barOf(studio: Studio, hero: Hero): Pages['bar'] {
   const ground = desk.lies(id)
   return {
     data: {
-      hero, mine, fight: !desk.onTheRoad, ground, places: all.slice(0, PLACES), own: all.slice(PLACES),
+      hero, mine, waits: desk.waits(id), fight: !desk.onTheRoad, ground, places: all.slice(0, PLACES), own: all.slice(PLACES),
       pages: ground ? [] : desk.pages(id).map((page, n) => ({ name: nameOfPage(page, commander.kitOf(id), content), open: n === desk.pageOf(id), mark: page.mark ?? null })), on: desk.onNow(id).map((it, n) => thing(it, `${STRIP + n}`)),
       aiming: aimingOf(studio, id), plight: knownOf(studio, shown, content, id).plight, computer: steeredBy(shown, content, id) === 'ai', sets: setsBeside(studio, id),
       actions: options && ACTIONS.map(([cost, name]) => ({ cost, name, spent: options.turn[cost] < 1 })),

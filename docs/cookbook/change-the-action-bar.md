@@ -11,6 +11,8 @@ A group holds up to twelve skills and shows what the player chose last. Is that 
 
 **On the ground there is another bar.** Whoever lies there in a fight has one row instead of both, until they stand. Getting up is the wide first place, with its cost and how many may strike. Then come crawling, the first weapon that works while lying, other attacks, spells that harm, spells that help, what the class and things bring, the turn on 8 as always, and all switches on 9. What needs feet, such as Charge, is left out. The book keeps showing the usual rows. Nothing gets up by itself: what is clicked while lying is done from the ground.
 
+**While others act the bar is grey.** Everything stays readable, and nothing can be pressed. When a turn is over, the bar goes on to the next hero at once, also while the end of the last turn is still seen. A bar of your own (`interface/bar.tsx`) finds this in `data.waits`.
+
 Nobody keeps a list for any of this. Where a skill belongs follows from what it does.
 
 ## Files
