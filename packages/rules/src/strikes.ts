@@ -6,11 +6,11 @@ import type { World } from './world.ts'
 
 /** An attack as an offer. Its limit is the chance to hit. */
 function strikeOffer(w: World, strike: AttackOptions): Offer {
-  const { attacker, target, slot: { weapon } } = strike
+  const { attacker, target } = strike
   const preview = previewAttack(w, strike)
   const chance = hitChance(w, preview, attacker)
-  const damage = averageHit(w, attacker, target, preview, weapon)
-  return { name: `Strike with ${preview.profile.name}`, good: `${Math.floor(damage)} damage on average`, roll: attackRoll(w, preview, attacker, { tags: preview.tags, target, weapon }), chance, weight: chance, worth: Math.max(1, damage) }
+  const damage = averageHit(w, attacker, target, preview)
+  return { name: `Strike with ${preview.profile.name}`, good: `${Math.floor(damage)} damage on average`, roll: attackRoll(w, preview, attacker, { tags: preview.tags, target, weapon: preview.profile.ref }), chance, weight: chance, worth: Math.max(1, damage) }
 }
 
 export const STRIKES: AnyHandler[] = [

@@ -511,14 +511,14 @@ export class Conversations<W> {
   #outlooks(draft: Draft<W>, thread: Thread, option: OptionDef): { roller: string; outlook: Outlook }[] {
     const { main, present } = this.engine.host.party(draft.world)
     const who = option.check!.who ?? this.content.settings['who-rolls']
-    const all = [thread.speaker, ...present.filter((p) => p !== thread.speaker)]
-    const rollers = who === 'main' ? [main] : who === 'speaker' ? [thread.speaker] : all.filter((p) => this.#skillsOf(thread, option, p).length > 0)
+    const all = [thread.speaker, ...present.filter((p) => p !== thread.speaker), ...(this.engine.host.helpers?.(draft.world) ?? [])]
+    const rollers = who === 'main' ? [main] : who === 'speaker' ? [thread.speaker] : all.filter((p) => this.#skillsOf(draft, thread, option, p).length > 0)
     return rollers.filter((r) => !draft.story.fates[r]).map((roller) => ({ roller, outlook: this.engine.host.outlook(draft.world, this.#request(draft, thread, option, roller)) }))
   }
-  /** What somebody may roll with. By skill, only whoever talks uses the skills of talking. And nobody wins themselves over: a companion the party talks to leaves those to the others. */
-  #skillsOf(thread: Thread, option: OptionDef, roller: string): string[] {
+  /** What somebody may roll with. Helpers cannot talk. By skill, only whoever talks uses the skills of talking. And nobody wins themselves over: a companion the party talks to leaves those to the others. */
+  #skillsOf(draft: Draft<W>, thread: Thread, option: OptionDef, roller: string): string[] {
     const { who = this.content.settings['who-rolls'], skill } = option.check!
-    const talking = roller !== thread.speaker && (who === 'by-skill' || roller === thread.dialogue.voice) ? this.content.vocabulary.kinds?.['talking'] ?? [] : []
+    const talking = roller !== thread.speaker && (who === 'by-skill' || roller === thread.dialogue.voice || !this.engine.host.party(draft.world).present.includes(roller)) ? this.content.vocabulary.kinds?.['talking'] ?? [] : []
     return [skill].flat().filter((s) => !talking.includes(s))
   }
   #checkView(draft: Draft<W>, thread: Thread, option: OptionDef): CheckView | { because: string } {
@@ -552,7 +552,7 @@ export class Conversations<W> {
     const { host } = this.engine
     const asking = (skill: string): CheckRequest => ({ check: option.id, skill, dc, tags, one: option.check!['critical-failure'] !== undefined, twenty: option.check!['critical-success'] !== undefined, roller, against: thread.dialogue.voice ?? null, attempt, seed, ...(help === 'none' ? { help } : {}), ...(notices.length > 0 ? { notices } : {}), ...(again > 0 ? { again } : {}) })
     // Of several skills, the one with the best chance. The first one, if it makes no difference.
-    const skills = this.#skillsOf(thread, option, roller)
+    const skills = this.#skillsOf(draft, thread, option, roller)
     if (skills.length === 1) return asking(skills[0]!)
     return skills.map(asking).map((request) => ({ request, outlook: host.outlook(draft.world, request) })).reduce((a, b) => (b.outlook.possible && (!a.outlook.possible || b.outlook.chance > a.outlook.chance || (b.outlook.chance === a.outlook.chance && b.outlook.bonus > a.outlook.bonus)) ? b : a)).request
   }

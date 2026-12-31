@@ -27,11 +27,11 @@ export function partySide(w: World): string | null {
   const one = party.map((m) => m.creature).find((id) => encounter!.positions[id] || encounter!.gone.includes(id))
   return one === undefined ? null : w.creature(one).side
 }
-/** Sides that still have somebody on their feet. Whoever the party has won over does not hold out against it any more. */
+/** Sides that still have somebody on their feet who would go on alone. Whoever the party has won over does not hold out against it any more. */
 export function standing(w: World): string[] {
   const { positions, coming } = w.state.encounter!
   const ours = partySide(w)
-  const up = Object.keys(positions).filter((id) => w.isUp(id) && !w.has(id, 'feature.collapsed') && !(ours !== null && isWonOver(w, id, ours)))
+  const up = Object.keys(positions).filter((id) => w.isUp(id) && !w.has(id, 'feature.collapsed') && !(ours !== null && isWonOver(w, id, ours)) && Boolean(w.rule(id, 'holds-out')))
   return [...new Set([...up, ...coming.filter((id) => w.state.creatures[id] && !w.creature(id).dead)].map((id) => w.sideOf(id)))].sort()
 }
 

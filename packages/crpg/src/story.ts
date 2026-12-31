@@ -261,6 +261,12 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
       asks: ['rest', 'swap', 'travel'],
     },
     party,
+    helpers(world) {
+      const { creatures } = world.game
+      const here = party(world).present.map((c) => creatureOf(world, c))
+      const pets = Object.values(creatures).filter((c) => c.link?.as === 'pet' && !c.dead && here.includes(c.link.to))
+      return pets.length === 0 ? [] : look(world.game, content, (w) => pets.filter((c) => w.isUp(c.id) && w.rule(c.id, 'rolls-along')).map((c) => characterOf(world, c.id)))
+    },
     // Those at home can be met where they stand.
     here: (world) => { const { present, reserve } = party(world); return [...world.here, ...present, ...reserve.filter((c) => world.places[creatureOf(world, c) ?? ''])] },
     fact(world, name, character) {

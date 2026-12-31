@@ -123,7 +123,7 @@ export type Bad = 'grave' | 'bad' | 'wound' | 'dealt'
 export type Cue = { sounds?: readonly CueSound[] } & (
   /** `through` are the squares on the way. The figure rounds its corners. */
   | { type: 'move'; who: string; to: Point2 & { /** Into a hole, as in `ActorView`. */ down?: number; hangs?: boolean }; through?: Point2[]; push?: boolean }
-  | { type: 'strike'; who: string; target: string; style: 'swing' | 'shoot' | 'bite' }
+  | { type: 'strike'; who: string; target: string; style: 'swing' | 'shoot' | 'bite'; /** A clip of the model in the place of the usual one. */ clip?: string }
   | { type: 'cast'; who: string; color: string; at?: Point2 }
   | { type: 'projectile'; from: string; to: string | Point2; look: 'arrow' | 'bolt' | 'orb' | 'ray'; color: string }
   | { type: 'burst'; squares: string[]; color: string; /** Feet above the ground. */ height?: number }

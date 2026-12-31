@@ -23,7 +23,7 @@ const TELLERS: { [M in Moment]?: Teller<M> } = {
   'attack.hit': (w, e) => {
     const spell = e.weapon.startsWith('action.') ? w.content.action(e.weapon) : null
     const preview = spell ? null : previewAttack(w, { attacker: e.attacker, target: e.target, slot: { weapon: e.weapon, label: '', penalty: 0, offHand: false }, tags: e.tags })
-    const harm = Math.floor(preview ? averageHit(w, e.attacker, e.target, preview, e.weapon) * (e.critical ? preview.profile.crit[1] : 1) : averageDamageOf(w, spell!, e.attacker, w.stat(e.attacker, 'caster-level').total) * (e.critical ? 2 : 1))
+    const harm = Math.floor(preview ? averageHit(w, e.attacker, e.target, preview) * (e.critical ? preview.profile.crit[1] : 1) : averageDamageOf(w, spell!, e.attacker, w.stat(e.attacker, 'caster-level').total) * (e.critical ? 2 : 1))
     return {
       prompt: `${w.name(e.attacker)} hits ${w.name(e.target)} with ${spell?.name ?? preview!.profile.name}`,
       news: { ...quiet, cause: e.attacker, sub: `${e.total} against armor class ${e.ac}${e.critical ? ', a critical hit' : ''}`, effect: harm > 0 ? `${harm} damage on average` : '', victims: [{ who: e.target, harm, saves: null }] },

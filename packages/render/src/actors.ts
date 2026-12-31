@@ -31,7 +31,7 @@ export class Actor {
   yaw = 0
   fallen = 0
   /** Running pose; idle when null. */
-  acting: { name: PoseName; t: number } | null = null
+  acting: { name: PoseName; t: number; clip?: string } | null = null
   /** A single movement in between, such as a curtsy. */
   #gesture: { movement: string; seconds: number; pose: (t: number) => void; gone: number } | null = null
   walking = false
@@ -237,7 +237,7 @@ export class Actor {
     // Whatever is meant seriously goes before a gesture.
     if (this.#gesture && (this.acting || this.pace || this.walking || this.sits || this.fallen > 0.5 || (this.#gesture.gone += dt) >= this.#gesture.seconds)) this.#gesture = null
     if (this.#gesture) this.#gesture.pose(this.#gesture.gone / this.#gesture.seconds)
-    else if (this.acting) this.figure.pose(this.acting.name, this.acting.t)
+    else if (this.acting) this.figure.pose(this.acting.name, this.acting.t, undefined, this.acting.clip)
     else if (this.pace) {
       this.#runs = !crouches && run !== undefined && this.pace > (this.#runs ? RUNS[0] : RUNS[1])
       const gait = low ? 'sneak' : this.#runs ? 'run' : 'walk'

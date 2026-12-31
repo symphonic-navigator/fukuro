@@ -53,7 +53,7 @@ export function profile(w: World, id: string, ref: string, options: { thrown?: b
   const nimble = (light: boolean): Ability => (light && w.rule(id, 'finesse') && w.mod(id, 'dex') > w.mod(id, 'str') ? 'dex' : 'str')
   if (ref.startsWith('natural:')) {
     const attacks = naturals(w, id)
-    const attack = attacks.find((a) => a.ref === ref)?.attack
+    const attack = naturalAttack(w, id, ref)
     if (!attack) throw new RuleError(`${creature.name} has no such natural attack`)
     const steps = SIZES.indexOf(sizeOf(w, id)) - SIZES.indexOf(creature.size)
     const only = attacks.length === 1 && attack.count === 1
@@ -95,13 +95,27 @@ const held = (w: World, id: string, slot: 'main-hand' | 'off-hand'): string | nu
   const item = inSlot(w, id, slot)
   return item && w.rule(id, 'holds-weapons') && w.content.item(item.base).weapon ? item.id : null
 }
-/** Natural attacks from the stat block and from features, each with its name for commands. */
-export function naturals(w: World, id: string): { ref: string; attack: NaturalAttack }[] {
+export interface Natural { ref: string; attack: NaturalAttack; /** Those that take its place against some. */ instead: Omit<Natural, 'instead'>[] }
+/** Natural attacks from the stat block and from features, each with its name for commands. Those that are only `against` some stand under the one whose place they take. */
+export function naturals(w: World, id: string): Natural[] {
   const { definition } = w.creature(id)
   const own = definition ? w.content.creature(definition).attacks.map((attack, index) => ({ ref: `natural:${index}`, attack })) : []
   const gained = w.actives(id).filter((active) => active.feature.attacks.length > 0 && w.holds(active.feature.when, active, {}))
     .flatMap((active) => active.feature.attacks.map((attack, index) => ({ ref: `${naturalRef(active.feature.id)}/${index}`, attack })))
-  return [...own, ...gained]
+  const all: Natural[] = []
+  for (const it of [...own, ...gained]) {
+    if (it.attack.against === undefined) all.push({ ...it, instead: [] })
+    else all.at(-1)?.instead.push(it)
+  }
+  return all
+}
+/** A natural attack by its name for commands, also one that takes the place of another. */
+export const naturalAttack = (w: World, id: string, ref: string): NaturalAttack | undefined => naturals(w, id).flatMap((it) => [it, ...it.instead]).find((it) => it.ref === ref)?.attack
+/** What somebody really strikes with if they attack this target with this weapon: a natural attack may give way to another one. */
+export function weaponAgainst(w: World, id: string, target: string, weapon: string): string {
+  if (!weapon.startsWith('natural:')) return weapon
+  const it = naturals(w, id).find(({ ref, instead }) => ref === weapon || instead.some((other) => other.ref === weapon))
+  return it ? (it.instead.find(({ attack }) => w.is(target, attack.against!)) ?? it).ref : weapon
 }
 /** The weapon used when nothing else is said: the one in hand, the first natural attack, or fists. */
 export function mainWeapon(w: World, id: string): string {
@@ -193,9 +207,10 @@ export function partnersIn(w: World, attacker: string, target: string): string[]
   const at = w.state.encounter?.positions
   return at?.[attacker] && at[target] ? [...space.flankersWith(w, attacker, target, threatRange)] : []
 }
-/** Everything about an attack that is known before the dice fall. */
+/** Everything about an attack that is known before the dice fall. `profile.ref` is what it is really struck with. */
 export function previewAttack(w: World, options: AttackOptions): Preview {
-  const { attacker, target, slot } = options
+  const { attacker, target } = options
+  const slot = { ...options.slot, weapon: weaponAgainst(w, attacker, target, options.slot.weapon) }
   const p = { ...profile(w, attacker, slot.weapon, { ...(options.thrown ? { thrown: true } : {}), offHand: slot.offHand }), ...options.as }
   const inFight = w.state.encounter !== null && w.state.encounter.positions[attacker] !== undefined && w.state.encounter.positions[target] !== undefined
   const distance = inFight ? w.distance(attacker, target) : 5
@@ -262,7 +277,8 @@ export function threatLow(w: World, attacker: string, p: Profile, query: Query):
 }
 
 export function resolveAttack(w: World, options: AttackOptions): 'hit' | 'critical' | 'miss' | 'stopped' {
-  const { attacker, target, slot } = options
+  const { attacker, target } = options
+  const slot = { ...options.slot, weapon: weaponAgainst(w, attacker, target, options.slot.weapon) }
   const facts = { attacker, target, weapon: slot.weapon }
   if (w.emit('attack.declared', { ...facts, tags: previewAttack(w, options).tags, prevented: false }).prevented) return 'stopped'
   if (!w.isUp(attacker) || w.creature(target).dead) return 'stopped'
@@ -357,10 +373,10 @@ export function provoke(w: World, provoker: string, reason: ProvokedBy, options:
   for (const id of already) options.already?.add(id)
 }
 /** What a hit with this does on average. */
-export function averageHit(w: World, attacker: string, target: string, { profile: p, tags }: Pick<ReturnType<typeof previewAttack>, 'profile' | 'tags'>, weapon: string): number {
+export function averageHit(w: World, attacker: string, target: string, { profile: p, tags }: Pick<ReturnType<typeof previewAttack>, 'profile' | 'tags'>): number {
   if (p.dice === '0') return 0
   const { count, sides, bonus } = parseDice(p.dice)
-  return Math.max(1, (count * (sides + 1)) / 2 + bonus + w.stat(attacker, 'damage.weapon', { tags, target, weapon, ability: p.ability, strength: p.strength }).total)
+  return Math.max(1, (count * (sides + 1)) / 2 + bonus + w.stat(attacker, 'damage.weapon', { tags, target, weapon: p.ref, ability: p.ability, strength: p.strength }).total)
 }
 
 // ---- full attacks ----

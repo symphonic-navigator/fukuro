@@ -44,6 +44,15 @@ test('a model gets its height, and its clips move the bones', () => {
   // The body sinks with the blow, but the stage alone moves it over the ground.
   expect(figure.object.getObjectByName('Hips')!.position.toArray()).toEqual([0, 0.5, 0])
 })
+test('one blow can have another clip in the place of the usual one', () => {
+  const figure = modelFigure(source({ ...INFO, more: { nod: { clip: 'chop', from: 0, hit: 0.5, to: 1 } } }))
+  const turned = (clip?: string) => { figure.pose('swing', 1, undefined, clip); return MathUtils.radToDeg(figure.object.getObjectByName('Right')!.quaternion.angleTo(new Quaternion())) }
+  expect(turned('nod')).toBeCloseTo(45)
+  // One that the model does not have changes nothing.
+  const other = modelFigure(source())
+  other.pose('swing', 1, undefined, 'nod')
+  expect(MathUtils.radToDeg(other.object.getObjectByName('Right')!.quaternion.angleTo(new Quaternion()))).toBeCloseTo(90)
+})
 test('a file with its origin in the middle of the body stands on the ground all the same', () => {
   // The same box, a meter lower: from -1 to 1.
   const low = source()
