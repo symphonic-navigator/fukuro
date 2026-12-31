@@ -267,7 +267,7 @@ export class Tale {
   lines: Said[] = []
   /** What somebody has said in passing. It waits until nobody talks any more. */
   #remarks: Line[] = []
-  get news(): News[] { return this.session.messages.all.filter((it) => !it.going && it.kind !== 'note' && it.kind !== 'bad') }
+  get news(): News[] { return this.session.messages.all.filter((it) => !it.going && it.kind !== 'note' && it.kind !== 'bad' && it.kind !== 'warn') }
   hit: Hit | null = null
   /** The next click attacks. */
   armed = false
@@ -2963,7 +2963,7 @@ export class Tale {
   #warn(text: string): void {
     this.said = null
     this.complaint = text
-    this.#add('bad', '', text)
+    this.#add('warn', '', text)
     this.#o.changed()
   }
   calm(): void {
