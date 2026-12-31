@@ -1,0 +1,4 @@
+id: term.fatigued
+name: Fatigued
+of: feature.fatigued
+also: [fatigued]

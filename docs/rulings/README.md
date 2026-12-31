@@ -57,6 +57,12 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Preparing spells | Ready at once after a night, until the first spell of the day. Later a slot whose spell is taken out waits for the next night, and empty slots can still be filled. It takes no time. | `packages/rules/test/prepare.test.ts` |
 | Light | The spell is cast on somebody, not on an object: the light goes with them. In a fight the squares are lit anew before each turn, wherever the bearer has stopped. | `packages/rules-data/test/content.test.ts`, `packages/crpg/test/light.test.ts` |
 | Cantrips and orisons | Whoever has any has all of their list, always, whether they prepare spells or know only a few. The rulebook lets them choose some; we leave that out. | `packages/rules/test/prepare.test.ts` |
+| Lullaby | Nobody has to concentrate. It lasts one round, and one more per level, so that Sleep can follow. | `packages/rules-data/test/cantrips.test.ts` |
+| Dazzled | -1 on all of Perception, because it is one skill for eyes and ears. | `packages/rules-data/test/cantrips.test.ts` |
+| Fatigued | Ends with what has caused it, or with a night. No charging; walking fast between fights stays possible. Nothing makes the tired exhausted yet. | `packages/rules-data/test/cantrips.test.ts` |
+| Virtue | Its hit point goes with it after a minute. Points from somewhere else stay. | `packages/rules-data/test/cantrips.test.ts` |
+| Jolt | A rare cantrip from the publisher's own pages, not from the core rules. A game can leave it out with one line. | `packages/rules-data/test/cantrips.test.ts` |
+| Small spells that change nothing in a fight or a conversation | Finding magic or poison, mending, moving and opening things from afar, reading, sounds and the like: later. | |
 | Spellbooks | 3 spells and the Intelligence bonus, 2 more with each level. Copying a scroll takes no check, no money and no time, and uses it up. | `packages/rules/test/prepare.test.ts` |
 | Scrolls and wands | Anybody with the spell on a list can use them, arcane or divine, in any armor. Failing costs the action, not the thing. No mishaps. | `packages/rules-data/test/devices.test.ts` |
 | Scrolls that harm | Reading them defensively: later. | |

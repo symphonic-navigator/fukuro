@@ -95,5 +95,5 @@ pnpm dev     # open a scene with a cleric or a wizard, press Play, then Space
 - What nobody has prepared today stays in the plan, grey: it is there again tomorrow.
 - Nothing here asks the player for a choice. A spell that asks takes "no" or the first answer.
 - As long as the player has changed nothing, the plan follows the party: a new companion is in it at once. Afterwards it stays as it is, and so does a suggestion somebody has asked for.
-- The suggestion spends at most half of the slots that are shared, and leaves out what has a price, such as a smaller armor class.
+- The suggestion spends at most half of the slots that are shared, and leaves out what has a price, such as a smaller armor class. Before a fight it also leaves out what helps skills alone, such as Enhanced Diplomacy.
 - `interface/layout.yaml` hides the sign with `ready: { hide: true }`. The card still opens.
