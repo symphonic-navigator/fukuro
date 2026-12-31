@@ -1,0 +1,10 @@
+id: feature.weather-domain
+name: Weather Domain
+text: "A small storm for one enemy, and thunder out of a clear sky."
+kind: choice
+tags: [domain]
+resources: { storm-burst: { max: "3 + mod.wis", per: rest } }
+actions: [action.storm-burst]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.obscuring-mist: 1, action.fog-cloud: 2, action.call-lightning: 3 } } }
+glyph: bolt

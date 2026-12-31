@@ -1,0 +1,9 @@
+id: action.true-strike
+name: True Strike
+text: "+20 on your next attack roll, if you make it before the end of your next turn. Mist and shadows do not matter for it."
+target: { kind: self }
+apply: [{ feature: feature.true-strike, duration: { rounds: 2 } }]
+spell: { lists: { wizard: 1 }, school: divination }
+worth: 2
+glyph: aim
+shelf: [Fighting]

@@ -1,7 +1,7 @@
 // Puts creatures together: classes, archetypes, choices, feats, stat blocks, equipment, spellbooks.
 import { z } from 'zod'
 import type { Book, Moments } from './moments.ts'
-import { bareId, ABILITIES, ALIGNMENTS, PRONOUNS, SIZES, type Ability, type Choice, type Json, type Progression, type Slot } from './schema.ts'
+import { bareId, ABILITIES, ALIGNMENTS, PRONOUNS, SIZES, type Ability, type Choice, type Json, type Prerequisite, type Progression, type Slot } from './schema.ts'
 import { LinkSchema, type CreatureState, type ItemState, type SpellbookState } from './state.ts'
 import { birthright, birthrightOf, insteadOf, tradesClash } from './people.ts'
 import { alignmentAt, freshLean, standingOn } from './leanings.ts'
@@ -172,8 +172,9 @@ function wantedFeatures(w: World, id: string): { feature: string; state: Record<
   // One that the game no longer has counts for nothing.
   if (creature.background && w.content.has(creature.background)) w.content.background(creature.background).features.forEach((f) => want(f))
   for (const entry of creature.progressions) {
-    const { table } = assembleProgression(w, id, entry)
+    const { table, choices } = assembleProgression(w, id, entry)
     for (const [level, features] of Object.entries(table)) if (Number(level) <= entry.level) features.forEach((f) => want(f))
+    for (const [key, choice] of Object.entries(choices)) if (choice.usual && !entry.choices[key]?.length && choice.at.some((n) => n <= entry.level)) want(choice.usual.find((f) => unmet(w, id, f).length === 0) ?? choice.usual[0]!)
     Object.values(entry.choices).flat().forEach((f) => want(f))
   }
   creature.feats.forEach((f) => want(f))
@@ -391,14 +392,23 @@ export function onlyFor(w: World, id: string, feature: string): string[] | null 
   const lists = w.content.feature(feature).prerequisites.flatMap((it) => ('feature' in it && it.same ? [chosenFor(w, id, it.feature)] : []))
   return lists.length === 0 ? null : [...new Set(lists[0]!)].filter((it) => lists.every((list) => list.includes(it)))
 }
+/** Does somebody have what is asked for, if it is no feature? */
+export const meets = (w: World, id: string, needed: Exclude<Prerequisite, { feature: string }>): boolean =>
+  ('value' in needed ? w.value(needed.value, undefined, {}, id) >= needed.min : 'is' in needed ? w.is(id, needed.is) : !w.is(id, needed.not))
+const oneOf = (what: string | string[]): string => (typeof what === 'string' ? what : what.join(' or '))
 /** Everything a feature asks for, and whether this one has it. `pick`: with what it is chosen for, if that is said already. */
 export function needsOf(w: World, id: string, pick: string): { text: string; met: boolean }[] {
   const [feature, whatFor] = splitChoice(pick)
-  return w.content.feature(feature).prerequisites.map((needed) => ('feature' in needed
-    ? !needed.same ? { text: w.content.feature(needed.feature).name, met: w.has(id, needed.feature) }
-      : whatFor === null ? { text: `${w.content.feature(needed.feature).name} for the same choice`, met: w.has(id, needed.feature) }
-      : { text: `${w.content.feature(needed.feature).name} (${choiceCalled(w.content, needed.feature, whatFor)})`, met: chosenFor(w, id, needed.feature).includes(whatFor) }
-    : { text: `${describeValue(String(needed.value))} ${needed.min}`, met: w.value(needed.value, undefined, {}, id) >= needed.min }))
+  return w.content.feature(feature).prerequisites.map((needed) => {
+    if (!('feature' in needed)) {
+      const text = 'value' in needed ? `${describeValue(String(needed.value))} ${needed.min}` : 'is' in needed ? `somebody who is ${oneOf(needed.is)}` : `somebody who is not ${oneOf(needed.not)}`
+      return { text, met: meets(w, id, needed) }
+    }
+    const { name } = w.content.feature(needed.feature)
+    if (!needed.same) return { text: name, met: w.has(id, needed.feature) }
+    if (whatFor === null) return { text: `${name} for the same choice`, met: w.has(id, needed.feature) }
+    return { text: `${name} (${choiceCalled(w.content, needed.feature, whatFor)})`, met: chosenFor(w, id, needed.feature).includes(whatFor) }
+  })
 }
 
 export function buildFaults(w: World, id: string): BuildFault[] {
@@ -451,7 +461,7 @@ export function buildFaults(w: World, id: string): BuildFault[] {
     for (const [key, choice] of Object.entries(choices)) {
       const picks = entry.choices[key] ?? []
       const allowed = choice.at.filter((n) => n <= entry.level).length
-      if (picks.length !== allowed) fault(`${entry.id} ${key} ${picks.length < allowed ? 'open' : 'over'}`, `${progression.name}: ${picks.length} of ${allowed} picks made for "${key}".`, Math.abs(picks.length - allowed), picks.length < allowed)
+      if (picks.length !== allowed && !(choice.usual && picks.length === 0)) fault(`${entry.id} ${key} ${picks.length < allowed ? 'open' : 'over'}`, `${progression.name}: ${picks.length} of ${allowed} picks made for "${key}".`, Math.abs(picks.length - allowed), picks.length < allowed)
       const options = choiceOptions(w, id, key, choice)
       for (const pick of picks) if (!options.includes(splitChoice(pick)[0])) fault(`${entry.id} ${key} ${pick}`, `${name(splitChoice(pick)[0])} cannot be chosen for "${key}".`)
     }

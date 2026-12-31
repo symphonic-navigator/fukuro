@@ -1,0 +1,9 @@
+id: action.sanctuary
+name: Sanctuary
+text: Whoever wants to strike at the target needs a Will save first, or cannot for as long as this lasts, a round per level. It ends when the target attacks.
+target: { kind: creature, who: allies, range: touch }
+apply: [{ feature: feature.sanctuary, duration: { rounds: caster.level } }]
+spell: { lists: { cleric: 1 }, school: abjuration }
+worth: 6
+glyph: temple
+shelf: [Protection]

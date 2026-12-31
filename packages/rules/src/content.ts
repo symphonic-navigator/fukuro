@@ -204,7 +204,7 @@ export function checkContent(packs: ContentPack[]): { content: Content | null; i
   issues.push(...laid.faults)
   /** Creatures as they were written. A version takes what it does not say from the one it is under. */
   const written = new Map<string, Raw>()
-  for (const { data } of laid.definitions) if (isRaw(data) && typeof data['id'] === 'string' && /^(creature|ground)\./.test(data['id'])) written.set(data['id'], data)
+  for (const { data } of laid.definitions) if (isRaw(data) && typeof data['id'] === 'string' && /^(creature|ground|action)\./.test(data['id'])) written.set(data['id'], data)
 
   for (const pack of packs) {
     const own = new Set<string>()
@@ -224,7 +224,7 @@ export function checkContent(packs: ContentPack[]): { content: Content | null; i
     }
     const pattern = kind === 'item' && 'each' in (data as object)
     const schema = pattern ? PatternSchema : SCHEMAS[kind]
-    const result = schema.safeParse(kind === 'creature' ? versionOf(data as Raw, written) : kind === 'ground' ? likeOf(data as Raw, written) : data)
+    const result = schema.safeParse(kind === 'creature' ? versionOf(data as Raw, written) : kind === 'ground' ? likeOf(data as Raw, written) : kind === 'action' ? asSpell(data as Raw, written) : data)
     if (!result.success) {
       for (const issue of result.error.issues) issues.push({ source, id, path: issue.path.join('.'), message: explain(issue, schema) })
       continue
@@ -354,6 +354,14 @@ function likeOf(data: Raw, written: ReadonlyMap<string, Raw>, seen: readonly unk
   const result = fill(below, data)
   if (isRaw(data['on'])) for (const [moment, listeners] of Object.entries(data['on'])) if (listeners !== null) (result['on'] as Raw)[moment] = listeners
   return result
+}
+
+/** An action that is like another one, with what is different. Whoever can do what a spell does is no caster for that, so it is no spell unless it says so. */
+function asSpell(data: Raw, written: ReadonlyMap<string, Raw>, seen: readonly unknown[] = []): Raw {
+  const other = written.get(String(data['like']))
+  if (!other || other === data || seen.includes(other)) return data
+  const { spell: _, ...below } = asSpell(other, written, [...seen, data])
+  return fill(below, data)
 }
 
 function explain(issue: z.core.$ZodIssue, schema: z.ZodType): string {
@@ -686,6 +694,10 @@ function checkMeaning(
     }
     case 'action': {
       const action = definition as Action
+      for (let id = action.like, seen = [action.id]; id !== undefined; id = (known.definitions.get(id) as Action | undefined)?.like) {
+        if (seen.includes(id)) { report('like', 'these actions are like each other, in a circle'); break }
+        seen.push(id)
+      }
       if (action.target.range !== 'touch' && action.target.range !== 'weapon') value(action.target.range, 'target.range')
       value(action.target.size, 'target.size')
       value(action.target.count, 'target.count')

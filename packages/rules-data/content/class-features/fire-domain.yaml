@@ -6,4 +6,4 @@ tags: [domain]
 resources: { fire-bolt: { max: "3 + mod.wis", per: rest } }
 actions: [action.fire-bolt]
 on:
-  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.burning-hands: 1, action.fireball: 3 } } }
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.burning-hands: 1, action.produce-flame: 2, action.fireball: 3 } } }

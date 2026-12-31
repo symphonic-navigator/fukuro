@@ -1,0 +1,10 @@
+id: feature.liberation-domain
+name: Liberation Domain
+text: "Nothing holds you: for a round a day per level you are free of webs, ropes, slowness and paralysis at the start of your turn."
+kind: choice
+tags: [domain]
+resources: { liberation: { max: "class.cleric", per: rest } }
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.remove-fear: 1, action.remove-paralysis: 2 } } }
+  turn.started: { band: early, handler: slip-free, params: { features: [feature.held, feature.paralyzed, feature.entangled, feature.webbed, feature.slowed], uses: liberation } }
+glyph: unravel

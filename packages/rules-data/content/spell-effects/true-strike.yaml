@@ -1,0 +1,10 @@
+id: feature.true-strike
+name: True Strike
+text: +20 on the next attack roll. No miss chance.
+kind: spell-effect
+modifiers: [{ stat: attack, value: 20, type: insight }]
+rules: [{ rule: ignores-concealment, set: true }]
+on:
+  attack.hit: { as: attacker, handler: end-feature }
+  attack.missed: { as: attacker, handler: end-feature }
+glyph: aim

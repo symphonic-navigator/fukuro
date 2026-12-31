@@ -1,0 +1,10 @@
+id: action.obscuring-mist
+name: Obscuring Mist
+text: "Mist rises within 20 feet of you, for a minute per level. Whoever stands in it is hard to make out: 20 % of all attacks miss."
+target: { kind: burst, size: 20 }
+pours: { ground: ground.mist, duration: { minutes: caster.level } }
+roll: No roll
+spell: { lists: { cleric: 1, wizard: 1 }, school: conjuration, descriptors: [creation] }
+worth: 2
+glyph: unseen
+shelf: [Ground, Protection, Many at once]

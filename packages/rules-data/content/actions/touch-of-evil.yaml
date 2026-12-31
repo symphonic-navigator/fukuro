@@ -1,0 +1,9 @@
+id: action.touch-of-evil
+name: Touch of Evil
+shelf: [Control, Melee]
+text: "An enemy you touch is sickened for a round per two levels."
+target: { kind: creature, who: enemies, range: touch }
+attack: melee-touch
+uses: touch-of-evil
+apply: [{ feature: feature.sickened, duration: { rounds: "max(1, floor(class.cleric / 2))" } }]
+glyph: skull

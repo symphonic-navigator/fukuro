@@ -1,0 +1,10 @@
+id: action.magic-circle-against-chaos
+name: Magic Circle against Chaos
+text: "Friends within 10 feet of whoever you touch get +2 on armor class and saves against chaotic creatures. For 10 minutes per level."
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.magic-circle-against-chaos, duration: { minutes: "10 * caster.level" } }]
+spell: { lists: { cleric: 3, wizard: 3 }, school: abjuration, descriptors: [lawful] }
+worth: 4
+glyph: ward
+shelf: [Protection, Many at once, Lasts long]

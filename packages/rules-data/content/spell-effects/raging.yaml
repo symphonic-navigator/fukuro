@@ -1,0 +1,11 @@
+id: feature.raging
+name: Raging
+text: "+2 Strength and Constitution, +1 on Will saves, -2 on armor class."
+kind: spell-effect
+tags: [compulsion, mind-affecting]
+modifiers:
+  - { stat: score.str, value: 2, type: morale }
+  - { stat: score.con, value: 2, type: morale }
+  - { stat: save.will, value: 1, type: morale }
+  - { stat: ac, value: -2 }
+glyph: rage

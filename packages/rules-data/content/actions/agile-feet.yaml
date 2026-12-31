@@ -1,0 +1,10 @@
+id: action.agile-feet
+name: Agile Feet
+shelf: [Moving]
+text: For a round, difficult ground costs you nothing extra.
+cost: free
+target: { kind: self }
+uses: agile-feet
+apply: [{ feature: feature.agile-feet, duration: { rounds: 1 } }]
+worth: 0
+glyph: step

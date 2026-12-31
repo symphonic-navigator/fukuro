@@ -1,0 +1,10 @@
+id: feature.madness-domain
+name: Madness Domain
+text: "A touch makes one thing easier and everything else harder. Knows spells that take away reason."
+kind: choice
+tags: [domain]
+resources: { vision-of-madness: { max: "3 + mod.wis", per: rest } }
+actions: [action.vision-of-madness]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.lesser-confusion: 1, action.touch-of-idiocy: 2, action.rage: 3 } } }
+glyph: spiral

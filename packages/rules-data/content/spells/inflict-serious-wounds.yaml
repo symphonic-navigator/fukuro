@@ -1,0 +1,10 @@
+id: action.inflict-serious-wounds
+name: Inflict Serious Wounds
+text: A touch does 3d8 damage and 1 per level, up to 15. Heals the undead instead.
+target: { kind: creature, range: touch }
+attack: melee-touch
+save: { type: will, effect: half }
+damage: [{ dice: 3d8, bonus: "min(15, caster.level)", type: negative }]
+spell: { lists: { cleric: 3 }, school: necromancy, resistance: true }
+glyph: skull
+shelf: [Damage]

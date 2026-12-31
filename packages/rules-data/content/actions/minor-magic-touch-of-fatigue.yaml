@@ -1,0 +1,6 @@
+id: action.minor-magic-touch-of-fatigue
+name: Touch of Fatigue
+like: action.touch-of-fatigue
+provokes: true
+uses: minor-magic
+save: { dc: "10 + mod.int" }

@@ -1,0 +1,5 @@
+id: action.minor-magic-acid-splash
+name: Acid Splash
+like: action.acid-splash
+provokes: true
+uses: minor-magic

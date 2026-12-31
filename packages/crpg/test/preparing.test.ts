@@ -27,7 +27,7 @@ describe('what there is to plan with', () => {
     const { board } = setup()
     const names = (part: 'day' | 'fight' | 'worst') => prepLines(board, {}, part).map((b) => b.id.replace('action.', ''))
     // An hour a level; minutes a level; a round a level.
-    expect(names('day')).toEqual(['mage-armor'])
+    expect(names('day')).toEqual(['mage-armor', 'magic-vestment', 'shield-other'])
     expect(names('fight')).toEqual(expect.arrayContaining(['bless', 'shield', 'shield-of-faith', 'bulls-strength', 'mirror-image', 'divine-favor']))
     expect(names('worst')).toEqual(expect.arrayContaining(['haste', 'prayer']))
     // Neither healing nor harm.

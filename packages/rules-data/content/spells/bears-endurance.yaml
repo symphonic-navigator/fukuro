@@ -1,0 +1,9 @@
+id: action.bears-endurance
+name: Bear's Endurance
+text: +4 enhancement bonus to Constitution. The hit points go with it when it ends.
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.bears-endurance, duration: { minutes: caster.level } }]
+spell: { lists: { cleric: 2, ranger: 2, wizard: 2 }, school: transmutation, resistance: true }
+glyph: heart
+shelf: [Strength for friends]

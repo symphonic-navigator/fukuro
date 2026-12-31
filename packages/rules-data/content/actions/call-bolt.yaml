@@ -1,0 +1,9 @@
+id: action.call-bolt
+name: Call Down a Bolt
+shelf: [Damage, Ranged]
+text: Lightning strikes a square within 100 feet and 10 per level. 3d6 electricity, half after a Reflex save.
+target: { kind: square, range: "100 + 10 * caster.level" }
+uses: bolts
+save: { type: ref, dc: "13 + mod.wis", effect: half }
+damage: [{ dice: 3d6, type: electricity }]
+glyph: bolt

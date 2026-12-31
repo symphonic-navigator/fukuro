@@ -1,0 +1,9 @@
+id: action.copycat
+name: Copycat
+shelf: [Protection]
+text: A single false double takes a hit in your place, for up to a round per level.
+cost: move
+target: { kind: self }
+uses: copycat
+apply: [{ feature: feature.copycat, duration: { rounds: class.cleric } }]
+glyph: mirror

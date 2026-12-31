@@ -1,0 +1,9 @@
+id: action.lightning-arc
+name: Lightning Arc
+shelf: [Damage, Ranged]
+text: "Electricity leaps up to 30 feet for 1d6 and 1 per two levels."
+target: { kind: creature, range: 30 }
+attack: ranged-touch
+uses: lightning-arc
+damage: [{ dice: 1d6, bonus: "floor(class.cleric / 2)", type: electricity }]
+glyph: bolt

@@ -79,6 +79,36 @@ Read next to it: `sorcerer`, `bard` and `ranger` in `packages/rules-data/content
    glyph: leaf
    ```
 
+   **Only for some:** `prerequisites: [{ is: good }]` or `{ not: [good, neutral] }`, by type, subtype or alignment. What does not fit is offered in grey and says why.
+
+   **It has an answer for everybody.** `usual` in a choice of a class names what counts as long as nobody has picked: the first whose prerequisites fit. The page for making a hero still asks, but nothing is reported as missing. Use it when a class that heroes already have gets a new choice, so that saves and scenes go on.
+
+   <!-- from: packages/rules-data/content/classes/cleric.yaml -->
+   ```yaml
+   choices:
+     energy: { at: [1], tag: channeled-energy, name: Channeled Energy, text: "Whether your prayers heal the living or harm them. The good and the evil have no choice.", usual: [feature.positive-energy, feature.negative-energy] }
+   ```
+
+   **A talent that is itself a choice**, such as a feat on top. The handler `open-choice` adds one to the class of whoever has it. `choice` needs a name of its own, `tag` or `from` says what there is.
+
+   <!-- from: packages/rules-data/content/class-features/combat-trick.yaml -->
+   ```yaml
+   on:
+     progression.assembling: { handler: open-choice, params: { progression: class.rogue, choice: combat-trick, name: Combat Trick, text: "A feat that has to do with fighting, on top of the usual ones.", tag: combat-feat } }
+   ```
+
+   **A domain, or another small power with a number of uses a day:** three files, `class-features/x-domain.yaml` with `resources` and `book-spells`, `actions/x.yaml` with `uses`, and what the touch leaves behind in `conditions` or `spell-effects`. The bonus is worked out by the action and handed over in `state`. Copy `good-domain`, `touch-of-good` and `touched-by-good`, and add the domain to the list in `packages/rules-data/test/cleric-domains.test.ts`.
+
+   **Magic without being a caster.** `like` takes a spell as it is. Say its `save.dc`, `uses` and `provokes`. `offer-chosen` offers the one that the feature was chosen for: the choice stands for `$choice` in the id.
+
+   <!-- from: packages/rules-data/content/actions/major-magic-color-spray.yaml -->
+   ```yaml
+   like: action.color-spray
+   provokes: true
+   save: { dc: "11 + mod.int" }
+   uses: major-magic
+   ```
+
 6. **One feature, chosen for one of many.** `asks` lists what it can be chosen for, and what each word means: all tags in `is` have to fit. `target-is: $choice` asks for them. A second feature with `same: true` offers only what the first one was chosen for.
 
    <!-- from: packages/rules-data/content/class-features/favored-enemy-better.yaml -->

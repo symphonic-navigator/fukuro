@@ -1,0 +1,9 @@
+id: action.lesser-confusion
+name: Lesser Confusion
+text: One living creature loses its wits for a round.
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", except: [undead, construct] }
+save: { type: will, effect: negates }
+apply: [{ feature: feature.confused, duration: { rounds: 1 } }]
+spell: { lists: { bard: 1 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
+glyph: spiral
+shelf: [Control, Mind]

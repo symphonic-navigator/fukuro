@@ -1,0 +1,20 @@
+id: feature.calmed
+name: Calmed
+text: At peace. Does not attack and casts no spells, until somebody strikes.
+kind: condition
+tags: [compulsion, mind-affecting]
+rules:
+  - { rule: can-attack, set: false }
+  - { rule: can-cast, set: false }
+  - { rule: threatens, set: false }
+on:
+  feature.applied:
+    - { as: target, handler: lose-feature, params: { feature: feature.shaken, reason: calm } }
+    - { as: target, handler: lose-feature, params: { feature: feature.frightened, reason: calm } }
+    - { as: target, handler: lose-feature, params: { feature: feature.panicked, reason: calm } }
+    - { as: target, handler: lose-feature, params: { feature: feature.cowering, reason: calm } }
+    - { as: target, handler: lose-feature, params: { feature: feature.confused, reason: calm } }
+    - { as: target, handler: lose-feature, params: { feature: feature.raging, reason: calm } }
+  attack.declared: { as: target, handler: end-feature, params: { reason: attacked } }
+  damage.dealt: { as: target, handler: end-feature, params: { reason: hurt } }
+glyph: lyre

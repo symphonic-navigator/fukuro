@@ -1,0 +1,10 @@
+id: feature.knowledge-domain
+name: Knowledge Domain
+text: "A touch tells what a creature is. All fields of knowledge are class skills."
+kind: choice
+tags: [domain]
+actions: [action.lore-keeper]
+rules: [{ rule: class-skill, set: true, when: { tag: knowledge } }]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.detect-thoughts: 2 } } }
+glyph: book

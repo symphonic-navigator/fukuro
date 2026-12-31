@@ -1,0 +1,9 @@
+id: action.produce-flame
+name: Produce Flame
+text: "Flames in your hand, for a minute per level: throw them up to 120 feet, or touch somebody with them. 1d6 fire damage and 1 per level, up to 5."
+target: { kind: self }
+apply: [{ feature: feature.produce-flame, duration: { minutes: caster.level } }]
+spell: { lists: {}, school: evocation, descriptors: [fire] }
+worth: 5
+glyph: flame
+shelf: [Damage, Fire]

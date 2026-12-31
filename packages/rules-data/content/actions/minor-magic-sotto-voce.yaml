@@ -1,0 +1,6 @@
+id: action.minor-magic-sotto-voce
+name: Sotto Voce
+like: action.sotto-voce
+provokes: true
+uses: minor-magic
+save: { dc: "10 + mod.int" }

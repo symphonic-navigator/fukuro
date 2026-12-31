@@ -1,0 +1,10 @@
+id: feature.death-domain
+name: Death Domain
+text: "Wounds that go on bleeding, and fear of the grave."
+kind: choice
+tags: [domain]
+resources: { bleeding-touch: { max: "3 + mod.wis", per: rest } }
+actions: [action.bleeding-touch]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.cause-fear: 1 } } }
+glyph: grave

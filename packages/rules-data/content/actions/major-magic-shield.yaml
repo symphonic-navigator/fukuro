@@ -1,0 +1,5 @@
+id: action.major-magic-shield
+name: Shield
+like: action.shield
+provokes: true
+uses: major-magic

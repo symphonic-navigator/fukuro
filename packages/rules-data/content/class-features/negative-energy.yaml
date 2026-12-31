@@ -1,0 +1,9 @@
+id: feature.negative-energy
+name: Negative Energy
+text: Channeled energy harms the living or mends the undead. Any prepared spell can be turned into an inflict spell of the same level.
+kind: choice
+tags: [channeled-energy]
+prerequisites: [{ not: good }]
+features: [feature.spontaneous-harm]
+actions: [action.channel-harm, action.channel-mending]
+glyph: skull

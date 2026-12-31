@@ -1,0 +1,10 @@
+id: feature.luck-domain
+name: Luck Domain
+text: "A touch gives a friend two tries at everything."
+kind: choice
+tags: [domain]
+resources: { bit-of-luck: { max: "3 + mod.wis", per: rest } }
+actions: [action.bit-of-luck]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.true-strike: 1, action.aid: 2, action.protection-from-energy: 3 } } }
+glyph: prism

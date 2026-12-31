@@ -1,0 +1,9 @@
+id: feature.magic-weapon
+name: Magic Weapon
+text: Weapons count as magic, with +1 on attack and damage rolls.
+kind: spell-effect
+tags: [counts-as-magic]
+modifiers:
+  - { stat: attack, value: 1, type: enhancement, when: { tag: manufactured } }
+  - { stat: damage.weapon, value: 1, type: enhancement, when: { tag: manufactured } }
+glyph: sword

@@ -1,0 +1,8 @@
+id: action.throw-flame
+name: Throw Flame
+shelf: [Damage, Ranged, Fire]
+text: The flames in your hand fly up to 120 feet. 1d6 fire damage and 1 per level, up to 5.
+target: { kind: creature, range: 120 }
+attack: ranged-touch
+damage: [{ dice: 1d6, bonus: "min(5, caster.level)", type: fire }]
+glyph: flame

@@ -1,0 +1,9 @@
+id: action.protection-from-law
+name: Protection from Law
+text: "+2 on armor class and saves against lawful creatures, for a minute per level."
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.protection-from-law, duration: { minutes: caster.level } }]
+spell: { lists: { cleric: 1, wizard: 1 }, school: abjuration, descriptors: [chaotic] }
+glyph: ward
+shelf: [Protection]

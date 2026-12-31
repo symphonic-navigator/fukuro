@@ -1,0 +1,8 @@
+id: action.barkskin
+name: Barkskin
+text: The skin of a friend gets as tough as bark. +2 on natural armor, 3 from caster level 6 on, and so on up to 5. For 10 minutes per level.
+target: { kind: creature, who: allies, range: touch }
+apply: [{ feature: feature.barkskin, duration: { minutes: "10 * caster.level" } }]
+spell: { lists: { ranger: 2 }, school: transmutation, resistance: true }
+glyph: tree
+shelf: [Protection, Lasts long]

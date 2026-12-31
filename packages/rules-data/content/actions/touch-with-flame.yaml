@@ -1,0 +1,7 @@
+id: action.touch-with-flame
+name: Touch with Flame
+like: action.throw-flame
+shelf: [Damage, Melee, Fire]
+text: The flames in your hand burn whoever you touch. 1d6 fire damage and 1 per level, up to 5.
+target: { range: touch }
+attack: melee-touch

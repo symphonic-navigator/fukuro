@@ -1,0 +1,6 @@
+id: action.major-magic-color-spray
+name: Color Spray
+like: action.color-spray
+provokes: true
+save: { dc: "11 + mod.int" }
+uses: major-magic
