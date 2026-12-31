@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { spoken, voices } from '../recordings.ts'
 import type { Look } from '@fukuro/render'
 import { boothOf, leaveBooth } from '../gui/Mirror.tsx'
+import { shotOf } from '../faces.ts'
 import { mouthNow, playFile } from '../sound.ts'
 import { lookOfSpeaker } from '../speakers.ts'
 import { content, library, type Studio } from '../studio.ts'
@@ -57,7 +58,7 @@ function Face({ studio, look, name }: { studio: Studio; look: Look; name: string
     const element = ref.current!
     let here = true
     // Whoever looks around while they speak cannot be judged. Without a picture one still hears them.
-    boothOf(studio).then((made) => { if (here) { made.show({ ...look, calm: true }); made.enter(element, mouthNow) } }, () => {})
+    boothOf(studio).then((made) => { if (here) { made.show({ ...look, calm: true }); made.enter(element, { shot: shotOf({ turn: 8 }), frame: null, mouth: mouthNow }) } }, () => {})
     return () => { here = false; leaveBooth(element) }
   }, [studio, studio.picture, look])
   return <div ref={ref} className="mirror sticky top-0 z-10 h-72" role="img" aria-label={`${name}, speaking`} />
