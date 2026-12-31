@@ -44,6 +44,8 @@ export type Roof = z.infer<typeof RoofSchema>
 /** The weather that counts now: the first one whose condition holds. */
 export const weatherNow = (all: readonly Weather[], valueOf: (state: string) => unknown): Weather | null => all.find(({ when }) => when === undefined || valueOf(when.state) === when.is) ?? null
 export const underRoof = (roofs: readonly Roof[], x: number, y: number): boolean => roofs.some((roof) => coverOf(plain(roof)).at(x, y) !== null)
+/** Is there a roof overhead? The one answer for rain, thunder, houses and scripts: a landscape can know its own roofs, a scene can name some. */
+export const sheltered = (roofs: readonly Roof[], land: { shelter?(x: number, y: number): boolean } | undefined, x: number, y: number): boolean => (land?.shelter?.(x, y) ?? false) || underRoof(roofs, x, y)
 
 export interface Lightning {
   /** 0 is right here, 1 as far away as it gets. */

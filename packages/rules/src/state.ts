@@ -249,6 +249,8 @@ export const BattleMapSchema = z.strictObject({
   /** Squares with little light, and with none. */
   dim: z.array(z.string()).optional(),
   dark: z.array(z.string()).optional(),
+  /** Which house a square belongs to; without a number it lies outside. Hidden things are only noticed in passing from the same house. Without the list nobody asks. */
+  houses: z.record(z.string(), z.number().int()).optional(),
   /** Steps between layers, ladders, jumps. The cost is in feet. */
   links: z.array(z.strictObject({ from: z.string(), to: z.string(), kind: z.string(), cost: z.number(), oneWay: z.boolean().optional() })).optional(),
 })
