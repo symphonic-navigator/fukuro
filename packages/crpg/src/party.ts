@@ -30,8 +30,13 @@ export function leaveParty(w: World, creature: string): void {
 }
 /** Has turned against the party for good, or belongs to somebody who has. */
 export const isLost = ({ creatures }: Pick<GameState, 'creatures'>, id: string): boolean => Boolean(creatures[id]?.lost || creatures[creatures[id]?.link?.to ?? '']?.lost)
-/** With those who go wherever they go: wolves, dogs, horses. */
-export const withPets = (state: GameState, ids: readonly string[]): string[] => [...ids, ...Object.values(state.creatures).filter((c) => c.link?.as === 'pet' && ids.includes(c.link.to) && !ids.includes(c.id)).map((c) => c.id)]
+/** With those who go wherever they go: wolves, dogs, horses. Each stands right behind the one it belongs to. */
+export const withPets = (state: GameState, ids: readonly string[]): string[] => besideMasters(state, [...ids, ...Object.values(state.creatures).filter((c) => c.link?.as === 'pet' && ids.includes(c.link.to) && !ids.includes(c.id)).map((c) => c.id)])
+/** The same people, with everybody who belongs to one of them right behind that one. */
+export function besideMasters({ creatures }: Pick<GameState, 'creatures'>, ids: readonly string[]): string[] {
+  const master = (id: string): string | undefined => { const to = creatures[id]?.link?.to; return to !== undefined && to !== id && ids.includes(to) ? to : undefined }
+  return ids.filter((id) => master(id) === undefined).flatMap((id) => [id, ...ids.filter((other) => master(other) === id)])
+}
 /** After a fight: whoever still lies on the ground gets up, and is injured until the next rest. The dead stay where they are.
  * `falling`: "unhurt" is without the injury, and with "second-time" whoever was injured already and lies there again is dead.
  * Whoever got first aid that spares them neither dies of that nor is injured. */

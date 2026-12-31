@@ -19,6 +19,8 @@ export interface Hero extends Person {
   dead: boolean
   /** False: stays at home, or waits in the camp. */
   along: boolean
+  /** Whom this one belongs to: animal companions, familiars and other pets. Null for everybody who is their own. */
+  goesWith: { id: string; name: string } | null
   effects: readonly Effected[]
 }
 
@@ -877,6 +879,8 @@ export interface Pages {
       computer: boolean
       /** For companions, who can be given a name: how long it can be. Null for everybody else. */
       naming: { longest: number } | null
+      /** Who belongs to this hero. `what`: "Animal Companion 3, animal". */
+      companions: readonly { id: string; name: string; what: string }[]
     }
     orders: {
       /** Only a companion can be named. */
@@ -886,6 +890,8 @@ export interface Pages {
       /** When this hero reacts by themselves, asks, or lets it be. */
       openReactions(): void
       openPortrait(): void
+      /** The same page for a companion of this hero, or for the one it belongs to. */
+      show(id: string): void
     }
   }
   /** What the hero wears, and what lies in the bag. What is pointed at is tried on: <Figure> wears it, and the numbers move. */
