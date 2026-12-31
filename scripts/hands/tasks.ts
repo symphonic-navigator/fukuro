@@ -97,6 +97,14 @@ export const TASKS: Task[] = [
       await player.until('they are off', `!studio.settings.hints && !${HINT}`, 1)
     },
   },
+  {
+    name: 'Put away the words at the end of a fight', scene: 'raven-bluff', run: async (player) => {
+      await player.do('Walk', (hands) => { hands.push('left', UP); hands.wait(0.3) }, { often: true })
+      await player.ask(`(studio.backstage.combat.pop('won', 'Victory', '', 60), studio.refreshPicture(), true)`)
+      await player.do('Away with it', async (hands) => { await player.says('b', /Put it away/); hands.tap('b') }, { often: true })
+      await player.until('it is gone', 'studio.backstage.combat.banner === null', 1)
+    },
+  },
   // The words of the rules in a text, without a mouse.
   ...[
     { name: 'Have a word of the rules explained in the book of skills', scene: 'dry-cellar-tavern', open: async (player: Player) => {

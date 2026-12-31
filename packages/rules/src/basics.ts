@@ -19,7 +19,7 @@ export const BASICS: readonly Written[] = [
   slot('ring-2', 'Ring', 'right', 'ring', { look: { picture: 'ring-of-protection' }, takes: ['ring'], order: 4 }),
 
   ...['slashing', 'piercing', 'bludgeoning'].map((it) => hurts(it, { physical: true })),
-  hurts('fire', { glyph: 'flame', color: '#ff7a2a' }), hurts('cold', { glyph: 'frost', color: '#8fdcff' }), hurts('electricity', { glyph: 'bolt', color: '#a9a6ff' }), hurts('acid', { glyph: 'drop', color: '#a6e04a' }), hurts('sonic'),
+  hurts('fire', { glyph: 'flame', color: '#ff7a2a' }), hurts('cold', { glyph: 'frost', color: '#8fdcff' }), hurts('electricity', { glyph: 'bolt', color: '#a9a6ff' }), hurts('acid', { glyph: 'splash', color: '#a6e04a' }), hurts('sonic'),
   hurts('force', { glyph: 'missiles', color: '#b79bff' }), hurts('positive', { glyph: 'sun' }), hurts('negative', { glyph: 'skull' }), hurts('holy'), hurts('unholy'), hurts('untyped'),
 
   school('abjuration', 'ward', '#8fb8ff'), school('conjuration', 'star', '#ffd98a'), school('divination', 'eye', '#c8f0ff'), school('enchantment', 'spiral', '#ff8ad0'),

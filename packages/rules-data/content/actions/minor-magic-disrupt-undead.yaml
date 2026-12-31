@@ -1,0 +1,5 @@
+id: action.minor-magic-disrupt-undead
+name: Disrupt Undead
+like: action.disrupt-undead
+provokes: true
+uses: minor-magic

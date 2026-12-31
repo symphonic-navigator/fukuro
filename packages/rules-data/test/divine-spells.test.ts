@@ -249,6 +249,12 @@ describe('that heal', () => {
     cast([friend], undefined, 'str')
     expect(t.state.creatures[friend]!.abilityDamage).toEqual({ str: 1, dex: 1 })
   })
+  it('Lesser Restoration: no fatigue any more, also if no ability is damaged', () => {
+    const { t, friend, cast } = field(3, 'lesser-restoration', 2)
+    t.edit((w) => { w.applyFeature(friend, 'feature.fatigued', { source: friend }); w.state.encounter = null })
+    cast([friend])
+    expect(t.has(friend, 'feature.fatigued')).toBe(false)
+  })
   it('Remove Paralysis and Remove Blindness', () => {
     for (const [spell, of, feature] of [['remove-paralysis', 2, 'held'], ['remove-blindness', 3, 'blinded']] as const) {
       const { t, friend, cast } = field(5, spell, of)

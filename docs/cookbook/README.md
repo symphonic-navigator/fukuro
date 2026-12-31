@@ -67,6 +67,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Put scrolls and wands into chests and shops, or make another thing that carries spells | [add-scrolls-and-wands.md](add-scrolls-and-wands.md) |
 | Change the two rows of the action bar and the groups that fill themselves, or say who is healed by what harms others | [change-the-action-bar.md](change-the-action-bar.md) |
 | Add a class: spells without preparing, bloodlines, songs, favored enemies, fighting styles | [add-a-class.md](add-a-class.md) |
+| Add a cantrip: a small spell that never runs out; make somebody tired or dazzled; give temporary hit points | [add-a-cantrip.md](add-a-cantrip.md) |
 | Give somebody a companion that comes with a feature and grows with them: an animal, a familiar | [give-somebody-a-companion.md](give-somebody-a-companion.md) |
 | Add a people to play, with traits to choose from; let players choose among several peoples; favored classes | [add-a-people.md](add-a-people.md) |
 | Say what a weapon, spell, class, people or creature looks like, or bring ready-made heroes | [say-what-things-look-like.md](say-what-things-look-like.md) |
@@ -98,7 +99,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Dig a pit that somebody falls into and has to climb out of | [dig-a-pit.md](dig-a-pit.md) |
 | Lay a trap, on the ground, a chest or a door; invent one | [add-a-trap.md](add-a-trap.md) |
 | Give ground a look of its own: moss, runes, slime, a sign over blessed water | [paint-the-ground.md](paint-the-ground.md) |
-| Say on whom a skill works, so that they stand on green and everybody else says why not | [say-on-whom-a-skill-works.md](say-on-whom-a-skill-works.md) |
+| Say on whom a skill works, so that they stand on green and everybody else says why not, and how far it goes | [say-on-whom-a-skill-works.md](say-on-whom-a-skill-works.md) |
 | Add a team skill, or something that works only beside or across from a friend | [add-a-team-skill.md](add-a-team-skill.md) |
 | Let somebody do something outside of their turn: counter, parry, raise a shield; or change what it costs | [add-a-reaction.md](add-a-reaction.md) |
 | Let code of a game decide something: rules, fights, dialogues, shops, music, lines on a page | [write-a-script.md](write-a-script.md) |

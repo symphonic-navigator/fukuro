@@ -2,7 +2,7 @@
 // The page and the card are made of this in the Studio. Recipe: docs/cookbook/let-the-party-prepare.md.
 import { actionValue, castable, change, execute, answer, highestSlot, isHarmful, listOf, look, maxTargets, onlyInFight, preparable, spellbooks, spellLevelIn, stack, targetProblem, type Action, type AnyCommand, type BonusType, type Content, type CastOption, type CountedPart, type Feature, type GameState, type Instance, type World } from '@fukuro/rules'
 import { doDeed } from './deeds.ts'
-import { keyOf, kit, type Shortcut } from './kit.ts'
+import { helpsSkillsAlone, keyOf, kit, type Shortcut } from './kit.ts'
 import { activeParty } from './party.ts'
 import { SETTINGS, type RunDeps, type RunEvent, type RunSettings } from './run.ts'
 import type { StoryWorld } from './story.ts'
@@ -315,7 +315,7 @@ export function prepSums(board: PrepBoard, plan: PrepPlan, part: PrepPart | null
   return look({ ...calm, instances: { ...calm.instances, ...Object.fromEntries(on.map((it) => [it.id, it])) } }, content, (w) => Object.fromEntries(people.map((p) => [p, { ac: w.stat(p, 'ac').total, attack: w.stat(p, 'attack').total, fort: w.stat(p, 'save.fort').total, ref: w.stat(p, 'save.ref').total, will: w.stat(p, 'save.will').total }])))
 }
 
-/** A plan for whoever does not want to make one. It wastes nothing: only what helps, on whom it helps most, and at most half of what a level has. `only`: out of these. */
+/** A plan for whoever does not want to make one. It wastes nothing: only what helps, on whom it helps most, and at most half of what a level has. What helps skills alone is not for a fight. `only`: out of these. */
 export function suggestedPlan(board: PrepBoard, only?: readonly string[]): PrepPlan {
   const plan: PrepPlan = {}
   const spent: Stock = {}
@@ -325,6 +325,7 @@ export function suggestedPlan(board: PrepBoard, only?: readonly string[]): PrepP
     const worth = new Map(buff.whom.map((p) => [p, prepWorth(board, plan, buff, p)]))
     const gains = (p: string) => worth.get(p)!.gains
     // What has a price, and what is no number, is for the player to decide. What one casts on oneself is always meant to help.
+    if (!only && part !== 'day' && helpsSkillsAlone(board.content.action(buff.id), board.content)) continue
     const good = buff.whom.filter((p) => !worth.get(p)!.vain && gains(p).every((g) => g.by > 0) && (gains(p).length > 0 || buff.aim === 'self'))
     const rank = (p: string) => { const score = gains(p).map((g) => /^score\.(.+)$/.exec(g.stat)?.[1]).find(Boolean); return score ? board.scores[p]![score]! : board.front[p]! }
     good.sort((a, b) => rank(b) - rank(a) || board.people.indexOf(a) - board.people.indexOf(b))

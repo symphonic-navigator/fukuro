@@ -1,7 +1,7 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
-import { averageHit, damageSpan, sees, whoMayStrike, actionDc, Company, type PlaceKind, type Together, type BattleMap, fixtureArea, operateProblem, pendingWork, smashChance, smashProblem, type Work,
-  disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, canReach, change, chargePath, chargeTrouble, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewDefensive, previewResistance, previewAid, previewSave, previewTouch, profile, shortfall, space, threatenedSquares, threatLow, together,
-  spellbooks, tagsOf, worksWithoutRoll, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type Peril, type Options, type Point, type SpellOption, type Victim, type World, } from '@fukuro/rules'
+import { averageHit, damageSpan, sees, whoMayStrike, actionDc, Company, type PlaceKind, type Together, type BattleMap, fixtureArea, fixtureRange, operateProblem, pendingWork, smashChance, smashProblem, type Work,
+  disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, canReach, change, chargePath, chargeTrouble, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewDefensive, previewResistance, previewAid, previewSave, previewTouch, profile, rangeSquares, shortfall, space, threatenedSquares, threatLow, together,
+  spellbooks, tagsOf, weaponSquares, worksWithoutRoll, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type Peril, type Options, type Point, type SpellOption, type Victim, type World, } from '@fukuro/rules'
 import { spanWords } from '../gui/action-facts.ts'
 import { coats, coatsAgainst, delayTargets, HEROES, keyOf, kit, steeredBy, veilWords, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
 import type { Hit, Overlays, Point2 } from '@fukuro/render'
@@ -280,7 +280,7 @@ export class Commander<B extends Board = Session> {
     switch (shortcut.kind) {
       case 'order': case 'ready': case 'potion': return false
       case 'spell': return !aimless(shortcut.spell)
-      case 'action': return on === null && !aimless(shortcut.action)
+      case 'action': return on !== true && !aimless(shortcut.action)
       case 'device': return !aimless(this.session.content.item(shortcut.base).use!)
       default: return true
     }
@@ -398,8 +398,9 @@ export class Commander<B extends Board = Session> {
   }
 
   /** The spell or ability being aimed. */
-  aiming(): { option: AimedOption | SpellOption | DeviceOption; id: string; casterLevel: number } | null {
-    const { armed, options } = this
+  aiming(): { option: AimedOption | SpellOption | DeviceOption; id: string; casterLevel: number } | null { return this.#aimingWith(this.armed) }
+  #aimingWith(armed: Armed | null): ReturnType<Commander['aiming']> {
+    const { options } = this
     if (!options || !armed) return null
     if (armed.kind === 'spell') {
       const option = options.spells.find((s) => s.spell === armed.spell && s.book === armed.book && s.level === armed.level)
@@ -925,9 +926,12 @@ export class Commander<B extends Board = Session> {
       Object.assign(result, { notes }, runs && { runs: runs.map(({ target, ...run }) => ({ ...run, faint: hit?.actor !== target })) })
       squares.works = under
     }
+    const intent = this.intent(hit)
+    // Whoever walks up first does it from there.
+    const range = this.#range(intent && 'command' in intent && intent.then ? this.#endOf(intent) : null)
+    if (range.length > 0) squares.range = range
     if (!armed && this.choosing()) return this.eyed ? { ...result, marked: [this.eyed] } : result
     if (!armed && field) return result
-    const intent = this.intent(hit)
     const aim = this.aiming()
     if (aim) {
       if (aim.option.kind === 'creatures') result.marked = [...this.chosen, ...(hit?.actor && intent && !('problem' in intent) ? [hit.actor] : [])]
@@ -996,14 +1000,50 @@ export class Commander<B extends Board = Session> {
     const p = { actor: this.actor!, action: this.session.content.action(aim.id), casterLevel: aim.casterLevel }
     return look(at ? this.#standingAt(at) : this.session.snapshot.state, this.session.content, (w) => shortfall(w, p, target))
   }
+  /** What is armed, or would be after a press on what is looked at in the bar. */
+  #inHand(): Armed | null {
+    const looked = this.armed ? null : this.looksAt()
+    return this.armed ?? (looked && looked.problem === null ? this.#armedFor(looked) : null)
+  }
+  #reached: { state: GameState; of: Map<string, string[]> } | null = null
+  /** How far the skill in hand goes, from here or from where one goes first. Empty without a skill, and if it has no limit here. */
+  #range(at: Point | null): string[] {
+    const { state } = this.session.snapshot
+    const would = this.#inHand()
+    if (!would) return []
+    const key = JSON.stringify([this.actor, would, at])
+    // Asked for every picture, and only another state has other answers. Whoever leafs through the bar comes back to the same skills.
+    if (this.#reached?.state !== state) this.#reached = { state, of: new Map() }
+    const known = this.#reached.of.get(key)
+    if (known) return known
+    const squares = look(at ? this.#standingAt(at) : state, this.session.content, (w) => this.#reachOf(w, would)).map(space.keyOf)
+    this.#reached.of.set(key, squares)
+    return squares
+  }
+  #reachOf(w: World, would: Armed): Point[] {
+    const { actor, options } = this
+    if (!actor || !options) return []
+    const aim = this.#aimingWith(would)
+    if (aim) return rangeSquares(w, { actor, action: this.session.content.action(aim.id), casterLevel: aim.casterLevel })
+    switch (would.kind) {
+      case 'attack': return weaponSquares(w, actor, would.weapon, would.thrown)
+      case 'full-attack': {
+        const next = (options.fullAttack.running ? options.fullAttack.slots : slotsOf(w, actor, would.style))[0]
+        return next ? weaponSquares(w, actor, next.weapon) : []
+      }
+      case 'trip': case 'disarm': case 'bull-rush': return weaponSquares(w, actor, mainWeapon(w, actor))
+      case 'thing': { const thing = w.state.encounter?.fixtures[would.thing]; return thing ? fixtureRange(w, actor, thing) : [] }
+      // A charge shows its runs. The rest goes to nobody.
+      default: return []
+    }
+  }
   #seen: { state: GameState; key: string; field: Field | null } | null = null
   /** On whom the skill that is armed, or looked at in the bar, does all that it is made for: whoever a press now would do it to. Null: it is not aimed at anybody. */
   #field(): Field | null {
     const { state } = this.session.snapshot
     const { armed, chosen } = this
     const found = this.#found
-    const looked = armed ? null : this.looksAt()
-    const would = armed ?? (looked && looked.problem === null ? this.#armedFor(looked) : null)
+    const would = this.#inHand()
     if (!would) return null
     const key = JSON.stringify([this.actor, would, chosen, this.defensive])
     // Asked for every picture, and only another state has another answer.

@@ -50,23 +50,6 @@ export const DIVINE: AnyHandler[] = [
     },
   }),
   defineHandler({
-    name: 'temporary-hit-points', on: ['feature.applied', 'feature.ending'],
-    doc: 'Temporary hit points while this lasts: the dice and the bonus. They do not add up with others, the better count. Listen to both moments with `as: target`: at feature.ending what is left of them goes.',
-    params: z.strictObject({ dice: z.string().optional(), bonus: Amount.default(0) }),
-    run(ctx, event, moment) {
-      const { state } = ctx.instance
-      if (event.feature !== ctx.feature.id) return
-      const creature = ctx.creature(ctx.self)
-      if (moment === 'feature.ending') { creature.temporary = Math.max(0, creature.temporary - Number(state['lent'] ?? 0)); return }
-      if ('instance' in event && event.instance !== ctx.instance.id) return
-      const { dice, bonus } = ctx.params
-      const amount = dice ? ctx.roll(dice, ctx.instance.source, ctx.feature.name, 1, { bonus: ctx.value(bonus) }) : ctx.value(bonus)
-      const before = creature.temporary
-      ctx.temporaryHp(ctx.self, amount)
-      state['lent'] = creature.temporary - before
-    },
-  }),
-  defineHandler({
     name: 'slip-free', on: 'turn.started', doc: 'Whoever begins a turn held by one of these features gets rid of all of them. It costs a use each time.', params: z.strictObject({ features: z.array(FeatureId).min(1), uses: z.string() }),
     run(ctx) {
       const holding = ctx.params.features.filter((id) => ctx.has(ctx.self, id))

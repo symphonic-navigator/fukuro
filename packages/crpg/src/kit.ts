@@ -1,5 +1,5 @@
 // Everything a creature can do, as one list with one form, for skill bars, books and whoever else wants to offer it.
-import { currentActor, isHarmful, look, needsSquares, newTurn, onlyInFight, optionsFor, READIED_ATTACK, reactionsOf, type AimedOption, type Content, type Cost, type Encounter, type GameState } from '@fukuro/rules'
+import { currentActor, isHarmful, look, needsSquares, newTurn, onlyInFight, optionsFor, READIED_ATTACK, reactionsOf, type Action, type AimedOption, type Content, type Cost, type Encounter, type GameState } from '@fukuro/rules'
 import { z } from 'zod'
 
 // `step` is only in old saves. One square and nothing else is that step by itself.
@@ -60,6 +60,12 @@ export const isBlessing = (ability: Ability, content: Content): boolean => {
   const action = content.action(ability.shortcut.spell)
   const shines = action.apply.some(({ feature }) => content.feature(feature).rules.some((r) => r.rule === 'sheds-light'))
   return !isHarmful(action) && !needsSquares(action) && action.apply.length > 0 && !shines
+}
+
+/** It makes somebody better at skills, and at nothing else: of no use in a fight. */
+export const helpsSkillsAlone = (action: Action, content: Content): boolean => {
+  const all = action.apply.flatMap(({ feature }) => content.feature(feature).modifiers)
+  return all.length > 0 && all.every(({ stat }) => stat.startsWith('skill.'))
 }
 
 const nobody = (list: { problem: string | null }[]): string | null => (list.some((t) => t.problem === null) ? null : list.length === 0 ? 'nobody there' : 'nobody in reach of it from here')

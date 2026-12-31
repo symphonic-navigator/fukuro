@@ -1,10 +1,10 @@
 id: action.calming-touch
 name: Calming Touch
 shelf: [Healing]
-text: A friend you touch is no longer shaken or sickened.
+text: A friend you touch is no longer tired, shaken or sickened.
 target: { kind: creature, who: allies, range: touch }
 uses: calming-touch
 roll: No roll
 handler: end-features
-params: { features: [feature.shaken, feature.sickened], reason: a calming touch }
+params: { features: [feature.fatigued, feature.shaken, feature.sickened], reason: a calming touch }
 glyph: heart

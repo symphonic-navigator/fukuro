@@ -203,8 +203,9 @@ export function pressSkill(up: LevelUp, sheet: LevelSheet, id: string): Pressed 
 
 // ---- spells ----
 
-export function spellCards({ rows }: SpellGroup, content: Content): Card[] {
-  return rows.map((row) => {
+/** What they know already is no choice any more, and neither is what they are just giving up. */
+export function spellCards({ rows, swap }: SpellGroup, content: Content): Card[] {
+  return rows.filter((row) => (row.now > 0 || row.most > 0) && row.id !== swap?.given).map((row) => {
     const { glyph, shelf, spell } = content.action(row.id)
     const { kind, roll } = howOf(content.action(row.id))
     return { id: row.id, name: row.name, text: row.text, glyph: drawn(glyph ?? (spell ? content.school(spell.school)?.glyph : undefined), 'spiral'), ...placed(shelf), how: [kind, roll].filter(Boolean).join(', '), on: row.now > 0, because: null }

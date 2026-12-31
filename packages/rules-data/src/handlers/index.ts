@@ -7,6 +7,7 @@ import { GENERAL } from './general.ts'
 import { TRAPS } from './traps.ts'
 import { GROUND } from './ground.ts'
 import { REACTIONS } from './reactions.ts'
+import { SONGS } from './songs.ts'
 import { SPELLS } from './spells.ts'
 
-export const HANDLERS: AnyHandler[] = [...GENERAL, ...ACTIONS, ...SPELLS, ...DIVINE, ...CREATURES, ...CONTROL, ...REACTIONS, ...GROUND, ...TRAPS]
+export const HANDLERS: AnyHandler[] = [...GENERAL, ...ACTIONS, ...SPELLS, ...DIVINE, ...SONGS, ...CREATURES, ...CONTROL, ...REACTIONS, ...GROUND, ...TRAPS]

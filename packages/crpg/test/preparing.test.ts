@@ -87,6 +87,9 @@ describe('what it is worth', () => {
     // Whoever strikes hardest is made stronger. What also has a price is left to the player.
     expect(plannedOn(usual, buffIn(board, 'action.bulls-strength')!)).toEqual(['brana'])
     expect(usual['action.enlarge-person']).toBeUndefined()
+    // Better words are no help in a fight. Whoever wants them there puts them in, or the game names them.
+    expect(usual['action.enhanced-diplomacy']).toBeUndefined()
+    expect(suggestedPlan(board, ['action.enhanced-diplomacy'])['action.enhanced-diplomacy']!.on).toEqual(all)
     expect(prepWork(board, usual, 'worst', { rested: true }).misses).toEqual([])
     for (const [id, line] of Object.entries(usual)) for (const who of line.on) expect([id, who, prepWorth(board, usual, buffIn(board, id)!, who).vain]).toEqual([id, who, false])
   })

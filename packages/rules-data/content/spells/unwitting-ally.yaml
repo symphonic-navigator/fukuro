@@ -1,0 +1,10 @@
+id: action.unwitting-ally
+name: Unwitting Ally
+text: For a round an enemy stands in the way of its own friends. It counts as one of yours when somebody is flanked, and not as one of theirs.
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", except: [undead, construct] }
+save: { type: will, effect: negates }
+apply: [{ feature: feature.unwitting-ally, duration: { rounds: 1 } }]
+spell: { lists: { bard: 0 }, school: enchantment, descriptors: [charm, mind-affecting], resistance: true }
+worth: 0.5
+glyph: flank
+shelf: [Control, Mind]

@@ -1,0 +1,10 @@
+id: action.enhanced-diplomacy
+name: Enhanced Diplomacy
+text: +2 competence bonus on the next Diplomacy or Intimidate check.
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.enhanced-diplomacy, duration: { minutes: 1 } }]
+spell: { lists: { cleric: 0 }, school: divination, resistance: true }
+worth: 0
+glyph: mug
+shelf: [Strength for friends]

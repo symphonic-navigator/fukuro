@@ -9,6 +9,12 @@ asks:
   daze: { name: Daze }
   light: { name: Light }
   resistance: { name: Resistance }
+  acid-splash: { name: Acid Splash }
+  disrupt-undead: { name: Disrupt Undead }
+  flare: { name: Flare }
+  jolt: { name: Jolt }
+  sotto-voce: { name: Sotto Voce }
+  touch-of-fatigue: { name: Touch of Fatigue }
 resources: { minor-magic: { max: 3, per: rest } }
 on:
   actions.listing: { handler: offer-chosen, params: { action: action.minor-magic-$choice } }

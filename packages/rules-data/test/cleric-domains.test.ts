@@ -124,9 +124,9 @@ describe('touches that harm', () => {
 describe('touches that help', () => {
   it('Community: takes fear and sickness off a friend', () => {
     const { t, friend, use } = field(1, 'community')
-    t.edit((w) => { for (const f of ['shaken', 'sickened']) w.applyFeature(friend, `feature.${f}`, { source: friend }) })
+    t.edit((w) => { for (const f of ['fatigued', 'shaken', 'sickened']) w.applyFeature(friend, `feature.${f}`, { source: friend }) })
     use('calming-touch', friend)
-    expect(['shaken', 'sickened'].map((f) => t.has(friend, `feature.${f}`))).toEqual([false, false])
+    expect(['fatigued', 'shaken', 'sickened'].map((f) => t.has(friend, `feature.${f}`))).toEqual([false, false, false])
   })
   it('Good: a sacred bonus of half the level on nearly everything, at least 1', () => {
     for (const [level, bonus] of [[1, 1], [5, 2]] as const) {

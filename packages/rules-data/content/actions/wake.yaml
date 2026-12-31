@@ -1,9 +1,9 @@
 id: action.wake
 name: Wake Up
 shelf: [Healing]
-text: Shakes a sleeper awake.
+text: Shakes somebody awake who sleeps or listens spellbound.
 target: { kind: creature, range: touch }
 handler: end-features
 roll: No roll
-params: { features: [feature.asleep], reason: shaken awake }
+params: { features: [feature.asleep, feature.fascinated], reason: shaken awake }
 glyph: rise

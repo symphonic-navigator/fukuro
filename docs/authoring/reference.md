@@ -29,9 +29,13 @@ Use them under `on:` in a feature.
 | `drop-held` | `feature.applied` | As soon as this takes hold, the bearer drops what is in its hands. In a fight only. Listen with `as: target`. |  |
 | `dull` | `feature.applied` | Rolls once how much some scores of the bearer lose while this lasts, and writes it into the state under the names of the abilities, but never so much that less than 1 is left. Modifiers take it from there: "-state.int". Listen with `as: target`. | `dice`: string, `abilities`: list of str or dex or con or int or wis or cha |
 | `end-feature` | any where something happens | Ends the feature. | `reason?`: string |
+| `ends-when-cast-at` | `spell.cast` | Ends as soon as somebody who is no friend of the bearer casts a spell at them. Listen with `as: anyone`. | `reason?`: string |
+| `ends-with` | `feature.ending` | Lasts only as long as whoever has caused it keeps `feature` up. Listen with `as: anyone`. | `feature`: feature id, `reason?`: string |
+| `ends-without` | `feature.applied`, `feature.ending` | Ends when nobody has `feature` from the bearer any more, or when nobody has got it in the beginning. Listen with `as: anyone`. | `feature`: feature id, `reason?`: string |
 | `extra-attack` | `attacks.assembling` | One more attack in a full attack at the full bonus. With `penalty` all attacks suffer it; `style: true` means the player has to choose it. | `penalty?`: number, `style?`: boolean, `ranged?`: boolean |
 | `extra-damage` | `damage.building` | Adds dice of damage. They are not multiplied by a critical hit. For a weapon property use: when: { using: this-item }. | `dice?`: string, `times?`: number,string, `bonus?`: number,string, `type`: string, `precision?`: boolean, `critical?`: boolean |
 | `follow-up-trip` | `damage.dealt` | After a hit, tries to trip the target as a free action that does not provoke. |  |
+| `free-with-total` | any where something happens | Everybody who has `among` from the bearer gets another save against the spells that already hold them, with `total` as its result. Only spells that allow a save, last for a time, and have one of the `tags`. Mark a spell whose effect is over in an instant with the tag `instantaneous`: what it leaves behind stays. `seen`: only for those who can see the bearer. | `among`: feature id, `tags`: list of string, `total`: number,string, `seen?`: boolean |
 | `gain` | any where something happens | Adds uses to a resource, up to its maximum. With `empty: true` the resource begins at 0. At feature.applied it counts only the feature itself, not others that come to the bearer. | `uses`: string, `amount?`: number,string |
 | `harm-bearer` | any where something happens | The bearer takes dice of damage of a kind that resistances and immunities can stop, half or nothing after a save if one is given. For ground that burns: listen at `ground.felt`. | `dice`: string, `type`: string, `save?`: { type: fort or ref or will, dc: number,string, effect: half or negates } |
 | `hold-on` | `damage.dealt` | Whoever is struck while they hang on the wall of a pit needs another check to climb, or falls. What the pit itself does shakes nobody off. For the feature a pit gives. |  |
@@ -56,22 +60,25 @@ Use them under `on:` in a feature.
 | `rend` | `attacks.finished` | Enough hits of one kind on the same target in a full attack do extra damage. | `label`: string, `hits`: number, `dice`: string, `bonus?`: number,string |
 | `reset-state` | any where something happens | Sets the state of the feature back to its beginning. |  |
 | `reveal` | `spell.cast` | Ends the feature when a spell is aimed at an enemy. |  |
+| `roll-skill` | any where something happens | Throws a skill check without a goal and keeps the result in `state` under `key`, for others to measure themselves by. With `feature.applied` it is thrown once, when this feature begins. | `skill`: skill id, `key`: string |
 | `roll-state` | any where something happens | Rolls dice into a value in the state of the feature. | `key`: string, `dice`: string, `bonus?`: number,string, `max?`: number |
 | `roll-twice` | `roll.before` | Rolls two d20 instead of one and keeps the better, or with `keep: low` the worse. Both at once cancel each other. `purpose` is the beginning of the kind of roll ("attack", "save", "skill"), or several of them; without it every d20. With `uses` it happens by itself as long as there is a use left. Narrow it with `when: { tag: skill.bluff }`. | `keep?`: high or low, `purpose?`: string or list of string, `uses?`: string |
 | `save-to-end` | `turn.started`, `turn.ended` | A save ends the feature. With `costs-turn` a success takes the rest of the turn. | `save`: fort or ref or will, `dc`: number,string, `tags?`: list of string, `costs-turn?`: boolean |
+| `save-when-near` | `turn.ended` | Whenever somebody who is no friend of the bearer ends a turn within `feet`, a new save ends the feature. Whoever has caused it does not count. Listen with `as: anyone`. | `feet`: number,string, `save`: fort or ref or will, `dc`: number,string, `tags?`: list of string |
 | `scale-leaning` | `leaning.changing` | Every move of a leaning in one direction counts so many times. 0: that way is closed. | `leaning`: leaning id, `towards?`: low or high or both, `times`: number,string |
 | `set-roll` | `roll.before` | Some kinds of d20 roll always show the same number. `purpose` is the beginning of the kind of roll ("attack", "save", "skill"), or several of them. | `purpose`: string or list of string, `to`: number |
 | `share-damage` | `damage.taking` | Whoever has caused this feature takes half of all damage in place of the bearer, as long as they stand. Listen with `as: target`. |  |
 | `slip` | `ground.felt`, `movement.entered-square` | Slippery ground. Whoever walks on it needs a check once a round, or gets no further (`feature`) and falls unless they save against Reflex. 5 or more below the DC: they fall. Whoever has it come under them only saves. The DC of the save is state.dc if a spell has made it. Listen at both moments. | `dc`: number,string, `skill?`: string, `feature`: feature id |
 | `slip-free` | `turn.started` | Whoever begins a turn held by one of these features gets rid of all of them. It costs a use each time. | `features`: list of feature id, `uses`: string |
 | `spiritual-weapon` | `turn.started` | The weapon strikes state.target, or the nearest enemy once that one is down. |  |
+| `stand-in-for-save` | `save.after` | Where a save of the bearer has failed, `total` counts instead if it is higher than what they had thrown. Listen with `as: saver`, and say with `when` against what. `seen`: only for those who can see whoever has caused it. | `total`: number,string, `seen?`: boolean |
 | `stay-up` | `creature.dropping` | Whoever is about to fall gets a feature that lends them hit points instead, if these are enough to keep them at 0 or above. It costs a use. | `feature`: feature id, `lends`: number,string, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration, `uses`: string |
 | `sticky-zone` | `movement.entered-square` | Whoever enters the zone needs a maneuver or Escape Artist check, or gets stuck. | `feature`: feature id |
 | `stop-regeneration` | `damage.dealt` | Some kinds of damage hold up regeneration until the end of the next recovery. | `types`: list of string |
 | `suffer` | `turn.started` | The bearer takes damage of a kind that resistances and immunities can stop, one die with so many sides. For burning, acid and the like. | `sides`: number,string, `type`: string |
 | `swap-action` | `actions.listing` | Puts a better action in the place of another. | `from`: action id, `to`: action id |
 | `take-back-ground` | any where something happens | All of a ground that the bearer has made is gone, such as when they fall. | `ground`: ground id |
-| `temporary-hit-points` | `feature.applied`, `feature.ending` | Temporary hit points while this lasts: the dice and the bonus. They do not add up with others, the better count. Listen to both moments with `as: target`: at feature.ending what is left of them goes. | `dice?`: string, `bonus?`: number,string |
+| `temporary-hit-points` | `feature.applied`, `feature.ending`, `damage.dealt` | At `feature.applied` the bearer gets temporary hit points, `dice` and `bonus` together. At `feature.ending` what is left of them goes. At `damage.dealt` the feature ends if none are left. Listen with `as: target`. | `dice?`: string, `bonus?`: number,string |
 | `then-apply` | `feature.ending` | When this feature ends, another one follows, such as fatigue after a rage. | `feature`: feature id, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
 | `trap-attack` | `trap.sprung` | The trap attacks whoever it hits, against their armor class: a bolt, a blade, a falling stone. `also`: more damage on a hit, not multiplied less or more than the rest. `count`: how many attacks, as dice. | `attack`: number, `dice`: string, `type?`: string, `critical?`: { from: number, times: number }, `ranged?`: boolean, `also?`: list of { dice: string, type: string }, `count?`: string |
 | `trap-fall` | `trap.sprung` | The floor gives way: a fall of so many feet, unless a Reflex save helps. `spikes`: what waits at the bottom, as with trap-attack. Whoever flies stays up. | `feet`: number, `dc`: number,string, `spikes?`: { attack: number, dice: string, type: string, critical: { from: number, times: number }, count: string } |
@@ -112,6 +119,7 @@ Use them as `handler:` in an action or spell, with `params:`.
 | `for-rounds` | Those who fail the save get the feature for a number of rounds that is rolled, once for all. | `feature`: feature id, `rounds`: string |
 | `hit-dice-pool` | Affects creatures up to a number of hit dice, the weakest first, each with a save. | `pool`: number,string, `save`: fort or ref or will, `feature`: feature id, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
 | `know-by-touch` | The party learns about the target what a check with this total would have told: one part for reaching the DC, one more for each 5 above it. | `total`: number,string |
+| `needs-calm` | Works only on those who can see who does it and have nothing else to worry about: no enemy of theirs but the doer is within `feet`. Whoever has `mark` has had enough of it: give it with `apply` and `save: succeeded`. | `feet`: number,string, `mark?`: feature id |
 | `once-each` | Works on each creature only once: whoever it has reached gets `mark` for that long, and is refused as long as they have it. | `mark`: feature id, `duration?`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
 | `push` | Pushes everybody who fails the save, or everybody it reaches if there is none, straight back: into fire, into a pit, over an edge. A wall and other creatures stop them. Nobody is moved who is more than one size larger. `feet` counts in squares of 5. | `feet?`: number,string |
 | `restore` | Gives back so many points of one ability that was damaged. With several, whoever does it chooses. Ends `features` as well. | `dice`: string, `features?`: list of feature id |
@@ -246,6 +254,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `can-cast` | true | False: no spells. |
 | `holds-weapons` | true | False: weapons in hand do not count, only natural attacks (a transformed body). |
 | `can-move` | true | False: stuck in place. |
+| `can-charge` | true | False: cannot charge (fatigued). |
 | `single-action` | false | True: one standard or one move action per turn (staggered, zombies). |
 | `move-only` | false | True: only one move action per turn (nauseated). |
 | `helpless` | false | True: Dexterity counts as 0 and melee attacks get +4. |
@@ -258,6 +267,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `loses-dex` | false | True: denied the Dexterity bonus to AC without being flat-footed. |
 | `never-flat-footed` | false | True: keeps the Dexterity bonus while flat-footed or attacked unseen. |
 | `cannot-be-flanked` | false | True: flanking gives no bonus against this creature. |
+| `flanks-for-enemies` | false | True: when somebody is flanked it counts as a friend of its enemies, and not of its own side. |
 | `invisible` | false | True: cannot be seen by those without a special sense. |
 | `sees-invisible` | false | True: invisibility does not matter. |
 | `sheds-light` | 0 | Feet of normal light around it, such as from a torch. |

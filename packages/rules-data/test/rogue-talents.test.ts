@@ -157,6 +157,9 @@ describe('the ready-made rogue', () => {
     expect(t.look((w) => spellbooks(w, id))).toEqual([])
     expect(faultsOf(rogue(2, ['minor-magic:daze'], { scores: { ...TENS, int: 9 } })).join()).toMatch(/needs INT 10/)
   })
+  it('Minor Magic knows each attacking cantrip of the wizards', () => {
+    for (const spell of ['acid-splash', 'disrupt-undead', 'flare', 'jolt', 'sotto-voce', 'touch-of-fatigue']) expect([spell, faultsOf(rogue(2, [`minor-magic:${spell}`])), content.action(`action.minor-magic-${spell}`).uses]).toEqual([spell, [], 'minor-magic'])
+  })
   it('Major Magic: needs Minor Magic and Intelligence 11, twice a day, DC 11 + Intelligence, with the level as caster level', () => {
     expect(faultsOf(rogue(4, ['minor-magic:daze', 'major-magic:magic-missile']))).toEqual([])
     expect(faultsOf(rogue(2, ['major-magic:magic-missile'])).join()).toMatch(/Minor Magic/)

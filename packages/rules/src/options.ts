@@ -120,13 +120,14 @@ export function optionsFor(w: World, actor: string): Options {
   const aimed = (id: string, casterLevel: number): AimedOption => {
     const action = w.content.action(id)
     const p = { actor, action, casterLevel }
-    const { kind } = action.target
+    const off = switchesOff(w, actor, action)
+    const kind = off ? 'self' : action.target.kind
     const cost = costOf(w, actor, action)
     const uses = action.uses ? Math.max(0, w.usesLeft(actor, action.uses)) : null
-    const choosing = kind === 'creature' || kind === 'creatures' || action.shots !== undefined
+    const choosing = kind === 'creature' || kind === 'creatures' || (action.shots !== undefined && !off)
     return {
       id, name: action.name, text: action.text ?? '', cost, uses, count: maxTargets(w, p), range: rangeOf(w, p),
-      problem: costProblem(w, actor, cost) ?? (uses !== null && uses < 1 && !switchesOff(w, actor, action) ? 'no uses left' : null) ?? needProblem(w, actor, action) ?? aidProblem(w, actor, action),
+      problem: costProblem(w, actor, cost) ?? (uses !== null && uses < 1 && !off ? 'no uses left' : null) ?? (off ? null : needProblem(w, actor, action) ?? aidProblem(w, actor, action)),
       kind: choosing ? 'creatures' : kind === 'self' || (kind === 'burst' && action.target.range === 0) ? 'self' : 'place',
       targets: choosing ? [actor, ...others].map((target) => ({ target, problem: targetProblem(w, p, target), chance: action.aid && aidNeed(w, action.aid, target) === null ? goodFaces(facesOf(previewAid(w, actor, action.aid, target).roll)) * 5 : null })) : [],
       toggled: action.toggle ? w.has(actor, action.toggle) : null,

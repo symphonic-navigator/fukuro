@@ -1,0 +1,5 @@
+id: action.minor-magic-jolt
+name: Jolt
+like: action.jolt
+provokes: true
+uses: minor-magic

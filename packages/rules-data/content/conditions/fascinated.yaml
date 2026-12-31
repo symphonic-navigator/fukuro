@@ -1,0 +1,15 @@
+id: feature.fascinated
+name: Fascinated
+text: Stands and listens, and does nothing else. -4 on noticing things. An enemy close by gives a new save. An attack, a wound or a hostile spell ends it, and so does a friend who shakes them.
+kind: condition
+tags: [performance, enchantment, compulsion, mind-affecting]
+rules: [{ rule: can-act, set: false }, { rule: threatens, set: false }]
+modifiers: [{ stat: skill.all, value: -4, when: { tag: [skill.perception, skill.sense-motive] } }]
+on:
+  feature.ending: { as: anyone, handler: ends-with, params: { feature: feature.song-of-wonder, reason: the song is over } }
+  turn.ended: { as: anyone, handler: save-when-near, params: { feet: 30, save: will, dc: state.dc } }
+  attack.declared: { as: target, handler: end-feature, params: { reason: attacked } }
+  damage.dealt: { as: target, handler: end-feature, params: { reason: woken by pain } }
+  spell.cast: { as: anyone, handler: ends-when-cast-at }
+  actions.listing: { as: anyone, handler: offer-action, params: { action: action.wake } }
+glyph: spiral

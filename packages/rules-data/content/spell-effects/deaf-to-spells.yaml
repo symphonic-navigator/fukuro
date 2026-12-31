@@ -1,0 +1,7 @@
+id: feature.deaf-to-spells
+name: Countersong
+text: "The bard's Perform check counts in place of a failed save against sounds and against magic that needs words."
+kind: spell-effect
+on:
+  save.after: { as: saver, handler: stand-in-for-save, params: { total: state.perform }, when: { tag: [sonic, language] } }
+glyph: notes

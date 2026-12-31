@@ -953,14 +953,23 @@ export function canReach(w: World, attacker: string, target: string, weapon: str
   const p = profile(w, attacker, weapon, { thrown })
   const from = space.squaresOf(w, attacker)
   const to = space.squaresOf(w, target)
-  if (p.ranged) {
-    const distance = space.distanceOf(space.map(w), from, to)
-    if (distance > p.range * (p.tags.includes('thrown') ? 5 : 10)) return 'too far away'
-    if (w.rule(attacker, 'prone') && !p.tags.includes('thrown') && !p.tags.includes('crossbow')) return 'not while prone'
-  } else {
-    const reach = p.reach ?? { min: 0, max: w.stat(attacker, 'reach').total }
-    if (!space.withinReach(space.map(w), from, to, reach.max)) return 'out of reach'
-    if (reach.min > 0 && space.isAdjacent(space.map(w), from, to)) return 'too close for this weapon'
-  }
+  const beyond = limitsOf(w, attacker, p)(from, to)
+  if (beyond) return beyond
+  if (p.ranged && w.rule(attacker, 'prone') && !p.tags.includes('thrown') && !p.tags.includes('crossbow')) return 'not while prone'
   return space.coverFor(w, attacker, target, p.ranged) === 2 ? 'no line of effect' : null
+}
+/** Says what is too far for a weapon, or too near. */
+function limitsOf(w: World, attacker: string, p: ReturnType<typeof profile>): (from: Point[], to: Point[]) => string | null {
+  const m = space.map(w)
+  if (p.ranged) {
+    const most = p.range * (p.tags.includes('thrown') ? 5 : 10)
+    return (from, to) => (space.distanceOf(m, from, to) > most ? 'too far away' : null)
+  }
+  const reach = p.reach ?? { min: 0, max: w.stat(attacker, 'reach').total }
+  return (from, to) => (!space.withinReach(m, from, to, reach.max) ? 'out of reach' : reach.min > 0 && space.isAdjacent(m, from, to) ? 'too close for this weapon' : null)
+}
+/** Every square on which this weapon reaches somebody from here. Empty if it reaches the whole map. */
+export function weaponSquares(w: World, attacker: string, weapon: string, thrown = false): Point[] {
+  const beyond = limitsOf(w, attacker, profile(w, attacker, weapon, { thrown }))
+  return space.withinLimits(w, attacker, (from, to) => beyond(from, to) !== null)
 }

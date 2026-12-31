@@ -1,0 +1,10 @@
+id: feature.song-of-wonder
+name: Song of Wonder
+text: Holds listeners spellbound, and stops when nobody listens any more.
+kind: stance
+tags: [performance]
+on:
+  feature.applied: { as: anyone, handler: ends-without, params: { feature: feature.fascinated, reason: nobody listens } }
+  feature.ending: { as: anyone, handler: ends-without, params: { feature: feature.fascinated, reason: nobody listens any more } }
+  creature.dropped: { handler: end-feature, params: { reason: the song breaks off } }
+glyph: spiral
