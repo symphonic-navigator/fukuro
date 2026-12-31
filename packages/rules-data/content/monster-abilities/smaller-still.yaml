@@ -1,0 +1,5 @@
+id: feature.smaller-still
+name: Smaller Still
+text: "Another +4 on Stealth. Fits into a mug."
+kind: monster-ability
+modifiers: [{ stat: skill.stealth, value: 4 }]

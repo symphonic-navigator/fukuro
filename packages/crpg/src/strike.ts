@@ -8,7 +8,7 @@ import { fixturesOf, thingsAfter } from './fixtures.ts'
 import { layerSecrets } from './ground.ts'
 import type { Ability } from './kit.ts'
 import { goAndSee, isHidden, liesStill, settingsOf, watchers } from './meet.ts'
-import { freeAll, helpUp, staysHome, withPets } from './party.ts'
+import { freeAll, helpUp, keepOut, staysHome, withPets } from './party.ts'
 import { Draft, marching, placeOfSquare, sideOf, type RunDeps, type RunEvent } from './run.ts'
 import { enmities, fightSide, HEROES, isFoe, isOurs } from './sides.ts'
 import type { StoryWorld } from './story.ts'
@@ -26,7 +26,8 @@ export function momentOf(world: StoryWorld, deps: RunDeps, who: string, all = fa
   const { ground, content, scene } = deps
   if (world.brawl || !marching(world, content).includes(who)) return null
   const ours = (id: string) => isOurs(world, id)
-  const here = visible(world).filter((id) => world.places[id] && !world.game.creatures[id]!.dead && !staysHome(world.game, id) && (all || ours(id) || !isHidden(world, deps, id)))
+  const out = keepOut(world.game, content, visible(world))
+  const here = visible(world).filter((id) => (id === who || !out.has(id)) && world.places[id] && !world.game.creatures[id]!.dead && !staysHome(world.game, id) && (all || ours(id) || !isHidden(world, deps, id)))
   const { map, squareFor, squareOf } = squaresNow(world, deps, here)
   // Whoever casts keeps their square, and then the party theirs.
   const rank = (id: string) => (id === who ? 0 : ours(id) ? 1 : 2)

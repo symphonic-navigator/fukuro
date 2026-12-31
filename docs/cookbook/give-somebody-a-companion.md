@@ -88,6 +88,28 @@ Use this when a class, a feat or anything else that is a feature brings a creatu
 
    A further class with an animal needs a choice with `tag: animal-companion` and a feature like `feature.hunters-bond` that adds its levels to `companion.animal`. A choice that hangs on something else, as for the Animal domain of clerics, comes with the handler `open-choice`: see `animal-domain.yaml`.
 
+10. **One more familiar** for wizards takes two files:
+
+   - `creatures/familiar-<name>.yaml`: copy `familiar-cat.yaml`. The scores of the animal, with `hitDice`, `bab` and `saves` at 0, because `class.familiar` sets them. In `skills` only its own ranks. `reach: 5`, or something tiny cannot bite anybody.
+   - `class-features/familiar-<name>.yaml`, with the tag `arcane-bond` and what its master has of it:
+
+      <!-- from: packages/rules-data/content/class-features/familiar-cat.yaml -->
+      ```yaml
+      tags: [arcane-bond]
+      brings: { as: familiar, creature: creature.familiar-cat, class: class.familiar, level: class.wizard }
+      modifiers: [{ stat: skill.stealth, value: 3, when: { companion: familiar } }]
+      ```
+
+11. **One that stays out of fights.** The rule `keeps-out` leaves it out when a fight begins, and nobody notices it. Let a stance switch it off, so that the player decides:
+
+   <!-- from: packages/rules-data/content/class-features/minds-itself.yaml -->
+   ```yaml
+   actions: [action.into-the-fray]
+   rules: [{ rule: keeps-out, set: true, when: { not: { has: feature.into-the-fray } } }]
+   ```
+
+12. **One that touches for its master.** With the rule `carries-touch`, spells of the master with `range: touch` also reach from where it stands.
+
 ## Check
 
 ```sh

@@ -1,0 +1,20 @@
+id: creature.familiar-raven
+name: Raven
+text: Has an opinion, and says it aloud.
+cr: 0
+fame: common
+type: animal
+alignment: N
+size: tiny
+reach: 5
+speed: 40
+scores: { str: 2, dex: 15, con: 8, int: 2, wis: 15, cha: 7 }
+# Its class counts everything: docs/cookbook/give-somebody-a-companion.md
+hitDice: 0
+hitDie: 8
+bab: 0
+saves: { fort: 0, ref: 0, will: 0 }
+attacks: [{ name: Bite, damage: 1d3, types: [piercing, slashing, bludgeoning] }]
+features: [feature.low-light-vision, feature.natural-weapons, feature.weapon-finesse, feature.tiny, feature.flight, "feature.skill-focus:skill.perception"]
+skills: { fly: 1 }
+look: { asset: figure.bird, size: 0.38, fur: "#17171d", belly: "#23232b", steps: none }

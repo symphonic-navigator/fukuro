@@ -17,6 +17,11 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Ground, beyond the rulebook | All fire, cold and electricity in an area touches the ground, and what strikes one creature touches the ground under it. Water freezes, boils to steam, and carries lightning to others in it for half. Ice needs a check of DC 5 before the -5. Any other fire: 1d6, for 3 rounds. A ground is felt once a round. A game takes any of it out with `without:` or changes it. | `packages/rules-data/test/ground.test.ts` |
 | Wizard's bonus feat at level 5 | Spell Focus and Combat Casting may be chosen, because metamagic and crafting feats don't exist yet. | |
 | Bonded object | It cannot be lost or broken, and nobody has to hold it. Which spell it casts is chosen first, as a free action, and costs nothing until the spell is cast. No scrolls are written with it. | `packages/rules-data/test/arcane-bond.test.ts` |
+| Familiars | Cat, hawk, raven, rat, toad, viper and weasel. Bat, lizard, monkey and owl: later. The hawk helps with every Perception check, whatever the light. Alertness holds while it lives, however far away it is. | `packages/rules-data/test/familiar.test.ts` |
+| Familiars in a fight | They keep out of it: they stay where they are, and nobody can hurt or notice them. With **Into the Fray** they take part from the next fight on. Tiny ones reach the squares beside them. | `packages/crpg/test/pets.test.ts` |
+| Familiars that carry a touch | From level 3 on a touch spell of the master reaches from where the familiar stands, with the attack roll of the master. They need not touch each other first, and it costs the familiar nothing but the danger. | `packages/rules-data/test/familiar.test.ts` |
+| Familiars that die | Back after the next night, instead of a week later for 200 gold per level. | `packages/rules-data/test/familiar.test.ts` |
+| Familiars, the rest | The empathic link and talking with each other are for the story. Sharing spells that only work on oneself: later. | |
 | Tired twice | Whoever is fatigued and gets it again is exhausted, but not from the cantrip. More than exhausted is nobody. | `packages/rules-data/test/cantrips.test.ts` |
 | One-handed weapons in both hands | Always count as one-handed. Later. | |
 | Rusty equipment of skeletons | The broken weapon and armor are items of their own. | |

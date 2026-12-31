@@ -1,0 +1,6 @@
+id: feature.carries-touch
+name: Carries a Touch
+text: A touch spell of its master reaches from where it stands, too. It has to take part in the fight for that.
+kind: class-feature
+rules: [{ rule: carries-touch, set: true }]
+glyph: paw
