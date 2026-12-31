@@ -167,7 +167,7 @@ describe('something peaceful on the road', () => {
     void tale.click(on(game, wolf))
     await settle()
     const has = (feature: string) => Object.values(tale.game.world.game.instances).some((i) => i.bearer.id === wolf && i.feature === feature)
-    expect([has('feature.calmed'), has('feature.not-impressed')]).toEqual([calm, !calm])
+    expect([has('feature.trusting'), has('feature.not-impressed')]).toEqual([calm, !calm])
     expect(tale.fighting).toBe(false)
   })
 })

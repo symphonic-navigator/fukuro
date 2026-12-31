@@ -108,7 +108,7 @@ describe('Wild Empathy', () => {
       const { t, beast, ask } = meeting(5, 'wolf')
       t.dice(die).do(ask)
       expect(t.happened('check')[0]).toMatchObject({ dc: 23, bonus: 8, total: die + 8, success: calm })
-      expect([t.has(beast, 'feature.calmed'), t.has(beast, 'feature.not-impressed')]).toEqual([calm, !calm])
+      expect([t.has(beast, 'feature.trusting'), t.has(beast, 'feature.not-impressed')]).toEqual([calm, !calm])
     }
   })
   it('one try a day, and only with animals', () => {

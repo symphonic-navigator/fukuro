@@ -1,0 +1,11 @@
+id: action.align-weapon
+name: Align Weapon
+text: "The weapons of a friend count as good, evil, lawful or chaotic, whichever you choose, and hurt those who fear just that. For a minute per level."
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+handler: choose-one
+params: { features: [feature.aligned-with-good, feature.aligned-with-evil, feature.aligned-with-law, feature.aligned-with-chaos], prompt: "as what do they count?", duration: { minutes: caster.level } }
+spell: { lists: { cleric: 2 }, school: transmutation, resistance: true }
+worth: 0
+glyph: sword
+shelf: [Strength for friends]

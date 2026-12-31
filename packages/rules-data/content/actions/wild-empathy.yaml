@@ -6,6 +6,6 @@ tags: [peaceful]
 cost: full-round
 target: { kind: creature, who: enemies, range: 30, only: [animal, magical beast] }
 handler: win-over
-params: { check: ability-check.cha, bonus: class.ranger, dc: 20, in-fight: 25, harder: { magical beast: 4 }, highest-int: 2, feature: feature.calmed, hours: 1d4, tried: feature.not-impressed }
+params: { check: ability-check.cha, bonus: class.ranger, dc: 20, in-fight: 25, harder: { magical beast: 4 }, highest-int: 2, feature: feature.trusting, hours: 1d4, tried: feature.not-impressed }
 roll: Charisma and ranger level
 glyph: paw

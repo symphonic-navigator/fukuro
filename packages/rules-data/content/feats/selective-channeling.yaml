@@ -1,9 +1,11 @@
 id: feature.selective-channeling
 name: Selective Channeling
-text: Channeled energy no longer heals enemies.
+text: Channeled energy no longer heals enemies, or no longer harms friends.
 kind: feat
 prerequisites: [{ value: score.cha, min: 13 }, { feature: feature.channel-energy }]
 on:
-  actions.listing: { handler: swap-action, params: { from: action.channel-healing, to: action.channel-healing-selective } }
+  actions.listing:
+    - { handler: swap-action, params: { from: action.channel-healing, to: action.channel-healing-selective } }
+    - { handler: swap-action, params: { from: action.channel-harm, to: action.channel-harm-selective } }
 glyph: sun
 shelf: [Magic, Team]

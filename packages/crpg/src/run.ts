@@ -657,8 +657,8 @@ export class Draft {
   }
   /** How much faster than usual the party walks. */
   haste = 1
-  /** Squares per beat for one of the party. On tiptoe it is half of it, and nobody hurries. */
-  paceOf(id: string): number { return this.world.sneaking.includes(id) ? PACE / 2 : PACE * this.haste }
+  /** Squares per beat for one of the party. On tiptoe it is half of it for most, and nobody hurries. */
+  paceOf(id: string): number { return this.world.sneaking.includes(id) ? PACE / slowOnTiptoe(this.world, this.deps.content, id) : PACE * this.haste }
   /** The others go where the first of them went. Whoever is on their own is followed by their animals only. */
   follow(keys: readonly string[], unseen: ReadonlySet<string>): void {
     const { world, deps: { content } } = this
@@ -809,9 +809,11 @@ export function wayAheadOf(world: StoryWorld, order: Go, deps: RunDeps): WayQuer
   return to && { ...rest, to }
 }
 
+/** How many times slower somebody is on tiptoe. */
+const slowOnTiptoe = (world: StoryWorld, content: Content, id: string): number => (look(world.game, content, (w) => w.rule(id, 'sneaks-at-full-speed')) ? 1 : 2)
 /** How far a hero gets in one round, in squares: two moves. */
 export const strideOf = (world: StoryWorld, content: Content, id: string): number =>
-  (look(world.game, content, (w) => w.stat(id, 'speed').total) * 2) / 5 / (world.sneaking.includes(id) ? 2 : 1)
+  (look(world.game, content, (w) => w.stat(id, 'speed').total) * 2) / 5 / (world.sneaking.includes(id) ? slowOnTiptoe(world, content, id) : 1)
 /** Without a fight, but round by round: one hero walks, and everything else holds its breath. */
 function walkInRounds(draft: Draft, order: Extract<Order, { do: 'pass' | 'steer' }>, keys: readonly string[]): Acted {
   const { world, deps } = draft

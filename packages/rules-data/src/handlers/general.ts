@@ -1,7 +1,11 @@
 // Handlers that many definitions share. Look here before writing a new one.
-import { defineHandler, facesOf, HAPPENINGS, knockProne, maneuver, partnersIn, provoke, type resolveAttack, space, tripProblem, type ActionHandler, type Handler } from '@fukuro/rules'
+import { defineHandler, facesOf, HAPPENINGS, knockProne, maneuver, opportunitiesLeft, partnersIn, provoke, type resolveAttack, space, tripProblem, type ActionHandler, type Handler } from '@fukuro/rules'
 import { z } from 'zod'
 import { AbilityName, ActionId, Amount, FeatureId, Lasting } from './params.ts'
+
+/** The beginning of a kind of roll, or several of them. */
+const Purposes = z.union([z.string(), z.array(z.string()).min(1)])
+const meant = (wanted: string | string[], purpose: string): boolean => (typeof wanted === 'string' ? [wanted] : wanted).some((it) => purpose.startsWith(it))
 
 export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
   defineHandler({
@@ -79,8 +83,20 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
   }),
   defineHandler({
     name: 'set-roll', on: 'roll.before',
-    doc: 'A kind of d20 roll always shows the same number.', params: z.strictObject({ purpose: z.string(), to: z.number().int().min(1).max(20) }),
-    run(ctx, event) { if (event.purpose === ctx.params.purpose) event.forced = ctx.params.to },
+    doc: 'Some kinds of d20 roll always show the same number. `purpose` is the beginning of the kind of roll ("attack", "save", "skill"), or several of them.', params: z.strictObject({ purpose: Purposes, to: z.number().int().min(1).max(20) }),
+    run(ctx, event) { if (meant(ctx.params.purpose, event.purpose)) event.forced = ctx.params.to },
+  }),
+  defineHandler({
+    name: 'roll-twice', on: 'roll.before',
+    doc: 'Rolls two d20 instead of one and keeps the better, or with `keep: low` the worse. Both at once cancel each other. `purpose` is the beginning of the kind of roll ("attack", "save", "skill"), or several of them; without it every d20. With `uses` it happens by itself as long as there is a use left. Narrow it with `when: { tag: skill.bluff }`.',
+    params: z.strictObject({ keep: z.enum(['high', 'low']).default('high'), purpose: Purposes.default(''), uses: z.string().optional() }),
+    run(ctx, event) {
+      const { keep, purpose, uses } = ctx.params
+      if (!meant(purpose, event.purpose) || event.forced !== null || (event.count > 1 && event.keep === keep)) return
+      if (uses !== undefined && !ctx.spend(ctx.self, uses)) return
+      event.count = event.count > 1 ? 1 : 2
+      event.keep = event.count > 1 ? keep : 'high'
+    },
   }),
   defineHandler({
     name: 'count-roll-as', on: 'roll.after', doc: 'One number on the d20 counts as another, such as a natural 1 as 20. `purpose` is the beginning of the kind of roll ("attack", "save").',
@@ -88,9 +104,9 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     run(ctx, event) { if (event.countsAs === ctx.params.from && event.purpose.startsWith(ctx.params.purpose)) event.countsAs = ctx.params.to },
   }),
   defineHandler({
-    name: 'gain', on: HAPPENINGS, doc: 'Adds uses to a resource, up to its maximum. With `empty: true` the resource begins at 0.',
+    name: 'gain', on: HAPPENINGS, doc: 'Adds uses to a resource, up to its maximum. With `empty: true` the resource begins at 0. At feature.applied it counts only the feature itself, not others that come to the bearer.',
     params: z.strictObject({ uses: z.string(), amount: Amount.default(1) }),
-    run(ctx) { ctx.gain(ctx.self, ctx.params.uses, ctx.value(ctx.params.amount)) },
+    run(ctx, event, moment) { if (moment !== 'feature.applied' || ('instance' in event && event.instance === ctx.instance.id)) ctx.gain(ctx.self, ctx.params.uses, ctx.value(ctx.params.amount)) },
   }),
   defineHandler({
     name: 'lean', on: HAPPENINGS, doc: 'Moves the bearer along a leaning, such as towards good (more than 0) or evil (less than 0).',
@@ -140,6 +156,36 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
   defineHandler({
     name: 'swap-action', on: 'actions.listing', doc: 'Puts a better action in the place of another.', params: z.strictObject({ from: ActionId, to: ActionId }),
     run(ctx, event) { event.actions = event.actions.map((id) => (id === ctx.params.from ? ctx.params.to : id)) },
+  }),
+  defineHandler({
+    name: 'offer-chosen', on: 'actions.listing', doc: 'Gives the action that belongs to what the feature was chosen for: "$choice" in the id stands for it.', params: z.strictObject({ action: z.string().regex(/^action\..*\$choice/) }),
+    run(ctx, event) {
+      const id = ctx.params.action.replace('$choice', String(ctx.instance.state['choice']))
+      if (ctx.content.has(id)) event.actions.push(id)
+    },
+  }),
+  defineHandler({
+    name: 'open-choice', on: 'progression.assembling',
+    doc: 'Whoever has this picks one thing more in their class or path, such as a feat of a kind. `choice` is a new name for it; `tag` or `from` says what there is, as in a class.',
+    params: z.strictObject({ progression: z.string().regex(/^(class|path)\./), choice: z.string().regex(/^[a-z0-9][a-z0-9-]*$/), name: z.string(), text: z.string().optional(), tag: z.string().optional(), from: z.array(FeatureId).optional() }),
+    run(ctx, event) {
+      const { progression, choice, ...rest } = ctx.params
+      if (event.progression === progression) event.choices[choice] = { ...rest, at: [1] }
+    },
+  }),
+  defineHandler({
+    name: 'stay-up', on: 'creature.dropping',
+    doc: 'Whoever is about to fall gets a feature that lends them hit points instead, if these are enough to keep them at 0 or above. It costs a use.',
+    params: z.strictObject({ feature: FeatureId, lends: Amount, duration: Lasting, uses: z.string() }),
+    run(ctx, event) {
+      const { feature, duration, uses } = ctx.params
+      const amount = ctx.value(ctx.params.lends)
+      if (event.prevented || ctx.hp(ctx.self) + amount < 0 || ctx.usesLeft(ctx.self, uses) < 1) return
+      if (!ctx.applyFeature(ctx.self, feature, { source: ctx.self, duration, state: { amount } })) return
+      ctx.spend(ctx.self, uses)
+      event.prevented = true
+      if (ctx.hp(ctx.self) === 0) ctx.applyFeature(ctx.self, 'feature.disabled', { source: ctx.self })
+    },
   }),
   defineHandler({
     name: 'roll-state', on: HAPPENINGS, doc: 'Rolls dice into a value in the state of the feature.',
@@ -284,11 +330,17 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     },
   }),
   defineHandler({
-    name: 'opening-for-partners', on: 'damage.dealt', doc: 'Friends who flank the target with the bearer, and have the feature `with`, may strike it at once as an attack of opportunity.',
-    params: z.strictObject({ with: FeatureId }),
+    name: 'opening-for-partners', on: ['damage.dealt', 'attack.missed'], doc: 'Friends who flank the target with the bearer may strike it at once as an attack of opportunity: all who have the feature `with`, or without it a single one, whom the bearer chooses. With `uses` it costs a use.',
+    params: z.strictObject({ with: FeatureId.optional(), uses: z.string().optional() }),
     run(ctx, event) {
       const { target } = event
-      for (const friend of partnersIn(ctx, ctx.self, target)) if (ctx.isUp(target) && ctx.has(friend, ctx.params.with)) provoke(ctx, target, 'opening', { only: friend })
+      const { with: shared, uses } = ctx.params
+      if (!ctx.isUp(target)) return
+      const partners = partnersIn(ctx, ctx.self, target).filter((friend) => (shared === undefined ? opportunitiesLeft(ctx, friend) > 0 : ctx.has(friend, shared)))
+      if (partners.length === 0 || (uses !== undefined && ctx.usesLeft(ctx.self, uses) < 1)) return
+      const chosen = shared !== undefined || partners.length === 1 ? partners : [ctx.ask({ kind: 'opening', decider: ctx.self, prompt: `${ctx.feature.name}: who strikes?`, options: partners.map((id) => ({ id, label: ctx.name(id) })) })]
+      if (uses !== undefined) ctx.spend(ctx.self, uses)
+      for (const friend of chosen) if (ctx.isUp(target)) provoke(ctx, target, 'opening', { only: friend })
     },
   }),
   defineHandler({

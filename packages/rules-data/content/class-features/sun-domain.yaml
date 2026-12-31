@@ -4,3 +4,5 @@ text: Channeled energy burns the undead harder, 1 point per level.
 kind: choice
 tags: [domain]
 rules: [{ rule: burns-undead, add: 1 }]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.searing-light: 3 } } }

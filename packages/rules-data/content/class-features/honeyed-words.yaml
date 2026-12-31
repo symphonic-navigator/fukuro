@@ -1,0 +1,10 @@
+id: feature.honeyed-words
+name: Honeyed Words
+text: "Once a day: rolls twice with Bluff and takes the better roll. The first check of the day has it."
+kind: choice
+tags: [rogue-talent]
+resources: { honeyed-words: { max: 1, per: rest } }
+on:
+  roll.before: { handler: roll-twice, params: { uses: honeyed-words }, when: { tag: skill.bluff } }
+glyph: mirror
+shelf: [Talking]

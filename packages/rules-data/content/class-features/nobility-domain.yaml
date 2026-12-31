@@ -1,0 +1,10 @@
+id: feature.nobility-domain
+name: Nobility Domain
+text: "A word gives friends courage for everything they do."
+kind: choice
+tags: [domain]
+resources: { inspiring-word: { max: "3 + mod.wis", per: rest } }
+actions: [action.inspiring-word]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.divine-favor: 1, action.magic-vestment: 3 } } }
+glyph: speech

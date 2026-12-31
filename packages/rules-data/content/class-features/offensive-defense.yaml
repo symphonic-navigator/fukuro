@@ -1,0 +1,13 @@
+id: feature.offensive-defense
+name: Offensive Defense
+text: "Whoever suffers a sneak attack hits the rogue less easily for a round: +1 on armor class against them for each die of the sneak attack."
+kind: choice
+tags: [rogue-talent]
+on:
+  damage.dealt:
+    as: source
+    handler: apply-on-hit
+    params: { feature: feature.kept-at-bay, duration: { rounds: 1 }, state: { dice: "floor((class.rogue + 1) / 2)" } }
+    when: { all: [{ tag: [flanking, denied-dex] }, { tag: [melee, within-30] }] }
+glyph: shield
+shelf: [Sneak attack, Protection]

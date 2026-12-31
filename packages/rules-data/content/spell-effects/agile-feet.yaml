@@ -1,0 +1,6 @@
+id: feature.agile-feet
+name: Agile Feet
+text: "Difficult ground costs nothing extra."
+kind: spell-effect
+rules: [{ rule: ignores-difficult-terrain, set: true }]
+glyph: step

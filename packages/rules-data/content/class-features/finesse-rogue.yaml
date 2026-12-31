@@ -4,3 +4,5 @@ text: Gains Weapon Finesse.
 kind: choice
 tags: [rogue-talent]
 features: [feature.weapon-finesse]
+glyph: dagger
+shelf: [Fighting]

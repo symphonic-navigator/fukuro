@@ -1,0 +1,9 @@
+id: action.doom
+name: Doom
+text: "A living creature is filled with dread and shaken for a minute per level: -2 on nearly everything."
+target: { kind: creature, range: "100 + 10 * caster.level", except: [undead, construct] }
+save: { type: will, effect: negates }
+apply: [{ feature: feature.shaken, duration: { minutes: caster.level } }]
+spell: { lists: { cleric: 1 }, school: necromancy, descriptors: [fear, mind-affecting], resistance: true }
+glyph: skull
+shelf: [Control, Fear, Mind]

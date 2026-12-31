@@ -6,4 +6,4 @@ tags: [domain]
 resources: { strength-surge: { max: "3 + mod.wis", per: rest } }
 actions: [action.strength-surge]
 on:
-  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.enlarge-person: 1, action.bulls-strength: 2 } } }
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.enlarge-person: 1, action.bulls-strength: 2, action.magic-vestment: 3 } } }

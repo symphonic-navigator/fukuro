@@ -1,0 +1,6 @@
+id: action.major-magic-enlarge-person
+name: Enlarge Person
+like: action.enlarge-person
+provokes: true
+save: { dc: "11 + mod.int" }
+uses: major-magic

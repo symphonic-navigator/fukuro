@@ -1,0 +1,9 @@
+id: action.magic-weapon
+name: Magic Weapon
+text: The weapons of a friend count as magic and get +1 on attack and damage rolls, for a minute per level.
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.magic-weapon, duration: { minutes: caster.level } }]
+spell: { lists: { cleric: 1, wizard: 1 }, school: transmutation, resistance: true }
+glyph: sword
+shelf: [Strength for friends]

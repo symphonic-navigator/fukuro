@@ -1,0 +1,16 @@
+id: feature.touched-by-good
+name: Touched by Good
+text: "A bonus on attack rolls, saves, skills and ability checks."
+kind: spell-effect
+state: { bonus: 1 }
+modifiers:
+  - { stat: attack, value: state.bonus, type: sacred }
+  - { stat: save.all, value: state.bonus, type: sacred }
+  - { stat: skill.all, value: state.bonus, type: sacred }
+  - { stat: ability-check.str, value: state.bonus, type: sacred }
+  - { stat: ability-check.dex, value: state.bonus, type: sacred }
+  - { stat: ability-check.con, value: state.bonus, type: sacred }
+  - { stat: ability-check.int, value: state.bonus, type: sacred }
+  - { stat: ability-check.wis, value: state.bonus, type: sacred }
+  - { stat: ability-check.cha, value: state.bonus, type: sacred }
+glyph: bless

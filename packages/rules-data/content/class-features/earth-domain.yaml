@@ -1,0 +1,8 @@
+id: feature.earth-domain
+name: Earth Domain
+text: "Throws darts of acid."
+kind: choice
+tags: [domain]
+resources: { acid-dart: { max: "3 + mod.wis", per: rest } }
+actions: [action.acid-dart]
+glyph: drop

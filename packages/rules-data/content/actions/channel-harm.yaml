@@ -1,0 +1,10 @@
+id: action.channel-harm
+name: "Channel: Harm the Living"
+shelf: [Damage, Many at once]
+text: Everyone living within 30 feet takes 1d6 damage per two levels, half after a Will save, friend or foe. The cleric does not.
+tags: [channel]
+target: { kind: burst, size: 30, self: false, except: [undead, construct] }
+uses: channel
+save: { type: will, dc: "10 + floor(class.cleric / 2) + mod.cha", effect: half }
+damage: [{ dice: 1d6, times: "floor((class.cleric + 1) / 2)", type: negative }]
+glyph: skull

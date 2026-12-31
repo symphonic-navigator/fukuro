@@ -1,0 +1,11 @@
+id: feature.law-domain
+name: Law Domain
+text: "A touch leaves nothing to chance. Knows spells against the chaotic."
+kind: choice
+tags: [domain]
+prerequisites: [{ is: lawful }]
+resources: { touch-of-law: { max: "3 + mod.wis", per: rest } }
+actions: [action.touch-of-law]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.protection-from-chaos: 1, action.align-weapon: 2, action.magic-circle-against-chaos: 3 } } }
+glyph: temple

@@ -1,0 +1,9 @@
+id: action.blindness
+name: Blindness
+text: A living creature goes blind, until somebody heals it.
+target: { kind: creature, range: "100 + 10 * caster.level", except: [undead, construct] }
+save: { type: fort, effect: negates }
+apply: [{ feature: feature.blinded }]
+spell: { lists: { bard: 2, cleric: 3, wizard: 2 }, school: necromancy, resistance: true }
+glyph: unseen
+shelf: [Control]

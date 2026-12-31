@@ -1,0 +1,8 @@
+id: feature.stand-up
+name: Stand Up
+text: Getting up from the ground is a free action. It still gives enemies an opening.
+kind: choice
+tags: [rogue-talent]
+rules: [{ rule: stands-up-freely, set: true }]
+glyph: rise
+shelf: [Movement]

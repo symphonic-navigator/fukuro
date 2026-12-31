@@ -14,6 +14,7 @@ export const CORE: ContentPack = {
       rules: [{ rule: 'can-act', set: false }, { rule: 'helpless', set: true }, { rule: 'prone', set: true }, { rule: 'threatens', set: false }],
     }),
     condition('disabled', 'Disabled', 'At exactly 0 hit points: one action per turn, and a standard action costs 1 hit point.', {
+      serious: true,
       rules: [{ rule: 'single-action', set: true }],
     }),
     condition('collapsed', 'Collapsed', 'An ability score has dropped to 0.', {

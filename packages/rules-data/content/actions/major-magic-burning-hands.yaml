@@ -1,0 +1,6 @@
+id: action.major-magic-burning-hands
+name: Burning Hands
+like: action.burning-hands
+provokes: true
+save: { dc: "11 + mod.int" }
+uses: major-magic

@@ -1,0 +1,6 @@
+id: feature.buffeted
+name: Buffeted
+text: "-2 on attack rolls, because of wind and rain."
+kind: condition
+modifiers: [{ stat: attack, value: -2 }]
+glyph: spirit

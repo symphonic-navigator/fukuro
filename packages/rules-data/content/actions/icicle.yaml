@@ -1,0 +1,9 @@
+id: action.icicle
+name: Icicle
+shelf: [Damage, Ranged]
+text: "An icicle flies up to 30 feet, for 1d6 and 1 per two levels."
+target: { kind: creature, range: 30 }
+attack: ranged-touch
+uses: icicle
+damage: [{ dice: 1d6, bonus: "floor(class.cleric / 2)", type: cold }]
+glyph: frost

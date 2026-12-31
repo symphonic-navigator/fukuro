@@ -14,13 +14,16 @@ const STYLE = `
 .fk-bar.is-against{border-radius:0;height:7px;clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 50%,calc(100% - 4px) 100%,4px 100%,0 50%)}.fk-bar.is-against>i{border-radius:0}
 .fk-bar.is-low>i{animation:fk-low 1s ease-in-out infinite alternate}@keyframes fk-low{to{filter:brightness(1.7)}}@media(prefers-reduced-motion:reduce){.fk-bar.is-low>i{animation:none}}
 .fk-signs{font-size:19px;font-weight:800;line-height:.8;color:#ffd75e;letter-spacing:1px;text-shadow:0 1px 2px #000,0 0 5px #000;min-height:0}
+.fk-states{padding:1px 7px 2px;border-radius:4px;font-size:13px;font-weight:800;white-space:nowrap;color:#fff;background:#a32314;box-shadow:0 0 0 1px #000a,0 0 8px #ff3b20;animation:fk-alarm .5s ease-in-out 8 alternate,fk-serious 1.2s ease-in-out 4s infinite alternate}
+.fk-states:empty{display:none}.fk-states.is-against{color:#ffe08a;background:#14100ccc;box-shadow:0 0 0 1px #000a;animation:none}
+@keyframes fk-alarm{to{background:#ff4a2e;box-shadow:0 0 0 2px #fff,0 0 16px 3px #ff3b20}}@keyframes fk-serious{to{background:#d43a22;box-shadow:0 0 0 1px #ffb3a4,0 0 14px 2px #ff3b20}}
 .fk-note{font-size:17px;font-weight:800;color:#8df59d;text-shadow:0 1px 2px #000,0 0 6px #000;white-space:nowrap}
 .fk-note.is-off{font-size:13px;font-weight:700;color:#e8d9c8}
 .fk-note:empty{display:none}
 .fk-word{position:absolute;left:0;top:0;opacity:0;font-weight:800;font-size:calc(19px*var(--ui-scale,1));white-space:nowrap;text-shadow:0 2px 3px #000,0 0 8px #000b}
-.fk-harm{color:#ff6b57}.fk-critical{color:#ffb02e;font-size:calc(27px*var(--ui-scale,1))}.fk-heal{color:#7fe08a}.fk-miss{color:#c9ced8}.fk-good{color:#ffe08a}.fk-info{color:#a9d4ff}.fk-miss,.fk-good,.fk-info{font-size:calc(15px*var(--ui-scale,1))}
+.fk-harm{color:#ff6b57}.fk-critical{color:#ffb02e;font-size:calc(27px*var(--ui-scale,1))}.fk-heal{color:#7fe08a}.fk-miss{color:#c9ced8}.fk-good{color:#ffe08a}.fk-info{color:#a9d4ff}.fk-grave{color:#ff5a40;font-size:calc(25px*var(--ui-scale,1));animation:fk-grave .25s ease-in-out infinite alternate}@keyframes fk-grave{to{color:#fff;text-shadow:0 2px 3px #000,0 0 14px #ff3b20}}@media(prefers-reduced-motion:reduce){.fk-states,.fk-grave{animation:none}}.fk-miss,.fk-good,.fk-info{font-size:calc(15px*var(--ui-scale,1))}
 `
-export type Tone = 'harm' | 'heal' | 'miss' | 'good' | 'info' | 'critical'
+export type Tone = 'harm' | 'heal' | 'miss' | 'good' | 'info' | 'critical' | 'grave'
 
 interface Lifted { at: Vector3; age: number; life: number; tall: number; lift: number }
 /** How far each word wants to be above its place, in pixels. The newest is the lowest, and pushes the older ones up, so that none covers another. */
@@ -36,7 +39,7 @@ export function liftsOf(words: readonly Lifted[]): number[] {
 
 export class Labels {
   readonly element = document.createElement('div')
-  #labels = new Map<string, { root: HTMLElement; name: HTMLElement; bar: HTMLElement; fill: HTMLElement; signs: HTMLElement; note: HTMLElement }>()
+  #labels = new Map<string, { root: HTMLElement; name: HTMLElement; bar: HTMLElement; fill: HTMLElement; signs: HTMLElement; states: HTMLElement; note: HTMLElement }>()
   #words: (Lifted & { node: HTMLElement })[] = []
   #point = new Vector3()
 
@@ -52,7 +55,7 @@ export class Labels {
     node.className = `fk-word fk-${tone}`
     node.textContent = text
     this.element.append(node)
-    this.#words.push({ node, at: at.clone(), age: 0, life: 1.5 / Math.max(0.6, speed), tall: node.offsetHeight, lift: 14 })
+    this.#words.push({ node, at: at.clone(), age: 0, life: (tone === 'grave' ? 2.6 : 1.5) / Math.max(0.6, speed), tall: node.offsetHeight, lift: 14 })
   }
   update(dt: number, actors: Iterable<Actor>, camera: PerspectiveCamera, width: number, height: number, named: ReadonlySet<string>, notes: NonNullable<Overlays['notes']> = {}): void {
     const seen = new Set<string>()
@@ -77,6 +80,13 @@ export class Labels {
       const { text, works } = notes[view.id] ?? { text: '', works: true }
       if (label.note.textContent !== text) label.note.textContent = text
       label.note.classList.toggle('is-off', !works)
+      const states = (view.states ?? []).join(' · ')
+      if (label.states.textContent !== states) {
+        label.states.textContent = states
+        // Something new has come: it blinks again.
+        for (const it of label.states.getAnimations?.() ?? []) it.currentTime = 0
+      }
+      label.states.classList.toggle('is-against', view.against === true)
       const signs = (view.signs ?? []).join(' ')
       if (label.signs.textContent !== signs) label.signs.textContent = signs
     }
@@ -106,11 +116,11 @@ export class Labels {
   }
   #create(id: string) {
     const make = (name: string, tag = 'div') => Object.assign(document.createElement(tag), { className: name })
-    const [root, name, bar, signs, note, fill] = [make('fk-label'), make('fk-name'), make('fk-bar'), make('fk-signs'), make('fk-note'), document.createElement('i')]
+    const [root, name, bar, signs, states, note, fill] = [make('fk-label'), make('fk-name'), make('fk-bar'), make('fk-signs'), make('fk-states'), make('fk-note'), document.createElement('i')]
     bar.append(fill)
-    root.append(note, signs, name, bar)
+    root.append(note, signs, states, name, bar)
     this.element.append(root)
-    const label = { root, name, bar, fill, signs, note }
+    const label = { root, name, bar, fill, signs, states, note }
     this.#labels.set(id, label)
     return label
   }

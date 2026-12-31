@@ -1,0 +1,10 @@
+id: feature.resiliency
+name: Resiliency
+text: "Once a day: a blow that would fell the rogue does not. For a minute they have 1 hit point more for each level."
+kind: choice
+tags: [rogue-talent]
+resources: { resiliency: { max: 1, per: rest } }
+on:
+  creature.dropping: { handler: stay-up, params: { feature: feature.resilient, lends: class.rogue, duration: { minutes: 1 }, uses: resiliency } }
+glyph: heart
+shelf: [Protection]

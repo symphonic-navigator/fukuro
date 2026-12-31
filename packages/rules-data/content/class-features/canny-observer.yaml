@@ -1,0 +1,8 @@
+id: feature.canny-observer
+name: Canny Observer
+text: "+4 on Perception to find what is hidden, such as traps and secret doors."
+kind: choice
+tags: [rogue-talent]
+modifiers: [{ stat: skill.perception, value: 4, when: { tag: [searching, noticing] } }]
+glyph: search
+shelf: [Skills]

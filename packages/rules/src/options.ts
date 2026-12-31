@@ -6,7 +6,7 @@ import { atHand } from './containers.ts'
 import { aidNeed, aidProblem, previewAid } from './aid.ts'
 import { facesOf, goodFaces } from './faces.ts'
 import { chargesOf, deviceCost, deviceOf, deviceProblem, hurdleOf } from './devices.ts'
-import { begunWalk, chargeHurdle, COMMANDS, costProblem, moveSpeed, rushProblem, tripProblem } from './commands.ts'
+import { begunWalk, chargeHurdle, COMMANDS, costProblem, moveSpeed, rushProblem, standUpCost, tripProblem } from './commands.ts'
 import { BROKEN, fixturesFor, operateProblem, pendingWork, smashChance, smashProblem, type Work } from './fixtures.ts'
 import { avoided, edgesAt, harmfulSquares } from './harm.ts'
 import type { Cost } from './schema.ts'
@@ -74,6 +74,7 @@ export interface Options {
   /** Things that are aimed, such as scrolls and wands: one of each kind, the one that is nearest to being used up. */
   devices: DeviceOption[]
   standUp: string | null
+  standUpCost: Cost
   totalDefense: string | null
   /** Getting out of the fight: alone, or everybody together. */
   escape: string | null
@@ -163,7 +164,8 @@ export function optionsFor(w: World, actor: string): Options {
         charges: device.definition.charges === undefined ? null : chargesOf(w, item.id), chance: hurdleOf(w, actor, device)?.chance ?? null, casterLevel: device.casterLevel, dc: device.dc, uses: null,
       }
     }),
-    standUp: w.has(actor, 'feature.prone') ? costProblem(w, actor, 'move') : 'is not on the ground',
+    standUp: w.has(actor, 'feature.prone') ? costProblem(w, actor, standUpCost(w, actor)) : 'is not on the ground',
+    standUpCost: standUpCost(w, actor),
     totalDefense: costProblem(w, actor, 'standard'),
     escape: tooClose(w, actor, [actor]), escapeAll: tooClose(w, actor, w.present().filter((id) => w.isUp(id) && w.isOwn(id, actor))),
     search: COMMANDS.search.problem(w, { type: 'search', actor }),

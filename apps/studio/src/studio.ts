@@ -758,7 +758,7 @@ export class Studio {
           if (entry.key === making?.key) Object.assign(actor, { look: { ...actor.look, calm: true }, facing: Math.round((this.#sideOf(making, stage) * 180) / Math.PI) })
           if (!backdrop && !making && !this.leave) return actor
           // Behind a title they are people, not pieces of a game.
-          const { color: _color, health: _health, signs: _signs, ...person } = actor
+          const { color: _color, health: _health, signs: _signs, states: _states, ...person } = actor
           return person
         })))
       }

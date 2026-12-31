@@ -2,7 +2,7 @@
 import { canReach, climb, defineActionHandler, facesOf, mainWeapon, profile, provoke, push, resolveAttack, sees, space, type ActionContext, type ActionHandler } from '@fukuro/rules'
 import { z } from 'zod'
 import { escapes } from './general.ts'
-import { Amount, FeatureId, Lasting } from './params.ts'
+import { AbilityName, Amount, FeatureId, Lasting } from './params.ts'
 
 /** Whom a blow that has hit `first` can go on to. `beside`: where they stood, as they may have fallen since. */
 const besides = (ctx: ActionContext, first: string, beside = space.squaresOf(ctx, first)): string[] =>
@@ -76,21 +76,22 @@ export const ACTIONS: ActionHandler<any>[] = [
   }),
   defineActionHandler({
     name: 'choose-one', certain: true, doc: 'Whoever does it chooses one of these features for the targets, by its name, such as the kind of energy a spell protects from.',
-    params: z.strictObject({ features: z.array(FeatureId).min(2), prompt: z.string().default('Which one?'), duration: Lasting }),
+    params: z.strictObject({ features: z.array(FeatureId).min(2), prompt: z.string().default('Which one?'), duration: Lasting, /** Values worked out for whoever does it, for the state of the feature. */ state: z.record(z.string(), Amount).default({}) }),
     run(ctx) {
+      const state = Object.fromEntries(Object.entries(ctx.params.state).map(([key, value]) => [key, ctx.value(value)]))
       const options = ctx.params.features.map((id) => ({ id, label: ctx.content.feature(id).name }))
       const feature = ctx.ask({ kind: 'choose-one', decider: ctx.self, prompt: `${ctx.action.name}: ${ctx.params.prompt}`, options })
-      for (const id of ctx.targets) ctx.applyFeature(id, feature, { source: ctx.self, duration: ctx.params.duration, state: { casterLevel: ctx.casterLevel, dc: ctx.dc, spell: ctx.action.id }, query: { casterLevel: ctx.casterLevel } })
+      for (const id of ctx.targets) ctx.applyFeature(id, feature, { source: ctx.self, duration: ctx.params.duration, state: { casterLevel: ctx.casterLevel, dc: ctx.dc, spell: ctx.action.id, ...state }, query: { casterLevel: ctx.casterLevel } })
     },
   }),
   defineActionHandler({
-    name: 'strike', doc: 'One attack with the weapon in hand at the full bonus. Use it with `range: weapon`.',
+    name: 'strike', doc: 'One attack with the weapon in hand at the full bonus. The tags of the action are on it, so a feature can say what it does. Use it with `range: weapon`.',
     run(ctx) {
-      for (const target of ctx.targets) resolveAttack(ctx, { attacker: ctx.self, target, slot: { weapon: mainWeapon(ctx, ctx.self), label: ctx.action.name.toLowerCase(), penalty: 0, offHand: false } })
+      for (const target of ctx.targets) resolveAttack(ctx, { attacker: ctx.self, target, slot: { weapon: mainWeapon(ctx, ctx.self), label: ctx.action.name.toLowerCase(), penalty: 0, offHand: false }, tags: ctx.action.tags })
     },
   }),
   defineActionHandler({
-    name: 'fly-weapon', doc: 'The melee weapon in hand attacks from afar, with the casting ability instead of Dexterity.',
+    name: 'fly-weapon', doc: 'The melee weapon in hand attacks from afar, with a casting ability instead of Dexterity: `ability`.', params: z.strictObject({ ability: AbilityName.default('int') }),
     run(ctx) {
       const weapon = mainWeapon(ctx, ctx.self)
       const p = profile(ctx, ctx.self, weapon)
@@ -98,7 +99,7 @@ export const ACTIONS: ActionHandler<any>[] = [
       provoke(ctx, ctx.self, 'shooting')
       if (!ctx.isUp(ctx.self)) return
       for (const target of ctx.targets) {
-        resolveAttack(ctx, { attacker: ctx.self, target, slot: { weapon, label: 'flying weapon', penalty: 0, offHand: false }, as: { ranged: true, range: 1000, ability: 'int', tags: p.tags.map((tag) => (tag === 'melee' ? 'ranged' : tag)) } })
+        resolveAttack(ctx, { attacker: ctx.self, target, slot: { weapon, label: 'flying weapon', penalty: 0, offHand: false }, as: { ranged: true, range: 1000, ability: ctx.params.ability, tags: p.tags.map((tag) => (tag === 'melee' ? 'ranged' : tag)) } })
       }
     },
   }),

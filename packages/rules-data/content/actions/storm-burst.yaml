@@ -1,0 +1,10 @@
+id: action.storm-burst
+name: Storm Burst
+shelf: [Damage, Ranged]
+text: "Wind and rain strike somebody within 30 feet for 1d6 and 1 per two levels, and leave them with -2 on attack rolls for a round."
+target: { kind: creature, range: 30 }
+attack: ranged-touch
+uses: storm-burst
+damage: [{ dice: 1d6, bonus: "floor(class.cleric / 2)", type: bludgeoning }]
+apply: [{ feature: feature.buffeted, duration: { rounds: 1 } }]
+glyph: spirit

@@ -1,0 +1,9 @@
+id: action.touch-of-law
+name: Touch of Law
+shelf: [Strength for friends]
+text: "For a round, every d20 of a friend you touch counts as an 11."
+target: { kind: creature, who: allies, range: touch }
+uses: touch-of-law
+apply: [{ feature: feature.touched-by-law, duration: { rounds: 1 } }]
+worth: 2
+glyph: temple

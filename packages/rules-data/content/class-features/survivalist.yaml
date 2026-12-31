@@ -1,0 +1,8 @@
+id: feature.survivalist
+name: Survivalist
+text: Heal and Survival become class skills.
+kind: choice
+tags: [rogue-talent]
+rules: [{ rule: class-skill, set: true, when: { tag: [skill.heal, skill.survival] } }]
+glyph: tree
+shelf: [Skills]

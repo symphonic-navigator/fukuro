@@ -1,0 +1,10 @@
+id: feature.assault-leader
+name: Assault Leader
+text: "Once a day: when the rogue misses somebody who is flanked, a friend on the other side may strike at once."
+kind: choice
+tags: [rogue-talent]
+resources: { assault-leader: { max: 1, per: rest } }
+on:
+  attack.missed: { as: attacker, handler: opening-for-partners, params: { uses: assault-leader }, when: { tag: flanking } }
+glyph: flank
+shelf: [Team]
