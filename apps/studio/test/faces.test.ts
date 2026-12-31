@@ -27,8 +27,8 @@ test('a creature with a figure of its own is shown as a whole, and people and th
   expect(creatureShot(look)).toBeNull()
 })
 test('a halo and horns show in the eyes and above the head, and get room for it', () => {
-  expect(sitterOf(look, 'calm', 'halo')).toMatchObject({ grown: 'halo', iris: 'glowing' })
-  expect(sitterOf(look, 'calm', 'horns')).toMatchObject({ grown: 'horns', iris: 'glowing' })
+  expect(sitterOf(look, 'calm', 'halo')).toMatchObject({ grown: 'halo', iris: 'plain', eyeGlow: 'glowing' })
+  expect(sitterOf(look, 'calm', 'horns')).toMatchObject({ grown: 'horns', iris: 'plain', eyeGlow: 'glowing' })
   expect(shotOf({}, roomFor(look, 'horns')).zoom).toBeLessThan(shotOf({}, roomFor(look)).zoom)
   // So do the ears of an animal.
   expect(roomFor({ ...look, ears: 'cat' })).toBeLessThan(roomFor(look))
