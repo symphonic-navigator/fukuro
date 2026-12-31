@@ -70,7 +70,13 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
           break
         case 'save': add(word(event.saver, event.success ? 'saved' : 'fails to resist', event.success ? 'good' : 'info')); break
         case 'check': add(word(event.actor, `${checkKind(content, event.check)?.name ?? event.check} ${event.success ? 'succeeds' : 'fails'}`, event.success ? 'good' : 'miss')); break
-        case 'found': add(word(event.who, `finds: ${event.name}`, 'good')); break
+        case 'found': {
+          // The place lights up, so that nobody has to look for what has been found.
+          const at = `${Math.floor(event.at.x)},${Math.floor(event.at.y)}`
+          const mine = after.creatures[event.who]?.side === 'heroes'
+          add(...(mine ? [heard({ type: 'burst', squares: [at], color: after.zones[event.secret]?.trap ? '#ff6a3c' : '#ffe08a' }, [{ at: 0, names: ['found'] }])] : []), word(event.who, `finds: ${event.name}`, 'good'))
+          break
+        }
         case 'searched': if (event.found.length === 0) add(word(event.who, 'finds nothing', 'miss')); break
         case 'applied': {
           const feature = content.feature(event.feature)
