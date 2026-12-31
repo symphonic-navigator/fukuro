@@ -1,5 +1,5 @@
 // Things that stand in a fight: levers, barrels, catapults. They can be used, and some can be broken.
-import { areaOf, aimProblem, perform, type Aim } from './actions.ts'
+import { areaOf, aimProblem, perform, rangeSquares, type Aim } from './actions.ts'
 import { fight, mainWeapon, profile, provoke, weaponsOf } from './combat.ts'
 import { facesOf, goodFaces, type Roll } from './faces.ts'
 import { stack, type CountedPart, type Part } from './bonus.ts'
@@ -34,6 +34,8 @@ const deed = (w: World, actor: string, action: Action) => {
   const casterLevel = w.stat(actor, 'level').total
   return { actor, action, casterLevel, dc: action.save?.dc === undefined ? 10 : w.value(action.save.dc, undefined, { casterLevel }, actor), tags: ['thing'], level: 0 }
 }
+/** Every square its action reaches from whoever uses it. Empty if there is no limit to show. */
+export const fixtureRange = (w: World, actor: string, { use }: Fixture): Point[] => (use?.action && !use.at ? rangeSquares(w, deed(w, actor, w.content.action(use.action))) : [])
 /** The squares its action covers, wherever it is aimed at. */
 export function fixtureArea(w: World, actor: string, thing: Fixture, action: Action, at?: Point): Point[] {
   return areaOf(w, { ...deed(w, actor, action), from: squaresOfFixture(thing) }, thing.use?.at ?? at)

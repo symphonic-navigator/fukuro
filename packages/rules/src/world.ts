@@ -94,6 +94,8 @@ export interface ActionContext<P = unknown> extends World {
   readonly dc: number
   /** Creatures that failed their save, if the action has one. */
   readonly failed: string[]
+  /** The damage that the action itself has dealt to all of them, for each no more than it takes to kill them. */
+  readonly dealt: number
   value(expr: Expr): number
   note(text: string, data?: Record<string, Json>): void
 }
@@ -526,7 +528,7 @@ export class World {
     try {
       const ctx = this.extend<HandlerContext>({
         self: active.bearer, params: handler.params.parse(listener.params), feature: active.feature, instance: active.instance, item: active.item, zone: active.zone,
-        value: (expr: Expr) => this.value(expr, active),
+        value: this.valueFor((expr) => this.value(expr, active)),
         note: (text: string, data: Record<string, Json> = {}) => this.log({ type: 'note', who: active.bearer, feature: active.feature.id, text, data }),
         each: (who: string = active.bearer) => memoryOf(this, active.instance, who),
       })
@@ -535,6 +537,10 @@ export class World {
     } finally {
       depth.pop()
     }
+  }
+  /** `value` of a handler: short for its own feature or action. Whoever says for what it is worked out, as the world does for the features it asks, gets just that. */
+  valueFor(own: (expr: Expr) => number): World['value'] {
+    return (expr, ...forWhat) => (forWhat.length > 0 ? this.value(expr, ...forWhat) : own(expr))
   }
   /** This world plus some fields of its own. All shared data sits in `state` and `run`, so nothing is copied. */
   extend<T extends World>(fields: Omit<T, keyof World> & Partial<World>): T {

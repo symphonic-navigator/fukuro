@@ -1,0 +1,10 @@
+id: action.touch-of-fatigue
+name: Touch of Fatigue
+text: Whoever you touch is fatigued for a round per level. Whoever is tired already does not get more so.
+target: { kind: creature, range: touch }
+attack: melee-touch
+save: { type: fort, effect: negates }
+apply: [{ feature: feature.fatigued, duration: { rounds: caster.level }, fresh: true }]
+spell: { lists: { wizard: 0 }, school: necromancy, components: VSM, resistance: true }
+glyph: hourglass
+shelf: [Control]

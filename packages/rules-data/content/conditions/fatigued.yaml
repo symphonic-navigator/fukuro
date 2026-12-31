@@ -1,11 +1,13 @@
 id: feature.fatigued
 name: Fatigued
-text: "-2 on Strength and Dexterity, no charging. Whoever gets tired again is exhausted."
+text: -2 Strength and Dexterity, and too tired to charge. Whoever gets tired again is exhausted.
 kind: condition
 tags: [fatigue]
+stacking: ignore
 modifiers:
   - { stat: score.str, value: -2 }
   - { stat: score.dex, value: -2 }
+rules: [{ rule: can-charge, set: false }]
 on:
   feature.applying: { as: target, handler: worsen, params: { becomes: { feature.fatigued: feature.exhausted, feature.exhausted: feature.exhausted } } }
-glyph: snail
+glyph: hourglass

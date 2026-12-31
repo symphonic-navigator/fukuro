@@ -1,7 +1,7 @@
 // Runs actions and spells from their building blocks.
 import { aidFor, aidNeed, giveAid } from './aid.ts'
 import { bookState, cantripsOf, spellbooks, spellLevelIn, withoutCantrips } from './build.ts'
-import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady, spared, veilOver } from './combat.ts'
+import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady, spared, veilOver, weaponSquares } from './combat.ts'
 import { damageFate } from './damage.ts'
 import type { Book, DamagePart } from './moments.ts'
 import type { Confirmation, EventOf, RollUse, Veil } from './events.ts'
@@ -38,6 +38,8 @@ export interface Performance {
 
 /** It is on: using it now would switch it off, which is always free and costs no use. */
 export const switchesOff = (w: World, id: string, { toggle }: Action): boolean => toggle !== undefined && w.has(id, toggle)
+/** What is left of an action that is only switched off: nobody is aimed at, and nothing else happens. */
+const justOff = ({ save: _save, attack: _attack, handler: _handler, shots: _shots, heal: _heal, zone: _zone, pours: _pours, ...action }: Action): Action => ({ ...action, target: { ...action.target, kind: 'self', who: 'anyone', only: [], except: [] }, damage: [], apply: [] })
 export function costOf(w: World, id: string, action: Action): Cost {
   if (switchesOff(w, id, action)) return 'free'
   return w.emit('action.paying', { who: id, action: action.id, tags: action.tags, cost: action.cost }).cost
@@ -111,10 +113,10 @@ function askHandler(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterL
   if (handler?.type !== 'action' || !handler[what]) return null
   return handler[what](contextFor(w, { ...p, dc: actionDc(w, p.actor, p.action) }, handler.params.parse(p.action.params), { targets: [id] }), id)
 }
-const contextFor = (w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel' | 'dc'>, params: unknown, of: { targets: string[]; squares?: string[]; at?: Point | null; failed?: string[] }): ActionContext =>
+const contextFor = (w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel' | 'dc'>, params: unknown, of: { targets: string[]; squares?: string[]; at?: Point | null; failed?: string[]; dealt?: number }): ActionContext =>
   w.extend<ActionContext>({
-    self: p.actor, params, action: p.action, squares: [], at: null, failed: [], ...of, casterLevel: p.casterLevel, dc: p.dc,
-    value: (expr) => actionValue(w, p, expr),
+    self: p.actor, params, action: p.action, squares: [], at: null, failed: [], dealt: 0, ...of, casterLevel: p.casterLevel, dc: p.dc,
+    value: w.valueFor((expr) => actionValue(w, p, expr)),
     note: (text: string, data: Record<string, Json> = {}) => w.log({ type: 'note', who: p.actor, feature: p.action.id, text, data }),
   })
 function reachProblem(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, id: string): string | null {
@@ -124,8 +126,18 @@ function reachProblem(w: World, p: Pick<Performance, 'actor' | 'action' | 'caste
   if (target.range === 'weapon') return w.rule(p.actor, 'can-attack') ? canReach(w, p.actor, id, mainWeapon(w, p.actor)) : 'cannot attack now'
   const from = space.squaresOf(w, p.actor)
   const to = space.squaresOf(w, id)
-  if (target.range === 'touch' ? !space.withinReach(space.map(w), from, to, rangeOf(w, p)) : space.distanceOf(space.map(w), from, to) > rangeOf(w, p)) return 'out of range'
+  if (isBeyond(w, p)(from, to)) return 'out of range'
   return space.hasLine(space.map(w), from, to) ? null : 'no line of effect'
+}
+function isBeyond(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>): (from: Point[], to: Point[]) => boolean {
+  const [m, range] = [space.map(w), rangeOf(w, p)]
+  return p.action.target.range === 'touch' ? (from, to) => !space.withinReach(m, from, to, range) : (from, to) => space.distanceOf(m, from, to) > range
+}
+/** Every square on which it reaches somebody from here, or where its area can begin. Empty if there is no such limit: it stays with whoever does it, only takes a direction, or reaches the whole map. */
+export function rangeSquares(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>): Point[] {
+  const { kind, range } = p.action.target
+  if (kind === 'self' || kind === 'cone' || kind === 'line' || range === 0) return []
+  return range === 'weapon' ? weaponSquares(w, p.actor, mainWeapon(w, p.actor)) : space.withinLimits(w, p.actor, isBeyond(w, p))
 }
 export function areaOf(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel' | 'from'>, at: Point | undefined): Point[] {
   const { target } = p.action
@@ -165,7 +177,7 @@ export function aimProblem(w: World, p: Pick<Performance, 'actor' | 'action' | '
     ? space.around(aim.at).filter((s) => space.isOpen(m, s))
     : [aim.at]
   if (near.length === 0) return 'inside a wall'
-  if (space.distanceOf(m, from, near) > rangeOf(w, p)) return 'out of range'
+  if (isBeyond(w, p)(from, near)) return 'out of range'
   return near.some((s) => space.hasLine(m, from, [s])) ? null : 'no line of effect'
 }
 
@@ -194,6 +206,7 @@ export function perform(w: World, p: Performance): void {
   const reached: string[] = []
 
   let bonusGiven = false
+  let dealt = 0
 
   for (const target of targets) {
     if (w.creature(target).dead && !action.tags.includes('targets-dead')) continue
@@ -233,7 +246,10 @@ export function perform(w: World, p: Performance): void {
       const none = reflex && success && Boolean(w.rule(target, 'evasion', { tags }))
       const half = action.save?.effect === 'half' && (success || (reflex && Boolean(w.rule(target, 'improved-evasion', { tags }))))
       if (none) w.log({ type: 'note', who: target, feature: action.id, text: 'evades', data: {} })
-      else w.damage({ target, source: actor, parts, tags, half, critical, touches: squares.length === 0 })
+      else {
+        const most = Math.max(0, w.hp(target) + w.stat(target, 'score.con').total)
+        dealt += Math.min(most, w.damage({ target, source: actor, parts, tags, half, critical, touches: squares.length === 0 }))
+      }
     }
     if (action.heal) {
       const amount = healed ?? rollHealing(w, p)
@@ -261,7 +277,7 @@ export function perform(w: World, p: Performance): void {
   if (action.handler) {
     const handler = w.content.handlers.get(action.handler)
     if (handler?.type !== 'action') throw new Error(`there is no action handler "${action.handler}"`)
-    handler.run(contextFor(w, p, handler.params.parse(action.params), { targets: [...new Set(reached)], squares, at: aim.at ?? null, failed }))
+    handler.run(contextFor(w, p, handler.params.parse(action.params), { targets: [...new Set(reached)], squares, at: aim.at ?? null, failed, dealt }))
   }
 }
 type Reach = Pick<Performance, 'actor' | 'action' | 'casterLevel' | 'from'>
@@ -318,9 +334,11 @@ function rollDamage(w: World, p: Performance): Aimed[] {
 function applyAll(w: World, p: Performance, target: string, result: 'failed' | 'succeeded'): void {
   for (const entry of p.action.apply) {
     if (p.action.save && entry.save !== 'always' && entry.save !== result) continue
+    const to = entry.to === 'self' ? p.actor : target
+    if (entry.fresh && w.has(to, entry.feature)) continue
     const state: Record<string, Json> = { casterLevel: p.casterLevel, spellLevel: p.level, dc: p.dc, ...(p.action.spell ? { spell: p.action.id } : {}) }
     for (const [key, value] of Object.entries(entry.state)) state[key] = actionValue(w, p, value)
-    w.applyFeature(entry.to === 'self' ? p.actor : target, entry.feature, { source: p.actor, duration: entry.duration, state, query: { casterLevel: p.casterLevel } })
+    w.applyFeature(to, entry.feature, { source: p.actor, duration: entry.duration, state, query: { casterLevel: p.casterLevel } })
   }
 }
 /** What a touch attack is, for whatever helps or hinders it. */
@@ -661,7 +679,8 @@ export function finishCast(w: World, id: string): void {
 /** What a save against a special action has to reach. */
 export const actionDc = (w: World, actor: string, action: Action): number => (action.save?.dc === undefined ? 10 : w.value(action.save.dc, undefined, { casterLevel: w.stat(actor, 'level').total }, actor))
 /** A special action does what it does, with everything paid. */
-export function useAction(w: World, actor: string, action: Action, aim: Aim): void {
+export function useAction(w: World, actor: string, given: Action, aim: Aim): void {
+  const action = switchesOff(w, actor, given) ? justOff(given) : given
   const casterLevel = w.stat(actor, 'level').total
   perform(w, { actor, action, aim, casterLevel, dc: actionDc(w, actor, action), tags: [], level: 0 })
 }

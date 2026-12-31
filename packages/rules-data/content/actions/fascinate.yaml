@@ -1,0 +1,15 @@
+id: action.fascinate
+name: Fascinate
+shelf: [Control, Mind]
+text: "An enemy within 90 feet stands and listens for as long as the bard goes on, one more for every three levels. Only if no other enemy of theirs is within 30 feet. Danger close by gives a new save, an attack ends it at once. Costs a round of performance per round."
+tags: [performance, enchantment, compulsion, mind-affecting]
+target: { kind: creatures, who: enemies, range: 90, count: "1 + floor((class.bard - 1) / 3)", except: [undead, construct, vermin] }
+uses: performance
+toggle: feature.song-of-wonder
+save: { type: will, dc: "10 + floor(class.bard / 2) + mod.cha", effect: negates }
+apply:
+  - { feature: feature.fascinated }
+  - { feature: feature.heard-enough, save: succeeded, duration: { hours: 24 } }
+handler: needs-calm
+params: { feet: 30, mark: feature.heard-enough }
+glyph: spiral

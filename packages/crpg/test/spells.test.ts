@@ -56,8 +56,8 @@ test('one more goes into its own level, then into the next one, then nowhere', (
 test('cantrips lie in no slot and are not to be chosen: the page only names them', () => {
   const { state, ids, id } = table()
   const p = page(state, id)
-  expect([p.slots[0], p.lines[0], p.always]).toEqual([[], [], ['Daze', 'Light', 'Ray of Frost', 'Resistance']])
-  expect(spellPage(state, content, ids['cleric']!, 'class.cleric')!.always).toEqual(['Guidance', 'Light', 'Resistance', 'Stabilize'])
+  expect([p.slots[0], p.lines[0], p.always]).toEqual([[], [], ['Acid Splash', 'Daze', 'Disrupt Undead', 'Flare', 'Jolt', 'Light', 'Ray of Frost', 'Resistance', 'Sotto Voce', 'Touch of Fatigue']])
+  expect(spellPage(state, content, ids['cleric']!, 'class.cleric')!.always).toEqual(['Enhanced Diplomacy', 'Guidance', 'Light', 'Resistance', 'Sotto Voce', 'Stabilize', 'Vigor', 'Virtue'])
   // A list from before.
   expect(fitted(p, [{ spell: a('daze'), level: 0 }, { spell: a('sleep'), level: 1 }])).toEqual([{ spell: a('sleep'), level: 1 }])
 })

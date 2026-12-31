@@ -1,0 +1,9 @@
+id: action.flare
+name: Flare
+text: A burst of light in somebody's face dazzles them for a minute. Whoever sees nothing, or is dazzled already, does not mind.
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)" }
+save: { type: fort, effect: negates }
+apply: [{ feature: feature.dazzled, duration: { minutes: 1 } }]
+spell: { lists: { bard: 0, wizard: 0 }, school: evocation, descriptors: [light], components: V, resistance: true }
+glyph: sun
+shelf: [Control]

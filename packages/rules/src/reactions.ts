@@ -122,7 +122,7 @@ function handlerOf(w: World, reaction: Reaction): ReactionHandler<any, any> {
 function contextOf(w: World, reaction: Reaction, active: Active): ReactionContext<any> {
   return w.extend<ReactionContext>({
     self: active.bearer, params: handlerOf(w, reaction).params.parse(reaction.params), reaction, feature: active.feature, instance: active.instance, item: active.item, zone: active.zone,
-    value: (expr) => w.value(expr, active),
+    value: w.valueFor((expr) => w.value(expr, active)),
     note: (text, data = {}) => w.log({ type: 'note', who: active.bearer, feature: reaction.id, text, data }),
     each: (who = active.bearer) => memoryOf(w, active.instance, who),
   })

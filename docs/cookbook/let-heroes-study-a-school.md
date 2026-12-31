@@ -57,7 +57,9 @@ Use this when a class can specialise in some of its spells: a slot more for them
 
 6. Powers that work by hit dice: `maxHitDice: class.wizard` in the target of an action, or the handlers `by-hit-dice` and `or-worse`.
 
-7. Say in `content/hero-kinds` and `content/heroes` what is picked if nobody picks. Whatever is missing there is filled with anything that fits.
+7. A spell from the book without a slot, a few times a day: the action handler `take-from-book` lets the player choose one, and `spell-at-hand` on the same feature makes it ready. `bonded-object.yaml` in `class-features` and in `actions` show both. A handler of your own on `spellbooks.assembling` can fill `lent` of a book with anything else.
+
+8. Say in `content/hero-kinds` and `content/heroes` what is picked if nobody picks. Whatever is missing there is filled with anything that fits.
 
 The page Spells shows the slot that is kept, and spells that take two, by itself.
 

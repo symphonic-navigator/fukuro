@@ -80,6 +80,11 @@ export const ACTIONS: ActionHandler<any>[] = [
     },
   }),
   defineActionHandler({
+    name: 'drink-life', certain: true, doc: 'Whoever does it gets `feature`, with the damage that the action has dealt in its state as `amount`. The feature needs `state: { amount: 0 }`.',
+    params: z.strictObject({ feature: FeatureId, duration: Lasting }),
+    run(ctx) { if (ctx.dealt > 0) give(ctx, [ctx.self], ctx.params.feature, ctx.params.duration, { amount: ctx.dealt }) },
+  }),
+  defineActionHandler({
     name: 'by-hit-dice', doc: 'One feature for those with up to `most` hit dice, another one for those with more, such as a ray that blinds the weak and dazzles the strong.',
     params: z.strictObject({ most: Amount, weaker: FeatureId, stronger: FeatureId, duration: Lasting }),
     run(ctx) {

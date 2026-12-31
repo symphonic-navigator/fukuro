@@ -327,6 +327,26 @@ describe('spells for them', () => {
     go({ targets: [b] })
     expect(t.stat(b, 'score.str')).toBe(1)
   })
+  it('False Life: 1d10 and the level as temporary hit points, for hours', () => {
+    const { t, a, go, lasts } = ready('false-life', 2)
+    t.dice(7)
+    go()
+    expect([t.state.creatures[a]!.temporary, lasts('false-life')]).toEqual([12, [{ on: 'rounds', left: 3000, creature: a }]])
+  })
+  it('Vampiric Touch: 1d6 for every two levels, and whoever casts it has them for an hour', () => {
+    const { t, a, b, go } = ready('vampiric-touch', 3)
+    const before = t.hp(b)
+    t.dice(15, 4, 5)
+    go({ targets: [b] })
+    expect([before - t.hp(b), t.state.creatures[a]!.temporary]).toEqual([9, 9])
+    // Never more than it takes to kill them.
+    const weak = ready('vampiric-touch', 3)
+    weak.t.edit((w) => { w.creature(weak.b).damage = 0; w.creature(weak.b).damage = w.hp(weak.b) + 11; w.creature(weak.b).scores.con = 12 })
+    const left = weak.t.hp(weak.b) + weak.t.stat(weak.b, 'score.con')
+    weak.t.dice(15, 6, 6)
+    weak.go({ targets: [weak.b] })
+    expect(weak.t.state.creatures[weak.a]!.temporary).toBe(Math.min(12, Math.max(0, left)))
+  })
   it('Ray of Exhaustion: 6 off Strength and Dexterity, half the speed; a save leaves them tired', () => {
     const after = (save: number) => { const { t, b, go } = ready('ray-of-exhaustion', 3, 'creature.orc', [6, 2]); const now = () => ['score.str', 'score.dex', 'speed'].map((s) => t.stat(b, s)); const before = now(); t.dice(15, save); go({ targets: [b] }); return now().map((n, i) => n - before[i]!) }
     expect([after(1), after(20)]).toEqual([[-6, -6, -15], [-2, -2, 0]])

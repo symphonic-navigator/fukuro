@@ -1,0 +1,10 @@
+id: action.jolt
+name: Jolt
+text: A spark leaps over. 1d3 electricity damage.
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)" }
+attack: ranged-touch
+damage:
+  - { dice: 1d3, type: electricity }
+spell: { lists: { wizard: 0 }, school: transmutation, descriptors: [electricity], resistance: true }
+glyph: bolt
+shelf: [Damage, Electricity]

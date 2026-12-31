@@ -1,8 +1,10 @@
 id: feature.dazzled
 name: Dazzled
-text: "Too much light: -1 on attack rolls and on Perception."
+text: Too much light in the eyes. -1 on attacks and Perception.
 kind: condition
+tags: [dazzle]
+stacking: ignore
 modifiers:
   - { stat: attack, value: -1 }
   - { stat: skill.perception, value: -1 }
-glyph: light
+glyph: sun

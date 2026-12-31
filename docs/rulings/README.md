@@ -16,7 +16,8 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Ground | Oil burns 2 rounds for 1d3. On oil and grease one check of DC 10 (Acrobatics) a round, or no further and a save against Reflex, else prone. Ice costs double and makes Acrobatics harder by 5. Steam gives 20 % concealment, like smoke. | `packages/rules-data/test/ground.test.ts` |
 | Ground, beyond the rulebook | All fire, cold and electricity in an area touches the ground, and what strikes one creature touches the ground under it. Water freezes, boils to steam, and carries lightning to others in it for half. Ice needs a check of DC 5 before the -5. Any other fire: 1d6, for 3 rounds. A ground is felt once a round. A game takes any of it out with `without:` or changes it. | `packages/rules-data/test/ground.test.ts` |
 | Wizard's bonus feat at level 5 | Spell Focus and Combat Casting may be chosen, because metamagic and crafting feats don't exist yet. | |
-| Arcane bond | Later. | |
+| Bonded object | It cannot be lost or broken, and nobody has to hold it. Which spell it casts is chosen first, as a free action, and costs nothing until the spell is cast. No scrolls are written with it. | `packages/rules-data/test/arcane-bond.test.ts` |
+| Tired twice | Whoever is fatigued and gets it again is exhausted, but not from the cantrip. More than exhausted is nobody. | `packages/rules-data/test/cantrips.test.ts` |
 | One-handed weapons in both hands | Always count as one-handed. Later. | |
 | Rusty equipment of skeletons | The broken weapon and armor are items of their own. | |
 | Mirror Image | Only hits can destroy a double; near misses don't. | `packages/rules-data/test/content.test.ts` |
@@ -57,6 +58,12 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Preparing spells | Ready at once after a night, until the first spell of the day. Later a slot whose spell is taken out waits for the next night, and empty slots can still be filled. It takes no time. | `packages/rules/test/prepare.test.ts` |
 | Light | The spell is cast on somebody, not on an object: the light goes with them. In a fight the squares are lit anew before each turn, wherever the bearer has stopped. | `packages/rules-data/test/content.test.ts`, `packages/crpg/test/light.test.ts` |
 | Cantrips and orisons | Whoever has any has all of their list, always, whether they prepare spells or know only a few. The rulebook lets them choose some; we leave that out. | `packages/rules/test/prepare.test.ts` |
+| Lullaby | Nobody has to concentrate. It lasts one round, and one more per level, so that Sleep can follow. | `packages/rules-data/test/cantrips.test.ts` |
+| Dazzled | -1 on all of Perception, because it is one skill for eyes and ears. | `packages/rules-data/test/cantrips.test.ts` |
+| Fatigued | Ends with what has caused it, or with a night. No charging; walking fast between fights stays possible. Nothing makes the tired exhausted yet. | `packages/rules-data/test/cantrips.test.ts` |
+| Virtue | Its hit point goes with it after a minute. Points from somewhere else stay. | `packages/rules-data/test/cantrips.test.ts` |
+| Jolt | A rare cantrip from the publisher's own pages, not from the core rules. A game can leave it out with one line. | `packages/rules-data/test/cantrips.test.ts` |
+| Small spells that change nothing in a fight or a conversation | Finding magic or poison, mending, moving and opening things from afar, reading, sounds and the like: later. | |
 | Spellbooks | 3 spells and the Intelligence bonus, 2 more with each level. Copying a scroll takes no check, no money and no time, and uses it up. | `packages/rules/test/prepare.test.ts` |
 | Scrolls and wands | Anybody with the spell on a list can use them, arcane or divine, in any armor. Failing costs the action, not the thing. No mishaps. | `packages/rules-data/test/devices.test.ts` |
 | Scribe Scroll | Writing takes no time and no check, only the spell of the day and the money. The scroll has the lowest caster level that will do, and no metamagic. Cantrips are not written down. | `packages/rules/test/prepare.test.ts` |
@@ -79,10 +86,15 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Songs and other stances paid by the round | They need a fight and end with it, or when the singer cannot act. Beginning costs a standard action and one round, each further turn one more, stopping nothing. Only one at a time. Whoever hears and sees nothing of it, the undead, constructs and vermin, gets nothing. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Inspire Competence | One round for one round, and also between fights, before a skill check. Never for sneaking or for the bard. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Versatile Performance | Perform is one skill here, so a bard chooses kinds of performing. Perform counts if its total is higher. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
-| Countersong, Distraction, Fascinate, Lore Master | Later. |  |
+| Countersong, Distraction | They help everybody within 30 feet, enemies too, as the rulebook says. The Perform check is thrown when the song begins and at the start of each of the bard's turns, and counts until the next one. Whoever is held already gets their new save at that moment. Kinds of performing make no difference. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Spells that are over in an instant | What Sound Burst and Color Spray leave behind is no spell any more, so a song frees nobody from it. It still helps with the save itself. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Fascinate | Only in a fight, like all harmful things. "No fight nearby": no enemy of the listener but the bard within 30 feet. The new save for a possible danger comes whenever such an enemy ends a turn within 30 feet. An attack, a wound or a hostile spell ends it, and a friend can shake them awake. If nobody listens any more, the song ends by itself. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Lore Master | Later. | |
 | Corrupting Touch, Laughing Touch | A second corrupting touch lasts longer and never frightens more. Laughter works once a day on each creature, and only on what has a mind. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Fey bloodline, level 3 | Ignores all difficult ground, not only undergrowth, because the ground does not say what it is made of. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
-| Bloodline arcana, feats and spells from level 7 on, Eschew Materials, changing a known spell at level 4 | The arcana work. The rest: later. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Material components | Nobody needs any, so the sorcerer's Eschew Materials is left out: it would do nothing. | |
+| Changing a known spell | Only together with the level that allows it, sorcerer 4 and every second one, bard 5 and every third one. It is offered and never asked for. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Bloodline arcana, feats and spells from level 7 on | The arcana work. The rest: later. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Protection from Evil and Good | +2 deflection and +2 on saves. The guard against control and against summoned creatures: later. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Hideous Laughter | Without the +4 on saves for creatures of another type. Later. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Favored enemies | Two tags where the rulebook has two words: an evil outsider has to be both. What fits twice counts once, the highest. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
