@@ -8,6 +8,7 @@ import * as combat from './combat.ts'
 import { isAtHand, placeFor } from './containers.ts'
 import { deviceAimProblem, deviceCost, deviceOf, deviceProblem, useDevice } from './devices.ts'
 import { LevelUpShape, levelProblem, levelUp } from './level.ts'
+import { moveItem } from './owed.ts'
 import { LONGEST_NAME } from './pets.ts'
 import { RetrainShape, retrain, retrainProblem } from './retrain.ts'
 import type { Content } from './content.ts'
@@ -126,8 +127,7 @@ function strike(w: World, id: string, target: string, slot: combat.AttackOptions
   if (options.thrown && w.state.items[slot.weapon]) {
     const at = combat.fight(w).positions[target]
     rememberSets(w, id)
-    w.itemState(slot.weapon).where = { at: 'ground', point: at ? { ...at } : null }
-    w.touch()
+    moveItem(w, slot.weapon, { at: 'ground', point: at ? { ...at } : null })
     w.log({ type: 'item', item: slot.weapon, creature: id, change: 'dropped' })
   }
   // Loaded weapons take their time.
@@ -475,8 +475,7 @@ export const COMMANDS = {
       combat.triggerReady(w, 'enemy-attacks', c.actor)
       if (w.isUp(c.actor)) smash(w, c.actor, c.thing, weapon, c.thrown)
       if (c.thrown && w.state.items[weapon]) {
-        w.itemState(weapon).where = { at: 'ground', point: space.fromKey(combat.fight(w).fixtures[c.thing]!.squares[0]!) }
-        w.touch()
+        moveItem(w, weapon, { at: 'ground', point: space.fromKey(combat.fight(w).fixtures[c.thing]!.squares[0]!) })
         w.log({ type: 'item', item: weapon, creature: c.actor, change: 'dropped' })
       }
     },
