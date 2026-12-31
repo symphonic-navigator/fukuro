@@ -50,12 +50,14 @@ const ofSchema = ({ name, doc, params }: { name: string; doc: string; params: un
 type Listed = { name: string; doc: string; params?: Params | undefined }
 export interface AllScripts {
   shows: readonly Listed[]; music: readonly Listed[]; fights: readonly Listed[]; lines: readonly Listed[]; combat: readonly Listed[]
+  /** Those that say who comes at night. */
+  nights?: readonly Listed[]
   hooks: readonly AnyHook[]; handlers: readonly AnyHandler[]
   /** Those of `defineScript`: they say more about their params than the schema that is made of them. */
   own: readonly Listed[]
 }
 /** Everything the open game knows by name. The first one of a name counts. */
-export function knowing({ shows, music, fights, lines, combat, hooks, handlers, own }: AllScripts): Knows {
+export function knowing({ shows, music, fights, lines, combat, nights = [], hooks, handlers, own }: AllScripts): Knows {
   const listed = (list: readonly Listed[], name: string): Known | undefined => { const it = list.find((o) => o.name === name); return it && { name, doc: it.doc, params: it.params ?? {} } }
   const coded = (list: readonly { name: string; doc: string; params: unknown }[], name: string): Known | undefined => {
     const it = list.find((o) => o.name === name)
@@ -67,7 +69,7 @@ export function knowing({ shows, music, fights, lines, combat, hooks, handlers, 
     if (namer === 'combat') return listed(combat, name)
     if (namer === 'hook') return coded(hooks, name)
     if (namer === 'handler') return coded(handlers, name)
-    return listed(slot === 'orders' ? fights : ['calm', 'fight', 'around'].includes(slot) ? music : lines, name)
+    return listed(slot === 'orders' ? fights : slot === 'comers' ? nights : ['calm', 'fight', 'around'].includes(slot) ? music : lines, name)
   }
 }
 

@@ -579,6 +579,10 @@ export const CreatureSchema = z.strictObject({
   under: idOf('creature').optional(),
   without: z.array(chosenFeature).default([]),
   fame: z.enum(FAMES).default('usual'),
+  /** The kinds of country it roams, such as forest or hell, by the tags of territories. "any": everywhere that nobody else calls their own. Whoever roams nowhere never comes by itself. */
+  roams: z.array(z.string().regex(/^[a-z0-9-]+$/)).default([]),
+  /** How many of them go about together, at least and at most. */
+  band: z.tuple([z.number().int().min(1), z.number().int().min(1)]).refine(([least, most]) => least <= most, 'the smaller number comes first').default([1, 1]),
   cr: z.number(),
   type: z.string(),
   subtypes: z.array(z.string()).default([]),

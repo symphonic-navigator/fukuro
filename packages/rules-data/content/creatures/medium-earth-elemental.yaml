@@ -3,6 +3,8 @@ under: creature.small-earth-elemental
 name: Medium Earth Elemental
 text: A piece of the mountain that has noticed you.
 cr: 3
+roams: [plane-of-earth]
+band: [1, 8]
 type: outsider
 subtypes: [earth, elemental, extraplanar]
 alignment: N

@@ -6,6 +6,7 @@ import { roundOf } from './meet.ts'
 import type { Scene } from './scene.ts'
 import { seatFor, seatsOf, type PlacedSeat } from './seats.ts'
 import { arrivalIn, roomAt } from './travel.ts'
+import { territoryFaults } from './territories.ts'
 import { triggerFaults } from './triggers.ts'
 
 /** Sentences about everything the author should know. `factions`: those of the story the scene tells. */
@@ -15,7 +16,7 @@ export function sceneFaults(scene: Scene, ground: Ground, factions: Readonly<Rec
   const known = new Set([...Object.keys(scene.factions), ...Object.keys(factions)].map(nameOf))
   const nobody = (where: string, key: string) => { if (!keys.has(key)) faults.push(`${where}: there is no creature "${key}" in this scene.`) }
   const homes = new Map<string, string>()
-  faults.push(...triggerFaults(scene.triggers))
+  faults.push(...triggerFaults(scene.triggers), ...territoryFaults(scene.territories))
   const chosen = scene.creatures.filter((c) => c.chosen)
   for (const { key, hero } of chosen) if (!hero) faults.push(`"${key}" has "chosen", but the player can only make a hero.`)
   const made = chosen.filter((c) => c.hero).map((c) => `"${c.key}"`)

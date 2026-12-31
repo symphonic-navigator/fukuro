@@ -2,6 +2,8 @@ id: creature.lantern-archon
 name: Lantern Archon
 text: A soul that has become all light. Friendly, as long as you are.
 cr: 2
+roams: [heaven]
+band: [1, 6]
 type: outsider
 subtypes: [archon, extraplanar]
 alignment: LG

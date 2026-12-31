@@ -2,6 +2,8 @@ id: creature.wolf
 name: Wolf
 text: Hunts in packs and pulls its prey to the ground.
 cr: 1
+roams: [forest]
+band: [1, 12]
 fame: common
 type: animal
 alignment: N

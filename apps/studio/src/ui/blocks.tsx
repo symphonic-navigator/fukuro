@@ -37,14 +37,15 @@ function Many({ label, value, options, onChange }: { label: string; value: reado
     </div>
   )
 }
-const LEVELS: Record<NightLevelName, string> = { engine: 'nobody says otherwise', game: 'from the game', scene: 'from the scene', part: 'from this part of the scene', camp: 'said here' }
-/** What a night is like at a camp: what it says itself, and what it gets from the levels below. */
-function CampNight({ studio, camp, change }: { studio: Studio; camp: SceneCamp; change: (edit: (it: SceneCamp) => void) => void }) {
-  const { rules, from } = nightRules(nightLevels({ scene: studio.editor.scene, settings: { nights: runSettingsOf(studio.usualSettings()).nights } }, camp.at, camp))
+const LEVELS: Record<NightLevelName, string> = { engine: 'nobody says otherwise', game: 'from the game', scene: 'from the scene', part: 'from this part of the scene', territory: 'from the territory', camp: 'said here' }
+type OwnNight = Pick<SceneCamp, 'risk' | 'supplies' | 'boon'>
+/** What a night is like at a place: what it says itself, and what it gets from the levels below. Null as `camp`: in the open. */
+export function NightFields({ studio, at, camp, own, change }: { studio: Studio; at: readonly [number, number]; camp: SceneCamp | null; own: OwnNight; change: (edit: (it: OwnNight) => void) => void }) {
+  const { rules, from } = nightRules(nightLevels({ scene: studio.editor.scene, settings: { nights: runSettingsOf(studio.usualSettings()).nights } }, at, camp))
   const line = (field: 'risk' | 'supplies' | 'boon', input: ReactNode) => (
     <div className="grid gap-1">
       {input}
-      <span className="flex items-center gap-2 text-sm text-dim">{LEVELS[from[field] ?? 'engine']}{camp[field] !== undefined && <button className="btn px-2 py-0.5 text-sm" title="Take it from the scene or the game again" onClick={() => change((x) => { delete x[field] })}>Inherit</button>}</span>
+      <span className="flex items-center gap-2 text-sm text-dim">{own[field] !== undefined ? 'said here' : LEVELS[from[field] ?? 'engine']}{own[field] !== undefined && <button className="btn px-2 py-0.5 text-sm" title="Take it from the levels below again" onClick={() => change((x) => { delete x[field] })}>Inherit</button>}</span>
     </div>
   )
   const { risk = 0, supplies = false, boon = 'none' } = rules
@@ -209,7 +210,7 @@ function Fields({ studio, kind, index, change }: { studio: Studio; kind: BlockKi
         <button className="btn" aria-pressed={editor.tool.type === 'patrol'} onClick={() => { editor.use({ type: 'patrol', key: p.key }); if (editor.tool.type !== 'patrol') editor.select({ kind: 'patrol', index }) }}>Add points</button>
       </>
     }
-    case 'camp': { const c = scene.camps[index]!; return <>{name(c.name, 'Camp')}<Num label="Around it (ft)" value={c.radius} min={5} max={200} step={5} onChange={(n) => change((x) => { x.radius = n })} /><label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={c.home} onChange={(e) => change((x) => { x.home = e.target.checked })} />Those who stay at home are here</label><CampNight studio={studio} camp={c} change={change as (edit: (it: SceneCamp) => void) => void} /></> }
+    case 'camp': { const c = scene.camps[index]!; return <>{name(c.name, 'Camp')}<Num label="Around it (ft)" value={c.radius} min={5} max={200} step={5} onChange={(n) => change((x) => { x.radius = n })} /><label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={c.home} onChange={(e) => change((x) => { x.home = e.target.checked })} />Those who stay at home are here</label><NightFields studio={studio} at={c.at} camp={c} own={c} change={change as (edit: (it: OwnNight) => void) => void} /></> }
     case 'passage': {
       const p = scene.passages[index]!
       const there = studio.sceneAt(p.to)
