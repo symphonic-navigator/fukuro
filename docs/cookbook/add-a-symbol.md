@@ -27,6 +27,8 @@ To show a symbol of the engine differently in one game, put a picture into its f
    glyph: web
    ```
 
+   Every `condition`, `spell-effect` and `stance` needs `glyph` and `text`: both stand beside the portrait of whoever has it. You do nothing for an `aura`, a song or a circle of magic: the feature it lends stands beside everybody it reaches, and whoever lends it keeps one sign for both. Give the lent feature a symbol too. What a thing lends for good, `kind: item-property`, has no sign: one that never goes tells nothing.
+
    A weapon gets the sign of what the figure holds: `look: { held: falchion }`. More about both: [say-what-things-look-like.md](say-what-things-look-like.md).
 
 ## Check
@@ -36,5 +38,6 @@ To show a symbol of the engine differently in one game, put a picture into its f
 
 ## Pitfalls
 
+- A condition without `glyph` is a star beside the portrait, and nobody knows what it means. `packages/rules-data/test/signs.test.ts` finds those of the engine.
 - An action without `glyph` still gets a symbol, guessed from its damage, healing or school. Nothing fails if you forget it, so look at it.
 - Thin lines vanish at small sizes. Prefer one filled shape and at most two lines.

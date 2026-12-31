@@ -39,6 +39,18 @@ You say the condition once. The green squares, the words beside the pointer, the
    name: 'stabilize', certain: true, doc: 'Stops the dying from bleeding.',
    ```
 
+   The card of the skill reads the same entry: how long it lasts, what it does, what is rolled. A script has to help it there, or the card keeps quiet or lies.
+
+   - It leaves something behind? `lasts` says how long, beside `run`: a duration as in `apply`, or `{ rolled: '1d4' }` for so many rounds by dice. Only reads.
+
+     <!-- from: packages/rules-data/src/handlers/control.ts -->
+     ```ts
+     lasts: ({ params }) => ({ rolled: params.rounds }),
+     ```
+
+   - It rolls? Then the action says so with `roll: Climb check`, in 40 letters at most.
+   - What only a made save leaves, `apply` with `save: succeeded`, never counts as what the skill does.
+
 5. Write the reason in a few small words without a full stop. When nobody fits, it stands over the heads, up to the first colon or comma.
 
 6. How far it goes: a line on the ground shows how far a skill reaches, as soon as the player chooses it or looks at it in the bar. You do nothing for it: it follows from `target.range`, from the reach of the weapon, or from its range when it shoots or is thrown.

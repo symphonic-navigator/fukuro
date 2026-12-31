@@ -9,5 +9,6 @@ aid:
   dc: 15
   ends: [bleed]
   tools: { tag: healers-kit, bonus: 2, spent: true }
+roll: "Heal check, DC 15"
 worth: 1
 glyph: heart

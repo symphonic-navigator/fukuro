@@ -65,6 +65,7 @@ export const CONTROL: AnyHandler[] = [
   }),
   defineActionHandler({
     name: 'for-rounds', doc: 'Those who fail the save get the feature for a number of rounds that is rolled, once for all.', params: z.strictObject({ feature: FeatureId, rounds: z.string() }),
+    lasts: ({ params }) => ({ rolled: params.rounds }),
     run(ctx) {
       if (ctx.failed.length === 0) return
       const rounds = ctx.roll(ctx.params.rounds, ctx.self, ctx.action.name, 1, { use: 'duration' })

@@ -60,6 +60,7 @@ export const ACTIONS: ActionHandler<any>[] = [
   defineActionHandler({
     name: 'choose-one', certain: true, doc: 'Whoever does it chooses one of these features for the targets, by its name, such as the kind of energy a spell protects from. With `instead: true` the one they had of these ends.',
     params: z.strictObject({ features: z.array(FeatureId).min(2), prompt: z.string().default('Which one?'), duration: Lasting, instead: z.boolean().default(false), /** Values worked out for whoever does it, for the state of the feature. */ state: z.record(z.string(), Amount).default({}) }),
+    lasts: ({ params }) => params.duration,
     run(ctx) {
       const state = Object.fromEntries(Object.entries(ctx.params.state).map(([key, value]) => [key, ctx.value(value)]))
       const options = ctx.params.features.map((id) => ({ id, label: ctx.content.feature(id).name }))
@@ -83,11 +84,13 @@ export const ACTIONS: ActionHandler<any>[] = [
   defineActionHandler({
     name: 'drink-life', certain: true, doc: 'Whoever does it gets `feature`, with the damage that the action has dealt in its state as `amount`. The feature needs `state: { amount: 0 }`.',
     params: z.strictObject({ feature: FeatureId, duration: Lasting }),
+    lasts: ({ params }) => params.duration,
     run(ctx) { if (ctx.dealt > 0) give(ctx, [ctx.self], ctx.params.feature, ctx.params.duration, { amount: ctx.dealt }) },
   }),
   defineActionHandler({
     name: 'by-hit-dice', doc: 'One feature for those with up to `most` hit dice, another one for those with more, such as a ray that blinds the weak and dazzles the strong.',
     params: z.strictObject({ most: Amount, weaker: FeatureId, stronger: FeatureId, duration: Lasting }),
+    lasts: ({ params }) => params.duration,
     run(ctx) {
       const { most, weaker, stronger, duration } = ctx.params
       for (const id of ctx.targets) give(ctx, [id], ctx.stat(id, 'level').total > ctx.value(most) ? stronger : weaker, duration)
@@ -96,6 +99,7 @@ export const ACTIONS: ActionHandler<any>[] = [
   defineActionHandler({
     name: 'or-worse', doc: 'Gives `feature`. Those who have `has` already, and fewer hit dice than `below`, get `worse` for `worse-duration` instead. The rest of those who have it are left as they are.',
     params: z.strictObject({ feature: FeatureId, duration: Lasting, has: FeatureId, below: Amount, worse: FeatureId, 'worse-duration': Lasting }),
+    lasts: ({ params }) => params.duration,
     run(ctx) {
       const { feature, duration, has, below, worse } = ctx.params
       for (const id of ctx.targets) {
@@ -108,6 +112,7 @@ export const ACTIONS: ActionHandler<any>[] = [
   defineActionHandler({
     name: 'apply-rolled', doc: 'Gives a feature with a number that is rolled, in its state as `amount`. Whoever makes the save of the action gets half of it. With `ability` it is never so much that less than 1 of that ability would be left. The feature needs `state: { amount: 0 }`.',
     params: z.strictObject({ feature: FeatureId, dice: z.string(), bonus: Amount.default(0), duration: Lasting, ability: AbilityName.optional() }),
+    lasts: ({ params }) => params.duration,
     run(ctx) {
       const { feature, dice, bonus, duration, ability } = ctx.params
       for (const id of ctx.targets) {
@@ -156,6 +161,7 @@ export const ACTIONS: ActionHandler<any>[] = [
   defineActionHandler({
     name: 'hit-dice-pool', doc: 'Affects creatures up to a number of hit dice, the weakest first, each with a save. A spell knows its DC, everything else says it in `dc`. With `in-all` those who have the feature already from whoever does it count against the pool, and are left alone.',
     params: z.strictObject({ pool: Amount, save: z.enum(['fort', 'ref', 'will']), dc: Amount.optional(), feature: FeatureId, duration: Lasting, 'in-all': z.boolean().default(false) }),
+    lasts: ({ params }) => params.duration,
     run(ctx) {
       const { pool, save, feature, duration } = ctx.params
       const dice = (id: string) => ctx.stat(id, 'level').total

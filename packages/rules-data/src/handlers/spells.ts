@@ -1,9 +1,12 @@
 // Handlers that belong to single spells.
-import { defineActionHandler, defineHandler, facesOf, inSlot, knockProne, dropItem, summon, type AnyHandler, type Confirmation, type World } from '@fukuro/rules'
+import { defineActionHandler, defineHandler, facesOf, inSlot, knockProne, dropItem, summon, type Action, type AnyHandler, type Confirmation, type World } from '@fukuro/rules'
 import { z } from 'zod'
 import { Amount, FeatureId, Lasting } from './params.ts'
 
 const enemiesOf = (w: World, id: string): string[] => w.present().filter((other) => !w.isAlly(id, other) && w.isUp(other))
+
+/** So many more rounds what somebody calls stays with them. */
+const longer = (w: World, id: string, { spell }: Action): number => w.stat(id, 'summon-rounds', { tags: spell ? [spell.school, ...spell.descriptors] : [] }).total
 
 /** One blow of the floating weapon: base attack and Wisdom against full AC, force damage. */
 function forceStrike(w: World, caster: string, target: string, casterLevel: number): void {
@@ -62,6 +65,7 @@ export const SPELLS: AnyHandler[] = [
   }),
   defineActionHandler({
     name: 'call-spiritual-weapon', doc: 'Calls the weapon and strikes for the first time.', params: z.strictObject({ feature: FeatureId }),
+    lasts: () => ({ rounds: 'caster.level' }),
     run(ctx) {
       const [target] = ctx.targets
       if (!target) return
@@ -95,6 +99,7 @@ export const SPELLS: AnyHandler[] = [
   }),
   defineActionHandler({
     name: 'command-word', doc: 'The caster picks the word: approach, flee, drop, fall or halt.', params: z.strictObject({ halted: FeatureId, called: FeatureId, 'sent-away': FeatureId }),
+    lasts: () => ({ rounds: 1 }),
     run(ctx) {
       for (const id of ctx.failed) {
         const held = inSlot(ctx, id, 'main-hand')
@@ -110,6 +115,7 @@ export const SPELLS: AnyHandler[] = [
   }),
   defineActionHandler({
     name: 'by-side', certain: true, doc: 'One feature for allies, another one for enemies.', params: z.strictObject({ allies: FeatureId, enemies: FeatureId, duration: Lasting }),
+    lasts: ({ params }) => params.duration,
     run(ctx) {
       for (const id of ctx.targets) {
         ctx.applyFeature(id, ctx.isAlly(id, ctx.self) ? ctx.params.allies : ctx.params.enemies, { source: ctx.self, duration: ctx.params.duration, state: { casterLevel: ctx.casterLevel, dc: ctx.dc, spell: ctx.action.id }, query: { casterLevel: ctx.casterLevel } })
@@ -118,11 +124,12 @@ export const SPELLS: AnyHandler[] = [
   }),
   defineActionHandler({
     name: 'summon', doc: 'Calls one of these creatures to the chosen square.', params: z.strictObject({ creatures: z.array(z.string().regex(/^creature\./)).min(1), rounds: Amount }),
+    lasts: ({ w, self, action, params }) => ({ rounds: `(${params.rounds}) + ${longer(w, self, action)}` }),
     run(ctx) {
       if (!ctx.at) return
       const { creatures } = ctx.params
       const creature = creatures.length === 1 ? creatures[0]! : ctx.ask({ kind: 'summon', decider: ctx.self, prompt: `${ctx.action.name}: which creature?`, options: creatures.map((id) => ({ id, label: ctx.content.creature(id).name })) })
-      if (!summon(ctx, ctx.self, creature, ctx.at, ctx.value(ctx.params.rounds) + ctx.stat(ctx.self, 'summon-rounds', { tags: ctx.action.spell ? [ctx.action.spell.school, ...ctx.action.spell.descriptors] : [] }).total)) ctx.note('finds no room')
+      if (!summon(ctx, ctx.self, creature, ctx.at, ctx.value(ctx.params.rounds) + longer(ctx, ctx.self, ctx.action))) ctx.note('finds no room')
     },
   }),
 ]

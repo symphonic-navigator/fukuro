@@ -6,4 +6,5 @@ cost: full-round
 target: { kind: self }
 handler: shake-off
 params: { feature: feature.burning, save: ref }
+roll: Reflex save
 glyph: flame

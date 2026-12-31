@@ -1,7 +1,7 @@
 // The scripts of a game: code that decides something. One list for all of them, in "scripts/index.ts". It runs without a browser: in the
 // page, in the worker with the minds, and in Node. So nothing here may bring React or three.js along.
 import { boundsOf, declarationFaults, gameOf, paramFaults, type FightScript, type FightView, type NightScript, type NightView, type MusicMoment, type MusicScript, type Param, type Params, type ParamValues, type ScriptGame, type Span } from '@fukuro/crpg'
-import { closest, defineActionHandler, defineHandler, defineReaction, layNames, MOMENTS, type ActionContext, type AnyHandler, type ContentPack, type Cover, type HandlerContext, type Moment, type Moments, type Offer, type ReactionContext as RulesReaction, type Telling } from '@fukuro/rules'
+import { closest, defineActionHandler, defineHandler, defineReaction, layNames, MOMENTS, type ActionContext, type AnyHandler, type ContentPack, type Cover, type Duration, type HandlerContext, type Lasts, type Moment, type Moments, type Offer, type ReactionContext as RulesReaction, type Telling } from '@fukuro/rules'
 import type { AnyHook, ChosenContext, HookReader, OptionsContext, PreflightContext, ReachedContext, ReactionContext, StockContext, VerdictInput } from '@fukuro/story'
 import { z } from 'zod'
 import type { CombatLook, CombatScene, CombatScript, LineScene, LineScript, LineValue } from './contract.ts'
@@ -53,7 +53,7 @@ const listOf = (name: string, params: Wanted = {}): Params => {
 const near = (at: string): string => { const like = closest(at, [...Object.keys(MOMENTS), ...STORY, 'action', 'fight', 'music', 'line', 'combat', 'night']); return like ? ` Did you mean "${like}"?` : '' }
 
 /** Runs when an action or a spell works, after its building blocks: `handler:` of an action. `refuses` and `lacks` say of each target why it cannot be done to them, or what it would fall short of: the interface marks the others in green. */
-export function defineScript<const P extends Wanted = {}>(script: Base<'action', P> & { run(ctx: InRules<ActionContext<Given<P>>>): void; refuses?(ctx: InRules<ActionContext<Given<P>>>, target: string): string | null; lacks?(ctx: InRules<ActionContext<Given<P>>>, target: string): string | null; /** Nothing in `run` is left to a die: the interface shows 100%. */ certain?: true }): Script
+export function defineScript<const P extends Wanted = {}>(script: Base<'action', P> & { run(ctx: InRules<ActionContext<Given<P>>>): void; refuses?(ctx: InRules<ActionContext<Given<P>>>, target: string): string | null; lacks?(ctx: InRules<ActionContext<Given<P>>>, target: string): string | null; /** Nothing in `run` is left to a die: the interface shows 100%. */ certain?: true; /** How long the main thing it leaves behind lasts, for the card of the skill, or `rolled`: so many rounds, by these dice. */ lasts?(it: Lasts<Given<P>>): Duration | { rolled: string } | null }): Script
 /** Has a say in what an enemy does: `orders:` of a fight. */
 export function defineScript<const P extends Params = {}>(script: Base<'fight', P> & { run(ctx: Omit<FightView, 'with'> & { readonly params: Given<P>; readonly game: ScriptGame }): Orders }): Script
 /** Chooses the music: `script:` in the music of a scene. */
@@ -71,15 +71,15 @@ export function defineScript<const At extends Exclude<(typeof STORY)[number], 'p
 export function defineScript<const M extends Moment, const P extends Wanted = {}>(script: Base<M | readonly M[], P> & { offer(ctx: InRules<RulesReaction<Given<P>>>, event: Moments[M], moment: M): Offer | readonly Offer[] | null; run(ctx: InRules<RulesReaction<Given<P>>>, event: Moments[M], offer: Offer, moment: M): void }): Script
 /** Runs at one or more moments of the rules: `on:` of a feature. docs/authoring/reference.md lists them. */
 export function defineScript<const M extends Moment, const P extends Wanted = {}>(script: Base<M | readonly M[], P> & { run(ctx: InRules<HandlerContext<Given<P>>>, event: Moments[M], moment: M): void; /** On the ground: a few words for whoever points at it. */ tells?(view: Telling<Given<P>>): string | null }): Script
-export function defineScript(script: StoryBase<string | readonly string[], Wanted> & { offer?(...args: any[]): any; tells?(...args: any[]): any; refuses?(...args: any[]): any; lacks?(...args: any[]): any; certain?: true; run(...args: any[]): any }): Script {
-  const { name, at, doc, params, reads = [], writes = [], offer, tells, refuses, lacks, certain, run } = script
+export function defineScript(script: StoryBase<string | readonly string[], Wanted> & { offer?(...args: any[]): any; tells?(...args: any[]): any; refuses?(...args: any[]): any; lacks?(...args: any[]): any; certain?: true; lasts?(...args: any[]): any; run(...args: any[]): any }): Script {
+  const { name, at, doc, params, reads = [], writes = [], offer, tells, refuses, lacks, certain, lasts, run } = script
   const list = params === undefined || isSchema(params) ? undefined : params
   return { name, at: [at].flat().join(', '), doc, ...(list ? { params: list } : {}), made: make() }
 
   function make(): Made {
     if (at === 'action') {
       const told = (ctx: ActionContext<any>) => ctx.extend({ game: gameOf(ctx, ctx.self) } as never)
-      const asked = { ...(refuses ? { refuses: (ctx: ActionContext<any>, target: string) => refuses(told(ctx), target) } : {}), ...(lacks ? { lacks: (ctx: ActionContext<any>, target: string) => lacks(told(ctx), target) } : {}), ...(certain ? { certain } : {}) }
+      const asked = { ...(refuses ? { refuses: (ctx: ActionContext<any>, target: string) => refuses(told(ctx), target) } : {}), ...(lacks ? { lacks: (ctx: ActionContext<any>, target: string) => lacks(told(ctx), target) } : {}), ...(certain ? { certain } : {}), ...(lasts ? { lasts } : {}) }
       return { to: 'handlers', it: { ...defineActionHandler({ name, doc, params: schemaOf(params), run: (ctx) => run(told(ctx)), ...asked }), text: [refuses, lacks, run].filter(Boolean).map(String).join('') } }
     }
     if (at === 'fight') return { to: 'fights', it: { name, doc, params: listOf(name, params), orders: ({ with: given, ...view }) => run({ ...view, params: given, game: gameOf(view.w, view.me) }) } }

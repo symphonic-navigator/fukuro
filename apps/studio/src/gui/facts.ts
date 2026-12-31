@@ -1,13 +1,14 @@
 // An ability in words, for the card beside a slot and for the pages of the book.
 import type { Ability } from '@fukuro/crpg'
 import type { FactSheet } from '@fukuro/game'
-import { chargesOf, deviceOf, look, profile, spellbooks, type Content, type Cost, type GameState } from '@fukuro/rules'
+import { actionDc, chargesOf, deviceOf, look, paidByRound, profile, spellbooks, type Content, type Cost, type GameState } from '@fukuro/rules'
 import { signed } from '@fukuro/ui'
 import { actionFacts } from './action-facts.ts'
 import { markOf, symbolOf } from '../game/symbols.ts'
 
 export const COST: Record<Cost, string> = { free: 'Free', swift: 'Swift action', immediate: 'Immediate action', move: 'Move action', standard: 'Standard action', 'full-round': 'Whole turn', '1-round': 'A full round' }
 const SAVES = { fort: 'Fortitude', ref: 'Reflex', will: 'Will' }
+const SAVED = /^(Fortitude|Reflex|Will) (negates|for half|for less|partly)$/
 const EFFECTS = { negates: 'negates', half: 'for half', partial: 'partly' }
 
 function facts(ability: Ability, state: GameState, content: Content, id: string): [string, string][] {
@@ -23,21 +24,36 @@ function facts(ability: Ability, state: GameState, content: Content, id: string)
   }
   const action = ability.action && content.has(ability.action) ? content.action(ability.action) : null
   const device = ability.shortcut.kind === 'device' && ability.item ? look(state, content, (w) => ({ ...deviceOf(w, ability.item!)!, charges: content.item(state.items[ability.item!]!.base).charges === undefined ? null : chargesOf(w, ability.item!) })) : null
-  const dc = ability.spell?.dc ?? device?.dc
+  // An ability that is no spell knows its own.
+  const dc = ability.spell?.dc ?? device?.dc ?? (action?.save ? look(state, content, (w) => actionDc(w, id, action)) : undefined)
   if (action?.save && dc !== undefined) list.push([action.save.harmless ? 'Save (harmless)' : 'Save', `${SAVES[action.save.type]} ${dc} ${EFFECTS[action.save.effect]}`])
   if (action) {
     const casterLevel = device?.casterLevel ?? look(state, content, (w) => spellbooks(w, id).find((b) => b.id === ability.spell?.book)?.casterLevel ?? w.stat(id, 'level').total)
-    list.push(...look(state, content, (w) => actionFacts(w, action, id, casterLevel)))
+    // Where a script asks for the save, its difficulty is still that of the spell.
+    list.push(...look(state, content, (w) => actionFacts(w, action, id, casterLevel)).map(([name, value]): [string, string] => [name, name === 'Rolled' && !action.save && dc !== undefined && SAVED.test(value) ? `${value}, DC ${dc}` : value]))
   }
   if (ability.range > 0) list.push(['Range', `${ability.range} feet`])
   if (device) list.push(['Caster level', String(device.casterLevel)])
   if (typeof ability.chance === 'number') list.push(['Makes it work', `${ability.chance}%`])
-  if (ability.left !== null) list.push([typeof device?.charges === 'number' ? 'Charges' : 'Left', String(ability.left)])
+  if (ability.left !== null) list.push([typeof device?.charges === 'number' ? 'Charges' : action && paidByRound(action) ? 'Rounds left' : 'Left', String(ability.left)])
   if (ability.spell && ability.spell.failure > 0) list.push(['Fails in this armor', `${ability.spell.failure}%`])
   return list
 }
+/** What it costs, in words. Some take more than one round. */
+function costOf({ cost, action }: Ability, content: Content): string {
+  const rounds = action !== null && content.has(action) ? content.action(action).rounds : undefined
+  return rounds !== undefined && rounds > 1 ? `${rounds} full rounds` : COST[cost]
+}
+/** What a stance says about its end, for whoever wonders how long it goes on. */
+export function untilWhen({ on, locked, action, cost }: Ability, content: Content, { road, pad }: { road: boolean; pad: boolean }): string {
+  // Only what costs no action is there for a single round. Everything else goes on by itself.
+  if (action !== null && content.has(action) && (paidByRound(content.action(action)) || cost !== 'free')) {
+    return `Goes on until you stop it.${paidByRound(content.action(action)) ? ' Each round costs one.' : ''}`
+  }
+  return locked ? 'Locked: on until you switch it off.' : on ? `On until your next turn.${pad ? '' : ' Hold to lock it.'}` : road ? 'Stays on until you switch it off.' : 'For this round. Held, it stays on until you switch it off.'
+}
 /** What there is to say about an ability, for pages and cards. */
 export function sheetOfAbility(ability: Ability, state: GameState, content: Content, id: string): FactSheet {
-  const line = [ability.spell ? `${ability.spell.level === 0 ? 'Cantrip' : `Level ${ability.spell.level}`}` : '', COST[ability.cost]].filter(Boolean).join(', ')
+  const line = [ability.spell ? `${ability.spell.level === 0 ? 'Cantrip' : `Level ${ability.spell.level}`}` : '', costOf(ability, content)].filter(Boolean).join(', ')
   return { ...symbolOf(ability, state, content), name: ability.name, line, cost: markOf(ability.cost), text: ability.text, facts: facts(ability, state, content, id).map(([name, value]) => ({ name, value })), problem: ability.problem ?? ability.nobody }
 }
