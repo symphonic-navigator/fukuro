@@ -53,6 +53,15 @@ A game keeps its places in its own folder: the same files under `code/assets/<pl
    | `rainRings` | Rings of drops on water and puddles, to be added to the normal |
    | `tiled` | Pieces of a mesh, so that only those in the picture are drawn |
    | `lookedAt` | Where the camera looks on the ground |
+   | `swayed` | Grass, leaves, reeds: whatever a shader moves in the wind |
+
+   **Grass in the wind** goes through `swayed`, never straight into `positionNode`. It is asked twice, for now and for one picture ago:
+
+   ```ts
+   const lawn = swayed(new MeshStandardNodeMaterial(), (seconds) => positionGeometry.add(vec3(sin(seconds.add(positionGeometry.x)).mul(0.05), 0, 0)))
+   ```
+
+   Then the soft corners leave it alone, and **Steady edges** knows where every blade was. Begin with `positionGeometry`, and take the time from `seconds`, not from `time`.
 
    **A sky from a picture:** put `around: { picture, level, seen }` into what `build` gives. `picture` is a texture that goes all the way round, twice as wide as high (equirectangular). It lights every material in the scene from all sides and is mirrored by water and metal, in the place of the plain colors of the mood. `level: 1` is as bright as the picture, `seen: true` shows it behind everything. The picture may come later: set `around` when it is loaded. The sun does not come from the picture, it is that of the mood: let it shine from where the picture has it.
 
@@ -81,6 +90,8 @@ pnpm dev                                         # look at it in Low, Medium and
 - Everything in a landscape opens by itself between the camera and the party, and in a fight for everybody who fights: a hole as large as the figure (`packages/render/src/clearing.ts`). Set `userData.stays = true` on a mesh that must not. What is glass or water stays as it is.
 - A house in a landscape: cut away the parts between the camera and the one who `leads` among the `people`. The place in the middle of the picture is no good for that: with a flat camera it lies far behind a house, though nobody is hidden. A closed house that hides nobody stays whole. Ask whether the line from the figure to the camera really goes through walls or roof, without a margin: whoever stands close to the near wall is not hidden. Look at it from close and flat, too, and keep the rain out of the picture of the open room as well. Drops in front of it look like a leaking roof.
 - A dark place in which the heroes bring the light: `ours` among the `people` says who is one of the party. Let the ground shine around them in the shader, soften it when somebody comes or goes, and leave enemies without. Do not take `leads` for it: in a fight that is whoever acts, also a wolf. A light that the rules know, such as that of a spell, comes with `light` among the `people`: [let-somebody-carry-a-light.md](let-somebody-carry-a-light.md).
+- A meadow that flickers, though it looks right in a still picture: the soft corners change with every blade that moves. Use `swayed`. To find out, set **Quality, Soft corners** to None.
+- Sparks that burst and vanish on High, and are gone on Low: smooth edges guess what an attribute is beside a triangle, and for a thin blade the guess is far off. `clamp` everything that comes from an attribute before you count with it, most of all before `pow`.
 - A reflection draws everything a second time. Leave it out while no water is in the picture, draw it no finer than it is read, and only the part of it that water shows: `frameOf` in the cave.
 - Without tiles all of a landscape is drawn wherever one looks. `tiled` cuts a mesh into pieces that three.js can leave out.
 - What is worked out while loading keeps the page still. Follow a ray of light only where something can be in its way.

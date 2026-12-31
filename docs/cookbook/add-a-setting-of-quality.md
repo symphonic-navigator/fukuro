@@ -42,6 +42,7 @@ In code: `studio.set({ quality: 'own', ownQuality: { from: 'high', own: { bloom:
 
 ## Pitfalls
 
+- **Steady edges** (`packages/render/src/steady.ts`) replaces the smooth edges by samples. It has to know where everything was one picture ago. three.js knows that of figures and of things that are moved as a whole. What a shader moves goes through `swayed`: [design-a-place.md](design-a-place.md).
 - Every shadow of a lamp is one more texture in every material. Many graphics chips allow sixteen. That is why there are two at most.
 - An option that is dropped is forgotten in what players have kept, and the level counts there again. Names can change freely, `id` and values are what is kept.
 - "Half as many behind windows" does not count while this page is open. Otherwise the numbers would be wrong.

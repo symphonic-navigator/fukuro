@@ -4,7 +4,7 @@ import {
   ACESFilmicToneMapping, Box3, Timer, Color, DataUtils, DirectionalLight, EquirectangularReflectionMapping, Fog, Frustum, Group, HalfFloatType, HemisphereLight, MathUtils, Matrix4, Mesh, MeshBasicNodeMaterial, BoxGeometry, OrthographicCamera, PCFShadowMap, Plane,
   PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RenderPipeline, Scene, Sphere, Vector2, Vector3, WebGPURenderer, type BufferGeometry, type Material, type Node, type Object3D, RenderTarget,
 } from 'three/webgpu'
-import { float, max, mix, pass, perspectiveDepthToViewZ, renderOutput, screenUV, smoothstep, time, uniform, vec3, vec4 } from 'three/tsl'
+import { clamp, float, max, min, mix, pass, perspectiveDepthToViewZ, renderOutput, screenUV, smoothstep, time, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Actor, FOOT } from './actors.ts'
@@ -34,6 +34,9 @@ import { smoothWay } from './walk.ts'
 import { setOnAll } from './shared.ts'
 import { Slices, strips } from './slices.ts'
 import { isSlim, sameSpend, spendOf, type OwnQuality, type Spend } from './spend.ts'
+import { sways } from './land/sway.ts'
+import { Steady } from './steady.ts'
+import { sharpen } from 'three/addons/tsl/display/SharpenNode.js'
 import { upscale, type Small } from './upscale.ts'
 import { heardFrom, platformAt, type Heard } from './steps.ts'
 import type { ActorView, Cue, CueSound, Follow, Hit, Mood, Overlays, Point2, Pose, SceneView, ThingKind, WallView } from './view.ts'
@@ -44,7 +47,7 @@ interface Storey { object: Object3D; at: Vector2; along: Vector2; half: [number,
 
 /** `surface`: what it comes down on, if anybody has said so. `leads`: the player goes along with them. */
 export interface Step extends Heard { who: ActorView; gait: 'walk' | 'run' | 'sneak'; surface: string | undefined; leads: boolean }
-export interface StageOptions { quality?: QualityChoice; upscale?: boolean; /** Where the automatic quality begins. High, unless the device is known to be weak. */ autoFrom?: Level; onQuality?(quality: Level): void; /** Pictures a second at most. 0 or nothing: as many as the screen shows. */ limit?: number; /** Called when a cue begins, for sounds. */ onCue?(cue: Cue): void; /** Something to hear, where it is, see `CueSound`. */ onSound?(sound: CueSound, heard: Heard): void; /** A foot of somebody who is seen comes down. Only while time goes on. */ onStep?(step: Step): void; forceWebGL?: boolean
+export interface StageOptions { quality?: QualityChoice; upscale?: boolean; /** A picture with a memory: edges hold still. */ steady?: boolean; /** Where the automatic quality begins. High, unless the device is known to be weak. */ autoFrom?: Level; onQuality?(quality: Level): void; /** Pictures a second at most. 0 or nothing: as many as the screen shows. */ limit?: number; /** Called when a cue begins, for sounds. */ onCue?(cue: Cue): void; /** Something to hear, where it is, see `CueSound`. */ onSound?(sound: CueSound, heard: Heard): void; /** A foot of somebody who is seen comes down. Only while time goes on. */ onStep?(step: Step): void; forceWebGL?: boolean
   /** A look or a guest went wrong. */
   onProblem?(text: string): void
   /** The browser has taken the graphics chip away. Nothing moves here any more: dispose this stage and make a new one. */
@@ -62,6 +65,8 @@ const GLEAM_SECONDS = 2.4
 const WAVE_SECONDS = 1.4
 /** Soft corners are worked out with this share of the points on each side. */
 const CORNERS = 0.5
+/** Nothing in the scene shines brighter than this, in the light of the scene. Fires and lamps reach about 20. */
+const BRIGHTEST = 64
 /** What the renderer of three.js keeps to itself. If it is called something else one day, nothing is let go, and nothing breaks. */
 interface Drawn {
   _objects?: { _renderObjects?: Set<{ object: Object3D & { isQuadMesh?: boolean }; geometry: BufferGeometry | null; vertexBuffers: object[] | null; dispose(): void }> } | null
@@ -166,6 +171,8 @@ export class Stage {
   /** Whom the landscape makes way for besides the party: whoever fights, or talks. Everybody else stays behind their walls. */
   others: ReadonlySet<string> = new Set()
   /** The landscape stays while only things on it change. */
+  /** Grass or leaves in the wind. */
+  #swaying = false
   #land: { asset: LandAsset; quality: Quality; scape: LandScape; parts: string } | null = null
   #clock = new Timer()
   #tweens = new Set<{ t: number; length: number; step(t: number): void; done(): void }>()
@@ -185,6 +192,8 @@ export class Stage {
   #frames = 0
   #effort = 0
   #upscale = false
+  #wantsSteady = false
+  #steady: Steady | null = null
   /** The small picture that FSR enlarges, while there is one. */
   #small: Small | null = null
   /** Pictures since the shadows were drawn, and whose lamp is next. */
@@ -242,6 +251,7 @@ export class Stage {
     this.#onSound = options.onSound
     this.#onStep = options.onStep
     this.#upscale = options.upscale ?? false
+    this.#wantsSteady = options.steady ?? false
     this.#onProblem = options.onProblem
     this.#sheets.onProblem = (text) => options.onProblem?.(text)
     this.#sheets.onShape = () => { this.#shade.all = true }
@@ -291,6 +301,13 @@ export class Stage {
   setUpscale(on: boolean): void {
     if (on === this.#upscale) return
     this.#upscale = on
+    this.#buildPipeline()
+    this.#resize()
+  }
+  /** A picture with a memory in place of smooth edges: several pictures add up to one that is finer and holds still. */
+  setSteady(on: boolean): void {
+    if (on === this.#wantsSteady) return
+    this.#wantsSteady = on
     this.#buildPipeline()
     this.#resize()
   }
@@ -565,17 +582,25 @@ export class Stage {
   }
   #setLand(id: string | undefined): void {
     if (this.#land && this.#land.asset.id === id && this.#land.quality === this.art) return
+    const swaying = this.#swaying
+    this.#swaying = false
     if (this.#land) {
       this.#land.scape.object.removeFromParent()
       this.#land.scape.dispose()
       this.#land = null
     }
     const asset = id === undefined ? undefined : this.#catalog.land(id)
-    if (!asset) return
+    if (!asset) return void (swaying && this.#anew())
     this.#land = { asset, quality: this.art, scape: asset.build(this.art), parts: '{}' }
     this.#land.scape.resize?.(this.#share)
     clearing(this.#land.scape.object)
     this.#scene.add(this.#land.scape.object)
+    this.#swaying = sways(this.#land.scape.object)
+    if (this.#swaying !== swaying) this.#anew()
+  }
+  #anew(): void {
+    this.#buildPipeline()
+    this.#resize()
   }
   setActors(views: ActorView[]): void {
     this.#next = null
@@ -1321,6 +1346,7 @@ export class Stage {
     this.#pipeline?.dispose()
     this.#pipeline = null
     this.#small = null
+    this.#steady = null
     for (const it of this.#held.splice(0)) it.dispose()
   }
   #buildPipeline(): void {
@@ -1330,7 +1356,7 @@ export class Stage {
     const plain = this.#look?.plain ?? false
     // Eleven, eleven and ten bits. Four samples of each pixel are a lot to carry around, and on weak chips that is what takes time.
     // Asked for by its own name: with a format that has no alpha, three.js would drop the alpha before anything is blended.
-    const picture = pass(this.#scene, camera, { samples: level.samples, ...(isSlim(level) ? this.#slim : {}) } as never)
+    const picture = pass(this.#scene, camera, { samples: this.#wantsSteady ? 0 : level.samples, ...(isSlim(level) ? this.#slim : {}) } as never)
     this.#held.push(picture)
     this.#drawScene = this.#byHand(picture)
     let corners: { resolutionScale: number } | null = null
@@ -1338,10 +1364,13 @@ export class Stage {
       picture.setResolutionScale(share)
       if (corners) corners.resolutionScale = CORNERS * share
     }
-    const drawn = picture.getTextureNode() as unknown as Node<'vec4'>
-    let color = drawn.rgb as Node<'vec3'>
+    let drawn = picture.getTextureNode() as unknown as Node<'vec4'>
+    // One pixel that a shader got wrong must not become a flash over half the picture.
+    let bounded = clamp(drawn, 0, BRIGHTEST) as unknown as Node<'vec4'>
+    let color = bounded.rgb as Node<'vec3'>
     if (!plain) {
-      if (level.cornerSamples > 0) {
+      // Half the bytes have no room for the word of what sways. There it is without soft corners.
+      if (level.cornerSamples > 0 && !(this.#swaying && isSlim(level))) {
         const occlusion = ao(picture.getTextureNode('depth') as never, null as never, camera)
         corners = occlusion
         this.#held.push(occlusion)
@@ -1350,10 +1379,26 @@ export class Stage {
         const open = (occlusion.getTextureNode() as unknown as { sample(uv: unknown): { r: Node<'float'> } }).sample(screenUV).r
         // What shines does not get darker in a corner.
         const shine = smoothstep(0.25, 0.9, max(drawn.r, max(drawn.g, drawn.b)))
-        color = color.mul(mix(open, float(1), shine)) as Node<'vec3'>
+        let here = shine as unknown as Node<'float'>
+        if (this.#swaying) {
+          // Between the blades one sees the ground, and it would flicker with them.
+          const beside = ([x, y]: readonly [number, number]) => (picture.getTextureNode() as unknown as { sample(uv: unknown): Node<'vec4'> }).sample(screenUV.add(this.#lens.pixel.mul(vec2(x, y)))).a
+          const free = ([[2, 1], [-1, 2], [-2, -1], [1, -2], [5, -1], [1, 5], [-5, 1], [-1, -5]] as const).map(beside).reduce((least, it) => min(least, it) as unknown as Node<'float'>, drawn.a as unknown as Node<'float'>)
+          here = max(here, smoothstep(0.95, 0.6, free)) as unknown as Node<'float'>
+        }
+        color = color.mul(mix(open, float(1), here)) as Node<'vec3'>
       }
+    }
+    if (this.#wantsSteady) {
+      const steady = new Steady(picture as never, camera, () => color)
+      this.#held.push(steady)
+      this.#steady = steady
+      drawn = bounded = steady.texture
+      color = steady.picture.rgb as Node<'vec3'>
+    }
+    if (!plain) {
       if (level.bloom) {
-        const shining = bloom(drawn as never, 0.35, 0.5, 1.1)
+        const shining = bloom(bounded as never, 0.35, 0.5, 1.1)
         this.#held.push(shining)
         color = color.add((shining as unknown as Node<'vec4'>).rgb) as Node<'vec3'>
       }
@@ -1366,7 +1411,13 @@ export class Stage {
     const output = vec4(mix(finished, this.#flash.color, this.#flash.level), 1)
     const pipeline = new RenderPipeline(this.#renderer)
     pipeline.outputColorTransform = false
-    if (this.#upscale) {
+    if (this.#steady) {
+      // It enlarges by itself. What several pictures were averaged into is a little soft, so it gets its edge back.
+      const crisp = sharpen(output as never, 0.4 as never)
+      this.#held.push(crisp as unknown as { dispose(): void })
+      pipeline.outputNode = crisp as never
+      if (this.#upscale) this.#small = { setSize() {}, dispose() {} }
+    } else if (this.#upscale) {
       const larger = upscale(output as unknown as Node<'vec4'>, 0.6)
       pipeline.outputNode = larger.node as never
       this.#small = larger.small
@@ -1512,6 +1563,10 @@ export class Stage {
     if (this.#next) this.pose(this.#next)
     this.#run('move', () => this.#move(dt, this.#clock.getElapsed()))
     this.#renderer.updateFrame()
+    if (this.#steady) {
+      const { x, y } = this.#renderer.getDrawingBufferSize(this.#drawing)
+      this.#steady.begin(Math.max(1, Math.floor(x * this.#share)), Math.max(1, Math.floor(y * this.#share)))
+    }
     const before = this.#renderer.info.render.calls
     const finish = () => {
       this.#finishPicture(dt)
@@ -1718,6 +1773,7 @@ export class Stage {
     this.#lens.near.value = this.camera.camera.near
     this.#lens.far.value = this.camera.camera.far
     this.#pipeline?.render()
+    this.#steady?.end()
     const { active, marked, notes } = this.#overlays
     this.#labels.update(dt, this.#actors.values(), this.camera.camera, this.#size.x, this.#size.y, new Set([this.#hovered, active, ...(marked ?? [])].filter((id) => id != null)), notes)
   }

@@ -655,7 +655,7 @@ export class Studio {
       game: game.id, engine: __ENGINE__, scene: (session?.scene ?? editor.scene).name,
       doing: this.mode === 'edit' ? 'building' : encounter && (!tale || tale.fighting) ? `fighting, round ${encounter.round}` : tale?.talk ? 'talking' : 'walking',
       seed: this.mode === 'play' ? this.seed : undefined,
-      picture: stage ? `${stage.drawn.width} × ${stage.drawn.height}, ${this.drawnWith}${settings.upscale ? ', FSR' : ''}, ${stage.backend}` : 'none',
+      picture: stage ? `${stage.drawn.width} × ${stage.drawn.height}, ${this.drawnWith}${settings.steady ? ', steady edges' : ''}${settings.upscale ? (settings.steady ? ', enlarged' : ', FSR') : ''}, ${stage.backend}` : 'none',
       'graphics chip': this.#chip ?? undefined, window: `${innerWidth} × ${innerHeight} at ${devicePixelRatio}, interface ${Math.round(uiScale() * 100)}%`, browser: navigator.userAgent,
       'camera follows': settings.follow,
       memory: memory ? `${Math.round(memory.usedJSHeapSize / 2 ** 20)} MB` : undefined, 'open for': `${Math.round(performance.now() / 1000)} s`,
@@ -679,7 +679,7 @@ export class Studio {
   unable = false
   async attach(element: HTMLElement): Promise<Stage> {
     const after = this.#old
-    const make = Stage.create(element, catalog, { after, onLost: (why) => this.lost(why), run: (part, work) => this.recorder.run(part, work), quality: choiceOf(this.settings), upscale: this.settings.upscale, limit: this.settings.limit, forceWebGL: drawing.webgl, autoFrom: matchMedia('(pointer: coarse)').matches ? 'medium' : 'high', onCue: (cue) => { this.speaker.heard(cue); this.backstage.cue(cue) },
+    const make = Stage.create(element, catalog, { after, onLost: (why) => this.lost(why), run: (part, work) => this.recorder.run(part, work), quality: choiceOf(this.settings), upscale: this.settings.upscale, steady: this.settings.steady, limit: this.settings.limit, forceWebGL: drawing.webgl, autoFrom: matchMedia('(pointer: coarse)').matches ? 'medium' : 'high', onCue: (cue) => { this.speaker.heard(cue); this.backstage.cue(cue) },
       onSound: ({ names, loud = 1 }, { near, pan }) => this.#noise(names, loud * near, pan),
       onStep: (step) => { if (this.#marching.lets(step.leads, performance.now() / 1000)) for (const { names, loud } of stepSounds(step)) this.#noise(names, loud, step.pan) },
       onProblem: (text) => queueMicrotask(() => this.say(text, true)), onQuality: (quality) => { this.quality = quality; this.#changed() } })
@@ -996,6 +996,7 @@ export class Studio {
     if (part.keys !== undefined) setKeySwaps(part.keys)
     if (part.limit !== undefined && this.stage) this.stage.limit = part.limit
     if (part.upscale !== undefined) this.stage?.setUpscale(part.upscale)
+    if (part.steady !== undefined) this.stage?.setSteady(part.steady)
     if (part.follow !== undefined && this.stage) this.stage.follow = part.follow
     if (part.onBreak !== undefined && this.session) this.session.score.onBreak = part.onBreak
     if (part.endTurns !== undefined && this.session) this.session.score.endTurns = part.endTurns

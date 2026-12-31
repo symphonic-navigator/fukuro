@@ -9,7 +9,7 @@ import type { Studio } from '../studio.ts'
 let pace: number | null = null
 export function watchPace(studio: Studio): () => void {
   const now = () => ({ frames: studio.stage?.frames ?? 0, at: performance.now(), with: with_() })
-  const with_ = () => JSON.stringify([studio.drawnWith, studio.settings.upscale, studio.settings.limit])
+  const with_ = () => JSON.stringify([studio.drawnWith, studio.settings.upscale, studio.settings.steady, studio.settings.limit])
   pace = null
   let last = now()
   const timer = setInterval(() => {
@@ -23,13 +23,14 @@ export function watchPace(studio: Studio): () => void {
 }
 
 /** What counts at every level. They are settings of their own, and turning them makes no quality of one's own. */
-const flag = (key: 'upscale' | 'calm' | 'showPace', name: string, text: string) => ({
+const flag = (key: 'upscale' | 'steady' | 'calm' | 'showPace', name: string, text: string) => ({
   id: `always.${key}`, name, text, at: (s: Settings) => Number(s[key]), options: ['No', 'Yes'], set: (i: number): Partial<Settings> => ({ [key]: i === 1 }),
 })
 /** From the cheapest to the dearest, like all lines. */
 const PACES = [...LIMITS].reverse()
 const ALWAYS = [
   flag('upscale', 'Upscale with FSR', 'Draws fewer pixels and enlarges them with sharp edges. Much faster.'),
+  flag('steady', 'Steady edges', 'Several pictures add up to one. Grass, ropes and hair stop flickering and get finer. New, and still being tried out.'),
   { id: 'always.limit', name: 'Pictures per second', text: 'Fewer keep a laptop quiet and a battery full.', at: (s: Settings) => Math.max(0, PACES.findIndex((it) => Number(it.value) === s.limit)), options: PACES.map((it) => it.label), set: (i: number): Partial<Settings> => ({ limit: Number(PACES[i]!.value) }) },
   flag('calm', 'Half as many behind windows', `While a window or a conversation is open, but at least ${LEAST_CALM}. The interface answers faster. Not here, so that the numbers are true.`),
   flag('showPace', 'Show pictures per second', 'In the corner, while you play.'),

@@ -44,6 +44,8 @@ export interface Settings {
   /** Signs in a fight where friends help: flanking, skills of a team. */
   showTeam: boolean
   upscale: boolean
+  /** Several pictures add up to one that holds still. */
+  steady: boolean
   showPace: boolean
   /** Voices, and how loud everything is together: music, steps and fights go by it. The dice alone do not. */
   volume: number
@@ -81,7 +83,7 @@ export const LIGHTNINGS: readonly (readonly [LightningLook, string])[] = [['full
 export const FOLLOWS: readonly (readonly [Follow, string])[] = [['target', 'Whoever acts, and their target'], ['actor', 'Whoever acts'], ['mine', 'Only my heroes'], ['never', 'Never']]
 /** It was yes or no once. */
 const followFrom = (kept: unknown): Follow => (kept === false ? 'never' : FOLLOWS.find(([way]) => way === kept)?.[0] ?? DEFAULTS.follow)
-export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, stops: true, opening: 'full', showBlocked: false, showUses: false, hints: true, minimap: 'view', showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, talk: 0.3, ducking: true, effects: 0.7, showCamera: false, follow: gentle ? 'actor' : 'target', rolls: 'all', look: '', lightning: gentle ? 'soft' : 'full', size: 1, keys: {}, onBreak: 'ask', endTurns: false }
+export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, stops: true, opening: 'full', showBlocked: false, showUses: false, hints: true, minimap: 'view', showAround: true, showGrid: true, showTeam: true, upscale: true, steady: false, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, talk: 0.3, ducking: true, effects: 0.7, showCamera: false, follow: gentle ? 'actor' : 'target', rolls: 'all', look: '', lightning: gentle ? 'soft' : 'full', size: 1, keys: {}, onBreak: 'ask', endTurns: false }
 
 /** What was kept, with whatever has been added since. Whoever kept one volume for voices and dice keeps it for both. */
 export function settingsFrom(kept: Partial<Omit<Settings, 'follow'>> & { follow?: Follow | boolean }): Settings {
