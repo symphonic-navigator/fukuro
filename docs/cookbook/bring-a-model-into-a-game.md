@@ -46,7 +46,7 @@ Use this when somebody in your game shall have a model file of their own, and th
 
 ```sh
 npx vitest run packages/game/test/figures.test.ts assets/heroes/test/ember.test.ts   # in a game: pnpm check
-pnpm dev    # play the scene and look at it from near
+pnpm dev    # /gallery.html?gl&poses=figure.golem shows all poses, then play the scene and look at it from near
 ```
 
 ## Pitfalls
