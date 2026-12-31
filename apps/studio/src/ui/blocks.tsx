@@ -38,22 +38,23 @@ function Many({ label, value, options, onChange }: { label: string; value: reado
   )
 }
 const LEVELS: Record<NightLevelName, string> = { engine: 'nobody says otherwise', game: 'from the game', scene: 'from the scene', part: 'from this part of the scene', territory: 'from the territory', camp: 'said here' }
-type OwnNight = Pick<SceneCamp, 'risk' | 'supplies' | 'boon'>
+type OwnNight = Pick<SceneCamp, 'risk' | 'supplies' | 'boon' | 'experience'>
 /** What a night is like at a place: what it says itself, and what it gets from the levels below. Null as `camp`: in the open. */
 export function NightFields({ studio, at, camp, own, change }: { studio: Studio; at: readonly [number, number]; camp: SceneCamp | null; own: OwnNight; change: (edit: (it: OwnNight) => void) => void }) {
   const { rules, from } = nightRules(nightLevels({ scene: studio.editor.scene, settings: { nights: runSettingsOf(studio.usualSettings()).nights } }, at, camp))
-  const line = (field: 'risk' | 'supplies' | 'boon', input: ReactNode) => (
+  const line = (field: keyof OwnNight, input: ReactNode) => (
     <div className="grid gap-1">
       {input}
       <span className="flex items-center gap-2 text-sm text-dim">{own[field] !== undefined ? 'said here' : LEVELS[from[field] ?? 'engine']}{own[field] !== undefined && <button className="btn px-2 py-0.5 text-sm" title="Take it from the levels below again" onClick={() => change((x) => { delete x[field] })}>Inherit</button>}</span>
     </div>
   )
-  const { risk = 0, supplies = false, boon = 'none' } = rules
+  const { risk = 0, supplies = false, boon = 'none', experience = 'once-a-level' } = rules
   const boons = content.ofKind('feature').filter((f) => f.kind === 'spell-effect' || (boon !== 'none' && f.id === boon.feature)).map((f) => ({ value: f.id, label: f.name })).sort((a, b) => a.label.localeCompare(b.label))
   return <>
     {line('risk', <Num label="Risk of a raid at night (%)" value={Math.round(risk * 100)} min={0} max={100} step={5} onChange={(n) => change((x) => { x.risk = n / 100 })} />)}
     {line('supplies', <Num label="Nights with food (0: none, 99: always)" value={supplies === true ? 99 : Number(supplies)} min={0} max={99} onChange={(n) => change((x) => { x.supplies = n === 0 ? false : n >= 99 ? true : n })} />)}
     {line('boon', <Field label="What a night gives"><Pick label="What a night gives" value={boon === 'none' ? 'none' : boon.feature} options={[{ value: 'none', label: 'Nothing' }, ...boons]} onPick={(v) => change((x) => { x.boon = v === 'none' ? 'none' : { feature: v, hours: boon === 'none' ? 24 : boon.hours } })} /></Field>)}
+    {risk > 0 && line('experience', <Field label="Beating raiders teaches"><Pick label="Beating raiders teaches" value={experience} options={[{ value: 'once-a-level', label: 'Each hero once a level here' }, { value: 'always', label: 'Like any other fight' }, { value: 'never', label: 'Nothing' }]} onPick={(v) => change((x) => { x.experience = v as typeof experience })} /></Field>)}
     {boon !== 'none' && <Num label="For so many hours" value={boon.hours} min={1} max={240} onChange={(n) => change((x) => { x.boon = { feature: boon.feature, hours: n } })} />}
   </>
 }

@@ -1,0 +1,12 @@
+id: action.ray-of-enfeeblement
+name: Ray of Enfeeblement
+text: "Takes 1d6 Strength, and 1 more for every two caster levels up to 5, for a round per level. Fortitude halves it. At least 1 is left."
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)" }
+attack: ranged-touch
+save: { type: fort, effect: partial }
+handler: apply-rolled
+params: { feature: feature.enfeebled, dice: 1d6, bonus: "min(5, floor(caster.level / 2))", duration: { rounds: caster.level }, ability: str }
+worth: 5
+spell: { lists: { wizard: 1 }, school: necromancy, resistance: true }
+glyph: ray
+shelf: [Control, Ranged]

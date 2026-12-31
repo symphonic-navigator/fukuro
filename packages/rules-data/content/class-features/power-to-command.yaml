@@ -1,0 +1,7 @@
+id: feature.power-to-command
+name: Command Undead
+text: The undead serve you.
+kind: choice
+tags: [power-over-undead]
+features: [feature.command-undead]
+glyph: skull

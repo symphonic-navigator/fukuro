@@ -1,0 +1,7 @@
+id: feature.opposed-evocation
+name: Evocation
+text: "You have turned away from evocation: each of its spells takes two slots to prepare."
+kind: choice
+tags: [opposition-school]
+rules: [{ rule: slots-needed, set: 2, when: { all: [{ tag: evocation }, { tag: class.wizard }] } }]
+glyph: fireball

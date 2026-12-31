@@ -1,0 +1,15 @@
+id: feature.enchanter
+name: Enchantment School
+text: "Hard to refuse: +2 on Bluff, Diplomacy and Intimidate, and 1 more for every five levels. A touch dazes. One spell more of this school fits into each spell level."
+kind: choice
+tags: [arcane-school]
+modifiers:
+  - { stat: skill.bluff, value: "2 + floor(class.wizard / 5)", type: enhancement }
+  - { stat: skill.diplomacy, value: "2 + floor(class.wizard / 5)", type: enhancement }
+  - { stat: skill.intimidate, value: "2 + floor(class.wizard / 5)", type: enhancement }
+resources: { enchanters-touch: { max: "3 + mod.int", per: rest } }
+actions: [action.enchanters-touch]
+on:
+  spellbooks.assembling: { handler: own-slots, params: { book: class.wizard, name: Enchantment, tag: enchantment } }
+  choices.listing: { handler: leave-out, params: { features: [feature.opposed-enchantment] } }
+glyph: spiral

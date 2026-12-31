@@ -1,0 +1,8 @@
+id: feature.enfeebled
+name: Enfeebled
+text: Arms like wet wool. Less Strength.
+kind: spell-effect
+state: { amount: 0 }
+stacking: strongest
+modifiers: [{ stat: score.str, value: "-state.amount" }]
+glyph: bull

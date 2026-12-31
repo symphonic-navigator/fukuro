@@ -22,6 +22,8 @@ const middle = (squares: string[]) => {
   return { x: points.reduce((sum, [x]) => sum + x, 0) / points.length + 0.5, y: points.reduce((sum, [, y]) => sum + y, 0) / points.length + 0.5 }
 }
 
+/** How long everything waits, in seconds: when a hero goes down, and when a boss does. */
+const [FELL, BOSS] = [1.8, 3]
 export function cuesFor(events: GameEvent[], after: GameState, content: Content): Cue[][] {
   return look(after, content, (w) => {
     const steps: Cue[][] = []
@@ -43,6 +45,27 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
     }
     const placeOf = (thing: string) => { const squares = after.encounter?.fixtures[thing]?.squares ?? ['0,0']; return { ...middle(squares), ...high(squares) } }
     const word = (who: string, text: string, tone: Extract<Cue, { type: 'text' }>['tone']): Cue => ({ type: 'text', who, text, tone })
+    // The color says whether it is good for the party, whoever it happens to.
+    const ours = (who: string) => !gone(who) && !isAgainst(w, w.creature(who))
+    const news = (who: string, text: string, good: boolean) => word(who, text, good === ours(who) ? 'good' : 'bad')
+    // Several who go down at once share one moment.
+    const fallen = [...new Set(events.flatMap((e) => (e.type === 'dropped' || e.type === 'died' ? [e.who] : [])))]
+    const heroes = fallen.filter((id) => after.party.some((m) => m.creature === id))
+    const names = heroes.map((id) => w.name(id))
+    const dead = heroes.length > 0 && heroes.every((id) => after.creatures[id]?.dead)
+    const told = new Set<string>()
+    const momentOf = (who: string): Cue[] => {
+      const { definition } = w.creature(who)
+      if (heroes.includes(who)) {
+        if (told.has('heroes')) return []
+        told.add('heroes')
+        const all = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]!
+        return [heard({ type: 'moment', who, kind: 'fell', title: dead ? `${all} ${names.length > 1 ? 'are' : 'is'} dead` : `${all} ${names.length > 1 ? 'go' : 'goes'} down`, sub: '', seconds: FELL, slow: 0.5 }, [{ at: 0, names: ['hero-down'] }])]
+      }
+      if (!definition || told.has(who) || !content.creature(definition).boss || !isAgainst(w, w.creature(who))) return []
+      told.add(who)
+      return [heard({ type: 'moment', who, kind: 'boss', title: content.creature(definition).name, sub: 'has fallen', seconds: BOSS, slow: 0.25 }, [{ at: 0, names: ['boss-down'] }])]
+    }
 
     for (const event of events) {
       switch (event.type) {
@@ -63,12 +86,16 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
         }
         case 'damage':
           if (event.parts.length === 0) break
-          add({ type: 'hurt', who: event.target }, word(event.target, String(event.amount), event.amount === 0 ? 'miss' : event.critical ? 'critical' : 'harm'), { type: 'health', who: event.target, health: share(event.hp, event.target) })
+          add({ type: 'hurt', who: event.target }, word(event.target, String(event.amount), event.amount === 0 ? 'miss' : ours(event.target) ? (event.critical ? 'wound' : 'harm') : event.critical ? 'critical' : 'dealt'), { type: 'health', who: event.target, health: share(event.hp, event.target) })
           break
         case 'heal':
           if (event.amount > 0) add({ type: 'flash', who: event.target, color: WORDS['healing']! }, word(event.target, `+${event.amount}`, 'heal'), { type: 'health', who: event.target, health: share(event.hp, event.target) })
           break
-        case 'save': add(word(event.saver, event.success ? 'saved' : 'fails to resist', event.success ? 'good' : 'info')); break
+        case 'save': add(news(event.saver, event.success ? 'saved' : 'fails to resist', event.success)); break
+        case 'note':
+          // A spell is gone for nothing, and which one it was.
+          if (event.data['lost'] === true && content.has(event.feature)) add(heard({ type: 'flash', who: event.who, color: '#6b6474' }, [{ at: 0, names: ['spell-lost'] }]), word(event.who, `${content.action(event.feature).name} lost`, ours(event.who) ? 'grave' : 'good'))
+          break
         case 'check': add(word(event.actor, `${checkKind(content, event.check)?.name ?? event.check} ${event.success ? 'succeeds' : 'fails'}`, event.success ? 'good' : 'miss')); break
         case 'found': {
           // The place lights up and the camera shows it, so that nobody has to look for what has been found.
@@ -82,17 +109,19 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
         case 'applied': {
           const feature = content.feature(event.feature)
           // On an enemy it is good news, and nothing to be warned of.
-          const alarm = isSerious(feature) && !gone(event.target) && !isAgainst(w, w.creature(event.target))
-          if (feature.kind === 'condition') add(word(event.target, alarm ? feature.name : feature.name.toLowerCase(), alarm ? 'grave' : 'info'))
+          const alarm = isSerious(feature) && ours(event.target)
+          // What somebody does themselves, such as charging, is neither.
+          const itself = event.source === event.target && !isSerious(feature)
+          if (feature.kind === 'condition') add(alarm ? word(event.target, feature.name, 'grave') : itself ? word(event.target, feature.name.toLowerCase(), 'info') : news(event.target, feature.name.toLowerCase(), false))
           if (event.feature === 'feature.prone' || event.feature === 'feature.asleep') add({ type: 'posture', who: event.target, posture: event.feature === 'feature.prone' ? 'prone' : 'lying' })
           break
         }
         case 'removed': if ((event.feature === 'feature.prone' || event.feature === 'feature.asleep') && !gone(event.target) && w.isUp(event.target)) add({ type: 'posture', who: event.target, posture: 'standing' }); break
         case 'immune': add(word(event.target, 'immune', 'miss')); break
-        case 'resisted': add(word(event.target, 'resists', 'good')); break
-        case 'ability-damage': add(word(event.target, `${event.ability.toUpperCase()} −${event.amount}`, 'harm')); break
-        case 'dropped': add(heard({ type: 'posture', who: event.who, posture: 'lying' }, fallSounds(w, event.who))); break
-        case 'died': add(heard({ type: 'posture', who: event.who, posture: 'dead' }, fallSounds(w, event.who))); break
+        case 'resisted': add(word(event.target, 'resists', ours(event.target) ? 'good' : 'bad')); break
+        case 'ability-damage': add(word(event.target, `${event.ability.toUpperCase()} −${event.amount}`, ours(event.target) ? 'harm' : 'dealt')); break
+        case 'dropped': add(heard({ type: 'posture', who: event.who, posture: 'lying' }, fallSounds(w, event.who)), ...momentOf(event.who)); break
+        case 'died': add(heard({ type: 'posture', who: event.who, posture: 'dead' }, fallSounds(w, event.who)), ...momentOf(event.who)); break
         case 'joined': {
           const at = event.at ?? after.encounter?.positions[event.who]
           if (at && !gone(event.who) && event.who !== event.by) add({ type: 'appear', actor: actorOf(w, event.who, at) })
@@ -136,7 +165,7 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
         case 'trap-attack': if (event.outcome === 'miss') add({ type: 'dodge', who: event.target }, word(event.target, 'miss', 'miss')); break
         case 'work': {
           const name = event.action ? content.action(event.action).name : after.encounter?.fixtures[event.thing ?? '']?.name ?? 'Work'
-          if (event.change !== 'done') add(word(event.who, event.change === 'lost' ? `${name}: broken off` : `${name}, ${event.of - event.left + 1} of ${event.of}`, event.change === 'lost' ? 'miss' : 'info'))
+          if (event.change !== 'done') add(word(event.who, event.change === 'lost' ? `${name}: broken off` : `${name}, ${event.of - event.left + 1} of ${event.of}`, event.change !== 'lost' ? 'info' : ours(event.who) ? 'grave' : 'good'))
           break
         }
         default:

@@ -1,0 +1,7 @@
+id: feature.acid-arrow
+name: Burning Acid
+text: The acid eats on, 2d4 damage at the start of each turn.
+kind: spell-effect
+on:
+  turn.started: { handler: suffer, params: { dice: 2d4, type: acid } }
+glyph: drop

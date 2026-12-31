@@ -51,6 +51,7 @@ Use this when the party shall learn from a conversation, a quest, or from gettin
 ## Pitfalls
 
 - A failed quest gives nothing by itself. Give it `status: completed` or an `experience` effect if it should.
+- Enemies who come at night give it to each hero only once at each level in each place, if the game says nothing else: [choose-how-a-game-rests.md](choose-how-a-game-rests.md).
 - A check counts by its option or place, and only its first success. Trying it again gives nothing more.
 - `overcome` needs somebody with a sheet in the rules. Somebody who only talks is worth nothing; the engine says so.
 - The check of stories plays without experience, so conditions on it cannot be proven there.

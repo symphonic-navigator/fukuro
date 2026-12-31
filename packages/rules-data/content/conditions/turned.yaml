@@ -1,0 +1,9 @@
+id: feature.turned
+name: Turned
+text: "Runs from a power it cannot stand. If it can think, it has a new save every round."
+kind: condition
+tags: [channel]
+rules: [{ rule: control, set: flees }]
+on:
+  turn.started: { handler: save-to-end, params: { save: will, dc: state.dc }, when: { at-least: [score.int, 1] } }
+glyph: sun

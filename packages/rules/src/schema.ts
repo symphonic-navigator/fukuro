@@ -236,6 +236,8 @@ const ApplySchema = z.strictObject({
   save: z.enum(['failed', 'succeeded', 'always']).default('failed'),
   state: z.record(z.string(), ExprSchema).default({}),
   to: z.enum(['target', 'self']).default('target'),
+  /** Only on those who do not have it yet. */
+  fresh: z.boolean().default(false),
 })
 
 /** "1-round": takes the whole turn and works just before the next one. */
@@ -395,6 +397,8 @@ export const ItemSchema = z.strictObject({
   }).optional(),
   /** Its spell can be copied into a written spellbook. That uses it up. */
   teaches: z.boolean().default(false),
+  /** Whoever has this feature makes it out of the spell in `use`: that takes the spell for the day and half the price. */
+  madeWith: idOf('feature').optional(),
   /** In gold pieces, without magic. What has no price cannot be sold. */
   price: z.number().min(0).optional(),
   /** It belongs to something in the world, such as a key. "one": to one thing, which uses it up. "many": it stays, for the next lock. No merchant buys either of them. */
@@ -591,6 +595,8 @@ export const CreatureSchema = z.strictObject({
   under: idOf('creature').optional(),
   without: z.array(chosenFeature).default([]),
   fame: z.enum(FAMES).default('usual'),
+  /** Its fall is a moment of its own: slowly, with its name in large words. The rules carry it along and never read it. */
+  boss: z.boolean().optional(),
   /** The kinds of country it roams, such as forest or hell, by the tags of territories. "any": everywhere that nobody else calls their own. Whoever roams nowhere never comes by itself. */
   roams: z.array(z.string().regex(/^[a-z0-9-]+$/)).default([]),
   /** How many of them go about together, at least and at most. */

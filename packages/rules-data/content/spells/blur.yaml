@@ -1,0 +1,9 @@
+id: action.blur
+name: Blur
+text: "The outline of the target wavers. One attack in five misses."
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.blur, duration: { minutes: caster.level } }]
+spell: { lists: { bard: 2, wizard: 2 }, school: illusion, descriptors: [glamer], resistance: true }
+glyph: mirror
+shelf: [Protection]

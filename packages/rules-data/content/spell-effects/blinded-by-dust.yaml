@@ -1,0 +1,9 @@
+id: feature.blinded-by-dust
+name: Dust in the Eyes
+text: "Blind. A new save at the end of each turn ends it."
+kind: spell-effect
+tags: [blindness]
+features: [feature.blinded]
+on:
+  turn.ended: { handler: save-to-end, params: { save: will, dc: state.dc } }
+glyph: unseen

@@ -153,6 +153,8 @@ export class Stage {
   /** The camera is at something that was found, and not at the party. Nobody should walk on meanwhile. */
   get elsewhere(): boolean { return this.#glance?.alone === true }
   #leading: string | null = null
+  /** How fast everything goes, 1 as usual. Only a great moment is slower. */
+  #slow = 1
   #sun = new DirectionalLight()
   #sky = new HemisphereLight()
   #view: SceneView | null = null
@@ -721,6 +723,7 @@ export class Stage {
   /** Ends every running animation at once. */
   skip(): void {
     this.#sounds = []
+    this.#slow = 1
     for (const tween of [...this.#tweens]) this.#finish(tween)
   }
   /** Everybody stops where they are right now. */
@@ -820,6 +823,18 @@ export class Stage {
     this.#sound(cue, cue.type === 'strike' ? actor.figure.seconds?.[cue.style] ?? (cue.style === 'shoot' ? 0.55 : 0.5) : cue.type === 'cast' ? 0.8 : cue.type === 'posture' ? 0.35 : 0, () => actor.object.position)
     if (cue.type === 'move' && !cue.push) this.#accompany(cue.who)
     switch (cue.type) {
+      case 'moment': {
+        const speed = Number.isFinite(this.speed) ? this.speed : 1
+        const looks = this.follow !== 'never' && !this.still && !this.busy && !this.camera.loose && Number.isFinite(this.speed)
+        if (looks) (this.#glance = null, this.camera.glide(actor.center.x, actor.center.y))
+        this.#slow = Number.isFinite(this.speed) ? cue.slow : 1
+        // It is there to be felt, so it does not go by faster in a faster game.
+        await this.#tween(cue.seconds * this.#slow * Math.max(1, speed), () => {})
+        this.#slow = 1
+        const lead = this.#leading === null ? null : this.#actors.get(this.#leading)
+        if (looks && lead && !this.camera.loose && !this.still) this.camera.glide(lead.center.x, lead.center.y)
+        return
+      }
       case 'focus':
         this.#leading = cue.who
         this.#aim = null
@@ -1507,7 +1522,8 @@ export class Stage {
       if (this.#turn === turn) this.#turn = null
     }
   }
-  #move(dt: number, now: number): void {
+  #move(passed: number, now: number): void {
+    const dt = passed * this.#slow
     if (this.#sounds.length > 0 && Number.isFinite(this.speed)) {
       for (const it of this.#sounds) it.left -= dt * this.speed
       const due = this.#sounds.filter((it) => it.left <= 0)

@@ -1,0 +1,6 @@
+id: feature.expeditious-retreat
+name: Expeditious Retreat
+text: "You run 30 feet further with every move, for a minute per level."
+kind: spell-effect
+modifiers: [{ stat: speed, value: 30, type: enhancement }]
+glyph: step

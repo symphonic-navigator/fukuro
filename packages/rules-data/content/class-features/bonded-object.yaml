@@ -1,0 +1,12 @@
+id: feature.bonded-object
+name: Bonded Object
+text: "Something you always carry holds a part of your magic. Once a day it lets you cast any spell of your spellbook that you have not prepared, but none of an opposition school."
+kind: choice
+tags: [arcane-bond]
+resources:
+  bonded-object: { max: 1, per: rest }
+state: { spell: null }
+actions: [action.bonded-object]
+on:
+  spellbooks.assembling: { handler: spell-at-hand, params: { book: class.wizard, uses: bonded-object } }
+glyph: ring

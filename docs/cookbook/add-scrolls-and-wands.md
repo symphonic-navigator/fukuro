@@ -45,11 +45,21 @@ Every spell has a scroll, and every spell up to level 4 a wand. Nobody writes th
    | `charges` | How often it works. Left out: once |
    | `reader` | Who can use it: those with the spell on a list. `skill` and `dc` for the others, `level: true` for a check if it is too difficult. Left out: everybody |
    | `teaches` | It can be copied into a written spellbook |
+   | `madeWith` | Whoever has this feature makes it out of a spell that is ready. Left out: nobody can |
    | `price` | In gold pieces. A cantrip counts as level 0.5 |
 
 3. A single one of its own is a normal item with the same ID. It wins over the pattern. To drop them all, a game puts the pattern into `without`: `[item.wand]`.
 
-4. In code, `use-item` takes `targets` and `at`, as a spell does. `copy-spell` writes a scroll into a book and uses it up.
+4. Heroes make their own with a feature that `madeWith` names. It needs nothing but a name, and may ask for `casting`, the highest caster level somebody has:
+
+   <!-- from: packages/rules-data/content/feats/scribe-scroll.yaml -->
+   ```yaml
+   prerequisites: [{ value: casting, min: 1 }]
+   ```
+
+   It takes the spell for the day, and half the price from the purse. The page Spells has a button for it as soon as somebody has the feature. A game without it puts `feature.scribe-scroll` into `without`, and writes the patterns and classes that name it anew. A wizard of a game that only wants no scrolls made gives the pattern again without `madeWith`.
+
+5. In code, `make-item` makes one, `makeable` lists what somebody could make out of a spell, and `makingProblem` says why not. `use-item` takes `targets` and `at`, as a spell does. `copy-spell` writes a scroll into a book and uses it up.
 
 ## Check
 

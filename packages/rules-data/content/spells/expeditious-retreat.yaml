@@ -1,0 +1,8 @@
+id: action.expeditious-retreat
+name: Expeditious Retreat
+text: "You run 30 feet further with every move, for a minute per level."
+target: { kind: self }
+apply: [{ feature: feature.expeditious-retreat, duration: { minutes: caster.level } }]
+spell: { lists: { bard: 1, wizard: 1 }, school: transmutation }
+glyph: step
+shelf: [Movement]

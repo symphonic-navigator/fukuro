@@ -1,0 +1,6 @@
+id: feature.in-stench
+name: In a Cloud
+text: Hard to make out. One attack in five misses.
+kind: condition
+modifiers: [{ stat: miss-chance, value: 20 }]
+glyph: unseen

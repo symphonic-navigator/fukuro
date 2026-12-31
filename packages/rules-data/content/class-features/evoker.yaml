@@ -1,13 +1,12 @@
 id: feature.evoker
 name: Evocation School
-text: Evocation spells hit harder, and one evocation spell more fits into each spell level.
+text: "Evocation spells hit harder. Can throw missiles of force that never miss. One spell more of this school fits into each spell level."
 kind: choice
 tags: [arcane-school]
-modifiers:
-  - { stat: damage.spell, value: "max(1, floor(class.wizard / 2))", when: { tag: evocation } }
-  - { stat: slots.1, value: 1, when: { tag: class.wizard } }
-  - { stat: slots.2, value: 1, when: { all: [{ tag: class.wizard }, { at-least: [class.wizard, 3] }] } }
-  - { stat: slots.3, value: 1, when: { all: [{ tag: class.wizard }, { at-least: [class.wizard, 5] }] } }
-resources:
-  force-missile: { max: "3 + mod.int", per: rest }
+modifiers: [{ stat: damage.spell, value: "max(1, floor(class.wizard / 2))", when: { tag: evocation } }]
+resources: { force-missile: { max: "3 + mod.int", per: rest } }
 actions: [action.force-missile]
+on:
+  spellbooks.assembling: { handler: own-slots, params: { book: class.wizard, name: Evocation, tag: evocation } }
+  choices.listing: { handler: leave-out, params: { features: [feature.opposed-evocation] } }
+glyph: fireball

@@ -98,6 +98,8 @@ export interface Award {
   shared?: number
   /** Divided as well, and measured in fights that fit the party: 0.5 is half of one. */
   fights?: number
+  /** Heroes who learn nothing from it. The others do not get more for that. */
+  without?: readonly string[]
 }
 /** Somebody new catches up with the main character, if the game wants it. The levels wait for the player to take them. Whoever has more keeps it. */
 export function catchUp(w: World, who: string): void {
@@ -116,7 +118,7 @@ export function partyLevel(w: World): number {
   return Math.max(1, Math.round(levels.reduce((sum, n) => sum + n, 0) / Math.max(1, levels.length)))
 }
 /** Gives experience to the party. What is shared is divided among the living who are there; those at home get as much as one of them. */
-export function award(w: World, { reason, about = null, each = 0, shared = 0, fights = 0 }: Award): void {
+export function award(w: World, { reason, about = null, each = 0, shared = 0, fights = 0, without = [] }: Award): void {
   w.mustWrite('award experience')
   const living = w.state.party.filter((m) => w.state.creatures[m.creature] && !w.creature(m.creature).dead)
   const there = living.filter((m) => m.as !== 'reserve').length
@@ -124,6 +126,7 @@ export function award(w: World, { reason, about = null, each = 0, shared = 0, fi
   for (const { creature: who, as } of living) {
     const planned = Math.round(share * (as === 'reserve' ? w.content.experience.reserve : 1))
     if (planned <= 0) continue
+    if (without.includes(who)) { w.log({ type: 'experience', who, amount: 0, total: progressOf(w, who).experience, reason, about, reached: null }); continue }
     const amount = Math.max(0, Math.round(w.emit('experience.gaining', { who, amount: planned, reason, about }).amount))
     if (amount === 0) continue
     const before = progressOf(w, who)

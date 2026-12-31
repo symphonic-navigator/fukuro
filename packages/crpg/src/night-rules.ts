@@ -11,6 +11,8 @@ export const NightRules = {
   supplies: z.union([z.boolean(), z.number().int().min(1)]).optional(),
   /** What everybody who comes along gets from a whole night: a feature of the rules, for so many hours. "none" takes away what a level below gives. */
   boon: z.union([z.literal('none'), z.strictObject({ feature: z.string(), hours: z.number().positive().default(24) })]).optional(),
+  /** What the party learns from beating those who come. "once-a-level": every hero only once at each level in each territory, so that nobody sleeps for experience. "always": like any other fight. "never": nothing. Without a word it is "once-a-level". */
+  experience: z.enum(['once-a-level', 'always', 'never']).optional(),
 }
 /** The same block for a whole scene, or for whatever else wants to be a level. `camps`: only for resting places, over everything that is said for the open. */
 export const NightRulesSchema = z.strictObject({ ...NightRules, camps: z.strictObject(NightRules).optional() })

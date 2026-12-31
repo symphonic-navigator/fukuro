@@ -1,0 +1,12 @@
+id: action.command-undead
+name: Command Undead
+shelf: [Control, Many at once, Lasts long]
+text: "Undead within 30 feet serve you for a day, the weakest first, unless their will is stronger. All of them together have no more hit dice than your level."
+tags: [channel]
+target: { kind: burst, size: 30, who: enemies, only: [undead] }
+uses: channel
+handler: hit-dice-pool
+params: { pool: stat.channel-level, save: will, dc: "10 + floor(stat.channel-level / 2) + mod.cha", feature: feature.commanded, duration: { hours: 24 }, in-all: true }
+roll: Will negates
+worth: "4 * stat.channel-level"
+glyph: skull

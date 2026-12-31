@@ -429,7 +429,7 @@
 .g-banner { position: absolute; left: 0; right: 0; top: 24%; z-index: 22; display: grid; justify-items: center; gap: calc(0.2 * var(--u)); padding: calc(1.1 * var(--u)) calc(2 * var(--u)) calc(1.3 * var(--u)); --tint: #ffd18a; text-align: center; pointer-events: none; background: linear-gradient(90deg, transparent, #050a0ce0 22% 78%, transparent); animation: g-strip var(--seconds) both }
 .g-banner::before, .g-banner::after { content: ''; position: absolute; left: 12%; right: 12%; height: calc(0.14 * var(--u)); background: linear-gradient(90deg, transparent, var(--tint) 30% 70%, transparent); animation: g-line var(--seconds) both } .g-banner::before { top: 0 } .g-banner::after { bottom: 0 }
 .g-banner:not([data-stays]) { pointer-events: auto; cursor: pointer }
-.g-banner[data-kind=begin] { --tint: #ff6a4d } .g-banner:is([data-kind=fled], [data-kind=parted]) { --tint: #a9c4cf }
+.g-banner[data-kind=begin] { --tint: #ff6a4d } .g-banner[data-kind=fell] { --tint: #ff4a30; top: 15% } .g-banner[data-kind=fell] b { font-size: calc(3.8 * var(--u)) } .g-banner[data-kind=boss] { --tint: #ffc24a; top: 15% } .g-banner:is([data-kind=fled], [data-kind=parted]) { --tint: #a9c4cf }
 .g-banner b { font: 500 calc(5.4 * var(--u)) / 1 var(--title); color: var(--tint); text-shadow: 0 0 calc(2.4 * var(--u)) color-mix(in srgb, var(--tint) 55%, transparent), 0 calc(0.2 * var(--u)) 0 #000; animation: g-pop var(--seconds) both } .g-banner span { font: 400 calc(1.5 * var(--u)) / 1.2 var(--ui-text); color: #f3ead8 }
 [data-room~=tight] .g-banner b { font-size: calc(3.6 * var(--u)) } [data-room~=low] .g-banner { top: 16% } [data-room~=low] .g-banner b { font-size: calc(3.6 * var(--u)) }
 .g-banner span.line { color: var(--lamp, #ffd18a); font-size: calc(1.3 * var(--u)) }

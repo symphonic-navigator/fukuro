@@ -184,7 +184,10 @@ export class Backstage {
     const { title, sub } = this.combat.look(outcome, this.#moment(this.view()), rounds)
     return title ? { title, sub } : null
   }
-  cue(cue: Cue): void { this.shows.cue(cue) }
+  cue(cue: Cue): void {
+    if (cue.type === 'moment') this.combat.pop(cue.kind, cue.title, cue.sub, cue.seconds + 0.4)
+    this.shows.cue(cue)
+  }
   /** Tries a show out. The same one again, or null: enough. */
   try(it: Trying | null): void {
     this.trying = it && this.trying?.show === it.show ? null : it

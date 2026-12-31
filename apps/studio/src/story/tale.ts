@@ -2,6 +2,7 @@
 import {
   SEQUENCE_OUTCOME, type SequenceSound, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, afterLastBlow, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit, hasRaids, nightHere, raidTonight, type NightHere, feed, hungryAt, sleepThrough, supperOf, type Supper,
   type Coat, type Companion, type FightScript, type NightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
+  changedClothes, wornByParty,
   belongsToParty, leftBehind, coins, dropItems, forSale, isForSale, keeping, load, lookedAt, markNew, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, findsOf, isStrike, tells, throwsOf, fallTogether, type Ability,
   eyeOf, foesInSight, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
@@ -155,6 +156,8 @@ export interface TaleOptions {
   answer?: (line: Line) => boolean
   /** Remarks in passing, to be shown over the head of whoever makes them and read aloud. None: be quiet, something else begins. */
   bark?: (lines: Line[]) => void
+  /** The player is busy with a page of the book. What they change there is spoken of once it is closed. */
+  reading?: () => boolean
   /** Whom the player has selected. */
   leader: () => string | null
   changed: () => void
@@ -166,9 +169,9 @@ export interface TaleOptions {
   linger?: number
   /** What the player reads when a fight is over. Null: nothing. */
   ending?: (outcome: Ending, rounds: number) => { title: string; sub: string } | null
-  /** Shows it, unless the story goes on with a conversation: then it stands there. */
+  /** Shows it. Without `cheers` a conversation that follows at once has it instead. */
   ended?: (outcome: Ending, words: { title: string; sub: string }) => void
-  /** Whether the words about a won fight still stand there. What the enemies have left waits for them. */
+  /** Whether the words about a won fight still stand there. What the enemies have left waits for them, and so does whoever wants to talk. */
   cheers?: () => boolean
   /** Looks for long ways somewhere else, so that the picture doesn't wait. Without it they are found here. */
   ways?: FindsWays
@@ -1867,6 +1870,7 @@ export class Tale {
       void this.goOn()
     }
     if (this.fighting) return
+    this.#noticeClothes()
     if (this.#spoils && !this.#o.cheers?.()) this.#openSpoils()
     this.#showing?.run.tick(seconds)
     this.#sinceLook += seconds
@@ -2308,7 +2312,18 @@ export class Tale {
     this.#sync()
     const done = execute(this.game.world.game, command, this.#o.content)
     if (done.status !== 'done') return done.status === 'rejected' ? done.reason : 'not now'
+    this.#wore ??= wornByParty(this.game.world.game)
     return this.restore(done.state, done.events)
+  }
+  /** What everybody had on before the player began to change it. */
+  #wore: Record<string, string[]> | null = null
+  /** The story hears what has become of it once the page is closed, so that people can speak of it. */
+  #noticeClothes(): void {
+    if (!this.#wore || !this.roaming || this.#o.reading?.()) return
+    this.#sync()
+    const changed = changedClothes(this.#wore, wornByParty(this.game.world.game))
+    this.#wore = null
+    if (changed.length > 0) void this.#report(changed.map(({ type, creature, item }) => ({ type, who: characterOf(this.game.world, creature), item })))
   }
   /** Puts the rules' part of the game in the place of what is there, such as before a change that is taken back. */
   restore(state: GameState, events: GameEvent[] = []): string | null {
@@ -2697,8 +2712,8 @@ export class Tale {
     this.#closing = text && `${text}.`
     this.game = { ...this.game, world: { ...ended, game: world.game } }
     this.#bringAbout(last.effects as Effect[])
-    if (spoils.length > 0) {
-      // First the words, then the loot, and what the story makes of it when the window closes.
+    if (spoils.length > 0 || (words && this.#o.cheers)) {
+      // First the words, then the loot if there is any, and then what the story makes of it: nobody begins to talk before it.
       this.#closing = null
       this.#spoils = spoils
       this.#learn(events)

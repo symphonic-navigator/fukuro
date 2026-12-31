@@ -1,0 +1,15 @@
+id: feature.necromancer
+name: Necromancy School
+text: "Undead run from you or serve you, as you choose. A touch brings the fear of the grave. One spell more of this school fits into each spell level."
+kind: choice
+tags: [arcane-school]
+modifiers: [{ stat: channel-level, value: class.wizard }]
+resources:
+  channel: { max: "3 + mod.int", per: rest }
+  grave-touch: { max: "3 + mod.int", per: rest }
+actions: [action.grave-touch]
+on:
+  spellbooks.assembling: { handler: own-slots, params: { book: class.wizard, name: Necromancy, tag: necromancy } }
+  choices.listing: { handler: leave-out, params: { features: [feature.opposed-necromancy] } }
+  progression.assembling: { handler: offer-choice, params: { progression: class.wizard, choice: power-over-undead, at: [1], tag: power-over-undead, name: Power over Undead, text: "Do they run from you, or do they serve you?" } }
+glyph: skull

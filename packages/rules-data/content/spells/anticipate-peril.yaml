@@ -1,0 +1,9 @@
+id: action.anticipate-peril
+name: Anticipate Peril
+text: "A feeling that something is about to happen: up to +5 on the next initiative roll, 1 for each caster level. Then it is over."
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.anticipate-peril, duration: { minutes: caster.level } }]
+spell: { lists: { bard: 1, ranger: 1, wizard: 1 }, school: divination, resistance: true }
+glyph: eye
+shelf: [Strength for friends]

@@ -1,0 +1,6 @@
+id: feature.blur
+name: Blur
+text: "The outline of the target wavers. One attack in five misses."
+kind: spell-effect
+modifiers: [{ stat: miss-chance, value: 20 }]
+glyph: mirror

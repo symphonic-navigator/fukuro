@@ -1,0 +1,7 @@
+id: feature.opposed-transmutation
+name: Transmutation
+text: "You have turned away from transmutation: each of its spells takes two slots to prepare."
+kind: choice
+tags: [opposition-school]
+rules: [{ rule: slots-needed, set: 2, when: { all: [{ tag: transmutation }, { tag: class.wizard }] } }]
+glyph: grow
