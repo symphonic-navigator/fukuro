@@ -79,6 +79,7 @@ Who speaks up at the fire, and what happens before the sleep, is another recipe:
 7. Give them all of a night at once, without sleep: `{ do: renew }`. No time passes, the event `rested` does not happen, and only those who come along get it. For a blessing or a holy spring. Say which with `{ do: renew, with: { words: The blessing of the spring } }`: the player reads "The blessing of the spring: The party is rested" at the side, right away, also in the middle of a conversation. `rest` takes `words` as well. The event is `renewed`.
 8. Give back only some hit points: `{ do: heal, with: { dice: 2d8, party: true } }`, rolled for each of them. Without `party` it is one, `character` or whoever talks. The player reads "Healed: Ann +9" at the side. For a spring that helps everybody once a day, `once` names a feature of yours that marks whom it has healed, for so many `hours`, or until the next night: `{ do: heal, with: { dice: 2d8, party: true, once: feature.drunk-from-the-spring, hours: 24 } }`. Whoever was unhurt is not marked. The fact `hurt` says how many hit points somebody lacks. Offer the drink only while it does something, with a derived state for each of them:
 
+   <!-- story: crpg -->
    ```yaml
    id: state.can-be-healed
    summary: Hurt, and has not drunk from the spring today.
