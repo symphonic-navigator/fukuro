@@ -1,10 +1,10 @@
 // The plan for preparing and the card that gets the party ready, as data for their pages. What the buttons do: game/preparing.ts. The rules: packages/crpg/src/preparing.ts.
-import { buffIn, fightsWorth, holdsNow, MANY_FIGHTS, plannedOn, prepAhead, prepLine, prepLines, prepPart, PREP_PARTS, prepSums, prepWork, prepWorth, statWords, type PrepBoard, type PrepBuff, type PrepGain, type PrepPart, type PrepPlan, type PrepSums, type PrepWay, type PrepWork } from '@fukuro/crpg'
+import { buffIn, EVERYBODY, fightsWorth, holdsNow, MANY_FIGHTS, plannedOn, prepAhead, prepLine, prepLines, prepPart, PREP_PARTS, prepSums, prepWork, prepWorth, statWords, type PrepBoard, type PrepBuff, type PrepGain, type PrepPart, type PrepPlan, type PrepSums, type PrepWay, type PrepWork } from '@fukuro/crpg'
 import type { Pages, PrepAbout, PrepMissing, PrepRow, PrepSupply } from '@fukuro/game'
 import type { Content } from '@fukuro/rules'
 import { signed } from '@fukuro/ui'
 import { goTo } from '../game/book.ts'
-import { countedIn, lengthOf, PART_NAMES } from '../game/preparing.ts'
+import { countedIn, isKeptOn, lengthOf, PART_NAMES } from '../game/preparing.ts'
 import { symbolOfAction } from '../game/symbols.ts'
 import type { Studio } from '../studio.ts'
 
@@ -31,14 +31,15 @@ export function preparationsOf(studio: Studio): Pages['preparations'] {
   const { preparing } = desk
   const road = preparing.road!
   const { board, plan, settings, kept: own } = road
+  const nights = settings.nights && road.may
   const { content, people, calm } = board
   const nameOf = (id: string) => calm.creatures[id]!.name
   const { all, fights } = dayOf(board, plan)
-  const parts = PREP_PARTS.map((id) => ({ id, buffs: prepLines(board, plan, id) }))
+  const parts = PREP_PARTS.filter((id) => (id === 'always' ? road.keeps : road.may)).map((id) => ({ id, buffs: prepLines(board, plan, id) }))
   const keys = parts.flatMap(({ buffs }) => buffs.flatMap((b) => (b.aim === 'all' ? [`${b.id} *`] : people.map((p) => `${b.id} ${p}`))))
   // A line that has gone to another part, or lost its hero, keeps the light as long as it is there.
   const [chosen, whom] = (desk.chosen ?? '').split(' ')
-  const now = desk.chosen === 'nights' && settings.nights ? 'nights' : keys.includes(desk.chosen ?? '') ? desk.chosen! : keys.find((k) => k.startsWith(`${chosen} `)) ?? (settings.nights && keys.length === 0 ? 'nights' : keys[0] ?? null)
+  const now = desk.chosen === 'nights' && nights ? 'nights' : keys.includes(desk.chosen ?? '') ? desk.chosen! : keys.find((k) => k.startsWith(`${chosen} `)) ?? (nights && keys.length === 0 ? 'nights' : keys[0] ?? null)
   const at = now === null || now === 'nights' ? undefined : buffIn(board, now.split(' ')[0]!)
   const who = at && at.aim !== 'all' ? now!.split(' ')[1]! : people.includes(whom ?? '') ? whom! : people.includes(desk.selected!) ? desk.selected! : people[0]!
   const part: PrepPart = at ? prepPart(plan, at) : 'day'
@@ -81,7 +82,7 @@ export function preparationsOf(studio: Studio): Pages['preparations'] {
     return {
       ...signOf(content, id), text: content.action(id).text ?? '', who: aim === 'all' ? null : who, whose: aim === 'all' ? 'For all of you' : nameOf(who),
       effect: !works ? (aim === 'self' ? 'cannot cast it, and it only works on the caster' : 'it does not work here') : vain ? `in vain${because ? `. ${because} does as much or more` : ''}` : effect || 'it helps in its own way', good: works && !vain,
-      by: line.by, byWords: line.by ? nameOf(line.by) : casts.join(', ') || (aim === 'self' ? 'each for themselves' : 'whoever can'), canTurnCaster: preparing.casters(buff).length > 1, when: PART_NAMES[prepPart(plan, buff)],
+      by: line.by, byWords: line.by ? nameOf(line.by) : casts.join(', ') || (aim === 'self' ? 'each for themselves' : 'whoever can'), canTurnCaster: preparing.casters(buff).length > 1, when: PART_NAMES[prepPart(plan, buff)], canTurnPart: road.may,
       supplies: ways.length > 1 ? [...new Map(ways.map((w) => [w.who, supplyOf(w)])).values()] : [], spells, problem: missOf(id) ? `${upper(missOf(id)!.why)}.` : null,
       sums: ([['ac', 'Armor class'], ['attack', 'Attack'], ['fort', 'Fortitude'], ['ref', 'Reflex'], ['will', 'Will']] as [keyof PrepSums, string][]).map(([key, name]) => ({ name, from: plain[who]![key], to: then[who]![key] })),
     }
@@ -95,11 +96,11 @@ export function preparationsOf(studio: Studio): Pages['preparations'] {
         const short = all.misses.filter((m) => ids.has(m.buff)).length
         return { id, name: PART_NAMES[id], rows: buffs.map(rowOf), casts, counted: countedIn(board, casts), short, fights: id !== 'fight' || casts === 0 || short > 0 ? null : fights >= MANY_FIGHTS ? `${MANY_FIGHTS} fights and more` : count(fights, 'fight') }
       }),
-      part, nights: settings.nights ? own.nights : null, now, about: at ? about(at) : null, suggested: preparing.isSuggested, canUndo: preparing.canUndo, said: preparing.said,
+      part, always: road.keeps ? { on: isKeptOn(plan, prepLines(board, plan, 'always'), EVERYBODY) } : null, planned: road.may, nights: nights ? own.nights : null, now, about: at ? about(at) : null, suggested: preparing.isSuggested, canUndo: preparing.canUndo, said: preparing.said,
     },
     orders: {
       toggle: (id, person) => preparing.toggle(id, person), toggleAll: (id) => preparing.toggleAll(id), turnCaster: (id, by) => preparing.turnCaster(id, by), turnPart: (id, by) => preparing.turnPart(id, by),
-      setNights: (on) => preparing.setNights(on), suggest: () => preparing.suggest(), undo: () => preparing.undo(), prepare: (id) => preparing.prepare(partOf(id)),
+      toggleKept: () => preparing.toggleKept(), setNights: (on) => preparing.setNights(on), suggest: () => preparing.suggest(), undo: () => preparing.undo(), prepare: (id) => preparing.prepare(partOf(id)),
     },
   }
 }
@@ -122,7 +123,7 @@ export function missingOf(board: PrepBoard, misses: readonly { buff: string; on:
   return misses.map(({ buff, on, why }) => ({ name: board.content.action(buff).name, whom: on.length === board.people.length && on.length > 1 ? 'all of you' : on.map((id) => board.calm.creatures[id]?.name ?? id).join(', '), why }))
 }
 /** The parts one can get ready for. The last one only if something is in it. */
-export const partsReady = (board: PrepBoard, plan: PrepPlan): PrepPart[] => PREP_PARTS.filter((part) => part !== 'worst' || prepLines(board, plan, part).some((b) => plannedOn(plan, b).length > 0))
+export const partsReady = (board: PrepBoard, plan: PrepPlan): PrepPart[] => PREP_PARTS.filter((part) => part !== 'always' && (part !== 'worst' || prepLines(board, plan, part).some((b) => plannedOn(plan, b).length > 0)))
 export function readyOf(studio: Studio): Pages['ready'] {
   const desk = studio.desk!
   const { preparing } = desk

@@ -2,15 +2,17 @@
 // The page and the card are made of this in the Studio. Recipe: docs/cookbook/let-the-party-prepare.md.
 import { actionValue, castable, change, execute, answer, highestSlot, isHarmful, listOf, look, maxTargets, onlyInFight, preparable, spellbooks, spellLevelIn, stack, targetProblem, type Action, type AnyCommand, type BonusType, type Content, type CastOption, type CountedPart, type Feature, type GameState, type Instance, type World } from '@fukuro/rules'
 import { doDeed } from './deeds.ts'
-import { helpsSkillsAlone, keyOf, kit, type Shortcut } from './kit.ts'
+import { helpsSkillsAlone, keyOf, kit, shines, type Shortcut } from './kit.ts'
 import { activeParty } from './party.ts'
 import { SETTINGS, type RunDeps, type RunEvent, type RunSettings } from './run.ts'
 import type { StoryWorld } from './story.ts'
 
-/** For the day, before a fight, and for the worst. Each part also does what the ones before it lack. */
-export const PREP_PARTS = ['day', 'fight', 'worst'] as const
+/** All the time, for the day, before a fight, and for the worst. What costs nothing is kept up by itself: upkeep.ts. Of the others each part also does what the ones before it lack. */
+export const PREP_PARTS = ['always', 'day', 'fight', 'worst'] as const
 export type PrepPart = (typeof PREP_PARTS)[number]
-/** `by`: who shall cast it. Null: whoever is best at it. `when`: null for the part it belongs to by its length. */
+/** On everybody, also on whoever comes along later. */
+export const EVERYBODY = '*'
+/** `on`: heroes, or EVERYBODY. `by`: who shall cast it. Null: whoever is best at it. `when`: null for the part it belongs to by its length. */
 export interface PrepLine { on: string[]; by: string | null; when: PrepPart | null }
 /** By the id of the spell or ability. */
 export type PrepPlan = Record<string, PrepLine>
@@ -61,6 +63,8 @@ export interface PrepBuff {
   whom: string[]
   /** It helps in a way that is no plain number, so it is never in vain. */
   more: boolean
+  /** Somebody can cast it as often as they like, so it can be kept up all the time. */
+  always: boolean
 }
 /** What works on somebody right now: rounds left of so many. */
 export interface Running { left: number; of: number }
@@ -83,9 +87,9 @@ export interface PrepBoard {
   content: Content
 }
 
-const settingsOf = (deps: Pick<RunDeps, 'settings'>): RunSettings['prepare'] => ({ ...SETTINGS.prepare, ...deps.settings?.prepare })
+export const prepSettings = (deps: Pick<RunDeps, 'settings'>): RunSettings['prepare'] => ({ ...SETTINGS.prepare, ...deps.settings?.prepare })
 /** Whether the player has it: the game says so, or the story has opened it. */
-export const mayPrepare = (world: Pick<StoryWorld, 'preparations'>, deps: Pick<RunDeps, 'settings'>): boolean => world.preparations.open ?? settingsOf(deps).open
+export const mayPrepare = (world: Pick<StoryWorld, 'preparations'>, deps: Pick<RunDeps, 'settings'>): boolean => world.preparations.open ?? prepSettings(deps).open
 
 // ---- what there is ----
 
@@ -196,14 +200,14 @@ type Fixed = Pick<PrepBoard, 'buffs' | 'rested' | 'parts' | 'front' | 'scores'>
 const lastOf = new WeakMap<Content, { key: string; fixed: Fixed }>()
 export function prepBoard(world: Pick<StoryWorld, 'game' | 'places'>, deps: Pick<RunDeps, 'content' | 'settings'>): PrepBoard {
   const { content } = deps
-  const { long } = settingsOf(deps)
+  const { long, always } = prepSettings(deps)
   const state = world.game
   const people = activeParty(state).filter((id) => world.places[id])
   const calm = afterNight(state, content, people)
   const mine = (it: Instance) => it.bearer.kind === 'item' || people.includes(it.bearer.id)
-  const key = JSON.stringify([long, people.map((id) => calm.creatures[id]), Object.values(calm.instances).filter(mine), Object.values(state.items).filter((it) => it.where.at === 'worn' && people.includes(it.where.creature))])
+  const key = JSON.stringify([long, always, people.map((id) => calm.creatures[id]), Object.values(calm.instances).filter(mine), Object.values(state.items).filter((it) => it.where.at === 'worn' && people.includes(it.where.creature))])
   const last = lastOf.get(content)
-  const fixed = last?.key === key ? last.fixed : fixedFor(calm, content, people, long)
+  const fixed = last?.key === key ? last.fixed : fixedFor(calm, content, people, long, always)
   if (fixed !== last?.fixed) lastOf.set(content, { key, fixed })
   const running: PrepBoard['running'] = {}
   const onSomebody = Object.values(state.instances).filter((it) => it.bearer.kind === 'creature' && it.source !== 'build')
@@ -214,7 +218,7 @@ export function prepBoard(world: Pick<StoryWorld, 'game' | 'places'>, deps: Pick
   }
   return { people, ...fixed, now: stockIn(state, content, fixed.buffs), running, calm, content }
 }
-function fixedFor(calm: GameState, content: Content, people: readonly string[], long: boolean): Fixed {
+function fixedFor(calm: GameState, content: Content, people: readonly string[], long: boolean, always: boolean): Fixed {
   const byId = new Map<string, Found[]>()
   for (const who of people) for (const it of waysOf(calm, content, who)) byId.set(it.action.id, [...(byId.get(it.action.id) ?? []), it])
   const buffs = [...byId].flatMap(([id, all]): PrepBuff[] => {
@@ -233,7 +237,7 @@ function fixedFor(calm: GameState, content: Content, people: readonly string[], 
       const count = aim === 'several' ? look(calm, content, (w) => maxTargets(w, { actor: who, action: it.action, casterLevel })) : 1
       return [{ who, kind: it.kind, level: it.level, casterLevel, pool: it.pool, of: it.of, book: it.book, gifts, rounds: Math.min(...gifts.map((g) => g.rounds)), count, takes: cost === '1-round' ? whole : 1 }]
     }).sort((a, b) => b.rounds - a.rounds || b.casterLevel - a.casterLevel || people.indexOf(a.who) - people.indexOf(b.who))
-    return ways.length === 0 ? [] : [{ id, aim, ways, whom: aim === 'self' ? people.filter((p) => ways.some((w) => w.who === p)) : near, more: ways[0]!.gifts.some((g) => isMore(content.feature(g.feature))) }]
+    return ways.length === 0 ? [] : [{ id, aim, ways, whom: aim === 'self' ? people.filter((p) => ways.some((w) => w.who === p)) : near, more: ways[0]!.gifts.some((g) => isMore(content.feature(g.feature))), always: always && ways.some((w) => w.kind === 'cantrip') && !shines(all[0]!.action, content) }]
   })
   return { buffs, rested: stockIn(calm, content, buffs), ...valuesOf(calm, content, people, buffs) }
 }
@@ -264,12 +268,13 @@ function valuesOf(calm: GameState, content: Content, people: readonly string[], 
 const EMPTY: PrepLine = { on: [], by: null, when: null }
 export const prepLine = (plan: PrepPlan, id: string): PrepLine => plan[id] ?? EMPTY
 export const buffIn = (board: PrepBoard, id: string): PrepBuff | undefined => board.buffs.find((b) => b.id === id)
-/** An hour or more is for the day. A round for each level is over in no time, so it is for the worst. Everything else waits for a fight. */
-export function usualPart({ ways }: PrepBuff): PrepPart {
+/** What costs nothing is for all the time. An hour or more is for the day. A round for each level is over in no time, so it is for the worst. Everything else waits for a fight. */
+export function usualPart({ ways, always }: PrepBuff): PrepPart {
+  if (always) return 'always'
   const { rounds, casterLevel } = ways[0]!
   return rounds >= HOUR ? 'day' : rounds <= casterLevel ? 'worst' : 'fight'
 }
-export const prepPart = (plan: PrepPlan, buff: PrepBuff): PrepPart => prepLine(plan, buff.id).when ?? usualPart(buff)
+export const prepPart = (plan: PrepPlan, buff: PrepBuff): PrepPart => { const { when } = prepLine(plan, buff.id); return when === null || (when === 'always' && !buff.always) ? usualPart(buff) : when }
 /** The order never depends on what is chosen, so nothing jumps under the thumb: what can be cast, what lasts longer, and then by name. */
 export function prepLines({ buffs, content }: PrepBoard, plan: PrepPlan, part: PrepPart): PrepBuff[] {
   const has = ({ ways }: PrepBuff) => Number(ways.some((w) => w.of > 0))
@@ -280,7 +285,7 @@ const upTo = (part: PrepPart) => PREP_PARTS.slice(0, PREP_PARTS.indexOf(part) + 
 /** On whom it is planned: for what reaches everybody that is everybody, also whoever has come along since. */
 export function plannedOn(plan: PrepPlan, buff: PrepBuff): string[] {
   const { on } = prepLine(plan, buff.id)
-  return buff.aim === 'all' ? (on.length > 0 ? buff.whom : []) : buff.whom.filter((p) => on.includes(p))
+  return buff.aim === 'all' ? (on.length > 0 ? buff.whom : []) : on.includes(EVERYBODY) ? buff.whom : buff.whom.filter((p) => on.includes(p))
 }
 const plannedFor = (board: PrepBoard, plan: PrepPlan, person: string, part: PrepPart) => board.buffs.filter((b) => upTo(part).includes(prepPart(plan, b)) && plannedOn(plan, b).includes(person))
 
@@ -325,7 +330,7 @@ export function suggestedPlan(board: PrepBoard, only?: readonly string[]): PrepP
     const worth = new Map(buff.whom.map((p) => [p, prepWorth(board, plan, buff, p)]))
     const gains = (p: string) => worth.get(p)!.gains
     // What has a price, and what is no number, is for the player to decide. What one casts on oneself is always meant to help.
-    if (!only && part !== 'day' && helpsSkillsAlone(board.content.action(buff.id), board.content)) continue
+    if (!only && (part === 'fight' || part === 'worst') && helpsSkillsAlone(board.content.action(buff.id), board.content)) continue
     const good = buff.whom.filter((p) => !worth.get(p)!.vain && gains(p).every((g) => g.by > 0) && (gains(p).length > 0 || buff.aim === 'self'))
     const rank = (p: string) => { const score = gains(p).map((g) => /^score\.(.+)$/.exec(g.stat)?.[1]).find(Boolean); return score ? board.scores[p]![score]! : board.front[p]! }
     good.sort((a, b) => rank(b) - rank(a) || board.people.indexOf(a) - board.people.indexOf(b))
@@ -343,7 +348,7 @@ export function suggestedPlan(board: PrepBoard, only?: readonly string[]): PrepP
   return plan
 }
 /** What is there before the player has changed anything: what the game says. It goes along with the party. */
-export const firstPlan = (board: PrepBoard, deps: Pick<RunDeps, 'settings'>): PrepPlan => { const { first } = settingsOf(deps); return first === 'suggestion' ? suggestedPlan(board) : suggestedPlan(board, first) }
+export const firstPlan = (board: PrepBoard, deps: Pick<RunDeps, 'settings'>): PrepPlan => { const { first } = prepSettings(deps); return first === 'suggestion' ? suggestedPlan(board) : suggestedPlan(board, first) }
 
 // ---- what is to be done ----
 
@@ -352,13 +357,13 @@ export interface PrepMiss { buff: string; on: string[]; /** Who should have done
 export interface PrepWork { casts: PrepCast[]; misses: PrepMiss[]; rounds: number; /** What is left afterwards. */ left: Stock }
 
 export const holdsNow = (board: PrepBoard, buff: string, person: string): Running | null => { const it = board.running[buff]?.[person]; return it && (it.left === Infinity || it.left > it.of * (board.buffs.find((b) => b.id === buff)?.ways.every((w) => w.kind === 'cantrip') ? RENEW_FREE : RENEW)) ? it : null }
-/** What of this part and the ones before it is not in place. All of them cast at the same time, long spells first and of the same length those that cost nothing, and all are ready at the same moment, so that short ones lose least. `rested`: as if nothing were in place and every slot full. */
+/** What of this part and the ones before it is not in place, without what is kept up anyway. All of them cast at the same time, long spells first and of the same length those that cost nothing, and all are ready at the same moment, so that short ones lose least. `rested`: as if nothing were in place and every slot full. */
 export function prepWork(board: PrepBoard, plan: PrepPlan, part: PrepPart, { rested = false, stock, holding }: { rested?: boolean; stock?: Stock; holding?: (buff: string, person: string) => boolean } = {}): PrepWork {
   const left = { ...(stock ?? (rested ? board.rested : board.now)) }
   const there = holding ?? ((buff: string, person: string) => !rested && holdsNow(board, buff, person) !== null)
   const queues: Record<string, { cast: PrepCast; long: number; free: boolean }[]> = {}
   const misses: PrepMiss[] = []
-  for (const buff of upTo(part).flatMap((p) => prepLines(board, plan, p))) {
+  for (const buff of upTo(part).filter((p) => p !== 'always').flatMap((p) => prepLines(board, plan, p))) {
     const line = prepLine(plan, buff.id)
     const open = plannedOn(plan, buff).filter((p) => !there(buff.id, p))
     const able = (p: string) => (buff.aim === 'self' ? buff.ways.filter((w) => w.who === p) : line.by ? buff.ways.filter((w) => w.who === line.by) : buff.ways)
@@ -420,7 +425,7 @@ export function prepareParty(world: StoryWorld, deps: RunDeps, plan: PrepPlan, p
   const { content } = deps
   const board = prepBoard(world, deps)
   const { casts, misses, rounds } = prepWork(board, plan, part)
-  const { time } = settingsOf(deps)
+  const { time } = prepSettings(deps)
   const missed = [...misses]
   const did: PrepCast[] = []
   const events: RunEvent[][] = []
