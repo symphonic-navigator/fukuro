@@ -9,4 +9,4 @@ uses: laughing-touch
 apply: [{ feature: feature.giggling, duration: { rounds: 1 } }]
 handler: once-each
 params: { mark: feature.heard-that-one }
-glyph: laugh
+glyph: feather

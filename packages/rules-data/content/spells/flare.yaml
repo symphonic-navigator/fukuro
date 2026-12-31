@@ -5,5 +5,5 @@ target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)" }
 save: { type: fort, effect: negates }
 apply: [{ feature: feature.dazzled, duration: { minutes: 1 } }]
 spell: { lists: { bard: 0, wizard: 0 }, school: evocation, descriptors: [light], components: V, resistance: true }
-glyph: sun
+glyph: flare
 shelf: [Control]

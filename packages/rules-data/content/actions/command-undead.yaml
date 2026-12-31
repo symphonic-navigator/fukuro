@@ -9,4 +9,4 @@ handler: hit-dice-pool
 params: { pool: stat.channel-level, save: will, dc: "10 + floor(stat.channel-level / 2) + mod.cha", feature: feature.commanded, duration: { hours: 24 }, in-all: true }
 roll: Will negates
 worth: "4 * stat.channel-level"
-glyph: skull
+glyph: skull-crowned

@@ -13,4 +13,4 @@ on:
     - { handler: roll-skill, params: { skill: skill.perform, key: perform } }
     - { handler: free-with-total, params: { among: feature.eyes-elsewhere, tags: [pattern, figment], total: state.perform, seen: true } }
   creature.dropped: { handler: end-feature, params: { reason: the song breaks off } }
-glyph: mirror
+glyph: dancer

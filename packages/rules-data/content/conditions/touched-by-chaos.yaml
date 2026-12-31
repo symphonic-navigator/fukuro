@@ -4,4 +4,4 @@ text: "Rolls every d20 twice and takes the worse."
 kind: condition
 on:
   roll.before: { handler: roll-twice, params: { keep: low } }
-glyph: spiral
+glyph: chaos

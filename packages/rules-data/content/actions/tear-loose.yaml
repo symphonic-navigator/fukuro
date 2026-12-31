@@ -8,4 +8,4 @@ target: { kind: self }
 handler: break-free
 params: { feature: feature.overgrown }
 roll: Combat maneuver or Escape Artist
-glyph: leaf
+glyph: lock

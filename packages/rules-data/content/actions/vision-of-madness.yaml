@@ -8,4 +8,4 @@ uses: vision-of-madness
 handler: choose-one
 params: { features: [feature.vision-of-battle, feature.vision-of-safety, feature.vision-of-skill], prompt: "what gets easier?", duration: { rounds: 3 }, state: { bonus: "max(1, floor(class.cleric / 2))" } }
 worth: 2
-glyph: spiral
+glyph: mad-head

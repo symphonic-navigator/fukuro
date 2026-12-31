@@ -6,4 +6,4 @@ target: { kind: creature, range: 30 }
 attack: ranged-touch
 uses: acid-dart
 damage: [{ dice: 1d6, bonus: "floor(class.cleric / 2)", type: acid }]
-glyph: drop
+glyph: dart

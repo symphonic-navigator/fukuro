@@ -7,4 +7,4 @@ attack: melee-touch
 uses: bleeding-touch
 apply: [{ feature: feature.bleeding-freely, duration: { rounds: "max(1, floor(class.cleric / 2))" } }]
 worth: 5
-glyph: drop
+glyph: gash

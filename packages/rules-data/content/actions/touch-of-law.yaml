@@ -6,4 +6,4 @@ target: { kind: creature, who: allies, range: touch }
 uses: touch-of-law
 apply: [{ feature: feature.touched-by-law, duration: { rounds: 1 } }]
 worth: 2
-glyph: temple
+glyph: scales

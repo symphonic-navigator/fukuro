@@ -8,4 +8,4 @@ uses: grave-touch
 handler: or-worse
 params: { feature: feature.grave-chill, duration: { rounds: "max(1, floor(class.wizard / 2))" }, has: feature.shaken, below: class.wizard, worse: feature.grave-terror, worse-duration: { rounds: 1 } }
 worth: "3 * max(1, floor(class.wizard / 2))"
-glyph: skull
+glyph: bone-hand

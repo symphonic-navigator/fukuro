@@ -8,4 +8,4 @@ uses: performance
 apply: [{ feature: feature.cheered-on, duration: { rounds: 1 }, state: { bonus: "2 + floor((class.bard - 3) / 4)" } }]
 handler: for-others
 roll: No roll
-glyph: speech
+glyph: thumb-up

@@ -6,4 +6,4 @@ target: { kind: creature, who: enemies, range: touch, except: [undead, construct
 attack: melee-touch
 uses: enchanters-touch
 apply: [{ feature: feature.dazed, duration: { rounds: 1 } }]
-glyph: spiral
+glyph: wand

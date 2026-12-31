@@ -7,4 +7,4 @@ target: { kind: self }
 uses: agile-feet
 apply: [{ feature: feature.agile-feet, duration: { rounds: 1 } }]
 worth: 0
-glyph: step
+glyph: winged-boot

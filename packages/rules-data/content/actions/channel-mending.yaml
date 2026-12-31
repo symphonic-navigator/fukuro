@@ -6,4 +6,4 @@ tags: [channel]
 target: { kind: burst, size: 30, only: [undead] }
 uses: channel
 heal: { dice: 1d6, times: "floor((class.cleric + 1) / 2)" }
-glyph: heart
+glyph: skull-mended

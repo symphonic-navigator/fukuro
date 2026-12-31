@@ -5,4 +5,4 @@ text: "A friend you touch adds your levels of cleric to one check that has to do
 target: { kind: creature, who: allies, range: touch }
 uses: touch-of-glory
 apply: [{ feature: feature.touched-by-glory, duration: { hours: 1 }, state: { bonus: class.cleric } }]
-glyph: star
+glyph: crown

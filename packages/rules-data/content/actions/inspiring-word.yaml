@@ -5,4 +5,4 @@ text: A friend within 30 feet gets +2 on attack rolls, saves, skills and ability
 target: { kind: creature, who: allies, range: 30 }
 uses: inspiring-word
 apply: [{ feature: feature.inspiring-word, duration: { rounds: "max(1, floor(class.cleric / 2))" } }]
-glyph: speech
+glyph: speech-star

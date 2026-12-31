@@ -8,4 +8,4 @@ heal: { dice: 1d4, bonus: "floor(class.sorcerer / 2)" }
 handler: once-each
 params: { mark: feature.touched-by-heaven, duration: rest }
 roll: No roll
-glyph: heal
+glyph: halo-heal

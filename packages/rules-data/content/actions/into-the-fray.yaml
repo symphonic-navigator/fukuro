@@ -5,4 +5,4 @@ text: As long as this is on, it takes part in fights, from the next one on. Off,
 cost: free
 target: { kind: self }
 toggle: feature.into-the-fray
-glyph: paw
+glyph: paw-sword

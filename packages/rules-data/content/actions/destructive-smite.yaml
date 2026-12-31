@@ -6,4 +6,4 @@ tags: [destructive-smite]
 target: { kind: creature, who: enemies, range: weapon }
 uses: destructive-smite
 handler: strike
-glyph: hammer
+glyph: smash

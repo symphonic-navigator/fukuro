@@ -8,4 +8,4 @@ modifiers:
   - { stat: attack, value: "-state.bonus" }
   - { stat: save.all, value: state.bonus }
   - { stat: skill.all, value: "-state.bonus" }
-glyph: spiral
+glyph: mad-head

@@ -7,4 +7,4 @@ target: { kind: self }
 uses: performance
 toggle: feature.dance-against-sights
 roll: Perform check
-glyph: mirror
+glyph: dancer

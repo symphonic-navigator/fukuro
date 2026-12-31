@@ -7,4 +7,4 @@ on:
   feature.applied: { as: anyone, handler: ends-without, params: { feature: feature.fascinated, reason: nobody listens } }
   feature.ending: { as: anyone, handler: ends-without, params: { feature: feature.fascinated, reason: nobody listens any more } }
   creature.dropped: { handler: end-feature, params: { reason: the song breaks off } }
-glyph: spiral
+glyph: pendulum

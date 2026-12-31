@@ -6,4 +6,4 @@ tags: [channel]
 rules: [{ rule: control, set: flees }]
 on:
   turn.started: { handler: save-to-end, params: { save: will, dc: state.dc }, when: { at-least: [score.int, 1] } }
-glyph: sun
+glyph: skull-fleeing

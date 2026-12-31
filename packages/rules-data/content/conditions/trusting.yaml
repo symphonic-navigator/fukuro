@@ -8,4 +8,4 @@ rules:
 on:
   attack.declared: { as: target, handler: break-trust }
   damage.dealt: { as: target, handler: break-trust }
-glyph: paw
+glyph: paw-heart

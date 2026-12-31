@@ -6,4 +6,4 @@ tags: [bleed]
 on:
   turn.started: { handler: hurt-bearer, params: { dice: 1d6 } }
   healing.applying: { handler: end-feature, params: { reason: healed } }
-glyph: drop
+glyph: gash

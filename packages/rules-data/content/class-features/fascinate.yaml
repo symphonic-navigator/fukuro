@@ -3,4 +3,4 @@ name: Fascinate
 text: Holds a listener spellbound who has no fight close by. One more for every three levels.
 kind: class-feature
 actions: [action.fascinate]
-glyph: spiral
+glyph: pendulum

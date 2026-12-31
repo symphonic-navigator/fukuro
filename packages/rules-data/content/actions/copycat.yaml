@@ -6,4 +6,4 @@ cost: move
 target: { kind: self }
 uses: copycat
 apply: [{ feature: feature.copycat, duration: { rounds: class.cleric } }]
-glyph: mirror
+glyph: mask

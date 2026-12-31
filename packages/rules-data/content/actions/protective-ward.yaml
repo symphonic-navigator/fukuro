@@ -6,4 +6,4 @@ target: { kind: self }
 uses: protective-ward
 apply: [{ feature: feature.protective-ward, duration: { rounds: "max(1, mod.int)" } }]
 worth: 5
-glyph: shield
+glyph: dome

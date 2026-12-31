@@ -2,4 +2,4 @@ id: feature.pointed-out
 name: Pointed Out
 text: A ranger has told their friends where to strike.
 kind: spell-effect
-glyph: aim
+glyph: pointing

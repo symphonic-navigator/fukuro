@@ -7,4 +7,4 @@ attack: melee-touch
 uses: touch-of-chaos
 apply: [{ feature: feature.touched-by-chaos, duration: { rounds: 1 } }]
 worth: 4
-glyph: spiral
+glyph: chaos

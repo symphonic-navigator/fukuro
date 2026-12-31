@@ -6,4 +6,4 @@ target: { kind: creature, who: enemies, range: 30, only: [evil] }
 attack: ranged-touch
 uses: heavenly-fire
 damage: [{ dice: 1d4, bonus: "floor(class.sorcerer / 2)", type: holy }]
-glyph: ray
+glyph: halo-ray

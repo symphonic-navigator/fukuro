@@ -4,4 +4,4 @@ text: "Rolls every d20 twice and takes the better."
 kind: spell-effect
 on:
   roll.before: { handler: roll-twice }
-glyph: prism
+glyph: clover

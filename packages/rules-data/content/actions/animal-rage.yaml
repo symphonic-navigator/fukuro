@@ -6,4 +6,4 @@ cost: free
 target: { kind: self }
 uses: animal-rage
 toggle: feature.raging-animal
-glyph: rage
+glyph: boar

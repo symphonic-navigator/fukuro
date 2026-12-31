@@ -6,4 +6,4 @@ target: { kind: creature, range: 30 }
 attack: ranged-touch
 uses: lightning-arc
 damage: [{ dice: 1d6, bonus: "floor(class.cleric / 2)", type: electricity }]
-glyph: bolt
+glyph: arc

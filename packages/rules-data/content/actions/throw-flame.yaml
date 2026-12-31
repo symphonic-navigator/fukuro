@@ -5,4 +5,4 @@ text: The flames in your hand fly up to 120 feet. 1d6 fire damage and 1 per leve
 target: { kind: creature, range: 120 }
 attack: ranged-touch
 damage: [{ dice: 1d6, bonus: "min(5, caster.level)", type: fire }]
-glyph: flame
+glyph: flame-thrown
