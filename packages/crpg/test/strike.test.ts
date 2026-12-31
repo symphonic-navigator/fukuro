@@ -2,7 +2,7 @@
 import { addItem, change, look, optionsFor, scriptedDice, type AnyCommand } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
-import { beginFight, doStrike, groundOf, isStrike, kit, momentOf, prepare, SceneSchema, sceneWorld, struckBy, type RunDeps, type StoryWorld } from '../src/index.ts'
+import { beginFight, doStrike, groundOf, isBlow, isStrike, kit, momentOf, prepare, SceneSchema, sceneWorld, struckBy, type RunDeps, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()
 const setup = (level = 5) => {
@@ -28,12 +28,12 @@ const corner = (x: number, y: number) => ({ at: { x, y, layer: 0 } })
 const always = (world: StoryWorld, n: number) => { world.game.dice = scriptedDice(Array.from({ length: 60 }, () => n), 1) }
 
 describe('spells that harm, on the road', () => {
-  it('what harms or needs a place can be aimed, what lasts for a fight or needs a blow waits', () => {
+  it('what harms or needs a place can be aimed, and a blow is no spell: a click on an enemy begins the fight', () => {
     const { deps, world, scroll } = setup()
     for (const name of ['fireball', 'web', 'magic-missile', 'sleep']) expect([name, scroll(name).problem, isStrike(scroll(name), deps)]).toEqual([name, null, true])
     const own = kit(world.game, content, 'brana')
     const cleave = own.find((a) => a.name === 'Cleave')!
-    expect([cleave.problem, isStrike(cleave, deps)]).toEqual(['only in a fight', false])
+    expect([cleave.problem, isStrike(cleave, deps), isBlow(cleave, content), isBlow(scroll('fireball'), content)]).toEqual([null, false, true, false])
   })
   it('while somebody aims, everybody has a square, and nobody who is no enemy is one', () => {
     const { deps, world, ids } = setup()

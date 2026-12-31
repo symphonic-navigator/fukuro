@@ -1,6 +1,6 @@
-// A spell that harms or needs a place, while it is aimed and nobody fights yet. The aiming is that of a fight: this is the
+// A blow, or a spell that harms or needs a place, while it is aimed and nobody fights yet. The aiming is that of a fight: this is the
 // board it looks at, on which everybody stands where a fight would put them.
-import { momentOf, struckBy, type Ability, type RunDeps, type Scene, type StoryWorld } from '@fukuro/crpg'
+import { isBlow, momentOf, struckBy, type Ability, type RunDeps, type Scene, type StoryWorld } from '@fukuro/crpg'
 import type { Hit } from '@fukuro/render'
 import type { AnyCommand, Content } from '@fukuro/rules'
 import { Commander, type Board } from '../game/commander.ts'
@@ -8,6 +8,8 @@ import { Commander, type Board } from '../game/commander.ts'
 export class Strike implements Board {
   readonly who: string
   readonly ability: Ability
+  /** Done with a weapon to one enemy. The fight begins first, so it need not work from here. */
+  readonly blow: boolean
   readonly scene: Scene
   readonly content: Content
   readonly commander: Commander<Strike>
@@ -23,6 +25,7 @@ export class Strike implements Board {
     this.ability = ability
     this.scene = deps.scene
     this.content = deps.content
+    this.blow = isBlow(ability, deps.content)
     this.snapshot = { state, shown: state, busy: false, question: null }
     ;[this.#world, this.#deps, this.#do, this.#key] = [world, deps, strike, keyOf(world)]
     this.commander = new Commander(this)

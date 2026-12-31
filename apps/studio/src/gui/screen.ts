@@ -246,7 +246,7 @@ function aimingOf({ tale, commander: leads, desk: open }: Studio, id: string): P
     if (!tale) return null
     const { deed, strike } = tale
     const option = strike?.commander.aiming()?.option
-    const many = strike ? option?.kind === 'creatures' : deed !== null
+    const many = strike ? strike.blow || option?.kind === 'creatures' : deed !== null
     const words = strike ? `${strike.ability.name}: ${many ? 'at whom' : 'where'}?` : deed ? `${deed.ability.name}: for whom?` : tale.armed ? 'Attack whom?' : null
     const count = strike ? (option?.kind === 'creatures' ? option.count : 1) : deed?.count ?? 1
     return words === null ? null : { words: `${words}${count > 1 ? ` ${tale.chosen} of ${count}` : ''}`, ready: tale.finish !== null, ...(tale.finish === null ? {} : { finish: tale.finish }) }
