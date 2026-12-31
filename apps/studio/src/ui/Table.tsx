@@ -5,6 +5,7 @@ import type { Hit } from '@fukuro/render'
 import { Pilot } from '../pad/pilot.ts'
 import type { RawPad } from '@fukuro/ui'
 import type { Picked } from '../several.ts'
+import { inTheWay } from '../gui/screen.ts'
 import type { Studio } from '../studio.ts'
 import { hasSets, replaceable, resetSets, takeSet } from '../game/sets.ts'
 import { bookKey, openChapter } from '../game/book.ts'
@@ -256,7 +257,10 @@ export function Table({ studio }: { studio: Studio }) {
         if (studio.tale && taleKey(studio, studio.tale, event)) return event.preventDefault()
         if (key === 'escape') {
           if (!commander) editor.tool.type === 'patrol' ? editor.use(editor.tool) : editor.select(null)
-          else if (!(desk!.drop() || desk!.close() || desk!.leaveBar() || desk!.unaim(true) || (commander.session.score.meeting && (commander.session.score.meet(false), true)) || commander.session.score.undo() || commander.session.score.close()) && !event.repeat && studio.menu) {
+          else if (!(desk!.drop() || desk!.close() || desk!.leaveBar() || desk!.unaim(true) || (commander.session.score.meeting && (commander.session.score.meet(false), true)) || commander.session.score.undo() || commander.session.score.close()) && !event.repeat) {
+            const away = inTheWay(studio)
+            if (away) { event.preventDefault(); return away() }
+            if (!studio.menu) return
             // Otherwise the same press would close the window of the menu again.
             event.preventDefault()
             studio.menu.toggle()
