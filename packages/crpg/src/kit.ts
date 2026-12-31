@@ -3,8 +3,8 @@ import { currentActor, isHarmful, look, needsSquares, newTurn, onlyInFight, opti
 import { z } from 'zod'
 
 // `step` is only in old saves. One square and nothing else is that step by itself.
-const MANEUVERS = ['charge', 'step', 'withdraw', 'trip', 'disarm', 'bull-rush', 'delay'] as const
-const ORDERS = ['total-defense', 'enemy-approaches', 'enemy-casts', 'enemy-attacks', 'search', 'escape', 'escape-all', 'cast-defensively', 'little-blessings'] as const
+const MANEUVERS = ['charge', 'step', 'withdraw', 'trip', 'disarm', 'bull-rush', 'delay', 'crawl'] as const
+const ORDERS = ['total-defense', 'enemy-approaches', 'enemy-casts', 'enemy-attacks', 'search', 'escape', 'escape-all', 'cast-defensively', 'little-blessings', 'stand-up'] as const
 /** Something that can lie in a slot. It names no single thing of the game, so it stays good when a weapon changes hands or a potion is gone. */
 export const ShortcutSchema = z.discriminatedUnion('kind', [
   /** `hand` is the slot of the weapon, or a natural or unarmed attack. */
@@ -21,6 +21,10 @@ export const ShortcutSchema = z.discriminatedUnion('kind', [
 ])
 export type Shortcut = z.infer<typeof ShortcutSchema>
 export const keyOf = (s: Shortcut): string => JSON.stringify(Object.entries(s).sort(([a], [b]) => (a < b ? -1 : 1)))
+
+export const STAND_UP: Shortcut = { kind: 'order', order: 'stand-up' }
+/** They lie on the ground in a fight and could get up, now or later. Then the bar of the ground takes the place of both rows. */
+export const liesDown = (kit: readonly Ability[]): boolean => kit.some((a) => a.shortcut.kind === 'order' && a.shortcut.order === 'stand-up')
 
 export type Group = 'attack' | 'maneuver' | 'tactic' | 'ability' | 'stance' | 'spell' | 'potion' | 'device'
 export interface Ability {
@@ -117,6 +121,11 @@ export function kit(state: GameState, content: Content, id: string): Ability[] {
   for (const s of o.styles) add('attack', { kind: 'full-attack', style: [s.id] }, s.name, goesOn ? `Goes on with the full attack (${slots} left).` : 'A full attack in this style, for the whole turn.', 'full-round', o.fullAttack.problem)
   const { turn } = o
   const whole = turn.standard >= 1 && turn.move >= 1 && !turn.moved && !turn.stepped
+  // Only there while they lie on the ground: the bar of the ground begins with them.
+  if (o.lies) {
+    add('maneuver', STAND_UP, 'Stand up', o.standUpCost === 'free' ? 'Get up from the ground. It costs them nothing.' : 'Get up from the ground. Whoever stands next to you may strike first.', o.standUpCost, o.standUp)
+    add('maneuver', { kind: 'crawl' }, 'Crawl', 'Five feet over the ground, without getting up. Whoever stands next to you may strike.', 'move', turn.move + turn.standard < 1 ? 'no move action left' : o.moves.length > 0 ? null : 'cannot move from here')
+  }
   add('maneuver', { kind: 'charge' }, 'Charge', `Run 10 to ${o.chargeFeet} feet in a straight line and strike: +2 to hit, −2 to AC.${o.chargeCost === 'standard' ? ' With only one action no further than your speed.' : ''}`, o.chargeCost, o.hurdles.charge, { nobody: nobody(o.charge) })
   add('maneuver', { kind: 'withdraw' }, 'Withdraw', 'Leave a fight at twice your speed. The first square does not provoke.', 'full-round', whole && o.moves.length > 0 ? null : 'needs a whole turn')
   add('maneuver', { kind: 'trip' }, 'Trip', 'Bring an enemy to the ground, instead of an attack.', 'standard', o.hurdles.trip, { nobody: nobody(o.trip) })

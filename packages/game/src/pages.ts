@@ -1628,6 +1628,8 @@ export interface Pages {
       fight: boolean
       /** They can act now. */
       mine: boolean
+      /** They lie on the ground. `places` holds what can be done from there, with standing up in the first one, and `own` and `pages` are empty until they are on their feet. */
+      ground: boolean
       /** Twelve places, the same for everybody. Null: there is nothing in it. */
       places: readonly (BarPart | null)[]
       /** Twelve more above them: the open page of what the player has laid out. */

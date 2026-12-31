@@ -120,7 +120,6 @@ function Deck({ studio }: { studio: Studio }) {
       <ActionBar studio={studio} />
       <div className="g-ends">
         {mine && options?.work && options.work.of > 1 && <button type="button" className="btn" title="What you have done so far is lost" onClick={() => commander.order({ type: 'let-go', actor: selected })}>Break it off</button>}
-        {mine && options?.standUp === null && <button type="button" className="btn" title={commander.openingWords(commander.openingsOf({ type: 'stand-up', actor: selected })) ?? (options.standUpCost === 'free' ? 'Free action' : 'Move action')} onClick={() => commander.order({ type: 'stand-up', actor: selected })}>Stand up{commander.openingsOf({ type: 'stand-up', actor: selected }).length > 0 && <small className="g-bad">{commander.openingWords(commander.openingsOf({ type: 'stand-up', actor: selected }))}</small>}</button>}
         {far && <button type="button" className="btn" title="Heroes who are far away run to the fight by themselves. Stop that, and lead them yourself." onClick={() => session.setRuns(false)}>Lead them myself</button>}
         {studio.tale && !session.runs && <button type="button" className="btn" title="Heroes who are far away run to the fight by themselves" onClick={() => session.setRuns(true)}>Let them run</button>}
         {shown.encounter?.surprise && <b className="g-surprise" title="Whoever knew of the fight has one standard or move action before the others notice">Surprise round<small>One action each</small></b>}
