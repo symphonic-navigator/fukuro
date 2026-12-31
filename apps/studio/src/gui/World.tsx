@@ -65,7 +65,7 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
   return (
     <>
       {!talking && !tale.goods && !tale.map && !tale.night && <><PlaceMarks studio={studio} tale={tale} /><Spots studio={studio} tale={tale} /></>}
-      {free && <><QuestPointer studio={studio} tale={tale} /><Piece studio={studio} name="quest" /></>}
+      {free && <><QuestPointer studio={studio} tale={tale} /><Piece studio={studio} name="quest" />{studio.settings.minimap !== 'off' && <Piece studio={studio} name="minimap" />}</>}
       {free && <>{!tale.meeting && <RoadDeck studio={studio} tale={tale} />}<Foot studio={studio} /></>}
       {free && <Side studio={studio} />}
       {free && <Wants studio={studio} tale={tale} />}

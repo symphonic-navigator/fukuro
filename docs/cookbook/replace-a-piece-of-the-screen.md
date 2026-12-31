@@ -11,7 +11,7 @@ Use this when the party, the order of turns, the action bar or the quest in the 
 
 ## Steps
 
-1. Copy ours: `pnpm new part party`. The others are `turns`, `quest`, `bar`, `log`, `news`, `moment`, `banner`, `score` and `dream`. It works like [a page](replace-a-page.md): the copy is yours, the program tells you when ours has changed, and if yours breaks, ours shows in its place.
+1. Copy ours: `pnpm new part party`. The others are `turns`, `quest`, `minimap`, `bar`, `log`, `news`, `moment`, `banner`, `score` and `dream`. It works like [a page](replace-a-page.md): the copy is yours, the program tells you when ours has changed, and if yours breaks, ours shows in its place.
 2. Change it. Each piece gets everything ready-made:
 
    | Piece | `data` | `orders` |
@@ -19,6 +19,7 @@ Use this when the party, the order of turns, the action bar or the quest in the 
    | `party` | `fight`, `people`: each with `name`, `hp`, `maxHp`, `health` (0 to 1), `effects`, `selected`, `leads`, `waits`, `acting`, `ready`, `aimed`, `note`, `left` (what is left of the turn), `plight`, `growth` (a level is ready) | `press(id)` selects, looks at them, or aims at them; `open(id)` is their page |
    | `turns` | `round`, `surprise`, `blocks`: those in one block act in any order they like. Each with `name`, `hp`, `maxHp`, `health`, `up`, `mine`, `current`, `aimed`, `color`, `plight` | `press(id)`, `point(id)` when the mouse comes and `point(null)` when it goes, `look(id)` for all that is known |
    | `quest` | `quest` (`name`, `next`, `main`) or null, `followed` | `open()` is the journal, `way()` gives `feet` and `angle`, or null |
+   | `minimap` | `name` of the scene, `turns` (with the view; otherwise north is up) | `open()` is the large map, `turn()` changes over, `bearings()` gives `turn`, `facing` and `way` to the quest, clockwise from the top in radians |
    | `bar` | `hero`, `fight`, `mine`, `places` (twelve, the same for everybody; null is empty; each with `name`, `glyph`, `color`, `left`, `problem`, `on`, `aimed`, `lit`, `group`, `open`, `title`, `wanted`), `own` (twelve more, the open page of the player), `pages` (`name`, `open`, `mark`), `on` (what is switched on), `aiming` (`words`, `ready`), `actions`, `turn` (who acts instead), `plight`, `computer` | `press(id)`, `explain(id)`, `change()`, `openPage(index)`, `confirm()`, `cancel()` |
    | `log` | `lines`, the newest last: each with `text`, `tone`, `kind` (`round`, `message`), `short`, `roll` (`natural`, `total`, `goal`, `against`, `good`), `because` ("flanking +2") and `details`, every number taken apart | `close()` |
    | `news` | `messages`, what was gained first, then the newest last: each with `kind` (`quest`, `item`, `level` and so on), `title`, `text`, `pictures`, `going`. What the party has gained has `pictures` (for `ItemPicture`) and goes first. Beside it three things that have happened at most, in a small window one in all; more wait | `dismiss(id)`, `hold(true)` as long as somebody reads |
@@ -48,7 +49,8 @@ Use this when the party, the order of turns, the action bar or the quest in the 
 
    Its styles go into `css`: `import quest, { STYLE } from './parts/quest.tsx'` and `defineCode(() => ({ parts: [quest], css: STYLE }))`.
 4. Build it from the parts of the interface, all from `@fukuro/game/ui`: `Face` (what stands between its tags lies on the picture), `Bar` with `healthColor(health)`, `Glyph`, `CostMark` for an action, `Float`, `Needle`, `Frame`. `Effects` shows what is on somebody, as at our portraits. Above each symbol it says how long it still lasts, from `brief` (`3r`, `5m`, `24h`: rounds, minutes, hours); what nobody counts has none. `Belt` is both our rows as a whole, with what stands above them, for a `bar` that only changes what is around them.
-5. What moves with every step, such as `way()`, is not in `data`. Ask for it in `every`, as `apps/studio/src/parts/quest.tsx` does, and write it straight onto the element.
+5. What moves with every step, such as `way()`, is not in `data`. Ask for it in `every`, as `apps/studio/src/parts/quest.tsx` does, and write it straight onto the element. So does `bearings()` of the small map, in `apps/studio/src/parts/minimap.tsx`.
+6. A compass of your own around the small map: `<LandAround sign={…} reach={14} />` draws the land in the middle, round, already turned, with everything the party knows of. `reach` is how many squares it shows to each side. `sign` says what a mark looks like, or null to leave it out. Everything around it is yours.
 
 ## Check
 
@@ -62,6 +64,7 @@ In the engine: `npx vitest run apps/studio/test/screen.test.ts`.
 ## Pitfalls
 
 - `party` and `turns` place themselves: `interface/layout.yaml` moves whatever has their class. Keep `g-party` (on the road), `g-mates` (in a fight), `g-order`, `g-quest`, `news` or `g-belts` on the outermost element, or say in your styles where it stands.
+- `minimap` keeps `g-minimap` on the outermost element, too. Small windows, the open log and the news make room by that name.
 - On the road `party` shows everybody, in a fight ours leaves out the one who is `selected`: they have the large picture beside it.
 - A `bar` without `Belt` shows `lit`, or nobody with a controller sees where they are. The controller and the number keys work on the places, with Shift on `own`, whatever they look like. The place of `lit` and the facts beside it: `chosen`, and `choose(id)` when the mouse comes to a place.
 - In a `log`, put `data-newest` on the line where a controller begins, and `data-ui-scroll` on what scrolls. The panel around it, with its tabs, belongs to the program.
