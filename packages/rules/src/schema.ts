@@ -435,6 +435,8 @@ export const CastingSchema = z.strictObject({
   slots: z.record(z.string().regex(/^\d+$/), z.array(z.number())),
   /** Spontaneous casters: class level → spells known per spell level, starting with level 0. Cantrips are never counted. */
   known: z.record(z.string().regex(/^\d+$/), z.array(z.number())).optional(),
+  /** Those who know only some: on which class levels they may give up one known spell for another of the same level. It has to be `below` the highest level they can cast by so many. */
+  swaps: z.strictObject({ at: z.array(z.number().int().min(1)).min(1), below: z.number().int().min(0).default(0) }).optional(),
   /** Those who prepare from a book of their own and not from the whole list: how many spells it begins with, besides the bonus of the ability, and how many each further level adds. Scrolls can add more. */
   written: z.strictObject({ first: z.number().int().min(0), each: z.number().int().min(0) }).optional(),
   /** The caster level is so many levels behind the class level, as with those who learn magic late. */

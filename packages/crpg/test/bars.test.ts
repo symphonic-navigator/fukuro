@@ -74,6 +74,10 @@ test('all little blessings at once, but only while nobody counts turns', () => {
   expect(of(false)).toEqual(['little-blessings', 'action.guidance', 'action.resistance'])
   expect(of(true)).toEqual(['action.guidance', 'action.resistance'])
 })
+test('what helps skills alone is no use in a fight and lies behind the other blessings', () => {
+  const abilities = [spell('enhanced-diplomacy', 0, null), spell('guidance', 0, null), spell('virtue', 0, null)]
+  expect(names(lower(abilities, content, { turns: true, slow: false })[6]!)).toEqual(['action.guidance', 'action.virtue', 'action.enhanced-diplomacy'])
+})
 test('the place of the little blessings remembers one for real time and one for turns', () => {
   const [a, b] = [spell('guidance', 0, null).shortcut, spell('resistance', 0, null).shortcut]
   const row = [...Array.from({ length: 6 }, () => []), [a, b], ...Array.from({ length: 5 }, () => [])]

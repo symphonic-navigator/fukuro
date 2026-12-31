@@ -1,6 +1,7 @@
 id: action.mirror-image
 name: Mirror Image
 text: 1d4 false doubles, and 1 more per three levels, take hits in the caster's place.
+tags: [figment]
 target: { kind: self }
 apply: [{ feature: feature.mirror-image, duration: { minutes: caster.level } }]
 spell: { lists: { bard: 2, wizard: 2 }, school: illusion }

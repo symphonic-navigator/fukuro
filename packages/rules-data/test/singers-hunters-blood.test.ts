@@ -1,6 +1,6 @@
 // Sorcerer, bard and ranger. The numbers are those of the Core Rulebook.
 import { describe, expect, it } from 'vitest'
-import { buildFaults, castable, featureOptions, heroKinds, makeHero, onlyInFight, openPicks, previewAttack, rest, spellbooks, spellDc, spellFailure, type HeroSpec } from '@fukuro/rules'
+import { buildFaults, castable, featureOptions, heroKinds, levelProblem, levelUp, makeHero, onlyInFight, openPicks, optionsFor, previewAttack, rest, spellbooks, spellDc, spellFailure, tagsOf, type HeroSpec } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { hero, loadRules } from '../src/node.ts'
 
@@ -66,9 +66,41 @@ describe('casting without preparing', () => {
   })
   it('has all cantrips of the list, and cannot learn more than the table says', () => {
     const cantrips = (cls: string) => { const { t, id } = at(plain(cls, 1)); return t.look((w) => castable(w, id)).filter((o) => o.level === 0).map((o) => o.spell.slice(7)) }
-    expect(cantrips('bard')).toEqual(['daze', 'light', 'resistance'])
+    expect(cantrips('bard')).toEqual(['daze', 'flare', 'light', 'lullaby', 'resistance', 'unwitting-ally'])
     expect(cantrips('sorcerer')).toContain('ray-of-frost')
     expect(faultsOf(plain('sorcerer', 1, { bloodline: ['feature.fey-bloodline'] }, { spells: { 'class.sorcerer': { known: ['action.sleep', 'action.grease', 'action.shield'] } } })).join(' ')).toMatch(/3 spells of level 1 known, but only 2/)
+  })
+})
+
+describe('one known spell for another', () => {
+  const rising = (cls: string, level: number, known: string[]) => {
+    const { t, id } = at(plain(cls, level, cls === 'sorcerer' ? { bloodline: ['feature.fey-bloodline'] } : { 'versatile-performance': ['feature.versatile-strings'] }, { spells: { [`class.${cls}`]: { known: known.map((s) => `action.${s}`) } } }))
+    t.edit((w) => { w.creature(id).experience = 1e6 })
+    const spells = (dropped: string[], fresh: string[]) => ({ into: `class.${cls}`, spells: { [`class.${cls}`]: { ...(dropped.length ? { dropped: dropped.map((s) => `action.${s}`) } : {}), known: fresh.map((s) => `action.${s}`) } } })
+    const problem = (dropped: string[], fresh: string[]) => t.look((w) => levelProblem(w, id, spells(dropped, fresh)))
+    return { t, id, problem, take: (dropped: string[], fresh: string[]) => { t.edit((w) => levelUp(w, id, spells(dropped, fresh))); return t.state.creatures[id]!.spellbooks[`class.${cls}`]!.known.map((s) => s.slice(7)) } }
+  }
+  it('a sorcerer changes one on level 4, of the same level, together with the new ones', () => {
+    const it3 = rising('sorcerer', 3, ['sleep', 'grease', 'shield'])
+    expect(it3.problem(['sleep'], ['magic-missile', 'mirror-image'])).toBeNull()
+    // Two of level 2, or one more of level 1 than there is room for.
+    expect(it3.problem(['sleep'], ['mirror-image', 'invisibility'])).toMatch(/2 spells of level 2 known, but only 1/)
+    expect(it3.problem([], ['magic-missile'])).toMatch(/4 spells of level 1 known, but only 3/)
+    expect(it3.problem(['magic-missile'], [])).toMatch(/cannot be given up now/)
+    expect(it3.problem(['sleep'], ['sleep'])).toMatch(/given up and learned at once/)
+    expect(it3.problem([], ['sleep'])).toMatch(/known already/)
+    expect(it3.take(['sleep'], ['magic-missile', 'mirror-image'])).toEqual(['grease', 'shield', 'magic-missile', 'mirror-image'])
+  })
+  it('not on level 3 or 5, and never without a new level', () => {
+    expect(rising('sorcerer', 2, ['sleep', 'grease']).problem(['sleep'], ['shield'])).toMatch(/cannot be given up now/)
+    expect(rising('sorcerer', 4, ['sleep', 'grease', 'shield', 'mirror-image']).problem(['sleep'], ['magic-missile'])).toMatch(/cannot be given up now/)
+    const four = rising('sorcerer', 4, ['sleep', 'grease', 'shield', 'mirror-image'])
+    expect(four.t.look((w) => levelProblem(w, four.id, { spells: { 'class.sorcerer': { dropped: ['action.sleep'] } } }))).toMatch(/cannot be given up now/)
+  })
+  it('a bard on level 5, and only below the highest level they can cast', () => {
+    const it4 = rising('bard', 4, ['sleep', 'grease', 'charm-person', 'hideous-laughter', 'mirror-image', 'invisibility'])
+    expect(it4.problem(['mirror-image'], [])).toMatch(/cannot be given up now/)
+    expect(it4.problem(['sleep'], ['cure-light-wounds'])).toBeNull()
   })
 })
 
@@ -201,6 +233,134 @@ describe('songs', () => {
     expect(now().map((n, i) => n - before[i]!)).toEqual([2, 0])
     t.turnOf(a)
     expect(t.refused({ type: 'use', actor: a, action: 'action.inspire-competence', targets: [a] })).toMatch(/not for oneself$/)
+  })
+})
+describe('songs against magic, and one that holds', () => {
+  /** A bard with 1 rank, trained, Charisma 16: Perform +7. The enemy casts at the friend with a spell from nowhere, or rolls a save of its own. */
+  const singer = (level: number) => plain('bard', level, {}, { skills: { perform: 1 } })
+  const near = (level = 1) => duel(singer(level), 'creature.orc', [12, 2])
+  const saves = (d: ReturnType<typeof duel>, who: string, tags: string[], dc: number, natural: number) => { d.t.dice(natural); return d.t.edit((w) => w.save(who, 'will', dc, { source: d.b, against: 'x', tags })) }
+
+  it('Countersong: the Perform check counts in place of a failed save against sounds and words', () => {
+    const d = near()
+    d.t.dice(13)
+    d.use('countersong')
+    // 13 + 7 = 20, and the friend throws a 2.
+    expect(saves(d, d.friend, ['sonic'], 20, 2)).toBe(true)
+    expect(saves(d, d.friend, ['language'], 20, 2)).toBe(true)
+    expect(saves(d, d.friend, ['sonic'], 21, 2)).toBe(false)
+    expect(saves(d, d.friend, ['fear'], 20, 2)).toBe(false)
+    expect(saves(d, d.a, ['sonic'], 20, 2)).toBe(true)
+    // 45 feet away.
+    expect(saves(d, d.b, ['sonic'], 20, 2)).toBe(false)
+    expect([d.uses('performance'), d.t.state.encounter!.turns[d.a]!.standard]).toEqual([6, 0])
+  })
+  it('Countersong: does nothing where the Perform check is lower, and is thrown anew each round', () => {
+    const d = near()
+    d.t.dice(1)
+    d.use('countersong')
+    expect(saves(d, d.friend, ['sonic'], 12, 2)).toBe(false)
+    const total = () => Number(Object.values(d.t.state.instances).find((i) => i.feature === 'feature.song-against-sounds')!.state['perform'])
+    expect(total()).toBe(8)
+    d.round()
+    expect(d.uses('performance')).toBe(5)
+    expect(total()).toBeGreaterThan(7)
+  })
+  it('Countersong frees whoever is held by a word already, but does not undo what is over in an instant', () => {
+    const d = near()
+    const give = (feature: string, spell: string, dc: number) => d.t.edit((w) => w.applyFeature(d.friend, feature, { source: d.b, duration: { rounds: 3 }, state: { spell, dc, casterLevel: 1 } }))
+    give('feature.halted', 'action.command', 15)
+    give('feature.stunned', 'action.sound-burst', 15)
+    give('feature.dazed', 'action.daze', 15)
+    d.t.dice(8)
+    d.use('countersong')
+    expect(['halted', 'stunned', 'dazed'].map((f) => d.t.has(d.friend, `feature.${f}`))).toEqual([false, true, true])
+  })
+  it('Countersong does not free anybody with too low a check', () => {
+    const d = near()
+    d.t.edit((w) => w.applyFeature(d.friend, 'feature.halted', { source: d.b, duration: { rounds: 3 }, state: { spell: 'action.command', dc: 16, casterLevel: 1 } }))
+    d.t.dice(8)
+    d.use('countersong')
+    expect(d.t.has(d.friend, 'feature.halted')).toBe(true)
+  })
+  it('Distraction: the same against patterns and figments, and the bard keeps up only one of them', () => {
+    const d = near()
+    d.t.dice(13)
+    d.use('distraction')
+    expect([saves(d, d.friend, ['pattern'], 20, 2), saves(d, d.friend, ['figment'], 20, 2), saves(d, d.friend, ['sonic'], 20, 2)]).toEqual([true, true, false])
+    d.t.edit((w) => w.applyFeature(d.friend, 'feature.blinded', { source: d.b }))
+    expect(saves(d, d.friend, ['pattern'], 20, 2)).toBe(false)
+    d.t.turnOf(d.a)
+    d.round()
+    d.use('inspire-courage')
+    expect([d.t.has(d.a, 'feature.dance-against-sights'), d.t.has(d.a, 'feature.song-of-courage')]).toEqual([false, true])
+  })
+  it('a color spray is a pattern, a sound burst a sound and a command needs words', () => {
+    const tags = (spell: string) => tagsOf(content.action(`action.${spell}`))
+    expect([tags('color-spray').includes('pattern'), tags('sound-burst').includes('sonic'), tags('command').includes('language')]).toEqual([true, true, true])
+  })
+
+  const listening = (level = 1, natural = 2) => { const d = near(level); d.t.dice(natural); d.use('fascinate', d.b); return d }
+  it('Fascinate: a Will save against 10, half the level and Charisma, or the listener does nothing', () => {
+    const d = listening()
+    const save = d.t.happened('save')[0]!
+    expect([save.dc, d.t.has(d.b, 'feature.fascinated'), d.t.look((w) => w.rule(d.b, 'can-act'))]).toEqual([13, true, false])
+    expect([d.uses('performance'), d.t.has(d.a, 'feature.song-of-wonder')]).toEqual([6, true])
+    d.round()
+    expect([d.t.has(d.b, 'feature.fascinated'), d.uses('performance')]).toEqual([true, 5])
+    expect(LEVELS.map((n) => { const it = near(n); return it.t.look((w) => optionsFor(w, it.a)).actions.find((o) => o.id === 'action.fascinate')!.count })).toEqual([1, 1, 1, 2, 2])
+  })
+  it('Fascinate: -4 on noticing things, not on the rest', () => {
+    const d = near()
+    const now = () => ['perception', 'sense-motive', 'climb'].map((s) => d.t.stat(d.b, `skill.${s}`))
+    const before = now()
+    d.t.dice(2)
+    d.use('fascinate', d.b)
+    expect(now().map((n, i) => n - before[i]!)).toEqual([-4, -4, 0])
+  })
+  it('Fascinate: whoever resists has had enough for a day, and the song is over', () => {
+    const d = listening(1, 20)
+    expect([d.t.has(d.b, 'feature.fascinated'), d.t.has(d.a, 'feature.song-of-wonder')]).toEqual([false, false])
+    d.t.turnOf(d.a)
+    d.round()
+    expect(d.t.refused({ type: 'use', actor: d.a, action: 'action.fascinate', targets: [d.b] })).toMatch(/enough of it/)
+  })
+  it('Fascinate needs calm: no other enemy of the listener within 30 feet, and it has to see the bard', () => {
+    const d = duel(singer(1), 'creature.orc', [6, 2])
+    const refused = () => d.t.refused({ type: 'use', actor: d.a, action: 'action.fascinate', targets: [d.b] })
+    expect(refused()).toMatch(/too close/)
+    const far = near()
+    far.t.edit((w) => w.applyFeature(far.b, 'feature.blinded', { source: far.a }))
+    expect(far.t.refused({ type: 'use', actor: far.a, action: 'action.fascinate', targets: [far.b] })).toMatch(/cannot see you/)
+  })
+  it('Fascinate ends with the song, which costs nothing to stop and needs nobody to aim at', () => {
+    const d = listening()
+    expect(d.t.look((w) => optionsFor(w, d.a)).actions.find((o) => o.id === 'action.fascinate')).toMatchObject({ kind: 'self', problem: null, toggled: true })
+    d.use('fascinate')
+    expect([d.t.has(d.b, 'feature.fascinated'), d.t.has(d.a, 'feature.song-of-wonder'), d.uses('performance')]).toEqual([false, false, 6])
+    const hurt = listening()
+    hurt.t.edit((w) => w.damage({ target: hurt.a, source: hurt.b, parts: [{ amount: 9, type: 'slashing', label: 'x' }] }))
+    expect(hurt.t.has(hurt.b, 'feature.fascinated')).toBe(false)
+  })
+  it('Fascinate: a wound ends it at once, an enemy close by gives a new save, a friend shakes them awake', () => {
+    const hurt = listening()
+    hurt.t.edit((w) => w.damage({ target: hurt.b, source: hurt.friend, parts: [{ amount: 1, type: 'piercing', label: 'x' }] }))
+    expect([hurt.t.has(hurt.b, 'feature.fascinated'), hurt.t.has(hurt.a, 'feature.song-of-wonder')]).toEqual([false, false])
+    const closer = (natural: number, x: number) => {
+      const d = listening()
+      d.t.edit((w) => { w.state.encounter!.positions[d.friend] = { x, y: 4, layer: 0 } })
+      d.t.turnOf(d.friend).dice(natural)
+      d.t.do({ type: 'end-turn', actor: d.friend })
+      return d.t.has(d.b, 'feature.fascinated')
+    }
+    expect([closer(20, 8), closer(2, 8), closer(20, 2)]).toEqual([false, true, true])
+  })
+  it('Fascinate: a hostile spell ends it', () => {
+    const d = duel(singer(1), 'creature.orc', [12, 2])
+    d.t.dice(2)
+    d.use('fascinate', d.b)
+    d.t.edit((w) => w.emit('spell.cast', { caster: d.friend, book: 'x', spell: 'action.daze', level: 0, targets: [d.b], tags: [] }))
+    expect(d.t.has(d.b, 'feature.fascinated')).toBe(false)
   })
 })
 describe('what a bard knows', () => {

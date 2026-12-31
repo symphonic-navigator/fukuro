@@ -1,0 +1,9 @@
+id: action.sotto-voce
+name: Sotto Voce
+text: A dreadful whisper. A humanoid with up to 4 hit dice is shaken for a round.
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", only: [humanoid], maxHitDice: 4 }
+save: { type: will, effect: negates }
+apply: [{ feature: feature.shaken, duration: { rounds: 1 } }]
+spell: { lists: { bard: 1, cleric: 0, wizard: 0 }, school: necromancy, descriptors: [fear, mind-affecting, sonic], components: V, resistance: true }
+glyph: speech
+shelf: [Control, Fear, Mind]

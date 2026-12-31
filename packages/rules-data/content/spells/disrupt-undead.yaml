@@ -1,0 +1,10 @@
+id: action.disrupt-undead
+name: Disrupt Undead
+text: A ray of life itself. 1d6 damage to somebody undead.
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", only: [undead] }
+attack: ranged-touch
+damage:
+  - { dice: 1d6, type: positive }
+spell: { lists: { wizard: 0 }, school: necromancy, resistance: true }
+glyph: ray
+shelf: [Damage]

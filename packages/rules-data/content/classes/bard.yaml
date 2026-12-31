@@ -7,7 +7,7 @@ goodSaves: [ref, will]
 skills: [acrobatics, appraise, bluff, climb, craft, diplomacy, disguise, escape-artist, intimidate, knowledge-arcana, knowledge-dungeoneering, knowledge-engineering, knowledge-geography, knowledge-history, knowledge-local, knowledge-nature, knowledge-nobility, knowledge-planes, knowledge-religion, linguistics, perception, perform, profession, sense-motive, sleight-of-hand, spellcraft, stealth, use-magic-device]
 skillPoints: 6
 table:
-  1: [feature.simple-weapons, feature.bard-weapons, feature.light-armor, feature.shields, feature.casts-in-light-armor, feature.bardic-knowledge, feature.bardic-performance, feature.inspire-courage]
+  1: [feature.simple-weapons, feature.bard-weapons, feature.light-armor, feature.shields, feature.casts-in-light-armor, feature.bardic-knowledge, feature.bardic-performance, feature.countersong, feature.distraction, feature.fascinate, feature.inspire-courage]
   2: [feature.well-versed]
   3: [feature.inspire-competence]
 choices:
@@ -17,6 +17,7 @@ casting:
   ability: cha
   kind: spontaneous
   arcane: true
+  swaps: { at: [5, 8, 11, 14, 17, 20], below: 1 }
   known:
     1: [4, 2]
     2: [5, 3]
@@ -33,7 +34,7 @@ glyph: lyre
 look: { cloth: "#14606b", trim: "#d9a52e", outfit: doublet }
 # Levels to come, for the page that shows them all: docs/cookbook/show-the-levels-of-a-class.md
 ahead:
-  - { at: [1], name: "Countersong, Distraction, Fascinate", text: "Songs against sounds and sights, and one that holds listeners spellbound." }
+  - { at: [4, 7, 10, 13, 16, 19], name: "Fascinate {n} at once", from: 2, text: "One listener more.", of: feature.fascinate, plays: true }
   - { at: [5, 11, 17], name: Lore Master, text: "Can take 10 with everything they know, and 20 now and then." }
   - { at: [11, 17], name: "Inspire Courage +{n}", from: 3, text: "The song carries further.", of: feature.inspire-courage, plays: true }
   - { at: [7, 11, 15, 19], name: "Inspire Competence +{n}", from: 3, text: "More for whoever is cheered on.", of: feature.inspire-competence, plays: true }
