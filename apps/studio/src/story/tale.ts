@@ -2177,9 +2177,12 @@ export class Tale {
       return changed()
     }
     // The die falls before anybody knows what came of it.
-    const { log } = (step.status === 'talking' || step.status === 'failed' ? step.talk.draft : step.commit.game).story
+    const next = step.status === 'talking' || step.status === 'failed' ? step.talk.draft : step.commit.game
+    const { log } = next.story
     const rolls = step.status === 'failed' ? [{ n: 0, at: 0, type: 'check', ...step.roll } as StoryEvent] : fallen ? [] : log.filter((e) => e.n > this.#seen && e.type === 'check')
     const rests = step.status === 'failed' ? [] : log.filter((e) => e.n > this.#seen && isRest(e))
+    const healed = step.status === 'failed' ? undefined : log.findLast((e) => e.n > this.#seen && e.type === 'healed')
+    const wounds = this.now.world.game
     this.#seen = Math.max(this.#seen, log.at(-1)?.n ?? 0)
     for (const event of rolls) {
       this.busy = true
@@ -2200,6 +2203,7 @@ export class Tale {
       return changed()
     }
     for (const event of rests) this.#tellRest(event)
+    if (healed && rests.length === 0) this.#tellHealed(wounds, next.world.game)
     if (step.status === 'talking') {
       this.moved = this.#movesOf(step.talk.draft)
       const before = this.game
@@ -2993,6 +2997,13 @@ export class Tale {
     if (this.#rests.has(event)) return
     this.#rests.add(event)
     this.#add('rested', String(event['words'] ?? ''), 'The party is rested')
+  }
+  /** Who has got how many hit points back by the story. */
+  #tellHealed(before: GameState, now: GameState): void {
+    for (const { creature: id } of now.party) {
+      const back = (before.creatures[id]?.damage ?? 0) - (now.creatures[id]?.damage ?? 0)
+      if (back > 0) this.#add('healed', 'Healed', `${this.nameOf(id)} +${back}`)
+    }
   }
   #tellMoney(money: number): void {
     if (money !== 0) this.#add('item', money > 0 ? 'Received' : 'Paid', coins(Math.abs(money), this.#o.content), money > 0 ? [COINS] : [])

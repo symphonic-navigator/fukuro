@@ -415,6 +415,7 @@ Who buys and sells. Terms go from the general to the particular, and the last wo
 | `{ wait: { hours: 8 } }` | Lets time pass |
 | `{ report: some-event, with: { … } }` | An event of the game |
 | `{ given: state.rapport, of: character.ann, is: 2 }` | Puts a state where it is needed, without the deeds that lead there |
+| `{ do: wound, with: { points: 5 } }` | An effect of the game, as if the story had done it. For what no other step brings about, such as somebody who is hurt |
 | `{ reload: true }` | Saves and loads |
 | `{ expect: [ … ] }` | Conditions that must be met at this point |
 

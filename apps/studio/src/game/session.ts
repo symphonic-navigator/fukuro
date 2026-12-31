@@ -45,7 +45,7 @@ export interface Snapshot {
   notice: string | null
 }
 const LONGEST = 5000
-const TONES: Partial<Record<MessageKind, LogLine['tone']>> = { quest: 'turn', done: 'good', level: 'good', rested: 'good', injury: 'bad', bad: 'bad' }
+const TONES: Partial<Record<MessageKind, LogLine['tone']>> = { quest: 'turn', done: 'good', level: 'good', healed: 'good', rested: 'good', injury: 'bad', bad: 'bad' }
 interface Film { events: GameEvent[]; after: GameState }
 
 export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, HeroBars>; spellLists?: SpellList[]; loreRead?: Record<string, number>; portraits?: Record<string, Likeness>; /** What those think whom nobody leads, from a saved fight. */ minds?: Minds | null; /** Where they think: in a worker, or here. */ brain?: Brain; /** Where the score is worked out, if not here and at once. */ composer?: Composer }

@@ -117,6 +117,7 @@ const FACTS = (content: Content): NonNullable<StoryWords['facts']> => ({
   lost: { kind: 'flag', doc: 'Has lost themselves and turned against the party, by a story or by the rules. Never true for the main character.', read: (w, who) => w.creature(who).lost === true },
   type: { kind: 'text', doc: 'What kind of creature, such as humanoid or undead.', read: (w, who) => w.creature(who).type },
   'party-size': { kind: 'number', company: true, doc: 'How many heroes travel together, whoever talks. Those at home do not count, nor do animals and whatever was summoned.', read: (w) => w.state.party.filter((m) => m.as !== 'reserve' && !w.state.creatures[m.creature]?.link).length },
+  hurt: { kind: 'number', doc: 'How many hit points somebody lacks right now. 0 is unhurt.', read: (w, who) => w.creature(who).damage },
   money: { kind: 'number', doc: 'What the party has, in gold pieces. The same for everybody in it.', read: (w) => (w.state.containers[BAG]?.money ?? 0) / COPPER },
   wears: { kind: 'set', values: content.ofKind('item').filter((d) => d.slot).map((d) => bare(d.id)), doc: 'What somebody has on right now, weapons in their hands included.', read: (w, who) => w.worn(who).map((i) => bare(i.base)) },
   feature: { kind: 'set', values: content.ofKind('feature').map((d) => bare(d.id)), doc: 'Feats, class features, spells at work and conditions.', read: (w, who) => content.ofKind('feature').filter((f) => w.has(who, f.id)).map((f) => bare(f.id)) },
@@ -213,6 +214,8 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
           doc: `Somebody leans more to one side: ${content.leanings.map((l) => `"${bare(l.id)}" below 0 is towards ${l.low.name}, above towards ${l.high.name}`).join('; ')}. Without a character it is whoever talks, or the main character. "party: true" is everybody.`,
         } }),
         bestow: { changes: ['feature'], params: { feature: 'any', 'character?': 'character', 'hours?': 'number', 'minutes?': 'number', 'until-rest?': 'flag' }, doc: 'Something takes hold of somebody: a blessing, a curse, light that goes with them. "feature" is its id in the rules, such as feature.bless. It lasts for "hours" and "minutes" together, or until the next night, or for good if nothing is said. Without a character it is whoever talks, or the main character. Given again it begins anew.' },
+        heal: { changes: ['hurt', 'feature'], tells: 'healed', params: { dice: 'text', 'character?': 'character', 'party?': 'flag', 'once?': 'any', 'hours?': 'number' }, doc: 'Somebody gets hit points back: "dice" says how many, such as 2d8 or 1d8+1, rolled for each of them. Without a character it is whoever talks, or the main character. "party: true" is everybody who comes along. Whoever is unhurt gets nothing. "once" is the id of a feature that marks whom it has healed, for "hours", or until the next night: whoever has it gets nothing more. The player reads how much everybody got.' },
+        wound: { changes: ['hurt'], params: { points: 'number', 'character?': 'character', 'party?': 'flag' }, doc: 'Somebody loses hit points: a fall, cold water, a slap. Nobody falls by it, the last hit point stays. Without a character it is whoever talks, or the main character. "party: true" is everybody who comes along.' },
         equip: { changes: ['wears'], params: { item: 'item', 'character?': 'character' }, doc: 'Somebody of the party takes a thing that the party has and puts it on: out of the bag, from the chest at home, or from whoever wears it, in this order. What was in its place goes into the bag. If the party does not have it, or it does not fit them, nothing happens. { fact: wears } says how it came out. Without a character it is whoever talks, or the main character.' },
         part: { params: { character: 'character' }, doc: 'Somebody leaves the party, but stays where they are.' },
         lose: { params: { character: 'character', 'berserk?': 'flag' }, doc: 'A companion is lost for good and turns against the party, with all they wear. They strike at whoever is closest; with "berserk: false" they fight with a clear head, on the side of the enemies. The main character is never lost. "join" brings somebody back.' },
@@ -238,6 +241,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         looted: { params: { who: 'text' }, doc: 'The party has searched somebody who has fallen: a character, or a creature of the rules.' },
         'rest-begins': { params: { kind: 'text', 'camp?': 'any' }, doc: 'The party sits down to rest, and has not slept yet. A dialogue that a reaction starts now comes before the sleep. "kind" is night. "camp" is the one of the scene, if it is at one.' },
         rested: { params: { 'kind?': 'text', 'camp?': 'any', 'words?': 'text' }, doc: 'The party has slept for eight hours. "kind" is night, or missing if the story itself has ordered the sleep. "camp" is the one of the scene, if it was at one.' },
+        healed: { params: { dice: 'text', 'character?': 'character', 'party?': 'flag', 'once?': 'any', 'hours?': 'number' }, doc: 'The story has given somebody hit points back. If nobody was hurt, it happens all the same.' },
         raided: { params: { hours: 'number', 'camp?': 'any' }, doc: 'Somebody has torn the party from its sleep, and a fight begins. "hours": so long it has slept. "camp" is the one of the scene, if it was at one. "rested" does not happen in such a night.' },
         renewed: { params: { 'words?': 'text' }, doc: 'The story has given the party everything a night gives, without a night.' },
         'comes-along': { params: { who: 'text' }, doc: 'Somebody from the reserve comes along from now on: a character, or a creature of the rules.' },
@@ -328,6 +332,30 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
           const rounds = Math.ceil((Number(effect.with['hours'] ?? 0) * 3600 + Number(effect.with['minutes'] ?? 0) * 60) / ROUND)
           const ends: Ends[] = [...(rounds > 0 ? [{ on: 'clock' as const, at: world.game.clock + rounds }] : []), ...(effect.with['until-rest'] === true ? [{ on: 'rest' as const }] : [])]
           return withLost(edit(world, (w) => { w.applyFeature(bearer, feature, { source: bearer, ends }) }))
+        }
+        case 'heal': {
+          const once = effect.with['once'] === undefined ? null : String(effect.with['once'])
+          if (once !== null && !content.ofKind('feature').some((f) => f.id === once)) throw new Error(`heal: ${once} is no feature of the rules.`)
+          const { present, main } = party(world)
+          const named = effect.with['party'] === true ? present : [String(effect.with['character'] ?? who ?? main)]
+          const hurt = named.map((c) => creatureOf(world, c)).filter((c) => c !== undefined && (world.game.creatures[c]?.damage ?? 0) > 0) as string[]
+          if (hurt.length === 0) return world
+          const rounds = Math.ceil(Number(effect.with['hours'] ?? 0) * 3600 / ROUND)
+          const ends: Ends[] = [rounds > 0 ? { on: 'clock', at: world.game.clock + rounds } : { on: 'rest' }]
+          return edit(world, (w) => {
+            for (const c of hurt) {
+              if (once !== null && w.has(c, once)) continue
+              if (w.heal(c, w.roll(String(effect.with['dice']), c, 'healing', 1, { use: 'healing' }), c) > 0 && once !== null) w.applyFeature(c, once, { source: c, ends })
+            }
+          })
+        }
+        case 'wound': {
+          const { present, main } = party(world)
+          const named = effect.with['party'] === true ? present : [String(effect.with['character'] ?? who ?? main)]
+          const points = Math.max(0, Math.floor(Number(effect.with['points'])))
+          return edit(world, (w) => {
+            for (const c of named.map((it) => creatureOf(world, it))) if (c !== undefined && w.hp(c) > 1) w.creature(c).damage += Math.min(points, w.hp(c) - 1)
+          })
         }
         case 'equip': {
           const wearer = creatureOf(world, String(effect.with['character'] ?? who ?? party(world).main))
