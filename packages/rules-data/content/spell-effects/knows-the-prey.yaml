@@ -1,0 +1,11 @@
+id: feature.knows-the-prey
+name: Knows the Prey
+text: A ranger has shown them where to strike.
+kind: spell-effect
+stacking: strongest
+state: { bonus: 1 }
+modifiers:
+  - { stat: attack, value: state.bonus, when: { target-has: feature.pointed-out } }
+  - { stat: damage.weapon, value: state.bonus, when: { target-has: feature.pointed-out } }
+  - { stat: skill.all, value: state.bonus, when: { all: [{ target-has: feature.pointed-out }, { tag: [skill.bluff, knowledge, skill.perception, skill.sense-motive, skill.survival] }] } }
+glyph: aim

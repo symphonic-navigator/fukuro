@@ -60,7 +60,7 @@ Use this for any creature that fights: beasts, the dead, devils, archons, elemen
    ```
 
    All of them with their parameters: [the reference](../authoring/reference.md). Something it does on its turn is an action, like `actions/fire-breath`.
-5. Give it a figure with `look`. `figure.humanoid` also has `wings`, `horns`, `tail`, `muzzle` and `halo`; `figure.beast` has `kind`, `eyes` and `flames`; `figure.elemental` has `kind`; `figure.mimic` is a chest with teeth; `figure.light` floats:
+5. Give it a figure with `look`. `figure.humanoid` also has `wings`, `horns`, `tail`, `muzzle` and `halo`; `figure.beast` has `kind` (`dog`, `wolf`, `rat`, `cat`, `badger`, `horse`, `beetle`), `eyes` and `flames`; `figure.bird` and `figure.snake` take `size`, `fur` and `belly`; `figure.elemental` has `kind`; `figure.mimic` is a chest with teeth; `figure.light` floats:
 
    ```yaml
    look: { asset: figure.beast, kind: wolf, size: 0.6, fur: "#2a1512", belly: "#5a2016", eyes: "#ff7a2a", flames: "#ff6a1a" }

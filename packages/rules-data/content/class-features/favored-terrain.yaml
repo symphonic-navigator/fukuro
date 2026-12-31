@@ -1,0 +1,22 @@
+id: feature.favored-terrain
+name: Favored Terrain
+text: "At home in one kind of land: +2 there on initiative, and on Knowledge (geography), Perception, Stealth and Survival."
+kind: choice
+tags: [favored-terrain]
+asks:
+  cold: { name: Cold }
+  desert: { name: Desert }
+  forest: { name: Forest }
+  jungle: { name: Jungle }
+  mountain: { name: Mountain }
+  plains: { name: Plains }
+  planes: { name: Other planes }
+  swamp: { name: Swamp }
+  underground: { name: Underground }
+  urban: { name: Urban }
+  water: { name: Water }
+modifiers:
+  - { stat: initiative, value: 2, when: { terrain: $choice } }
+  - { stat: skill.all, value: 2, when: { all: [{ terrain: $choice }, { tag: [skill.knowledge-geography, skill.perception, skill.stealth, skill.survival] }] } }
+aura: { feature: feature.favored-terrain, affects: linked, when: { is-companion: animal } }
+glyph: tree

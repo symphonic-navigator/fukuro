@@ -615,7 +615,7 @@ export function cast(w: World, command: CastCommand): void {
       lost = rolled <= chance
     }
   }
-  if (lost) return w.log({ type: 'note', who: actor, feature: command.spell, text: 'is lost', data: {} })
+  if (lost) return w.log({ type: 'note', who: actor, feature: command.spell, text: 'is lost', data: { lost: true } })
   if (w.state.encounter) {
     const power = { casterLevel: casterLevel(w, actor, book, command.spell), dc: spellDc(w, actor, book, command.spell, command.level) }
     if (w.emit('spell.countering', { caster: actor, book: book.id, spell: command.spell, level: base, ...power, targets: caughtBy(w, { actor, action, ...power }, command), seen: [], countered: false }).countered) return

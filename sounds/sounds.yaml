@@ -29,6 +29,11 @@ level-up: { vary: 0 }
 # Somebody has noticed something hidden. It is always the same, too.
 found: { takes: magic-healing, loud: 0.7, pitch: 1.5, vary: 0 }
 
+# One of the party goes down, a boss falls, a spell comes to nothing.
+hero-down: { takes: magic-negative, loud: 1.2, pitch: 0.55, vary: 0 }
+boss-down: { takes: thunder-near, loud: 0.9, pitch: 0.7, vary: 0 }
+spell-lost: { takes: magic-negative, loud: 0.6, pitch: 1.4 }
+
 # Blows: hit-<weapon>, hit-<damage>; block-<what it struck>; swing-light, swing-heavy; shoot-bow, shoot-crossbow.
 hit: { takes: hit-bludgeoning }
 hit-claw: { takes: hit-slashing, pitch: 1.1 }

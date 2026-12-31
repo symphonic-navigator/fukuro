@@ -1,0 +1,10 @@
+id: feature.endurance
+name: Endurance
+text: "+4 on checks and saves to hold out: against hunger, thirst, heat and cold, on a forced march, on a long swim, or without air."
+kind: feat
+modifiers:
+  - { stat: ability-check.con, value: 4, when: { tag: endurance } }
+  - { stat: save.fort, value: 4, when: { tag: endurance } }
+  - { stat: skill.swim, value: 4, when: { tag: endurance } }
+glyph: heart
+shelf: [Everybody]

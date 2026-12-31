@@ -136,11 +136,13 @@ Use them as `handler:` in an action or spell, with `params:`.
 | `push` | Pushes everybody who fails the save, or everybody it reaches if there is none, straight back: into fire, into a pit, over an edge. A wall and other creatures stop them. Nobody is moved who is more than one size larger. `feet` counts in squares of 5. | `feet?`: number,string |
 | `restore` | Gives back so many points of one ability that was damaged. With several, whoever does it chooses. Ends `features` as well. | `dice`: string, `features?`: list of feature id |
 | `shake-off` | A save against state.dc of a feature ends it, such as putting out flames. | `feature`: feature id, `save`: fort or ref or will |
+| `share-bonus` | Friends within `radius` feet, who see the doer, get a `share` of what the features in `of` give them on `stat` against the target. The target gets `mark`, the friends `feature` with the number in state.bonus. Whoever has a bonus of that kind of their own gets only what is missing. | `of`: list of feature id, `stat`: string, `share`: number, `radius`: number,string, `feature`: feature id, `mark`: feature id, `rounds`: number,string |
 | `squeeze` | A combat maneuver against somebody who has `feature` from the one who does it, such as whoever sticks to it. If it works, it does damage. It does not provoke. `bonus` is for the maneuver. | `feature`: feature id, `bonus?`: number,string, `dice`: string, `damage?`: number,string, `type?`: string |
 | `stabilize` | Stops the dying from bleeding. |  |
 | `strike` | One attack with the weapon in hand at the full bonus. The tags of the action are on it, so a feature can say what it does. Use it with `range: weapon`. |  |
 | `summon` | Calls one of these creatures to the chosen square. | `creatures`: list of creature id, `rounds`: number,string |
 | `take-from-book` | Whoever does it chooses a spell from their written spellbook, one of a level they can cast that takes no more than one slot. `feature` remembers it in its state as `spell`, for the handler `spell-at-hand`. | `feature`: feature id, `book`: string |
+| `win-over` | One check of the doer, `check` and `bonus`, against `dc` and the Charisma of the target, or `in-fight` once there is a fight. If it succeeds, `feature` takes hold for so many `hours`. `harder` adds to the DC for some types, `highest-int` leaves out those who can think, and `tried` marks for a day whoever has been asked. | `check`: string, `bonus?`: number,string, `dc`: number,string, `in-fight?`: number,string, `harder?`: map to number, `highest-int?`: number, `feature`: feature id, `hours`: string, `tried`: feature id |
 
 ## Stats
 
@@ -250,6 +252,8 @@ Use them as `tag:` in a condition. Tags of the weapon, spell or action are there
 | `tracking` | on a Survival check: following tracks. Checks of a story say so with `tags: [tracking]` |
 | `recalling` | on a check: what somebody knows about a creature they meet |
 | `footing` | on an Acrobatics check: keeping one's balance on narrow or uneven ground. Checks of a story say so with `tags: [footing]` |
+| `endurance` | on a check or a save: holding out, such as against hunger, heat, cold, a forced march or a long swim. Checks of a story say so with `tags: [endurance]` |
+| `peaceful` | on an ability: using it on somebody is no attack. Between fights it begins none |
 | `initiative` | on the roll for initiative |
 | `posing` | on a Disguise check: passing for a thing, such as a chest |
 | `grapple` | on a combat maneuver: holding somebody and squeezing them |

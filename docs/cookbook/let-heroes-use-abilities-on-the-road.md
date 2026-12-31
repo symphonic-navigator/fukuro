@@ -55,6 +55,8 @@ The action bar is always on the screen. What only works in a fight is grey, and 
    | Somebody who is not of the party | `against` names them. The caller begins the fight with `beginFight`, and the spell is cast there by the usual command. Nothing is used up before |
    | Nobody, or only the party | It is done at once. What it leaves on the ground stays there. Enemies who hear it come and look |
 
+   What is aimed at strangers and means no harm, such as calming a wolf, gets the tag `peaceful` in its action. It begins no fight and startles nobody, also if it fails.
+
    <!-- from: packages/crpg/test/strike.test.ts -->
    ```ts
    const at = (name: string, aim: object) => doStrike(world, deps, 'iselin', scroll(name), read(name, aim))

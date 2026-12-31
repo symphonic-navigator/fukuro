@@ -1,0 +1,9 @@
+id: action.magic-fang
+name: Magic Fang
+text: +1 enhancement bonus on attacks and damage with fangs, claws and everything else a creature was born with.
+target: { kind: creature, who: allies, range: touch, except: [undead, construct] }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.magic-fang, duration: { minutes: caster.level } }]
+spell: { lists: { ranger: 1 }, school: transmutation, resistance: true }
+glyph: paw
+shelf: [Strength for friends]

@@ -1,0 +1,11 @@
+id: feature.raging-animal
+name: Raging
+text: "+4 Strength and Constitution, +2 on Will saves, -2 AC."
+kind: stance
+tags: [animal-rage]
+modifiers:
+  - { stat: score.str, value: 4, type: morale }
+  - { stat: score.con, value: 4, type: morale }
+  - { stat: save.will, value: 2, type: morale }
+  - { stat: ac, value: -2 }
+glyph: rage

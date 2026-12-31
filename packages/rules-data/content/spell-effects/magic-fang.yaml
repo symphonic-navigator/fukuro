@@ -1,0 +1,8 @@
+id: feature.magic-fang
+name: Magic Fang
+text: +1 on attacks and damage with natural weapons.
+kind: spell-effect
+modifiers:
+  - { stat: attack, value: 1, type: enhancement, when: { tag: natural } }
+  - { stat: damage.weapon, value: 1, type: enhancement, when: { tag: natural } }
+glyph: paw

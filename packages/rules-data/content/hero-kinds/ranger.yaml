@@ -11,8 +11,10 @@ feats: [feature.point-blank-shot, feature.precise-shot, feature.rapid-shot, feat
 choices:
   favored-enemy: ["feature.favored-enemy:undead", "feature.favored-enemy:animals"]
   combat-style: [feature.style-archery-rapid-shot, feature.style-two-blades]
+  favored-terrain: ["feature.favored-terrain:forest", "feature.favored-terrain:underground"]
+  hunters-bond: [feature.bond-wolf, feature.bond-with-companions]
 skills: [perception, survival, stealth, knowledge-nature, climb, heal, swim, handle-animal, knowledge-geography, knowledge-dungeoneering, ride, intimidate]
 spells:
   - []
-  - [action.longstrider, action.entangle, action.resist-energy]
+  - [action.magic-fang, action.entangle, action.longstrider, action.resist-energy]
 equipment: [{ item: item.longbow }, { item: item.short-sword }, { item: item.studded-leather }]

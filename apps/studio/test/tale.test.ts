@@ -658,6 +658,22 @@ describe('from a conversation into a fight', () => {
     expect(ended).toEqual([])
     expect(session.snapshot.log.filter((l) => l.kind === 'message').map((l) => l.text)).toContain(`Victory. After ${round} rounds`)
   })
+  it('nobody talks into the victory: first its words, then the conversation', async () => {
+    const [ended, now] = [[] as string[], { cheers: true }]
+    const game = open({ more: { ending: () => ({ title: 'Victory', sub: '' }), ended: (_, { title }) => { ended.push(title) }, cheers: () => now.cheers } })
+    const { tale } = game
+    await toTheRats(game)
+    await say(game, 'fight-rats')
+    await win(game)
+    await tale.goOn()
+    for (let i = 0; i < 20; i++) tale.tick(0.1)
+    expect([ended, tale.talk, tale.roaming]).toEqual([['Victory'], null, false])
+    now.cheers = false
+    tale.tick(0.1)
+    await new Promise((done) => setTimeout(done))
+    expect(tale.talk!.view.lines[0]!.text).toContain('Barrels')
+    expect(tale.lines.map((l) => l.text).join()).not.toContain('Victory')
+  })
   it('a won fight ends by itself, a lost one waits for a decision', async () => {
     const game = open({ linger: 0 })
     const { tale, session } = game

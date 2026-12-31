@@ -9,7 +9,10 @@ This happens by itself:
 - A fight that the story begins says "Combat", and whom it is against.
 - The whole party is in the fight. A hero who is further away from the friends who fight than one comes in a turn, and has no enemy near or in sight, runs there without being told, and a message says so. Everybody else waits for the player. **Lead them myself** switches it off for this fight.
 - The edge of the picture is red as long as the fight lasts.
-- "Victory" pops up at the end, or that the party got away. If the story goes on with a conversation, it stands there instead, in what was said. After a defeat the game asks what to do. Other messages, such as experience and what the enemies have left behind, wait until these words are gone.
+- "Victory" pops up at the end, or that the party got away. Nobody begins to talk before it is gone. After a defeat the game asks what to do. Other messages, such as experience and what the enemies have left behind, wait until these words are gone.
+- When one of the party goes down, everything waits for a moment: large red words, a sound of its own, and the camera is there. Several who fall together share one moment. No line of yours is needed.
+- A boss falls slowly, and its whole name stands in the picture: `boss: true` on the creature, see [build-a-boss.md](build-a-boss.md).
+- The color of a word over a head says whether it is good for the party. Red numbers are ours, pale ones are theirs. A lost spell is called by its name.
 - Words and dice never lie over each other. The words wait until the last roll has been read, 2.5 seconds at most after it lies, and go at once when a new die falls. This holds for the banner of a show, too.
 - A click puts the large words away before their time, and so do Esc and B on the controller. Only those at the beginning that wait for the player go on with any press.
 - The combat log keeps all of it.
@@ -69,7 +72,7 @@ This happens by itself:
    combat: { begin: To the boiler, scripts: { pressure: { below: 0.3, glow: "#ff2010" } } }
    ```
 4. For more than words and an edge, make [a show](add-a-show.md): `stage.on('fight', () => { stage.flash('#ff3010'); stage.sound('drums.mp3'); stage.banner('He wakes', { sub: 'Run' }) })`. Its banner takes the place of ours. If ours should not appear at all, set `begin: ""` in the scene. `stage.edge('#1e8c3a', 0.8)` comes above everything else, and `stage.edge(null)` gives it back.
-5. To draw the words another way, copy the piece: `pnpm new part banner`. It gets `banner` with `kind`, `title`, `sub`, `line` (who is surprised) and `seconds`, or null, and the order `dismiss(id)`. With `stays` it is there until the first one acts. The order of turns with the initiative is the piece `turns`. To move or hide words and edge: `banner` and `edge` in [arrange-the-screen.md](arrange-the-screen.md).
+5. To draw the words another way, copy the piece: `pnpm new part banner`. It gets `banner` with `kind` (`begin`, `won`, `fled`, `parted`, `show`, `fell` for one of the party, `boss`), `title`, `sub`, `line` (who is surprised) and `seconds`, or null, and the order `dismiss(id)`. With `stays` it is there until the first one acts. The order of turns with the initiative is the piece `turns`. To move or hide words and edge: `banner` and `edge` in [arrange-the-screen.md](arrange-the-screen.md).
 
 ## Check
 

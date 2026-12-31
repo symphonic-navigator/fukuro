@@ -169,9 +169,9 @@ export interface TaleOptions {
   linger?: number
   /** What the player reads when a fight is over. Null: nothing. */
   ending?: (outcome: Ending, rounds: number) => { title: string; sub: string } | null
-  /** Shows it, unless the story goes on with a conversation: then it stands there. */
+  /** Shows it. Without `cheers` a conversation that follows at once has it instead. */
   ended?: (outcome: Ending, words: { title: string; sub: string }) => void
-  /** Whether the words about a won fight still stand there. What the enemies have left waits for them. */
+  /** Whether the words about a won fight still stand there. What the enemies have left waits for them, and so does whoever wants to talk. */
   cheers?: () => boolean
   /** Looks for long ways somewhere else, so that the picture doesn't wait. Without it they are found here. */
   ways?: FindsWays
@@ -2712,8 +2712,8 @@ export class Tale {
     this.#closing = text && `${text}.`
     this.game = { ...this.game, world: { ...ended, game: world.game } }
     this.#bringAbout(last.effects as Effect[])
-    if (spoils.length > 0) {
-      // First the words, then the loot, and what the story makes of it when the window closes.
+    if (spoils.length > 0 || (words && this.#o.cheers)) {
+      // First the words, then the loot if there is any, and then what the story makes of it: nobody begins to talk before it.
       this.#closing = null
       this.#spoils = spoils
       this.#learn(events)

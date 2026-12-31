@@ -7,7 +7,7 @@ import { posesAs, setOut } from './meet.ts'
 import { layBodies } from './loot.ts'
 import { layGrounds } from './underfoot.ts'
 import { fillChests, freePlace, newRun, placeAt, type RunDeps } from './run.ts'
-import type { ObjectState } from './scene.ts'
+import { inLand, type ObjectState } from './scene.ts'
 import type { StoryWorld } from './story.ts'
 import { isElsewhere } from './elsewhere.ts'
 
@@ -28,7 +28,7 @@ export function sceneWorld({ scene, ground, content }: RunDeps, prepared: { stat
 export function arrivals(world: StoryWorld, { scene, ground, content }: RunDeps, ids: Readonly<Record<string, string>>, keys?: readonly string[]): StoryWorld {
   const { creatures } = world.game
   // Companions go with the feature that brought them.
-  const next = { ...world, places: Object.fromEntries(Object.entries(world.places).filter(([id]) => creatures[id])) }
+  const next = { ...world, game: inLand(world.game, scene), places: Object.fromEntries(Object.entries(world.places).filter(([id]) => creatures[id])) }
   const entries = keys ? scene.creatures.filter((c) => keys.includes(c.key) && ids[c.key]) : []
   for (const id of keys ? entries.map((c) => ids[c.key]!) : visible(world)) {
     // A companion that died on the way was left there.

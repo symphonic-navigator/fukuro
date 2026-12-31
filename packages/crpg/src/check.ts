@@ -1,5 +1,6 @@
 // What is wrong with a scene that can be read: names nobody has, ways that lead nowhere, groups without a home.
 import { findWay, WALKER, type Ground } from '@fukuro/world'
+import { closest, terrainsOf, type Content } from '@fukuro/rules'
 import { nameOf } from '@fukuro/story'
 import { standIn } from './ground.ts'
 import { roundOf } from './meet.ts'
@@ -9,6 +10,11 @@ import { arrivalIn, roomAt } from './travel.ts'
 import { territoryFaults } from './territories.ts'
 import { triggerFaults } from './triggers.ts'
 
+/** Kinds of land that nothing in the rules knows, such as a typing error. */
+export function landFaults({ terrain }: Pick<Scene, 'terrain'>, content: Pick<Content, 'all'>): string[] {
+  const known = terrainsOf(content.all())
+  return terrain.filter((land) => !known.has(land)).map((land) => { const guess = closest(land, known); return `Terrain: nothing in the rules knows "${land}".${guess ? ` Did you mean "${guess}"?` : ` There are: ${[...known].join(', ')}.`}` })
+}
 /** Sentences about everything the author should know. `factions`: those of the story the scene tells. */
 export function sceneFaults(scene: Scene, ground: Ground, factions: Readonly<Record<string, unknown>> = {}): string[] {
   const faults: string[] = []

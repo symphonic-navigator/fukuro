@@ -65,6 +65,10 @@ export interface When {
   'at-least'?: [string | number, string | number]
   /** The bearer has a living companion of this sort, such as "animal": the word after `as` in the `brings` of a feature. */
   companion?: string
+  /** The bearer is itself a companion of this sort. */
+  'is-companion'?: string
+  /** The party is in this kind of land, such as forest, or "$choice". The scene says which: docs/cookbook/say-what-land-it-is.md. */
+  terrain?: string | string[]
 }
 /** A sort of companion: "animal", "familiar". Nobody has two of one sort. */
 const companionName = z.string().regex(/^[a-z][a-z0-9-]*$/)
@@ -84,6 +88,8 @@ export const WhenSchema: z.ZodType<When> = z.lazy(() =>
     wearing: oneOrMany(z.enum(['none', 'light', 'medium', 'heavy', 'shield'])).optional(),
     'at-least': z.tuple([ExprSchema, ExprSchema]).optional(),
     companion: companionName.optional(),
+    'is-companion': companionName.optional(),
+    terrain: oneOrMany(z.string()).optional(),
   })) as z.ZodType<When>
 
 export const ModifierSchema = z.strictObject({
@@ -595,6 +601,8 @@ export const CreatureSchema = z.strictObject({
   under: idOf('creature').optional(),
   without: z.array(chosenFeature).default([]),
   fame: z.enum(FAMES).default('usual'),
+  /** Its fall is a moment of its own: slowly, with its name in large words. The rules carry it along and never read it. */
+  boss: z.boolean().optional(),
   /** The kinds of country it roams, such as forest or hell, by the tags of territories. "any": everywhere that nobody else calls their own. Whoever roams nowhere never comes by itself. */
   roams: z.array(z.string().regex(/^[a-z0-9-]+$/)).default([]),
   /** How many of them go about together, at least and at most. */

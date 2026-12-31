@@ -1,0 +1,6 @@
+id: feature.hunters-bond
+name: Hunter's Bond
+text: "An animal that comes along, or a closer bond with friends. The animal counts the ranger level less 3."
+kind: class-feature
+modifiers: [{ stat: companion.animal, value: "class.ranger - 3", when: { not: { has: feature.bond-with-companions } } }]
+glyph: paw

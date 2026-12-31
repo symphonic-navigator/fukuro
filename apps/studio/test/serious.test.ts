@@ -1,13 +1,15 @@
 // What is serious stands over the head and is called out in red, but only on our own side.
 import { begin, prepare, SceneSchema } from '@fukuro/crpg'
-import { change, look } from '@fukuro/rules'
-import { hero, loadRules } from '@fukuro/rules-data/node'
+import { buildContent, change, CORE, look } from '@fukuro/rules'
+import { pack } from '@fukuro/rules/testing'
+import { rulesPack } from '@fukuro/rules-data'
+import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { expect, it } from 'vitest'
 import { cuesFor } from '../src/game/cues.ts'
 import { actorOf } from '../src/game/looks.ts'
 
 const content = loadRules()
-const scene = SceneSchema.parse({ name: 'Yard', size: [12, 12], creatures: [{ key: 'mira', hero: hero('cleric', 1), at: [2, 2] }, { key: 'rat', monster: 'creature.dire-rat', at: [8, 8] }] })
+const scene = SceneSchema.parse({ name: 'Yard', size: [12, 12], creatures: [{ key: 'mira', hero: hero('cleric', 1, 'Mira'), at: [2, 2] }, { key: 'pell', hero: hero('rogue', 1, 'Pell'), at: [3, 2] }, { key: 'rat', monster: 'creature.dire-rat', at: [8, 8] }] })
 const prepared = prepare(scene, content, { seed: 4 })
 const begun = begin(scene, prepared, content, () => ({ blocks: 'none', x: 0, y: 0 }))
 if (!begun.ok) throw new Error(begun.reason)
@@ -24,8 +26,31 @@ it('stands over the head as long as it lasts, and nothing mild does', () => {
 it('says only that somebody is dying, not also that they lie there', () => {
   expect(over('mira', 'feature.prone', 'feature.dying')).toEqual(['Dying'])
 })
-it('is a warning on us, and plain news on an enemy', () => {
+it('is a warning on us, and good news on an enemy', () => {
   expect(called('mira', 'feature.prone')).toEqual([['Prone', 'grave']])
-  expect(called('rat', 'feature.prone')).toEqual([['prone', 'info']])
+  expect(called('rat', 'feature.prone')).toEqual([['prone', 'good']])
   expect(called('mira', 'feature.shaken')).toEqual([['shaken', 'info']])
+})
+
+const shown = (work: Parameters<typeof change>[2], from = state) => { const { state: after, events } = change(from, content, work); return cuesFor(events, after, content).flat() }
+const hurt = (key: string, amount: number) => shown((w) => { w.damage({ target: ids[key]!, source: ids[key === 'rat' ? 'mira' : 'rat']!, parts: [{ amount, type: 'slashing', label: 'test' }] }) })
+it('damage is red on us, and pale on others', () => {
+  const tone = (key: string) => hurt(key, 1).flatMap((c) => (c.type === 'text' ? [c.tone] : []))
+  expect([tone('mira'), tone('rat')]).toEqual([['harm'], ['dealt']])
+})
+it('a hero who goes down is a moment of its own, once for all who fall together, and an ordinary enemy is none', () => {
+  const moments = (cues: ReturnType<typeof shown>) => cues.flatMap((c) => (c.type === 'moment' ? [[c.kind, c.title]] : []))
+  expect(moments(hurt('mira', 12))).toEqual([['fell', 'Mira goes down']])
+  expect(moments(hurt('rat', 200))).toEqual([])
+  const both = shown((w) => { for (const key of ['mira', 'pell']) w.damage({ target: ids[key]!, source: ids['rat']!, parts: [{ amount: 12, type: 'fire', label: 'test' }] }) })
+  expect(moments(both)).toEqual([['fell', 'Mira and Pell go down']])
+})
+it('a boss falls slowly, with its whole name', () => {
+  const boss = buildContent([CORE, rulesPack(loadDefinitions()), pack('samples', [{ ...content.creature('creature.dire-rat'), id: 'creature.rat-king', name: 'The King of Rats', boss: true }])])
+  const { state: after, events } = change({ ...state, creatures: { ...state.creatures, [ids['rat']!]: { ...state.creatures[ids['rat']!]!, definition: 'creature.rat-king' } } }, boss, (w) => { w.damage({ target: ids['rat']!, source: ids['mira']!, parts: [{ amount: 200, type: 'slashing', label: 'test' }] }) })
+  expect(cuesFor(events, after, boss).flat().find((c) => c.type === 'moment')).toMatchObject({ kind: 'boss', title: 'The King of Rats', slow: 0.25 })
+})
+it('a lost spell is called by its name', () => {
+  const cues = shown((w) => { w.log({ type: 'note', who: ids['mira']!, feature: 'action.bless', text: 'is lost', data: { lost: true } }) })
+  expect(cues).toContainEqual({ type: 'text', who: ids['mira'], text: 'Bless lost', tone: 'grave' })
 })
