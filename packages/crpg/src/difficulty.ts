@@ -176,7 +176,7 @@ export function duelUnder(state: GameState, content: Content, hero: string, foe:
   return look(met, content, (w) => {
     const strike = (attacker: string, target: string) => previewAttack(w, { attacker, target, slot: { weapon: mainWeapon(w, attacker), label: 'attack', penalty: 0, offHand: false } })
     const [blow, back] = [strike(id, hero), strike(hero, id)]
-    const average = averageHit(w, id, hero, blow, mainWeapon(w, id))
+    const average = averageHit(w, id, hero, blow)
     const felt = (n: number) => Math.max(1, Math.floor(n * (met.odds?.damage ?? 1) + 1e-9))
     const share = { none: 0, half: 0.5, full: 1 }[met.odds?.criticals ?? 'full']
     return {

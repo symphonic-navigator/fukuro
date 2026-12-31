@@ -1,5 +1,5 @@
 // What happened, as a small film: rule events become steps for the stage.
-import { auraReach, checkKind, look, sees, space, type Action, type Content, type GameEvent, type GameState } from '@fukuro/rules'
+import { auraReach, checkKind, look, naturalAttack, sees, space, type Action, type Content, type GameEvent, type GameState } from '@fukuro/rules'
 import { isSerious, veilWords } from '@fukuro/crpg'
 import type { Cue, CueSound } from '@fukuro/render'
 import { actorOf, downAt, heightAt, isAgainst } from './looks.ts'
@@ -98,7 +98,8 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
           const weapon = after.items[event.weapon]
           const thrown = weapon && event.ranged && content.item(weapon.base).weapon?.melee
           const { strike, flight } = blowSounds(w, event)
-          add(heard({ type: 'strike', who: event.attacker, target: event.target, style: event.ranged && !thrown ? 'shoot' : event.weapon.startsWith('natural') ? 'bite' : 'swing' }, strike))
+          const clip = after.creatures[event.attacker] && naturalAttack(w, event.attacker, event.weapon)?.look?.['clip']
+          add(heard({ type: 'strike', who: event.attacker, target: event.target, style: event.ranged && !thrown ? 'shoot' : event.weapon.startsWith('natural') ? 'bite' : 'swing', ...(typeof clip === 'string' ? { clip } : {}) }, strike))
           if (event.ranged) add(heard({ type: 'projectile', from: event.attacker, to: event.target, look: weapon && /crossbow/.test(weapon.base) ? 'bolt' : 'arrow', color: '#d8c7a0' }, flight))
           if (event.outcome === 'miss') add({ type: 'dodge', who: event.target }, word(event.target, 'miss', 'miss'))
           else if (event.outcome === 'concealed' || event.outcome === 'negated') add(word(event.target, event.veil && event.outcome === 'concealed' ? `${veilWords(event.veil.why, content).lost}, ${event.veil.chance}%` : 'blocked', 'miss'))

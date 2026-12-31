@@ -416,10 +416,11 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
       treads.set(info, (treads.get(info) ?? new Map<PoseName, Tread | null>()).set(name, found))
       return found
     },
-    pose(name, t, sitting) {
-      const use = info.poses[name] ?? info.poses.idle
+    pose(name, t, sitting, other) {
+      const own = other === undefined ? undefined : info.more?.[other]
+      const use = own ?? info.poses[name] ?? info.poses.idle
       const clip = model.clips.get(use.clip)!
-      show(name, clip, clipTime(use, clip.duration, info.poses[name] ? name : 'idle', t), LASTING.has(name) ? t : t * (info.seconds?.[name] ?? 0.5), { name, t, quiet: use === info.poses.idle, sitting })
+      show(own ? `${name} ${other}` : name, clip, clipTime(use, clip.duration, own || info.poses[name] ? name : 'idle', t), LASTING.has(name) ? t : t * (info.seconds?.[name] ?? 0.5), { name, t, quiet: use === info.poses.idle, sitting })
     },
     ...(dress.learn ? {
       gesture(movement: string) {

@@ -1,5 +1,5 @@
 // Companions that come with a feature, in the world: where they stand, who sees them, and what a night does.
-import { change, look, petOf, syncFeatures } from '@fukuro/rules'
+import { change, checkVictory, look, petOf, syncFeatures } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
@@ -11,6 +11,11 @@ const content = rulesContent([...loadDefinitions(), ...[
   { id: 'creature.proud-dog', name: 'Proud dog', under: 'creature.pack-dog', features: ['feature.proud'] },
   { id: 'feature.proud', name: 'Proud', kind: 'monster-ability', rules: [{ rule: 'gives-up', set: 'feature.offended' }] },
   { id: 'feature.offended', name: 'Offended', kind: 'condition', tags: ['out-of-it'], rules: [{ rule: 'can-act', set: false }] },
+  { id: 'creature.clever-dog', name: 'Clever dog', under: 'creature.pack-dog', features: ['feature.clever'] },
+  { id: 'feature.clever', name: 'Clever', kind: 'monster-ability', modifiers: [{ stat: 'skill.heal', value: 40 }, { stat: 'skill.diplomacy', value: 40 }, { stat: 'skill.perception', value: 40 }],
+    rules: [{ rule: 'rolls-along', set: true }, { rule: 'knows-aid', set: true }, { rule: 'holds-out', set: false }],
+  },
+  { id: 'feature.clever-friend', name: 'Clever friend', kind: 'choice', brings: { as: 'clever', creature: 'creature.clever-dog', class: 'class.pack', level: 'level' } },
   { id: 'feature.found-a-friend', name: 'Found a friend', kind: 'choice', brings: { as: 'found', creature: 'creature.proud-dog', class: 'class.pack', level: 'level', unique: true } },
   { id: 'feature.bound-to-a-friend', name: 'Bound to a friend', kind: 'choice', brings: { as: 'bound', creature: 'creature.proud-dog', class: 'class.pack', level: 'level' } },
   { id: 'feature.dog-friend', name: 'Friend of dogs', kind: 'feat', brings: { as: 'pack', creature: 'creature.pack-dog', class: 'class.pack', level: 'level - 2' } },
@@ -146,5 +151,48 @@ describe('a companion that keeps out of fights', () => {
     expect(now(state)).toEqual({ up: false, gaveUp: true, hurt: false, dead: false })
     const after = endFight(begun.world, { ...state, encounter: { ...state.encounter!, winner: 'heroes', outcome: 'victory' } }, deps)
     expect(now(after.game)).toEqual({ up: true, gaveUp: false, hurt: false, dead: false })
+  })
+})
+
+describe('a companion that is more than an animal', () => {
+  const option = (skill: string, id: string, more = {}) => ({ id: `try~aaaaa${id}`, text: 'Try.', summary: 'x', once: 'no', check: { skill, dc: 45, success: 'a', failure: 'a', ...more } })
+  const dialogue = { id: 'dialogue.wound', summary: 'x', start: [{ to: 'a' }], nodes: [{ id: 'a~aaaaa1', text: 'Somebody is hurt.', options: [option('heal', '2'), option('diplomacy', '3'), option('sense-motive', '4', { who: 'main' }), { id: 'leave~aaaaa5', text: 'Leave.', leave: true }] }] }
+  const met = (feature: string) => {
+    const it = start(3)
+    const world = it.show(it.host.apply(it.world, { do: 'bestow', with: { feature, character: it.id('brana') } }, null))
+    const dog = Object.values(world.game.creatures).find((c) => c.link?.to === it.id('brana') && c.link.by !== 'pack')!.id
+    return { ...it, world, dog }
+  }
+  const rollers = (world: StoryWorld) => {
+    const story = openStory(content, { definitions: [{ data: dialogue }] })
+    const step = story.talk(story.start(world, { seed: 1 }).game, { with: 'dialogue.wound' })
+    if (step.status !== 'talking') throw new Error(step.status)
+    return step.talk.view.options.map((o) => o.check?.roller)
+  }
+  it('rolls for the party, but it does not talk', () => {
+    const { world, dog, id } = met('feature.clever-friend')
+    const [heal, diplomacy, motive] = rollers(world)
+    expect(heal).toBe(dog)
+    expect(diplomacy).not.toBe(dog)
+    expect(motive).toBe(id('brana'))
+    // Not without the rule, not while it is down, and it is still no member of the party.
+    const plain = met('feature.found-a-friend')
+    expect(rollers(plain.world)[0]).not.toBe(plain.dog)
+    expect(rollers(edit(world, (w) => { w.applyFeature(dog, 'feature.knocked-out', { source: dog, ends: [] }) }))[0]).not.toBe(dog)
+  })
+  const fight = (feature: string) => {
+    const it = met(feature)
+    const begun = beginFight(it.world, [it.id('orc')], it.deps)
+    if (!begun.ok) throw new Error(begun.reason)
+    const others = Object.keys(begun.state.encounter!.positions).filter((who) => who !== it.dog && begun.state.creatures[who]!.side === 'heroes')
+    const down = (count: number) => change(begun.state, content, (w) => { for (const who of others.slice(0, count)) w.damage({ target: who, source: it.id('orc'), parts: [{ amount: w.hp(who) + 1, type: 'slashing', label: 'test' }] }); checkVictory(w) }).state
+    return { ...it, others, down }
+  }
+  it('does not fight on alone', () => {
+    const { others, down } = fight('feature.clever-friend')
+    expect(down(others.length - 1).encounter!.winner).toBeNull()
+    expect(down(others.length).encounter!.winner).toBe('monsters')
+    const plain = fight('feature.found-a-friend')
+    expect(plain.down(plain.others.length).encounter!.winner).toBeNull()
   })
 })
