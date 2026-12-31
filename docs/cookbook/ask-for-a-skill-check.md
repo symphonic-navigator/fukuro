@@ -67,7 +67,7 @@ Use this when a dialogue, a quest, a trap or a spell wants to know whether someb
    | `speaker`, `main` | Whoever talks; the main character |
    | `player` | Whom the player picks |
 
-   The answer shows who would roll, and with which bonus.
+   The answer shows who would roll, and with which bonus. An animal that comes along can be one of them: `rolls-along` in [give-somebody-a-companion.md](give-somebody-a-companion.md).
 
    Nobody persuades themselves. If the party talks to one of its own, the `voice` of the dialogue, that companion never rolls with a skill of talking. For a skill without that tag, such as Sense Motive, write `who: main`.
 

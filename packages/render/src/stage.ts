@@ -757,10 +757,10 @@ export class Stage {
     tween.step(1)
     tween.done()
   }
-  async #act(actor: Actor, name: PoseName, usual: number, onHalf?: () => void): Promise<void> {
+  async #act(actor: Actor, name: PoseName, usual: number, onHalf?: () => void, clip?: string): Promise<void> {
     const seconds = actor.figure.seconds?.[name] ?? usual
     let half = false
-    const pose = { name, t: 0 }
+    const pose = { name, t: 0, ...(clip === undefined ? {} : { clip }) }
     actor.acting = pose
     await this.#tween(seconds, (t) => {
       pose.t = t
@@ -888,7 +888,7 @@ export class Stage {
         const from = actor.object.position.clone()
         const toward = target.object.position.clone().sub(from).setY(0)
         const lunge = toward.normalize().multiplyScalar(0.22)
-        const swing = this.#act(actor, cue.style, 0.5)
+        const swing = this.#act(actor, cue.style, 0.5, undefined, cue.clip)
         await this.#tween(actor.figure.seconds?.[cue.style] ?? 0.5, (t) => actor.object.position.copy(from).addScaledVector(lunge, Math.sin(Math.PI * Math.min(1, t * 1.15))))
         actor.object.position.copy(from)
         return swing

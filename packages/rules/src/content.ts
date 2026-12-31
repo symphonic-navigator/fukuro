@@ -519,7 +519,10 @@ function checkMeaning(
   const listed = (kind: Kind, name: string, path: string, what: string) => {
     if (!known.definitions.has(`${kind}.${name}`)) oneOf(name, new Set([...known.definitions.keys()].filter((id) => kindOf(id) === kind).map(bareId)), path, what)
   }
-  const attacks = (list: readonly NaturalAttack[]) => list.forEach((a, i) => a.types.forEach((type) => listed('damage-type', type, `attacks.${i}.types`, 'damage type')))
+  const attacks = (list: readonly NaturalAttack[]) => {
+    list.forEach((a, i) => a.types.forEach((type) => listed('damage-type', type, `attacks.${i}.types`, 'damage type')))
+    if (list[0]?.against !== undefined) report('attacks.0.against', 'takes the place of the attack above it, and there is none')
+  }
 
   /** What stands there about later levels has to belong to something. */
   const ahead = (it: Pick<Progression, 'ahead' | 'choices'>, its?: Progression) => it.ahead.forEach(({ of }, i) => {

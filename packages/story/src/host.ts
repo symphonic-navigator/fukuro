@@ -126,6 +126,8 @@ export type Pronoun = (typeof PRONOUNS)[number]
 export interface Host<W> {
   vocabulary: Vocabulary
   party(world: W): { main: string; present: string[]; reserve: string[] }
+  /** Who comes along and may roll as well, without being of the party, such as a clever dog. They cannot talk: skills of the kind "talking" are not for them. */
+  helpers?(world: W): string[]
   /** Who is on the spot, party or not. The story itself knows who is dead. */
   here(world: W): string[]
   fact(world: W, name: string, character: string): Json

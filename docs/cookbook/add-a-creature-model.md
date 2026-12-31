@@ -80,6 +80,8 @@ Use this when somebody shall be a real 3D model with movements, and not a figure
    look: { asset: figure.hound, clips: { bite: lick } }
    ```
 
+   Only one of its attacks? Then the attack says it: `look: { clip: lick }` beside its name and damage. So a hound can bite some and lick others: `against` in [add-a-monster.md](add-a-monster.md).
+
    A name the model does not know changes nothing. What the attack does is a matter of the rules, not of the picture.
 
 7. Nobody has to draw a portrait for it. In the turn order and in lists a figure of its own is shown by a small photo of all of it. Only people have faces.
