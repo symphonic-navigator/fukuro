@@ -28,6 +28,8 @@ export interface ModelInfo {
   own?: Record<Part, string>
   /** Where a long weapon points while its owner walks, or it would swing with the arm. */
   carry?: Triple
+  /** The file has a picture of what gives light by itself, such as embers or eyes (`emissiveTexture`): how bright that is. 1 is as in the picture. */
+  glows?: number
 }
 /** What of a figure can have another color. */
 export type Part = 'hair' | 'skin' | 'cloth'
@@ -65,7 +67,7 @@ export function modelOf(scene: Object3D, animations: AnimationClip[], info: Mode
     if (!(child instanceof Mesh)) return
     child.geometry.userData['shared'] = true
     const old = child.material as MeshStandardMaterial
-    child.material = figureSkin(old)
+    child.material = figureSkin(old, undefined, {}, info.glows)
     if (info.own && old.emissiveMap) files.set(child.name, old)
     // The bounding box of a skinned mesh follows its bones, so measure the points themselves.
     const [at, place] = [new Vector3(), child.geometry.getAttribute('position')]
@@ -172,7 +174,7 @@ function middleOf(clip: Sampled): Map<string, Quaternion> {
 }
 
 /** The material of the file, with what all figures have: a bright edge, the light of the landscape, and dissolving. */
-export function figureSkin(old: Material, own?: Record<Part, string>, tints: Tints = {}): MeshStandardNodeMaterial {
+export function figureSkin(old: Material, own?: Record<Part, string>, tints: Tints = {}, glows = 0): MeshStandardNodeMaterial {
   const from = old as MeshStandardMaterial
   const material = new MeshStandardNodeMaterial({
     map: from.map, normalMap: from.normalMap, roughnessMap: from.roughnessMap, metalnessMap: from.metalnessMap, color: from.color, roughness: from.roughness, metalness: from.metalness,
@@ -195,7 +197,7 @@ export function figureSkin(old: Material, own?: Record<Part, string>, tints: Tin
     }
     material.colorNode = color
   }
-  material.emissiveNode = figureGlow(color)
+  material.emissiveNode = glows && !own && from.emissiveMap ? figureGlow(color).add(texture(from.emissiveMap).rgb.mul(glows)) : figureGlow(color)
   return dissolving(material)
 }
 const linear = (color: string) => { const { r, g, b } = new Color(color); return vec3(r, g, b) }

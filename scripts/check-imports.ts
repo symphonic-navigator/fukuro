@@ -20,7 +20,8 @@ const allowed: Record<string, string[]> = {
   'packages/crpg': ['@fukuro/rules', '@fukuro/mind', '@fukuro/portraits', '@fukuro/story', '@fukuro/world'],
   'packages/blackbox': [],
   // The rules only for scripts: they are the handlers of a game.
-  'packages/game': ['@fukuro/crpg', '@fukuro/render', '@fukuro/rules', '@fukuro/story', '@fukuro/ui'],
+  // The base assets only for models of a game: a figure of ours stands in for them, and they hold our weapons.
+  'packages/game': ['@fukuro/assets-base', '@fukuro/crpg', '@fukuro/render', '@fukuro/rules', '@fukuro/story', '@fukuro/ui'],
   'assets/base': ['@fukuro/render'],
   'assets/heroes': ['@fukuro/render', '@fukuro/assets-base', '@fukuro/body', '@fukuro/movement'],
 }

@@ -1,7 +1,7 @@
 import { Catalog } from '@fukuro/render'
-import { BASE_ASSETS } from '@fukuro/assets-base'
+import { BASE_ASSETS, posedAs } from '@fukuro/assets-base'
 import { expect, test } from 'vitest'
-import { HOUND, posedAs } from '../src/figures.ts'
+import { HOUND } from '../src/figures.ts'
 import { HERO_ASSETS, hasFile, takesOf } from '../src/index.ts'
 
 const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS)

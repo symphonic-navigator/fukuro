@@ -305,6 +305,9 @@ importers:
 
   packages/game:
     dependencies:
+      '@fukuro/assets-base':
+        specifier: workspace:*
+        version: link:../../assets/base
       '@fukuro/crpg':
         specifier: workspace:*
         version: link:../crpg
