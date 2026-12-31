@@ -172,6 +172,7 @@ export const partsOfCheck = (world: StoryWorld, content: Content, check: Pick<Ch
 export function storyHost(content: Content, words: StoryWords = {}, said: HouseRules | (() => HouseRules) = HOUSE_RULES): Host<StoryWorld> {
   const house = typeof said === 'function' ? said : () => said
   const facts = { ...FACTS(content), ...words.facts }
+  const learned = new WeakMap<GameState, Map<string, Json>>()
   const effects = { ...EFFECTS(() => ({ heals: house().night, ...words.night })), ...words.effects }
   const edit = (world: StoryWorld, run: (w: World) => void): StoryWorld => ({ ...world, game: change(world.game, content, run).state })
   const creatureOf = creatureIn
@@ -264,7 +265,13 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
     fact(world, name, character) {
       const creature = creatureOf(world, character)
       const fact = facts[name]
-      return creature === undefined || !fact || !world.game.creatures[creature] ? null : look(world.game, content, (w) => fact.read(w, creature))
+      if (creature === undefined || !fact || !world.game.creatures[creature]) return null
+      // Reactions ask after every step of a story, and the game is a new object as soon as anything in it changes.
+      const known = learned.get(world.game) ?? new Map<string, Json>()
+      learned.set(world.game, known)
+      const key = `${name} ${creature}`
+      if (!known.has(key)) known.set(key, look(world.game, content, (w) => fact.read(w, creature)))
+      return known.get(key)!
     },
     person(world, character) {
       const creature = world.game.creatures[creatureOf(world, character) ?? '']
