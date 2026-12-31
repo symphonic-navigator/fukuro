@@ -10,7 +10,7 @@ export default definePart({
     const hand = useHand()
     const arming = aiming && (
       <p className="g-arming"><b>{aiming.words}</b>
-        {aiming.ready && <button type="button" className="btn btn-main" onClick={() => orders.confirm()}>Do it</button>}<button type="button" className="btn" onClick={() => orders.cancel()}>Never mind</button></p>
+        {aiming.ready && <button type="button" className="btn btn-main" onClick={() => orders.confirm()}>{aiming.finish ?? 'Do it'}</button>}<button type="button" className="btn" onClick={() => orders.cancel()}>Never mind</button></p>
     )
     return (
       <div className="g-belts" data-pad="bar">

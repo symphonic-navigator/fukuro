@@ -1,7 +1,7 @@
 // What is always on the screen, ready to be shown: the party, the order of turns, the action bar and the quest.
 // Like the pages of the book, these pieces never see the Studio: docs/cookbook/hand-a-page-over.md
 import { nameOfPage, pinName, PLACES, plightOf, plightWords, settingsOf, steeredBy, type Ability, type LogLine } from '@fukuro/crpg'
-import type { BarPart, BarThing, Hero, LogEntry, MomentNow, Notice, Pages, PartyFace, PersonPlight, TurnFace } from '@fukuro/game'
+import type { BarPart, BarThing, Effected, Hero, LogEntry, MomentNow, Notice, Pages, PartyFace, PersonPlight, TurnFace } from '@fukuro/game'
 import { currentActor, isOpen, lastingPicks, look, openPicks, progressOf, type Content, type GameState, type World } from '@fukuro/rules'
 import type { JournalEntry } from '@fukuro/story'
 import { goTo, openChapter } from '../game/book.ts'
@@ -46,6 +46,14 @@ function knownOf({ tale }: Studio, state: GameState, content: Content, id: strin
   return it
 }
 /** The faces of the party, on the road and in a fight. */
+/** What stays on by itself is one sign on the road, without a time: five that never change would only hide those that do. In a fight each of them is there and runs out. */
+export function folded(effects: readonly Effected[], kept: readonly string[]): readonly Effected[] {
+  const mine = effects.filter((it) => !it.harms && kept.includes(it.name))
+  if (mine.length === 0) return effects
+  const { glyph, color } = mine[0]!
+  const names = mine.map((it) => it.name).join(', ')
+  return [...effects.filter((it) => !mine.includes(it)), { ...(mine.length === 1 ? { name: names, glyph } : { name: 'Little blessings', glyph: 'bless' }), color, harms: false, words: `All the time: ${names}.` }]
+}
 export function facesOf(studio: Studio, heroes: readonly Hero[]): Pages['party'] {
   const { tale, commander: leads, desk: open, session, stage } = studio
   const [commander, desk] = [leads!, open!]
@@ -68,7 +76,7 @@ export function facesOf(studio: Studio, heroes: readonly Hero[]): Pages['party']
     const turn = state.encounter?.turns[id]
     const begun = id === actor || (state.encounter?.waiting.includes(id) ?? false)
     return {
-      ...hero, wants, aimed, ready, waits, alone, leads: leading, selected: id === desk.selected, acting: !road && busy && id === current,
+      ...hero, effects: road ? folded(hero.effects, road.ready.keptOn(id).map((it) => content.feature(it).name)) : hero.effects, wants, aimed, ready, waits, alone, leads: leading, selected: id === desk.selected, acting: !road && busy && id === current,
       note: road ? (aimed ? `${road.deed!.ability.name} for ${hero.name}` : waits ? 'Waits somewhere else' : wants ? 'Wants to talk to you' : alone ? 'Is on their own' : leading ? 'Goes first, and does the talking' : null) : aimed ? 'Aim at them' : ready ? 'Can act now' : null,
       left: road || !group.includes(id) ? null : ACTIONS.map(([cost, name]) => ({ cost, name, spent: begun && turn !== undefined && turn[cost] < 1 })),
       plight, growth, rises, risen: tale?.rises.now.includes(id) ?? false,
@@ -239,7 +247,7 @@ function aimingOf({ tale, commander: leads, desk: open }: Studio, id: string): P
     const many = strike ? option?.kind === 'creatures' : deed !== null
     const words = strike ? `${strike.ability.name}: ${many ? 'at whom' : 'where'}?` : deed ? `${deed.ability.name}: for whom?` : tale.armed ? 'Attack whom?' : null
     const count = strike ? (option?.kind === 'creatures' ? option.count : 1) : deed?.count ?? 1
-    return words === null ? null : { words: `${words}${count > 1 ? ` ${tale.chosen} of ${count}` : ''}`, ready: tale.chosen > 0 }
+    return words === null ? null : { words: `${words}${count > 1 ? ` ${tale.chosen} of ${count}` : ''}`, ready: tale.finish !== null, ...(tale.finish === null ? {} : { finish: tale.finish }) }
   }
   const [aim, { armed, chosen }] = [commander.aiming(), commander]
   if (!aim && !armed) return null

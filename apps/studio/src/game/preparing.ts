@@ -1,10 +1,10 @@
 // Preparations: what the buttons of the plan do, and taking changes back. What a plan is and what comes of it: packages/crpg/src/preparing.ts. Doing it in the story: story/ready.ts.
-import { buffIn, DAY, HOUR, MINUTE, plannedOn, prepLine, prepLines, prepPart, PREP_PARTS, prepWork, prepWorth, usualPart, type PrepBoard, type PrepBuff, type PrepLine, type PrepPart, type PrepPlan, type Preparations } from '@fukuro/crpg'
+import { buffIn, DAY, EVERYBODY, HOUR, MINUTE, plannedOn, prepLine, prepLines, prepPart, PREP_PARTS, prepWork, prepWorth, usualPart, type PrepBoard, type PrepBuff, type PrepLine, type PrepPart, type PrepPlan, type Preparations } from '@fukuro/crpg'
 import type { Desk } from './desk.ts'
 
-export const PART_NAMES: Record<PrepPart, string> = { day: 'For the day', fight: 'Before a fight', worst: 'For the worst' }
-/** Whether this part or one before it has anything in it. */
-export const isPlanned = (board: PrepBoard, plan: PrepPlan, part: PrepPart): boolean => PREP_PARTS.slice(0, PREP_PARTS.indexOf(part) + 1).some((p) => prepLines(board, plan, p).some((b) => plannedOn(plan, b).length > 0))
+export const PART_NAMES: Record<PrepPart, string> = { always: 'All the time', day: 'For the day', fight: 'Before a fight', worst: 'For the worst' }
+/** Whether this part or one before it has anything in it that somebody has to cast. */
+export const isPlanned = (board: PrepBoard, plan: PrepPlan, part: PrepPart): boolean => PREP_PARTS.slice(1, PREP_PARTS.indexOf(part) + 1).some((p) => prepLines(board, plan, p).some((b) => plannedOn(plan, b).length > 0))
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 /** So many castings in words. In a game without spells they are abilities. */
 export const countedIn = ({ buffs }: PrepBoard, n: number): string => (buffs.some((b) => b.ways.some((w) => w.kind !== 'uses')) ? many(n, 'spell') : n === 1 ? '1 ability' : `${n} abilities`)
@@ -15,18 +15,30 @@ export function lengthOf(rounds: number): string {
   if (rounds >= HOUR) return many(Math.floor(rounds / HOUR), 'hour')
   return rounds >= MINUTE ? many(Math.floor(rounds / MINUTE), 'minute') : many(rounds, 'round')
 }
+/** Whether all of these are switched on for all of them. */
+export const isKeptOn = (plan: PrepPlan, buffs: readonly PrepBuff[], on: readonly string[] | typeof EVERYBODY): boolean =>
+  buffs.length > 0 && buffs.every((b) => (on === EVERYBODY ? prepLine(plan, b.id).on.includes(EVERYBODY) || b.whom.every((p) => plannedOn(plan, b).includes(p)) : on.every((p) => !b.whom.includes(p) || plannedOn(plan, b).includes(p))))
+/** The plan with little blessings switched on or off. For everybody means also for whoever comes along later. */
+export const withKept = (plan: PrepPlan, buffs: readonly PrepBuff[], who: readonly string[] | typeof EVERYBODY, on: boolean): PrepPlan => ({ ...plan, ...Object.fromEntries(buffs.map((b) => {
+  const line = prepLine(plan, b.id)
+  if (who === EVERYBODY || b.aim === 'all') return [b.id, { ...line, on: on ? [EVERYBODY] : [] }]
+  if (on) return [b.id, line.on.includes(EVERYBODY) ? line : { ...line, on: [...new Set([...line.on, ...who.filter((p) => b.whom.includes(p))])] }]
+  return [b.id, { ...line, on: (line.on.includes(EVERYBODY) ? b.whom : line.on).filter((p) => !who.includes(p)) }]
+})) })
 /** What the desk needs of the story for it. */
 export interface PrepRoad {
   readonly may: boolean
   /** Somebody of the party has something to prepare. */
   readonly useful: boolean
+  /** Somebody has a little blessing that can be kept up all the time. */
+  readonly keeps: boolean
   readonly open: boolean
   readonly board: PrepBoard
   readonly plan: PrepPlan
   /** What would help most. */
   readonly suggestion: PrepPlan
   readonly kept: Preparations
-  readonly settings: { nights: boolean; time: boolean }
+  readonly settings: { always: boolean; nights: boolean; time: boolean }
   readonly missed: readonly { buff: string; on: string[]; by: string[]; why: string }[]
   readonly canTakeBack: boolean
   keep(part: Partial<Preparations>): void
@@ -50,10 +62,12 @@ export class PrepDesk {
     this.#desk = desk
     this.#changed = changed
   }
-  /** Null: there is no story, or the game has not opened it. */
-  get road(): PrepRoad | null { const road = this.#desk.road?.ready; return road?.may ? road : null }
-  /** The game has it, and somebody of the party has something to prepare. */
+  /** Null: there is no story, or the game has not opened it, and there are no little blessings to keep up either. */
+  get road(): PrepRoad | null { const road = this.#desk.road?.ready; return road && (road.may || road.keeps) ? road : null }
+  /** The game has it, and somebody of the party has something to prepare: the card, and getting ready. */
   get isThere(): boolean { return this.road?.useful === true }
+  /** There is something for the page. */
+  get hasPage(): boolean { return this.isThere || this.road?.keeps === true }
   say(text: string): void {
     this.said = { text, key: (this.said?.key ?? 0) + 1 }
     this.#changed()
@@ -76,6 +90,7 @@ export class PrepDesk {
   toggle(id: string, who: string): void {
     const buff = this.#find(id)
     if (!buff) return
+    if (this.#isKept(buff) && buff.whom.includes(who)) return this.#keep([buff], [who])
     const on = plannedOn(this.road!.plan, buff)
     if (buff.aim === 'all') return this.#change(buff, { on: on.length > 0 ? [] : [...buff.whom] })
     if (!buff.whom.includes(who)) return this.say(buff.aim === 'self' ? `${this.#nameOf(buff)} only works on whoever casts it.` : `${this.#nameOf(buff)} does not work there.`)
@@ -85,12 +100,20 @@ export class PrepDesk {
   toggleAll(id: string): void {
     const buff = this.#find(id)
     if (!buff) return
+    if (this.#isKept(buff)) return this.#keep([buff], EVERYBODY)
     if (buff.aim === 'all') return this.toggle(id, '')
     const { board, plan } = this.road!
     const on = plannedOn(plan, buff)
     const good = buff.whom.filter((who) => !prepWorth(board, plan, buff, who).vain)
     if (good.length === 0 && on.length === 0) return this.say(`${this.#nameOf(buff)} would be in vain for everybody.`)
     this.#change(buff, { on: good.some((who) => !on.includes(who)) ? good : [] })
+  }
+  #isKept(buff: PrepBuff): boolean { return prepPart(this.road!.plan, buff) === 'always' }
+  /** All little blessings for everybody, or none at all. */
+  toggleKept(): void { const { board, plan } = this.road!; this.#keep(prepLines(board, plan, 'always'), EVERYBODY) }
+  #keep(buffs: readonly PrepBuff[], on: readonly string[] | typeof EVERYBODY): void {
+    const { plan } = this.road!
+    this.#set(withKept(plan, buffs, on, !isKeptOn(plan, buffs, on)))
   }
   /** Who can be told to cast it. Null: whoever is best. */
   casters(buff: PrepBuff): (string | null)[] { return buff.aim === 'self' || buff.ways.length < 2 ? [null] : [null, ...new Set(buff.ways.map((w) => w.who))] }
@@ -106,7 +129,9 @@ export class PrepDesk {
   turnPart(id: string, by: 1 | -1): void {
     const buff = this.#find(id)
     if (!buff) return
-    const part = PREP_PARTS[(PREP_PARTS.indexOf(prepPart(this.road!.plan, buff)) + by + PREP_PARTS.length) % PREP_PARTS.length]!
+    if (!this.road!.may) return
+    const parts = PREP_PARTS.filter((p) => p !== 'always' || buff.always)
+    const part = parts[(parts.indexOf(prepPart(this.road!.plan, buff)) + by + parts.length) % parts.length]!
     this.#change(buff, { when: part === usualPart(buff) ? null : part })
     this.say(`${this.#nameOf(buff)}: ${PART_NAMES[part].toLowerCase()}.`)
   }
@@ -143,7 +168,7 @@ export class PrepDesk {
     road.show(true)
     if (!road.open) return
     this.said = null
-    this.pick = PREP_PARTS.find((part) => prepWork(road.board, road.plan, part).casts.length > 0) ?? 'fight'
+    this.pick = PREP_PARTS.find((part) => part !== 'always' && prepWork(road.board, road.plan, part).casts.length > 0) ?? 'fight'
     this.#desk.choose(this.pick)
   }
   close(): void { this.road?.show(false) }

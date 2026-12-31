@@ -57,6 +57,6 @@ pnpm sim --heroes wizard:1,cleric:1 --monsters "orc*3" --why
 
 ## Pitfalls
 
-- It never runs out. A bonus that does not end after one roll, or by itself after a short time, is there all day.
+- It never runs out. One that helps can be [switched on for good](let-the-party-prepare.md) and is there at the beginning of every fight. So keep the bonus small.
 - A small spell that helps with skills counts by itself in conversations, if the game has [help with rolls](help-with-a-roll.md). Enhanced Diplomacy makes every Diplomacy check of a party with a cleric easier by 2.
 - Fear on top of fear makes it worse: somebody shaken who is shaken again is frightened.
