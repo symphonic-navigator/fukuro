@@ -130,6 +130,7 @@ function Eyes({ making }: { making: Making }) {
       <Colors name="Color" colors={colors} value={looks.eyes} turn={turn} near="face" onPick={(eyes) => making.look({ eyes })} />
       {gaze('iris', 'Iris')}
       {gaze('pupil', 'Pupils')}
+      {gaze('eyeGlow', 'Glow')}
       {/* Nothing: like the first one. */}
       <Colors name="Other eye" colors={['', ...colors]} value={looks.otherEye} turn={turn} near="face" onPick={(otherEye) => making.look({ otherEye })} />
       <Slides making={making} sliders={EYES} />
