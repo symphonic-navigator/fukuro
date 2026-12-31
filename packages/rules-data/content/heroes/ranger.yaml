@@ -27,4 +27,4 @@ equipment:
   - { item: item.studded-leather, until: 1 }
   - { item: item.chain-shirt, from: 2 }
 looks: { figure: figure.person-man, skin: "#b9805a", hair: "#4a3524", style: topknot, eyes: "#5f7a45", iris: ringed, outfit: cowl, cloth: "#35502f", trim: "#33221e",
-  shape: "height 185, age 38, build 0.1, weight -0.2, muscle 0.6, shoulders 0.4, cheekbones 0.5, jawWidth 0.3, browHeight -0.2, noseLength 0.3, smile -0.2" }
+  shape: "height 185, age 38, build 0.1, weight -0.2, muscle 0.6, shoulders 0.4, cheekbones 0.7, cheeks -0.5, faceLength 0.3, jawWidth 0.3, browHeight -0.2, browRidge 0.4, eyeDepth 0.4, noseSize 0.4, noseLength 0.3, noseBridge 0.6, noseHump 0.8, smile -0.5" }

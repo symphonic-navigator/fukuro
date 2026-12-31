@@ -26,19 +26,27 @@ export function sceneWorld({ scene, ground, content }: RunDeps, prepared: { stat
 }
 /** Whoever has come without having a place yet gets the one of the scene, or one beside the party. Those who left lose theirs. */
 export function arrivals(world: StoryWorld, { scene, ground, content }: RunDeps, ids: Readonly<Record<string, string>>, keys?: readonly string[]): StoryWorld {
-  const next = { ...world, places: { ...world.places } }
+  const { creatures } = world.game
+  // Companions go with the feature that brought them.
+  const next = { ...world, places: Object.fromEntries(Object.entries(world.places).filter(([id]) => creatures[id])) }
   const entries = keys ? scene.creatures.filter((c) => keys.includes(c.key) && ids[c.key]) : []
   for (const id of keys ? entries.map((c) => ids[c.key]!) : visible(world)) {
-    if (next.places[id]) continue
+    // A companion that died on the way was left there.
+    if (next.places[id] || (creatures[id]!.dead && creatures[id]!.link)) continue
     const entry = scene.creatures.find((c) => ids[c.key] === id)
     // Whoever poses as a thing is that thing for now.
     const chest = posesAs({ ...next, ids: { ...next.ids, ...ids } }, { scene }, id)
     if (chest) { next.places[id] = placeAt(ground, standIn(ground, chest), chest.turn); continue }
-    const beside = next.places[world.march.leader ?? ''] ?? next.places[world.game.party[0]?.creature ?? '']
+    const beside = next.places[creatures[id]!.link?.to ?? ''] ?? next.places[world.march.leader ?? ''] ?? next.places[world.game.party[0]?.creature ?? '']
     const [dx, dy] = entry ? [(entry.looks?.[0] ?? scene.size[0] / 2) - entry.at[0], (entry.looks?.[1] ?? scene.size[1] / 2) - entry.at[1]] : [0, 1]
     next.places[id] = freePlace(next, { scene, ground, content }, id, entry ? standIn(ground, entry) : (beside ?? { x: 0.5, y: 0.5, layer: 0 }), Math.round((Math.atan2(dx, dy) * 180) / Math.PI))
   }
   settleHome(next, { scene, ground, content })
+  // No scene knows of those who came with a feature.
+  for (const { id, link, dead } of Object.values(creatures)) {
+    const master = next.places[link?.to ?? '']
+    if (link?.by !== undefined && !dead && master && !next.places[id]) next.places[id] = freePlace(next, { scene, ground, content }, id, master, master.facing)
+  }
   if (keys) return next
   Object.assign(next, layBodies(next, content))
   const staying = new Set(Object.values(world.creatures).filter((id) => !visible(world).includes(id)))
