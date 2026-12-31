@@ -1,0 +1,8 @@
+id: feature.copycat
+name: Copycat
+text: "The next hit may strike a double instead and destroy it."
+kind: spell-effect
+state: { images: 1 }
+on:
+  attack.hit: { as: target, handler: mirror-image }
+glyph: mirror

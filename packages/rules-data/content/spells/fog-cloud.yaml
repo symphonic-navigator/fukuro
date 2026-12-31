@@ -1,0 +1,10 @@
+id: action.fog-cloud
+name: Fog Cloud
+text: "A bank of fog, 20 feet around a point, for 10 minutes per level. Whoever stands in it is hard to make out: 20 % of all attacks miss."
+target: { kind: burst, range: "100 + 10 * caster.level", size: 20 }
+pours: { ground: ground.mist, duration: { minutes: "10 * caster.level" } }
+roll: No roll
+spell: { lists: { wizard: 2 }, school: conjuration, descriptors: [creation] }
+worth: 2
+glyph: unseen
+shelf: [Ground, Protection, Many at once]

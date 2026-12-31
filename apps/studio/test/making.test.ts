@@ -428,7 +428,8 @@ describe('the player makes a hero', () => {
       for (const it of [first!, second!]) press(making, pressPick(making.made.picks, group('school'), content, it.id))
       expect(spec(making).classes[0]!.choices!['school']).toEqual([second!.id])
       making.kind('hero-kind.cleric')
-      const [a, b, c] = group('domain').options
+      // Chaos wants somebody chaotic, so only those that fit now are asked.
+      const [a, b, c] = group('domain').options.filter((it) => it.because.length === 0)
       for (const it of [a!, b!]) press(making, pressPick(making.made.picks, group('domain'), content, it.id))
       expect(pressPick(making.made.picks, group('domain'), content, c!.id)).toEqual({ say: 'All places are taken. Take one out first.' })
     })

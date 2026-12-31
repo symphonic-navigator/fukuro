@@ -1,0 +1,6 @@
+id: action.major-magic-charm-person
+name: Charm Person
+like: action.charm-person
+provokes: true
+save: { dc: "11 + mod.int" }
+uses: major-magic

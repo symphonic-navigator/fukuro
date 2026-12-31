@@ -41,6 +41,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let companions speak up at a rest, show who wants to talk, and do something before the party sleeps | [let-companions-speak-up-at-rest.md](let-companions-speak-up-at-rest.md) |
 | Change what a night heals, for one character or for all | [change-what-a-night-does.md](change-what-a-night-does.md) |
 | Change what one sees while the party falls asleep: how long, colors, a picture of your own | [change-what-one-sees-of-a-night.md](change-what-one-sees-of-a-night.md) |
+| Choose how a game rests: where, how dangerous, and what a resting place gives | [choose-how-a-game-rests.md](choose-how-a-game-rests.md) |
 | Make nights cost food: rations, who eats, who sells them | [make-nights-cost-food.md](make-nights-cost-food.md) |
 | Make fights easier or harder: cleverer enemies, smaller wounds, more of them | [make-fights-easier-or-harder.md](make-fights-easier-or-harder.md) |
 | Make a level of difficulty, or say what players may change for a level of their own | [make-a-level-of-difficulty.md](make-a-level-of-difficulty.md) |
@@ -72,6 +73,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add a people to play, with traits to choose from; let players choose among several peoples; favored classes | [add-a-people.md](add-a-people.md) |
 | Say what a weapon, spell, class, people or creature looks like, or bring ready-made heroes | [say-what-things-look-like.md](say-what-things-look-like.md) |
 | Draw a new symbol for a skill, spell or condition | [add-a-symbol.md](add-a-symbol.md) |
+| Let a bad condition blink, or keep one quiet | [make-a-condition-blink.md](make-a-condition-blink.md) |
 | Draw an item, or how a magic property looks | [draw-an-item.md](draw-an-item.md) |
 | Show items in a window: tiles, comparison, dragging | [show-items.md](show-items.md) |
 | Add a part to the interface library | [add-a-ui-component.md](add-a-ui-component.md) |

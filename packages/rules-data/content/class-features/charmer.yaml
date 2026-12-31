@@ -1,0 +1,10 @@
+id: feature.charmer
+name: Charmer
+text: "Once a day: rolls twice with Diplomacy and takes the better roll. The first check of the day has it."
+kind: choice
+tags: [rogue-talent]
+resources: { charmer: { max: 1, per: rest } }
+on:
+  roll.before: { handler: roll-twice, params: { uses: charmer }, when: { tag: skill.diplomacy } }
+glyph: speech
+shelf: [Talking]

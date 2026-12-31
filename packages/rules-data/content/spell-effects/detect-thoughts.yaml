@@ -1,0 +1,6 @@
+id: feature.detect-thoughts
+name: Detect Thoughts
+text: Hears what enemies are up to.
+kind: spell-effect
+modifiers: [{ stat: mind-reading, value: 1 }]
+glyph: head

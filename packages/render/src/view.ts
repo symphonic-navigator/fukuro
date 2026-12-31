@@ -58,6 +58,8 @@ export interface ActorView {
   against?: boolean
   /** Small signs above the head, one or two letters or an emoji each. */
   signs?: string[]
+  /** What is so bad that it stands above the head as long as it lasts, in a word each. It blinks, except on enemies. */
+  states?: string[]
   /** Which way to look, in degrees, 0 is toward greater y. */
   facing?: number
   seat?: Seat | null
@@ -113,7 +115,7 @@ export type Cue = { sounds?: readonly CueSound[] } & (
   | { type: 'health'; who: string; health: number }
   | { type: 'appear'; actor: ActorView }
   | { type: 'vanish'; who: string }
-  | { type: 'text'; who: string; text: string; tone: 'harm' | 'heal' | 'miss' | 'good' | 'info' | 'critical' }
+  | { type: 'text'; who: string; text: string; tone: 'harm' | 'heal' | 'miss' | 'good' | 'info' | 'critical' | 'grave' }
   | { type: 'focus'; who: string }
   /** Turns around to look at a place or at somebody. */
   | { type: 'turn'; who: string; to: string | Point2 }

@@ -1,0 +1,9 @@
+id: ground.mist
+name: Mist
+text: Whoever stands in it is hard to make out. One blow in five misses them. Fire burns it away.
+in: air
+touched:
+  fire: { becomes: nothing }
+gives: feature.in-mist
+glyph: unseen
+look: { like: steam }

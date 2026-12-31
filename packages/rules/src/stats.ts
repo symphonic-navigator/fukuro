@@ -238,10 +238,14 @@ function writtenParts(w: World, creature: CreatureState, name: string, query: Qu
     case 'ac': {
       const parts = [part(10, 'base')]
       let maxDex = Infinity
+      // The same armor with a better bonus than its own stands beside it, and the better of the two counts.
+      const lend = (type: 'armor' | 'shield', bonus: number) => parts.push(...w.modifiers(id, `enhancement.${type}`).map((m) => ({ ...part(bonus + m.value, m.label, '', type), source: m.source })))
+      if (!w.worn(id).some((item) => { const kind = w.content.item(item.base).armor?.kind; return kind && kind !== 'shield' })) lend('armor', 0)
       for (const item of w.worn(id)) {
         const { armor, name: itemName } = w.content.item(item.base)
         if (!armor) continue
         const type = armor.kind === 'shield' ? 'shield' : 'armor'
+        lend(type, armor.bonus)
         parts.push(part(armor.bonus + item.enhancement, item.name ?? itemName, `worn/${item.id}`, type))
         if (armor.maxDex !== undefined) maxDex = Math.min(maxDex, armor.maxDex + w.stat(id, 'armor-max-dex').total)
       }

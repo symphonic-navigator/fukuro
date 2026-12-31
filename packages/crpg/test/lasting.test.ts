@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { change, look, type GameState } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
-import { act, BEATS_PER_ROUND, describeAll, groundOf, lastingOn, lastingWords, prepare, SceneSchema, sceneWorld, type RunDeps } from '../src/index.ts'
+import { act, BEATS_PER_ROUND, describeAll, groundOf, isSerious, lastingOn, lastingWords, prepare, SceneSchema, sceneWorld, type RunDeps } from '../src/index.ts'
 
 const content = loadRules()
 const scene = SceneSchema.parse({ name: 'test', size: [30, 20], creatures: [{ key: 'mira', hero: hero('cleric', 1), at: [4, 5] }] })
@@ -42,4 +42,18 @@ it('tells when it ends on the road', () => {
   const told = done.ok ? done.events.flatMap((e) => (e.type === 'rules' ? [e.event] : [])) : []
   expect(told).toContainEqual(expect.objectContaining({ type: 'removed', target: mira, feature: 'feature.shield-of-faith', reason: 'over' }))
   expect(done.ok && describeAll(told, done.world.game, content).map((l) => l.text)).toEqual([`Shield of Faith ends for ${world.game.creatures[mira]!.name}.`])
+})
+
+it('knows what is so bad that nobody may miss it', () => {
+  const world = sceneWorld(deps, { ids, ...prepared }).game
+  const serious = (feature: string) => on(put(world, feature)).map((it) => it.serious)
+  // What the condition does decides: no control, no sight, no chance to act, on the ground.
+  for (const bad of ['dying', 'prone', 'paralyzed', 'stunned', 'asleep', 'blinded', 'frightened', 'dominated']) expect([bad, serious(`feature.${bad}`)]).toEqual([bad, [true]])
+  // These say it themselves.
+  for (const bad of ['injured', 'bleeding', 'burning', 'confused']) expect([bad, serious(`feature.${bad}`)]).toEqual([bad, [true]])
+  for (const mild of ['shaken', 'entangled', 'bless']) expect([mild, serious(`feature.${mild}`)]).toEqual([mild, [false]])
+})
+it('lets the condition itself have the last word', () => {
+  const prone = content.feature('feature.prone')
+  expect([isSerious(prone), isSerious({ ...prone, serious: false })]).toEqual([true, false])
 })

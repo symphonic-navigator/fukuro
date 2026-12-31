@@ -1,0 +1,10 @@
+id: feature.air-domain
+name: Air Domain
+text: "Throws arcs of lightning and wraps friends in mist."
+kind: choice
+tags: [domain]
+resources: { lightning-arc: { max: "3 + mod.wis", per: rest } }
+actions: [action.lightning-arc]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.obscuring-mist: 1 } } }
+glyph: bolt

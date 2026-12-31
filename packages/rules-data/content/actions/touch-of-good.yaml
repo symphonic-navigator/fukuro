@@ -1,0 +1,8 @@
+id: action.touch-of-good
+name: Touch of Good
+shelf: [Strength for friends]
+text: "A friend you touch gets a bonus of 1 per two levels on attack rolls, saves, skills and ability checks for a round."
+target: { kind: creature, who: allies, range: touch }
+uses: touch-of-good
+apply: [{ feature: feature.touched-by-good, duration: { rounds: 1 }, state: { bonus: "max(1, floor(class.cleric / 2))" } }]
+glyph: bless

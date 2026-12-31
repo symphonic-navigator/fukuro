@@ -1,0 +1,11 @@
+id: feature.protection-domain
+name: Protection Domain
+text: "+1 on all saves, 2 from level 5 on, and a touch lends it to a friend."
+kind: choice
+tags: [domain]
+resources: { resistant-touch: { max: "3 + mod.wis", per: rest } }
+actions: [action.resistant-touch]
+modifiers: [{ stat: save.all, value: "1 + floor(class.cleric / 5)", type: resistance }]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.sanctuary: 1, action.shield-other: 2, action.protection-from-energy: 3 } } }
+glyph: ward

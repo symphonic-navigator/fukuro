@@ -1,0 +1,10 @@
+id: action.wooden-fist
+name: Wooden Fist
+shelf: [Melee, Damage, Switch on and off]
+text: "Your hands are wood: bare fists threaten like weapons, do not provoke, and hurt for 1 more per two levels. Each round of it counts."
+tags: [wooden-fist]
+cost: free
+target: { kind: self }
+uses: wooden-fist
+toggle: feature.wooden-fists
+glyph: fist

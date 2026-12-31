@@ -1,7 +1,7 @@
 // Puts creatures together: classes, archetypes, choices, feats, stat blocks, equipment, spellbooks.
 import { z } from 'zod'
 import type { Book, Moments } from './moments.ts'
-import { bareId, ABILITIES, ALIGNMENTS, PRONOUNS, SIZES, type Ability, type Choice, type Json, type Progression, type Slot } from './schema.ts'
+import { bareId, ABILITIES, ALIGNMENTS, PRONOUNS, SIZES, type Ability, type Choice, type Json, type Prerequisite, type Progression, type Slot } from './schema.ts'
 import { LinkSchema, type CreatureState, type ItemState, type SpellbookState } from './state.ts'
 import { birthright, birthrightOf, insteadOf, tradesClash } from './people.ts'
 import { alignmentAt, freshLean, standingOn } from './leanings.ts'
@@ -172,8 +172,9 @@ function wantedFeatures(w: World, id: string): { feature: string; state: Record<
   // One that the game no longer has counts for nothing.
   if (creature.background && w.content.has(creature.background)) w.content.background(creature.background).features.forEach((f) => want(f))
   for (const entry of creature.progressions) {
-    const { table } = assembleProgression(w, id, entry)
+    const { table, choices } = assembleProgression(w, id, entry)
     for (const [level, features] of Object.entries(table)) if (Number(level) <= entry.level) features.forEach((f) => want(f))
+    for (const [key, choice] of Object.entries(choices)) if (choice.usual && !entry.choices[key]?.length && choice.at.some((n) => n <= entry.level)) want(choice.usual.find((f) => unmet(w, id, f).length === 0) ?? choice.usual[0]!)
     Object.values(entry.choices).flat().forEach((f) => want(f))
   }
   creature.feats.forEach((f) => want(f))
@@ -391,14 +392,23 @@ export function onlyFor(w: World, id: string, feature: string): string[] | null 
   const lists = w.content.feature(feature).prerequisites.flatMap((it) => ('feature' in it && it.same ? [chosenFor(w, id, it.feature)] : []))
   return lists.length === 0 ? null : [...new Set(lists[0]!)].filter((it) => lists.every((list) => list.includes(it)))
 }
+/** Does somebody have what is asked for, if it is no feature? */
+export const meets = (w: World, id: string, needed: Exclude<Prerequisite, { feature: string }>): boolean =>
+  ('value' in needed ? w.value(needed.value, undefined, {}, id) >= needed.min : 'is' in needed ? w.is(id, needed.is) : !w.is(id, needed.not))
+const oneOf = (what: string | string[]): string => (typeof what === 'string' ? what : what.join(' or '))
 /** Everything a feature asks for, and whether this one has it. `pick`: with what it is chosen for, if that is said already. */
 export function needsOf(w: World, id: string, pick: string): { text: string; met: boolean }[] {
   const [feature, whatFor] = splitChoice(pick)
-  return w.content.feature(feature).prerequisites.map((needed) => ('feature' in needed
-    ? !needed.same ? { text: w.content.feature(needed.feature).name, met: w.has(id, needed.feature) }
-      : whatFor === null ? { text: `${w.content.feature(needed.feature).name} for the same choice`, met: w.has(id, needed.feature) }
-      : { text: `${w.content.feature(needed.feature).name} (${choiceCalled(w.content, needed.feature, whatFor)})`, met: chosenFor(w, id, needed.feature).includes(whatFor) }
-    : { text: `${describeValue(String(needed.value))} ${needed.min}`, met: w.value(needed.value, undefined, {}, id) >= needed.min }))
+  return w.content.feature(feature).prerequisites.map((needed) => {
+    if (!('feature' in needed)) {
+      const text = 'value' in needed ? `${describeValue(String(needed.value))} ${needed.min}` : 'is' in needed ? `somebody who is ${oneOf(needed.is)}` : `somebody who is not ${oneOf(needed.not)}`
+      return { text, met: meets(w, id, needed) }
+    }
+    const { name } = w.content.feature(needed.feature)
+    if (!needed.same) return { text: name, met: w.has(id, needed.feature) }
+    if (whatFor === null) return { text: `${name} for the same choice`, met: w.has(id, needed.feature) }
+    return { text: `${name} (${choiceCalled(w.content, needed.feature, whatFor)})`, met: chosenFor(w, id, needed.feature).includes(whatFor) }
+  })
 }
 
 export function buildFaults(w: World, id: string): BuildFault[] {
@@ -451,7 +461,7 @@ export function buildFaults(w: World, id: string): BuildFault[] {
     for (const [key, choice] of Object.entries(choices)) {
       const picks = entry.choices[key] ?? []
       const allowed = choice.at.filter((n) => n <= entry.level).length
-      if (picks.length !== allowed) fault(`${entry.id} ${key} ${picks.length < allowed ? 'open' : 'over'}`, `${progression.name}: ${picks.length} of ${allowed} picks made for "${key}".`, Math.abs(picks.length - allowed), picks.length < allowed)
+      if (picks.length !== allowed && !(choice.usual && picks.length === 0)) fault(`${entry.id} ${key} ${picks.length < allowed ? 'open' : 'over'}`, `${progression.name}: ${picks.length} of ${allowed} picks made for "${key}".`, Math.abs(picks.length - allowed), picks.length < allowed)
       const options = choiceOptions(w, id, key, choice)
       for (const pick of picks) if (!options.includes(splitChoice(pick)[0])) fault(`${entry.id} ${key} ${pick}`, `${name(splitChoice(pick)[0])} cannot be chosen for "${key}".`)
     }
@@ -511,6 +521,8 @@ export interface RestOptions {
   heals?: 'all' | 'rulebook'
   /** Normally 8. 0 is no sleep but a blessing or a miracle: all that a night gives, at once, and what somebody concentrates on goes on. */
   hours?: number
+  /** How long they wanted to sleep, if somebody has woken them: 8 when it was over after 3 hours. They get back as much as those hours are worth, rounded down, and what goes in the morning stays: conditions, and what lasts until a rest. */
+  of?: number
   /** The word of the game about each creature, before anything heals and after. */
   before?(w: World, who: string, night: Night): void
   after?(w: World, who: string): void
@@ -521,9 +533,11 @@ export interface RestOptions {
 const FOLLOWS = ['feature.dying', 'feature.disabled', 'feature.collapsed']
 
 /** Eight hours of sleep for the given creatures. One night heals everything but death and what is tagged "lasting". */
-export function rest(w: World, creatures: readonly string[], { heals = 'all', hours = 8, before, after, hungry = [] }: RestOptions = {}): void {
+export function rest(w: World, creatures: readonly string[], { heals = 'all', hours = 8, of = hours, before, after, hungry = [] }: RestOptions = {}): void {
   w.mustWrite('rest')
-  if (hours > 0) returnPets(w, creatures)
+  const whole = hours >= of
+  const worth = (n: number): number => (whole ? n : Math.floor((n * hours) / of))
+  if (hours > 0 && whole) returnPets(w, creatures)
   const nights = new Map<string, Night>()
   const kept = new Set<string>()
   for (const id of creatures) {
@@ -534,8 +548,8 @@ export function rest(w: World, creatures: readonly string[], { heals = 'all', ho
     const own = Object.values(w.state.instances).filter((i) => i.bearer.kind === 'creature' && i.bearer.id === id && i.source !== 'build' && !i.id.includes('>') && !FOLLOWS.includes(i.feature))
     const ending = own.filter((i) => i.ends.some((e) => e.on === 'rest') || (all && isCondition(w, i.feature)))
     const night = w.emit('rest.before', {
-      who: id, hp: !fed ? 0 : all ? creature.damage : Math.max(1, w.stat(id, 'level').total), ability: !fed ? 0 : all ? Math.max(0, ...Object.values(creature.abilityDamage)) : 1,
-      levels: all && fed ? creature.negativeLevels : 0, ends: [...new Set(ending.filter((i) => fed || !isCondition(w, i.feature)).map((i) => i.feature))], spells: fed, uses: fed,
+      who: id, hp: !fed ? 0 : worth(all ? creature.damage : Math.max(1, w.stat(id, 'level').total)), ability: !fed ? 0 : worth(all ? Math.max(0, ...Object.values(creature.abilityDamage)) : 1),
+      levels: all && fed ? worth(creature.negativeLevels) : 0, ends: !whole ? [] : [...new Set(ending.filter((i) => fed || !isCondition(w, i.feature)).map((i) => i.feature))], spells: fed, uses: fed,
     })
     before?.(w, id, night)
     nights.set(id, night)
@@ -556,18 +570,31 @@ export function rest(w: World, creatures: readonly string[], { heals = 'all', ho
     w.heal(id, night.hp, id)
     if (Object.keys(creature.scores).every((a) => creature.scores[a as Ability] === null || w.stat(id, `score.${a}`).total > 0)) w.removeFeature(id, 'feature.collapsed', 'rested')
     creature.temporary = 0
-    if (night.uses) refresh(w, id, 'rest')
-    if (night.spells) for (const book of Object.values(creature.spellbooks)) {
+    if (night.uses && whole) refresh(w, id, 'rest')
+    if (night.uses && !whole) {
+      refresh(w, id, 'combat')
+      const filling = new Set(w.actives(id).flatMap((a) => Object.entries(a.feature.resources).filter(([, r]) => r.empty).map(([name]) => name)))
+      for (const [name, used] of Object.entries(creature.resources)) if (!filling.has(name)) creature.resources[name] = used - worth(used)
+    }
+    if (night.spells && !whole) for (const book of Object.values(creature.spellbooks)) wakeSpells(book, worth)
+    if (night.spells && whole) for (const book of Object.values(creature.spellbooks)) {
       book.prepared.forEach((p) => { p.used = false })
       book.spent = []
       book.fresh = true
     }
   }
-  for (const id of nights.keys()) {
+  if (whole) for (const id of nights.keys()) {
     w.emit('rest', { who: id })
     after?.(w, id)
   }
   w.log({ type: 'rested', who: [...creatures], ...(hours === 8 ? {} : { hours }) })
+}
+/** Some of the spells come back, those of the lowest levels first. */
+function wakeSpells(book: SpellbookState, worth: (n: number) => number): void {
+  const used = book.prepared.filter((p) => p.used).sort((a, b) => a.level - b.level)
+  used.slice(0, worth(used.length)).forEach((p) => { p.used = false })
+  let left = worth(book.spent.reduce((sum, n) => sum + n, 0))
+  book.spent = book.spent.map((n) => { const back = Math.min(n, left); left -= back; return n - back })
 }
 function isCondition(w: World, id: string): boolean {
   const { kind, tags } = w.content.feature(id)

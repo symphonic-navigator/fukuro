@@ -11,7 +11,9 @@ import { facingTo, freePlace, marching, type Place, type RunDeps } from './run.t
 import { groupOf } from './march.ts'
 import type { Scene, SceneCamp, Whereabouts } from './scene.ts'
 import { entryOf } from './sides.ts'
-import type { StoryWorld } from './story.ts'
+import { afterNightHere, nightHere, type NightHere } from './nights.ts'
+import { howLong } from './control.ts'
+import { NIGHT, type StoryWorld } from './story.ts'
 import { isElsewhere } from './elsewhere.ts'
 
 export const homeCamp = (scene: Scene): SceneCamp | null => scene.camps.find((c) => c.home) ?? scene.camps[0] ?? null
@@ -79,10 +81,11 @@ export interface Supper {
   people: { id: string; eats: boolean }[]
 }
 const rationsIn = ({ items }: GameState, item: string): string[] => Object.values(items).filter((it) => it.base === item && it.where.at === 'in' && it.where.container === BAG).map((it) => it.id)
-/** Null: nobody has to eat in this game. `fed`: whom the player wants to have one. Without it those come first to whom the night gives something. */
-export function supperOf(world: StoryWorld, { content, settings }: Pick<RunDeps, 'content' | 'settings'>, host: Pick<Host<StoryWorld>, 'apply'>, fed: readonly string[] | null = null): Supper | null {
+/** Null: nobody has to eat in this game, or the camp has enough for everybody. `fed`: whom the player wants to have one. Without it those come first to whom the night gives something. */
+export function supperOf(world: StoryWorld, deps: RunDeps, host: Pick<Host<StoryWorld>, 'apply'>, fed: readonly string[] | null = null): Supper | null {
+  const { content, settings } = deps
   const item = settings?.rations ?? null
-  if (item === null) return null
+  if (item === null || nightHere(world, deps).supplies !== null) return null
   const { party, creatures } = world.game
   const all = party.filter((m) => m.as !== 'reserve' && creatures[m.creature] && !creatures[m.creature]!.dead && !creatures[m.creature]!.link).map((m) => m.creature)
   const have = rationsIn(world.game, item).length
@@ -101,11 +104,16 @@ export function feed({ have, people }: Supper, who: string): string[] {
   if (have === 0 || !people.some((p) => p.id === who)) return fed
   return [...fed.slice(0, have - 1), who]
 }
-/** Eight hours of sleep, after everybody has eaten what `supper` gives them. */
-export function sleepThrough(world: StoryWorld, content: Content, host: Pick<Host<StoryWorld>, 'apply'>, supper: Supper | null): StoryWorld {
-  const eaten = supper ? rationsIn(world.game, supper.item).slice(0, supper.people.filter((p) => p.eats).length) : []
+/**
+ * Eight hours of sleep, after everybody has eaten what `supper` gives them. `here`: what the place adds, see nightHere.
+ * `hours`: somebody wakes them after so many. Then nobody has eaten yet, and the place has given nothing.
+ */
+export function sleepThrough(world: StoryWorld, content: Content, host: Pick<Host<StoryWorld>, 'apply'>, supper: Supper | null, { here, hours = NIGHT }: { here?: NightHere; hours?: number } = {}): StoryWorld {
+  const whole = hours >= NIGHT
+  const eaten = supper && whole ? rationsIn(world.game, supper.item).slice(0, supper.people.filter((p) => p.eats).length) : []
   const full = eaten.length > 0 ? { ...world, game: change(world.game, content, (w) => eaten.forEach((id) => removeItem(w, id))).state } : world
-  return morning(host.apply(full, { do: 'rest', with: supper ? { hungry: hungryAt(supper) } : {} }, null))
+  const slept = morning(host.apply(full, { do: 'rest', with: { ...(supper ? { hungry: hungryAt(supper) } : {}), ...(whole ? {} : { hours }) } }, null))
+  return here && whole ? afterNightHere(slept, content, here) : slept
 }
 export const hungryAt = (supper: Supper | null): string[] => supper?.people.filter((p) => !p.eats).map((p) => p.id) ?? []
 
@@ -231,23 +239,24 @@ function besideFire(world: StoryWorld, deps: Pick<RunDeps, 'scene' | 'ground' | 
 
 // ---- what a night has done ----
 
-export interface Morning { id: string; /** Hit points that came back. */ healed: number; /** Conditions that are gone. */ gone: string[]; /** Conditions that stayed. */ left: string[]; /** Spells that end with it. */ ends: string[]; /** Lost points of abilities that came back, such as "Constitution +2". */ back: string[]; spells: boolean; /** Had nothing to eat, and so gets nothing back. */ hungry?: boolean }
+export interface Morning { id: string; /** Hit points that came back. */ healed: number; /** Conditions that are gone. */ gone: string[]; /** Conditions that stayed. */ left: string[]; /** Spells that end with it. */ ends: string[]; /** Lost points of abilities that came back, such as "Constitution +2". */ back: string[]; spells: boolean; /** What the night has put on them, such as "Bless for 24 hours". */ gains?: string[]; /** Had nothing to eat, and so gets nothing back. */ hungry?: boolean }
 const upper = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 /** The same in one line. A night that is still to come and one that is over are told alike. */
-export function morningWords({ healed, back, spells, gone, left, ends, hungry }: Morning): string {
+export function morningWords({ healed, back, spells, gone, left, ends, gains = [], hungry }: Morning): string {
   const list = (words: string, names: string[]) => (names.length > 0 ? [`${words} ${names.join(', ')}`] : [])
-  return upper([...(hungry ? ['nothing to eat'] : []), ...(healed > 0 ? [`${healed} hit points`] : []), ...back, ...(spells ? ['spells'] : []), ...list('no longer', gone.map((n) => n.toLowerCase())), ...list('still', left.map((n) => n.toLowerCase())), ...list('ends:', ends)].join(', '))
+  return upper([...(hungry ? ['nothing to eat'] : []), ...(healed > 0 ? [`${healed} hit points`] : []), ...back, ...(spells ? ['spells'] : []), ...gains, ...list('no longer', gone.map((n) => n.toLowerCase())), ...list('still', left.map((n) => n.toLowerCase())), ...list('ends:', ends)].join(', '))
 }
 /** What everybody who came along got back, for the player to read. */
 export function nightBetween(before: GameState, after: GameState, content: Content, hungry: readonly string[] = []): Morning[] {
   const read = (state: GameState, id: string) => look(state, content, (w) => ({
     hp: w.hp(id), conditions: [...new Set(w.actives(id).filter((a) => a.feature.kind === 'condition').map((a) => a.feature.name))],
-    lasting: lastingOn(w, id).filter((it) => !it.harms).map((it) => it.name),
+    lasting: lastingOn(w, id).filter((it) => !it.harms),
     lost: w.creature(id).abilityDamage,
     spent: Object.values(w.creature(id).spellbooks).some((b) => b.spent.some((n) => n > 0) || b.prepared.some((p) => p.used)),
   }))
   return activeParty(after).filter((id) => before.creatures[id]).map((id) => {
     const [was, is] = [read(before, id), read(after, id)]
-    return { id, healed: Math.max(0, is.hp - was.hp), gone: was.conditions.filter((c) => !is.conditions.includes(c)), left: is.conditions, ends: was.lasting.filter((name) => !is.lasting.includes(name)), back: Object.entries(was.lost).filter(([ability, lost]) => lost > (is.lost[ability as Ability] ?? 0)).map(([ability, lost]) => `${SCORES[ability]} +${lost - (is.lost[ability as Ability] ?? 0)}`), spells: was.spent && !is.spent, ...(hungry.includes(id) ? { hungry: true } : {}) }
+    const gains = is.lasting.flatMap((it) => { const old = was.lasting.find((other) => other.name === it.name); return it.rounds !== null && it.rounds > (old ? old.rounds ?? Infinity : 0) ? [`${it.name} for ${howLong(it.rounds)}`] : [] })
+    return { id, healed: Math.max(0, is.hp - was.hp), gone: was.conditions.filter((c) => !is.conditions.includes(c)), left: is.conditions, ends: was.lasting.filter((it) => !is.lasting.some((other) => other.name === it.name)).map((it) => it.name), back: Object.entries(was.lost).filter(([ability, lost]) => lost > (is.lost[ability as Ability] ?? 0)).map(([ability, lost]) => `${SCORES[ability]} +${lost - (is.lost[ability as Ability] ?? 0)}`), spells: was.spent && !is.spent, ...(gains.length > 0 ? { gains } : {}), ...(hungry.includes(id) ? { hungry: true } : {}) }
   })
 }

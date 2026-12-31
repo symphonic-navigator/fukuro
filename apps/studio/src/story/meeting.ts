@@ -74,5 +74,5 @@ export function whyWords(world: StoryWorld, deps: RunDeps, fought: GameState, { 
     : how === 'ambush' ? ['An ambush!', by && whom ? `${nameOf(by)} jumps out, ${from}` : groupWords(foes, nameOf)]
       : how === 'strike' && by ? [spell ? `${nameOf(by)} casts ${spell}` : surprise ? `${nameOf(by)} strikes first` : `${nameOf(by)} attacks`, whom ? `At ${nameOf(whom)}, ${from}` : groupWords(foes, nameOf)]
         : [how === 'talk' ? 'No more talking' : begin, groupWords(foes, nameOf)]
-  return { how, by: by ?? null, whom: whom ?? null, title, sub: from && against ? `${near}. ${against}` : near, line }
+  return { how, by: by ?? null, whom: whom ?? null, title, sub: from && against && near !== groupWords(foes, nameOf) ? `${near}. ${against}` : near, line }
 }

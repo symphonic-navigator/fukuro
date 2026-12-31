@@ -1,0 +1,8 @@
+id: action.rage
+name: Rage
+text: "One friend per three levels fights in a rage for a round per level: +2 Strength and Constitution, +1 on Will saves, -2 on armor class."
+target: { kind: creatures, who: allies, range: "100 + 10 * caster.level", count: "max(1, floor(caster.level / 3))", except: [undead, construct] }
+apply: [{ feature: feature.raging, duration: { rounds: caster.level } }]
+spell: { lists: { bard: 2, wizard: 3 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
+glyph: rage
+shelf: [Strength for friends, Many at once]

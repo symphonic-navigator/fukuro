@@ -1,0 +1,13 @@
+id: feature.touched-by-idiocy
+name: Touched by Idiocy
+text: Less Intelligence, Wisdom and Charisma, but never less than 1.
+kind: condition
+tags: [compulsion, mind-affecting]
+state: { int: 0, wis: 0, cha: 0 }
+modifiers:
+  - { stat: score.int, value: "-state.int" }
+  - { stat: score.wis, value: "-state.wis" }
+  - { stat: score.cha, value: "-state.cha" }
+on:
+  feature.applied: { as: target, handler: dull, params: { dice: 1d6, abilities: [int, wis, cha] } }
+glyph: spiral

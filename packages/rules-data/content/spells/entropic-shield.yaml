@@ -1,0 +1,8 @@
+id: action.entropic-shield
+name: Entropic Shield
+text: A field of many colors turns arrows and rays aside. 20 % of all ranged attacks miss, for a minute per level.
+target: { kind: self }
+apply: [{ feature: feature.entropic-shield, duration: { minutes: caster.level } }]
+spell: { lists: { cleric: 1 }, school: abjuration }
+glyph: prism
+shelf: [Protection]

@@ -9,6 +9,7 @@ export { HANDLERS }
 /** Rules that only this content knows. */
 const RULES_OF_CONTENT = {
   'burns-undead': { default: 0, doc: '1: channeled energy adds the cleric level to its damage against the undead.' },
+  'awes-undead': { default: 0, doc: 'Makes the save against channeled energy that burns the undead harder by so much.' },
 }
 export const rulesPack = (definitions: RawDefinition[]): ContentPack => ({ name: 'rules-data', definitions, handlers: HANDLERS, rules: RULES_OF_CONTENT })
 export const rulesContent = (definitions: RawDefinition[], ...more: ContentPack[]): Content => buildContent([CORE, rulesPack(definitions), ...more])

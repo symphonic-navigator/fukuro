@@ -1,0 +1,5 @@
+id: action.minor-magic-light
+name: Light
+like: action.light
+provokes: true
+uses: minor-magic

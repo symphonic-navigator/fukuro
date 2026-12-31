@@ -1,0 +1,11 @@
+id: feature.destruction-domain
+name: Destruction Domain
+text: "One blow hits harder. Knows spells that never miss and make friends rage."
+kind: choice
+tags: [domain]
+resources: { destructive-smite: { max: "3 + mod.wis", per: rest } }
+actions: [action.destructive-smite]
+modifiers: [{ stat: damage.weapon, value: "max(1, floor(class.cleric / 2))", type: morale, when: { tag: destructive-smite } }]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.true-strike: 1, action.rage: 3 } } }
+glyph: hammer

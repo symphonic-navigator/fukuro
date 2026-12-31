@@ -1,0 +1,10 @@
+id: feature.magic-domain
+name: Magic Domain
+text: "Your weapon flies at enemies and comes back. Breaks the spells of others."
+kind: choice
+tags: [domain]
+resources: { hand-of-the-acolyte: { max: "3 + mod.wis", per: rest } }
+actions: [action.hand-of-the-acolyte]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.dispel-magic: 3 } } }
+glyph: unravel

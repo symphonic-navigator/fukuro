@@ -5,3 +5,5 @@ kind: choice
 tags: [domain]
 resources: { battle-rage: { max: "3 + mod.wis", per: rest } }
 actions: [action.battle-rage]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.magic-weapon: 1, action.spiritual-weapon: 2, action.magic-vestment: 3 } } }

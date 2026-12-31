@@ -1,0 +1,11 @@
+id: feature.vision-of-safety
+name: Saving throws
+text: "A vision of madness: one thing is easier, and everything else harder."
+kind: condition
+tags: [mind-affecting]
+state: { bonus: 1 }
+modifiers:
+  - { stat: attack, value: "-state.bonus" }
+  - { stat: save.all, value: state.bonus }
+  - { stat: skill.all, value: "-state.bonus" }
+glyph: spiral

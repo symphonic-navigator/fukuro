@@ -1,0 +1,8 @@
+id: feature.fast-stealth
+name: Fast Stealth
+text: Sneaks at full speed.
+kind: choice
+tags: [rogue-talent]
+rules: [{ rule: sneaks-at-full-speed, set: true }]
+glyph: step
+shelf: [Skills, Movement]

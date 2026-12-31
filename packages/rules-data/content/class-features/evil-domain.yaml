@@ -1,0 +1,11 @@
+id: feature.evil-domain
+name: Evil Domain
+text: "A touch sickens. Knows spells against the good."
+kind: choice
+tags: [domain]
+prerequisites: [{ is: evil }]
+resources: { touch-of-evil: { max: "3 + mod.wis", per: rest } }
+actions: [action.touch-of-evil]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.protection-from-good: 1, action.align-weapon: 2, action.magic-circle-against-good: 3 } } }
+glyph: skull

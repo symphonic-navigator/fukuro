@@ -1,14 +1,14 @@
 // What pages are made of. Everything here wears the look of the game, and keyboard, mouse and controller know it already.
 import type { ComponentProps, ReactNode } from 'react'
 import { TagBar, TagKey, useHand, type Pill, Bar, Cap as AnyCap, Changes, Glyph, FaceBand as Band, Facts as AnyFacts, ItemFacts, ItemIcon, ItemSlot, type AuraName, type Control, type GlyphName, type ItemArtName, type ItemSlotProps, type Mark, type Quality } from '@fukuro/ui'
-import { useHost, type LandProps } from './host.tsx'
+import { useHost, type LandAroundProps, type LandProps } from './host.tsx'
 import type { LineOnPage } from './lines.ts'
 import type { Effected, FactSheet, HeroLeaning, LevelProgress, Thing, ThingPicture, ThingReady, ThingSheet } from './pages.ts'
 
 export { Key, keysIn, Told, Bar, Choice, CostMark, Float, Frame, Glyph, Heading, healthColor, hears, Needle, ItemIcon, ItemSigns, lightUp, picking, picks, Plank, Row, Rule, signed, Slide, useHand } from '@fukuro/ui'
 export type { Control, GlyphName, Press } from '@fukuro/ui'
 
-export { PageHosts, type LandProps, type PageHost } from './host.tsx'
+export { PageHosts, type LandAroundProps, type LandProps, type PageHost } from './host.tsx'
 export { NoteList, NoteText, QuestList, QuestStory } from './quests.tsx'
 export { Scale, toneOf } from './scale.tsx'
 export { Sieve } from './sieve.tsx'
@@ -31,11 +31,13 @@ export function Effects({ of, most = 12 }: { of: readonly Effected[]; most?: num
   if (of.length === 0) return null
   // The same from two people is there once: it counts only once.
   const each = of.filter((it, i) => of.findIndex((o) => o.name === it.name) === i)
-  const all = [...each.filter((it) => !it.harms), ...each.filter((it) => it.harms)]
+  // What is serious is next to the face, and never among those that only count.
+  const rank = (it: Effected) => (it.serious ? 0 : it.harms ? 2 : 1)
+  const all = [...each].sort((a, b) => rank(a) - rank(b))
   const shown = all.length > most ? all.slice(0, most - 1) : all
   return (
     <span className="g-effects" aria-label={all.map((it) => (it.left ? `${it.name}, ${it.left}` : it.name)).join(', ')}>
-      {shown.map((it, i) => <span key={i} data-harms={it.harms || undefined} data-ends={it.rounds != null && it.rounds <= SOON ? '' : undefined} title={it.words ?? it.name}>{it.brief && <small>{it.brief}</small>}<i><Glyph name={it.glyph as GlyphName} color={it.color} size="82%" /></i></span>)}
+      {shown.map((it) => <span key={it.name} data-harms={it.harms || undefined} data-serious={it.serious || undefined} data-ends={it.rounds != null && it.rounds <= SOON ? '' : undefined} title={it.words ?? it.name}>{it.brief && <small>{it.brief}</small>}<i><Glyph name={it.glyph as GlyphName} color={it.color} size="82%" /></i></span>)}
       {all.length > shown.length && <i title={all.slice(shown.length).map((it) => it.name).join(', ')}>+{all.length - shown.length}</i>}
     </span>
   )
@@ -61,6 +63,8 @@ export const Leaning = ({ of }: { of: HeroLeaning }) => <>{useHost().leaning(of)
 export const Creature = ({ of }: { of: string }) => <>{useHost().creature(of)}</>
 /** The scene from above, with what nobody has seen yet in the dark, the way to the quest, and marks. Only for the page "map". */
 export const Land = (props: LandProps) => <>{useHost().land(props)}</>
+/** The land around whoever goes first, as a round window that moves along: `reach` squares wide to each side. It turns as `orders.bearings().turn` says. Only for the part "minimap". */
+export const LandAround = (props: LandAroundProps) => <>{useHost().landAround(props)}</>
 /** Tags that narrow a list down: several mean all of them. Y leads there and back, held it takes them off. `area` and `first`: what holds both tags and list, and the first thing in the list, as selectors. */
 export const Tags = ({ of, area = '.g-page', first, onTag, onClear }: { of: readonly Pill[]; area?: string; first: string; onTag: (tag: string) => void; onClear: () => void }) => {
   const lit = useHand() !== 'mouse'

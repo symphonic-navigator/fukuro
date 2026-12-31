@@ -1,0 +1,6 @@
+id: feature.aligned-with-chaos
+name: Chaotic
+text: Weapons count as chaotic.
+kind: spell-effect
+tags: [counts-as-chaotic]
+glyph: sword

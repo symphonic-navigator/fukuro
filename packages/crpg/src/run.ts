@@ -11,7 +11,7 @@ import { keepWatch, lookOut, looksNow, watch } from './meet.ts'
 import { disarm, isSceneTrap, putTrap, touchGuarded, trapNews, type TrapState } from './traps.ts'
 import { countDiscoveries, earn, keyHere } from './experience.ts'
 import { passing } from './triggers.ts'
-import type { Faction, ObjectState, Scene, SceneObject, Stance, Whereabouts } from './scene.ts'
+import type { Faction, NightRules, ObjectState, Scene, SceneObject, Stance, Whereabouts } from './scene.ts'
 import { explore, type Explored } from './explore.ts'
 import { smashChest } from './smash.ts'
 import { groupOf, groupsOf, isApart, join, lead, setAlone, split, type Group } from './march.ts'
@@ -155,8 +155,10 @@ export interface RunState {
   awarded: string[]
   /** The party has gone to a camp for the night, and this is where it goes back to. */
   visit: { camp: string; places: Places; trail: Location[] } | null
-  /** The party is resting. `phase`: they sit together before they sleep, or have slept. `since`: where in the log of the story it began. `fed`: who gets a ration, if the player has chosen. Null: they are not. */
-  resting: { kind: 'night'; phase: 'evening' | 'morning'; since: number; fed?: readonly string[] } | null
+  /** The party is resting. `phase`: they sit together before they sleep, or have slept, or are torn from their sleep `by` somebody. `since`: where in the log of the story it began. `fed`: who gets a ration, if the player has chosen. Null: they are not. */
+  resting: { kind: 'night'; phase: 'evening' | 'morning' | 'raid'; since: number; fed?: readonly string[]; by?: readonly string[] } | null
+  /** Nights in which a camp with only so many supplies has fed the party: "scene/camp". */
+  supplied: Record<string, number>
   /** What the party has seen of the scene, for the player's map. Null: they have not looked around yet. */
   explored: Explored | null
   /** The triggers of the scene somebody of the party is in. */
@@ -188,7 +190,7 @@ export interface Pile extends Place {
   /** Somebody has been through it. */
   searched: boolean
 }
-export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, sale: [], kept: [], fresh: [], notes: [], ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, eyes: {}, errands: {}, sneaking: [], spotted: [], sighted: [], rounds: null, brawl: null, awarded: [], visit: null, resting: null, explored: null, inside: [], passed: [], pins: [], following: null, skin: null, preparations: { open: null, plan: null, nights: true }, points: {}, scene: null, left: {}, journey: null })
+export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, sale: [], kept: [], fresh: [], notes: [], ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, eyes: {}, errands: {}, sneaking: [], spotted: [], sighted: [], rounds: null, brawl: null, awarded: [], visit: null, resting: null, supplied: {}, explored: null, inside: [], passed: [], pins: [], following: null, skin: null, preparations: { open: null, plan: null, nights: true }, points: {}, scene: null, left: {}, journey: null })
 
 /** Numbers a game can change. */
 export interface RunSettings {
@@ -235,6 +237,8 @@ export interface RunSettings {
   swap: Whereabouts
   /** The item everybody who comes along eats in a night. Null: nobody has to. */
   rations: string | null
+  /** What the nights are like in the whole game. A scene, a part of it and a camp can say otherwise. */
+  nights: NightRules
   /** Nobody lies down while an enemy is this close, in feet. */
   calm: number
   /** How much every hero sees of what goes on in the heads of enemies. */
@@ -252,7 +256,7 @@ export interface RunSettings {
   /** Casting the lasting spells of the party with one press. `open`: the player has it from the beginning. `time`: the rounds it takes go by. `nights`: it may be done by itself after a night. `long`: what somebody casts on the road and lasts for minutes a level holds until the next night. */
   prepare: { open: boolean; time: boolean; nights: boolean; long: boolean; /** What is in the plan before the player has changed it. */ first: readonly string[] | 'suggestion' }
 }
-export const SETTINGS: RunSettings = { sets: SETS, sight: 60, backs: true, sure: 0, sighting: false, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', falling: 'dies', foesDie: false, noticing: 'every-10-feet', aid: 'action.first-aid', cleverness: 1, tricks: true, odds: { rolls: 0, toughness: 1, damage: 1, criticals: 'full' }, reinforcements: false, karmic: false, held: 'run-on', careful: true, rest: 'anywhere', swap: 'camps', rations: null, calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6, prepare: { open: false, time: true, nights: true, long: false, first: [] } }
+export const SETTINGS: RunSettings = { sets: SETS, sight: 60, backs: true, sure: 0, sighting: false, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', falling: 'dies', foesDie: false, noticing: 'every-10-feet', aid: 'action.first-aid', cleverness: 1, tricks: true, odds: { rolls: 0, toughness: 1, damage: 1, criticals: 'full' }, reinforcements: false, karmic: false, held: 'run-on', careful: true, rest: 'anywhere', swap: 'camps', rations: null, nights: {}, calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6, prepare: { open: false, time: true, nights: true, long: false, first: [] } }
 export interface RunDeps { /** Scripts of the game that have a say in what enemies do. */ scripts?: readonly FightScript[]; scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings>; /** Items the story cannot do without. Whoever flees leaves them behind. */ matters?: (item: string) => boolean }
 export type Order =
   /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. `haste`: how much faster than usual the party walks, 1 to 3. On tiptoe and round by round it does not count. */
@@ -653,8 +657,8 @@ export class Draft {
   }
   /** How much faster than usual the party walks. */
   haste = 1
-  /** Squares per beat for one of the party. On tiptoe it is half of it, and nobody hurries. */
-  paceOf(id: string): number { return this.world.sneaking.includes(id) ? PACE / 2 : PACE * this.haste }
+  /** Squares per beat for one of the party. On tiptoe it is half of it for most, and nobody hurries. */
+  paceOf(id: string): number { return this.world.sneaking.includes(id) ? PACE / slowOnTiptoe(this.world, this.deps.content, id) : PACE * this.haste }
   /** The others go where the first of them went. Whoever is on their own is followed by their animals only. */
   follow(keys: readonly string[], unseen: ReadonlySet<string>): void {
     const { world, deps: { content } } = this
@@ -805,9 +809,11 @@ export function wayAheadOf(world: StoryWorld, order: Go, deps: RunDeps): WayQuer
   return to && { ...rest, to }
 }
 
+/** How many times slower somebody is on tiptoe. */
+const slowOnTiptoe = (world: StoryWorld, content: Content, id: string): number => (look(world.game, content, (w) => w.rule(id, 'sneaks-at-full-speed')) ? 1 : 2)
 /** How far a hero gets in one round, in squares: two moves. */
 export const strideOf = (world: StoryWorld, content: Content, id: string): number =>
-  (look(world.game, content, (w) => w.stat(id, 'speed').total) * 2) / 5 / (world.sneaking.includes(id) ? 2 : 1)
+  (look(world.game, content, (w) => w.stat(id, 'speed').total) * 2) / 5 / (world.sneaking.includes(id) ? slowOnTiptoe(world, content, id) : 1)
 /** Without a fight, but round by round: one hero walks, and everything else holds its breath. */
 function walkInRounds(draft: Draft, order: Extract<Order, { do: 'pass' | 'steer' }>, keys: readonly string[]): Acted {
   const { world, deps } = draft

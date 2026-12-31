@@ -1,0 +1,6 @@
+id: feature.aligned-with-evil
+name: Evil
+text: Weapons count as evil.
+kind: spell-effect
+tags: [counts-as-evil]
+glyph: sword

@@ -1,0 +1,8 @@
+id: action.resistant-touch
+name: Resistant Touch
+shelf: [Protection]
+text: Another one you touch gets the same bonus on saves as you, for a minute.
+target: { kind: creature, who: allies, range: touch, self: false }
+uses: resistant-touch
+apply: [{ feature: feature.resistant-touch, duration: { minutes: 1 }, state: { bonus: "1 + floor(class.cleric / 5)" } }]
+glyph: ward

@@ -1,0 +1,15 @@
+id: feature.inspiring-word
+name: Inspiring Word
+text: "+2 on attack rolls, saves, skills and ability checks."
+kind: spell-effect
+modifiers:
+  - { stat: attack, value: 2, type: morale }
+  - { stat: save.all, value: 2, type: morale }
+  - { stat: skill.all, value: 2, type: morale }
+  - { stat: ability-check.str, value: 2, type: morale }
+  - { stat: ability-check.dex, value: 2, type: morale }
+  - { stat: ability-check.con, value: 2, type: morale }
+  - { stat: ability-check.int, value: 2, type: morale }
+  - { stat: ability-check.wis, value: 2, type: morale }
+  - { stat: ability-check.cha, value: 2, type: morale }
+glyph: speech

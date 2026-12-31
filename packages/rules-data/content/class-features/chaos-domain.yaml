@@ -1,0 +1,11 @@
+id: feature.chaos-domain
+name: Chaos Domain
+text: "A touch turns luck against an enemy. Knows spells against the lawful."
+kind: choice
+tags: [domain]
+prerequisites: [{ is: chaotic }]
+resources: { touch-of-chaos: { max: "3 + mod.wis", per: rest } }
+actions: [action.touch-of-chaos]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.protection-from-law: 1, action.align-weapon: 2, action.magic-circle-against-law: 3 } } }
+glyph: spiral

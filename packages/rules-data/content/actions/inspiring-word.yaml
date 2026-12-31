@@ -1,0 +1,8 @@
+id: action.inspiring-word
+name: Inspiring Word
+shelf: [Strength for friends]
+text: A friend within 30 feet gets +2 on attack rolls, saves, skills and ability checks, for a round per two levels.
+target: { kind: creature, who: allies, range: 30 }
+uses: inspiring-word
+apply: [{ feature: feature.inspiring-word, duration: { rounds: "max(1, floor(class.cleric / 2))" } }]
+glyph: speech

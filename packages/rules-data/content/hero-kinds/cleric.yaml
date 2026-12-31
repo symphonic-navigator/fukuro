@@ -9,6 +9,7 @@ freeScore: wis
 look: { outfit: traveller, cloth: "#b59a55" }
 feats: [feature.selective-channeling, feature.combat-casting, feature.toughness, feature.iron-will]
 choices:
+  energy: [feature.positive-energy]
   domain: [feature.healing-domain, feature.sun-domain]
 skills: [heal, knowledge-religion, diplomacy, sense-motive, spellcraft, knowledge-planes, knowledge-history, linguistics]
 spells:

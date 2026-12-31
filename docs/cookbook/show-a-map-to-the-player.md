@@ -1,6 +1,6 @@
 # Show players the map, and the way to a quest
 
-Use this to put names on the map of a scene, to say where a quest goes on, to lay a picture under the map, or to change how map and needle look. Between the fights the map is a page of the book: M, or Back on a controller.
+Use this to put names on the map of a scene, to say where a quest goes on, to lay a picture under the map, or to change how map and needle look. Between the fights the map is a page of the book: M, or Back on a controller. On the road a small one stands in the corner, with a compass whose float shows the way to the quest.
 
 ## Files
 
@@ -9,7 +9,7 @@ Use this to put names on the map of a scene, to say where a quest goes on, to la
 | `scenes/<scene>.yaml` | `landmarks`, `map`, `ground-name`, and `name` on floors, places and objects |
 | `stories/<name>/*.yaml` | `where` at the objectives of a quest |
 | `maps/<scene>.webp` | The picture under the map. `pnpm game . map-picture` takes it |
-| `apps/studio/src/parts/map.tsx`, `apps/studio/src/gui/Land.tsx`, `apps/studio/src/ui/player-map.css`, `apps/studio/src/gui/Quest.tsx`, `apps/studio/src/parts/quest.tsx` | Only for another look |
+| `apps/studio/src/parts/map.tsx`, `apps/studio/src/gui/Land.tsx`, `apps/studio/src/ui/player-map.css`, `apps/studio/src/gui/Quest.tsx`, `apps/studio/src/parts/quest.tsx`, `apps/studio/src/parts/minimap.tsx`, `apps/studio/src/gui/LandAround.tsx` | Only for another look |
 
 ## Steps
 
@@ -67,6 +67,7 @@ Use this to put names on the map of a scene, to say where a quest goes on, to la
    Where to go is a question without any drawing in it. `tale.pointer` says who is shown the way, in which direction it goes on (`toward`, one square long, along the real way around houses and over bridges), and how many squares are `left`. An arrow, a needle or a line of words can be made of it. `Quest.tsx` has the needle on the ground, the float above the goal, and the line in the corner with how far it is. The quest the player has picked is saved in `world.following`; the first main quest counts until they pick one.
 
    What the map does (looking around, coming closer, stepping from mark to mark) is in `apps/studio/src/story/atlas.ts`, for all three ways of steering it.
+8. The small map needs nothing from you: it shows the same picture, the same dark and the same marks, without furniture. Players choose under Options, Game, whether it turns with the view (the default), has north up, or is not there. A game without it, for a maze in which one is to get lost: `minimap: { hide: true }` in [`interface/layout.yaml`](arrange-the-screen.md). Another compass: [replace the piece](replace-a-piece-of-the-screen.md). It is worked out anew once a second at most, `tale.landAround`.
 
 ## Check
 
