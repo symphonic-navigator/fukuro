@@ -3,7 +3,7 @@ import type { Mouth } from '@fukuro/body'
 import type { Glow } from './carried.ts'
 import type { SkyLight } from './lightning.ts'
 import type { Mover, Stance } from '@fukuro/movement'
-import type { Material, Object3D, PerspectiveCamera, PointLight } from 'three/webgpu'
+import type { Material, Object3D, PerspectiveCamera, PointLight, Texture } from 'three/webgpu'
 import { JOINED, joinedLand } from './joined.ts'
 import type { Quality } from './pace.ts'
 import type { Tread } from './steps.ts'
@@ -103,6 +103,9 @@ export interface LandAsset extends Common {
 }
 export interface LandScape {
   object: Object3D
+  /** A picture of the sky and everything around, all the way round and from straight up to straight down (equirectangular). It lights and is mirrored by everything in the scene,
+   *  in the place of the plain colors of the mood. `level`: how strong, 1 is as in the picture. `seen`: it also stands behind everything, in the place of the haze. */
+  around?: { picture: Texture; level?: number; seen?: boolean }
   /** Called before each picture, with the lamps that stand in the scene, and with everybody on it. `leads`: whom the player is looking after
    *  just now. A wall in front of that one makes way, a wall behind stays. `ours`: one of the party, who may bring light into a dark place. `light`: they carry one that the rules know, such as by a spell. The stage lights figures and ordinary
    *  materials with it by itself; a land that paints itself uses `CarriedGlow`. */

@@ -1,7 +1,7 @@
 // The stage: everything you see, and a way to ask what is under the pointer.
 import type { Mouth } from '@fukuro/body'
 import {
-  ACESFilmicToneMapping, Box3, Timer, Color, DataUtils, DirectionalLight, Fog, Frustum, Group, HalfFloatType, HemisphereLight, MathUtils, Matrix4, Mesh, MeshBasicNodeMaterial, BoxGeometry, OrthographicCamera, PCFShadowMap, Plane,
+  ACESFilmicToneMapping, Box3, Timer, Color, DataUtils, DirectionalLight, EquirectangularReflectionMapping, Fog, Frustum, Group, HalfFloatType, HemisphereLight, MathUtils, Matrix4, Mesh, MeshBasicNodeMaterial, BoxGeometry, OrthographicCamera, PCFShadowMap, Plane,
   PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RenderPipeline, Scene, Sphere, Vector2, Vector3, WebGPURenderer, type BufferGeometry, type Material, type Node, type Object3D, RenderTarget,
 } from 'three/webgpu'
 import { float, max, mix, pass, perspectiveDepthToViewZ, renderOutput, screenUV, smoothstep, time, uniform, vec3, vec4 } from 'three/tsl'
@@ -344,8 +344,8 @@ export class Stage {
     this.#sky.intensity += here * 2.2
     this.#sun.color.set(mood.sun).lerp(BLUE, Math.min(1, here * 1.5))
     this.#sun.intensity += here * 1.6
-    ;(this.#scene.background as Color).set(mood.fog).lerp(BLUE, light.level * HAZE_LIGHT)
-    this.#scene.fog!.color.copy(this.#scene.background as Color)
+    this.#haze.set(mood.fog).lerp(BLUE, light.level * HAZE_LIGHT)
+    this.#scene.fog!.color.copy(this.#haze)
   }
   #bright = 0
   /** What guests do to the lights and to the picture. */
@@ -358,7 +358,7 @@ export class Stage {
     if (mood && (house !== 1 || this.#house !== 1 || light.level > 0 || this.#bright > 0)) {
       this.#sun.intensity = mood.sunLevel * house
       this.#sky.intensity = mood.ambient * house
-      this.#scene.environmentIntensity = 0.45 * house
+      this.#scene.environmentIntensity = this.#mirrored * house
     }
     this.#house = house
     this.#lighten(light, inside)
@@ -406,7 +406,7 @@ export class Stage {
     this.#lamps = []
     const [width, height] = view.size
 
-    this.#scene.background = new Color(mood.fog)
+    this.#scene.background = this.#haze.set(mood.fog)
     this.#scene.fog = new Fog(mood.fog, 60, 150)
     this.#renderer.toneMappingExposure = mood.exposure
     this.#sky.color.set(mood.sky)
@@ -1090,6 +1090,7 @@ export class Stage {
       this.#aimSun(this.#sunny.whole)
       // What makes way for the camera takes a moment.
       for (let i = 0; i < 20; i++) this.#land?.scape.update(this.#clock.getElapsed() + i / 10, camera as never, [], [])
+      this.#lookAround()
       this.#renderer.setRenderTarget(target)
       this.#renderer.render(this.#scene, camera)
       this.#renderer.setRenderTarget(null)
@@ -1228,8 +1229,23 @@ export class Stage {
     const known = this.#rooms.get(mood) ?? this.#makeRoom(mood)
     this.#rooms.set(mood, known)
     this.#scene.environment = known.texture
-    this.#scene.environmentIntensity = 0.45
+    this.#scene.environmentIntensity = this.#mirrored = 0.45
+    this.#around = undefined
   }
+  /** What a landscape has around it takes the place of the panels, as soon as its picture is there. */
+  #lookAround(): void {
+    const around = this.#land?.scape.around
+    if (around === this.#around || !this.#view) return
+    if (!around) { this.#setEnvironment(this.#view.mood); this.#scene.background = this.#haze; return }
+    this.#around = around
+    around.picture.mapping = EquirectangularReflectionMapping
+    this.#scene.environment = around.picture
+    this.#scene.environmentIntensity = this.#mirrored = around.level ?? 1
+    this.#scene.background = around.seen ? around.picture : this.#haze
+  }
+  #around: LandScape['around']
+  #mirrored = 0.45
+  readonly #haze = new Color()
   #makeRoom(mood: Mood): RenderTarget {
     const room = new Scene()
     const panel = (color: string, level: number, x: number, y: number, z: number, size: number) => {
@@ -1577,6 +1593,7 @@ export class Stage {
     this.#pointer.update(dt, this.#height)
     this.#clearView(dt)
     const ours = this.#actors.get(this.#leading ?? this.#overlays.active ?? '')
+    this.#lookAround()
     this.#land?.scape.update(now, this.camera.camera, this.#lamps.map((lamp) => lamp.light),
       [...this.#actors.values()].map((actor) => ({ ...actor.center, height: actor.height * (1 - actor.fallen * 0.7), leads: actor === ours, ours: actor.view.ours === true, ...this.#glowOf(actor) })))
     this.#clearing.update(this.camera.camera.position, this.#lookedAfter(ours), dt)

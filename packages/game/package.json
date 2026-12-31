@@ -11,6 +11,7 @@
     "./three": "./src/three.ts",
     "./tsl": "./src/tsl.ts",
     "./land": "./src/land.ts",
+    "./models": "./src/models.ts",
     "./fire": "./src/fire.ts",
     "./ui": "./src/ui.tsx",
     "./react": "./src/react.ts",
