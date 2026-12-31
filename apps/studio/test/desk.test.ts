@@ -388,3 +388,97 @@ test('casting defensively is a switch of whoever casts, each for themselves', as
   desk.press({ slot: 9 })
   expect(commander.defensive).toBe(false)
 })
+
+// ---- on the ground ----
+
+const down = (id: string, all: Awaited<ReturnType<typeof table>>) => all.session.put(change(all.session.snapshot.state, content, (w) => { w.applyFeature(id, 'feature.prone', { source: id }) }).state)
+const names = (desk: Desk) => desk.cells(desk.selected!).map((c) => c && (c.title ?? c.front.name))
+
+test('on the ground one row of its own takes the place of both, with getting up first', async () => {
+  const all = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
+  const { desk, commander, session } = all
+  const before = desk.bar('brana')
+  down('brana', all)
+  expect(names(desk).slice(0, 3)).toEqual(['Stand up', 'Crawl', 'Greatsword'])
+  expect(desk.bar('brana').slice(12)).toEqual(EMPTY)
+  // What needs feet is not offered.
+  expect(desk.bar('brana').flatMap(everything).some((s) => s.kind === 'charge' || s.kind === 'withdraw')).toBe(false)
+  // The others stand, and have what they always have.
+  expect(desk.lies('pell')).toBe(false)
+  const up = desk.abilityAt({ slot: 0 })!
+  expect([up.cost, up.problem, commander.openingsOfUsing(up)]).toEqual(['move', null, ['orc']])
+  desk.pressKey(0)
+  await settled()
+  while (session.snapshot.question) { await session.reply('no'); await settled() }
+  expect(desk.lies('brana')).toBe(false)
+  expect(desk.bar('brana')).toEqual(before)
+  expect(session.snapshot.state.encounter!.turns['brana']).toMatchObject({ move: 0, standard: 1 })
+})
+test('nobody gets up unasked: a blow comes from the ground, and says so', async () => {
+  const all = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
+  const { desk, commander, session } = all
+  commander.pointAt('orc')
+  const standing = commander.hint()!.chance!
+  down('brana', all)
+  desk.pressKey(2)
+  commander.pointAt('orc')
+  // -4 on melee attacks, and each point is 5 %.
+  expect(commander.hint()).toMatchObject({ chance: standing - 20, lines: expect.arrayContaining(['From the ground: −4 to hit']) })
+  commander.clickOn('orc')
+  await settled()
+  expect(desk.lies('brana')).toBe(true)
+  expect(session.snapshot.state.encounter!.turns['brana']).toMatchObject({ move: 1, standard: 0 })
+})
+test('the light begins at getting up, and goes over the places that are empty', async () => {
+  const all = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
+  const { desk } = all
+  desk.enterBar({ slot: 15 })
+  down('brana', all)
+  expect(desk.light).toEqual({ slot: 0 })
+  expect(desk.walkBar('up')).toBe(false)
+  desk.walkBar('left')
+  expect(desk.bar('brana')[desk.light!.slot]).not.toBeNull()
+  expect(desk.light!.slot).toBeLessThan(9)
+  desk.pressKey(11)
+  expect(desk.complaint).toContain('Stand up first')
+  desk.pressKey(14)
+  expect(desk.complaint).toContain('Stand up first')
+})
+test('crawling is aimed at a square beside them', async () => {
+  const all = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
+  const { desk, commander, session } = all
+  down('brana', all)
+  desk.pressKey(1)
+  expect(commander.armed).toEqual({ kind: 'crawl' })
+  const square = { point: { x: 2.5, y: 3.5 }, square: { x: 2, y: 3 }, actor: null, thing: null }
+  commander.point(square)
+  expect(commander.hint()).toMatchObject({ title: 'Crawl 5 feet', openings: ['orc'] })
+  commander.click(square)
+  await settled()
+  while (session.snapshot.question) { await session.reply('no'); await settled() }
+  expect(session.snapshot.state.encounter!.positions['brana']).toMatchObject({ x: 2, y: 3 })
+  expect(desk.lies('brana')).toBe(true)
+})
+test('whoever casts finds their spells on the ground too, and the book keeps the usual rows', async () => {
+  const all = await own()
+  const { desk } = all
+  const usual = desk.bar('dagna')
+  down('dagna', all)
+  const help = desk.cells('dagna')[5]!
+  expect(help.title).toBe('Spells that help')
+  expect(help.all.map((a) => a.name)).toEqual(expect.arrayContaining(['Bless', 'Shield of Faith']))
+  expect(help.all.length).toBeLessThanOrEqual(12)
+  desk.open('skills')
+  expect(desk.bar('dagna')).toEqual(usual)
+  desk.close()
+  expect(desk.lies('dagna')).toBe(true)
+})
+test('what was chosen on the ground is remembered for the ground alone', async () => {
+  const all = await own()
+  const { desk } = all
+  down('dagna', all)
+  const i = desk.cells('dagna')[5]!.all.findIndex((a) => a.name === 'Bless')
+  expect(desk.prefer({ slot: 5, i })).toBe(true)
+  expect(desk.cells('dagna')[5]!.front.name).toBe('Bless')
+  expect(Object.keys(all.session.bars['dagna']!.fronts)).toEqual(['ground 5'])
+})

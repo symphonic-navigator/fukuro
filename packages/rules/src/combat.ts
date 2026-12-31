@@ -5,7 +5,7 @@ import { perilsOn } from './harm.ts'
 import { knowsTrap } from './traps.ts'
 import { allOut, endAtEdge } from './pits.ts'
 import { beginOnGround, groundsUnder, meetGrounds, movedOnGround } from './ground.ts'
-import type { Part } from './bonus.ts'
+import type { CountedPart, Part } from './bonus.ts'
 import type { Confirmation, EventOf, Veil } from './events.ts'
 import { stack } from './bonus.ts'
 import { addMonster, inSlot, refresh } from './build.ts'
@@ -885,8 +885,7 @@ function startTurn(w: World, id: string): boolean {
 }
 function bleed(w: World, id: string): void {
   const roll = w.d20(id, 'stabilize', ['stabilize'])
-  const { total: mod, parts } = w.stat(id, 'ability-check.con', { tags: ['ability-check', 'ability-check.con', 'stabilize'] })
-  const dc = 10 - Math.min(0, w.hp(id))
+  const { roll: { goal: dc, bonus: mod }, parts } = previewBleed(w, id)
   const success = roll.natural === 20 || roll.natural + mod + roll.bonus >= dc
   w.log({ type: 'check', actor: id, check: 'stabilize', natural: roll.natural, bonus: mod + roll.bonus, total: roll.natural + mod + roll.bonus, dc, success, parts, faces: facesOf({ goal: dc, bonus: mod + roll.bonus, one: false }) })
   if (success) w.creature(id).stable = true
@@ -894,6 +893,11 @@ function bleed(w: World, id: string): void {
     w.creature(id).damage++
     w.checkDown(id, id, null)
   }
+}
+/** The check at the start of each turn with which somebody dying stops bleeding by themselves: Constitution against 10, harder by each point below 0. */
+export function previewBleed(w: World, id: string): { roll: Roll; parts: CountedPart[] } {
+  const { total, parts } = w.stat(id, 'ability-check.con', { tags: ['ability-check', 'ability-check.con', 'stabilize'] })
+  return { roll: { goal: 10 - Math.min(0, w.hp(id)), bonus: total, one: false }, parts }
 }
 /** Ends the fight when nobody is left who is against somebody else, or when the party has got away. */
 export function checkVictory(w: World): boolean {

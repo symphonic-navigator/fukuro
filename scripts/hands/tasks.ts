@@ -105,6 +105,33 @@ export const TASKS: Task[] = [
       await player.until('it is gone', 'studio.backstage.combat.banner === null', 1)
     },
   },
+  // However a fight ends, the stick walks: nobody has to find out first what it does now.
+  ...(['won', 'fled', 'lost'] as const).map((end): Task => ({
+    name: `Walk on after a fight that was ${end}, with the pointer turned on before it`, scene: 'night-at-the-well', run: async (player) => {
+      await player.until('time stands still', `${TALE}.meeting`, 5)
+      await player.do('Walk on', async (hands) => { await player.says('b', /Walk on/); hands.tap('b') })
+      await player.until('they walk about', `${TALE}.roaming`)
+      await player.do('Turn the pointer on', (hands) => { hands.wait(1); hands.tap('ls') }, { calm: true })
+      await player.says('left-stick', /Point/)
+      await player.do('Strike', async (hands) => {
+        for (let i = 0; i < 8 && !/Attack/.test((await player.deeds()).a?.words ?? ''); i++) (hands.tap('rb'), hands.wait(0.3))
+        hands.tap('a')
+      }, { calm: true })
+      await player.until('they fight', `${TALE}.fighting && studio.commander?.actor && !studio.session.snapshot.busy`, 40)
+      // The end of the fight, without having to play all of it.
+      await player.ask(`(() => { const { session } = studio, { state } = session.real; session.put({ ...state, encounter: { ...state.encounter, winner: '${end === 'won' ? 'heroes' : 'enemies'}', outcome: '${end}' } }); ${TALE}.follow(); return true })()`)
+      await player.ask(end === 'lost' ? `${TALE}.back().then(() => true)` : `${TALE}.goOn().then(() => true)`)
+      await player.until('the fight is over', `!${TALE}.fighting`)
+      await player.look()
+      for (let i = 0; i < 6 && !(await player.ask(`${TALE}.roaming`)); i++) await player.do('Put away what is in the way', (hands) => { hands.wait(0.5); hands.tap('b') }, { calm: true })
+      await player.until('they walk about again', `${TALE}.roaming`)
+      await player.says('left-stick', /Walk/)
+      const from = await player.ask<{ x: number; y: number }>(`${TALE}.middleOf(${TALE}.leader)`)
+      await player.do('Walk', (hands) => { hands.push('left', DOWN); hands.wait(1); hands.let('left') }, { often: true })
+      const to = await player.ask<{ x: number; y: number }>(`${TALE}.middleOf(${TALE}.leader)`)
+      if (Math.hypot(to.x - from.x, to.y - from.y) < 0.5) throw new Error('Nobody has walked.')
+    },
+  })),
   // The words of the rules in a text, without a mouse.
   ...[
     { name: 'Have a word of the rules explained in the book of skills', scene: 'dry-cellar-tavern', open: async (player: Player) => {
@@ -644,6 +671,19 @@ export const TASKS: Task[] = [
       await player.until('it is morning', 'studio.tale.night && !studio.dreams.now')
       await player.do('Get up', async (hands) => { await player.says('a', /Get up/); hands.tap('a') })
       await player.until('the day begins', 'studio.tale.night === null')
+    },
+  },
+  {
+    name: 'Get up from the ground', scene: 'counting-house', run: async (player) => {
+      await myTurn(player)
+      await player.ask(`(() => {
+        const state = structuredClone(studio.session.snapshot.state), id = studio.commander.actor
+        state.instances['on-the-ground'] = { id: 'on-the-ground', feature: 'feature.prone', bearer: { kind: 'creature', id }, source: id, ends: [], state: {} }
+        studio.session.put(state)
+      })()`)
+      await player.until('the bar is that of the ground', `document.querySelector('.g-bars[data-ground]')`, 2)
+      await player.do('Into the bar, and up', async (hands) => { hands.tap('x'); await player.says('a', /Use it/); hands.tap('a') }, { often: true })
+      await player.until('they stand, and the usual bars are back', `!studio.session.snapshot.busy && !studio.desk.lies(studio.desk.selected) && !document.querySelector('.g-bars[data-ground]')`, 20)
     },
   },
   {

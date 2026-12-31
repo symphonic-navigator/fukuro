@@ -1,8 +1,8 @@
 // The action bar: two rows of twelve places that stand as one, each place with a skill or a group. An open group stands above its place. In the book the upper row is changed.
 // What lies where and what a press does: game/desk.ts and docs/cookbook/change-the-action-bar.md.
-import { COLUMN, everything, front, isGroup, keyOf, nameOfPage, PLACES, SWITCHES, type Ability, type BarPlace, type What } from '@fukuro/crpg'
+import { COLUMN, everything, front, GROUND_ROLES, isGroup, keyOf, nameOfPage, PLACES, SWITCHES, type Ability, type BarPlace, type What } from '@fukuro/crpg'
 import { Frame, Glyph, toUi } from '@fukuro/ui'
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { carrierOf, landOn, nameOfPlace } from '../game/carry.ts'
 import { flips, LOCK, STRIP, type Cell } from '../game/desk.ts'
 import { symbolOf } from '../game/symbols.ts'
@@ -12,8 +12,8 @@ const german = typeof navigator !== 'undefined' && navigator.language.startsWith
 /** What is printed on the twelve keys above the letters. */
 const KEYS = [...'1234567890', ...(german ? 'ß´' : '-=')]
 
-interface PlaceProps { studio: Studio; place: BarPlace; ability: Ability | null; cell?: Cell | null; /** With more than one: a group, and this one lies in front. */ group?: Ability[] | undefined; what: What | null; mine: boolean; onLook?: ((at: BarPlace | null) => void) | undefined }
-function Slot({ studio, place, ability, cell, group, what, mine, onLook }: PlaceProps) {
+interface PlaceProps { studio: Studio; place: BarPlace; ability: Ability | null; cell?: Cell | null; /** With more than one: a group, and this one lies in front. */ group?: Ability[] | undefined; what: What | null; mine: boolean; onLook?: ((at: BarPlace | null) => void) | undefined; /** What is written beside the sign, in a wide place. */ words?: ReactNode }
+function Slot({ studio, place, ability, cell, group, what, mine, onLook, words }: PlaceProps) {
   const desk = studio.desk!
   const { carried, light, page } = desk
   const { active, keys } = studio.pad
@@ -52,8 +52,8 @@ function Slot({ studio, place, ability, cell, group, what, mine, onLook }: Place
     <span className="g-place" data-place={nameOfPlace(place)} onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook?.(place) }} onPointerLeave={() => onLook?.(null)}>
       <button type="button" className="g-slot" data-lit={lit ? (carried ? 'hand' : '') : undefined} data-group={group ? '' : undefined} data-round={(!upper && place.slot >= SWITCHES) || undefined} data-stands-in={cell?.wanted ? '' : undefined} data-on={aimed || undefined} data-off={(ability?.problem || ability?.nobody) && !book ? '' : undefined} data-active={stance?.on === true || undefined} data-moving={moving || undefined} data-wanting={carried !== null || undefined}
         aria-label={`${name}${(ability?.problem ?? ability?.nobody) && !book ? `, ${ability!.problem ?? ability!.nobody}` : ''}`} aria-expanded={group ? desk.opened === place.slot : undefined} tabIndex={-1} onClick={press} onContextMenu={(e) => { e.preventDefault(); other() }} onDragStart={(e) => e.preventDefault()}
-        data-holds="" onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onPointerDown={(e) => { stop(); held.current = null; if (canPrefer && e.button === 0) held.current = setTimeout(() => { held.current = desk.prefer(place) ? 'locked' : null }, LOCK); if (!book && !group && e.button === 0 && desk.canLock(ability)) held.current = setTimeout(() => { held.current = desk.lock(place) ? 'locked' : null }, LOCK); if (what && book && !carried) carrierOf(desk).press(e, what, place, landOn(desk)) }}>
-        <Frame kind="slot" as="span">{symbol && <Glyph name={symbol.glyph} color={symbol.color} size="62%" />}</Frame>
+        data-holds="" data-wide={words !== undefined || undefined} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onPointerDown={(e) => { stop(); held.current = null; if (canPrefer && e.button === 0) held.current = setTimeout(() => { held.current = desk.prefer(place) ? 'locked' : null }, LOCK); if (!book && !group && e.button === 0 && desk.canLock(ability)) held.current = setTimeout(() => { held.current = desk.lock(place) ? 'locked' : null }, LOCK); if (what && book && !carried) carrierOf(desk).press(e, what, place, landOn(desk)) }}>
+        <Frame kind="slot" as="span">{symbol && <Glyph name={symbol.glyph} color={symbol.color} size={words === undefined ? '62%' : '2.6em'} />}{words}</Frame>
         {stance && !(group && on > 0) && <i className="g-switch" data-now={stance.locked ? 'locked' : stance.on ? 'on' : 'off'} aria-hidden>{stance.locked ? <Glyph name="lock" size="78%" /> : <i />}</i>}
         {place.i === undefined && !book && (!active || keys) && <small>{upper ? '⇧' : ''}{KEYS[place.slot % PLACES]}</small>}
         {group && <i className="g-more" aria-hidden />}
@@ -124,6 +124,15 @@ function Strip({ studio, id, onLook }: { studio: Studio; id: string; onLook?: Pl
     </span>
   )
 }
+/** In the wide place for getting up: what it costs, and who strikes first. */
+function Rising({ studio, ability, mine }: { studio: Studio; ability: Ability; mine: boolean }) {
+  const commander = studio.commander!
+  const many = mine ? commander.openingsOfUsing(ability).length : 0
+  const { problem, cost } = ability
+  const price = cost === 'free' ? 'Free' : 'Move'
+  // Who they are says the card, and the mark over their heads.
+  return <span className="g-rise"><strong>{ability.name}</strong>{problem ? <span>{problem}</span> : many > 0 ? <span className="g-bad">{price} · {many} may strike</span> : <span>{price} action</span>}</span>
+}
 let turned = 0
 /** Both rows of a hero as one piece: above the player's own, below it the one that is the same for everybody. All words and signs stand above both. `mine`: they can act now. `book`: the upper one alone, to be changed. */
 export function Belt({ studio, id, mine, book = false, onLook }: { studio: Studio; id: string; mine: boolean; book?: boolean; onLook?: PlaceProps['onLook'] }) {
@@ -131,12 +140,13 @@ export function Belt({ studio, id, mine, book = false, onLook }: { studio: Studi
   const bar = desk.bar(id)
   const cells = desk.cells(id)
   const at = desk.light ?? desk.over
+  const ground = !book && desk.lies(id)
   const row = (from: number) => cells.slice(from, from + PLACES).map((cell, n) => {
     const slot = from + n
     const open = desk.opened === slot && cell?.group
     return (
       <div key={slot} className="g-spot" data-open={open || undefined}>
-        <Slot studio={studio} place={{ slot }} ability={cell?.front ?? null} cell={cell} group={cell?.group ? cell.all : undefined} what={bar[slot] ?? null} mine={mine} onLook={onLook} />
+        <Slot studio={studio} place={{ slot }} ability={cell?.front ?? null} cell={cell} group={cell?.group ? cell.all : undefined} what={bar[slot] ?? null} mine={mine} onLook={onLook} {...(ground && n === 0 && cell ? { words: <Rising studio={studio} ability={cell.front} mine={mine} /> } : {})} />
         {open && <Fan studio={studio} slot={slot} cell={cell} mine={mine} onLook={onLook} />}
       </div>
     )
@@ -145,13 +155,13 @@ export function Belt({ studio, id, mine, book = false, onLook }: { studio: Studi
   // Twelve empty places above the bar tell nobody anything. A handle says what they are for, until somebody reaches for them.
   const folded = !book && !cells.slice(PLACES, STRIP).some(Boolean) && !desk.carried && !(at && at.slot >= PLACES && at.slot < STRIP)
   return (
-    <div className="g-bars" data-awake={desk.light !== null || undefined} data-book={book || undefined}
-      onWheel={(e) => { if (e.timeStamp - turned < 220 || Math.abs(e.deltaY) < 4 || desk.pages(id).length < 2) return; turned = e.timeStamp; const n = desk.pages(id).length; desk.openPage((desk.pageOf(id) + (e.deltaY > 0 ? 1 : n - 1)) % n) }}>
-      <div className="g-bar-head"><Tabs studio={studio} id={id} book={book} /><span className="g-lit-name">{at ? at.slot >= STRIP ? `${desk.abilityAt(at)?.name ?? ''}, switched on` : wordsFor(cells[at.slot], at.i !== undefined || desk.opened === at.slot) : ''}</span><Strip studio={studio} id={id} onLook={onLook} /></div>
-      {folded
+    <div className="g-bars" data-awake={desk.light !== null || undefined} data-book={book || undefined} data-ground={ground || undefined}
+      onWheel={(e) => { if (ground || e.timeStamp - turned < 220 || Math.abs(e.deltaY) < 4 || desk.pages(id).length < 2) return; turned = e.timeStamp; const n = desk.pages(id).length; desk.openPage((desk.pageOf(id) + (e.deltaY > 0 ? 1 : n - 1)) % n) }}>
+      <div className="g-bar-head">{ground ? <span className="g-down">On the ground</span> : <Tabs studio={studio} id={id} book={book} />}<span className="g-lit-name">{at ? at.slot >= STRIP ? `${desk.abilityAt(at)?.name ?? ''}, switched on` : wordsFor(cells[at.slot], at.i !== undefined || desk.opened === at.slot) : ''}</span><Strip studio={studio} id={id} onLook={onLook} /></div>
+      {ground ? null : folded
         ? <button type="button" tabIndex={-1} data-ui-skip className="g-bar-fold" title="A second row for what you want at hand. Nothing lies in it yet" aria-label="Fill your own row" onClick={() => desk.change()}><i /></button>
         : <div className="g-belt" role="group" aria-label={`Groups of ${name}`}>{row(PLACES)}</div>}
-      {!book && <div className="g-belt" data-fixed role="group" aria-label={`Skills of ${name}`}>{row(0)}</div>}
+      {!book && <div className="g-belt" data-fixed role="group" aria-label={ground ? `What ${name} can do on the ground` : `Skills of ${name}`}>{ground ? row(0).slice(0, GROUND_ROLES.length) : row(0)}</div>}
     </div>
   )
 }

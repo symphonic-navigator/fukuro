@@ -3,7 +3,7 @@ import { madeOf } from './noises.ts'
 import { addMonster, canReach, change, depthOf, isWonOver, look, mainWeapon, newGame, partnersIn, profile, sees, sizeOf, SPACE, type Content, type CreatureState, type GameState, type Point, type World } from '@fukuro/rules'
 import { CLOTHES, isPerson, PEOPLE as FIGURES } from '@fukuro/assets-heroes'
 import { shownDepth, type ActorView, type CarriedLight, type Look } from '@fukuro/render'
-import { lastingOn } from '@fukuro/crpg'
+import { dyingOf, lastingOn, pointsOf } from '@fukuro/crpg'
 import { readMoves } from '@fukuro/movement'
 import { LOOKS, type Look as PaintedLook } from '@fukuro/portraits'
 import { movesOf } from '../movements.ts'
@@ -201,10 +201,19 @@ const isFlanked = (w: World, id: string): boolean => w.state.encounter?.position
   && w.present().some((foe) => foe !== id && w.isUp(foe) && !w.isAlly(foe, id) && sees(w, id, foe) && canReach(w, foe, id, mainWeapon(w, foe)) === null && !profile(w, foe, mainWeapon(w, foe)).ranged && partnersIn(w, foe, id).some((it) => sees(w, id, it)))
 /** Whoever fights against the party. */
 export const isAgainst = (w: World, creature: CreatureState): boolean => { const color = colorOf(w, creature); return color === SIDE_COLORS.monsters || color === SIDE_COLORS.berserk }
-/** What is serious on whoever fights, three at most. Whoever is dying needs no other word. */
+/** How far it is to death for one of ours, and what the next roll can do. How it stands with an enemy is nothing one sees. */
+function dyingView(w: World, id: string): Pick<ActorView, 'dying'> {
+  if (!w.state.encounter?.positions[id] || w.state.encounter.winner !== null || isAgainst(w, w.creature(id))) return {}
+  const dying = dyingOf(w, id)
+  if (!dying) return {}
+  const { hp, end, share, stable, deadly, chance } = dying
+  return { dying: { share, stable, deadly, text: end === null ? pointsOf(hp) : `${pointsOf(hp)} / ${pointsOf(end)}`, hope: stable ? 'Stable' : `${chance}% to stabilize` } }
+}
+/** What is serious on whoever fights, three at most. Whoever is dying needs no other word, and whoever bleeds no more is in no hurry. */
 function statesOf(w: World, id: string): string[] {
   if (!w.state.encounter?.positions[id] || w.state.encounter.winner !== null) return []
   const all = lastingOn(w, id).filter((it) => it.serious).map((it) => it.feature)
+  if (all.includes('feature.dying') && w.creature(id).stable) return []
   return (all.includes('feature.dying') ? ['feature.dying'] : all).slice(0, 3).map((it) => w.content.feature(it).name)
 }
 export function actorOf(w: World, id: string, at: Omit<Point, 'layer'> & { layer?: number }): ActorView {
@@ -213,7 +222,7 @@ export function actorOf(w: World, id: string, at: Omit<Point, 'layer'> & { layer
   return {
     id, look: lookOf(w, id), at: { ...downAt(w.state, at), ...heightAt(w.state, at) }, space: SPACE[sizeOf(w, id)], color: colorOf(w, creature), label: creature.name,
     health: healthOf(w, id), posture: postureOf(w, id), faint: Boolean(w.rule(id, 'invisible')), ours: w.state.party.some((it) => it.creature === id), against: isAgainst(w, creature),
-    light: lightCarriedBy(w, id), ...(isFlanked(w, id) ? { signs: [FLANKED] } : {}), ...(states.length > 0 ? { states } : {}),
+    light: lightCarriedBy(w, id), ...(isFlanked(w, id) ? { signs: [FLANKED] } : {}), ...(states.length > 0 ? { states } : {}), ...dyingView(w, id),
   }
 }
 /** How high a square of the fight lies, if it does not lie on the ground. */

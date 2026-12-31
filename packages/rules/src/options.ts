@@ -78,6 +78,8 @@ export interface Options {
   potions: { item: string; name: string; action: string; problem: string | null }[]
   /** Things that are aimed, such as scrolls and wands: one of each kind, the one that is nearest to being used up. */
   devices: DeviceOption[]
+  /** On the ground, and awake: they could get up, now or later. */
+  lies: boolean
   standUp: string | null
   standUpCost: Cost
   totalDefense: string | null
@@ -169,6 +171,7 @@ export function optionsFor(w: World, actor: string): Options {
         charges: device.definition.charges === undefined ? null : chargesOf(w, item.id), chance: hurdleOf(w, actor, device)?.chance ?? null, casterLevel: device.casterLevel, dc: device.dc, uses: null,
       }
     }),
+    lies: w.has(actor, 'feature.prone') && w.isUp(actor),
     standUp: w.has(actor, 'feature.prone') ? costProblem(w, actor, standUpCost(w, actor)) : 'is not on the ground',
     standUpCost: standUpCost(w, actor),
     totalDefense: costProblem(w, actor, 'standard'),

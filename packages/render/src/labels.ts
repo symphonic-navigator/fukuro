@@ -18,6 +18,10 @@ const STYLE = `
 .fk-states{padding:1px 7px 2px;border-radius:4px;font-size:13px;font-weight:800;white-space:nowrap;color:#fff;background:#a32314;box-shadow:0 0 0 1px #000a,0 0 8px #ff3b20;animation:fk-alarm .5s ease-in-out 8 alternate,fk-serious 1.2s ease-in-out 4s infinite alternate}
 .fk-states:empty{display:none}.fk-states.is-against{color:#ffe08a;background:#14100ccc;box-shadow:0 0 0 1px #000a;animation:none}
 @keyframes fk-alarm{to{background:#ff4a2e;box-shadow:0 0 0 2px #fff,0 0 16px 3px #ff3b20}}@keyframes fk-serious{to{background:#d43a22;box-shadow:0 0 0 1px #ffb3a4,0 0 14px 2px #ff3b20}}
+.fk-dying{display:grid;justify-items:center;gap:1px;color:#fff;text-shadow:0 1px 2px #000,0 0 5px #000;white-space:nowrap}.fk-dying[hidden]{display:none}
+.fk-dying>b{position:relative;isolation:isolate;min-width:76px;padding:1px 6px 2px;border-radius:4px;overflow:hidden;font-size:14px;font-weight:800;text-align:center;background:#0b0d12d9;box-shadow:0 0 0 1px #000a}
+.fk-dying>b>i{position:absolute;inset:0 auto 0 0;z-index:-1;background:#a35a14;transition:width .3s}.fk-dying.is-deadly>b>i{background:#b3261a}.fk-dying.is-stable>b>i{background:#4a5a66}
+.fk-dying>small{font-size:12px;font-weight:700}
 .fk-note{font-size:17px;font-weight:800;color:color-mix(in srgb,var(--skin-good,${GOOD}) 75%,#fff);text-shadow:0 1px 2px #000,0 0 6px #000;white-space:nowrap}
 .fk-note.is-off{font-size:13px;font-weight:700;color:#e8d9c8}.fk-note.is-bad{color:color-mix(in srgb,var(--skin-bad,${BAD}) 75%,#fff)}
 .fk-note:empty{display:none}
@@ -42,7 +46,7 @@ export class Labels {
   readonly element = document.createElement('div')
   /** What is wanted and what is not, in the colors of the interface around the picture. */
   colors(): { good: string; bad: string } { const style = getComputedStyle(this.element); return { good: style.getPropertyValue('--skin-good').trim() || GOOD, bad: style.getPropertyValue('--skin-bad').trim() || BAD } }
-  #labels = new Map<string, { root: HTMLElement; name: HTMLElement; bar: HTMLElement; fill: HTMLElement; signs: HTMLElement; states: HTMLElement; note: HTMLElement }>()
+  #labels = new Map<string, { root: HTMLElement; name: HTMLElement; bar: HTMLElement; fill: HTMLElement; signs: HTMLElement; states: HTMLElement; note: HTMLElement; dying: HTMLElement; far: HTMLElement; points: HTMLElement; hope: HTMLElement }>()
   #words: (Lifted & { node: HTMLElement })[] = []
   #point = new Vector3()
 
@@ -73,7 +77,7 @@ export class Labels {
       label.root.style.transform = `translate(${screen.x.toFixed(1)}px,${screen.y.toFixed(1)}px) translate(-50%,-100%)`
       label.root.classList.toggle('is-named', named.has(view.id))
       if (label.name.textContent !== view.label) label.name.textContent = view.label
-      label.bar.style.display = view.health === undefined ? 'none' : ''
+      label.bar.style.display = view.health === undefined || view.dying ? 'none' : ''
       const health = Math.max(0, Math.min(1, view.health ?? 0))
       label.fill.style.width = `${health * 100}%`
       // The color says whose side they are on, as in the order of turns, and so does the shape. How much is left is the length.
@@ -91,6 +95,15 @@ export class Labels {
         for (const it of label.states.getAnimations?.() ?? []) it.currentTime = 0
       }
       label.states.classList.toggle('is-against', view.against === true)
+      label.dying.hidden = view.dying === undefined
+      if (view.dying) {
+        const { share, text, hope, stable, deadly } = view.dying
+        label.far.style.width = `${share * 100}%`
+        if (label.points.textContent !== text) label.points.textContent = text
+        if (label.hope.textContent !== hope) label.hope.textContent = hope
+        label.dying.classList.toggle('is-stable', stable)
+        label.dying.classList.toggle('is-deadly', deadly)
+      }
       const signs = (view.signs ?? []).join(' ')
       if (label.signs.textContent !== signs) label.signs.textContent = signs
     }
@@ -122,9 +135,13 @@ export class Labels {
     const make = (name: string, tag = 'div') => Object.assign(document.createElement(tag), { className: name })
     const [root, name, bar, signs, states, note, fill] = [make('fk-label'), make('fk-name'), make('fk-bar'), make('fk-signs'), make('fk-states'), make('fk-note'), document.createElement('i')]
     bar.append(fill)
-    root.append(note, signs, states, name, bar)
+    const [dying, line, far, points, hope] = [make('fk-dying'), document.createElement('b'), document.createElement('i'), document.createElement('span'), document.createElement('small')]
+    line.append(far, points)
+    dying.append(line, hope)
+    dying.hidden = true
+    root.append(note, signs, states, name, bar, dying)
     this.element.append(root)
-    const label = { root, name, bar, fill, signs, states, note }
+    const label = { root, name, bar, fill, signs, states, note, dying, far, points, hope }
     this.#labels.set(id, label)
     return label
   }
