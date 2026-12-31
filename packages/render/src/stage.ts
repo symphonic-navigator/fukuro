@@ -1,4 +1,5 @@
 // The stage: everything you see, and a way to ask what is under the pointer.
+import type { Mouth } from '@fukuro/body'
 import {
   ACESFilmicToneMapping, Box3, Timer, Color, DataUtils, DirectionalLight, Fog, Frustum, Group, HalfFloatType, HemisphereLight, MathUtils, Matrix4, Mesh, MeshBasicNodeMaterial, BoxGeometry, OrthographicCamera, PCFShadowMap, Plane,
   PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RenderPipeline, Scene, Sphere, Vector2, Vector3, WebGPURenderer, type BufferGeometry, type Material, type Node, type Object3D, RenderTarget,
@@ -645,9 +646,9 @@ export class Stage {
     this.camera.loose = false
     this.camera.glide(found.center.x, found.center.y)
   }
-  /** Who says something right now. */
-  setTalking(actor: string | null): void {
-    for (const [id, other] of this.#actors) other.talking = id === actor
+  /** Who says something right now. `mouth` is asked before each picture what their lips do. */
+  setTalking(actor: string | null, mouth: (() => Mouth | null) | null = null): void {
+    for (const [id, other] of this.#actors) [other.talking, other.mouth] = [id === actor, id === actor ? mouth : null]
   }
   /** Somebody does a movement of the game once. Null if they are not there or cannot do it, see `Actor.gesture`. */
   gesture(who: string, movement: string): { seconds: number; stop(): void } | null { return this.#actors.get(who)?.gesture(movement) ?? null }

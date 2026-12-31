@@ -1,5 +1,6 @@
 // Plays recordings. Decoded by the browser itself, without the network.
 import { fileBytes } from '@fukuro/assets-heroes'
+import { listen, mouthAt, type Mouth, type Speech } from '@fukuro/body'
 import { NO_LEVELS, OPEN_AIR, type Ducking, type Jukebox, type Levels, type Room } from '@fukuro/crpg'
 import { BOUNCES } from '@fukuro/ui'
 import { echoOf, frontOf } from './game/place-sound.ts'
@@ -81,11 +82,24 @@ export function heardLately(): Heard[] {
   return [...lately.values()].reverse().map(({ kind, name, at }) => ({ kind, name, now: performance.now() - at < 700 }))
 }
 
-let voice: { who: string; loud: number; gain: GainNode } | null = null
+let voice: { who: string; loud: number; gain: GainNode; /** When it began, by the clock of the sound. */ began: number; speech: Speech } | null = null
+/** Recordings that somebody has listened to already. */
+const speeches = new WeakMap<AudioBuffer, Speech>()
+function speechOf(buffer: AudioBuffer, text: string | undefined): Speech {
+  if (!speeches.has(buffer)) speeches.set(buffer, listen(buffer.getChannelData(0), buffer.sampleRate, text))
+  return speeches.get(buffer)!
+}
+/** What the mouth of whoever speaks does right now. Null: nobody speaks. */
+export function mouthNow(): Mouth | null {
+  if (!voice || !context) return null
+  // What is computed now is heard a little later.
+  return mouthAt(voice.speech, context.currentTime - voice.began - (context.outputLatency || context.baseLatency || 0))
+}
 let hushed: (() => void) | null = null
-/** One voice at a time; a new line cuts off the old one. Without sound the game goes on in silence. Gives back how to stop it. */
-export function playFile(name: string, volume: number, done?: () => void, who = 'narrator', as: 'voices' | 'calls' = 'voices'): () => void {
+/** One voice at a time; a new line cuts off the old one. Without sound the game goes on in silence. `text`: what is said in it, for the lips. Gives back how to stop it. */
+export function playFile(name: string, volume: number, done?: () => void, who = 'narrator', as: 'voices' | 'calls' = 'voices', text?: string): () => void {
   hushed?.()
+  let speaking: typeof voice = null
   let [source, over, free]: [AudioBufferSourceNode | null, boolean, () => void] = [null, false, () => {}]
   const stop = () => {
     over = true
@@ -100,7 +114,7 @@ export function playFile(name: string, volume: number, done?: () => void, who = 
     if (over) return
     const gain = own.createGain()
     gain.gain.value = volume * levelOfVoice(who)
-    const speaking = voice = { who, loud: volume, gain }
+    const speech = speechOf(buffer, text)
     source = own.createBufferSource()
     source.buffer = buffer
     source.connect(gain).connect(own.destination)
@@ -114,6 +128,7 @@ export function playFile(name: string, volume: number, done?: () => void, who = 
       done?.()
     }
     source.start()
+    speaking = voice = { who, loud: volume, gain, began: own.currentTime, speech }
   })().catch((reason: unknown) => {
     console.warn('No sound:', reason)
     if (!over) done?.()

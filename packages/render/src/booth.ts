@@ -1,5 +1,6 @@
 // A small stage for one figure, such as the hero in front of the mirror. It has a picture of its own and draws only while it is shown.
-import { ACESFilmicToneMapping, Box3, Color, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, WebGPURenderer } from 'three/webgpu'
+import { RESTING, type Mouth } from '@fukuro/body'
+import { ACESFilmicToneMapping, Box3, Color, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, Vector3, WebGPURenderer } from 'three/webgpu'
 import type { Catalog, Figure } from './catalog.ts'
 import { disposeAll } from './effects.ts'
 import type { Look } from './view.ts'
@@ -46,6 +47,9 @@ export class Booth {
   /** Where the hand has turned it to. */
   #wanted = 0.35
   #height = 1.6
+  /** Shows only the face, and what the mouth does while somebody speaks. Null: all of the figure. */
+  #close: (() => Mouth | null) | null = null
+  #speaks = 0
 
   static async create(catalog: Catalog, options: { forceWebGL?: boolean; onLost?(why: string): void } = {}): Promise<Booth> {
     const renderer = new WebGPURenderer({ antialias: true, alpha: true, forceWebGL: options.forceWebGL ?? false })
@@ -76,8 +80,10 @@ export class Booth {
       this.canvas.addEventListener('pointercancel', up)
     })
   }
-  /** Shows the picture inside of an element, until `leave`. */
-  enter(element: HTMLElement): void {
+  /** Shows the picture inside of an element, until `leave`. `close`: only the face, whose mouth does what this says. */
+  enter(element: HTMLElement, close: (() => Mouth | null) | null = null): void {
+    this.#close = close
+    this.#wanted = this.#turn = close ? 0.15 : 0.35
     element.prepend(this.canvas)
     this.#observer.disconnect()
     this.#observer.observe(element)
@@ -120,6 +126,18 @@ export class Booth {
   }
   /** Small or tall, everybody fills the picture. */
   #aim(): void {
+    const head = this.#close ? this.#figure?.object.getObjectByName('Head') : undefined
+    if (head) {
+      this.#figure!.pose('idle', 0)
+      this.#turntable.updateMatrixWorld(true)
+      // The bone sits as high as the chin.
+      const nose = head.getWorldPosition(new Vector3()).add(new Vector3(0, 0.05 * this.#figure!.height, 0))
+      const far = (0.21 * this.#figure!.height) / 2 / Math.tan((this.#camera.fov * Math.PI) / 360) / Math.min(1, this.#camera.aspect)
+      this.#camera.position.set(nose.x, nose.y, nose.z + far)
+      this.#camera.lookAt(nose)
+      this.#figure!.seen?.(this.canvas.height / 0.21)
+      return
+    }
     const tall = this.#height * 1.14
     const wide = Math.max(1.1, this.#height * 0.78)
     const share = Math.tan((this.#camera.fov * Math.PI) / 360)
@@ -144,7 +162,12 @@ export class Booth {
     this.#last = now
     this.#turn += (this.#wanted - this.#turn) * (1 - Math.exp(-dt * 10))
     this.#turntable.rotation.y = this.#turn
+    const mouth = this.#close?.() ?? null
     this.#figure?.pose('idle', now / 1000)
+    if (this.#close) {
+      this.#speaks = Math.min(1, Math.max(0, this.#speaks + (mouth ? dt : -dt) * 9))
+      this.#figure?.speak?.(mouth ?? RESTING, this.#speaks)
+    }
     this.#renderer.render(this.#scene, this.#camera)
   }
 }
