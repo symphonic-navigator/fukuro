@@ -25,6 +25,7 @@ Use this when a class can specialise in some of its spells: a slot more for them
 
    ```yaml
    id: feature.evoker
+   name: Evoker
    kind: choice
    tags: [arcane-school]
    on:
