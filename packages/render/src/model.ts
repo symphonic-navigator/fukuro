@@ -4,8 +4,9 @@ import { dot, float, max, mix, normalize, smoothstep, texture, uniform, vec3, ve
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { Baked, Mover, Stance } from '@fukuro/movement'
-import { LASTING, type Figure, type PoseName, type Sitting } from './catalog.ts'
+import { LASTING, type Figure, type FigureAsset, type PoseName, type Sitting } from './catalog.ts'
 import { treadOf, type Tread } from './steps.ts'
+import { landLight, RealMaterial } from './real.ts'
 import { dissolving, figureGlow } from './shared.ts'
 
 /** Which piece of which clip a pose is, in seconds. A blow lands at `hit`, halfway through the pose. */
@@ -26,6 +27,9 @@ export interface ModelInfo {
   grips?: { right: Grip; left: Grip }
   /** The colors of hair, skin and cloth in the picture itself, if the file says where they are (`assets/heroes/tools/mask.ts`). Only then they can get others. */
   own?: Record<Part, string>
+  /** Made like a photograph: no bright edge and no glow of its own, soft corners from the file, and skin that light goes into.
+   *  Skin is where the picture of the colors has an alpha of 1; everything else has less than a half. */
+  real?: boolean
   /** Where a long weapon points while its owner walks, or it would swing with the arm. */
   carry?: Triple
   /** The file has a picture of what gives light by itself, such as embers or eyes (`emissiveTexture`): how bright that is. 1 is as in the picture. */
@@ -67,7 +71,7 @@ export function modelOf(scene: Object3D, animations: AnimationClip[], info: Mode
     if (!(child instanceof Mesh)) return
     child.geometry.userData['shared'] = true
     const old = child.material as MeshStandardMaterial
-    child.material = figureSkin(old, undefined, {}, info.glows)
+    child.material = info.real ? realSkin(old, info.glows) : figureSkin(old, undefined, {}, info.glows)
     if (info.own && old.emissiveMap) files.set(child.name, old)
     // The bounding box of a skinned mesh follows its bones, so measure the points themselves.
     const [at, place] = [new Vector3(), child.geometry.getAttribute('position')]
@@ -199,6 +203,20 @@ export function figureSkin(old: Material, own?: Record<Part, string>, tints: Tin
   }
   material.emissiveNode = glows && !own && from.emissiveMap ? figureGlow(color).add(texture(from.emissiveMap).rgb.mul(glows)) : figureGlow(color)
   return dissolving(material)
+}
+/** The material of the file for figures made like a photograph. */
+export function realSkin(old: Material, glows = 0): RealMaterial {
+  const from = old as MeshStandardMaterial
+  const material = new RealMaterial({
+    map: from.map, normalMap: from.normalMap, normalScale: from.normalScale, roughnessMap: from.roughnessMap, metalnessMap: from.metalnessMap, aoMap: from.aoMap, aoMapIntensity: from.aoMapIntensity,
+    color: from.color, roughness: from.roughness, metalness: from.metalness, side: from.side, vertexColors: from.vertexColors,
+  })
+  const seen = from.map ? texture(from.map) : null
+  material.plain = (seen?.rgb ?? (from.vertexColors ? vertexColor().rgb : vec3(1))).mul(vec3(from.color.r, from.color.g, from.color.b))
+  if (seen) material.skin = smoothstep(0.5, 1, seen.a)
+  material.emissiveNode = glows && from.emissiveMap ? landLight(material.plain).add(texture(from.emissiveMap).rgb.mul(glows)) : landLight(material.plain)
+  dissolving(material)
+  return material
 }
 const linear = (color: string) => { const { r, g, b } = new Color(color); return vec3(r, g, b) }
 

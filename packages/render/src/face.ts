@@ -23,11 +23,14 @@ export interface Head { bone: Object3D; high: number; rest: Quaternion }
 /** Null if there is no bone of that name, or nobody whom it moves. */
 export function headOf(figure: Object3D): Head | null {
   let found: Head | null = null
+  let best = -1
   figure.traverse((child) => {
     const { skeleton, geometry, name } = child as SkinnedMesh
     const at = skeleton?.bones.findIndex((it) => it.name === 'Head') ?? -1
-    // Whoever is made of several meshes has one that is the body. Hair would make the head too high.
-    if (at < 0 || (found && name !== 'body')) return
+    // Whoever is made of several meshes has one that is the head, or else the body. Hair would make the head too high.
+    const rank = ['body', 'head'].indexOf(name)
+    if (at < 0 || (found && rank <= best)) return
+    best = rank
     geometry.computeBoundingBox()
     const { bindMatrix } = child as SkinnedMesh
     const top = geometry.boundingBox!.max.clone().setX(0).applyMatrix4(bindMatrix)

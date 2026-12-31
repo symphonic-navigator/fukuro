@@ -13,23 +13,24 @@ export const FACE_FRAME = { x: 0.07, y: 0.045, side: 0.86 }
 
 /** What of a look can be seen on a photo. Weapons, size and movements cannot, so they make no new one. */
 const SEEN = ['asset', 'skin', 'hair', 'brows', 'style', 'beard', 'beardStyle', 'eyes', 'otherEye', 'iris', 'pupil', 'eyeGlow', 'clothes', 'cloth', 'trim', 'shape', 'wings', 'wingColor', 'ears', 'tail', 'tailColor'] as const
+/** What changes nothing on the photo of a figure of its own, or only makes all of it larger. */
+const UNSEEN = new Set(['calm', 'voice', 'size'])
+const allOf = (look: Look): Look => ({ ...Object.fromEntries(Object.entries(look).filter(([key]) => !UNSEEN.has(key))), asset: look.asset })
 /** What has grown shows in the eyes too. */
 const GROWN = { halo: { grown: 'halo', eyes: '#ffe08a', otherEye: '#ffe08a', iris: 'plain', eyeGlow: 'glowing' }, horns: { grown: 'horns', eyes: '#ff6a2a', otherEye: '#ff6a2a', iris: 'plain', eyeGlow: 'glowing' } } as const
 
-/** Whoever sits in front of the camera. Null for those who have no face to photograph: they are drawn. */
-export function sitterOf(look: Look, expression = 'calm', grown?: Face['grown']): Look | null {
-  if (!isPerson(look.asset)) return null
+/** Whoever sits in front of the camera. `own`: the figure is no person of the engine, but its asset says that it has a face. Null for those who have no face to photograph: they are drawn. */
+export function sitterOf(look: Look, expression = 'calm', grown?: Face['grown'], own = false): Look | null {
+  if (!isPerson(look.asset)) return own ? { ...allOf(look), ...(expression === 'calm' ? {} : { expression }) } : null
   const seen = Object.fromEntries(SEEN.flatMap((key) => (look[key] === undefined || look[key] === null ? [] : [[key, look[key]]])))
   return { ...seen, ...(grown ? GROWN[grown] : {}), ...(expression === 'calm' ? {} : { expression }), asset: look.asset }
 }
 /** These have drawn faces that say more in a small place than a photo. */
 const DRAWN = new Set(['figure.humanoid', 'figure.man', 'figure.woman', 'figure.beast', 'figure.spider', 'figure.elemental', 'figure.light'])
-/** What changes nothing on the photo of a whole creature, or only makes all of it larger. */
-const UNSEEN = new Set(['calm', 'voice', 'size'])
 /** The photo of a whole creature, for a figure of its own that is no person: a snake must not have the face of a man. Null for whoever has a face, taken or drawn. */
-export function creatureShot(look: Look): Wish | null {
-  if (isPerson(look.asset) || DRAWN.has(look.asset)) return null
-  return { look: { ...Object.fromEntries(Object.entries(look).filter(([key]) => !UNSEEN.has(key))), asset: look.asset }, pixels: 256 }
+export function creatureShot(look: Look, own = false): Wish | null {
+  if (own || isPerson(look.asset) || DRAWN.has(look.asset)) return null
+  return { look: allOf(look), pixels: 256 }
 }
 /** Where such a photo lies on a portrait: it is square, and all of it is worth seeing. */
 export const CREATURE_FRAME = { x: 0, y: 1 / 7, side: 1 }
