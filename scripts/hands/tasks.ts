@@ -161,9 +161,10 @@ export const TASKS: Task[] = [
       await player.do('To the book', async (hands) => { await player.says('rb', /To the book/); hands.tap('rb') })
       await player.do('Go to a skill that speaks of a word', async (hands) => { for (let i = 0; i < 30 && !(await player.deeds()).rs?.hold; i++) hands.tap('down') })
     }, still: 'studio.desk.page' },
-    { name: 'Have a word of the rules explained on the page of a hero', scene: 'dry-cellar-tavern', open: async (player: Player) => {
+    { name: 'Have a word of the rules explained on the page with the feats', scene: 'dry-cellar-tavern', open: async (player: Player) => {
       await player.do('Open the gear with the wheel', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('lt'); hands.let('left') })
-      await player.do('Turn to the hero', async (hands) => { for (let i = 0; i < 8 && (await player.ask<string>('studio.desk.page')) !== 'hero'; i++) hands.tap('lb') })
+      await player.do('Turn to the feats', async (hands) => { for (let i = 0; i < 8 && (await player.ask<string>('studio.desk.page')) !== 'feats'; i++) hands.tap('rb') })
+      await player.do('Go to one that speaks of a word', async (hands) => { for (let i = 0; i < 30 && !(await player.deeds()).rs?.hold; i++) hands.tap('down') })
     }, still: 'studio.desk.page' },
   ].map(({ name, scene, open, still }): Task => ({
     name, scene, run: async (player) => {
