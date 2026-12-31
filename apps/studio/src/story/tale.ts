@@ -269,7 +269,7 @@ export class Tale {
   lines: Said[] = []
   /** What somebody has said in passing. It waits until nobody talks any more. */
   #remarks: Line[] = []
-  get news(): News[] { return this.session.messages.all.filter((it) => !it.going && it.kind !== 'note' && it.kind !== 'bad') }
+  get news(): News[] { return this.session.messages.all.filter((it) => !it.going && it.kind !== 'note' && it.kind !== 'bad' && it.kind !== 'warn') }
   hit: Hit | null = null
   /** The next click attacks. */
   armed = false
@@ -2272,7 +2272,8 @@ export class Tale {
   /** Puts the rules' part of the game in the place of what is there, such as before a change that is taken back. */
   restore(state: GameState, events: GameEvent[] = []): string | null {
     if (!this.roaming) return 'not now'
-    this.game = { ...this.game, world: { ...this.game.world, game: state } }
+    // Whoever has come with a new level stands beside their master, and whoever has gone is gone.
+    this.game = { ...this.game, world: arrivals({ ...this.game.world, game: state }, this.deps, this.game.world.ids) }
     this.session.put(state, events)
     this.#o.screen.setActors(this.#views(this.people))
     this.#o.changed()
@@ -2994,7 +2995,7 @@ export class Tale {
   #warn(text: string): void {
     this.said = null
     this.complaint = text
-    this.#add('bad', '', text)
+    this.#add('warn', '', text)
     this.#o.changed()
   }
   calm(): void {

@@ -1,11 +1,12 @@
 /** @jsxImportSource @fukuro/game */
 // A hero in numbers. Whatever the light is on opens into its parts on the right. Levels and the portrait studio are pages behind this one, and belong to the program.
 import { definePart, type Figure, type PartProps } from '@fukuro/game'
-import type { CSSProperties } from '@fukuro/game/react'
-import { Glyph, Heading, Leaning, Lines, Page, Progress, Row, Scale, toneOf, useHand, Who, type GlyphName, Told } from '@fukuro/game/ui'
+import { useState, type CSSProperties } from '@fukuro/game/react'
+import { Glyph, Heading, Leaning, Lines, NameIt, Page, Progress, Row, Scale, toneOf, useHand, Who, type GlyphName, Told } from '@fukuro/game/ui'
 
 function HeroPage({ data, orders, choose }: PartProps<'hero'>) {
   const { hero, main, scores, skills, about, progress, computer } = data
+  const [naming, setNaming] = useState(false)
   const mouse = useHand() === 'mouse'
   const cell = (it: Figure) => (
     <button key={it.id} type="button" className="g-cell" data-deed="" data-about={it.id} data-ui-start={it === main[0] ? '' : undefined} data-on={it.id === about.id || undefined} data-dim={it.dim || undefined} onPointerEnter={(e) => { if (e.pointerType !== 'touch' && mouse) choose(it.id) }} onClick={() => choose(it.id)}>
@@ -18,12 +19,13 @@ function HeroPage({ data, orders, choose }: PartProps<'hero'>) {
       <section className="g-numbers">
         <Who />
         <Heading sub={hero.dead ? 'Dead' : data.acting ? 'Acting right now' : undefined}>Overview</Heading>
-        {hero.classes && <button type="button" className="g-level-way" data-ui-key="x" data-ui-words="Levels" data-deed="Levels" title="Experience and levels" onClick={() => orders.openLevels()}>{progress && <Progress of={progress} />}</button>}
+        {hero.classes && (progress || !data.naming) && <button type="button" className="g-level-way" data-ui-key="x" data-ui-words="Levels" data-deed="Levels" title="Experience and levels" onClick={() => orders.openLevels()}>{progress && <Progress of={progress} />}</button>}
         {data.effects.length > 0 && <div className="g-conditions">{data.effects.map((it, i) => <span key={i} title={it.text ?? undefined} data-ends={it.rounds != null && it.rounds <= 3 ? '' : undefined}><Glyph name={it.glyph as GlyphName} color={it.color} size={20} /><span>{it.name}{it.left && <small>{[...(it.gives ?? []), it.left].join(', ')}</small>}</span></span>)}</div>}
         {cells(main, 4)}
         <div className="g-doors">
           <Row title="Who decides what this hero does in a fight" onClick={() => orders.leaveToComputer(!computer)}><Glyph name="person" size={22} /><span className="words"><b>{computer ? 'The computer plays' : 'I play'}</b><small>Who decides in a fight</small></span></Row>
           <Row title="Attacks of opportunity, counterspells and whatever else happens in the turn of others" onClick={() => orders.openReactions()}><Glyph name="guard" size={22} /><span className="words"><b>Reactions</b><small>Always, ask or never</small></span></Row>
+          {data.naming && <Row data-ui-key="x" data-ui-words="Name" onClick={() => setNaming(true)}><Glyph name="book" size={22} /><span className="words"><b>Give a name</b><small>What {hero.name} is called</small></span></Row>}
           <Row data-ui-key="y" data-ui-words="Portrait" onClick={() => orders.openPortrait()}><Glyph name="camera" size={22} /><span className="words"><b>Portrait studio</b><small>Another picture</small></span></Row>
         </div>
         <Lines at="hero.facts" about={hero.id} />
@@ -39,6 +41,7 @@ function HeroPage({ data, orders, choose }: PartProps<'hero'>) {
         {about.text && <p><Told>{about.text}</Told></p>}
         {about.parts.length > 0 && <dl>{about.parts.map((it, i) => <div key={i} data-unused={it.counts ? undefined : ''} title={it.counts ? undefined : 'Something better of its kind is there already'}><dt>{it.name}{it.kind !== null && ` (${it.kind})`}</dt><dd>{it.value}</dd></div>)}</dl>}
       </aside>
+      {data.naming && naming && <NameIt title="What is the name?" value={hero.name} most={data.naming.longest} onDone={(name) => { setNaming(false); if (name !== null) orders.name(name) }} />}
     </Page>
   )
 }
