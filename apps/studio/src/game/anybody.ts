@@ -23,7 +23,7 @@ export function anybody(start: Start, random: () => number, odd = true, ages?: r
     otherEye: odd && random() < 0.1 ? one(EYES, random) : '',
     iris: one(odd ? IRIS_KINDS.slice(0, 4) : IRIS_KINDS.slice(0, 3), random).id, pupil: odd && random() < 0.08 ? one(PUPIL_KINDS.filter((it) => !('beast' in it)), random).id : 'round',
     // A shaved head is rare.
-    style: random() < 0.08 ? 'shaved' : one(PERSON_HAIR, random).id, beard: start === 'man' && random() < 0.5 ? one(BEARDS, random).id : 'none',
+    style: random() < 0.08 ? 'shaved' : one(PERSON_HAIR.filter((it) => it.id !== 'crown' || (start === 'man' && old > 0.15)), random).id, beard: start === 'man' && random() < 0.5 ? one(BEARDS, random).id : 'none',
     shape: writeShape(shape, start),
   }
 }

@@ -21,6 +21,7 @@ How it works:
 
 | File | What you do there |
 |---|---|
+| `packages/body/src/features.ts` | `FEATURES`: features of a face that no file has, one line each: brow bone, crooked nose, double chin |
 | `packages/body/src/form.ts` | `BODY`, `FACE`: the sliders. `QUIET`: what only data says, such as `legs`. `FACES`: kinds of faces to begin with |
 | `assets/heroes/src/person.ts` | `CLOTHES`, `PERSON_HAIR`, `EYES`, `IRIS_KINDS`, `PUPIL_KINDS`: what there is, and the usual colors. `PEOPLE`: figures to begin with |
 | `apps/studio/src/game/anybody.ts` | Colors in the editor: `SKINS`, `HAIRS`, `CLOTHS`, `TRIMS`. Also people by chance |
@@ -49,11 +50,20 @@ Add it to the list in `anybody.ts`, or to `EYES`. Players can pick any other col
 
    <!-- from: packages/body/src/form.ts -->
    ```ts
-     { name: 'Mouth', sliders: [slider('mouthWidth', 'Width'), slider('lips', 'Lips'), slider('smile', 'Corners')] },
+     { name: 'Mouth', sliders: [slider('mouthWidth', 'Width', -1, 1.3), slider('mouthHeight', 'Height'), slider('mouthForward', 'Forward'), slider('lips', 'Lips', -1, 1.3), slider('lowerLip', 'Lower lip'), slider('smile', 'Corners')] },
    ```
 
 3. A key never changes its name: saves know it.
 4. A shape can also be counted from the points of the woman when the file is opened, so that no file has to change: `seat` and the rounder `bust` in `packages/body/src/curves.ts`. Keep it flat in the middle. A push that comes to a point looks like a cone.
+   **For a face this is the usual way.** Add a line to `FEATURES` in `features.ts` with the key of the slider. It gets a point of the plain woman and says how far that goes; the comment there says how high chin, mouth, nose and eyes are. Her points are those of the man, too, so one line is enough for both. Hair, beards and expressions follow by themselves.
+
+   <!-- from: packages/body/src/features.ts -->
+   ```ts
+     /** The bone above the eyes. */
+     browRidge: (x, y, z) => by(near(x, y, 0.024, 1.606, 0.026, 0.0095) * front(z), 0, -1.5, 6),
+   ```
+
+   To make something narrower, pull each point by a share of its own distance (`chinWidth`), not all by the same millimeters. Otherwise they pile up in a ridge.
 5. Give it a body in `BODIES` of `assets/heroes/tools/check-clothes.ts`, look at the result from the side, and check the clothes.
 
 **A new shape of the eyes.** Add a name and its sliders to `EYE_SHAPES` in `form.ts`. All of them set the same sliders.
@@ -81,7 +91,24 @@ Lines and spots stand in `face-marks.ts`, in meters on the head of the plain wom
 
 **A new kind of face.**
 
-Add a name and some sliders to `FACES`. All that is not in it stands in the middle.
+Add a name and some sliders to `FACES`, for women, men or both. All that is not in it stands in the middle. The editor offers it, and strangers can have it.
+
+1. Say what is special about it with four to six sliders near their ends, and with a few more in between. A face with everything at 0.3 looks like all the others.
+2. Take another nose, another jaw and other eyes than the faces that are there. A test counts how far any two are apart.
+3. The plain face smiles a little. `smile -0.6` makes the mouth straight.
+4. Look at it bald, from the front and the side, next to the others. The address is long, so let a script write it:
+
+   ```
+   /sheet.html?size=360&wide=0.8&gl#[[{"look":{"asset":"figure.person-man","style":"shaved","calm":true,"shape":"noseCrooked 1, jawWidth 1.2"},"face":true,"high":0.17,"turn":55}]]
+   ```
+
+**People who shall not look alike.**
+
+From afar one sees the outline first: hair, beard, height, girth. Then colors, and only then the face. Two old men with the same hairstyle and the same beard are twins, whatever their noses are like. So for everybody with a name: no hairstyle together with a beard twice, and a kind of face of their own.
+
+**A new beard, or hair that code grows.**
+
+An entry in `BEARDS` or `HAIR` of `assets/heroes/src/hair.ts`. No file is needed. `patches` says where a beard grows, one function for each patch: `lip` and `jaw` are there. `bald` keeps the top of the head free. For hair, add the id to `PERSON_HAIR` as well.
 
 **New clothes or a new hairstyle.**
 
@@ -111,7 +138,7 @@ Add a name and some sliders to `FACES`. All that is not in it stands in the midd
 
    <!-- from: assets/heroes/src/person.ts -->
    ```ts
-   export const PERSON_HAIR = [{ id: 'tousled', name: 'Tousled crop' }, { id: 'wavy', name: 'Wavy bob' }, { id: 'half-up', name: 'Long, half up' }, { id: 'topknot', name: 'Topknot' }, { id: 'sidecut', name: 'Sidecut' }] as const
+   export const PERSON_HAIR = [{ id: 'tousled', name: 'Tousled crop' }, { id: 'wavy', name: 'Wavy bob' }, { id: 'half-up', name: 'Long, half up' }, { id: 'topknot', name: 'Topknot' }, { id: 'sidecut', name: 'Sidecut' }, { id: 'curls', name: 'Curls' }, { id: 'crown', name: 'Bald on top' }] as const
    ```
 
 5. Check clothes, first by numbers and then by eye:
