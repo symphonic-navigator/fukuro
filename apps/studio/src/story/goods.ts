@@ -218,9 +218,13 @@ export class Counter {
     const before = this.#world.game.items
     this.#owner.tell([], world)
     this.marks = { ...this.marks, ids: this.marks.ids.filter((id) => !ids.includes(id) || (id !== MONEY && this.line(side, id) !== null && left > 0)) }
-    const moved = going.map(({ name, items }) => ({ name, count: items.filter((id) => world.game.items[id]!.where !== before[id]!.where).length })).filter((it) => it.count > 0)
+    // A key that opens nothing any more has not even come into the bag, and has a message of its own.
+    const now = this.#world.game.items
+    const moved = going.map(({ name, items }) => ({ name, count: items.filter((id) => world.game.items[id]!.where !== before[id]!.where && now[id]).length })).filter((it) => it.count > 0)
     const words = (most?: number) => `${side === 'there' ? 'Taken' : 'Put in'}: ${inWords(moved, this.deps.content, money, most)}`
-    this.#owner.say(words(), words(Infinity))
+    if (moved.length > 0 || money > 0) this.#owner.say(words(), words(Infinity))
+    // That message waits until the window closes, so a word says it here.
+    else if (left === 0) this.#owner.complain(`${going.map((it) => it.name).join(', ')}: of no use any more`)
     if (left > 0) this.#owner.complain('the bag is full')
   }
   /** Everything with one press, money first. The window closes if nothing is left. */

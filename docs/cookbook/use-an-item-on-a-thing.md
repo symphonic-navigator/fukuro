@@ -78,7 +78,7 @@ Use this when something in the world waits for one item: a key for a chest, a ru
 ## Check
 
 ```sh
-npx vitest run packages/crpg/test/links.test.ts   # all green
+npx vitest run packages/crpg/test/links.test.ts apps/studio/test/goods.test.ts   # all green
 pnpm validate                                     # no unknown-item, key-for-sale or key-for-two
 pnpm dev                                          # take the item, click on the thing: the bag has it no more
 ```
@@ -86,7 +86,9 @@ pnpm dev                                          # take the item, click on the 
 ## Pitfalls
 
 - A key for several locks needs `fits: many`. With `fits: one` the first lock uses it up. The check says `key-for-two`; that is fine if the party finds as many keys as there are locks.
-- If somebody picks the lock, or a lever opens it, a key with `fits: one` goes too, unless another thing in the same scene still waits for it. A key that turns up later is gone at the next look into the open chest. An item without `fits` is never taken away like that.
+- If somebody picks the lock, or a lever opens it, a key with `fits: one` goes too, unless another thing in the same scene still waits for it. An item without `fits` is never taken away like that.
+- A key with `fits: one` that turns up when its lock is open already does not go into the bag. The player reads **Found, but of no use any more**, with its name. The story hears that the party got it (`obtained`), and that it is gone. All scenes of the game count: as long as one lock for it is still shut somewhere, also where nobody has been yet, the party keeps it.
+- It is kept all the same if no lock names it as its `key-item` (only the story uses it), if the lock was not `locked` at the beginning, or if somebody has paid a merchant for it. In a conversation it goes when that is over.
 - If a story opens the lock with `set-object`, the key stays until the party touches the thing.
 - A lock that a story locks again does not open with a key that is used up. Give it `fits: many`, or a `dc`.
 - Doors on the way open by themselves with the key, and use it up.

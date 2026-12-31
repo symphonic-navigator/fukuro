@@ -395,8 +395,8 @@
 :is([data-room~=snug], [data-room~=low]) .gui:has(.g-side) .news { display: none }
 /* A conversation that fills the window leaves them the portrait, never the words beside it. */
 [data-room~=snug]:not([data-room~=tight]) .gui:has(.g-talk) .news { max-width: calc(16.5 * var(--u)) }
-/* A plain word stands above the deck, at the top while something else is open there. */
-.g-calls { --at: calc(17.2 * var(--u)); position: absolute; display: grid; gap: calc(0.3 * var(--u)); pointer-events: none; left: 50%; top: calc(var(--g-top, 0px) + 1.2 * var(--u)); translate: -50% 0; z-index: 21; justify-items: center; width: max-content; max-width: min(calc(46 * var(--u)), 94vw) }
+/* A plain word stands above the deck, at the top while something else is open there, and before it: a window has the number 30. */
+.g-calls { --at: calc(17.2 * var(--u)); position: absolute; display: grid; gap: calc(0.3 * var(--u)); pointer-events: none; left: 50%; top: calc(var(--g-top, 0px) + 1.2 * var(--u)); translate: -50% 0; z-index: 31; justify-items: center; width: max-content; max-width: min(calc(46 * var(--u)), 94vw) }
 .gui:has(.g-deck):not(:has(.g-book, .g-talk)) .g-calls { top: auto; bottom: calc(var(--at) + var(--g-bottom) + min(var(--g-asked, 0px), 50vh)); z-index: 8 }
 .gui:has(.g-deck[data-road]) .g-calls { --at: calc(13.6 * var(--u)) } [data-room~=snug] .gui:has(.g-deck[data-road]) .g-calls { --at: calc(25 * var(--u)) }
 :is([data-room~=low], [data-room~=tight]) .gui:has(.g-deck):not(:has(.g-book, .g-talk)) .g-calls { bottom: auto; top: calc(var(--g-top, 0px) + 4 * var(--u)) }

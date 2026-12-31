@@ -4,7 +4,7 @@ import { addItem, BAG, change, itemsIn, type ItemSpec } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions } from '@fukuro/rules-data/node'
 import type { Shop } from '@fukuro/story'
-import { act, bids, groundOf, inspectScene, Atlas, prepare, SceneSchema, sceneWorld, storyItems, usesOf, type Order, type RunEvent, type StoryWorld } from '../src/index.ts'
+import { act, bids, groundOf, inspectScene, isNeedless, Atlas, prepare, SceneSchema, sceneWorld, storyItems, usesOf, type ObjectState, type Order, type OtherScenes, type RunEvent, type StoryWorld } from '../src/index.ts'
 
 const ITEMS = storyItems([
   { data: { id: 'item.rusty-key', name: 'Rusty key', summary: 'For one lock.', fits: 'one' } },
@@ -97,6 +97,33 @@ describe('a key', () => {
     expect([t.world.objects['first'], t.world.objects['second']]).toEqual(['open', 'locked'])
     expect(t.has('item.rusty-key')).toBe(0)
     expect(t.world.places[t.mira]!.x).toBeLessThan(10)
+  })
+})
+
+describe('a key that is found', () => {
+  const later = (objects: object[], states: StoryWorld['objects'], item = 'item.rusty-key', others?: OtherScenes, left: object = {}) => {
+    const t = play(objects, [])
+    return isNeedless({ ...t.world, objects: { ...t.world.objects, ...states }, left: left as never }, { scene: t.scene, content }, item, others)
+  }
+  it('is of no use once its lock is open, whoever has opened it, or broken it', () => {
+    expect(later([chest()], {})).toBe(false)
+    for (const state of ['closed', 'open', 'broken'] as const) expect(later([chest()], { box: state })).toBe(true)
+  })
+  it('is of use as long as one of its locks is shut', () => expect(later([chest(), chest({ key: 'other', at: [3, 6] })], { box: 'open' })).toBe(false))
+  it('is kept if nobody knows what it is for', () => expect(later([], {})).toBe(false))
+  it('is kept if its lock was never shut: the story may still lock it', () => expect(later([chest({ state: 'open' })], {})).toBe(false))
+  it('is kept if it fits many, or is no key', () => {
+    expect(later([chest({ 'key-item': 'item.master-key' })], { box: 'open' }, 'item.master-key')).toBe(false)
+    expect(later([chest({ 'key-item': 'item.ruby' })], { box: 'open' }, 'item.ruby')).toBe(false)
+  })
+  it('may belong to a lock in another scene', () => {
+    const mill = SceneSchema.parse({ name: 'mill', size: [8, 8], creatures: [], objects: [chest()] })
+    const others: OtherScenes = { names: ['mill'], find: () => mill }
+    const been = (state: ObjectState) => ({ mill: { run: { objects: { box: state } } } })
+    expect(later([], {}, 'item.rusty-key', others)).toBe(false)
+    expect(later([], {}, 'item.rusty-key', others, been('locked'))).toBe(false)
+    expect(later([], {}, 'item.rusty-key', others, been('open'))).toBe(true)
+    expect(later([chest({ key: 'here' })], { here: 'open' }, 'item.rusty-key', others)).toBe(false)
   })
 })
 
