@@ -474,6 +474,8 @@ export const SceneSchema = z.strictObject({
   light: z.enum(LIGHTS).optional(),
   walls: z.array(z.strictObject({ asset: z.string(), from: Where, to: Where, thickness: z.number().min(0.2).max(3).default(1), height: Height })).default([]),
   props: z.array(z.strictObject({ /** Only for things that something else in the scene names, such as a chair on which somebody sits. */ key: z.string().min(1).optional(), asset: z.string(), at: Where, height: Height, turn: z.number().default(0), scale: z.number().min(0.2).max(5).default(1) })).default([]),
+  /** What kind of land it is, such as forest or underground: some are at home there. docs/cookbook/say-what-land-it-is.md */
+  terrain: z.array(z.string()).default([]),
   /** Rough ground, as "x,y". */
   difficult: z.array(z.string().regex(/^\d+,\d+$/)).default([]),
   /** What lies or hangs on the ground when the party comes here for the first time: `at` and `size` in squares, or `squares` as "x,y". */
@@ -531,6 +533,13 @@ export function partsNow(scene: Scene, valueOf: (state: string) => unknown): Rec
   }))
 }
 
+/** The game in the kind of land that the scene is. */
+export function inLand(game: GameState, { terrain }: Pick<Scene, 'terrain'>): GameState {
+  if (JSON.stringify(game.terrain ?? []) === JSON.stringify(terrain)) return game
+  const { terrain: _, ...rest } = game
+  return terrain.length === 0 ? rest : { ...rest, terrain: [...terrain] }
+}
+
 export interface Prepared {
   state: GameState
   /** Scene key → creature id. */
@@ -543,7 +552,7 @@ export function prepare(scene: Scene, content: Content, options: { seed?: number
   const seed = options.seed ?? 1
   const { settings } = options
   const start = newGame({ fingerprint: content.fingerprint, dice: options.karmic ?? settings?.karmic ? karmicDice(seed) : seededDice(seed) })
-  const { state, result } = change(start, content, (w) => {
+  const { state, result } = change(inLand(start, scene), content, (w) => {
     const all = place(w, scene, content, {}, settings ? { without: stayAway(scene, settings) } : {})
     if (settings) bendOdds(w, settings)
     return all

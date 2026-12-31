@@ -185,6 +185,8 @@ export const TAGS: Record<string, string> = {
   maneuver: 'any combat maneuver', trip: 'trip', disarm: 'disarm', 'bull-rush': 'pushing somebody back', sunder: 'breaking things', spell: 'comes from a spell', defensive: 'concentration to cast defensively', casting: 'casting', shooting: 'shooting',
   skill: 'check with a skill; its id and tags are there too', noticing: 'on a check: catching sight of something hidden in passing', searching: 'on a check: looking for something hidden on purpose', tracking: 'on a Survival check: following tracks. Checks of a story say so with `tags: [tracking]`', recalling: 'on a check: what somebody knows about a creature they meet',
   footing: 'on an Acrobatics check: keeping one\'s balance on narrow or uneven ground. Checks of a story say so with `tags: [footing]`',
+  endurance: 'on a check or a save: holding out, such as against hunger, heat, cold, a forced march or a long swim. Checks of a story say so with `tags: [endurance]`',
+  peaceful: 'on an ability: using it on somebody is no attack. Between fights it begins none',
   initiative: 'on the roll for initiative',
   posing: 'on a Disguise check: passing for a thing, such as a chest',
   grapple: 'on a combat maneuver: holding somebody and squeezing them',

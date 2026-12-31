@@ -7,11 +7,15 @@ goodSaves: [fort, ref]
 skills: [climb, craft, handle-animal, heal, intimidate, knowledge-dungeoneering, knowledge-geography, knowledge-nature, perception, profession, ride, spellcraft, stealth, survival, swim]
 skillPoints: 6
 table:
-  1: [feature.simple-weapons, feature.martial-weapons, feature.light-armor, feature.medium-armor, feature.shields, feature.track]
+  1: [feature.simple-weapons, feature.martial-weapons, feature.light-armor, feature.medium-armor, feature.shields, feature.track, feature.wild-empathy]
+  3: [feature.endurance]
+  4: [feature.hunters-bond]
 choices:
   favored-enemy: { at: [1, 5], tag: favored-enemy, name: Favored Enemy, text: "A kind of creature you have learned all about. +2 on attacks and damage against it, and on skills that have to do with it." }
   favored-enemy-better: { at: [5], tag: favored-enemy-better, name: Sworn Enemy, text: "Another +2 against one of your favored enemies." }
   combat-style: { at: [2], tag: combat-style, name: Combat Style, text: "A feat of your way to fight, whether you meet what it asks for or not." }
+  favored-terrain: { at: [3], tag: favored-terrain, name: Favored Terrain, text: "A kind of land you are at home in. +2 there on initiative, and on Knowledge (geography), Perception, Stealth and Survival." }
+  hunters-bond: { at: [4], tag: hunters-bond, name: "Hunter's Bond", text: "An animal that comes along and fights beside you, or a closer bond with friends." }
 casting:
   list: ranger
   ability: wis
@@ -25,10 +29,7 @@ glyph: leaf
 look: { cloth: "#35502f", trim: "#33221e", outfit: cowl }
 # Levels to come, for the page that shows them all: docs/cookbook/show-the-levels-of-a-class.md
 ahead:
-  - { at: [1], name: Wild Empathy, text: "Can win over animals as others win over people." }
-  - { at: [3], name: Endurance, text: "Marches, holds their breath and goes hungry longer than others." }
-  - { at: [3, 8, 13, 18], name: Favored Terrain, text: "At home in one more kind of land.", choice: true }
-  - { at: [4], name: "Hunter's Bond", text: "An animal that comes along, or a closer bond with friends.", choice: true }
+  - { at: [8, 13, 18], name: Favored Terrain, text: "At home in one more kind of land, and more in one of the others.", choice: true, of: favored-terrain }
   - { at: [6, 10, 14, 18], name: Combat Style, text: "Another feat of your way to fight.", choice: true, of: combat-style }
   - { at: [7, 10, 13], name: "Spells of level {n}", from: 2, text: "The first spells of this level." }
   - { at: [7], name: Woodland Stride, text: "Undergrowth does not slow them." }

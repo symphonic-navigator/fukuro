@@ -66,9 +66,27 @@ Use this when a class, a feat or anything else that is a feature brings a creatu
    modifiers: [{ stat: skill.engines, value: 2, when: { companion: coal-rat } }]
    ```
 
-   The other way round, from the master to the animal: an `aura` with `affects: linked`.
+7. **From the master to the animal.** An aura that lends the feature itself, only to a companion of this sort and not to whoever has been summoned:
 
-7. **One of many.** Give each animal its own feature with the same `as` and the same tag, and let a class choose by that tag. Whoever learns anew and takes another one gets that one instead.
+   <!-- from: packages/rules-data/content/class-features/favored-terrain.yaml -->
+   ```yaml
+   aura: { feature: feature.favored-terrain, affects: linked, when: { is-companion: animal } }
+   ```
+
+8. **One of many.** Give each animal its own feature with the same `as` and the same tag, and let a class choose by that tag. Whoever learns anew and takes another one gets that one instead.
+
+9. **One more animal companion** for rangers and druids takes two files, in `packages/rules-data/content` or in your game:
+
+   - `creatures/companion-<name>.yaml`: copy `companion-wolf.yaml`. The starting numbers of the animal, with `hitDice`, `bab` and `saves` at 0, because `class.animal-companion` counts them.
+   - `class-features/bond-<name>.yaml`, with both tags. `hunters-bond` offers it to rangers:
+
+      <!-- from: packages/rules-data/content/class-features/bond-wolf.yaml -->
+      ```yaml
+      tags: [hunters-bond, animal-companion]
+      brings: { as: animal, creature: creature.companion-wolf, class: class.animal-companion, level: stat.companion.animal }
+      ```
+
+   A further class with an animal needs a choice with `tag: animal-companion` and a feature like `feature.hunters-bond` that adds its levels to `companion.animal`.
 
 ## Check
 

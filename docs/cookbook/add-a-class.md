@@ -58,6 +58,7 @@ Read next to it: `sorcerer`, `bard` and `ranger` in `packages/rules-data/content
        5: [0, 1]
    ```
 
+   Animals that come along with a class: [give-somebody-a-companion.md](give-somebody-a-companion.md). At home in one kind of land: [say-what-land-it-is.md](say-what-land-it-is.md).
 4. **A new spell list** is only the name of it under `lists` of the spells. Scrolls and wands keep the level of the classes that cast most: a bard's list changes them only for spells that nobody else has.
 5. **Something to choose.** Give each thing a feature with the tag of the choice. A bloodline brings features, spells and actions at a level, all of it in one file:
 
@@ -120,7 +121,6 @@ Read next to it: `sorcerer`, `bard` and `ranger` in `packages/rules-data/content
      - { stat: attack, value: 2, when: { target-is: $choice } }
      - { stat: damage.weapon, value: 2, when: { target-is: $choice } }
      - { stat: skill.all, value: 2, when: { all: [{ target-is: $choice }, { tag: [skill.bluff, knowledge, skill.perception, skill.sense-motive, skill.survival] }] } }
-   glyph: aim
    ```
 
 7. **A song, or something else that costs a round each round.** Three files:

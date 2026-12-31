@@ -1,0 +1,7 @@
+id: feature.bond-viper
+name: Viper
+text: "Climbs and swims, and its bite is poisonous. It fights beside you and grows with you. If it dies, it is back after the next night."
+kind: choice
+tags: [hunters-bond, animal-companion]
+brings: { as: animal, creature: creature.companion-viper, class: class.animal-companion, level: stat.companion.animal }
+glyph: paw

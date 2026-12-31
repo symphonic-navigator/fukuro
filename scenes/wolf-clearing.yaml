@@ -1,6 +1,7 @@
 name: The wolf clearing
 begins: fight
 size: [24, 18]
+terrain: [forest]
 floor: floor.meadow
 mood: day
 props:

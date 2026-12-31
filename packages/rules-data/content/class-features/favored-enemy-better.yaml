@@ -8,4 +8,5 @@ modifiers:
   - { stat: attack, value: 2, when: { target-is: $choice } }
   - { stat: damage.weapon, value: 2, when: { target-is: $choice } }
   - { stat: skill.all, value: 2, when: { all: [{ target-is: $choice }, { tag: [skill.bluff, knowledge, skill.perception, skill.sense-motive, skill.survival] }] } }
+aura: { feature: feature.favored-enemy-better, affects: linked, when: { is-companion: animal } }
 glyph: aim

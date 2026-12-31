@@ -1,6 +1,7 @@
 name: The burning hall
 begins: fight
 size: [24, 20]
+terrain: [urban]
 floor: floor.flagstones
 mood: cellar
 rotation: 45

@@ -1,0 +1,9 @@
+id: feature.animal-rage
+name: Rage
+text: "Flies into a rage: +4 Strength and Constitution, +2 on Will saves, -2 AC. For 6 rounds a day."
+kind: monster-ability
+resources: { animal-rage: { max: 6, per: rest } }
+actions: [action.animal-rage]
+on:
+  turn.started: { handler: upkeep, params: { tag: animal-rage, uses: animal-rage } }
+glyph: rage

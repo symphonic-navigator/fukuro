@@ -1,0 +1,7 @@
+id: feature.bond-badger
+name: Badger
+text: "Bites, claws, and can fly into a rage. It fights beside you and grows with you. If it dies, it is back after the next night."
+kind: choice
+tags: [hunters-bond, animal-companion]
+brings: { as: animal, creature: creature.companion-badger, class: class.animal-companion, level: stat.companion.animal }
+glyph: paw
