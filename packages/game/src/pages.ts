@@ -1569,13 +1569,12 @@ export interface Pages {
     }
     orders: { skip(): void }
   }
-  /** What happens at this moment, where the player looks. At most one find and two plain words. The program knows how long they stay. */
+  /** What happens at this moment, where the player looks. At most one find and two plain words. The program knows how long they stay. A mouse on them does not hold them: it often rests there. */
   moment: {
     data: { moments: readonly MomentNow[] }
     orders: {
+      /** Lets one go before its time. */
       dismiss(id: number): void
-      /** As long as somebody reads, nothing goes. */
-      hold(on: boolean): void
     }
   }
   /** What has just happened. The program knows how long it takes to read a message. */

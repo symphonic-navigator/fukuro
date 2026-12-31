@@ -9,7 +9,7 @@ export default definePart({
   id: 'moment',
   doc: 'What happens at this moment: a find, a danger, words that are called out, and why something does not work.',
   show({ data: { moments }, orders }) {
-    const away = (id: number) => ({ type: 'button' as const, tabIndex: -1, 'data-ui-skip': true, onPointerEnter: () => orders.hold(true), onPointerLeave: () => orders.hold(false), onClick: () => { orders.hold(false); orders.dismiss(id) } })
+    const away = (id: number) => ({ type: 'button' as const, tabIndex: -1, 'data-ui-skip': true, onClick: () => orders.dismiss(id) })
     return (
       <>
         <div className="g-finds" role="status">

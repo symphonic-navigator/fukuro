@@ -36,7 +36,7 @@ export const BURST = 0.95
 
 export class Messages {
   all: readonly Message[] = []
-  /** The mouse is on one of them: nothing goes as long as somebody reads. */
+  /** The mouse is on one of those at the side: none of them goes as long as somebody reads. */
   held = false
   #waiting: Message[] = []
   #count = 0
@@ -100,6 +100,8 @@ export class Messages {
     this.held = on
     this.#changed()
   }
+  /** What stands in the middle of the picture goes by itself, wherever the mouse is: it often just rests there. */
+  holds({ kind }: Pick<Message, 'kind'>): boolean { return this.held && !isMoment(kind) }
   #set(id: number, part: Partial<Message>): void {
     const change = (all: readonly Message[]) => all.map((it) => (it.id === id ? { ...it, ...part } : it))
     this.all = change(this.all)

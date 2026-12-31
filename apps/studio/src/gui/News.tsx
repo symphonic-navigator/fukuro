@@ -8,17 +8,22 @@ import { momentsShown, newsNow } from './screen.ts'
 export function News({ studio }: { studio: Studio }) {
   const messages = studio.session?.messages
   // While a sequence has the camera they wait, and their time with them.
+  const news = !messages || studio.tale?.showing ? [] : newsNow(studio)
+  // One that is taken away from under the mouse, such as by a page, never tells that the mouse has left.
+  const none = news.length === 0
+  useEffect(() => { if (none) messages?.hold(false) }, [none, messages])
   if (!messages || studio.tale?.showing) return null
   return (
     <>
-      {[...newsNow(studio), ...momentsShown(studio)].map((it) => <Clock key={it.id} of={it} messages={messages} />)}
+      {[...news, ...momentsShown(studio)].map((it) => <Clock key={it.id} of={it} messages={messages} />)}
       <Piece studio={studio} name="news" />
       <Piece studio={studio} name="moment" />
     </>
   )
 }
-function Clock({ of: { id, going, again }, messages }: { of: Message; messages: Messages }) {
-  const { held } = messages
+function Clock({ of, messages }: { of: Message; messages: Messages }) {
+  const { id, going, again } = of
+  const held = messages.holds(of)
   const read = useRef(false)
   useEffect(() => {
     if (held && !going) { read.current = true; return }
