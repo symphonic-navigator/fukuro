@@ -269,14 +269,14 @@ export interface PartProps<Id extends string = string> {
   every: Clock
 }
 /** Pages of the engine's book. A part with one of these names takes its place. */
-export const PAGE_IDS = ['map', 'journal', 'bestiary', 'grounds', 'hero', 'gear', 'skills', 'spells', 'formation', 'preparations', 'companions', 'camp'] as const
+export const PAGE_IDS = ['map', 'journal', 'bestiary', 'grounds', 'hero', 'gear', 'potions', 'skills', 'spells', 'formation', 'preparations', 'companions', 'camp'] as const
 /** The three screens the pages stand on: what is out there, one hero, and all of you. */
 export const SCREEN_IDS = ['world', 'hero', 'party'] as const
 export type ScreenId = (typeof SCREEN_IDS)[number]
 /** What a part can replace outside the pages with a pennant: windows, a page behind that of a hero, the levels of difficulty, the quality of the picture, and what is always on the screen. */
 export const WINDOW_IDS = ['goods', 'talk', 'reactions', 'ready', 'difficulty', 'quality', 'party', 'turns', 'quest', 'minimap', 'bar', 'log', 'news', 'moment', 'banner', 'score', 'dream'] as const
 /** What stands on the wheel of the menu, on the road and in a fight, and what a page can take the place of on the wheel of orders. */
-export const WHEEL_IDS = ['map', 'journal', 'hero', 'gear', 'skills', 'spells', 'preparations', 'formation', 'camp', 'sneak', 'rounds', 'numbers', 'log', 'camera', 'score'] as const
+export const WHEEL_IDS = ['map', 'journal', 'hero', 'gear', 'skills', 'spells', 'preparations', 'formation', 'camp', 'sneak', 'rounds', 'potions', 'numbers', 'log', 'camera', 'score'] as const
 export interface Part<Id extends string = string> {
   /** One of PAGE_IDS or WINDOW_IDS takes the place of ours: its pennant, its key and its buttons stay. Any other name is a page more. */
   id: Id
