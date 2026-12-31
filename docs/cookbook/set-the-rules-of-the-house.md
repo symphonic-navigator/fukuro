@@ -25,6 +25,7 @@ Use this to say once, for a whole game, how strict or mild it is: whether fights
      first-aid: none             # only magic keeps the dying alive
      held: end                   # sleep and webs are over when the fight is
      rations: item.trail-ration  # everybody eats one in a night
+     night-risk: 0.25            # one night in four, somebody comes, away from camps
      party-size: any             # everybody comes along
      who-talks: main             # the player's own hero speaks, whoever goes first
      who-rolls: best             # and whoever is best at it rolls

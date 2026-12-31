@@ -6,7 +6,7 @@ import { CombatSchema } from '@fukuro/story'
 import { z } from 'zod'
 import { cutSquares, LIGHTS } from '@fukuro/world'
 import { groundOf, layerSecrets, squareAt, statesOf, type FootprintOf, type LandOf } from './ground.ts'
-import { MusicAreaSchema, SceneMusicSchema } from './music.ts'
+import { MusicAreaSchema, SceneMusicSchema, ShapeSchema } from './music.ts'
 import { SoundscapeSchema } from './soundscape.ts'
 import { RoofSchema, WeatherSchema } from './weather.ts'
 import { TriggerSchema } from './triggers.ts'
@@ -197,8 +197,24 @@ export const SceneCampSchema = z.strictObject({
   radius: z.number().min(5).max(200).default(20),
   /** Here they stand who stay at home. Without any such camp it is the first one. */
   home: z.boolean().default(false),
+  /** How likely the party is attacked in a night here, 0 to 1. A camp is safe if nothing is said. */
+  risk: z.number().min(0).max(1).default(0),
+  /** There is something to eat: nobody touches the rations of the party. "true" for good, a number for so many nights. */
+  supplies: z.union([z.boolean(), z.number().int().min(1)]).default(false),
+  /** What everybody who comes along gets from a whole night here: a feature of the rules, for so many hours. */
+  boon: z.strictObject({ feature: z.string(), hours: z.number().positive().default(24) }).optional(),
 })
 export type SceneCamp = z.infer<typeof SceneCampSchema>
+/** What the nights are like in this scene, or in a part of it, away from its camps. */
+export const SceneNightSchema = z.strictObject({
+  /** Where this counts. Without shapes it is the whole scene. The first one that covers the leader counts. */
+  shapes: z.array(ShapeSchema).default([]),
+  /** How likely the party is attacked in a night, 0 to 1. Without it the setting "night-risk" counts. */
+  risk: z.number().min(0).max(1).optional(),
+  /** Who may come: creatures and groups of this scene. One of them is chosen, and a group comes as a whole. Also those with "away: true", who are nowhere before. Whoever is dead stays away. */
+  raiders: z.array(z.string()).default([]),
+})
+export type SceneNight = z.infer<typeof SceneNightSchema>
 /** Where something is allowed. */
 export const WHEREABOUTS = ['anywhere', 'camps', 'nowhere'] as const
 export type Whereabouts = (typeof WHEREABOUTS)[number]
@@ -473,6 +489,8 @@ export const SceneSchema = z.strictObject({
   passages: z.array(ScenePassageSchema).default([]),
   /** Where the party can rest. With "camps" it can go to the camp from anywhere, and back. Without it the settings decide: anywhere. */
   rest: z.enum(WHEREABOUTS).optional(),
+  /** What the nights are like away from camps: how likely somebody comes, and who. */
+  nights: z.array(SceneNightSchema).default([]),
   /** Where the player chooses who comes along. Without it the settings decide: at camps. */
   swap: z.enum(WHEREABOUTS).optional(),
   /** From how far away one hears a fight, steps and sneaking here, in feet along the ways. Only what is different from the settings: thick walls, wind, a waterfall. */

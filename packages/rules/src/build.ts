@@ -508,6 +508,8 @@ export interface RestOptions {
   heals?: 'all' | 'rulebook'
   /** Normally 8. 0 is no sleep but a blessing or a miracle: all that a night gives, at once, and what somebody concentrates on goes on. */
   hours?: number
+  /** How long they wanted to sleep, if somebody has woken them: 8 when it was over after 3 hours. They get back as much as those hours are worth, rounded down, and what goes in the morning stays: conditions, and what lasts until a rest. */
+  of?: number
   /** The word of the game about each creature, before anything heals and after. */
   before?(w: World, who: string, night: Night): void
   after?(w: World, who: string): void
@@ -518,8 +520,10 @@ export interface RestOptions {
 const FOLLOWS = ['feature.dying', 'feature.disabled', 'feature.collapsed']
 
 /** Eight hours of sleep for the given creatures. One night heals everything but death and what is tagged "lasting". */
-export function rest(w: World, creatures: readonly string[], { heals = 'all', hours = 8, before, after, hungry = [] }: RestOptions = {}): void {
+export function rest(w: World, creatures: readonly string[], { heals = 'all', hours = 8, of = hours, before, after, hungry = [] }: RestOptions = {}): void {
   w.mustWrite('rest')
+  const whole = hours >= of
+  const worth = (n: number): number => (whole ? n : Math.floor((n * hours) / of))
   const nights = new Map<string, Night>()
   const kept = new Set<string>()
   for (const id of creatures) {
@@ -530,8 +534,8 @@ export function rest(w: World, creatures: readonly string[], { heals = 'all', ho
     const own = Object.values(w.state.instances).filter((i) => i.bearer.kind === 'creature' && i.bearer.id === id && i.source !== 'build' && !i.id.includes('>') && !FOLLOWS.includes(i.feature))
     const ending = own.filter((i) => i.ends.some((e) => e.on === 'rest') || (all && isCondition(w, i.feature)))
     const night = w.emit('rest.before', {
-      who: id, hp: !fed ? 0 : all ? creature.damage : Math.max(1, w.stat(id, 'level').total), ability: !fed ? 0 : all ? Math.max(0, ...Object.values(creature.abilityDamage)) : 1,
-      levels: all && fed ? creature.negativeLevels : 0, ends: [...new Set(ending.filter((i) => fed || !isCondition(w, i.feature)).map((i) => i.feature))], spells: fed, uses: fed,
+      who: id, hp: !fed ? 0 : worth(all ? creature.damage : Math.max(1, w.stat(id, 'level').total)), ability: !fed ? 0 : worth(all ? Math.max(0, ...Object.values(creature.abilityDamage)) : 1),
+      levels: all && fed ? worth(creature.negativeLevels) : 0, ends: !whole ? [] : [...new Set(ending.filter((i) => fed || !isCondition(w, i.feature)).map((i) => i.feature))], spells: fed, uses: fed,
     })
     before?.(w, id, night)
     nights.set(id, night)
@@ -552,18 +556,31 @@ export function rest(w: World, creatures: readonly string[], { heals = 'all', ho
     w.heal(id, night.hp, id)
     if (Object.keys(creature.scores).every((a) => creature.scores[a as Ability] === null || w.stat(id, `score.${a}`).total > 0)) w.removeFeature(id, 'feature.collapsed', 'rested')
     creature.temporary = 0
-    if (night.uses) refresh(w, id, 'rest')
-    if (night.spells) for (const book of Object.values(creature.spellbooks)) {
+    if (night.uses && whole) refresh(w, id, 'rest')
+    if (night.uses && !whole) {
+      refresh(w, id, 'combat')
+      const filling = new Set(w.actives(id).flatMap((a) => Object.entries(a.feature.resources).filter(([, r]) => r.empty).map(([name]) => name)))
+      for (const [name, used] of Object.entries(creature.resources)) if (!filling.has(name)) creature.resources[name] = used - worth(used)
+    }
+    if (night.spells && !whole) for (const book of Object.values(creature.spellbooks)) wakeSpells(book, worth)
+    if (night.spells && whole) for (const book of Object.values(creature.spellbooks)) {
       book.prepared.forEach((p) => { p.used = false })
       book.spent = []
       book.fresh = true
     }
   }
-  for (const id of nights.keys()) {
+  if (whole) for (const id of nights.keys()) {
     w.emit('rest', { who: id })
     after?.(w, id)
   }
   w.log({ type: 'rested', who: [...creatures], ...(hours === 8 ? {} : { hours }) })
+}
+/** Some of the spells come back, those of the lowest levels first. */
+function wakeSpells(book: SpellbookState, worth: (n: number) => number): void {
+  const used = book.prepared.filter((p) => p.used).sort((a, b) => a.level - b.level)
+  used.slice(0, worth(used.length)).forEach((p) => { p.used = false })
+  let left = worth(book.spent.reduce((sum, n) => sum + n, 0))
+  book.spent = book.spent.map((n) => { const back = Math.min(n, left); left -= back; return n - back })
 }
 function isCondition(w: World, id: string): boolean {
   const { kind, tags } = w.content.feature(id)

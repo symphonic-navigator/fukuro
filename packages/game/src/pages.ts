@@ -1368,6 +1368,11 @@ export interface Pages {
       tonight: readonly { id: string; name: string; words: string }[]
       /** What the game makes everybody eat in a night: its name, how many are left, who gets one, and what the night would do for them. Null: nobody has to eat in this game. No people while nobody can sleep. */
       rations: { name: string; have: number; people: readonly { id: string; name: string; eats: boolean; words: string }[] } | null
+      /**
+       * What this place does to a night. `camp`: the name of the camp they are at, or null. `risk`: how likely somebody comes, 0 to 1; null: in this
+       * game nobody ever does. `supplies`: there is food for everybody, "always" or for so many more nights, and `rations` is null meanwhile. `boon`: what a whole night here gives everybody.
+       */
+      place: { camp: string | null; risk: number | null; supplies: 'always' | number | null; boon: { name: string; text: string; hours: number } | null }
       /** There is a camp to go to. */
       canVisit: boolean
       /** The party is in the camp and can go back. */

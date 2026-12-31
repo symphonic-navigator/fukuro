@@ -19,6 +19,7 @@ const wood = SceneSchema.parse({
   floors: [{ at: [4, 8], size: [2, 2], height: 5 }], stairs: [{ from: [6, 8], to: [5, 8], top: 5 }],
   links: [{ kind: 'climb', from: [3, 8, 0], to: [4, 8, 5] }], secrets: [{ key: 'nest', name: 'A nest', at: [12, 3] }], camps: [{ key: 'glade', at: [14, 5] }],
   groups: [{ key: 'pack', as: 'foe', members: ['wolf', 'brana'] }], patrols: [{ key: 'round', who: ['wolf'], points: [{ at: [10, 5] }, { at: [10, 8] }] }],
+  nights: [{ shapes: [{ at: [3, 3], size: [2, 2] }], raiders: ['wolf', 'brana'] }, { risk: 0.5, raiders: ['pack'] }],
   places: [{ key: 'bush', means: ['hide'], at: [11, 2], post: ['wolf'] }], fights: [{ key: 'howl' }],
   'music-areas': [{ key: 'brook', shapes: [{ at: [3, 3], size: [2, 2] }], music: { calm: 'water' } }],
 })
@@ -39,6 +40,8 @@ it('everything of a region goes along to where the region lies', () => {
   expect(all.links[0]).toMatchObject({ from: [23, 8, 0], to: [24, 8, 5] })
   expect([all.secrets[0]!.at, all.camps[0]!.at, all.places[0]!.at, all.spots[0]!.at]).toEqual([[32, 3], [34, 5], [31, 2], [7, 7]])
   expect(all.patrols[0]!.points.map((p) => p.at)).toEqual([[30, 5], [30, 8]])
+  // What counted for the whole wood counts for the wood now.
+  expect(all.nights).toEqual([{ shapes: [expect.objectContaining({ at: [23, 3] })], raiders: ['wolf'] }, { shapes: [{ at: [28, 5], size: [16, 10] }], risk: 0.5, raiders: ['pack'] }])
   expect(all.land).toBeUndefined()
   expect(SceneSchema.parse(all)).toEqual(all)
   // The files themselves stay as they are.

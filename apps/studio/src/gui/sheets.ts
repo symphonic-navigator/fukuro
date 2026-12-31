@@ -122,12 +122,14 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
   camp({ tale: open }, party) {
     const tale = open!
     const { roster } = tale
-    const { supper, restProblem } = tale
+    const { supper, restProblem, nightHere: here } = tale
+    const boon = here.boon && content.feature(here.boon.feature)
     const tonight = restProblem !== null ? [] : tale.tonight.map((it) => ({ id: it.id, name: tale.nameOf(it.id), words: morningWords(it) }))
     const wanting = tale.wanting.filter((w, i, all) => all.findIndex((other) => other.id === w.id) === i)
     return {
       data: { people: party.map((p) => ({ ...p, because: roster.find((c) => c.id === p.id)?.because ?? null })), wanting: wanting.map((w) => ({ key: w.dialogue, id: w.id, name: tale.nameOf(w.id), near: w.beside, plays: tale.speakUp.find((s) => s.id === w.id)?.at ?? null })), noSwap: tale.swapProblem, noRest: restProblem, tonight: tonight.filter((it) => it.words !== ''),
         rations: supper && { name: content.item(supper.item).name, have: supper.have, people: restProblem !== null ? [] : supper.people.map((p) => ({ ...p, name: tale.nameOf(p.id), words: tonight.find((it) => it.id === p.id)?.words ?? '' })) },
+        place: { camp: here.camp === null ? null : tale.camps.find((c) => c.key === here.camp)?.name ?? null, risk: tale.hasRaids ? here.risk : null, supplies: tale.deps.settings?.rations ? here.supplies : null, boon: boon ? { name: boon.name, text: boon.text ?? '', hours: here.boon!.hours } : null },
         canVisit: tale.mayVisit, visiting: tale.visiting },
       orders: { swap: (id) => tale.swap(id), rest: () => tale.rest(), feed: (id) => tale.feed(id), talk: (key) => tale.hearOut(key), visit: (on) => tale.visit(on) },
     }

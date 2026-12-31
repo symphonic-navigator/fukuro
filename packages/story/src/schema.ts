@@ -642,6 +642,8 @@ export const SettingsSchema = z.strictObject({
   dream: DreamSchema,
   /** For the game: what everybody who comes along eats in a night, such as item.trail-ration, one each from the bag. Whoever gets none sleeps, but gets nothing back. Those at home and animals find something by themselves, and a night that the story orders costs nothing. "none": nobody has to eat. */
   rations: z.union([z.literal('none'), idOf('item')]).default('none'),
+  /** For the game: how likely the party is attacked in a night away from a camp, 0 to 1. A scene and a camp can say otherwise, and only the scene says who comes: without "raiders" nobody does. */
+  'night-risk': z.number().min(0).max(1).default(0),
   /** For the game: where the party can rest, and where the player chooses who comes along. A scene can say otherwise. */
   rest: z.enum(['anywhere', 'camps', 'nowhere']).default('anywhere'),
   swap: z.enum(['anywhere', 'camps', 'nowhere']).default('camps'),

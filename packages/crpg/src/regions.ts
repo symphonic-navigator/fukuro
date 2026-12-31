@@ -87,7 +87,7 @@ function join(scene: Scene, regions: Scene[]): Scene {
   return {
     ...scene, regions: [], ...(land === undefined ? {} : { land }), ...(looks.length > 0 ? { parts: Object.fromEntries(looks) } : {}), factions,
     'music-areas': every('music-areas'), triggers: every('triggers'), walls: every('walls'), props: every('props'), difficult: every('difficult'), ground: every('ground'), traps: every('traps'), creatures: every('creatures'), secrets: every('secrets'), spots: every('spots'), camps: every('camps'), landmarks: every('landmarks'),
-    passages: every('passages'), hills: every('hills'), floors: every('floors'), stairs: every('stairs'), objects: every('objects'), links: every('links'), groups: every('groups'), patrols: every('patrols'), places: every('places'), fights: every('fights'), items: every('items'),
+    passages: every('passages'), hills: every('hills'), floors: every('floors'), stairs: every('stairs'), objects: every('objects'), links: every('links'), groups: every('groups'), patrols: every('patrols'), nights: every('nights'), places: every('places'), fights: every('fights'), items: every('items'),
   }
 }
 
@@ -122,6 +122,8 @@ function moved(scene: Scene, [dx, dy]: At, gone: ReadonlySet<string>, within: Re
     links: scene.links.map((it) => ({ ...it, from: spot(it.from), to: spot(it.to) })),
     groups: scene.groups.map((it) => ({ ...it, members: here(it.members) })).filter((it) => it.members.length > 0),
     patrols: scene.patrols.map((it) => ({ ...it, who: here(it.who), points: it.points.map(at) })).filter((it) => it.who.length > 0),
+    // What counts for the whole scene counts for this piece of the larger one.
+    nights: scene.nights.map((it) => ({ ...it, shapes: it.shapes.length > 0 ? it.shapes.map(at) : region ? [{ at: [dx + width / 2, dy + height / 2] as At, size: [width, height] as At }] : [], raiders: here(it.raiders) })),
     places: scene.places.map((it) => ({ ...at(it), post: here(it.post) })),
     // "Always" means here, and not in every fight of the whole country.
     fights: region ? scene.fights.map((it) => ({ ...it, with: it.with ?? creatures.map((c) => c.key) })) : scene.fights,

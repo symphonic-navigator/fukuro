@@ -190,7 +190,7 @@ function Fields({ studio, kind, index, change }: { studio: Studio; kind: BlockKi
         <button className="btn" aria-pressed={editor.tool.type === 'patrol'} onClick={() => { editor.use({ type: 'patrol', key: p.key }); if (editor.tool.type !== 'patrol') editor.select({ kind: 'patrol', index }) }}>Add points</button>
       </>
     }
-    case 'camp': { const c = scene.camps[index]!; return <>{name(c.name, 'Camp')}<Num label="Around it (ft)" value={c.radius} min={5} max={200} step={5} onChange={(n) => change((x) => { x.radius = n })} /><label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={c.home} onChange={(e) => change((x) => { x.home = e.target.checked })} />Those who stay at home are here</label></> }
+    case 'camp': { const c = scene.camps[index]!; return <>{name(c.name, 'Camp')}<Num label="Around it (ft)" value={c.radius} min={5} max={200} step={5} onChange={(n) => change((x) => { x.radius = n })} /><label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={c.home} onChange={(e) => change((x) => { x.home = e.target.checked })} />Those who stay at home are here</label><Num label="Risk of a raid at night (%)" value={Math.round(c.risk * 100)} min={0} max={100} step={5} onChange={(n) => change((x) => { x.risk = n / 100 })} /><Num label="Nights with food (0: none)" value={c.supplies === true ? 99 : Number(c.supplies)} min={0} max={99} step={1} onChange={(n) => change((x) => { x.supplies = n === 0 ? false : n >= 99 ? true : n })} /></> }
     case 'passage': {
       const p = scene.passages[index]!
       const there = studio.sceneAt(p.to)
