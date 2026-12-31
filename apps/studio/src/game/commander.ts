@@ -62,6 +62,8 @@ export interface Board {
 interface Wish { who: string; what: Shortcut; command: AnyCommand | null; /** Whom it is for. */ at: string | null; turns: string[] }
 /** A blow that was ordered before the fight. */
 interface Blow { who: string; at: string; /** What they strike with. Null: whatever fits into the turn. */ what: Shortcut | null; /** Why it cannot be done with the turn they have. */ fails: (why: string) => void }
+/** Something that works against somebody right now. `hit` is where one would click for it. */
+export interface Opener { ability: Ability; armed: Armed; chosen: string[]; hit: Hit; command: AnyCommand; /** In percent, if a die has a say or it is sure. */ chance: number | null }
 /** So many turns it stays in mind: a spell that takes a whole round has to wait for the second one. */
 const PATIENCE = 2
 
@@ -141,7 +143,10 @@ export class Commander<B extends Board = Session> {
       if (this.actor !== who || this.armed) return
       this.#eyed = at
       const problem = what && this.use(what)
-      if (what && problem) {
+      // All its attacks are too much for a round of surprise: one now, and the rest of the plan with the next turn.
+      const single = what?.kind === 'full-attack' && problem !== null
+      if (single) this.expect(who, what, null, at)
+      else if (what && problem) {
         // It takes more than the one action of a surprise round: ready with the next turn.
         this.expect(who, what, null, at)
         return fails(problem)
@@ -150,7 +155,7 @@ export class Commander<B extends Board = Session> {
       const intent = this.intent(this.#on(at))
       if (intent && 'command' in intent && !intent.asks) return this.clickOn(at)
       this.arm(null)
-      const charge = !what || (what.kind === 'attack' && what.hand === 'main-hand' && !what.thrown) ? options?.charge.find((t) => t.target === at) : undefined
+      const charge = !what || single || (what.kind === 'attack' && what.hand === 'main-hand' && !what.thrown) ? options?.charge.find((t) => t.target === at) : undefined
       const way = charge?.problem === null ? this.#read((w) => chargePath(w, who, at)) : null
       if (Array.isArray(way) && this.#read((w) => perilsOn(w, who, way)).length === 0) return this.order({ type: 'charge', actor: who, target: at })
       fails(intent && 'problem' in intent ? intent.problem : 'the way there is dangerous')
@@ -314,6 +319,60 @@ export class Commander<B extends Board = Session> {
     if (id === this.#eyed) return
     this.#eyed = id
     this.#changed()
+  }
+  /** Everything that works against somebody from here and in this turn, with the best place for whatever has an area. What leads through something bad is left out. */
+  openersAgainst(target: string): Opener[] {
+    const { actor } = this
+    if (!actor) return []
+    const kept = [this.armed, this.chosen, this.#found, this.#eyed] as const
+    this.#eyed = target
+    try { return this.kitOf(actor).flatMap((ability) => this.#openerWith(ability, target) ?? []) } finally { [this.armed, this.chosen, this.#found, this.#eyed] = kept }
+  }
+  #openerWith(ability: Ability, target: string): Opener | null {
+    if (ability.problem !== null || ability.on !== null) return null
+    const armed = this.#armedFor(ability)
+    if (!armed) return null
+    ;[this.armed, this.chosen] = [armed, []]
+    const aim = this.aiming()
+    if (!aim) return AT_ENEMIES.includes(armed.kind) ? this.#openerAt(ability, armed, [], this.#on(target)) : null
+    if (!this.#means(aim.id, target) || this.#unmoved(aim, target) !== null) return null
+    const { option } = aim
+    if (option.kind === 'self') return this.#caught(aim.id, aim.casterLevel, this.session.snapshot.state.encounter!.positions[this.actor!]!).wanted.includes(target) ? this.#openerAt(ability, armed, [], this.#on(target)) : null
+    if (option.kind === 'place') {
+      const own = this.middleOf(target)
+      for (const spot of [this.#bestPlace(aim), own]) {
+        const hit = spot && this.hitAt(spot)
+        const at = hit && this.#aimAt(hit)
+        const way = at && this.#caught(aim.id, aim.casterLevel, at).wanted.includes(target) ? this.#openerAt(ability, armed, [], hit) : null
+        if (way) return way
+      }
+      return null
+    }
+    // All of it at them, or if it has to be several, at those beside them too.
+    const more = option.count - 1
+    const others = this.session.content.action(aim.id).shots !== undefined ? Array<string>(more).fill(target) : this.targets().filter((id) => id !== target && option.targets.some((t) => t.target === id && t.problem === null)).slice(0, more)
+    return this.#openerAt(ability, armed, others, this.#on(target)) ?? (others.length > 0 ? this.#openerAt(ability, armed, [], this.#on(target)) : null)
+  }
+  #openerAt(ability: Ability, armed: Armed, chosen: string[], hit: Hit): Opener | null {
+    this.chosen = chosen
+    const intent = this.intent(hit)
+    if (!intent || 'problem' in intent || 'arm' in intent || ('command' in intent && intent.asks)) return null
+    const command = this.commandAt(hit)
+    const { state } = this.session.snapshot
+    if (!command || whyNot(state, command, this.session.content) !== null) return null
+    this.#found = hit
+    return { ability, armed, chosen, hit, command, chance: this.hint()?.chance ?? null }
+  }
+  /** Aims with it, as if somebody pointed there: from now on the ground and the card speak of it. */
+  show({ armed, chosen, hit }: Opener): void {
+    ;[this.armed, this.chosen, this.#found] = [armed, chosen, hit]
+    this.#changed()
+  }
+  /** Why nobody can be charged from here. Null: one can, or whoever has the turn does not strike with what they hold. */
+  whyNoCharge(target: string): string | null {
+    const { options, actor } = this
+    if (!options || !actor || options.charge.some((t) => t.target === target && t.problem === null) || this.#read((w) => profile(w, actor, mainWeapon(w, actor)).ranged)) return null
+    return options.hurdles.charge ?? this.#trouble(target).why
   }
   /** A dry run: what this would do to whoever one has in mind, without arming it. Null: it needs nobody. */
   tryOut(ability: Ability): Hint | null {

@@ -50,7 +50,8 @@ export const KEYS: readonly KeyLine[] = [
   { key: 'Space', codes: [' '], place: 'road', what: 'Skip what is playing. Otherwise get the party ready, if somebody can prepare something' },
   { key: 'Z', place: 'road', what: 'Take back what the party has just got ready' },
   { key: 'Enter', place: 'sight', what: 'Sneak up on them. Or begin the fight, once it is said who strikes first' },
-  { key: 'X', place: 'sight', what: 'Strike first: choose who, and at whom' },
+  { key: 'X', place: 'sight', what: 'Strike first: choose who, at whom, and with what' },
+  { key: 'Arrows', codes: ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'], place: 'sight', what: 'What the first strike is: a blow, a charge, a spell. Only what works from there is offered' },
   { key: 'Tab', place: 'sight', what: 'Another hero strikes first. With Shift the one before' },
   { key: 'T', place: 'sight', what: 'Another enemy is struck. With Shift the one before' },
   { key: 'Esc', codes: ['escape'], place: 'sight', what: 'Walk on. Or one step back' },
@@ -106,7 +107,7 @@ export const FOOT: Readonly<Record<'road' | 'sight' | 'strike' | 'opening' | 'fi
     { key: 'X', words: 'Strike first', does: ({ tale }) => tale?.planStrike() }, { key: 'Esc', words: 'Walk on', does: ({ tale }) => tale?.goOnWalking(), when: ({ tale }) => !tale?.sneaking },
   ],
   strike: [
-    { key: 'Enter', words: 'Begin the fight', does: ({ tale }) => tale?.strikeNow() }, { key: 'Tab', words: 'Other hero', does: ({ tale }) => tale?.nextStriker(), when: ({ desk }) => (desk?.party.length ?? 0) > 1 },
+    { key: 'Enter', words: 'Begin the fight', does: ({ tale }) => tale?.strikeNow() }, { key: 'Arrows', words: 'Other skill', does: ({ tale }) => tale?.nextWay(1), when: ({ tale }) => (tale?.plan?.ways.length ?? 0) > 1 }, { key: 'Tab', words: 'Other hero', does: ({ tale }) => tale?.nextStriker(), when: ({ desk }) => (desk?.party.length ?? 0) > 1 },
     { key: 'T', words: 'Other enemy', does: ({ tale }) => tale?.nextStruck(), when: ({ tale }) => (tale?.meeting?.foes.length ?? 0) > 1 }, { key: 'Esc', words: 'Not yet', does: ({ tale }) => tale?.goOnWalking() },
   ],
   opening: [{ key: 'Enter', words: 'Go on', does: ({ overture }) => overture.end() }],

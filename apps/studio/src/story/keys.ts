@@ -2,8 +2,11 @@
 import type { Studio } from '../studio.ts'
 import { aloneItem, orderItems } from '../game/orders.ts'
 import { placeOf } from './goods.ts'
+import { WAYS_IN_ROW } from './meeting.ts'
 import type { Tale } from './tale.ts'
 
+/** Through what one can begin a fight with: beside each other, or a row on. */
+const WAY_KEYS: Readonly<Record<string, number>> = { arrowleft: -1, arrowright: 1, arrowup: -WAYS_IN_ROW, arrowdown: WAYS_IN_ROW }
 /** Says whether the key meant the story. */
 export function taleKey({ desk, stage, dreams, overture }: Studio, tale: Tale, { key: raw, code, repeat, shiftKey, target }: KeyboardEvent): boolean {
   const key = raw.toLowerCase()
@@ -54,6 +57,7 @@ export function taleKey({ desk, stage, dreams, overture }: Studio, tale: Tale, {
     if (key === 'x' && meeting.do === 'sight') return once(() => tale.planStrike())
     if (key === 'tab' && meeting.do === 'strike') return (tale.nextStriker(shiftKey ? -1 : 1), true)
     if (key === 't' && meeting.do === 'strike') return once(() => tale.nextStruck(shiftKey ? -1 : 1))
+    if (WAY_KEYS[key] !== undefined && meeting.do === 'strike') return (tale.nextWay(WAY_KEYS[key]), true)
     if (key === 'escape') return once(() => tale.goOnWalking())
     // The camera still turns.
     return !['w', 'a', 's', 'd', 'q', 'e', 'enter', ' ', 'tab', 'shift'].includes(key) && !/^(arrow|f\d)/.test(key)

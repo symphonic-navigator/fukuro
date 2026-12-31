@@ -17,11 +17,11 @@ const content = rulesContent(loadDefinitions())
 const { footprint, land } = new Catalog(BASE_ASSETS)
 const slow = { 'time-to-notice': 2.2, 'stop-for-enemies': true }
 /** Two heroes, and goblins down a meadow. They look to the middle of it, so to the other side of a long one. */
-function open({ settings = slow as object, away = true, goblins = [[18, 10]] as [number, number][], group = false, weapon = null as string | null, from = 4, more = {} as Partial<TaleOptions> } = {}) {
+function open({ settings = slow as object, away = true, goblins = [[18, 10]] as [number, number][], group = false, weapon = null as string | null, from = 4, more = {} as Partial<TaleOptions>, mira = 'fighter', level = 3 } = {}) {
   const scene = SceneSchema.parse({
     name: 'Meadow', size: [away ? 60 : 20, 20],
     creatures: [
-      { key: 'mira', hero: { ...hero('fighter', 3, 'Mira'), ...(weapon ? { equipment: [{ item: weapon }] } : {}) }, at: [from, 10] },
+      { key: 'mira', hero: { ...hero(mira, level, 'Mira'), ...(weapon ? { equipment: [{ item: weapon }] } : {}) }, at: [from, 10] },
       { key: 'bram', hero: hero('fighter', 3, 'Bram'), at: [3, 10] },
       ...goblins.map((at, i) => ({ key: `gob${i}`, monster: 'creature.goblin', at })),
     ],
@@ -113,6 +113,86 @@ it('the blow that begins a fight falls without a second order: a charge, a shot,
   expect(bow.orders.filter((it) => it.actor === bow.t.ids['mira'] && it.type === 'attack')).toHaveLength(1)
   const far = await strike(null, 8)
   expect([far.orders.length, far.fails.mock.calls.length]).toEqual([0, 1])
+})
+/** Stands `from` squares along the meadow, with the plate for the first strike open. */
+const plan = async (o: Parameters<typeof open>[0]) => {
+  const t = open(o)
+  const commander = new Commander(t.session)
+  const fails = vi.fn()
+  t.tale.strikes = (who, at, what) => commander.strike(who, at, fails, what)
+  t.tale.casts = (who, what, atOnce, at) => commander.expect(who, what, atOnce, at)
+  const orders = vi.spyOn(t.session, 'order')
+  await t.tale.start()
+  await t.pass(3, () => t.tale.meeting !== null)
+  t.key('x')
+  return { ...t, fails, ways: () => t.tale.plan!.ways.map((it) => it.ability.name), way: () => t.tale.plan!.way?.ability.name, orders: () => orders.mock.calls.map(([it]) => it as { type: string; actor?: string; target?: string }) }
+}
+it('only what works from there is offered: a charge from afar, and no blow that does not reach', async () => {
+  // Four squares between them: 25 feet, and a surprised enemy can be charged as far as one walks, 30 feet.
+  const t = await plan({ from: 13 })
+  expect(t.ways()).toEqual(['Charge'])
+  expect(t.tale.hint()).toMatchObject({ title: 'Charge: Goblin', chance: expect.any(Number) })
+  expect(t.tale.overlays().marked).toEqual([t.ids['gob0']])
+  t.key('Enter')
+  await t.pass(3)
+  expect([t.orders()[0], t.fails.mock.calls]).toMatchObject([{ type: 'charge', actor: t.ids['mira'], target: t.ids['gob0'] }, []])
+})
+it('beside them it is a blow, a trip or a push, and the plate says why there is no charge', async () => {
+  const t = await plan({ from: 17 })
+  expect(t.ways()).not.toContain('Charge')
+  expect(t.ways()).toEqual(expect.arrayContaining(['Trip', 'Bull rush']))
+  expect(t.tale.plan!.way!.ability.shortcut.kind).toBe('attack')
+  expect(t.tale.meetingWords!.lines.join()).toMatch(/No charge: too close/)
+  t.tale.chooseWay(t.tale.plan!.ways.find((it) => it.ability.name === 'Trip')!.ability.key)
+  expect(t.way()).toBe('Trip')
+  t.key('ArrowLeft')
+  t.key('ArrowRight')
+  expect(t.way()).toBe('Trip')
+  t.key('Enter')
+  await t.pass(3)
+  expect(t.orders()[0]).toMatchObject({ type: 'trip', actor: t.ids['mira'], target: t.ids['gob0'] })
+})
+it('a spell begins it as well, goes off at once, and is aimed where it catches them', async () => {
+  const t = await plan({ mira: 'wizard', level: 5, from: 8, goblins: [[18, 10], [18, 12]] })
+  // A blow with a staff hits less often than not: a wizard is not sent running by accident.
+  expect(t.tale.plan!.way!.ability.action).not.toBeNull()
+  const spell = t.tale.plan!.ways.find((it) => it.ability.shortcut.kind === 'spell')!
+  t.tale.chooseWay(spell.ability.key)
+  t.key('Enter')
+  await t.pass(3)
+  expect(t.orders()[0]).toMatchObject({ type: 'cast', actor: t.ids['mira'], spell: (spell.ability.shortcut as { spell: string }).spell })
+})
+it('an area is laid where it catches the one who is meant, and spares the party', async () => {
+  const t = await plan({ mira: 'wizard', level: 5, from: 8 })
+  const areas = t.tale.plan!.ways.filter((it) => 'at' in it.command)
+  expect(areas.length).toBeGreaterThan(0)
+  for (const { ability } of areas) {
+    t.tale.chooseWay(ability.key)
+    expect([ability.name, t.tale.hint()!.lines.join(), t.tale.hint()!.warning]).toEqual([ability.name, expect.stringContaining('Goblin'), undefined])
+  }
+})
+it('on their guard there is a whole turn for it: one charges twice as far, and it waits for the turn', async () => {
+  const t = open({ from: 6 })
+  await t.tale.start()
+  await t.pass(3, () => t.tale.meeting !== null)
+  const gob = t.ids['gob0']!
+  t.tale.game = { ...t.tale.game, world: { ...t.tale.game.world, notices: { [gob]: { [t.ids['mira']!]: { level: 'suspicious', at: t.tale.places[t.ids['mira']!]!, since: 0 } } } } }
+  t.key('x')
+  expect(t.tale.meetingWords!.title).toBe('Mira attacks')
+  expect(t.tale.plan!.ways.map((it) => it.ability.name)).toContain('Charge')
+})
+it('Rapid Shot has to wait until after the surprise, the plate says so, and the bow is offered', async () => {
+  const t = await plan({ mira: 'ranger', from: 8 })
+  expect(t.tale.meetingWords!.lines.join()).toMatch(/Needs a whole turn, so not before the next one: .*Rapid Shot/)
+  expect(t.tale.plan!.way!.ability.shortcut.kind).toBe('attack')
+  t.key('Enter')
+  await t.pass(3)
+  expect(t.orders()[0]).toMatchObject({ type: 'attack', actor: t.ids['mira'], target: t.ids['gob0'] })
+})
+it('too far for everything: nothing is offered, and the plate says so', async () => {
+  const t = await plan({ from: 6 })
+  expect([t.ways(), t.tale.hint()]).toEqual([[], null])
+  expect(t.tale.meetingWords!.lines.join()).toMatch(/Mira can do nothing to Goblin from here with that one action\..*No charge: too far to charge: \d+ feet, and 30 are possible/)
 })
 it('one step back leads from the blow to the choice', async () => {
   const t = open()

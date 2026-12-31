@@ -5,6 +5,8 @@ import { listed } from './peril.ts'
 
 /** Time stands still, and the player chooses. `sight`: enemies who know nothing yet. `strike`: who begins the fight, and at whom. */
 export type Meeting = { do: 'sight'; foes: string[]; who: string } | { do: 'strike'; foes: string[]; who: string; at: string }
+/** So many skills stand beside each other on the plate. */
+export const WAYS_IN_ROW = 3
 /** Why a fight has begun. */
 export type How = 'noticed' | 'strike' | 'ambush' | 'talk' | 'story'
 export interface Why {
@@ -49,8 +51,10 @@ export function reachWords(world: StoryWorld, deps: RunDeps, who: string, at: st
   const { ranged, speed } = look(world.game, deps.content, (w) => ({ ranged: profile(w, who, mainWeapon(w, who)).ranged, speed: w.stat(who, 'speed').total }))
   return ranged ? 'With their weapon they can shoot from here.' : feet <= 10 ? 'Close enough to strike at once.' : feet - 5 <= speed ? 'Near enough to charge with that one action.' : `Too far for that one action: a charge reaches ${speed} feet.`
 }
-/** What comes of it if `who` strikes first. */
-export function strikeWords(world: StoryWorld, deps: RunDeps, { foes, who, at }: Extract<Meeting, { do: 'strike' }>, nameOf: Named): { title: string; lines: string[] } {
+/** Everybody who would be in it, and has noticed nothing. With somebody like that the fight begins with a round of surprise: one action for each. */
+export const surprises = (world: StoryWorld, deps: RunDeps, foes: readonly string[]): boolean => unawareOf(world, [...foes, ...broughtAlong(world, deps, foes)]).length > 0
+/** What comes of it if `who` strikes first. `plan`: what they can do. */
+export function strikeWords(world: StoryWorld, deps: RunDeps, { foes, who, at }: Extract<Meeting, { do: 'strike' }>, nameOf: Named, plan: { way: unknown; noCharge: string | null; waits: readonly string[]; others: readonly string[] } | null = null): { title: string; lines: string[] } {
   const rest = broughtAlong(world, deps, foes)
   const all = [...foes, ...rest]
   const unaware = unawareOf(world, all)
@@ -58,7 +62,7 @@ export function strikeWords(world: StoryWorld, deps: RunDeps, { foes, who, at }:
   const feet = feetBetween(world, who, at)
   return {
     title: unaware.length > 0 ? `${nameOf(who)} strikes first` : `${nameOf(who)} attacks`,
-    lines: [`At ${nameOf(at)}, ${feet} feet away`, ...restWords(rest, foes), ...(unaware.length === 0 ? ['They are on their guard: the initiative decides who begins.'] : [unaware.length === all.length ? 'They have noticed nothing: each of you has one action before they do.' : `${groupWords(unaware, nameOf)} ${unaware.length > 1 ? 'have' : 'has'} noticed nothing. ${groupWords(guard, nameOf)} ${guard.length > 1 ? 'are' : 'is'} on guard, and acts in the surprise round too.`, reachWords(world, deps, who, at)])],
+    lines: [`At ${nameOf(at)}, ${feet} feet away`, ...restWords(rest, foes), ...(unaware.length === 0 ? ['They are on their guard: the initiative decides who begins.'] : [unaware.length === all.length ? 'They have noticed nothing: each of you has one action before they do.' : `${groupWords(unaware, nameOf)} ${unaware.length > 1 ? 'have' : 'has'} noticed nothing. ${groupWords(guard, nameOf)} ${guard.length > 1 ? 'are' : 'is'} on guard, and acts in the surprise round too.`]), ...(plan && !plan.way ? [`${nameOf(who)} can do nothing to ${nameOf(at)} from here${unaware.length > 0 ? ' with that one action' : ''}.${plan.others.length > 0 ? ` ${listed(plan.others.map(nameOf))} can.` : ''}`] : []), ...(plan && plan.waits.length > 0 ? [`Needs a whole turn, so not before the next one: ${listed(plan.waits)}.`] : []), ...(plan?.noCharge ? [`No charge: ${plan.noCharge}.`] : [])],
   }
 }
 

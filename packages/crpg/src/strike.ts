@@ -21,8 +21,9 @@ export const isStrike = (ability: Ability, { content }: Pick<RunDeps, 'content'>
  * The game as if it were somebody's turn in a fight, with everybody who is around: what aiming needs to know. Nothing is
  * rolled, and nothing of it is kept. Those who are no enemies count as friends, so that nobody is offered as a target who
  * has done nothing. `all`: with those who lie in wait too. They are no secret for the rules, but for whoever aims.
+ * `short`: with the one action somebody has in a round of surprise.
  */
-export function momentOf(world: StoryWorld, deps: RunDeps, who: string, all = false): GameState | null {
+export function momentOf(world: StoryWorld, deps: RunDeps, who: string, { all = false, short = false } = {}): GameState | null {
   const { ground, content, scene } = deps
   if (world.brawl || !marching(world, content).includes(who)) return null
   const ours = (id: string) => isOurs(world, id)
@@ -43,7 +44,7 @@ export function momentOf(world: StoryWorld, deps: RunDeps, who: string, all = fa
     w.creature(who).controller = 'player'
     layerSecrets(w, scene, ground, squareOf)
     w.state.encounter = {
-      calm: true, map, positions: {}, order: [], current: 0, round: 1, surprise: false, unaware: [], acted: here.filter(ours), turns: {}, opportunities: {}, ready: {}, delaying: [], waiting: [], casting: {}, finished: [],
+      calm: true, map, positions: {}, order: [], current: 0, round: 1, surprise: short, unaware: [], acted: here.filter(ours), turns: {}, opportunities: {}, ready: {}, delaying: [], waiting: [], casting: {}, finished: [],
       fixtures: fixturesOf(world, deps, strangers), coming: [], winner: null, outcome: null, enmity, truces: [], gone: [], recognised: [], place: null, first: null, partyCanDie: settingsOf(deps).falling === 'dies',
     }
     const { encounter } = w.state
@@ -56,7 +57,7 @@ export function momentOf(world: StoryWorld, deps: RunDeps, who: string, all = fa
       if (id !== who) encounter.opportunities[id] = 1000
       w.touch()
     }
-    encounter.turns[who] = newTurn(w, who, false)
+    encounter.turns[who] = newTurn(w, who, short)
   }).state
 }
 
@@ -102,7 +103,7 @@ export function doStrike(world: StoryWorld, deps: RunDeps, who: string, ability:
   const no = (because: string): Struck => ({ ok: false, because })
   const problem = deedProblem(world, deps, who, ability)
   if (problem !== null) return no(problem)
-  const moment = momentOf(world, deps, who, true)
+  const moment = momentOf(world, deps, who, { all: true })
   if (!moment) return no('cannot act now')
   const strike = look(moment, content, (w) => { const it = strikeOf(w, command); return it && { ...it, cost: costOf(w, who, it.action) } })
   if (!strike) return no('not there now')

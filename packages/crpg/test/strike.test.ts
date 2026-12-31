@@ -46,7 +46,7 @@ describe('spells that harm, on the road', () => {
     })
     // Whoever lies in wait is not given away by it.
     expect(moment.encounter!.positions[ids['lurker']!]).toBeUndefined()
-    expect(momentOf(world, deps, 'iselin', true)!.encounter!.positions[ids['lurker']!]).toBeDefined()
+    expect(momentOf(world, deps, 'iselin', { all: true })!.encounter!.positions[ids['lurker']!]).toBeDefined()
     expect([JSON.stringify(world), moment.dice]).toEqual([before, world.game.dice])
   })
   it('whoever would be struck is named, and nothing has happened yet', () => {
