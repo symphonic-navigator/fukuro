@@ -86,7 +86,7 @@ Use this when a class, a feat or anything else that is a feature brings a creatu
       brings: { as: animal, creature: creature.companion-wolf, class: class.animal-companion, level: stat.companion.animal }
       ```
 
-   A further class with an animal needs a choice with `tag: animal-companion` and a feature like `feature.hunters-bond` that adds its levels to `companion.animal`.
+   A further class with an animal needs a choice with `tag: animal-companion` and a feature like `feature.hunters-bond` that adds its levels to `companion.animal`. A choice that hangs on something else, as for the Animal domain of clerics, comes with the handler `open-choice`: see `animal-domain.yaml`.
 
 10. **One more familiar** for wizards takes two files:
 

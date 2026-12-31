@@ -176,16 +176,16 @@ export const ACTIONS: ActionHandler<any>[] = [
     run(ctx) { for (const id of ctx.targets) for (const feature of ctx.params.features) ctx.removeFeature(id, feature, ctx.params.reason) },
   }),
   defineActionHandler({
-    name: 'hit-dice-pool', doc: 'Affects creatures up to a number of hit dice, the weakest first, each with a save. A spell knows its DC, everything else says it in `dc`. With `in-all` those who have the feature already from whoever does it count against the pool, and are left alone.',
-    params: z.strictObject({ pool: Amount, save: z.enum(['fort', 'ref', 'will']), dc: Amount.optional(), feature: FeatureId, duration: Lasting, 'in-all': z.boolean().default(false) }),
+    name: 'hit-dice-pool', doc: 'Affects creatures up to a number of hit dice, the weakest first, each with a save. A spell knows its DC, everything else says it in `dc`. With `in-all` those who have the feature already from whoever does it count against the pool, and are left alone. `dice` are rolled on top of the pool.',
+    params: z.strictObject({ pool: Amount, dice: z.string().optional(), save: z.enum(['fort', 'ref', 'will']), dc: Amount.optional(), feature: FeatureId, duration: Lasting, 'in-all': z.boolean().default(false) }),
     run(ctx) {
-      const { pool, save, feature, duration } = ctx.params
+      const { pool, dice: more, save, feature, duration } = ctx.params
       const dice = (id: string) => ctx.stat(id, 'level').total
       const { tags } = ctx.content.feature(feature)
       const spell = ctx.action.spell
       const dc = ctx.params.dc === undefined ? ctx.dc : ctx.value(ctx.params.dc)
       const had = ctx.params['in-all'] ? Object.values(ctx.state.instances).filter((it) => it.feature === feature && it.source === ctx.self && it.bearer.kind === 'creature').map((it) => it.bearer.id) : []
-      let left = ctx.value(pool) - had.filter((id) => ctx.state.creatures[id] && !ctx.creature(id).dead).reduce((sum, id) => sum + dice(id), 0)
+      let left = (more ? ctx.roll(more, ctx.self, ctx.action.name, 1, { bonus: ctx.value(pool) }) : ctx.value(pool)) - had.filter((id) => ctx.state.creatures[id] && !ctx.creature(id).dead).reduce((sum, id) => sum + dice(id), 0)
       for (const id of ctx.targets.filter((it) => !had.includes(it)).sort((a, b) => dice(a) - dice(b) || (a < b ? -1 : 1))) {
         if (dice(id) > left) break
         left -= dice(id)

@@ -1,5 +1,5 @@
 // People made of one body. The body, clothes and hair come from `@fukuro/body` as numbers; here they get bones, pictures, colors and a light.
-import { bonesOf, BodyShaper, EYE, Follower, HEAD, LOOSE, placed, SEAM, settle, slacken, stoop, type BodyFile, type BodyInfo, type Drawn, type Shape, type Slice, type Surface, type Turn, type Turns, type Vec, type WornInfo } from '@fukuro/body'
+import { bonesOf, BodyShaper, expressionOf, EYE, Follower, HEAD, LOOSE, mimicOf, placed, SEAM, settle, SPEAKING, speakingFace, slacken, stoop, type BodyFile, type BodyInfo, type Drawn, type Mimic, type Shape, type Slice, type Surface, type Turn, type Turns, type Vec, type WornInfo } from '@fukuro/body'
 import { Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshStandardNodeMaterial, NoColorSpace, QuaternionKeyframeTrack, RepeatWrapping, Skeleton, SkinnedMesh, SRGBColorSpace, Texture, Vector3, Vector4, VectorKeyframeTrack, type Interpolant, type Node, type Object3D } from 'three/webgpu'
 import { abs, atan, attribute, cos, cross, dFdx, dFdy, dot, equal, float, inverseSqrt, max, min, mix, normalMap, normalView, positionView, select, sin, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl'
 import { bake, earsAlone, tailAlone, wingsAlone, type Library, type Mover, type Moves } from '@fukuro/movement'
@@ -199,7 +199,8 @@ function skinOf(pictures: SkinPictures, usual: BodyInfo['usual']): MeshStandardN
   const bow = max(float(1).sub(along.mul(along)), 0).toVar()
   const above = rest.y.sub(mix(float(SEAM.woman.y), float(SEAM.man.y), man)).sub(mix(float(SEAM.woman.up), float(SEAM.man.up), man).mul(rest.x).mul(rest.x)).toVar()
   // A round mouth has no corners, so those of the picture have to go.
-  const [row, clenched] = [step(0.5, mouth.w), step(1.5, mouth.w)]
+  // Whoever speaks goes from one kind of teeth to the other without a jump.
+  const [row, clenched] = [mouth.w.min(1), mouth.w.sub(1).max(0)]
   const corners = smoothstep(mouth.z.mul(0.94), mouth.z.mul(1.1), aside).mul(fall(0.04, 0.046, aside)).mul(fall(0.0045, 0.008, abs(above))).mul(step(0.0001, mouth.y)).mul(float(1).sub(row)).mul(step(0.03, rest.z))
   result = mix(result, PAINT.skin.mul(vec3(1.02, 0.94, 0.9)), corners).toVar()
   // 0 at the lower lip, 1 at the upper one. Around teeth it bends as the lips do, a round mouth less.
@@ -207,9 +208,14 @@ function skinOf(pictures: SkinPictures, usual: BodyInfo['usual']): MeshStandardN
   const between = above.add(sag).add(mouth.y.mul(bow)).div(max(mouth.x.add(mouth.y).mul(bow), 0.00001)).toVar()
   const parted = smoothstep(0, 0.1, between).mul(fall(0.9, 1, between)).mul(smoothstep(0, 0.12, bow)).mul(step(0.03, rest.z)).mul(step(0.0001, mouth.y)).toVar()
   const gaps = fall(0, 0.09, abs(rest.x.div(0.0052).fract().sub(0.5))).mul(0.22)
-  const bite = mix(smoothstep(mix(float(0.7), float(0.22), row), mix(float(0.76), float(0.32), row), between), float(1).sub(fall(0.03, 0.07, abs(between.sub(0.42))).mul(0.8)), clenched)
+  // Teeth do not grow with the mouth: a wide open one is dark below them, and there the tongue lies. One that is nearly shut shows none.
+  const tall = mouth.x.add(mouth.y)
+  const gums = max(float(1).sub(float(0.0045).div(max(tall, 0.0001))), 0.22)
+  const tongue = vec3(0.36, 0.085, 0.08).mul(fall(0.05, 0.5, between).mul(0.5).add(0.3)).mul(smoothstep(0.3, 0.75, bow))
+  const deep = mix(vec3(0.045, 0.008, 0.008), tongue, fall(0.3, 0.42, between.add(rest.x.mul(rest.x).mul(900))).mul(smoothstep(0.006, 0.0085, tall)).mul(row))
+  const bite = mix(smoothstep(mix(float(0.7), gums, row), mix(float(0.76), gums.add(0.1), row), between), float(1).sub(fall(0.03, 0.07, abs(between.sub(0.42))).mul(0.8)), clenched)
   const ivory = vec3(0.78, 0.72, 0.62).mul(float(1).sub(gaps)).mul(smoothstep(0, 0.55, bow)).mul(fall(0.7, 1.05, between).mul(0.45).add(0.55))
-  result = mix(result, mix(vec3(0.045, 0.008, 0.008), ivory, bite), parted).toVar()
+  result = mix(result, mix(deep, ivory, bite.mul(smoothstep(0.0012, 0.0028, tall))), parted).toVar()
 
   material.colorNode = result
   material.roughnessNode = mix(mix(mix(float(0.6), float(0.9), covered), float(0.1), cloth.b.mul(float(1).sub(lid))), float(0.35), parted)
@@ -319,6 +325,9 @@ export class Wardrobe {
     return worn.cuts[detail] ??= cutOf(file, file.raw(detail === 'close' ? file.info.seen : file.info.simple[detail]))
   }
   get rest(): Float32Array { return this.#rest }
+  /** What each muscle does that a mouth speaks with. */
+  get speaking(): readonly Mimic[] { return this.#speaking ??= SPEAKING.map((name) => mimicOf({ moves: { [name]: 1 } }, this.#rest)) }
+  #speaking: Mimic[] | null = null
   /** The clips for these bones. Turns are the same for everybody. The hips go up and down in the measure of the legs, and so far that the feet stay on the ground. */
   clipsFor(joints: Record<string, Vec>): Map<string, Sampled> {
     return new Map(this.#clips.map(({ name, sampled, middle }) => {
@@ -349,7 +358,7 @@ const interpolant = (track: unknown) => (track as { createInterpolant(): Interpo
 
 export interface PersonLook { shape: Shape; /** The id of one of `EXPRESSIONS`. Without it, and for any other: calm. */ expression?: string; clothes: string; hair: string; colors: PersonColors; /** Some of `IRISES` and `PUPILS`. */ iris?: string; pupil?: string; /** Whether the eyes give light. Without it the iris says so. */ glows?: boolean }
 /** Something that grows on the skin and is no part of a file, such as a beard. `moved`: how far each point of the skin is from where it is on the woman. `place`: where it is. */
-export type Grown = (moved: Float32Array, joints: Record<string, Vec>, scale: number, place: Float32Array) => { bone: string; thing: Object3D }
+export type Grown = (moved: Float32Array, joints: Record<string, Vec>, scale: number, place: Float32Array) => { bone: string; thing: Object3D; /** Goes along while the mouth speaks. `push`: how far each point of the skin is from where it was in `moved`. */ speaks?(push: Float32Array): void }
 /** `poses` says which pose is which piece of which clip. */
 export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<ModelInfo, 'poses' | 'seconds' | 'carry'> & { bones: ModelInfo['bones'] }, held: Parameters<typeof modelFigure>[1] = {}, size = 1, dress: Pick<Dress, 'wears' | 'calm'> & { grown?: Grown[]; /** Movements from the workshop, and which pose is which of them. */ moves?: { all: Library; uses: Moves }; /** All movements there are right now, for a single one in between. */ repertoire?: () => Library; fists?: { right?: boolean; left?: boolean } } = {}): Figure {
   // A hand that holds nothing is a little bent, as hands are.
@@ -384,6 +393,7 @@ export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<M
   if (clothes) add('clothes', clothes.follower.on(body), clothes.material, (detail) => wardrobe.wornCut(clothes, detail))
   if (hair) add('hair', hair.follower.on(body), hair.material, (detail) => wardrobe.wornCut(hair, detail))
 
+  const grown = (dress.grown ?? []).map((it) => it(body.mimed, body.joints, body.scale, body.place))
   const geometries = new Map<Detail, BufferGeometry[]>()
   let now: Detail | null = null
   const show = (detail: Detail) => {
@@ -436,7 +446,7 @@ export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<M
   let [alive, lately] = [0, 0]
   const posable = [...byName].filter(([name]) => !name.startsWith('Skirt') && !name.startsWith('Hair'))
   const figure = modelFigure(model, held, size, {
-    ...(dress.calm === undefined ? {} : { calm: dress.calm }), ...(dress.repertoire ? { learn: learnerOf(dress.repertoire, mover) } : {}), wears: [...dress.wears ?? [], ...(dress.grown ?? []).map((it) => it(body.mimed, body.joints, body.scale, body.place))], single: true, mover,
+    ...(dress.calm === undefined ? {} : { calm: dress.calm }), ...(dress.repertoire ? { learn: learnerOf(dress.repertoire, mover) } : {}), wears: [...dress.wears ?? [], ...grown], single: true, mover,
     settle(pose, seconds, sits, clip) {
       const turns: Turns = new Map(posable.map(([name, bone]) => [name, bone.quaternion.toArray() as Turn]))
       stoop(turns, body.aged)
@@ -452,7 +462,41 @@ export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<M
       for (const [first, alone] of [['Tail0', tailAlone], ['WingLeft', wingsAlone], ['EarLeft', earsAlone]] as const) if (scene.getObjectByName(first) && !told.has(first)) for (const [name, turn] of alone(alive)) scene.getObjectByName(name)?.quaternion.fromArray(turn)
     },
   })
-  return { ...figure, seen: (pixels) => show(pixels > (now === 'close' ? CLOSE * 0.9 : CLOSE) ? 'close' : pixels > (now === 'far' ? MIDDLE * 1.1 : MIDDLE) ? 'middle' : 'far') }
+  const still = { open: body.drawn.open, teeth: body.drawn.teeth }
+  /** How far the skin is from where it is while they are silent. */
+  let push: Float32Array | null = null
+  /** These have a mouth that is not silent. */
+  const spoken = new Set<Detail>()
+  const speak: Figure['speak'] = (mouth, much) => {
+    const { moves, open, teeth } = speakingFace(mouth, expressionOf(look.expression), still.open, still.teeth, much)
+    paint.mouth.set(open[0] / 1000, open[1] / 1000, open[2] / 1000, teeth)
+    push ??= new Float32Array(wardrobe.rest.length)
+    for (const { points } of wardrobe.speaking) for (const p of points) push[p * 3] = push[p * 3 + 1] = push[p * 3 + 2] = 0
+    wardrobe.speaking.forEach(({ points, by }, n) => {
+      const share = moves[SPEAKING[n]!] * body.face
+      if (share !== 0) for (let j = 0; j < points.length; j++) for (let k = 0; k < 3; k++) push![points[j]! * 3 + k]! += by[j * 3 + k]! * share
+    })
+    for (const it of grown) it.speaks?.(push)
+    // Whoever comes closer while they speak has more triangles, and the others must not keep an open mouth.
+    for (const detail of new Set([...spoken, now!])) {
+      const geometry = geometries.get(detail)?.[0]
+      if (!geometry) continue
+      const position = geometry.getAttribute('position') as BufferAttribute
+      for (const [corner, point] of facesOf(detail)) for (let k = 0; k < 3; k++) position.array[corner * 3 + k] = body.place[point * 3 + k]! + push[point * 3 + k]!
+      position.needsUpdate = true
+    }
+    if (much > 0) spoken.add(now!); else spoken.clear()
+  }
+  const faces = new Map<Detail, [corner: number, point: number][]>()
+  /** Which corners of the skin speak. */
+  const facesOf = (detail: Detail) => {
+    if (!faces.has(detail)) {
+      const all = new Set(wardrobe.speaking.flatMap(({ points }) => [...points]))
+      faces.set(detail, [...parts[0]!.cut(detail).points].flatMap((point, corner): [number, number][] => (all.has(point) ? [[corner, point]] : [])))
+    }
+    return faces.get(detail)!
+  }
+  return { ...figure, speak, seen: (pixels) => show(pixels > (now === 'close' ? CLOSE * 0.9 : CLOSE) ? 'close' : pixels > (now === 'far' ? MIDDLE * 1.1 : MIDDLE) ? 'middle' : 'far') }
 }
 /** Bakes single movements when they are needed, each once, until the movements of the game change. */
 function learnerOf(repertoire: () => Library, mover: Mover): (movement: string) => Learned | null {

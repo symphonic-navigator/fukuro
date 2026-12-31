@@ -41,6 +41,8 @@ export interface Body extends Surface {
   drawn: Drawn
   /** 0 where a point is like the woman's, 1 where like the man's. */
   mixed: Float32Array
+  /** How much larger its face is than in the file. What moves a face counts so much more on it. */
+  face: number
   /** Where the bones are, by name. */
   joints: Record<string, Vec>
   /** From the ground to the top of the head, in meters of the file. */
@@ -222,7 +224,7 @@ export class BodyShaper {
     const hand = (key: keyof GripPlace): Vec => [0, 1, 2].map((k) => mix(grip.woman[key][k]!, grip.man[key][k]!, build)) as Vec
     const [wrist, still] = [named['RightHand']!, skeleton.names.indexOf('RightHand')]
     const at = hand('at').map((n, k) => n + wrist[k]! - mix(skeleton.woman[still]![k]!, skeleton.man[still]![k]!, build)) as Vec
-    return { place, normal: normalsOf(place, this.#triangles), moved, mimed, drawn: heavier(drawnOf(making), shape['lids'] ?? 0), mixed, joints: named, tall: STANDS - less, scale: height / (STANDS - less) / SQUARE, hips, aged, grip: { at, up: hand('up'), edge: hand('edge') } }
+    return { place, normal: normalsOf(place, this.#triangles), moved, mimed, face: 1 + head, drawn: heavier(drawnOf(making), shape['lids'] ?? 0), mixed, joints: named, tall: STANDS - less, scale: height / (STANDS - less) / SQUARE, hips, aged, grip: { at, up: hand('up'), edge: hand('edge') } }
   }
   /** Pulls the skin flat where the ears are, as a drum is pulled by its rim: each point goes to the middle of its neighbours, again and again. */
   #smoothEars(place: Float32Array, share: number): void {

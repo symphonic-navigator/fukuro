@@ -6,5 +6,5 @@ tags: [domain]
 resources: { dazing-touch: { max: "3 + mod.wis", per: rest } }
 actions: [action.dazing-touch]
 on:
-  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.charm-person: 1, action.calm-emotions: 2 } } }
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.charm-person: 1, action.calm-emotions: 2, action.suggestion: 3 } } }
 glyph: heart

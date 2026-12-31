@@ -90,7 +90,7 @@ Read next to it: `sorcerer`, `bard` and `ranger` in `packages/rules-data/content
      energy: { at: [1], tag: channeled-energy, name: Channeled Energy, text: "Whether your prayers heal the living or harm them. The good and the evil have no choice.", usual: [feature.positive-energy, feature.negative-energy] }
    ```
 
-   **A talent that is itself a choice**, such as a feat on top. The handler `open-choice` adds one to the class of whoever has it. `choice` needs a name of its own, `tag` or `from` says what there is.
+   **A talent that is itself a choice**, such as a feat on top. The handler `open-choice` adds one to the class of whoever has it. `choice` needs a name of its own, `tag` or `from` says what there is, and `at` the level of the class it comes at.
 
    <!-- from: packages/rules-data/content/class-features/combat-trick.yaml -->
    ```yaml

@@ -1,0 +1,11 @@
+id: feature.animal-domain
+name: Animal Domain
+text: "From level 4 an animal comes along and fights beside you. It counts the cleric level less 3. Knowledge (nature) is a class skill."
+kind: choice
+tags: [domain]
+modifiers: [{ stat: companion.animal, value: "class.cleric - 3" }]
+rules: [{ rule: class-skill, set: true, when: { tag: skill.knowledge-nature } }]
+on:
+  progression.assembling: { handler: open-choice, params: { progression: class.cleric, choice: animal-companion, at: 4, name: Animal Companion, text: "An animal that comes along and fights beside you.", tag: animal-companion } }
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.calm-animals: 1, action.hold-animal: 2, action.dominate-animal: 3 } } }
+glyph: paw

@@ -94,5 +94,5 @@ pnpm dev                                      # Voices: listen to each line. The
 - Without a recording for the voice of the hero, `line-<ID>.mp3` is played if it is there.
 - In a finished game the lines lie in bundles of a few hundred kilobytes. You need not do anything for it, but do not look for single files in `player/files`.
 - Restart `pnpm dev` after you add files: the list of files is made when it starts.
-- Whoever has a model with a clip for `talk` moves while they speak ([recipe](add-a-creature-model.md)). All others stand still.
+- Whoever has a model with a clip for `talk` moves while they speak ([recipe](add-a-creature-model.md)). All others stand still. People made of one body move their lips too: [let-lips-move.md](let-lips-move.md).
 - Before you publish recordings from a service, read its terms.
