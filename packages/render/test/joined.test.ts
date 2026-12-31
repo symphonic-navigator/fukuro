@@ -1,6 +1,6 @@
-import { Group, MeshBasicMaterial, PerspectiveCamera, PointLight, Vector3 } from 'three/webgpu'
+import { Group, MeshBasicMaterial, PerspectiveCamera, PointLight, Texture, Vector3 } from 'three/webgpu'
 import { expect, test, vi } from 'vitest'
-import { Catalog, type LandAsset } from '../src/catalog.ts'
+import { Catalog, type LandAsset, type LandScape } from '../src/catalog.ts'
 import { edgeLine } from '../src/edge.ts'
 import { leftOver } from '../src/joined.ts'
 
@@ -56,4 +56,11 @@ test('a line runs around the edge, on the ground', () => {
   const { min, max } = geometry.boundingBox!
   expect([min.x, max.x, min.z, max.z].map((n) => Math.abs(Math.round(n)))).toEqual([0, 10, 0, 8])
   expect(max.y).toBeCloseTo(1.04, 1)
+})
+test('one place with a sky of its own lends it to all, also when the picture comes later', () => {
+  const scape: LandScape = { object: new Group(), update() {}, dispose() {} }
+  const both = new Catalog([{ ...hill, build: () => scape }, { id: 'floor.moss', name: 'Moss', group: 'floor', build: () => new MeshBasicMaterial() }]).land(id('land.hill'))!.build('high')
+  expect(both.around).toBeUndefined()
+  scape.around = { picture: new Texture(), level: 0.8 }
+  expect(both.around).toBe(scape.around)
 })

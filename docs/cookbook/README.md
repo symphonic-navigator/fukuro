@@ -144,6 +144,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Give a scene weather: rain one hears, a storm with lightning and thunder | [make-weather.md](make-weather.md) |
 | Let code choose the music | [add-a-music-script.md](add-a-music-script.md) |
 | Give a person or a creature a 3D model with movements | [add-a-creature-model.md](add-a-creature-model.md) |
+| Bring people of your own game as model files, or people that look like photographs, with light in their skin | [bring-people-that-look-real.md](bring-people-that-look-real.md) |
 | Let the player make a hero: classes, looks, hairstyles, voices, the first day | [let-the-player-make-a-hero.md](let-the-player-make-a-hero.md) |
 | Say what a hero did before the game, with a small gift | [add-a-background.md](add-a-background.md) |
 | Let a hero learn everything anew at a teacher, for a price | [let-heroes-learn-anew.md](let-heroes-learn-anew.md) |
