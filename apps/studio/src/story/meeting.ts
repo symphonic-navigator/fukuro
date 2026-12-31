@@ -71,7 +71,7 @@ export function whyWords(world: StoryWorld, deps: RunDeps, fought: GameState, { 
   const from = by && whom ? `${feetBetween(world, by, whom)} feet away${how === 'noticed' ? inLight(world, deps, whom) : ''}` : ''
   const against = foes.length > 1 ? `Against ${groupWords(foes, nameOf)}` : ''
   const [title, near] = how === 'noticed' && by && whom ? [`${nameOf(by)} has seen ${nameOf(whom)}`, from]
-    : how === 'ambush' ? ['An ambush!', by && whom ? posed ? `The ${posed.toLowerCase()} was ${nameOf(by)} all along` : `${nameOf(by)} jumps out, ${from}` : groupWords(foes, nameOf)]
+    : how === 'ambush' ? ['An ambush!', by && whom ? posed ? `That was no ${posed.toLowerCase()}` : `${nameOf(by)} jumps out, ${from}` : groupWords(foes, nameOf)]
       : how === 'strike' && by ? [spell ? `${nameOf(by)} casts ${spell}` : surprise ? `${nameOf(by)} strikes first` : `${nameOf(by)} attacks`, whom ? `At ${nameOf(whom)}, ${from}` : groupWords(foes, nameOf)]
         : [how === 'talk' ? 'No more talking' : begin, groupWords(foes, nameOf)]
   return { how, by: by ?? null, whom: whom ?? null, title, sub: from && against ? `${near}. ${against}` : near, line }

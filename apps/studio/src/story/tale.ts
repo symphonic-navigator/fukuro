@@ -1749,6 +1749,8 @@ export class Tale {
       if (!this.#o.opens) this.#warn(noticed.ambush ? 'An ambush!' : `${this.nameOf(noticed.by)} has noticed ${this.nameOf(noticed.who)}`)
       this.#calm = this.game
       const { by, who } = noticed
+      // Whoever comes out of hiding is there when the moment stands still, and not only with the first move.
+      if (noticed.ambush || this.#posed(by)) this.#show()
       return void this.#fight([by], { noticed: { by, who }, ...(noticed.ambush ? { first: by, unaware: this.#active() } : {}) })
     }
     const sighted = events.find((e) => e.type === 'sighted')
