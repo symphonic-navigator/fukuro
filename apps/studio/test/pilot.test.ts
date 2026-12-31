@@ -135,9 +135,9 @@ function forWhom() {
     steer: (way: unknown) => void (way && steered.push(way)), hitAt: () => ({ actor: null }), deps: { ground: { locate: () => null } },
     click: (hit: { actor: string } | null) => { clicked.push(hit?.actor ?? null); tale.deed = null; tale.aims = false },
   }
-  Object.assign(it.desk, { party: ['a', 'b', 'c'], onTheRoad: true, preparing: { isThere: false }, next: () => void (tale.deed = null) })
+  Object.assign(it.desk, { party: ['a', 'b', 'c'], onTheRoad: true, preparing: { isThere: false }, leaveBar: () => false, next: () => void (tale.deed = null) })
   Object.assign(it.studio, { tale, settings: {}, dreams: { holds: false }, commander: { actor: null, armed: null }, editor: { scene: { size: [20, 20] } }, point: (hit: typeof tale.hit) => void (tale.hit = hit), firstHint: null })
-  Object.assign(it.stage, { focus() {}, camera: { target: { x: 5, y: 0, z: 5 }, distance: 10, yaw: 0, loose: false, look(x: number, z: number) { Object.assign(this.target, { x, z }) } } })
+  Object.assign(it.stage, { focus() {}, camera: { target: { x: 5, y: 0, z: 5 }, distance: 10, yaw: 0, loose: false, camera: { position: { length: () => 10 } }, look(x: number, z: number) { Object.assign(this.target, { x, z }) } } })
   const press = (...buttons: number[]) => { const one = pad(false) as unknown as { buttons: { pressed: boolean; value: number }[] }[]; for (const i of buttons) Object.assign(one[0]!.buttons[i]!, { pressed: true, value: 1 }); return one as unknown as Parameters<Pilot['step']>[0] }
   const step = (now: Parameters<Pilot['step']>[0], times = 1) => { for (let i = 0; i < times; i++) it.pilot.step(now, 0.05) }
   step(press())
@@ -175,4 +175,58 @@ test('while something asks for whom it is, the triggers go to another hero and d
   step(press(6))
   step(press(), 2)
   expect(tale.hit?.actor).toBe('c')
+})
+
+/** The road again after a fight. The stick press before it has turned the pointer on. */
+function afterFight(press: number) {
+  const it = forWhom()
+  const { tale } = it
+  Object.assign(tale, { deed: null, aims: false, fighting: false })
+  const walks = () => { const before = it.steered.length; it.step(it.press()); it.step(pad(false, 1, 0), 3); it.step(it.press(), 2); return it.steered.length > before }
+  expect(walks()).toBe(true)
+  it.step(it.press(press))
+  it.step(it.press())
+  expect(walks()).toBe(false)
+  const fight = (mouse = false) => {
+    const { commander } = it.studio
+    Object.assign(tale, { fighting: true, roaming: false })
+    Object.assign(it.studio, { commander: null, table: { hit: null, point() {}, hitAt: () => ({ actor: null, point: null }) } })
+    it.step(it.press(), 4)
+    if (mouse) (it.studio.setPad({ active: false }), it.step([], 2))
+    Object.assign(tale, { fighting: false })
+    Object.assign(it.studio, { commander, table: null })
+  }
+  return { ...it, walks, fight }
+}
+test('after a fight the stick walks again, whatever it did before', () => {
+  const { tale, walks, fight, step, press } = afterFight(10)
+  fight()
+  tale.roaming = true
+  step(press())
+  expect(walks()).toBe(true)
+})
+test('the stick also walks when what the fight has left opens first, or the fight ended with the mouse in hand', () => {
+  const { tale, walks, fight, step, press } = afterFight(10)
+  fight(true)
+  step([], 5)
+  // The window with the loot is gone.
+  tale.roaming = true
+  step(press(10), 1)
+  step(press(), 8)
+  expect(walks()).toBe(true)
+})
+test('a press that was still meant for the fight does not turn the pointer on', () => {
+  for (const button of [10, 14]) {
+    const { tale, walks, fight, step, press } = afterFight(10)
+    fight()
+    tale.roaming = true
+    step(press())
+    step(press(button))
+    step(press(), 8)
+    expect(walks()).toBe(true)
+    // A moment later it means what it says.
+    step(press(button))
+    step(press())
+    expect(walks()).toBe(false)
+  }
 })

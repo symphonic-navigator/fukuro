@@ -26,6 +26,8 @@ const ZOOM = 1.5
 const GLIDE = 0.42
 /** After something popped up, a press meant for something else does not count. */
 const STARTLED = 0.3
+/** For so long after a fight a press that changes what the left stick does was still meant for the fight, in seconds. */
+const AFTER_FIGHT = 0.6
 /** How long a trigger is held until its wheel opens. */
 const WHEEL = 0.22
 /** How long X is held until it marks a row, and A until it asks how many. */
@@ -87,7 +89,10 @@ export class Pilot {
   #calm = 0
   /** What was open before the controller was picked up. Whoever presses then has seen it already. */
   #idle: Element | null = null
-  /** Between the fights the left stick walks, or moves the pointer. Pressing it changes over. */
+  #fought = false
+  /** Seconds on the road after a fight, until the stick can be changed over. */
+  #handed = 0
+  /** Between the fights the left stick walks, or moves the pointer. Pressing it changes over. After every fight it walks. */
   #stick: 'move' | 'pointer' = 'move'
   /** How high the ground below the pointer is: on a bridge or below it. */
   #height = 0
@@ -202,6 +207,7 @@ export class Pilot {
     this.#studio.setPad({ active: true, keys: true })
   }
   step(pads: readonly (RawPad | null)[], dt: number): void {
+    this.#afterFight(dt)
     const [own, typed] = [this.#reader.read(pads, dt), this.keys.read(dt)]
     const { pad } = this.#studio
     const now = together(own, typed)
@@ -264,6 +270,17 @@ export class Pilot {
     this.#show()
     // After a press other things may be possible already.
     this.#studio.setPad({ hints: hintsOf(this.#deeds()), holding: this.#runner.holding === 'y' ? 'y' : null, words: this.#studio.pad.hud && !this.#inBar() ? this.#focus.words : null })
+  }
+  /** However a fight ends, and whoever has the mouse then: from now on the stick walks. */
+  #afterFight(dt: number): void {
+    const { tale } = this.#studio
+    const fights = tale ? tale.fighting : Boolean(this.#studio.commander)
+    if (this.#fought && !fights) {
+      this.#stick = 'move'
+      this.#handed = AFTER_FIGHT
+      this.#studio.desk?.leaveBar()
+    } else if (tale?.roaming) this.#handed = Math.max(0, this.#handed - dt)
+    this.#fought = fights
   }
   /** The page has something of its own for this direction of the cross. Then only the stick moves the light. */
   #crosses(now: PadState): boolean {
@@ -1075,6 +1092,7 @@ export class Pilot {
     if (JSON.stringify(tale.hit) !== JSON.stringify(this.#hit)) this.#studio.point(this.#hit)
   }
   #changeStick(tale: Tale): void {
+    if (this.#handed > 0) return
     this.#stick = this.#stick === 'move' ? 'pointer' : 'move'
     tale.steer(null)
     this.#home(tale)
