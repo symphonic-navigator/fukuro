@@ -94,6 +94,11 @@ export function pay(w: World, id: string, asked: Cost): void {
 }
 const free = (w: World, id: string, rule: 'can-attack' | 'can-cast' | 'can-move'): string | null =>
   w.rule(id, rule) ? null : { 'can-attack': 'cannot attack now', 'can-cast': 'cannot cast now', 'can-move': 'cannot move now' }[rule]
+/** On their feet, with the time it takes, and without anybody striking at them: for looking ahead. */
+export function riseFrom(w: World, id: string): void {
+  pay(w, id, standUpCost(w, id))
+  w.removeFeature(id, 'feature.prone', 'stood up')
+}
 /** A charge takes the whole turn. Whoever has only one action spends that one. */
 export const chargeCost = (w: World, id: string): Cost => (combat.isShort(w, id) ? 'standard' : 'full-round')
 /** Why somebody cannot charge now, whoever it would be. */
