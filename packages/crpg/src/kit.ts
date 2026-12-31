@@ -107,7 +107,7 @@ export function kit(state: GameState, content: Content, id: string): Ability[] {
   for (const a of o.attacks) {
     const where = state.items[a.weapon]?.where
     const hand = where?.at === 'worn' ? where.slot : a.weapon
-    add('attack', { kind: 'attack', hand, thrown: a.thrown }, a.thrown ? `Throw ${a.name}` : a.name, a.thrown ? 'One throw. The weapon lies where it lands.' : 'One attack.', 'standard', a.problem, { weapon: a.weapon })
+    add('attack', { kind: 'attack', hand, thrown: a.thrown }, a.thrown ? `Throw ${a.name}` : a.name, a.thrown ? 'One throw. The weapon lies where it lands.' : ['One attack.', ...a.instead.map((it) => `Against ${it.against.join(', ')}: ${it.name}.`)].join(' '), 'standard', a.problem, { weapon: a.weapon })
   }
   const slots = o.fullAttack.slots.length
   if (o.fullAttack.running || slots > 1) add('attack', { kind: 'full-attack', style: [] }, o.fullAttack.running ? `Next attack (${slots} left)` : 'Full attack', o.fullAttack.running ? 'Goes on with the full attack.' : `All ${slots} attacks, for the whole turn.`, 'full-round', o.fullAttack.problem)

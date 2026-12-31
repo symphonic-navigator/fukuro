@@ -28,6 +28,8 @@ export interface AttackOption {
   thrown: boolean
   problem: string | null
   targets: TargetOption[]
+  /** What takes its place, and against whom. */
+  instead: { name: string; against: string[] }[]
 }
 export interface AimedOption {
   id: string
@@ -101,9 +103,10 @@ export function optionsFor(w: World, actor: string): Options {
   const chanceOf = (target: string, slot: AttackSlot, thrown = false): number => combat.hitChance(w, combat.previewAttack(w, { attacker: actor, target, slot, thrown }), actor)
   const attacks = combat.weaponsOf(w, actor).flatMap((weapon): AttackOption[] => {
     const plain = combat.profile(w, actor, weapon)
+    const instead = combat.naturals(w, actor).find((it) => it.ref === weapon)?.instead.map(({ attack }) => ({ name: attack.name, against: [attack.against!].flat() })) ?? []
     const throwable = plain.weapon?.melee && plain.weapon.range !== undefined
     return (throwable ? [false, true] : [false]).map((thrown) => ({
-      weapon, name: plain.name, ranged: plain.ranged || thrown, thrown, problem: attackProblem,
+      weapon, name: plain.name, ranged: plain.ranged || thrown, thrown, problem: attackProblem, instead,
       targets: enemies.map((target) => {
         const problem = combat.canReach(w, actor, target, weapon, thrown)
         return { target, problem, chance: problem ? null : chanceOf(target, { weapon, label: 'attack', penalty: 0, offHand: false }, thrown) }

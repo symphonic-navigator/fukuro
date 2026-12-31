@@ -78,9 +78,18 @@ Use this for any creature that fights: beasts, the dead, devils, archons, elemen
    rules: [{ rule: body-blocks, set: true }]
    ```
 
-8. Test it against the printed stat block: hit points, armor class, saves, attack. Then one test for each ability, with fixed dice.
-9. Where is it at home, and how many go about together? `roams: [swamp]` and `band: [1, 4]`. Then it can come at night where the country has that tag: [say-how-dangerous-a-place-is.md](say-how-dangerous-a-place-is.md).
-10. Measure it. The challenge rating is a hint, the AI and your party decide.
+8. Does it attack some creatures in another way? Write that attack below the usual one and say `against` whom it is: a type, a subtype such as `orc`, or `good` and `evil`. Against those it takes the place of the attack above it, everywhere: in full attacks, in attacks of opportunity, in the hint before the blow. It is no attack more, and nobody has to choose it. `look: { clip: … }` gives it a movement of its own, if the model has one: [add-a-creature-model.md](add-a-creature-model.md).
+
+   ```yaml
+   attacks:
+     - { name: Bite, damage: 1d6, types: [piercing, bludgeoning] }
+     - { name: Sticky Tongue, damage: "0", types: [bludgeoning], against: [humanoid], features: [feature.sticky-tongue], look: { clip: lick } }
+   ```
+
+   What the second attack brings listens with `when: { using: this-item }`, and so only when it is the one that hits.
+9. Test it against the printed stat block: hit points, armor class, saves, attack. Then one test for each ability, with fixed dice.
+10. Where is it at home, and how many go about together? `roams: [swamp]` and `band: [1, 4]`. Then it can come at night where the country has that tag: [say-how-dangerous-a-place-is.md](say-how-dangerous-a-place-is.md).
+11. Measure it. The challenge rating is a hint, the AI and your party decide.
 
 ## Check
 
@@ -97,6 +106,7 @@ pnpm dev                                                        # /gallery.html?
 - Whoever gets up again while somebody stands on their square is moved to the nearest free one.
 - With `body-blocks`, a corridor is shut for good once it falls there. A story that needs the way behind it is stuck.
 - Without `feature.natural-weapons` it counts as unarmed and gives away attacks of opportunity.
+- The first attack of a creature cannot have `against`: there is none whose place it could take. If several fit, the first of them counts.
 - `secondary: true` belongs to attacks that go along with others. Leave it away for the only attack.
 - A resource is there again in the next fight only with `per: combat`; with `per: rest` it waits for the night.
 - Creatures cannot leave the ground in a fight, although the scene can have floors above each other. Those that fly have their flying speed as `speed`, and `feature.flight`.

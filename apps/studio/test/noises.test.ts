@@ -26,6 +26,13 @@ test('a bite swings and bites, and only a critical hit sounds like one', () => {
   expect(heard(attack({}))[1]!.names).toContain('hit-piercing')
   expect(heard(attack({ outcome: 'critical' })).map((it) => it.names[0])).toEqual(['swing-light', 'hit-bite', 'hit-critical'])
 })
+test('an attack can name its own movement', () => {
+  const wolf = content.creature('creature.wolf')
+  const own = { ...content, creature: (it: string) => (it === 'creature.wolf' ? { ...wolf, attacks: [{ ...wolf.attacks[0]!, look: { clip: 'snap' } }] } : content.creature(it)) } as typeof content
+  const blow = (from: typeof content) => cuesFor([attack({})], state, from).flat().find((cue) => cue.type === 'strike')
+  expect(blow(own)).toMatchObject({ style: 'bite', clip: 'snap' })
+  expect(blow(content)).not.toHaveProperty('clip')
+})
 test('a near miss strikes the shield, then the armor, then the hide, and a wide one nothing', () => {
   const acParts = [part('shield', 2), part('armor', 5), part('natural-armor', 1), part('dodge', 1)]
   const met = (total: number) => heard(attack({ outcome: 'miss', ac: 20, total, acParts })).slice(1).map((it) => it.names[0]!.slice(6))

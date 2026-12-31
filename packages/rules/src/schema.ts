@@ -163,6 +163,9 @@ const NaturalAttackSchema = z.strictObject({
   /** Uses touch AC and deals no strength damage. */
   touch: z.boolean().default(false),
   features: z.array(chosenFeature).default([]),
+  /** Only against creatures of one of these types, subtypes or alignments, and there in the place of the nearest attack above it that has no `against`. */
+  against: z.union([z.string(), z.array(z.string()).min(1)]).optional(),
+  ...Look,
 })
 export type NaturalAttack = z.infer<typeof NaturalAttackSchema>
 

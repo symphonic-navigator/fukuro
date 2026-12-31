@@ -1,5 +1,5 @@
 // Which sounds belong to a step, a blow, a spell or a fall. Only names, best one first: whoever plays them takes the first that somebody has recorded.
-import type { Action, Content, GameEvent, World } from '@fukuro/rules'
+import { naturalAttack, type Action, type Content, type GameEvent, type World } from '@fukuro/rules'
 import type { CueSound, Step } from '@fukuro/render'
 
 type Attack = Extract<GameEvent, { type: 'attack' }>
@@ -38,8 +38,7 @@ const [SWING, LANDS, LEAVES] = [0.22, 0.5, 0.5]
 export function blowSounds(w: World, event: Attack): { strike: CueSound[]; flight: CueSound[] } {
   const { content, state } = w
   const item = state.items[event.weapon]
-  const definition = state.creatures[event.attacker]?.definition
-  const natural = event.weapon.startsWith('natural:') && definition ? content.creature(definition).attacks[Number(event.weapon.slice(8))] : undefined
+  const natural = event.weapon.startsWith('natural:') && state.creatures[event.attacker] ? naturalAttack(w, event.attacker, event.weapon) : undefined
   const kind = item ? content.item(item.base) : undefined
   // The ray of a spell sounds with the spell.
   if (!item && content.has(event.weapon) && event.weapon.startsWith('action.')) return { strike: [], flight: [] }
