@@ -57,6 +57,15 @@ Use this for an enemy that takes on a whole party alone. One big creature acts o
 6. Give the fight a plot in the scene, if it needs one: phases, a ritual, help over the wall, another way to win. [direct-a-fight.md](direct-a-fight.md) has all of it, and `scenes/broken-fort.yaml` shows it.
 7. Build a scene, such as `scenes/counting-house.yaml`, and play it yourself. The simulator doesn't know if it is fun.
 
+8. Let its fall be felt. The last blow goes by slowly, the camera is there, and its whole name stands large in the picture:
+
+   <!-- from: content/creatures/bailiff.yaml -->
+   ```yaml
+   boss: true
+   ```
+
+   The sound is `boss-down` in `sounds/sounds.yaml`: [add-a-sound.md](add-a-sound.md).
+
 ## Check
 
 ```sh

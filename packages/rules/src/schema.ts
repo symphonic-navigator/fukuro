@@ -595,6 +595,8 @@ export const CreatureSchema = z.strictObject({
   under: idOf('creature').optional(),
   without: z.array(chosenFeature).default([]),
   fame: z.enum(FAMES).default('usual'),
+  /** Its fall is a moment of its own: slowly, with its name in large words. The rules carry it along and never read it. */
+  boss: z.boolean().optional(),
   /** The kinds of country it roams, such as forest or hell, by the tags of territories. "any": everywhere that nobody else calls their own. Whoever roams nowhere never comes by itself. */
   roams: z.array(z.string().regex(/^[a-z0-9-]+$/)).default([]),
   /** How many of them go about together, at least and at most. */
