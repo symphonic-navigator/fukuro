@@ -2,15 +2,18 @@
 import { Vector2, BufferGeometry, DataTexture, DoubleSide, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PlaneGeometry, CircleGeometry, RGBAFormat, UnsignedByteType, Color, Group, type Node } from 'three/webgpu'
 import { abs, attribute, float, fract, fwidth, max, min, mix, positionWorld, smoothstep, step, texture, uniform, uv, vec2, vec4, length } from 'three/tsl'
 import { FOOT } from './actors.ts'
+import { RangeSheet } from './range.ts'
 import type { Overlays, Point2, SquareKind } from './view.ts'
 
-export const SQUARE_COLORS: Record<SquareKind, string> = {
+export const SQUARE_COLORS: Record<Exclude<SquareKind, 'range'>, string> = {
   works: '#4fe06a', place: '#8fd6c0', reach: '#4aa8ff', far: '#ffc04a', through: '#ff7f50', zone: '#b9a3ff', area: '#ff7a2f', danger: '#ff3b3b', target: '#ff5a4a', blocked: '#d02040', hover: '#ffffff', found: '#5ce0b8', watched: '#ff6a4a', glimpsed: '#e8c45a',
 }
-const ORDER: SquareKind[] = ['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found', 'works', 'area', 'danger', 'target', 'blocked', 'hover']
-const FAINT: SquareKind[] = ['place', 'watched', 'glimpsed', 'reach', 'far', 'zone', 'blocked']
+/** `range` has a sheet of its own. */
+type Painted = keyof typeof SQUARE_COLORS
+const ORDER: Painted[] = ['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found', 'works', 'area', 'danger', 'target', 'blocked', 'hover']
+const FAINT: Painted[] = ['place', 'watched', 'glimpsed', 'reach', 'far', 'zone', 'blocked']
 /** Drawn in stripes, so that nobody has to tell them by their color. The alpha says so to the shader. */
-const STRIPED: SquareKind = 'through'
+const STRIPED: Painted = 'through'
 const STRIPES = 200
 const STEPS = 200
 /** Places where friends help. The dark rim keeps the signs readable on every ground. */
@@ -53,10 +56,11 @@ export class SquareOverlay {
   readonly object = new Group()
   #size: [number, number] = [1, 1]
   #ground: Ground | null = null
-  #layers: { mesh: Mesh; texture: DataTexture; kinds: SquareKind[] }[] = []
+  #layers: { mesh: Mesh; texture: DataTexture; kinds: Painted[] }[] = []
   #dots: InstancedMesh
   #helps: Record<'flanking' | 'team', InstancedMesh>
   #pairs = new Group()
+  #range = new RangeSheet()
   #pairsKey = ''
   /** The grid comes and goes softly. */
   #grid = uniform(0)
@@ -98,11 +102,12 @@ export class SquareOverlay {
       layer.texture.dispose()
     }
     this.object.clear()
+    this.#range.drop()
     this.#raised = null
     this.#raisedKey = ''
     this.object.add(this.#dots, this.#helps.flanking, this.#helps.team, this.#pairs, this.#lines = this.#gridMesh())
     // Two layers, so that an area of effect shows above the squares in reach.
-    this.#layers = [['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found'] as SquareKind[], ['works', 'area', 'danger', 'target', 'blocked', 'hover'] as SquareKind[]].map((kinds, i) => {
+    this.#layers = [['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found'] as Painted[], ['works', 'area', 'danger', 'target', 'blocked', 'hover'] as Painted[]].map((kinds, i) => {
       const map = new DataTexture(new Uint8Array(size[0] * size[1] * 4), size[0], size[1], RGBAFormat, UnsignedByteType)
       map.minFilter = map.magFilter = NearestFilter
       map.needsUpdate = true
@@ -135,7 +140,7 @@ export class SquareOverlay {
     return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(positions, 3)).setIndex(index)
   }
   #setRaised(squares: NonNullable<Overlays['squares']>, raised: Record<string, number>): void {
-    const kinds = new Map<string, SquareKind>()
+    const kinds = new Map<string, Painted>()
     for (const kind of ORDER) for (const key of squares[kind] ?? []) if (raised[key] !== undefined) kinds.set(key, kind)
     const wanted = JSON.stringify([[...kinds], Object.keys(raised).length])
     if (wanted === this.#raisedKey) return
@@ -203,6 +208,9 @@ export class SquareOverlay {
   }
   set({ squares = {}, path = [], risky = [], grid = true, raised = {}, helps = [], pairs = [], runs = [] }: Overlays): void {
     this.#setRaised(squares, raised)
+    // The ground has a height everywhere, a floor only where one can stand.
+    const range = this.#range.set(squares.range ?? [], this.#ground || Object.keys(raised).length > 0 ? 4 : 1, (key, x, y) => (raised[key] === undefined ? Math.max(0, this.#ground?.height(x, y) ?? 0) : this.floorAt(x, y, raised[key]!) * FOOT))
+    if (range && !range.parent) this.object.add(range)
     this.#gridGoal = grid ? 1 : 0
     const [width, height] = this.#size
     for (const { mesh, texture: map, kinds } of this.#layers) {
