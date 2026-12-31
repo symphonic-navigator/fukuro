@@ -167,7 +167,7 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
     case 'prepared': return line('quiet', `${name(event.who)} prepares other spells${event.waits > 0 ? `. ${event.waits === 1 ? 'One slot waits' : `${event.waits} slots wait`} for the next night` : ''}.`)
     case 'copied': return line('good', `${name(event.who)} copies ${what(event.spell)} into the spellbook.`)
     case 'rested': return line('good', event.hours === 0 ? `${event.who.map(name).join(', ')}: as fresh as after a night's sleep.` : `${event.who.map(name).join(', ')} slept for ${event.hours ?? 'eight'} hours.`)
-    case 'experience': return line(event.reached === null ? 'quiet' : 'good', `${event.reason === 'joining' ? `${name(event.who)} catches up with ${name(event.about ?? event.who)}: ${event.total} experience.` : `${name(event.who)} gains ${event.amount} experience.`}${event.reached === null ? '' : ` Level ${event.reached} is within reach.`}`)
+    case 'experience': return event.amount === 0 ? line('quiet', `${name(event.who)} learns nothing new from this.`) : line(event.reached === null ? 'quiet' : 'good', `${event.reason === 'joining' ? `${name(event.who)} catches up with ${name(event.about ?? event.who)}: ${event.total} experience.` : `${name(event.who)} gains ${event.amount} experience.`}${event.reached === null ? '' : ` Level ${event.reached} is within reach.`}`)
     case 'level': return line('good', `${name(event.who)} reaches level ${event.level}: ${what(event.into)}.`)
     case 'leaning': {
       const leaning = content.leaning(event.leaning)

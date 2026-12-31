@@ -3,6 +3,7 @@ import { change, type Content, type World } from '@fukuro/rules'
 import { coverOf, findWay, WALKER, type Location } from '@fukuro/world'
 import { campOf } from './camp.ts'
 import { comeTonight, somebodyCould, type Tonight } from './comers.ts'
+import { keyHere } from './experience.ts'
 import { whoIs } from './fixtures.ts'
 import { standIn } from './ground.ts'
 import { plain } from './music.ts'
@@ -48,7 +49,7 @@ export function nightLevels({ scene, settings }: Pick<RunDeps, 'scene' | 'settin
   ]
   return camp ? [...all, ...all.map(({ from, says }) => ({ from, says: says.camps ?? {} })), { from: 'camp', says: camp }] : all
 }
-const FIELDS = ['risk', 'raiders', 'supplies', 'boon'] as const
+const FIELDS = ['risk', 'raiders', 'supplies', 'boon', 'experience'] as const
 /** The last one who says something about it counts, for each field by itself. `from` tells who that was; what nobody but the engine says is not in it. */
 export function nightRules(levels: readonly NightLevel[]): { rules: Rules; from: Partial<Record<(typeof FIELDS)[number], NightLevelName>> } {
   const rules: Record<string, unknown> = {}
@@ -110,7 +111,11 @@ export function raidTonight(world: StoryWorld, deps: RunDeps): { world: StoryWor
     raid = { hours: w.die(NIGHT - 1), by }
   })
   const next = { ...world, game: state }
-  return { world: raid === null ? next : comeClose(next, deps, (raid as Raid).by, from), raid, problems }
+  if (raid === null) return { world: next, raid, problems }
+  const { by } = raid as Raid
+  const { experience = 'once-a-level' } = rulesHere(world, deps).rules
+  const marked = experience === 'always' ? next : { ...next, raiders: { ...next.raiders, ...Object.fromEntries(by.map((id) => [id, { place: keyHere(world, place.territory ?? ''), experience }])) } }
+  return { world: comeClose(marked, deps, by, from), raid, problems }
 }
 /** They come the way they would walk, and are seen on the last piece of it. */
 function comeClose(before: StoryWorld, deps: RunDeps, ids: readonly string[], way: number): StoryWorld {

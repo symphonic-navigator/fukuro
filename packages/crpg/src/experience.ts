@@ -1,5 +1,5 @@
 // What the party gets experience for: enemies, checks, quests, and what it finds. Nothing counts twice.
-import { award, change, look, worthOfChallenge, worthOfCreature, type Award, type Content, type GameState } from '@fukuro/rules'
+import { award, change, look, progressOf, worthOfChallenge, worthOfCreature, type Award, type Content, type GameState } from '@fukuro/rules'
 import type { RunDeps } from './run.ts'
 import { isFoe } from './sides.ts'
 import type { StoryWorld } from './story.ts'
@@ -14,9 +14,24 @@ export function earn(world: StoryWorld, content: Content, key: string | null, wh
 export function overcome(world: StoryWorld, content: Content, creatures: readonly string[], reason: Award['reason'], times = 1): StoryWorld {
   const fresh = creatures.filter((id) => world.game.creatures[id] && !world.awarded.includes(`foe:${id}`))
   if (fresh.length === 0) return world
-  const worth = look(world.game, content, (w) => fresh.reduce((sum, id) => sum + worthOfCreature(w, id), 0))
-  const game = worth === 0 ? world.game : change(world.game, content, (w) => award(w, { reason, about: fresh[0]!, shared: worth * times * content.experience.fights })).state
-  return { ...world, awarded: [...world.awarded, ...fresh.map((id) => `foe:${id}`)], game }
+  const places = [...new Set(fresh.flatMap((id) => world.raiders[id]?.place ?? []))]
+  const awarded = [...world.awarded, ...fresh.map((id) => `foe:${id}`)]
+  const { state } = change(world.game, content, (w) => {
+    const pay = (ids: readonly string[], without: readonly string[] = []) => {
+      const worth = ids.reduce((sum, id) => sum + worthOfCreature(w, id), 0)
+      if (worth > 0) award(w, { reason, about: ids[0]!, shared: worth * times * content.experience.fights, without })
+    }
+    pay(fresh.filter((id) => !world.raiders[id]))
+    // Whoever came at night teaches every hero only once at each level in each place. Otherwise the party could sleep until it knows everything.
+    for (const place of places) {
+      const came = fresh.filter((id) => world.raiders[id]?.place === place)
+      const heroes = w.state.party.map(({ creature }) => ({ who: creature, key: `night:${place}:${progressOf(w, creature).level}:${creature}`, living: !w.creature(creature).dead }))
+      const never = came.every((id) => world.raiders[id]!.experience === 'never')
+      pay(came, heroes.filter((it) => never || world.awarded.includes(it.key)).map((it) => it.who))
+      if (!never) for (const it of heroes) if (it.living && !awarded.includes(it.key)) awarded.push(it.key)
+    }
+  })
+  return { ...world, awarded, raiders: Object.fromEntries(Object.entries(world.raiders).filter(([id]) => !fresh.includes(id))), game: state }
 }
 
 /** The name of a thing across all scenes: two of them may have a door called "gate". */

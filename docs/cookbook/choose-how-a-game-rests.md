@@ -50,6 +50,7 @@ Use this to decide where the party may sleep, how dangerous that is, and what a 
    | `raiders` | who may come, only in a scene | `[]` |
    | `supplies` | something to eat, `true` or for so many nights | `false` |
    | `boon` | what a whole night gives | `none` |
+   | `experience` | what heroes learn from beating those who come: `once-a-level`, `always` or `never` | `always` |
 
 2. Say in the scene who comes. There are two ways: how dangerous the country is and what lives there, then the engine sends whoever fits ([say-how-dangerous-a-place-is.md](say-how-dangerous-a-place-is.md)), or by name with `raiders`. Without either nobody comes, whatever the risk is. Names come first. Of `raiders`, one name of the list is chosen, and a group comes as a whole. Whoever is `away: true` waits outside until such a night. Whoever stands in the scene already walks over.
 
@@ -106,7 +107,7 @@ Use this to decide where the party may sleep, how dangerous that is, and what a 
 
 ## Pitfalls
 
-- Raiders are part of the scene, so there are only so many of them: nobody can sleep for experience. Whoever comes because of the danger of the country is new every night, and there is no end of them.
+- Raiders are part of the scene, so there are only so many of them: nobody can sleep for experience. Whoever comes because of the danger of the country is new every night. So each hero learns from raids only once at each level in each [territory](say-how-dangerous-a-place-is.md); a scene without territories is one place. That is `experience: once-a-level`, and it counts for all raiders. `nights: { experience: always }` in the settings makes them count like any other fight.
 - A party that sleeps because it is beaten meets them hurt. Take a group that a tired party can beat.
 - A game that has replaced the page Camp has to show `place` itself: [replace-a-page.md](replace-a-page.md).
 - A blessing or food said for the whole scene also counts at its camps. For the open country only: `camps: { boon: none }`.

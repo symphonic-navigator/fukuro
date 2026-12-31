@@ -161,6 +161,8 @@ export interface RunState {
   resting: { kind: 'night'; phase: 'evening' | 'morning' | 'raid'; since: number; fed?: readonly string[]; by?: readonly string[] } | null
   /** Nights in which a camp with only so many supplies has fed the party: "scene/camp". */
   supplied: Record<string, number>
+  /** Those who have come at night and are not beaten yet: the place, and what the party learns from it. Whoever is not in it counts like any other enemy. */
+  raiders: Record<string, { place: string; experience: 'once-a-level' | 'never' }>
   /** What the party has seen of the scene, for the player's map. Null: they have not looked around yet. */
   explored: Explored | null
   /** The triggers of the scene somebody of the party is in. */
@@ -192,7 +194,7 @@ export interface Pile extends Place {
   /** Somebody has been through it. */
   searched: boolean
 }
-export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, sale: [], kept: [], fresh: [], notes: [], ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, eyes: {}, errands: {}, sneaking: [], spotted: [], sighted: [], rounds: null, brawl: null, awarded: [], visit: null, resting: null, supplied: {}, explored: null, inside: [], passed: [], pins: [], following: null, skin: null, preparations: { open: null, plan: null, nights: true }, points: {}, scene: null, left: {}, journey: null })
+export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, sale: [], kept: [], fresh: [], notes: [], ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, eyes: {}, errands: {}, sneaking: [], spotted: [], sighted: [], rounds: null, brawl: null, awarded: [], visit: null, resting: null, supplied: {}, raiders: {}, explored: null, inside: [], passed: [], pins: [], following: null, skin: null, preparations: { open: null, plan: null, nights: true }, points: {}, scene: null, left: {}, journey: null })
 
 /** Numbers a game can change. */
 export interface RunSettings {
