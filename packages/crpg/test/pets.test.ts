@@ -11,7 +11,8 @@ const content = rulesContent([...loadDefinitions(), ...[
   { id: 'creature.proud-dog', name: 'Proud dog', under: 'creature.pack-dog', features: ['feature.proud'] },
   { id: 'feature.proud', name: 'Proud', kind: 'monster-ability', rules: [{ rule: 'gives-up', set: 'feature.offended' }] },
   { id: 'feature.offended', name: 'Offended', kind: 'condition', tags: ['out-of-it'], rules: [{ rule: 'can-act', set: false }] },
-  { id: 'feature.found-a-friend', name: 'Found a friend', kind: 'choice', brings: { as: 'found', creature: 'creature.proud-dog', class: 'class.pack', level: 'level' } },
+  { id: 'feature.found-a-friend', name: 'Found a friend', kind: 'choice', brings: { as: 'found', creature: 'creature.proud-dog', class: 'class.pack', level: 'level', unique: true } },
+  { id: 'feature.bound-to-a-friend', name: 'Bound to a friend', kind: 'choice', brings: { as: 'bound', creature: 'creature.proud-dog', class: 'class.pack', level: 'level' } },
   { id: 'feature.dog-friend', name: 'Friend of dogs', kind: 'feat', brings: { as: 'pack', creature: 'creature.pack-dog', class: 'class.pack', level: 'level - 2' } },
 ].map((data) => ({ data, source: 'test' }))])
 const start = (level = 3, more: object = {}) => {
@@ -124,6 +125,15 @@ describe('a companion that keeps out of fights', () => {
     // Told twice, there is still only one.
     const again = show(host.apply(met, { do: 'bestow', with: { feature: 'feature.found-a-friend', character: id('pell') } }, null))
     expect(Object.values(again.game.creatures).filter((c) => c.definition === 'creature.proud-dog')).toHaveLength(1)
+  })
+  it('is there once, also if a class brings the same one later', () => {
+    const { world, id, host, show } = start(2)
+    const give = (from: typeof world, feature: string) => show(host.apply(from, { do: 'bestow', with: { feature, character: id('pell') } }, null))
+    const met = give(world, 'feature.found-a-friend')
+    const bound = give(met, 'feature.bound-to-a-friend')
+    expect(Object.values(bound.game.creatures).filter((c) => c.definition === 'creature.proud-dog')).toHaveLength(1)
+    expect(petOf(bound.game, id('pell'), 'bound')).toBeDefined()
+    expect(petOf(bound.game, id('pell'), 'found')).toBeUndefined()
   })
   it('has had enough instead of falling, and is back after the fight without an injury', () => {
     const { deps, world, id, host, show } = start(2)

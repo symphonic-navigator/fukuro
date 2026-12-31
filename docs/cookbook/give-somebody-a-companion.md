@@ -125,7 +125,9 @@ Use this when a class, a feat or anything else that is a feature brings a creatu
    effects: [{ do: bestow, with: { feature: feature.found-a-friend, character: character.ann } }]
    ```
 
-   Without `character` it is whoever talks. If the same animal stood in the scene until then, let that one go with `{ do: walk-off, with: { character: … } }`. Conditions ask for it with `{ fact: feature, of: main, includes: found-a-friend }`. Use an `as` of its own, and it does not take the place of the animal of a ranger.
+   Without `character` it is whoever talks. If the same animal stood in the scene until then, let that one go with `{ do: walk-off, with: { character: … } }`. Conditions ask for it with `{ fact: feature, of: main, includes: found-a-friend }`. Use an `as` of its own, and it does not take the place of the animal of a ranger. If a ranger could also choose this very animal, `unique: true` in `brings` keeps the second one away: the other feature counts.
+
+   If it shall be good company and no help in a fight, give it the rule `harmless` in a feature: enemies leave it alone as long as anybody else stands against them. Then measure with and without it: `pnpm sim`.
 
 14. **One that never falls**, but has had enough: the rule `gives-up`, see [let-heroes-fall-and-get-up.md](let-heroes-fall-and-get-up.md).
 
