@@ -1,5 +1,5 @@
 // Figures from model files: a skinned mesh with clips, moved by the same poses as the figures built by code.
-import { AnimationClip, Color, Group, MathUtils, Matrix4, Mesh, MeshStandardMaterial, MeshStandardNodeMaterial, NoColorSpace, Object3D, Quaternion, QuaternionKeyframeTrack, SkinnedMesh, Vector3, VectorKeyframeTrack, type Interpolant, type Material, type Node } from 'three/webgpu'
+import { AnimationClip, Color, Group, LoadingManager, MathUtils, Matrix4, Mesh, MeshStandardMaterial, MeshStandardNodeMaterial, NoColorSpace, Object3D, Quaternion, QuaternionKeyframeTrack, SkinnedMesh, Vector3, VectorKeyframeTrack, type Interpolant, type Material, type Node } from 'three/webgpu'
 import { dot, float, max, mix, normalize, smoothstep, texture, uniform, vec3, vertexColor } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
@@ -53,14 +53,36 @@ export function clipTime(use: ClipUse, duration: number, name: PoseName, t: numb
   return at < 0.5 ? from + (hit - from) * at * 2 : hit + (to - hit) * (at - 0.5) * 2
 }
 
-/** Reads a .glb. Pictures in it are decoded without the network, so it also works in a page that may not fetch. */
+let line: Promise<unknown> = Promise.resolve()
+/** One after the other, and once more if something got lost on the way: browsers drop pictures when many large ones are decoded at once. After `tries` it takes what there is. */
+export function carefully<T>(read: (lost: () => void) => Promise<T>, tries = 4, rest = 400): Promise<T> {
+  const mine = line.then(async () => {
+    for (let i = 1; ; i++) {
+      let complete = true
+      const result = await read(() => { complete = false })
+      if (complete || i >= tries) return result
+      await new Promise((go) => setTimeout(go, rest * i))
+    }
+  })
+  line = mine.catch(() => {})
+  return mine
+}
+/** What is in a .glb. Pictures in it are decoded without the network, so it also works in a page that may not fetch. */
+export function readGlb(bytes: ArrayBuffer): Promise<{ scene: Object3D; animations: AnimationClip[] }> {
+  return carefully(async (lost) => {
+    const manager = new LoadingManager()
+    manager.onError = lost
+    // The loader asks once, at the start, how to decode pictures. Bitmaps would be fetched, plain images are not.
+    const bitmap = globalThis.createImageBitmap
+    Object.assign(globalThis, { createImageBitmap: undefined })
+    const reading = new GLTFLoader(manager).parseAsync(bytes, '')
+    Object.assign(globalThis, { createImageBitmap: bitmap })
+    const { scene, animations } = await reading
+    return { scene, animations }
+  })
+}
 export async function readModel(bytes: ArrayBuffer, info: ModelInfo): Promise<Model> {
-  // The loader asks once, at the start, how to decode pictures. Bitmaps would be fetched, plain images are not.
-  const bitmap = globalThis.createImageBitmap
-  Object.assign(globalThis, { createImageBitmap: undefined })
-  const reading = new GLTFLoader().parseAsync(bytes, '')
-  Object.assign(globalThis, { createImageBitmap: bitmap })
-  const { scene, animations } = await reading
+  const { scene, animations } = await readGlb(bytes)
   return modelOf(scene, animations, info)
 }
 export function modelOf(scene: Object3D, animations: AnimationClip[], info: ModelInfo): Model {
