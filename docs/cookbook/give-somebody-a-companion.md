@@ -146,6 +146,8 @@ Use this when a class, a feat or anything else that is a feature brings a creatu
 
 15. **One that never falls**, but has had enough: the rule `gives-up`, see [let-heroes-fall-and-get-up.md](let-heroes-fall-and-get-up.md).
 
+16. **Whom it belongs to.** It belongs to whoever has the feature, and nobody has to write that down anywhere: `link.to` of the creature is the master. It goes where they go, stays at home when they do, and is gone when the feature is. A story that gives one to the hero of the player says `character: main` in `bestow`. A page of a game finds the master in `goesWith` of every hero, and the animals of a hero in `companions` of the page `hero`. In code, `withPets` puts them behind their masters.
+
 ## Check
 
 ```sh
@@ -153,7 +155,7 @@ pnpm validate
 npx vitest run packages/rules/test/pets.test.ts packages/crpg/test/pets.test.ts    # in the engine
 ```
 
-A test asks `petOf(state, master, 'animal')`. Then look: `pnpm dev`, take the level, and the animal stands beside its master and in the party bar. Its page **Hero** has **Give a name**. Put it into a fight, and put its master on the other side with [lose-a-companion.md](lose-a-companion.md): it goes along.
+A test asks `petOf(state, master, 'animal')`. Then look: `pnpm dev`, take the level, and the animal stands beside its master and in the party bar. Its face stands right behind that of its master, tied to it by a cord, wherever faces of the party are shown. Its page **Hero** has **Give a name** and **Goes with …**, and the page of its master leads to it. Put it into a fight, and put its master on the other side with [lose-a-companion.md](lose-a-companion.md): it goes along.
 
 ## Pitfalls
 

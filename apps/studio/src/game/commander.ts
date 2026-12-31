@@ -1,7 +1,7 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
 import { averageHit, damageSpan, sees, whoMayStrike, actionDc, Company, type PlaceKind, type Together, type BattleMap, fixtureArea, fixtureRange, operateProblem, pendingWork, smashChance, smashProblem, type Work,
   disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, auraOf, auraReach, aurasAround, type AuraReach, canReach, caughtBy, change, chargePath, chargeTrouble, currentActor, fullAttack, facesOf, goodFaces, hitChance, isHarmful, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewDefensive, previewResistance, previewAid, previewSave, previewTouch, profile, rangeSquares, reachProblem, shortfall, space, threatenedSquares, threatLow, together,
-  spellbooks, tagsOf, unmoved, weaponSquares, worksWithoutRoll, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type Peril, type Options, type Point, type SpellOption, type Victim, type World, } from '@fukuro/rules'
+  spellbooks, tagsOf, unmoved, weaponSquares, worksWithoutRoll, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type MoveOption, type Peril, type Options, type Point, type SpellOption, type Victim, type World, } from '@fukuro/rules'
 import { spanWords } from '../gui/action-facts.ts'
 import { coats, coatsAgainst, delayTargets, HEROES, keyOf, kit, steeredBy, veilWords, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
 import type { Hit, Mark, Overlays, Point2 } from '@fukuro/render'
@@ -1072,8 +1072,9 @@ export class Commander<B extends Board = Session> {
     if (armed?.kind === 'delay') return { ...result, marked: this.targets() }
     const walks = armed === null || armed.kind === 'withdraw' || armed.kind === 'crawl'
     if (walks) {
-      squares.reach = options.moves.filter((m) => m.actions <= 1).map((m) => space.keyOf(m.at))
-      squares.far = options.moves.filter((m) => m.actions > 1).map((m) => space.keyOf(m.at))
+      const acts = (m: MoveOption) => armed?.kind !== 'withdraw' && leavesAction(options, m)
+      squares.reach = options.moves.filter(acts).map((m) => space.keyOf(m.at))
+      squares.far = options.moves.filter((m) => !acts(m)).map((m) => space.keyOf(m.at))
       squares.through = options.moves.filter((m) => m.harmful).map((m) => space.keyOf(m.at))
     }
     const places = walks ? options.moves.map((m) => m.at) : []
@@ -1618,6 +1619,9 @@ function leavesFor({ move, standard }: Options['turn'], cost: Cost): boolean {
 type Maneuver = 'trip' | 'disarm' | 'bull-rush'
 const isManeuver = (type: string): type is Maneuver => type === 'trip' || type === 'disarm' || type === 'bull-rush'
 /** Why nobody walks up to them. */
+/** Whether somebody who walks there can still strike or cast this turn. In the middle of a full attack a 5-foot step leaves the other attacks. */
+export const leavesAction = ({ turn, fullAttack }: Pick<Options, 'turn' | 'fullAttack'>, { actions }: Pick<MoveOption, 'actions'>): boolean =>
+  turn.standard - Math.max(0, actions - Math.max(0, turn.move)) >= 1 || (actions === 0 && fullAttack.running && fullAttack.problem === null)
 const outOfReach = (options: Options): string => (options.turn.move < 1 ? 'out of reach, and no move action is left' : 'out of reach')
 /** Whom an order is for. */
 const targetOf = (command: AnyCommand): string | null => { const { target, targets } = command as { target?: string; targets?: string[] }; return target ?? targets?.[0] ?? null }

@@ -3,7 +3,7 @@ import { change, checkVictory, look, petOf, syncFeatures } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
-import { act, activeParty, arrivals, beginFight, endFight, groundOf, marching, openStory, prepare, sceneWorld, SceneSchema, squaresNow, visible, type RunDeps, type StoryWorld } from '../src/index.ts'
+import { act, activeParty, arrivals, beginFight, endFight, groundOf, marching, openStory, prepare, sceneWorld, SceneSchema, squaresNow, visible, withPets, type RunDeps, type StoryWorld } from '../src/index.ts'
 
 const content = rulesContent([...loadDefinitions(), ...[
   { id: 'creature.pack-dog', name: 'Pack dog', under: 'creature.dog', hitDice: 0, bab: 0, saves: { fort: 0, ref: 0, will: 0 } },
@@ -53,6 +53,13 @@ describe('a companion that comes with a feature', () => {
     const begun = beginFight(on, [id('orc')], deps)
     if (!begun.ok) throw new Error(begun.reason)
     expect(Object.keys(begun.state.encounter!.positions)).toContain(dog)
+  })
+  it('is named right behind its master, whoever else is there', () => {
+    const { world, id } = start()
+    const dog = pet(world, id('brana'))!.id
+    expect(withPets(world.game, [id('brana'), id('pell')])).toEqual([id('brana'), dog, id('pell')])
+    expect(withPets(world.game, [id('pell'), id('brana'), dog])).toEqual([id('pell'), id('brana'), dog])
+    expect(withPets(world.game, [id('pell')])).toEqual([id('pell')])
   })
   it('comes with a level to where its master stands, and is gone from there when they lose it', () => {
     const { world, id, show } = start(2)

@@ -2,7 +2,7 @@
 // Knows nothing about React and nothing about pixels, so mouse, keys and controller all go through here.
 import {
   across, atHand, below, blank, bundle, choose, everything, freshPages, front, frontKey, ground, GROUND_ROLES, groundBook, idOf, isGroup, join, keyOf, lay, liesDown, lower, lowerBar, MOST, noBars, offBar, opens, PLACES, resolve, ROLES, shows, steeredBy, stepIn, stepOn, strikesSlowly, takeIn, takenOn, titleOf, upper, used, whatAt,
-  type Ability, type Bar, type BarPlace, type Category, type GroundPage, type HeroBars, type Page, type Shortcut, type Sort, type Way, type What, withPets,
+  type Ability, type Bar, type BarPlace, type Category, type GroundPage, type HeroBars, type Page, type Shortcut, type Sort, type Way, type What, withPets, besideMasters,
 } from '@fukuro/crpg'
 import type { AnyCommand, GameState, HandSets, LevelUp, Slot } from '@fukuro/rules'
 import type { Press } from '@fukuro/ui'
@@ -178,7 +178,7 @@ export class Desk {
     if (!encounter) return withPets(this.commander.session.snapshot.state, party.filter((m) => m.as !== 'reserve' && creatures[m.creature]).map((m) => m.creature)).filter((id) => !creatures[id]!.link || !creatures[id]!.dead)
     const { state } = this.commander.session.snapshot
     // Asked many times for every picture, and only another state has another answer.
-    if (this.#crew?.state !== state) this.#crew = { state, ids: Object.values(creatures).filter((c) => encounter.positions[c.id] && (c.side === 'heroes' || steeredBy(state, this.commander.session.content, c.id) === 'player')).map((c) => c.id) }
+    if (this.#crew?.state !== state) this.#crew = { state, ids: besideMasters(state, Object.values(creatures).filter((c) => encounter.positions[c.id] && (c.side === 'heroes' || steeredBy(state, this.commander.session.content, c.id) === 'player')).map((c) => c.id)) }
     return [...this.#crew.ids]
   }
   /** Without their animals: those can only walk with their masters. */
