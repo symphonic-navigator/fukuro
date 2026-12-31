@@ -7,6 +7,7 @@ import { birthright, birthrightOf, insteadOf, tradesClash } from './people.ts'
 import { alignmentAt, freshLean, standingOn } from './leanings.ts'
 import { placeFor } from './containers.ts'
 import { layOutWeapons, notePutAway, noteTaken } from './sets.ts'
+import { forgive, moveItem } from './owed.ts'
 import { bookName, excess, fitOf, highestSlot, reserveText, writingLimit, writtenIn } from './prepare.ts'
 import { asksOf, type Content } from './content.ts'
 import { returnPets, syncPets } from './pets.ts'
@@ -260,19 +261,17 @@ export function equip(w: World, creature: string, id: string, slot: Slot): void 
   const inTheWay = [inSlot(w, creature, slot)]
   if (slot === 'main-hand' && isTwoHanded(w, w.itemState(id))) inTheWay.push(inSlot(w, creature, 'off-hand'))
   if (slot === 'off-hand' && isTwoHanded(w, inSlot(w, creature, 'main-hand'))) inTheWay.push(inSlot(w, creature, 'main-hand'))
-  for (const item of inTheWay) if (item && item.id !== id) item.where = placeFor(w, creature)
+  for (const item of inTheWay) if (item && item.id !== id) moveItem(w, item.id, placeFor(w, creature))
   noteTaken(w, creature, id, slot)
-  w.itemState(id).where = { at: 'worn', creature, slot }
-  w.touch()
+  moveItem(w, id, { at: 'worn', creature, slot })
   w.log({ type: 'item', item: id, creature, change: 'equipped' })
 }
 export function unequip(w: World, id: string): void {
   const item = w.itemState(id)
   if (item.where.at !== 'worn') return
   const { creature } = item.where
-  item.where = placeFor(w, creature)
+  moveItem(w, id, placeFor(w, creature))
   notePutAway(w, creature, id)
-  w.touch()
   w.log({ type: 'item', item: id, creature, change: 'unequipped' })
 }
 
@@ -585,6 +584,7 @@ export function rest(w: World, creatures: readonly string[], { heals = 'all', ho
       book.fresh = true
     }
   }
+  if ([...nights.values()].some((night) => night.uses)) forgive(w, (id) => nights.get(id)?.uses ?? false, worth)
   if (whole) for (const id of nights.keys()) {
     w.emit('rest', { who: id })
     after?.(w, id)
