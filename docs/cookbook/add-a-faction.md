@@ -81,7 +81,7 @@ npx vitest run packages/rules/test/sides.test.ts packages/crpg/test/meet.test.ts
 
 - Whoever is locked in, has fainted or thinks otherwise of the party stays out of the fight of their group.
 - Somebody with `away: true` is not there yet, also if they are in the group. See [direct-a-fight.md](direct-a-fight.md).
-- Two groups never pull each other in. Whoever of the other one hears the fight comes, as always.
+- Two groups never pull each other in at once. But whoever of the other one hears the fight comes, and a fight is heard 120 feet away along the ways. Do two encounters lie closer together than that and shall stay two? Say in the scene how far a fight is heard there: `noise: { fight: 45 }`. Steps and sneaking stay as they are. Whoever sees the place of the fight still comes.
 - A group without a faction, or with one that nobody has described, is a mistake. The check says so.
 - A truce needs `extreme` from both sides: `toward: { hungry: extreme }` of the raiders, and `as: extreme` of the dead toward the party.
 - `leader` has to be one of the `members`.

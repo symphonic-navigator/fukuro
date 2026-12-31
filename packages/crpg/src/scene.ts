@@ -475,6 +475,8 @@ export const SceneSchema = z.strictObject({
   rest: z.enum(WHEREABOUTS).optional(),
   /** Where the player chooses who comes along. Without it the settings decide: at camps. */
   swap: z.enum(WHEREABOUTS).optional(),
+  /** From how far away one hears a fight, steps and sneaking here, in feet along the ways. Only what is different from the settings: thick walls, wind, a waterfall. */
+  noise: z.strictObject({ fight: z.number().min(0), steps: z.number().min(0), sneaking: z.number().min(0) }).partial().optional(),
   hills: z.array(SceneHillSchema).default([]),
   floors: z.array(SceneFloorSchema).default([]),
   stairs: z.array(SceneStairsSchema).default([]),
