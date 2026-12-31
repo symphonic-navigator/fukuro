@@ -37,6 +37,26 @@ async function markRow(player: Player): Promise<void> {
   await player.until('things are marked', 'studio.desk.pack.picks.length === 3')
 }
 
+/** Somebody with a blade in each hand has the turn, between two enemies who stay on their feet. */
+async function betweenTwo(player: Player): Promise<void> {
+  await player.ask(`(() => {
+    const { session } = studio, state = structuredClone(session.snapshot.state), { encounter } = state
+    encounter.turns.pell = structuredClone(encounter.turns[studio.commander.actor])
+    encounter.current = encounter.order.findIndex((it) => it.creature === 'pell')
+    const { x, y, layer } = encounter.positions.pell
+    const foes = Object.keys(state.creatures).filter((id) => state.creatures[id].side === 'monsters' && encounter.positions[id])
+    foes.slice(0, 2).forEach((id, i) => { encounter.positions[id] = { x: x + (i ? 1 : -1), y, layer }; state.creatures[id].damage = -60 })
+    session.put(state)
+  })()`)
+  await player.until('it is their turn', 'studio.commander.actor === "pell"')
+}
+/** Takes both blades out of their group in the bar. */
+async function bothBlades(player: Player): Promise<void> {
+  await player.do('To the group with both blades', async (hands) => { for (let i = 0; i < 4 && (await player.ask<number>('studio.desk.light.slot')) > 2; i++) hands.tap('down'); while ((await player.ask<number>('studio.desk.light.slot')) < 2) hands.tap('right') }, { often: true })
+  await player.do('Open it', async (hands) => { await player.says('a', /Open the group/); hands.tap('a') }, { often: true })
+  await player.do('Take both blades', async (hands) => { await lightOn(player, /Two weapons/i, 'up', 8); await player.says('a', /Use it/); hands.tap('a') }, { often: true })
+}
+
 export const TASKS: Task[] = [
   {
     name: 'Walk to somebody and talk', scene: 'dry-cellar-tavern', run: async (player) => {
@@ -530,6 +550,40 @@ export const TASKS: Task[] = [
       await player.do('Three places on, with the cross', (hands) => { hands.tap('right'); hands.tap('right'); hands.tap('right') }, { often: true })
       await player.do('Another row', (hands) => hands.tap('down'), { often: true })
       await player.do('Out again', (hands) => hands.tap('b'), { often: true })
+    },
+  },
+  {
+    name: 'Strike every blow of a full attack', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      await betweenTwo(player)
+      const blows = 'studio.commander.attacksLeft'
+      const aimed = 'studio.commander.hit?.actor'
+      await player.do('Into the skills', (hands) => hands.tap('x'), { often: true })
+      await bothBlades(player)
+      await player.do('The first blow', async (hands) => { await player.says('a', /There/); hands.wait(0.3); hands.tap('a') }, { often: true })
+      await player.until('one more is left, and it says so', `${blows}?.left === 1 && /1 more attack/.test(document.querySelector('.g-attacks-left')?.textContent)`, 20)
+      // Whoever forgets it is asked once.
+      await player.do('End the turn too early', (hands) => { hands.hold('y'); hands.wait(1); hands.release('y') })
+      await player.until('it asks', `${blows}?.asks`)
+      const first = await player.ask<string>(aimed)
+      await player.do('Into the skills again, where the same style goes on', (hands) => hands.tap('x'))
+      await bothBlades(player)
+      await player.until('it is being aimed', `studio.commander.armed?.kind === 'full-attack' && ${aimed} === '${first}'`)
+      await player.do('The second blow', async (hands) => { hands.wait(0.3); await player.says('a', /There/); hands.tap('a') }, { often: true })
+      await player.until('nothing is left', `studio.commander.actor === 'pell' && !${blows} && studio.commander.armed === null`, 20)
+    },
+  },
+  {
+    name: 'Strike one blow after the other with the same button', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      await betweenTwo(player)
+      const left = `studio.commander.options?.fullAttack`
+      await player.do('Into the skills', (hands) => hands.tap('x'), { often: true })
+      await bothBlades(player)
+      await player.do('The first blow', (hands) => { hands.wait(0.3); hands.tap('a') }, { often: true })
+      await player.until('one more is left', `${left}?.running && ${left}.slots.length === 1`, 20)
+      await player.do('The second blow', (hands) => hands.tap('a'), { often: true })
+      await player.until('nothing is left', `studio.commander.actor === 'pell' && !${left}.running`, 20)
     },
   },
   {

@@ -301,7 +301,7 @@ export function Table({ studio }: { studio: Studio }) {
           if (key === ' ' && (byMouse || (event.target as HTMLElement).tagName !== 'BUTTON')) {
             event.preventDefault()
             if (score.open && !score.playing) { if (!event.repeat) void score.play() }
-            else if (actor && !event.repeat) commander.order({ type: 'end-turn', actor })
+            else if (actor && !event.repeat) commander.endTurn()
             else if (!actor) commander.session.skip()
           }
           if (key === 'f' && actor) stage.focus(actor)

@@ -55,6 +55,8 @@ export interface Board {
   readonly scene: Pick<Scene, 'size' | 'objects'>
   subscribe(listener: () => void): () => void
   order(command: AnyCommand): Promise<void> | void
+  /** While the turn is written down instead of played, nothing is lost by ending it. */
+  readonly score?: { open: boolean }
 }
 /** What somebody has begun before the fight: at once, or as soon as it is their turn. */
 interface Wish { who: string; what: Shortcut; command: AnyCommand | null; /** Whom it is for. */ at: string | null; turns: string[] }
@@ -66,6 +68,8 @@ const PATIENCE = 2
 export class Commander<B extends Board = Session> {
   readonly session: B
   armed: Armed | null = null
+  /** The end of the turn was asked for while attacks are left. The same once more is a yes. */
+  #leaving: { turn: string; left: number; at: number } | null = null
   /** Targets picked so far, for spells with several. */
   chosen: string[] = []
   #careful = new Set<string>()
@@ -105,6 +109,8 @@ export class Commander<B extends Board = Session> {
         this.armed = null
         this.chosen = []
       }
+      // The last attack is done: the next click walks again.
+      if (!session.snapshot.busy && this.actor && this.armed?.kind === 'full-attack' && this.options?.fullAttack.problem) this.armed = null
       const next = this.#next
       if (next && !session.snapshot.busy && !session.snapshot.state.pending) {
         this.#next = null
@@ -257,6 +263,8 @@ export class Commander<B extends Board = Session> {
     if (!ability) return 'not there now'
     if (ability.problem !== null) return ability.problem
     const armed = this.#armedFor(ability)
+    // In the middle of a full attack the same style again means "go on", not "put it away".
+    if (armed?.kind === 'full-attack' && this.attacksLeft) this.armed = null
     if (armed) this.arm(armed)
     else switch (shortcut.kind) {
       case 'order':
@@ -281,7 +289,12 @@ export class Commander<B extends Board = Session> {
     const { shortcut } = ability
     if (!this.aims(ability)) return null
     switch (shortcut.kind) {
-      case 'attack': return ability.weapon === null ? null : { kind: 'attack', weapon: ability.weapon, thrown: shortcut.thrown }
+      case 'attack': {
+        if (ability.weapon === null) return null
+        const { fullAttack } = this.options ?? {}
+        if (this.attacksLeft && !shortcut.thrown && fullAttack!.slots.some((s) => s.weapon === ability.weapon)) return { kind: 'full-attack', style: [] }
+        return { kind: 'attack', weapon: ability.weapon, thrown: shortcut.thrown }
+      }
       case 'full-attack': return { kind: 'full-attack', style: shortcut.style }
       case 'spell': return { kind: 'spell', spell: shortcut.spell, book: shortcut.book, level: shortcut.level }
       case 'action': return { kind: 'action', action: shortcut.action }
@@ -397,6 +410,30 @@ export class Commander<B extends Board = Session> {
     else this.#careful.delete(id)
     this.#kits = null
     this.#changed()
+  }
+  /** What is left of the full attack that has begun, and whether anybody can be struck with it from here. Null: none is running, or it cannot go on. `asks`: the end of the turn waits for a second yes. */
+  get attacksLeft(): { left: number; reach: boolean; asks: boolean } | null {
+    const running = this.actor ? this.options?.fullAttack : null
+    if (!running?.running || running.problem !== null) return null
+    const left = running.slots.length
+    return { left, reach: running.targets.length > 0, asks: this.#leaving?.turn === this.#turn() && this.#leaving.left === left }
+  }
+  #turn(): string { return `${this.session.snapshot.state.encounter?.round} ${this.actor}` }
+  /** Ends the turn. With attacks left for somebody in reach it asks first, once. */
+  endTurn(): void {
+    const { actor, attacksLeft: rest } = this
+    if (!actor) return
+    const now = performance.now()
+    if (rest?.reach && !this.session.score?.open) {
+      if (!rest.asks) {
+        this.#leaving = { turn: this.#turn(), left: rest.left, at: now }
+        return this.#changed()
+      }
+      // The second half of a double click has read nothing yet.
+      if (now - this.#leaving!.at < 400) return
+    }
+    this.#leaving = null
+    this.order({ type: 'end-turn', actor })
   }
   /** Everything that needs no aim. */
   order(command: AnyCommand): void {
@@ -577,10 +614,12 @@ export class Commander<B extends Board = Session> {
     const aim = this.aiming()
     const list = aim?.option.kind === 'creatures' ? aim.option.targets : armed?.kind === 'charge' || armed?.kind === 'trip' || armed?.kind === 'disarm' || armed?.kind === 'bull-rush' ? options[armed.kind] : null
     if (armed?.kind === 'delay') return delayTargets(this.session.snapshot.state)
+    // The next attack goes to somebody it reaches, if there is anybody.
+    const rest = armed?.kind === 'full-attack' && this.attacksLeft?.reach ? options.fullAttack.targets : null
     // Those too far away are shown when nobody else is there: then one reads why it can't be done.
     const isMeant = (id: string) => (aim ? this.#means(aim.id, id) : !this.#isFriend(id))
     const near = list?.filter((t) => (t.problem === null || this.#walksTo(t.target) || (this.#beginsWithBlow && FROM_HERE.test(t.problem) && this.#read((w) => this.#inSight(w, t.target)))) && isMeant(t.target))
-    const ids = list ? (near!.length > 0 || this.#beginsWithBlow ? near! : list.filter((t) => !POINTLESS.test(t.problem ?? ''))).map((t) => t.target) : this.#read((w) => aim ? w.present().filter((id) => !w.creature(id).dead) : w.present().filter((id) => w.isUp(id) && !w.isAlly(actor, id) && (!this.#beginsWithBlow || this.#inSight(w, id))))
+    const ids = list ? (near!.length > 0 || this.#beginsWithBlow ? near! : list.filter((t) => !POINTLESS.test(t.problem ?? ''))).map((t) => t.target) : rest ?? this.#read((w) => aim ? w.present().filter((id) => !w.creature(id).dead) : w.present().filter((id) => w.isUp(id) && !w.isAlly(actor, id) && (!this.#beginsWithBlow || this.#inSight(w, id))))
     const from = this.middleOf(actor)!
     const far = (id: string) => { const at = this.middleOf(id); return at ? Math.hypot(at.x - from.x, at.y - from.y) : Infinity }
     // Enemies are offered what harms them, friends what helps them: healing goes to the undead among the enemies too.
@@ -1550,7 +1589,7 @@ export class Commander<B extends Board = Session> {
           `${signed(preview.bonus)} against AC ${preview.ac}`, ...(p.dice === '0' ? ['No damage', ...this.#bringsWith(w, actor, p.ref)] : [`${p.dice}${damage.total ? ` ${signed(damage.total)}` : ''} damage, ${Math.floor(averageHit(w, actor, command.target, preview))} on average, ${low < 20 ? `${low}–20` : '20'}/×${p.crit[1]}`]),
           ...(preview.veil ? [this.#veiled(preview.veil)] : []),
           ...(options.lies ? [`From the ground${lying ? `: ${signed(lying)} to hit` : ''}`] : []),
-          ...(full ? [`${options.fullAttack.running ? options.fullAttack.slots.length : slotsOf(w, actor, ('style' in command ? command.style : []) ?? []).length} attacks${options.fullAttack.running ? ' left' : ''}`] : []),
+          ...(full ? [attacksWords((options.fullAttack.running ? options.fullAttack.slots : slotsOf(w, actor, style)).length, options.fullAttack.running)] : []),
         ],
         sums: [{ title: `Attack ${signed(preview.bonus)}`, parts: preview.parts }, { title: `AC ${preview.ac}`, parts: preview.acParts }],
       }
@@ -1585,4 +1624,5 @@ const targetOf = (command: AnyCommand): string | null => { const { target, targe
 /** So long it may look for places at a time, in milliseconds. */
 const SLICE = 5
 const slotsOf = (w: World, id: string, style: string[]): AttackSlot[] => fullAttack(w, id, style)
+const attacksWords = (count: number, running: boolean): string => `${count} ${count === 1 ? 'attack' : 'attacks'}${running ? ' left' : ''}`
 const reaches = (w: World, id: string, target: string, weapon: string): boolean => canReach(w, id, target, weapon) === null

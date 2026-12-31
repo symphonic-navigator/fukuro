@@ -1641,6 +1641,8 @@ export interface Pages {
       /** What is switched on. */
       on: readonly BarThing[]
       /** What is being aimed, and whether it can be done already. */
+      /** What is left of a full attack that has begun, whether anybody is in reach for it, and whether the end of the turn waits for a second yes. */
+      attacks: { left: number; reach: boolean; asks: boolean } | null
       aiming: { words: string; ready: boolean; /** What the button does then, such as "Do it". */ finish?: string } | null
       /** What is left of the turn. Null: it is not theirs. */
       actions: readonly TurnAction[] | null

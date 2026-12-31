@@ -9,6 +9,8 @@ The bar has two rows of twelve places that stand as one piece. Names, pages and 
 
 A group holds up to twelve skills and shows what the player chose last. Is that used up, another one stands in for it, with a sign, and after the next rest the choice is back. A variant that also hurts friends never stands in for one that spares them. Groups lie in no other groups.
 
+**A full attack is one order per blow.** After each blow a golden sign says how many attacks are left. The same weapon or style from the bar goes on with it. If nobody is left where the controller points, the pointer goes to the next enemy in reach. Ending the turn asks once while somebody could still be struck. This holds for every full attack, whatever feat or weapon gives the extra blows. It follows from `attacksLeft` in `commander.ts`; ending the turn always goes through `endTurn` there.
+
 **On the ground there is another bar.** Whoever lies there in a fight has one row instead of both, until they stand. Getting up is the wide first place, with its cost and how many may strike. Then come crawling, the first weapon that works while lying, other attacks, spells that harm, spells that help, what the class and things bring, the turn on 8 as always, and all switches on 9. What needs feet, such as Charge, is left out. The book keeps showing the usual rows. Nothing gets up by itself: what is clicked while lying is done from the ground.
 
 **While others act the bar is grey.** Everything stays readable, and nothing can be pressed. When a turn is over, the bar goes on to the next hero at once, also while the end of the last turn is still seen. A bar of your own (`interface/bar.tsx`) finds this in `data.waits`.
@@ -103,6 +105,7 @@ pnpm dev     # open burning-hall, press Play
 - Use up what lies in front: another one stands in, with an hourglass. Rest: the first one is back.
 - Open the book, turn to a new page, lay something down, mark the page for fights. It comes up when one begins.
 - Press Fight Defensively: it shows above the bar on the right, the knob goes to the right, and after the next turn has begun it is off. Hold it: a lock, and it stays.
+- Begin a full attack and take the same style from the bar again: it is not grey, and the next blow falls. End the turn before that: it asks once. `pnpm hands "every blow"` plays it.
 - Hold Y in the bar: a ring closes, then the turn is over. Let go before that and the bar can be changed.
 - Let somebody be tripped: one row is there, the light begins on Stand up, and after it both rows are back.
 - Look at it with **Settings, Size** at 100, 150 and 200 %, and as small as a phone.

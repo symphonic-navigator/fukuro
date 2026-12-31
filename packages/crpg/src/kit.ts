@@ -116,14 +116,17 @@ export function kit(state: GameState, content: Content, id: string): Ability[] {
     abilities.push({ key: keyOf(shortcut), shortcut, group, name, text, cost, problem, nobody: null, left: null, on: null, range: 0, action: null, weapon: null, item: null, spell: null, ...more })
   const aimed = (a: AimedOption): Partial<Ability> => ({ left: a.uses, on: a.toggled, ...(a.locked ? { locked: true } : {}), range: a.range, action: a.id })
 
+  const slots = o.fullAttack.slots.length
+  // Whoever takes the same weapon or style again in the middle of a full attack means the next attack of it.
+  const goesOn = o.fullAttack.running && o.fullAttack.problem === null
   for (const a of o.attacks) {
+    const next = goesOn && !a.thrown && o.fullAttack.slots.some((s) => s.weapon === a.weapon)
     const where = state.items[a.weapon]?.where
     const hand = where?.at === 'worn' ? where.slot : a.weapon
-    add('attack', { kind: 'attack', hand, thrown: a.thrown }, a.thrown ? `Throw ${a.name}` : a.name, a.thrown ? 'One throw. The weapon lies where it lands.' : ['One attack.', ...a.instead.map((it) => `Against ${it.against.join(', ')}: ${it.name}.`)].join(' '), 'standard', a.problem, { weapon: a.weapon })
+    add('attack', { kind: 'attack', hand, thrown: a.thrown }, a.thrown ? `Throw ${a.name}` : a.name, a.thrown ? 'One throw. The weapon lies where it lands.' : [next ? `Goes on with the full attack (${slots} left).` : 'One attack.', ...a.instead.map((it) => `Against ${it.against.join(', ')}: ${it.name}.`)].join(' '), next ? 'full-round' : 'standard', next ? null : a.problem, { weapon: a.weapon })
   }
-  const slots = o.fullAttack.slots.length
   if (o.fullAttack.running || slots > 1) add('attack', { kind: 'full-attack', style: [] }, o.fullAttack.running ? `Next attack (${slots} left)` : 'Full attack', o.fullAttack.running ? 'Goes on with the full attack.' : `All ${slots} attacks, for the whole turn.`, 'full-round', o.fullAttack.problem)
-  for (const s of o.styles) add('attack', { kind: 'full-attack', style: [s.id] }, s.name, 'A full attack in this style, for the whole turn.', 'full-round', o.fullAttack.running ? 'a full attack is running' : o.fullAttack.problem)
+  for (const s of o.styles) add('attack', { kind: 'full-attack', style: [s.id] }, s.name, goesOn ? `Goes on with the full attack (${slots} left).` : 'A full attack in this style, for the whole turn.', 'full-round', o.fullAttack.problem)
   const { turn } = o
   const whole = turn.standard >= 1 && turn.move >= 1 && !turn.moved && !turn.stepped
   // Only there while they lie on the ground: the bar of the ground begins with them.
