@@ -19,6 +19,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | See a scene from above as text, and find out what is wrong with it | [look-at-a-scene-from-above.md](look-at-a-scene-from-above.md) |
 | Say what a spot is good for: hiding, shooting, a post, a way out | [add-a-place.md](add-a-place.md) |
 | Add barrels that burn, a catapult, an altar, falling rocks | [add-something-to-use-in-a-fight.md](add-something-to-use-in-a-fight.md) |
+| Say where the camera looks by itself: at targets, at what was found | [point-the-camera.md](point-the-camera.md) |
 | Change the words when a fight begins and ends, and the red edge meanwhile | [frame-a-fight.md](frame-a-fight.md) |
 | Direct a fight: waves, phases, rituals, goals | [direct-a-fight.md](direct-a-fight.md) |
 | Let a script have a say in what an enemy does | [add-a-fight-script.md](add-a-fight-script.md) |
