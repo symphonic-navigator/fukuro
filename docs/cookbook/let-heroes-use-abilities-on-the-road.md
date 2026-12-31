@@ -41,6 +41,8 @@ The action bar is always on the screen. What only works in a fight is grey, and 
    | `burst` without a `range` | Done at once, for everybody of the party within `size` |
    | `creature`, `creatures` | Waits for a click on a figure or a portrait. A touch reaches 30 feet, because people come close if they are wanted |
 
+   While it waits, the controller chooses and nobody walks: the left stick goes to the closest one it can be meant for, LT and RT to the next hero, LB and RB to the next figure. A does it, B puts it away.
+
 3. In code, ask `kit` what somebody can do and why not, `deedAim` whom it can be meant for, and let `doDeed` do it. All three return plain data and change nothing:
 
    <!-- from: packages/crpg/test/deeds.test.ts -->
@@ -80,6 +82,7 @@ pnpm dev     # open night-at-the-well, press Play, choose the cleric, press X, g
 
 - The symbol is bright while walking around, and the card above it has no "Not now".
 - Escape puts it away, and nothing is used up.
+- With a controller: `pnpm hands "for whom"`, after a build of the Studio.
 - With the wizard and a Fireball: the circle lies on the ground, the text beside it names who is caught, and says whether they have noticed something.
 
 ## Pitfalls

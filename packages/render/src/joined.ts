@@ -88,6 +88,8 @@ export function joinedLand(id: string, catalog: Catalog): LandAsset | undefined 
       })
       return {
         object,
+        // There is one sky over all of them.
+        get around() { return scapes.find(({ scape }) => scape.around)?.scape.around },
         update(now, camera, lamps, people = []) {
           for (const it of scapes) {
             const [x, y] = it.at

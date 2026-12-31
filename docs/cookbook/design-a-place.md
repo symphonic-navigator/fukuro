@@ -54,6 +54,8 @@ A game keeps its places in its own folder: the same files under `code/assets/<pl
    | `tiled` | Pieces of a mesh, so that only those in the picture are drawn |
    | `lookedAt` | Where the camera looks on the ground |
 
+   **A sky from a picture:** put `around: { picture, level, seen }` into what `build` gives. `picture` is a texture that goes all the way round, twice as wide as high (equirectangular). It lights every material in the scene from all sides and is mirrored by water and metal, in the place of the plain colors of the mood. `level: 1` is as bright as the picture, `seen: true` shows it behind everything. The picture may come later: set `around` when it is loaded. The sun does not come from the picture, it is that of the mood: let it shine from where the picture has it.
+
    `mood: dusk` is the light of an evening with clouds. It counts as evening for the music, too. `mood: inferno` is dark above and red from below, for places with lava.
 
 5. Use it in a scene. `rotation` is where the camera begins. `parts` ties a thing to the story: the first rule that holds wins, and without one the part looks as it did at first.
@@ -88,3 +90,4 @@ pnpm dev                                         # look at it in Low, Medium and
 - Work out light once and keep it (`tavern/light.ts`). Every real lamp costs each pixel in every picture, and a weak graphics chip feels it.
 - Geometry that all levels of quality share must not be thrown away in `dispose()`.
 - `build` also runs in tests, without a browser: no canvas, no pictures.
+- The stage fades everything away between 60 and 150 units from the camera. Far mountains or a wide lake need `fog = false` on their material, and a haze of their own.

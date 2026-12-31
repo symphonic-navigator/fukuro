@@ -26,6 +26,11 @@ test('a creature with a figure of its own is shown as a whole, and people and th
   expect(creatureShot({ asset: 'figure.humanoid', weapon: 'sword' })).toBeNull()
   expect(creatureShot(look)).toBeNull()
 })
+test('a figure of its own that says it has a face is photographed like a person', () => {
+  const mine = { asset: 'figure.captain', size: 1.1, coat: '#223344' }
+  expect(sitterOf(mine, 'grim', undefined, true)).toEqual({ asset: 'figure.captain', coat: '#223344', expression: 'grim' })
+  expect(creatureShot(mine, true)).toBeNull()
+})
 test('a halo and horns show in the eyes and above the head, and get room for it', () => {
   expect(sitterOf(look, 'calm', 'halo')).toMatchObject({ grown: 'halo', iris: 'plain', eyeGlow: 'glowing' })
   expect(sitterOf(look, 'calm', 'horns')).toMatchObject({ grown: 'horns', iris: 'plain', eyeGlow: 'glowing' })

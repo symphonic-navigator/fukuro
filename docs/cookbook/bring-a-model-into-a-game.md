@@ -38,6 +38,8 @@ Use this when somebody in your game shall have a model file of their own, and th
    export const golem = (engine: Engine): FigureAsset => modelFrom(engine, { id: 'figure.golem', name: 'Golem', file: 'golem.glb', info: INFO })
    ```
 
+   A person who looks like a photograph needs `real: true` in `info` and `face: true` beside it: [bring-people-that-look-real.md](bring-people-that-look-real.md).
+
 4. Add it in `code/index.ts`: `defineCode((engine) => ({ assets: [golem(engine)] }))`.
 
 5. Say where the file comes from, before the game goes out: [say-what-may-be-done-with-a-game.md](say-what-may-be-done-with-a-game.md).

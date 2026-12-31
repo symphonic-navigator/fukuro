@@ -24,3 +24,7 @@ test('it asks once for its file in code/files', async () => {
 test('a stand-in that does not exist is a mistake of whoever wrote it', () => {
   expect(() => modelFrom(engine([]), { id: 'figure.golem', name: 'Golem', file: 'golem.glb', info: INFO, standIn: 'figure.nobody' })).toThrow('figure.nobody')
 })
+test('a face for portraits is said by whoever brings the file', () => {
+  const figure = (face?: boolean) => modelFrom(engine([]), { id: 'figure.golem', name: 'Golem', file: 'golem.glb', info: INFO, ...(face ? { face } : {}) })
+  expect([figure().face, figure(true).face]).toEqual([undefined, true])
+})

@@ -418,6 +418,9 @@
 :is(.g-finds, .g-calls) button { position: relative; display: grid; justify-items: center; min-height: 0; padding: 0 calc(1 * var(--u)); border: 0; background: none; color: #fff6e2; text-align: center; pointer-events: auto; cursor: pointer; -webkit-text-stroke: calc(0.26 * var(--u)) #0b0806; paint-order: stroke fill; text-shadow: 0 calc(0.1 * var(--u)) calc(0.7 * var(--u)) #000 } :is(.g-finds, .g-calls) button[data-going] { pointer-events: none; animation: g-moment-passes .5s ease-in both }
 .g-calls button { grid-auto-flow: column; justify-content: center; align-items: baseline; gap: calc(0.5 * var(--u)); animation: g-moment-calls .4s cubic-bezier(.2, .9, .3, 1) both } .g-calls b { font: 500 calc(1.55 * var(--u)) / 1.2 var(--title); animation: g-moment-lights 1s ease-out both } .g-calls span { font: 400 calc(1.15 * var(--u)) / 1.2 var(--ui-text) }
 .g-calls [data-kind=bad] b { color: #ffc2b2 } .g-calls [data-kind=warn] b { font-size: calc(2 * var(--u)); color: #ff8b66 } .g-calls [data-kind=said] b { color: #ffe3a6 }
+/* An enemy falls: gold, and it strikes. One of us: cold and slow, and it sinks. */
+.g-calls [data-kind=slain] b { font-size: calc(2.2 * var(--u)); color: #ffd778; animation: g-moment-lands .4s cubic-bezier(.2, .9, .3, 1) both, g-moment-lights 1s ease-out both }
+.g-calls [data-kind=lost] { animation: g-moment-sinks 1.4s ease-out both } .g-calls [data-kind=lost] b { font-size: calc(2.4 * var(--u)); color: #a9b8d6; letter-spacing: .04em; animation: none }
 .g-finds { position: absolute; z-index: 21; left: 50%; top: calc(var(--g-top, 0px) + 13%); translate: -50% 0; width: max-content; max-width: min(calc(52 * var(--u)), 92vw); pointer-events: none }
 .g-finds button { --tint: #ffd778; gap: calc(0.15 * var(--u)) } .g-finds [data-kind=danger] { --tint: #ff8255 }
 .g-finds b { font: 500 calc(4.2 * var(--u)) / 1.05 var(--title); color: var(--tint); animation: g-moment-lands .55s cubic-bezier(.2, .9, .3, 1) both, g-moment-lights 1.3s ease-out both } .g-finds span { font: 500 calc(1.35 * var(--u)) / 1.3 var(--ui-text); animation: g-away .4s .25s reverse both } .g-finds .who { display: flex; align-items: center; gap: calc(0.5 * var(--u)); font-size: calc(1.5 * var(--u)); color: #fff } .g-finds .who svg { color: var(--tint); filter: drop-shadow(0 0 calc(0.2 * var(--u)) #000) } .g-finds span:not(.who) { max-width: min(calc(25 * var(--u)), 92vw); text-wrap: balance }
@@ -426,6 +429,7 @@
 [data-room~=tight] .g-finds { top: calc(var(--g-top, 0px) + 11 * var(--u)) } [data-room~=tight] .g-finds b, [data-room~=low] .g-finds b { font-size: calc(2.8 * var(--u)) }
 @keyframes g-moment-lands { from { transform: scale(2.2); opacity: 0 } 60% { transform: scale(.95); opacity: 1 } }
 @keyframes g-moment-calls { from { transform: translateY(calc(1 * var(--u))) scale(.8); opacity: 0 } 60% { transform: scale(1.08); opacity: 1 } }
+@keyframes g-moment-sinks { from { transform: translateY(calc(-1.6 * var(--u))); opacity: 0; filter: blur(calc(0.4 * var(--u))) } }
 @keyframes g-moment-lights { from, 35% { color: #fff } }
 @keyframes g-moment-shines { from { transform: scale(.15); opacity: 0 } 25% { opacity: .75 } to { transform: scale(1.5); opacity: 0 } }
 @keyframes g-moment-passes { to { transform: translateY(calc(-1.2 * var(--u))) scale(1.05); opacity: 0 } }

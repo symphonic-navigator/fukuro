@@ -12,6 +12,7 @@ export const HINT_MOMENTS = {
   effect: 'A spell or a condition is at work on a hero.',
   down: 'A hero has fallen in a fight.',
   hurt: 'After a fight somebody of the party has lost a third of their hit points or more.',
+  prepare: 'On the road, and somebody has a spell that the whole party can be got ready with. Only where the game has preparations.',
   level: 'A hero can go up a level.',
 } as const
 export type HintMoment = keyof typeof HINT_MOMENTS
@@ -49,6 +50,10 @@ export const HINTS: readonly FirstHint[] = [
     keys: 'Potions and spells heal, and a night’s rest does too. N opens the camp.',
     pad: 'Potions and spells heal, and a night’s rest does too. The camp is a page of the book: hold the right trigger.',
     touch: 'Potions and spells heal, and a night’s rest does too. The camp is a page of the book.' } },
+  { id: 'get-ready', at: 'prepare', title: 'Get ready', text: {
+    keys: 'One press casts all the lasting spells you have planned. Space opens the card, and there you also change the plan.',
+    pad: 'One press casts all the lasting spells you have planned. Hold the top one of the four buttons on the right: that opens the card, and there you also change the plan.',
+    touch: 'One tap casts all the lasting spells you have planned. The sign “Get ready” opens the card, and there you also change the plan.' } },
   { id: 'level', at: 'level', title: 'A new level', text: 'The arrow that blinks on a portrait means that this hero can learn something new. Press New level to choose. It can wait, and nothing is lost.' },
 ]
 /** The hint that is due: one for these moments that nobody has read yet. */

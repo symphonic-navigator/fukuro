@@ -55,7 +55,7 @@ export function PhotoStudio({ studio, sitter, name, kin, back, value, onChange, 
   const latest = useRef(wishes)
   latest.current = wishes
   const { face } = sitter
-  const who = sitterOf(sitter.look, wishes.expression, face.grown)
+  const who = sitterOf(sitter.look, wishes.expression, face.grown, studio.hasFace(sitter.look))
   const photo = usePhoto(who && !painted ? { look: who, face: shotOf(wishes, roomFor(who, face.grown)) } : null)
   const set = (part: DefaultPortrait) => onChange(wishesOf((latest.current = { ...latest.current, ...part })))
   const { expression = 'calm', turn = TURN.usual, tilt = TILT.usual, zoom = ZOOM.usual, light = {} } = wishes

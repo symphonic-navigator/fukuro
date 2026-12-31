@@ -185,7 +185,15 @@ export class Backstage {
     return title ? { title, sub } : null
   }
   cue(cue: Cue): void {
-    if (cue.type === 'moment') this.combat.pop(cue.kind, cue.title, cue.sub, cue.seconds + 0.4)
+    if (cue.type === 'moment') {
+      this.combat.pop(cue.kind, cue.title, cue.sub, cue.seconds + 0.4)
+      this.#soon()
+    }
+    const { session, combatWords } = this.#studio
+    if (cue.type === 'fate' && session && wordsAt(combatWords, session.scene.combat).fallen) {
+      session.messages.add(cue.kind, cue.title, cue.text)
+      this.#soon()
+    }
     this.shows.cue(cue)
   }
   /** Tries a show out. The same one again, or null: enough. */
