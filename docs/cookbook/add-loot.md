@@ -42,7 +42,16 @@ Use this when there shall be something to take: a chest, money and things on an 
 
    When the words at the end of a fight are gone, a message says what lies there: "Left behind: 3 gp and Potion of Cure Light Wounds". What the story asks for comes first, then what is worth most. Things with the tag `junk` are not in it.
 
-   Whoever has fallen lies there with a mark, dead or only unconscious, also characters of the story. If an unconscious character comes round, they take back what the party has left them. A bag: there is something to get. **empty**: there never was anything. **looted**: the party has been through it. One click opens everything within two squares as one list. Money lies in it as the first tile, and Y takes all of it, money included. On the road Y does the same without opening anything (with the mouse, **Take all** in the mark, or Y while the pointer is on it); the window opens only if something did not fit. Locked chests and the stash have to be opened.
+   In a game with this in `game.yaml` the loot opens by itself instead, as one list of what everybody just beaten had with them. It waits until the words about the victory are gone, and a conversation that goes on after the fight waits until the window is closed. If nobody had anything, no window opens, and what the player leaves there stays with the fallen:
+
+   ```yaml
+   settings:
+     loot: { opens-after-a-fight: true, together: 30 }
+   ```
+
+   Whoever has fallen lies there with a mark, dead or only unconscious, also characters of the story. If an unconscious character comes round, they take back what the party has left them. A bag: there is something to get. **empty**: there never was anything. **looted**: the party has been through it. One click opens everything in sight within ten feet as one list; `loot: { together: 30 }` in the settings of the game says how far. Chests always open one by one. Money lies in it as the first tile, and Y takes all of it, money included. On the road Y does the same without opening anything (with the mouse, **Take all** in the mark, or Y while the pointer is on it); the window opens only if something did not fit. Locked chests and the stash have to be opened.
+
+   An item of the story can lie with an enemy too, such as the key of a jailer. Write it into `loot` in the scene, and tell the proof of the quests where it comes from: `sources: [{ where: on the jailer, when: { fate: character.jailer, is: dead } }]` on the item. A playthrough gets it with `{ get: item.jailers-key }`. Then no conversation gives it away a second time.
 
 4. A story hears of it once per body, with the character, or the key of a creature the story does not know:
 

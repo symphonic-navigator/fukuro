@@ -1,13 +1,14 @@
 // What the fallen leave behind, and things that lie on the ground.
 import { BAG, change, container, defaultSlot, equip, itemsIn, keeperOf, look, type Content, type GameState, type Point, type World } from '@fukuro/rules'
-import type { Ground, Location } from '@fukuro/world'
+import { sees, type Ground, type Location } from '@fukuro/world'
 import { allTakeBack, belongsToParty, isJunk, moneyIn, moveItems, mustStay, sortStacks, stacksOf, whyKept, type GoodsDeps, type Moved, type Stack } from './goods.ts'
 import { purseOf } from './party.ts'
 import { placeAt, placeOfSquare, REACH, type Pile, type RunDeps } from './run.ts'
 import type { StoryWorld } from './story.ts'
 
-/** One click opens everything this close to what was clicked, in squares. */
-const TOGETHER = 2
+/** One click opens everything this close to what was clicked, in feet, unless the game says otherwise. */
+const TOGETHER = 10
+const SQUARE = 5
 /** From how far away one can search something, a little more than for things that stand. */
 const STOOP = REACH + 0.4
 
@@ -84,12 +85,17 @@ export function layLoot(before: StoryWorld, fought: GameState, after: StoryWorld
   return world
 }
 
-/** What lies there to be taken since a fight: with the fallen and on the ground. What the story asks for comes first, then what is worth most. */
-export function leftBehind(before: StoryWorld, after: StoryWorld, deps: GoodsDeps): { stacks: Stack[]; money: number } {
-  const all = Object.keys(after.piles)
-  const items = all.flatMap((id) => { const known = new Set(itemsIn(before.game, id).map((i) => i.id)); return itemsIn(after.game, id).filter((i) => !known.has(i.id) && !isJunk(deps.content, i.base)) })
-  const stacks = sortStacks(stacksOf(deps, items), 'price')
-  return { stacks: [...stacks.filter((s) => s.category === 'quest'), ...stacks.filter((s) => s.category !== 'quest')], money: Math.max(0, all.reduce((sum, id) => sum + moneyIn(after, id) - moneyIn(before, id), 0)) }
+/** What lies there to be taken since a fight: with the fallen and on the ground, and in which piles. What the story asks for comes first, then what is worth most. */
+export function leftBehind(before: StoryWorld, after: StoryWorld, deps: GoodsDeps): { stacks: Stack[]; money: number; piles: string[] } {
+  const all = Object.keys(after.piles).map((id) => {
+    const known = new Set(itemsIn(before.game, id).map((i) => i.id))
+    return { id, items: itemsIn(after.game, id).filter((i) => !known.has(i.id) && !isJunk(deps.content, i.base)), money: moneyIn(after, id) - moneyIn(before, id) }
+  })
+  const stacks = sortStacks(stacksOf(deps, all.flatMap((it) => it.items)), 'price')
+  return {
+    stacks: [...stacks.filter((s) => s.category === 'quest'), ...stacks.filter((s) => s.category !== 'quest')],
+    money: Math.max(0, all.reduce((sum, it) => sum + it.money, 0)), piles: all.filter((it) => it.items.length > 0 || it.money > 0).map((it) => it.id),
+  }
 }
 
 /** Whoever got away is gone for good. What the story still needs of theirs lies where they were seen last. */
@@ -132,11 +138,12 @@ export function dropItems(world: StoryWorld, deps: GoodsDeps & { ground: Ground 
 }
 
 const distance = (a: { x: number; y: number; height: number }, b: { x: number; y: number; height: number }): number => (Math.abs(a.height - b.height) > 5 ? Infinity : Math.hypot(a.x - b.x, a.y - b.y))
-/** What one looks through together with this pile: it, and everything close by that is not empty. */
-export function pilesWith(world: StoryWorld, pile: string): string[] {
+/** What one looks through together with this pile: it, and everything within so many feet that is not empty and does not lie behind a wall. */
+export function pilesWith(world: StoryWorld, ground: Ground, pile: string, feet = TOGETHER): string[] {
   const at = world.piles[pile]
   if (!at) return []
-  return [pile, ...Object.keys(world.piles).filter((id) => id !== pile && distance(world.piles[id]!, at) <= TOGETHER && lootState(world, id) === 'full')]
+  const close = (id: string) => distance(world.piles[id]!, at) * SQUARE <= feet && sees(ground, at, world.piles[id]!, world) !== 'blocked'
+  return [pile, ...Object.keys(world.piles).filter((id) => id !== pile && lootState(world, id) === 'full' && close(id))]
 }
 export const pileInReach = (world: StoryWorld, who: string, pile: string): boolean => {
   const [at, there] = [world.places[who], world.piles[pile]]

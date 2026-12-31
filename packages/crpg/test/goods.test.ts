@@ -186,7 +186,7 @@ describe('the fallen', () => {
     expect(names(world, thug)).toContainEqual(['Potion of Cure Light Wounds', 1])
     expect(moneyIn(world, thug)).toBe(350)
     expect(world.piles[thug]).toMatchObject({ x: world.places[ids['thug']!]!.x, of: ids['thug'], name: 'Goblin 1' })
-    const all = takeAll(world, deps, pilesWith(world, thug))
+    const all = takeAll(world, deps, pilesWith(world, deps.ground, thug))
     const { world: after, found } = searched(all.world, [thug])
     expect(lootState(after, thug)).toBe('looted')
     expect(found).toEqual([ids['thug']])
@@ -194,6 +194,17 @@ describe('the fallen', () => {
     expect(moneyIn(after, BAG)).toBe(2350)
     // Bodies stay, and whoever only looks has not taken anything.
     expect(lootState(searched(world, [thug]).world, thug)).toBe('full')
+  })
+  it('open together as far as the game says, but not through a wall and not if they are empty', () => {
+    const { world } = set()
+    const pile = (x: number, y: number) => ({ x, y, layer: 0, height: 0, name: 'Things', of: null, searched: false })
+    const lie = (piles: Record<string, ReturnType<typeof pile>>) => edit({ ...world, piles }, (w) => { for (const id of Object.keys(piles)) if (id !== 'bare') addItem(w, { item: 'item.dagger' }, { at: 'in', container: id }) })
+    // Ten feet are two squares, thirty are six.
+    const there = lie({ here: pile(2, 6), close: pile(4, 6), far: pile(8, 6), farther: pile(8.5, 6), bare: pile(3, 6) })
+    expect(pilesWith(there, deps.ground, 'here')).toEqual(['here', 'close'])
+    expect(pilesWith(there, deps.ground, 'here', 30)).toEqual(['here', 'close', 'far'])
+    const walled = SceneSchema.parse({ name: 'wall', size: [12, 12], walls: [{ asset: 'wall.stone', from: [5, 0], to: [5, 12] }], creatures: [] })
+    expect(pilesWith(there, groundOf(walled, () => ({ blocks: 'sight', x: 0.5, y: 0.5 })), 'here', 30)).toEqual(['here', 'close'])
   })
   it('can be searched too if they are only unconscious, and take back what is left when they come round', () => {
     const { world: before, ids } = set()
