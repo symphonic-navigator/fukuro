@@ -412,6 +412,19 @@ export const TASKS: Task[] = [
     },
   })),
   {
+    name: 'Read what a feat does', scene: 'dry-cellar-tavern', run: async (player) => {
+      await player.ask(`(${TALE}.calm(), ${TALE}.showJournal(false), true)`)
+      await player.do('Open the hero with the wheel', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(2)); hands.release('lt'); hands.let('left') }, { often: true })
+      await player.until('the page of the hero is open', 'studio.desk.page === "hero"')
+      await player.do('To the feats', (hands) => { for (let i = 0; i < 4; i++) { hands.tap('rb'); hands.wait(0.1) } })
+      await player.until('the feats are there', 'studio.desk.page === "feats"')
+      const about = 'document.querySelector("[data-page=feats] .g-about h3")?.textContent'
+      const first = await player.ask<string>(about)
+      await player.do('Look at the next one', (hands) => hands.tap('down'))
+      await player.until('it is told on the right', `${about} !== ${JSON.stringify(first)}`)
+    },
+  },
+  {
     name: 'Find a skill by its tags', scene: 'dry-cellar-tavern', run: async (player) => {
       const on = 'studio.desk.tags.join()'
       await player.do('Straight to the skills, with the wheel', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(4)); hands.release('lt'); hands.let('left') })
@@ -807,6 +820,10 @@ export const TASKS: Task[] = [
       await player.do('Take the first feat', (hands) => hands.tap('a'))
       await player.until('it is chosen', `${plan}.choices`)
       await player.do('See what changes', async (hands) => { await player.says('b', /To the list/); hands.tap('b'); hands.wait(0.1); await player.says('b', /What changes/); hands.tap('b') })
+      await chapter('level')
+      await player.do('See what they have learned so far', (hands) => hands.tap('lb'))
+      await chapter('learned')
+      await player.do('Back to the overview', (hands) => hands.tap('rb'))
       await chapter('level')
       await player.do('Take the level', async (hands) => { await player.says('y', /Take level 4/); hands.tap('y') })
       await player.until('the next one is offered', `!${plan} && document.querySelector('dialog.cs')?.dataset.chapter === 'class'`)

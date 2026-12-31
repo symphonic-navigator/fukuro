@@ -201,6 +201,8 @@ export const AttackSlotSchema = z.strictObject({
   weapon: z.string(),
   label: z.string(),
   penalty: z.number(),
+  /** What parts of the penalty come from, such as Rapid Shot. The rest of it goes by `label`. */
+  because: z.array(z.strictObject({ value: z.number(), label: z.string() })).optional(),
   offHand: z.boolean(),
 })
 export type AttackSlot = z.infer<typeof AttackSlotSchema>

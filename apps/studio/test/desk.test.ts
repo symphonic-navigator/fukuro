@@ -208,6 +208,8 @@ test('opening the book at an ability, turning pages, closing', async () => {
   expect([desk.page, desk.chosen !== null]).toEqual(['skills', true])
   // The last page of a screen is followed by its first.
   turnPage({ desk, tale: null }, 1)
+  expect(desk.page).toBe('feats')
+  turnPage({ desk, tale: null }, 1)
   expect(desk.page).toBe('spells')
   turnPage({ desk, tale: null }, 1)
   expect(desk.page).toBe('hero')

@@ -1,14 +1,16 @@
 // The pages of a hero and of gear: what they are given and what their orders do. They know no more than a page of a game.
 import { begin, prepare, SceneSchema, stacksOf } from '@fukuro/crpg'
-import { addItem, change, execute, placeFor, type AnyCommand } from '@fukuro/rules'
+import { addHero, addItem, change, execute, newGame, placeFor, type AnyCommand, type HeroSpec } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test, vi } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
+import { learnedOf } from '../src/game/learned.ts'
 import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
 import { gearOf, triedOn } from '../src/gui/gear.ts'
 import { heroPageOf } from '../src/gui/hero.ts'
 import { groundsPageOf } from '../src/gui/grounds.ts'
+import { featsOf } from '../src/gui/feats.ts'
 import { potionsOf } from '../src/gui/potions.ts'
 import type { Studio } from '../src/studio.ts'
 
@@ -314,4 +316,29 @@ test('a potion is as strong as whoever made it, not as whoever drinks it', () =>
   const { studio } = onTheRoad('item.potion-of-cure-light-wounds')
   // A fighter of level 3 drinks what somebody of level 1 has brewed: 1d8 + 1.
   expect(potionsOf(studio).data.about!.facts).toEqual([{ name: 'Heals', value: '2 to 9, 5 on average' }])
+})
+
+test('the page of feats tells feats from what class, species and background bring, and where each comes from', () => {
+  const ranger: HeroSpec = {
+    name: 'Lina', ancestry: 'ancestry.human', background: 'background.hunter', scores: { str: 14, dex: 16, con: 14, int: 10, wis: 12, cha: 8 }, feats: ['feature.point-blank-shot', 'feature.weapon-focus:item.longbow'],
+    classes: [{ id: 'class.ranger', level: 2, choices: { 'favored-enemy': ['feature.favored-enemy:undead'], 'combat-style': ['feature.style-archery-precise-shot'] } }],
+  }
+  const { state, result: id } = change(newGame({ fingerprint: content.fingerprint }), content, (w) => addHero(w, ranger))
+  const groups = learnedOf(state, content, id)
+  const from = (title: string) => Object.fromEntries(groups.find((it) => it.title === title)!.list.map((it) => [it.name, it.from]))
+  // The combat style itself is not told a second time beside its feat.
+  expect(from('Feats')).toEqual({ 'Point-Blank Shot': 'Chosen as a feat', 'Weapon Focus (Longbow)': 'Chosen as a feat', 'Precise Shot': 'Ranger, level 2: Combat Style' })
+  expect(from('Class')).toMatchObject({ Track: 'Ranger, level 1', 'Favored Enemy (Undead)': 'Ranger, level 1: Favored Enemy' })
+  expect(from('Background')).toEqual({ [content.feature('feature.background-hunter').name]: 'Hunter' })
+  expect(groups.map((it) => it.title)).not.toContain('More')
+})
+test('the page of feats shows what is looked at, or the first', () => {
+  const { studio, desk } = packed()
+  desk.open('feats')
+  const { data } = featsOf(studio)
+  expect(JSON.parse(JSON.stringify(data))).toEqual(data)
+  expect(data.about).toEqual(data.chapters[0]!.feats[0])
+  const other = data.chapters.at(-1)!.feats.at(-1)!
+  desk.choose(other.id)
+  expect(featsOf(studio).data.about).toEqual(other)
 })

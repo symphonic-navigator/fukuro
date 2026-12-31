@@ -2,10 +2,9 @@
 // The levels after that are taken as always, one after the other, because their experience still counts.
 import { z } from 'zod'
 import { birthright } from './people.ts'
-import { buildFaults, classLevel, HeroSpecSchema, raisedAtBirth, spellbooks, splitChoice, syncFeatures, withoutCantrips } from './build.ts'
+import { asksWhatFor, buildFaults, classLevel, HeroSpecSchema, raisedAtBirth, spellbooks, splitChoice, syncFeatures, withoutCantrips } from './build.ts'
 import type { Content } from './content.ts'
 import { experienceOf } from './experience.ts'
-import { asksWhatFor } from './level.ts'
 import { ABILITIES, bareId, FAVORS, kindOf, type Ability } from './schema.ts'
 import { copyState, type GameState } from './state.ts'
 import { World } from './world.ts'
