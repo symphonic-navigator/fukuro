@@ -37,8 +37,8 @@ test('magic shows as an aura, and the frame says how good a thing is', () => {
   expect(qualityOf({ base: 'item.ring-of-protection' }, content)).toBe('magic')
 })
 test('an item in the hand lands only where a window takes it', () => {
-  const session = { snapshot: { state: { creatures: {}, encounter: null, party: [] }, busy: false }, bars: {}, messages: new Messages(() => {}) }
-  const desk = new Desk({ session, actor: null, group: [] } as never)
+  const session = { snapshot: { state: { creatures: {}, encounter: null, party: [] }, busy: false }, score: { open: false }, bars: {}, messages: new Messages(() => {}) }
+  const desk = new Desk({ session, actor: null, upNext: null, group: [] } as never)
   const landed: string[] = []
   desk.itemPlaces.set('worn', { problem: (held, to) => (to === 'worn:head' ? 'does not go there' : null), put: (_held, to) => landed.push(to) })
   const held: Held = { item: { base: 'item.longsword' }, id: 'a', count: 1, from: 'bag' }
@@ -53,8 +53,8 @@ test('an item in the hand lands only where a window takes it', () => {
 })
 
 test('a click only shows a thing, and pointing elsewhere comes back to it', () => {
-  const session = { snapshot: { state: { creatures: {}, encounter: null, party: [] }, busy: false }, bars: {}, messages: new Messages(() => {}) }
-  const desk = new Desk({ session, actor: null, group: [] } as never)
+  const session = { snapshot: { state: { creatures: {}, encounter: null, party: [] }, busy: false }, score: { open: false }, bars: {}, messages: new Messages(() => {}) }
+  const desk = new Desk({ session, actor: null, upNext: null, group: [] } as never)
   desk.glance('staff')
   expect([desk.does('click', 'staff'), desk.does('finger', 'staff'), desk.does('twice', 'staff')]).toEqual([false, false, false])
   desk.mark('staff')
