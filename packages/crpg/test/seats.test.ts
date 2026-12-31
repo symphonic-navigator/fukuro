@@ -1,7 +1,7 @@
 // Chairs, benches and who sits on them.
 import { describe, expect, it } from 'vitest'
 import { hero, loadRules } from '@fukuro/rules-data/node'
-import { beginFight, endFight, groundOf, prepare, sceneFaults, SceneSchema, sceneWorld, seatFor, seatOf, seatsOf, type Footprint, type Land } from '../src/index.ts'
+import { beginFight, endFight, groundOf, prepare, sceneFaults, SceneSchema, sceneWorld, seatFor, restsHere, seatOf, seatsOf, type Footprint, type Land } from '../src/index.ts'
 
 const content = loadRules()
 const bench: Footprint = { blocks: 'none', x: 0.9, y: 0.2, seats: [{ at: [-0.6, 0.1], height: 2, facing: 0 }, { at: [0.6, 0.1], height: 2, facing: 0 }] }
@@ -56,6 +56,18 @@ describe('seats', () => {
     const over = structuredClone(begun.state)
     Object.assign(over.encounter!, { winner: 'heroes', outcome: 'won' })
     near(seatOf(endFight(begun.world, over, deps), scene, deps.ground, host)!, 6.4, 2.5)
+  })
+  it('are not needed by whoever rests on the ground, until they go along or walk away', () => {
+    const plain = inn([], { on: 'b' })
+    const scene = { ...plain, creatures: plain.creatures.map((c) => (c.key === 'host' ? { ...c, sits: undefined, rests: true } : c)) }
+    const prepared = prepare(scene, content, { seed: 4 })
+    const world = sceneWorld({ scene, content, ground: groundOf(scene, footprint) }, prepared)
+    const id = prepared.ids['host']!
+    const of = (change: (w: typeof world) => void) => { const copy = structuredClone(world); change(copy); return restsHere(copy, scene, id) }
+    expect(of(() => {})).toBe(true)
+    expect(restsHere(world, scene, prepared.ids['brana']!)).toBe(false)
+    expect(of((w) => { w.places[id]!.x += 3 })).toBe(false)
+    expect(of((w) => { w.game.party.push({ ...w.game.party[0]!, creature: id }) })).toBe(false)
   })
   it('that do not exist, are taken or too far away are faults', () => {
     const faults = (props: object[], sits: object, more: object[] = []) => { const scene = inn(props, sits, more); return sceneFaults(scene, groundOf(scene, footprint)).filter((it) => /sits|seat/.test(it)) }

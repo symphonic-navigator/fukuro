@@ -7,7 +7,8 @@ import { seamAt, skinCalled } from './skins.ts'
 
 /** Which side a frame shows whatever the seam says: 0, 1, or null for whatever lies there. */
 export type Own = 0 | 1 | null
-const pieces = new Map<HTMLElement, { own: Own; lit: boolean }>()
+interface Piece extends Lights { own: Own }
+const pieces = new Map<HTMLElement, Piece>()
 let mouse: { x: number; y: number } | null = null
 const lamp = { x: 0, y: 0 }
 let seam = 0.5
@@ -18,8 +19,17 @@ const TEETH = Array.from({ length: 64 }, (_, i) => { const x = Math.sin(i * 91.7
 /** How far the light reaches, in units. The same number is in skin.css. */
 const REACH = 27
 
+/** The pictures of a frame that shine, and where the light fell when they were last told. */
+export interface Lights { parts: readonly Pick<HTMLElement, 'style'>[]; at: string | null }
+/** Tells the shining pictures of one frame where the light is, or null: too far away. Only them: said at the frame, it would be worked out anew for everything that stands inside. */
+export function shine(lights: Lights, to: { x: number; y: number } | null): void {
+  const [x, y] = to ? [`${to.x.toFixed(1)}px`, `${to.y.toFixed(1)}px`] : ['-9999px', '-9999px']
+  if (lights.at === `${x} ${y}`) return
+  lights.at = `${x} ${y}`
+  for (const { style } of lights.parts) (style.setProperty('--lx', x), style.setProperty('--ly', y))
+}
 export function join(element: HTMLElement, own: Own): () => void {
-  pieces.set(element, { own, lit: true })
+  pieces.set(element, { own, parts: [...element.querySelectorAll<HTMLElement>(':scope > .ui-skin > .ui-side > .lit')], at: null })
   stir()
   return () => { pieces.delete(element) }
 }
@@ -56,11 +66,7 @@ function tick(now: number): void {
     if (!width || top + height < -90 || top > H + 90) continue
     const [x, y] = [lamp.x - left, lamp.y - top]
     const near = Math.hypot(Math.max(0, -x, x - width), Math.max(0, -y, y - height)) < REACH * u
-    if (near || piece.lit) {
-      element.style.setProperty('--lx', near ? `${x.toFixed(1)}px` : '-9999px')
-      element.style.setProperty('--ly', near ? `${y.toFixed(1)}px` : '-9999px')
-      piece.lit = near
-    }
+    shine(piece, near ? { x, y } : null)
     if (!split) { if (element.dataset['cut']) delete element.dataset['cut']; continue }
     const cut = seam * W - left
     if (piece.own === 0 || (piece.own === null && cut > width + out + jag)) { element.dataset['cut'] = '0'; continue }

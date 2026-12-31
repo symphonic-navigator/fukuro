@@ -37,7 +37,7 @@ export function dealDamage(w: World, options: { target: string; source: string; 
   w.mustWrite('damage')
   const { target, source, tags = [], weapon = null, critical = false } = options
   const creature = w.creature(target)
-  if (creature.dead) return 0
+  if (creature.dead || w.gaveUp(target)) return 0
   const query = { tags, weapon: weapon ?? undefined, target: source }
   const attack = { tags, weapon: weapon ?? undefined, target }
   const built = w.emit('damage.building', { source, target, parts: options.parts.map((p) => ({ ...p })), tags, weapon, critical })

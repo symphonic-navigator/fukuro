@@ -1,15 +1,17 @@
-// Every asset on one table, to look at. Open /gallery.html, with ?gl for WebGL 2 and ?mood=day.
+// Every asset on one table, those of the game too, to look at. Open /gallery.html, with ?gl for WebGL 2 and ?mood=day.
 // ?monsters shows every creature that has a look, ?monsters=devil,wolf those with these words in their names.
 // ?poses=figure.brana&weapon=greatsword shows one figure frozen in all its poses. &look.<option>=… sets anything a look can say, such as look.shape=weight 1.
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { HERO_ASSETS } from '@fukuro/assets-heroes'
 import { BASICS, lay, type MoodDef } from '@fukuro/rules'
-import { Catalog, Stage, type ActorView, type FigureAsset, type Look, type PoseName, type QualityChoice } from '@fukuro/render'
+import { Catalog, Stage, withOwn, type ActorView, type FigureAsset, type Look, type PoseName, type QualityChoice } from '@fukuro/render'
 import written from 'virtual:rules-data'
+import { ownCode } from './own-code.ts'
 
 const query = new URLSearchParams(location.search)
 const without = (part: string) => query.get('without')?.split(',').includes(part) ?? false
-const assets = [...BASE_ASSETS, ...HERO_ASSETS]
+/** Those of the game take the place of ours with the same name. */
+const assets = withOwn([BASE_ASSETS, HERO_ASSETS], ownCode.assets).flat()
 /** A figure that stands still in the middle of a pose. */
 const frozen: FigureAsset = {
   id: 'figure.frozen', name: 'Frozen', group: 'figure',

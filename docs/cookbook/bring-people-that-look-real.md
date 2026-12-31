@@ -1,13 +1,13 @@
-# Bring people of your own, and people that look real
+# Bring people that look real
 
-Use this when a game brings its own model files for people, without touching the engine, or when somebody shall look like a photograph and not like a painted miniature.
+Use this when somebody in your game shall look like a photograph and not like a painted miniature. How a model file gets into a game at all: [bring-a-model-into-a-game.md](bring-a-model-into-a-game.md).
 
 ## Files
 
 | File | What you do there |
 |---|---|
 | `code/files/<name>.glb` | One person: a skeleton with clips, one or more skinned meshes. Not in the repository if a service made it |
-| `code/people.ts` | A `ModelInfo` for each and `modelAsset` |
+| `code/people.ts` | A `ModelInfo` for each and `modelFrom` |
 | `code/index.ts` | Hands them over as `assets` |
 | `content/heroes/<name>.yaml` | `looks: { figure: figure.<name> }` |
 
@@ -18,19 +18,16 @@ Use this when a game brings its own model files for people, without touching the
 2. Say what is in it:
 
    ```ts
-   import type { Asset, Engine } from '@fukuro/game'
-   import { modelAsset, speakWith, type ModelInfo } from '@fukuro/game/models'
+   import type { Engine } from '@fukuro/game'
+   import { modelFrom, type FigureAsset, type ModelInfo } from '@fukuro/game/figures'
 
    const FERRYMAN: ModelInfo = {
      height: 1.2, real: true,
      bones: { hips: 'Hips', right: 'RightHand', left: 'LeftHand' },
      poses: { idle: { clip: 'idle' }, talk: { clip: 'talk' }, walk: { clip: 'walk' } },
    }
-   export const people = (engine: Engine): Asset[] => [
-     modelAsset({
-       id: 'figure.ferryman', name: 'Ferryman', face: true, info: FERRYMAN, file: () => engine.file('ferryman.glb'),
-       more: ({ object }) => { const speak = speakWith(object); return speak ? { speak } : {} },
-     }),
+   export const people = (engine: Engine): FigureAsset[] => [
+     modelFrom(engine, { id: 'figure.ferryman', name: 'Ferryman', file: 'ferryman.glb', face: true, info: FERRYMAN }),
    ]
    ```
 
@@ -38,7 +35,7 @@ Use this when a game brings its own model files for people, without touching the
 
 4. Say where skin is: in the alpha of the color picture. 1 is skin, 0.5 and less is anything else. A picture without alpha is skin everywhere, which looks wrong on cloth.
 
-5. `more` adds what the file can do besides. `speakWith` moves the lips if the head has the targets for it: [let-lips-move.md](let-lips-move.md).
+5. The lips move by themselves if the head has the targets for it: [let-lips-move.md](let-lips-move.md).
 
 6. `face: true` gives them a portrait of their face, which speaks when they do. The bone has to be called `Head`, and the mesh with the crown of the head `head`, or `body` if all is one. Without it the portrait shows the whole figure, which is right for beasts.
 
@@ -54,8 +51,7 @@ pnpm dev                 # look at the face from near by, from the side of the s
 
 ## Pitfalls
 
-- Call `speakWith` with the `object` of the figure, as above. With the model of the file all people of that look would speak at once.
 - A person of 1.8 m is 1.2 units high.
 - 60,000 triangles for a body and as many for a head are fine for four people. For a crowd they are not: each costs the same again in the shadows.
 - A picture of 4096 by 4096 takes 85 MB in the graphics memory with its smaller versions, however small the file is. One for the head and one for the body, each with bumps, are 340 MB for one person. Take 2048 for whoever is never seen close up.
-- Until the file is there nobody is to be seen. The rules do not wait for it.
+- Until the file is there a figure built by code stands in.

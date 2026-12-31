@@ -275,6 +275,18 @@ describe('words of a game', () => {
   })
 })
 
+describe('facts that are asked again and again', () => {
+  it('are worked out once, until something in the game changes', () => {
+    let read = 0
+    const host = storyHost(rules, { facts: { bruises: { kind: 'number', doc: 'For this test.', read: (w, who) => { read += 1; return w.creature(who).damage } } } })
+    const world = casts.smooth
+    // Another place in the story, the same game.
+    expect([host.fact(world, 'bruises', 'pell'), host.fact({ ...world, here: [WARDEN] }, 'bruises', 'pell'), read]).toEqual([0, 0, 1])
+    const hurt = { ...world, game: change(world.game, rules, (w) => { w.creature('pell').damage = 3 }).state }
+    expect([host.fact(hurt, 'bruises', 'pell'), host.fact(world, 'bruises', 'pell'), read]).toEqual([3, 0, 2])
+  })
+})
+
 describe('a fight that a dialogue starts', () => {
   it('is fought by the rules, and the story hears who fell', () => {
     // Level 5 against one orc: the fighter wins.

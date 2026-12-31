@@ -58,7 +58,7 @@ Use this first when a game needs something the engine does not have for the eyes
    | `@fukuro/game/three` | three.js |
    | `@fukuro/game/tsl` | The shader language of three.js |
    | `@fukuro/game/land` | Noise, textures that repeat, rain: [design-a-place.md](design-a-place.md). `figureGlow` for creatures drawn in code, see below |
-   | `@fukuro/game/models` | People and things from `.glb` files of the game: [bring-people-that-look-real.md](bring-people-that-look-real.md) |
+   | `@fukuro/game/figures` | Figures from model files of the game: [bring-a-model-into-a-game.md](bring-a-model-into-a-game.md), and like a photograph: [bring-people-that-look-real.md](bring-people-that-look-real.md) |
    | `@fukuro/game/ui` | What pages are made of: frames, buttons, rows, portraits |
    | `@fukuro/game/react` | `useState`, `useEffect` and the others |
 

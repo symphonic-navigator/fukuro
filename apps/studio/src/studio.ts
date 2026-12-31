@@ -3,6 +3,7 @@ import { setKeySwaps, setUiScale, translateKeys, uiHeight, uiScale, uiWidth, typ
 import game from 'virtual:game'
 import gameCode from 'virtual:game-code'
 import gameScripts from 'virtual:game-scripts'
+import { ownCode } from './own-code.ts'
 import { lookProblems, ownLines } from './own-looks.ts'
 import written from 'virtual:rules-data'
 import ownMusic from 'virtual:music'
@@ -11,11 +12,11 @@ import ownScenes from 'virtual:scenes'
 import stories from 'virtual:stories'
 import { pageStore, PictureGuard, Recorder, type PlayLog, type Report, type Store as Notes } from '@fukuro/blackbox'
 import { BASE_ASSETS } from '@fukuro/assets-base'
-import { bytesOf, HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
+import { HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
 import type { Library as Movements, Uses } from '@fukuro/movement'
 import { areasAround, heroVoiceOf, MixSchema, type Ducking, type Mix, begin, difficultyOf, isUnder, levelName, levelProblem, levelRows, levelsIn, readChoice, settingsOfChoice, startLevel, underSettings, type Choosing, type LevelChoice, type LevelKind, type LevelRow, type LevelRules, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type HeroBars, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { type Difficulty } from '@fukuro/mind'
-import { faultsOfLines, openCode, type FirstHint, type OpenCode, type Part } from '@fukuro/game'
+import { faultsOfLines, type FirstHint, type Part } from '@fukuro/game'
 import { withGameSettings, type CombatWords, type Settings as StorySettings, type Story } from '@fukuro/story'
 import { moodOf, sceneView } from './game/scene-view.ts'
 import { expressionNow, isPainted, pictureNow, readCard, type Card, type Likeness } from '@fukuro/portraits'
@@ -75,7 +76,7 @@ import { Closeup } from './story/closeup.ts'
 import { readRepertoire, setUses, unknownMovement } from './movements.ts'
 import { itemsOfStories, Library } from './story/library.ts'
 import { readSavedTale, Tale, wordsOfAim, type SavedTale, type TaleOptions } from './story/tale.ts'
-import { currentActor, lay, look, looksOf, modOf, progressOf, type AnyCommand, type CommandOf, type Content, type GameState } from '@fukuro/rules'
+import { currentActor, lay, look, looksOf, progressOf, type AnyCommand, type CommandOf, type Content, type GameState } from '@fukuro/rules'
 import type { Dressing } from './dressing.ts'
 import type { LevelDesk } from './level-desk.ts'
 import type { Workshop } from './workshop.ts'
@@ -94,11 +95,6 @@ const helping = (): Helper => (worker ??= helper(() => new MindWorker() as Line,
 export const library = new Library(stories, content, scripts.hooks)
 /** The items of the rules, as any story can name them. */
 export const storyThings = itemsForStory(content)
-/** The code of the game, and that of its mods on top. */
-const ownCode = gameCode.reduce<OpenCode | undefined>((below, { layer, code: make, files }) => openCode(make, {
-  has: (name) => Object.hasOwn(files, name),
-  file: async (name) => { if (!Object.hasOwn(files, name)) throw new Error(`there is no file "${name}" in code/files`); return bytesOf(await files[name]!()) },
-}, below && { code: below, mod: modOf(layer) }), undefined)!
 export const code = withScripts(ownCode, scripts)
 const musicScripts = [...ownMusic.scripts, ...scripts.music]
 const ENGINE_IDS = new Set([...BASE_ASSETS, ...HERO_ASSETS].map((asset) => asset.id))

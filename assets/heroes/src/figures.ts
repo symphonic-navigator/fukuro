@@ -1,6 +1,6 @@
 // Heroes with a model of their own. Without the file, or until it has arrived, the figure built by code stands in.
-import { BASE_ASSETS, heldShield, heldWeapon, type ShieldShape, TWO_HANDED } from '@fukuro/assets-base'
-import { cornersOf, figureSkin, modelFigure, readModel, type Dress, type FigureAsset, type Look, type Model, type ModelInfo } from '@fukuro/render'
+import { figureFromFile, heldShield, type ShieldShape } from '@fukuro/assets-base'
+import { cornersOf, figureSkin, type Dress, type FigureAsset, type Look, type Model, type ModelInfo } from '@fukuro/render'
 import { DoubleSide, Group, Matrix4, Mesh, MeshStandardMaterial, Vector3, type BufferGeometry, type Material, type Object3D } from 'three/webgpu'
 import { fileBytes, hasFile } from './files.ts'
 import { BEARDS, growHair, HAIR, scalpOf, type Scalp } from './hair.ts'
@@ -58,9 +58,9 @@ export const RAT: ModelInfo = {
 export const HOUND: ModelInfo = {
   height: 0.62, falls: 'side',
   bones: { hips: 'Hips', right: 'RightHand', left: 'LeftHand' },
-  poses: { idle: { clip: 'idle' }, walk: { clip: 'walk', rate: 1.5 }, run: { clip: 'run', rate: 1.3 }, bite: { clip: 'bite', hit: 0.5 }, hurt: { clip: 'hurt', hit: 0.3 }, dodge: { clip: 'dodge', hit: 0.45 } },
-  more: { lick: { clip: 'lick', hit: 0.4 }, sit: { clip: 'sit' } },
-  seconds: { walk: 0.36, run: 0.24, bite: 0.8, hurt: 0.45, dodge: 0.55 },
+  poses: { idle: { clip: 'idle' }, walk: { clip: 'walk', rate: 1.5 }, run: { clip: 'run', rate: 1.3 }, bite: { clip: 'bite', hit: 0.5 }, hurt: { clip: 'hurt', hit: 0.3 }, dodge: { clip: 'dodge', hit: 0.45 }, sit: { clip: 'sit' } },
+  more: { lick: { clip: 'lick', hit: 0.4 } },
+  seconds: { sit: 1, walk: 0.36, run: 0.24, bite: 0.8, hurt: 0.45, dodge: 0.55 },
 }
 /** Skeleton and clips made by hand in Blender. Dots in the names of bones are lost while the file is read. */
 export const WOLF: ModelInfo = {
@@ -125,37 +125,9 @@ function dressed(model: Model, look: Look): Dress {
   return { ...calm, tints: { ...(hair ? { hair } : {}), ...(skin ? { skin } : {}), ...(cloth ? { cloth } : {}) }, wears }
 }
 
-/** The model with other clips for some poses, if the look asks for them: `clips: { bite: lick }`. A name the model does not know changes nothing. */
-export function posedAs(info: ModelInfo, look: Look): ModelInfo {
-  const asked = Object.entries((look['clips'] ?? {}) as Record<string, string>).flatMap(([pose, name]) => { const use = info.more?.[name]; return use ? [[pose, use] as const] : [] })
-  return asked.length === 0 ? info : { ...info, poses: { ...info.poses, ...Object.fromEntries(asked) } }
-}
 /** Another figure stands in until the model is there. `sizeOf` reads from the look how big it is, 1 is the size of the model. */
-function hero(id: string, name: string, file: string, info: ModelInfo, standInId = 'figure.humanoid', sizeOf = (look: Look) => Number(look['height'] ?? 1)): FigureAsset {
-  const standIn = BASE_ASSETS.find((asset): asset is FigureAsset => asset.id === standInId && asset.group === 'figure')!
-  let model: Model | null = null
-  let coming: Promise<void> | null = null
-  // One for each wish, because what is measured once is kept by it.
-  const posed = new Map<string, ModelInfo>()
-  const infoFor = (look: Look): ModelInfo => {
-    if (!info.more || !look['clips']) return info
-    const wish = JSON.stringify(look['clips'])
-    return posed.get(wish) ?? posed.set(wish, posedAs(info, look)).get(wish)!
-  }
-  return {
-    id, name, group: 'figure',
-    loading() {
-      if (model || !hasFile(file)) return null
-      return coming ??= fileBytes(file).then((bytes) => readModel(bytes, info)).then((ready) => { model = ready })
-    },
-    build(look: Look) {
-      if (!model) return standIn.build({ ...look, asset: standIn.id })
-      const kind = (look['weapon'] as string | null | undefined) ?? null
-      const thing = kind ? heldWeapon(kind, (look['weaponGlow'] as string | null | undefined) ?? undefined) : null
-      return modelFigure({ ...model, info: infoFor(look) }, kind === 'bow' ? { left: thing } : { right: thing, both: kind !== null && TWO_HANDED.has(kind), stands: kind === 'staff' }, sizeOf(look), dressed(model, look))
-    },
-  }
-}
+const hero = (id: string, name: string, file: string, info: ModelInfo, standIn?: string, sizeOf?: (look: Look) => number): FigureAsset =>
+  figureFromFile({ id, name, info, here: () => hasFile(file), bytes: () => fileBytes(file), dress: dressed, ...(standIn ? { standIn } : {}), ...(sizeOf ? { sizeOf } : {}) })
 export const HERO_ASSETS: FigureAsset[] = [
   hero('figure.brana', 'Brana', 'brana.glb', BRANA),
   hero('figure.hedda', 'Hedda', 'hedda.glb', HEDDA),

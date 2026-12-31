@@ -531,6 +531,7 @@ function beast(raw: Look): Figure {
     tread: () => beats(15),
     height: size * (beetle ? 1 : rat ? 0.85 : 1.35),
     falls: 'side',
+    ...(beetle ? {} : { seconds: { sit: 1 } }),
     pose(name, t) {
       root.position.set(0, 0, 0)
       root.rotation.set(0, 0, 0)
@@ -543,6 +544,15 @@ function beast(raw: Look): Figure {
         neck.rotation.x = Math.sin(t * 0.9) * 0.08
         neck.rotation.y = Math.sin(t * 0.55) * 0.22
         tail.rotation.y = Math.sin(t * (kind === 'dog' ? 9 : 2)) * 0.35
+      } else if (name === 'sit') {
+        // The rump on the ground, the forelegs upright, and the head stays level.
+        const lean = 0.75
+        body.rotation.x = -lean
+        body.position.y = high * 0.55 + 0.09
+        for (const [i, { hip }] of legs.entries()) hip.rotation.x = i < 2 ? lean : -0.75
+        neck.rotation.x = lean - 0.1 + Math.sin(t * 0.9) * 0.05
+        neck.rotation.y = Math.sin(t * 0.4) * 0.3
+        tail.rotation.y = Math.sin(t * (kind === 'dog' ? 5 : 1.5)) * 0.3
       } else if (name === 'walk') {
         for (const { hip, phase } of legs) hip.rotation.x = Math.sin(t * 15 + phase) * 0.7
         body.position.y = high + Math.abs(Math.sin(t * 15)) * 0.03

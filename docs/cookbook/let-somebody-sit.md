@@ -42,6 +42,12 @@ Use this when people shall sit in a tavern, on a throne or around a table. A thi
 
 5. **A figure with a model of its own** can sit if its `ModelInfo` names `legs` and `arms` in `bones`. No clip is needed: hips go down to the seat, thighs forward, soles on the ground. What it holds is out of sight meanwhile. Beasts stay on their feet.
 
+6. **On the ground**, without a seat, like a dog by the fire: `rests: true` on the creature instead of `sits`. The same rules get them up. Figures with a pose `sit` really sit down, others are only drawn lower:
+
+   ```yaml
+   - { key: old-dog, monster: creature.companion-dog, at: [6, 3], rests: true, side: bystanders }
+   ```
+
 ## Check
 
 ```sh

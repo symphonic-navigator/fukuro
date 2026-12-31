@@ -230,3 +230,14 @@ describe('one alarm for all', () => {
     expect(alone.minds.by[alone.ids['far']!]!.known[alone.ids['mira']!]?.at ?? null).toBeNull()
   })
 })
+
+describe('somebody harmless', () => {
+  it('is left alone as long as anybody else is there', () => {
+    const g = arena({ hero: { is: 'fighter:5', at: [12, 5] }, dog: { is: 'creature.wolf', at: [6, 5], side: 'heroes' }, orc: { is: 'creature.orc', at: [5, 5] } })
+    expect(g.turnOf('orc').ask('orc').intention!.what.target).toBe(g.ids['dog'])
+    g.board.edit((w) => { w.applyFeature(g.ids['dog']!, 'feature.lovable', { source: g.ids['dog']! }) })
+    expect(g.ask('orc').intention!.what.target).toBe(g.ids['hero'])
+    g.hurt('hero', 999)
+    expect(g.ask('orc').intention!.what.target).toBe(g.ids['dog'])
+  })
+})

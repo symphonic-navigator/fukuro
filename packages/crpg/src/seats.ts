@@ -40,8 +40,16 @@ export function seatFor(all: readonly PlacedSeat[], { sits, at: [x, y] }: Pick<S
 export function seatOf(world: StoryWorld, scene: Scene, ground: Ground, id: string): PlacedSeat | null {
   const entry = scene.creatures.find((c) => c.sits && world.ids[c.key] === id)
   const place = world.places[id]
-  if (!entry || !place || world.walks[id] || world.brawl?.sides[id] !== undefined || !world.game.creatures[id] || world.game.creatures[id].dead) return null
-  if (world.game.party.some((m) => m.creature === id && m.as !== 'reserve')) return null
+  if (!entry || !place || needed(world, id)) return null
   const seat = seatFor(seatsOf(ground), entry)
   return seat && Math.hypot(place.x - seat.at[0], place.y - seat.at[1]) < 1.8 ? seat : null
 }
+/** Whether somebody sits on the ground right now: the scene says so, they are where it has put them, and have nothing to do. */
+export function restsHere(world: StoryWorld, scene: Scene, id: string): boolean {
+  const entry = scene.creatures.find((c) => c.rests && world.ids[c.key] === id)
+  const place = world.places[id]
+  return Boolean(entry && place && !needed(world, id) && Math.hypot(place.x - entry.at[0] - 0.5, place.y - entry.at[1] - 0.5) < 1.8)
+}
+/** On their feet: whoever walks, fights, goes along with the party, or is not alive. */
+const needed = (world: StoryWorld, id: string): boolean =>
+  Boolean(world.walks[id]) || world.brawl?.sides[id] !== undefined || (world.game.creatures[id]?.dead ?? true) || world.game.party.some((m) => m.creature === id && m.as !== 'reserve')

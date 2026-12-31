@@ -234,6 +234,7 @@ Use them as `tag:` in a condition. Tags of the weapon, spell or action are there
 | `gets-loose` | on an ability: it gets its doer out of whatever holds them, and enemies use it for that |
 | `climbing` | on a check: climbing out of a pit |
 | `pit` | on a save: against falling into a pit |
+| `out-of-it` | on a condition: whoever has it has had enough, see the rule gives-up |
 | `ground` | on damage: it comes from the ground somebody stands on |
 | `trap` | comes from a trap; on a check: finding or disarming one |
 | `disarming` | on a check: making a trap harmless |
@@ -343,6 +344,8 @@ Use them as `rule:` with `set:` or `add:`.
 | `death-threshold` | true | False: does not die from damage. |
 | `fights-below-zero` | false | True: stays conscious below 0 hit points (but still dies at the usual point). |
 | `dies-at-zero` | false | True: destroyed at 0 hit points (undead, constructs). |
+| `harmless` | false | True: enemies leave them alone as long as anybody else stands against them. Whoever plays an enemy by hand can still pick them, and what hits everybody in a place hits them too. |
+| `gives-up` |  | The id of a condition that takes hold of somebody without hit points, in place of falling or dying. It needs the tag out-of-it: they take no more part in the fight, nobody can hurt them, any healing brings them back, and after the fight they get up without an injury. |
 | `heals-from.` | 0 | Damage of this type heals instead: one hit point for so many points. 1 heals in full, 3 a third. Such as heals-from.fire. |
 | `heals-from-negative` | false | True: negative energy heals and positive energy hurts. |
 | `spell-failure` | true | False: armor does not disturb arcane spells. |

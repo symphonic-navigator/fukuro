@@ -143,6 +143,9 @@ const MAX_DEPTH = 32
 /** Does this feature, or one it brings, raise hit points? */
 const lends = (content: Content, id: string): boolean => { const { modifiers, features } = content.feature(id); return modifiers.some((m) => m.stat === 'hp' || m.stat === 'score.con') || features.some((f) => lends(content, f)) }
 
+/** On a condition: whoever has it takes no more part in the fight. */
+const OUT_OF_IT = 'out-of-it'
+
 export class World {
   readonly state: GameState
   readonly content: Content
@@ -215,7 +218,11 @@ export class World {
     return !control ? this.creature(id).controller : control.kind === 'serves' && control.by !== id ? this.creature(control.by).controller : 'ai'
   }
   isUp(id: string): boolean {
-    return !this.creature(id).dead && !this.has(id, 'feature.dying')
+    return !this.creature(id).dead && !this.actives(id).some(({ feature }) => feature.id === 'feature.dying' || feature.tags.includes(OUT_OF_IT))
+  }
+  /** Has had enough, see the rule gives-up: takes no more part, and nobody can hurt it. */
+  gaveUp(id: string): boolean {
+    return this.actives(id).some(({ feature }) => feature.tags.includes(OUT_OF_IT))
   }
   hp(id: string): number {
     return this.stat(id, 'hp').total - this.creature(id).damage
@@ -807,6 +814,7 @@ export class World {
       rollAside(this, id)
     }
     if (hp > 0) this.removeFeature(id, 'feature.disabled', 'healed')
+    if (hp > 0) this.cheerUp(id)
   }
   temporaryHp(target: string, amount: number): void {
     this.mustWrite('temporary hit points')
@@ -842,6 +850,7 @@ export class World {
   aboutTo(who: string): 'die' | 'drop' | null {
     const hp = this.hp(who)
     if (hp > 0 || !this.isUp(who)) return null
+    if (this.rule(who, 'gives-up')) return 'drop'
     if (this.deadly(who, hp) && this.mayDie(who)) return 'die'
     return this.deadly(who, hp) || (hp < 0 && !this.rule(who, 'fights-below-zero')) ? 'drop' : null
   }
@@ -854,7 +863,7 @@ export class World {
     const creature = this.creature(who)
     if (creature.dead) return
     const hp = this.hp(who)
-    if (hp > 0) return
+    if (hp > 0 || this.giveUp(who, by, weapon)) return
     if (this.deadly(who, hp)) {
       this.kill(who, by, weapon)
       // If something has kept it alive, it may still go down.
@@ -874,7 +883,7 @@ export class World {
   kill(who: string, by: string, weapon: string | null = null): void {
     this.mustWrite('kill')
     const creature = this.creature(who)
-    if (creature.dead) return
+    if (creature.dead || this.giveUp(who, by, weapon)) return
     if (!this.mayDie(who)) return this.fall(who, by, weapon)
     if (this.emit('creature.dying', { who, by, prevented: false, weapon }).prevented) return
     const wasUp = !this.has(who, 'feature.dying')
@@ -894,6 +903,24 @@ export class World {
     if (!encounter || encounter.partyCanDie) return true
     const { link } = this.creature(id)
     return !party.some((m) => m.creature === id || (link?.as === 'pet' && m.creature === link.to))
+  }
+  /** Has had enough instead of falling, whatever it was: see the rule gives-up. False for everybody else. */
+  private giveUp(who: string, by: string, weapon: string | null): boolean {
+    const feature = String(this.rule(who, 'gives-up'))
+    if (feature === '') return false
+    const creature = this.creature(who)
+    this.leaveOne(who)
+    // One point of healing is enough to win them over again.
+    creature.damage = this.stat(who, 'hp').total
+    creature.stable = true
+    this.touch()
+    if (this.gaveUp(who)) return true
+    this.applyFeature(who, feature, { source: who })
+    this.emit('creature.dropped', { who, by, weapon })
+    return true
+  }
+  private cheerUp(id: string): void {
+    for (const { feature } of this.actives(id).filter((it) => it.feature.tags.includes(OUT_OF_IT))) this.removeFeature(id, feature.id, 'healed')
   }
   /** What would have killed them only puts them on the ground: no deeper than where they would have died, and bleeding no more. */
   private fall(who: string, by: string, weapon: string | null): void {
@@ -927,6 +954,7 @@ export class World {
     if (this.hp(id) < 1) creature.damage = this.stat(id, 'hp').total - 1
     creature.stable = true
     for (const feature of ['feature.dying', 'feature.disabled', 'feature.collapsed']) this.removeFeature(id, feature, 'healed')
+    this.cheerUp(id)
     this.touch()
     return lay
   }

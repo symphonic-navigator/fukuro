@@ -32,6 +32,8 @@ export interface ModelInfo {
   real?: boolean
   /** Where a long weapon points while its owner walks, or it would swing with the arm. */
   carry?: Triple
+  /** The file has a picture of what gives light by itself, such as embers or eyes (`emissiveTexture`): how bright that is. 1 is as in the picture. */
+  glows?: number
 }
 /** What of a figure can have another color. */
 export type Part = 'hair' | 'skin' | 'cloth'
@@ -69,7 +71,7 @@ export function modelOf(scene: Object3D, animations: AnimationClip[], info: Mode
     if (!(child instanceof Mesh)) return
     child.geometry.userData['shared'] = true
     const old = child.material as MeshStandardMaterial
-    child.material = info.real ? realSkin(old) : figureSkin(old)
+    child.material = info.real ? realSkin(old, info.glows) : figureSkin(old, undefined, {}, info.glows)
     if (info.own && old.emissiveMap) files.set(child.name, old)
     // The bounding box of a skinned mesh follows its bones, so measure the points themselves.
     const [at, place] = [new Vector3(), child.geometry.getAttribute('position')]
@@ -176,7 +178,7 @@ function middleOf(clip: Sampled): Map<string, Quaternion> {
 }
 
 /** The material of the file, with what all figures have: a bright edge, the light of the landscape, and dissolving. */
-export function figureSkin(old: Material, own?: Record<Part, string>, tints: Tints = {}): MeshStandardNodeMaterial {
+export function figureSkin(old: Material, own?: Record<Part, string>, tints: Tints = {}, glows = 0): MeshStandardNodeMaterial {
   const from = old as MeshStandardMaterial
   const material = new MeshStandardNodeMaterial({
     map: from.map, normalMap: from.normalMap, roughnessMap: from.roughnessMap, metalnessMap: from.metalnessMap, color: from.color, roughness: from.roughness, metalness: from.metalness,
@@ -199,11 +201,11 @@ export function figureSkin(old: Material, own?: Record<Part, string>, tints: Tin
     }
     material.colorNode = color
   }
-  material.emissiveNode = figureGlow(color)
+  material.emissiveNode = glows && !own && from.emissiveMap ? figureGlow(color).add(texture(from.emissiveMap).rgb.mul(glows)) : figureGlow(color)
   return dissolving(material)
 }
 /** The material of the file for figures made like a photograph. */
-export function realSkin(old: Material): RealMaterial {
+export function realSkin(old: Material, glows = 0): RealMaterial {
   const from = old as MeshStandardMaterial
   const material = new RealMaterial({
     map: from.map, normalMap: from.normalMap, normalScale: from.normalScale, roughnessMap: from.roughnessMap, metalnessMap: from.metalnessMap, aoMap: from.aoMap, aoMapIntensity: from.aoMapIntensity,
@@ -212,7 +214,7 @@ export function realSkin(old: Material): RealMaterial {
   const seen = from.map ? texture(from.map) : null
   material.plain = (seen?.rgb ?? (from.vertexColors ? vertexColor().rgb : vec3(1))).mul(vec3(from.color.r, from.color.g, from.color.b))
   if (seen) material.skin = smoothstep(0.5, 1, seen.a)
-  material.emissiveNode = landLight(material.plain)
+  material.emissiveNode = glows && from.emissiveMap ? landLight(material.plain).add(texture(from.emissiveMap).rgb.mul(glows)) : landLight(material.plain)
   dissolving(material)
   return material
 }
@@ -406,19 +408,5 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
         return { seconds, pose: (t: number) => show(`gesture ${movement}`, clip, Math.min(1, Math.max(0, t)) * clip.duration, t * seconds) }
       },
     } : {}),
-  }
-}
-
-/** A figure of a game from a model file of its own. Until the file is there nobody is to be seen. `more`: what the figure can do besides, such as `speak`. `face`: portraits show the face and not all of the figure. */
-export function modelAsset({ id, name, tags, face, info, file, more }: { id: string; name: string; tags?: readonly string[]; face?: boolean; info: ModelInfo; file(): Promise<ArrayBuffer>; more?(figure: Figure, model: Model): Partial<Figure> }): FigureAsset {
-  let [model, coming]: [Model | null, Promise<void> | null] = [null, null]
-  return {
-    id, name, ...(tags ? { tags } : {}), ...(face ? { face } : {}), group: 'figure',
-    loading: () => (model ? null : (coming ??= file().then((bytes) => readModel(bytes, info)).then((ready) => { model = ready }))),
-    build(look) {
-      if (!model) return { object: new Group(), height: info.height, pose() {} }
-      const figure = modelFigure(model, {}, Number(look['size'] ?? 1))
-      return Object.assign(figure, more?.(figure, model))
-    },
   }
 }
