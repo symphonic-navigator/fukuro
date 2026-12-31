@@ -1,0 +1,43 @@
+// A figure from a model file. Without the file, or until it has arrived, a figure built by code stands in.
+import { modelFigure, readModel, type Dress, type FigureAsset, type Look, type Model, type ModelInfo } from '@fukuro/render'
+import type { Object3D } from 'three/webgpu'
+import { FIGURES, heldWeapon } from './figures.ts'
+import { TWO_HANDED } from './gear.ts'
+
+export interface FigureFromFile {
+  id: string
+  name: string
+  /** What is in the file: clips, bones, height. */
+  info: ModelInfo
+  /** Whether the file is there. */
+  here(): boolean
+  bytes(): Promise<ArrayBuffer>
+  /** The figure of the engine that stands in, "figure.humanoid" without it. */
+  standIn?: string
+  /** Reads from the look how big it is, 1 is the size of the model. */
+  sizeOf?(look: Look): number
+  /** What it always carries in its right hand, drawn by code: grip at the origin, pointing up (+y). Without it the weapon of the look. */
+  holds?(look: Look): Object3D
+  dress?(model: Model, look: Look): Dress
+}
+const text = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null)
+
+export function figureFromFile({ id, name, info, here, bytes, standIn: standInId = 'figure.humanoid', sizeOf = (look) => Number(look['height'] ?? 1), holds, dress = () => ({}) }: FigureFromFile): FigureAsset {
+  const standIn = FIGURES.find((asset): asset is FigureAsset => asset.id === standInId && asset.group === 'figure')
+  if (!standIn) throw new Error(`${id}: there is no figure "${standInId}" that could stand in`)
+  let model: Model | null = null
+  let coming: Promise<void> | null = null
+  return {
+    id, name, group: 'figure',
+    loading() {
+      if (model || !here()) return null
+      return coming ??= bytes().then((file) => readModel(file, info)).then((ready) => { model = ready })
+    },
+    build(look: Look) {
+      if (!model) return standIn.build({ ...look, asset: standIn.id })
+      const kind = text(look['weapon'])
+      const thing = holds ? holds(look) : kind ? heldWeapon(kind, text(look['weaponGlow']) ?? undefined) : null
+      return modelFigure(model, kind === 'bow' && !holds ? { left: thing } : { right: thing, both: kind !== null && TWO_HANDED.has(kind), stands: kind === 'staff' }, sizeOf(look), dress(model, look))
+    },
+  }
+}

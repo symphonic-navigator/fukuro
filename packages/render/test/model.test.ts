@@ -1,7 +1,7 @@
 import { AnimationClip, Bone, BoxGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, MeshStandardMaterial, Object3D, Quaternion, QuaternionKeyframeTrack, Skeleton, SkinnedMesh, Texture, Uint16BufferAttribute, Vector3, VectorKeyframeTrack } from 'three/webgpu'
 import { expect, test } from 'vitest'
 import { Actor } from '../src/actors.ts'
-import { Catalog, clipTime, modelFigure, modelOf, type ActorView, type Figure, type FigureAsset, type ModelInfo } from '../src/index.ts'
+import { Catalog, clipTime, figureSkin, modelFigure, modelOf, type ActorView, type Figure, type FigureAsset, type ModelInfo } from '../src/index.ts'
 import { sampledOf, type Learned } from '../src/model.ts'
 
 const INFO: ModelInfo = { height: 1.2, bones: { hips: 'Hips', right: 'Right', left: 'Left' }, poses: { idle: { clip: 'stand' }, swing: { clip: 'chop', from: 0.5, hit: 1.5, to: 2 } }, seconds: { swing: 0.8 } }
@@ -291,4 +291,11 @@ test('whoever sneaks crouches, standing and walking, and never runs', () => {
   wolf.sneaks = false
   after(wolf)
   expect(wolf.body.scale.y).toBe(1)
+})
+test('what the file says gives light only shines if the figure asks for it', () => {
+  const embers = () => { const file = new MeshStandardMaterial(); file.emissiveMap = new Texture(); return file }
+  const [plain, shining] = [figureSkin(embers()), figureSkin(embers(), undefined, {}, 2)]
+  const pictures = (material: { emissiveNode: unknown }) => { let count = 0; (material.emissiveNode as { traverse(see: (node: { isTextureNode?: boolean }) => void): void }).traverse((node) => { if (node.isTextureNode) count++ }); return count }
+  expect(pictures(plain)).toBe(0)
+  expect(pictures(shining)).toBe(1)
 })

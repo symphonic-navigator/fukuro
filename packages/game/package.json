@@ -11,6 +11,7 @@
     "./three": "./src/three.ts",
     "./tsl": "./src/tsl.ts",
     "./land": "./src/land.ts",
+    "./figures": "./src/figures.ts",
     "./fire": "./src/fire.ts",
     "./ui": "./src/ui.tsx",
     "./react": "./src/react.ts",
@@ -18,6 +19,7 @@
     "./jsx-dev-runtime": "./src/jsx-dev-runtime.ts"
   },
   "dependencies": {
+    "@fukuro/assets-base": "workspace:*",
     "@fukuro/crpg": "workspace:*",
     "@fukuro/render": "workspace:*",
     "@fukuro/rules": "workspace:*",

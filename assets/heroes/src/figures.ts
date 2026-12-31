@@ -1,6 +1,6 @@
 // Heroes with a model of their own. Without the file, or until it has arrived, the figure built by code stands in.
-import { BASE_ASSETS, heldShield, heldWeapon, type ShieldShape, TWO_HANDED } from '@fukuro/assets-base'
-import { cornersOf, figureSkin, modelFigure, readModel, type Dress, type FigureAsset, type Look, type Model, type ModelInfo } from '@fukuro/render'
+import { figureFromFile, heldShield, type ShieldShape } from '@fukuro/assets-base'
+import { cornersOf, figureSkin, type Dress, type FigureAsset, type Look, type Model, type ModelInfo } from '@fukuro/render'
 import { DoubleSide, Group, Matrix4, Mesh, MeshStandardMaterial, Vector3, type BufferGeometry, type Material, type Object3D } from 'three/webgpu'
 import { fileBytes, hasFile } from './files.ts'
 import { BEARDS, growHair, HAIR, scalpOf, type Scalp } from './hair.ts'
@@ -118,24 +118,8 @@ function dressed(model: Model, look: Look): Dress {
 }
 
 /** Another figure stands in until the model is there. `sizeOf` reads from the look how big it is, 1 is the size of the model. */
-function hero(id: string, name: string, file: string, info: ModelInfo, standInId = 'figure.humanoid', sizeOf = (look: Look) => Number(look['height'] ?? 1)): FigureAsset {
-  const standIn = BASE_ASSETS.find((asset): asset is FigureAsset => asset.id === standInId && asset.group === 'figure')!
-  let model: Model | null = null
-  let coming: Promise<void> | null = null
-  return {
-    id, name, group: 'figure',
-    loading() {
-      if (model || !hasFile(file)) return null
-      return coming ??= fileBytes(file).then((bytes) => readModel(bytes, info)).then((ready) => { model = ready })
-    },
-    build(look: Look) {
-      if (!model) return standIn.build({ ...look, asset: standIn.id })
-      const kind = (look['weapon'] as string | null | undefined) ?? null
-      const thing = kind ? heldWeapon(kind, (look['weaponGlow'] as string | null | undefined) ?? undefined) : null
-      return modelFigure(model, kind === 'bow' ? { left: thing } : { right: thing, both: kind !== null && TWO_HANDED.has(kind), stands: kind === 'staff' }, sizeOf(look), dressed(model, look))
-    },
-  }
-}
+const hero = (id: string, name: string, file: string, info: ModelInfo, standIn?: string, sizeOf?: (look: Look) => number): FigureAsset =>
+  figureFromFile({ id, name, info, here: () => hasFile(file), bytes: () => fileBytes(file), dress: dressed, ...(standIn ? { standIn } : {}), ...(sizeOf ? { sizeOf } : {}) })
 export const HERO_ASSETS: FigureAsset[] = [
   hero('figure.brana', 'Brana', 'brana.glb', BRANA),
   hero('figure.hedda', 'Hedda', 'hedda.glb', HEDDA),
