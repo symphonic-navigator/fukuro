@@ -4,4 +4,4 @@ text: Keeps out of fights, and nobody can hurt it there. It comes along if it is
 kind: class-feature
 actions: [action.into-the-fray]
 rules: [{ rule: keeps-out, set: true, when: { not: { has: feature.into-the-fray } } }]
-glyph: hide
+glyph: unseen
