@@ -115,7 +115,11 @@ export function LostPicture({ studio }: { studio: Studio }) {
 /** Around everything: if the interface itself breaks, there is still something to read and to copy. */
 export class Net extends Component<{ recorder: Recorder; children: ReactNode }, { broken: boolean; report: Report | null }> {
   override state: { broken: boolean; report: Report | null } = { broken: false, report: null }
-  override componentDidCatch(error: unknown): void { this.setState({ report: this.props.recorder.error(error, 'interface') }) }
+  override componentDidCatch(error: unknown): void {
+    // Whoever played with a controller has no mouse arrow, and what would bring it back has just gone.
+    document.documentElement.removeAttribute('data-pad-active')
+    this.setState({ report: this.props.recorder.error(error, 'interface') })
+  }
   static getDerivedStateFromError() { return { broken: true } }
   override render(): ReactNode {
     const { broken, report } = this.state

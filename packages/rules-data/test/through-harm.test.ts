@@ -86,4 +86,12 @@ describe('what a spell makes of the ground', () => {
     lay('fire', ['2,2'])
     expect(cast('action.fireball', at(12, 5))).toBeNull()
   })
+  it('tells why where the deed is refused, instead of breaking', () => {
+    const t = new Table(content)
+    const [joren, orc] = [t.hero(hero('ranger', 1)), t.monster('creature.orc')]
+    t.fight({ [joren]: [2, 5], [orc]: [6, 5] })
+    // It takes a melee weapon, and he holds a longbow.
+    const seen = groundPreview(t.state, content, { actor: joren, action: content.action('action.hand-of-the-apprentice'), aim: { targets: [orc] }, casterLevel: 1, dc: 10, level: 0, tags: [] })
+    expect(seen).toEqual({ changes: [], who: {}, refused: 'needs a melee weapon in hand' })
+  })
 })
