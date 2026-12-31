@@ -108,7 +108,7 @@ Then play `scenes/hall-of-old-tricks.yaml`, or your own scene: walk past it, wal
 
 ## Pitfalls
 
-- Failing by 4 or less changes nothing, and one can try again. Failing by 5 or more sets it off.
+- Failing by 4 or less changes nothing, and one can try again, unless the game gives everybody [one try](give-everybody-one-try.md). Failing by 5 or more sets it off.
 - Each hero looks for it once at each distance, as with every hidden thing, or once at each level if the game says so (`noticing`). Whoever fails every roll walks into it. That is the game. A trap that would kill a hero of this level needs a low `notice` or a warning.
 - Outside of fights only the party sets traps off. Whoever lives there knows where not to step. In a fight everybody can be pushed into one.
 - Never put something into the text of a trap that players may not know: they read it as soon as it is noticed.

@@ -1,8 +1,8 @@
 // The bag, chests, the fallen and a shop as a player meets them.
-import { bodyOf, containerOf, groundOf, layBodies, moneyIn, openStory, prepare, SceneSchema, stacksOf } from '@fukuro/crpg'
+import { bodyOf, containerOf, groundOf, layBodies, moneyIn, openStory, prepare, runSettingsOf, SceneSchema, stacksOf } from '@fukuro/crpg'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog } from '@fukuro/render'
-import { BAG, change, itemsIn, type Content } from '@fukuro/rules'
+import { BAG, change, itemsIn, scriptedDice, type Content } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
@@ -117,13 +117,14 @@ const scene = SceneSchema.parse({
     { kind: 'device', key: 'statue', name: 'Statue', asset: 'prop.crate', at: [8, 10], 'with-item': { item: 'item.glass-eye', words: 'Put the eye back', without: 'An eye is missing', does: [{ set: 'safe', to: 'open' }] } }],
 })
 const { footprint } = new Catalog(BASE_ASSETS)
-function open(saved?: SavedTale, state?: Session['snapshot']['state'], at: typeof scene = scene) {
+function open(saved?: SavedTale, state?: Session['snapshot']['state'], at: typeof scene = scene, tries: 'rulebook' | 'once-a-level' | 'once' = 'rulebook') {
   const scene = at
-  const prepared = prepare(scene, content, { seed: 5 })
+  const told = tries === 'rulebook' ? story : openStory(content, { definitions: [...folder.definitions, { data: { id: 'settings', tries } }] })
+  const prepared = prepare(scene, content, { seed: 5, settings: runSettingsOf(told.content.settings) })
   const states: Record<string, string> = {}
   const screen: TaleScreen = { setActors() {}, play: async () => {}, roll: async () => {}, skip() {}, pose() {}, setStates: (s) => { Object.assign(states, s) } }
   const session = new Session(content, screen as never, { scene: { ...scene, creatures: [] }, ids: prepared.ids, state: state ?? prepared.state } as never)
-  const tale = new Tale({ story, scene, ids: prepared.ids, ground: groundOf(scene, footprint), content, session, screen, leader: () => null, changed: () => {}, random: () => 0.5, saved })
+  const tale = new Tale({ story: told, scene, ids: prepared.ids, ground: groundOf(scene, footprint), content, session, screen, leader: () => null, changed: () => {}, random: () => 0.5, saved })
   session.subscribe(() => tale.follow())
   return { tale, session, ids: prepared.ids, states }
 }
@@ -323,6 +324,35 @@ describe('a chest', () => {
     await while_(tale, tale.click(tale.hitAt({ x: 5, y: 9, height: 0 })))
     expect(tale.offer!.uses).toEqual(['pick', 'smash'])
   })
+  it('is tried once by whoever is best at it, in games that want it so, and then there are the hinges', async () => {
+    const { tale, ids, states } = open(undefined, undefined, locked({ dc: 25 }), 'once-a-level')
+    const box = tale.hitAt({ x: 5, y: 9, height: 0 })
+    await tale.start()
+    await while_(tale, tale.click(box))
+    const { object } = tale.offer!
+    // Whoever goes first has never held a lockpick, and is not the one who tries.
+    expect(tale.leader).toBe(ids['brana'])
+    expect(tale.wordsFor(object, 'pick')).toMatch(/^Pick the lock \(Pell, \d+%\)$/)
+    expect(tale.triedWords(object)).toEqual([])
+    tale.game = { ...tale.game, world: { ...tale.game.world, game: { ...tale.game.world.game, dice: scriptedDice([1], 3) } } }
+    tale.use(object, 'pick')
+    for (let i = 0; i < 50 && !tale.complaint; i++) { tale.tick(0.1); await settle() }
+    const said = 'Pell has tried it already, and can again after the next level'
+    expect([states['box'], tale.complaint]).toEqual(['locked', `The lock holds. ${said}`])
+    tale.point(box)
+    expect(tale.hint()!.lines).toEqual(['Smash it open', said])
+    await while_(tale, tale.click(box))
+    expect([tale.offer!.uses, tale.triedWords(object)]).toEqual([['smash'], [said]])
+  })
+  it('that nobody can smash, and everybody has tried, says so', async () => {
+    const { tale } = open(undefined, undefined, locked({ dc: 25, breaks: false }), 'once')
+    const box = tale.hitAt({ x: 5, y: 9, height: 0 })
+    await tale.start()
+    tale.game = { ...tale.game, world: { ...tale.game.world, game: { ...tale.game.world.game, dice: scriptedDice([1], 3) } } }
+    await while_(tale, tale.click(box))
+    tale.point(box)
+    expect(tale.hint()!.problem).toBe('It is locked. Pell has tried it already')
+  })
   it('can be the one at home', () => expect(scene.objects.map((o) => o.kind === 'chest' && containerOf(o))).toEqual(['chest:box', 'stash', 'chest:safe', false]))
 })
 
@@ -390,9 +420,9 @@ describe('a thing that waits for an item', () => {
     const { tale } = game
     await tale.start()
     tale.point(tale.hitAt(at(13, 9)))
-    expect(tale.hint()!.lines).toEqual(['Pick the lock', 'Smash it open'])
+    expect(tale.hint()!.lines).toEqual(['Pick the lock (Pell, 0%)', 'Smash it open'])
     give(game, 'item.box-key')
-    expect(tale.hint()!.lines).toEqual(['Unlock', 'Pick the lock'])
+    expect(tale.hint()!.lines).toEqual(['Unlock', 'Pick the lock (Pell, 0%)'])
     await while_(tale, tale.click(tale.hitAt(at(13, 9))))
     expect(tale.offer).toBeNull()
     expect(tale.goods!.name).toBe('Safe')

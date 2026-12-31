@@ -5,7 +5,7 @@ import {
   changedClothes, wornByParty,
   belongsToParty, leftBehind, coins, dropItems, forSale, isForSale, keeping, load, lookedAt, markNew, moneyIn, stacksOf, unsellable, seatOf, restsHere, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, findsOf, isBlow, isStrike, kit, tells, throwsOf, fallTogether, type Ability,
-  eyeOf, foesInSight, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
+  eyeOf, foesInSight, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, bestPicker, type Picker, triedLock, triedTrap, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
   fileNotes, notesOf, readNote,
 } from '@fukuro/crpg'
 import type { ThingPicture } from '@fukuro/game'
@@ -680,7 +680,7 @@ export class Tale {
     const pile = point && !this.armed && this.piles.filter((p) => p.state === 'full').map((p) => ({ p, far: Math.hypot(p.at.x - point.x, p.at.y - point.y) + Math.abs(p.at.height - (point.height ?? 0)) / 3 })).filter(({ far }) => far < 0.7).sort((a, b) => a.far - b.far)[0]?.p
     if (pile) return { do: 'search', pile: pile.id }
     const object = this.#objectAt(hit)
-    const uses = object ? usesOf(this.game.world, this.scene, object.key) : []
+    const uses = object ? this.#usesOf(object) : []
     if (this.armed) return object && uses.includes('smash') && (!this.strike || this.strike.ability.shortcut.kind === 'attack') ? { do: 'smash', object } : null
     const way = object && !uses.includes('put') ? this.#wayBehind(object) : null
     if (way) return { do: 'leave', passage: way }
@@ -689,12 +689,34 @@ export class Tale {
     if (object && this.#isOfUse(object, uses)) return { do: 'use', object, uses }
     return to ? { do: 'walk', to } : null
   }
+  /** What can be done with a thing. Nobody is asked to pick a lock that everybody who could has tried in vain. */
+  #usesOf(object: SceneObject): Use[] {
+    const uses = usesOf(this.game.world, this.scene, object.key)
+    return uses.includes('pick') && this.triedWords(object).length > 0 && this.#picker(object) === null ? uses.filter((use) => use !== 'pick') : uses
+  }
+  /** Who is best with this lock and may still try it. */
+  #picker = (object: SceneObject): Picker | null => bestPicker(this.game.world, this.deps, object.key, this.#withLeader())
+  /** What a button says, and for a lock also who will try it. The chance is left out in games that do not show any. */
+  wordsFor(object: SceneObject, use: Use): string {
+    const by = use === 'pick' ? this.#picker(object) : null
+    return by ? `${useWords(object, use)} (${this.disarmWords(by)})` : useWords(object, use)
+  }
+  /** Who has failed at a lock and may not try it now, in one line. */
+  triedWords(object: SceneObject): string[] { return this.game.world.objects[object.key] === 'locked' ? this.#triedBy(triedLock(this.game.world, this.deps, object.key, this.#withLeader())) : [] }
+  /** The same for the trap they are asked about. */
+  get disarmTried(): string[] {
+    const { world } = this.game
+    return this.#triedBy([...new Set((this.hurdle?.perils ?? []).filter((p) => world.game.zones[p.zone]?.trap?.is === 'armed').flatMap((p) => triedTrap(world, this.deps, p.zone, this.#withLeader())))])
+  }
+  #triedBy(ids: string[]): string[] {
+    return ids.length === 0 ? [] : [`${listed(ids.map((id) => this.nameOf(id)))} ${ids.length === 1 ? 'has' : 'have'} tried it already${this.game.world.game.tries === 'once' ? '' : ', and can again after the next level'}`]
+  }
   #isOfUse(object: SceneObject, uses: Use[]): boolean { return uses.length > 0 || this.game.world.objects[object.key] === 'locked' || canBePut(this.game.world, object) }
   /** What a press on the sign of a way does. While its door is shut, the sign stands for the door: open it first, then go. */
   aimAtWay(passage: ScenePassage): Aim {
     const { world } = this.game
     const object = passageOpen(passage, world) ? undefined : this.scene.objects.find((o) => o.key === passage.through)
-    const uses = object ? usesOf(world, this.scene, object.key) : []
+    const uses = object ? this.#usesOf(object) : []
     return object && objectShown(object, world) && this.#isOfUse(object, uses) ? { do: 'use', object, uses } : { do: 'leave', passage }
   }
   /** The way that leads through an open door or trapdoor, the closest one if there are several. */
@@ -751,7 +773,7 @@ export class Tale {
     if (aim.do === 'nothing') return { title: this.nameOf(aim.id), lines: [], problem: aim.because, sums: [] }
     if (aim.do === 'smash') return { title: nameOfObject(aim.object), lines: [USE_WORDS.smash, ...this.risk(aim.object)], sums: [] }
     if (aim.do === 'trap') return { title: this.game.world.game.zones[aim.key]!.name, lines: [`Disarm: ${this.disarmWords(aim.by)}`, ...(this.story.content.settings['show-chance'] && aim.by.risk > 0 ? [`Goes off instead: ${aim.by.risk}%`] : [])], sums: [] }
-    if (aim.do === 'use') return { title: nameOfObject(aim.object), lines: [...aim.uses.map((use) => useWords(aim.object, use)), ...this.#trapOn(aim.object)], sums: [], ...(aim.uses.length === 0 ? { problem: this.#lacks(aim.object) } : {}) }
+    if (aim.do === 'use') return { title: nameOfObject(aim.object), lines: [...aim.uses.map((use) => this.wordsFor(aim.object, use)), ...(aim.uses.length === 0 ? [] : this.triedWords(aim.object)), ...this.#trapOn(aim.object)], sums: [], ...(aim.uses.length === 0 ? { problem: this.#lacks(aim.object) } : {}) }
     if (aim.do === 'open') return { title: aim.spot.name, lines: ['Have a look'], sums: [] }
     if (aim.do === 'leave') return { title: aim.passage.name, lines: ['Go there'], sums: [], ...(passageOpen(aim.passage, this.game.world) ? {} : { problem: this.#shut(aim.passage) }) }
     if (aim.do === 'search') return { title: this.game.world.piles[aim.pile]!.name, lines: ['Search'], sums: [] }
@@ -1181,9 +1203,9 @@ export class Tale {
     if (aim.do === 'use') {
       if (aim.uses.length === 0) this.#complain(this.#lacks(aim.object))
       // A lock is a task for whoever is good at it.
-      const who = aim.uses.includes('pick') && !AT_ONCE.includes(aim.uses[0]) ? this.#handiest() : this.leader
+      const who = aim.uses.includes('pick') && !AT_ONCE.includes(aim.uses[0]) ? this.#picker(aim.object)?.who ?? this.leader : this.leader
       if (!(await this.#walk(placeOf(this.objectMiddle(aim.object)), true, who, aim.object)) || !who) return
-      const uses = usesOf(this.game.world, this.scene, aim.object.key)
+      const uses = this.#usesOf(aim.object)
       // Nobody puts what is in it at risk without having been asked.
       if (uses.length === 1 && uses[0] !== 'smash' || aim.object.kind === 'chest' && uses[0] === 'look' || AT_ONCE.includes(uses[0])) return this.use(aim.object, uses[0]!, who)
       if (uses.length > 0) this.offer = { object: aim.object, uses }
@@ -1229,7 +1251,7 @@ export class Tale {
   }
   /** Why nothing can be done with a thing. */
   #lacks(object: SceneObject): string {
-    return this.game.world.objects[object.key] === 'locked' ? 'It is locked' : object['with-item']?.without ?? 'Something is missing here'
+    return this.game.world.objects[object.key] === 'locked' ? ['It is locked', ...this.triedWords(object)].join('. ') : object['with-item']?.without ?? 'Something is missing here'
   }
   /** Why nobody gets through. */
   #shut({ through }: ScenePassage): string {
@@ -1256,7 +1278,7 @@ export class Tale {
   /** Whether going on means opening what a trap guards. */
   get guarded(): boolean { return this.hurdle?.perils.some((p) => typeof this.game.world.game.zones[p.zone]?.trap?.guards === 'string') ?? false }
   /** "Pell, 65%". The chance is left out in games that do not show any. */
-  disarmWords({ who, chance }: Disarmer): string { return `${this.nameOf(who)}${this.story.content.settings['show-chance'] ? `, ${chance}%` : ''}` }
+  disarmWords({ who, chance }: Pick<Disarmer, 'who' | 'chance'>): string { return `${this.nameOf(who)}${this.story.content.settings['show-chance'] ? `, ${chance}%` : ''}` }
   /** Whoever is best at it goes there and tries. */
   async disarm(key: string): Promise<void> {
     if (!this.roaming) return
@@ -1276,7 +1298,7 @@ export class Tale {
     const square = zone?.squares[Math.floor((zone.squares.length - 1) / 2)]
     if (guarded) this.#face(by.who, this.objectMiddle(guarded))
     else if (square) { const { x, y } = space.fromKey(square); this.#face(by.who, { x: x + 0.5, y: y + 0.5 }) }
-    if (this.#order({ do: 'disarm', who: by.who, trap: key }) && this.game.world.game.zones[key]?.trap?.is === 'armed') this.#mention('It is still armed')
+    if (this.#order({ do: 'disarm', who: by.who, trap: key }) && this.game.world.game.zones[key]?.trap?.is === 'armed') this.#mention(['It is still armed', ...this.#triedBy(triedTrap(this.game.world, this.deps, key, [by.who]))].join('. '))
     this.#o.changed()
   }
   async #leave(passage: ScenePassage): Promise<void> {
@@ -1346,11 +1368,6 @@ export class Tale {
     this.#complain(because ?? 'Nobody knows the way')
     return false
   }
-  /** The one who is best with locks. */
-  #handiest(): string | null {
-    const active = this.#withLeader()
-    return this.#read((w) => { const good = (id: string) => (w.skillProblem(id, 'disable-device') ? -99 : w.stat(id, 'skill.disable-device').total); return active.reduce<string | null>((a, b) => (a !== null && good(a) >= good(b) ? a : b), null) })
-  }
   #trapOn({ key }: SceneObject): string[] {
     const { world } = this.game
     const zone = guardOf(world, key)
@@ -1371,11 +1388,20 @@ export class Tale {
     this.#order({ do: 'use', who, object: object.key, how: 'smash', through: this.#braves !== null })
     this.#o.changed()
   }
+  /** Whoever is best with locks goes there and tries. */
+  async #pickLock(object: SceneObject, who: string): Promise<void> {
+    const { x, y, height = 0 } = this.objectMiddle(object)
+    if (!inReach(this.game.world, who, object) && !(await this.#walk(this.deps.ground.locate(x, y, height) ?? { x, y, layer: 0 }, true, who, object))) return
+    this.#face(who, { x, y })
+    if (this.#order({ do: 'use', who, object: object.key, how: 'pick', through: this.#braves !== null }) && this.game.world.objects[object.key] === 'locked' && this.complaint === null) this.#complain(['The lock holds', ...this.triedWords(object)].join('. '))
+    this.#o.changed()
+  }
   /** Does something with a thing one stands at. */
   use(object: SceneObject, how: Use, who = this.leader): void {
     this.offer = null
     if (!who) return
     if (how === 'smash') return void this.#smash(object)
+    if (how === 'pick') return void this.#pickLock(object, this.#picker(object)?.who ?? who)
     // Under it lies no floor of this scene, but another scene.
     const way = how === 'jump' ? this.#wayBehind(object) : null
     if (way) return void this.#leave(way)
@@ -1383,7 +1409,6 @@ export class Tale {
     const { at } = middleOf(object)
     if (near && how !== 'jump') this.#face(near, { x: at[0], y: at[1] })
     this.#order({ do: 'use', who: near ?? who, object: object.key, how, through: this.#braves !== null })
-    if (how === 'pick' && this.game.world.objects[object.key] === 'locked' && this.complaint === null) this.#complain('The lock holds')
     this.#o.changed()
   }
   /** Opens everything that lies close together. */

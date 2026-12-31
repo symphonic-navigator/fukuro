@@ -1,6 +1,6 @@
 // Traps in the Studio: nothing is seen before somebody has noticed it, then they stop and are asked, and the best of them disarms it.
 import { readFileSync } from 'node:fs'
-import { change, currentActor, execute, scriptedDice } from '@fukuro/rules'
+import { change, currentActor, execute, scriptedDice, setTries } from '@fukuro/rules'
 import { begin, groundOf, openStory, prepare, SceneSchema, SceneTrapSchema } from '@fukuro/crpg'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog, type Hit } from '@fukuro/render'
@@ -20,12 +20,12 @@ const content = rulesContent(loadDefinitions())
 const { footprint } = new Catalog(BASE_ASSETS)
 const party = [{ key: 'brana', hero: hero('fighter', 3), at: [2, 3] }, { key: 'pell', hero: hero('rogue', 3), at: [1, 4] }]
 const wall = { traps: [{ key: 'trap', trap: 'trap.pit', at: [8, 4], size: [2, 8], notice: -20 }] }
-function open(raw: object = wall) {
+function open(raw: object = wall, settings: object[] = []) {
   const scene = SceneSchema.parse({ name: 'A trap', size: [18, 8], creatures: party, ...raw })
   const prepared = prepare(scene, content, { seed: 5 })
   const screen = { setActors() {}, play: async () => {}, roll: async () => {}, skip() {}, pose() {}, setStates() {} }
   const session = new Session(content, { ...screen, roll: undefined } as never, { scene: { ...scene, creatures: [] }, ids: prepared.ids, state: prepared.state } as never)
-  const tale = new Tale({ story: openStory(content, { definitions: [] }), scene, ids: prepared.ids, ground: groundOf(scene, footprint), content, session, screen, leader: () => null, changed: () => {}, random: () => 0.5 })
+  const tale = new Tale({ story: openStory(content, { definitions: settings.map((it) => ({ data: { id: 'settings', ...it } })) }), scene, ids: prepared.ids, ground: groundOf(scene, footprint), content, session, screen, leader: () => null, changed: () => {}, random: () => 0.5 })
   const game = (edit: (w: Parameters<Parameters<typeof change>[2]>[0]) => void) => { const state = change(tale.game.world.game, content, edit).state; tale.game = { ...tale.game, world: { ...tale.game.world, game: state } }; session.put(state) }
   return { tale, session, game, id: (key: string) => prepared.ids[key]!, is: () => tale.game.world.game.zones['trap']!.trap!.is, dice: (...n: number[]) => { const state = { ...tale.game.world.game, dice: scriptedDice(n, 3) }; tale.game = { ...tale.game, world: { ...tale.game.world, game: state } }; session.put(state) } }
 }
@@ -95,6 +95,22 @@ describe('on the road', () => {
       await wait(tale, 6)
       expect([how, is(), tale.hurdle]).toEqual([how, 'disarmed', null])
     }
+  })
+  it('whoever has tried it is not sent again in games with one try, and the question says why', async () => {
+    const { tale, game, id, is, dice } = open(wall, [{ tries: 'once' }])
+    game((w) => { setTries(w, 'once') })
+    await tale.start()
+    click(tale, 15, 4)
+    await wait(tale, 3)
+    const { bonus, dc } = tale.disarmable!
+    expect(tale.disarmTried).toEqual([])
+    dice(dc - bonus - 1)
+    void tale.disarm('trap')
+    await wait(tale, 6)
+    expect(is()).toBe('armed')
+    click(tale, 15, 4)
+    await wait(tale, 5)
+    expect([tale.hurdle?.perils[0]?.zone, tale.disarmable, tale.disarmTried]).toEqual(['trap', null, [`${tale.nameOf(id('pell'))} has tried it already`]])
   })
   it('a chest with a known trap says so, and asks before it is opened', async () => {
     const { tale, game, id, is } = open({ objects: [{ kind: 'chest', key: 'box', at: [6.5, 3.5], state: 'closed' }], traps: [{ key: 'trap', trap: 'trap.arrow', guards: 'box', notice: 90 }] })
