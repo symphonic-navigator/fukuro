@@ -22,11 +22,23 @@ export interface FigureFromFile {
 }
 const text = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null)
 
+/** The model with other clips for some poses, if the look asks for them: `clips: { bite: lick }`. A name the model does not know changes nothing. */
+export function posedAs(info: ModelInfo, look: Look): ModelInfo {
+  const asked = Object.entries((look['clips'] ?? {}) as Record<string, string>).flatMap(([pose, name]) => { const use = info.more?.[name]; return use ? [[pose, use] as const] : [] })
+  return asked.length === 0 ? info : { ...info, poses: { ...info.poses, ...Object.fromEntries(asked) } }
+}
 export function figureFromFile({ id, name, info, here, bytes, standIn: standInId = 'figure.humanoid', sizeOf = (look) => Number(look['height'] ?? 1), holds, dress = () => ({}) }: FigureFromFile): FigureAsset {
   const standIn = FIGURES.find((asset): asset is FigureAsset => asset.id === standInId && asset.group === 'figure')
   if (!standIn) throw new Error(`${id}: there is no figure "${standInId}" that could stand in`)
   let model: Model | null = null
   let coming: Promise<void> | null = null
+  // One for each wish, because what is measured once is kept by it.
+  const posed = new Map<string, ModelInfo>()
+  const infoFor = (look: Look): ModelInfo => {
+    if (!info.more || !look['clips']) return info
+    const wish = JSON.stringify(look['clips'])
+    return posed.get(wish) ?? posed.set(wish, posedAs(info, look)).get(wish)!
+  }
   return {
     id, name, group: 'figure',
     loading() {
@@ -37,7 +49,7 @@ export function figureFromFile({ id, name, info, here, bytes, standIn: standInId
       if (!model) return standIn.build({ ...look, asset: standIn.id })
       const kind = text(look['weapon'])
       const thing = holds ? holds(look) : kind ? heldWeapon(kind, text(look['weaponGlow']) ?? undefined) : null
-      return modelFigure(model, kind === 'bow' && !holds ? { left: thing } : { right: thing, both: kind !== null && TWO_HANDED.has(kind), stands: kind === 'staff' }, sizeOf(look), dress(model, look))
+      return modelFigure({ ...model, info: infoFor(look) }, kind === 'bow' && !holds ? { left: thing } : { right: thing, both: kind !== null && TWO_HANDED.has(kind), stands: kind === 'staff' }, sizeOf(look), dress(model, look))
     },
   }
 }

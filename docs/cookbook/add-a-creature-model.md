@@ -13,7 +13,7 @@ Use this when somebody shall be a real 3D model with movements, and not a figure
 | `assets/heroes/tools/mask.ts`, `person.json` | Says which parts of the picture are hair, skin and cloth, so that they can get other colors |
 | `assets/heroes/tools/hang-bones.ts` | Hangs loose bones onto each other, for models from Blender's Rigify |
 | `assets/heroes/tools/open-mouth.ts` | Gives a closed head a mouth that can speak: [let-lips-move.md](let-lips-move.md) |
-| `assets/heroes/tools/rig-beast.ts`, `rat.json` | A skeleton and clips for beasts on four legs, for which services have none |
+| `assets/heroes/tools/rig-beast.ts`, `rat.json`, `hound.json` | A skeleton and clips for beasts on four legs, for which services have none |
 
 ## Steps
 
@@ -39,10 +39,16 @@ Use this when somebody shall be a real 3D model with movements, and not a figure
    node tools/hang-bones.ts raw.glb files/imp.glb 1024 DEF-spine '*=DEF-spine' DEF-shoulder.L=DEF-spine.003 DEF-upper_arm.L=DEF-shoulder.L
    ```
 
-   **On four legs:** write down where the bones are, as in `tools/rat.json`, in the units of the model. The clips `idle`, `walk`, `bite`, `hurt` and `dodge` are made for you:
+   **On four legs:** write down where the bones are, as in `tools/rat.json`, in the units of the model. `rat.json` is for short bent legs, `hound.json` for long ones. The clips `idle`, `walk`, `run`, `bite`, `lick`, `sit`, `hurt` and `dodge` are made for you:
 
    ```sh
    node tools/rig-beast.ts raw.glb tools/rat.json files/rat.glb 512
+   ```
+
+   What only some beasts have stands under `more` in the same file. `rest` turns bones in every clip, for a model whose head looks aside. `wag` is how far a tail wags, in degrees; without it the tail only hangs. `tongue` makes a tongue that lies in the mouth until a clip needs it: `at` is inside the mouth, `looks` is where the mouth points.
+
+   ```json
+   "more": { "rest": { "Head": [0, 10, 0] }, "wag": 38 }
    ```
 
 3. Say in `figures.ts` what is in the file. `hit` is the second at which the blow lands, `seconds` how long a pose takes in the game (for `walk` and `run`: one square). Whoever can be one of the party gets a `run` too: at 2.9 squares a second and more they run, which is usual outside of fights. Without it they walk with very quick legs.
@@ -63,7 +69,20 @@ Use this when somebody shall be a real 3D model with movements, and not a figure
 
 5. Name it in the creature, `look: { asset: figure.rat }`, or in the looks of a person, `looks: { figure: figure.brana }`: [say-what-things-look-like.md](say-what-things-look-like.md).
 
-6. Nobody has to draw a portrait for it. In the turn order and in lists a figure of its own is shown by a small photo of all of it. Only people have faces.
+6. One model for several characters: clips that no pose plays by itself stand under `more` in the `ModelInfo`. A creature says which of them it wants in the place of a pose. So one hound bites, and a gentle one licks.
+
+   <!-- from: assets/heroes/src/figures.ts -->
+   ```ts
+     more: { lick: { clip: 'lick', hit: 0.4 }, sit: { clip: 'sit' } },
+   ```
+
+   ```yaml
+   look: { asset: figure.hound, clips: { bite: lick } }
+   ```
+
+   A name the model does not know changes nothing. What the attack does is a matter of the rules, not of the picture.
+
+7. Nobody has to draw a portrait for it. In the turn order and in lists a figure of its own is shown by a small photo of all of it. Only people have faces.
 
 ## Check
 
@@ -77,6 +96,8 @@ pnpm dev       # /gallery.html?gl&poses=figure.<name> shows all poses
 - Without `legs` and `arms` in `bones` a figure can not sit: [let-somebody-sit.md](let-somebody-sit.md).
 - `height` is the height in squares: 1.12 is a person. For beasts it is the height of the back, not the length.
 - A pose without a clip shows the one for `idle`. `talk` is worth a clip for everybody who says a lot.
+- After a change to the bones look at all clips from the side. Feet that slip under the ground show there first.
 - Beasts need `falls: 'side'`, or they fall onto their tail.
+- The origin may lie in the middle of the body, as services like to do it: the game puts such a model on the ground.
 - A model that looks toward +x has to be turned before it is rigged.
 - Clips from a body with other bones don't fit. Clips from another person with the same bones do, but look at the feet and at two-handed blows.

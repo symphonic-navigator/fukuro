@@ -2,13 +2,20 @@
 // Below lies what the settings say, above it the scene, then the scripts of the game, then a show.
 import type { Calls, CombatLook, CombatPhase, CombatReason, CombatScript, Edge, GameView, Pages } from '@fukuro/game'
 import { withDefaults } from '@fukuro/crpg'
+import type { GameState } from '@fukuro/rules'
 import { SettingsSchema, type CombatWords } from '@fukuro/story'
 
 export type Banner = NonNullable<Pages['banner']['data']['banner']>
-export interface Moment { view: GameView; /** Settings and scene, one on the other. */ words: CombatWords; /** Some of them did not see it coming. */ surprise: boolean; /** What a show wants. */ edge: Edge | null; /** Why there is a fight, if the game shows it. */ why?: CombatReason | null; /** Time stands still while the words are there. */ stays?: boolean }
+export interface Moment { view: GameView; /** Settings and scene, one on the other. */ words: CombatWords; /** The surprise round runs: `theirs` have not seen it coming, or some of `ours`. */ surprise: 'theirs' | 'ours' | null; /** What a show wants. */ edge: Edge | null; /** Why there is a fight, if the game shows it. */ why?: CombatReason | null; /** Time stands still while the words are there. */ stays?: boolean }
 const SECONDS = 2.6
+/** Whose surprise it is, as long as the surprise round runs. */
+export function surprised({ encounter, creatures }: GameState): Moment['surprise'] {
+  return !encounter?.surprise ? null : encounter.unaware.some((id) => creatures[id]?.side === 'heroes') ? 'ours' : 'theirs'
+}
 /** Whoever has written words of their own for the beginning reads them above the reason. */
-const USUAL = SettingsSchema.shape.combat.parse(undefined).begin
+const { begin: USUAL, edge: USUAL_EDGE } = SettingsSchema.shape.combat.parse(undefined)
+/** The edge while the enemies have not understood yet. A game with an edge of its own keeps it. */
+const GOLD = '#d79a2b'
 /** The scene above the settings. What a script wants to know is laid over one by one. */
 export function wordsAt(settings: CombatWords, scene: Partial<CombatWords> = {}): CombatWords {
   const scripts = { ...settings.scripts }
@@ -37,7 +44,17 @@ export class Combat {
   look(phase: CombatPhase, { view, words, surprise, why = null }: Omit<Moment, 'edge'>, rounds = view.round ?? 0): CombatLook {
     const reason = phase === 'begin' && words.reason ? why : null
     const own = words.begin !== USUAL
-    const usual: CombatLook = { title: phase === 'fight' ? '' : reason && !own ? reason.title : words[phase], sub: reason ? (own ? [reason.title, reason.sub].filter(Boolean).join('. ') : reason.sub) : phase === 'begin' ? (surprise ? 'Surprise round' : '') : phase === 'fight' ? '' : inRounds(rounds), edge: words.edge, strength: words.strength }
+    const told = (...all: string[]) => all.filter(Boolean).join('. ')
+    const ends = phase === 'begin' || phase === 'fight' ? '' : inRounds(rounds)
+    // Nothing is worth more to know than this: the reason stands below it.
+    const caught = phase === 'begin' && surprise === 'theirs' ? words.surprise : ''
+    const usual: CombatLook = {
+      ...(phase === 'fight' ? { title: '', sub: '' }
+        : caught && !own ? { title: caught, sub: reason ? told(reason.title, reason.sub) : '' }
+          : own && phase === 'begin' ? { title: words.begin, sub: told(caught.replace(/\W+$/, ''), reason?.title ?? '', reason?.sub ?? '') }
+            : { title: reason ? reason.title : words[phase], sub: reason ? reason.sub : ends || (surprise ? 'Surprise round' : '') }),
+      edge: phase === 'fight' && surprise === 'theirs' && words.edge === USUAL_EDGE ? GOLD : words.edge, strength: words.strength,
+    }
     return this.#scripts.reduce((below, script) => {
       let said: Partial<CombatLook> | null = null
       this.#calls.run(`the script "${script.name}"`, () => { said = script.look({ phase, game: view, rounds, usual: below, why, params: withDefaults(script.params ?? {}, words.scripts?.[script.name] ?? {}) }) })

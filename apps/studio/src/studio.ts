@@ -1174,6 +1174,7 @@ export class Studio {
       this.tale.did = (who, what) => desk.did(who, what)
       this.tale.turns = (aim) => this.recorder.crumb(`Road: ${wordsOfAim(aim)}`)
       this.tale.casts = (who, what, atOnce) => this.commander?.expect(who, what, atOnce)
+      this.tale.strikes = (who, at) => this.commander?.strike(who, at, (why) => this.say(`${this.tale?.nameOf(who)} can't strike ${this.tale?.nameOf(at)} yet: ${why}.`, true))
       this.#fighting = this.tale.fighting
       this.#changed()
       this.#limit()

@@ -54,6 +54,14 @@ export const RAT: ModelInfo = {
   poses: { idle: { clip: 'idle' }, walk: { clip: 'walk' }, bite: { clip: 'bite', hit: 0.5 }, hurt: { clip: 'hurt', hit: 0.3 }, dodge: { clip: 'dodge', hit: 0.45 } },
   seconds: { walk: 0.17, bite: 0.8, hurt: 0.45, dodge: 0.55 },
 }
+/** Clips made by `tools/rig-beast.ts` from `tools/hound.json`. */
+export const HOUND: ModelInfo = {
+  height: 0.62, falls: 'side',
+  bones: { hips: 'Hips', right: 'RightHand', left: 'LeftHand' },
+  poses: { idle: { clip: 'idle' }, walk: { clip: 'walk', rate: 1.5 }, run: { clip: 'run', rate: 1.3 }, bite: { clip: 'bite', hit: 0.5 }, hurt: { clip: 'hurt', hit: 0.3 }, dodge: { clip: 'dodge', hit: 0.45 } },
+  more: { lick: { clip: 'lick', hit: 0.4 }, sit: { clip: 'sit' } },
+  seconds: { walk: 0.36, run: 0.24, bite: 0.8, hurt: 0.45, dodge: 0.55 },
+}
 /** Skeleton and clips made by hand in Blender. Dots in the names of bones are lost while the file is read. */
 export const WOLF: ModelInfo = {
   height: 0.82, falls: 'side',
@@ -127,5 +135,6 @@ export const HERO_ASSETS: FigureAsset[] = [
   hero('figure.woman', 'Woman', 'woman.glb', WOMAN),
   hero('figure.imp', 'Cinder imp', 'imp.glb', IMP, 'figure.humanoid', (look) => Number(look['height'] ?? 0.7) / 0.7),
   hero('figure.rat', 'Giant rat', 'rat.glb', RAT, 'figure.beast', (look) => Number(look['size'] ?? 0.42) / 0.42),
+  hero('figure.hound', 'Hound', 'hound.glb', HOUND, 'figure.beast', (look) => Number(look['size'] ?? 0.5) / 0.5),
   hero('figure.wolf', 'Wolf', 'wolf.glb', WOLF, 'figure.beast', (look) => Number(look['size'] ?? 0.55) / 0.55),
 ]

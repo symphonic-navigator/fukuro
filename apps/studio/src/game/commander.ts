@@ -58,6 +58,8 @@ export interface Board {
 }
 /** What somebody has begun before the fight: at once, or as soon as it is their turn. */
 interface Wish { who: string; what: Shortcut; command: AnyCommand | null; turns: string[] }
+/** A blow that was ordered before the fight. */
+interface Blow { who: string; at: string; /** Why it cannot be done with the turn they have. */ fails: (why: string) => void }
 /** So many turns it stays in mind: a spell that takes a whole round has to wait for the second one. */
 const PATIENCE = 2
 
@@ -92,6 +94,7 @@ export class Commander<B extends Board = Session> {
   did: ((who: string, what: Shortcut) => void) | null = null
 
   #wish: Wish | null = null
+  #blow: Blow | null = null
 
   constructor(session: B) {
     this.session = session
@@ -108,7 +111,7 @@ export class Commander<B extends Board = Session> {
         // Not inside this notice: the session is still in the middle of its own work.
         if (this.actor === next.actor) queueMicrotask(() => { if (this.actor === next.actor) void session.order(next.command) })
       }
-      if (!session.snapshot.state.encounter) this.#wish = null
+      if (!session.snapshot.state.encounter) [this.#wish, this.#blow] = [null, null]
       this.#grant()
       this.#changed()
     })
@@ -119,7 +122,35 @@ export class Commander<B extends Board = Session> {
     this.#wish = { who, what, command, turns: [] }
     this.#grant()
   }
+  /** The fight has begun with a blow, and nobody has acted before whoever strikes it: it falls without a second order. */
+  strike(who: string, at: string, fails: (why: string) => void = () => {}): void {
+    this.#blow = { who, at, fails }
+    this.#grant()
+  }
+  /** From where they stand, after a few steps, or as a charge, whatever fits into the turn. Never through something bad: there the player is asked. */
+  #strikes({ who, at, fails }: Blow): void {
+    // Somebody faster of the party stands first. They act together, so nobody loses anything.
+    if (this.actor !== who && !this.switchTo(who)) return
+    const go = () => {
+      if (this.actor !== who || this.armed) return
+      this.#eyed = at
+      const { options } = this
+      const intent = this.intent(this.#on(at))
+      if (intent && 'command' in intent && !intent.asks) return this.clickOn(at)
+      const charge = options?.charge.find((t) => t.target === at)
+      const way = charge?.problem === null ? this.#read((w) => chargePath(w, who, at)) : null
+      if (Array.isArray(way) && this.#read((w) => perilsOn(w, who, way)).length === 0) return this.order({ type: 'charge', actor: who, target: at })
+      fails(intent && 'problem' in intent ? intent.problem : 'the way there is dangerous')
+    }
+    queueMicrotask(go)
+  }
   #grant(): void {
+    const blow = this.#blow
+    if (blow && this.actor) {
+      this.#blow = null
+      // Not inside a notice: the session is still in the middle of its own work.
+      queueMicrotask(() => this.#strikes(blow))
+    }
     const wish = this.#wish
     if (!wish || this.actor !== wish.who) return
     // Not inside a notice: the session is still in the middle of its own work.
@@ -1339,6 +1370,10 @@ export class Commander<B extends Board = Session> {
       sums: [{ title: `Maneuver ${signed(roll.bonus)}`, parts }, { title: `CMD ${roll.goal}`, parts: goalParts }],
     }
   }
+  /** What a hit with this does instead of damage, in the words of what lies on the weapon. */
+  #bringsWith(w: World, id: string, weapon: string): string[] {
+    return w.actives(id).filter((it) => it.item === weapon && it.feature.text).map((it) => it.feature.text!)
+  }
   #attackHint(command: AnyCommand & { target: string }, options: Options, state = this.session.snapshot.state): Hint {
     return look(state, this.session.content, (w) => {
       const { actor } = options
@@ -1355,7 +1390,7 @@ export class Commander<B extends Board = Session> {
         title: `${p.name}: ${w.name(command.target)}`, chance: hitChance(w, preview, actor),
         coats: coats(preview.parts, attackRoll(w, preview, actor, { tags: preview.tags, target: command.target, weapon: slot.weapon, ability: p.ability, strength: p.strength })),
         lines: [
-          `${signed(preview.bonus)} against AC ${preview.ac}`, `${p.dice}${damage.total ? ` ${signed(damage.total)}` : ''} damage, ${Math.floor(averageHit(w, actor, command.target, preview, slot.weapon))} on average, ${low < 20 ? `${low}–20` : '20'}/×${p.crit[1]}`,
+          `${signed(preview.bonus)} against AC ${preview.ac}`, ...(p.dice === '0' ? ['No damage', ...this.#bringsWith(w, actor, slot.weapon)] : [`${p.dice}${damage.total ? ` ${signed(damage.total)}` : ''} damage, ${Math.floor(averageHit(w, actor, command.target, preview, slot.weapon))} on average, ${low < 20 ? `${low}–20` : '20'}/×${p.crit[1]}`]),
           ...(preview.veil ? [this.#veiled(preview.veil)] : []),
           ...(full ? [`${options.fullAttack.running ? options.fullAttack.slots.length : slotsOf(w, actor, ('style' in command ? command.style : []) ?? []).length} attacks${options.fullAttack.running ? ' left' : ''}`] : []),
         ],

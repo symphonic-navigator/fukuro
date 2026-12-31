@@ -89,6 +89,7 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Scrolls and wands | Anybody with the spell on a list can use them, arcane or divine, in any armor. Failing costs the action, not the thing. No mishaps. | `packages/rules-data/test/devices.test.ts` |
 | Scribe Scroll | Writing takes no time and no check, only the spell of the day and the money. The scroll has the lowest caster level that will do, and no metamagic. Cantrips are not written down. | `packages/rules/test/prepare.test.ts` |
 | Scrolls that harm | Reading them defensively: later. | |
+| A charge with one action | Whoever has only one action in their turn, as in a surprise round, can charge as far as their speed, as in the rulebook. | `packages/rules/test/fight.test.ts` |
 | A spell as the first blow | It opens the fight. Whoever has noticed nothing is struck in the surprise round; if they are on guard, initiative comes first. | `packages/crpg/test/strike.test.ts` |
 | Spells of a full round as the first blow | They do not fit into a surprise round, and follow in the first turn after it. | `packages/crpg/test/strike.test.ts` |
 | Areas on the ground without a fight | They stay for as long as the spell says. Clouds and the like act on creatures only in a fight. Ground acts always, once in six seconds, and whatever holds or trips somebody then lets go after one round. | `packages/crpg/test/strike.test.ts`, `underfoot.test.ts` |

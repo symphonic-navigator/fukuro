@@ -19,7 +19,8 @@ export default definePart({
     )
     const order = (
       <ol className="g-order" aria-label="Order of turns">
-        <li className="round">{surprise ? 'Surprise' : `Round ${round}`}</li>
+        {surprise ? <li className="round g-surprise" data-against={blocks.flat().some((p) => p.mine && p.unaware) || undefined} role="status"><b>Surprise round</b><small>{blocks.flat().some((p) => p.mine && p.unaware) ? 'They act before you' : 'One action each, then they wake up'}</small></li>
+          : <li className="round">{`Round ${round}`}</li>}
         {blocks.map((them) => <li key={them.map((p) => p.id).join()} data-many={them.length > 1 || undefined} title={them.length > 1 ? 'They act together: switch between them whenever you like' : undefined}>{them.map(face)}</li>)}
       </ol>
     )

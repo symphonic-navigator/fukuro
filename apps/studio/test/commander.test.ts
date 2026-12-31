@@ -47,6 +47,14 @@ test('a click on an enemy in reach attacks, one out of reach says why, one on th
   await settled()
   expect(session.snapshot.log.some((l) => l.text.startsWith('Brana') && l.text.includes('Orc'))).toBe(true)
 })
+test('an attack without damage says what it does instead', async () => {
+  const { commander } = await table('shadow', [{ monster: 'creature.shadow', at: [3, 3] }, { hero: hero('fighter', 3), at: [4, 3] }])
+  commander.point(at(4.5, 3.5, 'brana'))
+  const { lines } = commander.hint()!
+  expect(lines).toContain('No damage')
+  expect(lines).toContain(content.feature('feature.strength-drain').text)
+  expect(lines.join(' ')).not.toContain('on average')
+})
 test('after a 5-foot step away from an enemy the ground says why nobody walks on', async () => {
   const { session, commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [4, 3] }])
   commander.click(at(2.5, 3.5))

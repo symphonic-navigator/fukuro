@@ -44,6 +44,16 @@ test('a model gets its height, and its clips move the bones', () => {
   // The body sinks with the blow, but the stage alone moves it over the ground.
   expect(figure.object.getObjectByName('Hips')!.position.toArray()).toEqual([0, 0.5, 0])
 })
+test('a file with its origin in the middle of the body stands on the ground all the same', () => {
+  // The same box, a meter lower: from -1 to 1.
+  const low = source()
+  const scene = new Group().add(low.scene)
+  low.scene.position.y = -1
+  const { object } = modelFigure(modelOf(scene, [new AnimationClip('stand', 1, []), new AnimationClip('chop', 2, [])], INFO))
+  // Hips in the middle of a figure 1.2 high.
+  object.updateMatrixWorld(true)
+  expect(new Vector3().setFromMatrixPosition(object.getObjectByName('Hips')!.matrixWorld).y).toBeCloseTo(0.6)
+})
 test('what a figure holds follows its hand', () => {
   const sword = new Object3D()
   const figure = modelFigure(source(), { right: sword })

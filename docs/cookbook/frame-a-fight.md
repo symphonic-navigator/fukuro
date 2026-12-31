@@ -5,10 +5,12 @@ Use this to change what the player sees around a fight: the large word at its be
 This happens by itself:
 
 - Time stands still when a fight begins, and the player sees why: "Wolf has seen Mira", "Mira strikes first", "An ambush!", "No more talking". Below it how far away it was, and who is surprised. The camera shows both of them with a line between them, the squares spread over the ground from there, everybody steps onto theirs, and the initiative falls. Then the first one acts. Any press goes on at once, and players set for themselves how long it takes: with time to look, short, until they press, or not at all.
+- Whoever attacks before the fight gives the order once: a shot, a blow, or a charge if only that reaches falls as their action in the surprise round. If enemies on their guard act first, or the way is dangerous or too far, the player decides anew. Spells wait for the turn of their caster.
+- A surprise is hard to miss. "Surprise!" stands in the picture, with who struck first below it. As long as the round lasts, a golden plate in the order of turns says that everybody has one action, a sign beside **End turn** says it too, the edge of the picture is gold instead of red, and those who have noticed nothing have a closed eye over their heads. If the party is the one surprised, it says "An ambush!", the plate is red, and so is the edge.
 - The reason stays below the order of turns for the first round, and in the combat log.
 - A fight that the story begins says "Combat", and whom it is against.
 - The whole party is in the fight. A hero who is further away from the friends who fight than one comes in a turn, and has no enemy near or in sight, runs there without being told, and a message says so. Everybody else waits for the player. **Lead them myself** switches it off for this fight.
-- The edge of the picture is red as long as the fight lasts.
+- The edge of the picture is red as long as the fight lasts, but for a surprise of ours.
 - "Victory" pops up at the end, or that the party got away. Nobody begins to talk before it is gone. After a defeat the game asks what to do. Other messages, such as experience and what the enemies have left behind, wait until these words are gone.
 - When one of the party goes down, everything waits for a moment: large red words, a sound of its own, and the camera is there. Several who fall together share one moment. No line of yours is needed.
 - A boss falls slowly, and its whole name stands in the picture: `boss: true` on the creature, see [build-a-boss.md](build-a-boss.md).
@@ -37,7 +39,7 @@ This happens by itself:
      combat: { begin: To arms, won: The day is ours, edge: "#1e5f8c", strength: 0.4 }
    ```
 
-   `begin`, `won`, `fled` and `parted` are the words. Words of your own under `begin` stand above the reason. `reason: false` leaves the reason out: only the words pop up, and nobody waits. `edge` is a color or `none`, `strength` goes from 0 to 1. A story can say it in its `settings.yaml`, too.
+   `begin`, `surprise`, `won`, `fled` and `parted` are the words. `surprise` stands there instead of `begin` when enemies have noticed nothing. Words of your own under `begin` stand above the reason. `reason: false` leaves the reason out: only the words pop up, and nobody waits. `edge` is a color or `none`, `strength` goes from 0 to 1. A story can say it in its `settings.yaml`, too.
 2. A scene has the same under `combat`, such as the last fight of a chapter: `combat: { begin: The Bell Ringer, edge: "#5a1e8c" }`.
 3. If it depends on something, write a script. It runs in every fight of the game, nobody has to name it. It gives back only what it wants otherwise: `title`, `sub`, `edge`, `strength`.
 
@@ -72,7 +74,7 @@ This happens by itself:
    combat: { begin: To the boiler, scripts: { pressure: { below: 0.3, glow: "#ff2010" } } }
    ```
 4. For more than words and an edge, make [a show](add-a-show.md): `stage.on('fight', () => { stage.flash('#ff3010'); stage.sound('drums.mp3'); stage.banner('He wakes', { sub: 'Run' }) })`. Its banner takes the place of ours. If ours should not appear at all, set `begin: ""` in the scene. `stage.edge('#1e8c3a', 0.8)` comes above everything else, and `stage.edge(null)` gives it back.
-5. To draw the words another way, copy the piece: `pnpm new part banner`. It gets `banner` with `kind` (`begin`, `won`, `fled`, `parted`, `show`, `fell` for one of the party, `boss`), `title`, `sub`, `line` (who is surprised) and `seconds`, or null, and the order `dismiss(id)`. With `stays` it is there until the first one acts. The order of turns with the initiative is the piece `turns`. To move or hide words and edge: `banner` and `edge` in [arrange-the-screen.md](arrange-the-screen.md).
+5. To draw the words another way, copy the piece: `pnpm new part banner`. It gets `banner` with `kind` (`begin`, `won`, `fled`, `parted`, `show`, `fell` for one of the party, `boss`), `title`, `sub`, `line` (who is surprised) and `seconds`, or null, and the order `dismiss(id)`. With `stays` it is there until the first one acts. The order of turns with the initiative and the plate of the surprise round is the piece `turns`. To move or hide words and edge: `banner` and `edge` in [arrange-the-screen.md](arrange-the-screen.md).
 
 ## Check
 
