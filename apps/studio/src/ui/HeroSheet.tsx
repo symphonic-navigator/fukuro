@@ -1,6 +1,6 @@
 // A hero's build. The rules are checked and said, but nothing is forbidden: this is a sandbox.
 import type { SceneCreature } from '@fukuro/crpg'
-import { ABILITIES, alignmentAt, ALIGNMENTS, assembleProgression, beginsAt, birthright, checkBuild, choiceOptions, insteadOf, look, readyHero, readyHeroes, spellbooks, spellLevelIn, splitChoice, toggleTrait, usefulSlots, writingLimit, type HeroSpec } from '@fukuro/rules'
+import { ABILITIES, alignmentAt, ALIGNMENTS, assembleProgression, beginsAt, birthright, checkBuild, heroClasses, choiceOptions, insteadOf, look, readyHero, readyHeroes, spellbooks, spellLevelIn, splitChoice, toggleTrait, usefulSlots, writingLimit, type HeroSpec } from '@fukuro/rules'
 import { useMemo, useState } from 'react'
 import { optionsAfter } from '../game/level.ts'
 import { content, type Studio } from '../studio.ts'
@@ -58,7 +58,7 @@ export function HeroSheet({ studio, entry, id }: { studio: Studio; entry: SceneC
           return (
             <div key={index} className="grid gap-1.5 rounded bg-ground/50 p-2">
               <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_auto] gap-1.5">
-                <Pick label="Class" value={c.id} onPick={(v) => change((h) => { h.classes[index] = { id: v, level: c.level } })} options={byName([...content.ofKind('class'), ...content.ofKind('path')]).map((p) => ({ value: p.id, label: p.name }))} />
+                <Pick label="Class" value={c.id} onPick={(v) => change((h) => { h.classes[index] = { id: v, level: c.level } })} options={byName([...heroClasses(content), ...content.ofKind('path')]).map((p) => ({ value: p.id, label: p.name }))} />
                 <input className="field" type="number" aria-label="Level" min={1} max={20} value={c.level} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= 20) change((h) => { h.classes[index]!.level = n }) }} />
                 <button className="btn px-2" disabled={spec.classes.length < 2} aria-label="Remove this class" onClick={() => change((h) => { h.classes.splice(index, 1) })}>Remove</button>
               </div>
@@ -77,7 +77,7 @@ export function HeroSheet({ studio, entry, id }: { studio: Studio; entry: SceneC
             </div>
           )
         })}
-        <button className="btn" onClick={() => change((h) => { h.classes.push({ id: content.ofKind('class').find((c) => !h.classes.some((x) => x.id === c.id))?.id ?? h.classes[0]!.id, level: 1 }) })}>Add another class</button>
+        <button className="btn" onClick={() => change((h) => { h.classes.push({ id: heroClasses(content).find((c) => !h.classes.some((x) => x.id === c.id))?.id ?? h.classes[0]!.id, level: 1 }) })}>Add another class</button>
       </Section>
       <Section title="Abilities and feats" open={false}>
         <div className="grid grid-cols-3 gap-1.5">

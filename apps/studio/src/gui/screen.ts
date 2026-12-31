@@ -1,11 +1,11 @@
 // What is always on the screen, ready to be shown: the party, the order of turns, the action bar and the quest.
 // Like the pages of the book, these pieces never see the Studio: docs/cookbook/hand-a-page-over.md
 import { nameOfPage, pinName, PLACES, plightOf, plightWords, settingsOf, steeredBy, type Ability, type LogLine } from '@fukuro/crpg'
-import type { BarPart, BarThing, Hero, LogEntry, Pages, PartyFace, PersonPlight, TurnFace } from '@fukuro/game'
+import type { BarPart, BarThing, Hero, LogEntry, MomentNow, Notice, Pages, PartyFace, PersonPlight, TurnFace } from '@fukuro/game'
 import { currentActor, isOpen, lastingPicks, look, openPicks, progressOf, type Content, type GameState, type World } from '@fukuro/rules'
 import type { JournalEntry } from '@fukuro/story'
 import { goTo, openChapter } from '../game/book.ts'
-import { isWord, type Message } from '../game/messages.ts'
+import { isFind, isMoment, isWord, type Message } from '../game/messages.ts'
 import { STRIP } from '../game/desk.ts'
 import { colorOf } from '../game/looks.ts'
 import { symbolOf, symbolOfEffect } from '../game/symbols.ts'
@@ -136,28 +136,52 @@ const linesOf = (log: readonly LogLine[]): LogEntry[] => log.slice(-LINES).map((
 })
 
 export const dreamOf = ({ dreams }: Studio): Pages['dream'] => ({ data: { dream: dreams.now }, orders: { skip: () => dreams.skip() } })
-export const bannerOf = (studio: Studio): Pages['banner'] => ({ data: { banner: studio.backstage.combat.banner }, orders: {} })
+export const bannerOf = (studio: Studio): Pages['banner'] => {
+  const { combat } = studio.backstage
+  return { data: { banner: combat.banner }, orders: { dismiss(id) { if (combat.banner?.stays) return; combat.clear(id); studio.refreshPicture() } } }
+}
+/** Something lies over the world, and nobody sees what stands on it. */
+const isCovered = (studio: Studio): boolean => { const { tale, curtain } = studio; return Boolean(curtain) || openChapter(studio) !== null || Boolean(tale && (tale.goods || tale.night || tale.ready.open)) }
 /** What can be seen of the messages now. While a window lies over the world, or a scene has not begun yet, what has happened waits, and its time with it. */
 export function newsNow(studio: Studio): readonly Message[] {
-  const { tale, curtain, session } = studio
+  const { tale, session } = studio
   // Where there is little room, the dice need the same place.
   const small = /snug|low/.test(globalThis.document?.documentElement.dataset['room'] ?? '')
   // How the fight has ended is read first.
   const { banner } = studio.backstage.combat
-  const covered = Boolean(curtain) || (banner !== null && banner.kind !== 'begin' && banner.kind !== 'show') || (small && studio.tray.lanes.length > 0) || openChapter(studio) !== null || Boolean(tale && (tale.goods || tale.night || tale.ready.open))
-  const { all } = session!.messages
-  // One after the other where three would fill the picture.
+  if (isCovered(studio) || (banner !== null && banner.kind !== 'begin' && banner.kind !== 'show') || (small && studio.tray.lanes.length > 0)) return []
   // A new level is told together with its sound.
   const later = (tale?.rises.waiting.length ?? 0) > 0
-  const news = covered ? [] : all.filter((it) => !isWord(it.kind) && !(later && it.kind === 'level')).slice(0, small ? 1 : undefined)
-  return all.filter((it) => isWord(it.kind) || news.includes(it))
+  // One after the other where three would fill the picture.
+  return session!.messages.all.filter((it) => !isMoment(it.kind) && !(later && it.kind === 'level')).slice(0, small ? 1 : undefined)
 }
 export function newsOf(studio: Studio): Pages['news'] {
   const { messages } = studio.session!
   return {
-    data: { messages: newsNow(studio).map(({ id, kind, title, text, pictures, going }) => ({ id, kind, title, text, pictures, going })) },
+    data: { messages: newsNow(studio).map(({ id, kind, title, text, pictures, going }) => ({ id, kind: kind as Notice['kind'], title, text, pictures, going })) },
     orders: { dismiss: (id) => messages.burst(id), hold: (on) => messages.hold(on) },
   }
+}
+/** What happens right now. A plain word is an answer, so it comes at once, whatever is open. A find waits until the world can be seen, and until nothing else stands in its place. */
+export function momentsShown(studio: Studio): readonly Message[] {
+  const { tale, session } = studio
+  const later = isCovered(studio) || studio.backstage.combat.banner !== null || Boolean(tale && (tale.talk || tale.asking || tale.meeting))
+  return session!.messages.all.filter((it) => isWord(it.kind) || (isFind(it.kind) && !later))
+}
+export function momentOf(studio: Studio): Pages['moment'] {
+  const { messages } = studio.session!
+  return {
+    data: { moments: momentsShown(studio).map(({ id, kind, title, text, sub, going }) => ({ id, kind: kind as MomentNow['kind'], title, text, sub, going })) },
+    orders: { dismiss: (id) => messages.burst(id), hold: (on) => messages.hold(on) },
+  }
+}
+/** What stands large in the picture and can be put away now. Null: nothing. */
+export function inTheWay(studio: Studio): (() => void) | null {
+  if (!studio.session || studio.tale?.showing) return null
+  const { banner } = studio.backstage.combat
+  if (banner && !banner.stays && studio.tray.lanes.length === 0) return () => bannerOf(studio).orders.dismiss(banner.id)
+  const find = momentsShown(studio).find((it) => isFind(it.kind) && !it.going)
+  return find ? () => studio.session!.messages.burst(find.id) : null
 }
 /** The one the player follows, or else the most important open one, so that nobody has to look it up. */
 export const questNow = (tale: Tale): JournalEntry | null => tale.following ?? tale.journal.filter((q) => q.status === 'active' && q.partOf === undefined).sort((a, b) => Number(b.main) - Number(a.main))[0] ?? null

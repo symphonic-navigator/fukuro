@@ -26,7 +26,8 @@ export const SpellbookState = z.strictObject({
 })
 export type SpellbookState = z.infer<typeof SpellbookState>
 
-export const LinkSchema = z.strictObject({ to: z.string(), as: z.enum(['pet', 'summon', 'minion']) })
+/** `by`: it came with a feature of its master, as this sort of companion. */
+export const LinkSchema = z.strictObject({ to: z.string(), as: z.enum(['pet', 'summon', 'minion']), by: z.string().optional() })
 
 /** What somebody holds together: the item in each slot. */
 export const HandSetSchema = z.record(z.string(), z.string())
