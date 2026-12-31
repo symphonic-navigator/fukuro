@@ -33,7 +33,7 @@ Use this when the frames, colors, letters, symbols or pictures of items should b
    | `lamp` | The light around whatever is chosen |
    | `night` | The ground under text. Everything else that is dark follows from it |
    | `text`, `soft` | Text, and quieter text |
-   | `good`, `bad` | What helps, what hurts or is missing |
+   | `good`, `bad` | What helps, what hurts or is missing. Also the rings that say whom a skill works on |
    | `board` | Pennants of the pages, the hub of a wheel |
    | `flag` | The pennant of the open page. May be a gradient |
    | `paper` | The sheet of the score. Dark ink is written on it, so keep it light |

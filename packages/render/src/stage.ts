@@ -23,6 +23,7 @@ import { Guest, GUEST_LIGHTS, together } from './guest.ts'
 import { Labels } from './labels.ts'
 import type { PictureLook } from './looks.ts'
 import { SquareOverlay } from './overlays.ts'
+import { waveAt } from './range.ts'
 import { Clearing, clearing, SEEN, type Looked } from './clearing.ts'
 import { openSide } from './sides.ts'
 import { Calm } from './calm.ts'
@@ -57,6 +58,8 @@ export interface StageOptions { quality?: QualityChoice; upscale?: boolean; /** 
 const LINGER = 0.6
 /** Seconds that something found glows, and the camera shows it. */
 const GLEAM_SECONDS = 2.4
+/** How long a song takes to its edge and to fade there. */
+const WAVE_SECONDS = 1.4
 /** Soft corners are worked out with this share of the points on each side. */
 const CORNERS = 0.5
 /** What the renderer of three.js keeps to itself. If it is called something else one day, nothing is let go, and nothing breaks. */
@@ -910,6 +913,21 @@ export class Stage {
         glow.dispose()
         return disposeAll(lights.object)
       }
+      case 'wave': {
+        const from = { ...actor.center }
+        const ring = this.#overlay.wave({ ...cue, from })
+        this.#effects.add(ring.object)
+        const waiting = cue.reached.flatMap((who) => { const it = this.#actors.get(who); return it && who !== cue.who ? [{ who, far: Math.hypot(it.center.x - from.x, it.center.y - from.y) }] : [] })
+        const flashes: Promise<void>[] = []
+        await this.#tween(WAVE_SECONDS, (t) => {
+          ring.set(t)
+          // Nothing begins any more when all is skipped.
+          if (t < 1) for (const { who } of waiting.filter((it) => it.far <= waveAt(t) * (cue.reach + 1.5))) (waiting.splice(waiting.findIndex((it) => it.who === who), 1), flashes.push(this.#cue({ type: 'flash', who, color: cue.color })))
+        })
+        disposeAll(ring.object)
+        await Promise.all(flashes)
+        return
+      }
       case 'posture':
         actor.apply({ ...actor.view, posture: cue.posture })
         return this.#tween(0.35, () => {})
@@ -1158,8 +1176,14 @@ export class Stage {
     return actor
   }
   #highlight(): void {
-    const { active, marked } = this.#overlays
-    for (const [id, actor] of this.#actors) actor.highlight(id === active, marked?.includes(id) ?? false, id === this.#hovered)
+    const { active, marked, notes = {} } = this.#overlays
+    const colors = Object.keys(notes).length > 0 ? this.#labels.colors() : { good: '', bad: '' }
+    for (const [id, actor] of this.#actors) {
+      const mark = notes[id] ?? null
+      // Whoever has a ring that says what happens to them needs no second one.
+      actor.highlight(id === active, !mark?.fate && (marked?.includes(id) ?? false), id === this.#hovered)
+      actor.mark(mark, colors)
+    }
   }
   #setSun(mood: Mood, width: number, height: number): void {
     const reach = Math.hypot(width, height) / 2 + 2

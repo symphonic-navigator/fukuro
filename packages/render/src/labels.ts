@@ -1,8 +1,9 @@
 // Names, health bars and floating words, as HTML above the canvas: sharp at every size.
 import { Vector3, type PerspectiveCamera } from 'three/webgpu'
 import type { Actor } from './actors.ts'
-import type { Bad, Overlays } from './view.ts'
+import type { Bad, Mark, Overlays } from './view.ts'
 
+const [GOOD, BAD] = ['#4fe06a', '#ff4a3a']
 const STYLE = `
 .fk-labels{position:absolute;inset:0;overflow:hidden;pointer-events:none;font:600 12px/1.2 system-ui,sans-serif;user-select:none}
 .fk-label{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:2px;will-change:transform}
@@ -17,8 +18,8 @@ const STYLE = `
 .fk-states{padding:1px 7px 2px;border-radius:4px;font-size:13px;font-weight:800;white-space:nowrap;color:#fff;background:#a32314;box-shadow:0 0 0 1px #000a,0 0 8px #ff3b20;animation:fk-alarm .5s ease-in-out 8 alternate,fk-serious 1.2s ease-in-out 4s infinite alternate}
 .fk-states:empty{display:none}.fk-states.is-against{color:#ffe08a;background:#14100ccc;box-shadow:0 0 0 1px #000a;animation:none}
 @keyframes fk-alarm{to{background:#ff4a2e;box-shadow:0 0 0 2px #fff,0 0 16px 3px #ff3b20}}@keyframes fk-serious{to{background:#d43a22;box-shadow:0 0 0 1px #ffb3a4,0 0 14px 2px #ff3b20}}
-.fk-note{font-size:17px;font-weight:800;color:#8df59d;text-shadow:0 1px 2px #000,0 0 6px #000;white-space:nowrap}
-.fk-note.is-off{font-size:13px;font-weight:700;color:#e8d9c8}
+.fk-note{font-size:17px;font-weight:800;color:color-mix(in srgb,var(--skin-good,${GOOD}) 75%,#fff);text-shadow:0 1px 2px #000,0 0 6px #000;white-space:nowrap}
+.fk-note.is-off{font-size:13px;font-weight:700;color:#e8d9c8}.fk-note.is-bad{color:color-mix(in srgb,var(--skin-bad,${BAD}) 75%,#fff)}
 .fk-note:empty{display:none}
 .fk-word{position:absolute;left:0;top:0;opacity:0;font-weight:800;font-size:calc(19px*var(--ui-scale,1));white-space:nowrap;text-shadow:0 2px 3px #000,0 0 8px #000b}
 .fk-harm{color:#ff6b57}.fk-critical{color:#ffb02e;font-size:calc(27px*var(--ui-scale,1))}.fk-heal{color:#7fe08a}.fk-miss{color:#c9ced8}.fk-good{color:#ffe08a}.fk-info{color:#a9d4ff}.fk-dealt{color:#fff3dc}.fk-bad{color:#ff8a75}.fk-wound{color:#ff3f28;font-size:calc(29px*var(--ui-scale,1))}.fk-grave{color:#ff5a40;font-size:calc(25px*var(--ui-scale,1));animation:fk-grave .25s ease-in-out infinite alternate}@keyframes fk-grave{to{color:#fff;text-shadow:0 2px 3px #000,0 0 14px #ff3b20}}@media(prefers-reduced-motion:reduce){.fk-states,.fk-grave{animation:none}}.fk-miss,.fk-good,.fk-info,.fk-bad{font-size:calc(15px*var(--ui-scale,1))}
@@ -39,6 +40,8 @@ export function liftsOf(words: readonly Lifted[]): number[] {
 
 export class Labels {
   readonly element = document.createElement('div')
+  /** What is wanted and what is not, in the colors of the interface around the picture. */
+  colors(): { good: string; bad: string } { const style = getComputedStyle(this.element); return { good: style.getPropertyValue('--skin-good').trim() || GOOD, bad: style.getPropertyValue('--skin-bad').trim() || BAD } }
   #labels = new Map<string, { root: HTMLElement; name: HTMLElement; bar: HTMLElement; fill: HTMLElement; signs: HTMLElement; states: HTMLElement; note: HTMLElement }>()
   #words: (Lifted & { node: HTMLElement })[] = []
   #point = new Vector3()
@@ -77,9 +80,10 @@ export class Labels {
       label.fill.style.background = view.color ?? '#6cc77a'
       label.bar.classList.toggle('is-against', view.against === true)
       label.bar.classList.toggle('is-low', health > 0 && health <= 0.3)
-      const { text, works } = notes[view.id] ?? { text: '', works: true }
+      const { text, fate, bad = false }: Mark = notes[view.id] ?? { text: '' }
       if (label.note.textContent !== text) label.note.textContent = text
-      label.note.classList.toggle('is-off', !works)
+      label.note.classList.toggle('is-off', !fate || fate === 'cold')
+      label.note.classList.toggle('is-bad', bad && fate !== 'cold')
       const states = (view.states ?? []).join(' · ')
       if (label.states.textContent !== states) {
         label.states.textContent = states
