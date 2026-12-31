@@ -596,6 +596,8 @@ export const SettingsSchema = z.strictObject({
   falling: z.enum(['unhurt', 'injured', 'second-time', 'dies']).default('dies'),
   /** For the game: what becomes of enemies at 0 hit points. "rulebook": they are disabled, then lie there bleeding, and die at minus their Constitution. "dies": they are dead at once. Whoever fights on below zero, or cannot die, still does so. */
   'enemies-falling': z.enum(['rulebook', 'dies']).default('rulebook'),
+  /** For the game: what the end of a turn means for heroes who act one after another. "final": over is over. "can-go-on": as long as only heroes have acted since, the player can go back to a turn that was ended, and do with it what was left. */
+  'ended-turns': z.enum(['final', 'can-go-on']).default('final'),
   /** For the game: how the party notices hidden things in passing. "every-10-feet": whoever sees the place rolls, and again with every 10 feet they get nearer; every 10 feet make it harder by 1. "once-a-level": as soon as one of them sees the place everybody close by rolls, once for each thing and again after a new level, and the distance does not count. */
   noticing: z.enum(['every-10-feet', 'once-a-level']).default('every-10-feet'),
   /** For the game: whether hidden things are noticed in passing through an open door or a window, too. Off: whoever is in a house notices only what is in there, and whoever is outside nothing in a house. What a house is follows from the roofs of the scene or its landscape. Traps are seen all the same. Walls are never looked through. */

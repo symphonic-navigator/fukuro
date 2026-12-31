@@ -717,6 +717,28 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Go back to a turn that was ended too early', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      // Two heroes one after the other, whatever the dice have said.
+      await player.ask(`(() => {
+        const { session, desk, commander } = studio, state = structuredClone(session.snapshot.state), { encounter } = state
+        const ours = (it) => desk.party.includes(it.creature), mine = encounter.order.find((it) => it.creature === commander.actor)
+        const [friend, ...others] = encounter.order.filter((it) => ours(it) && it !== mine)
+        encounter.order = [mine, friend, ...encounter.order.filter((it) => !ours(it)), ...others]
+        encounter.current = 0
+        session.put(state)
+      })()`)
+      const first = await player.ask<string>('studio.commander.actor')
+      await player.do('End the turn', async (hands) => { await player.says('y', /End turn/, true); hands.tap('y', 0.6) }, { often: true })
+      await player.until('the next hero acts', `studio.commander.actor && studio.commander.actor !== ${JSON.stringify(first)} && !studio.session.snapshot.busy`, 20)
+      await player.until('the first one can be seen to go on', `document.querySelector('.g-hero[data-person="${first}"][data-ended]')`, 5)
+      await player.do('Back to the first', async (hands) => { await player.says('lt', /Other hero/); hands.tap('lt') }, { often: true })
+      await player.until('they act again', `studio.commander.actor === ${JSON.stringify(first)} && !studio.session.snapshot.busy`, 10)
+      await player.do('End it again', async (hands) => { await player.says('y', /End turn/, true); hands.tap('y', 0.6) }, { often: true })
+      await player.until('the next one goes on', `studio.commander.actor && studio.commander.actor !== ${JSON.stringify(first)}`, 20)
+    },
+  },
+  {
     name: 'Gather, and end the turns after the score', scene: 'moonlit-crypt', run: async (player) => {
       await myTurn(player)
       // Whoever comes last cannot wait for anybody: then the game says why.
