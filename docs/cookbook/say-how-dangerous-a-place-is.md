@@ -87,7 +87,7 @@ pnpm dev       # choose a territory: "Who could come at night" lists them
 
 - The danger does not grow with the party. That is meant: the player can go somewhere else.
 - Small bands of a rulebook count too: goblins come by four at least, so none come where the danger is 1.
-- Whoever comes because of the country is new every night, and worth experience. Is that too much in your game? Name `raiders` and leave out the `tags`: then there is an end of them.
+- Whoever comes because of the country is new every night. Each hero learns from raids only once at each level in each territory, so nobody can sleep for experience. The smallest territory counts, so many small ones are many places. Another rule: `experience` in [the rules of a night](choose-how-a-game-rests.md).
 - The map does not show territories to players.
 - In a scene that joins others, what a region says about all of itself counts for its piece. Whether there is a gap is decided over the seams.
 - `placeKind(scene, { x, y })` in `packages/crpg` answers for any square. Use it for whatever else shall depend on the country.

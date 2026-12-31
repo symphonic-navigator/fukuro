@@ -558,6 +558,7 @@ export type PlaythroughDef = z.infer<typeof PlaythroughSchema>
 const NightRules = {
   risk: z.number().min(0).max(1).optional(), supplies: z.union([z.boolean(), z.number().int().min(1)]).optional(),
   boon: z.union([z.literal('none'), z.strictObject({ feature: z.string(), hours: z.number().positive().default(24) })]).optional(),
+  experience: z.enum(['once-a-level', 'always', 'never']).optional(),
 }
 /** What the player sees of it that a fight begins, goes on and ends. An empty text shows nothing. */
 export const CombatSchema = z.strictObject({
@@ -648,7 +649,7 @@ export const SettingsSchema = z.strictObject({
   dream: DreamSchema,
   /** For the game: what everybody who comes along eats in a night, such as item.trail-ration, one each from the bag. Whoever gets none sleeps, but gets nothing back. Those at home and animals find something by themselves, and a night that the story orders costs nothing. "none": nobody has to eat. */
   rations: z.union([z.literal('none'), idOf('item')]).default('none'),
-  /** For the game: what its nights are like, if a scene, a part of it or a camp says nothing else. "risk": how likely the party is attacked, 0 to 1. Only the scene says who comes: without "raiders" nobody does. "supplies": there is something to eat, always or for so many nights. "boon": a feature everybody gets from a whole night, for so many hours. "camps": the same, only for resting places. Nobody comes there unless it is said here or further up. */
+  /** For the game: what its nights are like, if a scene, a part of it or a camp says nothing else. "risk": how likely the party is attacked, 0 to 1. Only the scene says who comes: with "raiders", or with a danger and tags. "supplies": there is something to eat, always or for so many nights. "boon": a feature everybody gets from a whole night, for so many hours. "experience": what heroes learn from beating those who come: "once-a-level" (without a word) counts for each hero once at each level in each territory, "always" like any other fight, "never" not at all. "camps": the same, only for resting places. Nobody comes there unless it is said here or further up. */
   nights: z.strictObject({ ...NightRules, camps: z.strictObject(NightRules).optional() }).default({}),
   /** For the game: where the party can rest, and where the player chooses who comes along. A scene can say otherwise. */
   rest: z.enum(['anywhere', 'camps', 'nowhere']).default('anywhere'),

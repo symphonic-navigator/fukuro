@@ -1,8 +1,8 @@
 // What a night in a dangerous country is like: who comes is made of the danger and the tags of the place, and lives on like everybody else.
-import { scriptedDice } from '@fukuro/rules'
+import { change, look, progressOf, scriptedDice } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, it } from 'vitest'
-import { arriveAt, depart, groundOf, inspectScene, isFoe, Atlas, nightHere, nightLevels, nightRules, openStory, prepare, raidTonight, SceneSchema, sceneWorld, type RunDeps, type StoryWorld } from '../src/index.ts'
+import { arriveAt, depart, groundOf, inspectScene, isFoe, Atlas, nightHere, nightLevels, nightRules, openStory, overcome, prepare, raidTonight, SceneSchema, sceneWorld, type RunDeps, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()
 const { host } = openStory(content, { definitions: [] })
@@ -88,4 +88,42 @@ it('a risk needs somebody who could come, by name or by the country', () => {
   const codes = (more: object) => { const { deps } = make({ nights: [{ risk: 0.5 }], ...more }); return inspectScene(new Atlas(deps.scene, deps.ground, content, () => ({ blocks: 'none', x: 0, y: 0 }))).map((it) => it.code) }
   expect(codes({})).toContain('nobody-comes')
   expect(codes({ danger: 1, tags: ['forest'] })).not.toContain('nobody-comes')
+})
+
+const beat = (world: StoryWorld, ids: readonly string[]) => overcome(world, content, ids, 'fight')
+const xp = (world: StoryWorld, id: string) => look(world.game, content, (w) => progressOf(w, id).experience)
+const night = (world: StoryWorld, deps: RunDeps) => { const { world: dark, raid } = raidTonight(dice(world, 1, 1, 1, 1), deps); return beat(dark, raid!.by) }
+it('nobody learns twice from the nights in one place, until they have a new level', () => {
+  const { deps, at, brana } = make({ danger: 1, tags: ['forest'], territories: [{ key: 'west', ...WEST }] })
+  // A wolf is worth 400 by the rulebook, and Brana is alone.
+  const first = night(at(45), deps)
+  expect(xp(first, brana) - xp(at(45), brana)).toBe(400)
+  const second = night(first, deps)
+  expect(xp(second, brana)).toBe(xp(first, brana))
+  // Another place is another matter, also in the same scene.
+  const elsewhere = { ...second, places: { ...second.places, [brana]: { ...second.places[brana]!, x: 10 } } }
+  const third = night(elsewhere, deps)
+  expect(xp(third, brana) - xp(second, brana)).toBe(400)
+  // It is still so after a save.
+  expect(xp(night(host.load(host.save(third)), deps), brana)).toBe(xp(third, brana))
+  const grown = { ...third, game: change({ ...third.game, creatures: { ...third.game.creatures, [brana]: { ...third.game.creatures[brana]!, progressions: third.game.creatures[brana]!.progressions.map((p) => ({ ...p, level: p.level + 1 })) } } }, content, (w) => { w.touch() }).state }
+  expect(xp(night(grown, deps), brana) - xp(grown, brana)).toBe(400)
+})
+it('each hero counts alone, and what one of them does not get goes to nobody else', () => {
+  const { deps, at, world, brana } = make({ danger: 1, tags: ['forest'], creatures: [{ key: 'brana', hero: hero('fighter', 3), at: [30.5, 10] }, { key: 'pell', hero: hero('rogue', 3), at: [32, 10] }] })
+  const pell = world.game.party.find((m) => m.creature !== brana)!.creature
+  // Pell was somewhere else in the first night.
+  const alone = { ...at(45), game: { ...at(45).game, party: at(45).game.party.filter((m) => m.creature === brana) } }
+  const first = night(alone, deps)
+  const both = { ...first, game: { ...first.game, party: at(45).game.party } }
+  const second = night(both, deps)
+  expect([xp(second, brana) - xp(both, brana), xp(second, pell) - xp(both, pell)]).toEqual([0, 200])
+})
+it('a game, a scene or a place can say it otherwise, and beaten enemies of the day always count', () => {
+  const twice = (experience: string) => { const { deps, at, brana } = make({ danger: 1, tags: ['forest'], nights: [{ experience }] }); const one = night(at(45), deps); return [xp(one, brana) - xp(at(45), brana), xp(night(one, deps), brana) - xp(one, brana)] }
+  expect([twice('always'), twice('never'), twice('once-a-level')]).toEqual([[400, 400], [0, 0], [400, 0]])
+  const { deps, at, brana, world } = make({ danger: 1, tags: ['forest'], creatures: [{ key: 'brana', hero: hero('fighter', 3), at: [30.5, 10] }, { key: 'wolf', monster: 'creature.wolf', at: [50, 5] }] })
+  const wolf = Object.keys(world.game.creatures).find((id) => world.game.creatures[id]!.definition === 'creature.wolf')!
+  const slept = night(at(45), deps)
+  expect(xp(beat(slept, [wolf]), brana) - xp(slept, brana)).toBe(400)
 })
