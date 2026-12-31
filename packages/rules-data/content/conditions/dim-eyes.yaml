@@ -4,4 +4,4 @@ text: "Sees only shadows. 20 % of its attacks miss."
 kind: condition
 tags: [blindness]
 modifiers: [{ stat: attacks-miss, value: 20 }]
-glyph: unseen
+glyph: snuffed

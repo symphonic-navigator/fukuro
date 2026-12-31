@@ -7,4 +7,4 @@ target: { kind: creature, who: enemies, range: touch, maxHitDice: class.cleric }
 attack: melee-touch
 uses: dazing-touch
 apply: [{ feature: feature.dazed, duration: { rounds: 1 } }]
-glyph: spiral
+glyph: spiral-hand

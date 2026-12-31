@@ -8,4 +8,4 @@ uses: blinding-ray
 handler: by-hit-dice
 params: { most: class.wizard, weaker: feature.blinded, stronger: feature.dazzled, duration: { rounds: 1 } }
 worth: 6
-glyph: ray
+glyph: dazzled-eye

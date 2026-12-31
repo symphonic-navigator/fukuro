@@ -3,4 +3,4 @@ name: Inspire Competence
 text: Cheers a friend on. +2 on a skill check, +3 from level 7 on.
 kind: class-feature
 actions: [action.inspire-competence]
-glyph: speech
+glyph: thumb-up

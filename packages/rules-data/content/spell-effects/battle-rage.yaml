@@ -3,4 +3,4 @@ name: Battle Rage
 text: More melee damage.
 kind: spell-effect
 modifiers: [{ stat: damage.weapon, value: state.bonus, when: { tag: melee } }]
-glyph: rage
+glyph: burning-sword

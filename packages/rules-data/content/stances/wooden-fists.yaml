@@ -5,4 +5,4 @@ kind: stance
 tags: [wooden-fist]
 modifiers: [{ stat: damage.weapon, value: "max(1, floor(class.cleric / 2))", when: { tag: unarmed } }]
 rules: [{ rule: unarmed-threatens, set: true }]
-glyph: fist
+glyph: wooden-fist

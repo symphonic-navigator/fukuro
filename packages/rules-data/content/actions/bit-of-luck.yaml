@@ -6,4 +6,4 @@ target: { kind: creature, who: allies, range: touch }
 uses: bit-of-luck
 apply: [{ feature: feature.bit-of-luck, duration: { rounds: 1 } }]
 worth: 3
-glyph: prism
+glyph: clover

@@ -5,4 +5,4 @@ text: "A friend you touch gets a bonus of 1 per two levels on attack rolls, save
 target: { kind: creature, who: allies, range: touch }
 uses: touch-of-good
 apply: [{ feature: feature.touched-by-good, duration: { rounds: 1 }, state: { bonus: "max(1, floor(class.cleric / 2))" } }]
-glyph: bless
+glyph: angel

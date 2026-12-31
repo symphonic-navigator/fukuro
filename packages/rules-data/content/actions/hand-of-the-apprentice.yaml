@@ -7,4 +7,4 @@ uses: hand-of-the-apprentice
 handler: fly-weapon
 roll: Roll to hit
 worth: 5
-glyph: throw
+glyph: sword-returning

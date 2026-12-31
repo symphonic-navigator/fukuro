@@ -13,4 +13,4 @@ modifiers:
   - { stat: ability-check.int, value: state.bonus, type: insight }
   - { stat: ability-check.wis, value: state.bonus, type: insight }
   - { stat: ability-check.cha, value: state.bonus, type: insight }
-glyph: star
+glyph: crystal-ball

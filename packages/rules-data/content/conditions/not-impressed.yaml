@@ -2,4 +2,4 @@ id: feature.not-impressed
 name: Not Impressed
 text: Somebody has tried to win it over. It takes a day until it listens again.
 kind: condition
-glyph: paw
+glyph: paw-heart

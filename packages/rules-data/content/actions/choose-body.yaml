@@ -8,4 +8,4 @@ needs: { when: { not: { at-least: [fighting, 1] } }, else: not in a fight }
 handler: choose-one
 params: { features: [feature.stronger-body, feature.nimbler-body, feature.tougher-body], prompt: "which ability?", duration: permanent, instead: true }
 worth: 0
-glyph: grow
+glyph: body

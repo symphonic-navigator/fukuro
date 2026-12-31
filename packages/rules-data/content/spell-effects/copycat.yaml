@@ -5,4 +5,4 @@ kind: spell-effect
 state: { images: 1 }
 on:
   attack.hit: { as: target, handler: mirror-image }
-glyph: mirror
+glyph: mask

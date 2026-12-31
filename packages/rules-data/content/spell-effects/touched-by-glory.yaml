@@ -8,4 +8,4 @@ modifiers:
   - { stat: ability-check.cha, value: state.bonus }
 on:
   check.after: { handler: end-feature, when: { tag: [skill.bluff, skill.diplomacy, skill.disguise, skill.handle-animal, skill.intimidate, skill.perform, skill.use-magic-device, ability-check.cha] } }
-glyph: star
+glyph: crown

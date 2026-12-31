@@ -4,4 +4,4 @@ text: "A resistance bonus on all saves."
 kind: spell-effect
 state: { bonus: 1 }
 modifiers: [{ stat: save.all, value: state.bonus, type: resistance }]
-glyph: ward
+glyph: ward-hand

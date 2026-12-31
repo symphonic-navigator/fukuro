@@ -7,4 +7,4 @@ target: { kind: creature, who: enemies, range: 200 }
 handler: share-bonus
 params: { of: [feature.favored-enemy, feature.favored-enemy-better], stat: attack, share: 0.5, radius: 30, feature: feature.knows-the-prey, mark: feature.pointed-out, rounds: "max(1, mod.wis)" }
 roll: No roll
-glyph: aim
+glyph: pointing

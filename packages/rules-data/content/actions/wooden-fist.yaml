@@ -7,4 +7,4 @@ cost: free
 target: { kind: self }
 uses: wooden-fist
 toggle: feature.wooden-fists
-glyph: fist
+glyph: wooden-fist

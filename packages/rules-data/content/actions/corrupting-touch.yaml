@@ -7,4 +7,4 @@ attack: melee-touch
 uses: corrupting-touch
 apply: [{ feature: feature.corrupted, duration: { rounds: "max(1, floor(class.sorcerer / 2))" } }]
 worth: "3 * max(1, floor(class.sorcerer / 2))"
-glyph: skull
+glyph: broken-heart

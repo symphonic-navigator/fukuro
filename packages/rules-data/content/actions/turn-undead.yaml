@@ -7,4 +7,4 @@ target: { kind: burst, size: 30, who: enemies, only: [undead] }
 uses: channel
 save: { type: will, dc: "10 + floor(stat.channel-level / 2) + mod.cha", effect: negates }
 apply: [{ feature: feature.turned, duration: { minutes: 1 } }]
-glyph: sun
+glyph: skull-fleeing

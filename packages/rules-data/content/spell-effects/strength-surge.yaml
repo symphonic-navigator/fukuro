@@ -5,4 +5,4 @@ kind: spell-effect
 modifiers:
   - { stat: attack, value: state.bonus, when: { tag: melee } }
   - { stat: cmb, value: state.bonus }
-glyph: fist
+glyph: arm

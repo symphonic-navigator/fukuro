@@ -7,4 +7,4 @@ attack: ranged-touch
 uses: storm-burst
 damage: [{ dice: 1d6, bonus: "floor(class.cleric / 2)", type: bludgeoning }]
 apply: [{ feature: feature.buffeted, duration: { rounds: 1 } }]
-glyph: spirit
+glyph: gale

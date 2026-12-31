@@ -4,4 +4,4 @@ text: "Every d20 for attacks, saves, skills and abilities counts as an 11."
 kind: spell-effect
 on:
   roll.before: { handler: set-roll, params: { purpose: [attack, save, skill, ability-check], to: 11 } }
-glyph: temple
+glyph: scales

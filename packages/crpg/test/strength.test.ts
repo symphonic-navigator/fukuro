@@ -24,11 +24,18 @@ test('what a game brings and is no spell goes by its dice', () => {
   const game = rulesContent([...loadDefinitions(), brew('strong', 'Strong Brew', '3d6'), brew('weak', 'Weak Brew', '1d4+1')])
   expect([strengthOf('action.weak', game), strengthOf('action.strong', game)]).toEqual([1, 2])
 })
-test('two spells never look the same: they have a sign of their own, or a number that tells them apart', () => {
+test('two skills never look the same: they have a sign of their own, or a number that tells them apart', () => {
   const seen = new Map<string, string[]>()
-  for (const spell of content.ofKind('action').filter((a) => a.spell)) {
-    const sign = `${spell.glyph ?? 'none'} ${strengthOf(spell.id, content) ?? ''}`
-    seen.set(sign, [...(seen.get(sign) ?? []), spell.id])
+  for (const { data } of loadDefinitions()) {
+    const { id, like, glyph } = data as { id: string; like?: string; glyph?: string }
+    // What is made from another skill is that skill once more. Without a sign it belongs to a creature or a trap.
+    if (!id.startsWith('action.') || like || !glyph) continue
+    const sign = `${glyph} ${strengthOf(id, content) ?? ''}`
+    seen.set(sign, [...(seen.get(sign) ?? []), id])
   }
+  // Every way to tear oneself loose is a lock. They come and go with what holds somebody.
+  const locks = seen.get('lock ')
+  seen.delete('lock ')
   expect([...seen].filter(([, ids]) => ids.length > 1)).toEqual([])
+  expect(locks).toEqual(['action.break-free', 'action.crush', 'action.pry-loose', 'action.pull-free', 'action.tear-loose'])
 })

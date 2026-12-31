@@ -12,4 +12,4 @@ modifiers:
   - { stat: ability-check.int, value: 2, type: morale }
   - { stat: ability-check.wis, value: 2, type: morale }
   - { stat: ability-check.cha, value: 2, type: morale }
-glyph: speech
+glyph: speech-star

@@ -7,4 +7,4 @@ uses: calming-touch
 roll: No roll
 handler: end-features
 params: { features: [feature.fatigued, feature.shaken, feature.sickened], reason: a calming touch }
-glyph: heart
+glyph: soothe

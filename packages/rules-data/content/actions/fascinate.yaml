@@ -12,4 +12,4 @@ apply:
   - { feature: feature.heard-enough, save: succeeded, duration: { hours: 24 } }
 handler: needs-calm
 params: { feet: 30, mark: feature.heard-enough }
-glyph: spiral
+glyph: pendulum

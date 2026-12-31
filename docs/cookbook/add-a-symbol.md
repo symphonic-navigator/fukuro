@@ -13,7 +13,7 @@ To show a symbol of the engine differently in one game, put a picture into its f
 
 ## Steps
 
-1. Look for a fitting name in `GLYPHS` first. If there is one, go to step 3. A spell needs a sign that no other spell has: somebody has both in one bar. Only several strengths of one thing share theirs, see below. What belongs together may share a shape with something else inside: `ward-evil`, `ward-good`, `circle-evil`.
+1. Look for a fitting name in `GLYPHS` first. If there is one, go to step 3. A spell or a power needs a sign that no other one has: somebody has both in one bar. Only several strengths of one thing share theirs, see below. What belongs together may share a shape with something else inside: `ward-evil`, `ward-good`, `circle-evil`.
 2. Add a line to `GLYPHS`. A symbol is a list of SVG paths on a field of 32 by 32. The first letter says how the path is drawn: `f` filled, `o` a line, `h` a hole in what lies below. The color comes from outside. This is a complete symbol:
 
    <!-- from: packages/ui/src/glyphs.ts -->
@@ -48,7 +48,7 @@ In a part of your own `<Sign of={it} />` from `@fukuro/game/ui` draws all of it:
 ## Check
 
 - `npx vitest run packages/ui apps/studio/test/symbols.test.ts` passes. It checks that every line can be drawn and every action has a symbol.
-- `npx vitest run packages/crpg/test/strength.test.ts` passes. It finds two spells that look the same, and checks what counts as several strengths of one thing.
+- `npx vitest run packages/crpg/test/strength.test.ts` passes. It finds two skills that look the same, and checks what counts as several strengths of one thing.
 - `pnpm dev`, start a fight, press B. The symbol must be readable in the bar at 28 pixels, the size on a phone.
 
 ## Pitfalls

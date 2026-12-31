@@ -7,5 +7,5 @@ save: { type: fort, effect: partial }
 damage: [{ dice: 1d8, type: sonic }]
 apply: [{ feature: feature.stunned, duration: { rounds: 1 } }]
 spell: { lists: { bard: 2, cleric: 2 }, school: evocation, descriptors: [sonic], resistance: true }
-glyph: notes
+glyph: horn
 shelf: [Damage, Control, Many at once]

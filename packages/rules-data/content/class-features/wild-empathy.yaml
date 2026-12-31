@@ -3,4 +3,4 @@ name: Wild Empathy
 text: "Wins over animals as others win over people: a die, the ranger level and Charisma."
 kind: class-feature
 actions: [action.wild-empathy]
-glyph: paw
+glyph: paw-heart

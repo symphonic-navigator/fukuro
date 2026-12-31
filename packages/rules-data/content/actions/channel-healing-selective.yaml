@@ -6,4 +6,4 @@ tags: [channel, positive]
 target: { kind: burst, size: 30, who: allies, except: [undead, construct] }
 uses: channel
 heal: { dice: 1d6, times: "floor((class.cleric + 1) / 2)" }
-glyph: sun
+glyph: sun-friends
