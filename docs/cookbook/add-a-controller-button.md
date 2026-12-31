@@ -87,6 +87,8 @@ Use this when a button should do something new, or when a new page or dialog nee
 
 - Two or more directions of the cross that have words share one sign in the line of hints. Keep the words short, or the last hints fall off a small screen.
 - A button means the same everywhere: A does, B goes back, X is the second deed, in a list "this one as well", Y ends or sends off, in a list "all of it together" or the next order, and pressed shortly in a fight looks closely at an enemy, X opens the action bar and held does the last skill again, on the road down on the cross sneaks, right opens the gear, up the party, left points and held takes the hero out of the group or back into it, in a fight the cross goes to the target that way, shoulders go to the next one, turn pages, those of the bar too, triggers go from hero to hero, and held they open a wheel: left the menu, right the orders, or the heroes in a fight. Don't break that for a single screen.
+- A page of two halves, such as the map with the journal, has one stick for both. Show at the other half which button leads there (`.g-way-in` in `apps/studio/src/parts/map.tsx`), and let a stick that pushes on at the edge lead over as well. Otherwise players believe that half cannot be used.
+- A text that changes with the light needs a `key`, so that the next one begins at its top.
 - The right stick held explains the marked words, in every window that shows some. Give a page only its short press: [explain-a-word.md](explain-a-word.md).
 - `run` and `hold` on the same button must not harm each other: whoever lets go too early gets `run`.
 - The tables are built anew in every frame. Keep them free of slow work.

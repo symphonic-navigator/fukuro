@@ -18,7 +18,7 @@ export default definePart({
     return (
       <Page name="journal">
         <QuestList quests={quests} shown={shown.id} following={following} read={choose} follow={orders.follow}><NoteList notes={notes} shown={shown.id} read={choose} /></QuestList>
-        {note ? <article className="g-reading" data-ui-scroll><NoteText key={note.id} note={note} read={orders.read} /></article> : quest && <article className="g-reading" data-status={quest.status}>
+        {note ? <article key={note.id} className="g-reading" data-ui-scroll><NoteText note={note} read={orders.read} /></article> : quest && <article key={quest.id} className="g-reading" data-ui-scroll data-status={quest.status}>
           <QuestStory quest={quest} quests={quests} />
           {quest.status === 'active' && (
             <div className="to" data-ui-skip={!mouse || undefined}>
