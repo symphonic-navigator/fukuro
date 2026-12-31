@@ -1,6 +1,7 @@
 // From sliders to a body: every point is mixed between the woman and the man, then pushed by the sliders. Clothes and hair go where the skin below them went.
 import type { BodyFile, BodyInfo, GripPlace, Skin, Vec, WornInfo } from './file.ts'
 import { rounded, seatOf } from './curves.ts'
+import { FEATURES, featureOf } from './features.ts'
 import { drawnOf, expressionOf, mimicOf, type Drawn, type Mimic } from './expression.ts'
 import { agedBy, type Shape } from './form.ts'
 
@@ -16,7 +17,7 @@ const ARMS = [0.22, 0.3] as const
 /** Meters in a unit of the world, a square of five feet. */
 const SQUARE = 1.524
 /** Clothes and hair do not follow these: ears reach through hair, not the other way round. */
-const ALONE = new Set(['elfEars', 'earSize'])
+const ALONE = new Set(['elfEars', 'earSize', 'earsOut'])
 
 /** What the years do to a face and a body, as wishes for the sliders. The file adds what no slider can do, in its shape `age`. */
 const AGED: Readonly<Record<string, number>> = { cheeks: -0.45, lips: -0.75, smile: -0.3, noseLength: 0.45, noseTip: -0.55, noseWidth: 0.25, earSize: 0.55, eyeSize: -0.32, browHeight: -0.35, muscle: -0.35, shoulders: -0.3, bust: -0.25, waist: 0.35 }
@@ -53,6 +54,14 @@ export interface Body extends Surface {
   grip: GripPlace
 }
 
+/** Lids that hang a little over the eye, whatever the face does. An expression goes on from there. */
+const HEAVY = 0.34
+function heavier(drawn: Drawn, lids: number): Drawn {
+  if (lids === 0) return drawn
+  const [left, right] = typeof drawn.lids === 'number' ? [drawn.lids, drawn.lids] : drawn.lids
+  const more = (held: number) => held + (1 - held) * lids * HEAVY
+  return { ...drawn, lids: [more(left), more(right)] }
+}
 /** Smooth normals. Points and not corners, so that no seam of a picture shows. */
 export function normalsOf(place: Float32Array, triangles: Uint16Array | Uint32Array): Float32Array {
   const normal = new Float32Array(place.length)
@@ -120,6 +129,7 @@ export class BodyShaper {
     const bust = this.#shapes.find((it) => it.key === 'bust')
     if (bust) bust.out = { woman: rounded({ points: bust.points, by: bust.woman }, normal).by, man: rounded({ points: bust.points, by: bust.man }, normal).by }
     if (!info.shapes['seat']) { const { points, by } = seatOf(this.#woman, normal); this.#shapes.push({ key: 'seat', points, woman: by, man: by }) }
+    for (const [key, feature] of Object.entries(FEATURES)) if (!info.shapes[key]) { const { points, by } = featureOf(feature, this.#woman); this.#shapes.push({ key, points, woman: by, man: by }) }
   }
   /** Which sliders the file knows, besides those that every body has. */
   get keys(): string[] { return this.#shapes.map((it) => it.key) }
@@ -212,7 +222,7 @@ export class BodyShaper {
     const hand = (key: keyof GripPlace): Vec => [0, 1, 2].map((k) => mix(grip.woman[key][k]!, grip.man[key][k]!, build)) as Vec
     const [wrist, still] = [named['RightHand']!, skeleton.names.indexOf('RightHand')]
     const at = hand('at').map((n, k) => n + wrist[k]! - mix(skeleton.woman[still]![k]!, skeleton.man[still]![k]!, build)) as Vec
-    return { place, normal: normalsOf(place, this.#triangles), moved, mimed, drawn: drawnOf(making), mixed, joints: named, tall: STANDS - less, scale: height / (STANDS - less) / SQUARE, hips, aged, grip: { at, up: hand('up'), edge: hand('edge') } }
+    return { place, normal: normalsOf(place, this.#triangles), moved, mimed, drawn: heavier(drawnOf(making), shape['lids'] ?? 0), mixed, joints: named, tall: STANDS - less, scale: height / (STANDS - less) / SQUARE, hips, aged, grip: { at, up: hand('up'), edge: hand('edge') } }
   }
   /** Pulls the skin flat where the ears are, as a drum is pulled by its rim: each point goes to the middle of its neighbours, again and again. */
   #smoothEars(place: Float32Array, share: number): void {
