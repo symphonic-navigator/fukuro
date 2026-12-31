@@ -8,6 +8,7 @@ Use this for secret doors, treasures and clues: anything the heroes must notice 
 |---|---|
 | `scenes/<scene>.yaml` | Add an entry to `secrets`. Or use the Studio: Things and trees, Hidden thing |
 | `game.yaml` | `noticing`, if everybody shall have only one try at each level |
+| `game.yaml` | `noticing-through-doors: false`, if nobody shall notice from inside of a house what lies outside, or the other way round |
 | `stories/<name>/*.yaml` | Only if a story shows it by itself: the effect `show-secret` |
 
 ## Steps
@@ -44,6 +45,16 @@ Use this for secret doors, treasures and clues: anything the heroes must notice 
 
    With `dc: 5` a hero with a bonus of 1 finds a thing in 17 of 20 cases, two of them in 98 of 100. The same two find one with `dc: 15` in 58 of 100, and then have to wait for a level.
 
+   Nobody looks through walls. Through an open door they do, as in the rulebook. Shall a house be a place of its own, so that one has to go outside to find what lies behind it? That is a rule for a whole game, too:
+
+   ```yaml
+   # game.yaml
+   settings:
+     noticing-through-doors: false   # the default is true
+   ```
+
+   There is nothing to mark: a house is wherever a roof is, and the rain knows those already ([make-weather.md](make-weather.md)): `shelter(x, y)` of the landscape, or `roofs` of the scene. Squares side by side under a roof are one house, on all its floors. Whoever is in it rolls only for what is in it, in fights too, and nobody outside rolls for that. Traps are an exception: they are noticed through the door as well. For code: `houseAt(ground, place)` in `packages/crpg/src/houses.ts` gives the number of the house, or null outside.
+
    Something to take goes into a chest with `hidden`. Nobody sees or opens it before the secret is found:
 
    ```yaml
@@ -59,7 +70,7 @@ Use this for secret doors, treasures and clues: anything the heroes must notice 
    effects: [{ do: show-secret, with: { secret: digging } }]
    ```
 
-   `scene/key` names one in another scene, also where nobody has been yet. With `range: 0` and a `dc` of 40 nobody finds it before the story shows it. In the text, say where it is. Being told earns no experience.
+   `scene/key` names one in another scene, also where nobody has been yet. With `range: 0` and a `dc` of 40 nobody finds it before the story shows it, and nobody rolls for it in passing. In the text, say where it is. Being told earns no experience.
 
    In code, for a feature or a test:
 
@@ -97,4 +108,5 @@ In the Studio hidden things are green squares while you build. In a fight they a
 - Heroes notice things in passing while they walk and while they fight. Outside of a fight nobody can search: whoever fails every roll on the way there never finds it. Give things that matter a low `dc`. With `once-a-level` this holds even more: nothing the story needs may hang on it.
 - After changing `dc`, `range` or the text of something: saves take it over when they are loaded, as long as nobody has found it.
 - A chest that nobody has found yet is in the way all the same. Put it beside a tree or a wall, not into a passage.
+- A roof on posts, such as that of a market stall, counts as a house. If something is to be seen from below it, leave `noticing-through-doors` as it is.
 - With a skill that the game has dropped, a thing can only be shown by a story.

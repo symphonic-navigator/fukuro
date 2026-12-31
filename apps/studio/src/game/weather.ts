@@ -1,5 +1,5 @@
 // The weather of the scene on the screen: which sounds lie over it, and what happens when lightning strikes.
-import { lightning, Storm, StormSchema, THUNDER, underRoof, weatherNow, WeatherSchema, type Bolt, type Lightning, type Roof, type Weather } from '@fukuro/crpg'
+import { lightning, Storm, StormSchema, THUNDER, sheltered as isSheltered, weatherNow, WeatherSchema, type Bolt, type Lightning, type Roof, type Weather } from '@fukuro/crpg'
 import type { Bed } from '@fukuro/game'
 import type { LandAsset, Strike } from '@fukuro/render'
 
@@ -14,7 +14,7 @@ const TALKING = { bed: 0.6, thunder: 0.55 }
 export interface Heard { loud: number; muffle?: number }
 export interface Around { weather: readonly Weather[]; roofs: readonly Roof[]; /** Where the leader is, null if nobody is on their feet. */ place: { x: number; y: number } | null; land?: Pick<LandAsset, 'shelter'> | undefined; talking: boolean; state(id: string): unknown }
 
-export const sheltered = ({ roofs, place, land }: Pick<Around, 'roofs' | 'place' | 'land'>): boolean => place !== null && ((land?.shelter?.(place.x, place.y) ?? false) || underRoof(roofs, place.x, place.y))
+export const sheltered = ({ roofs, place, land }: Pick<Around, 'roofs' | 'place' | 'land'>): boolean => place !== null && isSheltered(roofs, land, place.x, place.y)
 /** What never stops. Everything that is not named fades out. */
 export function bedsOf(weather: Weather | null, inside: boolean, talking: boolean): Record<string, Heard> {
   if (!weather) return {}
