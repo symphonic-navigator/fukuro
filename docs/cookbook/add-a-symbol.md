@@ -31,7 +31,7 @@ To show a symbol of the engine differently in one game, put a picture into its f
 
    A weapon gets the sign of what the figure holds: `look: { held: falchion }`. More about both: [say-what-things-look-like.md](say-what-things-look-like.md).
 
-## Several strengths of one thing
+### Several strengths of one thing
 
 Three spells that heal share one symbol, and a I, II or III at its lower left says which is stronger. You write nothing for it: `packages/crpg/src/strength.ts` finds it out. Two actions are the same thing in two strengths if they have
 
