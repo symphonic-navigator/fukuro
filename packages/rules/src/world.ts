@@ -388,6 +388,8 @@ export class World {
       if (!asList(when.wearing).some((kind) => kinds.includes(kind))) return false
     }
     if (when.companion !== undefined && !Object.values(this.state.creatures).some((c) => c.link?.to === bearer && c.link.by === when.companion && !c.dead)) return false
+    if (when['is-companion'] !== undefined && this.creature(bearer).link?.by !== when['is-companion']) return false
+    if (when.terrain !== undefined && !asList(when.terrain).some((land) => this.state.terrain?.includes(land === '$choice' ? String(active.instance.state['choice']) : land))) return false
     if (when['at-least']) {
       const [left, right] = when['at-least']
       if (this.value(left, active, query) < this.value(right, active, query)) return false

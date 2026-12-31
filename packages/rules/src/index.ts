@@ -5,7 +5,7 @@ export * from './build.ts'
 export * from './combat.ts'
 export * from './commands.ts'
 export {
-  asksOf, asList, buildContent, checkContent, ContentError, defineActionHandler, defineHandler, defineReaction, formatIssue, madeAt,
+  asksOf, asList, buildContent, checkContent, ContentError, defineActionHandler, defineHandler, defineReaction, formatIssue, madeAt, terrainsOf,
   type ActionHandler, type AnyHandler, type Content, type ContentPack, type Handler, type Issue, type Lasts, type ReactionHandler, type Telling,
 } from './content.ts'
 export * from './containers.ts'

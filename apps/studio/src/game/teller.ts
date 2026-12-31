@@ -4,7 +4,7 @@ import { lineFile } from '@fukuro/assets-heroes'
 export interface Line { /** Permanent ID of the text. */ id: string; /** The creature that says it, null for the narrator. */ who: string | null; text: string; /** Silence before it when it follows another line, in seconds. */ pause?: number; /** Creature → the movement it does as soon as this is said. */ gestures?: Record<string, string> }
 export interface TellerOptions {
   /** Plays a recording and calls `done` at its end. Gives back how to stop it, or null when nothing can be heard. */
-  play(file: string, done: () => void, who: string | null): (() => void) | null
+  play(file: string, done: () => void, who: string | null, text: string): (() => void) | null
   /** Calls `done` after some seconds. Gives back how to forget it. */
   wait(seconds: number, done: () => void): () => void
   /** The voice of the hero in which somebody speaks, null for whoever has only one. */
@@ -72,7 +72,7 @@ export class Teller {
       this.#stop = this.#left.length > 0 ? this.#o.wait(this.#left[0]!.pause ?? BREATH, () => this.#next()) : null
     }
     const file = lineFile(line.id, this.#o.voice?.(line.who))
-    const stop = (file === null ? null : this.#o.play(file, done, line.who)) ?? this.#o.wait(Math.max(this.#o.least ?? 0, line.text.length / LETTERS_A_SECOND), done)
+    const stop = (file === null ? null : this.#o.play(file, done, line.who, line.text)) ?? this.#o.wait(Math.max(this.#o.least ?? 0, line.text.length / LETTERS_A_SECOND), done)
     if (!over) this.#stop = () => { over = true; stop() }
   }
 }

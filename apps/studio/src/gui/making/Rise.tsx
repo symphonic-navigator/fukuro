@@ -145,13 +145,15 @@ function Overview({ rising, name, next, wrong, label, onward, take, again }: { r
   const { state, id, sheet: { progress, numbers, gains, open, classes }, chapters, started } = rising
   const left = [...(classes.length > 0 && !rising.cls ? ['the class'] : []), ...openWords(open)]
   const title = progress.level === 0 ? `${name} has no class` : rising.cls ? `${name}, level ${rising.level}` : classes.length > 0 ? `${name} goes up a level` : `${name}, level ${progress.level}`
-  const way = progressFor(state, rising.content, id)
+  const link = state.creatures[id]?.link
+  const master = link && state.creatures[link.to]?.name
+  const way = master ? null : progressFor(state, rising.content, id)
   return (
     <div className="cs-told cs-rise" role="tabpanel">
       <h2>{title}</h2>
       {progress.level === 0 && <p>Whoever has no class does not go up levels.</p>}
       {way && <Progress of={way} />}
-      {progress.level > 0 && chapters.length === 0 && <p>{progress.next === null ? 'There is nothing left to learn.' : `${(progress.next - progress.experience).toLocaleString('en')} more experience, and ${name} goes up a level. Fights bring it, and so do quests, conversations, checks and discoveries.`}</p>}
+      {progress.level > 0 && chapters.length === 0 && <p>{master ? `${name} grows with ${master}, and learns by itself.` : progress.next === null ? 'There is nothing left to learn.' : `${(progress.next - progress.experience).toLocaleString('en')} more experience, and ${name} goes up a level. Fights bring it, and so do quests, conversations, checks and discoveries.`}</p>}
       {started && <section><h3>What changes</h3>{numbers.length + gains.length === 0 ? <p className="g-soft">No number yet.</p> : <Compare list={numbers.map((it) => ({ name: it.name, from: String(it.before), to: String(it.after) }))} />}</section>}
       {gains.length > 0 && <section><h3>What is new</h3><Gifts list={gains.map(({ name, text }) => ({ name, text }))} /></section>}
       {left.length > 0 && <p className="g-soft">Still to choose: {left.join(', ')}.{started ? ' It can wait.' : ''}</p>}

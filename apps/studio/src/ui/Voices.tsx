@@ -3,8 +3,12 @@ import { voiceInventory, type VoiceLine, type VoiceSpeaker, type VoiceState } fr
 import { hasRecording } from '@fukuro/assets-heroes'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { spoken, voices } from '../recordings.ts'
-import { playFile } from '../sound.ts'
-import { library, type Studio } from '../studio.ts'
+import type { Look } from '@fukuro/render'
+import { boothOf, leaveBooth } from '../gui/Mirror.tsx'
+import { shotOf } from '../faces.ts'
+import { mouthNow, playFile } from '../sound.ts'
+import { lookOfSpeaker } from '../speakers.ts'
+import { content, library, type Studio } from '../studio.ts'
 import { Dialog } from './parts.tsx'
 
 const STATES: Record<VoiceState, { mark: string; word: string; look: string }> = {
@@ -47,19 +51,36 @@ function Speaker({ speaker: { name, voice, note, lines: many, recorded, changed 
   )
 }
 
+/** Whoever is heard, close up. Lips and jaw go by the recording. */
+function Face({ studio, look, name }: { studio: Studio; look: Look; name: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const element = ref.current!
+    let here = true
+    // Whoever looks around while they speak cannot be judged. Without a picture one still hears them.
+    boothOf(studio).then((made) => { if (here) { made.show({ ...look, calm: true }); made.enter(element, { shot: shotOf({ turn: 8 }), frame: null, mouth: mouthNow }) } }, () => {})
+    return () => { here = false; leaveBooth(element) }
+  }, [studio, studio.picture, look])
+  return <div ref={ref} className="mirror sticky top-0 z-10 h-72" role="img" aria-label={`${name}, speaking`} />
+}
 export function Voices({ studio, onClose }: { studio: Studio; onClose: () => void }) {
   const { speakers, lines } = useMemo(() => voiceInventory({ stories: library.names.map((name) => ({ name, content: library.find(name)!.content })), voices, spoken, here: hasRecording }), [])
   const [shown, setShown] = useState<Shown>('all')
   const [sought, setSought] = useState('')
   const [playing, setPlaying] = useState<string | null>(null)
+  const [face, setFace] = useState<{ look: Look; name: string } | null>(null)
+  const looks = useRef(new Map<string, Look | null>())
   const stop = useRef<(() => void) | null>(null)
   useEffect(() => () => stop.current?.(), [])
-  const play = ({ recording, speaker }: VoiceLine) => {
+  const play = ({ recording, speaker, text }: VoiceLine) => {
     stop.current?.()
     stop.current = null
     if (playing === recording) return setPlaying(null)
     setPlaying(recording)
-    stop.current = playFile(`${recording}.mp3`, studio.settings.volume || 1, () => setPlaying((now) => (now === recording ? null : now)), speaker)
+    if (!looks.current.has(speaker)) looks.current.set(speaker, lookOfSpeaker(speaker, { scenes: studio.scenes, voices, content }))
+    const look = looks.current.get(speaker)
+    setFace(look ? { look, name: speakers.find((it) => it.speaker === speaker)!.name } : null)
+    stop.current = playFile(`${recording}.mp3`, studio.settings.volume || 1, () => setPlaying((now) => (now === recording ? null : now)), speaker, 'voices', text)
   }
   const { files } = studio
   const show = ({ story, in: at, id }: VoiceLine) => {
@@ -78,6 +99,7 @@ export function Voices({ studio, onClose }: { studio: Studio; onClose: () => voi
           <input className="field" type="search" placeholder="Search lines" aria-label="Search lines" value={sought} onChange={(e) => setSought(e.target.value)} />
           <select className="field" aria-label="Which lines" value={shown} onChange={(e) => setShown(e.target.value as Shown)}>{SHOWN.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
         </div>
+        {face && <Face studio={studio} look={face.look} name={face.name} />}
         <div>
           {speakers.map((speaker) => {
             const own = found.filter((it) => it.speaker === speaker.speaker)

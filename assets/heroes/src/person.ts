@@ -85,17 +85,17 @@ const missing = ({ clothes, hair }: PersonLook) => [...(wardrobe ? [] : ['']), .
 const beards = new Map<string, { geometry: BufferGeometry; near: Uint16Array; share: Uint8Array; from: Float32Array; moved: Float32Array }>()
 const materials = new Map<string, Material>()
 /** Beards and hair made by code grow on the head that a man has to begin with. From there they go along with the skin below them. */
-function growOn(clothes: Wardrobe, style: HairStyle, color: string): Grown {
+function growOn(clothes: Wardrobe, style: HairStyle, color: string, chin = false): Grown {
   if (!beards.has(style.id)) {
     const { shaper } = clothes
     const { place, moved, joints } = shaper.shape(startShape('man'))
     const { info } = shaper.file
     const [point, corners] = [shaper.file.raw(info.point), shaper.file.raw(info.triangles)]
     // The bone of the head begins as high as the chin.
-    const chin = joints['Head']![1] + 0.004
+    const lowest = joints['Head']![1] + 0.004
     const at = (corner: number) => new Vector3().fromArray(place, point[corner]! * 3)
     const head: Vector3[] = []
-    for (let t = 0; t < corners.length; t += 3) { const three = [0, 1, 2].map((k) => at(corners[t + k]!)); if (three.every((p) => p.y > chin)) head.push(...three) }
+    for (let t = 0; t < corners.length; t += 3) { const three = [0, 1, 2].map((k) => at(corners[t + k]!)); if (three.every((p) => p.y > lowest)) head.push(...three) }
     const geometry = growHair(style, scalpOf(head))
     const from = Float32Array.from(geometry.getAttribute('position').array)
     beards.set(style.id, { geometry, from, moved, ...carriers(from, place) })
@@ -104,8 +104,14 @@ function growOn(clothes: Wardrobe, style: HairStyle, color: string): Grown {
   if (!materials.has(color)) materials.set(color, figureSkin(new MeshStandardMaterial({ color, roughness: 0.5, vertexColors: true, side: DoubleSide })))
   return (moved) => {
     const own = geometry.clone()
-    own.setAttribute('position', new BufferAttribute(follow(from, near, share, moved.map((n, i) => n - usual[i]!)), 3))
-    return { bone: 'Head', thing: new Mesh(own, materials.get(color)!) }
+    const still = follow(from, near, share, moved.map((n, i) => n - usual[i]!))
+    const place = new BufferAttribute(Float32Array.from(still), 3)
+    own.setAttribute('position', place)
+    return {
+      bone: 'Head', thing: new Mesh(own, materials.get(color)!),
+      // Hair on top of the head has nothing to do with it.
+      ...(chin ? { speaks: (push: Float32Array) => { (place.array as Float32Array).set(follow(still, near, share, push)); place.needsUpdate = true } } : {}),
+    }
   }
 }
 
@@ -135,7 +141,7 @@ function person(id: PersonId): FigureAsset {
         grown: [
           ...extrasOf(look, colors.hair, who.shape['earSize']),
           ...(top ? [growOn(wardrobe, top, colors.hair)] : []),
-          ...(chin ? [growOn(wardrobe, chin, text(look['beard'], colors.hair))] : []),
+          ...(chin ? [growOn(wardrobe, chin, text(look['beard'], colors.hair), true)] : []),
           ...(shield ? [(_moved: Float32Array, joints: Record<string, [number, number, number]>, scale: number) => ({ bone: 'LeftForeArm', thing: shieldAt(new Vector3(...joints['LeftForeArm']!), new Vector3(...joints['LeftHand']!), scale, shield, colors.main) })] : []),
         ],
       })

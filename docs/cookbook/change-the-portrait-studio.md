@@ -13,7 +13,7 @@ Nothing is baked. Scenes and saves hold only the wishes, and the photo is taken 
 | `packages/portraits/src/looks.ts` | `expressionNow`: which expression comes by itself |
 | `apps/studio/src/gui/PhotoStudio.tsx` | The colors to choose from: `BACKS`, `FADES`, `LAMPS` |
 | `apps/studio/src/faces.ts` | What of a look can be seen on a photo |
-| `packages/render/src/photo.ts` | The camera itself, and `FACES` |
+| `packages/render/src/face.ts`, `photo.ts` | The camera and the lamp, which speaking faces share, and `FACES` |
 
 ## Steps
 

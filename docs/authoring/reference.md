@@ -54,7 +54,7 @@ Use them under `on:` in a feature.
 | `offer-choice` | `progression.assembling` | Adds a choice to a class, for whoever has this feature: the same fields as a choice of a class. Its prerequisites are asked as always. | `progression`: string, `choice`: string, `at`: list of number, `tag`: string, `name`: string, `text?`: string |
 | `offer-chosen` | `actions.listing` | Gives the action that belongs to what the feature was chosen for: "$choice" in the id stands for it. | `action`: action id |
 | `only-the-newest` | `feature.applied` | Whoever has caused this can keep it on one creature at a time: it ends as soon as they cause the same one again, wherever that is. Listen with `as: anyone`. |  |
-| `open-choice` | `progression.assembling` | Whoever has this picks one thing more in their class or path, such as a feat of a kind. `choice` is a new name for it; `tag` or `from` says what there is, as in a class. | `progression`: text id, `choice`: text id, `name`: string, `text?`: string, `tag?`: string, `from?`: list of feature id |
+| `open-choice` | `progression.assembling` | Whoever has this picks one thing more in their class or path, such as a feat of a kind. `choice` is a new name for it; `tag` or `from` says what there is, as in a class. `at` is the level of the class it comes at, 1 if nothing is said. | `progression`: text id, `choice`: text id, `name`: string, `text?`: string, `tag?`: string, `from?`: list of feature id, `at?`: number |
 | `opening-for-partners` | `damage.dealt`, `attack.missed` | Friends who flank the target with the bearer may strike it at once as an attack of opportunity: all who have the feature `with`, or without it a single one, whom the bearer chooses. With `uses` it costs a use. | `with?`: feature id, `uses?`: string |
 | `other-pace` | `level.costing` | The bearer needs more or less experience for each level: times `factor`. | `factor`: number |
 | `own-slots` | `spellbooks.assembling` | One slot more for each level of spells that the class can cast, only for spells with `tag` (a school or a descriptor) or for these `spells`. `name` is what the player reads. | `book`: string, `name`: string, `tag?`: string, `spells?`: list of action id, `count?`: number |
@@ -127,7 +127,7 @@ Use them as `handler:` in an action or spell, with `params:`.
 | `fly-weapon` | The melee weapon in hand attacks from afar, with a casting ability instead of Dexterity: `ability`. | `ability?`: str or dex or con or int or wis or cha |
 | `for-others` | Not for oneself. The rest stands in the action. |  |
 | `for-rounds` | Those who fail the save get the feature for a number of rounds that is rolled, once for all. | `feature`: feature id, `rounds`: string |
-| `hit-dice-pool` | Affects creatures up to a number of hit dice, the weakest first, each with a save. A spell knows its DC, everything else says it in `dc`. With `in-all` those who have the feature already from whoever does it count against the pool, and are left alone. | `pool`: number,string, `save`: fort or ref or will, `dc?`: number,string, `feature`: feature id, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration, `in-all?`: boolean |
+| `hit-dice-pool` | Affects creatures up to a number of hit dice, the weakest first, each with a save. A spell knows its DC, everything else says it in `dc`. With `in-all` those who have the feature already from whoever does it count against the pool, and are left alone. `dice` are rolled on top of the pool. | `pool`: number,string, `dice?`: string, `save`: fort or ref or will, `dc?`: number,string, `feature`: feature id, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration, `in-all?`: boolean |
 | `know-by-touch` | The party learns about the target what a check with this total would have told: one part for reaching the DC, one more for each 5 above it. | `total`: number,string |
 | `needs-calm` | Works only on those who can see who does it and have nothing else to worry about: no enemy of theirs but the doer is within `feet`. Whoever has `mark` has had enough of it: give it with `apply` and `save: succeeded`. | `feet`: number,string, `mark?`: feature id |
 | `once-each` | Works on each creature only once: whoever it has reached gets `mark` for that long, and is refused as long as they have it. | `mark`: feature id, `duration?`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
@@ -136,11 +136,13 @@ Use them as `handler:` in an action or spell, with `params:`.
 | `push` | Pushes everybody who fails the save, or everybody it reaches if there is none, straight back: into fire, into a pit, over an edge. A wall and other creatures stop them. Nobody is moved who is more than one size larger. `feet` counts in squares of 5. | `feet?`: number,string |
 | `restore` | Gives back so many points of one ability that was damaged. With several, whoever does it chooses. Ends `features` as well. | `dice`: string, `features?`: list of feature id |
 | `shake-off` | A save against state.dc of a feature ends it, such as putting out flames. | `feature`: feature id, `save`: fort or ref or will |
+| `share-bonus` | Friends within `radius` feet, who see the doer, get a `share` of what the features in `of` give them on `stat` against the target. The target gets `mark`, the friends `feature` with the number in state.bonus. Whoever has a bonus of that kind of their own gets only what is missing. | `of`: list of feature id, `stat`: string, `share`: number, `radius`: number,string, `feature`: feature id, `mark`: feature id, `rounds`: number,string |
 | `squeeze` | A combat maneuver against somebody who has `feature` from the one who does it, such as whoever sticks to it. If it works, it does damage. It does not provoke. `bonus` is for the maneuver. | `feature`: feature id, `bonus?`: number,string, `dice`: string, `damage?`: number,string, `type?`: string |
 | `stabilize` | Stops the dying from bleeding. |  |
 | `strike` | One attack with the weapon in hand at the full bonus. The tags of the action are on it, so a feature can say what it does. Use it with `range: weapon`. |  |
 | `summon` | Calls one of these creatures to the chosen square. | `creatures`: list of creature id, `rounds`: number,string |
 | `take-from-book` | Whoever does it chooses a spell from their written spellbook, one of a level they can cast that takes no more than one slot. `feature` remembers it in its state as `spell`, for the handler `spell-at-hand`. | `feature`: feature id, `book`: string |
+| `win-over` | One check of the doer, `check` and `bonus`, against `dc` and the Charisma of the target, or `in-fight` once there is a fight. If it succeeds, `feature` takes hold for so many `hours`. `harder` adds to the DC for some types, `highest-int` leaves out those who can think, and `tried` marks for a day whoever has been asked. | `check`: string, `bonus?`: number,string, `dc`: number,string, `in-fight?`: number,string, `harder?`: map to number, `highest-int?`: number, `feature`: feature id, `hours`: string, `tried`: feature id |
 
 ## Stats
 
@@ -250,6 +252,8 @@ Use them as `tag:` in a condition. Tags of the weapon, spell or action are there
 | `tracking` | on a Survival check: following tracks. Checks of a story say so with `tags: [tracking]` |
 | `recalling` | on a check: what somebody knows about a creature they meet |
 | `footing` | on an Acrobatics check: keeping one's balance on narrow or uneven ground. Checks of a story say so with `tags: [footing]` |
+| `endurance` | on a check or a save: holding out, such as against hunger, heat, cold, a forced march or a long swim. Checks of a story say so with `tags: [endurance]` |
+| `peaceful` | on an ability: using it on somebody is no attack. Between fights it begins none |
 | `initiative` | on the roll for initiative |
 | `posing` | on a Disguise check: passing for a thing, such as a chest |
 | `grapple` | on a combat maneuver: holding somebody and squeezing them |
@@ -288,6 +292,8 @@ Use them as `rule:` with `set:` or `add:`.
 | `never-flat-footed` | false | True: keeps the Dexterity bonus while flat-footed or attacked unseen. |
 | `acts-in-surprise` | false | True: acts in the surprise round even if they have noticed nothing. |
 | `cannot-be-flanked` | false | True: flanking gives no bonus against this creature. |
+| `keeps-out` | false | True: takes no part in a fight that begins. It waits where it stands, is in nobody's way, and nobody can hurt it. |
+| `carries-touch` | false | True, for a companion: spells of its master with the range touch also reach from where it stands, as long as it can act. |
 | `flanks-for-enemies` | false | True: when somebody is flanked it counts as a friend of its enemies, and not of its own side. |
 | `invisible` | false | True: cannot be seen by those without a special sense. |
 | `outlined` | false | True: can be seen although it is invisible, such as covered in glittering dust. |

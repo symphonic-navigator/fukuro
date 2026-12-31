@@ -46,11 +46,11 @@ function costOf({ cost, action }: Ability, content: Content): string {
 }
 /** What a stance says about its end, for whoever wonders how long it goes on. */
 export function untilWhen({ on, locked, action, cost }: Ability, content: Content, { road, pad }: { road: boolean; pad: boolean }): string {
+  const pays = action !== null && content.has(action) && paidByRound(content.action(action)) ? ' Each round costs one.' : ''
   // Only what costs no action is there for a single round. Everything else goes on by itself.
-  if (action !== null && content.has(action) && (paidByRound(content.action(action)) || cost !== 'free')) {
-    return `Goes on until you stop it.${paidByRound(content.action(action)) ? ' Each round costs one.' : ''}`
-  }
-  return locked ? 'Locked: on until you switch it off.' : on ? `On until your next turn.${pad ? '' : ' Hold to lock it.'}` : road ? 'Stays on until you switch it off.' : 'For this round. Held, it stays on until you switch it off.'
+  if (cost !== 'free') return `Goes on until you stop it.${pays}`
+  const until = locked ? 'Locked: on until you switch it off.' : on ? `On until your next turn.${pad ? '' : ' Hold to lock it.'}` : road ? 'Stays on until you switch it off.' : 'For this round. Held, it stays on until you switch it off.'
+  return until + pays
 }
 /** What there is to say about an ability, for pages and cards. */
 export function sheetOfAbility(ability: Ability, state: GameState, content: Content, id: string): FactSheet {

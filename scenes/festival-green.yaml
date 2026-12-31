@@ -1,5 +1,6 @@
 name: The festival green
 size: [36, 22]
+terrain: [urban]
 floor: floor.meadow
 mood: day
 begins: walking

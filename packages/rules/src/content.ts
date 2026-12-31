@@ -49,8 +49,8 @@ export interface ActionHandler<P extends z.ZodType = z.ZodType> {
   lacks?(ctx: ActionContext<z.infer<P>>, target: string): string | null
   /** `run` leaves nothing to a die or to somebody else: it always works on whoever it reaches. The interface shows 100% then. */
   certain?: true
-  /** How long the main thing that `run` leaves behind lasts, for the card of the skill. `rolled`: so many rounds, by these dice. Only reads. */
-  lasts?(it: Lasts<z.infer<P>>): Duration | { rolled: string } | null
+  /** How long the main thing that `run` leaves behind lasts, for the card of the skill. `rolled`: so many rounds, or hours, by these dice. Only reads. */
+  lasts?(it: Lasts<z.infer<P>>): Duration | { rolled: string; of?: 'rounds' | 'hours' } | null
   text?: string
 }
 /** The code behind a reaction, in halves: what it could do, and doing it. */
@@ -405,6 +405,19 @@ const VALUE_NAMES = ['level', 'bab', 'hp', 'mythic.tier', 'caster.level', 'spell
 const VALUE_FAMILIES = ['class.', 'path.', 'mod.', 'score.', 'state.', 'stat.', 'rule.', 'uses.', 'param.', 'leaning.', 'worn.']
 
 interface Names { resources: Set<string>; tags: Set<string>; states: Map<string, Set<string>>; skills: Set<string>; leanings: Set<string>; touches: Set<string>; companions: Set<string> }
+/** The kinds of land that something in the rules knows: what a feature that asks for `terrain: $choice` can be chosen for, and what others name. A scene can only be one of these. */
+export function terrainsOf(definitions: Iterable<Definition>): Set<string> {
+  const lands = new Set<string>()
+  for (const definition of definitions) {
+    if (kindOf(definition.id) !== 'feature') continue
+    const { asks = {} } = definition as Feature
+    JSON.stringify(definition, (key, value: unknown) => {
+      if (key === 'terrain') for (const land of asList(value as string | string[])) for (const name of land === '$choice' ? Object.keys(asks) : [land]) lands.add(name)
+      return value
+    })
+  }
+  return lands
+}
 /** Names that content makes up itself and uses in other places. */
 function gatherNames(definitions: Map<string, Definition>, skillIds: Set<string>): Names {
   const resources = new Set<string>()
@@ -493,7 +506,7 @@ function checkMeaning(
     condition(when.not, `${path}.not`)
     for (const tag of asList(when.tag ?? [])) if (tag !== '$choice') oneOf(tag, known.tags, `${path}.tag`, 'tag')
     when['at-least']?.forEach((v) => value(v, `${path}.at-least`))
-    if (when.companion !== undefined) oneOf(when.companion, known.companions, `${path}.companion`, 'feature that brings a companion as')
+    for (const key of ['companion', 'is-companion'] as const) if (when[key] !== undefined) oneOf(when[key], known.companions, `${path}.${key}`, 'feature that brings a companion as')
   }
   const statName = (name: string, path: string) => {
     if (name.startsWith('skill.') && name !== 'skill.all') return oneOf(bareSkill(name), known.skills, path, 'skill')

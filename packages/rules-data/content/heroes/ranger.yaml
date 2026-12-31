@@ -10,13 +10,15 @@ choices:
   favored-enemy: { 1: ["feature.favored-enemy:undead"], 5: ["feature.favored-enemy:animals"] }
   favored-enemy-better: { 5: ["feature.favored-enemy-better:undead"] }
   combat-style: { 2: [feature.style-archery-rapid-shot] }
+  favored-terrain: { 3: ["feature.favored-terrain:forest"] }
+  hunters-bond: { 4: [feature.bond-wolf] }
 feats: { 1: [feature.point-blank-shot, feature.precise-shot], 3: ["feature.weapon-focus:item.longbow"], 5: [feature.deadly-aim] }
 raised: { 4: [dex] }
 skills: [perception, survival, stealth, knowledge-nature, climb, heal, swim]
 spells:
   prepared:
     - []
-    - [action.longstrider, action.entangle]
+    - [action.magic-fang, action.entangle]
   # Only the bonus of Wisdom at level 4.
   slots: { 4: [0, 1], 5: [0, 2] }
 equipment:

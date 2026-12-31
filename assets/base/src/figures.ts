@@ -51,7 +51,8 @@ export interface HumanoidLook extends Look {
 }
 export interface BeastLook extends Look {
   asset: 'figure.beast'
-  kind: 'dog' | 'wolf' | 'rat' | 'beetle'
+  /** `figure.bird`, `figure.snake` and `figure.toad` take the same words, without a kind. */
+  kind: 'dog' | 'wolf' | 'rat' | 'beetle' | 'cat' | 'badger' | 'weasel' | 'horse'
   /** Shoulder height in units. */
   size?: number
   fur?: string
@@ -376,7 +377,84 @@ function humanoid(raw: Look): Figure {
   }
 }
 
+/** A horse: long legs, an arched neck, a mane and a tail of hair. */
+function horse(raw: Look): Figure {
+  const { size = 1, fur = '#6b4429', belly = '#4d2f1d', eyes } = raw as BeastLook
+  const object = new Group()
+  const root = joint(0, 0, 0, object)
+  // Drawn with the withers at 1.
+  root.scale.setScalar(size)
+  const coat = paint(fur, { rough: 0.8, noise: 0.15, scale: 18 })
+  const hair = paint(belly, { rough: 1, noise: 0.35, scale: 30 })
+  const hoof = paint('#1d1815', { rough: 0.6 })
+  const high = 0.72
+  const body = joint(0, high, 0, root)
+  put(new CapsuleGeometry(0.21, 0.52, 7, 18).rotateX(Math.PI / 2), coat, body)
+  put(new SphereGeometry(0.225, 18, 12).scale(1, 1.08, 1.05), coat, body, 0, 0.035, -0.3)
+  put(new SphereGeometry(0.215, 18, 12).scale(0.95, 1.12, 1), coat, body, 0, 0.03, 0.28)
+  const neck = joint(0, 0.12, 0.4, body)
+  put(new CylinderGeometry(0.085, 0.17, 0.52, 12).translate(0, 0.24, 0).rotateX(0.62), coat, neck, 0, -0.04, -0.04)
+  const head = joint(0, 0.4, 0.27, neck)
+  put(new SphereGeometry(0.105, 14, 10).scale(0.85, 1.05, 1.1), coat, head)
+  put(new CylinderGeometry(0.052, 0.09, 0.32, 11).rotateX(Math.PI / 2 + 0.6), coat, head, 0, -0.1, 0.16)
+  put(new SphereGeometry(0.057, 12, 8).scale(1, 0.95, 1), hair, head, 0, -0.19, 0.29)
+  for (const side of [-1, 1]) {
+    put(new SphereGeometry(0.019, 9, 7), eyes ? paint(eyes, { glow: 3, noise: 0 }) : hoof, head, side * 0.08, 0.015, 0.07)
+    put(new ConeGeometry(0.03, 0.13, 7), coat, head, side * 0.05, 0.14, -0.01).rotation.z = -side * 0.12
+  }
+  for (let i = 0; i < 8; i++) {
+    const t = i / 7
+    put(new SphereGeometry(0.055, 8, 6).scale(0.45, 1.25, 0.9), hair, neck, 0, 0.08 + t * 0.4, -0.13 + t * 0.32).rotation.x = 0.5
+  }
+  put(new ConeGeometry(0.03, 0.14, 6).rotateX(Math.PI - 0.5), hair, head, 0, 0.09, 0.09)
+  const tail = joint(0, 0.13, -0.5, body)
+  put(new CapsuleGeometry(0.05, 0.42, 4, 10).translate(0, -0.25, 0).rotateX(0.22), hair, tail)
+  const legs = ([[-0.12, 0.3], [0.12, 0.3], [-0.13, -0.33], [0.13, -0.33]] as const).map(([x, z], i) => {
+    const hip = joint(x, -0.06, z, body)
+    put(limb(0.36, i < 2 ? 0.075 : 0.095, 0.045), coat, hip)
+    const knee = joint(0, -0.34, 0, hip)
+    put(new SphereGeometry(0.047, 9, 7), coat, knee)
+    put(limb(0.27, 0.038, 0.034), coat, knee)
+    put(new CylinderGeometry(0.043, 0.056, 0.07, 10), hoof, knee, 0, -0.285, 0.008)
+    return { hip, knee, phase: [0, Math.PI, Math.PI * 1.5, Math.PI / 2][i]! }
+  })
+  assemble(object, false)
+  return {
+    object, tread: () => beats(9), height: size * 1.45, falls: 'side',
+    pose(name, t) {
+      root.position.set(0, 0, 0)
+      body.position.y = high
+      body.rotation.set(0, 0, 0)
+      neck.rotation.set(0, 0, 0)
+      head.rotation.set(0, 0, 0)
+      tail.rotation.set(0, 0, 0)
+      for (const { hip, knee } of legs) { hip.rotation.set(0, 0, 0); knee.rotation.set(0, 0, 0) }
+      if (name === 'idle' || name === 'talk') {
+        neck.rotation.x = 0.06 + Math.sin(t * 0.7) * 0.07
+        neck.rotation.y = Math.sin(t * 0.43) * 0.16
+        tail.rotation.z = Math.sin(t * 1.9) * 0.22
+      } else if (name === 'walk') {
+        for (const { hip, knee, phase } of legs) { hip.rotation.x = Math.sin(t * 9 + phase) * 0.5; knee.rotation.x = Math.max(0, Math.cos(t * 9 + phase)) * 0.8 }
+        body.position.y = high + Math.abs(Math.sin(t * 9)) * 0.03
+        neck.rotation.x = Math.sin(t * 9) * 0.06
+        tail.rotation.x = 0.35
+      } else if (name === 'hurt' || name === 'dodge') {
+        root.position.z = -keys(t, [0, 0], [0.3, 0.14], [1, 0])
+        neck.rotation.x = keys(t, [0, 0], [0.3, -0.35], [1, 0])
+      } else {
+        // Rears up and comes down with both hooves.
+        const rear = keys(t, [0, 0], [0.4, 1], [0.6, -0.15], [1, 0])
+        body.rotation.x = -rear * 0.5
+        body.position.y = high + Math.max(0, rear) * 0.1
+        for (const { hip, knee } of legs.slice(0, 2)) { hip.rotation.x = -rear * 0.9; knee.rotation.x = Math.max(0, rear) * 1.3 }
+        for (const { hip } of legs.slice(2)) hip.rotation.x = rear * 0.5
+      }
+    },
+  }
+}
+
 function beast(raw: Look): Figure {
+  if ((raw as BeastLook).kind === 'horse') return horse(raw)
   const { kind, size = 0.5, fur = '#6f6a63', belly = '#8b857b', eyes, flames } = raw as BeastLook
   const object = new Group()
   const root = joint(0, 0, 0, object)
@@ -385,19 +463,22 @@ function beast(raw: Look): Figure {
   const under = paint(belly, { rough: 1, noise: 0.25, scale: 26 })
   const beetle = kind === 'beetle'
   const rat = kind === 'rat'
-  const high = beetle ? 0.2 : rat ? 0.24 : 0.4
+  const cat = kind === 'cat'
+  const badger = kind === 'badger'
+  const weasel = kind === 'weasel'
+  const high = beetle ? 0.2 : rat ? 0.24 : badger ? 0.25 : weasel ? 0.2 : 0.4
   const body = joint(0, high, 0, root)
-  const long = rat ? 0.34 : 0.36
+  const long = rat ? 0.34 : weasel ? 0.52 : 0.36
   if (beetle) {
     put(new SphereGeometry(0.24, 18, 12).scale(1, 0.72, 1.35), paint(fur, { rough: 0.25, metal: 0.35, noise: 0.15 }), body, 0, 0.03, -0.06)
     put(new BoxGeometry(0.008, 0.02, 0.5), paint('#1a0f0a'), body, 0, 0.2, -0.08)
     for (const side of [-1, 1]) put(new SphereGeometry(0.05, 12, 8), paint('#ff8a2e', { glow: 4, noise: 0 }), body, side * 0.12, 0.06, 0.22)
   } else {
-    put(new CapsuleGeometry(rat ? 0.125 : 0.125, long, 5, 14).rotateX(Math.PI / 2), coat, body)
-    put(new SphereGeometry(rat ? 0.12 : 0.155, 14, 10).scale(0.95, 1.05, 1.1), coat, body, 0, rat ? 0 : 0.025, rat ? -0.13 : 0.15)
-    put(new CapsuleGeometry(0.095, long * 0.7, 4, 10).rotateX(Math.PI / 2), under, body, 0, -0.05, 0.02)
+    put(new CapsuleGeometry(badger ? 0.17 : cat ? 0.11 : weasel ? 0.085 : 0.125, long, 5, 14).rotateX(Math.PI / 2), coat, body)
+    put(new SphereGeometry(rat ? 0.12 : weasel ? 0.09 : 0.155, 14, 10).scale(0.95, 1.05, 1.1), coat, body, 0, rat ? 0 : 0.025, rat ? -0.13 : 0.15)
+    put(new CapsuleGeometry(weasel ? 0.07 : 0.095, long * 0.7, 4, 10).rotateX(Math.PI / 2), under, body, 0, -0.05, 0.02)
   }
-  const neck = joint(0, beetle ? 0 : rat ? 0.03 : 0.1, beetle ? 0.26 : 0.27, body)
+  const neck = joint(0, beetle ? 0 : rat ? 0.03 : 0.1, beetle ? 0.26 : weasel ? 0.32 : 0.27, body)
   const dark = paint('#14100e', { rough: 0.4 })
   if (beetle) {
     put(new SphereGeometry(0.1, 12, 8).scale(1.1, 0.8, 1), dark, neck, 0, 0, 0.03)
@@ -408,22 +489,33 @@ function beast(raw: Look): Figure {
   } else {
     put(new SphereGeometry(0.1, 14, 10).scale(0.95, 0.95, 1.1), coat, neck, 0, 0.07, 0.05)
     put(new CylinderGeometry(0.075, 0.1, 0.17, 10).rotateX(0.9), coat, neck, 0, 0.02, -0.03)
-    put(new CylinderGeometry(0.034, 0.062, 0.15, 9).rotateX(Math.PI / 2), under, neck, 0, 0.045, 0.17)
-    put(new SphereGeometry(0.023, 8, 6), rat ? paint('#c98b86') : dark, neck, 0, 0.055, 0.25)
+    put(new CylinderGeometry(0.034, 0.062, cat || weasel ? 0.08 : 0.15, 9).rotateX(Math.PI / 2), under, neck, 0, 0.045, cat || weasel ? 0.15 : 0.17)
+    put(new SphereGeometry(0.023, 8, 6), rat ? paint('#c98b86') : dark, neck, 0, 0.055, cat || weasel ? 0.19 : 0.25)
+    // The white throat of a weasel.
+    if (weasel) put(new SphereGeometry(0.08, 12, 9).scale(0.9, 1, 1), under, neck, 0, 0.015, 0.045)
+    // The white face of a badger with its two dark stripes.
+    if (badger) {
+      put(new SphereGeometry(0.102, 14, 10).scale(0.93, 0.9, 1.12), paint('#e6e1d6', { rough: 1 }), neck, 0, 0.078, 0.058)
+      for (const side of [-1, 1]) put(new CapsuleGeometry(0.02, 0.15, 4, 8).rotateX(Math.PI / 2 - 0.25), dark, neck, side * 0.05, 0.135, 0.085)
+    }
     for (const side of [-1, 1]) {
-      put(new SphereGeometry(0.014, 8, 6), eyes ? paint(eyes, { glow: 4, noise: 0 }) : kind === 'wolf' ? paint('#ffcf4a', { glow: 1.5, noise: 0 }) : dark, neck, side * 0.045, 0.1, 0.125)
-      if (rat) put(new SphereGeometry(0.05, 10, 8).scale(1, 1, 0.3), paint('#b98d84'), neck, side * 0.075, 0.15, 0.02)
-      else put(new ConeGeometry(0.036, 0.11, 5), coat, neck, side * 0.055, 0.185, 0.01).rotation.z = -side * (kind === 'dog' ? 0.7 : 0.15)
+      put(new SphereGeometry(0.014, 8, 6), eyes ? paint(eyes, { glow: 4, noise: 0 }) : kind === 'wolf' || cat ? paint(cat ? '#b9d94a' : '#ffcf4a', { glow: 1.5, noise: 0 }) : dark, neck, side * 0.045, 0.1, 0.125)
+      if (badger || weasel) put(new SphereGeometry(0.032, 10, 8), coat, neck, side * 0.07, 0.135, 0)
+      else if (rat) put(new SphereGeometry(0.05, 10, 8).scale(1, 1, 0.3), paint('#b98d84'), neck, side * 0.075, 0.15, 0.02)
+      else put(new ConeGeometry(0.036, cat ? 0.08 : 0.11, 5), coat, neck, side * 0.055, cat ? 0.17 : 0.185, 0.01).rotation.z = -side * (kind === 'dog' ? 0.7 : 0.15)
     }
   }
-  const tail = joint(0, beetle ? 0 : 0.05, -0.3, body)
+  const tail = joint(0, beetle ? 0 : 0.05, weasel ? -0.36 : -0.3, body)
   if (rat) put(new ConeGeometry(0.02, 0.5, 6).rotateX(-Math.PI / 2 - 0.15), paint('#b98d84'), tail, 0, -0.04, -0.24)
   if (flames) {
     const fire = paint(flames, { glow: 3.5, noise: 0.3 })
     for (let i = 0; i < 7; i++) put(new ConeGeometry(0.035, 0.17 - Math.abs(i - 1) * 0.013, 5), fire, body, i % 2 ? 0.03 : -0.03, 0.2 - i * 0.008, 0.24 - i * 0.075).rotation.x = -0.6
     for (let i = 0; i < 3; i++) put(new ConeGeometry(0.03, 0.14, 5), fire, tail, i % 2 ? 0.02 : -0.02, -0.02 - i * 0.05, -0.1 - i * 0.07).rotation.x = -1
   }
-  if (!rat && !beetle) put(new ConeGeometry(0.05, 0.34, 8).rotateX(-Math.PI / 2 - 0.7), coat, tail, 0, -0.1, -0.12)
+  // A cat carries its tail in a long curve.
+  if (cat) for (let i = 0; i < 16; i++) put(new SphereGeometry(0.031 - i * 0.0006, 8, 6), i > 12 ? dark : coat, tail, 0, -0.02 - Math.sin(i * 0.24) * 0.13, -i * 0.026)
+  if (cat) for (let i = 0; i < 26; i++) put(new SphereGeometry(0.017, 7, 5).scale(1, 0.6, 1.2), dark, body, Math.cos(i * 2.4) * 0.105, 0.035 + Math.abs(Math.sin(i * 2.4)) * 0.075, -0.24 + ((i * 7) % 26) * 0.019)
+  if (!rat && !beetle && !cat) put(new ConeGeometry(0.05, badger ? 0.18 : 0.34, 8).rotateX(-Math.PI / 2 - 0.7), coat, tail, 0, -0.1, -0.12)
   const spots: [number, number][] = beetle ? [[-0.17, 0.15], [0.17, 0.15], [-0.2, -0.04], [0.2, -0.04], [-0.17, -0.22], [0.17, -0.22]] : [[-0.085, 0.17], [0.085, 0.17], [-0.085, -0.19], [0.085, -0.19]]
   const legs = spots.map(([x, z], i) => {
     const hip = joint(x, beetle ? 0 : -0.02, z, body)
@@ -526,6 +618,156 @@ function spider(raw: Look): Figure {
   }
 }
 
+/** A bird of prey. It hovers, and folds its wings only when it lies there. */
+function bird(raw: Look): Figure {
+  const { size = 0.6, fur = '#6a4a2c', belly = '#d9c39a', eyes = '#ffc23a' } = raw as BeastLook
+  const object = new Group()
+  const root = joint(0, 0, 0, object)
+  root.scale.setScalar(size / 0.6)
+  const plume = paint(fur, { rough: 0.95, noise: 0.35, scale: 30 })
+  const down = paint(belly, { rough: 1, noise: 0.3, scale: 34 })
+  const horn = paint('#d9a12c', { rough: 0.5 })
+  const high = 0.95
+  const body = joint(0, high, 0, root)
+  put(new SphereGeometry(0.11, 14, 10).scale(0.9, 0.9, 1.75), plume, body)
+  put(new SphereGeometry(0.1, 14, 10).scale(0.82, 0.85, 1.5), down, body, 0, -0.03, 0.03)
+  const head = joint(0, 0.06, 0.2, body)
+  put(new SphereGeometry(0.075, 14, 10).scale(0.95, 0.95, 1.1), down, head)
+  put(new ConeGeometry(0.03, 0.1, 7).rotateX(Math.PI / 2 + 0.45), horn, head, 0, -0.015, 0.105)
+  for (const side of [-1, 1]) put(new SphereGeometry(0.014, 8, 6), paint(eyes, { glow: 1.5, noise: 0 }), head, side * 0.052, 0.015, 0.045)
+  for (let i = -2; i <= 2; i++) put(new BoxGeometry(0.045, 0.01, 0.24), i % 2 ? down : plume, body, i * 0.032, 0.005, -0.28).rotation.y = -i * 0.14
+  const talons = [-1, 1].map((side) => {
+    const leg = joint(side * 0.05, -0.07, -0.03, body)
+    put(limb(0.1, 0.022, 0.012), down, leg)
+    for (let i = -1; i <= 1; i++) put(new ConeGeometry(0.01, 0.06, 5).rotateX(Math.PI / 2 + 0.5), horn, leg, i * 0.018, -0.11, 0.02)
+    return leg
+  })
+  const wings = [-1, 1].map((side) => {
+    const shoulder = joint(side * 0.07, 0.04, 0.04, body)
+    put(new BoxGeometry(0.3, 0.018, 0.2), plume, shoulder, side * 0.15, 0, -0.03)
+    const hand = joint(side * 0.29, 0, 0, shoulder)
+    put(new BoxGeometry(0.16, 0.014, 0.17), plume, hand, side * 0.07, 0, -0.03)
+    for (let i = 0; i < 5; i++) put(new BoxGeometry(0.038, 0.009, 0.25 - i * 0.02), i % 2 ? down : plume, hand, side * (0.04 + i * 0.042), -0.004, -0.13 + i * 0.022).rotation.y = side * i * 0.17
+    for (let i = 0; i < 4; i++) put(new BoxGeometry(0.066, 0.009, 0.15), i % 2 ? plume : down, shoulder, side * (0.05 + i * 0.07), -0.006, -0.17)
+    return { shoulder, hand, side }
+  })
+  assemble(object, false)
+  const flap = (at: number, far: number) => { for (const { shoulder, hand, side } of wings) { shoulder.rotation.z = side * Math.sin(at) * far; hand.rotation.z = side * Math.sin(at - 0.9) * far * 0.8 } }
+  return {
+    object, tread: () => beats(6), height: size * 2.1, falls: 'side',
+    pose(name, t) {
+      root.position.set(0, 0, 0)
+      body.rotation.set(0, 0, 0)
+      head.rotation.set(0, 0, 0)
+      for (const leg of talons) leg.rotation.x = 0.7
+      body.position.y = high + Math.sin(t * 6 + 2.2) * 0.035
+      if (name === 'idle' || name === 'talk') { flap(t * 6, 0.5); body.rotation.x = -0.25; head.rotation.set(0.2, Math.sin(t * 0.8) * 0.5, 0) }
+      else if (name === 'walk') { flap(t * 9, 0.65); body.rotation.x = 0.12 }
+      else if (name === 'hurt' || name === 'dodge') { flap(t * 14, 0.8); root.position.z = -keys(t, [0, 0], [0.3, 0.18], [1, 0]); body.position.y = high + keys(t, [0, 0], [0.3, 0.12], [1, 0]) }
+      else {
+        const dive = keys(t, [0, 0], [0.3, -0.35], [0.5, 1], [0.7, 0.8], [1, 0])
+        flap(t * 8, 0.6)
+        body.position.y = high - dive * 0.35
+        body.rotation.x = -Math.max(0, dive) * 0.5
+        root.position.z = dive * 0.2
+        for (const leg of talons) leg.rotation.x = 0.7 - Math.max(0, dive) * 1.7
+      }
+    },
+  }
+}
+
+/** A toad: it sits. When it goes, it hops. */
+function toad(raw: Look): Figure {
+  const { size = 0.16, fur = '#5f6b3a', belly = '#c8c08a', eyes = '#d9a02e' } = raw as BeastLook
+  const object = new Group()
+  const root = joint(0, 0, 0, object)
+  root.scale.setScalar(size / 0.16)
+  const [skin, under, dark] = [paint(fur, { rough: 0.75, noise: 0.5, scale: 45 }), paint(belly, { rough: 0.7 }), paint('#15120c', { rough: 0.3, noise: 0 })]
+  const body = joint(0, 0.075, 0, root)
+  put(new SphereGeometry(0.075, 14, 10).scale(1.08, 0.78, 1.15), skin, body)
+  const throat = joint(0, -0.018, 0.045, body)
+  put(new SphereGeometry(0.052, 12, 9).scale(1.1, 0.75, 1), under, throat)
+  const head = joint(0, 0.03, 0.065, body)
+  put(new SphereGeometry(0.052, 12, 9).scale(1.2, 0.62, 0.95), skin, head)
+  for (const [x, y, z, r] of [[0.03, 0.05, -0.03, 0.011], [-0.035, 0.045, -0.045, 0.013], [0.005, 0.056, -0.06, 0.009], [-0.012, 0.055, -0.005, 0.01], [0.05, 0.03, -0.05, 0.01]] as const) put(new SphereGeometry(r, 6, 5), skin, body, x, y, z)
+  for (const side of [-1, 1]) {
+    put(new SphereGeometry(0.019, 10, 8), skin, head, side * 0.036, 0.026, 0.008)
+    put(new SphereGeometry(0.015, 10, 8), paint(eyes, { glow: 0.5, noise: 0 }), head, side * 0.041, 0.029, 0.013)
+    put(new BoxGeometry(0.004, 0.005, 0.016), dark, head, side * 0.054, 0.03, 0.017)
+  }
+  const legs = [-1, 1].map((side) => {
+    const hind = joint(side * 0.066, -0.025, -0.035, body)
+    put(new SphereGeometry(0.036, 10, 8).scale(0.7, 0.75, 1.25), skin, hind, side * 0.01, 0, 0.01)
+    put(new BoxGeometry(0.026, 0.01, 0.07), skin, hind, side * 0.018, -0.043, 0.03)
+    const fore = joint(side * 0.05, -0.02, 0.055, body)
+    put(new SphereGeometry(0.016, 8, 6).scale(1, 2, 1), skin, fore, side * 0.008, -0.02, 0)
+    put(new BoxGeometry(0.03, 0.008, 0.03), skin, fore, side * 0.014, -0.049, 0.012)
+    return { hind, fore }
+  })
+  assemble(object, false)
+  return {
+    object, height: size, falls: 'side',
+    pose(name, t) {
+      const reset = (leap: number) => {
+        root.position.set(0, leap * 0.11, 0)
+        body.rotation.set(-0.18 - leap * 0.15, 0, 0)
+        for (const { hind, fore } of legs) { hind.rotation.x = leap * 1.3; fore.rotation.x = -leap * 0.7 }
+      }
+      const hop = name === 'walk' ? Math.max(0, Math.sin(t * 7)) : name === 'swing' || name === 'shoot' || name === 'cast' ? keys(t, [0, 0], [0.4, 1], [0.7, 0], [1, 0]) : 0
+      reset(hop)
+      if (name === 'hurt' || name === 'dodge') root.position.z = -keys(t, [0, 0], [0.3, 0.06], [1, 0])
+      const breath = 1 + Math.max(0, Math.sin(t * 2.6)) * 0.22
+      throat.scale.set(breath, breath, breath)
+      head.rotation.y = name === 'walk' ? 0 : Math.sin(t * 0.4) * 0.12
+    },
+  }
+}
+
+/** A snake: links on one line, which wind through a wave. */
+function snake(raw: Look): Figure {
+  const { size = 0.5, fur = '#6d6b3a', belly = '#c9bd84', eyes = '#ffb52e', mark = '#2f2c1a' } = raw as BeastLook & { mark?: string }
+  const LINKS = 26
+  const object = new Group()
+  const root = joint(0, 0, 0, object)
+  root.scale.setScalar(size / 0.5)
+  const [scales, under, dark] = [paint(fur, { rough: 0.45, noise: 0.35, scale: 40 }), paint(belly, { rough: 0.5 }), paint(mark, { rough: 0.45 })]
+  const thick = (i: number) => 0.052 * Math.min(1, 0.55 + i * 0.09) * Math.min(1, 0.12 + (LINKS - i) * 0.1)
+  const links = Array.from({ length: LINKS }, (_, i) => {
+    const link = joint(0, 0, 0, root)
+    put(new SphereGeometry(thick(i), 10, 8).scale(1, 0.85, 1.5), i % 4 === 1 ? dark : scales, link)
+    return link
+  })
+  const head = joint(0, 0, 0, root)
+  put(new SphereGeometry(0.058, 12, 9).scale(1.05, 0.62, 1.4), scales, head, 0, 0, 0.035)
+  put(new SphereGeometry(0.05, 12, 9).scale(0.95, 0.4, 1.35), under, head, 0, -0.018, 0.035)
+  for (const side of [-1, 1]) put(new SphereGeometry(0.011, 8, 6), paint(eyes, { glow: 1.6, noise: 0 }), head, side * 0.043, 0.02, 0.07)
+  const tongue = joint(0, -0.005, 0.11, head)
+  for (const side of [-1, 1]) put(new BoxGeometry(0.004, 0.003, 0.06), paint('#a8202a'), tongue, side * 0.005, 0, 0.03).rotation.y = side * 0.16
+  assemble(object, false)
+  return {
+    object, height: size * 0.95, falls: 'side',
+    pose(name, t) {
+      root.position.set(0, 0, 0)
+      const strike = name === 'swing' || name === 'shoot' || name === 'cast' ? keys(t, [0, 0], [0.35, -0.35], [0.5, 1], [0.68, 0.7], [1, 0]) : 0
+      if (name === 'hurt' || name === 'dodge') root.position.z = -keys(t, [0, 0], [0.3, 0.12], [1, 0])
+      const going = name === 'walk'
+      const [pace, wide] = going ? [t * 7, 0.12] : [t * 0.7, 0.15]
+      const raised = going ? 0.03 : 0.26
+      // The first links stand up, the others wind behind them.
+      for (const [i, link] of links.entries()) {
+        const up = Math.max(0, 1 - i / 8)
+        const behind = Math.max(0, i - 6)
+        link.position.set(Math.sin(behind * 0.55 + pace) * wide * Math.min(1, behind / 5), 0.045 + raised * up * up, 0.2 - i * (going ? 0.045 : 0.03) + strike * 0.24 * up)
+      }
+      for (const [i, link] of links.entries()) { const to = links[Math.max(0, i - 1)]!.position; if (i > 0) link.lookAt(link.position.clone().multiplyScalar(2).sub(to)) }
+      const first = links[0]!.position
+      head.position.set(first.x + (going ? 0 : Math.sin(t * 0.9) * 0.02), first.y + 0.01, first.z + 0.03)
+      head.rotation.set(-Math.max(0, strike) * 0.35, going ? 0 : Math.sin(t * 0.6) * 0.3, 0)
+      tongue.scale.z = Math.max(0.01, Math.sin(t * 5) * Math.sin(t * 1.1))
+    },
+  }
+}
+
 /** A chest that is none. The box and the lid are those of `prop.chest`, so that nobody sees the change. */
 function mimic(raw: Look): Figure {
   const { size = 1, wood: plank = '#6b4423', lid: top = '#5d3a1d', metal = '#c08f35', flesh = '#8e2f3c', eyes = '#ffcf3a' } = raw as MimicLook
@@ -624,6 +866,9 @@ function mimic(raw: Look): Figure {
 }
 
 export const FIGURES: FigureAsset[] = [
+  { id: 'figure.bird', name: 'Bird', group: 'figure', build: bird },
+  { id: 'figure.snake', name: 'Snake', group: 'figure', build: snake },
+  { id: 'figure.toad', name: 'Toad', group: 'figure', build: toad },
   { id: 'figure.humanoid', name: 'Humanoid', group: 'figure', build: humanoid },
   { id: 'figure.beast', name: 'Beast', group: 'figure', build: beast },
   { id: 'figure.spider', name: 'Spider', group: 'figure', build: spider },

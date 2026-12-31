@@ -1,4 +1,5 @@
 // One creature on the stage: a figure on a round base, like a miniature on a board.
+import { RESTING, type Mouth } from '@fukuro/body'
 import { CylinderGeometry, Color, Group, MathUtils, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RingGeometry, SkinnedMesh, TorusGeometry, Vector3, type Object3D } from 'three/webgpu'
 import { time, uniform } from 'three/tsl'
 import type { Catalog, Figure, LandAsset, PoseName } from './catalog.ts'
@@ -35,6 +36,10 @@ export class Actor {
   walking = false
   /** Says something right now. */
   talking = false
+  /** What the mouth does right now, as long as they speak and somebody can hear it. */
+  mouth: (() => Mouth | null) | null = null
+  /** How much the mouth speaks, 0 to 1, so that it neither jumps open nor shut. */
+  #speaks = 0
   /** Feet above the ground, for whoever stands on a floor. */
   lift = 0
   /** Feet below the ground, in a hole. */
@@ -183,7 +188,7 @@ export class Actor {
   /** What does not glow is not drawn. */
   #showGlow(): void { this.#glow.visible = this.view.color !== undefined && this.#glowLevel.value > 0 }
   /** Its shadow changes from picture to picture, more than by breathing. */
-  get moving(): boolean { return this.acting !== null || this.#gesture !== null || this.walking || Boolean(this.pace) || this.talking || (this.#sat > 0.01 && this.#sat < 0.99) || this.#low !== (this.#crouches ? 1 : 0) || Math.abs(FALLEN[this.view.posture] - this.fallen) > 0.01 || Math.abs(this.#turning) > 0.02 }
+  get moving(): boolean { return this.acting !== null || this.#gesture !== null || this.walking || Boolean(this.pace) || this.talking || this.#speaks > 0 || (this.#sat > 0.01 && this.#sat < 0.99) || this.#low !== (this.#crouches ? 1 : 0) || Math.abs(FALLEN[this.view.posture] - this.fallen) > 0.01 || Math.abs(this.#turning) > 0.02 }
   #turning = 0
   turnTo(x: number, y: number): void {
     const { x: cx, y: cy } = this.center
@@ -212,6 +217,7 @@ export class Actor {
     // A body that cannot bend its knees is drawn lower.
     this.body.scale.y = sneak === undefined ? 1 - DUCKS * this.#low : 1
     const low = crouches && sneak !== undefined
+    this.#speak(dt)
     // Whatever is meant seriously goes before a gesture.
     if (this.#gesture && (this.acting || this.pace || this.walking || this.sits || this.fallen > 0.5 || (this.#gesture.gone += dt) >= this.#gesture.seconds)) this.#gesture = null
     if (this.#gesture) this.#gesture.pose(this.#gesture.gone / this.#gesture.seconds)
@@ -229,6 +235,12 @@ export class Actor {
     else if (low) this.figure.pose('crouch', now + this.#offset)
     else if (this.talking && this.fallen < 0.5) this.figure.pose('talk', now, sitting)
     else this.figure.pose('idle', this.fallen > 0.5 ? 0 : now + this.#offset, sitting)
+  }
+  #speak(dt: number): void {
+    const mouth = this.talking ? this.mouth?.() ?? null : null
+    const before = this.#speaks
+    this.#speaks = MathUtils.clamp(before + (mouth ? dt : -dt) * 9, 0, 1)
+    if (before > 0 || this.#speaks > 0) this.figure.speak?.(mouth ?? RESTING, this.#speaks)
   }
   #tread(gait: 'walk' | 'run' | 'sneak', t: number, crouches: boolean): void {
     const before = this.#trod

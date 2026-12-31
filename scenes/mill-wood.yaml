@@ -1,5 +1,6 @@
 name: The mill wood
 size: [34, 24]
+terrain: [forest]
 floor: floor.meadow
 mood: day
 begins: walking

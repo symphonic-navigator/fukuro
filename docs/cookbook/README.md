@@ -73,6 +73,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add a class: spells without preparing, bloodlines, songs, favored enemies, fighting styles | [add-a-class.md](add-a-class.md) |
 | Add a cantrip: a small spell that never runs out; make somebody tired or dazzled; give temporary hit points | [add-a-cantrip.md](add-a-cantrip.md) |
 | Give somebody a companion that comes with a feature and grows with them: an animal, a familiar | [give-somebody-a-companion.md](give-somebody-a-companion.md) |
+| Say what kind of land a scene is, so that a ranger is at home there | [say-what-land-it-is.md](say-what-land-it-is.md) |
 | Add a people to play, with traits to choose from; let players choose among several peoples; favored classes | [add-a-people.md](add-a-people.md) |
 | Say what a weapon, spell, class, people or creature looks like, or bring ready-made heroes | [say-what-things-look-like.md](say-what-things-look-like.md) |
 | Draw a new symbol for a skill, spell or condition | [add-a-symbol.md](add-a-symbol.md) |
@@ -134,6 +135,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Put a story into a scene and play it in the Studio | [play-a-story-in-the-studio.md](play-a-story-in-the-studio.md) |
 | Take the camera and show something: a sequence | [show-a-sequence.md](show-a-sequence.md) |
 | Let people and the hero speak their lines aloud, see which lines are recorded, missing or changed | [give-a-story-voices.md](give-a-story-voices.md) |
+| Correct what lips do at a word, or let a figure of your own speak with its mouth | [let-lips-move.md](let-lips-move.md) |
 | Give a scene music: areas, lists of tracks, fights, day and night | [add-music-to-a-scene.md](add-music-to-a-scene.md) |
 | Add a sound, or change how one sounds | [add-a-sound.md](add-a-sound.md) |
 | Say what a ground, feet, a weapon, an armor or a spell sounds like | [make-steps-and-blows-heard.md](make-steps-and-blows-heard.md) |

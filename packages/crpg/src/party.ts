@@ -1,5 +1,5 @@
 // Who travels together. No limit on the size; the reserve waits, temporary members leave again.
-import { BAG, container, type GameState, type World } from '@fukuro/rules'
+import { BAG, container, look, type Content, type GameState, type World } from '@fukuro/rules'
 import type { RunSettings } from './run.ts'
 
 /** The money of somebody who is not in the party. */
@@ -78,6 +78,8 @@ export function staysHome(state: GameState, id: string): boolean {
   const as = (who: string | undefined) => state.party.find((m) => m.creature === who)?.as
   return (as(id) ?? as(state.creatures[id]?.link?.to)) === 'reserve'
 }
+/** Those who are in no fight, and in nobody's way there. */
+export const keepOut = (state: GameState, content: Content, ids: readonly string[]): Set<string> => look(state, content, (w) => new Set(ids.filter((id) => state.creatures[id] && w.rule(id, 'keeps-out'))))
 /** Everybody who sleeps when the party rests: also those at home, and pets. */
 export function sleepers(state: GameState): string[] {
   const members = state.party.map((m) => m.creature)

@@ -1,6 +1,7 @@
 name: The Dry Cellar
 story: tavern
 size: [20, 15]
+terrain: [urban]
 land: land.tavern
 mood: tavern
 rotation: 315

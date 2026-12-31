@@ -1,0 +1,20 @@
+id: creature.familiar-cat
+name: Cat
+text: Sleeps on the book you need.
+cr: 0
+fame: common
+type: animal
+alignment: N
+size: tiny
+reach: 5
+speed: 30
+scores: { str: 3, dex: 15, con: 8, int: 2, wis: 12, cha: 7 }
+# Its class counts everything: docs/cookbook/give-somebody-a-companion.md
+hitDice: 0
+hitDie: 8
+bab: 0
+saves: { fort: 0, ref: 0, will: 0 }
+attacks: [{ name: Claw, damage: 1d2, types: [slashing], count: 2 }, { name: Bite, damage: 1d3, types: [piercing, slashing, bludgeoning] }]
+features: [feature.low-light-vision, feature.natural-weapons, feature.weapon-finesse, feature.tiny, feature.four-legs, feature.born-hider]
+skills: { perception: 1 }
+look: { asset: figure.beast, kind: cat, size: 0.26, fur: "#2b2a30", belly: "#3a3840", steps: paws }

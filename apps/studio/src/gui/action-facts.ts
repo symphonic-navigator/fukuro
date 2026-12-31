@@ -31,8 +31,9 @@ function lastsByHandler(w: World, action: Action, id: string, casterLevel: numbe
   const duration = handler?.type === 'action' ? handler.lasts?.({ w, self: id, action, params: handler.params.parse(action.params) }) ?? null : null
   if (duration === null) return null
   if (typeof duration !== 'object' || !('rolled' in duration)) return lasts(w, duration, id, casterLevel)
-  const { count, sides, bonus } = parseDice(duration.rolled)
-  return { words: `${duration.rolled} rounds`, rounds: count * sides + bonus }
+  const { rolled, of = 'rounds' } = duration
+  const { count, sides, bonus } = parseDice(rolled)
+  return { words: `${rolled} ${of}`, rounds: (count * sides + bonus) * (of === 'hours' ? HOUR : 1) }
 }
 /** Of the longest of all that it leaves behind on those it works on. What a save leaves instead is no part of it. */
 export function lengthOfAction(w: World, action: Action, id: string, casterLevel: number): string | null {

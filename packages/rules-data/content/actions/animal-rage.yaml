@@ -1,0 +1,9 @@
+id: action.animal-rage
+name: Rage
+shelf: [Damage, Melee, Switch on and off]
+text: "+4 Strength and Constitution, +2 on Will saves, -2 AC. Each round of it costs one round of rage."
+cost: free
+target: { kind: self }
+uses: animal-rage
+toggle: feature.raging-animal
+glyph: rage

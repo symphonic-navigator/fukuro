@@ -1,0 +1,7 @@
+id: feature.minds-itself
+name: Minds Itself
+text: Keeps out of fights, and nobody can hurt it there. It comes along if it is told to, from the next fight on.
+kind: class-feature
+actions: [action.into-the-fray]
+rules: [{ rule: keeps-out, set: true, when: { not: { has: feature.into-the-fray } } }]
+glyph: unseen

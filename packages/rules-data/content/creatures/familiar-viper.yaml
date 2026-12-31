@@ -1,0 +1,21 @@
+id: creature.familiar-viper
+name: Viper
+text: Warm hands wanted.
+cr: 0
+fame: common
+type: animal
+alignment: N
+size: tiny
+reach: 5
+speed: 20
+scores: { str: 4, dex: 17, con: 8, int: 1, wis: 13, cha: 2 }
+# Its class counts everything: docs/cookbook/give-somebody-a-companion.md
+hitDice: 0
+hitDie: 8
+bab: 0
+saves: { fort: 0, ref: 0, will: 0 }
+naturalArmor: 1
+attacks: [{ name: Bite, damage: 1d2, types: [piercing, slashing, bludgeoning], features: [feature.adder-bite] }]
+features: [feature.low-light-vision, feature.natural-weapons, feature.weapon-finesse, feature.tiny, feature.climber, feature.no-legs, feature.born-hider, feature.sharp-senses]
+skills: { perception: 1 }
+look: { asset: figure.snake, size: 0.34, fur: "#4d5a3c", belly: "#b9b98a", mark: "#20261a", steps: slither }

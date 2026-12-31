@@ -49,6 +49,8 @@ export function Face({ id, framed = false, whole = false, size, children }: { /*
   const face = useHost().face(id, framed, whole, children)
   return size === undefined ? <>{face}</> : <span className="g-sized" style={{ width: `calc(${size} * var(--u))` }}>{face}</span>
 }
+/** The face of whoever one talks with. It looks at the player and speaks. Where that cannot be, it is the framed portrait. */
+export const Speaker = ({ id }: { id: string }) => <>{useHost().speaker(id)}</>
 /** Experience on the way to the next level. */
 export const Progress = ({ of: { level, words, share, ready } }: { of: LevelProgress }) => (
   <span className="level-progress" data-ready={ready > 0 || undefined}>

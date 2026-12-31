@@ -1,0 +1,11 @@
+id: action.dominate-animal
+name: Dominate Animal
+text: "An animal fights for you for a round per level. At the start of each of its turns it has a new save, with +2."
+cost: 1-round
+tags: [nasty]
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", only: [animal] }
+save: { type: will, effect: negates }
+apply: [{ feature: feature.dominated, duration: { rounds: caster.level } }]
+spell: { lists: {}, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
+glyph: eye-spell
+shelf: [Control, Mind]

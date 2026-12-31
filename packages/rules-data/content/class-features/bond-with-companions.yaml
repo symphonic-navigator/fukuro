@@ -1,0 +1,7 @@
+id: feature.bond-with-companions
+name: Bond with Companions
+text: "Points out one favored enemy: friends within 30 feet get half of your bonus against it, for as many rounds as your Wisdom bonus, at least one."
+kind: choice
+tags: [hunters-bond]
+actions: [action.point-out-prey]
+glyph: together

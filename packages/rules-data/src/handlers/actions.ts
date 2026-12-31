@@ -8,6 +8,9 @@ import { AbilityName, Amount, FeatureId, Lasting } from './params.ts'
 const besides = (ctx: ActionContext, first: string, beside = space.squaresOf(ctx, first)): string[] =>
   ctx.present().filter((id) => id !== first && !ctx.isAlly(id, ctx.self) && ctx.isUp(id) && space.isAdjacent(space.map(ctx), beside, space.squaresOf(ctx, id)) && !canReach(ctx, ctx.self, id, mainWeapon(ctx, ctx.self)))
 
+/** What some features give somebody against the target. */
+const given = (ctx: ActionContext<{ of: string[]; stat: string }>, who: string, target: string): number =>
+  ctx.modifiers(who, ctx.params.stat, { target }).reduce((sum, { value, source }) => sum + (ctx.params.of.includes(source) ? value : 0), 0)
 /** Puts a feature on them, as the building blocks of an action do. */
 function give(ctx: ActionContext, targets: readonly string[], feature: string, duration: z.output<typeof Lasting>, state: Record<string, number> = {}): void {
   const { casterLevel, dc, action } = ctx
@@ -51,6 +54,26 @@ export const ACTIONS: ActionHandler<any>[] = [
     params: z.strictObject({ mark: FeatureId, duration: Lasting.default({ hours: 24 }) }),
     refuses: (ctx, target) => (ctx.has(target, ctx.params.mark) ? 'has had it already' : null),
     run(ctx) { for (const id of ctx.targets) ctx.applyFeature(id, ctx.params.mark, { source: ctx.self, duration: ctx.params.duration, silent: true }) },
+  }),
+  defineActionHandler({
+    name: 'share-bonus', certain: true,
+    doc: 'Friends within `radius` feet, who see the doer, get a `share` of what the features in `of` give them on `stat` against the target. The target gets `mark`, the friends `feature` with the number in state.bonus. Whoever has a bonus of that kind of their own gets only what is missing.',
+    params: z.strictObject({ of: z.array(FeatureId).min(1), stat: z.string(), share: z.number().positive().max(1), radius: Amount, feature: FeatureId, mark: FeatureId, rounds: Amount }),
+    lasts: ({ params }) => ({ rounds: params.rounds }),
+    refuses: (ctx, target) => (given(ctx, ctx.self, target) > 0 ? null : 'there is no bonus against them'),
+    run(ctx) {
+      const { share, radius, feature, mark, rounds } = ctx.params
+      const [reach, lasts] = [ctx.value(radius), { rounds: ctx.value(rounds) }]
+      for (const target of ctx.targets) {
+        const bonus = Math.floor(given(ctx, ctx.self, target) * share)
+        ctx.applyFeature(target, mark, { source: ctx.self, duration: lasts })
+        for (const friend of ctx.present()) {
+          if (friend === ctx.self || !ctx.isAlly(friend, ctx.self) || !ctx.isUp(friend) || ctx.distance(ctx.self, friend) > reach || !sees(ctx, friend, ctx.self)) continue
+          const more = bonus - given(ctx, friend, target)
+          if (more > 0) ctx.applyFeature(friend, feature, { source: ctx.self, duration: lasts, state: { bonus: more } })
+        }
+      }
+    },
   }),
   defineActionHandler({
     name: 'for-others', certain: true, doc: 'Not for oneself. The rest stands in the action.',
@@ -159,17 +182,17 @@ export const ACTIONS: ActionHandler<any>[] = [
     run(ctx) { for (const id of ctx.targets) for (const feature of ctx.params.features) ctx.removeFeature(id, feature, ctx.params.reason) },
   }),
   defineActionHandler({
-    name: 'hit-dice-pool', doc: 'Affects creatures up to a number of hit dice, the weakest first, each with a save. A spell knows its DC, everything else says it in `dc`. With `in-all` those who have the feature already from whoever does it count against the pool, and are left alone.',
-    params: z.strictObject({ pool: Amount, save: z.enum(['fort', 'ref', 'will']), dc: Amount.optional(), feature: FeatureId, duration: Lasting, 'in-all': z.boolean().default(false) }),
+    name: 'hit-dice-pool', doc: 'Affects creatures up to a number of hit dice, the weakest first, each with a save. A spell knows its DC, everything else says it in `dc`. With `in-all` those who have the feature already from whoever does it count against the pool, and are left alone. `dice` are rolled on top of the pool.',
+    params: z.strictObject({ pool: Amount, dice: z.string().optional(), save: z.enum(['fort', 'ref', 'will']), dc: Amount.optional(), feature: FeatureId, duration: Lasting, 'in-all': z.boolean().default(false) }),
     lasts: ({ params }) => params.duration,
     run(ctx) {
-      const { pool, save, feature, duration } = ctx.params
+      const { pool, dice: more, save, feature, duration } = ctx.params
       const dice = (id: string) => ctx.stat(id, 'level').total
       const { tags } = ctx.content.feature(feature)
       const spell = ctx.action.spell
       const dc = ctx.params.dc === undefined ? ctx.dc : ctx.value(ctx.params.dc)
       const had = ctx.params['in-all'] ? Object.values(ctx.state.instances).filter((it) => it.feature === feature && it.source === ctx.self && it.bearer.kind === 'creature').map((it) => it.bearer.id) : []
-      let left = ctx.value(pool) - had.filter((id) => ctx.state.creatures[id] && !ctx.creature(id).dead).reduce((sum, id) => sum + dice(id), 0)
+      let left = (more ? ctx.roll(more, ctx.self, ctx.action.name, 1, { bonus: ctx.value(pool) }) : ctx.value(pool)) - had.filter((id) => ctx.state.creatures[id] && !ctx.creature(id).dead).reduce((sum, id) => sum + dice(id), 0)
       for (const id of ctx.targets.filter((it) => !had.includes(it)).sort((a, b) => dice(a) - dice(b) || (a < b ? -1 : 1))) {
         if (dice(id) > left) break
         left -= dice(id)

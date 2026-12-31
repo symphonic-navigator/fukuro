@@ -20,7 +20,8 @@ import { withGameSettings, type CombatWords, type Settings as StorySettings, typ
 import { moodOf, sceneView } from './game/scene-view.ts'
 import { expressionNow, isPainted, pictureNow, readCard, type Card, type Likeness } from '@fukuro/portraits'
 import type { Face, Picture } from '@fukuro/ui'
-import { Catalog, ownWords, Stage, withOwn, type ActorView, type Hit, type Limits, type Point2, type Level, type Overlays, type Look } from '@fukuro/render'
+import type { Mouth } from '@fukuro/body'
+import { Catalog, ownWords, spendOf, Stage, withOwn, type FaceShot, type ActorView, type Hit, type Limits, type Point2, type Level, type Overlays, type Look } from '@fukuro/render'
 import { Album, browserStore, type Store } from './album.ts'
 import { freeKey, placeOf } from './blocks.ts'
 import { Draft, markOf, readDraft } from './draft.ts'
@@ -64,7 +65,7 @@ import { sheetsOf, type Sheet } from './maps.ts'
 import { glossaryOf } from './gui/glossary.ts'
 import { Fresh } from './game/fresh.ts'
 import { choiceOf, DEFAULTS, paceOf, settingsFrom, type Settings } from './settings.ts'
-import { forgetMusic, playAmbience, playDie, playFile, playMusic, playScore, playSound, readySounds, restSound, setDucking, setLevels, setRoom, soundOutput, volumeOfEffects, volumeOfShows } from './sound.ts'
+import { forgetMusic, mouthNow, playAmbience, playDie, playFile, playMusic, playScore, playSound, readySounds, restSound, setDucking, setLevels, setRoom, soundOutput, volumeOfEffects, volumeOfShows } from './sound.ts'
 import { scenesIn } from './scene-check.ts'
 import { fileName, nameIn, readScene, writeScene } from './scene-file.ts'
 import { Snapshots } from './snapshots.ts'
@@ -111,7 +112,7 @@ export const isOwn = (asset: string): boolean => !ENGINE_IDS.has(asset) || code.
 export const PAGE = Math.random().toString(36).slice(2, 10)
 /** For the music: when the game begins there. */
 const sounding = (scene: Scene) => ({ ...scene, hour: beginsAt(scene, content) })
-const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], ground: [], traps: [], creatures: [], secrets: [], spots: [], camps: [], nights: [], landmarks: [], map: 'known', passages: [], hills: [], regions: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], places: [], fights: [], 'music-areas': [], weather: [], roofs: [], triggers: [], tags: [], territories: [], shows: [] }
+const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], ground: [], traps: [], creatures: [], secrets: [], spots: [], terrain: [], camps: [], nights: [], landmarks: [], map: 'known', passages: [], hills: [], regions: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], places: [], fights: [], 'music-areas': [], weather: [], roofs: [], triggers: [], tags: [], territories: [], shows: [] }
 
 /** While playing, the tilt goes along with the zoom: flat beside a figure, steep from afar. Only a part of a large scene shows. */
 const PLAYING: Limits = { near: 6, far: 40, pitch: { near: (20 * Math.PI) / 180, far: (50 * Math.PI) / 180 } }
@@ -224,18 +225,22 @@ export class Studio {
     voiceOf: (id) => voiceOf(this.session?.snapshot.shown.creatures[id], content), now: () => performance.now() / 1000, random: Math.random,
     play: (file, voice) => { if (this.settings.volume > 0) playFile(file, this.settings.volume, undefined, voice, 'calls') },
   })
+  /** Who of the conversation is heard right now. */
+  #heard: string | null = null
+  /** What the mouth of somebody in the conversation does. Null: it is not their turn. */
+  readonly mouthOf = (id: string): Mouth | null => (this.#heard === id ? mouthNow() : null)
   readonly teller = new Teller({
-    play: (file, done, who) => (this.settings.volume > 0 ? playFile(file, this.settings.volume, done, this.#voiceOf(who)) : null), voice: this.heroVoice,
+    play: (file, done, who, text) => (this.settings.volume > 0 ? playFile(file, this.settings.volume, done, this.#voiceOf(who), 'voices', text) : null), voice: this.heroVoice,
     wait: (seconds, done) => { const it = { left: seconds, done }; this.#pauses.add(it); return () => this.#pauses.delete(it) },
-    speaking: (who) => this.stage?.setTalking(who),
+    speaking: (who) => { this.#heard = who; this.stage?.setTalking(who, mouthNow) },
     gesture: (who, movement) => { const wrong = unknownMovement(movement, this.movements); if (wrong) console.warn(wrong); else this.stage?.gesture(who, movement) },
   })
   /** What somebody says in passing. The text stands over their head as long as it takes. */
   bark: Spoken | null = null
   readonly barker = new Teller({
-    play: (file, done, who) => (this.settings.volume > 0 ? playFile(file, this.settings.volume, done, this.#voiceOf(who)) : null), voice: this.heroVoice,
+    play: (file, done, who, text) => (this.settings.volume > 0 ? playFile(file, this.settings.volume, done, this.#voiceOf(who), 'voices', text) : null), voice: this.heroVoice,
     wait: (seconds, done) => { const it = { left: seconds, done }; this.#pauses.add(it); return () => this.#pauses.delete(it) },
-    speaking: (who) => this.stage?.setTalking(who),
+    speaking: (who) => this.stage?.setTalking(who, mouthNow),
     gesture: (who, movement) => { const wrong = unknownMovement(movement, this.movements); if (wrong) console.warn(wrong); else this.stage?.gesture(who, movement) },
     line: (line) => { this.bark = line; this.#changed() }, least: 3, covered: () => this.backstage.combat.banner !== null,
   })
@@ -1463,6 +1468,14 @@ export class Studio {
     // Whoever is hurt in a fight looks like it at once.
     const src = wish && this.faces.find(id, wish, photo(health > 0.5 ? 0 : 1)!)
     return src ? { src, clear: true, back: wishes.back, ...(whole ? {} : { frame: FACE_FRAME }) } : undefined
+  }
+  /** Whoever has a photo for a portrait can sit in front of the camera in person: how they look, and how the photo is taken. Null: they have a painted one, no face, or the player wants still ones. */
+  sittingFor({ id, look: figure, face, health = 1 }: Omit<Sitter, 'asked' | 'mood'>): { look: Look; shot: FaceShot } | null {
+    const portrait = this.session?.portraits[id]
+    const { quality, ownQuality } = this.settings
+    if (isPainted(portrait) || !spendOf(quality === 'own' && ownQuality ? ownQuality : this.quality).faces) return null
+    const sitter = sitterOf(figure, expressionNow(portrait ?? {}, { health, mood: this.tale?.moodOf(id) }), face.grown)
+    return sitter && { look: sitter, shot: shotOf(portrait ?? {}, roomFor(sitter, face.grown)) }
   }
   /** Puts something on, takes it off, picks it up: an order in a fight, done at once between fights. Says why not. */
   dress(command: AnyCommand): string | null {

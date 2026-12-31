@@ -73,8 +73,9 @@ export function lastingOn(w: World, id: string, held: 'end' | 'run-on' = 'end'):
   }
   for (const lent of actives) {
     if (!isLent(lent) || (lent.zone === null && lent.owner === id)) continue
-    // A thing that somebody wears lends for good: a sign that never goes tells nothing.
-    if (KINDS.has(lent.feature.kind) || lent.feature.kind === 'class-feature') add(lent.feature, lent.instance, givenBy(w, [lent]), lent)
+    // A thing that somebody wears lends for good, and so does a bond between two: a sign that never goes tells nothing. Being near each other changes with every step.
+    const near = lent.feature.kind === 'class-feature' && w.content.feature(lent.instance.feature).aura?.radius !== undefined
+    if (KINDS.has(lent.feature.kind) || near) add(lent.feature, lent.instance, givenBy(w, [lent]), lent)
   }
   return [...found.values()]
 }

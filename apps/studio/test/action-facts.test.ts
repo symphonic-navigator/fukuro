@@ -52,12 +52,15 @@ it('says how long also where a script does it', () => {
   expect(lasts('spiritual-weapon', 4)).toBe('4 rounds')
   expect(lasts('summon-monster-1', 2)).toBe('2 rounds')
   expect(lasts('command')).toBe('1 round')
+  expect(lasts('wild-empathy')).toBe('1d4 hours')
+  // Wisdom 10 or so: at least one.
+  expect(lasts('point-out-prey')).toMatch(/^\d rounds?$/)
   // A day per level.
   expect(lasts('charm-monster', 7)).toBe('7 days')
   expect(lasts('dominate-person', 5)).toBe('5 days')
 })
 it('every handler that is told how long also tells it', () => {
-  const quiet = [...content.handlers.values()].filter((h) => h.type === 'action' && 'duration' in ((h.params as { shape?: object }).shape ?? {}) && !h.lasts).map((h) => h.name)
+  const quiet = [...content.handlers.values()].filter((h) => h.type === 'action' && ['duration', 'rounds', 'hours'].some((it) => it in ((h.params as { shape?: object }).shape ?? {})) && !h.lasts).map((h) => h.name)
   // How long that one is told is how long nobody can do it again.
   expect(quiet).toEqual(['once-each'])
 })
@@ -105,5 +108,6 @@ it('says how long a spell takes that takes longer than a round', () => {
 it('a song goes on by itself, a stance is for this round', () => {
   const on = { road: false, pad: false }
   expect(untilWhen(ability('lea', 'action.inspire-courage'), content, on)).toBe('Goes on until you stop it. Each round costs one.')
+  expect(untilWhen({ ...ability('lea', 'action.fight-defensively'), action: 'action.animal-rage' }, content, on)).toBe('For this round. Held, it stays on until you switch it off. Each round costs one.')
   expect(untilWhen(ability('lea', 'action.fight-defensively'), content, on)).toBe('For this round. Held, it stays on until you switch it off.')
 })

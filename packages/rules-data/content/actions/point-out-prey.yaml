@@ -1,0 +1,10 @@
+id: action.point-out-prey
+name: Point Out Prey
+shelf: [Strength for friends, Many at once]
+text: "Friends within 30 feet get half of your bonus against one favored enemy: on attacks and damage, and on the skills that go with it. For as many rounds as your Wisdom bonus, at least one."
+cost: move
+target: { kind: creature, who: enemies, range: 200 }
+handler: share-bonus
+params: { of: [feature.favored-enemy, feature.favored-enemy-better], stat: attack, share: 0.5, radius: 30, feature: feature.knows-the-prey, mark: feature.pointed-out, rounds: "max(1, mod.wis)" }
+roll: No roll
+glyph: aim

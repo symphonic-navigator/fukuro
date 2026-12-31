@@ -28,4 +28,6 @@ modifiers:
   - { stat: attack, value: 2, when: { target-is: $choice } }
   - { stat: damage.weapon, value: 2, when: { target-is: $choice } }
   - { stat: skill.all, value: 2, when: { all: [{ target-is: $choice }, { tag: [skill.bluff, knowledge, skill.perception, skill.sense-motive, skill.survival] }] } }
+# An animal companion hunts the same prey.
+aura: { feature: feature.favored-enemy, affects: linked, when: { is-companion: animal } }
 glyph: aim

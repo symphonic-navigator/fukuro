@@ -1,0 +1,10 @@
+id: action.suggestion
+name: Suggestion
+text: "A few reasonable words, and somebody thinks it wiser to keep out of this. No attacks and no spells for an hour per level, until somebody strikes them."
+tags: [nasty]
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", except: [undead, construct, animal, vermin, ooze, plant] }
+save: { type: will, effect: negates }
+apply: [{ feature: feature.suggested, duration: { hours: caster.level } }]
+spell: { lists: { bard: 2, wizard: 3 }, school: enchantment, descriptors: [compulsion, language, mind-affecting], components: VM, resistance: true }
+glyph: speech
+shelf: [Control, Mind, Lasts long]

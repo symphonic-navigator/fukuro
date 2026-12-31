@@ -1,0 +1,6 @@
+id: feature.devotion
+name: Devotion
+text: "+4 on Will saves against enchantments. It knows whom it belongs to."
+kind: class-feature
+modifiers: [{ stat: save.will, value: 4, type: morale, when: { tag: enchantment } }]
+glyph: heart

@@ -1,7 +1,7 @@
 // Handlers for fear, charm, domination and confusion, and for heroes who are lost for good.
 import { defineActionHandler, defineHandler, dropItem, HAPPENINGS, inSlot, turnAgainst, type AnyHandler } from '@fukuro/rules'
 import { z } from 'zod'
-import { FeatureId } from './params.ts'
+import { Amount, FeatureId } from './params.ts'
 
 export const CONTROL: AnyHandler[] = [
   defineHandler({
@@ -62,6 +62,31 @@ export const CONTROL: AnyHandler[] = [
     doc: 'The bearer is lost for good: they leave the party and turn on it, with `feature` on them forever. Never happens to the main hero; for them only the moment hero.lost is told. Nothing happens to somebody who is not in the party.',
     params: z.strictObject({ feature: FeatureId.nullable().default('feature.berserk'), side: z.string().default('monsters') }),
     run(ctx) { turnAgainst(ctx, ctx.self, ctx.params) },
+  }),
+  defineActionHandler({
+    name: 'win-over',
+    doc: 'One check of the doer, `check` and `bonus`, against `dc` and the Charisma of the target, or `in-fight` once there is a fight. If it succeeds, `feature` takes hold for so many `hours`. `harder` adds to the DC for some types, `highest-int` leaves out those who can think, and `tried` marks for a day whoever has been asked.',
+    params: z.strictObject({
+      check: z.string(), bonus: Amount.default(0), dc: Amount, 'in-fight': Amount.optional(), harder: z.record(z.string(), z.number()).default({}), 'highest-int': z.number().optional(),
+      feature: FeatureId, hours: z.string(), tried: FeatureId,
+    }),
+    lasts: ({ params }) => ({ rolled: params.hours, of: 'hours' }),
+    refuses(ctx, target) {
+      const { tried, feature } = ctx.params
+      const { int } = ctx.creature(target).scores
+      if (int === null || int > (ctx.params['highest-int'] ?? Infinity)) return 'does not have the mind for it'
+      return ctx.has(target, feature) ? 'is calm already' : ctx.has(target, tried) ? 'has been asked today' : null
+    },
+    run(ctx) {
+      const { check, bonus, harder, feature, hours, tried } = ctx.params
+      const goal = ctx.value(ctx.state.encounter && !ctx.state.encounter.calm ? ctx.params['in-fight'] ?? ctx.params.dc : ctx.params.dc)
+      for (const target of ctx.targets) {
+        const more = Object.entries(harder).reduce((sum, [type, by]) => sum + (ctx.is(target, type) ? by : 0), 0)
+        const { success } = ctx.skillCheck(ctx.self, check, goal + more + ctx.mod(target, 'cha'), { target, tags: ctx.action.tags, extra: [{ value: ctx.value(bonus), type: 'untyped', label: ctx.action.name, source: ctx.action.id }] })
+        if (success) ctx.applyFeature(target, feature, { source: ctx.self, duration: { hours: ctx.roll(hours, ctx.self, ctx.action.name, 1, { use: 'duration' }) } })
+        else ctx.applyFeature(target, tried, { source: ctx.self, duration: { hours: 24 } })
+      }
+    },
   }),
   defineActionHandler({
     name: 'for-rounds', doc: 'Those who fail the save get the feature for a number of rounds that is rolled, once for all.', params: z.strictObject({ feature: FeatureId, rounds: z.string() }),

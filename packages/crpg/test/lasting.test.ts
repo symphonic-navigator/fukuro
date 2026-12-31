@@ -1,6 +1,6 @@
 // What is at work on somebody: what it gives, how long it lasts, and that its end on the road is told.
 import { expect, it } from 'vitest'
-import { change, look, type GameState } from '@fukuro/rules'
+import { addItem, change, look, type GameState } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { act, begin, BEATS_PER_ROUND, describeAll, groundOf, isSerious, lastingOn, lastingWords, prepare, SceneSchema, sceneWorld, type RunDeps } from '../src/index.ts'
 
@@ -82,4 +82,11 @@ it('counts the rounds of a spell that reaches others', () => {
 it('shows what the ground gives to whoever stands on it', () => {
   const misty = change(fight.state, content, (w) => { const { x, y } = w.state.encounter!.positions[tom]!; w.ground.pour('ground.mist', [`${x},${y}`], { source: lea }) }).state
   expect(signs(misty, tom)).toMatchObject([{ name: 'In the Mist', harms: true, left: 'as long as they stand there' }])
+})
+it('shows that a friend with a shield is near, and only then', () => {
+  const learned = change(fight.state, content, (w) => { for (const who of [lea, tom]) { w.applyFeature(who, 'feature.shield-wall', { source: 'build' }); addItem(w, { item: 'item.heavy-shield' }, { at: 'worn', creature: who, slot: 'off-hand' }) } }).state
+  const apart = (feet: number) => change(learned, content, (w) => { const { positions } = w.state.encounter!; positions[tom] = { ...positions[lea]!, x: positions[lea]!.x + feet / 5 }; w.touch() }).state
+  // Two beside each other, shields on their arms.
+  expect(signs(apart(5), tom)).toMatchObject([{ name: 'Shield Wall', left: 'as long as Lea is near' }])
+  expect(signs(apart(20), tom)).toEqual([])
 })

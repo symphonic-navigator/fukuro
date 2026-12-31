@@ -1,4 +1,5 @@
 // The catalog: every asset by id. Today most are built by code; one day an entry loads a model, and no scene notices.
+import type { Mouth } from '@fukuro/body'
 import type { Glow } from './carried.ts'
 import type { SkyLight } from './lightning.ts'
 import type { Mover, Stance } from '@fukuro/movement'
@@ -36,6 +37,8 @@ export interface Figure {
   falls?: 'back' | 'side'
   /** Called before each picture with how many pixels high the figure is in it, so that it can have fewer triangles from afar. */
   seen?(pixels: number): void
+  /** The mouth speaks: `mouth` is what it does right now, `much` from 0 (the face as it is) to 1. Whoever has no such face only moves. */
+  speak?(mouth: Mouth, much: number): void
   /** Bones and clips of a body that takes movements from the workshop. Whoever has none of it cannot. */
   mover?: Mover & { /** Units of the picture for one meter. */ scale: number }
   /** Takes any pose at once, `seconds` after the beginning. Together with `mover`. */

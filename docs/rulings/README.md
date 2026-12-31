@@ -17,6 +17,11 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Ground, beyond the rulebook | All fire, cold and electricity in an area touches the ground, and what strikes one creature touches the ground under it. Water freezes, boils to steam, and carries lightning to others in it for half. Ice needs a check of DC 5 before the -5. Any other fire: 1d6, for 3 rounds. A ground is felt once a round. A game takes any of it out with `without:` or changes it. | `packages/rules-data/test/ground.test.ts` |
 | Wizard's bonus feat at level 5 | Spell Focus and Combat Casting may be chosen, because metamagic and crafting feats don't exist yet. | |
 | Bonded object | It cannot be lost or broken, and nobody has to hold it. Which spell it casts is chosen first, as a free action, and costs nothing until the spell is cast. No scrolls are written with it. | `packages/rules-data/test/arcane-bond.test.ts` |
+| Familiars | Cat, hawk, raven, rat, toad, viper and weasel. Bat, lizard, monkey and owl: later. The hawk helps with every Perception check, whatever the light. Alertness holds while it lives, however far away it is. | `packages/rules-data/test/familiar.test.ts` |
+| Familiars in a fight | They keep out of it: they stay where they are, and nobody can hurt or notice them. With **Into the Fray** they take part from the next fight on. Tiny ones reach the squares beside them. | `packages/crpg/test/pets.test.ts` |
+| Familiars that carry a touch | From level 3 on a touch spell of the master reaches from where the familiar stands, with the attack roll of the master. They need not touch each other first, and it costs the familiar nothing but the danger. | `packages/rules-data/test/familiar.test.ts` |
+| Familiars that die | Back after the next night, instead of a week later for 200 gold per level. | `packages/rules-data/test/familiar.test.ts` |
+| Familiars, the rest | The empathic link and talking with each other are for the story. Sharing spells that only work on oneself: later. | |
 | Tired twice | Whoever is fatigued and gets it again is exhausted, but not from the cantrip. More than exhausted is nobody. | `packages/rules-data/test/cantrips.test.ts` |
 | One-handed weapons in both hands | Always count as one-handed. Later. | |
 | Rusty equipment of skeletons | The broken weapon and armor are items of their own. | |
@@ -24,7 +29,7 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Command | Drop, fall or halt. Whatever the word, the next turn is gone. Approach and flee: later, with fear. | `packages/rules-data/test/content.test.ts` |
 | Spiritual Weapon | Strikes at the start of the caster's turn and looks for the nearest enemy when its target is down. Redirecting it by hand: later. | `packages/rules-data/test/content.test.ts` |
 | Cures against the undead | Need reach and allow a Will save for half, but no touch attack roll. | `packages/rules-data/test/content.test.ts` |
-| Domains | One more slot per spell level that takes any spell, instead of a domain spell only. 29 of the domains of the Core Rulebook. Missing: Animal (needs the companion), Artifice, Repose and Rune. Domain spells that would do nothing here, such as Endure Elements or Gaseous Form, are missing too, and so are Animate Dead and Heat Metal. | `packages/rules-data/test/cleric-domains.test.ts` |
+| Domains | One more slot per spell level that takes any spell, instead of a domain spell only. 30 of the domains of the Core Rulebook. The Animal domain does without speaking with animals: a story can ask for `feature.animal-domain` instead. Missing: Artifice, Repose and Rune. Domain spells that would do nothing here, such as Endure Elements or Gaseous Form, are missing too, and so are Animate Dead and Heat Metal. | `packages/rules-data/test/cleric-domains.test.ts` |
 | Clerics who channel negative energy | The evil always, the neutral if they choose so, the good never. Without a choice a neutral cleric channels positive energy. Whoever harms the living with it is spared themselves. | `packages/rules-data/test/cleric-energy.test.ts` |
 | Alignment domains | Chaos, Evil, Good and Law are for clerics of that alignment only. There are no deities yet that would limit the other domains. | `packages/rules-data/test/cleric-domains.test.ts` |
 | Damage that is not lethal | Counts as damage. So Storm Burst hurts like a club, and Calming Touch only ends fear and sickness. | `packages/rules-data/test/cleric-domains.test.ts` |
@@ -34,6 +39,7 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Mist and fog | 20 % of all attacks miss whoever stands in it, near or far. The rulebook has 50 % beyond 5 feet. Fire burns it away. | `packages/rules-data/test/divine-spells.test.ts` |
 | Sanctuary | Asks for a save against blows and shots with weapons, not against touches of magic. Whoever has failed misses the target until it ends. | `packages/rules-data/test/divine-spells.test.ts` |
 | Magic Weapon, Align Weapon, Bless Weapon | Lie on the person and all of their made weapons, not on one weapon. | `packages/rules-data/test/divine-spells.test.ts` |
+| Suggestion | One suggestion is there: to keep out of the fight. Animals and whatever has no mind do not understand it. A blow ends it. | `packages/rules-data/test/divine-spells.test.ts` |
 | Calm Emotions, Rage | A round per level without concentrating. | `packages/rules-data/test/divine-spells.test.ts` |
 | Remove Paralysis | Frees one creature. | `packages/rules-data/test/divine-spells.test.ts` |
 | Detect Thoughts | Shows at once what enemies are up to, instead of over three rounds and with a save. | `packages/rules-data/test/divine-spells.test.ts` |
@@ -113,8 +119,16 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Protection from Evil and Good | +2 deflection and +2 on saves. The guard against control and against summoned creatures: later. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Hideous Laughter | Without the +4 on saves for creatures of another type. Later. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Favored enemies | Two tags where the rulebook has two words: an evil outsider has to be both. What fits twice counts once, the highest. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
-| Combat style | Works in heavy armor too. Wild Empathy, Endurance, Favored Terrain and Hunter's Bond: later. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Combat style | Works in heavy armor too. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Scrolls and wands of spells with several levels | The level is that of the class that casts most. The lists of bards and rangers count only if nobody else has the spell. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Animal companions | Bird, badger, cat, dog, horse, viper and wolf. Camel, pony, dire rat and constrictor: later. The player plays them like heroes; Handle Animal and tricks are not asked for. Their feats and skills they pick by themselves. Nobody rides. | `packages/rules-data/test/hunters-bond.test.ts` |
+| Animal companions that die | Back after the next night, with their name, instead of a new one after a ceremony of 24 hours. | `packages/rules-data/test/hunters-bond.test.ts` |
+| Animal companions that grow | Hit dice, attack, saves, armor, scores, Evasion and Devotion by the table. The one jump in size at their 4th or 7th level, Multiattack and sharing spells: later. | `packages/rules-data/test/hunters-bond.test.ts` |
+| Wild Empathy | Within 30 feet. Between fights against DC 20 (unfriendly) and begins none, in a fight a full-round action against DC 25 (hostile), where the rulebook asks for about a minute. Success: calm for 1d4 hours, or until your side hurts it. One try for each animal and day. | `packages/rules-data/test/hunters-bond.test.ts`, `apps/studio/test/strike.test.ts` |
+| Endurance | +4 on whatever a story marks with `endurance`. Sleeping in armor tires nobody here, so that half of the feat does nothing. | `packages/rules-data/test/hunters-bond.test.ts` |
+| Favored Terrain | Counts for the whole scene, by what the scene says it is. Leaving no tracks: later. | `packages/rules-data/test/hunters-bond.test.ts` |
+| Bond with Companions | Whoever has a favored enemy of the same kind gets only what is missing to the higher bonus. | `packages/rules-data/test/hunters-bond.test.ts` |
+| Magic Fang | Counts for all natural weapons of the animal, not for one of them. | `packages/rules-data/test/hunters-bond.test.ts` |
 | Specialist's extra slot | Only for spells of the school, on every level that can be cast. A spell of a lower level fits in as well: there is no divination of the third level yet. | `packages/rules-data/test/schools.test.ts` |
 | Opposition schools | Two of them, with two slots for each of their spells. The penalty on making magic items comes with making them. The ready-made evoker has turned away from necromancy and divination. | `packages/rules-data/test/schools.test.ts` |
 | Resistance of the abjurer, Physical Enhancement | Chosen once a day, outside of fights, and it stays until it is chosen anew. Before the first choice: fire, and Constitution. | `packages/rules-data/test/schools.test.ts` |

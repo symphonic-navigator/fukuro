@@ -1,6 +1,7 @@
 name: The counting house
 begins: fight
 size: [18, 14]
+terrain: [urban]
 floor: floor.flagstones
 mood: cellar
 walls:

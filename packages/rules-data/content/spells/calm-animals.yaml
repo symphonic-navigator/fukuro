@@ -1,0 +1,10 @@
+id: action.calm-animals
+name: Calm Animals
+text: "Soothes animals within 15 feet of a point: 2d4 hit dice of them and 1 more per level, the weakest first. They do no harm for a minute per level, until somebody strikes them."
+target: { kind: burst, range: "25 + 5 * floor(caster.level / 2)", size: 15, only: [animal] }
+handler: hit-dice-pool
+params: { dice: 2d4, pool: caster.level, save: will, feature: feature.calmed, duration: { minutes: caster.level } }
+roll: Will negates
+spell: { lists: { ranger: 1 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
+glyph: paw
+shelf: [Control, Mind, Many at once]

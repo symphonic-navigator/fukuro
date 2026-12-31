@@ -1,6 +1,7 @@
 name: The cave with the lake
 begins: fight
 size: [38, 30]
+terrain: [underground]
 land: land.cave-lake
 floor: floor.flagstones
 mood: cave

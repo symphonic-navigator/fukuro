@@ -9,9 +9,10 @@ import { personOf, pictureOf } from '../ui/people.tsx'
 
 /** One booth for all heroes: a second picture on the graphics chip is not for free. */
 let booth: Promise<Booth> | null = null
+export const leaveBooth = (element: HTMLElement): void => { void booth?.then((made) => made.leave(element), () => {}) }
 /** Which picture the booth belongs to. After a loss there is a new one of both. */
 let built = 0
-function boothOf(studio: Studio): Promise<Booth> {
+export function boothOf(studio: Studio): Promise<Booth> {
   if (built !== studio.picture) {
     void booth?.then((old) => old.dispose(), () => {})
     booth = null
@@ -28,7 +29,7 @@ export function Mirror({ studio, id, state, trying }: { studio: Studio; id: stri
     const element = ref.current!
     let here = true
     boothOf(studio).then((made) => { if (here) { made.enter(element); setStage(made) } }, () => { if (here) setFailed(true) })
-    return () => { here = false; void booth?.then((made) => made.leave(element), () => {}) }
+    return () => { here = false; leaveBooth(element) }
   }, [studio, studio.picture])
   const shown = useMemo(() => look(state, content, (w) => lookOf(w, id)), [state, id])
   useEffect(() => stage?.show(shown), [stage, shown])

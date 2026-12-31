@@ -7,7 +7,7 @@ import { countFight } from './experience.ts'
 import { direct, expected, type Said } from './direct.ts'
 import { fixturesOf, squaresWith, squareUnder, thingsAfter } from './fixtures.ts'
 import { layLoot, letGo } from './loot.ts'
-import { freeAll, helpUp, isLost, leaveParty, standUp, staysHome, withPets } from './party.ts'
+import { freeAll, helpUp, isLost, keepOut, leaveParty, standUp, staysHome, withPets } from './party.ts'
 import { BEATS_PER_ROUND, PACE } from './beats.ts'
 import { shutFor } from './underfoot.ts'
 import type { TrapState } from './traps.ts'
@@ -40,7 +40,7 @@ export function squaresNow(world: StoryWorld, deps: RunDeps, fighting: readonly 
   const { ground, content } = deps
   const { map, squareOf, spots } = squaresWith(ground, world.objects)
   const squareFor = (id: string): Point | null => { const at = world.places[id]; return at ? squareUnder(squareOf, at, sideOf(world.game, content, id)) : null }
-  const standing = look(world.game, content, (w) => visible(world).filter((id) => !fighting.includes(id) && !space.isUnderfoot(w, id) && !isHidden(world, deps, id))).flatMap((id) => { const at = squareFor(id); return at ? [keyOf(at)] : [] })
+  const standing = look(world.game, content, (w) => visible(world).filter((id) => !fighting.includes(id) && !w.rule(id, 'keeps-out') && !space.isUnderfoot(w, id) && !isHidden(world, deps, id))).flatMap((id) => { const at = squareFor(id); return at ? [keyOf(at)] : [] })
   const lighting = lightOf(world, deps)
   const [dim, dark]: [string[], string[]] = [[], []]
   if ([lighting.open, lighting.roofed].some((l) => LIGHTS.indexOf(l) < LIGHTS.indexOf('normal'))) for (const [key, at] of spots) {
@@ -66,7 +66,9 @@ export function beginFight(before: StoryWorld, against: readonly string[], deps:
   const world: StoryWorld = { ...before, places: { ...before.places }, spotted: [...new Set([...before.spotted, ...called])], errands: {}, walks: {}, eyes: {}, rounds: null }
   // Whoever is attacked is an enemy from now on, whatever they were before.
   world.grudges = [...new Set([...world.grudges, ...called.filter((id) => !isFoe(world, deps, id))])]
-  const alive = visible(world).filter((id) => !world.game.creatures[id]!.dead && world.places[id])
+  const present = visible(world).filter((id) => !world.game.creatures[id]!.dead && world.places[id])
+  const out = keepOut(world.game, content, present)
+  const alive = present.filter((id) => !out.has(id))
   const ours = alive.filter((id) => isOurs(world, id) && !staysHome(world.game, id))
   const foes = called.filter((id) => alive.includes(id))
   const centre = world.places[foes[0] ?? ''] ?? world.places[ours[0] ?? '']
@@ -107,7 +109,7 @@ function comers(world: StoryWorld, deps: RunDeps, known: readonly string[], figh
   const { ground, content } = deps
   const heard = hearing(ground, centre, settingsOf(deps).fight, now(world))
   const others = visible(world).filter((id) => !known.includes(id) && !world.game.creatures[id]!.dead && world.places[id])
-  const up = look(world.game, content, (w) => new Set(others.filter((id) => w.isUp(id) && w.rule(id, 'can-act'))))
+  const up = look(world.game, content, (w) => new Set(others.filter((id) => w.isUp(id) && w.rule(id, 'can-act') && !w.rule(id, 'keeps-out'))))
   const [here, coming]: [string[], string[]] = [[], []]
   for (const id of others) {
     if (!up.has(id) || isOurs(world, id)) continue

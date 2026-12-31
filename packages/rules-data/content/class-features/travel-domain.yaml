@@ -7,5 +7,5 @@ resources: { agile-feet: { max: "3 + mod.wis", per: rest } }
 actions: [action.agile-feet]
 modifiers: [{ stat: speed, value: 10 }]
 on:
-  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.longstrider: 1 } } }
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.longstrider: 1, action.fly: 3 } } }
 glyph: step

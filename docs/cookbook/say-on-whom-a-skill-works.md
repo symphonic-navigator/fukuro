@@ -41,7 +41,7 @@ You say the condition once. The green squares, the words beside the pointer, the
 
    The card of the skill reads the same entry: how long it lasts, what it does, what is rolled. A script has to help it there, or the card keeps quiet or lies.
 
-   - It leaves something behind? `lasts` says how long, beside `run`: a duration as in `apply`, or `{ rolled: '1d4' }` for so many rounds by dice. Only reads.
+   - It leaves something behind? `lasts` says how long, beside `run`: a duration as in `apply`, or `{ rolled: '1d4' }` for so many rounds by dice, with `of: 'hours'` for hours. Only reads.
 
      <!-- from: packages/rules-data/src/handlers/control.ts -->
      ```ts
