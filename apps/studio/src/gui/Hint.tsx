@@ -76,6 +76,7 @@ export function AimCard({ studio, hint, id }: { studio: Studio; hint: Hint; id: 
       <header><b>{hint.title}</b>{hint.title !== p.name && !hint.title.includes(p.name) && <span>{p.name}</span>}{p.effects.length > 0 && <span>{p.effects.map((e) => e.name).join(', ')}</span>}</header>
       <Bar value={share} color={share > 0.5 ? undefined : healthColor(share)} />
       {plight && <p className="g-plight" title={plight.text}><Glyph name={plight.glyph} color={plight.color} size="1.3em" /><span>{plight.words}</span></p>}
+      {p.dying && p.hero && <p className="g-soft">{p.dying}</p>}
       {hint.problem && <p className="g-bad">{hint.problem.charAt(0).toUpperCase() + hint.problem.slice(1)}</p>}
       {hint.chance !== undefined && (hint.coats ? <CoatedDie coats={hint.coats} chance={hint.chance} /> : <SureChance chance={hint.chance} />)}
       <Openings studio={studio} who={hint.openings} />
