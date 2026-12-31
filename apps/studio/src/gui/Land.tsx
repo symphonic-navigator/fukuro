@@ -6,14 +6,12 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import type { Sheet } from '../maps.ts'
 import type { Atlas } from '../story/atlas.ts'
 import type { Studio } from '../studio.ts'
+import { paintFog, paintOn, paintSquares, type Paint } from './land-paint.ts'
 import { idOf } from './sheets.ts'
 import '../ui/player-map.css'
 
 /** Pixels of the land for each square, before it is made larger or smaller. */
 const UNIT = 16
-const INK = '23, 16, 15'
-/** How dark it is where nobody has been, and where nobody knows of anything. */
-const [UNSEEN, UNKNOWN] = [0.34, 0.97]
 /** So close to the edge of the window a name would be cut. */
 const EDGE = 90
 
@@ -128,35 +126,18 @@ function useDrag(map: Atlas, scale: { current: number }, squareAt: (x: number, y
 }
 
 /** Something that is drawn once for each floor, one pixel for each square. */
-function useCanvas(map: Atlas, draw: (paint: (x: number, y: number, color: string) => void) => void) {
+function useCanvas(map: Atlas, draw: (paint: Paint) => void) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    const canvas = ref.current!
-    const context = canvas.getContext('2d')!
-    context.clearRect(0, 0, canvas.width, canvas.height)
-    draw((x, y, color) => { context.clearRect(x, y, 1, 1); context.fillStyle = color; context.fillRect(x, y, 1, 1) })
+    paintOn(ref.current!, draw)
   }, [map, map.floor])
   return { ref, width: map.map.size[0], height: map.map.size[1] }
 }
 /** What can be told from the rules alone, for where there is no picture. */
 function Squares({ map }: { map: Atlas }) {
-  return <canvas data-plain {...useCanvas(map, (paint) => { for (const { x, y, kind } of map.map.floors[map.floor]!.squares) paint(x, y, kind === 'wall' ? '#4a3730' : '#a08a68') })} />
+  return <canvas data-plain {...useCanvas(map, (paint) => paintSquares(map.map, map.floor, paint))} />
 }
-/** Darker where nobody has been yet. `everything`: the lie of the land is known, and only what nobody can know of stays covered. */
+/** Darker where nobody has been yet. */
 function Fog({ map, everything }: { map: Atlas; everything: boolean }) {
-  return <canvas data-fog {...useCanvas(map, (paint) => {
-    const [width, height] = map.map.size
-    const { squares, hidden } = map.map.floors[map.floor]!
-    const dark = new Map<string, number>()
-    // A puddle between stones that nobody can get to is no secret.
-    const away = new Set(hidden.map(({ x, y }) => `${x},${y}`))
-    for (const { x, y } of hidden) if ([-1, 0, 1].reduce((n, dy) => n + [-1, 0, 1].filter((dx) => away.has(`${x + dx},${y + dy}`)).length, 0) > 3) dark.set(`${x},${y}`, UNKNOWN)
-    for (const { x, y, seen } of squares) dark.set(`${x},${y}`, seen ? 0 : UNSEEN)
-    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-      const own = dark.get(`${x},${y}`)
-      // Roofs, walls and water have been seen by whoever stood beside them.
-      const beside = () => Math.min(...[-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => dark.get(`${x + dx},${y + dy}`) ?? UNSEEN)))
-      paint(x, y, `rgba(${INK}, ${own ?? (everything ? beside() : UNKNOWN)})`)
-    }
-  })} />
+  return <canvas data-fog {...useCanvas(map, (paint) => paintFog(map.map, map.floor, everything, paint))} />
 }

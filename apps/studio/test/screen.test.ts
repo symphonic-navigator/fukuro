@@ -8,7 +8,7 @@ import { Combat } from '../src/game/combat.ts'
 import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
-import { barOf, facesOf, logOf, newsOf, questOf, turnsOf } from '../src/gui/screen.ts'
+import { barOf, bearingOn, facesOf, logOf, minimapOf, newsOf, questOf, turnsOf } from '../src/gui/screen.ts'
 import { scoreOf } from '../src/gui/score.ts'
 import type { Studio } from '../src/studio.ts'
 
@@ -169,4 +169,27 @@ test('the score is plain data: cards, ropes in percent, and orders by the number
   page().orders.close()
   expect(score.open).toBe(false)
   expect(desk.party).toContain('brana')
+})
+
+test('the small map: up is north, or away from the camera, and the way to the quest turns with it', () => {
+  const set: unknown[] = []
+  // They look east, and the quest goes on in the north.
+  const tale = { scene: { name: 'T' }, leader: 'brana', standing: () => ({ x: 0, y: 0, height: 0, facing: 90 }), pointer: { left: 20, toward: [0, -1] } }
+  const open = (minimap: string, rotation: number, more = {}) => minimapOf({ settings: { minimap }, stage: { camera: { shown: () => ({ rotation }) } }, tale: { ...tale, ...more }, set: (it: unknown) => set.push(it) } as unknown as Studio)
+  const quarter = Math.PI / 2
+  const north = open('north', 90)
+  plain(north.data)
+  expect(north.data).toEqual({ name: 'T', turns: false })
+  const near = ({ turn, facing, way }: ReturnType<typeof north.orders.bearings>) => [turn, facing, way].map((it) => (it === null ? null : Math.round((Math.atan2(Math.sin(it), Math.cos(it)) / quarter) * 100) / 100 + 0))
+  expect(near(north.orders.bearings())).toEqual([0, 1, 0])
+  // The camera stands in the east and looks west: north is on the right, and who looks east looks down.
+  expect(near(open('view', 90).orders.bearings()).map((it) => Math.abs(it!))).toEqual([1, 2, 1])
+  expect(near(open('view', 90).orders.bearings())[2]).toBe(1)
+  // Nobody knows the way, or they are there.
+  expect(open('view', 0, { pointer: null }).orders.bearings().way).toBeNull()
+  expect(open('view', 0, { pointer: { left: 3, toward: [0, -1] } }).orders.bearings().way).toBeNull()
+  north.orders.turn()
+  open('view', 0).orders.turn()
+  expect(set).toEqual([{ minimap: 'view' }, { minimap: 'north' }])
+  expect(bearingOn(1, 0, 0)).toBeCloseTo(quarter)
 })

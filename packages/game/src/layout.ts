@@ -31,6 +31,7 @@ export const PIECES = pieces({
   turns: { doc: 'The order of turns in a fight', css: ['.g-order'], places: PIECE_PLACES, flows: true, more: 'align-items: center;' },
   score: { doc: 'The score, while a turn is written down. It lies in the place of the order of turns', css: ['.g-written'], places: ['top', 'bottom'], hides: null },
   quest: { doc: 'The quest the player follows', css: ['.g-quest'], places: PIECE_PLACES },
+  minimap: { doc: 'The small map with its compass, while the party walks around. Players can turn it off for themselves', css: ['.g-minimap'], places: PIECE_PLACES },
   pointer: { doc: 'The needle on the ground and the float above the place where the quest goes on', css: ['.g-pointer'], places: [] },
   news: { doc: 'What has just happened: found, learned, a new quest. Hidden, plain words above the action bar are gone as well', css: ['.news'], places: PIECE_PLACES, hides: ['.news', '.news-words'] },
   banner: { doc: 'The large words when a fight begins and ends', css: ['.g-banner'], places: ['top', 'bottom'] },

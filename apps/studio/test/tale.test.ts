@@ -74,6 +74,29 @@ async function win({ session, tale }: Game) {
 }
 
 describe('walking through the tavern', () => {
+  it('the small map knows what the large one knows, and is not worked out in every picture', async () => {
+    const game = open()
+    const { tale, ids } = game
+    await game.tale.start()
+    tale.tick(1)
+    const first = tale.landAround!
+    expect(first.marks.filter((it) => it.kind === 'hero').map((it) => it.key)).toContain(ids['pell'])
+    expect(first.map.size).toEqual(tavern.size)
+    // Nothing has changed.
+    tale.tick(1.1)
+    expect(tale.landAround).toBe(first)
+    // A waypoint is new on it, but not at once.
+    tale.showMap()
+    tale.map!.point(tale.places[ids['pell']!]!.x, tale.places[ids['pell']!]!.y)
+    tale.togglePin()
+    tale.showMap(false)
+    const now = tale.landAround!
+    tale.tick(1.1)
+    expect(tale.landAround!.marks.some((it) => it.kind === 'pin')).toBe(true)
+    expect(now).toBe(first)
+    expect(tale.standing(ids['pell']!)).toMatchObject({ x: tale.places[ids['pell']!]!.x, facing: tale.places[ids['pell']!]!.facing })
+    expect(tale.standing('nobody')).toBeNull()
+  })
   it('a click on the innkeeper walks there and begins to talk', async () => {
     const game = open()
     await game.tale.start()
