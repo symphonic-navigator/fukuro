@@ -77,6 +77,7 @@ A playthrough reports it like this: `{ report: passed, with: { trigger: fireside
 
 ## Pitfalls
 
+- `happened: passed` stays true for good once the party has been there. A reaction that also waits for something else fires as soon as that comes, wherever the party is then. If the party has to come in after it, let the something else set a state, ask for the state, and give the reaction `again: true`: then only coming in fires it.
 - The party counts as one. The area calls when the first of them comes in, and again only after all of them have been outside.
 - Nothing is called during a fight. Whoever stands inside when it ends comes in then.
 - `times: first` belongs to the scene, and to every save. It is used up even if the reaction decided to do nothing. If a condition has to be met first, use `every`, and `once: true` on the reaction.

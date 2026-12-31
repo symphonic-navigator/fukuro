@@ -222,6 +222,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         part: { params: { character: 'character' }, doc: 'Somebody leaves the party, but stays where they are.' },
         lose: { params: { character: 'character', 'berserk?': 'flag' }, doc: 'A companion is lost for good and turns against the party, with all they wear. They strike at whoever is closest; with "berserk: false" they fight with a clear head, on the side of the enemies. The main character is never lost. "join" brings somebody back.' },
         arrive: { changes: 'nothing', params: { character: 'character', 'in?': 'any' }, doc: 'Somebody comes to where the party is. With "in", the name of the file of another scene, they go there instead, and the party finds them at their place, whether it has been there or not.' },
+        'go-to': { changes: 'nothing', params: { character: 'character', to: 'any' }, doc: 'Somebody who is here, and not of the party, stands somewhere else in this scene from now on. "to" is party, for a place beside whoever leads it, home, for their own place in the scene, or the key of a spot, an object or a passage. They are there at once: a sequence can show the way with stage.walk().' },
         'set-object': { changes: 'nothing', params: { object: 'any', to: 'any' }, doc: 'A door, trapdoor or lever of the scene gets another state: open, closed, locked, up or down. A trap: armed, disarmed or sprung, without anything happening to anybody. One of another scene is called by its file and its key, such as mill/gate.' },
         'show-secret': { changes: 'nothing', params: { secret: 'any' }, doc: 'A hidden thing of the scene is known from now on, without a roll: somebody has told of it, or the time for it has come. A chest hidden behind it is there. A trap is called by its own key. One of another scene is called by its file and its key, such as mill/loose-board.' },
         overcome: { params: { character: 'character', 'times?': 'number' }, doc: 'The party has got the better of somebody without a fight. It is worth as much experience as beating them, and only once. "times": as if there were so many of them.' },
@@ -388,6 +389,16 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
           // Without a running scene, as in a playthrough, everybody is in one place.
           if (effect.with['in'] !== undefined && world.scene !== null && effect.with['in'] !== world.scene) return sendElsewhere(world, String(effect.with['in']), character, creature)
           return { ...fetched(world, character, creature), here: [...without(world.here, character), character] }
+        case 'go-to': {
+          if (creature === undefined || !world.here.includes(character)) return world
+          // Whoever has no place gets one: arrivals().
+          const { [creature]: _place, ...places } = world.places
+          const { [creature]: _walk, ...walks } = world.walks
+          const { [creature]: _errand, ...errands } = world.errands
+          const { [creature]: _sent, ...sent } = world.sent ?? {}
+          const to = String(effect.with['to'])
+          return { ...world, places, walks, errands, sent: to === 'home' ? sent : { ...sent, [creature]: to } }
+        }
         case 'overcome':
           if (creature === undefined) throw new Error(`${character} cannot be overcome: nobody has said which creature of the rules they are.`)
           return overcome(world, content, [creature], 'story', Number(effect.with['times'] ?? 1))

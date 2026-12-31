@@ -83,6 +83,11 @@ it('a hidden thing in another scene has to be there', () => {
   const effects = [{ do: 'show-secret', with: { secret: 'cave/niche' } }, { do: 'show-secret', with: { secret: 'cave/crack' } }, { do: 'show-secret', with: { secret: 'moon/crack' } }]
   expect(journeyFaults(effects, others, 'x')).toEqual(['x: the scene "cave" has no hidden thing "crack".', 'x: "moon/crack" lies in the scene "moon", which is not there.'])
 })
+it('whoever is sent across a scene needs something of that name', () => {
+  const others = { names: ['inn', 'broken'], find: (name: string) => (name === 'inn' ? scene('Inn', { spots: [{ key: 'stove', name: 'Stove', at: [2, 2], opens: 'dialogue.stove' }] }) : null) }
+  const go = (to: string) => ({ do: 'go-to', with: { character: 'character.tam', to } })
+  expect(journeyFaults(['party', 'home', 'stove', 'oven'].map(go), others, 'x')).toEqual(['x: character.tam is sent to "oven", and no scene has a spot, an object or a passage of that name. Or write party or home.'])
+})
 it('a look of the interface that nobody has drawn is a fault, wherever a story asks for it', () => {
   const others = { names: [], find: () => null, skins: ['driftwood', 'other'] }
   const effects = [{ do: 'set-interface', with: { to: 'other' } }, { options: [{ effects: [{ do: 'set-interface', with: { to: 'glass' } }] }] }]

@@ -1,6 +1,6 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, type SequenceSound, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, afterLastBlow, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit, hasRaids, nightHere, raidTonight, type NightHere, feed, hungryAt, sleepThrough, supperOf, type Supper,
+  SEQUENCE_OUTCOME, type SequenceSound, type SequenceWalk, standIn, walkerOf, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, afterLastBlow, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit, hasRaids, nightHere, raidTonight, type NightHere, feed, hungryAt, sleepThrough, supperOf, type Supper,
   type Coat, type Companion, type FightScript, type NightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   changedClothes, wornByParty,
   belongsToParty, leftBehind, coins, dropItems, forSale, isForSale, keeping, load, lookedAt, markNew, moneyIn, stacksOf, unsellable, seatOf, restsHere, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
@@ -16,7 +16,7 @@ import type { Message, MessageKind } from '../game/messages.ts'
 import { groupWords, reachWords, sightWords, strikeWords, whyWords, type Began, type Meeting, type Why } from './meeting.ts'
 import { listed } from './peril.ts'
 import { knownTo, toldOf, wayShown } from './shown.ts'
-import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
+import { along, cutSquares, findWay, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, CarriedLight, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
 import { space, BAG, together, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type CommandOf, type Content, type GameEvent, type GameState, type Point, type Roll, leaningShown, leanOf, type Lean } from '@fukuro/rules'
 import { answersOf, dialoguesWith, EVERYONE, OWN } from '@fukuro/story'
@@ -131,6 +131,9 @@ const extremes = (check: CheckDef | undefined): Pick<Roll, 'one' | 'twenty' | 't
 }
 /** Beats of the clock in one second, at ordinary speed. */
 const BEATS = 10
+/** Squares per second, for whoever walks or runs in a sequence. */
+const [STROLLING, RUNNING] = [2, 4.6]
+interface Stroll { x: number; y: number; height: number; facing: number; pace: number }
 /** Of the way between the usual pace and the one of the player: how much of it one beat takes, up and down. And beats without danger before anybody hurries again. */
 const [RISE, BRAKE, CALM] = [0.125, 0.34, 10]
 /** From this many squares on, looking for a way takes long enough to be seen. */
@@ -348,6 +351,8 @@ export class Tale {
   #spoils: string[] | null = null
   /** The sequence that runs, and the game as it was before it. */
   #showing: { run: Showing; before: Game<World> } | null = null
+  /** Whom a sequence lets walk, and where they are in the picture. The game knows nothing of it. */
+  #strolls: ReadonlyMap<string, Stroll> | null = null
   /** Before what led to this fight. */
   #calm: Game<World> | null = null
   /** How the next fight begins, and how this one did: for another try. */
@@ -1960,6 +1965,8 @@ export class Tale {
     const lights = this.#lights()
     this.#o.screen.pose(this.people.map((id): Pose => {
       const [now, old] = [this.places[id]!, this.#before[id] ?? this.places[id]!]
+      const stroll = this.#strolls?.get(id)
+      if (stroll) return { id, ...stroll, light: lights[id] ?? null }
       const far = Math.hypot(now.x - old.x, now.y - old.y, (now.height - old.height) / 5)
       return { id, ...this.#between(id), facing: now.facing, pace: this.roaming && far > 0.01 && far < 1.5 ? far * BEATS * (Number.isFinite(speed) ? speed : 1) : 0, ...this.#seat(id), ...(low.includes(id) ? { sneaks: true } : {}), light: lights[id] ?? null }
     }))
@@ -2519,14 +2526,46 @@ export class Tale {
     }
     const placeOf = (key: string): [number, number] | null => {
       const [who, spot, way, object] = [whoIs(key), this.scene.spots.find((s) => s.key === key), this.passages.find((p) => p.key === key), this.scene.objects.find((o) => o.key === key)]
-      const at = who !== null && this.places[who] ? this.middleOf(who) : spot ? this.spotMiddle(spot) : way ? way.at : object ? this.objectMiddle(object) : null
+      const at = who !== null && this.places[who] ? (strolls.get(who) ?? this.middleOf(who)) : spot ? this.spotMiddle(spot) : way ? way.at : object ? this.objectMiddle(object) : null
       return at && [at.x, at.y]
     }
-    const run = new Showing(sequence, { camera: this.#o.screen.camera?.() ?? null, with: params, placeOf, move, sound: (sound, how) => this.#o.screen.sound?.(sound, how), next: () => { next(); this.#settle() } })
+    const strolls = new Map<string, Stroll>()
+    this.#strolls = strolls
+    const walk = (key: string, { from, to, run }: SequenceWalk) => {
+      const who = whoIs(key)
+      if (who === null) throw new Error(`Nobody here is called "${key}".`)
+      const stands = this.places[who]
+      if (!stands || !this.people.includes(who)) return null
+      const { ground, content } = this.deps
+      const { world } = this.game
+      const end = (it: SequenceWalk['to']) => {
+        if (it === undefined) return stands
+        const at = typeof it === 'string' ? placeOf(it) : it
+        if (!at) throw new Error(`Nobody and nothing here is called "${String(it)}".`)
+        return placeNear(ground, standIn(ground, { at }), { objects: world.objects }, walkerOf(world.game, content, who)) ?? standIn(ground, { at })
+      }
+      const way = findWay(ground, end(from), end(to), { objects: world.objects }, walkerOf(world.game, content, who, { opens: true }))
+      const long = way?.points.reduce((sum, p, i) => sum + (i === 0 ? 0 : p.cost), 0) ?? 0
+      if (!way || !(long > 0)) return null
+      const pace = run ? RUNNING : STROLLING
+      return {
+        seconds: long / pace,
+        step: (gone: number) => {
+          const { at } = along(way, gone * pace)
+          const old = strolls.get(who)
+          const over = gone * pace >= long
+          // Where they really stand they also look where they really look.
+          if (over && to === undefined) return void strolls.delete(who)
+          strolls.set(who, { x: at.x, y: at.y, height: ground.heightAt(at), facing: over ? old?.facing ?? stands.facing : facingTo(at, along(way, gone * pace + 0.3).at, old?.facing ?? stands.facing), pace: over ? 0 : pace })
+        },
+      }
+    }
+    const run = new Showing(sequence, { camera: this.#o.screen.camera?.() ?? null, with: params, placeOf, move, walk, sound: (sound, how) => this.#o.screen.sound?.(sound, how), next: () => { next(); for (const [who, it] of strolls) if (it.pace === 0) strolls.delete(who); this.#settle() } })
     this.#showing = { run, before }
     this.#o.changed()
     const end = await run.ended
     this.#showing = null
+    this.#strolls = null
     if (end.how === 'closed') return
     if (end.how === 'broken' && !failed) {
       console.error(end.error)

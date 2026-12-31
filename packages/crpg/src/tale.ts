@@ -6,7 +6,7 @@ import { beginsAt } from './music.ts'
 import { posesAs, setOut } from './meet.ts'
 import { layBodies } from './loot.ts'
 import { layGrounds } from './underfoot.ts'
-import { fillChests, freePlace, newRun, placeAt, type RunDeps } from './run.ts'
+import { facingTo, fillChests, freePlace, middleOf, newRun, placeAt, type RunDeps } from './run.ts'
 import { inLand, type ObjectState } from './scene.ts'
 import type { StoryWorld } from './story.ts'
 import { isElsewhere } from './elsewhere.ts'
@@ -24,6 +24,11 @@ export function sceneWorld({ scene, ground, content }: RunDeps, prepared: { stat
   setOut(full, { scene, ground, content })
   return layGrounds(full, { scene, ground, content })
 }
+/** What a story can send somebody to by its key. */
+export function placeCalled(scene: RunDeps['scene'], key: string): { at: readonly [number, number]; height?: number | undefined } | null {
+  const object = scene.objects.find((o) => o.key === key)
+  return scene.spots.find((s) => s.key === key) ?? scene.passages.find((p) => p.key === key) ?? (object ? middleOf(object) : null)
+}
 /** Whoever has come without having a place yet gets the one of the scene, or one beside the party. Those who left lose theirs. */
 export function arrivals(world: StoryWorld, { scene, ground, content }: RunDeps, ids: Readonly<Record<string, string>>, keys?: readonly string[]): StoryWorld {
   const { creatures } = world.game
@@ -38,6 +43,14 @@ export function arrivals(world: StoryWorld, { scene, ground, content }: RunDeps,
     const chest = posesAs({ ...next, ids: { ...next.ids, ...ids } }, { scene }, id)
     if (chest) { next.places[id] = placeAt(ground, standIn(ground, chest), chest.turn); continue }
     const beside = next.places[creatures[id]!.link?.to ?? ''] ?? next.places[world.march.leader ?? ''] ?? next.places[world.game.party[0]?.creature ?? '']
+    // The story has sent them: beside the party, or to something in the scene. They look at the party.
+    const sent = keys ? undefined : world.sent?.[id]
+    const goal = sent === undefined || sent === 'party' ? null : placeCalled(scene, sent)
+    if (sent !== undefined && (goal || beside)) {
+      const at = freePlace(next, { scene, ground, content }, id, goal ? standIn(ground, goal) : beside!)
+      next.places[id] = { ...at, facing: beside ? facingTo(at, beside, at.facing) : at.facing }
+      continue
+    }
     const [dx, dy] = entry ? [(entry.looks?.[0] ?? scene.size[0] / 2) - entry.at[0], (entry.looks?.[1] ?? scene.size[1] / 2) - entry.at[1]] : [0, 1]
     next.places[id] = freePlace(next, { scene, ground, content }, id, entry ? standIn(ground, entry) : (beside ?? { x: 0.5, y: 0.5, layer: 0 }), Math.round((Math.atan2(dx, dy) * 180) / Math.PI))
   }
@@ -48,6 +61,7 @@ export function arrivals(world: StoryWorld, { scene, ground, content }: RunDeps,
     if (link?.by !== undefined && !dead && master && !next.places[id]) next.places[id] = freePlace(next, { scene, ground, content }, id, master, master.facing)
   }
   if (keys) return next
+  delete next.sent
   Object.assign(next, layBodies(next, content))
   const staying = new Set(Object.values(world.creatures).filter((id) => !visible(world).includes(id)))
   for (const id of staying) if (!world.game.creatures[id]?.dead) { delete next.places[id] }

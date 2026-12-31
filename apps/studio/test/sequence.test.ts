@@ -33,9 +33,9 @@ function open(sequences: Record<string, Sequence> = good, saved?: SavedTale) {
   camera.setBounds([16, 12])
   camera.setLimits({ near: 6, far: 30 })
   camera.look(4, 8)
-  const seen = { sounds: [] as unknown[], moves: [] as string[], states: {} as Readonly<Record<string, string>>, actors: [] as string[] }
+  const seen = { poses: {} as Record<string, { x: number; y: number; pace: number }>, sounds: [] as unknown[], moves: [] as string[], states: {} as Readonly<Record<string, string>>, actors: [] as string[] }
   const gesture = (who: string, movement: string) => { if (movement === 'gone') throw new Error('There is no movement called "gone".'); if (who === tale.creatureOf('character.warden')) return null; seen.moves.push(movement); return { seconds: 1.6, stop: () => seen.moves.push('stop') } }
-  const screen = { gesture, sound: (name: string, how: object) => { seen.sounds.push([name, how]) }, setActors: (views: { label: string }[]) => { seen.actors = views.map((v) => v.label) }, play: async (steps: Cue[][]) => { for (const cue of steps.flat()) if (cue.type === 'appear') seen.actors.push(cue.actor.label) }, roll: async () => {}, skip() {}, pose() {}, setStates: (states: Readonly<Record<string, string>>) => { seen.states = states }, camera: () => camera }
+  const screen = { gesture, sound: (name: string, how: object) => { seen.sounds.push([name, how]) }, setActors: (views: { label: string }[]) => { seen.actors = views.map((v) => v.label) }, play: async (steps: Cue[][]) => { for (const cue of steps.flat()) if (cue.type === 'appear') seen.actors.push(cue.actor.label) }, roll: async () => {}, skip() {}, pose: (all: { id: string; x: number; y: number; pace: number }[]) => { seen.poses = Object.fromEntries(all.map((it) => [it.id, it])) }, setStates: (states: Readonly<Record<string, string>>) => { seen.states = states }, camera: () => camera }
   const session = new Session(content, screen as never, { scene, ids: prepared.ids, state: prepared.state } as never)
   const tale = new Tale({ story, scene, ids: prepared.ids, ground: groundOf(scene, footprint, land), content, session, screen: screen as never, leader: () => null, changed: () => {}, random: () => 0.5, sequences, saved })
   const go = async (seconds: number) => { for (let i = 0; i < seconds * 20; i++) { tale.tick(0.05); await settle() } }
@@ -152,6 +152,57 @@ it('somebody does a movement, and the show waits for its end', async () => {
     await settle()
     expect(wrong.tale.complaint).toContain(who === 'speaker' ? 'no movement called "gone"' : 'Nobody here is called "character.nobody"')
   }
+})
+it('somebody runs up to the party, around the wall, and stands there afterwards', async () => {
+  const effects: Sequence['effects'] = [{ do: 'arrive', with: { character: 'character.warden' } }, { do: 'go-to', with: { character: 'character.warden', to: 'party' } }]
+  const show: Sequence['show'] = async (stage) => { stage.next(); stage.next(); await stage.walk('character.warden', { from: [14, 2], run: true }); await stage.wait(1) }
+  const one = open(with_({ effects, show }))
+  await one.pull()
+  await one.go(0.05)
+  const warden = one.tale.creatureOf('character.warden')!
+  const party = one.tale.places[one.tale.leader!]!
+  const far = () => Math.hypot(one.seen.poses[warden]!.x - party.x, one.seen.poses[warden]!.y - party.y)
+  // The game knows them beside the party already. The eyes see them coming.
+  expect(Math.hypot(one.tale.places[warden]!.x - party.x, one.tale.places[warden]!.y - party.y)).toBeLessThan(2.5)
+  expect(far()).toBeGreaterThan(8)
+  expect(one.seen.poses[warden]!.pace).toBeGreaterThan(3)
+  let last = far()
+  for (let i = 0; i < 4; i++) { await one.go(0.3); expect(far()).toBeLessThan(last); last = far() }
+  await one.go(4)
+  expect(one.tale.showing).toBe(false)
+  expect(one.seen.poses[warden]).toMatchObject({ x: one.tale.places[warden]!.x, y: one.tale.places[warden]!.y, pace: 0 })
+  expect(one.tale.complaint).toBeNull()
+  // Whoever skips it finds them at the same place.
+  const skipped = open(with_({ effects, show }))
+  await skipped.pull()
+  await skipped.go(0.5)
+  skipped.tale.skip()
+  await settle()
+  expect(skipped.tale.places[warden]).toEqual(one.tale.places[warden])
+  // Whoever is not there holds nobody up, and a wrong name is said.
+  const away = open(with_({ show: async (stage) => { await stage.walk('character.warden', { to: 'rope' }); stage.next(); await stage.wait(1) } }))
+  await away.pull()
+  await away.go(0.1)
+  expect([away.kept().gate, away.tale.complaint]).toEqual(['closed', null])
+  const wrong = open(with_({ show: async (stage) => stage.walk('character.nobody', { to: 'rope' }) }))
+  await wrong.pull()
+  await settle()
+  expect(wrong.tale.complaint).toContain('Nobody here is called "character.nobody"')
+})
+it('the story sends somebody across the scene, and home again', async () => {
+  const { tale } = open()
+  const at = () => tale.places[tale.creatureOf('character.warden')!]
+  const send = (to: string) => tale.change([{ do: 'go-to', with: { character: 'character.warden', to } }])
+  // Who is not here stays away.
+  expect([send('rope'), at()]).toEqual([null, undefined])
+  expect(tale.change([{ do: 'arrive', with: { character: 'character.warden' } }])).toBeNull()
+  const home = at()!
+  expect([Math.floor(home.x), Math.floor(home.y)]).toEqual([9, 7])
+  expect(send('rope')).toBeNull()
+  expect(Math.hypot(at()!.x - 5.5, at()!.y - 8.5)).toBeLessThan(2)
+  expect(send('home')).toBeNull()
+  expect(at()).toEqual(home)
+  expect(tale.game.world.sent).toBeUndefined()
 })
 it('a show without an end can be skipped, and leaving the game gives the camera back', async () => {
   let signal: AbortSignal | null = null
