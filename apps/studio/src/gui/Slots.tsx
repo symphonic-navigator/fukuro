@@ -2,7 +2,7 @@
 // What lies where and what a press does: game/desk.ts and docs/cookbook/change-the-action-bar.md.
 import { COLUMN, everything, front, GROUND_ROLES, isGroup, keyOf, nameOfPage, PLACES, SWITCHES, type Ability, type BarPlace, type What } from '@fukuro/crpg'
 import { Frame, Glyph, toUi } from '@fukuro/ui'
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, type CSSProperties, type PointerEvent as Pointer, type ReactNode } from 'react'
 import { carrierOf, landOn, nameOfPlace } from '../game/carry.ts'
 import { flips, LOCK, STRIP, type Cell } from '../game/desk.ts'
 import { symbolOf } from '../game/symbols.ts'
@@ -13,6 +13,8 @@ const german = typeof navigator !== 'undefined' && navigator.language.startsWith
 const KEYS = [...'1234567890', ...(german ? 'ß´' : '-=')]
 
 interface PlaceProps { studio: Studio; place: BarPlace; ability: Ability | null; cell?: Cell | null; /** With more than one: a group, and this one lies in front. */ group?: Ability[] | undefined; what: What | null; mine: boolean; onLook?: ((at: BarPlace | null) => void) | undefined; /** What is written beside the sign, in a wide place. */ words?: ReactNode }
+/** The mouse itself has moved here. One that only lies there while the bar changes under it, or while somebody holds a controller, looks at nothing. */
+const looks = (studio: Studio, e: Pointer): boolean => e.pointerType !== 'touch' && !studio.pad.active && (e.movementX !== 0 || e.movementY !== 0)
 function Slot({ studio, place, ability, cell, group, what, mine, onLook, words }: PlaceProps) {
   const desk = studio.desk!
   const { carried, light, page } = desk
@@ -49,7 +51,7 @@ function Slot({ studio, place, ability, cell, group, what, mine, onLook, words }
     else if (ability) desk.openAt(ability)
   }
   return (
-    <span className="g-place" data-place={nameOfPlace(place)} onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook?.(place) }} onPointerLeave={() => onLook?.(null)}>
+    <span className="g-place" data-place={nameOfPlace(place)} onPointerMove={(e) => { if (looks(studio, e)) onLook?.(place) }} onPointerLeave={() => onLook?.(null)}>
       <button type="button" className="g-slot" data-lit={lit ? (carried ? 'hand' : '') : undefined} data-group={group ? '' : undefined} data-round={(!upper && place.slot >= SWITCHES) || undefined} data-stands-in={cell?.wanted ? '' : undefined} data-on={aimed || undefined} data-off={(ability?.problem || ability?.nobody) && !book ? '' : undefined} data-active={stance?.on === true || undefined} data-moving={moving || undefined} data-wanting={carried !== null || undefined}
         aria-label={`${name}${(ability?.problem ?? ability?.nobody) && !book ? `, ${ability!.problem ?? ability!.nobody}` : ''}`} aria-expanded={group ? desk.opened === place.slot : undefined} tabIndex={-1} onClick={press} onContextMenu={(e) => { e.preventDefault(); other() }} onDragStart={(e) => e.preventDefault()}
         data-holds="" data-wide={words !== undefined || undefined} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onPointerDown={(e) => { stop(); held.current = null; if (canPrefer && e.button === 0) held.current = setTimeout(() => { held.current = desk.prefer(place) ? 'locked' : null }, LOCK); if (!book && !group && e.button === 0 && desk.canLock(ability)) held.current = setTimeout(() => { held.current = desk.lock(place) ? 'locked' : null }, LOCK); if (what && book && !carried) carrierOf(desk).press(e, what, place, landOn(desk)) }}>
@@ -116,7 +118,7 @@ function Strip({ studio, id, onLook }: { studio: Studio; id: string; onLook?: Pl
         const symbol = symbolOf(ability, studio.session!.snapshot.state, content)
         const slot = STRIP + n
         return (
-          <button key={ability.key} type="button" tabIndex={-1} className="g-slot g-mini" data-round data-active data-lit={desk.light?.slot === slot ? '' : undefined} aria-label={`${ability.name} is on. Switch it off`} onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook?.({ slot }) }} onPointerLeave={() => onLook?.(null)} onClick={() => desk.switchOff(n)}>
+          <button key={ability.key} type="button" tabIndex={-1} className="g-slot g-mini" data-round data-active data-lit={desk.light?.slot === slot ? '' : undefined} aria-label={`${ability.name} is on. Switch it off`} onPointerMove={(e) => { if (looks(studio, e)) onLook?.({ slot }) }} onPointerLeave={() => onLook?.(null)} onClick={() => desk.switchOff(n)}>
             <Frame kind="slot" as="span"><Glyph name={symbol.glyph} color={symbol.color} size="66%" /></Frame>{ability.locked && <i className="g-locked" aria-hidden><Glyph name="lock" size="80%" /></i>}
           </button>
         )

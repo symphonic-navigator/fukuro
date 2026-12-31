@@ -101,6 +101,7 @@ pnpm dev     # open burning-hall, press Play
 ```
 
 - Point at an enemy, press X: the card beside the bar shows the painted die against this enemy, also if they are still too far away.
+- Leave the mouse on a skill and end the turn: the next hero shows the squares they can reach. The same as soon as a controller is used.
 - Use something out of a group twice. The second time it lies in front. Hold A or the mouse in an open group: it lies in front and nothing is used.
 - Use up what lies in front: another one stands in, with an hourglass. Rest: the first one is back.
 - Open the book, turn to a new page, lay something down, mark the page for fights. It comes up when one begins.

@@ -109,7 +109,7 @@ export class Desk {
   marked: string | null = null
   /** Where the light of a controller is in the bar. 0 to 11 is the lower row, 12 to 23 the open page of the upper one, and from STRIP on what is switched on and shown above both. `i` is the place inside the open group. */
   light: BarPlace | null = null
-  /** The place the mouse is on. */
+  /** The place the mouse is on, if it has moved since the turn began, and nobody holds a controller. */
   over: BarPlace | null = null
   /** The place whose group is open. */
   opened: number | null = null
@@ -195,6 +195,8 @@ export class Desk {
       this.complaint = null
       this.carried = null
       this.#came = null
+      // A mouse that was left on the bar looks at nothing: the squares they can reach come first.
+      this.over = null
       if (other) this.#turnBar()
     }
     // While the score plays nobody has an order to give, but it is still the same turn.

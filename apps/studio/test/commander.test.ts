@@ -674,6 +674,21 @@ test('to look at a skill in the bar is enough to see on whom it works', async ()
   desk.enterBar({ slot })
   expect(commander.overlays()).toMatchObject({ notes: { orc: works('95%') } })
 })
+test('a mouse that only rests on the bar hides no squares once somebody else has the turn', async () => {
+  const { session, commander } = await table('brana', [{ hero: hero('fighter', 3), at: [1, 5] }, { hero: hero('rogue', 3), at: [4, 5] }, { monster: 'creature.orc', at: [15, 11] }])
+  const desk = new Desk(commander)
+  session.subscribe(() => desk.follow())
+  const reach = () => [...(commander.overlays().squares!.reach ?? [])].length
+  const slot = desk.bar('brana').findIndex((it) => it !== null && 'kind' in it && it.kind === 'charge')
+  desk.lookAt({ slot })
+  expect(reach()).toBe(0)
+  const friend = Object.values(session.snapshot.state.creatures).find((c) => c.side === 'heroes' && c.id !== 'brana')!.id
+  const { state } = session.snapshot
+  const { encounter } = state
+  session.put({ ...state, encounter: { ...encounter!, current: encounter!.order.findIndex((it) => it.creature === friend), turns: { ...encounter!.turns, [friend]: { ...encounter!.turns['brana']! } } } })
+  expect([commander.actor, desk.selected, desk.over]).toEqual([friend, friend, null])
+  expect(reach()).toBeGreaterThan(0)
+})
 test('Cleave is green only where it can go on to a second one, also after walking there', async () => {
   const { commander } = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [3, 3] }, { monster: 'creature.ghoul', at: [4, 3] }, { monster: 'creature.ghoul', at: [4, 4] }, { monster: 'creature.wolf', at: [3, 1] }])
   commander.arm({ kind: 'action', action: 'action.cleave' })

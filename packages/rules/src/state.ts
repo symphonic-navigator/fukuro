@@ -136,6 +136,9 @@ export const InstanceSchema = z.strictObject({
 })
 export type Instance = z.infer<typeof InstanceSchema>
 
+/** Who has failed at a thing → their level then. */
+const TriesSchema = z.record(z.string(), z.number())
+export type Tries = z.infer<typeof TriesSchema>
 export const TRAP_STATES = ['armed', 'disarmed', 'sprung'] as const
 export const ZoneTrapSchema = z.strictObject({
   is: z.enum(TRAP_STATES),
@@ -149,6 +152,8 @@ export const ZoneTrapSchema = z.strictObject({
   by: z.string().nullable(),
   /** Rounds until it is ready again. */
   back: z.number().nullable(),
+  /** Who has failed to disarm it, in games where nobody may try as often as they like. */
+  tried: TriesSchema.optional(),
 })
 export type ZoneTrap = z.infer<typeof ZoneTrapSchema>
 export const ZoneSchema = z.strictObject({
@@ -399,6 +404,10 @@ export const GameStateSchema = z.strictObject({
   foesDie: z.string().optional(),
   /** How hidden things are noticed in passing. Without it: whoever sees the place rolls, and again with every 10 feet they get nearer. */
   noticing: z.enum(['once-a-level']).optional(),
+  /** How often everybody may try the same lock or trap. Without it: as in the rulebook, again and again. */
+  tries: z.enum(['once-a-level', 'once']).optional(),
+  /** Who has failed at what, for things the rules know only by name, such as locks. Kept only with `tries`. */
+  tried: z.record(z.string(), TriesSchema).optional(),
   /** Rounds of 6 seconds since the game began. */
   clock: z.number(),
   counter: z.number().int(),

@@ -31,6 +31,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Sort or group the bestiary another way, or show more in its entries | [sort-the-bestiary.md](sort-the-bestiary.md) |
 | Let a key open something and vanish, or let an item be put to a thing | [use-an-item-on-a-thing.md](use-an-item-on-a-thing.md) |
 | Add a chest, loot on an enemy, or the stash at home | [add-loot.md](add-loot.md) |
+| Give everybody one try at a lock or a trap, instead of again and again | [give-everybody-one-try.md](give-everybody-one-try.md) |
 | Say how risky it is to smash a chest, for the game, a chest or a thing in it | [let-chests-be-smashed.md](let-chests-be-smashed.md) |
 | Add something to read: a letter, a note, a diary the party finds | [add-something-to-read.md](add-something-to-read.md) |
 | Add something that is only there to be sold, such as a pelt or a pound of saffron | [add-trade-goods.md](add-trade-goods.md) |

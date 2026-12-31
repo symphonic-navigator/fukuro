@@ -598,6 +598,8 @@ export const SettingsSchema = z.strictObject({
   noticing: z.enum(['every-10-feet', 'once-a-level']).default('every-10-feet'),
   /** For the game: whether hidden things are noticed in passing through an open door or a window, too. Off: whoever is in a house notices only what is in there, and whoever is outside nothing in a house. What a house is follows from the roofs of the scene or its landscape. Traps are seen all the same. Walls are never looked through. */
   'noticing-through-doors': z.boolean().default(true),
+  /** For the game: how often everybody may try the same lock or trap. "rulebook": a lock again and again, a trap until it goes off. "once-a-level": one try, and another one after a new level. "once": one try, for good. Whoever has not tried yet always may. */
+  tries: z.enum(['rulebook', 'once-a-level', 'once']).default('rulebook'),
   /** For the game: how everybody can keep a dying friend from bleeding to death in a fight, without magic. "rulebook": a check with Heal against 15. "none": only magic helps. Or an action of the game with `aid`, such as action.field-surgery. */
   'first-aid': z.union([z.enum(['rulebook', 'none']), z.string().regex(/^action\./)]).default('rulebook'),
   /** For the game: how clever enemies are, as a factor on what is clever in them. 0.35 is dull, 1 as they are made, 2.6 nearly perfect. What they want stays the same. */
