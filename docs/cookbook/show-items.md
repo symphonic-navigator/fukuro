@@ -60,6 +60,7 @@ Use this for every window with things in it: a chest, a shop, a reward. It has t
    | `has` | Theirs already | None |
 
    `ItemTile` and `ItemCard` draw all of it. A tile of your own takes `<ItemSigns fit={it.fit} />`.
+   What `featsOfParty(state, content, who, desk.party, base)` gives is the last thing `sheetOfThing` takes: whoever has feats for this kind of weapon.
 9. For the two filters, `sifted(list, kind, passes, rank)` gives what passes, the best first, and how much is hidden. Give it to `siftingOf`. `<Sieve>` draws the buttons, and the line that says how much is hidden. "Wearable" is one flick of the right stick from "All" (F), "Usables" one flick the other way (U).
 
 ## Check

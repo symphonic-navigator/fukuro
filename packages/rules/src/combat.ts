@@ -10,9 +10,10 @@ import type { Confirmation, EventOf, Veil } from './events.ts'
 import { stack } from './bonus.ts'
 import { addMonster, inSlot, refresh } from './build.ts'
 import type { DamagePart } from './moments.ts'
+import type { Content } from './content.ts'
 import { parseDice } from './expr.ts'
 import { facesOf, goodFaces, type Roll } from './faces.ts'
-import { SIZES, type Ability, type DamageType, type NaturalAttack, type Weapon } from './schema.ts'
+import { SIZES, type Ability, type DamageType, type NaturalAttack, type Weapon, type Feature } from './schema.ts'
 import { notice } from './secrets.ts'
 import { recognise } from './lore.ts'
 import { isWonOver } from './control.ts'
@@ -47,6 +48,16 @@ export interface Profile {
   weapon: Weapon | null
 }
 
+/** What a weapon is in the rules: the kind it names, or itself. */
+export const weaponKind = (content: Content, base: string): string => content.item(base).weapon?.kind ?? base
+/** Whatever is said of any of these is said of the weapon: itself, and the kind it is of. */
+export const weaponNames = (content: Content, base: string): string[] => [...new Set([base, weaponKind(content, base)])]
+/** What somebody has chosen for this kind of weapon, such as Weapon Focus. */
+export const weaponFeats = (w: World, id: string, base: string): Feature[] => {
+  const names = weaponNames(w.content, base)
+  const found = w.actives(id).filter((it) => it.owner === id && typeof it.instance.state['choice'] === 'string' && names.includes(it.instance.state['choice']))
+  return [...new Map(found.map(({ feature }) => [feature.id, feature])).values()]
+}
 export function profile(w: World, id: string, ref: string, options: { thrown?: boolean; offHand?: boolean } = {}): Profile {
   const creature = w.creature(id)
   const reach = w.stat(id, 'reach').total
@@ -82,7 +93,7 @@ export function profile(w: World, id: string, ref: string, options: { thrown?: b
     ref, name: item.name ?? definition.name, dice: resize(weapon.damage, SIZES.indexOf(sizeOf(w, id)) - SIZES.indexOf('medium')), types: weapon.types, crit: weapon.crit as [number, number],
     ranged, range: weapon.range ?? 0, reach: weapon.melee ? (weapon.reach ? { min: 5, max: reach * 2 } : { min: 0, max: reach }) : null,
     ability: ranged ? 'dex' : nimble(weapon.hands === 'light' || weapon.finesse), strength, touch: false,
-    tags: [ranged ? 'ranged' : 'melee', ...(thrown ? ['thrown'] : []), 'manufactured', weapon.training, { light: 'light', one: 'one-handed', two: 'two-handed' }[weapon.hands], ...weapon.types, item.base, ...definition.tags],
+    tags: [ranged ? 'ranged' : 'melee', ...(thrown ? ['thrown'] : []), 'manufactured', weapon.training, { light: 'light', one: 'one-handed', two: 'two-handed' }[weapon.hands], ...weapon.types, ...weaponNames(w.content, item.base), ...definition.tags],
     weapon,
   }
 }
@@ -234,7 +245,7 @@ export function previewAttack(w: World, options: AttackOptions): Preview {
     add(-2 * Math.max(0, Math.ceil(distance / Math.max(5, p.range)) - 1), 'range')
     if (inFight && engaged(w, target, attacker)) add(Number(w.rule(attacker, 'into-melee-penalty', query)), 'into melee')
   }
-  if (p.weapon && !w.rule(attacker, 'proficient', { tags: [p.weapon.training, w.itemState(slot.weapon).base] })) add(-4, 'not proficient')
+  if (p.weapon && !w.rule(attacker, 'proficient', { tags: [p.weapon.training, ...weaponNames(w.content, w.itemState(slot.weapon).base)] })) add(-4, 'not proficient')
   for (const worn of w.worn(attacker)) {
     const armor = w.content.item(worn.base).armor
     if (armor && armor.checkPenalty < 0 && !w.rule(attacker, 'proficient', { tags: [armor.kind, worn.base] })) add(armor.checkPenalty, 'untrained armor')

@@ -7,7 +7,7 @@ import { bracketsOf } from '../../game/brackets.ts'
 import { chaptersOf, type ChapterId } from '../../game/chapters.ts'
 import { FIGURES } from '../../game/making.ts'
 import type { PickGroup } from '../../game/level.ts'
-import { forWhat, pickCards, pressPick, type Card } from '../../game/picking.ts'
+import { forWhich, pickCards, pressPick, type Card } from '../../game/picking.ts'
 import { symbolOfClass } from '../../game/symbols.ts'
 import { signed } from '../../ui/parts.tsx'
 import { Asked } from './Asked.tsx'
@@ -184,7 +184,7 @@ export function PickList({ group, name, text, stage }: { group: PickGroup; name:
         {stage}
         <Detail>{looked ? <><h3>{looked.name}</h3><p><Told>{looked.text}</Told><ComesTo of={comesTo} /></p>{looked.because && <p className="g-bad">{looked.because}</p>}</> : <p className="g-soft">Nothing is chosen for you here.</p>}</Detail>
       </div>
-      {asked && <Asked title={`${asked.name}: which one?`} options={forWhat(who.content, asked)!} onPick={(what) => pick(asked.id, what)} onClose={() => setAsk(null)} />}
+      {asked && <Asked title={`${asked.name}: which one?`} options={forWhich(who.as().state, who.content, who.as().id, asked)} onPick={(what) => pick(asked.id, what)} onClose={() => setAsk(null)} />}
     </>
   )
 }

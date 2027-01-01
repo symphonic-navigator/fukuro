@@ -1,5 +1,5 @@
 // The weapon sets of a hero, ready to be shown: on the page of gear, on the wheel and beside the action bar.
-import { measures, roman, type Stack } from '@fukuro/crpg'
+import { kindOfWeapon, measures, roman, type Stack } from '@fukuro/crpg'
 import type { ThingPicture, ThingReady } from '@fukuro/game'
 import { bareId, isTwoHanded, keeperOf, look, setsOf, type HandSet, type ItemState } from '@fukuro/rules'
 import { costOfSet, hasSets, holds, setsNow, underSet } from '../game/sets.ts'
@@ -18,7 +18,7 @@ export function setsShown(studio: Studio, id: string): SetShown[] {
       const text = (key: string) => all.find((m) => m.key === key)?.text ?? ''
       return { attack: text('attack'), damage: text('damage') }
     })
-    return { name: roman(i), held: i === active, set, words: items.map((it) => nameOfThing(likeOf(it), content)).join(' and ') || 'Bare hands', pictures: items.map((it) => pictureOfThing(likeOf(it), content)), numbers, ...costOfSet(studio, id, i) }
+    return { name: roman(i), held: i === active, set, words: items.map((it) => { const kind = kindOfWeapon(content, { item: it.base, ...(it.name ? { name: it.name } : {}) }); return `${nameOfThing(likeOf(it), content)}${kind ? ` (${kind})` : ''}` }).join(' and ') || 'Bare hands', pictures: items.map((it) => pictureOfThing(likeOf(it), content)), numbers, ...costOfSet(studio, id, i) }
   })
 }
 /** Whose sets need a thing. What somebody holds without ever having made a set belongs to their first one. */
