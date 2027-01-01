@@ -120,6 +120,9 @@ export interface LandScape {
   setParts?(parts: Record<string, string>): void
   /** Lightning: called for every picture while there is some, and once with level 0 when it is over. For materials that paint themselves. */
   setSky?(light: SkyLight): void
+  /** Files of its own, such as the models of houses: how many, and how many are still on their way. The loading screen waits for them.
+   *  One that cannot be had counts as come. */
+  files?(): { all: number; coming: number }
   dispose(): void
 }
 export type Asset = LandAsset | DeckAsset | StairsAsset | WallAsset | PropAsset | FloorAsset | FigureAsset
