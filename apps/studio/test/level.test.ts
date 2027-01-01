@@ -1,11 +1,12 @@
 // Choosing a level, before it is taken. Numbers from the rulebook.
 import { change, execute, look, openPicks, isOpen, skillRanks, syncFeatures, type GameState, type LevelUp } from '@fukuro/rules'
-import { hero, loadRules } from '@fukuro/rules-data/node'
+import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
+import { rulesContent } from '@fukuro/rules-data'
 import { prepare, SceneSchema } from '@fukuro/crpg'
 import { featCards, forWhat, pressFeat } from '../src/game/picking.ts'
 import { describe, expect, it } from 'vitest'
 import { growthOf } from '../src/gui/screen.ts'
-import { addRaise, addRank, addSpell, levelSheet, openWords, picksOf, skillsAsBefore, togglePick, withClass } from '../src/game/level.ts'
+import { addRaise, addRank, addSpell, alongWords, levelSheet, nextChoice, openWords, picksOf, skillsAsBefore, togglePick, withClass } from '../src/game/level.ts'
 
 const content = loadRules()
 /** A hero with the experience for a level. */
@@ -180,4 +181,26 @@ describe('the sign for a new level', () => {
     expect(look(keener, content, (w) => openPicks(w, id)).spells.some((s) => s.kind === 'known')).toBe(true)
     expect(signs(keener)).toBe('something is still to be chosen')
   })
+})
+
+it('says what a companion gains that goes up along with its master, and when there is something to choose for it', () => {
+  const choosy = rulesContent(loadDefinitions().map((it) => ((it.data as { id: string }).id === 'class.animal-companion' ? { ...it, data: { ...(it.data as object), choices: { trick: { at: [3, 6], from: ['feature.dodge', 'feature.power-attack'] } } } } : it)))
+  const ranger = hero('ranger', 4)
+  const { state, ids } = prepare(SceneSchema.parse({ name: 'T', size: [8, 8], creatures: [{ key: 'a', hero: { ...ranger, feats: [...(ranger.feats ?? []), 'feature.bond-wolf'] }, at: [1, 1], controller: 'player' }] }), choosy, { seed: 1 })
+  const id = ids['a']!
+  const wolf = Object.values(state.creatures).find((it) => it.link?.to === id)!
+  // The level of the ranger - 3: Core Rulebook, Hunter's Bond.
+  expect(nextChoice(state, choosy, wolf.id)).toBe(3)
+  expect(levelSheet(state, choosy, id, {}).along).toEqual([])
+  const [along] = levelSheet(state, choosy, id, withClass({}, 'class.ranger')).along
+  expect(along).toMatchObject({ id: wolf.id, from: 1, level: 2, open: false, next: 3 })
+  // From 2 to 3 hit dice, d8 each, and base attack 1 to 2: Core Rulebook, table of animal companions.
+  const [hp, attack] = ['Hit points', 'Attack'].map((name) => along!.numbers.find((it) => it.name === name)!)
+  expect(hp!.after - hp!.before).toBeGreaterThanOrEqual(5)
+  expect(attack!.after - attack!.before).toBe(1)
+  // With the third hit die comes the second feat, and it picks that by itself.
+  expect(along!.gains).toHaveLength(1)
+  const rex = { ...along!, name: 'Rex', gains: [{ name: 'Evasion', text: '' }], numbers: [{ name: 'Hit points', before: 13, after: 21 }, { name: 'Attack', before: 2, after: 4 }] }
+  expect(alongWords(rex)).toBe('Rex goes along to level 2: hit points 21, attack +4. New: Evasion.')
+  expect(alongWords({ ...rex, from: 0, open: true })).toBe('Rex comes along, at level 2: hit points 21, attack +4. There is something to choose for Rex.')
 })

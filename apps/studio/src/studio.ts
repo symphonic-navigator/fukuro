@@ -1464,8 +1464,8 @@ export class Studio {
       if (src) return { src, ...(whole ? {} : { frame: portrait.frame }) }
     }
     const wishes = isPainted(portrait) ? {} : portrait ?? {}
-    const creature = creatureShot(figure, this.hasFace(figure))
-    if (creature) { const src = this.faces.find(id, creature); return src ? { src, clear: true, square: true, back: wishes.back, ...(whole ? {} : { frame: CREATURE_FRAME }) } : undefined }
+    const creature = creatureShot(figure, this.hasFace(figure), whole)
+    if (creature) { const src = this.faces.find(whole ? `${id} whole` : id, creature); return src ? { src, clear: true, square: true, back: wishes.back, ...(whole ? {} : { frame: CREATURE_FRAME }) } : undefined }
     const photo = (now: number) => { const sitter = sitterOf(figure, expressionNow(wishes, { health: now, mood }), face.grown, this.hasFace(figure)); return sitter && { look: sitter, face: shotOf(wishes, roomFor(sitter, face.grown)) } }
     const wish = photo(health)
     // Whoever is hurt in a fight looks like it at once.

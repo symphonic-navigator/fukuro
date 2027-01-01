@@ -27,12 +27,12 @@ export function sitterOf(look: Look, expression = 'calm', grown?: Face['grown'],
 }
 /** These have drawn faces that say more in a small place than a photo. */
 const DRAWN = new Set(['figure.humanoid', 'figure.man', 'figure.woman', 'figure.beast', 'figure.spider', 'figure.elemental', 'figure.light'])
-/** The photo of a whole creature, for a figure of its own that is no person: a snake must not have the face of a man. Null for whoever has a face, taken or drawn. */
-export function creatureShot(look: Look, own = false): Wish | null {
+/** The photo of a creature, for a figure of its own that is no person: a snake must not have the face of a man. Large it is all of it, in small places its head. Null for whoever has a face, taken or drawn. */
+export function creatureShot(look: Look, own = false, whole = false): Wish | null {
   if (own || isPerson(look.asset) || DRAWN.has(look.asset)) return null
-  return { look: allOf(look), pixels: 256 }
+  return { look: allOf(look), pixels: 256, ...(whole ? {} : { head: true }) }
 }
-/** Where such a photo lies on a portrait: it is square, and all of it is worth seeing. */
+/** Where such a photo lies on a portrait: it is square, and nothing of it may be cut off. */
 export const CREATURE_FRAME = { x: 0, y: 1 / 7, side: 1 }
 /** Horns, a halo and animal ears need room above the head, so the camera steps back. */
 export const roomFor = (look: Look, grown?: Face['grown']): number => (grown ? 0.78 : look['ears'] ? 0.9 : 1)
