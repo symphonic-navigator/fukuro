@@ -38,6 +38,7 @@ Use this to say once, for a whole game, how strict or mild it is: whether fights
      time-to-notice: 2.2         # enemies far away look for a moment before they are sure
      stop-for-enemies: true      # time stops once when a group of them comes in sight
      told-interface: at-home     # a look the story puts on shows only where it belongs, until somebody is mythic
+     acts: { prologue: Prologue, war: The Long War } # the library sorts what was found to read by them
      coming-back: quiet          # nobody says the same twice in one conversation
      loot: { opens-after-a-fight: true } # what the beaten had shows by itself after a victory
      noise: { sneaking: 20 }     # the other distances stay as they are

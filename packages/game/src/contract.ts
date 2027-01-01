@@ -269,7 +269,7 @@ export interface PartProps<Id extends string = string> {
   every: Clock
 }
 /** Pages of the engine's book. A part with one of these names takes its place. */
-export const PAGE_IDS = ['map', 'journal', 'bestiary', 'grounds', 'hero', 'gear', 'potions', 'skills', 'feats', 'spells', 'formation', 'preparations', 'companions', 'camp'] as const
+export const PAGE_IDS = ['map', 'journal', 'bestiary', 'library', 'grounds', 'hero', 'gear', 'potions', 'skills', 'feats', 'spells', 'formation', 'preparations', 'companions', 'camp'] as const
 /** The three screens the pages stand on: what is out there, one hero, and all of you. */
 export const SCREEN_IDS = ['world', 'hero', 'party'] as const
 export type ScreenId = (typeof SCREEN_IDS)[number]

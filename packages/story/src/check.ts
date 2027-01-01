@@ -72,7 +72,8 @@ export function checkContent(content: StoryContent): Problem[] {
         continue
       }
       const kind = params[name] ?? params[`${name}?`]
-      if ((kind === 'number' && typeof value !== 'number') || (kind === 'flag' && typeof value !== 'boolean') || (kind && ['text', 'character', 'item', 'place', 'dialogue', 'merchant'].includes(kind) && typeof value !== 'string')) say(def, [...path, name], 'error', 'wrong-parameter', `"${name}" must be a ${kind}, not ${JSON.stringify(value)}.`)
+      if ((kind === 'number' && typeof value !== 'number') || (kind === 'flag' && typeof value !== 'boolean') || (kind && ['text', 'character', 'item', 'place', 'dialogue', 'merchant', 'act'].includes(kind) && typeof value !== 'string')) say(def, [...path, name], 'error', 'wrong-parameter', `"${name}" must be a ${kind}, not ${JSON.stringify(value)}.`)
+      else if (kind === 'act' && !(String(value) in content.settings.acts)) unknown(def, [...path, name], 'act', String(value), Object.keys(content.settings.acts))
     }
     if (complete) for (const p of Object.keys(params)) if (!p.endsWith('?') && !(p in given)) say(def, path, 'error', 'missing-parameter', `"${p}" is missing.`)
   }

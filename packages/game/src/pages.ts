@@ -804,12 +804,12 @@ export interface MomentNow {
 /** A feat, or something that class, species or background bring. `from` says which of them, such as "Ranger, level 2: Combat Style". */
 export interface Learned { id: string; name: string; text: string; glyph: string; from: string; /** What it comes to for this hero, if it depends on them: "+2 attacks of opportunity per round, from Dexterity bonus +2". */ comesTo?: string }
 export interface Pages {
-  /** What one knows of quests. `chosen` is the quest or the note that is read. */
+  /** What one knows of quests. `chosen` is the quest that is read. */
   journal: {
     data: {
       /** Open ones first, and of those the main ones first. */
       quests: readonly Quest[]
-      /** What the party has found to read, by place, the newest first. */
+      /** What the party has found to read, by place, the newest first. Our journal does not show it any more: it has a page of its own, `library`. */
       notes: readonly FoundNote[]
       /** The ID of the quest the player follows, or null. */
       following: string | null
@@ -863,6 +863,17 @@ export interface Pages {
       pin(): void
       /** What the journal beside the map can do. `show` moves the map to where the quest goes on. */
       journal: Pages['journal']['orders']
+    }
+  }
+  /** What the party has found to read: letters, notes, diaries. `chosen` is the ID of the document that is read. */
+  library: {
+    data: {
+      /** The acts of the story in which something was found, the newest first. `id` and `name` are null if the game has no acts: then it is one list. */
+      acts: readonly { id: string | null; name: string | null; /** By place, the newest first. */ documents: readonly FoundNote[] }[]
+    }
+    orders: {
+      /** This document has been read from now on. */
+      read(document: string): void
     }
   }
   /** The selected hero in numbers. The pages for levels and portraits lie behind it and belong to the program. `chosen` is the ID of a figure. */

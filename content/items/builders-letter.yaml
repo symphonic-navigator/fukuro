@@ -1,0 +1,10 @@
+id: item.builders-letter
+name: The Builder's Letter
+text: |-
+  To whoever gets this far.
+
+  I was paid for four traps and have built four. Nobody has paid me for the lever, so I did not tell them about it.
+
+  If you are reading this on the stairs, go back. If you are reading this at the chest, well done. Mind the door.
+slot: none
+note: true

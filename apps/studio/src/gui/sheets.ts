@@ -1,7 +1,7 @@
 // What the pages of the book are given: data ready to be shown, and orders. Ours and those of a game get it from here, so that both stay the same.
 // To hand another page over: docs/cookbook/hand-a-page-over.md
-import { BEAST_ORDERS, morningWords, nextOf, timesBeaten, withParts } from '@fukuro/crpg'
-import type { Hero, MapMark, PageOf, Pages, Person, Quest } from '@fukuro/game'
+import { BEAST_ORDERS, morningWords, nextOf, timesBeaten, withParts, type NoteToRead } from '@fukuro/crpg'
+import type { FoundNote, Hero, MapMark, PageOf, Pages, Person, Quest } from '@fukuro/game'
 import type { GameState } from '@fukuro/rules'
 import { isGlyph, type GlyphName } from '@fukuro/ui'
 import { jump, isJoined } from '../game/book.ts'
@@ -60,6 +60,8 @@ export function markFor(tale: Tale, mark: Mark): MapMark {
 /** One of the party. Whoever fights along without belonging to it is found as well. */
 const oneOf = ({ session, backstage }: Studio, party: readonly Hero[], id: string): Hero => party.find((it) => it.id === id) ?? heroOf(session!.snapshot.shown, backstage.everybody().find((it) => it.id === id)!, true)
 
+const toRead = ({ item, name, text, place, day, read, held }: NoteToRead): FoundNote => ({ id: item, name, text, place, day, read, held })
+
 const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) => Pages[Id] } = {
   journal(studio) {
     const tale = studio.tale!
@@ -71,9 +73,13 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
     const first = (a: Quest, b: Quest) => Number(b.status === 'active') - Number(a.status === 'active') || Number(b.main) - Number(a.main)
     const behind = (it: Quest): Quest[] => [it, ...quests.filter((q) => q.partOf === it.id).sort(first).flatMap(behind)]
     return {
-      data: { quests: quests.filter((q) => q.partOf === null).sort(first).flatMap(behind), notes: tale.notes.map(({ item, name, text, place, day, read, held }) => ({ id: item, name, text, place, day, read, held })), following: following?.quest ?? null, canShow: !tale.fighting },
+      data: { quests: quests.filter((q) => q.partOf === null).sort(first).flatMap(behind), notes: tale.notes.map(toRead), following: following?.quest ?? null, canShow: !tale.fighting },
       orders: { follow: (quest) => tale.followQuest(quest), show: (quest) => { if (jump(studio, 'map')) tale.showOnMap(quest) }, read: (note) => tale.readNote(note) },
     }
+  },
+  library({ tale: open }) {
+    const tale = open!
+    return { data: { acts: tale.library.map(({ id, name, notes }) => ({ id, name, documents: notes.map(toRead) })) }, orders: { read: (note) => tale.readNote(note) } }
   },
   map(studio, party) {
     const tale = studio.tale!

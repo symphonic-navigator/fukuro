@@ -20,7 +20,7 @@ Use this when a game should show a page of the book its own way: the companions 
    export default defineCode(() => ({ parts: [camp] }))
    ```
 
-   Every page of the book can be copied: `map`, `journal`, `hero`, `gear`, `potions`, `skills`, `feats`, `spells`, `formation`, `preparations`, `bestiary`, `grounds`, `companions` and `camp`. So can six windows outside the book: `goods`, the bag beside a chest, somebody who has fallen, or a merchant, `talk`, a conversation, `ready`, the card that gets the party ready, `difficulty`, the levels of difficulty, `quality`, that of the picture, and `replay`, who has done what in the last fight. What is always on the screen, such as the party and the action bar: [replace-a-piece-of-the-screen.md](replace-a-piece-of-the-screen.md).
+   Every page of the book can be copied: `map`, `journal`, `hero`, `gear`, `potions`, `skills`, `feats`, `spells`, `formation`, `preparations`, `bestiary`, `library`, `grounds`, `companions` and `camp`. So can six windows outside the book: `goods`, the bag beside a chest, somebody who has fallen, or a merchant, `talk`, a conversation, `ready`, the card that gets the party ready, `difficulty`, the levels of difficulty, `quality`, that of the picture, and `replay`, who has done what in the last fight. What is always on the screen, such as the party and the action bar: [replace-a-piece-of-the-screen.md](replace-a-piece-of-the-screen.md).
 2. `pnpm dev`, press Play, press N. It looks as before, but it is yours now.
 3. Change it. The page gets everything ready-made:
 
@@ -46,7 +46,8 @@ Use this when a game should show a page of the book its own way: the companions 
 
    | Page | `data` | `orders` |
    |---|---|---|
-   | `journal` | `quests` (open ones first, each with `text`, `objectives`, `next`), `notes` (what the party has found to read, by place, the newest first; `read` is false until somebody has read it), `following`, `canShow` | `follow(quest)`, `show(quest)` on the map, `read(note)`. `<NoteList>` inside `<QuestList>` and `<NoteText>` do all of it |
+   | `journal` | `quests` (open ones first, each with `text`, `objectives`, `next`), `following`, `canShow` | `follow(quest)`, `show(quest)` on the map. `notes` and `read(note)` are still there for older copies: what was found to read has the page `library` now |
+   | `library` | `acts` of the story, the newest first, each with its `name` and its `documents` (by place, the newest first; `read` is false until somebody has read it). `name` is null in a game without acts | `read(document)`. `<NoteList>` and `<NoteText>` do all of it |
    | `map` | `name`, `floors`, `floor`, `size`, `marks`, `picked`, `spot`, `feet`, `pinned` (there is a waypoint), `journal` (what the page of the journal gets, or null) | `pick(mark)`, `point(x, y)`, `turnTo(floor)`, `walk()`, `follow()`, `pin()` sets a waypoint or takes it away, `journal.follow(quest)`, `journal.show(quest)` |
    | `bestiary` | `groups` of creatures, `now`, `beside`, `other`, how they are sorted | `choose`, `version`, `pin`, `read`, and `turnGroup`, `turnOrder`, `turnShow` |
    | `companions` | `you`, `values` (which numbers there are), `people` (each with `regards`, `learned`, `memories`), `shared` | none: which one is looked at is the business of the page, `chosen` and `choose` keep it |

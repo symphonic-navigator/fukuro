@@ -1,8 +1,8 @@
 /** @jsxImportSource @fukuro/game */
 // The player's map: the scene from above, with everything one knows of, the places where the quests go on, and the player's own waypoints.
-// Where there is room, the journal stands beside it, and the quest that is read shows on the land. Notes the party has found are read there too.
+// Where there is room, the journal stands beside it, and the quest that is read shows on the land.
 import { definePart, type MapMark } from '@fukuro/game'
-import { Cap, Face, Float, Frame, Glyph, Land, NoteList, NoteText, Page, Plank, QuestList, QuestStory, useHand, type GlyphName } from '@fukuro/game/ui'
+import { Cap, Face, Float, Frame, Glyph, Land, Page, Plank, QuestList, QuestStory, useHand, type GlyphName } from '@fukuro/game/ui'
 
 const sign = (it: MapMark) => <>
   {it.leads && it.hero ? <Face id={it.hero} /> : it.kind === 'goal' ? <Float /> : it.glyph ? <b><Glyph name={it.glyph as GlyphName} size={17} /></b> : <i />}
@@ -17,16 +17,14 @@ export default definePart({
     const hand = useHand()
     const quest = picked?.quest
     const followed = quest ? quest.followed : picked?.followed ?? false
-    const read = journal && (journal.quests.find((q) => q.id === chosen) ?? journal.quests.find((q) => q.id === journal.following) ?? journal.quests[0])
-    const note = journal && (journal.notes.find((it) => it.id === chosen) ?? (read ? undefined : journal.notes[0]))
-    const shown = note ?? read
+    const shown = journal && (journal.quests.find((q) => q.id === chosen) ?? journal.quests.find((q) => q.id === journal.following) ?? journal.quests[0])
     return (
       <Page name="map" className="player-map" data-both={journal ? '' : undefined}>
         {journal && <div className="g-quests">
           {shown ? <>
             {hand !== 'mouse' && <span className="g-way-in"><Cap name="left" />Quests</span>}
-            <QuestList quests={journal.quests} shown={shown.id} following={journal.following} read={(id) => { if (id === shown.id) return; choose(id); orders.journal.show(id) }} follow={orders.journal.follow}><NoteList notes={journal.notes} shown={shown.id} read={choose} /></QuestList>
-            {note ? <article key={note.id} className="g-reading" data-ui-scroll><NoteText note={note} read={orders.journal.read} /></article> : read && <article key={read.id} className="g-reading" data-ui-scroll data-status={read.status}><QuestStory quest={read} quests={journal.quests} />{read.status === 'active' && !read.placed && <p className="g-soft">Nobody knows where this goes on.</p>}</article>}
+            <QuestList quests={journal.quests} shown={shown.id} following={journal.following} read={(id) => { if (id === shown.id) return; choose(id); orders.journal.show(id) }} follow={orders.journal.follow} />
+            <article key={shown.id} className="g-reading" data-ui-scroll data-status={shown.status}><QuestStory quest={shown} quests={journal.quests} />{shown.status === 'active' && !shown.placed && <p className="g-soft">Nobody knows where this goes on.</p>}</article>
           </> : <p className="g-none">Nothing yet. Talk to people.</p>}
         </div>}
         <div className="g-land">
