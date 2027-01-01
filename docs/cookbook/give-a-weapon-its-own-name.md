@@ -27,7 +27,7 @@ Use this when a weapon is called something else than in the rulebook: a bell cla
    | Card in the bag, a chest, a shop | "Heavy Mace, simple one-handed weapon", if the name does not say it already |
    | The same card | Everybody of the party with a feat for it: "Weapon Focus: +1 to hit". Not with `show-fit: false` |
    | Card of the attack, wheel of the weapon sets | The kind, and the feats of the hero |
-   | Choosing a feat for a weapon | The kind once, with "you have: Old Bell Clapper". What the hero has comes first |
+   | Choosing a feat for a weapon, for a new hero and with a new level | The kind once, with "Old Bell Clapper, in set I". What is in a weapon set of the hero comes first, with a gold line, then what lies in the bag. The card of the feat names the weapons in the sets too |
 
 5. In a script or a window: `weaponKind(content, base)` is the kind, `weaponNames` the weapon and its kind, `weaponFeats(w, id, base)` what somebody has chosen for it. All three are in `@fukuro/rules`. `kindOfWeapon` and `featsFor` in `@fukuro/crpg` are the same in words.
 
