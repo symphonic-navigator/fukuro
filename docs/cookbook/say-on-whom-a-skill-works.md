@@ -68,7 +68,7 @@ You say the condition once. The rings, the words beside the pointer, the minds o
 6. How far it goes: a line on the ground shows how far a skill reaches, as soon as the player chooses it or looks at it in the bar. You do nothing for it: it follows from `target.range`, from the reach of the weapon, or from its range when it shoots or is thrown.
 
    - Inside the line lies every square where the rules let somebody be a target. Walls cut it off.
-   - What walks up first, such as an attack or a trip, shows its line around the place where the walk ends while the player points at somebody.
+   - Whoever has to walk first sees the line around the place where the walk ends while they point at somebody.
    - There is no line if nothing on the map is too far away, for a cone or a line, for a charge, which shows its runs, and for what stays with whoever does it.
    - A script that sends something farther than `target.range` says would make the line lie. Write the range into `target`, with a formula if it grows: `"25 + 5 * floor(caster.level / 2)"`.
    - In code: `rangeSquares(w, { actor, action, casterLevel })` and `weaponSquares(w, actor, weapon, thrown)` in `packages/rules`. Any overlay draws it with `squares.range`, and a ring with `notes`: `{ text, fate, bad }`. `unmoved(w, { actor, action, casterLevel }, id)` says why it leaves somebody cold.
@@ -87,11 +87,27 @@ You say the condition once. The rings, the words beside the pointer, the minds o
    - It has to be on the one who uses it: `toggle`, or `apply` with `target: { kind: self }`. A spell cast on somebody else shows it with the ring, and later when pointed at. `affects: linked` and what somebody always has show nothing.
    - In code: `auraReach(state, content, who, feature, { seenBy })` in `packages/rules`, and the cue `wave`.
 
+8. Too far away? In a fight the hero goes there first, if the turn has time for the walk and the skill. You do nothing for it: it follows from `target` and `cost`.
+
+   - It works for blows, shots, throws, touches, spells at one or several, and areas. A cone or a line goes near enough to the enemy the player points at, and around friends if it can.
+   - They go to the nearest square from which it works, and no step farther. A way on which nobody may strike comes first, for spells and shots also a square beside nobody. Through something bad only if there is no other way, and then the game asks.
+   - Something in the way counts like too far: without a line of effect they go around the corner.
+   - The walk before a skill or a shot wants a second press. The player switches that off with **Ask before walking into range** in the settings (`asksToWalk`), and then one press does both. If somebody may strike on the way, or it leads through harm the party knows of, such as fire or a found trap, it always wants the second press. That holds for a plain blow with a few steps before it too. While a turn is written into the score nobody asks for the walk, because it can be taken back. In code: `commander.asksToWalk`, and `commander.waitsForYes` has the words while it waits.
+   - A skill for the whole turn leaves time for a 5-foot step and no more.
+   - Between fights nobody walks for a spell by themselves. Blows do: the fight begins first.
+   - The player sees the way, the square and the range from there beforehand. Chance and damage are those from there as well.
+   - `refuses` is asked as if they stood there already, like `lacks`.
+   - Somebody wants to be nearer than they have to be, such as for a bonus at short range? `commander.within = (actor, tags) => 30` says so in feet, with the tags of the shot. It is only a wish: without the time, or if somebody may strike on the way, they shoot from where they stand.
+
+9. Who may strike on the way: a red arrow from each of them to the place where they would, with their chance to hit. It is there for every walk, charge, shot and spell that lowers the guard, and you do nothing for it.
+
+   - In code: `foreseenStrikes(state, commands, content)` in `packages/rules` gives `{ who, at, chance, reason }` for orders that follow one another. Nothing happens and no die falls. Any overlay draws them with `strikes: [{ from, to, text }]`.
+
 ## Check
 
 ```sh
 pnpm check                                                                       # in a game
-npx vitest run apps/studio/test/commander.test.ts packages/rules-data/test/slice.test.ts packages/rules-data/test/auras.test.ts    # in the engine
+npx vitest run apps/studio/test/commander.test.ts apps/studio/test/walk-into-range.test.ts packages/rules-data/test/slice.test.ts packages/rules-data/test/auras.test.ts    # in the engine
 ```
 
 A test asks `shortfall(w, { actor, action, casterLevel }, target)` for `lacks` and `targetProblem` with the same arguments for `refuses`. Then choose the skill in a fight in the Studio, with somebody who fits and somebody who does not.

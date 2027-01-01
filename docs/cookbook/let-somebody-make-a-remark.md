@@ -80,7 +80,7 @@ pnpm play      # in a game: the same in the finished game
 ## Pitfalls
 
 - Keep it to one short sentence. The text stands as long as the recording lasts, or as long as it takes to read, at least three seconds.
-- A bark that comes while somebody talks waits until the conversation is over. A conversation cuts off a bark.
+- A bark that comes while somebody talks waits until the conversation is over. A conversation cuts off a bark: the line that was being said and all that follow it come once nobody talks or fights. A line with a `pause` never comes back alone, the one before it is said again too. Whoever is gone by then stays silent.
 - Only one voice sounds at a time. A shout in a fight cuts off the recording of a bark: its text then stays as long as it takes to read. The next line waits until nobody shouts.
 - The text goes along with the head, but never under the box of the quest: there it moves below or beside it.
 - Nobody has to notice a bark. What the player needs for a quest belongs into a dialogue or the journal.

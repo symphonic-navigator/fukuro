@@ -1,11 +1,11 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, type SequenceSound, type SequenceWalk, standIn, walkerOf, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, afterLastBlow, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit, hasRaids, nightHere, raidTonight, type NightHere, feed, hungryAt, sleepThrough, supperOf, type Supper,
+  SEQUENCE_OUTCOME, type SequenceSound, type SequenceWalk, standIn, walkerOf, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, afterLastBlow, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, sneakingSquares, spotsFor, standings, creptThrows, whyNoRest, whyNoSwap, whyNoVisit, hasRaids, nightHere, raidTonight, type NightHere, feed, hungryAt, sleepThrough, supperOf, type Supper,
   type Coat, type Companion, type FightScript, type NightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   changedClothes, wornByParty,
   belongsToParty, leftBehind, coins, dropItems, forSale, isForSale, keeping, load, lookedAt, markNew, moneyIn, stacksOf, unsellable, seatOf, restsHere, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, findsOf, isBlow, isStrike, kit, tells, throwsOf, fallTogether, type Ability,
-  eyeOf, foesInSight, RUN, regroup, setOff, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, bestPicker, type Picker, triedLock, triedTrap, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
+  eyeOf, gazes, RUN, foesInSight, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, bestPicker, type Picker, triedLock, triedTrap, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril, regroup, setOff,
   fileNotes, notesOf, readNote, isNeedless,
 } from '@fukuro/crpg'
 import type { ThingPicture } from '@fukuro/game'
@@ -15,6 +15,7 @@ import type { Line } from '../game/teller.ts'
 import type { Message, MessageKind } from '../game/messages.ts'
 import { groupWords, reachWords, sightWords, strikeWords, surprises, whyWords, type Began, type Meeting, type Why } from './meeting.ts'
 import { listed } from './peril.ts'
+import { spotWords, standingWords, type SpotWords, type StandingWords } from './sneaking.ts'
 import { knownTo, toldOf, wayShown } from './shown.ts'
 import { along, cutSquares, findWay, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, CarriedLight, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
@@ -160,8 +161,8 @@ export interface TaleOptions {
   tell?: (lines: Line[], after?: boolean) => void
   /** The answer that the player has picked, to be read aloud. Says whether it can be heard. */
   answer?: (line: Line) => boolean
-  /** Remarks in passing, to be shown over the head of whoever makes them and read aloud. None: be quiet, something else begins. */
-  bark?: (lines: Line[]) => void
+  /** Remarks in passing, to be shown over the head of whoever makes them and read aloud. None: be quiet, something else begins. Then it gives back what nobody has heard. */
+  bark?: (lines: Line[]) => Line[] | void
   /** The player is busy with a page of the book. What they change there is spoken of once it is closed. */
   reading?: () => boolean
   /** A page or a wheel is open: nobody walks, nobody notices anybody, and nothing begins by itself until it is closed. */
@@ -291,6 +292,8 @@ export class Tale {
   lines: Said[] = []
   /** What somebody has said in passing. It waits until nobody talks any more. */
   #remarks: Line[] = []
+  /** Remarks that a conversation has cut off. They come once nobody talks or fights, from whoever is still there. */
+  #cutOff: Line[] = []
   get news(): News[] { return this.session.messages.all.filter((it) => !it.going && it.kind !== 'note' && it.kind !== 'bad' && it.kind !== 'warn') }
   hit: Hit | null = null
   /** The next click attacks. */
@@ -364,7 +367,7 @@ export class Tale {
   /** How the next fight begins, and how this one did: for another try. */
   #opening: Beginning = {}
   #entry: { game: Game<World>; against: string[]; opening: Beginning } | null = null
-  #watched: { at: number; world: World; squares: { watched: string[]; glimpsed: string[] } } | null = null
+  #watched: { at: number; world: World; squares: ReturnType<typeof sneakingSquares> } | null = null
   /** Who shall roll, where the player has said so. */
   #hands = new Map<string, string>()
   /** The experience of everybody when it was last looked at. */
@@ -788,7 +791,7 @@ export class Tale {
     if (aim.do === 'talk' || aim.do === 'aid') return { title: this.nameOf(aim.id), lines: aim.do === 'talk' ? [this.hasSign(aim.id) ? 'Wants to talk to you' : 'Talk'] : [], sums: [] }
     const surprised = unawareOf(this.game.world, [aim.id]).length > 0
     if (this.strike) return this.#blowHint(this.strike, aim, surprised)
-    return { title: this.nameOf(aim.id), lines: [`Attack. ${this.nameOf(this.leader ?? '')} strikes first.`, ...(surprised ? ['Surprise! It strikes before they can do anything, and then each of you has one action.', ...(this.leader ? [reachWords(this.game.world, this.deps, this.leader, aim.id)] : [])] : ['They are on their guard: the initiative decides.']), ...(aim.character === null ? [] : ['There is no way back.'])], sums: [] }
+    return { title: this.nameOf(aim.id), lines: [`Attack. ${this.nameOf(this.leader ?? '')} strikes first.`, ...(surprised ? ['Surprise! It strikes before they can do anything. Each of you has one action, enough for one attack.', ...(this.leader ? [reachWords(this.game.world, this.deps, this.leader, aim.id)] : [])] : ['They are on their guard: the initiative decides.']), ...(aim.character === null ? [] : ['There is no way back.'])], sums: [] }
   }
   /** How the blow would go, and what comes of it. The fight begins first, so it may be too far away. */
   #blowHint({ who, ability, commander }: Strike, aim: Extract<Aim, { do: 'attack' }>, surprised: boolean): Hint {
@@ -804,7 +807,7 @@ export class Tale {
     const begins = !surprised ? 'They are on their guard: the initiative decides, and it is ready on the first turn.'
       : single ? 'They have noticed nothing, but this takes a whole turn: a single attack opens the fight, and it is ready after the round of surprise.'
       : whole ? 'They have noticed nothing, but this takes a whole turn: it is ready after the round of surprise.'
-        : far !== null || (reach?.startsWith('Too far') ?? walks) ? 'They have noticed nothing: each of you has one action.' : 'Surprise! It strikes before they can do anything, and then each of you has one action.'
+        : far !== null || (reach?.startsWith('Too far') ?? walks) ? 'They have noticed nothing: each of you has one action, enough for one attack.' : 'Surprise! It strikes before they can do anything. Each of you has one action, enough for one attack.'
     const lines = own.lines.filter((line) => !/^(Walks|5-foot step)/.test(line))
     return {
       ...own, lines: [...lines, begins, ...(reach !== null ? (far === null ? [reach] : []) : walks && !whole ? ['Too far for that one action.'] : []), ...(aim.character === null ? [] : ['There is no way back.'])],
@@ -847,13 +850,14 @@ export class Tale {
       squares: { ...this.#gaze(), ...(zone.length > 0 ? { zone } : {}), ...(aim?.do === 'trap' ? { area: this.game.world.game.zones[aim.key]!.trap!.area } : {}) }, ...(raised ? { raised } : {}), path: aim?.do === 'walk' && !this.hit?.actor ? [{ x: aim.to.x, y: aim.to.y, height: this.deps.ground.heightAt(aim.to) }] : [], grid: false,
     }
   }
-  /** Where one would be seen, as long as somebody sneaks. */
+  /** What sneaking is worth on each square around the hero. */
   #gaze(): Overlays['squares'] {
     const { world } = this.game
     const { leader } = this
     if (!this.roaming || leader === null || !world.sneaking.includes(leader)) return {}
     const at = Math.floor((world.game.clock * 60 + world.beat) / 5)
-    if (this.#watched?.at !== at || (world.rounds && this.#watched.world !== world)) this.#watched = { at, world, squares: watchedSquares(world, this.deps, leader) }
+    if (this.#watched && this.#holds) return this.#watched.squares
+    if (this.#watched?.at !== at || (world.rounds && this.#watched.world !== world)) this.#watched = { at, world, squares: sneakingSquares(world, this.deps, leader) }
     return this.#watched.squares
   }
   /** Everything one can turn to: people, places and things. */
@@ -1095,6 +1099,51 @@ export class Tale {
     return this.#eyes.all
   }
   #eyes: { of: Places; key: number; eyes: World['eyes']; notices: World['notices']; all: { id: string; full: number }[] } | null = null
+  /** How the dice stand against each enemy in sight, as long as somebody sneaks. */
+  get standings(): readonly (StandingWords & { id: string })[] {
+    if (!this.roaming || this.meeting || this.game.world.sneaking.length === 0) return []
+    const key = this.#glimpse()
+    if (this.#stands?.key !== key && !(this.#stands && this.#holds)) this.#stands = { key, all: standings(this.game.world, this.deps).map((it) => ({ id: it.by, ...standingWords(it, (id) => this.nameOf(id)) })) }
+    return this.#stands.all
+  }
+  #stands: { key: string; all: (StandingWords & { id: string })[] } | null = null
+  /** How well the hero sneaks where the player points, or else where they stand. Null: nobody sneaks, or no enemy is near. */
+  get footing(): (SpotWords & { there: boolean }) | null {
+    const { leader } = this
+    if (!this.roaming || this.meeting || leader === null || !this.sneaking) return null
+    const aim = this.aims ? null : this.aim(this.hit)
+    const to = aim?.do === 'walk' && !this.hit?.actor ? aim.to : null
+    const key = `${this.#glimpse()} ${leader} ${to ? `${Math.floor(to.x)},${Math.floor(to.y)},${to.layer}` : ''}`
+    if (this.#foot?.key !== key && !(this.#foot && this.#holds)) {
+      const { world } = this.game
+      const near = gazes(world, this.deps, [leader]).length > 0
+      const spot = near ? spotsFor(world, this.deps, leader, [to ?? world.places[leader]!])[0]! : null
+      this.#foot = { key, now: spot && { ...spotWords(spot, to !== null, (id) => this.nameOf(id)), there: to !== null } }
+    }
+    return this.#foot.now
+  }
+  #foot: { key: string; now: (SpotWords & { there: boolean }) | null } | null = null
+  /** Changes as often as anybody looks around. */
+  #glimpse(): string {
+    const { game, beat, sneaking } = this.game.world
+    return `${game.clock} ${Math.floor(beat / 5)} ${sneaking.join()}`
+  }
+  /** What has been rolled on tiptoe and has not been shown yet. */
+  #crept: GameEvent[] = []
+  #creeps = false
+  /** Dice are falling, or about to. Until they lie, neither the ground nor the words say what has come of them. */
+  get #holds(): boolean { return this.#creeps || this.#crept.length > 0 }
+  /** Nobody waits for these dice. What falls a moment later comes after them, so that each of them can be read. `now`: a fight begins. */
+  #showCrept(now = false): void {
+    if (this.#crept.length === 0 || (this.#creeps && !now)) return
+    const throws = creptThrows(this.#crept.splice(0), this.game.world.game)
+    if (throws.length === 0) return
+    this.#creeps = true
+    void this.#o.screen.roll(throws).finally(() => {
+      this.#creeps = false
+      if (!this.#closed) this.#o.changed()
+    })
+  }
   arm(on = !this.armed): void {
     this.forgetDeed()
     this.armed = on && this.roaming
@@ -1932,6 +1981,8 @@ export class Tale {
     if (!this.roaming) return
     this.#watched = null
     this.#order({ do: 'sneak', ...(this.leader === null ? {} : { who: this.leader, with: true }), on })
+    // What it is worth before the dice fall. They may fall before the next picture.
+    void [this.#gaze(), this.footing, this.standings]
     this.#o.changed()
   }
   /** Round by round without a fight. */
@@ -2034,6 +2085,8 @@ export class Tale {
     const { world, events } = done
     const before = this.game.world
     const news = world.game !== before.game
+    // First of all, so that nobody who hears of the news shows what has come of the dice.
+    this.#crept.push(...events.flatMap((e) => (e.type === 'rules' && e.event.type === 'crept' ? [e.event] : [])))
     this.game = { ...this.game, world }
     if (news) this.session.put(world.game)
     this.session.record(events.flatMap((e) => (e.type === 'rules' ? [e.event] : [])), world.game)
@@ -2046,6 +2099,7 @@ export class Tale {
     const rules = events.flatMap((e) => (e.type === 'rules' ? [e.event] : []))
     const finds = rules.flatMap((e) => findsOf(e, content))
     if (finds.length > 0) screen.tell?.(finds)
+    this.#showCrept(events.some((e) => e.type === 'noticed'))
     // Slipping is not shown on the road, getting up is.
     if (rules.length > 0) void screen.play(cuesFor(rules, world.game, content).map((step) => step.filter((c) => c.type !== 'posture' || c.posture === 'standing')))
     const changed = events.filter((e) => e.type === 'object')
@@ -2134,12 +2188,17 @@ export class Tale {
   tick(seconds: number): void {
     if (this.#closed) return
     if (!this.fighting && this.#o.holds?.()) return this.#pose(true)
+    if (this.#cutOff.length > 0 && !this.talk && !this.asking && !this.#showing && !this.fighting) {
+      const { creatures } = this.game.world.game
+      this.#remarks.unshift(...this.#cutOff.splice(0).filter(({ who }) => who === null || (creatures[who] && !this.isAway(who))))
+    }
     if (this.#remarks.length > 0 && !this.talk && !this.#showing) this.#o.bark?.(this.#remarks.splice(0))
     if (this.#lingering !== null && (this.#lingering -= seconds) <= 0) {
       this.#lingering = null
       void this.goOn()
     }
     if (this.fighting) return
+    this.#showCrept()
     this.#noticeClothes()
     if (this.#spoils && !this.#o.cheers?.()) this.#openSpoils()
     this.#showing?.run.tick(seconds)
@@ -2497,7 +2556,7 @@ export class Tale {
       this.#hand(step.talk)
       const { lines } = step.talk.view
       for (const line of lines) this.#feel(line.moods ?? {})
-      this.#o.bark?.([])
+      this.#cutOff.push(...(this.#o.bark?.([]) ?? []))
       this.#o.tell?.(lines.map(({ id, voice, text, gestures }) => this.#aloud(id, voice, text, gestures)), this.#answering)
       for (const line of lines) {
         const id = line.voice ? this.creatureOf(line.voice) : null

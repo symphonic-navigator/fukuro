@@ -1,0 +1,8 @@
+id: feature.dragon-blood-acid
+name: Blood of Acid
+text: "Your spells of acid hurt for 1 more per die. From level 3 on resistance 5 against acid."
+kind: class-feature
+modifiers:
+  - { stat: damage.die, value: 1, when: { tag: acid } }
+  - { stat: resist.acid, value: 5, when: { at-least: [class.sorcerer, 3] } }
+glyph: acid-pit

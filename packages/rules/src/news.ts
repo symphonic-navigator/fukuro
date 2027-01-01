@@ -1,5 +1,5 @@
 // What a question about a reaction tells: what is happening, to whom, and how bad it will be. Only what the side that is asked can know.
-import { goalOfSave, previewSave, tagsOf } from './actions.ts'
+import { goalOfSave, moreByDice, previewSave, tagsOf } from './actions.ts'
 import { averageHit, previewAttack } from './combat.ts'
 import { parseDice } from './expr.ts'
 import { facesOf, goodFaces } from './faces.ts'
@@ -67,9 +67,9 @@ export function damageSpan(w: World, action: Action, actor: string, casterLevel:
   if (parts.length === 0) return null
   const span = { least: 0, most: 0, average: 0 }
   for (const d of parts) {
-    const added = w.value(d.bonus ?? 0, undefined, { casterLevel }, actor)
     const { count, sides, bonus } = d.dice ? parseDice(d.dice) : { count: 0, sides: 0, bonus: 0 }
     const times = d.dice ? timesOf(w, d, actor, casterLevel) : 0
+    const added = w.value(d.bonus ?? 0, undefined, { casterLevel }, actor) + moreByDice(w, actor, action, count * times).total
     span.least += (count + bonus) * times + added
     span.most += (count * sides + bonus) * times + added
     span.average += ((count * (sides + 1)) / 2 + bonus) * times + added
@@ -77,10 +77,4 @@ export function damageSpan(w: World, action: Action, actor: string, casterLevel:
   return span
 }
 /** What an action does to one creature on average, before saves and resistances. */
-export function averageDamageOf(w: World, action: Action, actor: string, casterLevel: number): number {
-  return action.damage.reduce((sum, d) => {
-    if (!d.dice) return sum + w.value(d.bonus ?? 0, undefined, { casterLevel }, actor)
-    const { count, sides, bonus } = parseDice(d.dice)
-    return sum + ((count * (sides + 1)) / 2 + bonus) * timesOf(w, d, actor, casterLevel) + w.value(d.bonus ?? 0, undefined, { casterLevel }, actor)
-  }, 0)
-}
+export const averageDamageOf = (w: World, action: Action, actor: string, casterLevel: number): number => damageSpan(w, action, actor, casterLevel)?.average ?? 0

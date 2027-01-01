@@ -1,7 +1,7 @@
 // What a feature comes to for one hero: "+2 attacks of opportunity per round, from Dexterity bonus +2". Nothing of it is written down anywhere: it is read from the
 // same values by which the feature works. What a stat or a rule is called stands in registry.ts as `word`. Recipe: docs/cookbook/say-what-a-feature-comes-to.md
 import { choiceCalled, splitChoice, syncFeatures } from './build.ts'
-import type { Amounts, Content } from './content.ts'
+import { broughtBy, type Amounts, type Content } from './content.ts'
 import { exprNames, parseDice, type Expr } from './expr.ts'
 import { lookupName } from './registry.ts'
 import { ABILITIES, type Ability, type Action, type Duration, type Listener, type When } from './schema.ts'
@@ -200,7 +200,7 @@ class Teller {
       if (handler?.type === 'moment' && handler.amounts && this.condition(it.when, active, lent, theirs).can) this.#amounts(handler.amounts(handler.params.parse(it.params)), active, subject, lent)
     }
     if (feature.brings) { const found = this.number(feature.brings.level, active, lent); if (found && found.value > 0) this.add({ what: 'level of the companion', value: String(found.value), text: `a companion of level ${found.value}`, when: subject, from: feature.brings.level.toString().startsWith('stat.') ? [] : found.from }) }
-    for (const other of feature.features) this.feature(other, null, subject, {}, theirs)
+    for (const other of broughtBy(content, id, choice)) this.feature(other, null, subject, {}, theirs)
     if (feature.aura && feature.aura.feature !== id) this.feature(feature.aura.feature, choice, subject, lent, false)
   }
   #amounts(all: readonly Amounts[], active: Active, subject: string, lent: Lent): void {

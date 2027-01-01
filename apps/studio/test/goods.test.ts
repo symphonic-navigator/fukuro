@@ -188,8 +188,10 @@ describe('a chest', () => {
     expect([...goods.kinds].sort()).toEqual([...new Set([...goods.lines('there'), ...goods.lines('bag')].map((l) => l.category))].sort())
     goods.look({ sort: 'price', turned: true })
     expect(goods.lines('there').map((l) => l.name)).toEqual(['Leather Armor', '+1 Dagger'])
-    const seen = Array.from({ length: goods.kinds.size + 1 }, () => { goods.sift(1); return goods.view.kind })
-    expect(new Set(seen).size).toBe(goods.kinds.size + 1)
+    const seen = Array.from({ length: goods.kinds.size + 3 }, () => { goods.sift(1); return goods.view.kind })
+    // All, the two filters beside it, and every kind there is.
+    expect(new Set(seen).size).toBe(goods.kinds.size + 3)
+    expect([seen[0], seen.at(-2)]).toEqual(['wearable', 'usables'])
     expect(seen.at(-1)).toBeNull()
     goods.sift(-1)
     expect(goods.view.kind).toBe(seen.at(-2))

@@ -1,10 +1,10 @@
 // People whom sliders can shape. One body is everybody; which clothes and hair there are stands here, and their files lie in `files/`.
 import { BASE_ASSETS, heldWeapon, TWO_HANDED } from '@fukuro/assets-base'
 import { BodyFile, carriers, follow, readShape, startShape, withShape, type BodyInfo, type Start, type WornInfo } from '@fukuro/body'
-import { figureSkin, glowsItself, IRISES, personFigure, PUPILS, Wardrobe, type FigureAsset, type Grown, type Look, type ModelInfo, type PersonLook } from '@fukuro/render'
+import { figureSkin, glowsItself, IRISES, personFigure, PUPILS, SCALES, Wardrobe, type FigureAsset, type Grown, type Look, type ModelInfo, type PersonLook } from '@fukuro/render'
 import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshStandardMaterial, Vector3, type Material } from 'three/webgpu'
 import { readMoves, WRITTEN, type Library } from '@fukuro/movement'
-import { earsIn, extrasOf } from './extras.ts'
+import { clawsIn, earsIn, extrasOf } from './extras.ts'
 import { MAN, shieldAt } from './figures.ts'
 import { fileBytes, hasFile } from './files.ts'
 import { BEARDS, growHair, HAIR, scalpOf, type HairStyle } from './hair.ts'
@@ -24,6 +24,10 @@ export const IRIS_KINDS: readonly (GazeKind & { id: (typeof IRISES)[number] })[]
 export const PUPIL_KINDS: readonly (GazeKind & { id: (typeof PUPILS)[number] })[] = [{ id: 'round', name: 'Round' }, { id: 'cat', name: 'Cat', foreign: true }, { id: 'goat', name: 'Goat', theirs: true }, { id: 'star', name: 'Star' }, { id: 'veiled', name: 'Veiled' }]
 /** Whether the eyes give light, whatever the iris and the pupil are. */
 export const GLOW_KINDS: readonly (GazeKind & { id: 'none' | 'glowing' })[] = [{ id: 'none', name: 'None' }, { id: 'glowing', name: 'Glowing', foreign: true }]
+/** Where scales grow. Only those have them whom something says so about: a feature in their blood, or their people. */
+export const SCALE_KINDS: readonly { id: (typeof SCALES)[number]; name: string }[] = [{ id: 'none', name: 'None' }, { id: 'temples', name: 'Temples' }, { id: 'throat', name: 'Throat' }, { id: 'stardust', name: 'Stardust' }, { id: 'one-side', name: 'One side' }]
+/** How they shine. */
+export const SHEENS = ['plain', 'metal'] as const
 /** Whether these eyes glow. Without a word of their own the iris says it. */
 export const glowOf = ({ iris, eyeGlow }: Readonly<Record<string, unknown>>): (typeof GLOW_KINDS)[number]['id'] => (GLOW_KINDS.find((it) => it.id === eyeGlow)?.id ?? (glowsItself(text(iris, '')) ? 'glowing' : 'none'))
 /** The clips that come with the body, and how long they are. Empty until its file is there. */
@@ -52,8 +56,8 @@ export function personOf(look: Readonly<Record<string, unknown>>, id: PersonId):
   return {
     // Nobody has two pairs of ears.
     start, shape: withShape(readShape(look['shape'], start), earsIn(look) ? { humanEars: 0 } : {}), clothes, hair: grows ? '' : style, grows, expression: text(look['expression'], 'calm'),
-    iris: text(look['iris'], 'plain'), pupil: text(look['pupil'], 'round'), glows: glowOf(look) === 'glowing',
-    colors: { skin: text(look['skin'], '#e0ab88'), eyes: text(look['eyes'], EYES[2]), otherEye: text(look['otherEye'], text(look['eyes'], EYES[2])), hair: text(look['brows'], text(look['hair'], '#6b3a1e')), main: text(look['cloth'], usual.main), second: text(look['trim'], usual.second) },
+    iris: text(look['iris'], 'plain'), pupil: text(look['pupil'], 'round'), glows: glowOf(look) === 'glowing', scales: oneOf(SCALE_KINDS, look['scales'], ''), metal: look['scaleSheen'] === 'metal', claws: clawsIn(look) !== null,
+    colors: { skin: text(look['skin'], '#e0ab88'), scales: text(look['scaleColor'], '#7a8a6a'), eyes: text(look['eyes'], EYES[2]), otherEye: text(look['otherEye'], text(look['eyes'], EYES[2])), hair: text(look['brows'], text(look['hair'], '#6b3a1e')), main: text(look['cloth'], usual.main), second: text(look['trim'], usual.second) },
     beard: BEARDS.some((it) => it.id === look['beardStyle']) ? look['beardStyle'] as string : null,
   }
 }

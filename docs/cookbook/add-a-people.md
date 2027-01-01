@@ -66,6 +66,8 @@ Use this when heroes shall come from a people of your own, when a people shall o
      painted: "marsh person (human face, cat ears on top of the head, a cat tail)"
    ```
 
+   Scales: `choices: { scales: [throat, temples] }` and `looks: { scaleColor: "#35703a" }`. Then the editor has the rows **Scales** and **Color of scales**. A feature can say the same about whoever has it, such as the bloodline of a dragon: [say-what-things-look-like.md](say-what-things-look-like.md).
+
    Every player can choose the pupils of a cat and eyes that glow (`eyeGlow: none` or `glowing`), whatever the people. Chance picks neither. Eyes of a people whose iris is `infernal` glow from the start, and the player can put them out. If that is not for your people, say so: `looks: { pupil: round, eyeGlow: none }` takes the choice away.
 
    Animal ears take the place of the human ones. Ears and tail have the color of the hair. `painted` is what a painter of portraits is told; without it that is the name of the people, which no painter knows.

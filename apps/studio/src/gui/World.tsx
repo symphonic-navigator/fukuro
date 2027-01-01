@@ -23,7 +23,7 @@ import { Foot, Shape } from './parts.tsx'
 import { ActionBar, Piece } from './Pieces.tsx'
 import { QuestPointer } from './Quest.tsx'
 import { LookBack, ReplayScreen } from './Replay.tsx'
-import { Eyes, MeetingPlate } from './Meeting.tsx'
+import { Eyes, Footing, MeetingPlate, Standings } from './Meeting.tsx'
 import { Side } from './Side.tsx'
 import { StillSign } from './StillSign.tsx'
 import { ReadyChip, ReadyWindow } from './Ready.tsx'
@@ -79,7 +79,7 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
       {tale.night && !studio.dreams.holds && <NightOver studio={studio} tale={tale} />}
       {tale.ready.open && <ReadyWindow studio={studio} tale={tale} />}
       {tale.hurdle && free && <Hurdle studio={studio} tale={tale} />}
-      {free && <Eyes studio={studio} tale={tale} />}
+      {free && <><Eyes studio={studio} tale={tale} /><Standings studio={studio} tale={tale} /><Footing tale={tale} /></>}
       {tale.meeting && free && <MeetingPlate studio={studio} tale={tale} />}
       {hint && at && <AimCard studio={studio} hint={hint} id={at} />}
       {free && <PointerHint studio={studio} hint={at ? null : hint} />}

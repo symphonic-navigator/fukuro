@@ -144,7 +144,7 @@ function Lane({ studio, throws, die, lane }: { studio: Studio; throws: readonly 
   const below = !die || percent !== undefined || y + under + size * 0.7 < h - 190
   return (
     <div className="pointer-events-none absolute z-20" data-aside={atSide || undefined} data-die={throws.at(-1)!.lies ? 'lies' : 'falls'} style={{ left: x, top: y, translate: moved ? `${moved}px 0` : undefined }}>
-      {die && <div className="absolute -translate-x-1/2 -translate-y-1/2"><Die faces={die.faces} value={die.natural} size={size} fall={fallOf(die)} label={`${names[die.who]?.name ?? ''}: ${die.what}, ${die.title}`} /></div>}
+      {die && <div className="absolute -translate-x-1/2 -translate-y-1/2"><Die {...(die.plain ? {} : { faces: die.faces })} value={die.natural} size={size} fall={fallOf(die)} label={`${names[die.who]?.name ?? ''}: ${die.what}, ${die.title}`} /></div>}
       {percent && <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ top: size * 1.02, left: narrow ? 0 : -left * size * 0.2 }}><Percent value={percent.natural} goal={percent.goal!} size={size * 0.72} fall={fallOf(percent)} label={`${names[percent.who]?.name ?? ''}: ${percent.what}, ${percent.title}`} /></div>}
       {pool.length > 0 && <div className="absolute -translate-x-1/2" style={beside20 && !moved ? { top: 0, left: -size * 0.6 - poolHalf, transform: 'translateY(-50%)' } : below ? { top: under, left: aside } : { bottom: size * 0.62, left: aside }}><Pool dice={pool} size={size} from={from} word={word} wasted={wasted} /></div>}
       {die && pool.length > 0 && <b className="die-word absolute" style={{ top: size * 0.4, left: 0, transform: 'translateX(-50%)' }}>{die.kind === 'confirm' ? 'Critical?' : die.kind === 'attack' ? 'To hit' : die.what}</b>}
@@ -164,10 +164,10 @@ export function Slip({ of: it, after, nameOf, helps = false }: { of: Falling; /*
       <header data-tone={tone}><b>{it.what}</b>{!(same && after.title === it.title) && <span>{it.title}</span>}{it.lies && <strong>{it.word}</strong>}</header>
       {it.note && <p className="slip-who">{it.note}</p>}
       <p className="slip-sum">
-        {!told && <span className="slip-die">{it.lies ? it.natural : '?'}</span>}
-        {it.parts.map((p, i) => <span key={i} className="slip-part"><b>{told && i === 0 ? p.value : signed(p.value)}</b> {p.label}</span>)}
+        {(!told || it.plain) && <span className="slip-die">{it.lies ? it.natural : '?'}</span>}
+        {it.parts.map((p, i) => <span key={i} className="slip-part"><b>{told && !it.plain && i === 0 ? p.value : signed(p.value)}</b> {p.label}</span>)}
         {!told && it.parts.length === 0 && !it.percent && <span className="slip-part">nothing added</span>}
-        {!it.lies ? <span className="slip-part">{it.against} {it.goal} to reach</span>
+        {!it.lies ? !told && <span className="slip-part">{it.against} {it.goal} to reach</span>
           : it.percent ? <span className="slip-part">{it.against} {it.goal} needed</span>
           : !(told && it.parts.length < 2) && <span className="slip-part">= <b className="slip-total">{it.total}</b>{!told && ` against ${it.against} ${it.goal}`}</span>}
       </p>

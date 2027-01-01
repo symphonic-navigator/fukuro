@@ -55,7 +55,8 @@ export function profile(w: World, id: string, ref: string, options: { thrown?: b
     const attacks = naturals(w, id)
     const attack = naturalAttack(w, id, ref)
     if (!attack) throw new RuleError(`${creature.name} has no such natural attack`)
-    const steps = SIZES.indexOf(sizeOf(w, id)) - SIZES.indexOf(creature.size)
+    // A stat block is written for its own size, a feature for somebody of medium size, as weapons are.
+    const steps = SIZES.indexOf(sizeOf(w, id)) - SIZES.indexOf(ref.includes('/') ? 'medium' : creature.size)
     const only = attacks.length === 1 && attack.count === 1
     return {
       ref, name: attack.name, dice: steps === 0 ? attack.damage : resize(attack.damage, steps), types: attack.types, crit: attack.crit, ranged: false, range: 0,
@@ -365,15 +366,20 @@ export function opportunitiesLeft(w: World, id: string): number {
   return Math.max(0, Number(w.rule(id, 'opportunity-attacks')) - (encounter.opportunities[id] ?? 0))
 }
 export type ProvokedBy = 'moving' | 'casting' | 'shooting' | 'maneuver' | 'standing-up' | 'item' | 'opening'
+/** An attack of opportunity that would come. `at`: where the one it strikes would stand by then. `chance`: to hit, in percent. */
+export interface Foreseen { who: string; at: Point; chance: number; reason: ProvokedBy }
 /** Somebody lowers their guard. Whoever threatens the squares may strike: see `reaction.opportunity`. `already`: who has had this chance, such as during the same walk. */
 export function provoke(w: World, provoker: string, reason: ProvokedBy, options: { squares?: Point[]; already?: Set<string>; only?: string } = {}): void {
   if (!w.state.encounter) return
   const squares = options.squares ?? space.squaresOf(w, provoker)
   if (w.run.foreseen) {
     for (const id of w.present()) {
-      if (id === provoker || options.already?.has(id) || (options.only ?? id) !== id || opportunitiesLeft(w, id) < 1) continue
+      if (id === provoker || options.already?.has(id) || (options.only ?? id) !== id || opportunitiesLeft(w, id) <= w.run.foreseen.filter((it) => it.who === id).length) continue
       const weapon = opportunityAgainst(w, id, provoker, squares)
-      if (weapon && previewAttack(w, { attacker: id, target: provoker, slot: { weapon, label: 'attack of opportunity', penalty: 0, offHand: false } }).cover < 2) w.run.foreseen.add(id)
+      const preview = weapon && previewAttack(w, { attacker: id, target: provoker, slot: { weapon, label: 'attack of opportunity', penalty: 0, offHand: false }, opportunity: true, tags: [`provoked-by-${reason}`] })
+      if (!preview || preview.cover === 2) continue
+      w.run.foreseen.push({ who: id, at: { ...fight(w).positions[provoker]! }, chance: hitChance(w, preview, id), reason })
+      options.already?.add(id)
     }
     return
   }

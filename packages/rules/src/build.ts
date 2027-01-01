@@ -387,7 +387,7 @@ export const choiceCalled = (content: Content, feature: string, choice: string):
 /** What somebody has this feature for, such as weapons. */
 const chosenFor = (w: World, id: string, feature: string): string[] => w.actives(id).flatMap((it) => (it.feature.id === feature && typeof it.instance.state['choice'] === 'string' ? [it.instance.state['choice']] : []))
 /** Does this feature want to know what it is for, such as the weapon of a weapon feat? */
-export const asksWhatFor = (content: Content, feature: string): boolean => JSON.stringify({ ...content.feature(feature), text: '' }).includes('$choice')
+export const asksWhatFor = (content: Content, feature: string): boolean => content.feature(feature).asks !== undefined || JSON.stringify({ ...content.feature(feature), text: '' }).includes('$choice')
 /** What a pick comes down to: the features it brings along if it does nothing besides, such as the feat of a combat style. Otherwise itself. */
 export function givenBy(content: Content, pick: string): string[] {
   const it = content.feature(splitChoice(pick)[0])

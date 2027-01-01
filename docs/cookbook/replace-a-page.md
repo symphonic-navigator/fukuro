@@ -87,9 +87,10 @@ Use this when a game should show a page of the book its own way: the companions 
    | `Heading`, `Plank`, `Row`, `Choice`, `Bar`, `Glyph`, `Sign` (a skill with its strength), `Frame`, `Rule`, `Float` | Heading, button, row of a list, a value to change, bar, symbol, frame, line, the float of a quest that is followed |
    | `Facts` | Everything about a skill or a spell: `<Facts of={data.about} />` |
    | `ItemTile`, `ItemCard` | A thing as a tile, and everything about it: `<ItemTile of={it} />`, `<ItemCard of={data.about} />`. More: [show-items.md](show-items.md) |
-   | `ItemPicture`, `ItemSigns` | Only the picture of a thing, and the small signs on it: marked, better, for sale, quest item |
+   | `ItemPicture`, `ItemSigns` | Only the picture of a thing, and the small signs on it: marked, better, for sale, quest item, and whether it suits the hero (`fit`) |
    | `SetTag` | On a tile: whose weapon sets the thing is in. `<SetTag of={it.ready} />` |
-   | `Sieve` | Which kinds of things show, and in which order: `<Sieve of={data.sifting} orders={orders} />` |
+   | `Sieve` | Which kinds of things show, and in which order: `<Sieve of={data.sifting} orders={orders} />`. With it the strict filters "Wearable" and "Usables" |
+   | `Verdict` | Whether a thing suits the hero, and why: `ItemCard` has it already, and it is null if the game says `show-fit: false` |
    | `Reading`, `Answers`, `Die` | For `talk`. `Reading` scrolls to what is new and lets the player read on; each line in it needs `data-line={line.id}`. `Answers` holds everything one can answer, so that a controller stays there; each answer needs `data-option={it.id}`, and `key={data.moment}` on `Answers`. `<Die of={it.id} />` is the die before it falls |
    | `Scale` | A number of the story on its line, with the steps: one of `regards`. See [show-a-value.md](show-a-value.md) |
    | `Progress`, `Leaning` | For `hero`: experience up to the next level, and where somebody stands between two ends, such as good and evil |
