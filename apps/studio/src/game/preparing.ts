@@ -1,5 +1,6 @@
 // Preparations: what the buttons of the plan do, and taking changes back. What a plan is and what comes of it: packages/crpg/src/preparing.ts. Doing it in the story: story/ready.ts.
-import { buffIn, DAY, EVERYBODY, HOUR, MINUTE, plannedOn, prepLine, prepLines, prepPart, PREP_PARTS, prepWork, prepWorth, usualPart, type PrepBoard, type PrepBuff, type PrepLine, type PrepPart, type PrepPlan, type Preparations } from '@fukuro/crpg'
+import { buffIn, DAY, EVERYBODY, HOUR, MINUTE, mostAtOnce, plannedOn, prepLine, prepLines, prepPart, PREP_PARTS, prepWork, prepWorth, usualPart, type PrepBoard, type PrepBuff, type PrepLine, type PrepPart, type PrepPlan, type Preparations } from '@fukuro/crpg'
+import { listed } from '../story/peril.ts'
 import type { Desk } from './desk.ts'
 
 export const PART_NAMES: Record<PrepPart, string> = { always: 'All the time', day: 'For the day', fight: 'Before a fight', worst: 'For the worst' }
@@ -25,6 +26,8 @@ export const withKept = (plan: PrepPlan, buffs: readonly PrepBuff[], who: readon
   if (on) return [b.id, line.on.includes(EVERYBODY) ? line : { ...line, on: [...new Set([...line.on, ...who.filter((p) => b.whom.includes(p))])] }]
   return [b.id, { ...line, on: (line.on.includes(EVERYBODY) ? b.whom : line.on).filter((p) => !who.includes(p)) }]
 })) })
+/** How many can have it at once, in a sentence. */
+export const atOnceWords = (plan: PrepPlan, buff: PrepBuff): string => { const most = mostAtOnce(plan, buff); return most === 1 ? 'It can be on one of you at a time.' : `It can be on ${most} of you at a time, one for each who casts it.` }
 /** What the desk needs of the story for it. */
 export interface PrepRoad {
   readonly may: boolean
@@ -77,6 +80,8 @@ export class PrepDesk {
   // ---- the plan ----
 
   #set(plan: PrepPlan | null): void {
+    // What was said belongs to the change before this one.
+    this.said = null
     const road = this.road!
     this.#steps = [...this.#steps.slice(1 - STEPS), road.kept.plan]
     road.keep({ plan })
@@ -94,7 +99,14 @@ export class PrepDesk {
     const on = plannedOn(this.road!.plan, buff)
     if (buff.aim === 'all') return this.#change(buff, { on: on.length > 0 ? [] : [...buff.whom] })
     if (!buff.whom.includes(who)) return this.say(buff.aim === 'self' ? `${this.#nameOf(buff)} only works on whoever casts it.` : `${this.#nameOf(buff)} does not work there.`)
-    this.#change(buff, { on: on.includes(who) ? on.filter((it) => it !== who) : [...on, who] })
+    if (on.includes(who) || !buff.single) return this.#change(buff, { on: on.includes(who) ? on.filter((it) => it !== who) : [...on, who] })
+    // A choice: with one more than can have it at once, whoever was chosen first goes without.
+    const { plan, board } = this.road!
+    const before = prepLine(plan, id).on.filter((it) => on.includes(it))
+    const now = [...before, who].slice(-mostAtOnce(plan, buff))
+    const gone = before.filter((it) => !now.includes(it)).map((it) => board.calm.creatures[it]!.name)
+    this.#change(buff, { on: now })
+    if (gone.length > 0) this.say(`${this.#nameOf(buff)} goes from ${listed(gone)} to ${board.calm.creatures[who]!.name}. ${atOnceWords(plan, buff)}`)
   }
   /** Everybody it is good for, or nobody. */
   toggleAll(id: string): void {
@@ -105,6 +117,7 @@ export class PrepDesk {
     const { board, plan } = this.road!
     const on = plannedOn(plan, buff)
     const good = buff.whom.filter((who) => !prepWorth(board, plan, buff, who).vain)
+    if (buff.single && good.length > mostAtOnce(plan, buff)) return on.length > 0 ? this.#change(buff, { on: [] }) : this.say(`${atOnceWords(plan, buff)} Choose who gets it.`)
     if (good.length === 0 && on.length === 0) return this.say(`${this.#nameOf(buff)} would be in vain for everybody.`)
     this.#change(buff, { on: good.some((who) => !on.includes(who)) ? good : [] })
   }

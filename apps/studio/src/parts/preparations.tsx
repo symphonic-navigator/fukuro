@@ -40,18 +40,18 @@ function Pill({ of: it, kin = false }: { of: PrepSupply; kin?: boolean }) {
   )
 }
 function Line({ row, now, kin, orders, choose, light }: { row: PrepRow; now: string | null; kin: boolean; orders: Orders; choose(key: string): void; light(key: string): object }) {
-  const { id, name, aim, cells, planned, lasts, supply } = row
+  const { id, name, aim, most, cells, planned, lasts, supply } = row
   const here = now?.split(' ')[0] === id
   return (
     <div className="g-prep-line" data-here={here || undefined} data-none={!planned || undefined}>
-      <button type="button" tabIndex={-1} data-ui-skip className="g-prep-name" title="Everybody it helps, or nobody" onPointerEnter={(e) => { if (e.pointerType === 'mouse' && !here) choose(`${id} ${cells[0]!.who}`) }} onClick={() => { if (!here) choose(`${id} ${cells[0]!.who}`); orders.toggleAll(id) }}><Sign of={row} size={26} /><span>{name}</span></button>
+      <button type="button" tabIndex={-1} data-ui-skip className="g-prep-name" title={most === null ? 'Everybody it helps, or nobody' : planned ? 'Nobody' : `${most} at a time: choose who`} onPointerEnter={(e) => { if (e.pointerType === 'mouse' && !here) choose(`${id} ${cells[0]!.who}`) }} onClick={() => { if (!here) choose(`${id} ${cells[0]!.who}`); orders.toggleAll(id) }}><Sign of={row} size={26} /><span>{name}{most !== null && <small> {most} at a time</small>}</span></button>
       <Pill of={supply} kin={kin} />
       <span className="g-prep-lasts">{lasts}</span>
       {cells.map((cell) => {
         const key = `${id} ${cell.who}`
         const all = aim === 'all'
         return (
-          <button type="button" tabIndex={-1} key={key} className="g-prep-cell" data-key={key} {...light(key)} data-ui-start={key === now ? '' : undefined} data-deed={!cell.can ? '' : cell.on ? 'Not this one' : 'This one'} data-wide={all || undefined} data-can={cell.can || undefined} data-on={cell.on || undefined} data-vain={(cell.can && cell.vain) || undefined} data-short={cell.short || undefined} data-lit={key === now || undefined}
+          <button type="button" tabIndex={-1} key={key} className="g-prep-cell" data-key={key} {...light(key)} data-ui-start={key === now ? '' : undefined} data-deed={!cell.can ? '' : cell.on ? 'Not this one' : most === 1 && planned ? 'This one instead' : 'This one'} data-wide={all || undefined} data-can={cell.can || undefined} data-on={cell.on || undefined} data-vain={(cell.can && cell.vain) || undefined} data-short={cell.short || undefined} data-lit={key === now || undefined}
             data-works={(cell.on && cell.left !== null) || undefined} style={cell.left === null ? undefined : { '--left': `${cell.left * 360}deg` } as CSSProperties} aria-label={`${name}: ${cell.can ? cell.words : 'does not work here'}`} aria-pressed={cell.on} onClick={() => { choose(key); orders.toggle(id, cell.who) }}>
             {cell.can && <i>{cell.short ? <b>!</b> : cell.on ? <Glyph name={cell.vain ? 'step' : 'done'} size={18} /> : null}</i>}{all && <span>{cell.on ? 'All of you' : 'Nobody'}</span>}
           </button>
@@ -98,6 +98,8 @@ function Preparations({ data, orders, choose }: PartProps<'preparations'>) {
   const spell = about?.id ?? null
   useLayoutEffect(() => { if (now !== null) lightUp(cellOf(now), hand !== 'mouse') }, [part, spell])
   const row = parts.flatMap((it) => it.rows).find((it) => it.id === spell)
+  // What only one can have is chosen hero by hero. Then there is only "nobody", once somebody has it.
+  const wholeRow = row !== undefined && row.aim !== 'all' && (row.most === null || row.planned)
   const turnPart = (by: 1 | -1) => { if (spell) orders.turnPart(spell, by) }
   const suggest = <button type="button" tabIndex={-1} className="btn" disabled={suggested} title="Makes a plan out of what helps most" onClick={() => orders.suggest()}>Suggest</button>
   /** To the next part that has lines. */
@@ -127,8 +129,8 @@ function Preparations({ data, orders, choose }: PartProps<'preparations'>) {
         ))}
       </section>
       <About data={data} orders={orders} supply={row?.supply ?? null} />
-      {spell && row && row.aim !== 'all' && <button type="button" hidden data-ui-key="x" data-ui-words="All it helps" data-ui-hold={planned ? 'Suggest' : undefined} ref={hears(planned ? { 'ui-hold': () => orders.suggest() } : {})} onClick={() => orders.toggleAll(spell)} />}
-      {!(spell && row && row.aim !== 'all') && <button type="button" hidden data-ui-key="x" data-ui-words="" data-ui-hold={planned ? 'Suggest' : undefined} ref={hears(planned ? { 'ui-hold': () => orders.suggest() } : {})} />}
+      {wholeRow && <button type="button" hidden data-ui-key="x" data-ui-words={row.most === null ? 'All it helps' : 'Nobody'} data-ui-hold={planned ? 'Suggest' : undefined} ref={hears(planned ? { 'ui-hold': () => orders.suggest() } : {})} onClick={() => orders.toggleAll(row.id)} />}
+      {!wholeRow && <button type="button" hidden data-ui-key="x" data-ui-words="" data-ui-hold={planned ? 'Suggest' : undefined} ref={hears(planned ? { 'ui-hold': () => orders.suggest() } : {})} />}
       {part === ALWAYS ? <button type="button" hidden data-ui-key="y" data-ui-words={forAll} onClick={() => orders.toggleKept()} /> : <button type="button" hidden data-ui-key="y" data-ui-words="Do it now" onClick={() => orders.prepare(part)} />}
       {spell && about?.canTurnCaster ? <><button type="button" hidden data-ui-key="lt" data-ui-words="Caster" onClick={() => orders.turnCaster(spell, -1)} /><button type="button" hidden data-ui-key="rt" data-ui-words="Caster" onClick={() => orders.turnCaster(spell, 1)} /></> : null}
       {spell && about?.canTurnPart && <button type="button" hidden data-ui-key="rs" data-ui-words="When" onClick={() => turnPart(1)} />}
