@@ -1,5 +1,5 @@
 // Colored squares on the ground: one texture pixel per square, and a shader that draws fills with soft borders.
-import { Vector2, BufferGeometry, DataTexture, DoubleSide, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PlaneGeometry, CircleGeometry, RGBAFormat, UnsignedByteType, Color, Group, type Node } from 'three/webgpu'
+import { Vector2, Vector3, BufferGeometry, DataTexture, DoubleSide, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PlaneGeometry, CircleGeometry, RGBAFormat, UnsignedByteType, Color, Group, type Node } from 'three/webgpu'
 import { abs, attribute, float, fract, fwidth, max, min, mix, positionWorld, smoothstep, step, texture, uniform, uv, vec2, vec4, length } from 'three/tsl'
 import { FOOT } from './actors.ts'
 import { RangeSheet, wave } from './range.ts'
@@ -20,6 +20,8 @@ const STEPS = 200
 const HELP = { light: '#ffd75e', rim: '#1a1206' }
 /** Runs of a charge. */
 const RUN = { light: '#9fd8ff', risky: '#ffb05a', shut: '#ff4a3a', rim: '#07121e' }
+/** Somebody strikes on the way: the red of the steps where they do. */
+const STRIKE = { light: '#ff4a3a', rim: '#1c0503' }
 /** Farther than any scene is large, in squares. */
 const EVERYWHERE = 1e4
 type Flat = [x: number, y: number]
@@ -227,7 +229,7 @@ export class SquareOverlay {
   #under = (key: string, x: number, y: number): number => (this.#levels[key] === undefined ? Math.max(0, this.#ground?.height(x, y) ?? 0) : this.floorAt(x, y, this.#levels[key]!) * FOOT)
   /** A ring of light over these squares, wherever they lie. */
   wave(what: Parameters<typeof wave>[0]): ReturnType<typeof wave> { return wave(what, this.#parts, this.#under) }
-  set({ squares = {}, path = [], risky = [], grid = true, raised = {}, helps = [], pairs = [], runs = [] }: Overlays): void {
+  set({ squares = {}, path = [], risky = [], grid = true, raised = {}, helps = [], pairs = [], runs = [], strikes = [] }: Overlays): void {
     this.#setRaised(squares, raised)
     this.#levels = raised
     const range = this.#range.set(squares.range ?? [], this.#parts, this.#under)
@@ -271,7 +273,12 @@ export class SquareOverlay {
       places.forEach(({ at }, i) => mesh.setMatrixAt(i, matrix.makeTranslation(at.x, this.#lies(at), at.y)))
       mesh.instanceMatrix.needsUpdate = true
     }
-    this.#setPairs([...pairs, ...runs.map(({ risky = false, shut = false, ...run }): Band => ({ ...run, head: true, colors: { light: shut ? RUN.shut : risky ? RUN.risky : RUN.light, rim: RUN.rim } }))])
+    this.#setPairs([...pairs, ...runs.map(({ risky = false, shut = false, ...run }): Band => ({ ...run, head: true, colors: { light: shut ? RUN.shut : risky ? RUN.risky : RUN.light, rim: RUN.rim } })), ...strikes.map(({ from, to }): Band => ({ from, to, head: true, free: 0.12, colors: STRIKE }))])
+  }
+  /** Halfway between two places, where a band between them lies. */
+  middle(from: Point2, to: Point2): Vector3 {
+    const at = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, height: ((from.height ?? 0) + (to.height ?? 0)) / 2 }
+    return new Vector3(at.x, this.#lies(at) + 0.06, at.y)
   }
   #lies({ x, y, height = 0 }: Point2): number { return Math.max(0, height * FOOT, this.#ground?.height(x, y) ?? 0) }
   /** Bands on the ground: between those who work together, and where somebody could run. */
