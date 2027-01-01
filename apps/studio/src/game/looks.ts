@@ -30,10 +30,19 @@ export function asPeople(shape: Shape, ancestry: string | null, content: Content
   return body ? bodyOf(body, shape) : shape
 }
 /** What a people says about how all of them look: `looks` are the same for everybody, such as a cat's pupils, and of each list in `choices` everybody has one, the first unless somebody chooses. `eyes`: the colors they come in. */
-export interface PeopleLooks { looks: Readonly<Record<string, string>>; choices: Readonly<Partial<Record<'ears' | 'tail' | 'iris' | 'pupil' | 'eyeGlow', readonly string[]>>>; eyes: readonly string[] }
+export interface PeopleLooks { looks: Readonly<Record<string, string>>; choices: Readonly<Partial<Record<'ears' | 'tail' | 'iris' | 'pupil' | 'eyeGlow' | 'scales', readonly string[]>>>; eyes: readonly string[] }
 export function peopleLooks(content: Content, ancestry: string | null | undefined): PeopleLooks {
   const { looks = {}, choices = {}, eyes = [] } = lookIn(content, ancestry) as Partial<PeopleLooks>
   return { looks, choices, eyes }
+}
+/** What the features of somebody say about how they look, in the same words as a people: scales from the blood of a dragon, claws for a while. What a feature is for can say it too, `asks.<word>.look`. Of two that say something about the same, the first counts. */
+export function featureLooks(w: World, id: string): PeopleLooks {
+  let [looks, choices]: [PeopleLooks['looks'], PeopleLooks['choices']] = [{}, {}]
+  for (const { feature, instance } of w.actives(id)) {
+    const { choice } = instance.state
+    for (const said of [feature.look, typeof choice === 'string' ? feature.asks?.[choice]?.look : undefined] as (Partial<PeopleLooks> | undefined)[]) if (said) { looks = { ...said.looks, ...looks }; choices = { ...said.choices, ...choices } }
+  }
+  return { looks, choices, eyes: [] }
 }
 /** What a painter has to know about a people: what it says itself, or else its name. */
 export const paintedAs = (content: Content, ancestry: string): string => { const { painted } = lookIn(content, ancestry); return typeof painted === 'string' ? painted : content.ancestry(ancestry).name }
@@ -63,11 +72,11 @@ function looksFor(creature: CreatureState, content: Content): Readonly<Record<st
   return { ...(peopleIn(content).get(creature.name) ?? stranger(creature, mainOf(creature), content)), ...theirs.looks, ...looks }
 }
 /** Beards and brows have the color of the hair. `moves`, wings, a tail and animal ears, the eyes, `trim`, `outfit` and `shape` are for the figures that sliders can shape. */
-function made(name: string, { figure, moves, wings, wingColor, tail, tailColor, ears, skin, cloth, hair, style, beard, eyes, otherEye, iris, pupil, eyeGlow, trim, outfit, shape }: Readonly<Record<string, string>>): Partial<Look> {
+function made(name: string, { figure, moves, wings, wingColor, tail, tailColor, ears, skin, cloth, hair, style, beard, eyes, otherEye, iris, pupil, eyeGlow, scales, scaleColor, scaleSheen, claws, trim, outfit, shape }: Readonly<Record<string, string>>): Partial<Look> {
   return {
     ...(skin ? { skin } : {}), ...(cloth ? { cloth, hat: 'none', cloak: null } : {}), ...(hair ? { hair: style === 'shaved' ? null : hair } : {}), ...(style ? { style } : {}),
     ...(hair && beard && beard !== 'none' ? { beard: hair, beardStyle: beard } : {}),
-    ...(isPerson(figure) ? Object.fromEntries(Object.entries({ brows: hair, eyes, otherEye, iris, pupil, eyeGlow, trim, clothes: outfit, shape, wings, wingColor, tail, tailColor, ears, ...movesOf(figure, name, readMoves(moves)) }).filter(([, value]) => value)) : {}),
+    ...(isPerson(figure) ? Object.fromEntries(Object.entries({ brows: hair, eyes, otherEye, iris, pupil, eyeGlow, scales, scaleColor, scaleSheen, claws, trim, clothes: outfit, shape, wings, wingColor, tail, tailColor, ears, ...movesOf(figure, name, readMoves(moves)) }).filter(([, value]) => value)) : {}),
   } as Partial<Look>
 }
 export function voiceOf(creature: CreatureState | undefined, content: Content): string | null {
@@ -103,7 +112,7 @@ function gear(w: World, creature: CreatureState): Partial<Look> {
     if (definition.armor?.kind === 'heavy') result['hat'] = 'helmet'
     if (definition.armor?.kind === 'shield') result['shield'] = definition.look?.['held'] ?? 'round'
     if (slot === 'cloak') result['cloak'] = '#5a2f6a'
-    if (!definition.weapon) continue
+    if (!definition.weapon || !w.rule(creature.id, 'holds-weapons')) continue
     const shape = shapeOf(item.base, w.content)
     if (shape === 'nothing') continue
     result[slot === 'main-hand' ? 'weapon' : 'offHand'] = shape
@@ -142,7 +151,8 @@ export function lookOf(w: World, id: string): Look {
   if (creature.definition) base = { ...(drawingOf(w.content, creature.definition) ?? guess(creature.type)) }
   else {
     const seed = hash(creature.name)
-    base = { asset: HUMANOID, height: 1, skin: pick(SKINS, seed), hair: pick(HAIRS, seed >> 3), ...clothesOf(w.content, mainOf(creature)), ...made(creature.name, looksFor(creature, w.content)) }
+    const grown = featureLooks(w, id)
+    base = { asset: HUMANOID, height: 1, skin: pick(SKINS, seed), hair: pick(HAIRS, seed >> 3), ...clothesOf(w.content, mainOf(creature)), ...made(creature.name, { ...firstOf(grown), ...grown.looks, ...looksFor(creature, w.content) }) }
   }
   if (base.asset === HUMANOID) {
     const worn = gear(w, creature)

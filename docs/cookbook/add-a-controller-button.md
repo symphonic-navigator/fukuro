@@ -26,6 +26,7 @@ Use this when a button should do something new, or when a new page or dialog nee
    |---|---|
    | `data-ui-key="y"` | This button of the controller presses it, wherever the light is. Usual are `x`, `y` and `rs`. `up`, `down`, `left` and `right` are the cross: then only the stick moves the light, as in the bestiary. While it is `disabled` it does not count |
    | `data-ui-hold="Suggest"` | On a button with `data-ui-key`: what the same button does when it is held. The element hears `ui-hold` |
+   | `data-ui-letter="f"` | This letter of the keyboard presses it, in any window but not while somebody writes. Add a line to `key-table.ts` |
    | `data-ui-words="Kind"` | What the line at the bottom says, if the label is too long for it |
    | `data-deed="Sleep"` | What A does while the light is on it. Empty: nothing, and the line says nothing |
    | `data-ui-start`, in dialogs `data-first` | Here the light begins |

@@ -116,6 +116,8 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Lore Master | Later. | |
 | Corrupting Touch, Laughing Touch | A second corrupting touch lasts longer and never frightens more. Laughter works once a day on each creature, and only on what has a mind. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Fey bloodline, level 3 | Ignores all difficult ground, not only undergrowth, because the ground does not say what it is made of. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Draconic bloodline, arcana | 1 more damage per die for every spell with the energy, also from a scroll or a wand, and for what a spell does in later rounds, such as Acid Arrow. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
+| Draconic bloodline, claws | While they are out, weapons in hand rest and are ready again at once afterwards. A shield does not stop the claws. Rounds count only while they are out. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Material components | Nobody needs any, so the sorcerer's Eschew Materials is left out: it would do nothing. | |
 | Changing a known spell | Only together with the level that allows it, sorcerer 4 and every second one, bard 5 and every third one. It is offered and never asked for. | `packages/rules-data/test/singers-hunters-blood.test.ts` |
 | Bloodline arcana, feats and spells from level 7 on | The arcana work. The rest: later. | `packages/rules-data/test/singers-hunters-blood.test.ts` |

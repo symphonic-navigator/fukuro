@@ -242,6 +242,11 @@ test('a click on an enemy a few steps away walks up and strikes', async () => {
   expect(session.snapshot.state.pending).toBeNull()
   expect(hint.lines[0]).toMatch(/^Walks \d+ feet first$/)
   commander.setDefensive(false)
+  // An ogre reaches ten feet, so it may strike before she stands beside it. The game asks.
+  expect(hint).toMatchObject({ openings: ['ogre'], warning: 'Wants a second press' })
+  commander.click(hit)
+  await new Promise((resolve) => setTimeout(resolve, 420))
+  expect(session.snapshot.state.encounter!.positions['brana']).toMatchObject({ x: 3, y: 3 })
   commander.click(hit)
   for (let i = 0; i < 5; i++) {
     await settled()
@@ -878,9 +883,9 @@ describe('somebody stands over a fallen friend', () => {
     expect(commander.intent(at(4.5, 3.5, 'brana'))).toMatchObject({ command: { type: 'use', targets: ['pell'] } })
   })
   test('too far away, it says so of the friend', async () => {
-    const { commander } = await under('orc', [8, 8])
+    const { commander } = await under('orc', [14, 10])
     commander.arm({ kind: 'action', action: HELP })
-    commander.point(at(8.5, 8.5, 'orc'))
+    commander.point(at(14.5, 10.5, 'orc'))
     expect(commander.hint()).toMatchObject({ title: 'First Aid: Pell', problem: 'out of range' })
   })
   test('a name that is pressed means nobody else, and what harms goes to the enemy', async () => {

@@ -1,11 +1,11 @@
 // What pages are made of. Everything here wears the look of the game, and keyboard, mouse and controller know it already.
 import type { ComponentProps, ReactNode } from 'react'
-import { TagBar, TagKey, useHand, type Pill, Bar, Cap as AnyCap, Changes, Glyph, FaceBand as Band, Facts as AnyFacts, ItemFacts, ItemIcon, ItemSlot, type AuraName, type Control, type GlyphName, type ItemArtName, type ItemSlotProps, type Mark, type Quality } from '@fukuro/ui'
+import { TagBar, TagKey, useHand, type Pill, Bar, Cap as AnyCap, Changes, Glyph, FaceBand as Band, Facts as AnyFacts, FitSign, ItemFacts, ItemIcon, ItemSlot, type AuraName, type Control, type GlyphName, type ItemArtName, type ItemSlotProps, type Mark, type Quality } from '@fukuro/ui'
 import { useHost, type LandAroundProps, type LandProps } from './host.tsx'
 import type { LineOnPage } from './lines.ts'
 import type { Effected, FactSheet, HeroLeaning, LevelProgress, Thing, ThingPicture, ThingReady, ThingSheet } from './pages.ts'
 
-export { Key, keysIn, Told, Bar, Choice, CostMark, Float, Frame, Glyph, Heading, healthColor, hears, Needle, ItemIcon, ItemSigns, lightUp, picking, picks, Plank, Row, Rule, Sign, signed, Slide, useHand } from '@fukuro/ui'
+export { FitSign, Key, keysIn, Told, Bar, Choice, CostMark, Float, Frame, Glyph, Heading, healthColor, hears, Needle, ItemIcon, ItemSigns, lightUp, picking, picks, Plank, Row, Rule, Sign, signed, Slide, useHand } from '@fukuro/ui'
 export type { Control, GlyphName, Press } from '@fukuro/ui'
 
 export { PageHosts, type LandAroundProps, type LandProps, type PageHost } from './host.tsx'
@@ -81,14 +81,23 @@ const seen = ({ art, aura, sign, quality }: ThingPicture) => ({ art: art as Item
 /** The picture of a thing, without a frame. */
 export const ItemPicture = ({ of, size }: { of: ThingPicture; size?: string | number }) => { const { quality: _, ...picture } = seen(of); return <ItemIcon {...picture} {...(size === undefined ? {} : { size })} /> }
 /** A thing in its frame, or an empty place (null). `place` is where it lies: things that are dragged land there. */
-export const ItemTile = ({ of, name = of?.name ?? 'empty', ...rest }: { of: Thing | null; name?: string } & Omit<ItemSlotProps, 'name' | 'art' | 'aura' | 'sign' | 'quality' | 'mark' | 'isNew' | 'quest'>) => <ItemSlot {...(of ? { ...seen(of.picture), mark: of.corner ?? undefined, isNew: of.isNew, quest: of.quest } : {})} name={name} {...rest} />
+export const ItemTile = ({ of, name = of?.name ?? 'empty', ...rest }: { of: Thing | null; name?: string } & Omit<ItemSlotProps, 'name' | 'art' | 'aura' | 'sign' | 'quality' | 'mark' | 'isNew' | 'quest' | 'fit'>) => <ItemSlot {...(of ? { ...seen(of.picture), mark: of.corner ?? undefined, isNew: of.isNew, quest: of.quest, fit: of.fit } : {})} name={name} {...rest} />
 /** On a tile: it is ready in weapon sets of this hero. What is held right now is lit. */
 export const SetTag = ({ of }: { of: ThingReady | null }) => of && (
   <span className="g-set-tag" data-other={!of.mine || undefined} title={`Ready in set ${of.sets.map((it) => it.name).join(', ')} of ${of.name}`}><Face id={of.who} />{of.sets.map(({ name, held }) => <b key={name} data-held={held || undefined}>{name}</b>)}</span>
 )
+/** Whether a thing suits the hero, why, and who else of the party gets something out of it. An <ItemCard> has it already. */
+export const Verdict = ({ of: { level, mixed, title, why, party } }: { of: NonNullable<ThingSheet['verdict']> }) => (
+  <div className="g-verdict" data-level={level}>
+    <p><FitSign of={{ level, mixed }} /><b>{title}</b></p><p>{why}</p>
+    {party.length > 1 && <div role="group" aria-label="Who gets something out of it">{party.map((it) => <span key={it.id} data-on={it.on || undefined} data-level={it.level} title={`${it.name}: ${FITS[it.level]}`}><Face id={it.id} /><FitSign of={it} /></span>)}</div>}
+  </div>
+)
+const FITS = { good: 'better', idle: 'no gain', unfit: 'unsuited', has: 'has it' }
 /** Everything about a thing, and what it would change. Children stand below. */
-export const ItemCard = ({ of: { picture, name, line, text, facts, magic, changes }, children }: { of: ThingSheet; children?: ReactNode }) => (
+export const ItemCard = ({ of: { picture, name, line, text, facts, magic, changes, verdict }, children }: { of: ThingSheet; children?: ReactNode }) => (
   <ItemFacts {...seen(picture)} name={name} line={line} text={text} facts={facts.map((it) => [it.name, it.value])} magic={[...magic]}>
+    {verdict && <Verdict of={verdict} />}
     {changes && <Changes title={changes.title} changes={[...changes.all]} none="No number changes." />}
     {children}
   </ItemFacts>

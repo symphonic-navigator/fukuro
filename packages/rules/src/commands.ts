@@ -1003,11 +1003,13 @@ function afterwards(w: World): void {
   if (actor && (!w.isUp(actor) || !w.rule(actor, 'can-act'))) combat.endTurn(w, false)
 }
 
-/** Who would get an attack of opportunity if this were done, one command after the other. Found out on a copy: nobody strikes, and nothing happens. */
-export function whoMayStrike(state: GameState, commands: readonly (Command | AnyCommand)[], content: Content): string[] {
+/** Who would get an attack of opportunity if this were done, one command after the other. */
+export const whoMayStrike = (state: GameState, commands: readonly (Command | AnyCommand)[], content: Content): string[] => [...new Set(foreseenStrikes(state, commands, content).map((it) => it.who))]
+/** The same with the place of each on the way, and how likely it hits. Found out on a copy: nobody strikes, and nothing happens. */
+export function foreseenStrikes(state: GameState, commands: readonly (Command | AnyCommand)[], content: Content): combat.Foreseen[] {
   if (!state.encounter || state.encounter.winner !== null) return []
   const w = new World(copyState(state), content)
-  w.run.foreseen = new Set()
+  w.run.foreseen = []
   w.run.unseen = true
   for (const raw of commands) {
     const parsed = parse(raw)
@@ -1021,7 +1023,7 @@ export function whoMayStrike(state: GameState, commands: readonly (Command | Any
       break
     }
   }
-  return [...w.run.foreseen]
+  return w.run.foreseen
 }
 /** Changes the game outside of the rules, as an editor or a story does: add creatures, hand out items. */
 export function change<T>(state: GameState, content: Content, edit: (w: World) => T): { state: GameState; events: GameEvent[]; result: T } {

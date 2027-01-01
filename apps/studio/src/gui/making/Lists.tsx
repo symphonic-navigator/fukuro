@@ -76,7 +76,7 @@ export function FeatsPage() {
         </div>
         <Detail idle={!card}>{card ? <FeatFacts card={card} cards={cards} /> : <><p className="g-soft">Put the light on a feat.</p>{later.length > 0 && <><h4>You learn more on level</h4><ul className="cs-soon">{later.map((it, i) => <li key={i}><i>{it.level}</i>{it.name}</li>)}</ul></>}</>}</Detail>
       </div>
-      {asked && <Asked title={`${asked.name}: for what?`} options={forWhat(content, asked)!} onPick={(what) => pick(asked.id, what)} onClose={() => setAsk(null)} />}
+      {asked && <Asked title={`${asked.name}: which one?`} options={forWhat(content, asked)!} onPick={(what) => pick(asked.id, what)} onClose={() => setAsk(null)} />}
     </>
   )
 }

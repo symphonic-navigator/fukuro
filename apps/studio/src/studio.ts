@@ -1035,6 +1035,7 @@ export class Studio {
     if (part.steady !== undefined) this.stage?.setSteady(part.steady)
     if (part.follow !== undefined && this.stage) this.stage.follow = part.follow
     if (this.stage) this.stage.march = marchOf(this.settings)
+    if (part.asksToWalk !== undefined && this.commander) this.commander.asksToWalk = part.asksToWalk
     if (part.onBreak !== undefined && this.session) this.session.score.onBreak = part.onBreak
     if (part.endTurns !== undefined && this.session) this.session.score.endTurns = part.endTurns
     this.#changed()
@@ -1181,6 +1182,7 @@ export class Studio {
     // What the save brings counts more than what this browser remembers.
     session.bars = { ...this.#oldBars(), ...session.bars }
     this.commander = new Commander(session)
+    this.commander.asksToWalk = this.settings.asksToWalk
     session.difficulty = this.difficulty()
     session.holds = () => this.reading !== null
     session.score.linger = 900
