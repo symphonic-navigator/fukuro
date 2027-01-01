@@ -1,0 +1,72 @@
+# Change what an attack does with a switch
+
+Use this when a hero should strike or shoot another way for as long as the player wants, such as with blows that go on to a second enemy. The player switches it on once and then attacks as always. For a skill that is aimed by itself each time, write an action without a switch.
+
+## Files
+
+| File | What you do there |
+|---|---|
+| `content/stances/<name>.yaml` | The stance: `attacksAs` |
+| `content/actions/<name>.yaml` | The switch: `cost: free`, `target: { kind: self }` and `toggle` |
+| `content/actions/<blow>.yaml` | The blow itself |
+| `content/feats/<name>.yaml` or any other feature | `actions: [action.<switch>]` gives the switch to whoever has the feature |
+
+## Steps
+
+1. Write the blow. It is an action like any other, with `range: weapon`. Give it no `glyph`: it never lies on the bar. Its `text` stands on the card of the attack, so say in one line what is more, and what it costs.
+
+   <!-- from: packages/rules-data/content/actions/cleaving-blow.yaml -->
+   ```yaml
+   text: A hit goes on to another enemy beside the first. Costs 2 AC until the next turn.
+   target: { kind: creature, who: enemies, range: weapon }
+   handler: cleave
+   ```
+
+2. Write the stance. While it is on, a single attack with the main weapon is done as this action.
+
+   <!-- from: packages/rules-data/content/stances/cleave-stance.yaml -->
+   ```yaml
+   kind: stance
+   tags: [single-blow]
+   attacksAs: action.cleaving-blow
+   ```
+
+   - Say in `refuses` and `lacks` of the handler against whom it does not do all it is for: [say-on-whom-a-skill-works.md](say-on-whom-a-skill-works.md). There it stays a plain attack, and costs nothing. Cleave has no price against somebody who stands alone.
+   - It costs the standard action of the attack. Full attacks, charges and attacks of opportunity stay what they are, so the switch never takes a full attack away.
+   - Two stances with the same tag push each other out. Give `single-blow` to everything that makes something of a single attack.
+
+3. Write the switch, and name it in `actions` of the feat.
+
+   <!-- from: packages/rules-data/content/actions/cleave.yaml -->
+   ```yaml
+   cost: free
+   target: { kind: self }
+   toggle: feature.cleave-stance
+   ```
+
+4. Would your game rather have a button that is aimed each time? Give the blow to the feat, in `content` of your game:
+
+   ```yaml
+   change: feature.cleave
+   actions: [action.cleaving-blow]
+   ```
+
+   Then the blow needs a `glyph` as well: `change: action.cleaving-blow`.
+
+In code, `insteadOfAttack(w, actor, target)` says what an attack on somebody becomes, or null. The card, the minds of enemies and the rules all ask it.
+
+## Check
+
+```sh
+pnpm validate
+npx vitest run packages/rules-data/test/slice.test.ts packages/crpg/test/bars.test.ts apps/studio/test/commander.test.ts
+pnpm dev     # open burning-hall, press Play
+```
+
+Switch it on and point at an enemy with another one beside them: the card says what the blow becomes. Point at one who stands alone: it says nothing of it.
+
+## Pitfalls
+
+- Without `lacks` the blow takes the place of every attack, also where it only costs something.
+- Do not put the bonus of a feat behind its switch if the rulebook gives it all the time. The player would have to switch on what is theirs already.
+- Enemies switch stances on by themselves if an attack gets better by it. They find `attacksAs` without your help.

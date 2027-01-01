@@ -190,7 +190,7 @@ export interface PartyFace extends Hero {
   /** What is left of their turn, or null. */
   left: readonly TurnAction[] | null
   plight: PersonPlight | null
-  /** "a level is ready", "something is still to be chosen", or null. An empty slot for a spell is not meant. */
+  /** "a level is ready", "something is still to be chosen", or null. A companion whose level waits for that of its master has the sign too. An empty slot for a spell is not meant. */
   growth: string | null
   /** A level waits, and not only something that is left of one. */
   rises: boolean
@@ -880,6 +880,8 @@ export interface Pages {
       naming: { longest: number } | null
       /** "something is still to be chosen" for a companion, whose levels come with those of its master. `openLevels` leads there. Null: nothing, or it is no companion. */
       choosing: string | null
+      /** A level waits for its master, and this companion goes up with them. `openLevels` leads there. Null: no level, or it is no companion. */
+      goesUpWith: { id: string; name: string } | null
       /** For a companion that goes up with its master: at which level there is something to choose for it the next time, or null if never. Null for everybody else. */
       grows: { next: number | null } | null
       /** Who belongs to this hero. `what`: "Animal Companion 3, animal". */

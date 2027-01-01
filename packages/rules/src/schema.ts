@@ -182,6 +182,11 @@ export const FeatureSchema = z.strictObject({
   /** Damage reduction: what gets through is listed in `bypass`; an empty list means nothing does. */
   reductions: z.array(z.strictObject({ amount: ExprSchema, bypass: z.array(z.string()).default([]) })).default([]),
   actions: z.array(idOf('action')).default([]),
+  /**
+   * While this is active, a single attack with the main weapon is done as this action, against everybody it does all it is made for: `refuses` and `lacks` of its handler say whom it does not.
+   * Against the others it stays a plain attack. Full attacks, charges and attacks of opportunity always do.
+   */
+  attacksAs: idOf('action').optional(),
   features: z.array(idOf('feature')).default([]),
   /** Natural attacks the bearer gains, such as the claws of a transformed creature. "using: this-item" means these attacks. */
   attacks: z.array(NaturalAttackSchema).default([]),
