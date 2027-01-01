@@ -673,9 +673,45 @@ export const TASKS: Task[] = [
       await player.do('Out again', (hands) => hands.tap('b'), { often: true })
     },
   },
+  // Somebody may strike on the way: A says so, above the bar, and the same A goes.
+  {
+    name: 'Make a dangerous move', scene: 'counting-house', run: async (player) => {
+      await player.until('somebody acts', 'studio.commander?.actor && !studio.session.snapshot.busy', 40)
+      await player.do('Point at a place', (hands) => { hands.push('left', RIGHT); hands.wait(0.25); hands.let('left') }, { often: true })
+      // An enemy beside them, so that walking there is dangerous. All others are far away.
+      const who = await player.ask<string | null>(`(() => {
+        const { session, commander } = studio, { actor } = commander, state = structuredClone(session.snapshot.state), { positions } = state.encounter
+        const [foe, ...others] = Object.keys(state.creatures).filter((id) => state.creatures[id].side === 'monsters' && positions[id]), at = positions[actor]
+        for (const id of others) delete positions[id]
+        // Whoever has not acted yet is caught unawares, and strikes at nobody.
+        state.encounter.acted = Object.keys(state.creatures)
+        for (const [dx, dy] of [[-1, 0], [0, 1], [0, -1], [1, 0], [-1, 1], [-1, -1], [1, 1], [1, -1]]) {
+          positions[foe] = { ...at, x: at.x + dx, y: at.y + dy }
+          session.put(structuredClone(state))
+          const intent = commander.intent(commander.hit)
+          if (intent?.command?.type === 'move' && !intent.then && commander.openingsOf(intent.command).length > 0) return actor
+        }
+        return null
+      })()`)
+      if (!who) throw new Error('There is no dangerous move.')
+      const place = `JSON.stringify(studio.session.snapshot.state.encounter.positions[${JSON.stringify(who)}])`
+      const from = await player.ask<string>(place)
+      const asks = `studio.commander.waitsForYes?.danger && /^Danger: .* may strike first.*again to move$/.test(document.querySelector('.g-asks')?.textContent)`
+      await player.do('Go there', async (hands) => { await player.says('a', /Go or strike/); hands.tap('a') }, { often: true })
+      await player.until('it says what is dangerous, and what to press', asks)
+      await player.do('No, wait', async (hands) => { await player.says('b', /Back/); hands.tap('b') }, { often: true })
+      await player.until('it asks no more', 'studio.commander.waitsForYes === null')
+      if (await player.ask(place) !== from) throw new Error('They have gone without a yes.')
+      await player.do('Go there after all', (hands) => hands.tap('a'), { often: true })
+      await player.until('it asks again', asks)
+      await player.do('Yes, go', async (hands) => { await player.says('a', /Yes, go/); hands.wait(0.4); hands.tap('a') }, { often: true })
+      await player.until('they have gone', `${place} !== ${JSON.stringify(from)}`, 20)
+    },
+  },
   // The first A shows the way, the second one goes: the same thumb on the same button.
   {
     name: 'Walk into range for a spell, after a second look', scene: 'counting-house', run: async (player) => {
+      await player.ask(`studio.set({ confirms: 'always' })`)
       await player.until('somebody acts', 'studio.commander?.actor && !studio.session.snapshot.busy', 40)
       const { caster, x, y } = await player.ask<{ caster: string; x: number; y: number }>(`(() => {
         const { session, commander } = studio, state = structuredClone(session.snapshot.state), { encounter } = state
@@ -704,7 +740,7 @@ export const TASKS: Task[] = [
       await player.ask(`(() => { const it = studio.commander.options.spells.find((it) => it.spell === 'action.ray-of-frost'); if (!studio.commander.armed) studio.commander.arm({ kind: 'spell', spell: it.spell, book: it.book, level: it.level }) })()`)
       await player.do('Next one', (hands) => hands.tap('rb'), { often: true })
       await player.do('Cast it', async (hands) => { await player.says('a', /There/); hands.tap('a') }, { often: true })
-      await player.until('it asks', `/ first\\. The same once more does it/.test(studio.commander.waitsForYes ?? '') && /The same once more/.test(document.querySelector('.g-arming')?.textContent)`)
+      await player.until('it asks', `/ first$/.test(studio.commander.waitsForYes?.why ?? '') && /again to do it/.test(document.querySelector('.g-asks')?.textContent)`)
       if (!await player.ask(`${at}.x === ${x} && ${at}.y === ${y}`)) throw new Error('They have gone without a yes.')
       await player.do('No, wait', async (hands) => { await player.says('b', /Back/); hands.tap('b') }, { often: true })
       await player.until('it asks no more, and the spell is still there', 'studio.commander.waitsForYes === null && studio.commander.armed?.kind === "spell"')

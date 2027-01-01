@@ -67,6 +67,22 @@ type Ordered = { command: AnyCommand; then?: AnyCommand & { target?: string }; /
 type Intent = { arm: Armed } | Ordered | { choose: string; /** All of them so far are only reached from somewhere else. */ way?: Walk } | { problem: string }
 const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`)
 
+/** When a walk in a fight wants a second press. `auto`: only if it is dangerous. `always`: also before each walk that the game puts before a skill or a shot. `off`: never. */
+export type Confirms = 'always' | 'auto' | 'off'
+/** What waits for a second press. */
+export interface Asks {
+  /** Something bad may come of it. Otherwise the player only wants to see the walk first. */
+  danger: boolean
+  /** All reasons in words, such as "Wolf may strike first". */
+  why: string
+  /** What the second press does, such as "to move". */
+  deed: string
+  /** What was pressed: the place or the enemy, or the button that sends off what has its targets. */
+  by: 'place' | 'button'
+}
+/** One reason why a walk is dangerous. */
+interface Danger { kind: 'strikes' | 'flanked' | 'blow' | 'ground'; text: string }
+
 /** What orders are given on: a fight, or a moment of the open world while somebody aims. */
 export interface Board {
   readonly snapshot: Pick<Snapshot, 'state' | 'shown' | 'busy' | 'question'>
@@ -99,9 +115,9 @@ export class Commander<B extends Board = Session> {
   /** Whom or what one points at. Two on one square: whoever the armed thing is for. */
   get hit(): Hit | null { return this.#meant(this.#found) }
   /** An order that leads through something bad and has been given once. The same one once more is a yes. */
-  #asked: { intent: Ordered; order: string; at: number } | null = null
-  /** A walk that the game puts before what the player has aimed wants a second press, even if nothing can happen on it. The player decides, in the settings. */
-  asksToWalk = false
+  #asked: { intent: Ordered; order: string; at: number; by: Asks['by'] } | null = null
+  /** When a walk wants a second press. The player decides, in the settings. */
+  confirms: Confirms = 'auto'
   #listeners = new Set<() => void>()
   #kits: { state: GameState; of: Map<string, Ability[]> } | null = null
   #cache: { state: GameState; options: Options | null; threatened: Set<string>; walks: Map<string, MoveOption | null>; ways: Map<string, { move: MoveOption; risk: number }[]> } | null = null
@@ -284,6 +300,8 @@ export class Commander<B extends Board = Session> {
     this.armed = JSON.stringify(armed) === JSON.stringify(this.armed) ? null : armed
     this.#taken = null
     this.chosen = []
+    // Whoever takes something else in hand has not said yes.
+    this.#asked = null
     this.#changed()
   }
   /** Everything a creature can do, also when it isn't its turn. */
@@ -556,6 +574,7 @@ export class Commander<B extends Board = Session> {
     this.#next = null
     this.armed = null
     this.chosen = []
+    this.#asked = null
     void this.session.order(command)
   }
   point(hit: Hit | null): void {
@@ -578,7 +597,7 @@ export class Commander<B extends Board = Session> {
     return true
   }
 
-  #opened: { state: GameState; key: string; strikes: Foreseen[] } | null = null
+  #opened: { state: GameState; of: Map<string, Foreseen[]> } | null = null
   /** Which enemies would get to strike first if this were done now. Only those one can see: nobody learns of the others here. */
   openingsOf(...commands: AnyCommand[]): string[] { return [...new Set(this.#foreseen(commands).map((it) => it.who))] }
   /** The same with the place on the way where each of them would strike, and how likely it hits. */
@@ -586,8 +605,10 @@ export class Commander<B extends Board = Session> {
     const { state } = this.session.snapshot
     if (!state.encounter) return []
     const key = JSON.stringify(commands)
-    if (this.#opened?.state !== state || this.#opened.key !== key) this.#opened = { state, key, strikes: foreseenStrikes(state, commands, this.session.content).filter(({ who }) => this.#read((w) => !this.actor || sees(w, this.actor, who))) }
-    return this.#opened.strikes
+    if (this.#opened?.state !== state) this.#opened = { state, of: new Map() }
+    const { of } = this.#opened
+    if (!of.has(key)) of.set(key, foreseenStrikes(state, commands, this.session.content).filter(({ who }) => this.#read((w) => !this.actor || sees(w, this.actor, who))))
+    return of.get(key)!
   }
   /** The same for a skill that needs no aim, or that is only looked at. */
   openingsOfUsing(ability: Ability): string[] { const command = this.#orderOf(ability); return command ? this.openingsOf(command) : [] }
@@ -602,10 +623,11 @@ export class Commander<B extends Board = Session> {
       : shortcut.kind === 'potion' || shortcut.kind === 'device' ? { type: 'use-item', actor, item: ability.item! } : null
   }
   /** One line for it, or none. */
-  openingWords(who: readonly string[]): string | null {
-    if (who.length === 0) return null
+  openingWords(who: readonly string[]): string | null { return who.length === 0 ? null : `${this.#crowd(who)} may strike first` }
+  /** Their names. If some are called the same, how many they are. */
+  #crowd(who: readonly string[]): string {
     const names = [...new Set(who.map((id) => this.session.snapshot.state.creatures[id]!.name))]
-    return `${names.length < who.length ? `${who.length} enemies` : names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`} may strike first`
+    return names.length < who.length ? `${who.length} enemies` : names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
   }
 
   /** The spell or ability being aimed. */
@@ -674,6 +696,8 @@ export class Commander<B extends Board = Session> {
   }
   /** Sends off a spell with the targets chosen so far, or one that works around the caster. */
   confirm(): void {
+    // Whatever waits for a yes gets it, wherever the pointer is.
+    if (this.#asked?.by === 'place') return this.#carryOut(this.#asked.intent)
     const aim = this.aiming()
     if (!aim) return
     const chosen = aim.option.kind === 'self' ? null : this.chosen
@@ -682,7 +706,7 @@ export class Commander<B extends Board = Session> {
     const way = chosen && this.#wayFor(aim, chosen)
     const actor = this.actor!
     // The press is a yes of its own, so a harmless walk needs no other.
-    if (!this.#agreed(this.#withPerils(way ? { command: way, then: command } : { command }), ['danger'])) return
+    if (!this.#agreed(this.#withPerils(way ? { command: way, then: command } : { command }), 'button', ['danger'])) return
     this.#done()
     this.order(way ?? command)
     if (way) this.#next = { actor, command }
@@ -894,41 +918,65 @@ export class Commander<B extends Board = Session> {
   }
   /** Is this what the next press says yes to? */
   isAsked(intent: Intent | null): boolean { return intent !== null && 'command' in intent && this.#asked?.order === JSON.stringify([intent.command, intent.then]) }
-  /** Why a press alone is not enough. `danger`: the way leads through something bad, or the game has chosen one on which somebody may strike. `walk`: nothing can happen, but the player wants to be asked. */
+  /** Why a press alone is not enough. `danger`: something bad may come of the walk. `walk`: nothing can happen, but the player wants to be asked. */
   #doubt(intent: Intent | null): 'danger' | 'walk' | null {
-    if (!intent || !('command' in intent)) return null
-    const { command, then } = intent
-    // Whoever it is meant for may strike because of the deed itself, as at a trip. That has nothing to do with the walk.
-    if (intent.asks) return 'danger'
+    if (this.confirms === 'off' || !intent || !('command' in intent)) return null
+    if (this.#dangers(intent).length > 0) return 'danger'
+    return intent.then && this.armed && this.confirms === 'always' && !this.session.score?.open ? 'walk' : null
+  }
+  /** What may come of a walk, in words: strikes on the way, standing between two enemies, a blow that is about to fall there, and ground that hurts. Only what the party knows of. Empty: nothing, or nobody walks. */
+  #dangers(intent: Ordered): Danger[] {
+    const end = this.#endOf(intent)
+    if (!end) return []
+    const perils = intent.asks ? this.#perilLines(intent.asks).map((text): Danger => ({ kind: 'ground', text })) : []
     // Written down is not done: it can be taken back before anybody walks.
-    if (this.session.score?.open) return null
-    if (then && (this.openingsOf(command).length > 0 || this.openingsOf(command, then).some((id) => id !== then.target))) return 'danger'
-    return then && this.armed && this.asksToWalk ? 'walk' : null
+    if (this.session.score?.open) return perils
+    const { command, then } = intent
+    const target = targetOf(then ?? command)
+    // Whoever it is meant for may strike because of the deed itself, as at a trip. That has nothing to do with the walk.
+    const strikes = [...this.#foreseen([command]).filter((it) => it.reason === 'moving' || it.who !== target), ...(then ? this.#foreseen([command, then]).filter((it) => it.who !== target) : [])]
+    const opening = this.openingWords([...new Set(strikes.map((it) => it.who))])
+    const { flankedBy } = this.together(end)
+    return [
+      ...(opening ? [{ kind: 'strikes' as const, text: opening }] : []),
+      ...(flankedBy.length > 0 ? [{ kind: 'flanked' as const, text: `Flanked there by ${this.#crowd(flankedBy)}` }] : []),
+      ...this.#blowsAt(end).map((name) => ({ kind: 'blow' as const, text: `${name} will strike there` })),
+      ...perils,
+    ]
+  }
+  /** The blows, spells and things that everybody sees coming and that will reach whoever acts at this place. */
+  #blowsAt(at: Point): string[] {
+    const { content } = this.session
+    const under = new Set(this.#read((w) => space.squaresAt(space.map(w), at, space.sideOf(w, this.actor!))).map(space.keyOf))
+    return [...new Set(this.work.flatMap(({ who, action, squares }) => (action && who !== this.actor && isHarmful(content.action(action)) && squares.some((it) => under.has(it)) ? [content.action(action).name] : [])))]
+  }
+  /** Shows what a press there would ask, without doing anything. For fingers: the first tap shows, the second one is the yes. */
+  ask(pointed: Hit | null): void {
+    const intent = this.intent(this.#meant(pointed))
+    if (intent && 'command' in intent && !this.isAsked(intent) && this.#doubt(intent)) this.#askFor(intent, 'place')
+  }
+  #askFor(intent: Ordered, by: Asks['by']): void {
+    this.#asked = { intent, order: JSON.stringify([intent.command, intent.then]), at: performance.now(), by }
+    this.#changed()
   }
   /** Asks for the second press if it takes one. True: go. */
-  #agreed(intent: Ordered, minds: ('danger' | 'walk')[] = ['danger', 'walk']): boolean {
+  #agreed(intent: Ordered, by: Asks['by'], minds: ('danger' | 'walk')[] = ['danger', 'walk']): boolean {
     const doubt = this.#doubt(intent)
     if (doubt && minds.includes(doubt)) {
-      const now = performance.now()
-      if (!this.isAsked(intent)) {
-        this.#asked = { intent, order: JSON.stringify([intent.command, intent.then]), at: now }
-        this.#changed()
-        return false
-      }
+      if (!this.isAsked(intent)) return this.#askFor(intent, by), false
       // The second half of a double click has read nothing yet. Where nothing can happen it is a yes.
-      if (doubt === 'danger' && now - this.#asked!.at < 400) return false
+      if (doubt === 'danger' && performance.now() - this.#asked!.at < 400) return false
     }
     this.#asked = null
     return true
   }
-  /** What the second press says yes to, in words. Null: nothing waits for one. */
-  get waitsForYes(): string | null {
+  /** What the second press says yes to. Null: nothing waits for one. */
+  get waitsForYes(): Asks | null {
     const { options } = this
     if (!this.#asked || !options) return null
-    const { intent } = this.#asked
-    const openings = this.openingsOf(intent.command, ...(intent.then ? [intent.then] : []))
-    const why = [...(intent.then ? this.#wayLines(options, intent.command) : []), this.openingWords(openings), ...(intent.asks ? this.#perilLines(intent.asks) : [])].filter(Boolean)
-    return [...(openings.length > 0 || intent.asks ? why.slice(intent.then ? 1 : 0) : why), AGAIN].join('. ')
+    const { intent, by } = this.#asked
+    const dangers = this.#dangers(intent)
+    return { danger: dangers.length > 0, why: (dangers.length > 0 ? dangers.map((it) => it.text) : this.#wayLines(options, intent.command).slice(0, 1)).join('. '), deed: intent.then ? 'to do it' : intent.command.type === 'charge' ? 'to charge' : 'to move', by }
   }
   #perilLines(perils: Peril[]): string[] {
     const { title, lines } = perilWords(perils, (id) => this.session.snapshot.state.creatures[id]!.name)
@@ -1190,8 +1238,11 @@ export class Commander<B extends Board = Session> {
     }
     if ('problem' in intent) return
     if ('arm' in intent) return this.arm(intent.arm)
+    this.#carryOut(intent, hit, sure)
+  }
+  #carryOut(intent: Ordered, hit: Hit | null = this.hit, sure = false): void {
     if (sure) this.#asked = null
-    else if (!this.#agreed(intent)) return
+    else if (!this.#agreed(intent, 'place')) return
     this.#done()
     if (hit?.actor && this.#read((w) => !w.isAlly(this.actor!, hit.actor!))) this.#eyed = hit.actor
     const keep: Armed | null = (intent.then ?? intent.command).type !== 'full-attack' ? null : this.armed?.kind === 'attack' ? { kind: 'full-attack', style: [] } : this.armed
@@ -1656,13 +1707,13 @@ export class Commander<B extends Board = Session> {
     const openings = this.openingsOf(...this.#ordersOf(intent, hit))
     if (openings.length > 0) hint.openings = openings
     const doubt = this.#doubt(intent)
-    if (!doubt) return hint
     const words = this.isAsked(intent) ? AGAIN : 'Wants a second press'
     if (doubt === 'walk') return { ...hint, lines: [hint.lines[0]!, words, ...hint.lines.slice(1)] }
-    const perils = intent && 'command' in intent && intent.asks ? this.#perilLines(intent.asks) : []
+    // Strikes stand in `openings`, and who flanks them among the lines about friends.
+    const dangers = intent && 'command' in intent ? this.#dangers(intent).filter(({ kind }) => kind !== 'strikes' && (kind !== 'flanked' || team.length === 0)).map((it) => it.text) : []
+    if (!doubt && dangers.length === 0) return hint
     // Friends in the fire are still there.
-    return { ...hint, warning: [...(hint.warning ? [hint.warning.replace(/\.$/, '')] : []), ...perils, words].join('. ') }
-    return hint
+    return { ...hint, warning: [...(hint.warning ? [hint.warning.replace(/\.$/, '')] : []), ...dangers, ...(doubt ? [words] : [])].join('. ') }
   }
   /** What lies on the square under the pointer. */
   #groundHint(hit: Hit): string[] {

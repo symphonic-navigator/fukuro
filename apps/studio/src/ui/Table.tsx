@@ -165,6 +165,8 @@ export function Table({ studio }: { studio: Studio }) {
         if (event.pointerType === 'touch' && touched !== same(hit)) {
           touched = same(hit)
           studio.point(hit)
+          // What is dangerous asks with the first tap, so that the second one is the yes.
+          if (studio.table !== studio.tale) studio.commander?.ask(hit)
           if (hit.actor) studio.inspect(hit.actor)
           return
         }
