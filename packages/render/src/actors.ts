@@ -126,7 +126,7 @@ export class Actor {
     // Nobody sees a stand-in turn into somebody else.
     figure.object.visible = !this.#coming
     figure.object.traverse((child: Object3D) => { child.castShadow = child.receiveShadow = true })
-    boundFigure(figure.object, figure.height)
+    boundFigure(figure.object, figure.height, figure.room)
     return figure
   }
   /** The figure it should have is not there yet. */
@@ -229,7 +229,7 @@ export class Actor {
   /** What does not glow is not drawn. */
   #showGlow(): void { this.#glow.visible = this.view.color !== undefined && this.#glowLevel.value > 0 }
   /** Its shadow changes from picture to picture, more than by breathing. */
-  get moving(): boolean { return this.acting !== null || this.lean !== 0 || this.#leans !== 0 || this.#gesture !== null || this.walking || Boolean(this.pace) || this.talking || this.#speaks > 0 || (this.#sat > 0.01 && this.#sat < 0.99) || this.#low !== (this.#crouches || (this.view.posture === 'sitting' && this.figure.seconds?.sit === undefined) ? 1 : 0) || Math.abs(FALLEN[this.view.posture] - this.fallen) > 0.01 || Math.abs(this.#turning) > 0.02 }
+  get moving(): boolean { return this.acting !== null || this.figure.stirs?.() === true || this.lean !== 0 || this.#leans !== 0 || this.#gesture !== null || this.walking || Boolean(this.pace) || this.talking || this.#speaks > 0 || (this.#sat > 0.01 && this.#sat < 0.99) || this.#low !== (this.#crouches || (this.view.posture === 'sitting' && this.figure.seconds?.sit === undefined) ? 1 : 0) || Math.abs(FALLEN[this.view.posture] - this.fallen) > 0.01 || Math.abs(this.#turning) > 0.02 }
   #turning = 0
   turnTo(x: number, y: number): void {
     const { x: cx, y: cy } = this.center
@@ -241,16 +241,16 @@ export class Actor {
     this.#turning = far
     this.body.rotation.y += far * (1 - Math.exp(-dt * 12))
     this.fallen += (FALLEN[this.view.posture] - this.fallen) * (1 - Math.exp(-dt * 7))
-    const aside = this.figure.falls === 'side'
+    const [aside, limp] = [this.figure.falls === 'side', this.figure.falls === 'limp']
     this.#leans += (this.lean - this.#leans) * (1 - Math.exp(-dt * 30))
     if (Math.abs(this.#leans) < 0.001) this.#leans = 0
     this.body.scale.z = 1 + Math.max(0, this.#leans) * 0.7
     // Whoever runs on four feet stays level.
-    this.body.rotation.x = aside ? 0 : (-Math.PI / 2) * this.fallen * 0.98 + this.#leans * (1 - this.fallen)
+    this.body.rotation.x = aside || limp ? 0 : (-Math.PI / 2) * this.fallen * 0.98 + this.#leans * (1 - this.fallen)
     this.body.rotation.z = aside ? (Math.PI / 2) * this.fallen * 0.94 : 0
-    this.body.position.y = (this.view.color === undefined ? 0 : 0.06) + this.fallen * (aside ? this.figure.height * 0.42 : 0.13 * Math.max(1, this.figure.height))
+    this.body.position.y = (this.view.color === undefined ? 0 : 0.06) + (limp ? 0 : this.fallen) * (aside ? this.figure.height * 0.42 : 0.13 * Math.max(1, this.figure.height))
     // Lying down pivots around the feet, so move the body back over its base.
-    const back = aside ? 0 : this.fallen * this.figure.height * 0.45
+    const back = aside || limp ? 0 : this.fallen * this.figure.height * 0.45
     this.body.position.x = Math.sin(this.body.rotation.y) * back
     this.body.position.z = Math.cos(this.body.rotation.y) * back
     this.#sat = MathUtils.clamp(this.#sat + (this.sits && this.fallen < 0.01 ? dt : -dt) * 2.5, 0, 1)
@@ -265,6 +265,7 @@ export class Actor {
     this.body.scale.y = sneak === undefined ? 1 - DUCKS * this.#low : 1
     const low = crouches && sneak !== undefined
     this.#speak(dt)
+    this.figure.lie?.(this.fallen < 0.005 ? 0 : this.fallen)
     // Whatever is meant seriously goes before a gesture.
     if (this.#gesture && (this.acting || this.pace || this.walking || this.sits || this.fallen > 0.5 || (this.#gesture.gone += dt) >= this.#gesture.seconds)) this.#gesture = null
     if (this.#gesture) this.#gesture.pose(this.#gesture.gone / this.#gesture.seconds)

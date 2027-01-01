@@ -37,12 +37,12 @@ export function setOnAll(object: Object3D, key: 'cut' | 'solid', value: number):
 }
 /** The size of a figure for the camera and for every lamp, so that they leave out whoever they do not see. three.js would measure the
  *  bones once and never again. A sphere with room for a stretched arm and a long weapon does for all poses. */
-export function boundFigure(object: Object3D, height: number): void {
+export function boundFigure(object: Object3D, height: number, room = 0): void {
   object.updateMatrixWorld(true)
   const inverse = new Matrix4()
   object.traverse((child) => {
     if (!(child instanceof SkinnedMesh)) return
-    child.boundingSphere = new Sphere(new Vector3(0, height * 0.5, 0), height * 0.9 + 0.7).applyMatrix4(inverse.copy(child.matrixWorld).invert())
+    child.boundingSphere = new Sphere(new Vector3(0, height * 0.5, 0), Math.max(height * 0.9 + 0.7, room)).applyMatrix4(inverse.copy(child.matrixWorld).invert())
     child.frustumCulled = true
   })
 }
