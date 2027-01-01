@@ -1,5 +1,5 @@
 // Choosing a level, before it is taken. Numbers from the rulebook.
-import { change, execute, giveItem, look, openPicks, isOpen, skillRanks, syncFeatures, type GameState, type LevelUp } from '@fukuro/rules'
+import { change, execute, giveItem, removeItem, look, openPicks, isOpen, skillRanks, syncFeatures, type GameState, type LevelUp } from '@fukuro/rules'
 import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { rulesContent } from '@fukuro/rules-data'
 import { prepare, SceneSchema } from '@fukuro/crpg'
@@ -88,11 +88,18 @@ describe('a feat that stands on another one for the same weapon', () => {
   })
   it('asks for which one with what the hero carries first, and never for a weapon that is of another kind', () => {
     const { state, id } = fighter(3, 9000, [])
-    const { state: laden } = change(state, content, (w) => { giveItem(w, id, { item: 'item.heavy-mace', name: 'Old Bell Clapper' }); giveItem(w, id, { item: 'item.old-scimitar' }) })
+    // One in hand, one only in the third set, one in the bag.
+    const { state: given, result: [club, clapper] } = change(state, content, (w) => {
+      for (const it of Object.values(w.state.items)) if (content.item(it.base).weapon) removeItem(w, it.id)
+      return [{ item: 'item.club' }, { item: 'item.heavy-mace', name: 'Old Bell Clapper' }, { item: 'item.old-scimitar' }].map((it) => giveItem(w, id, it)) as [string, string, string]
+    })
+    const done = execute(given, { type: 'arrange', actor: id, sets: [{ 'main-hand': club }, {}, { 'main-hand': clapper }], active: 0 }, content)
+    if (!('state' in done)) throw new Error('the sets could not be arranged')
+    const laden = done.state
     const asked = forWhich(laden, content, id, { id: 'feature.weapon-focus' })
-    const mine = Object.fromEntries(asked.filter((it) => it.mine !== null).map((it) => [it.value, it.mine]))
-    expect(mine).toMatchObject({ 'item.heavy-mace': 'Old Bell Clapper', 'item.scimitar': 'Rusty Scimitar' })
-    expect(asked.slice(0, Object.keys(mine).length).every((it) => it.mine !== null)).toBe(true)
+    expect(asked.slice(0, 4).map((it) => [it.label, it.mine, it.ready])).toEqual([
+      ['Club', 'in set I', true], ['Heavy Mace', 'Old Bell Clapper, in set III', true], ['Scimitar', 'Rusty Scimitar, in the bag', false], ['Bastard Sword', null, false],
+    ])
     expect(asked.some((it) => it.value === 'item.old-scimitar')).toBe(false)
   })
   it('says what is missing to somebody without the other one', () => {
