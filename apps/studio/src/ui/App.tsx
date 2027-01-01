@@ -49,7 +49,7 @@ export function Pace({ studio }: { studio: Studio }) {
 /** What the game itself puts over the picture while somebody plays. */
 export function Hud({ studio }: { studio: Studio }) {
   const { backstage, mode, tale } = studio
-  if (mode !== 'play' || !studio.session || tale?.showing || code.panels.length === 0) return null
+  if (mode !== 'play' || studio.making || !studio.session || tale?.showing || code.panels.length === 0) return null
   // In a fight the order of turns stands above it, and the belt below it.
   const own = studio.leave ? '0px' : '60px'
   const room = { '--game-top': `calc(${own} + ${!tale || tale.fighting ? 6.9 : 0.8} * var(--unit))`, '--game-bottom': 'calc(12 * var(--unit))' } as CSSProperties

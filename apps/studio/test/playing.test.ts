@@ -27,3 +27,7 @@ it.each(['../src/ui/App.tsx', '../../player/frame/Screens.tsx'])('%s draws the g
   expect(text).toContain('<Playing studio={studio} />')
   expect(text).not.toMatch(/<(World|Fight|Bark|Veil) /)
 })
+it('nothing of the game shines through the page on which somebody is made or learns anew', () => {
+  const studio = { tale: { fighting: false }, bark: { id: 'a', who: null, text: 'At last, a use for my rod!' }, making: {} }
+  expect(renderToStaticMarkup(createElement(Playing, { studio: studio as never }))).toBe('')
+})

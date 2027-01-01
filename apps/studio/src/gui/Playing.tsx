@@ -10,6 +10,8 @@ import { Gui, Sleeping, Veil, World } from './World.tsx'
 
 export function Playing({ studio }: { studio: Studio }) {
   const { tale } = studio
+  // Whoever is made, or learns anew in the middle of a game, has the whole screen.
+  if (studio.making) return null
   return (
     <Glossaries value={studio.glossary}>
     <Gui studio={studio}>
