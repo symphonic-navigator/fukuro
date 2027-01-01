@@ -253,7 +253,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         renewed: { params: { 'words?': 'text' }, doc: 'The story has given the party everything a night gives, without a night.' },
         'comes-along': { params: { who: 'text' }, doc: 'Somebody from the reserve comes along from now on: a character, or a creature of the rules.' },
         'stays-home': { params: { who: 'text' }, doc: 'Somebody stays at home from now on.' },
-        passed: { params: { trigger: 'any', who: 'text' }, doc: 'The party has come into a trigger, one of the marked areas of the scene. "trigger" is its key, "who" the one of the party who came in first.' },
+        passed: { params: { trigger: 'any', who: 'text', 'sneaking?': 'flag' }, doc: 'The party has come into a trigger, one of the marked areas of the scene. "trigger" is its key, "who" the one of the party who came in first. "sneaking": they came on tiptoe, and so did all who go with them.' },
         travelled: { params: { to: 'any', 'from?': 'any' }, doc: 'The party has come to another scene, called by the name of its file.' },
         ...words.events,
       },

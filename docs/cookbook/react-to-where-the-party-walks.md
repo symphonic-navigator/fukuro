@@ -47,6 +47,13 @@ Use this when something shall happen because the party walks through a part of a
 
    `again: true` fires each time the party comes in. Without it the reaction fires once and stays fired.
 
+   `sneaking: true` beside the trigger asks for a party that comes on tiptoe: whoever comes in first, and all who go with them. Somebody they have left behind does not count. So two reactions make two ways into a room:
+
+   ```yaml
+   when: { happened: passed, with: { trigger: kitchen, sneaking: true } }     # the cook has not heard them
+   when: { happened: passed, with: { trigger: kitchen, sneaking: false } }    # the cook turns around
+   ```
+
 3. If conditions are not enough, give the reaction a script. It runs after the effects, sees the event, and answers with effects:
 
    <!-- from: packages/story/test/bark.test.ts -->
@@ -62,7 +69,7 @@ Use this when something shall happen because the party walks through a part of a
    hooks: [{ hook: found-something, params: { about: horn } }]
    ```
 
-   In a game it stands in the list `hooks` of `hooks.ts`. After `passed`, `ctx.event` holds `trigger` and `who`. The rest is in [add-a-story-hook.md](add-a-story-hook.md).
+   In a game it stands in the list `hooks` of `hooks.ts`. After `passed`, `ctx.event` holds `trigger`, `who` and `sneaking`. The rest is in [add-a-story-hook.md](add-a-story-hook.md).
 
 ## Check
 
@@ -73,7 +80,7 @@ npx vitest run packages/crpg/test/triggers.test.ts apps/studio/test/barks.test.t
 pnpm dev       # open the scene, press Play, and walk through it
 ```
 
-A playthrough reports it like this: `{ report: passed, with: { trigger: fireside } }`.
+A playthrough reports it like this: `{ report: passed, with: { trigger: fireside } }`. If a condition asks for `sneaking`, say there what it is: `{ trigger: kitchen, sneaking: false }`.
 
 ## Pitfalls
 

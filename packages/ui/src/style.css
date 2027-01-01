@@ -84,6 +84,8 @@
 /* Items. The frame has the color of the quality. */
 .ui-item { display: block; overflow: visible; }
 .ui-item-slot, .ui-item-facts { --ui-quality: var(--ui-line); }
+/* A diary has paragraphs. */
+.ui-item-facts > p { white-space: pre-line; }
 [data-quality=fine] { --ui-quality: #cfd6ea; } [data-quality=magic] { --ui-quality: #6f9cff; } [data-quality=great] { --ui-quality: #ffbe46; } [data-quality=broken] { --ui-quality: #8a4a3a; }
 .ui-item-slot { position: relative; display: grid; place-items: center; width: var(--ui-item, calc(3.625 * var(--u))); height: var(--ui-item, calc(3.625 * var(--u))); padding: 0; flex: none; border: 1.5px solid color-mix(in oklab, var(--ui-quality) 75%, var(--ui-line)); border-radius: calc(0.4375 * var(--u)); color: color-mix(in srgb, var(--ui-dim) 45%, transparent); --ui-hollow: var(--ui-ground); touch-action: manipulation; user-select: none;
   background: radial-gradient(circle at 50% 42%, color-mix(in oklab, var(--ui-quality) 34%, var(--ui-raised)), var(--ui-ground) 78%); box-shadow: inset 0 0 0 2px #0005, inset 0 calc(-0.5 * var(--u)) calc(0.875 * var(--u)) #0006; }

@@ -2150,7 +2150,7 @@ export class Tale {
     const { who } = this.#journey ?? {}
     if (who !== undefined && events.some((e) => e.type === 'arrived' && e.who === who)) this.#arrive(true)
     const passed = events.flatMap((e) => (e.type === 'passed' ? [e] : []))
-    const heard = events.flatMap((e): OutsideEvent[] => (e.type === 'passed' ? [{ type: 'passed', trigger: e.trigger, who: characterOf(world, e.who) }] : e.type === 'object' ? [{ type: 'object', object: e.object, state: e.state }] : e.type === 'used-item' ? [{ type: 'used-item', object: e.object, item: e.item, gone: e.gone }] : []))
+    const heard = events.flatMap((e): OutsideEvent[] => (e.type === 'passed' ? [{ type: 'passed', trigger: e.trigger, who: characterOf(world, e.who), sneaking: e.sneaking }] : e.type === 'object' ? [{ type: 'object', object: e.object, state: e.state }] : e.type === 'used-item' ? [{ type: 'used-item', object: e.object, item: e.item, gone: e.gone }] : []))
     const spent = events.flatMap((e) => (e.type === 'needless' || (e.type === 'used-item' && e.gone) ? [e.item] : []))
     // The story counts what the party had before, so that it knows what is gone.
     if (heard.length > 0 || spent.length > 0) void this.#report(heard, world, { spent, before, ...(passed.length > 0 ? { by: characterOf(world, passed[0]!.who), says: passed.flatMap((e) => this.scene.triggers.find((it) => it.key === e.trigger)?.says ?? []) } : {}) })
@@ -2296,6 +2296,16 @@ export class Tale {
   }
 
   // ---- talking ----
+
+  /** Whoever the conversation is with by now looks at the party, even if it began behind their back. Once, so that nobody is turned back in the middle of it. */
+  #turnAround(voice: string | null): void {
+    const id = voice === null || voice === this.#facing ? null : this.creatureOf(voice)
+    this.#facing = voice ?? this.#facing
+    const front = this.inFront(this.talker)
+    const at = front && this.middleOf(front)
+    if (id && at && id !== front && !this.#active().includes(id)) this.#face(id, at)
+  }
+  #facing: string | null = null
 
   /** False: it could not begin. */
   async #talkWith(id: string, at?: { x: number; y: number }, { by: speaker = this.talker, other = this.creatureOf(id) }: { by?: string | null; other?: string | null } = {}): Promise<boolean> {
@@ -2561,6 +2571,7 @@ export class Tale {
       this.talk = step.talk
       if (step.commit) this.#tellTalk(step.commit.events, before)
       this.#hand(step.talk)
+      this.#turnAround(step.talk.view.voice)
       const { lines } = step.talk.view
       for (const line of lines) this.#feel(line.moods ?? {})
       this.#cutOff.push(...(this.#o.bark?.([]) ?? []))
@@ -2573,6 +2584,7 @@ export class Tale {
       return changed()
     }
     this.talk = null
+    this.#facing = null
     this.moved = []
     this.#moods = {}
     this.#o.tell?.([], this.#answering)

@@ -20,7 +20,9 @@ const play = (triggers: object[]) => {
     for (let i = 0; i < 400; i++) run({ do: 'pass', beats: 1 })
     return events.filter((e) => e.type === 'passed')
   }
-  return { go, ids, get world() { return world } }
+  const sneak = (...who: string[]) => { const done = act(world, { do: 'sneak', on: true, who: who.map((key) => ids[key]!)[0]! }, deps); if (!done.ok) throw new Error(done.because); world = done.world }
+  const split = () => { world = { ...world, march: { ...world.march, alone: [ids['mira']!] } } }
+  return { go, ids, sneak, split, get world() { return world } }
 }
 
 it('an area is made of shapes, squares and an outline', () => {
@@ -38,9 +40,22 @@ it('whoever stands at the edge does not come in again and again', () => {
 })
 it('calls once for the whole party, and again when all have been outside', () => {
   const t = play([{ key: 'ford', squares: ['9,2', '9,3', '9,4', '10,2', '10,3', '10,4'] }])
-  expect(t.go(18.5)).toEqual([{ type: 'passed', trigger: 'ford', who: t.ids['mira'] }])
+  expect(t.go(18.5)).toEqual([{ type: 'passed', trigger: 'ford', who: t.ids['mira'], sneaking: false }])
   expect(t.world.inside).toEqual([])
   expect(t.go(2.5)).toHaveLength(1)
+})
+it('tells whether they come on tiptoe: all who go together have to', () => {
+  const area = { key: 'ford', outline: [[9, 0], [11, 0], [11, 6], [9, 6]] }
+  const t = play([area])
+  t.sneak('mira')
+  expect(t.go(18.5)).toMatchObject([{ sneaking: false }])
+  t.sneak('pell')
+  expect(t.go(2.5)).toMatchObject([{ sneaking: true }])
+  // The other one stays behind and walks upright.
+  const alone = play([area])
+  alone.split()
+  alone.sneak('mira')
+  expect(alone.go(18.5)).toMatchObject([{ sneaking: true }])
 })
 it('or only the first time', () => {
   const t = play([{ key: 'ford', times: 'first', outline: [[9, 0], [11, 0], [11, 6], [9, 6]] }])

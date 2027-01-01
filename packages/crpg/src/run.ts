@@ -320,7 +320,7 @@ export type RunEvent =
   /** Somebody looks into a container. */
   | { type: 'looks'; container: string; who: string }
   /** The party has come into one of the marked areas. */
-  | { type: 'passed'; trigger: string; who: string }
+  | { type: 'passed'; trigger: string; who: string; /** Nobody of those who go together walks upright. */ sneaking: boolean }
   | { type: 'fell'; who: string; feet: number }
   | { type: 'climbs'; who: string }
   /** An enemy grows suspicious. `sees`: by looking, not by hearing. */
@@ -876,7 +876,8 @@ function pass({ world, deps: { scene, content }, events }: Draft): void {
   const walkers = marching(world, content).map((id) => ({ id, ...world.places[id]! }))
   const { events: news, inside, done } = passing(scene.triggers, walkers, { inside: world.inside, done: world.passed })
   Object.assign(world, { inside, passed: done })
-  for (const event of news) events.push({ type: 'passed', ...event })
+  // Who stays behind on their own does not give away the one who has gone ahead on tiptoe.
+  for (const event of news) events.push({ type: 'passed', ...event, sneaking: groupOf(world, content, event.who).every((id) => world.sneaking.includes(id)) })
 }
 /** The world gets the time the heroes have used up. */
 export function worldsTurn(draft: Draft, beats: number): void {
