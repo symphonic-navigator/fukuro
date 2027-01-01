@@ -45,6 +45,8 @@ Use this for everything in a scene that has a state and changes the way: doors, 
 
    Keep the area smaller than the hatch, or it opens before anybody stands on it.
 
+   Where there is no floor below, because the hatch leads to another scene, nobody falls: whoever stands on it steps aside.
+
 5. A story can do it too, with the effect `set-object` (`scene/key` for a thing in [another scene](lead-to-another-scene.md)), and hears of every change as the event `object`:
 
    ```yaml
