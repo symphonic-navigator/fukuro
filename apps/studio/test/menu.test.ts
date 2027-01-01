@@ -60,16 +60,16 @@ test('the potions stand last on the wheel of RT, on the road and in a fight, and
   pickWheel(road, 7)
   expect([road.desk!.wheel, road.desk!.page]).toEqual([null, 'potions'])
   const fight = table(true, { parts: [] })
-  expect(heroWheel(fight).map((it) => it?.id ?? null)).toEqual(['a', 'b', null, null, 'potions'])
-  fight.desk!.setWheel({ kind: 'party', picked: 4 })
-  pickWheel(fight, 4)
+  expect(heroWheel(fight).map((it) => it?.id ?? null)).toEqual(['a', 'b', null, null, null, null, null, 'potions'])
+  fight.desk!.setWheel({ kind: 'party', picked: 7 })
+  pickWheel(fight, 7)
   expect([fight.desk!.selected, fight.desk!.page]).toEqual(['a', 'potions'])
 })
 test('in a fight the same push as on the road finds the potions, however many heroes there are', () => {
   const push = { x: Math.sin((7 * Math.PI) / 4), y: -Math.cos((7 * Math.PI) / 4) }
   for (let count = 1; count <= 8; count++) {
     const places = heroPlaces({ party: Array.from({ length: count }, (_, i) => String(i)) })
-    expect(places).toBeGreaterThan(count)
+    expect(places).toBe(Math.max(count + 1, WHEEL_SIZE))
     expect(wheelIndex(push, places)).toBe(places - 1)
   }
 })

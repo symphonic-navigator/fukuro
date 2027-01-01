@@ -3,7 +3,7 @@
 import type { Spoke } from '@fukuro/ui'
 import type { Studio } from '../studio.ts'
 import { chaptersOf, goTo } from './book.ts'
-import type { Desk } from './desk.ts'
+import { WHEEL_SIZE, type Desk } from './desk.ts'
 import { formationItems, orderItems, type PartyOrder } from './orders.ts'
 import { drinksOf } from './drinks.ts'
 import { takeSet } from './sets.ts'
@@ -67,8 +67,8 @@ export function formationWheel(studio: Studio): (PartyOrder | null)[] {
   const shapes = formationItems(studio.tale!, studio.desk!).slice(0, 7)
   return [...shapes, ...Array.from({ length: 7 - shapes.length }, () => null), { id: 'formation', name: 'Look at it', glyph: 'eye', note: 'Who stands where', on: false, problem: studio.tale!.roaming ? null : 'Not now', run: () => { goTo(studio, 'formation') } }]
 }
-/** So many places the wheel of heroes has. Never fewer than five: then the last one, the potions, lies in the same direction as on the road, however few they are. */
-export const heroPlaces = ({ party }: Pick<Desk, 'party'>): number => Math.max(party.length + 1, 5)
+/** So many places the wheel of heroes has: as many as every other wheel, and more only for a larger party. So the last one, the potions, lies where it does on the road. */
+export const heroPlaces = ({ party }: Pick<Desk, 'party'>): number => Math.max(party.length + 1, WHEEL_SIZE)
 /** The wheel of RT in a fight: the heroes, and last the potions. A hero has their ID and no name here. */
 export function heroWheel(studio: Studio): (MenuItem | null)[] {
   const desk = studio.desk!

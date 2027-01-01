@@ -47,7 +47,7 @@ Use this when the frames, colors, letters, symbols or pictures of items should b
    | `small` | 384 × 384 | Frame of small windows and portraits. Cut at 96 |
    | `plank` | 480 × 120 | A button, all of it. The ends are cut at 60, the middle is stretched |
    | `slot` | 160 × 160 | A place in the row of skills, with its ground |
-   | `wheel` | 880 × 880 | The menu wheel, with its eight parts and the hub |
+   | `wheel` | 880 × 880 | The wheels, with eight parts and the hub. The first part is at the top, and every part looks much the same: for more or fewer places the picture is put together from pieces of itself |
    | `rule` | 960 × 72 | The line under a heading |
    | `cloth` | 512 × 512 | Lies behind text and repeats |
 

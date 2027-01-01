@@ -10,7 +10,7 @@ Look first at what is there:
 | `Plank` | The one thing to press here |
 | `Row` | A line of a list |
 | `Choice` | A row with a value that goes on to the left and to the right |
-| `SpokeWheel` | Eight places in a circle that never change |
+| `SpokeWheel` | Places in a circle that never change. Give it eight, with `null` for the empty ones: so the picture is drawn. With any other number the picture is cut and put together anew, so that its lines lie between the places |
 | `Heading`, `Rule`, `Bar`, `Meter`, `Facts`, `Float`, `Needle` | Titles, lines, amounts, the mark of the quest |
 | `Glyph`, `Sign`, `Portrait`, `ItemSlot`, `PartyCard`, `CostMark` | Symbols, faces, things, people, what an action costs |
 | `Cap`, `Hints` | A button of whatever the player holds, and the line at the bottom |

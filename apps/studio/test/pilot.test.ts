@@ -48,8 +48,8 @@ function spinning() {
   // A button counts only after it has been seen at rest.
   it.pilot.step(pad(false), 0.05)
   it.pilot.step(pad(true), 0.05)
-  // Five places: the second hero is to the right and a little up.
-  it.pilot.step(pad(true, 0.95, -0.31), 0.05)
+  // Eight places: the second hero is halfway between up and right.
+  it.pilot.step(pad(true, 0.71, -0.71), 0.05)
   expect(it.desk.wheel?.picked).toBe(1)
   return it
 }
