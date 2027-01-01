@@ -51,6 +51,10 @@ Use this when something new rolls a d20 and the player should see the die: which
 - `npx vitest run packages/rules/test/faces.test.ts packages/crpg/test/throws.test.ts` passes. One test plays whole fights and compares every die with what the rules decided. Add your event there.
 - `pnpm dev`, start a fight, roll, and watch the die, the slip beside it and the log agree. Settings, Dice says whose rolls are shown: all (the default), one's own, or none.
 
+## Where the dice lie
+
+`apps/studio/src/game/dice-place.ts` decides it. In a window at least twice as wide as high they lie at the right side, below the small map or left of it, so that the middle stays free. Otherwise, and when so many fall at once that they would reach the middle, they lie beside whom the roll is about. Something new that stands at the right side belongs into `Table` there, with a line in `apps/studio/test/dice-place.test.ts`; if it comes while dice lie there, add its class to the `panel` in `Lane` of `apps/studio/src/ui/Dice.tsx`, and the dice move out of its way.
+
 ## Pitfalls
 
 - Never roll for the show. The number is in the event before the die moves. The die only turns so that this number ends on top. The one exception are the dice for the damage after a miss. They count for nothing, come from the number of the d20, and are in no log.

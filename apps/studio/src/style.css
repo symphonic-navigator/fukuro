@@ -69,6 +69,8 @@
 
 /* The dock at the bottom of a fight: who, what they can do, and the party. */
 
+/* At the side of a wide window they make room for what opens there. */
+[data-die][data-aside] { transition: translate .2s ease-out; }
 /* The dice that say how much. */
 .pool { display: grid; justify-items: center; gap: 3px; transition: opacity .25s; }
 .pool > span { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
