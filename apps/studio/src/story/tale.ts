@@ -253,7 +253,7 @@ export class Tale {
   #game!: Game<World>
   /** The last commit of the story. */
   get game(): Game<World> { return this.#game }
-  /** Whatever is a note goes from the bag into the journal, however it has come there. Whatever else comes into the bag is new. */
+  /** Whatever is a note goes from the bag into the library, however it has come there. Whatever else comes into the bag is new. */
   set game(next: Game<World>) {
     const game = this.#filed(next, this.scene.name)
     const world = this.#game ? markNew(this.#game.world, game.world) : game.world

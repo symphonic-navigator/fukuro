@@ -122,7 +122,7 @@ export const ContainerSchema = z.strictObject({
 export type ContainerState = z.infer<typeof ContainerSchema>
 /** What the party shares. It is always there. */
 export const BAG = 'bag'
-/** What the party has found to read. It weighs nothing, and the journal shows it. */
+/** What the party has found to read. It weighs nothing, and the library shows it. */
 export const NOTES = 'notes'
 
 export const InstanceSchema = z.strictObject({

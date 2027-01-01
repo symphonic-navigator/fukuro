@@ -213,7 +213,7 @@ export const ItemSchema = z.strictObject({
   goods: z.boolean().default(false),
   /** A quest item. The game shows it with a mark, in a category of its own, and it must not get lost, as with "story". "may-go": it is marked, but the player may sell it or leave it lying. Without it, what is "story: true" is a quest item, and so is what the rules call one. False: it is none, whatever they say. */
   quest: z.union([z.boolean(), z.literal('may-go')]).optional(),
-  /** For the game. Something to read, such as a letter: the summary is what stands on it, unless the rules have the item too. The party finds it in the journal and not in the bag. */
+  /** For the game. Something to read, such as a letter: the summary is what stands on it, unless the rules have the item too. The party finds it in the library and not in the bag. */
   note: z.boolean().default(false),
   /** Ways to get it in the world, other than by an effect. The simulation uses them. */
   sources: z.array(z.strictObject({ where: z.string(), when: ConditionSchema.optional(), again: z.boolean().default(false) })).default([]),

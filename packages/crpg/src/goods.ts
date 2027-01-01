@@ -153,7 +153,7 @@ export function fits(world: StoryWorld, deps: GoodsDeps, weight: number): number
 
 export type Moved = { ok: true; world: StoryWorld; /** What did not fit. */ left: number } | { ok: false; because: string }
 
-/** What something adds to the bag. Notes go on into the journal: notes.ts. */
+/** What something adds to the bag. Notes go on into the library: notes.ts. */
 export const burden = (content: Content, base: string): number => { const { note, weight } = content.item(base); return note ? 0 : weight }
 /** From one container into another. What does not fit into the bag any more stays where it is. */
 export function moveItems(world: StoryWorld, deps: GoodsDeps, to: string, items: readonly string[]): Moved {

@@ -763,7 +763,7 @@ function checkMeaning(
       if (item.goods && item.price === undefined) report('price', 'goods are there to be sold, so they need a price')
       if (item.goods && item.fits) report('goods', 'what belongs to something in the world cannot be sold')
       if (item.note && !item.text) report('text', 'a note needs the words that stand on it')
-      if (item.note && (item.slot !== 'none' || item.use || item.goods)) report('note', 'a note lies in the journal, so it cannot be worn, used or meant for sale')
+      if (item.note && (item.slot !== 'none' || item.use || item.goods)) report('note', 'a note lies in the library, so it cannot be worn, used or meant for sale')
       if ((item.slot === 'armor' || item.slot === 'shield') && !item.armor) report('armor', 'armor and shields need their armor values')
       break
     }
