@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest'
-import { whenDrawn } from '../frame/drawn.ts'
-import { readText } from '../shell/opening.ts'
+import { patiently, readBytes, readText } from '../shell/opening.ts'
 
 const parts = (...all: Uint8Array[]) => new Response(new ReadableStream({ start(to) { for (const it of all) to.enqueue(it); to.close() } }))
 
@@ -14,32 +13,23 @@ test('tells how much of a file has come, and does not break a letter in two', as
 test('a file without a body is empty', async () => {
   expect(await readText(new Response(null), () => {})).toBe('')
 })
-
-/** Runs the pictures by hand. */
-function screen() {
-  const waiting: (() => void)[] = []
-  return { next: (then: () => void) => void waiting.push(then), async turn() { for (const then of waiting.splice(0)) then(); await Promise.resolve(); await Promise.resolve() } }
-}
-test('the game is on the screen once the table has drawn twice', async () => {
-  const studio = { stage: null as { frames: number } | null, guard: { ok: true }, unable: false }
-  const { next, turn } = screen()
-  let drawn = false
-  void whenDrawn(studio, next).then(() => { drawn = true })
-  await turn()
-  // The first picture takes the longest: everything is handed to the graphics chip.
-  studio.stage = { frames: 1 }
-  await turn()
-  expect(drawn).toBe(false)
-  studio.stage = { frames: 2 }
-  await turn()
-  expect(drawn).toBe(true)
+test('tells how much of a model has come, and gives all of it', async () => {
+  const heard: number[] = []
+  const all = await readBytes(parts(new Uint8Array([1, 2]), new Uint8Array([3, 4, 5])), (come) => heard.push(come))
+  expect([...new Uint8Array(all)]).toEqual([1, 2, 3, 4, 5])
+  expect(heard).toEqual([2, 5])
 })
-test('without a picture nobody waits: the game says itself what is wrong', async () => {
-  for (const wrong of [{ guard: { ok: false }, unable: false }, { guard: { ok: true }, unable: true }]) {
-    const { next, turn } = screen()
-    let drawn = false
-    void whenDrawn({ stage: null, ...wrong }, next).then(() => { drawn = true })
-    await turn()
-    expect(drawn).toBe(true)
-  }
+test('a line that stumbles is tried again, but not forever, and not for what is gone', async () => {
+  const waits: number[] = []
+  const wait = async (seconds: number) => { waits.push(seconds) }
+  let calls = 0
+  const failing = (times: number) => async () => { if (++calls <= times) throw new Error('offline'); return 'here' }
+  expect(await patiently(failing(2), () => false, wait)).toBe('here')
+  expect(waits).toEqual([1, 2])
+  calls = 0
+  await expect(patiently(failing(9), () => false, wait)).rejects.toThrow('offline')
+  expect(calls).toBe(3)
+  calls = 0
+  await expect(patiently(failing(9), () => true, wait)).rejects.toThrow('offline')
+  expect(calls).toBe(1)
 })

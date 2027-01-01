@@ -18,12 +18,12 @@ Use this for what a player sees before, between and after the scenes: title, int
    |---|---|
    | `title` | When the program starts, and after a game is over |
    | `intro` | After "new game", before the first scene |
-   | `loading` | While something is being loaded |
+   | `loading` | While something is being loaded: [show-what-is-loading.md](show-what-is-loading.md) |
    | `pause` | When the player stops for a moment |
    | `game-over` | When the party has lost |
    | `credits` | At the end of the game |
 
-   In a [finished game](put-a-game-online.md) all of them count but `loading`: while it starts, none of its code is there yet, so a picture shows instead, `title.jpg`. [How to take it](put-a-game-online.md). What you leave out is there anyway: a title and a pause menu with everything a player needs, and "Credits" on that title if there are any. In the Studio nothing opens by itself.
+   In a [finished game](put-a-game-online.md) all of them count. While it starts, none of its code is there yet, so a picture shows instead of `loading`, `title.jpg`. [How to take it](put-a-game-online.md). What you leave out is there anyway: a title and a pause menu with everything a player needs, and "Credits" on that title if there are any. In the Studio nothing opens by itself.
 
    Any other name works too. Another screen has to lead there with `screen.go(name)`.
 

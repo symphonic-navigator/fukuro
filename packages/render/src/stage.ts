@@ -274,6 +274,8 @@ export class Stage {
   get canvas(): HTMLCanvasElement { return this.#renderer.domElement }
   get frames(): number { return this.#frames }
   get quality(): Level { return this.#quality }
+  /** How many figures stand here, and for how many the file is still on its way. */
+  get figures(): { all: number; coming: number } { return { all: this.#actors.size, coming: [...this.#actors.values()].filter((it) => it.coming).length } }
   /** The quality for assets and guests, who only know three. */
   get art(): Quality { return this.#spend.art }
   /** How many pixels the scene is drawn with, before it is enlarged to the window. */

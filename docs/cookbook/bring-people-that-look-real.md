@@ -64,4 +64,4 @@ pnpm dev                 # look at the face from near by, from the side of the s
 - A person of 1.8 m is 1.2 units high.
 - 60,000 triangles for a body and as many for a head are fine for four people. For a crowd they are not: each costs the same again in the shadows.
 - A picture of 4096 by 4096 takes 85 MB in the graphics memory with its smaller versions, however small the file is. One for the head and one for the body, each with bumps, are 340 MB for one person. Take 2048 for whoever is never seen close up.
-- Until the file is there a figure built by code stands in.
+- Until the file is there nobody is seen. Is there no such file, a figure built by code stands in.

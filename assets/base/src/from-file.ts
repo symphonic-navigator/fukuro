@@ -45,7 +45,8 @@ export function figureFromFile({ id, name, info, here, bytes, standIn: standInId
     id, name, ...(face ? { face } : {}), group: 'figure',
     loading() {
       if (model || !here()) return null
-      return coming ??= bytes().then((file) => readModel(file, info)).then((ready) => { model = ready })
+      // One that did not come is asked for again by whoever needs it next.
+      return coming ??= bytes().then((file) => readModel(file, info)).then((ready) => { model = ready }).catch((error: unknown) => { coming = null; throw error })
     },
     build(look: Look) {
       if (!model) return standIn.build({ ...look, asset: standIn.id })

@@ -19,6 +19,7 @@ export interface Around {
   saved(): void
   playing(on: boolean): void
   facts(): Facts
+  loading(share: number | null): void
   drawn(): void
   /** Null: this game writes no play log. */
   log: Keeper | null
@@ -77,6 +78,7 @@ export class Clerk {
       case 'playing': return this.#around.playing(ask.on)
       case 'log': return this.#around.log?.(ask.table, ask.id, ask.sheet) ?? false
       case 'facts': return this.#around.facts()
+      case 'loading': return this.#around.loading(ask.share)
       case 'drawn': return this.#around.drawn()
     }
   }

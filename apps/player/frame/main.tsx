@@ -1,6 +1,6 @@
 // The page inside the sandbox: the play of the Studio with the menus of a finished game around it. Whatever lasts goes through the link to the shell.
 import { setUiScale } from '@fukuro/ui'
-import { fetchFilesWith } from '@fukuro/assets-heroes'
+import { fetchFilesWith, heardOf } from '@fukuro/assets-heroes'
 import { PlayLog, watchPage } from '@fukuro/blackbox'
 import { createRoot } from 'react-dom/client'
 import { z } from 'zod'
@@ -12,7 +12,6 @@ import { content, drawing, PAGE, Studio } from '../../studio/src/studio.ts'
 import { Net } from '../../studio/src/ui/Reports.tsx'
 import type { Facts, Insets } from '../wire.ts'
 import { wakeSound } from '../../studio/src/sound.ts'
-import { whenDrawn } from './drawn.ts'
 import { FirstPress } from './first-press.ts'
 import { begun, Link } from './link.ts'
 import { notesIn } from './notes.ts'
@@ -87,6 +86,7 @@ fit(start.insets)
 link.listen((news) => {
   if (news.news === 'back') { if (studio.choosingNow) studio.choosingNow.leave(); else if (studio.making) studio.making.cancel(); else player.back() }
   else if (news.news === 'insets') fit(news.insets)
+  else if (news.news === 'file') heardOf(news.name, news.come, news.size)
   else if (news.news === 'leave') void player.hide(true).finally(() => link.tell({ do: 'saved' }))
   else {
     around.facts = news.facts
@@ -115,4 +115,8 @@ await asked
 own.follow()
 Object.assign(globalThis, { studio, player })
 createRoot(document.getElementById('root')!).render(<Net recorder={studio.recorder}><Screens studio={studio} player={player} around={around} game={start.game} first={first} /></Net>)
-void whenDrawn(studio, requestAnimationFrame).then(() => link.tell({ do: 'drawn' }))
+// Until then the page around it shows the picture of the title, and how far it is.
+void studio.arrival.settle((share) => link.tell({ do: 'loading', share })).then(() => {
+  link.tell({ do: 'drawn' })
+  if (!player.playing) studio.bringStart()
+})

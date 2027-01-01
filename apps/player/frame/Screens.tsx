@@ -6,6 +6,7 @@ import { Hud, Pace } from '../../studio/src/ui/App.tsx'
 import { LevelsWindow } from '../../studio/src/gui/LevelsWindow.tsx'
 import { QualityWindow } from '../../studio/src/gui/QualityWindow.tsx'
 import { CharacterScreen } from '../../studio/src/gui/making/Screen.tsx'
+import { Loading } from '../../studio/src/gui/Loading.tsx'
 import { Notes } from '../../studio/src/gui/Notes.tsx'
 import { Playing } from '../../studio/src/gui/Playing.tsx'
 import { LostPicture, News, Reports } from '../../studio/src/ui/Reports.tsx'
@@ -80,6 +81,7 @@ export function Screens(all: Shown) {
       {!page || (page === 'title' && screens.now) ? <News studio={studio} onShow={showReports} /> : null}
       {!studio.guard.ok && <LostPicture studio={studio} />}
       <Notes />
+      <Loading studio={studio} />
       {/* A window of the browser lies above everything, so the words have to be inside of one too. */}
       {notice && <Words key={page ?? 'play'} text={notice.text} bad={notice.bad} onClose={() => studio.say(null)} />}
     </div>
