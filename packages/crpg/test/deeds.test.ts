@@ -59,7 +59,7 @@ describe('deeds on the road', () => {
     expect(kit(done.world.game, content, 'dagna').some((it) => it.name === 'All little blessings')).toBe(true)
     expect(doDeed(world, deps, 'dagna', all, ['pell'])).toEqual({ ok: false, because: 'too far away' })
   })
-  it('a potion needs no aim, and what is made for fights says so', () => {
+  it('a potion needs no aim', () => {
     const { deps, world, deed } = setup()
     const done = doDeed(world, deps, 'brana', { kind: 'potion', base: 'item.potion-of-cure-light-wounds' })
     if (!done.ok) throw new Error(done.because)
@@ -67,7 +67,6 @@ describe('deeds on the road', () => {
     // The bag belongs to all of them, and Pell has brought one too.
     const potions = (world: StoryWorld) => kit(world.game, content, 'brana').find((a) => a.group === 'potion')?.left
     expect([potions(world), potions(done.world)]).toEqual([2, 1])
-    expect(doDeed(world, deps, 'brana', deed('brana', 'Cleave'), ['pell'])).toEqual({ ok: false, because: 'only in a fight' })
   })
   it('round by round a spell takes as long as one move, and there are two of them in a round', () => {
     const { deps, world, deed } = setup()

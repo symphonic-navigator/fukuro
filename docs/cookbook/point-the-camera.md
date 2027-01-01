@@ -40,7 +40,7 @@ Players choose in the options, page "Game", "In a fight the camera follows": who
    ```
 
    `at` is the middle of a square, `height` is in feet.
-3. Slow motion, for a cue of your own in `stage.ts`: `const go = this.tempo.hold(0.2)` slows everything on the table down until you call `go()`. It never ends by itself, and of several the slowest counts. What should take as long as a clock on the wall says meanwhile, gets a third argument: `this.#tween(seconds, step, 1)`. When the player skips, everybody lets go by themselves.
+3. A blow in slow motion with the camera around it has its own recipe: [stage-a-critical-hit.md](stage-a-critical-hit.md). Slow motion alone, for a cue of your own in `stage.ts`: `const go = this.tempo.hold(0.2)` slows everything on the table down until you call `go()`. It never ends by itself, and of several the slowest counts. What should take as long as a clock on the wall says meanwhile, gets a third argument: `this.#tween(seconds, step, 1)`. When the player skips, everybody lets go by themselves.
 4. A whole scene with camera work is a sequence: [show-a-sequence.md](show-a-sequence.md). While it runs, nothing here moves the camera.
 
 ## Check

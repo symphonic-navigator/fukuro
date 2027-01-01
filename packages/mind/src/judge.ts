@@ -1,7 +1,7 @@
 // What a deed is worth to somebody: hit points gained or saved, as a share of what a creature of their level does in a usual round.
 // Deeds are judged by what their data says they do, never by their names.
 import {
-  aimProblem, areaPreview, canReach, cantripsOf, castsSpells, change, climbDc, damageFate, edgesAt, fullAttack, groundPreview, harmOf, hitChance, mainWeapon, moreByDice, parseDice, pendingWork, pitOf, previewAttack, profile, space, spellbooks, tagsOf,
+  aimProblem, areaPreview, canReach, cantripsOf, castsSpells, change, climbDc, damageFate, edgesAt, fullAttack, groundPreview, harmOf, hitChance, insteadOfAttack, mainWeapon, moreByDice, parseDice, pendingWork, pitOf, previewAttack, profile, space, spellbooks, tagsOf,
   type Action, type AimedOption, type AnyCommand, type AttackSlot, type DamagePart, type GroundPreview, type Options, type Performance, type Point, type Role, type SpellOption, type World,
 } from '@fukuro/rules'
 import type { Dials } from './dials.ts'
@@ -159,8 +159,10 @@ export function attackWorth(j: Judge, deed: Deed): { points: number; because: Re
   const p = profile(w, me, weapon, deed.thrown ? { thrown: true } : {})
   const blows = deed.kind === 'full-attack' ? fullAttack(w, me, deed.style ?? []).filter((s) => canReach(w, me, target, s.weapon) === null).map((s) => blow(j, target, s))
     : [blow(j, target, { ...EMPTY, weapon }, deed.kind === 'charge' ? ['charge'] : [], deed.thrown)]
+  // A stance makes more of it, such as a cleave: about as much as `effectOn` sees in such an action.
+  const more = deed.kind === 'attack' && insteadOfAttack(w, me, target, weapon, deed.thrown) ? 1.4 : 1
   if (blows.length === 0) return { points: 0, because: [] }
-  const total = blows.reduce((sum, b) => sum + b.damage, 0) * (deed.kind === 'charge' ? 1.1 : 1)
+  const total = blows.reduce((sum, b) => sum + b.damage, 0) * (deed.kind === 'charge' ? 1.1 : more)
   const { points, because } = harm(j, target, total, blows[0]!.types)
   const down = !w.isUp(target)
   const liked = (p.ranged ? dials.shoot : dials.strike) * (down ? dials.cruelty : 1)

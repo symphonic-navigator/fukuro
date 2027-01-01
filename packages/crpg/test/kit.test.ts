@@ -24,7 +24,7 @@ test('everybody can be asked what they can do, whoever has the turn', () => {
   const brana = kit(state, content, 'brana')
   expect(names(brana, 'attack')).toContain('Greatsword')
   expect(names(brana, 'stance')).toContain('Power Attack')
-  expect(names(brana, 'ability')).toContain('Cleave')
+  expect(names(brana, 'stance')).toContain('Cleave')
   expect(names(kit(state, content, 'iselin'), 'spell')).toContain('Magic Missile')
   expect(kit(state, content, 'nobody')).toEqual([])
 })

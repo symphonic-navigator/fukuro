@@ -80,6 +80,8 @@ export class Session {
   around: ((state: GameState) => AnyCommand[]) | null = null
   /** The running world this fight belongs to. Only with it the minds know of places, phases and scripts. */
   live: () => LiveFight | null = () => null
+  /** The player reads a page or holds a wheel open: what has begun ends, and nobody begins anything new by themselves. Whoever closes it calls goOn(). */
+  holds: () => boolean = () => false
   /** Heroes who are far from the fight run there by themselves. */
   runs = true
   /** What everybody thinks whom nobody leads. Null: there is no fight, or they still have to make up their minds. */
@@ -445,7 +447,7 @@ export class Session {
     for (;;) {
       const { state, question } = this.#now
       const actor = state.encounter && state.encounter.winner === null ? currentActor(state.encounter) : null
-      if (this.#closed || question || this.#now.busy || !actor) return
+      if (this.#closed || question || this.#now.busy || !actor || this.holds()) return
       if (!this.#minds) {
         await this.#mindful(state)
         if (this.#now.state !== state) continue

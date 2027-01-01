@@ -1,7 +1,8 @@
 id: action.cleave
 name: Cleave
 shelf: [Damage, Melee, Many at once]
-text: Attack one enemy; if it is hit, attack another one beside it.
-target: { kind: creature, who: enemies, range: weapon }
-handler: cleave
+text: "Switched on, a single melee attack that hits goes on to a second enemy beside the first, and costs 2 AC until the next turn. Without a second one it stays a plain attack and costs nothing. Full attacks and charges stay what they are."
+cost: free
+target: { kind: self }
+toggle: feature.cleave-stance
 glyph: cleave

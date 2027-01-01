@@ -1,9 +1,9 @@
 id: feature.cleave
 name: Cleave
-text: A hit carries over to a second enemy next to the first. Costs 2 AC until the next turn.
+text: "A single attack that hits goes on to a second enemy next to the first. Costs 2 AC until the next turn. A switch: on, every single attack does it."
 kind: feat
 tags: [combat-feat]
 prerequisites: [{ value: score.str, min: 13 }, { feature: feature.power-attack }, { value: bab, min: 1 }]
 actions: [action.cleave]
 glyph: cleave
-shelf: [Melee, Damage]
+shelf: [Melee, Damage, Switch on and off]
