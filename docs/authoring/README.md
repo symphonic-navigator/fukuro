@@ -69,7 +69,7 @@ What a worn thing lends, such as a use of its own, one more Channel Energy or on
 
 `state.x` is private to its feature. `uses.x`, `stat.x` and `rule.x` can be read by every feature of the creature: that is how one feature builds on another.
 
-**Conditions** (`when`): `tag`, `has`, `target-has`, `partner-has`, `target-is`, `is`, `wearing`, `using: this-item`, `at-least: [value, value]`, `terrain` (the [land](../cookbook/say-what-land-it-is.md) the scene is), `is-companion` (the bearer is one itself), `companion` (the bearer has a living one of this sort: [recipe](../cookbook/give-somebody-a-companion.md)), combined with `all`, `any`, `not`. `target-is` also knows `enemy`, `ally` and `$source`, whoever has put the feature on its bearer. `partner-has` is about whoever flanks the target with the bearer: [recipe](../cookbook/add-a-team-skill.md). All tags are in the reference; a critical hit is the tag `critical` at `damage.dealt`, or the moment `crit.confirmed`. The id of the weapon and its tags are there too. On saves: `spell`, `fear`, `poison`, `mind-affecting` and the descriptors of the spell.
+**Conditions** (`when`): `tag`, `has`, `target-has`, `partner-has`, `target-is`, `is`, `wearing`, `using: this-item`, `at-least: [value, value]`, `terrain` (the [land](../cookbook/say-what-land-it-is.md) the scene is), `is-companion` (the bearer is one itself), `companion` (the bearer has a living one of this sort: [recipe](../cookbook/give-somebody-a-companion.md)), combined with `all`, `any`, `not`. `target-is` also knows `enemy`, `ally` and `$source`, whoever has put the feature on its bearer. `partner-has` is about whoever flanks the target with the bearer: [recipe](../cookbook/add-a-team-skill.md). A feature whose condition does not hold does not lend its `actions` either, so a belt that says `when: { at-least: [class.fighter, 1] }` is of no use to a wizard. All tags are in the reference; a critical hit is the tag `critical` at `damage.dealt`, or the moment `crit.confirmed`. The id of the weapon and its tags are there too. On saves: `spell`, `fear`, `poison`, `mind-affecting` and the descriptors of the spell.
 
 **Roles** (`as`): each moment lists who takes part. `as: source` in `damage.dealt` means "when the bearer deals damage", `as: target` "when the bearer is hurt". Without `as` it is the first role in the reference, and `anyone` hears everything.
 
@@ -116,7 +116,7 @@ The number in `table` is the level (or tier), and everything listed there is gai
 
 Archetypes fit together as long as they don't remove the same feature.
 
-What a feature can be chosen for (`feature.x:undead`) stands in its `asks`; `target-is: $choice` asks for it. `casting.behind` takes levels off the caster level. A stance whose action has `uses` costs rounds: it needs a fight, and ending it is free.
+What a feature can be chosen for (`feature.x:undead`) stands in its `asks`, and a line there can bring `features` of its own; `target-is: $choice` asks for it. `casting.behind` takes levels off the caster level. A stance whose action has `uses` costs rounds: it needs a fight, and ending it is free.
 
 A new class is ready to play when there is a `hero-kind` for it, and a `hero` whom scenes can name. Ours are checked by a test, level 1 to 5. Step by step: [recipe](../cookbook/add-a-class.md).
 

@@ -83,7 +83,7 @@ Use them under `on:` in a feature.
 | `stay-up` | `creature.dropping` | Whoever is about to fall gets a feature that lends them hit points instead, if these are enough to keep them at 0 or above. It costs a use. | `feature`: feature id, `lends`: number,string, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration, `uses`: string |
 | `sticky-zone` | `movement.entered-square` | Whoever enters the zone needs a maneuver or Escape Artist check, or gets stuck. | `feature`: feature id |
 | `stop-regeneration` | `damage.dealt` | Some kinds of damage hold up regeneration until the end of the next recovery. | `types`: list of string |
-| `suffer` | `turn.started` | The bearer takes damage of a kind that resistances and immunities can stop: one die with so many `sides`, or these `dice`. For burning, acid and the like. | `sides?`: number,string, `dice?`: string, `type`: string |
+| `suffer` | `turn.started` | The bearer takes damage of a kind that resistances and immunities can stop: one die with so many `sides`, or these `dice`. For burning, acid and the like. If a spell has put it on them, whoever cast it adds what they add to each die of it. | `sides?`: number,string, `dice?`: string, `type`: string |
 | `swap-action` | `actions.listing` | Puts a better action in the place of another. | `from`: action id, `to`: action id |
 | `take-back-ground` | any where something happens | All of a ground that the bearer has made is gone, such as when they fall. | `ground`: ground id |
 | `temporary-hit-points` | `feature.applied`, `feature.ending`, `damage.dealt` | At `feature.applied` the bearer gets temporary hit points, `dice` and `bonus` together. At `feature.ending` what is left of them goes. At `damage.dealt` the feature ends if none are left. Listen with `as: target`. | `dice?`: string, `bonus?`: number,string |
@@ -154,6 +154,7 @@ Use them as `stat:` in a modifier.
 | `attack` | Attack rolls. Narrow it with tags such as melee, ranged, touch, opportunity, charge. |
 | `damage.weapon` | Damage of weapon and natural attacks; multiplied on a critical hit. |
 | `damage.spell` | Damage of spells, added once per spell: to the one roll of an area, or to the first missile or ray that strikes. |
+| `damage.die` | Damage of spells, added for every die that is rolled for it, also where a spell goes on hurting. Tags: the school, the descriptors, item for scrolls and wands. |
 | `ac` | Armor class. Touch and flat-footed AC leave out the right bonus types by themselves. |
 | `armor-max-dex` | Added to the Dexterity limit of worn armor. |
 | `armor-check` | Reduces the armor check penalty. |

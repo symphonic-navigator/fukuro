@@ -1,7 +1,7 @@
 // The page of gear, ready to be shown: what a hero wears, what lies in the bag, and what can be done with it.
 // Pointing at a thing in the bag tries it on: the figure wears it and the numbers move, before anything is done.
 // Several things of the bag can go together, as in a chest: X or the right mouse button marks them, Y says what else can be done.
-import { categoryOf, isQuest, keptBy, kindsOf, measures, placeFor, roman, showsAs, sortStacks, stacksOf, whyKept, type Ability, type Measure, type Stack } from '@fukuro/crpg'
+import { categoryOf, isFilter, isQuest, keptBy, kindsOf, measures, passes, placeFor, rankOf, roman, showsAs, sortStacks, stacksOf, whyKept, type Ability, type Measure, type Stack } from '@fukuro/crpg'
 import type { Pages, Thing, ThingAct } from '@fukuro/game'
 import { BAG, bareId, handSlots, look, setCount, slotsFor, whyNot, withoutPiece, type HandSets, type AnyCommand, type GameState, type ItemState, type Slot } from '@fukuro/rules'
 import type { Desk, Held } from '../game/desk.ts'
@@ -9,7 +9,7 @@ import { takeItem } from '../game/hold.ts'
 import { glyphOfSlot } from '../game/item-looks.ts'
 import { arrangeSets, arranging, fitsHands, hasSets, holds, nextSet, replaceable, resetSets, setsNow, swapped, takeSet, toggled, turnOfSets, wayBack } from '../game/sets.ts'
 import type { Studio } from '../studio.ts'
-import { changesFor, likeOf, nameOfSlot, nameOfThing, once, pounds, sheetOfThing, siftingOf, siftingOrders, thingOf, type Changed } from './things.ts'
+import { changesFor, fitFor, likeOf, nameOfSlot, nameOfThing, once, pounds, sheetOfThing, showsFit, sifted, siftingOf, siftingOrders, signOfFit, thingOf, verdictOf, type Changed } from './things.ts'
 import { bothHands, keeperIn, readyOf, setsShown } from './weapon-sets.ts'
 
 const SHOWN = ['ac', 'attack', 'damage', 'speed', 'hp', 'save.fort', 'save.ref', 'save.will']
@@ -17,6 +17,9 @@ const SLOT = 'slot:'
 /** A place in a set: "set:1:off-hand". */
 const SET = /^set:(\d+):(.+)$/
 const second = (slot: Slot) => (slot === 'off-hand' ? 'Into the off hand' : slot === 'main-hand' ? 'Into the main hand' : 'On the other hand')
+
+/** Things that are the same get the same verdict. */
+const stackKey = (stacks: readonly Stack[], item: string) => stacks.find((s) => s.items.includes(item))?.key ?? item
 
 /** On the way from one tile to the next the figure does not change its clothes twice. */
 const leaving = new WeakMap<Desk, ReturnType<typeof setTimeout>>()
@@ -39,16 +42,20 @@ function tableOf(studio: Studio) {
   const all = stacksOf(goods, items.filter((i) => inBag(i) || held(i)), (i) => keeperIn(studio, id, i) ?? null)
   const sale = tale?.sale ?? []
   const kinds = kindsOf(all, (s) => sale.includes(s.key))
-  const kind = desk.kind !== null && kinds.has(desk.kind) ? desk.kind : null
+  const kind = desk.kind !== null && (isFilter(desk.kind) || kinds.has(desk.kind)) ? desk.kind : null
   const { sort, turned } = desk.pack
   const stacks = sortStacks(all, sort, turned)
-  const bag = stacks.map((stack) => ({ stack, item: state.items[stack.items.find((it) => it === desk.chosen) ?? stack.items[0]!]! }))
+  const fits = (i: ItemState) => fitFor(state, content, id, likeOf(i), i.id, held(i) || keeperIn(studio, id, i) ? i.id : stackKey(stacks, i.id))
+  // What is ready for somebody else is neither for this hero nor against them.
+  const isOthers = (i: ItemState) => { const keeper = keeperIn(studio, id, i); return keeper !== null && keeper !== undefined && keeper.creature !== id }
+  const lying = stacks.map((stack) => ({ stack, item: state.items[stack.items.find((it) => it === desk.chosen) ?? stack.items[0]!]! }))
+  const { shown: bag, ...passing } = sifted(lying, kind, ({ item }, filter) => !isOthers(item) && passes(content, item.base, fits(item), filter), ({ item }) => rankOf(fits(item)))
   const here = state.encounter?.positions[id]
   const near = items.filter((i) => here && i.where.at === 'ground' && i.where.point && Math.max(Math.abs(i.where.point.x - here.x), Math.abs(i.where.point.y - here.y)) <= 2)
   // What is pointed at: an item by its id, or an empty place.
   const item = [...worn.values(), ...bag.map((it) => it.item), ...near].find((i) => i.id === desk.chosen) ?? null
   const changed: Changed | null = item && once(state, `changes ${id} ${item.id}`, () => changesFor(state, content, id, likeOf(item), item.id))
-  return { desk, id, content, state, tale, worn, ours, inBag, sets, hands, held, all, stacks, bag, near, item, changed, view: { kind, sort, turned }, kinds, sale, goods, fresh: tale?.game.world.fresh ?? [] }
+  return { desk, id, content, state, tale, worn, ours, inBag, sets, hands, held, all, stacks, bag, near, item, changed, view: { kind, sort, turned }, kinds, sale, goods, fresh: tale?.game.world.fresh ?? [], fits, isOthers, passing: { ...passing, name: state.creatures[id]!.name } }
 }
 /** The hero in what is tried on, and the name of it. */
 export function triedOn(studio: Studio): { state: GameState; trying: string | null } {
@@ -56,8 +63,9 @@ export function triedOn(studio: Studio): { state: GameState; trying: string | nu
   return changed && !changed.worn ? { state: changed.state, trying: nameOfThing(likeOf(item!), content) } : { state, trying: null }
 }
 export function gearOf(studio: Studio): Pages['gear'] {
-  const { desk, id, content, state, tale, worn, ours, inBag, sets, hands, held, all, stacks, bag, near, item, changed, view, kinds, sale, goods, fresh } = tableOf(studio)
+  const { desk, id, content, state, tale, worn, ours, inBag, sets, hands, held, all, stacks, bag, near, item, changed, view, kinds, sale, goods, fresh, fits, isOthers, passing } = tableOf(studio)
   const { asking, more, ask } = desk.pack
+  const tells = showsFit(studio)
   if (sets && !desk.outset.has(id)) desk.outset.set(id, setsNow(studio, id))
   // Things may have gone since they were marked.
   const picked = stacks.filter((s) => desk.pack.picks.includes(s.key))
@@ -271,13 +279,13 @@ export function gearOf(studio: Studio): Pages['gear'] {
         return { id: slot, name: nameOfSlot(slot, content), glyph: glyphOfSlot(slot, content), side, thing: there ? tile(there) : twice ? { ...tile(both!), problem: null } : null, both: twice, wanted: desk.welcomes(`worn:${slot}`), hand: hands.includes(slot) }
       }),
       sets: sets ? setsOfPage() : null, setsAsk: setsAsk && { ...setsAsk, rows: setsAsk.rows.map(({ id: row, words }) => ({ id: row, words })) },
-      bag: bag.map(({ stack, item: i }) => tile(i, { kind: stack.category, count: stack.count, marked: picked.includes(stack), forSale: sale.includes(stack.key), isNew: stack.items.some((it) => fresh.includes(it)), out: !showsAs(stack, view.kind, sale.includes(stack.key)), ...(picked.length > 1 && picked.includes(stack) ? { deed: these } : {}) })),
-      near: near.map((i) => tile(i)), bagWanted: desk.welcomes('bag'), dragged: desk.held?.id ?? null, sifting: siftingOf(kinds, view),
+      bag: bag.map(({ stack, item: i }) => tile(i, { kind: stack.category, count: stack.count, marked: picked.includes(stack), forSale: sale.includes(stack.key), isNew: stack.items.some((it) => fresh.includes(it)), out: !isFilter(view.kind) && !showsAs(stack, view.kind, sale.includes(stack.key)), fit: tells && !isOthers(i) ? signOfFit(fits(i)) : null, ...(picked.length > 1 && picked.includes(stack) ? { deed: these } : {}) })),
+      near: near.map((i) => tile(i)), bagWanted: desk.welcomes('bag'), dragged: desk.held?.id ?? null, sifting: siftingOf(kinds, view, passing),
       numbers: SHOWN.flatMap((key) => {
         const [a, b] = [now, then].map((list) => list.find((m: Measure) => m.key === key))
         return a && b ? [{ id: key, name: key === 'ac' ? 'Armor' : a.name, now: a.text, then: b.text, change: a.text === b.text ? null : b.value > a.value ? 'up' as const : 'down' as const }] : []
       }),
-      now: item?.id ?? (empty === null ? null : `${SLOT}${empty}`), about: item && sheetOfThing(likeOf(item), content, { state, who: id, result: changed }, [], isQuest(goods, item.base)),
+      now: item?.id ?? (empty === null ? null : `${SLOT}${empty}`), about: item && sheetOfThing(likeOf(item), content, { state, who: id, result: changed }, [], isQuest(goods, item.base), tells ? verdictOf(state, content, id, desk.party, likeOf(item), item.id) : null),
       lies: !item ? null : inWorn !== null ? `${state.creatures[id]!.name} ${inWorn.endsWith('hand') ? 'holds' : 'wears'} it: ${nameOfSlot(inWorn, content).toLowerCase()}.` : item.where.at === 'ground' ? 'On the ground, close by.' : lies?.keeper ? keptBy(state, lies.keeper) : ours ? 'In the bag of the party.' : 'In the backpack.',
       acts: bare([...use, ...alone]), costs: !state.encounter ? null : command ? (sets && item && isHand(item) ? null : 'Takes a move action.') : drink?.cost === 'standard' ? 'Takes a standard action.' : null,
       empty: empty === null ? null : { name: nameOfSlot(empty, content), fits: all.map((s) => state.items[s.items[0]!]!).filter((i) => slotsOf(i).includes(empty)).map((i) => nameOfThing(likeOf(i), content)), takes: bag.filter((it) => slotsOf(it.item).includes(empty)).map((it) => it.item.id) },

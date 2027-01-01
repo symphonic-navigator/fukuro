@@ -18,7 +18,7 @@ export function weaponTraits(w: World, weapon: string | null, source: string): s
     traits.push(...(w.content.item(item.base).weapon?.material ?? []))
   }
   for (const active of w.actives(source)) {
-    if (active.item !== null && active.item !== weapon) continue
+    if ((active.item !== null && active.item !== weapon) || !w.holds(active.feature.when, active, { weapon })) continue
     for (const tag of active.feature.tags) if (tag.startsWith('counts-as-')) traits.push(tag.slice('counts-as-'.length))
   }
   return traits

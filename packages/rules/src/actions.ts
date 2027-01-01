@@ -5,6 +5,7 @@ import { canReach, engaged, fight, holdsTwo, losesDex, mainWeapon, profile, prov
 import { damageFate } from './damage.ts'
 import type { Book, DamagePart } from './moments.ts'
 import type { Confirmation, EventOf, RollUse, Veil } from './events.ts'
+import { parseDice } from './expr.ts'
 import { facesOf, goodFaces, type Roll } from './faces.ts'
 import { pour, touchGround } from './ground.ts'
 import { hurtThings, operate, operateProblem, pendingWork } from './fixtures.ts'
@@ -13,7 +14,7 @@ import { type Action, type Cost, type Ends, type Json } from './schema.ts'
 import { breakPeace } from './sides.ts'
 import * as space from './space.ts'
 import type { Point } from './state.ts'
-import { stack, type Part, type Total } from './bonus.ts'
+import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
 import type { ActionContext, Query, World } from './world.ts'
 
 export interface Aim {
@@ -44,9 +45,9 @@ export function costOf(w: World, id: string, action: Action): Cost {
   if (switchesOff(w, id, action)) return 'free'
   return w.emit('action.paying', { who: id, action: action.id, tags: action.tags, cost: action.cost }).cost
 }
-/** The special actions a creature has: from its features and the engine's own. */
+/** The special actions a creature has: from its features, as long as the condition of each holds, and the engine's own. */
 export function actionsOf(w: World, id: string): string[] {
-  const own = w.actives(id).flatMap((active) => active.feature.actions)
+  const own = w.actives(id).flatMap((active) => (active.feature.actions.length > 0 && w.holds(active.feature.when, active, {}) ? active.feature.actions : []))
   const aid = aidFor(w, id)
   return [...new Set(w.emit('actions.listing', { who: id, actions: ['action.fight-defensively', ...(holdsTwo(w, id) ? ['action.two-weapons'] : []), ...own, ...(aid ? [aid] : [])] }).actions)]
 }
@@ -244,7 +245,7 @@ export function perform(w: World, p: Performance): void {
     if (parts.length > 0) {
       const { total: extra, parts: plus } = w.stat(actor, 'damage.spell', { tags, target })
       // An area takes the bonus with its one roll; of several missiles or rays only the first that strikes gets it.
-      if (extra > 0 && action.spell && (shared || !bonusGiven)) parts[0] = { ...parts[0]!, amount: parts[0]!.amount + extra, plus }
+      if (extra > 0 && action.spell && (shared || !bonusGiven)) parts[0] = { ...parts[0]!, amount: parts[0]!.amount + extra, plus: [...(parts[0]!.plus ?? []), ...plus] }
       bonusGiven = true
       // A ray counts as a weapon: what adds to the damage of weapons adds to it, on every hit.
       const ray = action.attack === 'ranged-touch' ? w.stat(actor, 'damage.weapon', { tags: [...new Set(touchTags(w, actor, target, true, tags))], target }) : null
@@ -333,11 +334,20 @@ function rollOf(w: World, p: Performance, { dice, times, bonus }: { dice?: strin
 }
 const rollHealing = (w: World, p: Performance): number => rollOf(w, p, p.action.heal!, 'healing')
 function rollDamage(w: World, p: Performance): Aimed[] {
-  return p.action.damage.map((d) => ({
-    only: d.only, except: d.except,
-    amount: d.dice ? rollOf(w, p, d, 'damage') : actionValue(w, p, d.bonus),
-    type: d.type, label: p.action.name,
-  }))
+  return p.action.damage.map((d) => {
+    const more = d.dice ? moreByDice(w, p.actor, p.action, parseDice(d.dice).count * actionValue(w, p, d.times, 1), p.tags) : { total: 0, parts: [] }
+    return {
+      only: d.only, except: d.except,
+      amount: (d.dice ? rollOf(w, p, d, 'damage') : actionValue(w, p, d.bonus)) + more.total,
+      type: d.type, label: p.action.name, ...(more.total === 0 ? {} : { plus: more.parts }),
+    }
+  })
+}
+/** What somebody adds to a spell for each of so many dice, such as those with the blood of a dragon. */
+export function moreByDice(w: World, who: string, action: Action, dice: number, tags: readonly string[] = []): { total: number; parts: CountedPart[] } {
+  if (!action.spell || dice <= 0) return { total: 0, parts: [] }
+  const { total, parts } = w.stat(who, 'damage.die', { tags: [...new Set([...tags, ...tagsOf(action)])] })
+  return { total: total * dice, parts: parts.map((part) => ({ ...part, value: part.value * dice })) }
 }
 function applyAll(w: World, p: Performance, target: string, result: 'failed' | 'succeeded'): void {
   for (const entry of p.action.apply) {

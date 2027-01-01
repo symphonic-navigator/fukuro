@@ -6,12 +6,14 @@ import { RangeSheet, wave } from './range.ts'
 import type { Overlays, Point2, SquareKind } from './view.ts'
 
 export const SQUARE_COLORS: Record<Exclude<SquareKind, 'range'>, string> = {
-  place: '#8fd6c0', reach: '#4aa8ff', far: '#ffc04a', through: '#ff7f50', zone: '#b9a3ff', area: '#ff7a2f', danger: '#ff3b3b', target: '#ff5a4a', blocked: '#d02040', hover: '#ffffff', found: '#5ce0b8', watched: '#ff6a4a', glimpsed: '#e8c45a',
+  place: '#8fd6c0', reach: '#4aa8ff', far: '#ffc04a', through: '#ff7f50', zone: '#b9a3ff', area: '#ff7a2f', danger: '#ff3b3b', target: '#ff5a4a', blocked: '#d02040', hover: '#ffffff', found: '#5ce0b8', watched: '#ff6a4a', glimpsed: '#e8c45a', hidden: '#58cfa6',
 }
 /** `range` has a sheet of its own. */
 type Painted = keyof typeof SQUARE_COLORS
-const ORDER: Painted[] = ['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found', 'area', 'danger', 'target', 'blocked', 'hover']
-const FAINT: Painted[] = ['place', 'watched', 'glimpsed', 'reach', 'far', 'zone', 'blocked']
+const ORDER: Painted[] = ['place', 'hidden', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found', 'area', 'danger', 'target', 'blocked', 'hover']
+const FAINT: Painted[] = ['place', 'watched', 'glimpsed', 'hidden', 'reach', 'far', 'zone', 'blocked']
+/** What sneaking is worth covers half the picture, so it is only a breath of color. */
+const SOFT: Painted[] = ['watched', 'glimpsed', 'hidden']
 /** Drawn in stripes, so that nobody has to tell them by their color. The alpha says so to the shader. */
 const STRIPED: Painted = 'through'
 const STRIPES = 200
@@ -123,7 +125,7 @@ export class SquareOverlay {
     this.#raisedKey = ''
     this.object.add(this.#dots, this.#helps.flanking, this.#helps.team, this.#pairs, this.#lines = this.#gridMesh())
     // Two layers, so that an area of effect shows above the squares in reach.
-    this.#layers = [['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found'] as Painted[], ['area', 'danger', 'target', 'blocked', 'hover'] as Painted[]].map((kinds, i) => {
+    this.#layers = [['place', 'hidden', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found'] as Painted[], ['area', 'danger', 'target', 'blocked', 'hover'] as Painted[]].map((kinds, i) => {
       const map = new DataTexture(new Uint8Array(size[0] * size[1] * 4), size[0], size[1], RGBAFormat, UnsignedByteType)
       map.minFilter = map.magFilter = NearestFilter
       map.needsUpdate = true
@@ -243,7 +245,7 @@ export class SquareOverlay {
       for (const kind of ORDER) {
         if (!kinds.includes(kind)) continue
         const color = new Color(SQUARE_COLORS[kind])
-        const alpha = kind === STRIPED ? STRIPES : FAINT.includes(kind) ? 150 : 255
+        const alpha = kind === STRIPED ? STRIPES : SOFT.includes(kind) ? 70 : FAINT.includes(kind) ? 150 : 255
         for (const key of squares[kind] ?? []) {
           if (raised[key] !== undefined) continue
           const [x, y, layer] = key.split(',').map(Number) as [number, number, number?]

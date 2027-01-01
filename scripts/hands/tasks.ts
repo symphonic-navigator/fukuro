@@ -832,6 +832,20 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Show only what the hero can wear, then only what they can use up', scene: 'dry-cellar-tavern', run: async (player) => {
+      await player.do('Open the gear with the wheel', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('lt'); hands.let('left') }, { often: true })
+      await player.until('the page is open', 'studio.desk.page === "gear"')
+      await player.do('Only what they can wear', (hands) => { hands.push('right', RIGHT); hands.wait(0.1); hands.let('right') }, { often: true })
+      await player.until('the filter is on', `studio.desk.kind === 'wearable'`)
+      await player.do('The same for another hero', (hands) => hands.tap('rt'), { often: true })
+      await player.until('it is still on', `studio.desk.kind === 'wearable'`)
+      for (const at of [null, 'usables']) {
+        await player.do(at ? 'Only what they can use up' : 'All', (hands) => { hands.push('right', LEFT); hands.wait(0.1); hands.let('right') }, { often: true })
+        await player.until(at ? 'the other filter is on' : 'everything shows', `studio.desk.kind === ${JSON.stringify(at)}`)
+      }
+    },
+  },
+  {
     name: 'Sell what is marked, with A', scene: 'dry-cellar-tavern', run: async (player) => {
       await markRow(player)
       await player.do('What to do with these', async (hands) => { await player.says('a', /With these/); hands.tap('a') })

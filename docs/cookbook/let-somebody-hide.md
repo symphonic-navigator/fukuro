@@ -79,13 +79,23 @@ Use this for scenes in which one can sneak: lamps, dark corners, ambushes.
 ```
 
 ```sh
-npx vitest run packages/world/test/senses.test.ts packages/crpg/test/meet.test.ts apps/studio/test/nightwatch.test.ts apps/studio/test/meeting.test.ts
+npx vitest run packages/world/test/senses.test.ts packages/crpg/test/meet.test.ts packages/crpg/test/sneaking.test.ts apps/studio/test/nightwatch.test.ts apps/studio/test/meeting.test.ts apps/studio/test/sneaking.test.ts
 ```
 
-In the Studio, press **Sneak** (V): the heroes crouch, and the squares somebody overlooks are tinted. How they crouch: [make-a-movement.md](make-a-movement.md).
+In the Studio, press **Sneak** (V): the heroes crouch, and the ground says what sneaking is worth there, for whoever of them is most easily noticed.
+
+| Ground | Means |
+|---|---|
+| no color | Nobody sees or hears that far |
+| green | The dice that lie are good enough |
+| yellow | Somebody has yet to roll. The line at the top has the chance |
+| red | In full view, where no roll helps, or the dice that lie are not enough |
+
+The line at the top is about the square the player points at, or else the one the hero stands on. It names the enemy, the reason (dim light, cover, ears) and the numbers. Over each enemy in sight stands how the dice compare. The dice fall on the table when they are thrown, with their slips, and everything is in the log. All of it comes from `spotsFor`, `standings` and the event `crept` in `packages/crpg/src/meet.ts`, so a new light, a new bonus to Stealth or a new sense shows up by itself. The words are in `apps/studio/src/story/sneaking.ts`. How they crouch: [make-a-movement.md](make-a-movement.md).
 
 ## Pitfalls
 
 - In the dark nobody without `darkvision` sees anything, the guards neither. Give them a lamp.
 - Goblins, orcs and the dead see 60 feet in the dark. Between them and a sneaking hero there has to be something.
+- Whoever lies in wait shows no dice, no numbers and no colored ground, or the ambush would be none.
 - Dice are kept for a minute. Walking to and fro in front of a guard gives no second chance.

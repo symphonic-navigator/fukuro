@@ -640,6 +640,8 @@ export const SettingsSchema = z.strictObject({
   'steps-in': StepsInSchema,
   'show-difficulty': z.boolean().default(true),
   'show-chance': z.boolean().default(true),
+  /** For the game: whether the bag, a chest and a shop show what suits a hero and what does not: signs on the things, a sentence on the card, and at each face how much there is for them. The filters "Wearable" and "Usables" are there either way. */
+  'show-fit': z.boolean().default(true),
   /** fixed: the same check gives the same result after loading. */
   dice: z.enum(['fixed', 'fresh']).default('fixed'),
   /** For the game: before a roll the player sees what could help with it, such as a spell of a companion, and switches it on. What costs nothing helps by itself. */

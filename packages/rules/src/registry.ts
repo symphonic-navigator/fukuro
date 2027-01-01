@@ -13,6 +13,7 @@ export const STATS: Record<string, NameInfo> = {
   attack: { word: 'on attack rolls', doc: 'Attack rolls. Narrow it with tags such as melee, ranged, touch, opportunity, charge.' },
   'damage.weapon': { word: 'damage', doc: 'Damage of weapon and natural attacks; multiplied on a critical hit.' },
   'damage.spell': { word: 'spell damage', doc: 'Damage of spells, added once per spell: to the one roll of an area, or to the first missile or ray that strikes.' },
+  'damage.die': { word: 'damage for every die of a spell', doc: 'Damage of spells, added for every die that is rolled for it, also where a spell goes on hurting. Tags: the school, the descriptors, item for scrolls and wands.' },
   ac: { word: 'armor class', doc: 'Armor class. Touch and flat-footed AC leave out the right bonus types by themselves.' },
   'armor-max-dex': { word: 'to the Dexterity limit of armor', doc: 'Added to the Dexterity limit of worn armor.' },
   'armor-check': { word: 'on the armor check penalty', doc: 'Reduces the armor check penalty.' },

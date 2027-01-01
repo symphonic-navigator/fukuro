@@ -1,6 +1,6 @@
 // Things in a fight that can be used and broken, areas that hurt them, and work that takes rounds.
 import { describe, expect, it } from 'vitest'
-import { addItem, checkContent, CORE, FixtureSchema, optionsFor, pendingWork, type Fixture } from '../src/index.ts'
+import { actionsOf, addItem, checkContent, CORE, FixtureSchema, optionsFor, pendingWork, type Fixture } from '../src/index.ts'
 import { contentOf, openField, pack, Table } from '../src/testing.ts'
 import { definitions, handlers, soldier } from './fixtures.ts'
 
@@ -9,6 +9,7 @@ const more = [
   { id: 'action.stone', name: 'Stone', cost: '1-round', target: { kind: 'burst', range: 200, size: 5 }, damage: [{ dice: '1d6', times: 4, type: 'bludgeoning' }] },
   { id: 'action.rite', name: 'Rite', cost: '1-round', rounds: 3, target: { kind: 'self' }, apply: [{ feature: 'feature.tough', duration: 'permanent' }] },
   { id: 'feature.priest', name: 'Priest', kind: 'monster-ability', actions: ['action.rite'] },
+  { id: 'feature.belt', name: 'Belt', kind: 'item-property', when: { 'at-least': ['level', 2] }, actions: ['action.rite'] },
   { id: 'feature.paws', name: 'Paws', kind: 'racial-trait', rules: [{ rule: 'uses-things', set: false }] },
 ]
 const content = contentOf(pack('test', [...definitions, ...more], handlers))
@@ -29,6 +30,14 @@ function stage(things: Record<string, Fixture>, at: [number, number] = [4, 5], f
 }
 const stateOf = (t: Table, id: string) => t.state.encounter!.fixtures[id]!.state
 
+it('an ability that comes with a condition is there only while the condition holds', () => {
+  for (const [level, has] of [[1, false], [2, true]] as const) {
+    const t = new Table(content)
+    const hero = t.hero(soldier('Ada', { classes: [{ id: 'class.soldier', level }] }))
+    t.edit((w) => w.applyFeature(hero, 'feature.belt', { source: hero }))
+    expect(t.look((w) => actionsOf(w, hero)).includes('action.rite')).toBe(has)
+  }
+})
 describe('using a thing', () => {
   it('a lever next to you moves for a move action, and back again', () => {
     const { t, hero } = stage({ lever: lever() })

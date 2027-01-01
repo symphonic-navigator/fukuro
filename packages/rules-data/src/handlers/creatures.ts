@@ -1,5 +1,5 @@
 // Handlers for what creatures are and do. None of them knows a certain creature.
-import { defineActionHandler, defineHandler, dropItem, equip, HAPPENINGS, inSlot, maneuver, takeUp, type AnyHandler, type World } from '@fukuro/rules'
+import { defineActionHandler, defineHandler, dropItem, equip, HAPPENINGS, inSlot, maneuver, moreByDice, parseDice, takeUp, type AnyHandler, type World } from '@fukuro/rules'
 import { z } from 'zod'
 import { Amount, FeatureId, Lasting } from './params.ts'
 
@@ -146,12 +146,15 @@ export const CREATURES: AnyHandler[] = [
   }),
   defineHandler({
     name: 'suffer', on: 'turn.started',
-    doc: 'The bearer takes damage of a kind that resistances and immunities can stop: one die with so many `sides`, or these `dice`. For burning, acid and the like.',
+    doc: 'The bearer takes damage of a kind that resistances and immunities can stop: one die with so many `sides`, or these `dice`. For burning, acid and the like. If a spell has put it on them, whoever cast it adds what they add to each die of it.',
     params: z.strictObject({ sides: Amount.optional(), dice: z.string().optional(), type: z.string() }).refine((it) => (it.sides === undefined) !== (it.dice === undefined), 'needs one of sides and dice'),
     run(ctx) {
       const { sides, dice, type } = ctx.params
-      const amount = ctx.roll(dice ?? `1d${ctx.value(sides!)}`, ctx.instance.source, ctx.feature.name, 1, { use: 'damage' })
-      ctx.damage({ target: ctx.self, source: ctx.instance.source, parts: [{ amount, type: type as 'fire', label: ctx.feature.name }] })
+      const { source, state: { spell } } = ctx.instance
+      const rolled = dice ?? `1d${ctx.value(sides!)}`
+      const more = typeof spell === 'string' && ctx.content.has(spell) && ctx.state.creatures[source] ? moreByDice(ctx, source, ctx.content.action(spell), parseDice(rolled).count) : { total: 0, parts: [] }
+      const amount = ctx.roll(rolled, source, ctx.feature.name, 1, { use: 'damage' }) + more.total
+      ctx.damage({ target: ctx.self, source, parts: [{ amount, type: type as 'fire', label: ctx.feature.name, ...(more.total === 0 ? {} : { plus: more.parts }) }] })
     },
   }),
   defineActionHandler({

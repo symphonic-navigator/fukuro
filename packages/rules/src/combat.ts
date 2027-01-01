@@ -55,7 +55,8 @@ export function profile(w: World, id: string, ref: string, options: { thrown?: b
     const attacks = naturals(w, id)
     const attack = naturalAttack(w, id, ref)
     if (!attack) throw new RuleError(`${creature.name} has no such natural attack`)
-    const steps = SIZES.indexOf(sizeOf(w, id)) - SIZES.indexOf(creature.size)
+    // A stat block is written for its own size, a feature for somebody of medium size, as weapons are.
+    const steps = SIZES.indexOf(sizeOf(w, id)) - SIZES.indexOf(ref.includes('/') ? 'medium' : creature.size)
     const only = attacks.length === 1 && attack.count === 1
     return {
       ref, name: attack.name, dice: steps === 0 ? attack.damage : resize(attack.damage, steps), types: attack.types, crit: attack.crit, ranged: false, range: 0,

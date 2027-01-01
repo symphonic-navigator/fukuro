@@ -82,7 +82,7 @@ export interface ActorView {
 /** A place to sit: its middle, its height above the ground in feet, and which way one looks, in degrees. */
 export interface Seat { at: readonly [number, number]; height: number; facing: number }
 /** `reach`: one can walk there and still act. `far`: there, and no action is left. `works`: under somebody on whom the skill in hand does all that it is made for. `range`: as far as it goes. */
-export type SquareKind = 'range' | 'place' | 'reach' | 'far' | 'through' | 'area' | 'danger' | 'zone' | 'target' | 'hover' | 'blocked' | 'found' | 'watched' | 'glimpsed'
+export type SquareKind = 'range' | 'place' | 'reach' | 'far' | 'through' | 'area' | 'danger' | 'zone' | 'target' | 'hover' | 'blocked' | 'found' | 'watched' | 'glimpsed' | 'hidden'
 /** What lies on the ground, such as water or fire. `look` is the name of a paint, `sign` another one over it. */
 export interface GroundView { look: string; /** What steps in it sound like, if not like what lies under it. */ steps?: string | undefined; /** Without it: that of the paint. */ color?: string | undefined; sign?: { look: string; color?: string | undefined } | undefined; /** As "x,y" or "x,y,layer". */ squares: readonly string[]; /** Of a hole: how deep it is, in feet. */ feet?: number | undefined }
 export interface Overlays {
