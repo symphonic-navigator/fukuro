@@ -63,6 +63,22 @@ export function layBodies(before: StoryWorld, content: Content, fallen: readonly
   return { ...world, game: state, piles: { ...world.piles, ...piles } }
 }
 
+/** Somebody leaves what they had, without having fallen: it lies where they stand, and is gone once it is empty. */
+export function leaveBehind(world: StoryWorld, content: Content, creature: string): StoryWorld {
+  const [it, at] = [world.game.creatures[creature], world.places[creature]]
+  const theirs = Object.values(world.game.items).filter(({ where }) => (where.at === 'worn' || where.at === 'carried') && where.creature === creature)
+  const money = moneyIn(world, purseOf(creature))
+  if (!it || (theirs.length === 0 && money === 0)) return world
+  const to = at ? bodyOf(creature) : BAG
+  const { state } = change(world.game, content, (w) => {
+    container(w, to).money += money
+    delete w.state.containers[purseOf(creature)]
+    for (const { id } of theirs) moveItem(w, id, { at: 'in', container: to })
+    w.touch()
+  })
+  return { ...world, game: state, ...(at ? { piles: { ...world.piles, [to]: { ...at, name: it.name, of: null, searched: false } } } : {}) }
+}
+
 /** After a fight. What the party threw comes back to the bag, everything else on the ground joins the closest body. */
 export function layLoot(before: StoryWorld, fought: GameState, after: StoryWorld, { ground, content }: { ground: Ground; content: Content }): StoryWorld {
   const { encounter } = fought

@@ -4,6 +4,7 @@ import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, Set
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
 import { earn, overcome } from './experience.ts'
+import { leaveBehind } from './loot.ts'
 import { activeParty, isFull, joinParty, leaveParty, sleepers } from './party.ts'
 import { welcome } from './march.ts'
 import { newRun, SETTINGS, type RunSettings, type RunState } from './run.ts'
@@ -233,6 +234,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         'set-preparations': { changes: 'nothing', params: { open: 'flag' }, doc: 'From now on the party can cast its lasting spells on everybody with one press, by a plan of the player, or no longer. The chapter "Preparations" comes into the book, or leaves it.' },
         'reroll-point': { changes: 'nothing', params: { 'count?': 'number', 'character?': 'character' }, doc: 'Somebody gets a point for another roll, or so many, if the game has them: see the setting "rerolls". Without a character it is whoever talks, or the main character. Where the party shares them it does not matter who.' },
         'tell-of': { params: { creature: 'any', 'parts?': 'number' }, doc: 'The party learns about a creature without a roll: from a book, or from somebody who has met one. "creature" is its id in the rules, such as creature.ghoul. "parts": how much of it is known afterwards, from 1 to 4 (defence, nature, attacks, abilities). Without it everything.' },
+        'leave-behind': { changes: 'nothing', tells: 'left-behind', params: { character: 'character' }, doc: 'What somebody wears and carries, and their money, lies where they stand from now on, and the party finds it as after a victory: by itself, if the setting "loot" says so. For whoever is beaten without a fight. Whoever has nothing leaves nothing. Where nobody stands anywhere, as in a playthrough, the party has it at once.' },
         'walk-off': { changes: 'nothing', params: { character: 'character' }, doc: 'Somebody goes away, and can come back.' },
         'stay-awake': { changes: 'nothing', params: {}, doc: 'The rest that has just begun is over before anybody has slept: a raid, a noise in the dark. Afterwards it does nothing.' },
         travel: { changes: 'nothing', params: { to: 'any', 'arrive?': 'any', 'anyway?': 'flag' }, doc: 'The party goes to another scene, as soon as nobody talks any more. Before that the player is asked if a quest would fail by it, or if a preflight wants it; "anyway: true" leaves them no choice, as when they are carried off. "to" is the name of its file, "arrive" the key of a passage, a spot or a camp over there. Without it they arrive at the passage that leads back.' },
@@ -244,6 +246,8 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         reborn: { params: { from: 'text', to: 'text', 'was?': 'text' }, doc: 'The main character has learned everything anew and is of another species now. "from" and "to" are species, such as human. "was" is the pronoun from before.' },
         bought: { params: { merchant: 'merchant', item: 'item', count: 'number', gold: 'number' }, doc: 'The party has bought something. "gold" is what it paid for all of it.' },
         sold: { params: { merchant: 'merchant', item: 'item', count: 'number', gold: 'number' }, doc: 'The party has sold something.' },
+        'left-behind': { params: { character: 'character' }, doc: 'Somebody has left behind what they had, by the effect "leave-behind".' },
+        'has-read': { params: { item: 'item' }, doc: 'The player has opened a note, a letter or a diary for the first time. What the story makes of it waits until the page is closed.' },
         looted: { params: { who: 'text' }, doc: 'The party has searched somebody who has fallen: a character, or a creature of the rules.' },
         'puts-on': { params: { who: 'text', item: 'item' }, doc: 'The player has put something on somebody of the party, or into their hands. The story hears of it once the page is closed, and only of what is different then: trying on and taking off again is nothing. "who" is a character, or a creature of the rules.' },
         'takes-off': { params: { who: 'text', item: 'item' }, doc: 'The player has taken something off somebody of the party. Heard like "puts-on".' },
@@ -449,6 +453,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         case 'begin-act': return { ...world, act: String(effect.with['act']) }
         case 'set-interface': return { ...world, skin: String(effect.with['to']) }
         case 'set-preparations': return { ...world, preparations: { ...world.preparations, open: effect.with['open'] === true } }
+        case 'leave-behind': return creature === undefined ? world : leaveBehind(world, content, creature)
         case 'walk-off': return { ...fetched(world, character, creature), here: without(world.here, character) }
         case 'stay-awake': return { ...world, resting: null }
         case 'travel': return { ...world, journey: { to: String(effect.with['to']), arrive: effect.with['arrive'] === undefined ? null : String(effect.with['arrive']), ...(effect.with['anyway'] === true ? { anyway: true } : {}) } }
