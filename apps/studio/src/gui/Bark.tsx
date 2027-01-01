@@ -12,7 +12,7 @@ export function Bark({ studio }: { studio: Studio }) {
     let frame = requestAnimationFrame(function follow() {
       const it = ref.current
       if (it) {
-        const at = bark.who === null ? null : studio.stage?.overHead(bark.who)
+        const at = studio.barkAt ? studio.stage?.toScreen(studio.barkAt) ?? null : bark.who === null ? null : studio.stage?.overHead(bark.who)
         const [wide, high] = [uiWidth(), uiHeight()]
         const { offsetWidth: w, offsetHeight: h } = it
         // Above the name. Whoever is out of the picture still can be read.

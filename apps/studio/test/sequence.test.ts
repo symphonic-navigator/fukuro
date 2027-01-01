@@ -15,13 +15,15 @@ import { sequences as example } from './falling-gate/sequences.ts'
 
 const content = rulesContent(loadDefinitions())
 // The example of the cookbook, and one effect more that only the story knows.
-const definitions = [...loadFolder(fileURLToPath(new URL('./falling-gate', import.meta.url))), { data: { id: 'state.alarm', summary: 'The bell has rung.', owner: 'world', kind: 'flag', start: false } }]
+const definitions = [...loadFolder(fileURLToPath(new URL('./falling-gate', import.meta.url))), { data: { id: 'state.alarm', summary: 'The bell has rung.', owner: 'world', kind: 'flag', start: false } },
+  { data: { id: 'bark.behind-the-gate', summary: 'Somebody calls through the gate.', voice: 'character.warden', pick: 'all', lines: [{ id: 'who-is-there', text: 'Who is there?' }, { id: 'go-away', text: 'Go away!' }] } },
+  { data: { id: 'settings', loot: { 'opens-after-a-fight': true } } }]
 const good: Record<string, Sequence> = { 'gate-falls': { ...example['gate-falls']!, effects: [...example['gate-falls']!.effects!, { set: 'state.alarm', to: true }] } }
 const { footprint, land } = new Catalog(BASE_ASSETS)
 const scene = SceneSchema.parse({
   name: 'Gate', size: [16, 12], story: 'falling-gate',
   objects: [{ kind: 'door', key: 'gate', name: 'Gate', from: [8, 5], to: [10, 5], state: 'open' }],
-  creatures: [{ key: 'a', hero: hero('fighter', 3), at: [4, 8] }, { key: 'w', character: 'character.warden', monster: 'creature.goblin', name: 'Warden', away: true, at: [9, 7] }],
+  creatures: [{ key: 'a', hero: hero('fighter', 3), at: [4, 8] }, { key: 'w', character: 'character.warden', monster: 'creature.goblin', name: 'Warden', away: true, at: [9, 7], money: 3 }],
   spots: [{ key: 'rope', name: 'Rope', at: [5, 8], opens: 'dialogue.rope' }],
 })
 const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve() }
@@ -33,11 +35,11 @@ function open(sequences: Record<string, Sequence> = good, saved?: SavedTale) {
   camera.setBounds([16, 12])
   camera.setLimits({ near: 6, far: 30 })
   camera.look(4, 8)
-  const seen = { poses: {} as Record<string, { x: number; y: number; pace: number }>, sounds: [] as unknown[], moves: [] as string[], states: {} as Readonly<Record<string, string>>, actors: [] as string[] }
+  const seen = { poses: {} as Record<string, { x: number; y: number; pace: number }>, sounds: [] as unknown[], moves: [] as string[], states: {} as Readonly<Record<string, string>>, actors: [] as string[], said: [] as unknown[], heard: () => {} }
   const gesture = (who: string, movement: string) => { if (movement === 'gone') throw new Error('There is no movement called "gone".'); if (who === tale.creatureOf('character.warden')) return null; seen.moves.push(movement); return { seconds: 1.6, stop: () => seen.moves.push('stop') } }
   const screen = { gesture, sound: (name: string, how: object) => { seen.sounds.push([name, how]) }, setActors: (views: { label: string }[]) => { seen.actors = views.map((v) => v.label) }, play: async (steps: Cue[][]) => { for (const cue of steps.flat()) if (cue.type === 'appear') seen.actors.push(cue.actor.label) }, roll: async () => {}, skip() {}, pose: (all: { id: string; x: number; y: number; pace: number }[]) => { seen.poses = Object.fromEntries(all.map((it) => [it.id, it])) }, setStates: (states: Readonly<Record<string, string>>) => { seen.states = states }, camera: () => camera }
   const session = new Session(content, screen as never, { scene, ids: prepared.ids, state: prepared.state } as never)
-  const tale = new Tale({ story, scene, ids: prepared.ids, ground: groundOf(scene, footprint, land), content, session, screen: screen as never, leader: () => null, changed: () => {}, random: () => 0.5, sequences, saved })
+  const tale = new Tale({ story, scene, ids: prepared.ids, ground: groundOf(scene, footprint, land), content, session, screen: screen as never, leader: () => null, changed: () => {}, random: () => 0.5, sequences, saved, says: (lines, at) => { seen.said.push([lines.map((it) => it.id), at]); return { over: new Promise((done) => { seen.heard = done }), stop: () => seen.said.push('stop') } } })
   const go = async (seconds: number) => { for (let i = 0; i < seconds * 20; i++) { tale.tick(0.05); await settle() } }
   const pull = async () => {
     void tale.start()
@@ -260,4 +262,43 @@ it('plays a sound at its moment, and none any more once it was skipped', async (
   skipped.tale.skip()
   await skipped.go(2)
   expect(skipped.seen.sounds).toEqual([['gong', { loud: 0.5 }]])
+})
+it('somebody out of sight speaks where the sequence says, and the show waits for it', async () => {
+  const warden = 'character.warden'
+  const effects: Sequence['effects'] = [{ do: 'arrive', with: { character: warden } }, { do: 'set-object', with: { object: 'gate', to: 'closed' } }]
+  const show: Sequence['show'] = async (stage) => { stage.next(); stage.hide(warden); await stage.say('bark.behind-the-gate', { on: [9, 5], height: 4 }); stage.next(); stage.hide(warden, false); await stage.wait(1) }
+  const one = open(with_({ effects, show }))
+  await one.pull()
+  await one.go(5)
+  expect([one.seen.said, one.seen.actors.includes('Warden'), one.kept().gate]).toEqual([[[['who-is-there', 'go-away'], { x: 9, y: 5, height: 4 }]], false, 'open'])
+  one.seen.heard()
+  await settle()
+  expect([one.seen.actors.includes('Warden'), one.kept().gate]).toEqual([true, 'closed'])
+  await one.go(2)
+  // Whoever skips has not heard it, so the story knows nothing of it.
+  expect(one.tale.game.story.log.some((e) => e.type === 'barked')).toBe(false)
+  const skipped = open(with_({ effects, show }))
+  await skipped.pull()
+  await skipped.go(1)
+  skipped.tale.skip()
+  await settle()
+  expect([skipped.seen.said.at(-1), skipped.seen.actors.includes('Warden')]).toEqual(['stop', true])
+  for (const name of ['bark.nothing', 'bark.behind-the-gate']) {
+    const wrong = open(with_({ show: async (stage) => stage.say(name, { on: 'nowhere' }) }))
+    await wrong.pull()
+    await settle()
+    expect(wrong.tale.complaint).toContain(name === 'bark.nothing' ? 'There is no bark.nothing' : 'Nobody and nothing here is called "nowhere"')
+  }
+})
+it('what somebody leaves behind in a sequence opens as after a fight, before the story goes on', async () => {
+  const character = 'character.warden'
+  const { tale, go, pull, said } = open(with_({ effects: [{ do: 'arrive', with: { character } }, { do: 'leave-behind', with: { character } }, { fate: character, becomes: 'departed' }], show: async (stage) => { stage.next(); await stage.wait(1) } }))
+  await pull()
+  await go(1.2)
+  expect([tale.goods?.name, said()]).toEqual(['Warden', null])
+  tale.goods!.takeAll()
+  tale.goods?.close()
+  await settle()
+  expect(tale.goods).toBeNull()
+  expect(said()).toContain('The note was right')
 })

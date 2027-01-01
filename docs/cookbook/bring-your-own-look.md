@@ -50,8 +50,9 @@ Use this when the frames, colors, letters, symbols or pictures of items should b
    | `wheel` | 880 × 880 | The wheels, with eight parts and the hub. The first part is at the top, and every part looks much the same: for more or fewer places the picture is put together from pieces of itself |
    | `rule` | 960 × 72 | The line under a heading |
    | `cloth` | 512 × 512 | Lies behind text and repeats |
+   | `chosen` | 384 × 384 | The golden frame around the selected hero. Cut at 96, and its line runs 40 inside the edge. One for the whole look: no sides, no `-dim` or `-lit`. The light behind it stays golden |
 
-   Other sizes work if the shape is the same. Then say where a frame is cut, in the pixels of your picture: `slice: { big: 120, small: 48, plank: 30 }`.
+   Other sizes work if the shape is the same. Then say where a frame is cut, in the pixels of your picture: `slice: { big: 120, small: 48, plank: 30, chosen: 48 }`.
 
    The lamp follows the pointer and makes a picture brighter where it shines. For more than that, draw two: `big-dim` and `big-lit`. A look with `based-on: wire-and-thorns` has two sides that share the screen, and `big-wire` and `big-thorns` are for one of them. The most exact name wins.
 5. Replace symbols: the file has the name of ours, such as `map.svg`. They are in `packages/ui/src/glyphs.ts`, and a name that does not exist is answered with all of them. Of an SVG only the shape counts; it takes the color its place gives it. Other pictures are shown as they are. A symbol is 32 × 32 and is shown at 28 pixels on a phone.

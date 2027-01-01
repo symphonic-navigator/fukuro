@@ -67,6 +67,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let enemies use a new spell or ability well | [let-enemies-use-an-ability.md](let-enemies-use-an-ability.md) |
 | Move slow work off the main thread | [let-a-worker-help.md](let-a-worker-help.md) |
 | Add furniture, a house, a lamp or a tree, also from a model file, and make it easy to find | [add-an-asset.md](add-an-asset.md) |
+| Let stones lie around: boulders, slabs, pebbles, rubble, with moss and wear | [make-a-stone.md](make-a-stone.md) |
 | Dress a scene by hand: drag things into it, turn and color them, strew a wood | [dress-a-scene-by-hand.md](dress-a-scene-by-hand.md) |
 | Draw a floor, stairs, or a thing that moves | [draw-a-floor-or-stairs.md](draw-a-floor-or-stairs.md) |
 | Let heroes heal, bless and drink potions while nobody fights | [let-heroes-use-abilities-on-the-road.md](let-heroes-use-abilities-on-the-road.md) |
@@ -155,6 +156,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Give a scene weather: rain one hears, a storm with lightning and thunder | [make-weather.md](make-weather.md) |
 | Let code choose the music | [add-a-music-script.md](add-a-music-script.md) |
 | Give a person or a creature a 3D model with movements | [add-a-creature-model.md](add-a-creature-model.md) |
+| Give something without legs a body: a snake, an eel | [bring-a-body-without-legs.md](bring-a-body-without-legs.md) |
 | Bring a 3D model into a game without touching the engine, let embers and eyes of a model glow | [bring-a-model-into-a-game.md](bring-a-model-into-a-game.md) |
 | Bring people that look like photographs, with light in their skin and their own face as a portrait | [bring-people-that-look-real.md](bring-people-that-look-real.md) |
 | Let the player make a hero: classes, looks, hairstyles, voices, the first day | [let-the-player-make-a-hero.md](let-the-player-make-a-hero.md) |

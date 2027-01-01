@@ -1,5 +1,5 @@
 // One sequence while it runs: it holds the camera, counts the time, and always gives the camera back. It never touches the game.
-import type { SequenceShot, SequenceSound, SequenceStage, SequenceWalk, Sequence } from '@fukuro/crpg'
+import type { SequenceShot, SequenceSound, SequenceStage, SequenceVoice, SequenceWalk, Sequence } from '@fukuro/crpg'
 import type { Shot } from '@fukuro/render'
 
 /** The part of the camera a sequence needs. */
@@ -14,8 +14,13 @@ export interface ShowingTools {
   move(who: string, movement: string): Moving | null
   /** Somebody goes somewhere, for the eyes. Null if they cannot. */
   walk?(who: string, how: SequenceWalk): Walking | null
+  /** Somebody says something. Null if there is nothing to say. */
+  say?(bark: string, how: SequenceVoice): Saying | null
+  hide?(who: string, hidden: boolean): void
   sound?(name: string, how: SequenceSound): void
 }
+/** Somebody has begun to speak. Nobody knows beforehand how long it takes. */
+export interface Saying { over: Promise<void>; stop(): void }
 /** A walk that has begun: where they are after so many seconds. */
 export interface Walking { seconds: number; step(gone: number): void }
 /** A movement that has begun. */
@@ -37,7 +42,7 @@ export class Showing {
   #back: () => void
   #over = false
   #signal = new AbortController()
-  #moving = new Set<Moving>()
+  #moving = new Set<Pick<Moving, 'stop'>>()
   #going = new Set<{ left: number; step: (left: number) => void; done: () => void }>()
 
   constructor(sequence: Sequence, tools: ShowingTools) {
@@ -71,10 +76,21 @@ export class Showing {
       it.step(0)
       await last(it.seconds, (left) => it.step(it.seconds - left))
     }
+    const say = async (bark: string, how: SequenceVoice): Promise<void> => {
+      if (this.#over) return never
+      const it = tools.say?.(bark, how)
+      if (!it) return
+      this.#moving.add(it)
+      await it.over
+      this.#moving.delete(it)
+      if (this.#over) return never
+    }
     const stage: SequenceStage = {
       with: tools.with, signal: this.#signal.signal, look: async (shot, seconds) => look(shot, seconds),
       wait: (seconds) => (this.#over ? never : last(seconds, () => {})),
       move, walk,
+      say: (bark, how = {}) => say(bark, how),
+      hide: (who, hidden = true) => { if (!this.#over) tools.hide?.(who, hidden) },
       sound: (name, how = {}) => { if (!this.#over) tools.sound?.(name, how) },
       next: () => { if (!this.#over) tools.next() },
     }

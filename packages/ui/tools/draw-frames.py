@@ -24,7 +24,9 @@ def cells(n, count, seed):
 LIGHT = dict(
     driftwood=dict(dim=((-.45, -.65, .62), (.60, .70, .80), (.15, .19, .24)), lit=((-.15, -.4, .9), (1.75, 1.18, .66), (.30, .19, .11))),
     wire=dict(dim=((-.45, -.65, .62), (.80, .76, .72), (.20, .20, .23)), lit=((0, -.35, .93), (1.55, 1.3, .95), (.36, .32, .26))),
-    thorns=dict(dim=((-.45, -.65, .62), (.62, .52, .52), (.13, .10, .11)), lit=((.1, .6, .75), (1.35, .55, .30), (.30, .09, .05))))
+    thorns=dict(dim=((-.45, -.65, .62), (.62, .52, .52), (.13, .10, .11)), lit=((.1, .6, .75), (1.35, .55, .30), (.30, .09, .05))),
+    # Shines by itself, so there is only one picture of it.
+    chosen={'': ((-.4, -.65, .65), (1.25, 1.1, .8), (.16, .12, .07))})
 class Relief:
     def __init__(s, w, h):
         s.w, s.h = w, h; s.H = np.full((h, w), -1e3); s.alb = np.zeros((h, w, 3)); s.ks = np.zeros((h, w)); s.pw = np.full((h, w), 20.); s.em = np.zeros((h, w, 3))
@@ -50,7 +52,7 @@ class Relief:
         a = blur((s.H > -1e2).astype(float), .6); H = np.where(s.H > -1e2, s.H, -4.); Hs = blur(H, .7)
         gy, gx = np.gradient(Hs); N = np.stack([-gx, -gy, np.full_like(gx, 1.15)], -1); N /= np.linalg.norm(N, axis=-1, keepdims=True)
         ao = np.clip(1 - np.clip(blur(H, 5) - H, 0, 12) * .075, .25, 1) * np.clip(1 - np.clip(blur(H, 14) - H, 0, 20) * .02, .5, 1)
-        for tag, (dirn, light, amb) in LIGHT[name.split('-')[1]].items():
+        for tag, (dirn, light, amb) in LIGHT[name.split('-')[-1]].items():
             L = np.array(dirn); L = L / np.linalg.norm(L); hv = L + [0, 0, 1]; hv /= np.linalg.norm(hv)
             di = np.clip((N * L).sum(-1), 0, 1)[..., None]; sp = (np.clip((N * hv).sum(-1), 0, 1) ** s.pw * s.ks)[..., None]
             c = (s.alb * (np.array(amb) + di * light) + sp * light) * ao[..., None] + s.em * (1 if tag == 'dim' else 1.35)
@@ -63,7 +65,7 @@ class Relief:
             im = Image.fromarray((np.dstack([rgb, al]) * 255).round().astype('uint8'), 'RGBA')
             if crop: im = im.crop(crop)
             if scale != 1: im = im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
-            im.save(f'{OUT}{name}-{tag}.webp', quality=q, method=6)
+            im.save(f'{OUT}{name}{tag and "-" + tag}.webp', quality=q, method=6)
 
 # ---- what a tube can be made of ----
 def rope(s, m, H, U, V, R, seed):
@@ -71,13 +73,17 @@ def rope(s, m, H, U, V, R, seed):
     h = H + k ** .55 * R * .30 + fib * .16; alb = np.array([.50, .39, .25]) * (.62 + .5 * k[..., None] ** .8) * (1 + .1 * fib[..., None]); s.put(m, h, alb, .05, 8)
 def gold(s, m, H, U, V, R, seed):
     a = np.arcsin(V) / np.pi; k = np.abs(np.cos(np.pi * (U / 24 + a * 1.0))); s.put(m, H + k ** .4 * R * .26, np.array([.86, .62, .26]) * (.45 + .6 * k[..., None]), 1.1, 38)
+def glowing(s, m, H, U, V, R, seed):
+    """Gold wire with light between its strands. A strand every 32, so that 192 repeat without a seam."""
+    a = np.arcsin(V) / np.pi; k = np.abs(np.cos(np.pi * (U / 32 + a * 1.1))); fib = np.sin((U / 32 + a * 1.1) * np.pi * 8) * .5 + .5; gap = np.clip(1 - k / .45, 0, 1) ** 1.3
+    s.put(m, H + k ** .45 * R * .34 + fib * .25, np.array([.86, .50, .09]) * ((.18 + .9 * k ** 1.3) * (1 - .55 * V ** 4) * (.88 + .2 * fib))[..., None], 1.5, 44, (gap * (1 - V ** 2))[..., None] * [1.5, .55, .05])
 def thorn(s, m, H, U, V, R, seed):
     a = np.arcsin(V) / np.pi; k = np.abs(np.cos(np.pi * (U / 31 + a * .8))); g = noise((s.h, s.w), 1.5, 1.5, seed)
     crack = np.clip(1 - k / .16, 0, 1) * np.clip(noise((s.h, s.w), 16, 16, seed + 5) + .5, 0, 1.4); s.put(m, H + k ** .5 * R * .24 + g * .5, np.array([.17, .11, .10]) * (.7 + .5 * k[..., None]) * (1 + .12 * g[..., None]), .38, 16, crack[..., None] * [1.5, .33, .05])
 def iron(s, m, H, U, V, R, seed): s.put(m, H + noise((s.h, s.w), 1.4, 1.4, seed) * .22, np.array([.17, .185, .20]), .5, 18)
 def brass(s, m, H, U, V, R, seed): s.put(m, H, np.array([.80, .64, .36]), 1., 40)
 def horn(s, m, H, U, V, R, seed): s.put(m, H + np.sin(U * .75) * .5, np.array([.15, .10, .09]) * (1 + .25 * np.sin(U * .75))[..., None], .55, 22)
-KIND = dict(rope=rope, gold=gold, thorn=thorn, iron=iron, brass=brass, horn=horn)
+KIND = dict(rope=rope, gold=gold, thorn=thorn, iron=iron, brass=brass, horn=horn, glowing=glowing)
 
 def ring(cx, cy, R, a, n, leads=3, lift=5, turn=0.):
     """A Turk's head: the knot a sailor ties around a post."""
@@ -92,6 +98,7 @@ def ball(s, cx, cy, r, what, base=0):
         s.put(m, H, alb, .9, 70, np.where((iris & ~pupil)[..., None], np.array([.75, .52, .16]), 0) * (1 - d[..., None] * .9))
     if what == 'coal':
         c = cells(max(s.w, s.h), int((max(s.w, s.h) / 15) ** 2), 5)[:s.h, :s.w]; g = np.clip(1 - c / 4, 0, 1); s.put(m, H - g * 2, np.array([.07, .05, .05]), .4, 18, g[..., None] * [2., .5, .07])
+    if what == 'ember': s.put(m, H, np.array([.9, .5, .1]), 1.5, 60, (.35 + .65 * z)[..., None] * [1.7, .95, .28])
     if what == 'nail': s.put(m, H * .8 + noise((s.h, s.w), 1.5, 1.5, 3) * .3, np.array([.16, .17, .18]), .6, 20)
 
 # ---- the board behind the rope ----
@@ -161,6 +168,13 @@ def frame_small(theme):
         for cy in (pad + 17, n - 1 - pad - 17): s.tube(ring(cx, cy, 15, 6.5, 5), 5., ROPE[theme], base=9); ball(s, cx, cy, 7, HEART[theme], 8)
     s.render(f'small-{theme}', 5)
 
+def chosen():
+    """The golden rope around whoever is selected, the same in every look: 384 with corners of 96. The middle of the rope lies 40 inside."""
+    n, at = 384, 40; s = Relief(n, n); s.tube(loop(n, at, 14), 13, 'glowing')
+    for cx in (at + 4, n - 1 - at - 4):
+        for cy in (at + 4, n - 1 - at - 4): s.tube(ring(cx, cy, 17, 6.5, 5), 5.6, 'glowing', base=10); ball(s, cx, cy, 9, 'ember', 12)
+    s.render('chosen', 7)
+
 def plank(theme):
     """A board to press: 480 x 120, ends of 60, with a rope around each end."""
     w, h = 480, 120; s = Relief(w, h); y, x = np.mgrid[0:h, 0:w].astype(float); t = np.minimum(np.minimum(y - 10, h - 11 - y), np.minimum(x - 8, w - 9 - x)); u = x + 200
@@ -201,8 +215,8 @@ def cloth():
         Image.fromarray(np.clip(im, 0, 255).astype('uint8')).save(f'{OUT}cloth-{name}.webp', quality=82, method=6)
 
 if __name__ == '__main__':
-    what = sys.argv[1:] or ['frame_big', 'frame_small', 'plank', 'slot', 'wheel', 'rule']
+    what = sys.argv[1:] or ['frame_big', 'frame_small', 'plank', 'slot', 'wheel', 'rule', 'chosen']
     for w in what:
         name, _, th = w.partition(':')
-        if name == 'cloth': cloth(); continue
+        if name in ('cloth', 'chosen'): globals()[name](); continue
         for theme in ([th] if th else ['driftwood', 'wire', 'thorns']): globals()[name](theme)
