@@ -67,7 +67,7 @@ The action bar is always on the screen. What only works in a fight is grey, and 
 
    If they have noticed nothing, the caster goes `first`: the spell goes off before anybody can do anything. Otherwise everybody rolls for initiative, and the spell stays in hand until it is the caster's turn. A spell that takes a whole round, such as Sleep, does not fit into a round of surprise, and is ready after it.
 
-   A blow is chosen and aimed the same way, as the opening move: every attack, charge, trip, disarm, bull rush, a full attack, and every action that harms with `range: weapon`, such as Cleave. `isBlow` in `packages/crpg/src/kit.ts` sees that, nothing has to be entered. A skill can only be chosen for an enemy whom it reaches from there, so that no fight begins with a refusal. `Reach` in `apps/studio/src/story/strike.ts` tries it on a board of its own: with the one action of a surprise if they know nothing, otherwise with a whole turn. In the bar a skill that reaches nobody is dim and says why. Only the plain attack begins a fight from any distance:
+   A blow is chosen and aimed the same way, as the opening move: every attack, charge, trip, disarm, bull rush, a full attack, and every action that harms with `range: weapon`, such as Destructive Smite. `isBlow` in `packages/crpg/src/kit.ts` sees that, nothing has to be entered. A skill can only be chosen for an enemy whom it reaches from there, so that no fight begins with a refusal. `Reach` in `apps/studio/src/story/strike.ts` tries it on a board of its own: with the one action of a surprise if they know nothing, otherwise with a whole turn. In the bar a skill that reaches nobody is dim and says why. Only the plain attack begins a fight from any distance:
 
    | When | What happens |
    |---|---|

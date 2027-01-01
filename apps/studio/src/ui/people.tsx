@@ -6,7 +6,7 @@ import type { Look } from '@fukuro/render'
 import type { Face, Picture } from '@fukuro/ui'
 import { colorOf, lookOf } from '../game/looks.ts'
 import { faceOf, symbolOfEffect, type Symbol } from '../game/symbols.ts'
-import { growthOf } from '../gui/screen.ts'
+import { signOf } from '../gui/screen.ts'
 import { content, type Studio } from '../studio.ts'
 
 export interface Person { id: string; name: string; face: Face; look: Look; hp: number; max: number; up: boolean; dead: boolean; hero: boolean; color: string; back: string; effects: Effected[]; /** How it stands with somebody dying, in words. Null: they are not. */ dying: string | null; /** What there is to choose for them, or null. */ level: string | null }
@@ -23,7 +23,7 @@ export function personOf(state: GameState, id: string): Person {
     id, name: creature.name, face: faceOf(w, id), look: lookOf(w, id), hp: w.hp(id), max: w.stat(id, 'hp').total, up: w.isUp(id), dead: creature.dead, hero, color: colorOf(w, creature), back: hero ? '#24403c' : creature.side === 'bystanders' ? '#4a3a1c' : '#4a2320',
     effects: lastingOn(w, id).map((it) => ({ name: it.name, harms: it.harms, serious: it.serious, left: it.left, brief: it.brief, rounds: it.rounds, gives: it.gives, words: lastingWords(it), ...symbolOfEffect(it.feature, it.harms, content) })),
     dying: dyingWords(w, id) || null,
-    level: growthOf(w, id),
+    level: signOf(w, id).growth,
   }))
   people.set(id, person)
   return person

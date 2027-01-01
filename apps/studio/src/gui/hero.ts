@@ -5,6 +5,7 @@ import { nextChoice } from '../game/level.ts'
 import { numbersOf, signed, type Figure, type Numbers } from '../game/numbers.ts'
 import type { Studio } from '../studio.ts'
 import { regardsAt } from './regards.ts'
+import { goingAlong } from '../game/rises.ts'
 import { growthOf } from './screen.ts'
 
 const count = (n: number): string => n.toLocaleString('en')
@@ -51,20 +52,22 @@ export function heroPageOf(studio: Studio, hero: Hero): Pages['hero'] {
   const creature = shown.creatures[id]!
   const n = numbersFor(shown, id, content)
   const [main, scores, skills] = [n.main.map(figureOf), n.scores.map(figureOf), n.skills.map(figureOf)]
+  const master = goingAlong(shown, content).get(id)
+  const choosing = creature.link?.by === undefined ? null : look(shown, content, (w) => growthOf(w, id))
   return {
     data: {
       hero, acting: n.acting, main, scores, skills, about: [...main, ...scores, ...skills].find((it) => it.id === desk.chosen) ?? main[0]!, progress: progressFor(shown, content, id),
       effects: hero.effects.map((it) => ({ ...it, text: n.effects.find((e) => e.name === it.name)?.text ?? null })), abilities: n.traits,
       leanings: n.leanings, regards: tale ? regardsAt(tale, 'sheet', id) : [],
       computer: creature.controller === 'ai', naming: creature.link?.by === undefined || shown.encounter ? null : { longest: LONGEST_NAME },
-      choosing: creature.link?.by === undefined ? null : look(shown, content, (w) => growthOf(w, id)),
+      choosing, goesUpWith: master ? { id: master, name: shown.creatures[master]!.name } : null,
       grows: creature.link?.by === undefined ? null : { next: nextChoice(shown, content, id) },
       companions: companionsWith(shown, id).map((it) => { const { classes, kin } = whatOf(shown, content, it.id); return { id: it.id, name: it.name, what: [classes, kin].filter(Boolean).join(', ') } }),
     },
     orders: {
       name: (name) => { if (name.trim() !== '') studio.dress({ type: 'name', actor: id, name: name.trim() }) },
       leaveToComputer: (on) => session.setController(id, on ? 'ai' : 'player'),
-      openLevels: () => desk.open('level'), openReactions: () => desk.open('reactions'), openPortrait: () => desk.open('portrait'),
+      openLevels: () => { if (master && !choosing) desk.select(master); desk.open('level') }, openReactions: () => desk.open('reactions'), openPortrait: () => desk.open('portrait'),
       show: (other) => { if (desk.party.includes(other)) desk.select(other) },
     },
   }

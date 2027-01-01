@@ -1,6 +1,6 @@
 // The classes, peoples, spells, monsters and items of round 1: one test for everything that has a mind of its own.
 import { describe, expect, it } from 'vitest'
-import { actionsOf, castable, fullAttack, mainWeapon, previewAttack, previewTouch, sizeOf, space, spellbooks, type HeroSpec, type ItemSpec } from '@fukuro/rules'
+import { actionsOf, castable, fullAttack, insteadOfAttack, mainWeapon, previewAttack, previewTouch, sizeOf, space, spellbooks, type HeroSpec, type ItemSpec } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { hero, loadRules } from '../src/node.ts'
 
@@ -408,8 +408,9 @@ describe('items and feats', () => {
   })
   it('cleave reaches as far as the weapon', () => {
     const { t, a, b } = duel(wielding('fighter', 1, { item: 'item.glaive' }), 'creature.orc', [4, 2])
-    t.dice(19, 1).do({ type: 'use', actor: a, action: 'action.cleave', targets: [b] })
-    expect(t.happened('attack')).toHaveLength(1)
+    const c = t.monster('creature.orc')
+    t.edit((w) => { w.state.encounter!.positions[c] = { x: 4, y: 3, layer: 0 }; w.applyFeature(a, 'feature.cleave-stance', { source: a }) })
+    expect(t.look((w) => insteadOfAttack(w, a, b)?.id)).toBe('action.cleaving-blow')
   })
   it('whoever fails badly at a trip falls, unless the weapon is made for it', () => {
     const falls = (item: string) => {

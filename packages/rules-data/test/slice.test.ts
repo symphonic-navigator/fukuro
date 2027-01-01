@@ -1,6 +1,6 @@
 // The first classes, monsters and spells against the numbers in the rulebook.
 import { describe, expect, it } from 'vitest'
-import { checkBuild, shortfall, spellbooks, type AnyCommand } from '@fukuro/rules'
+import { checkBuild, insteadOfAttack, optionsFor, spellbooks, type AnyCommand } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { hero, heroNames, loadRules } from '../src/node.ts'
 
@@ -92,26 +92,55 @@ describe('fighter', () => {
     expect(t.happened('attack')[0]!.bonus).toBe(5)
     expect(t.happened('damage')[0]!.amount).toBe(11)
   })
-  it('cleave goes on to a neighbour after a hit and costs 2 AC', () => {
+  it('with Cleave switched on a single attack goes on to a neighbour after a hit, and costs 2 AC', () => {
     const t = table()
     const brana = t.hero(hero('fighter', 1))
     const [a, b, far] = [t.monster('creature.goblin'), t.monster('creature.goblin'), t.monster('creature.goblin')]
     t.fight({ [brana]: [2, 2], [a]: [3, 2], [b]: [3, 3], [far]: [9, 9] }).turnOf(brana)
-    t.dice(15, 1, 1, 15, 1, 1).do({ type: 'use', actor: brana, action: 'action.cleave', targets: [a] })
+    t.do({ type: 'use', actor: brana, action: 'action.cleave' })
+    // Switching it on costs nothing, neither time nor armor class.
+    expect([t.stat(brana, 'ac'), t.look((w) => optionsFor(w, brana)).turn.standard]).toEqual([17, 1])
+    t.dice(15, 1, 1, 15, 1, 1).do({ type: 'attack', actor: brana, target: a })
     expect(t.happened('attack').map((e) => e.target)).toEqual([a, b])
-    expect(t.stat(brana, 'ac')).toBe(15)
-    t.turnOf(brana).dice(2).do({ type: 'use', actor: brana, action: 'action.cleave', targets: [b] })
-    expect(t.happened('attack')).toHaveLength(1)
+    expect([t.stat(brana, 'ac'), t.look((w) => optionsFor(w, brana)).turn.standard]).toEqual([15, 0])
   })
-  it('cleave says beforehand against whom it would go on, and still strikes the others', () => {
+  it('a cleave that misses first stops there', () => {
+    const t = table()
+    const brana = t.hero(hero('fighter', 1))
+    const [a, b] = [t.monster('creature.goblin'), t.monster('creature.goblin')]
+    t.fight({ [brana]: [2, 2], [a]: [3, 2], [b]: [3, 3] }).turnOf(brana)
+    t.do({ type: 'use', actor: brana, action: 'action.cleave' })
+    t.dice(2).do({ type: 'attack', actor: brana, target: a })
+    expect(t.happened('attack')).toHaveLength(1)
+    expect(t.stat(brana, 'ac')).toBe(15)
+  })
+  it('switched on, it leaves every blow alone that could not go on to a second enemy, and costs nothing then', () => {
     const t = table()
     const brana = t.hero(hero('fighter', 1))
     const [a, b, alone] = [t.monster('creature.goblin'), t.monster('creature.goblin'), t.monster('creature.goblin')]
     t.fight({ [brana]: [5, 5], [a]: [6, 5], [b]: [6, 6], [alone]: [4, 4] }).turnOf(brana)
-    const short = (id: string) => t.look((w) => shortfall(w, { actor: brana, action: w.content.action('action.cleave'), casterLevel: 1 }, id))
-    expect([a, b, alone].map(short)).toEqual([null, null, 'nobody beside them to go on to'])
-    t.dice(15, 1, 1).do({ type: 'use', actor: brana, action: 'action.cleave', targets: [alone] })
+    const turnsInto = (id: string) => t.look((w) => insteadOfAttack(w, brana, id)?.id ?? null)
+    expect([a, b, alone].map(turnsInto)).toEqual([null, null, null])
+    t.do({ type: 'use', actor: brana, action: 'action.cleave' })
+    expect([a, b, alone].map(turnsInto)).toEqual(['action.cleaving-blow', 'action.cleaving-blow', null])
+    t.dice(15, 1, 1).do({ type: 'attack', actor: brana, target: alone })
     expect(t.happened('attack').map((e) => e.target)).toEqual([alone])
+    expect(t.stat(brana, 'ac')).toBe(17)
+  })
+  it('nobody cleaves with a bow, and a full attack stays a full attack', () => {
+    const t = table()
+    const archer = t.hero({ ...hero('two-handed-fighter', 3), equipment: [{ item: 'item.longbow' }] })
+    const pair = [t.monster('creature.goblin'), t.monster('creature.goblin')] as const
+    t.fight({ [archer]: [2, 2], [pair[0]]: [5, 2], [pair[1]]: [5, 3] }).edit((w) => w.applyFeature(archer, 'feature.cleave-stance', { source: archer }))
+    expect(t.look((w) => insteadOfAttack(w, archer, pair[0]))).toBeNull()
+    const u = table()
+    const brana = u.hero(hero('fighter', 1))
+    const [a, b] = [u.monster('creature.goblin'), u.monster('creature.goblin')]
+    u.fight({ [brana]: [2, 2], [a]: [3, 2], [b]: [3, 3] }).turnOf(brana)
+    u.do({ type: 'use', actor: brana, action: 'action.cleave' })
+    u.dice(15, 1, 1).do({ type: 'full-attack', actor: brana, target: a })
+    expect(u.happened('attack').map((e) => e.target)).toEqual([a])
+    expect(u.stat(brana, 'ac')).toBe(17)
   })
   it('at 0 hit points the blow falls first, then the exertion takes its toll', () => {
     const t = table()
