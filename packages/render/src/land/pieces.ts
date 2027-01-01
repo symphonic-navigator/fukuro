@@ -1,4 +1,5 @@
 import { Box3, BufferAttribute, BufferGeometry, Sphere, Vector3 } from 'three/webgpu'
+import { stone, type StoneLook } from './stone.ts'
 
 /** A mesh cut into pieces of `size` squares, so that three.js can leave out those that are not in the picture, and draws the near ones
  *  first. All pieces share the corners of the mesh; only the lists of triangles are new. `sway`: how far a shader moves things. */
@@ -26,4 +27,10 @@ export function tiled(geometry: BufferGeometry, size: number, sway = 0): BufferG
     piece.boundingSphere = box.getBoundingSphere(new Sphere())
     return piece
   })
+}
+/** One stone as a mesh of its own, with `color`, `shine` and `moss` at its corners. `stone()` gives the same as plain numbers. */
+export function stoneGeometry(look: StoneLook): BufferGeometry {
+  const it = stone(look)
+  const put = (values: Float32Array, size: number) => new BufferAttribute(values, size)
+  return new BufferGeometry().setAttribute('position', put(it.position, 3)).setAttribute('normal', put(it.normal, 3)).setAttribute('uv', put(it.uv, 2)).setAttribute('color', put(it.color, 3)).setAttribute('shine', put(it.shine, 1)).setAttribute('moss', put(it.moss, 1)).setIndex(it.index)
 }

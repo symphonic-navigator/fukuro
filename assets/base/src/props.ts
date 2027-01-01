@@ -3,6 +3,7 @@ import { BoxGeometry, ConeGeometry, CylinderGeometry, DodecahedronGeometry, Grou
 import { dissolving, swinging, type PropAsset } from '@fukuro/render'
 import { mergeByMaterial } from './merge.ts'
 import { paint, wood } from './materials.ts'
+import { STONES } from './stones.ts'
 
 /** A version of a shared material that dissolves when it is in the way. */
 const softened = new Map<Material, MeshStandardNodeMaterial>()
@@ -121,18 +122,6 @@ function tree(kind: 'oak' | 'pine' | 'dead'): Object3D {
   }
   return result
 }
-function rubble(): Object3D {
-  const next = sequence(77)
-  const material = paint('#6b665f', { rough: 1, noise: 0.3, scale: 8 })
-  const result = group()
-  for (let i = 0; i < 9; i++) {
-    const size = 0.05 + next() * 0.09
-    const stone = mesh(new DodecahedronGeometry(size, 0), material, (next() - 0.5) * 0.8, size * 0.6, (next() - 0.5) * 0.8)
-    stone.rotation.set(next() * 3, next() * 3, 0)
-    result.add(stone)
-  }
-  return result
-}
 
 const RAW: PropAsset[] = [
   { id: 'prop.table', name: 'Long Table', group: 'prop', tags: ['furniture', 'wood'], height: 0.8, footprint: { blocks: 'movement', x: 0.95, y: 0.45 }, build() {
@@ -156,8 +145,6 @@ const RAW: PropAsset[] = [
     const stone = () => soft(paint('#8a8378', { rough: 0.9, noise: 0.25, scale: 6 }))
     return group(mesh(new CylinderGeometry(0.34, 0.37, 2.1, 16), stone(), 0, 1.15, 0), box(0.95, 0.16, 0.95, stone(), 0, 0.08, 0), box(0.9, 0.18, 0.9, stone(), 0, 2.29, 0))
   } },
-  { id: 'prop.rock', name: 'Rock', group: 'prop', tags: ['stone', 'nature'], height: 0.8, footprint: { blocks: 'movement', x: 0.55, y: 0.55, round: true }, build: () => group(mesh(new DodecahedronGeometry(0.58, 1).scale(1, 0.75, 0.9), paint('#77726a', { rough: 1, noise: 0.35, scale: 4 }), 0, 0.3, 0), mesh(new DodecahedronGeometry(0.28, 0), paint('#6a665f', { rough: 1 }), 0.45, 0.14, 0.25)) },
-  { id: 'prop.rubble', name: 'Rubble', group: 'prop', tags: ['stone', 'ruin'], height: 0.2, footprint: { blocks: 'none', x: 0.45, y: 0.45 }, build: rubble },
   // Its arm points along the direction it looks in.
   { id: 'prop.catapult', name: 'Catapult', group: 'prop', tags: ['war', 'wood'], height: 1.5, footprint: { blocks: 'movement', x: 0.45, y: 0.9 }, build() {
     const [beam, plank, metal] = [dark(), oak(), iron()]
@@ -216,4 +203,4 @@ const RAW: PropAsset[] = [
   { id: 'tree.dead', name: 'Dead Tree', group: 'tree', tags: ['nature', 'ruin'], height: 2.6, footprint: { blocks: 'movement', x: 0.45, y: 0.45, round: true }, build: () => tree('dead') },
 ]
 /** Each prop becomes one mesh per material. */
-export const PROPS: PropAsset[] = RAW.map((asset) => ({ ...asset, build: () => mergeByMaterial(asset.build()) }))
+export const PROPS: PropAsset[] = [...RAW.map((asset) => ({ ...asset, build: () => mergeByMaterial(asset.build()) })), ...STONES]
