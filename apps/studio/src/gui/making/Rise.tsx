@@ -146,8 +146,8 @@ export function LevelScreen({ studio, id }: { studio: Studio; id: string }) {
           <div className="cs-ways" data-ui-skip>
             <button type="button" tabIndex={-1} className="cs-quiet" title="Take the last step back" disabled={mine.length === 0} data-ui-key="back" data-ui-keys="Z" data-ui-words={pad && mine.length > 0 ? 'Undo' : ''} onClick={undo}>Undo</button>
             {(here !== 'level' || (started && open === 0)) && (
-              <button type="button" tabIndex={-1} className="cs-onward" data-ui-key="start" data-ui-words="" onClick={() => (here === 'level' ? take() : onward())}>
-                <span>{open > 0 ? `${open} still open` : 'Nothing is open'}</span><b>{here === 'level' ? label : next && next.id !== here ? `Go on: ${next.name}` : 'What changes'} ›</b>{pad && <Cap name="start" type={studio.pad.type} />}
+              <button type="button" tabIndex={-1} className="cs-onward" data-ui-key={here === 'level' && !wrong ? undefined : 'y'} data-ui-words="" onClick={() => (here === 'level' ? take() : onward())}>
+                <span>{open > 0 ? `${open} still open` : 'Nothing is open'}</span><b>{here === 'level' ? label : next && next.id !== here ? `Go on: ${next.name}` : 'What changes'} ›</b>{pad && <Cap name="y" type={studio.pad.type} />}
               </button>
             )}
           </div>
@@ -205,6 +205,7 @@ function Overview({ rising, name, next, wrong, label, onward, take, again }: { r
           {started && <button type="button" className="cs-quiet" onClick={again}>Start over</button>}
         </div>
       )}
+      {/* The same button as below at the right, with its name in the line of hints. */}
       {started && !wrong && <button type="button" hidden data-ui-key="y" data-ui-words={label} onClick={take} />}
       {started && <button type="button" hidden data-ui-key="x" data-ui-words="Start over" onClick={again} />}
     </div>
@@ -245,7 +246,7 @@ function ClassPage({ rising, onward, levels }: { rising: Rising; onward: () => v
         <div className="cs-main"><Cards groups={['Go on', 'Something new'].map((name) => ({ name, cards: cards.filter((it) => it.group === name) })).filter((it) => it.cards.length > 0)} empty="" notes={new Map(classes.map((it) => [it.id, `Level ${it.level}`]))} deedOf={(it) => (it.on ? 'Go on' : 'Choose')} onPick={(id) => { if (picks.into === id) return onward(); rising.rise(id); leap() }} /></div>
         <Detail idle={!looked}>{looked ? <><h3>{looked.name}, level {looked.level}</h3><Brings rising={rising} cls={looked.id} /><ClassFacts content={content} cls={looked.id} /><Plank data-ui-skip className="cs-all" onClick={() => levels(looked.id)}>All levels</Plank></> : <p className="g-soft">Nothing is chosen for you here.</p>}</Detail>
       </div>
-      <button type="button" hidden data-ui-key="y" data-ui-words="All levels" onClick={() => (looked ? levels(looked.id) : say('Put the light on a class first.'))} />
+      <button type="button" hidden data-ui-key="x" data-ui-words="All levels" onClick={() => (looked ? levels(looked.id) : say('Put the light on a class first.'))} />
     </>
   )
 }
@@ -270,7 +271,7 @@ function ArchetypePage({ rising, levels }: { rising: Rising; levels: (archetype:
         <div className="cs-main"><Cards groups={[{ name: '', cards }]} empty="" onPick={(id) => { rising.archetype(id === PLAIN ? null : id); leap() }} /></div>
         <Detail><h3>{looked.name}</h3><p><Told>{looked.text}</Told></p>{which && <Swaps content={content} cls={cls.id} archetype={which} />}<Plank data-ui-skip className="cs-all" onClick={() => levels(which)}>All levels</Plank></Detail>
       </div>
-      <button type="button" hidden data-ui-key="y" data-ui-words="All levels" onClick={() => levels(which)} />
+      <button type="button" hidden data-ui-key="x" data-ui-words="All levels" onClick={() => levels(which)} />
     </>
   )
 }

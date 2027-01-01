@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { IDLE_PAD, looksSame } from '../src/pad/view.ts'
 import { carries, drawn, follow, glide, settle, neighbour, reads, towards } from '../src/pad/steer.ts'
@@ -61,4 +62,10 @@ test('a text that leaves nothing to choose is read with either thumb', () => {
   expect(reads({ ...rest, left: { x: 1, y: 0.3 } })).toBe(0)
   expect(reads({ ...rest, held: new Set(['up']) })).toBe(-1)
   expect(reads({ ...rest, held: new Set(['down']) })).toBe(1)
+})
+test('no window takes Start for itself: in a finished game it opens the menu, and the window would never hear of it', () => {
+  const root = new URL('../../../', import.meta.url)
+  const taken = ['apps/studio/src', 'apps/player', 'packages/ui/src', 'packages/game/src'].flatMap((dir) => readdirSync(new URL(dir, root), { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.tsx') && !/node_modules|dist/.test(file)).map((file) => `${dir}/${file}`)).filter((file) => /data-ui-key=("start"|\{[^}]*'start')/.test(readFileSync(new URL(file, root), 'utf8')))
+  expect(taken).toEqual([])
 })

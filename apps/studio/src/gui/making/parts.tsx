@@ -42,7 +42,7 @@ export function ChapterList({ chapters, page, go }: { chapters: readonly Chapter
 }
 
 /** Y leads to the tags and back to where one was. Held, it takes all of them off. */
-export const TagKey = ({ studio, onClear }: { studio: Studio; onClear: () => void }) => <AnyTagKey area=".cs-main" first=".cs-cards [data-at]" lit={lit(studio)} onClear={onClear} />
+export const TagKey = ({ studio, onClear }: { studio: Studio; onClear: () => void }) => <AnyTagKey control="x" area=".cs-main" first=".cs-cards [data-at]" lit={lit(studio)} onClear={onClear} />
 
 /** One thing to choose. Why it cannot be chosen now stands on it, and it can be read all the same. */
 export function Option({ at, name, text, glyph, face, how, on, because = null, first, deed, note, onPick, className = '' }: { at: string; name: ReactNode; text?: string | undefined; glyph?: GlyphName | undefined; /** In the place of a symbol. */ face?: ReactNode; /** Stands between name and text. */ how?: string | undefined; on: boolean; because?: string | null; first?: boolean | undefined; deed?: string; note?: ReactNode; onPick: () => void; className?: string }) {

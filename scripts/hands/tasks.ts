@@ -922,7 +922,7 @@ export const TASKS: Task[] = [
       await player.do('Turn to the class', async (hands) => { for (let i = 0; i < 12 && (await player.ask('document.querySelector("dialog.cs").dataset.chapter')) !== 'class'; i++) { hands.tap('rb'); hands.wait(0.05) } })
       await chapter('class')
       await player.do('Become a wizard', async (hands) => { await lightOn(player, /Wizard/, 'down', 6); hands.tap('a') })
-      await player.do('See all levels', async (hands) => { await player.says('y', /All levels/); hands.tap('y') })
+      await player.do('See all levels', async (hands) => { await player.says('x', /All levels/); hands.tap('x') })
       await player.until('the levels are there', 'document.querySelector(".cs-levels")')
       await player.do('Close them', (hands) => hands.tap('b'))
       await player.do('Turn to the abilities', async (hands) => { for (let i = 0; i < 4 && (await player.ask('document.querySelector("dialog.cs").dataset.chapter')) !== 'scores'; i++) { hands.tap('rb'); hands.wait(0.05) } })
@@ -950,7 +950,7 @@ export const TASKS: Task[] = [
       await player.until('it goes on', `studio.making && !document.querySelector('.cs-asked')`)
       await player.do('Let fate choose the rest', async (hands) => { await player.says('y', /fate/); hands.tap('y') })
       await player.until('nothing is open', 'studio.making.wrong === null')
-      await player.do('Begin', async (hands) => { await player.says('start', /go/).catch(() => player.says('a', /go|Press/)); hands.tap('start') })
+      await player.do('Begin', async (hands) => { await player.says('a', /go|Press/); hands.tap('y') })
       await player.until('the day can be prepared', 'studio.desk?.page === "spells"', 20)
     },
   },
@@ -981,13 +981,13 @@ export const TASKS: Task[] = [
       await player.look()
       await player.do('Stay a fighter', async (hands) => { await lightOn(player, /Fighter/, 'up', 4); hands.tap('a') })
       await player.until('the class is chosen', `${plan}?.into === 'class.fighter'`)
-      await player.do('Go on', (hands) => hands.tap('start'))
+      await player.do('Go on', (hands) => hands.tap('y'))
       await chapter('scores')
       await player.do('Raise an ability', (hands) => hands.tap('a'))
       await player.until('it is raised', `${plan}.raise?.length === 1`)
       await player.do('Take that back, and choose the next one', (hands) => { hands.tap('back'); hands.wait(0.05); hands.tap('right'); hands.tap('a') })
       await player.until('another one is raised', `${plan}.raise?.length === 1`)
-      await player.do('Go on', (hands) => hands.tap('start'))
+      await player.do('Go on', (hands) => hands.tap('y'))
       // The skill points go on as before by themselves, so the next open thing is a feat.
       await chapter('feats')
       const points = `Object.values(${plan}.skills ?? {}).reduce((sum, n) => sum + n, 0)`

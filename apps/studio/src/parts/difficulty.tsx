@@ -28,8 +28,8 @@ export default definePart({
               </Row>
             ))}
           </div>
-          <Plank disabled={problem !== null || current} data-ui-skip onClick={() => orders.take()}>{current ? 'You play this' : <>{running ? 'Change to this' : 'Begin'}<Cap name="start" /></>}</Plank>
-          <button type="button" hidden data-ui-key="start" data-ui-words={running ? 'Change to this' : 'Begin'} disabled={problem !== null || current} onClick={() => orders.take()} />
+          <Plank disabled={problem !== null || current} data-ui-skip onClick={() => orders.take()}>{current ? 'You play this' : <>{running ? 'Change to this' : 'Begin'}<Cap name="y" /></>}</Plank>
+          <button type="button" hidden data-ui-key="y" data-ui-words={running ? 'Change to this' : 'Begin'} disabled={problem !== null || current} onClick={() => orders.take()} />
         </section>
         <section className="g-level-lines" data-ui-lane aria-label="What it means" data-ui-scroll>
           <header>
@@ -38,7 +38,7 @@ export default definePart({
             {problem !== null && <p className="g-level-bigger">{problem}</p>}
           </header>
           {groups.map(({ name, rows }) => <div key={name}><h3>{name}</h3>{rows.map(line)}</div>)}
-          {from !== null && <Plank data-ui-key="y" data-ui-words={`All back to ${from}`} data-ui-skip onClick={() => orders.undoAll()}>All back to {from}</Plank>}
+          {from !== null && <Plank data-ui-key="x" data-ui-words={`All back to ${from}`} data-ui-skip onClick={() => orders.undoAll()}>All back to {from}</Plank>}
         </section>
         {example && (
           <aside className="g-level-example" aria-label="For example">

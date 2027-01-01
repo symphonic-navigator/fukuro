@@ -65,8 +65,8 @@ export function CharacterScreen({ studio, making }: { studio: Studio; making: Ma
             <div className="cs-ways" data-ui-skip>
               <button type="button" tabIndex={-1} className="cs-quiet" title="Take the last step back" disabled={!canUndo} data-ui-key="back" data-ui-keys="Z" data-ui-words={pad && canUndo ? 'Undo' : ''} onClick={() => making.undo()}>Undo</button>
               {(here !== 'story' || open === 0) && (
-                <button type="button" tabIndex={-1} className="cs-onward" data-ui-key="start" data-ui-words="" onClick={() => (here !== 'story' ? onward() : wrong ? setSaid(wrong) : making.begin())}>
-                  <span>{open > 0 ? `${open} still open` : 'Nothing is open'}</span><b>{here === 'story' ? (making.again ? 'Learn it' : 'Let’s go') : next && next.id !== here ? `Go on: ${next.name}` : 'My story'} ›</b>{pad && <Cap name="start" type={studio.pad.type} />}
+                <button type="button" tabIndex={-1} className="cs-onward" data-ui-key="y" data-ui-words="" onClick={() => (here !== 'story' ? onward() : wrong ? setSaid(wrong) : making.begin())}>
+                  <span>{open > 0 ? `${open} still open` : 'Nothing is open'}</span><b>{here === 'story' ? (making.again ? 'Learn it' : 'Let’s go') : next && next.id !== here ? `Go on: ${next.name}` : 'My story'} ›</b>{pad && <Cap name="y" type={studio.pad.type} />}
                 </button>
               )}
             </div>
@@ -84,7 +84,7 @@ export function CharacterScreen({ studio, making }: { studio: Studio; making: Ma
 /** The last thing in the list, always in sight: what comes when everything is chosen. Before that it leads to what is open. */
 const LetsGo = ({ pad, here, open, deed, onPress }: { pad: PadType | null; here: boolean; open: number; deed: string; onPress: () => void }) => (
   <button type="button" className="cs-go" data-ready={open === 0 || undefined} data-deed={open === 0 ? deed : 'To the next'} onClick={onPress}>
-    <b>{deed}</b><em>{open === 0 ? 'Everything is chosen' : `${open} still open`}</em>{open === 0 && here && pad && <Cap name="start" type={pad} />}
+    <b>{deed}</b><em>{open === 0 ? 'Everything is chosen' : `${open} still open`}</em>{open === 0 && here && pad && <Cap name="y" type={pad} />}
   </button>
 )
 /** Who it is, with everything there is to decide. It never goes away. */

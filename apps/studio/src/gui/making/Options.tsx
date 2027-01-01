@@ -76,12 +76,12 @@ export function OptionsPage({ chapter }: { chapter: Choosing }) {
     </>
   )
 }
-/** Y shows all levels, here and from the button beside it. */
+/** X shows all levels, here and from the button beside it. */
 function Levels({ one }: { one: One | null }) {
   const { making, levels, say } = usePage()
   const isKind = one !== null && making.kinds.some((it) => it.id === one.id)
   const show = () => (one ? levels(isKind ? one.id : making.now.id, isKind || one.id === PLAIN ? null : one.id) : say('Put the light on a class first.'))
-  return <button type="button" hidden data-ui-key="y" data-ui-words="All levels" onClick={show} />
+  return <button type="button" hidden data-ui-key="x" data-ui-words="All levels" onClick={show} />
 }
 const All = ({ kind, archetype }: { kind: string; archetype: string | null }) => { const { levels } = usePage(); return <Plank data-ui-skip className="cs-all" onClick={() => levels(kind, archetype)}>All levels</Plank> }
 export function Missing({ to, children }: { to: ChapterId; children: ReactNode }) {

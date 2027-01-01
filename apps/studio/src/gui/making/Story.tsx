@@ -42,7 +42,7 @@ export function StoryPage() {
           {stands && <>{' '}What I stand for is <Gap to="stands" open={!stands.value}>{stands.value?.toLowerCase() ?? 'nobody’s business so far'}</Gap>.</>}
         </p>
         <div className="cs-planks">
-          {open === 0 && !making.wrong ? <Plank data-first="" onClick={() => making.begin()}>Let’s go{pad && <Cap name="start" type={studio.pad.type} />}</Plank> : next && <Plank data-first="" onClick={onward}>{nothing ? 'Begin with the first word' : `Go on: ${next.name}`}</Plank>}
+          {open === 0 && !making.wrong ? <Plank data-first="" onClick={() => making.begin()}>Let’s go{pad && <Cap name="y" type={studio.pad.type} />}</Plank> : next && <Plank data-first="" onClick={onward}>{nothing ? 'Begin with the first word' : `Go on: ${next.name}`}</Plank>}
           {open > 0 && <Plank onClick={() => making.fate(Math.random)}>Let fate choose the rest</Plank>}
           {!nothing && <button type="button" className="cs-quiet" onClick={() => making.anew()}>Begin anew</button>}
         </div>

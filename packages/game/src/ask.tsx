@@ -1,6 +1,6 @@
 // Small questions above a window: how many of a stack, and what to do with something. The buttons stand in the markup, as docs/cookbook/add-a-controller-button.md says.
 import { useState, type ReactNode } from 'react'
-import { Cap, Frame, hears, Plank, Row, useHand, type PadType } from '@fukuro/ui'
+import { Cap, Frame, hears, Plank, Row, useHand, type Control, type PadType } from '@fukuro/ui'
 import { useHost } from './host.tsx'
 
 /** Lies above everything until it is answered. A click beside it is a no. */
@@ -38,11 +38,11 @@ export function Dial({ name, n, least, most, deed, onTurn, onDone, children }: {
   )
 }
 const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ-']
-/** For whoever has no keys: the letters are picked one by one. X deletes and Y makes a space from anywhere, as on the boards of consoles. `large`: the next one begins a word. */
-export const LetterBoard = ({ large, type, onLetter, onErase }: { large: boolean; /** Whose signs stand on the keys. */ type: PadType; onLetter: (c: string) => void; onErase: () => void }) => (
+/** For whoever has no keys: the letters are picked one by one. X deletes, Y makes a space and RT is done, from anywhere, as on the boards of consoles. `large`: the next one begins a word. */
+export const LetterBoard = ({ large, type, space = 'y', onLetter, onErase }: { large: boolean; /** Whose signs stand on the keys. */ type: PadType; /** The button that makes a space. Null: the window needs it for something else, and only the key on the board does it. */ space?: Control | null; onLetter: (c: string) => void; onErase: () => void }) => (
   <div className="g-board">
     {LETTERS.map((c, i) => <button type="button" key={c} data-first={i === 0 ? '' : undefined} data-deed="Write" onClick={() => onLetter(c)}>{large ? c : c.toLowerCase()}</button>)}
-    <button type="button" className="wide" data-deed="Write" data-ui-key="y" data-ui-words="Space" onClick={() => onLetter(' ')}>Space <Cap name="y" type={type} /></button>
+    <button type="button" className="wide" data-deed="Write" data-ui-key={space ?? undefined} data-ui-words="Space" onClick={() => onLetter(' ')}>Space {space && <Cap name={space} type={type} />}</button>
     <button type="button" className="wide" data-deed="Delete" data-ui-key="x" data-ui-words="Delete" onClick={onErase}>Delete <Cap name="x" type={type} /></button>
   </div>
 )
@@ -61,7 +61,7 @@ export function NameIt({ title, value, most, onDone }: { title: string; value: s
         {picks ? <Written text={name} label={title} /> : <input type="text" autoFocus data-first="" value={name} maxLength={most} aria-label={title} autoComplete="off" spellCheck={false} onFocus={(event) => event.target.select()} onChange={(event) => setName(event.target.value)} />}
         {picks && <LetterBoard large={large} type={type} onLetter={(c) => setName((it) => (it.length < most ? `${it}${large ? c : c.toLowerCase()}` : it))} onErase={erase} />}
       </form>
-      <Plank data-ui-skip data-ui-key="start" data-ui-words={picks ? 'Done' : ''} onClick={() => onDone(name)}>Done{picks && <Cap name="start" type={type} />}</Plank>
+      <Plank data-ui-skip data-ui-key="rt" data-ui-words={picks ? 'Done' : ''} onClick={() => onDone(name)}>Done{picks && <Cap name="rt" type={type} />}</Plank>
     </Question>
   )
 }
