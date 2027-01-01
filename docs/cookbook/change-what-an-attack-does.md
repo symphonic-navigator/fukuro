@@ -64,7 +64,7 @@ Use this when a hero should strike or shoot another way for as long as the playe
 
    - The rule `attacks-fully` saves the player a press: a plain attack begins the full attack, as long as the whole turn is there and it has more than one blow. After the first blow they may still walk away instead.
    - With only one action, as in a surprise round, or after a walk, it stays one blow without the penalty. The card says so before the press.
-   - Does your game want every attack to be a full one when it can be? Set the rule on everybody, [in the basics](change-what-the-engine-brings.md), without any stance.
+   - Does your game want every attack to be a full one when it can be? Give the rule to the peoples or classes of the game, without any stance: [change-what-the-engine-brings.md](change-what-the-engine-brings.md).
    - Should it be a button in the bar and no switch? Give the feat the tag `full-attack-style` and the handler `style: true`.
 
 6. Would your game rather have a button that is aimed each time? Give the blow to the feat, in `content` of your game:
