@@ -21,6 +21,7 @@ Players choose in the options, page "Game", "In a fight the camera follows": who
 | `packages/render/src/aim.ts` | `aimOf`: who aims at what, read from the cues |
 | `packages/render/src/framing.ts` | `frameAll`: how to have several places in the picture. `frameBelow`: how to show a place below the words. Pure numbers |
 | `packages/render/src/camera.ts` | `include`, `below`, `comeBack`, `glide` |
+| `packages/render/src/tempo.ts` | `tempo.hold`: slow motion |
 | `apps/studio/src/settings.ts` | `FOLLOWS`: the choices of the player |
 
 ## Steps
@@ -39,7 +40,8 @@ Players choose in the options, page "Game", "In a fight the camera follows": who
    ```
 
    `at` is the middle of a square, `height` is in feet.
-3. A whole scene with camera work is a sequence: [show-a-sequence.md](show-a-sequence.md). While it runs, nothing here moves the camera.
+3. Slow motion, for a cue of your own in `stage.ts`: `const go = this.tempo.hold(0.2)` slows everything on the table down until you call `go()`. It never ends by itself, and of several the slowest counts. What should take as long as a clock on the wall says meanwhile, gets a third argument: `this.#tween(seconds, step, 1)`. When the player skips, everybody lets go by themselves.
+4. A whole scene with camera work is a sequence: [show-a-sequence.md](show-a-sequence.md). While it runs, nothing here moves the camera.
 
 ## Check
 

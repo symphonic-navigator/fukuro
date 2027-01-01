@@ -35,6 +35,7 @@ import { setOnAll } from './shared.ts'
 import { Slices, strips } from './slices.ts'
 import { isSlim, sameSpend, spendOf, type OwnQuality, type Spend } from './spend.ts'
 import { sways } from './land/sway.ts'
+import { Tempo } from './tempo.ts'
 import { Steady } from './steady.ts'
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js'
 import { upscale, type Small } from './upscale.ts'
@@ -162,8 +163,8 @@ export class Stage {
   /** The camera is at something that was found, and not at the party. Nobody should walk on meanwhile. */
   get elsewhere(): boolean { return this.#glance?.alone === true }
   #leading: string | null = null
-  /** How fast everything goes, 1 as usual. Only a great moment is slower. */
-  #slow = 1
+  /** How fast time goes on the table. Whoever wants slow motion holds it back: `tempo.hold(0.2)`. */
+  readonly tempo = new Tempo()
   #sun = new DirectionalLight()
   #sky = new HemisphereLight()
   #view: SceneView | null = null
@@ -175,7 +176,7 @@ export class Stage {
   #swaying = false
   #land: { asset: LandAsset; quality: Quality; scape: LandScape; parts: string } | null = null
   #clock = new Timer()
-  #tweens = new Set<{ t: number; length: number; step(t: number): void; done(): void }>()
+  #tweens = new Set<Tween>()
   /** Those who carry a light, and the lights they have. They stay, dark, when nobody needs them any more. */
   #bearers = new Bearers()
   #carried: { light: PointLight; shine: ReturnType<typeof aura> }[] = []
@@ -754,7 +755,7 @@ export class Stage {
   /** Ends every running animation at once. */
   skip(): void {
     this.#sounds = []
-    this.#slow = 1
+    this.tempo.free()
     for (const tween of [...this.#tweens]) this.#finish(tween)
   }
   /** Everybody stops where they are right now. */
@@ -770,16 +771,17 @@ export class Stage {
     const found = this.#actors.get(actor)
     return found ? { x: found.center.x, y: found.center.y, height: found.lift } : null
   }
-  #tween(seconds: number, step: (t: number) => void): Promise<void> {
+  /** `real`: so much faster than a clock on the wall, whatever the speed of the game and however slow time is on the table. */
+  #tween(seconds: number, step: (t: number) => void, real?: number): Promise<void> {
     return new Promise((resolve) => {
-      const tween = { t: 0, length: seconds, step, done: resolve }
+      const tween: Tween = { t: 0, length: seconds, step, done: resolve, ...(real === undefined ? {} : { real }) }
       if (!Number.isFinite(this.speed)) {
         step(1)
         resolve()
       } else this.#tweens.add(tween)
     })
   }
-  #finish(tween: { step(t: number): void; done(): void } & { t: number; length: number }): void {
+  #finish(tween: Tween): void {
     this.#tweens.delete(tween)
     tween.step(1)
     tween.done()
@@ -859,10 +861,10 @@ export class Stage {
         const speed = Number.isFinite(this.speed) ? this.speed : 1
         const looks = this.follow !== 'never' && !this.still && !this.busy && !this.camera.loose && Number.isFinite(this.speed)
         if (looks) (this.#glance = null, this.camera.glide(actor.center.x, actor.center.y))
-        this.#slow = Number.isFinite(this.speed) ? cue.slow : 1
+        const go = this.tempo.hold(cue.slow)
         // It is there to be felt, so it does not go by faster in a faster game.
-        await this.#tween(cue.seconds * this.#slow * Math.max(1, speed), () => {})
-        this.#slow = 1
+        await this.#tween(cue.seconds, () => {}, Math.min(1, speed))
+        go()
         const lead = this.#leading === null ? null : this.#actors.get(this.#leading)
         if (looks && lead && !this.camera.loose && !this.still) this.camera.glide(lead.center.x, lead.center.y)
         return
@@ -1625,7 +1627,7 @@ export class Stage {
     }
   }
   #move(passed: number, now: number): void {
-    const dt = passed * this.#slow
+    const dt = this.tempo.step(passed)
     if (this.#sounds.length > 0 && Number.isFinite(this.speed)) {
       for (const it of this.#sounds) it.left -= dt * this.speed
       const due = this.#sounds.filter((it) => it.left <= 0)
@@ -1633,7 +1635,8 @@ export class Stage {
       for (const { sound, at } of due) this.#onSound?.(sound, this.#heard(at()))
     }
     for (const tween of [...this.#tweens]) {
-      tween.t += (dt * (Number.isFinite(this.speed) ? this.speed : 1000)) / Math.max(0.001, tween.length)
+      const gone = !Number.isFinite(this.speed) ? dt * 1000 : tween.real === undefined ? dt * this.speed : passed * tween.real
+      tween.t += gone / Math.max(0.001, tween.length)
       if (tween.t >= 1) this.#finish(tween)
       else tween.step(tween.t)
     }
@@ -1673,7 +1676,7 @@ export class Stage {
       swing(it.parts, it.share)
     }
     this.#comeBack(dt)
-    this.camera.update(dt, this.speed)
+    this.camera.update(passed, this.speed)
     this.#overlay.update(dt)
     this.#sheets.update(dt)
     this.#pointer.update(dt, this.#height)
@@ -1783,6 +1786,7 @@ export class Stage {
   }
 }
 
+interface Tween { t: number; length: number; real?: number; step(t: number): void; done(): void }
 /** How bright a carried light is, right beside it. */
 const SHINE = 9
 const tint = new Color()
