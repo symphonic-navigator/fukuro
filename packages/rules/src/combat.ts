@@ -725,6 +725,13 @@ export function comeLate(w: World, creatures: Record<string, Point>, enmity: Enm
   recognise(w)
   makeTruces(w)
 }
+/** The fight does not wait for them any more. */
+export function callOff(w: World, creatures: readonly string[]): void {
+  const encounter = fight(w)
+  encounter.coming = encounter.coming.filter((id) => !creatures.includes(id))
+  w.touch()
+  checkVictory(w)
+}
 /** Why somebody cannot get away from here, or null. */
 export function escapeProblem(w: World, id: string): { by: string; feet: number } | null {
   const feet = Number(w.rule(id, 'escape-distance'))

@@ -81,6 +81,68 @@ describe('20. enemies climb over the wall in round 3; the crew stays; a boss gro
   })
 })
 
+describe('helpers who come by the clock, for somebody', () => {
+  const lair = (more: object = {}) => scene({
+    creatures: [...party([[4.5, 13.5]]), { key: 'boss', monster: 'creature.orc', at: [18.5, 4.5] },
+      { key: 'early', monster: 'creature.goblin', at: [10.5, 6.5], away: true }, { key: 'late', monster: 'creature.goblin', at: [12.5, 6.5], away: true }],
+    fights: [{ key: 'helpers', with: ['boss'], events: [{ when: { round: 2 }, do: [{ enter: ['early'] }] }, { when: { round: 4 }, do: [{ enter: ['late'] }] }], ...more }],
+  })
+  const begin = (it = lair(), against = ['boss']) => new Stage(it, content, footprint, { against })
+  const fell = (g: Stage, key: string) => { while (!g.state.creatures[g.ids[key]!]!.dead) g.do({ type: 'fall', actor: g.ids[key]!, feet: 200 }); g.around() }
+  const until = (g: Stage, round: number) => { while (!g.over && g.state.encounter!.round < round) g.next({ type: 'end-turn', actor: g.actor! }) }
+  const WON = { winner: 'heroes', outcome: 'victory' }
+  it('once he has fallen nobody waits for them', () => {
+    const g = begin()
+    expect(g.state.encounter!.coming).toHaveLength(2)
+    fell(g, 'boss')
+    expect(g.state.encounter).toMatchObject({ ...WON, round: 1, coming: [] })
+  })
+  it.each([[['boss', 'early']], [['early', 'boss']]])('in any order of deaths: %j', (order) => {
+    const g = begin()
+    until(g, 2)
+    expect(at(g, 'early')).toBeDefined()
+    fell(g, order[0]!)
+    expect(g.over).toBe(false)
+    fell(g, order[1]!)
+    expect(g.state.encounter).toMatchObject({ ...WON, round: 2 })
+  })
+  it('as long as he stands the next one comes, and the fight goes on', () => {
+    const g = begin()
+    until(g, 2)
+    fell(g, 'early')
+    expect(g.state.encounter!.coming).toEqual([g.ids['late']])
+    until(g, 4)
+    expect(at(g, 'late')).toBeDefined()
+  })
+  it('a fight saved while it waited for nobody ends by itself', () => {
+    const g = begin()
+    until(g, 2)
+    const { coming } = g.state.encounter!
+    fell(g, 'boss')
+    expect(g.over).toBe(false)
+    g.state = structuredClone(g.state)
+    g.state.encounter!.coming = coming
+    g.state.creatures[g.ids['early']!]!.dead = true
+    g.around()
+    expect(g.state.encounter).toMatchObject(WON)
+  })
+  it('a wave that asks for an empty field comes although he lies there', () => {
+    const g = begin(lair({ events: [{ when: { cleared: true }, do: [{ enter: ['late'] }] }] }))
+    fell(g, 'boss')
+    expect(g.over).toBe(false)
+    expect(at(g, 'late')).toBeDefined()
+    fell(g, 'late')
+    expect(g.state.encounter).toMatchObject(WON)
+  })
+  it('if the one it is all about only comes later, the others fall and he is waited for', () => {
+    const g = begin(lair({ with: ['boss', 'late'] }))
+    fell(g, 'boss')
+    expect(g.over).toBe(false)
+    until(g, 4)
+    expect(at(g, 'late')).toBeDefined()
+  })
+})
+
 describe('21. a script that tries to walk through a wall fails without harm', () => {
   const walls = { walls: [{ asset: 'wall', from: [12.5, 0], to: [12.5, 16] }], creatures: [...party([[14.5, 8.5]]), { key: 'foe', monster: 'creature.orc', at: [10.5, 8.5] }] }
   const through: FightScript = { name: 'through', doc: 'Through the wall.', params: {}, orders: ({ me }) => ({ command: { type: 'move', actor: me, path: [{ x: 11, y: 8, layer: 0 }, { x: 12, y: 8, layer: 0 }, { x: 13, y: 8, layer: 0 }] } }) }

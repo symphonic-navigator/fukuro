@@ -95,7 +95,7 @@ export function beginFight(met: StoryWorld, against: readonly string[], deps: Ru
   const unaware = (opening.unaware ?? (strikes ? unawareOf(world, fighting.filter((id) => sides[id] !== HEROES)) : [])).filter((id) => positions[id])
   const enmity = enmities(world, deps, fighting)
   const fixtures = fixturesOf(world, deps, strangers(world, deps, fighting))
-  const awaited = expected(scene, world, fighting).filter((id) => !fighting.includes(id))
+  const awaited = expected(scene, world, fighting, content)
   const result = execute(state, { type: 'start-combat', map, positions, unaware: [...unaware], enmity, fixtures, coming: awaited, ...(settingsOf(deps).together ? { together: alike(world, fighting) } : {}), ...(opening.first === undefined ? {} : { first: opening.first }), partyCanDie: settingsOf(deps).falling === 'dies', goOn: settingsOf(deps).goOn, place: scene.name }, content)
   if (result.status !== 'done') return { ok: false, reason: result.status === 'rejected' ? result.reason : 'the rules ask something first' }
   const brawl: Brawl = { attacked, at: { x: centre.x, y: centre.y, layer: centre.layer }, coming, quiet: 0, round: result.state.encounter!.round, sides: Object.fromEntries(fighting.map((id) => [id, before.game.creatures[id]!.side])) }
@@ -215,11 +215,15 @@ export function aroundFight(before: StoryWorld, fought: GameState, deps: RunDeps
   world = plan.world
   entering.push(...plan.entering)
   events.push(...plan.events)
-  if (world === before && events.length === 0 && plan.commands.length === 0 && plan.said.length === 0 && traps.length === 0) return nothing
+  const awaited = expected(deps.scene, world, Object.keys(encounter.positions), deps.content)
+  // Whoever had come for somebody who has fallen stays away, and so does whoever has found no way in.
+  const off = encounter.coming.filter((id) => !awaited.includes(id) && !entering.includes(id))
+  if (world === before && events.length === 0 && off.length === 0 && plan.commands.length === 0 && plan.said.length === 0 && traps.length === 0) return nothing
   const moved = encounter.round > before.brawl.round || events.some((e) => e.type === 'object') || entering.length > 0 || brought
   const commands = [...(moved ? refreshed(withPositions({ ...world, game: fought }, fought, deps), fought, deps, entering) : []), ...joining({ ...world, game: fought }, fought, deps, entering), ...traps.map(({ trap, to }): AnyCommand => ({ type: 'set-trap', trap, to: to as TrapState })), ...plan.commands]
   for (const id of entering) if (world.brawl) world.brawl.sides[id] = before.game.creatures[id]!.side
-  if (parted && entering.length === 0 && expected(deps.scene, world, Object.keys(encounter.positions)).length === 0 && !plan.commands.some((c) => c.type === 'end-combat')) commands.push({ type: 'end-combat', winner: 'nobody', outcome: 'parted' })
+  if (off.length > 0) commands.push({ type: 'call-off', creatures: off })
+  if (parted && entering.length === 0 && awaited.length === 0 && !plan.commands.some((c) => c.type === 'end-combat')) commands.push({ type: 'end-combat', winner: 'nobody', outcome: 'parted' })
   return { world: { ...world, game: before.game }, commands, events, said: plan.said, effects: plan.effects }
 }
 /** Who carries a light in this fight, how far it shines, and where they stand. Empty where it makes no difference. */

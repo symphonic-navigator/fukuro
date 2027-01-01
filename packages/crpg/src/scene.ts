@@ -407,7 +407,7 @@ const DeedSchema = z.union([
 ])
 export const SceneFightSchema = z.strictObject({
   key: Name,
-  /** It counts if one of these fights. Without it always. */
+  /** It counts if one of these fights. Without it always. Once all of them have fallen, nobody is waited for who comes by `round` or `after` alone. */
   with: z.array(Name).optional(),
   events: z.array(z.strictObject({ key: Name.optional(), when: WhenSchema, do: z.array(DeedSchema).min(1), /** As often as it becomes true, not only once. */ again: z.boolean().default(false) })).default([]),
   /** Somebody changes in the middle of it. It does not end before the fight does. */
