@@ -97,7 +97,7 @@ function Shelf({ data, orders, side, choose }: Both & { side: Side; choose: (id:
   const wares = data[side]
   const money = side === 'there' ? data.money : null
   const lit = wares.filter((it) => !it.out)
-  const empty = wares.length > 0 ? 'Nothing of this kind' : trades && side === 'there' ? 'Nothing for sale right now' : 'Empty'
+  const empty = data.sifting.filters.some((it) => it.id === data.sifting.kind) ? 'Nothing that suits' : wares.length > 0 ? 'Nothing of this kind' : trades && side === 'there' ? 'Nothing for sale right now' : 'Empty'
   const title = side === 'bag' ? 'Your bag' : name
   // The light always begins on the other side, even if nothing is left there: otherwise A would put in what the player already has.
   const start = (first: boolean) => side === 'there' && first
@@ -116,10 +116,10 @@ function Shelf({ data, orders, side, choose }: Both & { side: Side; choose: (id:
         {lit.length === 0 && !money && <button type="button" role="listitem" className="g-priced" data-bare data-about="" data-deed="" data-ui-start={start(true) ? '' : undefined} tabIndex={-1} aria-label={empty}><Frame kind="slot" as="span" /><span>{empty}</span></button>}
         {money && <Tile {...tile} id={money.id} name={`Money, ${money.words}`} deed="Take" marked={money.marked} start={start(true)} below={money.words}><ItemIcon art="coins" size="80%" /><ItemSigns marked={money.marked} /></Tile>}
         {wares.map((it) => (
-          <Tile key={it.id} {...tile} id={it.id} name={`${it.name}${it.count > 1 ? `, ${it.count} of them` : ''}${trades && it.price !== null ? `, ${it.price}` : ''}${it.laid > 0 ? `, ${it.laid} on the counter` : ''}${it.isNew ? ', new' : ''}${it.quest ? ', quest item' : ''}`} isNew={it.isNew} deed={it.deed} marked={it.marked} because={it.problem} out={it.out} start={start(it === lit[0] && !money)}
+          <Tile key={it.id} {...tile} id={it.id} name={`${it.name}${it.count > 1 ? `, ${it.count} of them` : ''}${trades && it.price !== null ? `, ${it.price}` : ''}${it.laid > 0 ? `, ${it.laid} on the counter` : ''}${it.isNew ? ', new' : ''}${it.quest ? ', quest item' : ''}${it.fit?.level === 'good' ? ', better' : it.fit?.level === 'unfit' ? ', unsuited' : ''}`} isNew={it.isNew} deed={it.deed} marked={it.marked} because={it.problem} out={it.out} start={start(it === lit[0] && !money)}
             quality={it.picture.quality} words={it.also ?? undefined} many={it.most > 1} laid={it.laid > 0} below={trades ? it.price ?? '–' : undefined}>
             <ItemPicture of={it.picture} size="80%" />{(it.count > 1 || it.laid > 1) && <em>{it.laid > 0 && it.count > 1 ? `${it.laid}/${it.count}` : Math.max(it.count, it.laid)}</em>}
-            <SetTag of={it.ready} /><ItemSigns marked={it.marked || it.laid > 0} better={it.better} sale={it.forSale} quest={it.quest} />
+            <SetTag of={it.ready} /><ItemSigns marked={it.marked || it.laid > 0} fit={it.fit} sale={it.forSale} quest={it.quest} />
           </Tile>
         ))}
       </div>

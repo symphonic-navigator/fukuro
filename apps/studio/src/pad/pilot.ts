@@ -149,6 +149,9 @@ export class Pilot {
     // Whoever has clicked into a field and written there is done with Enter, before any light is on.
     const form = field && event.key === 'Enter' && !this.#byKeys && this.opens ? (event.target as HTMLInputElement).form : null
     if (form) { form.requestSubmit(); return true }
+    // A letter that a page has given to one of its buttons.
+    const own = !field && !event.repeat && /^[a-z]$/i.test(event.key) && PadFocus.asked === null ? document.querySelector<HTMLButtonElement>(`${WINDOW} [data-ui-letter="${event.key.toLowerCase()}"]:not(:disabled)`) : null
+    if (own) { own.click(); return true }
     const taken = this.opens && this.keys.press(event, field)
     this.#byKeys ||= taken
     return taken

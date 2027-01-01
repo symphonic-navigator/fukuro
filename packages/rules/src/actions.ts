@@ -44,9 +44,9 @@ export function costOf(w: World, id: string, action: Action): Cost {
   if (switchesOff(w, id, action)) return 'free'
   return w.emit('action.paying', { who: id, action: action.id, tags: action.tags, cost: action.cost }).cost
 }
-/** The special actions a creature has: from its features and the engine's own. */
+/** The special actions a creature has: from its features, as long as the condition of each holds, and the engine's own. */
 export function actionsOf(w: World, id: string): string[] {
-  const own = w.actives(id).flatMap((active) => active.feature.actions)
+  const own = w.actives(id).flatMap((active) => (active.feature.actions.length > 0 && w.holds(active.feature.when, active, {}) ? active.feature.actions : []))
   const aid = aidFor(w, id)
   return [...new Set(w.emit('actions.listing', { who: id, actions: ['action.fight-defensively', ...own, ...(aid ? [aid] : [])] }).actions)]
 }
