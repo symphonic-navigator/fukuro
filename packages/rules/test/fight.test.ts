@@ -99,6 +99,50 @@ describe('attacks', () => {
     const labels = t.happened('attack')[0]!.parts.filter((p) => p.label === 'into melee' || p.label === 'range').map((p) => [p.label, p.value])
     expect(labels).toEqual([['range', -2], ['into melee', -4]])
   })
+  describe('into melee', () => {
+    const SPEAR = 'item.spear'
+    /** An archer far away, a friend beside the brute or 10 feet from it, and what the shot has to suffer. */
+    const shot = (at: [number, number], item: string | null, feature?: string, on: 'friend' | 'brute' = 'friend') => {
+      const calm = contentOf(pack('calm', [...definitions, { id: 'feature.calm', name: 'Calm', kind: 'condition', rules: [{ rule: 'threatens', set: false }] },
+        { id: 'feature.held', name: 'Held', kind: 'condition', rules: [{ rule: 'can-act', set: false }, { rule: 'helpless', set: true }] }], handlers))
+      const t = new Table(calm)
+      const [archer, friend] = [t.hero(soldier('Archer', { equipment: [{ item: 'item.bow' }] })), t.hero(soldier('Friend', { equipment: item ? [{ item }] : [] }))]
+      const brute = t.monster('creature.brute')
+      t.fight({ [archer]: [5, 5], [friend]: at, [brute]: [14, 5] })
+      if (feature) t.edit((w) => { w.applyFeature(on === 'friend' ? friend : brute, feature, { source: brute }) })
+      const suffers = () => {
+        t.turnOf(archer).dice(10).do({ type: 'attack', actor: archer, target: brute })
+        return t.happened('attack').find((e) => e.attacker === archer)!.parts.find((p) => p.label === 'into melee')?.value ?? 0
+      }
+      const strikes = (who: string, whom: string) => {
+        t.edit((w) => { w.creature(whom).damage = 0 })
+        t.turnOf(who).dice(2, 1).do({ type: 'attack', actor: who, target: whom })
+        t.edit((w) => { w.creature(whom).damage = 0 })
+      }
+      return { t, friend, brute, suffers, strikes }
+    }
+    it('counts if either of the two threatens the other', () => {
+      expect(shot([15, 5], 'item.sword').suffers()).toBe(-4)
+      expect(shot([15, 5], null).suffers(), 'bare fists').toBe(-4)
+      expect(shot([15, 5], 'item.sword', 'feature.calm').suffers(), 'only the enemy threatens').toBe(-4)
+      expect(shot([15, 5], 'item.sword', 'feature.calm', 'brute').suffers(), 'only the friend threatens').toBe(-4)
+      expect(shot([15, 5], null, 'feature.calm', 'brute').suffers(), 'neither').toBe(0)
+    })
+    it('does not count if the friend is 10 feet away', () => expect(shot([16, 5], SPEAR).suffers()).toBe(0))
+    it('does not count with somebody helpless, unless they are being attacked', () => {
+      const held = shot([15, 5], 'item.sword', 'feature.held', 'brute')
+      expect(held.suffers()).toBe(0)
+      held.strikes(held.friend, held.brute)
+      expect(held.suffers()).toBe(-4)
+      const down = shot([15, 5], 'item.sword', 'feature.held')
+      expect(down.suffers()).toBe(0)
+      down.strikes(down.brute, down.friend)
+      expect(down.suffers()).toBe(-4)
+      // In their next turn they do something else.
+      down.t.turnOf(down.brute)
+      expect(down.suffers()).toBe(0)
+    })
+  })
   it('in melee with a weapon provoke nothing, those with a bow or bare fists do', () => {
     for (const [item, struck] of [['item.sword', 0], ['item.bow', 1], [null, 1]] as const) {
       const t = table()
