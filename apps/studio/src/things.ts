@@ -26,7 +26,7 @@ export interface Thing {
 /** The groups, in the order in which they are shown. The second value: open from the beginning. */
 export const GROUPS = {
   Heroes: true, Monsters: true, 'Walls and doors': true, 'Hills and cliffs': false, 'Floors and ways up': false, 'Doors, chests and engines': false, 'Places for enemies': false, Traps: false,
-  Lamps: true, Things: true, Trees: false, 'Areas and secrets': true, 'Of the story': true, 'Ways to other scenes': false,
+  Lamps: true, Things: true, Buildings: true, Trees: false, Plants: false, 'Areas and secrets': true, 'Of the story': true, 'Ways to other scenes': false,
 } as const
 export type Group = keyof typeof GROUPS
 
@@ -83,7 +83,11 @@ export function thingsToPlace({ content, catalog, story, level, own = () => fals
   ] as const) add('Doors, chests and engines', `object:${id}`, name, about, { type: 'object', kind, asset: id }, { extra: 'works', wish: () => ({ asset: id }) })
   for (const m of content.ofKind('meaning')) add('Places for enemies', `place:${m.id}`, m.name, m.text ?? '', { type: 'place', means: m.id.slice('meaning.'.length) }, { extra: 'place' })
   add('Places for enemies', 'camp', 'Camp', 'Where the party rests and changes who comes along', { type: 'camp' })
-  for (const [group, kind] of [['Lamps', 'light'], ['Things', 'prop'], ['Trees', 'tree']] as const) for (const a of catalog.list(kind)) asset(group, a, 'Click into the scene to place it', { type: 'prop', asset: a.id })
+  for (const [group, kind] of [['Lamps', 'light'], ['Things', 'prop'], ['Trees', 'tree']] as const) for (const a of catalog.list(kind)) {
+    const own: Group = kind !== 'prop' ? group : a.tags?.includes('building') ? 'Buildings' : a.tags?.includes('plant') ? 'Plants' : group
+    // Without its file a plain block stands there, and whoever builds should know why.
+    asset(own, a, 'Drag it into the scene, or click there to place it', { type: 'prop', asset: a.id }, 'missing' in a && a.missing?.() ? { extra: 'no file' } : {})
+  }
   add('Areas and secrets', 'rough', 'Rough ground', 'Paint squares that cost double to cross', { type: 'rough' })
   add('Areas and secrets', 'music', 'Music and sound area', 'Drag a rectangle: inside of it other music plays, and everything sounds as in another room', { type: 'music' })
   add('Areas and secrets', 'trigger:box', 'Trigger', 'Drag a rectangle: when the party comes in, somebody says something, or a script runs', { type: 'trigger', with: 'box' })
@@ -97,4 +101,17 @@ export function thingsToPlace({ content, catalog, story, level, own = () => fals
   for (const t of thingsOf(story)) add('Of the story', `spot:${t.value}`, t.label, `A mark that opens ${t.value}`, { type: 'spot', opens: t.value }, { extra: 'mark' })
   for (const { file, name } of scenes) add('Ways to other scenes', `passage:${file}`, name, 'Click where the party leaves this scene, and arrives in that one', { type: 'passage', to: file, name }, { extra: 'a way there', words: `way passage scene travel ${file}` })
   return list
+}
+
+/** What is put down with one click, and so can be dragged out of the list. The rest is drawn. */
+export const canCarry = ({ tool }: Pick<Thing, 'tool'>): boolean => ['creature', 'prop', 'object', 'spot', 'secret', 'camp', 'passage', 'place', 'trap'].includes(tool.type)
+/** Those that have all of these tags. */
+export const taggedWith = (things: readonly Thing[], chosen: readonly string[]): Thing[] => things.filter((it) => chosen.every((tag) => it.tags.includes(tag)))
+/** The tags to go on with: the chosen ones first, then those that several of the things left have, the most common first. */
+export function tagsFor(things: readonly Thing[], chosen: readonly string[]): { tag: string; count: number }[] {
+  const count = new Map<string, number>()
+  const left = taggedWith(things, chosen)
+  for (const it of left) for (const tag of new Set(it.tags)) count.set(tag, (count.get(tag) ?? 0) + 1)
+  const more = [...count].filter(([tag, n]) => n > 1 && n < (chosen.length > 0 ? left.length : Infinity) && !chosen.includes(tag)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+  return [...chosen.map((tag) => ({ tag, count: left.length })), ...more.map(([tag, n]) => ({ tag, count: n }))]
 }

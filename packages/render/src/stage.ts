@@ -13,7 +13,7 @@ import { aimOf, type Aim } from './aim.ts'
 import { TableCamera, type CameraReport, type Cover } from './camera.ts'
 import type { Place } from './framing.ts'
 import { groundSeen, lampTurns, nearestLamps, sunRound, type LampTurns, type Ray, type Round } from './nearby.ts'
-import type { Catalog, LampInfo, LandAsset, LandScape, PoseName } from './catalog.ts'
+import type { Catalog, LampInfo, LandAsset, LandScape, PoseName, PropAsset } from './catalog.ts'
 import { BOLT, HAZE_LIGHT, NO_LIGHTNING, skyLight, type SkyLight, type Strike } from './lightning.ts'
 import { aura, beam, burst, disposeAll, gleam, motes, projectile, ripple, sparks } from './effects.ts'
 import { GroundSheets, type GroundPaint } from './grounds.ts'
@@ -42,7 +42,7 @@ import { Steady } from './steady.ts'
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js'
 import { upscale, type Small } from './upscale.ts'
 import { heardFrom, platformAt, type Heard } from './steps.ts'
-import type { ActorView, Cue, CueSound, Follow, Hit, Mood, Overlays, Point2, Pose, SceneView, Staged, ThingKind, WallView } from './view.ts'
+import type { ActorView, Cue, CueSound, Follow, Hit, Mood, Overlays, Point2, Pose, PropView, SceneView, Staged, ThingKind, WallView } from './view.ts'
 
 const LEVEL = [0, 0] as const
 /** A floor above the ground, or stairs: a rectangle along its own axes, with a height that may rise along the first one. */
@@ -143,6 +143,9 @@ export class Stage {
   #world = new Group()
   #effects = new Group()
   #walls: { object: Object3D; caps: Object3D[]; from: Vector2; to: Vector2; half: number; bottom: number; height: number; cut: number }[] = []
+  /** Things of the scene that wait for their files. */
+  #awaited = { all: 0, coming: 0 }
+  #ghost: { key: string; object: Object3D } | null = null
   #props: { object: Object3D; at: Vector2; radius: number; bottom: number; height: number; solid: number }[] = []
   #storeys: Storey[] = []
   /** Parts of objects that turn, and how far they have. */
@@ -294,7 +297,7 @@ export class Stage {
   /** How many figures stand here, and for how many the file is still on its way. Files of the landscape count as well. */
   get figures(): { all: number; coming: number } {
     const land = this.#land?.scape.files?.() ?? { all: 0, coming: 0 }
-    return { all: land.all + this.#actors.size, coming: land.coming + [...this.#actors.values()].filter((it) => it.coming).length }
+    return { all: land.all + this.#awaited.all + this.#actors.size, coming: land.coming + this.#awaited.coming + [...this.#actors.values()].filter((it) => it.coming).length }
   }
   /** The quality for assets and guests, who only know three. */
   get art(): Quality { return this.#spend.art }
@@ -445,6 +448,7 @@ export class Stage {
     this.#shade.all = true
     this.#walls = []
     this.#props = []
+    this.#awaited = { all: 0, coming: 0 }
     this.#storeys = []
     this.#swings = []
     this.#states = {}
@@ -488,7 +492,7 @@ export class Stage {
     view.props.forEach((prop, index) => {
       const asset = this.#catalog.get(prop.asset, 'prop', 'light', 'tree')
       if (!asset) return
-      const object = asset.build()
+      const object = this.#thing(asset, prop.tint, 'prop')
       const ground = this.#standsAt(prop.at, prop.height)
       object.position.set(prop.at[0], ground, prop.at[1])
       object.rotation.y = -MathUtils.degToRad(prop.turn)
@@ -565,7 +569,7 @@ export class Stage {
       const wall = this.#catalog.get(thing.asset, 'wall', 'door')
       const asset = wall ?? this.#catalog.get(thing.asset, 'thing', 'prop')
       if (!asset) return
-      const object = 'height' in asset ? asset.build() : asset.build(thing.size[0], thing.size[1])
+      const object = 'height' in asset ? this.#thing(asset, undefined, 'object') : asset.build(thing.size[0], thing.size[1])
       const bottom = wall ? thing.height * FOOT : this.#standsAt(thing.at, thing.height)
       const a = MathUtils.degToRad(thing.turn)
       if (wall) {
@@ -1474,6 +1478,43 @@ export class Stage {
     object.userData['thing'] = { kind, index }
     object.traverse((child) => { child.castShadow = child.receiveShadow = true })
     this.#world.add(object)
+  }
+  /** A thing of the scene. One whose file is on its way is an empty place until then. */
+  #thing(asset: PropAsset, tint: string | undefined, kind: 'prop' | 'object' | 'ghost'): Object3D {
+    const color = tint === undefined || !asset.tints ? null : new Color(tint)
+    const dress = (it: Object3D) => it.traverse((child) => {
+      if (color) child.userData['tint'] = color
+      if (kind !== 'ghost') { child.castShadow = !(asset.lamp && kind === 'prop'); child.receiveShadow = true }
+    })
+    const coming = asset.loading?.()
+    if (!coming) { const object = asset.build(); dress(object); return object }
+    const [place, awaited] = [new Group(), this.#awaited]
+    if (kind !== 'ghost') { awaited.all++; awaited.coming++ }
+    void coming.catch(() => {}).then(() => {
+      if (kind !== 'ghost') awaited.coming--
+      if (!place.parent) return
+      const object = asset.build()
+      dress(object)
+      setOnAll(object, 'solid', (place.userData['solid'] as number | undefined) ?? 1)
+      place.add(object)
+      this.#shade.all = true
+    })
+    return place
+  }
+  /** What somebody holds and has not put down yet. It is only looked at: nobody can point at it. */
+  setGhost(prop: PropView | null): void {
+    const asset = prop ? this.#catalog.get(prop.asset, 'prop', 'light', 'tree') : undefined
+    const key = asset ? `${prop!.asset} ${prop!.tint ?? ''}` : ''
+    if (this.#ghost && this.#ghost.key !== key) { disposeAll(this.#ghost.object); this.#ghost = null }
+    if (!prop || !asset) return
+    if (!this.#ghost) {
+      this.#ghost = { key, object: this.#thing(asset, prop.tint, 'ghost') }
+      this.#scene.add(this.#ghost.object)
+    }
+    const { object } = this.#ghost
+    object.position.set(prop.at[0], this.#standsAt(prop.at, prop.height), prop.at[1])
+    object.rotation.y = -MathUtils.degToRad(prop.turn)
+    object.scale.setScalar(prop.scale)
   }
   #addActor(view: ActorView): Actor {
     const actor = new Actor(view, this.#catalog)

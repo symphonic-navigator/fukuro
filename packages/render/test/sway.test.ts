@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Group, Mesh, MeshStandardNodeMaterial, PlaneGeometry } from 'three/webgpu'
 import { positionGeometry, sin, vec3 } from 'three/tsl'
-import { BEFORE, swayed, sways } from '../src/land/sway.ts'
+import { atRest, BEFORE, swayed, sways } from '../src/land/sway.ts'
 
 describe('Things that a shader moves', () => {
   const grass = () => swayed(new MeshStandardNodeMaterial(), (seconds) => positionGeometry.add(vec3(sin(seconds), 0, 0)) as never)
@@ -13,6 +13,16 @@ describe('Things that a shader moves', () => {
     expect(asked[0]).not.toBe(asked[1])
     expect(material.positionNode).toBeTruthy()
     expect(material.userData[BEFORE]).toBeTruthy()
+  })
+  it('can be photographed: only then it covers what is behind it', () => {
+    const material = grass()
+    material.userData['shared'] = true
+    const still = atRest(material)
+    expect(still).not.toBe(material)
+    expect([still.outputNode, still.positionNode, still.userData['shared']]).toEqual([null, material.positionNode, undefined])
+    expect([material.userData['shared'], BEFORE in material.userData]).toEqual([true, true])
+    const plain = new MeshStandardNodeMaterial()
+    expect(atRest(plain)).toBe(plain)
   })
   it('is found in a landscape, however deep it lies', () => {
     const place = new Group()

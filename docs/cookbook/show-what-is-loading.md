@@ -51,7 +51,7 @@ Your own picture behind it:
 
 Wait for something more:
 
-1. A figure that fetches a file says so by itself, if it goes through `fromFile` (`assets/base`) or `person` (`assets/heroes`). Then there is nothing to do.
+1. A figure that fetches a file says so by itself, if it goes through `fromFile` (`assets/base`) or `person` (`assets/heroes`). Then there is nothing to do. The same goes for a thing with `loading()`, and `propFrom` gives it one: [add-an-asset.md](add-an-asset.md).
 
 2. A landscape that fetches files, such as the models of its houses, says how many in `files()`: [design-a-place.md](design-a-place.md). Count one that could not be had as come.
 

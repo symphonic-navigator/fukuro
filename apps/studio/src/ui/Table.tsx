@@ -53,7 +53,7 @@ export function Table({ studio }: { studio: Studio }) {
       let holding: ReturnType<typeof setTimeout> | undefined
       /** The number of a stance is held. */
       let waiting: { code: string; use: (lock: boolean) => void; timer: ReturnType<typeof setTimeout> } | null = null
-      const pick = (event: PointerEvent) => stage.pick(event.clientX, event.clientY, studio.mode === 'edit' || studio.table === studio.tale || (studio.session?.scene.objects.length ?? 0) > 0)
+      const pick = (event: { clientX: number; clientY: number }) => stage.pick(event.clientX, event.clientY, studio.mode === 'edit' || studio.table === studio.tale || (studio.session?.scene.objects.length ?? 0) > 0)
       /** Two hits are the same for a finger if they mean the same thing. */
       const same = (hit: Hit) => JSON.stringify([hit.actor, hit.actor ? null : hit.square, hit.thing?.kind === 'object' ? hit.thing.index : null])
 
@@ -192,6 +192,14 @@ export function Table({ studio }: { studio: Studio }) {
       const lateMenu = (event: Event) => { if (dragging === 'turn' || performance.now() - turnedAt < 300) event.preventDefault() }
       // The middle button would scroll or paste.
       const middle = (event: MouseEvent) => { if (event.button === 1) event.preventDefault() }
+      // Something is dragged out of the list. The browser sends no moves of the pointer meanwhile.
+      const carried = (event: DragEvent) => studio.mode === 'edit' && !closed() && studio.editor.carrying && (event.preventDefault(), true)
+      const above = (event: DragEvent) => { if (carried(event)) { event.dataTransfer!.dropEffect = 'copy'; studio.point(pick(event)) } }
+      const drop = (event: DragEvent) => { if (carried(event)) studio.editor.drop(pick(event)) }
+      const out = () => { if (studio.editor.carrying) studio.point(null) }
+      canvas.addEventListener('dragover', above)
+      canvas.addEventListener('drop', drop)
+      canvas.addEventListener('dragleave', out)
       canvas.addEventListener('pointerdown', down)
       canvas.addEventListener('pointermove', move)
       canvas.addEventListener('pointerup', up)

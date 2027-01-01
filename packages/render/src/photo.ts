@@ -1,4 +1,5 @@
 // Small pictures of assets, for lists to choose from. One after the other, with a renderer of its own that goes when there is nothing left to do.
+import { atRest } from './land/sway.ts'
 import { Box3, DoubleSide, Group, Mesh, type Object3D, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGPURenderer } from 'three/webgpu'
 import { lightRoom } from './booth.ts'
 import type { Catalog, Figure } from './catalog.ts'
@@ -22,7 +23,7 @@ const REST = 8
 /** The same words for the same picture. If the code that builds an asset changes, so does its key. */
 export function wishKey(wish: Wish, catalog: Catalog): string {
   const asset = catalog.assets.get('look' in wish ? wish.look.asset : wish.asset)
-  const text = `${'look' in wish ? JSON.stringify(wish.face ? [FACES, wish.look, wish.face] : [WHOLES, wish.look, wish.pixels, wish.head]) : ''}${asset?.build.toString() ?? ''}`
+  const text = `${'look' in wish ? JSON.stringify(wish.face ? [FACES, wish.look, wish.face] : [WHOLES, wish.look, wish.pixels, wish.head]) : ''}${asset?.build.toString() ?? ''}${asset && 'from' in asset ? asset.from?.() ?? '' : ''}`
   let sum = 7
   for (let i = 0; i < text.length; i++) sum = (Math.imul(sum, 31) + text.charCodeAt(i)) | 0
   return `${asset?.id ?? '?'}-${(sum >>> 0).toString(36)}`
@@ -101,7 +102,10 @@ export class Photographer {
     const renderer = await (this.#renderer ??= this.#open())
     const holder = new Group()
     holder.add(object)
-    object.traverse((child) => { child.userData['solid'] = 1 })
+    object.traverse((child) => {
+      child.userData['solid'] = 1
+      if (child instanceof Mesh) child.material = Array.isArray(child.material) ? child.material.map(atRest) : atRest(child.material)
+    })
     this.#scene.add(holder)
     try {
       if ('look' in wish) this.#aimAtFigure(holder, wish.head === true)
@@ -177,7 +181,7 @@ export class Photographer {
     const asset = this.#catalog.assets.get(wish.asset)
     switch (asset?.group) {
       case 'wall': case 'door': return asset.build(asset.group === 'door' ? 1.4 : 2.6, 0.4)
-      case 'prop': case 'light': case 'tree': case 'thing': return asset.build()
+      case 'prop': case 'light': case 'tree': case 'thing': await asset.loading?.()?.catch(() => {}); return asset.build()
       case 'deck': return asset.build([2.4, 1.8], 0.2, 1)
       case 'stairs': return asset.build(2.4, 1, 2)
       case 'floor': {

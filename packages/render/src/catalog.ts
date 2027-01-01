@@ -53,7 +53,15 @@ interface Common { id: string; name: string; /** Words to find it by, such as "f
 /** `surface`: what steps on it sound like, such as `stone`, `boards` or `grass`. docs/cookbook/make-steps-and-blows-heard.md */
 interface Trodden { surface?: string }
 export interface WallAsset extends Common { group: 'wall' | 'door'; footprint: Footprint; build(length: number, thickness: number): Object3D }
-export interface PropAsset extends Common { group: 'prop' | 'light' | 'tree' | 'thing'; footprint: Footprint; height: number; lamp?: LampInfo; /** Whoever sits on it: one entry for each place. A chair has one, a bench has several. */ seats?: readonly SeatSpec[]; build(): Object3D }
+export interface PropAsset extends Common { group: 'prop' | 'light' | 'tree' | 'thing'; footprint: Footprint; height: number; lamp?: LampInfo; /** Whoever sits on it: one entry for each place. A chair has one, a bench has several. */ seats?: readonly SeatSpec[]; build(): Object3D
+  /** Brings what `build` needs, such as a model file. Until it is there nobody sees the thing; if it cannot be had, `build` gives a stand-in. Null when nothing is missing. */
+  loading?(): Promise<void> | null
+  /** What it is made of, such as the name of a file. Pictures of it that were kept are taken anew when this changes. */
+  from?(): string
+  /** Its file is not there, so everybody sees the stand-in. */
+  missing?(): boolean
+  /** It takes the `tint` of a scene. */
+  tints?: boolean }
 /** A storey or a bridge, with its top at 0. `below`: how far down the ground is. Everything in units. */
 export interface DeckAsset extends Common, Trodden { group: 'deck'; build(size: [number, number], thickness: number, below: number): Object3D }
 /** Goes up along x, from the ground at -length / 2 to the full rise at length / 2. Ladders too. */

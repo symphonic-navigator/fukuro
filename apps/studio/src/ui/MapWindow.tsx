@@ -4,6 +4,7 @@ import type { Hit } from '@fukuro/render'
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { pointAt, squaresOfTrap } from '../blocks.ts'
 import { listOf, type Picked } from '../several.ts'
+import { propAt } from '../hand.ts'
 import { catalog, code, content, type Studio } from '../studio.ts'
 import { Pick } from './parts.tsx'
 import './map.css'
@@ -68,12 +69,12 @@ export function MapWindow({ studio, onClose }: { studio: Studio; onClose: () => 
     const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.current!.getScreenCTM()!.inverse())
     return [at.x, at.y]
   }
-  const hitAt = (event: PointerEvent): Hit => {
+  const hitAt = (event: { clientX: number; clientY: number }): Hit => {
     const [x, y] = spot(event)
     const inside = x >= 0 && y >= 0 && x < scene.size[0] && y < scene.size[1]
     const { world } = atlas.at(step)
     const someone = scene.creatures.find((c) => { const p = world.places[world.ids[c.key] ?? '']; return p && storeyAt(atlas.storeys, p.height) === storey && Math.hypot(p.x - x, p.y - y) < 0.5 })
-    const prop = scene.props.findIndex((p) => on(p.height ?? 0) && Math.hypot(p.at[0] - x, p.at[1] - y) < 0.5)
+    const prop = propAt(scene.props, catalog.footprint, x, y, (p) => on(p.height ?? 0))
     const wall = scene.walls.findIndex((w) => on(w.height ?? 0) && distance(w.from, w.to, x, y) < Math.max(0.3, w.thickness / 2))
     return { point: { x, y }, square: inside ? { x: Math.floor(x), y: Math.floor(y) } : null, actor: someone ? (editor.prepared.ids[someone.key] ?? null) : null, thing: prop >= 0 ? { kind: 'prop', index: prop } : wall >= 0 ? { kind: 'wall', index: wall } : null }
   }
@@ -135,7 +136,7 @@ export function MapWindow({ studio, onClose }: { studio: Studio; onClose: () => 
         <button className="btn" aria-pressed={tool.type === 'several'} title="Draw a frame around several things (Shift + drag)" onClick={() => editor.use({ type: 'several' })}>Select several</button>
         <button className="btn ml-auto" title="Back to the scene (M)" onClick={onClose}>Close</button>
       </header>
-      <svg ref={svg} viewBox={`${view.x} ${view.y} ${view.size} ${view.size}`} {...(tool.type === 'select' ? {} : { 'data-tool': '' })} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { if (grip.current?.what === 'thing') editor.release(); grip.current = null; setFrame(null) }} onPointerLeave={() => { if (!grip.current) editor.point(null) }}>
+      <svg ref={svg} viewBox={`${view.x} ${view.y} ${view.size} ${view.size}`} {...(tool.type === 'select' ? {} : { 'data-tool': '' })} onDragOver={(e) => { if (editor.carrying) { e.preventDefault(); editor.point(hitAt(e)) } }} onDrop={(e) => { if (editor.carrying) { e.preventDefault(); editor.drop(hitAt(e)) } }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { if (grip.current?.what === 'thing') editor.release(); grip.current = null; setFrame(null) }} onPointerLeave={() => { if (!grip.current) editor.point(null) }}>
         <defs><marker id="up" viewBox="0 0 4 4" refX="3" refY="2" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L4 2L0 4z" fill="#d8cdb8" /></marker></defs>
         {around && (
           <g opacity={0.55} pointerEvents="none">
