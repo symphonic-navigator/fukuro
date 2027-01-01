@@ -1,4 +1,4 @@
-// What the journal shows: the list of quests and of what the party has found to read, and one of them to read. The page of the map uses both as well.
+// What the journal and the library show: the list of quests, or of what the party has found to read, and one of them to read. The page of the map uses the quests as well.
 import { Float, Glyph, Heading, hears, Row, Rule, useHand } from '@fukuro/ui'
 import { Fragment, useEffect, type ReactNode } from 'react'
 import type { FoundNote, Quest } from './pages.ts'
@@ -50,11 +50,11 @@ export function QuestStory({ quest: shown, quests }: { quest: Quest; quests: rea
     </>
   )
 }
-/** What the party has found to read, under the names of the places where it lay. A dot is on what nobody has read. It belongs into a <QuestList>. */
-export function NoteList({ notes, shown, read }: { notes: readonly FoundNote[]; shown: string | null; read(id: string): void }) {
+/** What the party has found to read, under the names of the places where it lay. A dot is on what nobody has read. It belongs into a <QuestList>, or into a list of its own: then `places` leaves only their names. */
+export function NoteList({ notes, shown, read, places = false }: { notes: readonly FoundNote[]; shown: string | null; read(id: string): void; places?: boolean }) {
   return notes.map((it, i) => (
     <Fragment key={it.id}>
-      {(i === 0 || notes[i - 1]!.place !== it.place) && <h3>{it.place === null ? 'Notes' : `Notes: ${it.place}`}</h3>}
+      {(i === 0 || notes[i - 1]!.place !== it.place) && <h3>{places ? it.place ?? 'Nobody knows where' : it.place === null ? 'Notes' : `Notes: ${it.place}`}</h3>}
       <Row ref={hears({ 'ui-light': () => read(it.id) })} on={it.id === shown} data-about={it.id} data-new={!it.read || undefined} data-ui-start={it.id === shown ? '' : undefined} onClick={() => read(it.id)}>
         <span className="g-sign"><Glyph name="scroll" size={24} /></span>
         <span className="words"><b>{it.name}</b><small>{[it.day === null ? '' : `Day ${it.day}`, it.read ? '' : 'Not read yet'].filter(Boolean).join('. ')}</small></span>

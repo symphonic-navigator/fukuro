@@ -28,7 +28,7 @@ creatures:
   - { key: dagna, hero: cleric 3, at: [2, 7] }
   - { key: iselin, hero: wizard 3, at: [1, 6] }
 objects:
-  - { key: chest, kind: chest, at: [19.5, 10.5], money: 60, items: [{ item: item.dagger, masterwork: true }] }
+  - { key: chest, kind: chest, at: [19.5, 10.5], money: 60, items: [{ item: item.dagger, masterwork: true }, { item: item.builders-letter }] }
   - { key: gate, kind: door, from: [22.5, 5], to: [22.5, 7], state: closed }
   - { key: lever, kind: lever, name: A rusty lever, at: [15.5, 2.5], does: [{ set: dart-wall, to: disarmed }] }
   - { key: prize, kind: chest, name: What all of this was for, at: [27.5, 6.5], turn: 270, money: 150, items: [{ item: item.potion-of-cure-light-wounds }] }

@@ -58,7 +58,7 @@ test('every page and every wheel stops the time, and nothing that hides them doe
   const { tale, desk, studio } = road()
   await tale.start()
   expect(readsNow(studio)).toBeNull()
-  for (const page of ['hero', 'level', 'portrait', 'reactions', 'gear', 'potions', 'skills', 'feats', 'spells', 'formation', 'preparations', 'bestiary', 'grounds', 'companions']) {
+  for (const page of ['hero', 'level', 'portrait', 'reactions', 'gear', 'potions', 'skills', 'feats', 'spells', 'formation', 'preparations', 'bestiary', 'library', 'grounds', 'companions']) {
     desk.open(page)
     expect(readsNow(studio)).toBe(`page: ${page}`)
   }

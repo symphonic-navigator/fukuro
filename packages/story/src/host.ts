@@ -4,7 +4,7 @@ import type { StoryContent } from './content.ts'
 import type { FateName } from './schema.ts'
 import type { StoryState } from './state.ts'
 
-export const PARAM_KINDS = ['text', 'number', 'flag', 'character', 'item', 'place', 'dialogue', 'merchant', 'any'] as const
+export const PARAM_KINDS = ['text', 'number', 'flag', 'character', 'item', 'place', 'dialogue', 'merchant', 'act', 'any'] as const
 export type ParamKind = (typeof PARAM_KINDS)[number]
 /** Parameters by name. A name with a question mark at the end may be left out. */
 export type ParamsOf = Record<string, ParamKind>

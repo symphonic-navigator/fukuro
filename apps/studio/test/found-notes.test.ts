@@ -1,4 +1,4 @@
-// Notes and letters: what the party picks up of them is read in the journal, and never lies in the bag.
+// Notes and letters: what the party picks up of them is read in the library, and never lies in the bag.
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { groundOf, openStory, prepare, SceneSchema } from '@fukuro/crpg'
 import { Catalog } from '@fukuro/render'
@@ -33,6 +33,9 @@ summary: Somebody has picked up the letter.
 when: { held: item.letter }
 effects: [{ set: state.letter-known, to: true }]
 ---
+id: settings
+acts: { prologue: Prologue, storm: The Storm }
+---
 id: character.clerk
 summary: Wants the letter.
 name: Clerk
@@ -46,7 +49,7 @@ nodes:
   - id: hello
     text: The letter?
     options:
-      - { id: give, text: Here., when: { held: item.letter }, effects: [{ take: item.letter }, { give: item.diary }], to: thanks }
+      - { id: give, text: Here., when: { held: item.letter }, effects: [{ take: item.letter }, { do: begin-act, with: { act: storm } }, { give: item.diary }], to: thanks }
       - { id: bye, text: No., leave: true }
   - { id: thanks, text: Good., to: end }
 `
@@ -88,11 +91,11 @@ beforeEach(async () => {
   for (let i = 0; i < 40; i++) await Promise.resolve()
 })
 
-it('a letter from a chest is in the journal, and not in the bag', () => {
+it('a letter from a chest is in the library, and not in the bag', () => {
   expect(inside(game, NOTES)).toEqual([['item.letter'], ['item.letter']])
   expect(inside(game, BAG).flat()).not.toContain('item.letter')
-  expect(told(game)).toEqual([['New in the journal', 'Letter']])
-  expect(game.tale.notes).toEqual([{ item: 'item.letter', name: 'Letter', text: 'Burn this after reading.', place: 'Office', day: 1, read: false, held: true }])
+  expect(told(game)).toEqual([['New in the library', 'Letter']])
+  expect(game.tale.notes).toEqual([{ item: 'item.letter', name: 'Letter', text: 'Burn this after reading.', place: 'Office', day: 1, act: null, read: false, held: true }])
 })
 it('the story still knows that the party has it', () => {
   expect(game.tale.game.story.values['world']?.['state.letter-known']).toBe(true)
@@ -104,14 +107,16 @@ it('is marked until somebody has read it, also in a save', () => {
   expect([game.tale.unread, again().tale.unread]).toEqual([0, 0])
   expect(again().tale.notes).toMatchObject([{ place: 'Office', day: 1 }])
 })
-it('what a conversation takes stays in the journal, and what it gives is told once', async () => {
+it('what a conversation takes stays in the library, and what it gives is told once', async () => {
   const { tale, ids } = game
   await while_(tale, tale.click(tale.hitAt(tale.middleOf(ids['clerk']!)!)))
   await tale.choose(tale.talk!.view.options[0]!)
   while (tale.talk) await tale.choose(tale.talk.view.options[0]!)
-  expect(told(game)).toEqual([['New in the journal', 'Letter, Diary'], ['Given away', 'Letter']])
+  expect(told(game)).toEqual([['New in the library', 'Letter, Diary'], ['Given away', 'Letter']])
   // The newest one comes first.
   expect(game.tale.notes.map((it) => [it.name, it.held])).toEqual([['Diary', true], ['Letter', false]])
+  // Each stands under the act it was found in, also in a save.
+  for (const it of [tale, open(tale.save()).tale]) expect(it.library.map((act) => [act.name, act.notes.map((n) => n.name)])).toEqual([['The Storm', ['Diary']], ['Prologue', ['Letter']]])
 })
 it('in an older save a note lies in the bag, and moves over without a word', () => {
   const saved = game.tale.save()

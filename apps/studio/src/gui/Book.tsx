@@ -13,6 +13,7 @@ import FEATS from '../parts/feats.tsx'
 import FORMATION from '../parts/formation.tsx'
 import GEAR from '../parts/gear.tsx'
 import POTIONS from '../parts/potions.tsx'
+import LIBRARY from '../parts/library.tsx'
 import GROUNDS from '../parts/grounds.tsx'
 import HERO from '../parts/hero.tsx'
 import JOURNAL from '../parts/journal.tsx'
@@ -31,7 +32,7 @@ import { SkillsBar } from './SkillsBar.tsx'
 
 export interface PageProps { studio: Studio; /** The hero the page is about. */ id: string }
 /** Our own pages that a game can copy: they know no more than a page of a game does. */
-const PARTS: Record<EngineChapter | 'reactions', unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, potions: POTIONS, skills: SKILLS, feats: FEATS, spells: SPELLS, formation: FORMATION, preparations: PREPARATIONS, bestiary: BESTIARY, grounds: GROUNDS, companions: COMPANIONS, camp: CAMP, reactions: REACTIONS }
+const PARTS: Record<EngineChapter | 'reactions', unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, potions: POTIONS, skills: SKILLS, feats: FEATS, spells: SPELLS, formation: FORMATION, preparations: PREPARATIONS, bestiary: BESTIARY, library: LIBRARY, grounds: GROUNDS, companions: COMPANIONS, camp: CAMP, reactions: REACTIONS }
 /** Pages behind the one of the hero: tools of the program. */
 const VIEWS: Record<string, ComponentType<PageProps>> = { level: LevelScreen, portrait: PortraitPage }
 
@@ -75,7 +76,7 @@ export function Book({ studio }: { studio: Studio }) {
         <Way studio={studio} chapter={chapter} />
         <nav className="g-flags" aria-label="Pages" role="tablist">
           {leaves.length > 1 && <span><Cap name="lb" type={type} /></span>}
-          {chapters().filter((it) => leaves.includes(it.id)).map((it) => <button type="button" role="tab" tabIndex={-1} key={it.id} aria-selected={it.id === chapter} data-on={it.id === chapter || undefined} data-new={(studio.tale?.unread ?? 0) > 0 && (it.id === 'journal' || (it.id === 'map' && isJoined(studio))) || undefined} title={it.key ? `${it.name} (${it.key}${it.id === 'map' && isJoined(studio) ? ' or J' : ''})` : it.name} onClick={() => turnTo(studio, it.id)}><Glyph name={it.glyph} size={27} /><span>{nameOf(studio, it.id)}</span></button>)}
+          {chapters().filter((it) => leaves.includes(it.id)).map((it) => <button type="button" role="tab" tabIndex={-1} key={it.id} aria-selected={it.id === chapter} data-on={it.id === chapter || undefined} data-new={(it.id === 'library' && (studio.tale?.unread ?? 0) > 0) || undefined} title={it.key ? `${it.name} (${it.key}${it.id === 'map' && isJoined(studio) ? ' or J' : ''})` : it.name} onClick={() => turnTo(studio, it.id)}><Glyph name={it.glyph} size={27} /><span>{nameOf(studio, it.id)}</span></button>)}
           {leaves.length > 1 && <span><Cap name="rb" type={type} /></span>}
         </nav>
         <nav className="g-screens" aria-label="Screens">

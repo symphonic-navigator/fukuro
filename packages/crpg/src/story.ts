@@ -228,6 +228,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         'show-secret': { changes: 'nothing', params: { secret: 'any' }, doc: 'A hidden thing of the scene is known from now on, without a roll: somebody has told of it, or the time for it has come. A chest hidden behind it is there. A trap is called by its own key. One of another scene is called by its file and its key, such as mill/loose-board.' },
         overcome: { params: { character: 'character', 'times?': 'number' }, doc: 'The party has got the better of somebody without a fight. It is worth as much experience as beating them, and only once. "times": as if there were so many of them.' },
         'set-stance': { params: { faction: 'any', to: 'any' }, doc: 'What a faction thinks of the party from now on: ally, neutral, foe or extreme.' },
+        'begin-act': { changes: 'nothing', params: { act: 'act' }, doc: 'Another act of the story begins, one of the setting "acts". What the party finds to read from now on stands under it in the library. What is given in the same step as well.' },
         'set-interface': { changes: 'nothing', params: { to: 'any' }, doc: 'The interface gets another look, for good: the lamp flickers, and the frames are others when it burns again. "to" is the name of a look: driftwood, wire-and-thorns, or one from the folder "interface" of the game. With the setting "told-interface: at-home" it shows only where it belongs, until a hero has a mythic tier.' },
         'set-preparations': { changes: 'nothing', params: { open: 'flag' }, doc: 'From now on the party can cast its lasting spells on everybody with one press, by a plan of the player, or no longer. The chapter "Preparations" comes into the book, or leaves it.' },
         'reroll-point': { changes: 'nothing', params: { 'count?': 'number', 'character?': 'character' }, doc: 'Somebody gets a point for another roll, or so many, if the game has them: see the setting "rerolls". Without a character it is whoever talks, or the main character. Where the party shares them it does not matter who.' },
@@ -444,6 +445,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
           const lucky = creatureOf(world, String(effect.with['character'] ?? who ?? party(world).main))
           return rerolls && lucky !== undefined ? withPoints(world, content, rerolls, lucky, Number(effect.with['count'] ?? 1)) : world
         }
+        case 'begin-act': return { ...world, act: String(effect.with['act']) }
         case 'set-interface': return { ...world, skin: String(effect.with['to']) }
         case 'set-preparations': return { ...world, preparations: { ...world.preparations, open: effect.with['open'] === true } }
         case 'walk-off': return { ...fetched(world, character, creature), here: without(world.here, character) }

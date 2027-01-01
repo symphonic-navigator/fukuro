@@ -6,7 +6,7 @@ import {
   belongsToParty, leftBehind, coins, dropItems, forSale, isForSale, keeping, load, lookedAt, markNew, moneyIn, stacksOf, unsellable, seatOf, restsHere, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, findsOf, isBlow, isStrike, kit, tells, throwsOf, fallTogether, type Ability,
   eyeOf, gazes, RUN, foesInSight, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, bestPicker, type Picker, triedLock, triedTrap, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril, regroup, setOff,
-  fileNotes, notesOf, readNote, isNeedless,
+  fileNotes, libraryOf, notesOf, readNote, isNeedless,
 } from '@fukuro/crpg'
 import type { ThingPicture } from '@fukuro/game'
 import { COINS, pictureOfThing } from '../gui/things.ts'
@@ -3174,6 +3174,8 @@ export class Tale {
   get journal(): JournalEntry[] { return this.story.journal(this.now) }
   /** What the party has found to read. */
   get notes(): ReturnType<typeof notesOf> { return notesOf(this.now.world, this.#o.content) }
+  /** The same by acts of the story, the newest one first. */
+  get library(): ReturnType<typeof libraryOf> { return libraryOf(this.now.world, this.#o.content, this.story.content.settings.acts) }
   /** How many of them nobody has read. */
   get unread(): number { return this.notes.filter((it) => !it.read).length }
   readNote(item: string): void {
@@ -3403,7 +3405,7 @@ export class Tale {
   #tellItem(item: string, count: number, gone = 'Gone'): void {
     const many = Math.abs(count)
     // The bag has nothing to show for it, so it says where to look.
-    if (count > 0 && this.#isNote(item)) return this.#add('item', 'New in the journal', this.story.content.nameOf(item), [pictureOfThing({ base: item }, this.#o.content)])
+    if (count > 0 && this.#isNote(item)) return this.#add('item', 'New in the library', this.story.content.nameOf(item), [pictureOfThing({ base: item }, this.#o.content)])
     if (many > 0) this.#add('item', count > 0 ? 'Received' : gone, `${this.story.content.nameOf(item)}${many > 1 ? ` × ${many}` : ''}`, count > 0 ? [pictureOfThing({ base: item }, this.#o.content)] : [])
   }
   /** Those the player has been told of. A conversation tells of them before it commits. */

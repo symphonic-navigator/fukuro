@@ -884,6 +884,26 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Read a letter in the library', scene: 'hall-of-old-tricks', run: async (player) => {
+      // The chest it lies in is behind traps. Here the party has it already.
+      await player.ask(`(() => {
+        const tale = ${TALE}, game = structuredClone(tale.game.world.game)
+        Object.values(game.items).find((it) => it.base === 'item.builders-letter').where = { at: 'in', container: 'bag' }
+        tale.game = { ...tale.game, world: { ...tale.game.world, game } }
+        tale.session.put(tale.game.world.game)
+        return true
+      })()`)
+      await player.until('there is something to read', `${TALE}.unread === 1`, 20)
+      await player.do('Open the journal with the wheel', (hands) => { hands.hold('lt'); hands.wait(0.3); hands.push('left', spoke(1)); hands.release('lt'); hands.let('left') }, { often: true })
+      await player.until('the book is open', 'document.querySelector(".g-book")')
+      await player.do('On to the library', async (hands) => { for (let i = 0; i < 4 && (await player.ask('studio.desk.page')) !== 'library'; i++) { hands.tap('rb'); hands.wait(0.1) } })
+      await player.until('the letter is open', `document.querySelector('[data-page=library] .g-reading h2, [data-page=library] .g-reading h3')?.textContent.includes("The Builder's Letter")`)
+      await player.until('it counts as read', `${TALE}.unread === 0`)
+      await player.do('Close the book', (hands) => hands.tap('b'))
+      await player.until('the book is closed', '!document.querySelector(".g-book")')
+    },
+  },
+  {
     name: 'Sort the bag', easier: 'Sell what is marked, with A', scene: 'dry-cellar-tavern', run: async (player) => {
       await markRow(player)
       await player.do('For sale', async (hands) => { await player.says('rs', /sale/); hands.tap('rs') })

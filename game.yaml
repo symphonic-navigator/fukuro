@@ -6,6 +6,7 @@ start: cave-lake
 # Enemies far away take a moment to be sure, and time stops when they come in sight: docs/cookbook/let-somebody-hide.md.
 # Heroes who act one after another can go back to a turn that was ended too early: docs/cookbook/let-ended-turns-go-on.md.
 # It also shows help with the rolls of a conversation, and hero points the party shares: docs/cookbook/help-with-a-roll.md.
+# What the party finds to read stands in the library under the act of the story: docs/cookbook/add-something-to-read.md.
 settings:
   preparations: { open: true, begins-with: [action.mage-armor] }
   help-with-rolls: true
@@ -14,3 +15,4 @@ settings:
   stop-for-enemies: true
   ended-turns: can-go-on
   combat: { replay: bosses }
+  acts: { prologue: Prologue }

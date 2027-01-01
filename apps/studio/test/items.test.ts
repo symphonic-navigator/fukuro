@@ -8,8 +8,8 @@ import { artOf, auraOf, glyphOfSlot, qualityOf, signOf } from '../src/game/item-
 const content = loadRules()
 
 test('every item of the rules has a picture of its own', () => {
-  // Scrolls and wands come one for each spell, and share a picture.
-  const picture = ({ id, tags }: { id: string; tags: string[] }) => tags.find((t) => t === 'scroll' || t === 'wand') ?? id.slice('item.'.length)
+  // Scrolls and wands come one for each spell, and share a picture. A note looks like a scroll.
+  const picture = ({ id, tags, note }: { id: string; tags: string[]; note?: boolean | undefined }) => (note ? 'scroll' : undefined) ?? tags.find((t) => t === 'scroll' || t === 'wand') ?? id.slice('item.'.length)
   const missing = content.ofKind('item').filter((i) => artOf(i.id, content) !== picture(i)).map((i) => i.id)
   expect(missing).toEqual([])
 })
