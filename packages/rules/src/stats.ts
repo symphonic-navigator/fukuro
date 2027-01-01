@@ -25,6 +25,8 @@ const DAMAGE_STEPS = ['1', '1d2', '1d3', '1d4', '1d6', '1d8', '1d10', '2d6', '2d
 const LARGER: Record<string, string> = { '1d8': '2d6', '1d10': '2d8', '1d12': '3d6', '2d4': '2d6', '2d6': '3d6', '2d8': '3d8', '2d10': '4d8' }
 const SMALLER: Record<string, string> = { '1d12': '1d10', '2d4': '1d6', '2d6': '1d10', '2d8': '2d6', '2d10': '2d8', '3d6': '2d6', '3d8': '2d8' }
 export function resizeDamage(dice: string, steps: number): string {
+  // What does no damage, such as the tongue of a friendly dog, does none at any size.
+  if (dice === '0') return dice
   let current = dice
   for (; steps > 0; steps--) current = LARGER[current] ?? DAMAGE_STEPS[Math.min(DAMAGE_STEPS.length - 1, DAMAGE_STEPS.indexOf(current) + 1)] ?? current
   for (; steps < 0; steps++) current = SMALLER[current] ?? DAMAGE_STEPS[Math.max(0, DAMAGE_STEPS.indexOf(current) - 1)] ?? current
