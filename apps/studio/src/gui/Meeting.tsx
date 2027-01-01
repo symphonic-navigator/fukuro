@@ -43,6 +43,26 @@ export function Eyes({ studio, tale }: { studio: Studio; tale: Tale }) {
   if (eyes.length === 0) return null
   return <div ref={ref} className="g-eyes">{eyes.map(({ id, full }) => <span key={id} className="g-eye" data-eye={id} role="img" aria-label={`${tale.nameOf(id)}: ${full <= 0 ? 'has not noticed you' : full < 0.5 ? 'is looking your way' : full < 1 ? 'comes to look' : 'has noticed you'}`} data-shut={full <= 0 || undefined} data-half={(full >= 0.5 && full < 1) || undefined} data-sure={full >= 1 || undefined}><Eye full={full} /></span>)}</div>
 }
+/** Over the heads of enemies, as long as somebody sneaks: how the dice stand against each of them. */
+export function Standings({ studio, tale }: { studio: Studio; tale: Tale }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const { standings } = tale
+  useEveryPicture(() => {
+    for (const it of (ref.current?.children ?? []) as Iterable<HTMLElement>) {
+      const at = studio.stage?.overHead(it.dataset['standing']!)
+      it.style.visibility = at ? '' : 'hidden'
+      if (at) it.style.transform = `translate(${toUi(at.x)}px, ${toUi(at.y)}px) translate(-50%, -10%)`
+    }
+  }, standings.length > 0)
+  if (standings.length === 0) return null
+  return <div ref={ref} className="g-eyes">{standings.map(({ id, tone, text, note }) => <span key={id} className="g-standing" data-standing={id} data-tone={tone} role="img" aria-label={`${tale.nameOf(id)}: ${text}. ${note}`}>{text}</span>)}</div>
+}
+/** How well one sneaks here, or where the player points: a chance before anybody has rolled, and after that what the dice are worth. */
+export function Footing({ tale }: { tale: Tale }) {
+  const { footing } = tale
+  if (!footing) return null
+  return <aside className="g-footing" data-tone={footing.tone} data-there={footing.there || undefined} role="status"><Glyph name="unseen" size="2em" /><span><b>{footing.title}</b><small>{footing.line}</small></span></aside>
+}
 /** The surprise round: who can do nothing yet has a closed eye over the head, as before the fight. Not while somebody aims: there stand the chances. */
 export function Unaware({ studio }: { studio: Studio }) {
   const ref = useRef<HTMLDivElement>(null)

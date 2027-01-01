@@ -1,6 +1,6 @@
 // Who notices whom while nobody fights, and what people do who walk their rounds or have heard something.
 // An enemy who notices the party begins the fight; this file only says so.
-import { change, isWonOver, look, notice as noticeSecrets, space, type Secret, type World } from '@fukuro/rules'
+import { change, isWonOver, look, notice as noticeSecrets, space, type GameEvent, type KeptRoll, type Secret, type World } from '@fukuro/rules'
 import { CELLS, cutWay, findWay, hearing, layRound, LIGHTS, lightAt, roundAt, sees, shutAt, steer, WALKER, type Light, type Lighting, type LightSource, type Location, type Round } from '@fukuro/world'
 import { squaresWith } from './fixtures.ts'
 import { ambientOf, lampsOf, locationIn, standIn } from './ground.ts'
@@ -8,6 +8,7 @@ import { withHouses } from './houses.ts'
 import { isLost, keepOut } from './party.ts'
 import type { Scene, SceneCreature, SceneObject, ScenePatrol } from './scene.ts'
 import { BEATS_PER_ROUND } from './beats.ts'
+import { groupOf } from './march.ts'
 import { groundLies, shutFor } from './underfoot.ts'
 import { stopAtTraps, trapsNear, unknownTraps } from './traps.ts'
 import { freePlace, marching, placeAt, SETTINGS, walkerOf, type Draft, type Place, type RunDeps, type RunEvent, type RunSettings } from './run.ts'
@@ -169,6 +170,7 @@ export function watch(draft: Draft, beats = GLANCE): boolean {
   const lighting = lightOf(world, deps)
   const now = { objects: world.objects }
   let found = false
+  let inSight: string[] | null = null
   /** Who looks at whom, and is not sure yet. */
   const looks = new Map<string, { hero: string; feet: number }>()
   for (const hero of heroes) {
@@ -197,9 +199,17 @@ export function watch(draft: Draft, beats = GLANCE): boolean {
       if (seen === 'plain') level = 'aware'
       else if (!tiptoe) level = seen === 'hidden' ? 'aware' : ears && (moves(draft, hero) || known) ? 'suspicious' : null
       else if (seen === 'hidden' || ears) {
-        const more = throwFor(draft, id, 'perception', hero) - Math.floor(feet / 10) - throwFor(draft, hero, 'stealth')
+        const [theirs, ours] = [world.rolls[`${id} perception`], world.rolls[`${hero} stealth`]]
+        const far = Math.floor(feet / 10)
+        const more = throwFor(draft, id, 'perception', hero) - far - throwFor(draft, hero, 'stealth')
         // Ears alone tell that somebody is there, not who.
         level = more < 0 ? null : more >= SURE && seen === 'hidden' ? 'aware' : 'suspicious'
+        const thrown = [...(world.rolls[`${hero} stealth`] === ours ? [] : ['stealth' as const]), ...(world.rolls[`${id} perception`] === theirs ? [] : ['perception' as const])]
+        // Whoever lies in wait is not given away by their dice.
+        if (!(hidden && isHidden(world, deps, id)) && (thrown.length > 0 || (level !== null && level !== known?.level))) {
+          inSight ??= foesInSight(world, deps, heroes, lighting)
+          tellCrept(draft, { who: hero, by: id, feet: Math.round(feet), far, thrown, outcome: level ?? 'unnoticed', seen: inSight.includes(id) })
+        }
       }
       if (!level) continue
       if (level === 'aware' && !hidden && timeToNotice(feet, sure) > 0) {
@@ -279,14 +289,62 @@ function throwFor(draft: Draft, id: string, skill: 'perception' | 'stealth' | 'd
   const { total } = diceFor(draft, id, skill)
   return about === undefined ? total : total + look(draft.world.game, draft.deps.content, (w) => w.stat(id, `skill.${skill}`, { target: about }).total - w.stat(id, `skill.${skill}`).total)
 }
-function diceFor(draft: Draft, id: string, skill: 'perception' | 'stealth' | 'disguise'): { total: number; clock: number } {
+function diceFor(draft: Draft, id: string, skill: 'perception' | 'stealth' | 'disguise'): StoryWorld['rolls'][string] {
   const { world, deps } = draft
   const key = `${id} ${skill}`
   const old = world.rolls[key]
   if (old && world.game.clock - old.clock < KEPT) return old
-  const done = change(world.game, deps.content, (w) => w.skillCheck(id, skill, 0, { unseen: true, ...(skill === 'disguise' ? { tags: ['posing'] } : {}) }).total)
+  const done = change(world.game, deps.content, (w) => w.skillCheck(id, skill, 0, { unseen: true, ...(skill === 'disguise' ? { tags: ['posing'] } : {}) }))
   world.game = done.state
-  return (world.rolls[key] = { total: done.result, clock: world.game.clock })
+  const { total, natural, bonus, parts } = done.result
+  return (world.rolls[key] = { total, clock: world.game.clock, die: { natural: natural ?? 0, bonus, parts } })
+}
+/** The dice as they lie, with what counts only against `about`. */
+function lying({ game, rolls }: Pick<StoryWorld, 'game' | 'rolls'>, content: RunDeps['content'], id: string, skill: 'perception' | 'stealth', about?: string): KeptRoll {
+  const { total, die = { natural: 0, bonus: total, parts: [] } } = rolls[`${id} ${skill}`]!
+  if (about === undefined) return { total, ...die }
+  return look(game, content, (w) => {
+    const [plain, against] = [w.stat(id, `skill.${skill}`), w.stat(id, `skill.${skill}`, { target: about })]
+    const more = against.total - plain.total
+    const extra = against.parts.filter((p) => p.counts && !plain.parts.some((q) => q.counts && q.source === p.source && q.label === p.label && q.value === p.value))
+    return { natural: die.natural, bonus: die.bonus + more, total: total + more, parts: more === 0 ? die.parts : [...die.parts, ...extra] }
+  })
+}
+function tellCrept(draft: Draft, it: Omit<Extract<GameEvent, { type: 'crept' }>, 'type' | 'seq' | 'stealth' | 'perception'>): void {
+  const { world, deps: { content } } = draft
+  const done = change(world.game, content, (w) => w.log({ type: 'crept', ...it, stealth: lying(world, content, it.who, 'stealth'), perception: lying(world, content, it.by, 'perception', it.who) }))
+  world.game = done.state
+  for (const event of done.events) draft.events.push({ type: 'rules', event })
+}
+/** How a hero on tiptoe stands against an enemy. */
+export interface Standing {
+  by: string
+  who: string
+  /** Plain: they are in full view, and no roll helps. Hidden: dim light or cover, so the dice decide. None: this enemy does not see them, and can only hear them. */
+  view: Regard['sight']
+  why: Regard['why']
+  /** The dice that lie, if both have thrown. Stealth has to be higher. `perception`: after what the distance takes from it. `left`: seconds until somebody throws anew, at the latest. */
+  dice: { stealth: number; perception: number; left: number } | null
+}
+/** For every enemy the party can see: the hero on tiptoe who is closest to being noticed. Throws nothing. */
+export function standings(world: StoryWorld, deps: RunDeps): Standing[] {
+  if (world.sneaking.length === 0) return []
+  const { sight, sneaking } = settingsOf(deps)
+  const { content } = deps
+  const marches = marching(world, content)
+  const out = keepOut(world.game, content, marches)
+  const heroes = marches.filter((id) => world.sneaking.includes(id) && !out.has(id))
+  if (heroes.length === 0) return []
+  const lighting = lightOf(world, deps)
+  const lies = (id: string, skill: string) => { const roll = world.rolls[`${id} ${skill}`]; return roll !== undefined && world.game.clock - roll.clock < KEPT ? roll : null }
+  const risk = ({ view, dice }: Standing) => (view === 'plain' ? -1000 : dice ? dice.stealth - dice.perception + (view === 'hidden' ? 0 : 100) : 1000)
+  return foesInSight(world, deps, marches, lighting).filter((id) => !liesStill(world, deps, id)).flatMap((by) => heroes.flatMap((who): Standing[] => {
+    const { feet, sight: view, why } = look(world.game, content, (w) => regard(w, world, deps, by, world.places[who]!, lighting, world.errands[by]?.do === 'search' || isLost(world.game, by)))
+    const [ours, theirs] = [lies(who, 'stealth'), lies(by, 'perception')]
+    const dice = ours && theirs && feet <= Math.max(sight, sneaking)
+      ? { stealth: ours.total, perception: lying(world, content, by, 'perception', who).total - Math.floor(feet / 10), left: Math.max(0, (Math.min(ours.clock, theirs.clock) + KEPT - world.game.clock) * 6 - Math.floor(world.beat / SECOND)) } : null
+    return view === 'none' && !dice ? [] : [{ by, who, view, why, dice }]
+  }).sort((a, b) => risk(a) - risk(b)).slice(0, 1))
 }
 /** Whoever is this close, in feet, looks around with the one who sees something. Only where everybody has one try at each level. */
 const COMPANY = 30
@@ -474,25 +532,87 @@ export function foesInSight(world: StoryWorld, deps: RunDeps, heroes: readonly s
 export const looksNow = (draft: Draft): boolean => draft.time % GLANCE === 0
 /** What the light is like where somebody stands, for the display. */
 export const lightWhere = (world: StoryWorld, deps: RunDeps, id: string): Light => (world.places[id] ? lightAt(deps.ground, world.places[id], lightOf(world, deps), { objects: world.objects }) : LIGHTS[2])
-/** Squares guards look at, for a hero who sneaks. Watched: plainly in sight. Glimpsed: one can stay hidden there, with luck. */
-export function watchedSquares(world: StoryWorld, deps: RunDeps, near: string, feet = 80): { watched: string[]; glimpsed: string[] } {
-  const middle = world.places[near]
-  if (!middle) return { watched: [], glimpsed: [] }
-  const { ground, content, scene } = deps
+/** What sneaking is worth in one place, against whoever is most likely to notice there. */
+export interface Spot {
+  /** Free: nobody sees or hears that far. Safe: the dice that lie are good enough. Risky: somebody has yet to throw. Lost: the dice that lie are not enough. Seen: in full view, and no roll helps. */
+  is: 'free' | 'safe' | 'risky' | 'lost' | 'seen'
+  /** Percent to stay unnoticed. */
+  chance: number
+  /** Who could notice, and whether the party can see them. */
+  by: string | null
+  known: boolean
+  /** What one hides in or behind. Ears: they do not see this place, but may hear somebody there. */
+  how: 'light' | 'cover' | 'ears' | null
+  /** The one on tiptoe who is most easily noticed, and how many go together. */
+  who: string
+  of: number
+  /** What lies already. `perception`: after what the distance takes from it. */
+  stealth: number | null
+  perception: number | null
+}
+/** How well `near`, and everybody who walks with them on tiptoe, could sneak in these places. Throws nothing. */
+export function spotsFor(world: StoryWorld, deps: RunDeps, near: string, places: readonly Location[], feet = 80): Spot[] {
+  const { ground, content } = deps
+  const { sneaking } = settingsOf(deps)
+  const now = { objects: world.objects }
   const lighting = lightOf(world, deps)
-  const seen = new Map<string, 'plain' | 'hidden'>()
-  const guards = gazes(world, deps, [near], feet)
-  const r = Math.ceil(feet / 5 / 2)
-  look(world.game, content, (w) => {
-    for (const { id } of guards) for (let y = Math.max(0, Math.floor(middle.y) - r); y <= Math.min(scene.size[1] - 1, Math.floor(middle.y) + r); y++) for (let x = Math.max(0, Math.floor(middle.x) - r); x <= Math.min(scene.size[0] - 1, Math.floor(middle.x) + r); x++) {
-      const at = ground.locate(x + 0.5, y + 0.5, middle.height)
-      if (!at) continue
-      const key = at.layer === 0 ? `${x},${y}` : `${x},${y},${at.layer}`
-      if (seen.get(key) === 'plain') continue
-      const { sight } = regard(w, world, deps, id, at, lighting, world.errands[id]?.do === 'search')
-      if (sight !== 'none') seen.set(key, sight)
+  const lies = (id: string, skill: string) => { const roll = world.rolls[`${id} ${skill}`]; return roll !== undefined && world.game.clock - roll.clock < KEPT }
+  const guards = gazes(world, deps, [near], feet).filter((it) => it.level !== 'aware' && !liesStill(world, deps, it.id)).map(({ id }) => ({ id, search: world.errands[id]?.do === 'search', heard: isAbsorbed(world, deps, id) ? null : hearing(ground, world.places[id]!, sneaking, now) }))
+  const inSight = new Set(guards.length > 0 ? foesInSight(world, deps, marching(world, content), lighting) : [])
+  const group = groupOf(world, content, near).filter((id) => world.sneaking.includes(id))
+  return look(world.game, content, (w) => {
+    const ours = (group.length > 0 ? group : [near]).map((who) => ({ who, lies: lies(who, 'stealth'), value: lies(who, 'stealth') ? world.rolls[`${who} stealth`]!.total : w.stat(who, 'skill.stealth').total }))
+    const odds = new Map<string, Pick<Spot, 'is' | 'chance' | 'who' | 'stealth' | 'perception'>>()
+    const against = (id: string, far: number) => {
+      const key = `${id} ${far}`
+      const old = odds.get(key)
+      if (old) return old
+      const thrown = lies(id, 'perception')
+      const theirs = ours.map(({ who }) => (thrown ? lying(world, content, id, 'perception', who).total : w.stat(id, 'skill.perception', { target: who }).total) - far)
+      // How many of 20 faces let this one stay unnoticed if they listen that well. A tie goes to whoever listens.
+      const stays = (i: number, heard: number) => { const { lies, value } = ours[i]!; return lies ? Number(value > heard) : Math.max(0, Math.min(20, 20 + value - heard)) / 20 }
+      const faces = thrown ? [0] : Array.from({ length: 20 }, (_, i) => i + 1)
+      const mean = (of: (face: number) => number) => faces.reduce((sum, face) => sum + of(face), 0) / faces.length
+      const share = mean((face) => ours.reduce((all, _, i) => all * stays(i, theirs[i]! + face), 1))
+      const each = ours.map((_, i) => mean((face) => stays(i, theirs[i]! + face)))
+      const margin = (i: number) => each[i]! * 1000 + ours[i]!.value - theirs[i]!
+      const weakest = ours.map((_, i) => i).sort((a, b) => margin(a) - margin(b))[0]!
+      const settled = thrown && ours.every((it) => it.lies)
+      // What is not certain is never shown as certain.
+      const chance = share <= 0 ? 0 : share >= 1 ? 100 : Math.max(1, Math.min(99, Math.round(share * 100)))
+      const made = { is: chance === 100 ? 'safe' as const : chance === 0 && settled ? 'lost' as const : 'risky' as const, chance, who: ours[weakest]!.who, stealth: ours[weakest]!.lies ? ours[weakest]!.value : null, perception: thrown ? theirs[weakest]! : null }
+      odds.set(key, made)
+      return made
     }
+    return places.map((at): Spot => {
+      let worst: Spot = { is: 'free', chance: 100, by: null, known: true, how: null, who: near, of: ours.length, stealth: null, perception: null }
+      for (const { id, search, heard } of guards) {
+        const { feet, sight, why } = regard(w, world, deps, id, at, lighting, search || isLost(world.game, id))
+        if (sight === 'plain') return { ...worst, is: 'seen', chance: 0, by: id, known: inSight.has(id), how: null, who: near, stealth: null, perception: null }
+        if (sight === 'none' && !(heard && heard(at) < Infinity)) continue
+        const it = against(id, Math.floor(feet / 10))
+        if (worst.by === null || it.chance < worst.chance) worst = { ...worst, ...it, by: id, known: inSight.has(id), how: sight === 'none' ? 'ears' : why === 'light' ? 'light' : 'cover' }
+      }
+      return worst
+    })
   })
-  const of = (what: 'plain' | 'hidden') => [...seen].filter(([, s]) => s === what).map(([key]) => key)
-  return { watched: of('plain'), glimpsed: of('hidden') }
+}
+/** The squares around a hero who sneaks. Watched: whoever stands there is noticed. Glimpsed: it is up to dice that nobody has thrown yet. Hidden: the dice that lie are good enough. */
+export function sneakingSquares(world: StoryWorld, deps: RunDeps, near: string, feet = 80): { watched: string[]; glimpsed: string[]; hidden: string[] } {
+  const squares = { watched: [] as string[], glimpsed: [] as string[], hidden: [] as string[] }
+  const middle = world.places[near]
+  if (!middle) return squares
+  const { ground, scene } = deps
+  const r = Math.ceil(feet / 5 / 2)
+  const places: Location[] = []
+  for (let y = Math.max(0, Math.floor(middle.y) - r); y <= Math.min(scene.size[1] - 1, Math.floor(middle.y) + r); y++) for (let x = Math.max(0, Math.floor(middle.x) - r); x <= Math.min(scene.size[0] - 1, Math.floor(middle.x) + r); x++) {
+    const at = ground.locate(x + 0.5, y + 0.5, middle.height)
+    if (at) places.push(at)
+  }
+  spotsFor(world, deps, near, places, feet).forEach(({ is }, i) => {
+    const { x, y, layer } = places[i]!
+    const kind = is === 'seen' || is === 'lost' ? 'watched' : is === 'risky' ? 'glimpsed' : is === 'safe' ? 'hidden' : null
+    if (kind) squares[kind].push([Math.floor(x), Math.floor(y), ...(layer === 0 ? [] : [layer])].join())
+  })
+  return squares
 }
