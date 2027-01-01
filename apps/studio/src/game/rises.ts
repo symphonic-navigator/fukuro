@@ -1,6 +1,6 @@
 // The moment in which the player learns that somebody can go up a level: a sound, light around the figure, and their face flashes. It never comes over something else:
 // a fight and its last word, dice, a conversation, a page. Afterwards the sign on the face goes on blinking until the level is taken. Recipe: docs/cookbook/set-the-pace-of-levels.md.
-import { look, progressOf, type Content, type GameState } from '@fukuro/rules'
+import { isOpen, lastingPicks, look, openPicks, progressOf, type Content, type GameState } from '@fukuro/rules'
 import type { Studio } from '../studio.ts'
 import type { Tale } from '../story/tale.ts'
 import { goTo, openChapter } from './book.ts'
@@ -49,16 +49,29 @@ function ableIn(state: GameState, content: Content): ReadonlySet<string> {
   if (!all) able.set(state, (all = look(state, content, (w) => new Set(state.party.map((m) => m.creature).filter((id) => state.creatures[id] && !state.creatures[id]!.dead && progressOf(w, id).ready > 0)))))
   return all
 }
+/** Companions go up by themselves, and only some levels leave something to choose for them. */
+const choosing = new WeakMap<GameState, readonly string[]>()
+function choosingIn(state: GameState, content: Content): readonly string[] {
+  let all = choosing.get(state)
+  if (!all) choosing.set(state, (all = look(state, content, (w) => Object.values(state.creatures).filter((it) => it.link?.by !== undefined && !it.dead && state.party.some((m) => m.creature === it.link!.to) && isOpen(lastingPicks(openPicks(w, it.id)))).map((it) => it.id))))
+  return all
+}
+/** Companions of the party for whom something is still to be chosen. */
+export function whoChooses({ tale, desk, session }: Pick<Studio, 'tale' | 'desk' | 'session'>): string[] {
+  if (!tale || tale.fighting || !desk || !session) return []
+  const all = choosingIn(session.snapshot.state, session.content)
+  return desk.party.filter((id) => all.includes(id))
+}
 /** Whoever walks with the party and has a level to take. The one who is selected comes first. */
 export function whoRises({ tale, desk, session }: Pick<Studio, 'tale' | 'desk' | 'session'>): string[] {
   if (!tale || tale.fighting || !desk || !session) return []
   const all = ableIn(session.snapshot.state, session.content)
   return desk.party.filter((id) => all.has(id)).sort((a, b) => Number(b === desk.selected) - Number(a === desk.selected))
 }
-/** Straight to the page on which the next one of them takes the level. Says whether there is one. */
+/** Straight to the page on which the next one of them takes the level, or a companion learns something. Says whether there is one. */
 export function openLevel(studio: Studio): boolean {
   const { tale, desk } = studio
-  const [who] = tale?.roaming ? whoRises(studio) : []
+  const [who] = tale?.roaming ? [...whoRises(studio), ...whoChooses(studio)] : []
   if (!who || !desk) return false
   if (who !== desk.selected) desk.select(who)
   if (!goTo(studio, 'hero')) return false
