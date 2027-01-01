@@ -160,8 +160,8 @@ export interface TaleOptions {
   tell?: (lines: Line[], after?: boolean) => void
   /** The answer that the player has picked, to be read aloud. Says whether it can be heard. */
   answer?: (line: Line) => boolean
-  /** Remarks in passing, to be shown over the head of whoever makes them and read aloud. None: be quiet, something else begins. */
-  bark?: (lines: Line[]) => void
+  /** Remarks in passing, to be shown over the head of whoever makes them and read aloud. None: be quiet, something else begins. Then it gives back what nobody has heard. */
+  bark?: (lines: Line[]) => Line[] | void
   /** The player is busy with a page of the book. What they change there is spoken of once it is closed. */
   reading?: () => boolean
   /** Whom the player has selected. */
@@ -287,6 +287,8 @@ export class Tale {
   lines: Said[] = []
   /** What somebody has said in passing. It waits until nobody talks any more. */
   #remarks: Line[] = []
+  /** Remarks that a conversation has cut off. They come once nobody talks or fights, from whoever is still there. */
+  #cutOff: Line[] = []
   get news(): News[] { return this.session.messages.all.filter((it) => !it.going && it.kind !== 'note' && it.kind !== 'bad' && it.kind !== 'warn') }
   hit: Hit | null = null
   /** The next click attacks. */
@@ -2127,6 +2129,10 @@ export class Tale {
   /** Lets time go by, in seconds. While somebody talks or fights it stands still here. */
   tick(seconds: number): void {
     if (this.#closed) return
+    if (this.#cutOff.length > 0 && !this.talk && !this.asking && !this.#showing && !this.fighting) {
+      const { creatures } = this.game.world.game
+      this.#remarks.unshift(...this.#cutOff.splice(0).filter(({ who }) => who === null || (creatures[who] && !this.isAway(who))))
+    }
     if (this.#remarks.length > 0 && !this.talk && !this.#showing) this.#o.bark?.(this.#remarks.splice(0))
     if (this.#lingering !== null && (this.#lingering -= seconds) <= 0) {
       this.#lingering = null
@@ -2489,7 +2495,7 @@ export class Tale {
       this.#hand(step.talk)
       const { lines } = step.talk.view
       for (const line of lines) this.#feel(line.moods ?? {})
-      this.#o.bark?.([])
+      this.#cutOff.push(...(this.#o.bark?.([]) ?? []))
       this.#o.tell?.(lines.map(({ id, voice, text, gestures }) => this.#aloud(id, voice, text, gestures)), this.#answering)
       for (const line of lines) {
         const id = line.voice ? this.creatureOf(line.voice) : null
