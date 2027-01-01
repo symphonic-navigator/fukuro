@@ -213,6 +213,7 @@ Use them as `tag:` in a condition. Tags of the weapon, spell or action are there
 | `charge` | attack at the end of a charge |
 | `full-attack` | part of a full attack |
 | `off-hand` | attack with the off hand |
+| `both-hands` | at the rule attacks-fully: a weapon in each hand |
 | `flanking` | the target is flanked |
 | `higher-ground` | in melee: the attacker stands higher |
 | `denied-dex` | the target cannot dodge |
@@ -326,6 +327,9 @@ Use them as `rule:` with `set:` or `add:`.
 | `two-weapon-penalty-reduction` | 0 | 1: the feat, off-hand penalty shrinks. Higher values give more off-hand attacks. |
 | `secondary-penalty-reduction` | 0 | How much of the -5 on secondary natural attacks is taken away: 3 with Multiattack. |
 | `finesse` | false | True: light weapons use Dexterity for attack rolls. |
+| `comes-within` | 0 | Feet. Whoever shoots from farther away than this walks up to here first, if that costs nothing but the move action. 0: shoots from wherever it is possible. A wish for whoever gives the orders; the rules themselves move nobody. Tags: those of the weapon. |
+| `both-hands` | false | True: a full attack strikes with the off hand as well, with the penalties for two weapons. Says nothing while one hand is empty. |
+| `attacks-fully` | false | True: whoever is told to attack begins a full attack, if the whole turn is still there and it brings more than one blow. A wish for whoever gives the orders; the command `attack` stays one blow. Tags: those of the weapon, and both-hands with a weapon in each hand. |
 | `into-melee-penalty` | -4 | Penalty for shooting at someone in melee with a friend: either of the two threatens the other, and they are less than 10 feet apart. |
 | `natural-one-misses` | true | False: a natural 1 is only a low roll. |
 | `natural-twenty-hits` | true | False: a natural 20 is only a high roll. |

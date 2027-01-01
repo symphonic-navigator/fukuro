@@ -50,10 +50,10 @@ function switchOf(ability: Ability, content: Content): 'guard' | 'press' | 'mode
   if (ability.shortcut.kind === 'order') return 'press'
   const action = actionOf(ability.shortcut, content)
   if (!action?.toggle) return 'lasting'
-  const { modifiers, attacksAs } = content.feature(action.toggle)
+  const { modifiers, attacksAs, rules, on } = content.feature(action.toggle)
   if (action.uses !== undefined) return 'mode'
   if (modifiers.some((m) => m.stat === 'ac' && rises(m.value))) return 'guard'
-  if (attacksAs !== undefined || modifiers.some((m) => /^(attack|damage|cmb)\b/.test(m.stat))) return 'press'
+  if (attacksAs !== undefined || on['attacks.assembling'] !== undefined || rules.some((r) => r.rule === 'comes-within' || r.rule === 'attacks-fully') || modifiers.some((m) => /^(attack|damage|cmb)\b/.test(m.stat))) return 'press'
   return modifiers.length > 0 ? 'mode' : 'lasting'
 }
 /** The lower row, place by place. `turns`: time goes by in turns, so that nobody casts everything at once. `slow`: see strikesSlowly. */

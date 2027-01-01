@@ -739,7 +739,10 @@ function stance(j: Judge, o: Options, c: Candidate): AnyCommand | null {
   const positions = w.state.encounter!.positions
   const start = positions[me]!
   let best: { command: AnyCommand; points: number } | null = null
-  const now = () => { w.touch(); positions[me] = c.at; w.touch(); const { points } = attackWorth(j, c.deed); positions[me] = start; w.touch(); return points }
+  // With a stance that adds a blow, the whole turn may become worth it.
+  const several = c.deed.kind === 'attack' && !c.deed.thrown && c.deed.weapon === mainWeapon(w, me) && o.fullAttack.problem === null && space.keyOf(c.at) === space.keyOf(start)
+  const ways: Deed[] = several ? [c.deed, { ...c.deed, kind: 'full-attack', style: [] }] : [c.deed]
+  const now = () => { w.touch(); positions[me] = c.at; w.touch(); const points = Math.max(...ways.map((deed) => attackWorth(j, deed).points)); positions[me] = start; w.touch(); return points }
   const before = now()
   for (const a of o.actions) {
     if (a.toggled === null || a.problem !== null || a.cost !== 'free') continue

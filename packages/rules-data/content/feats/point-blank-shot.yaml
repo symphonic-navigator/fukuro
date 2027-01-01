@@ -1,10 +1,11 @@
 id: feature.point-blank-shot
 name: Point-Blank Shot
-text: +1 on ranged attack and damage rolls within 30 feet.
+text: "+1 on ranged attack and damage rolls within 30 feet. A switch lets its bearer come that near before shooting."
 kind: feat
 tags: [combat-feat]
 modifiers:
   - { stat: attack, value: 1, when: { all: [{ tag: ranged }, { tag: within-30 }] } }
   - { stat: damage.weapon, value: 1, when: { all: [{ tag: ranged }, { tag: within-30 }] } }
+actions: [action.point-blank-shot]
 glyph: bow
-shelf: [Ranged, Accuracy, Damage]
+shelf: [Ranged, Accuracy, Damage, Switch on and off]

@@ -106,7 +106,7 @@ pnpm dev     # open burning-hall, press Play
 - Use up what lies in front: another one stands in, with an hourglass. Rest: the first one is back.
 - Open the book, turn to a new page, lay something down, mark the page for fights. It comes up when one begins.
 - Press Fight Defensively: it shows above the bar on the right, the knob goes to the right, and after the next turn has begun it is off. Hold it: a lock, and it stays.
-- Begin a full attack and take the same style from the bar again: it is not grey, and the next blow falls. End the turn before that: it asks once. `pnpm hands "every blow"` plays it.
+- Begin a full attack and take the same weapon from the bar again: it is not grey, and the next blow falls. End the turn before that: it asks once. `pnpm hands "every blow"` plays it.
 - Hold Y in the bar: a ring closes, then the turn is over. Let go before that and the bar can be changed.
 - Let somebody be tripped: one row is there, the light begins on Stand up, and after it both rows are back.
 - Look at it with **Settings, Size** at 100, 150 and 200 %, and as small as a phone.

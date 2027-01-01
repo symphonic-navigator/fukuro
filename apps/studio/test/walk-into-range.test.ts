@@ -160,6 +160,9 @@ describe('an area', () => {
 })
 describe('shots', () => {
   const bow = () => ({ ...hero('fighter', 3), equipment: [{ item: 'item.shortbow' }] })
+  /** Point-Blank Shot, switched on. */
+  const nearer = (session: Session) => session.order({ type: 'use', actor: 'brana', action: 'action.point-blank-shot' })
+  const marksman = () => ({ ...bow(), feats: ['feature.point-blank-shot'] })
   test('walk out from behind a wall', async () => {
     const { commander, click, log } = await table('brana', [{ hero: bow(), at: [3, 3] }, { monster: 'creature.orc', at: [9, 3] }], wall(5, 4))
     expect(commander.intent(at(9.5, 3.5, 'orc'))).toMatchObject({ command: { type: 'move' }, then: { type: 'attack', target: 'orc' } })
@@ -175,23 +178,64 @@ describe('shots', () => {
     expect(place('brana')).toMatchObject({ x: 3 })
   })
   test('can be wanted nearer than they have to be', async () => {
-    const { commander } = await table('brana', [{ hero: bow(), at: [1, 3] }, { monster: 'creature.orc', at: [11, 3] }])
+    const { commander, session } = await table('brana', [{ hero: marksman(), at: [1, 3] }, { monster: 'creature.orc', at: [11, 3] }])
     const orc = at(11.5, 3.5, 'orc')
     expect(commander.intent(orc)).toMatchObject({ command: { type: 'attack' } })
-    commander.within = () => 30
+    await nearer(session)
     expect(commander.intent(orc)).toMatchObject({ command: { type: 'move', path: [{}, {}, {}, { x: 5 }] }, then: { type: 'attack' } })
     // For a full attack it is a step at most, and it does not get that near.
     commander.arm({ kind: 'full-attack', style: [] })
     expect(commander.intent(orc)).toMatchObject({ command: { type: 'full-attack' } })
   })
   test('but only as a wish: not past anybody, and not without the time for it', async () => {
-    const { commander, turn } = await table('brana', [{ hero: bow(), at: [1, 3] }, { monster: 'creature.orc', at: [11, 3] }, { monster: 'creature.wolf', at: [2, 3] }])
-    commander.within = () => 30
+    const { commander, session, turn } = await table('brana', [{ hero: marksman(), at: [1, 3] }, { monster: 'creature.orc', at: [11, 3] }, { monster: 'creature.wolf', at: [2, 3] }])
+    await nearer(session)
     const orc = at(11.5, 3.5, 'orc')
     expect(commander.intent(orc)).toMatchObject({ command: { type: 'attack', target: 'orc' } })
     turn({ move: 0 })
     expect(commander.intent(orc)).toMatchObject({ command: { type: 'attack', target: 'orc' } })
   })
+})
+describe('with Rapid Shot switched on, a plain attack', () => {
+  const archer = () => ({ ...hero('fighter', 3), scores: { str: 10, dex: 16, con: 10, int: 10, wis: 10, cha: 10 }, equipment: [{ item: 'item.shortbow' }], feats: ['feature.point-blank-shot', 'feature.rapid-shot'] })
+  const orc = at(7.5, 3.5, 'orc')
+  const ready = async () => {
+    const t = await table('brana', [{ hero: archer(), at: [1, 3] }, { monster: 'creature.ogre', at: [20, 9] }, { monster: 'creature.orc', at: [7, 3] }])
+    expect(t.commander.intent(orc)).toMatchObject({ command: { type: 'attack' } })
+    await t.session.order({ type: 'use', actor: 'brana', action: 'action.rapid-shot' })
+    return t
+  }
+  test('looses both arrows while the whole turn is there, one press each', async () => {
+    const { commander, click, session } = await ready()
+    expect(commander.intent(orc)).toMatchObject({ command: { type: 'full-attack', target: 'orc' } })
+    commander.pointAt('orc')
+    expect(commander.hint()!.lines.join()).toMatch(/2 attacks/)
+    const bow = commander.kitOf('brana').find((a) => a.shortcut.kind === 'attack')!
+    expect(bow.text).toMatch(/^All 2 attacks if the whole turn is still there/)
+    commander.use(bow.shortcut)
+    await click(orc)
+    expect(commander.attacksLeft?.left).toBe(1)
+    await click(at(20.5, 9.5, 'ogre'))
+    expect(session.snapshot.log.filter((l) => /^Brana .*(Orc|Ogre) \(/.test(l.text))).toHaveLength(2)
+    expect([commander.armed, commander.attacksLeft]).toEqual([null, null])
+  })
+  test('is one shot without the penalty when there is no time for more, and says so', async () => {
+    const { commander, turn } = await ready()
+    turn({ move: 0 })
+    expect(commander.intent(orc)).toMatchObject({ command: { type: 'attack', target: 'orc' } })
+    commander.pointAt('orc')
+    const hint = commander.hint()!
+    expect(hint.lines).toContain('One attack only. All 2 take the whole turn')
+    expect(hint.sums![0]!.parts.map((it) => it.label)).not.toContain('Rapid Shot')
+  })
+})
+test('with Cleave switched on, a plain attack goes to where the blow goes on to somebody else', async () => {
+  const cleaver = { ...hero('fighter', 3), equipment: [{ item: 'item.greatsword' }], feats: ['feature.power-attack', 'feature.cleave'] }
+  const { commander, session } = await table('brana', [{ hero: cleaver, at: [3, 1] }, { monster: 'creature.orc', at: [5, 5] }, { monster: 'creature.wolf', at: [5, 6] }])
+  const end = () => { const it = commander.intent(at(5.5, 5.5, 'orc')); return it && 'command' in it && it.command.type === 'move' ? [it.command.path.at(-1)!.y, it.then?.type] : it }
+  expect(end()).toEqual([4, 'attack'])
+  await session.order({ type: 'use', actor: 'brana', action: 'action.cleave' })
+  expect(end()).toEqual([5, 'attack'])
 })
 test('a full attack takes the 5-foot step it needs, and no walk', async () => {
   const { commander, click, session } = await table('pell', [{ hero: hero('rogue', 3), at: [3, 3] }, { monster: 'creature.ogre', at: [5, 3] }, { monster: 'creature.orc', at: [3, 9] }])

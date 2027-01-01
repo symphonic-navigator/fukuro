@@ -1,0 +1,8 @@
+id: action.rapid-shot
+name: Rapid Shot
+shelf: [Ranged, Damage]
+text: "Switched on, a shot with the whole turn still there is a full attack with one more shot, all of them at -2. With only one action it stays a single shot, without the -2."
+cost: free
+target: { kind: self }
+toggle: feature.rapid-shot-stance
+glyph: volley
