@@ -1,6 +1,6 @@
 // Things that stand in a fight: levers, barrels, catapults. They can be used, and some can be broken.
 import { areaOf, aimProblem, perform, rangeSquares, type Aim } from './actions.ts'
-import { fight, mainWeapon, profile, provoke, weaponsOf } from './combat.ts'
+import { fight, mainWeapon, profile, provoke, weaponNames, weaponsOf } from './combat.ts'
 import { facesOf, goodFaces, type Roll } from './faces.ts'
 import { stack, type CountedPart, type Part } from './bonus.ts'
 import { parseDice } from './expr.ts'
@@ -97,7 +97,7 @@ export function previewSmash(w: World, id: string, name: string, weapon = mainWe
   const extra: Part[] = []
   const add = (value: number, label: string) => value !== 0 && extra.push({ value, type: 'untyped', label, source: `situation/${label}` })
   if (p.ranged) add(-2 * Math.max(0, Math.ceil(space.distanceOf(space.map(w), space.squaresOf(w, id), squaresOfFixture(thing)) / Math.max(5, p.range)) - 1), 'range')
-  if (p.weapon && !w.rule(id, 'proficient', { tags: [p.weapon.training, w.itemState(weapon).base] })) add(-4, 'not proficient')
+  if (p.weapon && !w.rule(id, 'proficient', { tags: [p.weapon.training, ...weaponNames(w.content, w.itemState(weapon).base)] })) add(-4, 'not proficient')
   const attack = stack([...w.stat(id, 'attack', query).parts, ...extra])
   return { roll: { goal: thing.breaks!.ac, bonus: attack.total }, parts: attack.parts, damage: w.stat(id, 'damage.weapon', query).parts, dice: p.dice, types: p.types, ranged: p.ranged, label: p.name }
 }

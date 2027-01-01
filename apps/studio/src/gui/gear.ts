@@ -9,7 +9,7 @@ import { takeItem } from '../game/hold.ts'
 import { glyphOfSlot } from '../game/item-looks.ts'
 import { arrangeSets, arranging, fitsHands, hasSets, holds, nextSet, replaceable, resetSets, setsNow, swapped, takeSet, toggled, turnOfSets, wayBack } from '../game/sets.ts'
 import type { Studio } from '../studio.ts'
-import { changesFor, fitFor, likeOf, nameOfSlot, nameOfThing, once, pounds, sheetOfThing, showsFit, sifted, siftingOf, siftingOrders, signOfFit, thingOf, verdictOf, type Changed } from './things.ts'
+import { changesFor, featsOfParty, fitFor, likeOf, nameOfSlot, nameOfThing, once, pounds, sheetOfThing, showsFit, sifted, siftingOf, siftingOrders, signOfFit, thingOf, verdictOf, type Changed } from './things.ts'
 import { bothHands, keeperIn, readyOf, setsShown } from './weapon-sets.ts'
 
 const SHOWN = ['ac', 'attack', 'damage', 'speed', 'hp', 'save.fort', 'save.ref', 'save.will']
@@ -285,7 +285,7 @@ export function gearOf(studio: Studio): Pages['gear'] {
         const [a, b] = [now, then].map((list) => list.find((m: Measure) => m.key === key))
         return a && b ? [{ id: key, name: key === 'ac' ? 'Armor' : a.name, now: a.text, then: b.text, change: a.text === b.text ? null : b.value > a.value ? 'up' as const : 'down' as const }] : []
       }),
-      now: item?.id ?? (empty === null ? null : `${SLOT}${empty}`), about: item && sheetOfThing(likeOf(item), content, { state, who: id, result: changed }, [], isQuest(goods, item.base), tells ? verdictOf(state, content, id, desk.party, likeOf(item), item.id) : null),
+      now: item?.id ?? (empty === null ? null : `${SLOT}${empty}`), about: item && sheetOfThing(likeOf(item), content, { state, who: id, result: changed }, [], isQuest(goods, item.base), tells ? verdictOf(state, content, id, desk.party, likeOf(item), item.id) : null, tells ? featsOfParty(state, content, id, desk.party, item.base) : []),
       lies: !item ? null : inWorn !== null ? `${state.creatures[id]!.name} ${inWorn.endsWith('hand') ? 'holds' : 'wears'} it: ${nameOfSlot(inWorn, content).toLowerCase()}.` : item.where.at === 'ground' ? 'On the ground, close by.' : lies?.keeper ? keptBy(state, lies.keeper) : ours ? 'In the bag of the party.' : 'In the backpack.',
       acts: bare([...use, ...alone]), costs: !state.encounter ? null : command ? (sets && item && isHand(item) ? null : 'Takes a move action.') : drink?.cost === 'standard' ? 'Takes a standard action.' : null,
       empty: empty === null ? null : { name: nameOfSlot(empty, content), fits: all.map((s) => state.items[s.items[0]!]!).filter((i) => slotsOf(i).includes(empty)).map((i) => nameOfThing(likeOf(i), content)), takes: bag.filter((it) => slotsOf(it.item).includes(empty)).map((it) => it.item.id) },

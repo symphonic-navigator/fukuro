@@ -1,5 +1,5 @@
 // What lies in the bag, in a chest, on the ground or on a shelf: sorted into stacks, and moved from one to the other.
-import { BAG, NOTES, bagSize, change, container, itemsIn, keeperOf, look, takeBack, weightIn, worthOf, type Content, type GameState, type ItemSpec, type ItemState, type Keeper, type World } from '@fukuro/rules'
+import { BAG, NOTES, bagSize, change, container, itemsIn, keeperOf, look, takeBack, weaponKind, weightIn, worthOf, type Content, type GameState, type ItemSpec, type ItemState, type Keeper, type World } from '@fukuro/rules'
 import type { StoryWorld } from './story.ts'
 
 /** What the party has left at home. */
@@ -65,6 +65,14 @@ export function nameOfItem(content: Content, spec: ItemSpec): string {
   if (spec.name) return spec.name + left
   const words = (spec.properties ?? []).map((p) => { const [id, choice] = p.split(':'); return content.feature(id!).name + (choice ? ` (${choice})` : '') })
   return [spec.enhancement ? `+${spec.enhancement}` : spec.masterwork ? 'Masterwork' : '', ...words, content.item(spec.item).name].filter(Boolean).join(' ') + left
+}
+/** What a weapon is if its name does not say so: "Heavy Mace" for an old bell clapper. Null: there is nothing to add. */
+export function kindOfWeapon(content: Content, spec: Pick<ItemSpec, 'item' | 'name'>): string | null {
+  const own = content.item(spec.item)
+  if (!own.weapon) return null
+  const kind = content.item(weaponKind(content, spec.item)).name
+  const words = (text: string) => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `
+  return words(spec.name ?? own.name).includes(words(kind)) ? null : kind
 }
 export function categoryOf(deps: GoodsDeps, base: string): Category {
   const item = deps.content.item(base)

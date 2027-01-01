@@ -1,6 +1,7 @@
 // Lists to choose from: feats, skills, spells and whatever a class lets somebody pick. What stands on a card, by which tags one finds it, and what a press on it does.
 // Group and tags come from `shelf` in the content: docs/cookbook/sort-what-players-choose-from.md. No window here, and nothing about a hero who is made only.
-import { splitChoice, type Content, type Favor, type GameState, type LevelUp, type OutlookStep } from '@fukuro/rules'
+import { nameOfItem, specOf } from '@fukuro/crpg'
+import { BAG, keeperOf, splitChoice, weaponKind, type Content, type Favor, type GameState, type LevelUp, type OutlookStep } from '@fukuro/rules'
 import type { Pill } from '@fukuro/ui'
 import { isGlyph, type GlyphName } from '@fukuro/ui/glyphs'
 import { howOf } from '../gui/action-facts.ts'
@@ -103,6 +104,18 @@ export function featCards(sheet: LevelSheet, content: Content): Card[] {
 /** What a feat can be chosen for, such as weapons, and which of it is `there` already. Null: nothing has to be said. */
 export const forWhat = (content: Content, { id, had = [], only }: Pick<Card, 'id' | 'had' | 'only'>): (Named & { there: boolean })[] | null =>
   optionsAfter(content, id)?.filter((it) => only === undefined || only.includes(it.value)).map((it) => ({ ...it, there: had.includes(it.value) })) ?? null
+/** The same for the question which one: what the hero has with them comes first, and says so. A bell clapper stands at the heavy mace, because that is what it is. */
+export function forWhich(state: GameState, content: Content, hero: string, card: Pick<Card, 'id' | 'had' | 'only'>): (Named & { there: boolean; mine: string | null })[] {
+  const mine = new Map<string, Set<string>>()
+  for (const it of Object.values(state.items)) {
+    const { where } = it
+    const near = where.at === 'in' ? where.container === BAG && [null, hero].includes(keeperOf(state, it.id)?.creature ?? null) : 'creature' in where && where.creature === hero
+    if (!near || !content.item(it.base).weapon) continue
+    const kind = weaponKind(content, it.base)
+    mine.set(kind, (mine.get(kind) ?? new Set()).add(nameOfItem(content, specOf(it))))
+  }
+  return (forWhat(content, card) ?? []).map((it) => ({ ...it, mine: mine.has(it.value) ? [...mine.get(it.value)!].join(', ') : null })).sort((a, b) => Number(b.mine !== null) - Number(a.mine !== null))
+}
 /** What a press did: a new plan, a question that comes first, or why nothing happened. */
 export type Pressed = { plan: LevelUp; say?: string } | { ask: string } | { say: string }
 /** Takes a feat, or puts it back. It goes into the narrowest place where it fits, so that the wide ones stay free. */

@@ -1,5 +1,5 @@
 // Which sounds belong to a step, a blow, a spell or a fall. Only names, best one first: whoever plays them takes the first that somebody has recorded.
-import { naturalAttack, type Action, type Content, type GameEvent, type World } from '@fukuro/rules'
+import { naturalAttack, weaponKind, type Action, type Content, type GameEvent, type World } from '@fukuro/rules'
 import type { CueSound, Step } from '@fukuro/render'
 
 type Attack = Extract<GameEvent, { type: 'attack' }>
@@ -46,7 +46,7 @@ export function blowSounds(w: World, event: Attack): { strike: CueSound[]; fligh
   const names = [...(own ? [`hit-${own}`] : []), ...(kind?.weapon?.types ?? natural?.types ?? ['bludgeoning']).map((type) => `hit-${type}`), 'hit']
   const [strike, landing]: [CueSound[], CueSound[]] = [[], []]
   const at = event.ranged ? 1 : LANDS
-  if (event.ranged && !kind?.weapon?.melee) strike.push({ at: LEAVES, names: [...(own ? [`shoot-${own}`] : []), /crossbow/.test(item?.base ?? '') ? 'shoot-crossbow' : 'shoot-bow', 'shoot'] })
+  if (event.ranged && !kind?.weapon?.melee) strike.push({ at: LEAVES, names: [...(own ? [`shoot-${own}`] : []), /crossbow/.test(item ? weaponKind(content, item.base) : '') ? 'shoot-crossbow' : 'shoot-bow', 'shoot'] })
   else strike.push({ at: SWING, names: [kind?.weapon?.hands === 'two' ? 'swing-heavy' : 'swing-light', 'swing'] })
   if (event.outcome === 'hit' || event.outcome === 'critical') landing.push({ at, names })
   if (event.outcome === 'critical') landing.push({ at, names: ['hit-critical'] })

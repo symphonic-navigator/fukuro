@@ -1,5 +1,5 @@
 // An ability in words, for the card beside a slot and for the pages of the book.
-import type { Ability } from '@fukuro/crpg'
+import { featsFor, kindOfWeapon, type Ability } from '@fukuro/crpg'
 import type { FactSheet } from '@fukuro/game'
 import { actionDc, chargesOf, deviceOf, look, paidByRound, profile, spellbooks, type Content, type Cost, type GameState } from '@fukuro/rules'
 import { signed } from '@fukuro/ui'
@@ -16,12 +16,17 @@ function facts(ability: Ability, state: GameState, content: Content, id: string)
   const list: [string, string][] = []
   if (ability.weapon) {
     const weapon = ability.weapon
+    const item = state.items[weapon]
+    const kind = item && kindOfWeapon(content, { item: item.base, ...(item.name ? { name: item.name } : {}) })
+    if (kind) list.push(['Kind of weapon', kind])
     look(state, content, (w) => {
       const p = profile(w, id, weapon, { thrown: ability.shortcut.kind === 'attack' && ability.shortcut.thrown })
       const query = { tags: p.tags, weapon: p.ref, ability: p.ability, strength: p.strength }
       const damage = w.stat(id, 'damage.weapon', query).total
       list.push(['Attack', signed(w.stat(id, 'attack', query).total)], ['Damage', `${p.dice}${damage ? ` ${signed(damage)}` : ''}, ×${p.crit[1]}`])
     })
+    const feats = item ? featsFor(state, content, id, item.base) : []
+    if (feats.length > 0) list.push(['Feats for it', feats.map((it) => it.name).join(', ')])
   }
   const action = ability.action && content.has(ability.action) ? content.action(ability.action) : null
   const device = ability.shortcut.kind === 'device' && ability.item ? look(state, content, (w) => ({ ...deviceOf(w, ability.item!)!, charges: content.item(state.items[ability.item!]!.base).charges === undefined ? null : chargesOf(w, ability.item!) })) : null

@@ -1,7 +1,7 @@
 import { addItem, BAG, change, equip, giveItem, type GameState } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
-import { fitOf, passes, prepare, rankOf, SceneSchema } from '../src/index.ts'
+import { featsFor, fitOf, kindOfWeapon, measures, passes, prepare, rankOf, SceneSchema } from '../src/index.ts'
 
 const content = loadRules()
 /** Somebody of the third level who wears only this. */
@@ -64,4 +64,34 @@ test('the best comes first, and nothing is changed by asking', () => {
   const [a, b, c] = ['item.full-plate', 'item.padded', 'item.chain-shirt'].map((item) => fitOf(state, content, id, { spec: { item } }))
   expect([rankOf(c!), rankOf(b!), rankOf(a!)]).toEqual([0, 2, 3])
   expect(JSON.stringify(state)).toBe(before)
+})
+
+// ---- weapons with a name of their own ----
+
+const RUSTY = 'item.old-scimitar'
+test('a weapon with a name of its own says what it is, one that bears the name of its kind does not', () => {
+  const named = (item: string, name?: string) => kindOfWeapon(content, name === undefined ? { item } : { item, name })
+  expect([named('item.heavy-mace'), named(RUSTY), named('item.chain-shirt')]).toEqual([null, null, null])
+  expect(named('item.heavy-mace', 'Old Bell Clapper')).toBe('Heavy Mace')
+  expect(named('item.heavy-mace', "Grandfather's Heavy Mace")).toBeNull()
+  // A spear in the name of a shortspear would be no help, a word counts only as a whole.
+  expect(named('item.spear', 'Wolfspear')).toBe('Spear')
+  // What is of a kind says the kind, and not its usual name.
+  expect(named(RUSTY, 'Widowmaker')).toBe('Scimitar')
+})
+test('training and feats for a kind of weapon count for everything of that kind', () => {
+  // Rulebook: Weapon Focus gives +1 to hit, Weapon Specialization +2 damage, for one kind of weapon.
+  const withFeats = (...feats: string[]) => {
+    const { state, ids } = prepare(SceneSchema.parse({ name: 'T', size: [5, 5], creatures: [{ key: 'one', hero: { ...hero('fighter', 5), feats, classes: [{ id: 'class.fighter', level: 5 }], equipment: [] }, at: [1, 1] }] }), content, { seed: 1 })
+    const id = ids['one']!
+    const { state: then } = change(state, content, (w) => equip(w, id, giveItem(w, id, { item: RUSTY }), 'main-hand'))
+    const numbers = Object.fromEntries(measures(then, content, id).map((it) => [it.key, it.value]))
+    return { state: then, id, attack: numbers['attack']!, damage: numbers['damage']! }
+  }
+  const plain = withFeats()
+  const keen = withFeats('feature.weapon-focus:item.scimitar', 'feature.weapon-specialization:item.scimitar')
+  const other = withFeats('feature.weapon-focus:item.club')
+  expect([keen.attack - plain.attack, keen.damage - plain.damage, other.attack - plain.attack]).toEqual([1, 2, 0])
+  expect(featsFor(keen.state, content, keen.id, RUSTY)).toEqual([{ name: 'Weapon Focus', brings: '+1 to hit' }, { name: 'Weapon Specialization', brings: '+2 damage' }])
+  expect([featsFor(other.state, content, other.id, RUSTY), featsFor(keen.state, content, keen.id, 'item.club'), featsFor(keen.state, content, keen.id, 'item.chain-shirt')]).toEqual([[], [], []])
 })

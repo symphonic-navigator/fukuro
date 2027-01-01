@@ -1,5 +1,5 @@
 // Does a thing suit somebody? Three levels, worked out by the rules on a copy of the world. No list of items or classes anywhere.
-import { actionsOf, addItem, BAG, change, deviceOf, deviceProblem, hurdleOf, inSlot, isTwoHanded, look, parseDice, profile, setsOf, slotsFor, spellbooks, type Content, type GameState, type ItemSpec, type World } from '@fukuro/rules'
+import { actionsOf, addItem, BAG, change, deviceOf, deviceProblem, hurdleOf, inSlot, isTwoHanded, look, parseDice, profile, setsOf, slotsFor, spellbooks, weaponFeats, weaponNames, type Content, type GameState, type ItemSpec, type World } from '@fukuro/rules'
 import { differences, measures, tryOn, without, type Difference, type Garment, type Measure } from './wear.ts'
 
 /** Somewhere in the bag, where it changes nothing. */
@@ -80,7 +80,7 @@ export function fitOf(now: GameState, content: Content, id: string, thing: Garme
 
     // ---- what harms ----
     const { weapon, armor } = base
-    const trained = (kind: string) => Boolean(w.rule(id, 'proficient', { tags: [kind, it.base] }))
+    const trained = (kind: string) => Boolean(w.rule(id, 'proficient', { tags: [kind, ...weaponNames(content, it.base)] }))
     const bad: string[] = []
     if (weapon && !trained(weapon.training)) bad.push(`Not trained with ${KINDS[weapon.training]}: −4 to hit`)
     if (armor && !trained(armor.kind)) bad.push(`Not trained with ${KINDS[armor.kind]}${armor.checkPenalty ? `: −${-armor.checkPenalty} to hit` : ''}`)
@@ -126,6 +126,13 @@ export function fitOf(now: GameState, content: Content, id: string, thing: Garme
     return say('good', fresh.length > 0 ? `${who} can do something new with it: ${fresh.map((a) => content.action(a).name).join(', ')}.` : `${gains.filter((d) => !/^(score|touch|flat|attack\.)/.test(d.key) || gains.length === 1).slice(0, 3).map((d) => d.name.replace(', uses', '')).join(', ')}.`, changes, { mixed: mixed && gains.length > 0 })
   })
 }
+
+/** Feats of somebody that are for this kind of weapon, with what they bring: "Weapon Focus", "+1 to hit". */
+export const featsFor = (state: GameState, content: Content, id: string, base: string): { name: string; brings: string }[] =>
+  !state.creatures[id] || !content.item(base).weapon ? [] : look(state, content, (w) => weaponFeats(w, id, base).map(({ name, modifiers }) => ({
+    name, brings: modifiers.flatMap(({ stat, value }) => (typeof value === 'number' && BRINGS[stat] ? [`${value < 0 ? `−${-value}` : `+${value}`} ${BRINGS[stat]}`] : [])).join(', '),
+  })))
+const BRINGS: Record<string, string> = { attack: 'to hit', 'damage.weapon': 'damage' }
 
 // ---- filters ----
 

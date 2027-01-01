@@ -11,7 +11,7 @@ export function optionsAfter(content: Content, feature: string): Named[] | null 
   const { tags } = content.feature(feature)
   const asks = asksOf(content, content.feature(feature))
   if (asks) return Object.entries(asks).map(([value, { name, text }]) => ({ value, label: name, ...(text === undefined ? {} : { text }) }))
-  if (tags.includes('needs-weapon')) return content.ofKind('item').filter((i) => i.weapon).map((i) => ({ value: i.id, label: i.name })).sort((a, b) => (a.label < b.label ? -1 : 1))
+  if (tags.includes('needs-weapon')) return content.ofKind('item').filter((i) => i.weapon && i.weapon.kind === undefined).map((i) => ({ value: i.id, label: i.name })).sort((a, b) => (a.label < b.label ? -1 : 1))
   if (tags.includes('needs-school')) return content.ofKind('school').filter((it) => it.special).map((it) => ({ value: bareId(it.id), label: it.name }))
   if (tags.includes('needs-skill')) return content.ofKind('skill').map((s) => ({ value: s.id, label: s.name })).sort((a, b) => (a.label < b.label ? -1 : 1))
   return null
