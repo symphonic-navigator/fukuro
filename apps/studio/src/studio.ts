@@ -239,7 +239,7 @@ export class Studio {
     wait: (seconds, done) => { const it = { left: seconds, done }; this.#pauses.add(it); return () => this.#pauses.delete(it) },
     speaking: (who) => this.stage?.setTalking(who, mouthNow),
     gesture: (who, movement) => { const wrong = unknownMovement(movement, this.movements); if (wrong) console.warn(wrong); else this.stage?.gesture(who, movement) },
-    line: (line) => { this.bark = line; this.#changed() }, least: 3, covered: () => this.backstage.combat.banner !== null || voiceSounds(),
+    line: (line) => { this.bark = line; this.#changed() }, least: 3, covered: () => this.backstage.combat.banner !== null || voiceSounds() || this.curtain?.dark === true,
   })
   readonly tray = new Tray({
     shown: () => this.settings.rolls, hurried: () => Boolean(this.tale?.talk) && uiWidth() < 900, speed: () => this.pace, changed: () => this.#changed(),
@@ -939,10 +939,11 @@ export class Studio {
     this.#changed()
   }
   /** Stops time and sound, and lets them go on. */
-  pause(on: boolean): void {
+  /** `aloud`: the sound goes on, so that whoever speaks can finish. */
+  pause(on: boolean, aloud = false): void {
     if (on === this.paused) return
     this.paused = on
-    restSound(on)
+    if (!aloud) restSound(on)
     this.backstage.shows.pause(on)
     if (this.stage) this.stage.speed = on ? 0 : this.pace
     this.#changed()
@@ -1155,7 +1156,7 @@ export class Studio {
     this.#bring(beginning.state)
     this.#unwatch?.()
     this.overture.end()
-    this.tale?.close()
+    this.tale?.close(Boolean(told?.arrived))
     this.tale = null
     this.#fighting = false
     this.session?.close()
@@ -1467,7 +1468,8 @@ export class Studio {
       const { selected } = desk ?? {}
       const from = this.place
       this.place = journey.to
-      this.#open({ scene, ids: world.ids, state: world.game, log: session.real.log, bars: session.bars, spellLists: session.spellLists, loreRead: session.loreRead, portraits: { ...portraitsOf(scene, world.ids), ...session.portraits } }, { arrived: { game: { ...game, world }, from } })
+      this.#open({ scene, ids: world.ids, state: world.game, log: session.real.log, bars: session.bars, spellLists: session.spellLists, loreRead: session.loreRead, portraits: { ...portraitsOf(scene, world.ids), ...session.portraits } }, { arrived: { game: { ...game, world }, from, unsaid: tale.unsaid } })
+      this.barker.only((who) => this.tale?.isHere(who) ?? false)
       if (selected && world.places[selected] && this.desk) this.desk.selected = selected
     } catch (error) {
       if (this.tale === tale) { this.curtain = null; this.place = tale.game.world.scene }
@@ -1478,9 +1480,9 @@ export class Studio {
     // Not before there is something to see.
     await this.#seen()
     await this.#after(0.35)
-    // Nobody says anything in the dark.
+    // Nobody begins to say anything in the dark, but whoever is speaking finishes.
     const rested = this.paused
-    this.pause(true)
+    this.pause(true, voiceSounds())
     await this.arrival.settle((share) => { if (this.curtain?.dark && this.curtain.share !== share) { this.curtain = { ...this.curtain, share }; this.#changed() } })
     if (!rested) this.pause(false)
     const curtain = this.curtain

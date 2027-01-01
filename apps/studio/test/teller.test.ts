@@ -145,3 +145,12 @@ test('whoever is hushed gives back what nobody has heard, and a line with a paus
   seen.end()
   expect(teller.hush()).toEqual([])
 })
+test('whoever stays behind says nothing more, but the one who is speaking finishes', () => {
+  const { teller, seen } = open()
+  teller.add([...lines, { id: 'fine', who: null, text: 'Fine.' }])
+  teller.only((who) => who === null)
+  expect(seen.log).toEqual(['line-come-in.mp3'])
+  seen.end()
+  seen.end()
+  expect(seen.log.at(-1)).toBe('line-fine.mp3')
+})
