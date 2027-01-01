@@ -37,7 +37,7 @@ import { Backstage } from './game/backstage.ts'
 import { wordsAt } from './game/combat.ts'
 import { Overture } from './game/overture.ts'
 import type { Why } from './story/meeting.ts'
-import { addChapters, goTo } from './game/book.ts'
+import { addChapters, goTo, readsNow } from './game/book.ts'
 import { Commander } from './game/commander.ts'
 import { Desk } from './game/desk.ts'
 import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
@@ -310,7 +310,11 @@ export class Studio {
   /** Time goes by, in seconds. */
   tick(seconds: number): void {
     if (this.paused || !this.guard.ok) return
-    this.overture.tick(seconds)
+    const { reading } = this
+    // Whoever had to wait for the player acts now.
+    if (this.#read !== null && reading === null) this.session?.goOn()
+    this.#read = reading
+    if (reading === null) this.overture.tick(seconds)
     if (this.overture.now || this.#spreads) this.stage?.spread(this.overture.ring)
     this.#spreads = this.overture.now !== null
     for (const it of [...this.#pauses]) if ((it.left -= seconds) <= 0) (this.#pauses.delete(it), it.done())
@@ -330,6 +334,9 @@ export class Studio {
       if (this.mode === 'play' && this.session?.scene.shows.some((it) => it.area !== undefined) && this.areas.join() !== before) this.#changed()
     }
   }
+  /** The page or the wheel for which time stands still. Sound, music, weather and what moves on the spot go on. */
+  get reading(): string | null { return this.mode === 'play' ? readsNow(this) : null }
+  #read: string | null = null
   #unheard = 0
   #areas: readonly string[] = []
   #areasOf: Scene | null = null
@@ -1171,6 +1178,7 @@ export class Studio {
     session.bars = { ...this.#oldBars(), ...session.bars }
     this.commander = new Commander(session)
     session.difficulty = this.difficulty()
+    session.holds = () => this.reading !== null
     session.score.linger = 900
     session.score.onBreak = ON_BREAK.includes(this.settings.onBreak) ? this.settings.onBreak : 'ask'
     session.score.endTurns = this.settings.endTurns
@@ -1191,7 +1199,7 @@ export class Studio {
       this.tale = new Tale({
         again: (who, gold) => this.learnAgain(who, gold),
         story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1200, ending: (outcome, rounds) => this.backstage.ending(outcome, rounds), ended: (outcome, { title, sub }) => { this.backstage.combat.pop(outcome, title, sub); this.#changed() }, cheers: () => this.backstage.combat.banner?.kind === 'won', stops: () => this.settings.stops, begins: () => wordsAt(this.combatWords, beginning.scene.combat).begin, opens: (why, at) => this.#opens(why, at), ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), dream: () => this.dreams.begin(), tell: (lines, after) => (after ? this.teller.add(lines) : this.teller.tell(lines)), answer: (line) => this.settings.volume > 0 && this.teller.begin(line), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, nights: scripts.nights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { this.#settle(); desk.follow(); this.#frameMeeting(); this.#changed() },
-        reading: () => desk.page !== null,
+        reading: () => desk.page !== null, holds: () => this.reading !== null,
         screen: {
           setActors: (views) => this.stage?.setActors(views), play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), tell: (throws) => this.tray.tell(throws), skip: () => { this.tray.skip(); this.stage?.skip() },
           pose: (poses) => { if (!this.making) this.stage?.pose(poses) }, setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,
