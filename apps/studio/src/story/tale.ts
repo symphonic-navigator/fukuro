@@ -19,7 +19,7 @@ import { spotWords, standingWords, type SpotWords, type StandingWords } from './
 import { knownTo, toldOf, wayShown } from './shown.ts'
 import { along, cutSquares, findWay, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, CarriedLight, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
-import { change, removeItem, space, BAG, together, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type CommandOf, type Content, type GameEvent, type GameState, type Point, type Roll, leaningShown, leanOf, type Lean } from '@fukuro/rules'
+import { bareId, change, removeItem, space, BAG, together, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type CommandOf, type Content, type GameEvent, type GameState, type Point, type Roll, leaningShown, leanOf, type Lean } from '@fukuro/rules'
 import { answersOf, dialoguesWith, EVERYONE, OWN } from '@fukuro/story'
 import type { CheckDef, CheckView, Effect, Foreseen, Game, HelpView, Json, JournalEntry, Move, OptionView, OutsideEvent, Question, Report, Verdict, Wanting, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import { isPlain, type Hint } from '../game/commander.ts'
@@ -32,7 +32,7 @@ import { Plan, Reach, Strike, type Way } from './strike.ts'
 import { withKept } from '../game/preparing.ts'
 import { groundsOf } from '../game/grounds.ts'
 import { Showing, type Moving, type SequenceCamera } from './showing.ts'
-import { againProblem } from '../game/anew.ts'
+import { againProblem, type Teaches } from '../game/anew.ts'
 import { Atlas, marksOf, type MapMark } from './atlas.ts'
 import { Counter, firstInWords, goodsDepsOf, inWords, placeOf, type Beside } from './goods.ts'
 
@@ -206,7 +206,7 @@ export interface TaleOptions {
   /** The party falls asleep. It resolves when the picture is dark; then it is morning, and the picture comes back by itself. Without it the morning is there at once. */
   dream?: () => Promise<void>
   /** Somebody learns everything anew, on a screen of their own. Gives the order for the rules, or null if they leave. Without it nobody can. */
-  again?: (who: string, gold: number) => Promise<CommandOf<'retrain'> | null>
+  again?: (who: string, teaches: Teaches) => Promise<CommandOf<'retrain'> | null>
   /** What the story can show, by the name it starts it with. */
   sequences?: Readonly<Record<string, Sequence>>
   /** The other scenes of the game, for quests that go on there. */
@@ -2793,7 +2793,7 @@ export class Tale {
     return this.#fight([...new Set([...against, ...story.hostile])].filter((c) => world.here.includes(c) && !story.fates[c]))
   }
   /** Somebody learns everything anew, and the party pays for it only then. */
-  async #again({ who, gold: price }: Record<string, Json>): Promise<void> {
+  async #again({ who, gold: price, everything, peoples }: Record<string, Json>): Promise<void> {
     const gold = Math.max(0, Number(price ?? 0))
     const id = who === undefined ? this.leader : this.creatureOf(String(who))
     const { content } = this.#o
@@ -2801,19 +2801,23 @@ export class Tale {
     const problem = id ? againProblem(this.game.world.game, content, id, gold, purse) : 'Nobody is there who could learn anew.'
     if (problem) this.#complain(problem)
     this.#o.changed()
-    const order = problem ? null : (await this.#o.again?.(id!, gold)) ?? null
+    const order = problem ? null : (await this.#o.again?.(id!, { gold, everything: everything === true && this.isHero(id!), peoples: [peoples ?? []].flat().map(String) })) ?? null
     if (this.#closed) return
     let { world } = this.game
     let outcome = 'left'
+    const before = world.game.creatures[id ?? '']
+    const events: OutsideEvent[] = []
     if (order) {
       const done = execute(world.game, order, content)
       if (done.status === 'done') {
         world = { ...world, game: done.state }
         if (gold > 0) world = this.story.host.apply(world, { do: 'pay', with: { gold } }, null)
         outcome = 'done'
+        const after = world.game.creatures[id!]!
+        if (before?.ancestry && after.ancestry && after.ancestry !== before.ancestry) events.push({ type: 'reborn', from: bareId(before.ancestry), to: bareId(after.ancestry), ...(before.pronoun ? { was: before.pronoun } : {}) })
       } else this.#complain(done.status === 'rejected' ? done.reason : 'Not now.')
     }
-    const done = this.story.report(this.game, { world, events: [{ type: 'action', action: 'retrain', outcome }] })
+    const done = this.story.report(this.game, { world, events: [...events, { type: 'action', action: 'retrain', outcome }] })
     this.game = done.game
     this.#tell(done.events)
     this.#settle()
