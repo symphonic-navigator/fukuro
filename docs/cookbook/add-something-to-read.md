@@ -55,6 +55,14 @@ Use this for everything the party picks up only for the words on it. It does not
    effects: [{ say: bark.about-the-letter }]
    ```
 
+6. To let somebody say a word when the player has read it, wait for `has-read`. It happens once per note, when the page is closed again. Written over several barks or lines with their own `when`, each companion has an opinion of their own:
+
+   ```yaml
+   when: { happened: has-read, with: { item: item.torn-letter } }
+   once: true
+   effects: [{ say: bark.what-a-letter }]
+   ```
+
 ## Check
 
 ```sh

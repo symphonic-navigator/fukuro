@@ -68,6 +68,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let enemies use a new spell or ability well | [let-enemies-use-an-ability.md](let-enemies-use-an-ability.md) |
 | Move slow work off the main thread | [let-a-worker-help.md](let-a-worker-help.md) |
 | Add furniture, a house, a lamp or a tree, also from a model file, and make it easy to find | [add-an-asset.md](add-an-asset.md) |
+| Let stones lie around: boulders, slabs, pebbles, rubble, with moss and wear | [make-a-stone.md](make-a-stone.md) |
 | Dress a scene by hand: drag things into it, turn and color them, strew a wood | [dress-a-scene-by-hand.md](dress-a-scene-by-hand.md) |
 | Draw a floor, stairs, or a thing that moves | [draw-a-floor-or-stairs.md](draw-a-floor-or-stairs.md) |
 | Let heroes heal, bless and drink potions while nobody fights | [let-heroes-use-abilities-on-the-road.md](let-heroes-use-abilities-on-the-road.md) |

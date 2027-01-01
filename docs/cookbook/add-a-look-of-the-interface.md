@@ -32,6 +32,8 @@ Use this when every game should be able to choose frames, buttons and wheels mad
 
    Take the size of the pictures that are there: a frame is cut into nine, corners stay and edges repeat, and where it is cut stands in `packages/ui/src/skin/skin.css`, at `--slice`. Both pictures of a part have the same shape, only the light differs.
 
+   `chosen.webp`, the golden rope around the selected hero, belongs to no look: it is the same in all of ours, so that players always find it. Leave it as it is.
+
    The script draws such pictures as little landscapes with two lights. In it, a material is an entry in `LIGHT`, `ROPE`, `BEAD` and `HEART`, and one in each part:
 
    ```sh
