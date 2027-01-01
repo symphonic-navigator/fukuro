@@ -1,7 +1,7 @@
 // Everything a creature can be told to do in a fight. Each command first says whether it is possible.
 import { z } from 'zod'
 import { aidProblem } from './aid.ts'
-import { actionsOf, aimProblem, begin, cast, castable, costOf, lose, needProblem, switchesOff, useAction, type Aim } from './actions.ts'
+import { actionsOf, aimProblem, begin, cast, castable, costOf, lose, needProblem, insteadOfAttack, switchesOff, useAction, type Aim } from './actions.ts'
 import { equip, inSlot, removeItem, rest, slotsFor, unequip } from './build.ts'
 import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
 import * as combat from './combat.ts'
@@ -115,14 +115,20 @@ const owns = (w: World, id: string, item: string): string | null => {
 const inHands = (w: World, slot: Slot): string | null => (w.content.slots.some((it) => it.quick && it.id === `slot.${slot}`) ? null : 'takes too long in a fight')
 const attackShape = { target: z.string(), weapon: z.string().optional(), thrown: z.boolean().default(false) }
 
-function strike(w: World, id: string, target: string, slot: combat.AttackOptions['slot'], options: { thrown?: boolean; tags?: string[] } = {}): void {
+/** What comes before a blow: whoever has waited for it, and the attacks it provokes. False: nothing comes of it any more. */
+function begins(w: World, id: string, target: string, weapon: string, thrown = false): boolean {
   combat.triggerReady(w, 'enemy-attacks', id)
-  if (!w.isUp(id) || !w.rule(id, 'can-act')) return
-  const p = combat.profile(w, id, slot.weapon, { thrown: options.thrown ?? false })
+  if (!w.isUp(id) || !w.rule(id, 'can-act')) return false
+  const p = combat.profile(w, id, weapon, { thrown })
   if (p.ranged && w.rule(id, 'provokes-by-shooting', { tags: p.tags })) combat.provoke(w, id, 'shooting')
-  if (slot.weapon === 'unarmed' && !w.rule(id, 'unarmed-threatens')) combat.provoke(w, id, 'maneuver', { only: target })
-  if (!w.isUp(id)) return
+  if (weapon === 'unarmed' && !w.rule(id, 'unarmed-threatens')) combat.provoke(w, id, 'maneuver', { only: target })
+  if (!w.isUp(id)) return false
   breakPeace(w, id, target)
+  return true
+}
+function strike(w: World, id: string, target: string, slot: combat.AttackOptions['slot'], options: { thrown?: boolean; tags?: string[] } = {}): void {
+  const p = combat.profile(w, id, slot.weapon, { thrown: options.thrown ?? false })
+  if (!begins(w, id, target, slot.weapon, options.thrown)) return
   combat.resolveAttack(w, { attacker: id, target, slot, ...options })
   if (options.thrown && w.state.items[slot.weapon]) {
     const at = combat.fight(w).positions[target]
@@ -294,7 +300,13 @@ export const COMMANDS = {
     run(w, c) {
       const weapon = c.weapon ?? combat.mainWeapon(w, c.actor)
       pay(w, c.actor, 'standard')
-      strike(w, c.actor, c.target, { weapon, label: 'attack', penalty: 0, offHand: false }, { thrown: c.thrown })
+      if (!insteadOfAttack(w, c.actor, c.target, weapon, c.thrown)) strike(w, c.actor, c.target, { weapon, label: 'attack', penalty: 0, offHand: false }, { thrown: c.thrown })
+      else if (begins(w, c.actor, c.target, weapon)) {
+        // Whoever waited for this blow may have changed who stands where.
+        const action = insteadOfAttack(w, c.actor, c.target, weapon)
+        if (action) useAction(w, c.actor, action, { targets: [c.target] })
+        else combat.resolveAttack(w, { attacker: c.actor, target: c.target, slot: { weapon, label: 'attack', penalty: 0, offHand: false } })
+      }
       turnOf(w, c.actor).hits = []
     },
   }),

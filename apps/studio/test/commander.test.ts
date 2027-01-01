@@ -1,6 +1,6 @@
 import { begin, prepare, SceneSchema, type SceneCreature } from '@fukuro/crpg'
 import type { Hit } from '@fukuro/render'
-import { rulesPack } from '@fukuro/rules-data'
+import { rulesContent, rulesPack } from '@fukuro/rules-data'
 import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { buildContent, change, CORE, currentActor, defineActionHandler, hide, look, reveal, setAid, targetProblem } from '@fukuro/rules'
 import { describe, expect, test } from 'vitest'
@@ -11,6 +11,8 @@ import { Session } from '../src/game/session.ts'
 import { actorsOf } from '../src/game/looks.ts'
 
 const content = loadRules()
+/** As a game could have it: Cleave is a button of its own that is aimed, and no switch. */
+const aimed = rulesContent(loadDefinitions().map((it) => { const data = it.data as { id: string }; return data.id === 'feature.cleave' ? { ...it, data: { ...data, actions: ['action.cleaving-blow'] } } : it }))
 const quiet = { setActors() {}, async play() {}, skip() {} }
 const at = (x: number, y: number, actor: string | null = null): Hit => ({ point: { x, y }, square: { x: Math.floor(x), y: Math.floor(y) }, actor, thing: null })
 /** Everybody is played by hand, and `first` has the turn. */
@@ -251,10 +253,10 @@ test('a click on an enemy a few steps away walks up and strikes', async () => {
   expect(far.commander.intent(at(13.5, 9.5, 'ogre'))).toEqual({ problem: 'out of reach' })
 })
 test('Cleave walks up like any other blow, because it is a standard action', async () => {
-  const { session, commander } = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [3, 3] }, { monster: 'creature.ghoul', at: [7, 3] }])
+  const { session, commander } = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [3, 3] }, { monster: 'creature.ghoul', at: [7, 3] }], [], aimed)
   const ghoul = at(7.5, 3.5, 'ghoul')
-  commander.arm({ kind: 'action', action: 'action.cleave' })
-  expect(commander.intent(ghoul)).toMatchObject({ command: { type: 'move' }, then: { type: 'use', action: 'action.cleave', targets: ['ghoul'] } })
+  commander.arm({ kind: 'action', action: 'action.cleaving-blow' })
+  expect(commander.intent(ghoul)).toMatchObject({ command: { type: 'move' }, then: { type: 'use', action: 'action.cleaving-blow', targets: ['ghoul'] } })
   commander.point(ghoul)
   expect(commander.hint()).toMatchObject({ title: 'Cleave: Ghoul', lines: ['Walks 15 feet first'] })
   expect(commander.overlays()).toMatchObject({ marked: ['ghoul'], path: [{}, {}, {}] })
@@ -323,22 +325,22 @@ describe('trip, disarm and bull rush walk up like any other blow', () => {
   })
 })
 test('somebody who walks first can still cleave whom they reach', async () => {
-  const { session, commander } = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [3, 3] }, { monster: 'creature.ghoul', at: [7, 3] }])
+  const { session, commander } = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [3, 3] }, { monster: 'creature.ghoul', at: [7, 3] }], [], aimed)
   commander.click(at(6.5, 3.5))
   await settled()
-  commander.arm({ kind: 'action', action: 'action.cleave' })
+  commander.arm({ kind: 'action', action: 'action.cleaving-blow' })
   commander.click(at(7.5, 3.5, 'ghoul'))
   await settled()
   expect(session.snapshot.log.map((l) => l.text)).toContain('Haldor uses Cleave on Ghoul.')
 })
 test('whoever has moved and is still too far away does not walk on with the action the blow needs', async () => {
-  const { session, commander } = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [3, 3] }, { monster: 'creature.ghoul', at: [9, 3] }])
+  const { session, commander } = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [3, 3] }, { monster: 'creature.ghoul', at: [9, 3] }], [], aimed)
   const ghoul = at(9.5, 3.5, 'ghoul')
   commander.click(at(5.5, 3.5))
   await settled()
   const problem = { problem: 'out of reach, and no move action is left' }
   expect(commander.intent(ghoul)).toEqual(problem)
-  commander.arm({ kind: 'action', action: 'action.cleave' })
+  commander.arm({ kind: 'action', action: 'action.cleaving-blow' })
   expect(commander.intent(ghoul)).toEqual(problem)
   commander.click(ghoul)
   await settled()
@@ -617,8 +619,8 @@ test('the squares in range are those where the rules let somebody be a target', 
   }
 })
 test('a blade shows how far it reaches: from here, or from where one walks first', async () => {
-  const { commander } = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [3, 3] }, { monster: 'creature.ghoul', at: [7, 3] }])
-  commander.arm({ kind: 'action', action: 'action.cleave' })
+  const { commander } = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [3, 3] }, { monster: 'creature.ghoul', at: [7, 3] }], [], aimed)
+  commander.arm({ kind: 'action', action: 'action.cleaving-blow' })
   expect([...commander.overlays().squares!.range!].sort()).toEqual(['2,2', '2,3', '2,4', '3,2', '3,3', '3,4', '4,2', '4,3', '4,4'])
   commander.pointAt('ghoul')
   const goes = shownRange(commander)
@@ -727,16 +729,28 @@ test('squares are yellow where no action is left: walked too far, already used, 
   expect([...commander.overlays().squares!.reach!]).toEqual([])
 })
 test('Cleave is green only where it can go on to a second one, also after walking there', async () => {
-  const { commander } = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [3, 3] }, { monster: 'creature.ghoul', at: [4, 3] }, { monster: 'creature.ghoul', at: [4, 4] }, { monster: 'creature.wolf', at: [3, 1] }])
-  commander.arm({ kind: 'action', action: 'action.cleave' })
+  const { commander } = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [3, 3] }, { monster: 'creature.ghoul', at: [4, 3] }, { monster: 'creature.ghoul', at: [4, 4] }, { monster: 'creature.wolf', at: [3, 1] }], [], aimed)
+  commander.arm({ kind: 'action', action: 'action.cleaving-blow' })
   expect(wanted(commander)).toEqual(['ghoul-1', 'ghoul-2'])
   // It is still a blow against the wolf, and one is told what is missing.
   commander.pointAt('wolf')
   expect(commander.intent(commander.hit)).toHaveProperty('command')
   expect(commander.hint()!.warning).toBe('Only a part of it works: nobody beside them to go on to')
-  const far = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [2, 3] }, { monster: 'creature.ghoul', at: [6, 3] }, { monster: 'creature.ghoul', at: [6, 4] }, { monster: 'creature.wolf', at: [2, 7] }])
-  far.commander.arm({ kind: 'action', action: 'action.cleave' })
+  const far = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [2, 3] }, { monster: 'creature.ghoul', at: [6, 3] }, { monster: 'creature.ghoul', at: [6, 4] }, { monster: 'creature.wolf', at: [2, 7] }], [], aimed)
+  far.commander.arm({ kind: 'action', action: 'action.cleaving-blow' })
   expect(wanted(far.commander)).toEqual(['ghoul-1', 'ghoul-2'])
+})
+test('with Cleave switched on a plain attack says that it goes on, where it can, and does it', async () => {
+  const { session, commander } = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [3, 3] }, { monster: 'creature.ghoul', at: [4, 3] }, { monster: 'creature.ghoul', at: [4, 4] }, { monster: 'creature.wolf', at: [2, 2] }])
+  const goesOn = (who: string) => { commander.pointAt(who); return commander.hint()!.lines.some((l) => l.startsWith('Cleave: ')) }
+  expect(['ghoul-1', 'wolf'].map(goesOn)).toEqual([false, false])
+  await session.order({ type: 'use', actor: 'haldor', action: 'action.cleave', lasts: 'locked' })
+  expect(['ghoul-1', 'wolf'].map(goesOn)).toEqual([true, false])
+  expect(commander.hint()!.title).toBe('Greataxe: Wolf')
+  commander.pointAt('ghoul-1')
+  commander.click(commander.hit)
+  await settled()
+  expect(session.snapshot.log.map((l) => l.text)).toContain('Haldor uses Cleave on Ghoul 1.')
 })
 test('a trip shows whom it reaches too, without a run', async () => {
   const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [4, 3] }, { monster: 'creature.wolf', at: [12, 9] }])
@@ -889,7 +903,7 @@ describe('somebody stands over a fallen friend', () => {
     commander.arm({ kind: 'action', action: HELP })
     commander.pointAt('orc')
     expect(commander.hit!.actor).toBe('orc')
-    commander.arm({ kind: 'action', action: 'action.cleave' })
+    commander.arm({ kind: 'action', action: 'action.cleaving-blow' })
     if (commander.aiming()) expect(commander.intent(at(4.5, 3.5, 'pell'))).not.toHaveProperty('problem')
   })
 })

@@ -1,6 +1,6 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
 import { type Boon, averageHit, damageSpan, sees, whoMayStrike, actionDc, Company, signsOf, type PlaceGains, type Together, type BattleMap, fixtureArea, fixtureRange, operateProblem, pendingWork, smashChance, smashProblem, type Work,
-  disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, auraOf, auraReach, aurasAround, type AuraReach, canReach, caughtBy, change, chargePath, chargeTrouble, currentActor, fullAttack, facesOf, goodFaces, hitChance, isHarmful, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewDefensive, previewResistance, previewAid, previewSave, previewTouch, profile, rangeSquares, reachProblem, shortfall, space, threatenedSquares, threatLow, together,
+  disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, auraOf, auraReach, aurasAround, type AuraReach, canReach, caughtBy, change, chargePath, chargeTrouble, currentActor, fullAttack, facesOf, goodFaces, hitChance, insteadOfAttack, isHarmful, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewDefensive, previewResistance, previewAid, previewSave, previewTouch, profile, rangeSquares, reachProblem, shortfall, space, threatenedSquares, threatLow, together,
   spellbooks, tagsOf, unmoved, weaponSquares, worksWithoutRoll, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type MoveOption, type Peril, type Options, type Point, type SpellOption, type Victim, type World, } from '@fukuro/rules'
 import { spanWords } from '../gui/action-facts.ts'
 import { coats, coatsAgainst, delayTargets, HEROES, keyOf, kit, steeredBy, veilWords, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
@@ -1671,6 +1671,8 @@ export class Commander<B extends Board = Session> {
       const p = preview.profile
       const damage = w.stat(actor, 'damage.weapon', { tags: preview.tags, target: command.target, weapon: p.ref, ability: p.ability, strength: p.strength })
       const low = threatLow(w, actor, p, { tags: preview.tags, target: command.target, weapon: p.ref })
+      // What a stance makes of it, such as a cleave.
+      const instead = command.type === 'attack' ? insteadOfAttack(w, actor, command.target, slot.weapon, thrown) : null
       const lying = preview.parts.filter((it) => it.source === 'feature.prone').reduce((n, it) => n + it.value, 0)
       return {
         title: `${p.name}: ${w.name(command.target)}`, chance: hitChance(w, preview, actor),
@@ -1678,6 +1680,7 @@ export class Commander<B extends Board = Session> {
         lines: [
           `${signed(preview.bonus)} against AC ${preview.ac}`, ...(p.dice === '0' ? ['No damage', ...this.#bringsWith(w, actor, p.ref)] : [`${p.dice}${damage.total ? ` ${signed(damage.total)}` : ''} damage, ${Math.floor(averageHit(w, actor, command.target, preview))} on average, ${low < 20 ? `${low}–20` : '20'}/×${p.crit[1]}`]),
           ...(preview.veil ? [this.#veiled(preview.veil)] : []),
+          ...(instead ? [`${instead.name}: ${instead.text}`] : []),
           ...(options.lies ? [`From the ground${lying ? `: ${signed(lying)} to hit` : ''}`] : []),
           ...(full ? [attacksWords((options.fullAttack.running ? options.fullAttack.slots : slotsOf(w, actor, style)).length, options.fullAttack.running)] : []),
         ],

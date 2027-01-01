@@ -14,6 +14,7 @@ This happens by itself:
 - "Victory" pops up at the end, or that the party got away. Nobody begins to talk before it is gone. After a defeat the game asks what to do. Other messages, such as experience and what the enemies have left behind, wait until these words are gone.
 - When one of the party goes down, everything waits for a moment: large red words, a sound of its own, and the camera is there. Several who fall together share one moment. No line of yours is needed.
 - An enemy who falls is named above the action bar, in gold, with whoever did it: "Mira has slain Dire Rat". That one of the party is dying or dead stands there too, pale and slow. Those who fall together share the words, and a boss has its own. `fallen: false` under `combat` leaves both out.
+- A critical hit lands in slow motion, and the camera goes around it. `criticals: false` leaves it out: [stage-a-critical-hit.md](stage-a-critical-hit.md).
 - A boss falls slowly, and its whole name stands in the picture: `boss: true` on the creature, see [build-a-boss.md](build-a-boss.md).
 - The color of a word over a head says whether it is good for the party. Red numbers are ours, pale ones are theirs. A lost spell is called by its name.
 - Words and dice never lie over each other. The words wait until the last roll has been read, 2.5 seconds at most after it lies, and go at once when a new die falls. This holds for the banner of a show, too.

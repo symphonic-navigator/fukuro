@@ -108,6 +108,6 @@ it('says how long a spell takes that takes longer than a round', () => {
 it('a song goes on by itself, a stance is for this round', () => {
   const on = { road: false, pad: false }
   expect(untilWhen(ability('lea', 'action.inspire-courage'), content, on)).toBe('Goes on until you stop it. Each round costs one.')
-  expect(untilWhen({ ...ability('lea', 'action.fight-defensively'), action: 'action.animal-rage' }, content, on)).toBe('For this round. Held, it stays on until you switch it off. Each round costs one.')
-  expect(untilWhen(ability('lea', 'action.fight-defensively'), content, on)).toBe('For this round. Held, it stays on until you switch it off.')
+  expect(untilWhen({ ...ability('lea', 'action.fight-defensively'), action: 'action.animal-rage' }, content, on)).toBe('A switch. Press: on for this round. Hold: on until you switch it off. Each round costs one.')
+  expect(untilWhen(ability('lea', 'action.fight-defensively'), content, on)).toBe('A switch. Press: on for this round. Hold: on until you switch it off.')
 })

@@ -1,6 +1,7 @@
 // What the stage draws. It knows no rules: whoever uses it translates their world into these views.
 // One square is one unit. Scene (x, y) becomes (x, z) in 3D, and y points up.
 
+import type { Staging } from './flight.ts'
 import type { CarriedLight } from './carried.ts'
 
 export interface SceneView {
@@ -120,6 +121,8 @@ export interface Point2 { x: number; y: number; /** Feet above the ground. */ he
 export interface CueSound { at: number; names: readonly string[]; /** 1 is as usual. */ loud?: number }
 /** What is bad for the party: `grave` nobody may miss, `wound` is a critical blow. `dealt`: damage that others take. */
 export type Bad = 'grave' | 'bad' | 'wound' | 'dealt'
+/** A critical hit in slow motion. "usual": as the player has chosen it. "near": only closer and slower. Or said exactly, whatever the player has chosen. */
+export type Staged = 'usual' | 'near' | Staging
 export type Cue = { sounds?: readonly CueSound[] } & (
   /** `through` are the squares on the way. The figure rounds its corners. */
   | { type: 'move'; who: string; to: Point2 & { /** Into a hole, as in `ActorView`. */ down?: number; hangs?: boolean }; through?: Point2[]; push?: boolean
@@ -127,13 +130,13 @@ export type Cue = { sounds?: readonly CueSound[] } & (
       rush?: boolean
       /** A rush gets there no sooner than after so many seconds. They gather themselves that much longer first. */
       arrives?: number }
-  | { type: 'strike'; who: string; target: string; style: 'swing' | 'shoot' | 'bite'; /** A clip of the model in the place of the usual one. */ clip?: string; /** Right out of a rush: the arm is up already. */ rush?: boolean }
+  | { type: 'strike'; who: string; target: string; style: 'swing' | 'shoot' | 'bite'; /** A clip of the model in the place of the usual one. */ clip?: string; /** Right out of a rush: the arm is up already. */ rush?: boolean; staged?: Staged }
   /** Slow motion in the middle of a rush, for a blow at whoever rushes past. `again`: it is not the first one in this rush, and goes by faster. It lasts until `slow` is false or they rush on. */
   | { type: 'rush'; who: string; slow: boolean; again?: boolean }
   /** Throws itself against somebody, to push them back. */
   | { type: 'shove'; who: string; target: string }
   | { type: 'cast'; who: string; color: string; at?: Point2 }
-  | { type: 'projectile'; from: string; to: string | Point2; look: 'arrow' | 'bolt' | 'orb' | 'ray'; color: string }
+  | { type: 'projectile'; from: string; to: string | Point2; look: 'arrow' | 'bolt' | 'orb' | 'ray'; color: string; staged?: Staged }
   | { type: 'burst'; squares: string[]; color: string; /** Feet above the ground. */ height?: number }
   | { type: 'flash'; who: string; color: string }
   /** A ring of light runs over the squares, from somebody up to `reach`, in squares: a song begins. `rim`: they have an edge, and it lights up. Whom it reaches flashes as it passes. */

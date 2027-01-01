@@ -21,6 +21,7 @@ export { cuttable, dissolving, landGlow, landGlowFrom, swinging } from './shared
 export { isBehind, segmentsClose, Stage, type StageOptions, type Step } from './stage.ts'
 export { LEAST as LEAST_CALM } from './calm.ts'
 export { BULLET, creptAfter, rushAt, rushSeconds, WIND_UP } from './rush.ts'
+export { GREAT, NEAR, SHORT, type Criticals, type Staging } from './flight.ts'
 export { Tempo, type Rate } from './tempo.ts'
 export { Pace, RUNGS, type Level, type Quality, type QualityChoice, type Rung } from './pace.ts'
 export * from './spend.ts'
