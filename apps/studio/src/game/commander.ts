@@ -376,12 +376,15 @@ export class Commander<B extends Board = Session> {
     this.#changed()
   }
   /** Everything that works against somebody from here and in this turn, with the best place for whatever has an area. What leads through something bad is left out. */
-  openersAgainst(target: string): Opener[] {
+  openersAgainst(target: string): Opener[] { return this.#meaning(target, (kit) => kit.flatMap((ability) => this.#openerWith(ability, target) ?? [])) ?? [] }
+  /** Is there anything of that kind at all? */
+  opensAgainst(target: string): boolean { return this.#meaning(target, (kit) => kit.some((ability) => this.#openerWith(ability, target) !== null)) ?? false }
+  #meaning<T>(target: string, ask: (kit: Ability[]) => T): T | null {
     const { actor } = this
-    if (!actor) return []
+    if (!actor) return null
     const kept = [this.armed, this.chosen, this.#found, this.#eyed] as const
     this.#eyed = target
-    try { return this.kitOf(actor).flatMap((ability) => this.#openerWith(ability, target) ?? []) } finally { [this.armed, this.chosen, this.#found, this.#eyed] = kept }
+    try { return ask(this.kitOf(actor)) } finally { [this.armed, this.chosen, this.#found, this.#eyed] = kept }
   }
   #openerWith(ability: Ability, target: string): Opener | null {
     if (ability.problem !== null || ability.on !== null) return null

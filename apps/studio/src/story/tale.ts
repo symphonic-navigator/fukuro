@@ -5,7 +5,7 @@ import {
   changedClothes, wornByParty,
   belongsToParty, leftBehind, coins, dropItems, forSale, isForSale, keeping, load, lookedAt, markNew, moneyIn, stacksOf, unsellable, seatOf, restsHere, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, findsOf, isBlow, isStrike, kit, tells, throwsOf, fallTogether, type Ability,
-  eyeOf, foesInSight, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, bestPicker, type Picker, triedLock, triedTrap, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
+  eyeOf, foesInSight, RUN, regroup, setOff, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, bestPicker, type Picker, triedLock, triedTrap, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
   fileNotes, notesOf, readNote, isNeedless,
 } from '@fukuro/crpg'
 import type { ThingPicture } from '@fukuro/game'
@@ -27,7 +27,7 @@ import { actorOf, actorsOf, healthOf, lightCarriedBy, SIDE_COLORS } from '../gam
 import type { FindsWays } from '../game/minds.ts'
 import { withArranged, type Session } from '../game/session.ts'
 import { Readying } from './ready.ts'
-import { Plan, Reach, Strike } from './strike.ts'
+import { Plan, Reach, Strike, type Way } from './strike.ts'
 import { withKept } from '../game/preparing.ts'
 import { groundsOf } from '../game/grounds.ts'
 import { Showing, type Moving, type SequenceCamera } from './showing.ts'
@@ -36,7 +36,9 @@ import { Atlas, marksOf, type MapMark } from './atlas.ts'
 import { Counter, firstInWords, goodsDepsOf, inWords, placeOf, type Beside } from './goods.ts'
 
 /** How a fight begins: also with a spell, and with creatures that are no characters beside those that are. */
-interface Beginning extends Opening { /** Who has noticed whom, if that is why. */ noticed?: { by: string; who: string }; also?: string[]; cast?: { what: Ability['shortcut']; name: string; command: AnyCommand }; /** Whom the player has told `first` to strike. */ blow?: string; /** With what, if they have chosen a skill for it. */ what?: Ability['shortcut']; /** The player has read that nothing reaches them yet: no need to try it and say so again. */ idle?: boolean }
+/** `best`: who would begin, once it has been asked. */
+interface Plans { world: World; short: boolean; of: Map<string, Plan | null>; best?: { who: string; at: string } | null }
+interface Beginning extends Opening { /** Who has noticed whom, if that is why. */ noticed?: { by: string; who: string }; also?: string[]; cast?: { what: Ability['shortcut']; name: string; command: AnyCommand }; /** Whom the player has told `first` to strike. */ blow?: string; /** With what, if they have chosen a skill for it. */ what?: Ability['shortcut'] }
 /** The part of the stage a story needs; tests use a silent one. */
 export interface TaleScreen {
   setActors(views: ActorView[]): void
@@ -920,32 +922,62 @@ export class Tale {
   /** What the player reads about it. */
   get meetingWords(): { title: string; lines: string[] } | null {
     const { meeting, game: { world } } = this
-    return meeting && (meeting.do === 'sight' ? sightWords(world, this.deps, meeting, (id) => this.nameOf(id)) : strikeWords(world, this.deps, meeting, (id) => this.nameOf(id), this.plan && { way: this.plan.way, waits: this.plan.waits, noCharge: this.plan.noCharge, others: this.#othersWho(meeting) }))
+    return meeting && (meeting.do === 'sight' ? sightWords(world, this.deps, meeting, (id) => this.nameOf(id)) : strikeWords(world, this.deps, meeting, (id) => this.nameOf(id), this.plan && { waits: this.plan.waits, noCharge: this.plan.noCharge, closer: this.plan.way?.closer?.feet ?? null }))
   }
-  #plan: { meeting: Meeting; plan: Plan | null } | null = null
+  /** What each of them could do to each of the others, as long as time stands still. */
+  #plans: Plans | null = null
+  #plansFor(foes: readonly string[]): Plans {
+    const { world } = this.game
+    const short = surprises(world, this.deps, foes)
+    if (this.#plans?.world !== world || this.#plans.short !== short) this.#plans = { world, short, of: new Map() }
+    return this.#plans
+  }
+  #planOf(foes: readonly string[], who: string, at: string): Plan | null {
+    const { of, short, world } = this.#plansFor(foes)
+    const key = `${who} ${at}`
+    let plan = of.get(key)
+    if (plan === undefined) of.set(key, plan = Plan.of(world, this.deps, who, at, short))
+    return plan
+  }
+  /** Can they do anything to them, be it after a few steps? */
+  #able(foes: readonly string[], who: string, at: string): boolean {
+    const plan = this.#planOf(foes, who, at)
+    return plan !== null && (plan.works || plan.comeCloser().works)
+  }
+  /** Whom somebody can strike, the closest first. */
+  #struckBy(foes: readonly string[], who: string): string[] { return this.#strikable(foes, who).filter((at) => this.#able(foes, who, at)) }
+  /** Everybody in sight. Whoever has been seen before can be struck as well. */
+  #foesOf(meeting: Meeting): string[] { return [...new Set([...meeting.foes, ...foesInSight(this.game.world, this.deps)])] }
+  /** Who would strike first, and at whom: the leader, if they can do anything to anybody, otherwise somebody else who can. */
+  #firstStrike(meeting: Meeting): { who: string; at: string } | null {
+    const { leader } = this
+    const foes = this.#foesOf(meeting)
+    const plans = this.#plansFor(foes)
+    if (plans.best !== undefined) return plans.best
+    const all = this.#strikers()
+    for (const who of [...all.filter((id) => id === leader), ...all.filter((id) => id !== leader)]) {
+      const strikable = this.#strikable(foes, who)
+      // Whoever works from here goes before whoever is only reached after a few steps.
+      const at = strikable.find((id) => this.#planOf(foes, who, id)?.works) ?? strikable.find((id) => this.#able(foes, who, id))
+      if (at !== undefined) return (plans.best = { who, at })
+    }
+    return (plans.best = null)
+  }
+  /** Is there anybody who could strike first? */
+  get canStrikeFirst(): boolean { return this.meeting?.do === 'sight' && this.#firstStrike(this.meeting) !== null }
+  #chosen: { meeting: Meeting; plan: Plan | null } | null = null
   /** What the player has chosen on this plate. It stays with another hero or enemy, if it works there. */
   #wanted: string | null = null
   /** What whoever strikes first can do to the one who is meant, and which of it they will do. */
   get plan(): Plan | null {
     const { meeting } = this
     if (meeting?.do !== 'strike') return null
-    if (this.#plan?.meeting !== meeting) {
-      const { world } = this.game
-      const plan = Plan.of(world, this.deps, meeting.who, meeting.at, surprises(world, this.deps, meeting.foes), this.#wanted)
-      this.#plan = { meeting, plan }
-    }
-    return this.#plan!.plan
+    if (this.#chosen?.meeting !== meeting) this.#chosen = { meeting, plan: this.#planOf(meeting.foes, meeting.who, meeting.at)?.comeCloser().begin(this.#wanted) ?? null }
+    return this.#chosen!.plan
   }
-  /** Who of the party could do something to the one who is meant, if whoever is asked can do nothing. */
-  #othersWho(meeting: Meeting): string[] {
-    if (meeting.do !== 'strike' || !this.plan || this.plan.way) return []
-    if (this.#helpers?.meeting !== meeting) {
-      const short = surprises(this.game.world, this.deps, meeting.foes)
-      this.#helpers = { meeting, who: this.#strikers().filter((id) => id !== meeting.who && Plan.of(this.game.world, this.deps, id, meeting.at, short, null)?.way) }
-    }
-    return this.#helpers.who
-  }
-  #helpers: { meeting: Meeting; who: string[] } | null = null
+  /** Who else could strike, and whom else: those the plate leads to. */
+  get otherStrikers(): string[] { const { meeting } = this; return meeting?.do === 'strike' ? this.#strikers().filter((id) => id !== meeting.who && this.#struckBy(meeting.foes, id).length > 0) : [] }
+  get otherStruck(): string[] { const { meeting } = this; return meeting?.do === 'strike' ? this.#struckBy(meeting.foes, meeting.who).filter((id) => id !== meeting.at) : [] }
   #strikers(): string[] { return this.#active().filter((id) => !this.game.world.game.creatures[id]?.link) }
   /** What they strike with: one of `plan.ways`, by its key. */
   chooseWay(key: string): void {
@@ -972,16 +1004,14 @@ export class Tale {
     this.sneak(true)
     this.#o.changed()
   }
-  /** Who strikes first, and at whom? The one who is closest is meant until the player says otherwise. */
+  /** Who strikes first, and at whom? Only those who can, and whoever they can do something to. */
   planStrike(): void {
-    const { leader, meeting } = this
-    if (!leader || meeting?.do !== 'sight') return
-    // Whoever has been seen before can be struck as well.
-    const foes = [...new Set([...meeting.foes, ...foesInSight(this.game.world, this.deps)])]
-    const [at] = this.#strikable(foes, leader)
-    if (at === undefined) return this.#complain('No way leads to them yet')
+    const { meeting } = this
+    if (meeting?.do !== 'sight') return
+    const first = this.#firstStrike(meeting)
+    if (!first) return this.#complain('Nobody can strike from here')
     this.#wanted = null
-    this.meeting = { do: 'strike', foes, who: leader, at }
+    this.meeting = { do: 'strike', foes: this.#foesOf(meeting), ...first }
     this.#o.changed()
   }
   #strikable(foes: readonly string[], who: string): string[] {
@@ -993,15 +1023,18 @@ export class Tale {
   nextStriker(by: 1 | -1 = 1): void {
     const { meeting } = this
     if (meeting?.do !== 'strike') return
-    const all = this.#strikers()
-    this.meeting = { ...meeting, who: all[(all.indexOf(meeting.who) + by + all.length) % all.length] ?? meeting.who }
+    const others = this.otherStrikers
+    const all = this.#strikers().filter((id) => id === meeting.who || others.includes(id))
+    const who = all[(all.indexOf(meeting.who) + by + all.length) % all.length] ?? meeting.who
+    const struck = this.#struckBy(meeting.foes, who)
+    this.meeting = { ...meeting, who, at: struck.includes(meeting.at) ? meeting.at : struck[0] ?? meeting.at }
     this.#o.changed()
   }
   /** Somebody else is struck. */
   nextStruck(by: 1 | -1 = 1): void {
     const { meeting } = this
     if (meeting?.do !== 'strike') return
-    const all = this.#strikable(meeting.foes, meeting.who)
+    const all = this.#struckBy(meeting.foes, meeting.who)
     this.meeting = { ...meeting, at: all[(all.indexOf(meeting.at) + by + all.length) % all.length] ?? meeting.at }
     this.#o.changed()
   }
@@ -1009,14 +1042,33 @@ export class Tale {
     const { meeting } = this
     if (meeting?.do !== 'strike') return
     const way = this.plan?.way ?? null
-    const idle = this.plan !== null && way === null && surprises(this.game.world, this.deps, meeting.foes)
     this.meeting = null
-    this.#plan = null
+    ;[this.#chosen, this.#plans] = [null, null]
+    if (way?.closer) return void this.#comeCloser(meeting.who, meeting.at, way, way.closer)
     // A spell begins it the way it does on the road.
     if (way && !isBlow(way.ability, this.#o.content)) return void this.#cast(meeting.who, way.ability, way.command)
     this.#calm = this.game
-    void this.#fight([meeting.at], { first: meeting.who, blow: meeting.at, ...(way ? { what: way.ability.shortcut } : {}), idle })
+    void this.#fight([meeting.at], { first: meeting.who, blow: meeting.at, ...(way ? { what: way.ability.shortcut } : {})})
   }
+  /** Runs there while nobody looks, and charges. If it turns out otherwise, nothing has been promised to anybody. */
+  async #comeCloser(who: string, at: string, { ability }: Way, { to, runs }: NonNullable<Way['closer']>): Promise<void> {
+    this.#halt()
+    this.#sync()
+    const before = this.game.world
+    const world = setOff(before, this.deps, who, to, runs)
+    if (!world) return this.#complain('There is no way')
+    this.game = { ...this.game, world }
+    this.#rushes = true
+    this.#o.changed()
+    const arrived = await new Promise<boolean>((resolve) => { this.#journey = { who, done: resolve } })
+    this.#rushes = false
+    if (this.#closed) return
+    this.game = { ...this.game, world: regroup(this.game.world, before) }
+    if (!arrived || !this.roaming) return this.#o.changed()
+    this.#calm = this.game
+    void this.#fight([at], { first: who, blow: at, what: ability.shortcut })
+  }
+  #rushes = false
   /** One step back: from the blow to the choice, and from there on the way as before. */
   goOnWalking(): void {
     const { meeting } = this
@@ -2130,6 +2182,7 @@ export class Tale {
   #spoke = false
   /** Whoever walks gets faster little by little, and slows down at once when an enemy comes into sight, so that nobody runs into a fight. */
   #hasten(): number {
+    if (this.#rushes) return RUN
     const most = this.#o.haste?.() ?? 1
     const walks = this.#steering !== null || Object.keys(this.game.world.walks).length > 0
     if (most <= 1 || !walks) return 1 + (this.#hurry = 0)
@@ -2857,9 +2910,9 @@ export class Tale {
     // The screen still shows how the last try has ended.
     if (again) this.redraw()
     const begin = () => {
-      const { cast, first, blow, what, idle } = opening
+      const { cast, first, blow, what } = opening
       if (cast && first) this.casts?.(first, cast.what, begun.state.encounter!.first === first ? cast.command : null)
-      else if (blow && first && !idle && soonest(begun.state, this.#o.content).includes(first)) this.strikes?.(first, blow, what)
+      else if (blow && first && soonest(begun.state, this.#o.content).includes(first)) this.strikes?.(first, blow, what)
       // Somebody was faster. A plain attack is decided anew, a skill stays ready.
       else if (blow && first && what && what.kind !== 'attack') this.casts?.(first, what, null, blow)
       void this.session.start()
