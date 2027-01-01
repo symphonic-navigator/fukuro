@@ -304,6 +304,23 @@ test('an actor does a gesture once, and whatever is meant seriously ends it', ()
   expect(actor.gesture('nod')).toBeNull()
 })
 
+test('in a fight the legs go as fast as the ground goes by, and stand still when time does', () => {
+  const asked: [string, number][] = []
+  const figure: Figure = { object: new Group(), height: 1, seconds: { walk: 0.32, run: 0.22 }, pose: (name, t) => { asked.push([name, t]) } }
+  const asset: FigureAsset = { id: 'figure.test', name: 'Test', group: 'figure', build: () => figure }
+  const actor = new Actor({ id: 'a', look: { asset: 'figure.test' }, at: { x: 0, y: 0 }, space: 1, color: '#fff', label: 'A', posture: 'standing' }, new Catalog([asset]))
+  const step = (pace: number) => { actor.pace = pace; actor.update(0.1, 50); return asked.at(-1)! }
+  actor.walking = true
+  const [first, second] = [step(4), step(4)]
+  expect([first[0], second[0]]).toEqual(['run', 'run'])
+  expect(second[1] - first[1]).toBeCloseTo(0.1 * 4 * 0.22)
+  // Somebody has pressed pause in the middle of a stride.
+  expect(step(0)).toEqual(second)
+  expect(step(2)[0]).toBe('walk')
+  actor.walking = false
+  expect(step(0)[0]).toBe('idle')
+})
+
 test('whoever sneaks crouches, standing and walking, and never runs', () => {
   const asked: string[] = []
   const actorWith = (seconds: Figure['seconds']) => {
