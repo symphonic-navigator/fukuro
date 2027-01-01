@@ -38,9 +38,9 @@ describe('the favored class', () => {
     expect(t.refused({ type: 'level-up', actor: id, into: 'class.wizard', favored: 'hp' })).toMatch(/only with a level in a favored class/)
     expect([open(levelPreview(t.state, content, id, { into: 'class.fighter' })), open(levelPreview(t.state, content, id, { into: 'class.wizard' }))]).toEqual([1, 0])
     t.do({ type: 'level-up', actor: id, into: 'class.fighter', favored: 'skill' })
-    expect(t.state.creatures[id]!.favored).toEqual({ 'class.fighter': { hp: 1, skills: 1 } })
+    expect(t.state.creatures[id]!.favored).toEqual({ 'class.fighter': { hp: 1, skills: 1, last: 'skill' } })
     const again = loadGame(saveGame(t.state), content)
-    expect(again.ok && again.state.creatures[id]!.favored).toEqual({ 'class.fighter': { hp: 1, skills: 1 } })
+    expect(again.ok && again.state.creatures[id]!.favored).toEqual({ 'class.fighter': { hp: 1, skills: 1, last: 'skill' } })
     // It can wait, too.
     t.do({ type: 'level-up', actor: id, into: 'class.fighter' })
     t.do({ type: 'level-up', actor: id, favored: 'hp' })

@@ -157,7 +157,11 @@ function apply(w: World, id: string, { into, archetypes = [], choices = {}, feat
   }
   // The new level first, then one from before.
   const favor = favored && [...(into === undefined ? [] : [into]), ...Object.keys(creature.favored ?? {})].find((it) => favorRoom(creature, it) > 0)
-  if (favored && favor) creature.favored![favor]![favored === 'hp' ? 'hp' : 'skills']++
+  if (favored && favor) {
+    const brought = creature.favored![favor]!
+    brought[favored === 'hp' ? 'hp' : 'skills']++
+    brought.last = favored
+  }
   for (const [progression, picks] of Object.entries(choices)) {
     const entry = creature.progressions.find((p) => p.id === progression)!
     for (const [choice, features] of Object.entries(picks)) entry.choices[choice] = [...(entry.choices[choice] ?? []), ...features]

@@ -2,7 +2,7 @@
 // is taken as one command. What there is to choose comes from the class: docs/cookbook/set-the-pace-of-levels.md.
 import { ABILITY_NAMES, choiceName, levelPreview, look, openPicks, outlook, type Ability, type Content, type Favor, type GameState, type LevelUp, type OutlookStep } from '@fukuro/rules'
 import { few, holdsFeats, nameIn, pickName, type Chapter, type ChapterId } from './chapters.ts'
-import { addRaise, levelSheet, skillsAsBefore, withArchetype, withClass, withFavor, type ClassOption, type LevelSheet, type PickGroup } from './level.ts'
+import { addRaise, favorBefore, levelSheet, skillsAsBefore, withArchetype, withClass, withFavor, type ClassOption, type LevelSheet, type PickGroup } from './level.ts'
 import type { Card, Chooser, Pressed } from './picking.ts'
 
 const large = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
@@ -38,7 +38,13 @@ export class Rising implements Chooser {
 
   /** The class of this level, or the one they have most of. */
   get cls(): ClassOption | null { return this.sheet.classes.find((it) => it.id === this.picks.into) ?? null }
-  rise(into: string): void { const next = withClass(this.picks, into); this.#change(next.into ? this.#onward(next) : next) }
+  /** Takes a class. A favored one brings what it brought the level before, and the skill points go on as before. */
+  rise(into: string): void {
+    const next = withClass(this.picks, into)
+    if (!next.into) return this.#change(next)
+    const favored = favorBefore(this.state.creatures[this.id]!, into)
+    this.#change(this.#onward(favored ? { ...next, favored } : next))
+  }
   /** Only for a class that is new. */
   get archetypes(): ClassOption['archetypes'] { return this.cls?.archetypes ?? [] }
   /** One of them, or back. Null: the class as it is written. */

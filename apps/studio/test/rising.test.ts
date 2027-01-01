@@ -233,14 +233,36 @@ describe('skill points', () => {
     const it = begin('fighter', 3, 9000, (hero) => { hero.favored = { 'class.fighter': { hp: 3, skills: 0 } }; hero.skills = { climb: 3, intimidate: 3, swim: 2, ride: 1 } })
     it.now().rise('class.fighter')
     const { room } = it.now().sheet.skills
-    // Only the gift of the class is still open.
-    expect(left(it.now())['skills']).toBe(1)
-    expect(it.now().bonus).toMatchObject({ name: 'Fighter', picked: null })
+    expect(left(it.now())['skills']).toBe(0)
+    expect(it.now().bonus).toMatchObject({ name: 'Fighter', picked: 'hp' })
     it.now().favor('skill')
     // The point more goes on as before, too, and comes back out with the gift.
     expect([it.now().sheet.skills.room, it.now().sheet.open.skills]).toEqual([room + 1, 0])
     it.now().favor('hp')
     expect([it.now().sheet.skills.room, it.now().bonus!.picked]).toEqual([room, 'hp'])
     expect([it.now().sheet.open.skills, it.now().sheet.problem]).toEqual([0, null])
+  })
+  it('from level 2 on the favored class brings what it brought the level before, until the player says otherwise', () => {
+    const at = (favored: NonNullable<GameState['creatures'][string]['favored']>, into = 'class.fighter') => {
+      const it = begin('fighter', 3, 9000, (hero) => { hero.favored = favored; hero.skills = { climb: 3, intimidate: 3, swim: 2, ride: 1 } })
+      it.now().rise(into)
+      return it
+    }
+    const points = (it: ReturnType<typeof at>) => [it.now().bonus?.picked ?? null, left(it.now())['skills']]
+    const hardy = at({ 'class.fighter': { hp: 3, skills: 0 } })
+    const clever = at({ 'class.fighter': { hp: 0, skills: 3 } })
+    expect([points(hardy), points(clever)]).toEqual([['hp', 0], ['skill', 0]])
+    // The skill point more goes on as before, like the others.
+    const { room } = clever.now().sheet.skills
+    clever.now().favor('hp')
+    expect(clever.now().sheet.skills.room).toBe(room - 1)
+    // The last one counts, not the most.
+    expect(points(at({ 'class.fighter': { hp: 2, skills: 1, last: 'skill' } }))[0]).toBe('skill')
+    // Older saves do not know which was the last.
+    expect(points(at({ 'class.fighter': { hp: 1, skills: 2 } }))[0]).toBe('skill')
+    // Nothing was ever chosen, or it is another class: then there is nothing to go on with.
+    expect([at({ 'class.fighter': { hp: 0, skills: 0 } }), at({ 'class.fighter': { hp: 3, skills: 0 } }, 'class.rogue')].map((it) => it.up.favored)).toEqual([undefined, undefined])
+    hardy.now().favor('hp')
+    expect(points(hardy)).toEqual([null, 1])
   })
 })
