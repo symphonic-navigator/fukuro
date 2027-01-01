@@ -546,14 +546,18 @@ export class Draft {
     if (world.objects[key] === 'locked' && item !== undefined) this.spend(key, item, who)
     this.setObject(key, 'open', who)
   }
-  /** Down to the next floor that is there. */
+  /** Down to the next floor that is there. Where there is none, because what lies below is another scene, one steps aside. */
   fallDown(id: string, from: Location, jumped: boolean): void {
     const { world, deps: { ground } } = this
     const height = world.places[id]!.height
     const cell = Math.floor(from.y * CELLS) * ground.width + Math.floor(from.x * CELLS)
     let landing = -1
     for (let s = ground.first[cell]!; s < ground.first[cell + 1]!; s++) if (ground.heights[s]! < height - 0.5 && ground.there(s, world.objects)) landing = s
-    if (landing >= 0) this.land(id, { x: from.x, y: from.y, layer: ground.layers[landing]! }, height, jumped)
+    if (landing >= 0) return this.land(id, { x: from.x, y: from.y, layer: ground.layers[landing]! }, height, jumped)
+    if (jumped) return
+    const [now, walker] = [harmless(nowOf(world, this.deps, [id])), walkerOf(world.game, this.deps.content, id)]
+    const edge = placeNear(ground, from, now, walker, { within: 4, height, suits: (at) => sees(ground, at, from, now) !== 'blocked' }) ?? placeNear(ground, from, now, walker, { height })
+    if (edge) world.places[id] = placeAt(ground, edge, world.places[id]!.facing)
   }
   land(id: string, to: Location, height: number, jumped: boolean): void {
     const { world, deps: { ground, content } } = this

@@ -176,6 +176,20 @@ describe('a trapdoor', () => {
     expect(fallen.world.places[t.id('mira')]!.height).toBe(0)
     expect(fallen.events).toContainEqual({ type: 'fell', who: t.id('mira'), feet: 10 })
   })
+  it('opened with nothing to land on, whoever stands on it steps aside and can go on', () => {
+    // No floor below: what lies under it is another scene.
+    const t = play({ size: [12, 12], objects: [{ kind: 'trapdoor', key: 'hatch', at: [6, 6], size: [2, 2] }], creatures: [{ ...mira, at: [6, 6] }, { key: 'pell', hero: hero('rogue', 3), at: [5.5, 5.5] }] })
+    const open = { ...t.world, objects: { ...t.world.objects, hatch: 'open' as const } }
+    const after = act(open, { do: 'pass', beats: 1 }, t.deps)
+    if (!after.ok) throw new Error(after.because)
+    t.world = after.world
+    for (const who of ['mira', 'pell']) expect(Math.max(Math.abs(t.at(who).x - 6), Math.abs(t.at(who).y - 6))).toBeGreaterThan(1)
+    expect(Math.hypot(t.at('mira').x - t.at('pell').x, t.at('mira').y - t.at('pell').y)).toBeGreaterThan(0.5)
+    expect(t.world.game.creatures[t.id('mira')]!.damage).toBe(0)
+    expect(t.order({ do: 'go', who: t.id('mira'), to: t.to(2, 2) })).toBeNull()
+    t.until(t.id('mira'))
+    expect(Math.hypot(t.at('mira').x - 2, t.at('mira').y - 2)).toBeLessThan(0.1)
+  })
   it('opened by a lever, it drops whoever stands on it', () => {
     const t = play({ ...cellar, objects: [...cellar.objects, { kind: 'lever', key: 'lever', at: [1, 1], height: 10, does: [{ set: 'hatch', to: 'open' }] }], creatures: [{ ...mira, at: [2, 1.5], height: 10 }, { key: 'gob', monster: 'creature.goblin', as: 'neutral', at: [6, 6], height: 10 }] })
     expect(t.order({ do: 'use', who: t.id('mira'), object: 'lever', how: 'pull' })).toBeNull()
