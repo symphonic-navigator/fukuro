@@ -1,11 +1,12 @@
 // The pages of a hero and of gear: what they are given and what their orders do. They know no more than a page of a game.
 import { begin, prepare, SceneSchema, stacksOf } from '@fukuro/crpg'
-import { addHero, addItem, change, execute, levelUp, newGame, placeFor, type AnyCommand, type HeroSpec } from '@fukuro/rules'
+import { addHero, addItem, change, execute, levelUp, look, newGame, placeFor, type AnyCommand, type HeroSpec } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { expect, test, vi } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { openLevel, whoChooses, whoRises } from '../src/game/rises.ts'
+import { signOf } from '../src/gui/screen.ts'
 import { learnedOf } from '../src/game/learned.ts'
 import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
@@ -389,6 +390,15 @@ test('the page of an animal leads to what is still to be chosen for it, and its 
   session.put(change(session.snapshot.state, open, (w) => levelUp(w, wolf, { choices: { 'class.animal-companion': { trick: ['feature.dodge'] } } })).state)
   expect(page(wolf).data.choosing).toBeNull()
   expect(whoChooses(road)).toEqual([])
+  // A level waits for the master, and the animal goes along: both have the sign, and both lead to the level of the master.
+  const sign = (id: string) => look(session.snapshot.state, open, (w) => signOf(w, id))
+  expect([sign(wolf), page(wolf).data.goesUpWith]).toEqual([{ growth: null, rises: false }, null])
+  session.put(change(session.snapshot.state, open, (w) => { w.creature(ids['ranger']!).experience = 99_999 }).state)
+  expect([sign(wolf).rises, sign(ids['ranger']!).rises, page(wolf).data.goesUpWith]).toEqual([true, true, { id: ids['ranger'], name: ranger.name }])
+  expect([whoRises(road), openLevel(road), desk.selected]).toEqual([[ids['ranger']], true, ids['ranger']])
+  desk.select(wolf)
+  page(wolf).orders.openLevels()
+  expect([desk.selected, desk.page]).toEqual([ids['ranger'], 'level'])
 })
 
 test('whether a thing suits the hero stands on the thing and on its card, in the words of the rules', () => {

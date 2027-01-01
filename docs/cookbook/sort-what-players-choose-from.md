@@ -16,7 +16,7 @@ Use this when a feat, spell, skill, class feature or item stands under "Other" o
 
    <!-- from: packages/rules-data/content/feats/cleave.yaml -->
    ```yaml
-   shelf: [Melee, Damage]
+   shelf: [Melee, Damage, Switch on and off]
    ```
 
 2. Use words that are there already, as long as one fits: `grep -rh "^shelf:" packages/rules-data/content/feats | sort | uniq -c`. A new word is a new tag, and nothing else has to be done for it. New groups stand behind those in `ORDER`.

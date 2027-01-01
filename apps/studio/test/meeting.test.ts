@@ -17,12 +17,12 @@ const content = rulesContent(loadDefinitions())
 const { footprint, land } = new Catalog(BASE_ASSETS)
 const slow = { 'time-to-notice': 2.2, 'stop-for-enemies': true }
 /** Two heroes, and goblins down a meadow. They look to the middle of it, so to the other side of a long one. */
-function open({ settings = slow as object, away = true, goblins = [[18, 10]] as [number, number][], group = false, weapon = null as string | null, from = 4, more = {} as Partial<TaleOptions>, mira = 'fighter', level = 3 } = {}) {
+function open({ settings = slow as object, away = true, goblins = [[18, 10]] as [number, number][], group = false, weapon = null as string | null, from = 4, more = {} as Partial<TaleOptions>, mira = 'fighter', level = 3, bram = null as string | null } = {}) {
   const scene = SceneSchema.parse({
     name: 'Meadow', size: [away ? 60 : 20, 20],
     creatures: [
       { key: 'mira', hero: { ...hero(mira, level, 'Mira'), ...(weapon ? { equipment: [{ item: weapon }] } : {}) }, at: [from, 10] },
-      { key: 'bram', hero: hero('fighter', 3, 'Bram'), at: [3, 10] },
+      { key: 'bram', hero: { ...hero('fighter', 3, 'Bram'), ...(bram ? { equipment: [{ item: bram }] } : {}) }, at: [3, 10] },
       ...goblins.map((at, i) => ({ key: `gob${i}`, monster: 'creature.goblin', at })),
     ],
     ...(group ? { groups: [{ key: 'gang', as: 'foe', members: goblins.map((_, i) => `gob${i}`) }] } : {}),
@@ -77,7 +77,7 @@ it('the player names who strikes first and at whom, and those who knew nothing a
   t.key('t')
   expect(t.tale.meeting).toMatchObject({ who: t.ids['bram'], at: t.ids['gob1'] })
   t.key('Enter')
-  await t.pass(0.2)
+  await t.pass(5, () => t.tale.fighting)
   const { encounter } = t.session.real.state
   expect(encounter).toMatchObject({ surprise: true, first: t.ids['bram'] })
   expect(t.tale.begun).toMatchObject({ how: 'strike', by: t.ids['bram'], title: 'Bram strikes first', line: 'They have noticed nothing: each of you has one action before they do.' })
@@ -89,7 +89,7 @@ it('the player hears of the whole group before the fight, and the fight is again
   expect(t.tale.meetingWords!.lines).toContain('1 more belongs to it. If one fights, all do.')
   t.key('x')
   t.key('Enter')
-  await t.pass(0.2)
+  await t.pass(5, () => t.tale.fighting)
   expect(Object.keys(t.session.real.state.encounter!.positions)).toContain(t.ids['gob1'])
   expect(t.tale.begun!.sub).toMatch(/feet away\. Against Goblin \(2\)$/)
 })
@@ -189,10 +189,50 @@ it('Rapid Shot has to wait until after the surprise, the plate says so, and the 
   await t.pass(3)
   expect(t.orders()[0]).toMatchObject({ type: 'attack', actor: t.ids['mira'], target: t.ids['gob0'] })
 })
-it('too far for everything: nothing is offered, and the plate says so', async () => {
+it('too far for a charge: they first run closer while nobody looks, and then it is one', async () => {
   const t = await plan({ from: 6 })
-  expect([t.ways(), t.tale.hint()]).toEqual([[], null])
-  expect(t.tale.meetingWords!.lines.join()).toMatch(/Mira can do nothing to Goblin from here with that one action\..*No charge: too far to charge: \d+ feet, and 30 are possible/)
+  const { x } = t.tale.places[t.ids['mira']!]!
+  const others = t.tale.places[t.ids['bram']!]
+  expect([t.ways(), t.way()]).toEqual([['Charge'], 'Charge'])
+  expect(t.tale.meetingWords!.lines.join()).toMatch(/Mira first goes \d+ feet to a better place, and nobody notices it/)
+  expect(t.tale.hint()).toMatchObject({ title: 'Charge: Goblin' })
+  t.key('Enter')
+  await t.pass(0.3)
+  // Seen by the player: a run, and no jump. Nobody else moves.
+  expect([t.tale.fighting, t.tale.places[t.ids['mira']!]!.x > x, t.tale.places[t.ids['bram']!]!.x]).toEqual([false, true, others!.x])
+  await t.pass(6)
+  const { encounter } = t.session.real.state
+  expect(encounter).toMatchObject({ surprise: true, first: t.ids['mira'] })
+  expect([t.orders()[0], t.fails.mock.calls]).toMatchObject([{ type: 'charge', actor: t.ids['mira'], target: t.ids['gob0'] }, []])
+  expect(t.tale.game.world.march.alone).toEqual([])
+})
+it('if it goes wrong on the way, the party is together again and nothing is charged', async () => {
+  const t = await plan({ from: 6 })
+  t.key('Enter')
+  await t.pass(0.2)
+  void t.tale.click(t.tale.hitAt({ x: 4.5, y: 12.5, height: 0 }))
+  await t.pass(1)
+  expect([t.tale.fighting, t.tale.game.world.march.alone, t.orders()]).toEqual([false, [], []])
+})
+it('whoever can do nothing is not offered: the one with the bow begins, and there is nobody else', async () => {
+  // They look at the party, and do not need long: nobody can come closer unseen.
+  const quick = { ...slow, 'time-to-notice': 1.2 }
+  const t = open({ away: false, goblins: [[14, 10]], from: 4, settings: quick })
+  await t.tale.start()
+  await t.pass(3, () => t.tale.meeting !== null)
+  expect(t.tale.meeting?.do).toBe('sight')
+  expect(t.tale.canStrikeFirst).toBe(false)
+  t.key('x')
+  expect(t.tale.meeting?.do).toBe('sight')
+  const bow = open({ away: false, goblins: [[14, 10]], from: 4, settings: quick, bram: 'item.longbow' })
+  await bow.tale.start()
+  await bow.pass(3, () => bow.tale.meeting !== null)
+  expect(bow.tale.canStrikeFirst).toBe(true)
+  bow.key('x')
+  expect(bow.tale.meeting).toMatchObject({ do: 'strike', who: bow.ids['bram'] })
+  expect([bow.tale.otherStrikers, bow.tale.otherStruck]).toEqual([[], []])
+  bow.key('Tab')
+  expect(bow.tale.meeting).toMatchObject({ who: bow.ids['bram'] })
 })
 it('one step back leads from the blow to the choice', async () => {
   const t = open()

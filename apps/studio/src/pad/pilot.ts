@@ -592,11 +592,11 @@ export class Pilot {
   /** Held, the left stick wants no more hints, while one is there. What a short press does stays as it is. */
   #enough(): Pick<Deed, 'hold'> { return this.#studio.firstHint ? { hold: { words: '', after: ENOUGH, run: () => this.#studio.noMoreHints() } } : {} }
   /** Enemies are in sight, and time stands still. */
-  #meeting(tale: Tale, { do: what, foes }: NonNullable<Tale['meeting']>): Layer {
+  #meeting(tale: Tale, { do: what }: NonNullable<Tale['meeting']>): Layer {
     const calm = (run: () => void) => () => { if (this.#calm === 0) run() }
     const quiet = { ...nothing, 'left-stick': { words: '', quiet: true } }
-    if (what === 'sight') return { name: 'sight', stops: true, deeds: { ...quiet, a: { words: tale.sneaking ? 'Sneak on' : 'Sneak up', run: calm(() => tale.sneakUp()) }, x: { words: 'Strike first', run: calm(() => tale.planStrike()) }, b: { words: tale.sneaking ? '' : 'Walk on', run: calm(() => tale.goOnWalking()) } } }
-    const [hero, enemy] = [this.#studio.desk!.party.length > 1 ? 'Other hero' : '', foes.length > 1 ? 'Other enemy' : '']
+    if (what === 'sight') return { name: 'sight', stops: true, deeds: { ...quiet, a: { words: tale.sneaking ? 'Sneak on' : 'Sneak up', run: calm(() => tale.sneakUp()) }, ...(tale.canStrikeFirst ? { x: { words: 'Strike first', run: calm(() => tale.planStrike()) } } : {}), b: { words: tale.sneaking ? '' : 'Walk on', run: calm(() => tale.goOnWalking()) } } }
+    const [hero, enemy] = [tale.otherStrikers.length > 0 ? 'Other hero' : '', tale.otherStruck.length > 0 ? 'Other enemy' : '']
     const some = (tale.plan?.ways.length ?? 0) > 1
     const way = (by: number) => ({ words: '', quiet: true, run: () => tale.nextWay(by) })
     return { name: 'strike-first', stops: true, deeds: {
