@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { bytesOf, fetchFilesWith } from '@fukuro/assets-heroes'
-import { afterAll, beforeEach, expect, test } from 'vitest'
+import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { bundled, bundleOf, bundles, bundlesIn, forgetBundles } from '../bundles.ts'
 
 const dir = mkdtempSync(join(tmpdir(), 'fukuro-lines-'))
@@ -10,6 +10,7 @@ const names = Array.from({ length: 40 }, (_, i) => `line-word-${i}~abc${100 + i}
 names.forEach((name, i) => writeFileSync(join(dir, name), Buffer.alloc(30_000 + i, i + 1)))
 writeFileSync(join(dir, 'music-hearth.mp3'), 'long')
 beforeEach(forgetBundles)
+afterEach(() => vi.unstubAllEnvs())
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
 test('every line is in one bundle, and what is no line travels alone', () => {
@@ -18,6 +19,15 @@ test('every line is in one bundle, and what is no line travels alone', () => {
   expect(bundles).toHaveLength(4)
   expect(bundles.flat().sort()).toEqual([...names].sort())
   expect(bundleOf(join(dir, 'music-hearth.mp3'))).toBeNull()
+})
+test('a place that takes few files gets fewer and larger bundles', () => {
+  vi.stubEnv('FUKURO_BUNDLE_KB', '800')
+  // 1.2 MB, 0.8 MB each.
+  expect(bundlesIn(dir)).toHaveLength(2)
+  expect(bundlesIn(dir).flat().sort()).toEqual([...names].sort())
+  forgetBundles()
+  vi.stubEnv('FUKURO_BUNDLE_KB', 'many')
+  expect(() => bundlesIn(dir)).toThrow('FUKURO_BUNDLE_KB')
 })
 test('a built Studio has one script for each bundle, and asks it for the line', () => {
   const { transform, resolveId, load } = bundles()
