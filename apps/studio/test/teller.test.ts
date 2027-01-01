@@ -121,3 +121,27 @@ test('a line that somebody else cuts off can still be read, and the others follo
   teller.hush()
   expect(seen.log.slice(7)).toEqual(['wait 3.00', 'forget', '-'])
 })
+test('whoever is hushed gives back what nobody has heard, and a line with a pause never comes back alone', () => {
+  const { teller, seen } = open()
+  const look = { id: 'look', who: 'odo', text: 'Somebody should have a look at...' }
+  const it = { id: 'it', who: 'odo', text: '...it.', pause: 2 }
+  teller.add([...lines, look, it])
+  expect(teller.hush()).toEqual([...lines, look, it])
+  expect(teller.hush()).toEqual([])
+  teller.add([...lines, look, it])
+  seen.end()
+  // Between two lines: the first one has been heard.
+  expect(teller.hush()).toEqual([lines[1], look, it])
+  teller.add([look, it])
+  seen.end()
+  expect(teller.hush()).toEqual([look, it])
+  teller.add([look, it])
+  seen.end()
+  seen.end()
+  expect(teller.hush()).toEqual([look, it])
+  teller.add([look, it])
+  seen.end()
+  seen.end()
+  seen.end()
+  expect(teller.hush()).toEqual([])
+})

@@ -13,6 +13,9 @@ export type RollUse = 'damage' | 'healing' | 'ability-damage' | 'duration' | 'ch
 /** The second roll after a hit that may be critical. */
 export interface Confirmation { natural: number; bonus: number; total: number; parts: CountedPart[] }
 
+/** A d20 that is kept and compared with that of somebody else. */
+export interface KeptRoll { natural: number; bonus: number; total: number; parts: CountedPart[] }
+
 /** What makes a target hard to hit: how many percent of the blows that would land are lost, and why. */
 export interface Veil {
   chance: number
@@ -57,6 +60,13 @@ export type EventBody =
       others?: { who: string; natural: number; bonus: number; total: number; success: boolean; parts: CountedPart[] }[] }
   /** A roll in passing that failed. It never says what there was to see, nor how hard it was. */
   | { type: 'noticed-nothing'; who: string; skill: string; natural: number; bonus: number; total: number; parts: CountedPart[] }
+  /** Somebody on tiptoe against somebody who could notice them. Both dice are kept for a while. `thrown`: which of them are new; none if they have only come closer. */
+  | { type: 'crept'; who: string; by: string; feet: number; stealth: KeptRoll; perception: KeptRoll
+      /** What the distance takes from Perception. */
+      far: number
+      thrown: ('stealth' | 'perception')[]; outcome: 'unnoticed' | 'suspicious' | 'aware'
+      /** Whether the party can see whoever listens there. */
+      seen: boolean }
   /** What the party knows of a sort of creature, before and now. Without rolls: somebody has told them. */
   | { type: 'lore'; about: string; name: string; before: number; level: number; rolls: { who: string; skill: string; natural: number; bonus: number; total: number; dc: number; level: number; parts: CountedPart[] }[] }
   | { type: 'searched'; who: string; found: string[] }

@@ -512,9 +512,10 @@ describe('its own people and looks', () => {
       { id: 'ground.x', name: 'X', look: { like: 'soott', color: 'black' } },
       { id: 'ancestry.x', name: 'X', size: 'medium', speed: 30, look: { body: { hight: 3 } } },
       { id: 'ancestry.y', name: 'Y', size: 'medium', speed: 30, look: { choices: { ears: ['cat-foldd'] }, looks: { pupil: 'cta' } } },
+      { id: 'feature.y', name: 'Y', kind: 'choice', look: { choices: { scales: ['thraot'] } }, asks: { coal: { name: 'Coal', look: { looks: { scalColor: '#222222' } } } } },
     ].map((data) => ({ data }))
     const said = lookFaults(rulesContent([...definitionsOf(gameFolder(dir)), ...wrong], scripts.pack), catalog, [], paints)
-    for (const [id, meant] of [['item.x: look.held', 'sword'], ['item.x: look.pictur', 'picture'], ['item.y', 'gloves'], ['creature.x', 'figure.beast'], ['feature.x: glyph', 'flame'], ['ground.x: look.like', 'soot'], ['ancestry.x', 'height'], ['ancestry.y', 'cat-folded'], ['ancestry.y', 'cat']] as const) {
+    for (const [id, meant] of [['item.x: look.held', 'sword'], ['item.x: look.pictur', 'picture'], ['item.y', 'gloves'], ['creature.x', 'figure.beast'], ['feature.x: glyph', 'flame'], ['ground.x: look.like', 'soot'], ['ancestry.x', 'height'], ['ancestry.y', 'cat-folded'], ['ancestry.y', 'cat'], ['feature.y: look.choices.scales', 'throat'], ['feature.y: asks.coal.look', 'scaleColor']] as const) {
       expect(said.some((it) => it.startsWith(id) && it.includes(`did you mean "${meant}"`)), `${id} in\n${said.join('\n')}`).toBe(true)
     }
     expect(problemsWith({ id: 'hero-kind.x', name: 'X', text: 'X.', class: 'class.stoker', scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, freeScore: 'dex', skills: ['engins'] })).toContain('did you mean "engines"')

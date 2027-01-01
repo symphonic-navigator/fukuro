@@ -2047,8 +2047,10 @@ export class Stage {
     this.#lens.far.value = this.camera.camera.far
     this.#pipeline?.render()
     this.#steady?.end()
-    const { active, marked, notes } = this.#overlays
+    const { active, marked, notes, strikes = [] } = this.#overlays
     this.#labels.update(dt, this.#actors.values(), this.camera.camera, this.#size.x, this.#size.y, new Set([this.#hovered, active, ...(marked ?? [])].filter((id) => id != null)), notes)
+    // The middle of an arrow, on the ground.
+    this.#labels.strikes(strikes.map(({ from, to, text }) => ({ text, at: this.#overlay.middle(from, to) })), this.camera.camera, this.#size.x, this.#size.y)
   }
 }
 

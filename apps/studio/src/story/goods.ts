@@ -2,7 +2,7 @@
 // Things of a chest move at once. In a shop they lie on the counter first, and only a handshake makes a deal of it.
 import {
   CATEGORIES, bids, coins, isForSale, isJunk, kindsOf, keeping, keptBy, load, moneyIn, moveItems, moveMoney, mustStay, quote, SORTS, sortStacks, stacksOf, trade, wares, filled,
-  type Category, type GoodsDeps, type Offer, type Quote, type RunDeps, type Sort, type Stack, type StoryWorld,
+  type Category, type Filter, type GoodsDeps, type Offer, type Quote, type RunDeps, type Sort, type Stack, type StoryWorld,
 } from '@fukuro/crpg'
 import { BAG, itemsIn, type Content } from '@fukuro/rules'
 import type { Game, OutsideEvent, Shop, Story } from '@fukuro/story'
@@ -14,7 +14,7 @@ export type Beside =
   | { kind: 'shop'; merchant: string; by: string | null; /** A conversation waits until the shop closes. */ waited: boolean }
 /** The other side, or the bag. */
 export type Side = 'there' | 'bag'
-export interface View { kind: Category | null; sort: Sort; turned: boolean }
+export interface View { /** One kind of things, what suits the hero, or null for all. */ kind: Category | Filter | null; sort: Sort; turned: boolean }
 /** Money lies among the things of a chest under this name, so that it can be marked like everything else. */
 export const MONEY = 'money'
 /** Of what never runs out one can take so many at a time. */
@@ -41,9 +41,9 @@ export function placeOf(name: string | null): { side: Side; id: string } | null 
 /** How many of a stack? */
 export interface Asking { side: Side; id: string; name: string; n: number; least: number; most: number }
 
-/** The next kind of things there is, for a controller. */
-export function nextKind(there: ReadonlySet<Category>, now: Category | null, way: 1 | -1): Category | null {
-  const kinds = [null, ...CATEGORIES.map((c) => c.id).filter((id) => there.has(id))]
+/** The next kind of things there is, for a controller. What suits the hero lies one push away from "all", to each side, and never moves. */
+export function nextKind(there: ReadonlySet<Category>, now: Category | Filter | null, way: 1 | -1): Category | Filter | null {
+  const kinds = [null, 'wearable' as const, ...CATEGORIES.map((c) => c.id).filter((id) => there.has(id)), 'usables' as const]
   return kinds[(Math.max(0, kinds.indexOf(now)) + way + kinds.length) % kinds.length]!
 }
 export const nextSort = (now: Sort, way: 1 | -1): Sort => SORTS[(SORTS.findIndex((s) => s.id === now) + way + SORTS.length) % SORTS.length]!.id

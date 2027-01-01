@@ -126,6 +126,14 @@ describe('helpers who come by the clock, for somebody', () => {
     g.around()
     expect(g.state.encounter).toMatchObject(WON)
   })
+  it('the fight begins although somebody in it has an aura for friends', () => {
+    const it = lair()
+    const walled = { ...hero('fighter', 5), feats: [...(hero('fighter', 5).feats ?? []), 'feature.shield-wall'] }
+    const g = begin({ ...it, creatures: [...it.creatures.map((c) => (c.key === 'h1' ? { ...c, hero: walled } : c)), { ...it.creatures.find((c) => c.key === 'h1')!, key: 'h2', at: [6.5, 13.5] }] } as typeof it)
+    expect(g.state.encounter!.coming).toHaveLength(2)
+    fell(g, 'boss')
+    expect(g.state.encounter).toMatchObject(WON)
+  })
   it('a wave that asks for an empty field comes although he lies there', () => {
     const g = begin(lair({ events: [{ when: { cleared: true }, do: [{ enter: ['late'] }] }] }))
     fell(g, 'boss')

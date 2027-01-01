@@ -1,7 +1,7 @@
 // People made of one body. The body, clothes and hair come from `@fukuro/body` as numbers; here they get bones, pictures, colors and a light.
 import { bonesOf, BodyShaper, expressionOf, EYE, Follower, HEAD, LOOSE, mimicOf, placed, SEAM, settle, SPEAKING, speakingFace, slacken, stoop, type BodyFile, type BodyInfo, type Drawn, type Mimic, type Shape, type Slice, type Surface, type Turn, type Turns, type Vec, type WornInfo } from '@fukuro/body'
 import { Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshStandardNodeMaterial, NoColorSpace, QuaternionKeyframeTrack, RepeatWrapping, Skeleton, SkinnedMesh, SRGBColorSpace, Texture, Vector3, Vector4, VectorKeyframeTrack, type Interpolant, type Node, type Object3D } from 'three/webgpu'
-import { abs, atan, attribute, cos, cross, dFdx, dFdy, dot, equal, float, inverseSqrt, max, min, mix, normalMap, normalView, positionView, select, sin, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl'
+import { abs, atan, attribute, Fn, If, cos, cross, dFdx, dFdy, dot, equal, float, fwidth, inverseSqrt, max, min, mix, normalMap, normalView, positionView, select, sin, smoothstep, step, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { bake, earsAlone, tailAlone, wingsAlone, type Library, type Mover, type Moves } from '@fukuro/movement'
 import { LASTING, type Figure, type PoseName } from './catalog.ts'
 import { modelFigure, sampledOf, upright, type Dress, type Learned, type Model, type ModelInfo, type Sampled } from './model.ts'
@@ -32,16 +32,18 @@ async function pictureOf(file: BodyFile, slice: Slice, color: boolean): Promise<
 // ---- colors ----
 
 /** Colors of one figure. They are told to the shader for each figure, so everybody shares the same materials. */
-export interface PersonColors { skin: string; /** The left eye, and the right one too unless `otherEye` says otherwise. */ eyes: string; otherEye?: string; hair: string; /** First and second color of the clothes. */ main: string; second: string }
+export interface PersonColors { skin: string; /** The color of scales, if they have any. */ scales?: string; /** The left eye, and the right one too unless `otherEye` says otherwise. */ eyes: string; otherEye?: string; hair: string; /** First and second color of the clothes. */ main: string; second: string }
 /** What the inside of an eye can look like. The first is what most people have. */
 export const IRISES = ['plain', 'rays', 'ringed', 'sunburst', 'glowing', 'infernal'] as const
 /** An iris that glows as long as nobody says otherwise. */
 export const glowsItself = (iris: string | undefined): boolean => iris === 'glowing' || iris === 'infernal'
 export const PUPILS = ['round', 'cat', 'goat', 'star', 'veiled'] as const
-interface Paint { skin: Vector3; eyes: Vector3; otherEye: Vector3; /** Number of the iris, number of the pupil, and how bare of make-up the face is. */ gaze: Vector3; /** Age and freckles from 0 to 1, and how much shaved hair shows. */ signs: Vector3; brow: Vector3; hair: Vector3; main: Vector3; second: Vector3; blink: number; /** 1: their own ears are gone, and with them whatever the picture shows there. */ earless: number; /** 1: the eyes give light. */ gleam: number; /** What the expression draws, see `mimicked`. */ lids: Vector4; look: Vector4; creases: Vector4; mouth: Vector4 }
+/** Where scales can grow. The first is what most people have: none. */
+export const SCALES = ['none', 'temples', 'throat', 'stardust', 'one-side'] as const
+interface Paint { skin: Vector3; scales: Vector3; /** Number of the kind, how much they shine like metal, and 1 for hands that are claws. */ scaled: Vector3; eyes: Vector3; otherEye: Vector3; /** Number of the iris, number of the pupil, and how bare of make-up the face is. */ gaze: Vector3; /** Age and freckles from 0 to 1, and how much shaved hair shows. */ signs: Vector3; brow: Vector3; hair: Vector3; main: Vector3; second: Vector3; blink: number; /** 1: their own ears are gone, and with them whatever the picture shows there. */ earless: number; /** 1: the eyes give light. */ gleam: number; /** What the expression draws, see `mimicked`. */ lids: Vector4; look: Vector4; creases: Vector4; mouth: Vector4 }
 const plain = new Vector3(0.5, 0.5, 0.5)
 const told = (key: Exclude<keyof Paint, 'blink' | 'earless' | 'gleam' | keyof typeof MIMIC>) => uniform(new Vector3()).onObjectUpdate(({ object }) => (object?.userData['paint'] as Paint | undefined)?.[key] ?? plain)
-const PAINT = { skin: told('skin'), eyes: told('eyes'), otherEye: told('otherEye'), gaze: told('gaze'), signs: told('signs'), brow: told('brow'), hair: told('hair'), main: told('main'), second: told('second') }
+const PAINT = { skin: told('skin'), scales: told('scales'), scaled: told('scaled'), eyes: told('eyes'), otherEye: told('otherEye'), gaze: told('gaze'), signs: told('signs'), brow: told('brow'), hair: told('hair'), main: told('main'), second: told('second') }
 const blink = uniform(0).onObjectUpdate(({ object }) => (object?.userData['paint'] as Paint | undefined)?.blink ?? 0)
 const earless = uniform(0).onObjectUpdate(({ object }) => (object?.userData['paint'] as Paint | undefined)?.earless ?? 0)
 const gleam = uniform(0).onObjectUpdate(({ object }) => (object?.userData['paint'] as Paint | undefined)?.gleam ?? 0)
@@ -54,9 +56,9 @@ function mimicked({ lids, lower, slant, gaze, frown, forehead, crow, folds, open
 }
 /** A color of the list as it looks on a figure: pictures already have their own light and shade. */
 const shade = (color: string, share: number) => { const { r, g, b } = new Color(color); return new Vector3(r, g, b).multiplyScalar(share) }
-function paintOf({ skin, eyes, otherEye = eyes, hair, main, second }: PersonColors, { iris = 'plain', pupil = 'round', glows = glowsItself(iris) }: Pick<PersonLook, 'iris' | 'pupil' | 'glows'>, bare: number, signs: Vector3, drawn: Drawn): Paint {
+function paintOf({ skin, scales = skin, eyes, otherEye = eyes, hair, main, second }: PersonColors, { iris = 'plain', pupil = 'round', glows = glowsItself(iris), scales: kind = 'none', metal = false, claws = false }: Pick<PersonLook, 'iris' | 'pupil' | 'glows' | 'scales' | 'metal' | 'claws'>, bare: number, signs: Vector3, drawn: Drawn): Paint {
   const number = (list: readonly string[], name: string) => Math.max(0, list.indexOf(name))
-  return { ...mimicked(drawn), signs, gaze: new Vector3(number(IRISES, iris), number(PUPILS, pupil), bare), otherEye: shade(otherEye, 1), skin: shade(skin, 0.6), eyes: shade(eyes, 1), brow: shade(hair, 0.5).lerp(shade('#1a0d08', 1), 0.3), hair: shade(hair, 0.85), main: shade(main, 0.7), second: shade(second, 0.7), blink: 0, earless: 0, gleam: glows ? 1 : 0 }
+  return { ...mimicked(drawn), signs, gaze: new Vector3(number(IRISES, iris), number(PUPILS, pupil), bare), otherEye: shade(otherEye, 1), skin: shade(skin, 0.6), scales: shade(scales, 0.5), scaled: new Vector3(number(SCALES, kind), metal ? 1 : 0, claws ? 1 : 0), eyes: shade(eyes, 1), brow: shade(hair, 0.5).lerp(shade('#1a0d08', 1), 0.3), hair: shade(hair, 0.85), main: shade(main, 0.7), second: shade(second, 0.7), blink: 0, earless: 0, gleam: glows ? 1 : 0 }
 }
 
 // ---- materials ----
@@ -112,6 +114,79 @@ function bend(normal: Node<'vec3'>, place: Node<'vec2'>, bent: Node<'vec2'>): No
   return normal.add(t.mul(bent.x).add(s.mul(bent.y)).mul(size))
 }
 
+/** A number between 0 and 1 that belongs to one scale. */
+const chanceOf = (column: Node<'float'>, row: Node<'float'>, salt: number) => sin(column.mul(12.9898).add(row.mul(78.233)).add(salt)).mul(43758.5453).fract()
+/** So many scales go around the head in one row, and so high is a row in meters. */
+const SCALE = { around: 78, high: 0.0052 }
+/** The left hand of the woman in the file: its wrist, the way to the fingers, the way across to the thumb, and out of its back. The right one is its mirror. */
+const HAND = { wrist: [0.46, 0.995, 0.025], along: [0.595, -0.757, 0.27], across: [-0.167, 0.212, 0.963], back: [0.786, 0.618, 0] } as const satisfies Record<string, Vec>
+/** Where scales of each kind grow, from 0 to 1. `turn`: how far a place is from the middle of the face, in radians around the head. `left` is 1 on the left side. All of it in the measures of the woman in the file, as `rest` has them. */
+function scaledAt(kind: Node<'float'>, turn: Node<'float'>, y: Node<'float'>, left: Node<'float'>, chance: Node<'float'>): Node<'float'> {
+  const is = (n: number) => select(equal(kind, float(n)), float(1), float(0))
+  const spot = (a: number, b: number, wide: number, high: number, slant = 0) => { const at = vec2(turn.sub(a), y.sub(b)); const q = vec2(at.x.div(wide), at.y.sub(at.x.mul(slant)).div(high)); return fall(0.45, 1.05, q.length()) }
+  // Scales keep clear of the eyes, the lips and the ears.
+  const clear = smoothstep(0.95, 1.1, vec2(turn.sub(0.44).div(0.33), y.sub(1.579).div(0.021)).length())
+    .mul(smoothstep(0.95, 1.1, vec2(turn.div(0.36), y.sub(1.511).div(0.015)).length()))
+    .mul(float(1).sub(smoothstep(1.36, 1.42, turn).mul(smoothstep(1.505, 1.515, y)).mul(fall(1.615, 1.63, y))))
+  const temples = max(max(spot(1.08, 1.6, 0.42, 0.036), spot(0.92, 1.55, 0.42, 0.0125, 0.03)), spot(0.72, 1.634, 0.5, 0.017, 0.012))
+  // Up the throat and over the edge of the jaw, higher toward the ears.
+  const throat = fall(-0.004, 0.018, y.sub(turn.mul(0.021).add(1.48))).mul(fall(1.5, 2.3, turn)).mul(smoothstep(1.335, 1.37, y))
+  const dust = max(max(spot(0.62, 1.55, 0.62, 0.024, 0.02), spot(0.85, 1.625, 0.55, 0.034)), max(spot(0, 1.56, 0.3, 0.02), spot(1.1, 1.43, 0.9, 0.05))).mul(step(chance, 0.34))
+  const half = left.mul(smoothstep(0.02, 0.26, turn.add(sin(y.mul(95)).mul(0.07)))).mul(fall(1.5, 2.3, turn)).mul(smoothstep(1.34, 1.375, y))
+  return temples.mul(is(1)).add(throat.mul(is(2))).add(dust.mul(is(3))).add(half.mul(is(4))).mul(clear)
+}
+/** Scales on the skin. They lie like tiles of a roof, each whole or not there at all, so that they end one by one and not at a line. `bent` is for `bend`, `place` is where it is read. */
+function scalesOf(rest: Node<'vec3'>): { there: Node<'float'>; color: Node<'vec3'>; place: Node<'vec2'>; bent: Node<'vec2'>; gloss: Node<'float'> } {
+  const kind = PAINT.scaled.x
+  // The neck stands further back than the head.
+  const turn = atan(rest.x, rest.z.sub(mix(float(-0.052), float(HEAD.middle), smoothstep(1.41, 1.5, rest.y))))
+  const { y } = rest
+  // Hands have a measure of their own: along them and across.
+  const held = vec3(abs(rest.x), y, rest.z).sub(fixed(HAND.wrist)).toVar()
+  const hand = step(0.36, abs(rest.x)).mul(PAINT.scaled.z).toVar()
+  const back = smoothstep(-0.004, 0.004, dot(held, fixed(HAND.back)))
+  const any = max(step(0.5, kind).mul(step(abs(rest.x), 0.3)), hand.mul(max(back, fall(0, 0.02, dot(held, fixed(HAND.along))))))
+  const u = mix(turn.div(Math.PI * 2).add(0.5).mul(SCALE.around), dot(held, fixed(HAND.across)).div(0.0062).add(20), hand)
+  const v = mix(float(HEAD.top).sub(y), dot(held, fixed(HAND.along)).add(0.2), hand).div(SCALE.high).toVar()
+  // From afar single scales would only flicker. What is left is their color.
+  const near = fall(0.3, 0.85, fwidth(v)).toVar()
+  // Most people have none, and then none of this is worked out. `drawn`: whether there is a scale, how bright it is, and how it bends.
+  const drawn = Fn(() => {
+    const result = vec4(0).toVar()
+    If(kind.add(PAINT.scaled.z).greaterThan(0.5), () => {
+      const row = v.floor().toVar()
+      const down = v.fract().toVar()
+      /** One scale of a row: how far its tip reaches there, and whether it is there at all. */
+      const scale = (which: Node<'float'>, from: Node<'float'>) => {
+        const shifted = u.add(which.mod(2).mul(0.5)).toVar()
+        const column = shifted.floor().mod(SCALE.around).toVar()
+        const across = shifted.fract().sub(0.5).mul(2).toVar()
+        const reach = float(1).sub(across.mul(across)).max(0).sqrt().toVar()
+        const middle = column.add(0.5).sub(which.mod(2).mul(0.5)).div(SCALE.around).sub(0.5).mul(Math.PI * 2)
+        const at = float(HEAD.top).sub(which.add(0.4).mul(SCALE.high))
+        const [one, two] = [chanceOf(column, which, 0.3).toVar(), chanceOf(column, which, 4.1).toVar()]
+        const face = scaledAt(kind, abs(middle), at, step(0, middle), two.add(column.add(which.div(2).floor()).mod(2)))
+        const grows = step(one.mul(0.82).add(0.14), mix(face, smoothstep(0.1, 0.17, which.mul(SCALE.high)), hand)).toVar()
+        // From the root, at -0.6, to the tip, at 1.
+        const inside = fall(-0.04, 0.04, from.sub(reach)).mul(smoothstep(-0.04, 0.04, from.add(reach.mul(0.62)))).mul(grows)
+        return { inside, across, from, reach, two, grows }
+      }
+      const upper = scale(row, down)
+      const under = scale(row.add(1), down.sub(1))
+      const top = upper.inside.toVar()
+      const pick = (key: 'across' | 'from' | 'reach' | 'two') => mix(under[key], upper[key], top)
+      const [across, from, reach, chance] = [pick('across').toVar(), pick('from').toVar(), pick('reach').toVar(), pick('two').toVar()]
+      const there = max(top, under.inside).mul(any).toVar()
+      const rim = fall(0, 0.28, reach.sub(from))
+      const shadow = fall(0, 0.35, down.sub(upper.reach)).mul(float(1).sub(top)).mul(upper.grows).mul(0.6)
+      const tone = chance.sub(0.5).mul(0.42).add(1).add(float(1).sub(abs(across)).mul(0.22)).add(rim.mul(0.35)).sub(shadow).sub(fall(-0.1, 0.5, from).mul(0.2))
+      result.assign(vec4(there, tone, across.mul(1.1), float(-0.35).sub(rim.mul(1.3))))
+    })
+    return result
+  })().toVar()
+  return { there: drawn.x, color: mix(PAINT.scales, PAINT.scales.mul(drawn.y), near), place: vec2(u, v), bent: drawn.zw.mul(near), gloss: float(0.4) }
+}
+
 /** Skin, eyes, brows and what is worn below everything. Woman and man are mixed point by point. */
 type SkinPictures = Record<keyof Pick<BodyInfo['pictures'], 'womanColor' | 'manColor' | 'womanNormal' | 'manNormal' | 'cloth' | 'face'>, Texture> & Partial<Record<'wrinkles' | 'marks', Texture>>
 function skinOf(pictures: SkinPictures, usual: BodyInfo['usual']): MeshStandardNodeMaterial {
@@ -156,6 +231,8 @@ function skinOf(pictures: SkinPictures, usual: BodyInfo['usual']): MeshStandardN
     const stubble = mix(marks.b, higher.max(marks.b), patch)
     result = mix(result, mix(PAINT.brow.mul(0.8), result, 0.18), stubble.mul(shaved).mul(skull).mul(0.95))
   }
+  const scales = scalesOf(rest)
+  result = mix(result, mix(scales.color, scales.color.mul(own.clamp(0.5, 1.4)), 0.5), scales.there)
   result = mix(result, min(color.div(mean('brow')), vec3(1.5)).mul(PAINT.brow), mix(face.r, face.g, man))
   // The white of the eye comes from the picture, without the iris that is painted there.
   const left = step(0, rest.x)
@@ -218,9 +295,12 @@ function skinOf(pictures: SkinPictures, usual: BodyInfo['usual']): MeshStandardN
   result = mix(result, mix(deep, ivory, bite.mul(smoothstep(0.0012, 0.0028, tall))), parted).toVar()
 
   material.colorNode = result
-  material.roughnessNode = mix(mix(mix(float(0.6), float(0.9), covered), float(0.1), cloth.b.mul(float(1).sub(lid))), float(0.35), parted)
+  const scaly = scales.there.mul(float(1).sub(covered)).mul(float(1).sub(cloth.b)).mul(float(1).sub(lid)).toVar()
+  material.metalnessNode = scaly.mul(PAINT.scaled.y).mul(0.65)
+  material.roughnessNode = mix(mix(mix(mix(float(0.6), scales.gloss, scaly), float(0.9), covered), float(0.1), cloth.b.mul(float(1).sub(lid))), float(0.35), parted)
   const smooth = mix(normalMap(both(texture(pictures.womanNormal).rgb, texture(pictures.manNormal).rgb)), normalView, max(max(max(lid, parted), corners), patch))
-  material.normalNode = (wrinkled ? bend(smooth, wrapped, wrinkled.rg.sub(0.5).mul(2.6).mul(lined).mul(upon).mul(float(1).sub(cloth.b))) : smooth).normalize()
+  const creased = (wrinkled ? bend(smooth, wrapped, wrinkled.rg.sub(0.5).mul(2.6).mul(lined).mul(upon).mul(float(1).sub(cloth.b))) : smooth).normalize()
+  material.normalNode = bend(creased, scales.place, scales.bent.mul(scaly)).normalize()
   material.emissiveNode = figureGlow(result).add(gaze.color.mul(gaze.glow).mul(gaze.inside).mul(cloth.b).mul(float(1).sub(lid)).mul(1.6))
   material.userData['shared'] = true
   return dissolving(material)
@@ -356,9 +436,9 @@ const interpolant = (track: unknown) => (track as { createInterpolant(): Interpo
 
 // ---- one person ----
 
-export interface PersonLook { shape: Shape; /** The id of one of `EXPRESSIONS`. Without it, and for any other: calm. */ expression?: string; clothes: string; hair: string; colors: PersonColors; /** Some of `IRISES` and `PUPILS`. */ iris?: string; pupil?: string; /** Whether the eyes give light. Without it the iris says so. */ glows?: boolean }
-/** Something that grows on the skin and is no part of a file, such as a beard. `moved`: how far each point of the skin is from where it is on the woman. `place`: where it is. */
-export type Grown = (moved: Float32Array, joints: Record<string, Vec>, scale: number, place: Float32Array) => { bone: string; thing: Object3D; /** Goes along while the mouth speaks. `push`: how far each point of the skin is from where it was in `moved`. */ speaks?(push: Float32Array): void }
+export interface PersonLook { shape: Shape; /** The id of one of `EXPRESSIONS`. Without it, and for any other: calm. */ expression?: string; clothes: string; hair: string; colors: PersonColors; /** Some of `IRISES` and `PUPILS`. */ iris?: string; pupil?: string; /** Whether the eyes give light. Without it the iris says so. */ glows?: boolean; /** One of `SCALES`, and whether they shine like metal. */ scales?: string; metal?: boolean; /** Scales on the hands. */ claws?: boolean }
+/** Something that grows on the skin and is no part of a file, such as a beard. `moved`: how far each point of the skin is from where it is on the woman. `place`: where it is. `rest`: where it is on the woman, always the same. */
+export type Grown = (moved: Float32Array, joints: Record<string, Vec>, scale: number, place: Float32Array, rest: Float32Array) => { bone: string; thing: Object3D; /** Goes along while the mouth speaks. `push`: how far each point of the skin is from where it was in `moved`. */ speaks?(push: Float32Array): void }
 /** `poses` says which pose is which piece of which clip. */
 export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<ModelInfo, 'poses' | 'seconds' | 'carry'> & { bones: ModelInfo['bones'] }, held: Parameters<typeof modelFigure>[1] = {}, size = 1, dress: Pick<Dress, 'wears' | 'calm'> & { grown?: Grown[]; /** Movements from the workshop, and which pose is which of them. */ moves?: { all: Library; uses: Moves }; /** All movements there are right now, for a single one in between. */ repertoire?: () => Library; fists?: { right?: boolean; left?: boolean } } = {}): Figure {
   // A hand that holds nothing is a little bent, as hands are.
@@ -393,7 +473,7 @@ export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<M
   if (clothes) add('clothes', clothes.follower.on(body), clothes.material, (detail) => wardrobe.wornCut(clothes, detail))
   if (hair) add('hair', hair.follower.on(body), hair.material, (detail) => wardrobe.wornCut(hair, detail))
 
-  const grown = (dress.grown ?? []).map((it) => it(body.mimed, body.joints, body.scale, body.place))
+  const grown = (dress.grown ?? []).map((it) => it(body.mimed, body.joints, body.scale, body.place, wardrobe.rest))
   const geometries = new Map<Detail, BufferGeometry[]>()
   let now: Detail | null = null
   const show = (detail: Detail) => {

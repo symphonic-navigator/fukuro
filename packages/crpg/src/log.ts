@@ -115,6 +115,17 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
     }
     case 'noticed-nothing': return state.creatures[event.who]?.side !== 'heroes' ? null
       : line('quiet', `${name(event.who)} looks around and notices nothing (${what(event.skill)}: ${event.natural} ${signed(event.bonus)} = ${event.total}).`, event.parts.length > 0 ? [{ title: `${what(event.skill)} ${signed(event.bonus)}`, parts: event.parts, die: event.natural, total: event.total }] : [])
+    case 'crept': {
+      const { who, by, stealth, perception, far, feet, outcome, seen } = event
+      const listener = seen ? name(by) : 'somebody out of sight'
+      const ours = state.creatures[who]?.side === 'heroes'
+      const heard = perception.total - far
+      const text = outcome === 'unnoticed' ? `${name(who)} sneaks unnoticed by ${listener}` : `${name(who)} sneaks, but ${listener} ${outcome === 'aware' ? 'notices them' : 'grows suspicious'}`
+      return line((outcome === 'unnoticed') === ours ? 'good' : 'bad', `${text} (Stealth ${stealth.natural} ${signed(stealth.bonus)} = ${stealth.total} vs Perception ${heard}).`, [
+        { title: `Stealth ${signed(stealth.bonus)}`, parts: stealth.parts, die: stealth.natural, total: stealth.total },
+        { title: `Perception ${signed(perception.bonus)}`, parts: perception.parts, die: perception.natural, total: perception.total, ...(far > 0 ? { note: `${signed(-far)} for ${feet} feet: ${heard}.` } : {}) },
+      ], rolled(stealth, heard, 'Perception', outcome === 'unnoticed', text))
+    }
     case 'lore': {
       const best = event.rolls.reduce<(typeof event.rolls)[number] | null>((a, b) => (a && a.level >= b.level ? a : b), null)
       const said = event.level >= ALL_KNOWN ? 'everything' : LORE_WORDS.slice(event.before, event.level).join(', ')

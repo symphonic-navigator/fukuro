@@ -1,6 +1,6 @@
 # Let a feature be for something
 
-Use this when a feature is the same for everybody, but each hero says what it is for: a favored enemy, a kind of land, a cantrip, a weapon. Also when a kind is missing in such a list.
+Use this when a feature is the same for everybody, but each hero says what it is for: a favored enemy, a kind of land, a cantrip, a weapon, the dragon in the blood. Also when a kind is missing in such a list.
 
 ## Files
 
@@ -48,7 +48,14 @@ Use this when a feature is the same for everybody, but each hero says what it is
    prerequisites: [{ feature: feature.favored-enemy, same: true }]
    ```
 
-5. A game adds a line, or says one anew, with `change`:
+5. A line can bring `features` of its own, for what differs from line to line: the energy of a dragon. It can also say something about `look`, in the words of a [people](add-a-people.md): `looks` and `choices`. With such lines the feature always asks, and nobody can take it without saying for what.
+
+   <!-- from: packages/rules-data/content/class-features/draconic-bloodline.yaml -->
+   ```yaml
+     gold: { name: "Gold dragon: fire", text: "Lives wherever it is needed, and takes its time. Later its breath is a cone of fire.", features: [feature.dragon-blood-fire], look: { looks: { scaleColor: "#e0ab32", scaleSheen: metal } } }
+   ```
+
+6. A game adds a line, or says one anew, with `change`:
 
    ```yaml
    change: feature.favored-enemy
@@ -57,7 +64,7 @@ Use this when a feature is the same for everybody, but each hero says what it is
 
    Then add `moth` to the `not` of `other-humanoids` too, or they fit both lines. They count only once anyway.
 
-6. The screen needs no change. If a choice has only this one feature, every line is a card of its own. If it is one of several, such as Minor Magic among the talents of a rogue, a press on it asks for what. In a hero that is written down it is `feature.favored-enemy:dragons`.
+7. The screen needs no change. If a choice has only this one feature, every line is a card of its own. If it is one of several, such as Minor Magic among the talents of a rogue, a press on it asks for what. In a hero that is written down it is `feature.favored-enemy:dragons`.
 
 ## Check
 

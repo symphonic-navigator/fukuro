@@ -1,7 +1,7 @@
 // What a deed is worth to somebody: hit points gained or saved, as a share of what a creature of their level does in a usual round.
 // Deeds are judged by what their data says they do, never by their names.
 import {
-  aimProblem, areaPreview, canReach, cantripsOf, castsSpells, change, climbDc, damageFate, edgesAt, fullAttack, groundPreview, harmOf, hitChance, insteadOfAttack, mainWeapon, parseDice, pendingWork, pitOf, previewAttack, profile, space, spellbooks, tagsOf,
+  aimProblem, areaPreview, canReach, cantripsOf, castsSpells, change, climbDc, damageFate, edgesAt, fullAttack, groundPreview, harmOf, hitChance, insteadOfAttack, mainWeapon, moreByDice, parseDice, pendingWork, pitOf, previewAttack, profile, space, spellbooks, tagsOf,
   type Action, type AimedOption, type AnyCommand, type AttackSlot, type DamagePart, type GroundPreview, type Options, type Performance, type Point, type Role, type SpellOption, type World,
 } from '@fukuro/rules'
 import type { Dials } from './dials.ts'
@@ -255,7 +255,7 @@ function effectOn(j: Judge, use: Use, id: string): { hurt: number; hold: number;
   const level = j.guess[id]?.level ?? w.stat(id, 'level').total
   if (level > pool || (action.target.maxHitDice !== undefined && level > value(action.target.maxHitDice, 0))) return { hurt: 0, hold: 0, about: [] }
   const parts = action.damage.filter((d) => (d.only.length === 0 || w.is(id, d.only)) && !w.is(id, d.except) && damageFate(w, id, [d.type]).fate === 'hurts')
-  const damage = parts.reduce((sum, d) => sum + (d.dice ? averageOf(d.dice) * value(d.times, 1) : 0) + value(d.bonus, 0), 0)
+  const damage = parts.reduce((sum, d) => sum + (d.dice ? averageOf(d.dice) * value(d.times, 1) + moreByDice(w, me, action, parseDice(d.dice).count * value(d.times, 1)).total : 0) + value(d.bonus, 0), 0)
   const kind = action.save?.type ?? (typeof action.params['save'] === 'string' ? (action.params['save'] as 'will') : null)
   const dc = isSpell(use.option) ? use.option.dc : value(action.save?.dc, 12)
   // Those who fight against it are on their guard, against some spells more than against others.

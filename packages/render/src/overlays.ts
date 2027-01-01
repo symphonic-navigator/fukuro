@@ -1,17 +1,19 @@
 // Colored squares on the ground: one texture pixel per square, and a shader that draws fills with soft borders.
-import { Vector2, BufferGeometry, DataTexture, DoubleSide, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PlaneGeometry, CircleGeometry, RGBAFormat, UnsignedByteType, Color, Group, type Node } from 'three/webgpu'
+import { Vector2, Vector3, BufferGeometry, DataTexture, DoubleSide, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PlaneGeometry, CircleGeometry, RGBAFormat, UnsignedByteType, Color, Group, type Node } from 'three/webgpu'
 import { abs, attribute, float, fract, fwidth, max, min, mix, positionWorld, smoothstep, step, texture, uniform, uv, vec2, vec4, length } from 'three/tsl'
 import { FOOT } from './actors.ts'
 import { RangeSheet, wave } from './range.ts'
 import type { Overlays, Point2, SquareKind } from './view.ts'
 
 export const SQUARE_COLORS: Record<Exclude<SquareKind, 'range'>, string> = {
-  place: '#8fd6c0', reach: '#4aa8ff', far: '#ffc04a', through: '#ff7f50', zone: '#b9a3ff', area: '#ff7a2f', danger: '#ff3b3b', target: '#ff5a4a', blocked: '#d02040', hover: '#ffffff', found: '#5ce0b8', watched: '#ff6a4a', glimpsed: '#e8c45a',
+  place: '#8fd6c0', reach: '#4aa8ff', far: '#ffc04a', through: '#ff7f50', zone: '#b9a3ff', area: '#ff7a2f', danger: '#ff3b3b', target: '#ff5a4a', blocked: '#d02040', hover: '#ffffff', found: '#5ce0b8', watched: '#ff6a4a', glimpsed: '#e8c45a', hidden: '#58cfa6',
 }
 /** `range` has a sheet of its own. */
 type Painted = keyof typeof SQUARE_COLORS
-const ORDER: Painted[] = ['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found', 'area', 'danger', 'target', 'blocked', 'hover']
-const FAINT: Painted[] = ['place', 'watched', 'glimpsed', 'reach', 'far', 'zone', 'blocked']
+const ORDER: Painted[] = ['place', 'hidden', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found', 'area', 'danger', 'target', 'blocked', 'hover']
+const FAINT: Painted[] = ['place', 'watched', 'glimpsed', 'hidden', 'reach', 'far', 'zone', 'blocked']
+/** What sneaking is worth covers half the picture, so it is only a breath of color. */
+const SOFT: Painted[] = ['watched', 'glimpsed', 'hidden']
 /** Drawn in stripes, so that nobody has to tell them by their color. The alpha says so to the shader. */
 const STRIPED: Painted = 'through'
 const STRIPES = 200
@@ -20,6 +22,8 @@ const STEPS = 200
 const HELP = { light: '#ffd75e', rim: '#1a1206' }
 /** Runs of a charge. */
 const RUN = { light: '#9fd8ff', risky: '#ffb05a', shut: '#ff4a3a', rim: '#07121e' }
+/** Somebody strikes on the way: the red of the steps where they do. */
+const STRIKE = { light: '#ff4a3a', rim: '#1c0503' }
 /** Farther than any scene is large, in squares. */
 const EVERYWHERE = 1e4
 type Flat = [x: number, y: number]
@@ -60,7 +64,7 @@ const arc = (x: number, r: number, from: number, to: number, steps: number): Fla
 const pincer = (): BufferGeometry => fine([-1, 1].map((side) => stroke([[side * 0.22, -0.14], [side * 0.09, 0], [side * 0.22, 0.14]], 0.042, false)))
 /** Two small links of a chain: together. */
 const links = (): BufferGeometry => fine([-1, 1].map((side) => stroke(arc(side * 0.07, 0.105, 0, 2 * Math.PI, 28), 0.032, true)))
-type Band = NonNullable<Overlays['pairs']>[number] & { colors?: { light: string; rim: string } }
+type Band = NonNullable<Overlays['pairs']>[number] & { colors?: { light: string; rim: string }; /** How much broader than usual. */ broad?: number }
 /** Uneven ground: where the sheets lie, and which squares show the grid. */
 export interface Ground { height(x: number, y: number): number; open(x: number, y: number): boolean }
 /** The sheets win against ground that is a hand higher than they think. */
@@ -121,7 +125,7 @@ export class SquareOverlay {
     this.#raisedKey = ''
     this.object.add(this.#dots, this.#helps.flanking, this.#helps.team, this.#pairs, this.#lines = this.#gridMesh())
     // Two layers, so that an area of effect shows above the squares in reach.
-    this.#layers = [['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found'] as Painted[], ['area', 'danger', 'target', 'blocked', 'hover'] as Painted[]].map((kinds, i) => {
+    this.#layers = [['place', 'hidden', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found'] as Painted[], ['area', 'danger', 'target', 'blocked', 'hover'] as Painted[]].map((kinds, i) => {
       const map = new DataTexture(new Uint8Array(size[0] * size[1] * 4), size[0], size[1], RGBAFormat, UnsignedByteType)
       map.minFilter = map.magFilter = NearestFilter
       map.needsUpdate = true
@@ -227,7 +231,7 @@ export class SquareOverlay {
   #under = (key: string, x: number, y: number): number => (this.#levels[key] === undefined ? Math.max(0, this.#ground?.height(x, y) ?? 0) : this.floorAt(x, y, this.#levels[key]!) * FOOT)
   /** A ring of light over these squares, wherever they lie. */
   wave(what: Parameters<typeof wave>[0]): ReturnType<typeof wave> { return wave(what, this.#parts, this.#under) }
-  set({ squares = {}, path = [], risky = [], grid = true, raised = {}, helps = [], pairs = [], runs = [] }: Overlays): void {
+  set({ squares = {}, path = [], risky = [], grid = true, raised = {}, helps = [], pairs = [], runs = [], strikes = [] }: Overlays): void {
     this.#setRaised(squares, raised)
     this.#levels = raised
     const range = this.#range.set(squares.range ?? [], this.#parts, this.#under)
@@ -241,7 +245,7 @@ export class SquareOverlay {
       for (const kind of ORDER) {
         if (!kinds.includes(kind)) continue
         const color = new Color(SQUARE_COLORS[kind])
-        const alpha = kind === STRIPED ? STRIPES : FAINT.includes(kind) ? 150 : 255
+        const alpha = kind === STRIPED ? STRIPES : SOFT.includes(kind) ? 70 : FAINT.includes(kind) ? 150 : 255
         for (const key of squares[kind] ?? []) {
           if (raised[key] !== undefined) continue
           const [x, y, layer] = key.split(',').map(Number) as [number, number, number?]
@@ -271,7 +275,12 @@ export class SquareOverlay {
       places.forEach(({ at }, i) => mesh.setMatrixAt(i, matrix.makeTranslation(at.x, this.#lies(at), at.y)))
       mesh.instanceMatrix.needsUpdate = true
     }
-    this.#setPairs([...pairs, ...runs.map(({ risky = false, shut = false, ...run }): Band => ({ ...run, head: true, colors: { light: shut ? RUN.shut : risky ? RUN.risky : RUN.light, rim: RUN.rim } }))])
+    this.#setPairs([...pairs, ...runs.map(({ risky = false, shut = false, ...run }): Band => ({ ...run, head: true, colors: { light: shut ? RUN.shut : risky ? RUN.risky : RUN.light, rim: RUN.rim } })), ...strikes.map(({ from, to }): Band => ({ from, to, head: true, free: 0.12, colors: STRIKE, broad: 1.8 }))])
+  }
+  /** Halfway between two places, where a band between them lies. */
+  middle(from: Point2, to: Point2): Vector3 {
+    const at = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, height: ((from.height ?? 0) + (to.height ?? 0)) / 2 }
+    return new Vector3(at.x, this.#lies(at) + 0.06, at.y)
   }
   #lies({ x, y, height = 0 }: Point2): number { return Math.max(0, height * FOOT, this.#ground?.height(x, y) ?? 0) }
   /** Bands on the ground: between those who work together, and where somebody could run. */
@@ -280,7 +289,7 @@ export class SquareOverlay {
     if (key === this.#pairsKey) return
     this.#pairsKey = key
     for (const old of [...this.#pairs.children] as Mesh[]) { old.removeFromParent(); old.geometry.dispose(); (old.material as MeshBasicNodeMaterial).dispose() }
-    for (const { from, to, free = 0, head = false, faint = false, colors: { light, rim } = HELP } of pairs) {
+    for (const { from, to, free = 0, head = false, faint = false, colors: { light, rim } = HELP, broad = 1 } of pairs) {
       const long = Math.hypot(to.x - from.x, to.y - from.y)
       const [dx, dy] = [(to.x - from.x) / Math.max(0.01, long), (to.y - from.y) / Math.max(0.01, long)]
       const [start, end] = [Math.min(0.32, long / 4), Math.max(long / 3, long - free)]
@@ -294,11 +303,11 @@ export class SquareOverlay {
         const { r, g, b } = new Color(color)
         const first = positions.length / 3
         const steps = Math.max(1, Math.ceil((neck - start) * 4))
-        for (let i = 0; i <= steps; i++) for (const side of [-1, 1]) positions.push(...place(start - more + ((neck - start + more) * i) / steps, side * wide))
+        for (let i = 0; i <= steps; i++) for (const side of [-1, 1]) positions.push(...place(start - more + ((neck - start + more) * i) / steps, side * wide * broad))
         for (let i = 0; i < steps; i++) { const a = first + i * 2; index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
         if (head) {
           const a = positions.length / 3
-          positions.push(...place(neck - more, -0.16 - more), ...place(neck - more, 0.16 + more), ...place(end + more * 1.6, 0))
+          positions.push(...place(neck - more, -0.16 * broad ** 0.5 - more), ...place(neck - more, 0.16 * broad ** 0.5 + more), ...place(end + more * 1.6, 0))
           index.push(a, a + 1, a + 2)
         }
         while (colors.length < positions.length) colors.push(r, g, b)

@@ -7,7 +7,7 @@ import { Choice, Frame, Glyph, hears, Plank, Portrait, Slide } from '@fukuro/ui'
 import { useMemo, useState } from 'react'
 import { chaptersOf } from '../../game/chapters.ts'
 import { lookOf, paintedAs } from '../../game/looks.ts'
-import { BEARD_STYLES, CLOTHS, HAIRS, LONGEST_NAME, OUTFITS, SKINS, STYLES, TRIMS, type Gaze, type Growth, type Looks, type Making } from '../../game/making.ts'
+import { BEARD_STYLES, CLOTHS, HAIRS, LONGEST_NAME, OUTFITS, SCALES, SKINS, STYLES, TRIMS, type Gaze, type Growth, type Looks, type Making } from '../../game/making.ts'
 import { faceOf } from '../../game/symbols.ts'
 import { roomFor, shotOf, sitterOf } from '../../faces.ts'
 import { playFile } from '../../sound.ts'
@@ -85,6 +85,7 @@ function Stranger({ looks, first, onPick }: { looks: Partial<Looks>; first: bool
 type Near = 'body' | 'face'
 function Outside({ making, onOthers }: { making: Making; onOthers: () => void }) {
   const { looks } = making.choice
+  const { scales } = making
   const turn = (near: Near, change: (by: 1 | -1) => void) => (by: 1 | -1) => { making.lookAt(near); change(by) }
   const styles = STYLES.map((it) => it.id)
   const outfits = OUTFITS.map((it) => it.id as string)
@@ -99,6 +100,8 @@ function Outside({ making, onOthers }: { making: Making; onOthers: () => void })
       <Choice data-first="" name="Hair" value={STYLES.find((it) => it.id === looks.style)?.name} turn={turn('face', (by) => making.look({ style: after(styles, looks.style, by) }))} />
       <Colors name="Color of hair" colors={HAIRS} value={looks.hair} turn={turn} near="face" onPick={(hair) => making.look({ hair })} />
       <Colors name="Skin" colors={SKINS} value={looks.skin} turn={turn} near="face" onPick={(skin) => making.look({ skin })} />
+      {scales.length > 0 && <Choice name="Scales" value={scales.find((it) => it.id === making.scaled)?.name} turn={turn('face', (by) => making.look({ scales: after(scales.map((it) => it.id), making.scaled, by) }))} />}
+      {scales.length > 0 && making.scaled !== 'none' && <Colors name="Color of scales" colors={SCALES} nothing="As in the blood" value={looks.scaleColor} turn={turn} near="face" onPick={(scaleColor) => making.look({ scaleColor })} />}
       {growth('ears', 'Ears', 'face')}
       {growth('tail', 'Tail', 'body')}
       {looks.figure === 'figure.person-man' && <Choice name="Beard" value={BEARD_STYLES.find((it) => it.id === looks.beard)?.name} turn={turn('face', (by) => making.look({ beard: after(beards, looks.beard, by) }))} />}

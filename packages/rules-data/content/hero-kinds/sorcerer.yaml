@@ -1,7 +1,7 @@
 id: hero-kind.sorcerer
 name: Sorcerer
 text: Never studied a day in their life. The magic was simply there.
-can: ["Few spells, cast again and again", "Hell, heaven or fairies in the blood"]
+can: ["Few spells, cast again and again", "Hell, heaven, fairies or dragons in the blood"]
 order: 5
 class: class.sorcerer
 scores: { str: 8, dex: 14, con: 14, int: 10, wis: 12, cha: 16 }

@@ -14,6 +14,8 @@ How it works:
 - **Wrinkles** are a normal map: no triangles, only a picture that says which way the light falls on each spot. It lies around the head like a label around a jar, so no seam of the skin's own picture runs through it. `face-marks.ts` draws it, the freckles, the spots and the shadow of shaved hair, with numbers only.
 - **Eyes** are drawn in the shader, not painted: iris and pupil stay sharp from any distance, and each eye can have its own color.
 - **Animal ears** are made by code and stand on top of the head. Whoever has them has no human ones: `humanEars 0` pulls the skin flat where those are. **Ears > Size** makes the animal ears larger, too.
+- **Scales** are drawn in the shader too. Each is whole or not there at all, so a patch ends scale by scale and not at a line. They lie in the measures of the woman in the file, so every slider, every age and every face takes them along. From afar only their color is left.
+- **Claws** are made by code at the tips of the fingers, and the backs of the hands get scales with them.
 - **Peoples** are no bodies of their own. A dwarf is a broad person of 130 cm with short legs, a halfling a slight one of 108 cm. The height counts from the ground to the top of the head, so shorter legs make all the rest bigger. That is why a dwarf looks sturdy and not like a small human.
 - A **look** is one line of plain text for the shape, `height 172, weight 0.35`, and a few words for the rest. It lies in the save. Whatever a reader does not know, it leaves out.
 
@@ -23,7 +25,7 @@ How it works:
 |---|---|
 | `packages/body/src/features.ts` | `FEATURES`: features of a face that no file has, one line each: brow bone, crooked nose, double chin |
 | `packages/body/src/form.ts` | `BODY`, `FACE`: the sliders. `QUIET`: what only data says, such as `legs`. `FACES`: kinds of faces to begin with |
-| `assets/heroes/src/person.ts` | `CLOTHES`, `PERSON_HAIR`, `EYES`, `IRIS_KINDS`, `PUPIL_KINDS`, `GLOW_KINDS`: what there is, and the usual colors. `PEOPLE`: figures to begin with |
+| `assets/heroes/src/person.ts` | `CLOTHES`, `PERSON_HAIR`, `EYES`, `IRIS_KINDS`, `PUPIL_KINDS`, `GLOW_KINDS`, `SCALE_KINDS`: what there is, and the usual colors. `PEOPLE`: figures to begin with |
 | `apps/studio/src/game/anybody.ts` | Colors in the editor: `SKINS`, `HAIRS`, `CLOTHS`, `TRIMS`. Also people by chance |
 | `content/heroes`, `content/ancestries` | `looks`: how ready-made people look. `look`: what makes a dwarf, a halfling, an elf |
 | `packages/body/src/shape.ts` | `AGED`: which sliders the years push, and how far |
@@ -79,6 +81,16 @@ Add it to the list in `anybody.ts`, or to `EYES`. Players can pick any other col
 2. Data may go down to 95 cm, further than the slider in the editor. `legs` is how long the legs are for this body: 1 as usual, 0.64 on a dwarf.
 3. Is it further from a human than a dwarf is? Then add it to `BODIES` in `check-clothes.ts`, and look at the numbers of all clothes.
 4. A people without `look` looks human. In a scene, `shape: 'height 130, legs 0.64, weight 1'` says the same for one person.
+
+**Another place for scales.**
+
+1. Add its name to `SCALES` in `packages/render/src/person.ts` and to `SCALE_KINDS` in `assets/heroes/src/person.ts`, in the same order, and draw it in `scaledAt`, from 0 to 1. `turn` is how far a place is from the middle of the face around the head, in radians: an eye is at 0.44, a temple at 1.1, an ear begins at 1.4. `y` is the height on the woman in the file: an eye is at 1.579, the lips are at 1.51, the chin is at 1.465.
+2. Offer it: `choices: { scales: [...] }` of a people or a feature, see [say-what-things-look-like.md](say-what-things-look-like.md).
+3. Look at it on a woman and on a man, from the front and from the side:
+
+   ```text
+   /sheet.html?gl&size=520&wide=0.9#[[{"face":true,"high":0.24,"turn":-20,"look":{"asset":"figure.person-man","scales":"throat","scaleColor":"#9c2018"}}]]
+   ```
 
 **A new iris or pupil.**
 

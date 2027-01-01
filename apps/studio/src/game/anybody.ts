@@ -7,6 +7,8 @@ export const SKINS = ['#f0c9a8', '#e0ab88', '#c98f66', '#a56c47', '#7c4c30', '#5
 export const HAIRS = ['#16110f', '#3b2417', '#6b3a1e', '#a5522a', '#c79a4a', '#e2cb94', '#8d8a86', '#e4e2de']
 export const CLOTHS = ['#7d2430', '#a4622a', '#b59a55', '#5c6b34', '#2f4f43', '#2f4390', '#5a2f6a', '#3a3533', '#cfc6b4']
 export const TRIMS = ['#c9ccd2', '#a9adb3', '#c9a13b', '#8a5a34', '#3a4350', '#26221f', '#7d2430', '#2f4f43', '#e4ddcb']
+/** Scales. The first is the color of the blood they come from. */
+export const SCALES = ['', '#24262e', '#24549c', '#35703a', '#9c2018', '#dfe8ee', '#c8a04c', '#b8643a', '#c3cbd4', '#5b3a7a', '#2f8f86'] as const
 /** The last two of the hair colors. */
 const [COLORED, GRAY] = [HAIRS.slice(0, -2), HAIRS.slice(-2)]
 
