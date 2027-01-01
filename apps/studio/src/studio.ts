@@ -1468,6 +1468,8 @@ export class Studio {
     stage.setLook(null)
     stage.setActors([])
     stage.setScene({ ...sceneView(scene, content), mood: moodOf(moodOf(scene.mood, content).hour === undefined ? scene.mood : 'day', content) })
+    // What a place brings in files arrives later than the place itself.
+    while (stage.figures.coming > 0) await new Promise((done) => setTimeout(done, 50))
     await stage.settle(4)
     return (await stage.fromAbove(Math.min(scale, most / Math.max(...scene.size)))).toDataURL('image/webp', 0.82)
   }
