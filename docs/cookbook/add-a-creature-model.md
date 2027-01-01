@@ -14,6 +14,7 @@ Use this when somebody shall be a real 3D model with movements, and not a figure
 | `assets/heroes/tools/hang-bones.ts` | Hangs loose bones onto each other, for models from Blender's Rigify |
 | `assets/heroes/tools/open-mouth.ts` | Gives a closed head a mouth that can speak: [let-lips-move.md](let-lips-move.md) |
 | `assets/heroes/tools/rig-beast.ts`, `rat.json`, `hound.json` | A skeleton and clips for beasts on four legs, for which services have none |
+| `assets/heroes/tools/rig-crawler.ts`, `spider.json` | The same for crawlers with many legs, such as spiders, made of a body and one leg |
 
 ## Steps
 
@@ -51,7 +52,15 @@ Use this when somebody shall be a real 3D model with movements, and not a figure
    "more": { "rest": { "Head": [0, 10, 0] }, "wag": 38 }
    ```
 
-3. Say in `figures.ts` what is in the file. `hit` is the second at which the blow lands, `seconds` how long a pose takes in the game (for `walk` and `run`: one square). Whoever can be one of the party gets a `run` too: at 2.9 squares a second and more they run, which is usual outside of fights. Without it they walk with very quick legs. In a fight the player says how fast everybody moves. Heroes go at exactly that. An enemy whose `walk` takes less than 0.32 seconds for a square, which is what people take, is quicker than the others by as much; one that takes longer keeps up with them. A pose `sit` is for whoever sits on the ground, such as somebody who sulks ([give somebody a companion](give-somebody-a-companion.md), step 13). Without it the figure is only drawn lower.
+   **On many legs:** make two models, a body without legs and one leg that is stretched out. No service draws eight legs that don't grow into each other. The body looks toward +z, in squares, as high above the ground as it stands. The leg begins at the origin, ends at x = 1, and its upper side looks toward +y. Write down as in `tools/spider.json` where the bones are, where each leg of the left side begins, how long it is and where its foot stands. The head of the tool says what each field is.
+
+   ```sh
+   node tools/rig-crawler.ts body.glb leg.glb tools/spider.json files/spider.glb 1024
+   ```
+
+   You get `idle`, `walk`, `bite` (rears up first; it lands at 0.5), `hurt`, `dodge`, `fall` (onto its back, the legs draw in) and `hang` (on a thread, head down). The movements are made for a body that is about two squares wide with its legs. The tool prints the `height` the figure needs. In the `ModelInfo` it needs `sways: true`, so that the feet stay on the ground while the body moves over them, and for `walk` a `rate` of 0.8 / (`stride` * `seconds.walk`), so that they don't slide.
+
+3. Say in `figures.ts` what is in the file. `hit` is the second at which the blow lands, `seconds` how long a pose takes in the game (for `walk` and `run`: one square). Whoever can be one of the party gets a `run` too: at 2.9 squares a second and more they run, which is usual outside of fights. Without it they walk with very quick legs. In a fight the player says how fast everybody moves. Heroes go at exactly that. An enemy whose `walk` takes less than 0.32 seconds for a square, which is what people take, is quicker than the others by as much; one that takes longer keeps up with them. A pose `sit` is for whoever sits on the ground, such as somebody who sulks ([give somebody a companion](give-somebody-a-companion.md), step 13). Without it the figure is only drawn lower. With a pose `fall` and its time under `seconds` it dies by itself and stays as it is at the end of the clip; all others are laid down as `falls` says.
 
    <!-- from: assets/heroes/src/figures.ts -->
    ```ts
@@ -90,7 +99,7 @@ Use this when somebody shall be a real 3D model with movements, and not a figure
 
 ```sh
 npx vitest run assets/heroes packages/render
-pnpm dev       # /gallery.html?gl&poses=figure.<name> shows all poses
+pnpm dev       # /gallery.html?gl&poses=figure.<name> shows all poses; &names=bite,fall only those
 ```
 
 ## Pitfalls

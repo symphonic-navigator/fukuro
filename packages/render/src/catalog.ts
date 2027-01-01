@@ -15,7 +15,7 @@ export interface Footprint { blocks: 'none' | 'movement' | 'sight'; x: number; y
 export interface SeatSpec { at: readonly [number, number]; height: number; facing: number }
 export interface LampInfo { color: string; intensity: number; distance: number; height: number; flicker: number }
 
-export type PoseName = 'idle' | 'walk' | 'run' | 'swing' | 'shoot' | 'bite' | 'cast' | 'hurt' | 'dodge' | 'talk' | 'crouch' | 'sneak' | 'sit'
+export type PoseName = 'idle' | 'walk' | 'run' | 'swing' | 'shoot' | 'bite' | 'cast' | 'hurt' | 'dodge' | 'talk' | 'crouch' | 'sneak' | 'sit' | 'fall'
 /** Poses that go on for as long as they are needed. */
 export const LASTING: ReadonlySet<PoseName> = new Set(['idle', 'walk', 'run', 'talk', 'crouch', 'sneak', 'sit'])
 /** Something to sit on: how high it is, in units, and how far somebody has sat down on it, 0 to 1. */
@@ -30,7 +30,8 @@ export interface Figure {
    *  `clip` names one of the further clips of a model that is to be played in place of the usual one. Whoever has none of that name takes the usual one. */
   pose(name: PoseName, t: number, sitting?: Sitting, clip?: string): void
   /** Poses that take another time than usual, in seconds. For walk, run and sneak it is the time for one square. Only a figure with a time for run is asked to run; the others walk faster.
-   *  Only one with a time for sneak is asked to crouch and to sneak, and only one with a time for sit to sit on the ground; the others are drawn lower. */
+   *  Only one with a time for sneak is asked to crouch and to sneak, and only one with a time for sit to sit on the ground; the others are drawn lower.
+   *  Only one with a time for fall goes down by itself when it dies or faints, and stays as it is at the end of it; the others are laid down as `falls` says. */
   seconds?: Partial<Record<PoseName, number>>
   /** When its feet come down while it walks, runs or sneaks, counted as `pose` counts. Without it: two steps in 0.44 seconds. */
   tread?(name: PoseName): Tread | null
