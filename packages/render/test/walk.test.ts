@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { smoothWay } from '../src/walk.ts'
+import { secondsASquare, smoothWay } from '../src/walk.ts'
 
 const p = (x: number, y: number) => ({ x, y })
 test('a straight walk stays straight', () => {
@@ -29,4 +29,11 @@ test('a zigzag turns softly', () => {
     last = Math.atan2(dy, dx)
   }
   expect(sharpest).toBeLessThan(Math.PI / 12)
+})
+test('told a pace everybody walks at it, only whoever is nimbler than a person stays ahead', () => {
+  // Somebody, a knight, a brute in iron, and a wolf.
+  const own = [undefined, 0.32, 0.42, 0.16]
+  expect(own.map((it) => secondsASquare(it, 4))).toEqual([0.25, 0.25, 0.25, 0.125])
+  expect(own.map((it) => secondsASquare(it, 2))).toEqual([0.5, 0.5, 0.5, 0.25])
+  expect(own.map((it) => secondsASquare(it, null))).toEqual([0.16, 0.32, 0.42, 0.16])
 })

@@ -66,7 +66,7 @@ import { hasTrack, mixes, soundBook, voices } from './recordings.ts'
 import { sheetsOf, type Sheet } from './maps.ts'
 import { glossaryOf } from './gui/glossary.ts'
 import { Fresh } from './game/fresh.ts'
-import { choiceOf, DEFAULTS, paceOf, settingsFrom, type Settings } from './settings.ts'
+import { choiceOf, DEFAULTS, marchOf, paceOf, settingsFrom, type Settings } from './settings.ts'
 import { forgetMusic, mouthNow, playAmbience, playDie, playFile, playMusic, playScore, playSound, readySounds, restSound, setDucking, setLevels, setRoom, soundOutput, voiceSounds, volumeOfEffects, volumeOfShows } from './sound.ts'
 import { scenesIn } from './scene-check.ts'
 import { fileName, nameIn, readScene, writeScene } from './scene-file.ts'
@@ -724,6 +724,7 @@ export class Studio {
     stage.follow = this.settings.follow
     this.quality = stage.quality
     stage.speed = this.paused ? 0 : this.pace
+    stage.march = marchOf(this.settings)
     this.#changed()
     // A game that is being played draws its figures only when something changes.
     ;(this.tale ?? this.session)?.redraw()
@@ -761,6 +762,7 @@ export class Studio {
     const { stage, editor, commander, table } = this
     if (!stage) return
     stage.speed = this.paused ? 0 : this.pace
+    stage.march = marchOf(this.settings)
     const { backstage } = this
     backstage.stage((name) => this.game.scenes.find(name))
     const { backdrop } = backstage

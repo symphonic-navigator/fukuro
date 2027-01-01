@@ -4,6 +4,14 @@ import type { Point2 } from './view.ts'
 const PIECES = 8
 export interface Way { length: number; /** The place after a distance, and which way it goes on from there. */ at(distance: number): Point2 & { dx: number; dy: number } }
 
+/** How long a walk usually takes, in seconds for one square. */
+const USUAL = 0.16
+/** How long a person takes for one square. Whoever is nimbler by nature, such as a wolf, stays ahead of them at any pace. */
+const PERSON = 0.32
+/** Seconds for one square. `own`: what the figure takes by nature. `pace`: squares in a second for everybody, or null, and each takes its own time. */
+export function secondsASquare(own: number | undefined, pace: number | null): number {
+  return pace === null ? (own ?? USUAL) : Math.min(1, (own ?? PERSON) / PERSON) / pace
+}
 /** Rounds every corner between the middles of two steps. The curve never leaves the triangle of a corner, so it comes no closer to a wall than the squares allow. */
 export function smoothWay(points: Point2[]): Way {
   const line: Point2[] = [points[0]!]

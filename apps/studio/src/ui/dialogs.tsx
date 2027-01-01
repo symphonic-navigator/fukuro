@@ -8,12 +8,11 @@ import { Keycap } from '@fukuro/ui'
 import { keyLines, PLACES_OF_KEYS, type KeyPlace } from '../game/key-table.ts'
 import { OVERTURES } from '../game/overture.ts'
 import { qualityName, QUALITIES } from '../game/quality.ts'
-import { LIGHTNINGS, LIMITS, MINIMAPS } from '../settings.ts'
+import { BATTLE_HASTES, HASTES, LIGHTNINGS, LIMITS, MINIMAPS } from '../settings.ts'
 import { BUTTONS } from '../gui/Controls.tsx'
 import { Dialog, Field, Pick } from './parts.tsx'
 
 /** How much faster than usual the party walks outside of fights. */
-export const HASTES = [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3]
 
 /** How large the interface is. While somebody drags, only the number changes: otherwise the slider would run away from the pointer. */
 export function SizeSlider({ studio }: { studio: Studio }) {
@@ -58,6 +57,8 @@ export function Settings({ studio, onClose, onHelp, onReports }: { studio: Studi
         <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={settings.ducking} onChange={(e) => studio.set({ ducking: e.target.checked })} />Music steps back while somebody speaks</label>
         <Field label="Walking"><Pick label="Walking speed outside of fights" value={String(settings.haste)} onPick={(v) => studio.set({ haste: Number(v) })} options={HASTES.map((n) => ({ value: String(n), label: `${Math.round(n * 100)} %` }))} /></Field>
         <p className="text-dim">How fast the party walks outside of fights. With an enemy in sight, and on tiptoe, everybody walks at the usual pace.</p>
+        <Field label="In battle"><Pick label="Movement speed during battle" value={String(settings.battleHaste)} onPick={(v) => studio.set({ battleHaste: v === 'null' ? null : Number(v) })} options={BATTLE_HASTES.map(([value, label]) => ({ value: String(value), label }))} /></Field>
+        <p className="text-dim">How fast everybody walks in a fight, enemies too. Only how it looks: nobody gets any further.</p>
         <Field label="Speed"><Pick label="Speed of everything" value={String(settings.speed)} onPick={(v) => studio.set({ speed: Number(v) })} options={[{ value: '0.6', label: 'Slow' }, { value: '1', label: 'Normal' }, { value: '2', label: 'Fast' }, { value: '4', label: 'Very fast' }]} /></Field>
         <Field label="Others"><Pick label="Speed of turns you do not play" value={String(settings.others)} onPick={(v) => studio.set({ others: Number(v) })} options={[{ value: '1', label: 'Like everything' }, { value: '1.5', label: '1.5 times as fast' }, { value: '2', label: 'Twice as fast' }, { value: '4', label: '4 times as fast' }]} /></Field>
         <Field label="Fights begin"><Pick label="How the beginning of a fight is shown" value={settings.opening} onPick={(v) => studio.set({ opening: v as typeof settings.opening })} options={OVERTURES.map(([value, label]) => ({ value, label }))} /></Field>

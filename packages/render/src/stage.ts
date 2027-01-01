@@ -30,7 +30,7 @@ import { Calm } from './calm.ts'
 import { chipDone } from './chip.ts'
 import { Pace, type Level, type Quality, type QualityChoice } from './pace.ts'
 import { GroundPointer } from './pointer.ts'
-import { smoothWay } from './walk.ts'
+import { secondsASquare, smoothWay } from './walk.ts'
 import { setOnAll } from './shared.ts'
 import { Slices, strips } from './slices.ts'
 import { isSlim, sameSpend, spendOf, type OwnQuality, type Spend } from './spend.ts'
@@ -86,6 +86,8 @@ export class Stage {
   #cover: Cover = { left: 0, right: 0, top: 0, bottom: 0 }
   /** Playing speed of cues; Infinity skips them. */
   speed = 1
+  /** Squares in a second that everybody walks who is told to with a cue, as in a fight. Null: each figure takes its own time. */
+  march: number | null = null
   readonly backend: 'WebGPU' | 'WebGL 2'
   readonly element: HTMLElement
   #renderer: WebGPURenderer
@@ -894,7 +896,11 @@ export class Stage {
         actor.walking = !cue.push
         // A fall is quick, and climbing takes its time.
         const steep = down > deep ? (down - deep) * 0.045 : (deep - down) * 0.09
-        await this.#tween(Math.max(way.length * (cue.push ? 0.09 : (actor.figure.seconds?.walk ?? 0.16)), steep), (t) => {
+        const square = secondsASquare(actor.figure.seconds?.walk, this.march)
+        const marches = !cue.push && this.march !== null && way.length > 0
+        await this.#tween(Math.max(way.length * (cue.push ? 0.09 : square), steep), (t) => {
+          // Its legs keep up, and whoever can run does.
+          if (marches && Number.isFinite(this.speed)) actor.pace = this.speed / square
           // Off the edge and then down; up the wall and then over the edge.
           const flat = down > deep ? Math.min(1, t / 0.4) : deep > down ? Math.max(0, (t - 0.6) / 0.4) : t
           const drop = way.length === 0 ? t : down > deep ? Math.max(0, (t - 0.3) / 0.7) : Math.min(1, t / 0.7)
@@ -908,6 +914,7 @@ export class Stage {
           if (!this.#glance && this.#accompanied(cue.who)) this.camera.follow(here.x, here.y)
         })
         actor.walking = false
+        if (marches) actor.pace = null
         return
       }
       case 'strike': {
