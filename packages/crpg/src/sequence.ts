@@ -33,7 +33,8 @@ export interface SequenceStage {
   /** Somebody says the lines of a bark that fit: one hears them, and reads them over their head. It goes on when the last one is said.
    *  The story hears nothing of it, for whoever skips the sequence has not heard it either. */
   say(bark: string, how?: SequenceVoice): Promise<void>
-  /** Somebody is not seen until the sequence is over, or until they are shown again: they are in a cupboard, or something else stands in for them. They can still speak. */
+  /** Somebody is not seen until the sequence is over, or until they are shown again: they are in a cupboard, or something else stands in for them. They can still speak.
+   *  "party" is everybody in the party, for a close-up without backs in the way. */
   hide(who: string, hidden?: boolean): void
   /** A sound of the game or of the engine, by its name. Nothing waits for it. One that nobody has recorded is silent. */
   sound(name: string, how?: SequenceSound): void
