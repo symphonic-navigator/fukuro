@@ -20,6 +20,7 @@ function give(ctx: ActionContext, targets: readonly string[], feature: string, d
 export const ACTIONS: ActionHandler<any>[] = [
   defineActionHandler({
     name: 'cleave', doc: 'An attack that goes on to a neighbouring enemy if it hits.',
+    refuses: (ctx) => (profile(ctx, ctx.self, mainWeapon(ctx, ctx.self)).ranged ? 'only in melee' : null),
     lacks: (ctx, first) => (besides(ctx, first).some((id) => sees(ctx, ctx.self, id)) ? null : 'nobody beside them to go on to'),
     run(ctx) {
       const [first] = ctx.targets

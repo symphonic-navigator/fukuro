@@ -59,7 +59,7 @@ An action with `toggle: feature.x` is a stance: it costs nothing and lies on the
 
 In code that is `lasts: 'round'` or `'locked'` on the command `use`. Without it the command only switches, and what it switches on stays on. `Desk.canLock` and `Desk.lock` are what the buttons ask.
 
-Where it lies in the lower row follows from its feature: more armor class is place 9, attack or damage place 10, one with `uses` is place 11, and one that changes no number, such as a light, is place 12.
+Where it lies in the lower row follows from its feature: more armor class is place 9, attack or damage place 10, one with `uses` is place 11, and one that changes no number, such as a light, is place 12. One that changes what an attack does, such as Cleave, is place 10 too: [change-what-an-attack-does.md](change-what-an-attack-does.md). If there are several for place 10, the others move on to 11 and 12 as long as these are empty, so that each is one press away.
 
 **A spell or a class ability of your own**
 
