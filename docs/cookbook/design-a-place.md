@@ -77,6 +77,30 @@ A game keeps its places in its own folder: the same files under `code/assets/<pl
        - { state: state.cellar-open, shows: open }
    ```
 
+## A house that opens
+
+While somebody of the party is in a house, its roof is gone, and so are the floors above them and the walls toward the camera. `openHouses` says which. Your landscape draws it.
+
+```ts
+import { openHouses } from '@fukuro/game/land'
+
+const INN = { at: [16, 14], size: [11, 8], turn: 0.13, floors: [0, 2.4] } as const
+const opening = openHouses([INN])
+// In update(now, camera, lamps, people):
+const gaze = camera.getWorldDirection(new Vector3())
+const open = opening(people, Math.atan2(-gaze.x, -gaze.z), (house, leader) => hides(house, leader, camera.position))
+const inn = open.get(INN) // undefined: closed, roof and all
+```
+
+- `size` is the room within the walls, `turn` is in radians. With 0 the front looks toward the greater y.
+- `inn.storey` is the floor the party is on, from 0. Draw nothing above it. `floors` says how high each one lies, counted like `up` of the `people`. Somebody who leads counts first. With one floor leave `floors` out.
+- `inn.low` are the walls to take down: `front`, `back`, `left`, `right`. Leave half a square of them, so that one sees where they stand. The others stay up to their top.
+- The house stays open on the doorstep and while a friend is still in there. Only turning the camera chooses other walls.
+- The last argument is for somebody behind the house. Say `true` if it stands between them and the camera. Leave it out if that cannot happen.
+- Let heights move softly to their goal, and the first time at once.
+- In the editor nobody leads. To see into the house there, pass one person in the middle of the picture: `[{ x, y, leads: true }]`.
+- Floors that a scene puts up itself (`floors`, `walls`) need none of this: [build-on-several-floors.md](build-on-several-floors.md).
+
 ## Check
 
 ```sh
@@ -88,7 +112,8 @@ pnpm dev                                         # look at it in Low, Medium and
 ## Pitfalls
 
 - Everything in a landscape opens by itself between the camera and the party, and in a fight for everybody who fights: a hole as large as the figure (`packages/render/src/clearing.ts`). Set `userData.stays = true` on a mesh that must not. What is glass or water stays as it is.
-- A house in a landscape: cut away the parts between the camera and the one who `leads` among the `people`. The place in the middle of the picture is no good for that: with a flat camera it lies far behind a house, though nobody is hidden. A closed house that hides nobody stays whole. Ask whether the line from the figure to the camera really goes through walls or roof, without a margin: whoever stands close to the near wall is not hidden. Look at it from close and flat, too, and keep the rain out of the picture of the open room as well. Drops in front of it look like a leaking roof.
+- A house somebody can go into is open as long as one of the party is in it: [the next part](#a-house-that-opens). Never let the distance or the tilt of the camera decide that, or the roof comes back while somebody zooms.
+- A house that hides somebody outside: cut away the parts between the camera and the one who `leads` among the `people`. The place in the middle of the picture is no good for that: with a flat camera it lies far behind a house, though nobody is hidden. A closed house that hides nobody stays whole. Ask whether the line from the figure to the camera really goes through walls or roof, without a margin: whoever stands close to the near wall is not hidden. Look at it from close and flat, too, and keep the rain out of the picture of the open room as well. Drops in front of it look like a leaking roof.
 - A dark place in which the heroes bring the light: `ours` among the `people` says who is one of the party. Let the ground shine around them in the shader, soften it when somebody comes or goes, and leave enemies without. Do not take `leads` for it: in a fight that is whoever acts, also a wolf. A light that the rules know, such as that of a spell, comes with `light` among the `people`: [let-somebody-carry-a-light.md](let-somebody-carry-a-light.md).
 - A meadow that flickers, though it looks right in a still picture: the soft corners change with every blade that moves. Use `swayed`. To find out, set **Quality, Soft corners** to None.
 - Sparks that burst and vanish on High, and are gone on Low: smooth edges guess what an attribute is beside a triangle, and for a thin blade the guess is far off. `clamp` everything that comes from an attribute before you count with it, most of all before `pow`.
