@@ -119,9 +119,9 @@ export interface LandScape {
    *  in the place of the plain colors of the mood. `level`: how strong, 1 is as in the picture. `seen`: it also stands behind everything, in the place of the haze. */
   around?: { picture: Texture; level?: number; seen?: boolean }
   /** Called before each picture, with the lamps that stand in the scene, and with everybody on it. `leads`: whom the player is looking after
-   *  just now. A wall in front of that one makes way, a wall behind stays. `ours`: one of the party, who may bring light into a dark place. `light`: they carry one that the rules know, such as by a spell. The stage lights figures and ordinary
+   *  just now. A wall in front of that one makes way, a wall behind stays. `ours`: one of the party, who may bring light into a dark place, and for whom `openHouses` opens a house. `light`: they carry one that the rules know, such as by a spell. The stage lights figures and ordinary
    *  materials with it by itself; a land that paints itself uses `CarriedGlow`. */
-  update(now: number, camera: PerspectiveCamera, lamps: PointLight[], people?: { x: number; y: number; height: number; leads?: boolean; ours?: boolean; light?: Glow }[]): void
+  update(now: number, camera: PerspectiveCamera, lamps: PointLight[], people?: { x: number; y: number; /** How high their feet are. */ up?: number; height: number; leads?: boolean; ours?: boolean; light?: Glow }[]): void
   /** How large the picture of the scene is drawn: its share of the canvas on each side. Pictures of your own, such as a reflection,
    *  need not be finer. Called once before the first picture, and whenever it changes. */
   resize?(share: number): void

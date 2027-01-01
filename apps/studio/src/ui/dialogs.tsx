@@ -8,7 +8,7 @@ import { Keycap } from '@fukuro/ui'
 import { keyLines, PLACES_OF_KEYS, type KeyPlace } from '../game/key-table.ts'
 import { OVERTURES } from '../game/overture.ts'
 import { qualityName, QUALITIES } from '../game/quality.ts'
-import { BATTLES, HASTES, LIGHTNINGS, LIMITS, MINIMAPS } from '../settings.ts'
+import { BATTLES, CONFIRMS, HASTES, LIGHTNINGS, LIMITS, MINIMAPS } from '../settings.ts'
 import { BUTTONS } from '../gui/Controls.tsx'
 import { Dialog, Field, Pick } from './parts.tsx'
 
@@ -66,7 +66,8 @@ export function Settings({ studio, onClose, onHelp, onReports }: { studio: Studi
         <Field label="Rolls"><Pick label="Dice on the table" value={settings.rolls} onPick={(v) => studio.set({ rolls: v as typeof settings.rolls })} options={[{ value: 'all', label: 'Show all rolls' }, { value: 'mine', label: 'Show the rolls of my creatures' }, { value: 'off', label: 'Show none' }]} /></Field>
         {studio.hasLevels && <LevelPick studio={studio} onDone={onClose} />}
         <label className="flex items-start gap-3"><input id="grid" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.showGrid} onChange={(e) => studio.set({ showGrid: e.target.checked })} /><span>Show the grid<br /><span className="text-dim">In a fight it shows while you plan. Squares you can walk to or aim at light up either way.</span></span></label>
-        <label className="flex items-start gap-3"><input id="asks-to-walk" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.asksToWalk} onChange={(e) => studio.set({ asksToWalk: e.target.checked })} /><span>Ask before walking into range<br /><span className="text-dim">When a hero has to walk before a skill or a shot, the first press shows the way and the second one goes. Off, one press does both. If somebody may strike on the way, or it leads through something bad, the game always asks.</span></span></label>
+        <Field label="Confirm"><Pick label="Confirm moves in a fight" value={settings.confirms} onPick={(v) => studio.set({ confirms: v as typeof settings.confirms })} options={CONFIRMS.map(([value, label]) => ({ value, label }))} /></Field>
+        <p className="text-dim">Auto: a move in a fight wants a second press only if it is dangerous. Always: also before every walk that leads to a skill or a shot. Off: never, not even before fire.</p>
         <label className="flex items-start gap-3"><input id="team" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.showTeam} onChange={(e) => studio.set({ showTeam: e.target.checked })} /><span>Show where friends help<br /><span className="text-dim">While you plan a move: two points mark places from which you or a friend would flank, a ring those where another skill of the team works. The card beside the pointer says it either way.</span></span></label>
         <label className="flex items-start gap-3"><input id="blocked" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.showBlocked} onChange={(e) => studio.set({ showBlocked: e.target.checked })} /><span>Show closed squares while editing<br /><span className="text-dim">Where walls and furniture leave no room to stand.</span></span></label>
         <button className="btn sm:hidden" onClick={onHelp}>How to play</button>

@@ -1724,6 +1724,8 @@ export interface Pages {
       /** What is being aimed, and whether it can be done already. */
       /** What is left of a full attack that has begun, whether anybody is in reach for it, and whether the end of the turn waits for a second yes. */
       attacks: { left: number; reach: boolean; asks: boolean } | null
+      /** In a fight: a walk waits for a second press. `why`: all reasons, such as "Wolf may strike first". `danger`: something bad may come of it. `again`: what to do for a yes with a mouse or a finger, such as "Click again". `press`: the same on a controller. `deed`: what happens then, such as "to move". */
+      asks: { why: string; danger: boolean; again: string; press: 'a' | 'y'; deed: string } | null
       aiming: { words: string; ready: boolean; /** What the button does then, such as "Do it". */ finish?: string; /** What presses it on a controller. With "a" the light is on it; with "y" A goes to whoever is pointed at, so it must not look chosen. Left out: "a". */ press?: 'a' | 'y'; /** For whom it is on already, such as "On for Ann and Ben". */ note?: string } | null
       /** What is left of the turn. Null: it is not theirs. */
       actions: readonly TurnAction[] | null

@@ -165,6 +165,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add a slider, clothes, a hairstyle or a kind of face for people made of one body | [shape-people-from-one-body.md](shape-people-from-one-body.md) |
 | Make a movement or correct one, copy it for a tail or wings, say who uses it | [make-a-movement.md](make-a-movement.md) |
 | Design a whole place: a cave, a room, with doors that follow the story | [design-a-place.md](design-a-place.md) |
+| Let a house open for whoever is in it: no roof, no floors above | [open-a-house.md](open-a-house.md) |
 | Add a quest | [add-a-quest.md](add-a-quest.md) |
 | See and change a quest in the Studio, with clicks instead of YAML | [write-a-quest-in-the-studio.md](write-a-quest-in-the-studio.md) |
 | Add a dialogue, also with a skill check | [add-a-dialogue.md](add-a-dialogue.md) |

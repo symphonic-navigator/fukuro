@@ -3,6 +3,7 @@ import { BEATS_PER_ROUND, PACE, steeredBy } from '@fukuro/crpg'
 import { ownQualityFrom, type Criticals, type Follow, type Level, type OwnQuality, type QualityChoice } from '@fukuro/render'
 import { keySwaps, type KeySwaps } from '@fukuro/ui'
 import { currentActor, type Content, type GameState } from '@fukuro/rules'
+import type { Confirms } from './game/commander.ts'
 import type { OvertureLook } from './game/overture.ts'
 import type { ReplayWish } from './game/replay.ts'
 import type { OnBreak } from './game/score.ts'
@@ -46,8 +47,8 @@ export interface Settings {
   showGrid: boolean
   /** Signs in a fight where friends help: flanking, skills of a team. */
   showTeam: boolean
-  /** In a fight: whoever has to walk before a skill or a shot wants a second press for it. Off, they just go, unless somebody may strike on the way or it leads through something bad. */
-  asksToWalk: boolean
+  /** When a walk in a fight wants a second press. */
+  confirms: Confirms
   upscale: boolean
   /** Several pictures add up to one that holds still. */
   steady: boolean
@@ -92,14 +93,15 @@ export const LIGHTNINGS: readonly (readonly [LightningLook, string])[] = [['full
 export const FOLLOWS: readonly (readonly [Follow, string])[] = [['target', 'Whoever acts, and their target'], ['actor', 'Whoever acts'], ['mine', 'Only my heroes'], ['never', 'Never']]
 export const CRITICALS: readonly (readonly [Criticals, string])[] = [['short', 'Slow motion, short'], ['great', 'Slow motion, all around'], ['none', 'Like every blow']]
 export const REPLAYS: readonly (readonly [ReplayWish, string])[] = [['game', 'As the game has it'], ['always', 'After every one'], ['asked', 'Only when I ask'], ['never', 'Never']]
+export const CONFIRMS: readonly (readonly [Confirms, string])[] = [['always', 'Always'], ['auto', 'Auto'], ['off', 'Off']]
 /** It was yes or no once. */
 const followFrom = (kept: unknown): Follow => (kept === false ? 'never' : FOLLOWS.find(([way]) => way === kept)?.[0] ?? DEFAULTS.follow)
-export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, battle: 'same', stops: true, opening: 'full', showBlocked: false, showUses: false, hints: true, minimap: 'view', showAround: true, showGrid: true, showTeam: true, asksToWalk: true, upscale: true, steady: false, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, talk: 0.3, ducking: true, effects: 0.7, showCamera: false, follow: gentle ? 'actor' : 'target', criticals: gentle ? 'none' : 'short', replay: gentle ? 'asked' : 'game', rolls: 'all', look: '', lightning: gentle ? 'soft' : 'full', size: 1, keys: {}, onBreak: 'ask', endTurns: false }
+export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, battle: 'same', stops: true, opening: 'full', showBlocked: false, showUses: false, hints: true, minimap: 'view', showAround: true, showGrid: true, showTeam: true, confirms: 'auto', upscale: true, steady: false, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, talk: 0.3, ducking: true, effects: 0.7, showCamera: false, follow: gentle ? 'actor' : 'target', criticals: gentle ? 'none' : 'short', replay: gentle ? 'asked' : 'game', rolls: 'all', look: '', lightning: gentle ? 'soft' : 'full', size: 1, keys: {}, onBreak: 'ask', endTurns: false }
 
 /** What was kept, with whatever has been added since. Whoever kept one volume for voices and dice keeps it for both. */
 export function settingsFrom(kept: Partial<Omit<Settings, 'follow'>> & { follow?: Follow | boolean }): Settings {
   const ownQuality = ownQualityFrom(kept.ownQuality)
-  const all = { ...DEFAULTS, ...(kept.volume === undefined ? {} : { dice: kept.volume }), ...kept, keys: keySwaps(kept.keys), follow: followFrom(kept.follow), ownQuality }
+  const all = { ...DEFAULTS, ...(kept.volume === undefined ? {} : { dice: kept.volume }), ...kept, keys: keySwaps(kept.keys), follow: followFrom(kept.follow), ownQuality, confirms: CONFIRMS.find(([it]) => it === kept.confirms)?.[0] ?? DEFAULTS.confirms }
   return all.quality === 'own' && !ownQuality ? { ...all, quality: DEFAULTS.quality } : all
 }
 /** For the stage. */

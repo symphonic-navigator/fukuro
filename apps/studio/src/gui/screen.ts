@@ -275,8 +275,14 @@ function aimingOf({ tale, commander: leads, desk: open, pad }: Studio, id: strin
   const [aim, { armed, chosen }] = [commander.aiming(), commander]
   if (!aim && !armed) return null
   const name = aim ? aim.option.name : armed!.kind === 'delay' ? 'Act after whom?' : commander.kitOf(id).find((a) => commander.isArmed(a))?.name ?? 'Aim'
-  const waits = commander.waitsForYes
-  return { ...(waits ? { note: waits } : {}), words: `${name}${aim?.option.kind === 'creatures' && aim.option.count > 1 ? `: ${chosen.length} of ${aim.option.count}` : ''}`, ready: aim?.option.kind === 'self' || chosen.length > 0, ...(chosen.length > 0 ? { press: 'y' as const } : {}) }
+  return { words: `${name}${aim?.option.kind === 'creatures' && aim.option.count > 1 ? `: ${chosen.length} of ${aim.option.count}` : ''}`, ready: aim?.option.kind === 'self' || chosen.length > 0, ...(chosen.length > 0 ? { press: 'y' as const } : {}) }
+}
+/** What a walk in a fight waits for. */
+function asksOf({ commander, desk }: Studio): Pages['bar']['data']['asks'] {
+  const asks = desk!.onTheRoad ? null : commander!.waitsForYes
+  if (!asks) return null
+  const { danger, why, deed, by } = asks
+  return { danger, why, deed, press: by === 'place' ? 'a' : 'y', again: by === 'button' ? 'Press “Do it” again' : typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'Tap again' : 'Click again' }
 }
 /** "8", or "8:2" inside of a group. */
 const placeOf = (key: string): { slot: number; i?: number } => { const [slot, i] = key.split(':').map(Number); return i === undefined ? { slot: slot! } : { slot: slot!, i } }
@@ -299,7 +305,7 @@ export function barOf(studio: Studio, hero: Hero): Pages['bar'] {
     data: {
       hero, mine, waits: desk.waits(id), fight: !desk.onTheRoad, ground, places: all.slice(0, PLACES), own: all.slice(PLACES),
       pages: ground ? [] : desk.pages(id).map((page, n) => ({ name: nameOfPage(page, commander.kitOf(id), content), open: n === desk.pageOf(id), mark: page.mark ?? null })), on: desk.onNow(id).map((it, n) => thing(it, `${STRIP + n}`)),
-      attacks: studio.commander?.actor === id && !studio.session?.score.open ? studio.commander.attacksLeft : null, aiming: aimingOf(studio, id), plight: knownOf(studio, shown, content, id).plight, computer: steeredBy(shown, content, id) === 'ai', sets: setsBeside(studio, id),
+      attacks: studio.commander?.actor === id && !studio.session?.score.open ? studio.commander.attacksLeft : null, asks: mine ? asksOf(studio) : null, aiming: aimingOf(studio, id), plight: knownOf(studio, shown, content, id).plight, computer: steeredBy(shown, content, id) === 'ai', sets: setsBeside(studio, id),
       actions: options && ACTIONS.map(([cost, name]) => ({ cost, name, spent: options.turn[cost] < 1 })),
       turn: desk.onTheRoad || options ? null : score.playing ? 'The score plays' : current === id ? 'Acting' : `${current ? shown.creatures[current]?.name : 'Nobody'} acts`,
     },
