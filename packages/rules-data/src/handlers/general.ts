@@ -56,6 +56,7 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
   defineHandler({
     name: 'also-apply', on: 'feature.applied',
     doc: 'Whoever gets `to` from the bearer gets another feature with it, for as long as `duration` says, with numbers of the bearer in its `state`. For creatures somebody calls: `to: feature.summoned`. Listen with `as: source`.', params: z.strictObject({ to: FeatureId, feature: FeatureId, duration: Lasting.default('permanent'), state: z.record(z.string(), Amount).default({}) }),
+    amounts: ({ feature, state }) => [{ gives: feature, state }],
     run(ctx, event) {
       const { to, feature, duration, state } = ctx.params
       if (event.feature === to) ctx.applyFeature(event.target, feature, { source: ctx.self, duration, state: Object.fromEntries(Object.entries(state).map(([key, value]) => [key, ctx.value(value)])) })
@@ -217,6 +218,7 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     name: 'stay-up', on: 'creature.dropping',
     doc: 'Whoever is about to fall gets a feature that lends them hit points instead, if these are enough to keep them at 0 or above. It costs a use.',
     params: z.strictObject({ feature: FeatureId, lends: Amount, duration: Lasting, uses: z.string() }),
+    amounts: ({ lends }) => [{ is: 'hit points lent', bonus: lends }],
     run(ctx, event) {
       const { feature, duration, uses } = ctx.params
       const amount = ctx.value(ctx.params.lends)
@@ -239,6 +241,7 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
   }),
   defineHandler({
     name: 'hurt-bearer', on: HAPPENINGS, doc: 'The bearer loses hit points, past all resistances.', params: z.strictObject({ dice: z.string().optional(), amount: Amount.default(0) }),
+    amounts: ({ dice, amount }) => [{ is: 'damage each time', dice, bonus: amount }],
     run(ctx) {
       const { dice, amount } = ctx.params
       const total = dice ? ctx.roll(dice, ctx.self, ctx.feature.name, 1, { use: 'damage', bonus: ctx.value(amount) }) : ctx.value(amount)
@@ -328,6 +331,7 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     name: 'extra-damage', on: 'damage.building',
     doc: 'Adds dice of damage. They are not multiplied by a critical hit. For a weapon property use: when: { using: this-item }.',
     params: z.strictObject({ dice: z.string().optional(), times: Amount.default(1), bonus: Amount.default(0), type: z.string(), precision: z.boolean().default(false), critical: z.boolean().default(false) }),
+    amounts: ({ dice, times, bonus }) => [{ is: 'damage', dice, times, bonus }],
     run(ctx, event) {
       const { dice, times, bonus, type, precision, critical } = ctx.params
       if ((critical && !event.critical) || event.parts.length === 0) return
@@ -343,6 +347,7 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
       feature: FeatureId, duration: Lasting.default('permanent'), rounds: z.string().optional(), save: z.strictObject({ type: z.enum(['fort', 'ref', 'will']), dc: Amount }).optional(),
       state: z.record(z.string(), Amount).default({}),
     }),
+    amounts: ({ feature, state, save }) => [{ gives: feature, state, dc: save?.dc }],
     run(ctx, event) {
       const { feature, rounds, save, state } = ctx.params
       const { target } = event

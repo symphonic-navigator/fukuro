@@ -3,7 +3,7 @@ import type { Content, GameState } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
-import { buffIn, doDeed, fightsWorth, groundOf, holdsNow, mayPrepare, NO_PREPARATIONS, plannedOn, prepare, prepareParty, prepBoard, prepLines, prepPart, prepSums, prepWork, prepWorth, readPreparations, SceneSchema, sceneWorld, storyHost, suggestedPlan, type PrepLine, type PrepPlan, type RunDeps, type RunSettings, type StoryWorld } from '../src/index.ts'
+import { buffIn, doDeed, fightsWorth, groundOf, holdsNow, mayPrepare, mostAtOnce, NO_PREPARATIONS, plannedOn, prepare, prepareParty, prepBoard, prepLines, prepPart, prepSums, prepWork, prepWorth, readPreparations, SceneSchema, sceneWorld, storyHost, suggestedPlan, type PrepLine, type PrepPlan, type RunDeps, type RunSettings, type StoryWorld } from '../src/index.ts'
 
 const rules = loadRules()
 /** Brana in plate, Dagna the cleric, Pell with light armor, and Iselin the wizard without any, all of level 5. */
@@ -56,6 +56,36 @@ describe('what there is to plan with', () => {
     const work = prepWork(board, plan({ 'mage-armor': { on: ['iselin', 'pell', 'dagna'] }, shield: { on: ['iselin'] } }), 'fight')
     expect([work.casts.length, work.left[armor!.pool]]).toEqual([3, 0])
     expect(work.misses).toEqual([{ buff: 'action.shield', on: ['iselin'], by: ['iselin'], why: 'no such spell left' }])
+  })
+})
+
+describe('what a caster can keep on one creature at a time', () => {
+  // By the rulebook there is one Light for each caster: the next one ends the one before it. Dagna and Iselin both have it.
+  const light = (lines: Partial<PrepLine>) => plan({ light: { when: 'day', ...lines } })
+  it('is found by what the effect does, and everything else has no such limit', () => {
+    const { board } = setup()
+    expect(board.buffs.filter((b) => b.single).map((b) => b.id)).toEqual(['action.light'])
+    expect([mostAtOnce({}, buffIn(board, 'action.light')!), mostAtOnce(light({ by: 'dagna' }), buffIn(board, 'action.light')!), mostAtOnce({}, buffIn(board, 'action.guidance')!)]).toEqual([2, 1, Infinity])
+  })
+  it('is never planned for more than can have it, also in an old plan', () => {
+    const { board } = setup()
+    const buff = buffIn(board, 'action.light')!
+    expect([plannedOn(light({ on: all }), buff).length, plannedOn(light({ on: ['*'], by: 'iselin' }), buff).length, plannedOn(light({ on: ['pell'] }), buff)]).toEqual([2, 1, ['pell']])
+  })
+  it('comes from a different caster for each of them, and all of them keep it', () => {
+    const { world, deps } = setup()
+    const done = prepareParty(world, deps, light({ on: ['brana', 'pell'] }), 'day')
+    expect([done.casts.map((c) => c.by).sort(), done.misses, on(done.world.game, 'light')]).toEqual([['dagna', 'iselin'], [], ['brana', 'pell']])
+  })
+  it('leaves the light alone that is there already, and takes the other caster', () => {
+    const { world, deps } = setup()
+    const first = prepareParty(world, deps, light({ on: ['brana'] }), 'day')
+    const second = prepareParty(first.world, deps, light({ on: ['brana', 'pell'] }), 'day')
+    expect([second.casts.length, second.casts[0]!.by !== first.casts[0]!.by, on(second.world.game, 'light')]).toEqual([1, true, ['brana', 'pell']])
+  })
+  it('is not kept up all the time, where it would go to and fro', () => {
+    const { board } = setup({ prepare: { always: true } })
+    expect([buffIn(board, 'action.light')!.always, buffIn(board, 'action.guidance')!.always]).toEqual([false, true])
   })
 })
 
@@ -192,7 +222,7 @@ describe('what a game decides', () => {
     const done = doDeed(world, deps, 'dagna', { kind: 'spell', book: 'class.cleric', spell: 'action.shield-of-faith', level: 1 }, ['brana'])
     if (!done.ok) throw new Error(done.because)
     expect(left(done.world.game, 'shield-of-faith', 'brana')).toBe('rest')
-    expect(holdsNow(prepBoard(done.world, deps), 'action.shield-of-faith', 'brana')).toEqual({ left: Infinity, of: Infinity })
+    expect(holdsNow(prepBoard(done.world, deps), 'action.shield-of-faith', 'brana')).toMatchObject({ left: Infinity, of: Infinity })
     // A round a level stays what it is.
     expect(buffIn(board, 'action.haste')!.ways[0]!.rounds).toBe(5)
   })
