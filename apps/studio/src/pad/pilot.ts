@@ -589,11 +589,11 @@ export class Pilot {
   /** Held, the left stick wants no more hints, while one is there. What a short press does stays as it is. */
   #enough(): Pick<Deed, 'hold'> { return this.#studio.firstHint ? { hold: { words: '', after: ENOUGH, run: () => this.#studio.noMoreHints() } } : {} }
   /** Enemies are in sight, and time stands still. */
-  #meeting(tale: Tale, { do: what, foes }: NonNullable<Tale['meeting']>): Layer {
+  #meeting(tale: Tale, { do: what }: NonNullable<Tale['meeting']>): Layer {
     const calm = (run: () => void) => () => { if (this.#calm === 0) run() }
     const quiet = { ...nothing, 'left-stick': { words: '', quiet: true } }
-    if (what === 'sight') return { name: 'sight', stops: true, deeds: { ...quiet, a: { words: tale.sneaking ? 'Sneak on' : 'Sneak up', run: calm(() => tale.sneakUp()) }, x: { words: 'Strike first', run: calm(() => tale.planStrike()) }, b: { words: tale.sneaking ? '' : 'Walk on', run: calm(() => tale.goOnWalking()) } } }
-    const [hero, enemy] = [this.#studio.desk!.party.length > 1 ? 'Other hero' : '', foes.length > 1 ? 'Other enemy' : '']
+    if (what === 'sight') return { name: 'sight', stops: true, deeds: { ...quiet, a: { words: tale.sneaking ? 'Sneak on' : 'Sneak up', run: calm(() => tale.sneakUp()) }, ...(tale.canStrikeFirst ? { x: { words: 'Strike first', run: calm(() => tale.planStrike()) } } : {}), b: { words: tale.sneaking ? '' : 'Walk on', run: calm(() => tale.goOnWalking()) } } }
+    const [hero, enemy] = [tale.otherStrikers.length > 0 ? 'Other hero' : '', tale.otherStruck.length > 0 ? 'Other enemy' : '']
     const some = (tale.plan?.ways.length ?? 0) > 1
     const way = (by: number) => ({ words: '', quiet: true, run: () => tale.nextWay(by) })
     return { name: 'strike-first', stops: true, deeds: {
@@ -802,6 +802,8 @@ export class Pilot {
     const away = inTheWay(this.#studio)
     const shut = this.#shut
     const { actor, armed, chosen, session } = commander!
+    const waits = Boolean(commander!.waitsForYes)
+    const aims = armed !== null || waits
     const wheel = (kind: WheelKind) => () => desk!.setWheel({ kind, picked: null })
     const closely = { words: desk!.bestiary.foes.length > 0 ? 'Look closely' : '', run: () => void this.#studio.lookClosely(this.#hit?.actor) }
     const panels: Deeds = {
@@ -827,12 +829,12 @@ export class Pilot {
     } }])) as Deeds
     return { name: 'table', deeds: {
       ...panels, ...beside, dpad: { words: 'Next target', quiet: true },
-      a: { words: armed ? 'There' : 'Go or strike', run: () => {
+      a: { words: waits ? 'Yes, go' : armed ? 'There' : 'Go or strike', run: () => {
         if (this.#calm > 0) return
         if (this.#hit?.actor) this.#studio.inspect(this.#hit.actor)
         commander!.click(this.#hit)
       } },
-      b: { words: armed ? 'Back' : session.score.open ? session.score.notes.some((n) => n.fate === 'open') ? 'Take back' : 'Put it away' : away ? AWAY : firstHint ? GOT_IT : shut?.words ?? '', run: () => { if (!armed && !session.score.open && away) return away(); if (!armed && !session.score.open && firstHint) return this.#studio.readHint(); if (!armed && !session.score.open && shut) return shut.run(); if (!desk!.unaim(true) && !session.score.undo()) session.score.close() }, ...(armed || session.score.open ? {} : this.#sets('Weapon sets')) },
+      b: { words: aims ? 'Back' : session.score.open ? session.score.notes.some((n) => n.fate === 'open') ? 'Take back' : 'Put it away' : away ? AWAY : firstHint ? GOT_IT : shut?.words ?? '', run: () => { if (!aims && !session.score.open && away) return away(); if (!aims && !session.score.open && firstHint) return this.#studio.readHint(); if (!aims && !session.score.open && shut) return shut.run(); if (!desk!.unaim(true) && !session.score.undo()) session.score.close() }, ...(aims || session.score.open ? {} : this.#sets('Weapon sets')) },
       ...(armed ? { x: { words: '', run: () => desk!.backToBar() } } : {}),
       y: session.score.open
         ? { words: chosen.length > 0 ? 'Do it' : 'Sheet', run: () => { if (chosen.length > 0) commander!.confirm(); else this.#climb() }, ...this.#plays() }

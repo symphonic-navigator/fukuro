@@ -63,7 +63,8 @@ interface Goal {
   wish?: boolean
 }
 type Walk = { type: 'move'; actor: string; path: Point[] }
-type Intent = { arm: Armed } | { command: AnyCommand; then?: AnyCommand & { target?: string }; /** It leads through something bad: only the second press counts. */ asks?: Peril[] } | { choose: string; /** All of them so far are only reached from somewhere else. */ way?: Walk } | { problem: string }
+type Ordered = { command: AnyCommand; then?: AnyCommand & { target?: string }; /** It leads through something bad: only the second press counts. */ asks?: Peril[] }
+type Intent = { arm: Armed } | Ordered | { choose: string; /** All of them so far are only reached from somewhere else. */ way?: Walk } | { problem: string }
 const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`)
 
 /** What orders are given on: a fight, or a moment of the open world while somebody aims. */
@@ -98,7 +99,9 @@ export class Commander<B extends Board = Session> {
   /** Whom or what one points at. Two on one square: whoever the armed thing is for. */
   get hit(): Hit | null { return this.#meant(this.#found) }
   /** An order that leads through something bad and has been given once. The same one once more is a yes. */
-  #asked: { order: string; at: number } | null = null
+  #asked: { intent: Ordered; order: string; at: number } | null = null
+  /** A walk that the game puts before what the player has aimed wants a second press, even if nothing can happen on it. The player decides, in the settings. */
+  asksToWalk = false
   #listeners = new Set<() => void>()
   #kits: { state: GameState; of: Map<string, Ability[]> } | null = null
   #cache: { state: GameState; options: Options | null; threatened: Set<string>; walks: Map<string, MoveOption | null>; ways: Map<string, { move: MoveOption; risk: number }[]> } | null = null
@@ -128,6 +131,7 @@ export class Commander<B extends Board = Session> {
         this.#actor = this.actor
         this.armed = null
         this.chosen = []
+        this.#asked = null
       }
       // The last attack is done: the next click walks again.
       if (!session.snapshot.busy && this.actor && this.armed?.kind === 'full-attack' && this.options?.fullAttack.problem) this.armed = null
@@ -170,7 +174,8 @@ export class Commander<B extends Board = Session> {
         return fails(problem)
       }
       const falls = this.#falls(at, !what || single || isPlain(what))
-      if (falls === 'as aimed') return this.clickOn(at)
+      // The player has said so already, when the fight began.
+      if (falls === 'as aimed') return this.#press(this.#on(at), true)
       this.arm(null)
       if (falls === 'as a charge') return this.order({ type: 'charge', actor: who, target: at })
       fails(falls.fails)
@@ -369,12 +374,15 @@ export class Commander<B extends Board = Session> {
     this.#changed()
   }
   /** Everything that works against somebody from here and in this turn, with the best place for whatever has an area. What leads through something bad is left out. */
-  openersAgainst(target: string): Opener[] {
+  openersAgainst(target: string): Opener[] { return this.#meaning(target, (kit) => kit.flatMap((ability) => this.#openerWith(ability, target) ?? [])) ?? [] }
+  /** Is there anything of that kind at all? */
+  opensAgainst(target: string): boolean { return this.#meaning(target, (kit) => kit.some((ability) => this.#openerWith(ability, target) !== null)) ?? false }
+  #meaning<T>(target: string, ask: (kit: Ability[]) => T): T | null {
     const { actor } = this
-    if (!actor) return []
+    if (!actor) return null
     const kept = [this.armed, this.chosen, this.#found, this.#eyed] as const
     this.#eyed = target
-    try { return this.kitOf(actor).flatMap((ability) => this.#openerWith(ability, target) ?? []) } finally { [this.armed, this.chosen, this.#found, this.#eyed] = kept }
+    try { return ask(this.kitOf(actor)) } finally { [this.armed, this.chosen, this.#found, this.#eyed] = kept }
   }
   #openerWith(ability: Ability, target: string): Opener | null {
     if (ability.problem !== null || ability.on !== null) return null
@@ -556,6 +564,8 @@ export class Commander<B extends Board = Session> {
     if (JSON.stringify(hit && [hit.actor, hit.square, corner(hit)]) === JSON.stringify(before && [before.actor, before.square, corner(before)])) return
     // The way from an enemy down to the bar leads across the others: with the mouse only enemies are kept in mind.
     if (hit?.actor && this.#isEnemy(hit.actor)) this.#eyed = hit.actor
+    // Whoever turns to something else has not said yes.
+    if (hit && this.#asked && !this.isAsked(this.intent(hit))) this.#asked = null
     this.#changed()
   }
   /** Steps back one thing: the last target, then what is armed. Says whether there was anything. */
@@ -671,6 +681,8 @@ export class Commander<B extends Board = Session> {
     if (!command) return
     const way = chosen && this.#wayFor(aim, chosen)
     const actor = this.actor!
+    // The press is a yes of its own, so a harmless walk needs no other.
+    if (!this.#agreed(this.#withPerils(way ? { command: way, then: command } : { command }), ['danger'])) return
     this.#done()
     this.order(way ?? command)
     if (way) this.#next = { actor, command }
@@ -871,8 +883,10 @@ export class Commander<B extends Board = Session> {
   /** What a click there would do. */
   intent(hit: Hit | null): Intent | null {
     const intent = this.#intent(hit)
-    const { actor } = this
-    if (!intent || !('command' in intent) || !actor) return intent
+    return intent && 'command' in intent ? this.#withPerils(intent) : intent
+  }
+  #withPerils(intent: Ordered): Ordered {
+    const actor = this.actor!
     const { command } = intent
     const path = command.type === 'charge' ? this.#read((w) => chargePath(w, actor, String(command.target))) : 'path' in command ? (command.path as Point[]) : undefined
     const asks = Array.isArray(path) ? this.#read((w) => perilsOn(w, actor, path)) : []
@@ -880,6 +894,46 @@ export class Commander<B extends Board = Session> {
   }
   /** Is this what the next press says yes to? */
   isAsked(intent: Intent | null): boolean { return intent !== null && 'command' in intent && this.#asked?.order === JSON.stringify([intent.command, intent.then]) }
+  /** Why a press alone is not enough. `danger`: the way leads through something bad, or the game has chosen one on which somebody may strike. `walk`: nothing can happen, but the player wants to be asked. */
+  #doubt(intent: Intent | null): 'danger' | 'walk' | null {
+    if (!intent || !('command' in intent)) return null
+    const { command, then } = intent
+    // Whoever it is meant for may strike because of the deed itself, as at a trip. That has nothing to do with the walk.
+    if (intent.asks) return 'danger'
+    // Written down is not done: it can be taken back before anybody walks.
+    if (this.session.score?.open) return null
+    if (then && (this.openingsOf(command).length > 0 || this.openingsOf(command, then).some((id) => id !== then.target))) return 'danger'
+    return then && this.armed && this.asksToWalk ? 'walk' : null
+  }
+  /** Asks for the second press if it takes one. True: go. */
+  #agreed(intent: Ordered, minds: ('danger' | 'walk')[] = ['danger', 'walk']): boolean {
+    const doubt = this.#doubt(intent)
+    if (doubt && minds.includes(doubt)) {
+      const now = performance.now()
+      if (!this.isAsked(intent)) {
+        this.#asked = { intent, order: JSON.stringify([intent.command, intent.then]), at: now }
+        this.#changed()
+        return false
+      }
+      // The second half of a double click has read nothing yet. Where nothing can happen it is a yes.
+      if (doubt === 'danger' && now - this.#asked!.at < 400) return false
+    }
+    this.#asked = null
+    return true
+  }
+  /** What the second press says yes to, in words. Null: nothing waits for one. */
+  get waitsForYes(): string | null {
+    const { options } = this
+    if (!this.#asked || !options) return null
+    const { intent } = this.#asked
+    const openings = this.openingsOf(intent.command, ...(intent.then ? [intent.then] : []))
+    const why = [...(intent.then ? this.#wayLines(options, intent.command) : []), this.openingWords(openings), ...(intent.asks ? this.#perilLines(intent.asks) : [])].filter(Boolean)
+    return [...(openings.length > 0 || intent.asks ? why.slice(intent.then ? 1 : 0) : why), AGAIN].join('. ')
+  }
+  #perilLines(perils: Peril[]): string[] {
+    const { title, lines } = perilWords(perils, (id) => this.session.snapshot.state.creatures[id]!.name)
+    return [`Leads through ${title}`, ...lines]
+  }
   #intent(pointed: Hit | null): Intent | null {
     const { options, actor, armed } = this
     const hit = this.#meant(pointed)
@@ -1119,7 +1173,9 @@ export class Commander<B extends Board = Session> {
     if (!intent) return null
     return 'command' in intent ? intent.command : 'choose' in intent ? this.#commandFor([...this.chosen, intent.choose], null) : null
   }
-  click(pointed: Hit | null): void {
+  click(pointed: Hit | null): void { this.#press(pointed) }
+  /** `sure`: nothing is asked any more. */
+  #press(pointed: Hit | null, sure = false): void {
     const hit = this.#meant(pointed)
     const intent = this.intent(hit)
     if (!intent) return
@@ -1129,16 +1185,8 @@ export class Commander<B extends Board = Session> {
     }
     if ('problem' in intent) return
     if ('arm' in intent) return this.arm(intent.arm)
-    if (intent.asks) {
-      const now = performance.now()
-      if (!this.isAsked(intent)) {
-        this.#asked = { order: JSON.stringify([intent.command, intent.then]), at: now }
-        return this.#changed()
-      }
-      // The second half of a double click has read nothing yet.
-      if (now - this.#asked!.at < 400) return
-    }
-    this.#asked = null
+    if (sure) this.#asked = null
+    else if (!this.#agreed(intent)) return
     this.#done()
     if (hit?.actor && this.#read((w) => !w.isAlly(this.actor!, hit.actor!))) this.#eyed = hit.actor
     const keep: Armed | null = (intent.then ?? intent.command).type !== 'full-attack' ? null : this.armed?.kind === 'attack' ? { kind: 'full-attack', style: [] } : this.armed
@@ -1241,9 +1289,11 @@ export class Commander<B extends Board = Session> {
     this.#considered = id
     this.#changed()
   }
+  /** What is drawn: what waits for a yes, otherwise what a click would do. */
+  #planned(): Intent | null { return this.#asked?.intent ?? this.intent(this.hit) }
   overlays(): Overlays {
     const shown = this.#overlays()
-    const intent = this.options && this.actor ? this.intent(this.hit) : null
+    const intent = this.options && this.actor ? this.#planned() : null
     const looked = this.armed ? null : this.looksAt()
     const order = looked && this.#orderOf(looked)
     const coming = this.#foreseen(looked ? (order ? [order] : []) : this.#ordersOf(intent, this.hit))
@@ -1285,7 +1335,7 @@ export class Commander<B extends Board = Session> {
       Object.assign(squares, around.squares)
       result.notes = around.notes
     }
-    const intent = this.intent(hit)
+    const intent = this.#planned()
     // Whoever walks up first does it from there.
     const range = this.#range(this.#walkOf(intent) ? this.#endOf(intent) : null)
     if (range.length > 0) squares.range = range
@@ -1600,11 +1650,13 @@ export class Commander<B extends Board = Session> {
     if (team.length > 0) hint.team = team
     const openings = this.openingsOf(...this.#ordersOf(intent, hit))
     if (openings.length > 0) hint.openings = openings
-    if (intent && 'command' in intent && intent.asks) {
-      const { title, lines } = perilWords(intent.asks, (id) => this.session.snapshot.state.creatures[id]!.name)
-      const warning = [`Leads through ${title}`, ...lines].join('. ')
-      return { ...hint, warning: `${warning}. ${this.isAsked(intent) ? 'The same once more does it' : 'Wants a second press'}` }
-    }
+    const doubt = this.#doubt(intent)
+    if (!doubt) return hint
+    const words = this.isAsked(intent) ? AGAIN : 'Wants a second press'
+    if (doubt === 'walk') return { ...hint, lines: [hint.lines[0]!, words, ...hint.lines.slice(1)] }
+    const perils = intent && 'command' in intent && intent.asks ? this.#perilLines(intent.asks) : []
+    // Friends in the fire are still there.
+    return { ...hint, warning: [...(hint.warning ? [hint.warning.replace(/\.$/, '')] : []), ...perils, words].join('. ') }
     return hint
   }
   /** What lies on the square under the pointer. */
@@ -1845,6 +1897,7 @@ export class Commander<B extends Board = Session> {
 /** `named`: not found by a pointer, somebody pressed their face or name. */
 type Pointed = Hit & { named?: boolean }
 /** Whom something is not for at all. Any other problem, such as the distance, may be gone a moment later. */
+const AGAIN = 'The same once more does it'
 const POINTLESS = /^(only|does not|is not|cannot be|already dead)/
 /** Only the place is wrong: from somewhere else, or a moment later, it works. */
 const FROM_HERE = /^(cannot be seen|out of (reach|range)|(already )?too (far|close)|no line|(there is )?no free|cannot go back|difficult ground)|in the way$/

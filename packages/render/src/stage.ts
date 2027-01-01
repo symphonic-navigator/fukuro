@@ -10,12 +10,12 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Actor, FOOT } from './actors.ts'
 import { Bearers, CARRIED_LIGHTS, type Glow } from './carried.ts'
 import { aimOf, type Aim } from './aim.ts'
-import { TableCamera, type Cover } from './camera.ts'
+import { TableCamera, type CameraReport, type Cover } from './camera.ts'
 import type { Place } from './framing.ts'
 import { groundSeen, lampTurns, nearestLamps, sunRound, type LampTurns, type Ray, type Round } from './nearby.ts'
 import type { Catalog, LampInfo, LandAsset, LandScape, PoseName } from './catalog.ts'
 import { BOLT, HAZE_LIGHT, NO_LIGHTNING, skyLight, type SkyLight, type Strike } from './lightning.ts'
-import { aura, beam, burst, disposeAll, gleam, motes, projectile } from './effects.ts'
+import { aura, beam, burst, disposeAll, gleam, motes, projectile, ripple, sparks } from './effects.ts'
 import { GroundSheets, type GroundPaint } from './grounds.ts'
 import { Due } from './due.ts'
 import { edgeLine } from './edge.ts'
@@ -36,11 +36,12 @@ import { Slices, strips } from './slices.ts'
 import { isSlim, sameSpend, spendOf, type OwnQuality, type Spend } from './spend.ts'
 import { sways } from './land/sway.ts'
 import { Tempo } from './tempo.ts'
+import { atLeast, flightOf, keepInside, GREAT, NEAR, rateFor, SHORT, type Criticals, type Staging } from './flight.ts'
 import { Steady } from './steady.ts'
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js'
 import { upscale, type Small } from './upscale.ts'
 import { heardFrom, platformAt, type Heard } from './steps.ts'
-import type { ActorView, Cue, CueSound, Follow, Hit, Mood, Overlays, Point2, Pose, SceneView, ThingKind, WallView } from './view.ts'
+import type { ActorView, Cue, CueSound, Follow, Hit, Mood, Overlays, Point2, Pose, SceneView, Staged, ThingKind, WallView } from './view.ts'
 
 const LEVEL = [0, 0] as const
 /** A floor above the ground, or stairs: a rectangle along its own axes, with a height that may rise along the first one. */
@@ -153,6 +154,12 @@ export class Stage {
   clear = 0
   /** Whom the camera goes along with. */
   follow: Follow = 'target'
+  /** How critical hits are shown that do not say it themselves. */
+  criticals: Criticals = 'short'
+  /** The blow in slow motion, and when its picture is over. Nothing else that needs the camera begins before. */
+  #staged: Blow | null = null
+  /** The picture shakes by itself for a moment, 0 to 1. */
+  #punch = 0
   /** Something that was ordered is still being done. The camera waits with coming back until it is over. */
   acting = false
   /** Somebody else moves the camera, such as a conversation: what is found meanwhile only glows. */
@@ -386,7 +393,9 @@ export class Stage {
     }
     this.#house = house
     this.#lighten(light, inside)
-    const throw_ = shake * shake * this.#size.y * 0.02
+    this.#punch = Math.max(0, this.#punch - dt * 5)
+    const throws = Math.max(shake, this.#punch * 0.6)
+    const throw_ = throws * throws * this.#size.y * 0.02
     this.camera.jolt.set(Math.sin(now * 71) * throw_, Math.sin(now * 83 + 1.3) * throw_)
     this.#flash.color.value.set(flash.color)
     this.#flash.level.value = flash.level
@@ -747,20 +756,24 @@ export class Stage {
   async play(steps: Cue[][]): Promise<void> {
     for (const [i, step] of steps.entries()) {
       if (this.#disposed) return
+      if (this.#staged && step.some((cue) => WAITS.has(cue.type))) await this.#staged.over
       const aim = aimOf(steps, i)
       if (aim) (aim.who.forEach((id) => this.#accompany(id)), this.aim(aim))
       await Promise.all(step.map((cue) => this.#cue(cue)))
     }
+    await this.#staged?.over
   }
   /** Ends every running animation at once. */
   skip(): void {
     this.#sounds = []
     this.tempo.free()
+    this.#staged?.end()
     for (const tween of [...this.#tweens]) this.#finish(tween)
   }
   /** Everybody stops where they are right now. */
   halt(): void {
     this.#sounds = []
+    this.#staged?.end()
     for (const tween of [...this.#tweens]) {
       this.#tweens.delete(tween)
       tween.done()
@@ -917,10 +930,19 @@ export class Stage {
         const from = actor.object.position.clone()
         const toward = target.object.position.clone().sub(from).setY(0)
         const lunge = toward.normalize().multiplyScalar(0.22)
-        const swing = this.#act(actor, cue.style, 0.5, undefined, cue.clip)
-        await this.#tween(actor.figure.seconds?.[cue.style] ?? 0.5, (t) => actor.object.position.copy(from).addScaledVector(lunge, Math.sin(Math.PI * Math.min(1, t * 1.15))))
-        actor.object.position.copy(from)
-        return swing
+        const seconds = actor.figure.seconds?.[cue.style] ?? 0.5
+        const how = this.#stagingOf(cue.staged)
+        let landed = () => {}
+        const hit = new Promise<void>((done) => { landed = done })
+        const swing = this.#act(actor, cue.style, 0.5, landed, cue.clip)
+        const goes = this.#tween(seconds, (t) => actor.object.position.copy(from).addScaledVector(lunge, Math.sin(Math.PI * Math.min(1, t * 1.15)))).then(() => { actor.object.position.copy(from) })
+        const whole = Promise.all([swing, goes])
+        if (!how) return void await whole
+        // What follows happens when the blow lands, and not when the arm is down again.
+        const pose = actor.acting
+        const between = () => ({ x: actor.center.x * 0.4 + target.center.x * 0.6, y: actor.center.y * 0.4 + target.center.y * 0.6 })
+        this.#stageBlow(how, actor, target, () => Math.max(0, 0.5 - (pose?.t ?? 1)) * seconds, between, hit, whole)
+        return Promise.race([hit, whole]).then(() => {})
       }
       case 'cast': {
         if (cue.at) actor.turnTo(cue.at.x, cue.at.y)
@@ -997,11 +1019,114 @@ export class Stage {
     // What burns or drips is thrown, not shot: one shall see it come.
     const seconds = Math.max(0.15, length * (cue.look === 'orb' ? 0.065 : 0.035))
     this.#sound(cue, seconds, () => to)
-    await this.#tween(seconds, (t) => {
+    const how = target ? this.#stagingOf(cue.staged) : null
+    let gone = 0
+    let waves = 0
+    const flies = this.#tween(seconds, (t) => {
+      gone = t
       at(t, thing.position)
       if (t < 0.99) thing.lookAt(at(Math.min(1, t + 0.02), next))
+      if (how && t * length > (waves + 1) * 0.55 && t < 1) (waves++, this.#ripple(thing))
     })
+    if (how) this.#stageBlow(how, shooter, target!, () => (1 - gone) * seconds, () => ({ x: thing.position.x, y: thing.position.z }), flies, flies)
+    await flies
     disposeAll(thing)
+  }
+
+  #ripple(behind: Object3D): void {
+    const ring = ripple()
+    ring.object.position.copy(behind.position)
+    ring.object.quaternion.copy(behind.quaternion)
+    this.#effects.add(ring.object)
+    void this.#tween(0.16, ring.set).then(() => disposeAll(ring.object))
+  }
+  /** What is to be done with a blow that asks for it. Null: nothing. */
+  #stagingOf(staged: Staged | undefined): Staging | null {
+    if (staged === undefined || this.#staged || !Number.isFinite(this.speed)) return null
+    if (typeof staged === 'object') return staged
+    if (this.criticals === 'none') return null
+    const how = staged === 'near' ? NEAR : this.criticals === 'great' ? GREAT : SHORT
+    // The long one is there to be enjoyed. The others keep up with a faster game.
+    return how === GREAT ? how : { ...how, seconds: how.seconds / Math.max(1, this.speed), after: how.after / Math.max(1, this.speed) }
+  }
+  /** A blow in slow motion, with the camera around it. `left`: how long it still takes until it lands, in the time of the table. `hit`: it lands. `rest`: the arm is down again. */
+  #stageBlow(how: Staging, from: Actor, to: Actor, left: () => number, middle: () => { x: number; y: number }, hit: Promise<unknown>, rest: Promise<unknown>): void {
+    const { camera } = this
+    const wanted = this.follow !== 'never' && (this.follow !== 'mine' || from.view.ours === true)
+    const back = wanted && !this.still && !this.busy && !camera.loose && !camera.held ? camera.push(true) : null
+    const fly = back && flightOf(camera.shown(), this.#placeOf(from.view.id) ?? from.center, this.#placeOf(to.view.id) ?? to.center, how, [...this.#actors.values()].filter((it) => it !== from && it !== to && it.object.visible).map((it) => it.center), (at, rotation) => this.#freeAt(at.x, at.y, rotation, how.tilt))
+    const seconds = atLeast(how.seconds, left() / this.speed)
+    let gone = 0
+    let [last, near] = [0, Infinity]
+    const look = (share: number) => {
+      if (!fly) return
+      const shot = fly(share, middle())
+      const time = performance.now() / 1000
+      near = keepInside(shot.zoom, this.#freeAt(shot.at[0], shot.at[1], shot.rotation, shot.tilt), Math.min(near, shot.zoom), last === 0 ? 0 : time - last)
+      last = time
+      if (share > 0.5) now.around = { x: shot.at[0], y: shot.at[1] }
+      shot.zoom = near
+      // On a slope it must not get into the ground.
+      for (let more = 0; more < 12 && this.#inGround(shot); more++) shot.tilt = Math.min(70, shot.tilt + 5)
+      camera.put(shot)
+    }
+    let go = this.tempo.hold(() => rateFor(left() / this.speed, (1 - gone) * seconds))
+    let ended = false
+    const now: Blow = { over: rest, around: null, end: () => { ended = true; now.around = null; go(); back?.() } }
+    this.#staged = now
+    const approach = this.#tween(seconds, (t) => { if (!ended && t < 1) look(gone = t) }, 1)
+    const over = (async () => {
+      await hit
+      go()
+      if (ended) return
+      const at = new Vector3(to.object.position.x, to.object.position.y + to.height * 0.6, to.object.position.z)
+      const along = at.clone().sub(from.object.position).setY(0).normalize()
+      at.addScaledVector(along, -0.25)
+      const light = sparks('#ffd9a0', along)
+      light.object.position.copy(at)
+      this.#effects.add(light.object)
+      void this.#tween(0.4, light.set).then(() => disposeAll(light.object))
+      this.#punch = 0.8
+      go = this.tempo.hold(0.3)
+      const share = gone
+      await this.#tween(how.after, (t) => { if (!ended) look(share + t * 0.35) }, 1)
+      go()
+      back?.()
+      now.around = null
+      await Promise.all([rest, approach])
+    })().finally(() => { if (this.#staged === now) this.#staged = null })
+    now.over = over
+  }
+  /** A thing right before the camera, while it looks at a blow: a lamp, a pillar. */
+  #beforeBlow({ x, y }: { x: number; y: number }): boolean {
+    const around = this.#staged?.around
+    if (!around) return false
+    const eye = this.camera.camera.position
+    const [wx, wy] = [eye.x - around.x, eye.z - around.y]
+    const long = Math.hypot(wx, wy)
+    const ahead = ((x - around.x) * wx + (y - around.y) * wy) / long
+    return ahead > 0.9 && ahead < long + 0.5 && Math.abs((x - around.x) * wy - (y - around.y) * wx) / long < 0.8
+  }
+  /** How far the camera can go back from there until a wall is in its way, in squares along its line of sight. */
+  #freeAt(x: number, y: number, rotation: number, tilt: number): number {
+    const [turn, down] = [MathUtils.degToRad(rotation), MathUtils.degToRad(tilt)]
+    const [dx, dy, floor] = [Math.sin(turn), Math.cos(turn), this.#groundOf(x, y) + 0.5]
+    let free = Infinity
+    for (const { from, to, bottom, height } of this.#walls) {
+      const [wx, wy] = [to.x - from.x, to.y - from.y]
+      const cross = dx * wy - dy * wx
+      if (Math.abs(cross) < 1e-6) continue
+      const far = ((from.x - x) * wy - (from.y - y) * wx) / cross
+      const along = ((from.x - x) * dy - (from.y - y) * dx) / cross
+      const up = floor + far * Math.tan(down)
+      if (far > 0 && along >= -0.02 && along <= 1.02 && up >= bottom && up < bottom + height) free = Math.min(free, far / Math.cos(down))
+    }
+    return free
+  }
+  #inGround({ at, rotation, tilt, zoom }: CameraReport | Omit<CameraReport, 'eye'>): boolean {
+    const [turn, down] = [MathUtils.degToRad(rotation), MathUtils.degToRad(tilt)]
+    const flat = Math.cos(down) * zoom
+    return this.#groundOf(at[0], at[1]) + Math.sin(down) * zoom < this.#height(at[0] + Math.sin(turn) * flat, at[1] + Math.cos(turn) * flat) + 0.5
   }
 
   // ---- what is under the pointer ----
@@ -1533,7 +1658,7 @@ export class Stage {
       for (const cap of wall.caps) cap.position.y = Math.min(wall.cut, wall.height) - 0.002
     }
     for (const prop of this.#props) {
-      const away = (this.clear > 0 && Math.hypot(prop.at.x - this.camera.target.x, prop.at.y - this.camera.target.z) < this.clear) || (prop.bottom > 0.2 && gone.length > 0 && onGone(prop.at.x, prop.bottom, prop.at.y))
+      const away = this.#beforeBlow(prop.at) || (this.clear > 0 && Math.hypot(prop.at.x - this.camera.target.x, prop.at.y - this.camera.target.z) < this.clear) || (prop.bottom > 0.2 && gone.length > 0 && onGone(prop.at.x, prop.bottom, prop.at.y))
       prop.object.visible = !away
       if (prop.height < 1.6) continue
       const hidden = amid(prop.at, prop.at, prop.radius) && looks.some((position) => (prop.at.x - position.x) * (eye.x - position.x) + (prop.at.y - position.z) * (eye.y - position.z) > 0 && hides(position, prop.bottom, prop.bottom + prop.height, (from, to) => segmentsClose(from, to, prop.at, prop.at) < prop.radius))
@@ -1786,6 +1911,9 @@ export class Stage {
   }
 }
 
+/** What has to wait until a blow in slow motion is over: it moves the camera, or those who were in it. */
+const WAITS: ReadonlySet<Cue['type']> = new Set(['move', 'strike', 'projectile', 'focus', 'gleam', 'moment', 'vanish'])
+interface Blow { over: Promise<unknown>; end(): void; /** What the camera flies around, as soon as it is near. */ around: { x: number; y: number } | null }
 interface Tween { t: number; length: number; real?: number; step(t: number): void; done(): void }
 /** How bright a carried light is, right beside it. */
 const SHINE = 9
