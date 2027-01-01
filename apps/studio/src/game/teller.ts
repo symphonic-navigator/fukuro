@@ -50,6 +50,8 @@ export class Teller {
     this.#left.push(...lines)
     if (!this.#stop) this.#next()
   }
+  /** Forgets what waits from everybody else. Who is speaking may finish. */
+  only(here: (who: string | null) => boolean): void { this.#left = this.#left.filter(({ who }) => here(who)) }
   /** Falls silent. Gives back what nobody has heard to its end, so that it can be said later. */
   hush(): Line[] {
     const unheard = [...this.#begun, ...this.#left]

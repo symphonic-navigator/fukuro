@@ -198,7 +198,7 @@ export interface TaleOptions {
   /** The scene has been changed since the game was saved: who is new in it comes too. */
   renewed?: boolean
   /** The game goes on here after the party came from another scene. */
-  arrived?: { game: Game<World>; from: string | null } | undefined
+  arrived?: { game: Game<World>; from: string | null; /** Remarks that still waited in the place before. */ unsaid?: Line[] } | undefined
   /** Takes the party to another scene. This tale is over then, and another one goes on. Says why it cannot be done, or null. */
   travel?: (journey: Journey) => Promise<string | null>
   /** The party falls asleep. It resolves when the picture is dark; then it is morning, and the picture comes back by itself. Without it the morning is there at once. */
@@ -402,7 +402,10 @@ export class Tale {
       this.fighting = saved.fighting && session.real.state.encounter !== null
       if (saved.calm) this.#calm = load(saved.calm.story)
       if (this.fighting && saved.entry) this.#entry = { ...saved.entry, game: load(saved.entry.story) }
-    } else if (arrived) this.game = arrived.game
+    } else if (arrived) {
+      this.game = arrived.game
+      this.#cutOff = [...(arrived.unsaid ?? [])]
+    }
     else this.game = story.start(namedWorld(sceneWorld(this.deps, { state: session.real.state, ids }), place), { seed: Math.floor((options.random ?? Math.random)() * 1e9) }).game
     this.game = { ...this.game, world: { ...this.game.world, begins: beginsAt(scene, content) } }
     // The state of a saved fight knows nothing of the story.
@@ -475,10 +478,15 @@ export class Tale {
       this.#show(true)
     }
   }
-  close(): void {
+  /** Remarks that nobody has begun with yet. */
+  get unsaid(): Line[] { return [...this.#cutOff, ...this.#remarks] }
+  /** Whether somebody can still say something here. The narrator always can. */
+  isHere(who: string | null): boolean { return who === null || (this.game.world.game.creatures[who] !== undefined && !this.isAway(who)) }
+  /** `moving`: the party goes on to another scene, and whoever makes a remark finishes it on the way. */
+  close(moving = false): void {
     this.#closed = true
     this.#showing?.run.close()
-    this.#o.bark?.([])
+    if (!moving) this.#o.bark?.([])
     this.#o.tell?.([])
     this.#arrive(false)
   }
@@ -2185,8 +2193,7 @@ export class Tale {
     if (this.#closed) return
     if (!this.fighting && this.#o.holds?.()) return this.#pose(true)
     if (this.#cutOff.length > 0 && !this.talk && !this.asking && !this.#showing && !this.fighting) {
-      const { creatures } = this.game.world.game
-      this.#remarks.unshift(...this.#cutOff.splice(0).filter(({ who }) => who === null || (creatures[who] && !this.isAway(who))))
+      this.#remarks.unshift(...this.#cutOff.splice(0).filter(({ who }) => this.isHere(who)))
     }
     if (this.#remarks.length > 0 && !this.talk && !this.#showing) this.#o.bark?.(this.#remarks.splice(0))
     if (this.#lingering !== null && (this.#lingering -= seconds) <= 0) {
