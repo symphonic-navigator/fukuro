@@ -1,7 +1,7 @@
 import { Box3, Mesh, SkinnedMesh, Vector3, type Object3D } from 'three/webgpu'
 import { expect, test } from 'vitest'
 import { Catalog, type PoseName } from '@fukuro/render'
-import { BASE_ASSETS } from '../src/index.ts'
+import { BASE_ASSETS, stoneProp } from '../src/index.ts'
 
 const catalog = new Catalog(BASE_ASSETS)
 test('everything that can be put down has words to find it by', () => {
@@ -59,4 +59,12 @@ test.each(['door.oak', 'door.hatch', 'prop.lever'])('%s has something that moves
   let moving = 0
   object.traverse((c) => { if (c.userData['swing']) moving++ })
   expect(moving).toBe(1)
+})
+test('a game makes stones of its own, and only what one stumbles over is in the way', () => {
+  const large = stoneProp({ id: 'prop.omen', name: 'Omen', stones: [{ kind: 'basalt', seed: 1, size: 0.4, tall: 3 }, { seed: 2, size: 0.1, at: [1.2, 0] }] })
+  expect(large.height).toBeCloseTo(1.2)
+  expect(large.footprint).toMatchObject({ blocks: 'movement', round: true })
+  expect(large.footprint.x).toBeLessThan(0.41)
+  expect(count(large.build())).toBe(1)
+  expect(stoneProp({ id: 'prop.grit', name: 'Grit', stones: [{ seed: 2, size: 0.1 }] }).footprint.blocks).toBe('none')
 })
