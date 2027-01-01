@@ -72,7 +72,7 @@ it('the player names who strikes first and at whom, and those who knew nothing a
   t.key('x')
   expect(t.tale.meeting).toMatchObject({ do: 'strike', who: t.ids['mira'], at: t.ids['gob0'] })
   expect(t.tale.meetingWords!.title).toBe('Mira strikes first')
-  expect(t.tale.meetingWords!.lines).toContain('They have noticed nothing: each of you has one action before they do.')
+  expect(t.tale.meetingWords!.lines).toContain('They have noticed nothing: each of you has one action before they do, enough for one attack.')
   t.key('Tab')
   t.key('t')
   expect(t.tale.meeting).toMatchObject({ who: t.ids['bram'], at: t.ids['gob1'] })
@@ -80,7 +80,7 @@ it('the player names who strikes first and at whom, and those who knew nothing a
   await t.pass(5, () => t.tale.fighting)
   const { encounter } = t.session.real.state
   expect(encounter).toMatchObject({ surprise: true, first: t.ids['bram'] })
-  expect(t.tale.begun).toMatchObject({ how: 'strike', by: t.ids['bram'], title: 'Bram strikes first', line: 'They have noticed nothing: each of you has one action before they do.' })
+  expect(t.tale.begun).toMatchObject({ how: 'strike', by: t.ids['bram'], title: 'Bram strikes first', line: 'They have noticed nothing: each of you has one action before they do, enough for one attack.' })
 })
 it('the player hears of the whole group before the fight, and the fight is against all of them', async () => {
   const t = open({ goblins: [[18, 10], [50, 10]], group: true })

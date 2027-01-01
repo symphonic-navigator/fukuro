@@ -787,7 +787,7 @@ export class Tale {
     if (aim.do === 'talk' || aim.do === 'aid') return { title: this.nameOf(aim.id), lines: aim.do === 'talk' ? [this.hasSign(aim.id) ? 'Wants to talk to you' : 'Talk'] : [], sums: [] }
     const surprised = unawareOf(this.game.world, [aim.id]).length > 0
     if (this.strike) return this.#blowHint(this.strike, aim, surprised)
-    return { title: this.nameOf(aim.id), lines: [`Attack. ${this.nameOf(this.leader ?? '')} strikes first.`, ...(surprised ? ['Surprise! It strikes before they can do anything, and then each of you has one action.', ...(this.leader ? [reachWords(this.game.world, this.deps, this.leader, aim.id)] : [])] : ['They are on their guard: the initiative decides.']), ...(aim.character === null ? [] : ['There is no way back.'])], sums: [] }
+    return { title: this.nameOf(aim.id), lines: [`Attack. ${this.nameOf(this.leader ?? '')} strikes first.`, ...(surprised ? ['Surprise! It strikes before they can do anything. Each of you has one action, enough for one attack.', ...(this.leader ? [reachWords(this.game.world, this.deps, this.leader, aim.id)] : [])] : ['They are on their guard: the initiative decides.']), ...(aim.character === null ? [] : ['There is no way back.'])], sums: [] }
   }
   /** How the blow would go, and what comes of it. The fight begins first, so it may be too far away. */
   #blowHint({ who, ability, commander }: Strike, aim: Extract<Aim, { do: 'attack' }>, surprised: boolean): Hint {
@@ -803,7 +803,7 @@ export class Tale {
     const begins = !surprised ? 'They are on their guard: the initiative decides, and it is ready on the first turn.'
       : single ? 'They have noticed nothing, but this takes a whole turn: a single attack opens the fight, and it is ready after the round of surprise.'
       : whole ? 'They have noticed nothing, but this takes a whole turn: it is ready after the round of surprise.'
-        : far !== null || (reach?.startsWith('Too far') ?? walks) ? 'They have noticed nothing: each of you has one action.' : 'Surprise! It strikes before they can do anything, and then each of you has one action.'
+        : far !== null || (reach?.startsWith('Too far') ?? walks) ? 'They have noticed nothing: each of you has one action, enough for one attack.' : 'Surprise! It strikes before they can do anything. Each of you has one action, enough for one attack.'
     const lines = own.lines.filter((line) => !/^(Walks|5-foot step)/.test(line))
     return {
       ...own, lines: [...lines, begins, ...(reach !== null ? (far === null ? [reach] : []) : walks && !whole ? ['Too far for that one action.'] : []), ...(aim.character === null ? [] : ['There is no way back.'])],
