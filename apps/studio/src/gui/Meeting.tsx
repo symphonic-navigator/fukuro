@@ -102,21 +102,21 @@ export function MeetingPlate({ studio, tale }: { studio: Studio; tale: Tale }) {
   const meeting = tale.meeting!
   const { title, lines } = tale.meetingWords!
   const strike = meeting.do === 'strike'
-  const party = studio.desk!.party.length > 1
+  const [party, enemies] = [tale.otherStrikers.length > 0, tale.otherStruck.length > 0]
   return (
     <div className="g-meet" data-does={meeting.do}>
       <Frame kind="small" role="group" aria-label={title} className="g-ask">
         <h3>{title}</h3>
         <div role="status">{lines.map((line) => <p key={line}>{line}</p>)}</div>
         {strike && <Openers studio={studio} tale={tale} />}
-        {strike && (party || meeting.foes.length > 1) && (
+        {strike && (party || enemies) && (
           <div className="pick">
             {party && <button type="button" className="btn" title="Somebody else strikes (Tab)" onClick={() => tale.nextStriker()}>Other hero</button>}
-            {meeting.foes.length > 1 && <button type="button" className="btn" title="At somebody else (T)" onClick={() => tale.nextStruck()}>Other enemy</button>}
+            {enemies && <button type="button" className="btn" title="At somebody else (T)" onClick={() => tale.nextStruck()}>Other enemy</button>}
           </div>
         )}
         <div className="to">
-          {strike ? <Plank title="Enter" onClick={() => tale.strikeNow()}>Begin the fight</Plank> : <><Plank title="Enter" onClick={() => tale.sneakUp()}>{tale.sneaking ? 'Sneak on' : 'Sneak up'}</Plank><Plank title="Choose who strikes, at whom, and with what (X)" onClick={() => tale.planStrike()}>Strike first</Plank></>}
+          {strike ? <Plank title="Enter" onClick={() => tale.strikeNow()}>Begin the fight</Plank> : <><Plank title="Enter" onClick={() => tale.sneakUp()}>{tale.sneaking ? 'Sneak on' : 'Sneak up'}</Plank>{tale.canStrikeFirst && <Plank title="Choose who strikes, at whom, and with what (X)" onClick={() => tale.planStrike()}>Strike first</Plank>}</>}
           {(strike || !tale.sneaking) && <button type="button" className="btn" title="Esc" onClick={() => tale.goOnWalking()}>{strike ? 'Not yet' : 'Walk on'}</button>}
         </div>
       </Frame>

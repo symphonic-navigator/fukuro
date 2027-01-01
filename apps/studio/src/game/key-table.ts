@@ -104,11 +104,11 @@ const GATHER: FootKey = { key: 'T', words: 'Gather', does: ({ session }) => sess
 export const FOOT: Readonly<Record<'road' | 'sight' | 'strike' | 'opening' | 'fight' | 'score', readonly FootKey[]>> = {
   sight: [
     { key: 'Enter', words: 'Sneak up', does: ({ tale }) => tale?.sneakUp(), when: ({ tale }) => !tale?.sneaking }, { key: 'Enter', words: 'Sneak on', does: ({ tale }) => tale?.sneakUp(), when: ({ tale }) => tale?.sneaking === true },
-    { key: 'X', words: 'Strike first', does: ({ tale }) => tale?.planStrike() }, { key: 'Esc', words: 'Walk on', does: ({ tale }) => tale?.goOnWalking(), when: ({ tale }) => !tale?.sneaking },
+    { key: 'X', words: 'Strike first', does: ({ tale }) => tale?.planStrike(), when: ({ tale }) => tale?.canStrikeFirst === true }, { key: 'Esc', words: 'Walk on', does: ({ tale }) => tale?.goOnWalking(), when: ({ tale }) => !tale?.sneaking },
   ],
   strike: [
-    { key: 'Enter', words: 'Begin the fight', does: ({ tale }) => tale?.strikeNow() }, { key: 'Arrows', words: 'Other skill', does: ({ tale }) => tale?.nextWay(1), when: ({ tale }) => (tale?.plan?.ways.length ?? 0) > 1 }, { key: 'Tab', words: 'Other hero', does: ({ tale }) => tale?.nextStriker(), when: ({ desk }) => (desk?.party.length ?? 0) > 1 },
-    { key: 'T', words: 'Other enemy', does: ({ tale }) => tale?.nextStruck(), when: ({ tale }) => (tale?.meeting?.foes.length ?? 0) > 1 }, { key: 'Esc', words: 'Not yet', does: ({ tale }) => tale?.goOnWalking() },
+    { key: 'Enter', words: 'Begin the fight', does: ({ tale }) => tale?.strikeNow() }, { key: 'Arrows', words: 'Other skill', does: ({ tale }) => tale?.nextWay(1), when: ({ tale }) => (tale?.plan?.ways.length ?? 0) > 1 }, { key: 'Tab', words: 'Other hero', does: ({ tale }) => tale?.nextStriker(), when: ({ tale }) => (tale?.otherStrikers.length ?? 0) > 0 },
+    { key: 'T', words: 'Other enemy', does: ({ tale }) => tale?.nextStruck(), when: ({ tale }) => (tale?.otherStruck.length ?? 0) > 0 }, { key: 'Esc', words: 'Not yet', does: ({ tale }) => tale?.goOnWalking() },
   ],
   opening: [{ key: 'Enter', words: 'Go on', does: ({ overture }) => overture.end() }],
   road: [
