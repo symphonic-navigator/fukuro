@@ -131,12 +131,44 @@ test('a stand-in is replaced as soon as the model is there, unless the creature 
   const view: ActorView = { id: 'a', look: { asset: 'figure.test' }, at: { x: 0, y: 0 }, space: 1, color: '#fff', label: 'A', posture: 'standing' }
   const [stays, goes] = [new Actor(view, new Catalog([asset])), new Actor(view, new Catalog([asset]))]
   expect(stays.figure.object.name).toBe('stand-in')
+  // Nobody sees it, and the stage knows that somebody is missing.
+  expect([stays.coming, stays.figure.object.visible]).toEqual([true, false])
   goes.dispose()
   arrive()
   await coming
   await Promise.resolve()
   expect(stays.figure.object.name).toBe('model')
+  expect([stays.coming, stays.figure.object.visible]).toEqual([false, true])
   expect(goes.figure.object.name).toBe('stand-in')
+})
+test('a stand-in shows when the file does not come at all', async () => {
+  const coming = Promise.reject(new Error('offline'))
+  const asset: FigureAsset = { id: 'figure.test', name: 'Test', group: 'figure', loading: () => coming, build: () => ({ object: new Group(), height: 1, pose() {} }) }
+  const actor = new Actor({ id: 'a', look: { asset: 'figure.test' }, at: { x: 0, y: 0 }, space: 1, color: '#fff', label: 'A', posture: 'standing' }, new Catalog([asset]))
+  await coming.catch(() => {})
+  await Promise.resolve()
+  expect([actor.coming, actor.figure.object.visible]).toEqual([false, true])
+})
+test('whoever puts something else on stays as they are until its file is there', async () => {
+  const there = new Set(['shirt'])
+  const arrivals = new Map<string, () => void>()
+  const asset: FigureAsset = {
+    id: 'figure.test', name: 'Test', group: 'figure',
+    loading: ({ clothes }) => (there.has(String(clothes)) ? null : new Promise((resolve) => { arrivals.set(String(clothes), () => { there.add(String(clothes)); resolve() }) })),
+    build: ({ clothes }) => ({ object: Object.assign(new Group(), { name: there.has(String(clothes)) ? String(clothes) : 'stand-in' }), height: 1, pose() {} }),
+  }
+  const view = (clothes: string): ActorView => ({ id: 'a', look: { asset: 'figure.test', clothes }, at: { x: 0, y: 0 }, space: 1, color: '#fff', label: 'A', posture: 'standing' })
+  const actor = new Actor(view('shirt'), new Catalog([asset]))
+  const after = async () => { await Promise.resolve(); await Promise.resolve(); return actor.figure.object.name }
+  actor.apply(view('coat'))
+  expect([actor.coming, actor.figure.object.name, actor.figure.object.visible]).toEqual([true, 'shirt', true])
+  // They change their mind on the way.
+  actor.apply(view('robe'))
+  arrivals.get('coat')!()
+  expect(await after()).toBe('shirt')
+  arrivals.get('robe')!()
+  expect(await after()).toBe('robe')
+  expect(actor.coming).toBe(false)
 })
 test('a calm figure moves less while it stands, around the pose it takes most', () => {
   const scene = source({ ...INFO, poses: { ...INFO.poses, idle: { clip: 'chop' } } })

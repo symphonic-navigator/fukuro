@@ -3,7 +3,7 @@ import { artifactKeeper } from '@fukuro/blackbox'
 import { CallSchema, type Facts, type GameInfo, type Insets, type News, type Reply, type Start } from '../wire.ts'
 import { Clerk, Refusal } from './clerk.ts'
 import { Installer, isSafari, thisDevice } from './install.ts'
-import { Opening, readText } from './opening.ts'
+import { Opening, patiently, readBytes, readText } from './opening.ts'
 import { BrowserPainter } from './painter.ts'
 import { browserStore, databaseOf, memoryStore } from './store.ts'
 import { Updates } from './updates.ts'
@@ -11,7 +11,7 @@ import { Visit, watchdog, type LastWords } from './watchdog.ts'
 import { allowPainting, askForKey, installGuide, make, openWindow, showProblem } from './windows.ts'
 import './shell.css'
 
-interface Manifest { game: GameInfo; code: string; style: string; files: string[]; /** Bytes of code and style. */ size: number; /** The page of the frame, as text. */ boot: string }
+interface Manifest { game: GameInfo; code: string; style: string; /** All files of the game, with their bytes. */ files: Record<string, number>; /** Bytes of code and style. */ size: number; /** The page of the frame, as text. */ boot: string }
 const manifest = JSON.parse(document.getElementById('game')!.textContent!) as Manifest
 const { game, boot } = manifest
 const opening = new Opening(manifest.size)
@@ -22,6 +22,8 @@ function insets(): Insets {
   const [top, right, bottom, left] = [it.paddingTop, it.paddingRight, it.paddingBottom, it.paddingLeft].map((v) => Math.round(parseFloat(v)) || 0) as [number, number, number, number]
   return { top, right, bottom, left }
 }
+/** Asking again would not help. */
+class Gone extends Refusal {}
 async function bytes(name: string): Promise<Response> {
   let response: Response
   try {
@@ -30,7 +32,7 @@ async function bytes(name: string): Promise<Response> {
   } catch {
     throw new Refusal(`"${name}" cannot be fetched. Are you online?`)
   }
-  if (!response.ok) throw new Refusal(`"${name}" is not there any more (${response.status}). A new version may have come out: start anew.`)
+  if (!response.ok) throw new (response.status < 500 && response.status !== 408 && response.status !== 429 ? Gone : Refusal)(`"${name}" is not there any more (${response.status}). A new version may have come out: start anew.`)
   return response
 }
 
@@ -90,10 +92,22 @@ async function begin(): Promise<void> {
     const text = latest && (await store.get('saves', latest.slot))
     await installGuide(game.name, isSafari(thisDevice()), typeof text === 'string' ? () => download(`${game.id}-save.json`, text) : null)
   }
-  const files = new Set(manifest.files)
+  const files = new Set(Object.keys(manifest.files))
+  /** A file of the game. The game hears how far it is, so that it can show it. */
+  const file = (name: string): Promise<ArrayBuffer> => {
+    const size = manifest.files[name]!
+    const tell = (come: number) => send({ news: 'file', name, come, size })
+    return patiently(async () => {
+      tell(0)
+      let told = performance.now()
+      const all = await readBytes(await bytes(name), (come) => { if (performance.now() - told > 100) { told = performance.now(); tell(come) } })
+      tell(size)
+      return all
+    }, (error) => error instanceof Gone, (seconds) => new Promise((go) => setTimeout(go, seconds * 1000)))
+  }
   const clerk = new Clerk({
-    store, files, painter, facts, log: __PLAY_LOG__ ? artifactKeeper() : null, drawn: () => opening.end(), built: game.built, now: () => new Date().toISOString(),
-    fetchFile: async (name) => (await bytes(name)).arrayBuffer(),
+    store, files, painter, facts, log: __PLAY_LOG__ ? artifactKeeper() : null, loading: opening.figures, drawn: () => opening.end(), built: game.built, now: () => new Date().toISOString(),
+    fetchFile: file,
     download,
     install: () => void (installer.state === 'guide' ? guide() : installer.prompt().then(changed)),
     update: () => updates.go(),

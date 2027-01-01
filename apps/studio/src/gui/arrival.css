@@ -1,0 +1,25 @@
+/* The screen while a place is being made ready. Everything that moves here moves by `transform` and `opacity` alone: the page is busy meanwhile. */
+.arrival { position: fixed; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #0b0706; color: #efe2cf; cursor: progress; animation: arrival-in .2s ease-out; }
+.arrival:popover-open { display: grid; place-items: center; }
+/* It was there already, and only came above a window that has opened. */
+.arrival[data-again] { animation: none; }
+/* As long as FADES in game/arrival.ts. */
+.arrival[data-over] { opacity: 0; pointer-events: none; animation: arrival-out .45s ease-in; }
+.arrival::backdrop { background: none; }
+.arrival h2 { position: relative; margin: 0; padding: 0 24px; font: 500 clamp(calc(2 * var(--u, 16px)), 6vw, calc(4 * var(--u, 16px))) / 1 var(--ui-title); text-align: center; }
+.loading-bar { --u: var(--unit, 16px); position: absolute; left: 50%; bottom: calc(max(7vh, 28px) + var(--inset-bottom, 0px)); width: min(320px, calc(100vw - 48px)); translate: -50% 0; text-align: center; color: #efe2cf; opacity: 0; animation: loading-bar .3s .35s ease-out forwards; }
+.loading-bar p { margin: 0 0 12px; padding: 0; font: 500 max(16px, calc(1.15 * var(--u))) / 1.3 var(--ui-text); text-shadow: 0 1px 3px #000; }
+.loading-bar > div { position: relative; height: 4px; overflow: hidden; border-radius: 2px; background: #0a0505b0; box-shadow: 0 0 0 1px #f3e9d833; }
+.loading-bar :is(b, i) { position: absolute; inset: 0; border-radius: 2px; }
+.loading-bar b { background: #58c9b4; transform-origin: left; opacity: .3; transition: transform .2s, opacity .4s; }
+.loading-bar[data-share] b { opacity: 1; }
+.loading-bar i { width: 40%; background: linear-gradient(90deg, transparent, #f3fffc, transparent); animation: loading-light 1.5s ease-in-out infinite; will-change: transform; }
+@keyframes arrival-in { from { opacity: 0; } }
+@keyframes arrival-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes loading-bar { to { opacity: 1; } }
+@keyframes loading-light { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes loading-breath { from { opacity: .15; } to { opacity: .9; } }
+@media (prefers-reduced-motion: reduce) {
+  .arrival, .arrival[data-over] { animation: none; }
+  .loading-bar i { width: 100%; background: #f3fffc; animation: loading-breath 1.6s ease-in-out infinite alternate; will-change: opacity; }
+}

@@ -12,7 +12,7 @@ import ownScenes from 'virtual:scenes'
 import stories from 'virtual:stories'
 import { pageStore, PictureGuard, Recorder, type PlayLog, type Report, type Store as Notes } from '@fukuro/blackbox'
 import { BASE_ASSETS } from '@fukuro/assets-base'
-import { HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
+import { fetched, HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
 import type { Library as Movements, Uses } from '@fukuro/movement'
 import { areasAround, heroVoiceOf, MixSchema, type Ducking, type Mix, begin, difficultyOf, isUnder, levelName, levelProblem, levelRows, levelsIn, readChoice, settingsOfChoice, startLevel, underSettings, type Choosing, type LevelChoice, type LevelKind, type LevelRow, type LevelRules, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type HeroBars, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { type Difficulty } from '@fukuro/mind'
@@ -32,6 +32,7 @@ import type { OpenFiles } from './open-files.ts'
 import { namesIn } from './screenplay.ts'
 import { Review } from './review.ts'
 import { Dreams } from './game/dream.ts'
+import { Arrival } from './game/arrival.ts'
 import { Backstage } from './game/backstage.ts'
 import { wordsAt } from './game/combat.ts'
 import { Overture } from './game/overture.ts'
@@ -160,7 +161,7 @@ export class Studio {
   place: string | null = null
   told: string | undefined
   /** The picture goes dark while the party is on the way to another scene. */
-  curtain: { name: string; dark: boolean } | null = null
+  curtain: { name: string; dark: boolean; /** How much of the figures has come. */ share?: number | null } | null = null
   /** From the evening to the morning. */
   readonly dreams = new Dreams(() => this.#storyFor().content.settings.dream, () => this.#changed())
   settings: Settings = settingsFrom(recall<Partial<Settings>>('settings', {}))
@@ -617,6 +618,28 @@ export class Studio {
   get table(): Tale | Commander | null { return this.tale && !this.tale.fighting ? this.tale : this.commander }
 
   // ---- the stage ----
+
+  /** The screen between two places. The finished game puts it up, and whoever travels waits behind the dark. */
+  readonly arrival = new Arrival({
+    next: () => new Promise((resolve) => { const late = setTimeout(resolve, 1000); requestAnimationFrame(() => { clearTimeout(late); resolve() }) }),
+    now: () => performance.now(), frames: () => this.stage?.frames ?? null, blind: () => !this.guard.ok || this.unable, figures: () => this.#figures(), fetched, posing: () => this.faces.posing, changed: () => this.#changed(),
+  })
+  /** Figures of the scene who are not to be seen yet, such as those who come in the middle of a fight. */
+  #hidden = { all: 0, coming: 0 }
+  #figures(): { all: number; coming: number } {
+    const { all, coming } = this.stage?.figures ?? { all: 0, coming: 0 }
+    if (this.mode === 'edit') return { all, coming }
+    return { all: all + this.#hidden.all, coming: coming + this.#hidden.coming }
+  }
+  /** Fetches the files of everybody in a state before somebody needs them. */
+  #bring(state: GameState): void {
+    const looks = look(state, content, (w) => Object.keys(state.creatures).map((id) => actorOf(w, id, { x: 0, y: 0 }).look))
+    const wait = looks.flatMap((it) => { const coming = catalog.get(it.asset, 'figure')?.loading?.(it); return coming ? [coming] : [] })
+    const mine = this.#hidden = { all: wait.length, coming: wait.length }
+    for (const it of wait) void it.catch(() => {}).then(() => { mine.coming-- })
+  }
+  /** While the player reads the title, the figures of the first scene are on their way already. */
+  bringStart(): void { this.#bring(this.editor.prepared.state) }
 
   /** What the interface covers at each edge, in the pixels of the styles. */
   cover(left: number, right: number, top: number, bottom: number): void {
@@ -1116,6 +1139,7 @@ export class Studio {
     this.#open({ scene, ids: prepared.ids, state: begun.state, events: begun.events, portraits: { ...portraitsOf(scene, prepared.ids), ...before } })
   }
   #open(beginning: Beginning, told: { saved?: SavedTale; renewed?: boolean; arrived?: TaleOptions['arrived'] } | null = null): void {
+    this.#bring(beginning.state)
     this.#unwatch?.()
     this.overture.end()
     this.tale?.close()
@@ -1439,6 +1463,11 @@ export class Studio {
     // Not before there is something to see.
     await this.#seen()
     await this.#after(0.35)
+    // Nobody says anything in the dark.
+    const rested = this.paused
+    this.pause(true)
+    await this.arrival.settle((share) => { if (this.curtain?.dark && this.curtain.share !== share) { this.curtain = { ...this.curtain, share }; this.#changed() } })
+    if (!rested) this.pause(false)
     const curtain = this.curtain
     if (!curtain) return null
     this.curtain = { name: scene.name, dark: false }

@@ -47,7 +47,9 @@ test('the player is one script, one style, and names that change with what is in
   expect(names.filter((name) => /^game-.*\.js$/.test(name))).toHaveLength(1)
   for (const name of names) if (!['index.html', 'sw.js'].includes(name)) expect(name).toMatch(/-[0-9a-f]{10}(\.\w+)+$|^manifest\.webmanifest$/)
   const { code, style, files } = manifest()
-  for (const name of [code, style, ...files]) expect(names).toContain(name)
+  for (const name of [code, style, ...Object.keys(files)]) expect(names).toContain(name)
+  // The bar needs to know how much there is.
+  for (const [name, size] of Object.entries(files)) expect(size, name).toBe(Buffer.byteLength(built.files.get(name)!))
 })
 test('what not every place on the web gives to visitors travels as text, and comes back as it was', async () => {
   const bytes = Uint8Array.from({ length: 1000 }, (_, i) => i % 256)
@@ -101,7 +103,7 @@ test('until the game has drawn itself there is its name, or its picture, and a s
 test('all licenses go along: those of the game, the engine, the rules, the fonts and every library in it', async () => {
   const licenses = async (): Promise<string> => { const { files, game: about } = await pack(gameFolder(game)); expect(about.licenses).toMatch(/^licenses-[0-9a-f]{10}\.txt$/); return String(files.get(about.licenses)) }
   const plain = text(built.game.licenses)
-  expect(manifest().files).toContain(built.game.licenses)
+  expect(Object.keys(manifest().files)).toContain(built.game.licenses)
   for (const words of ['Mozilla Public License Version 2.0', 'https://github.com/symphonic-navigator/fukuro', 'OPEN GAME LICENSE Version 1.0a', 'SIL OPEN FONT LICENSE']) expect(plain.toLowerCase()).toContain(words.toLowerCase())
   for (const library of ['three', 'react', 'react-dom', 'zod', '@fontsource/alegreya-sans', '@fontsource/grenze-gotisch', 'tailwindcss']) expect(plain).toMatch(new RegExp(`^${library} \\d[^\\n]*\\(`, 'm'))
   expect(plain).not.toContain('@fukuro/')
