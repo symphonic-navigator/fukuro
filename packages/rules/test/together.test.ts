@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { Company, FLANKING, type BattleMap, type Point } from '../src/index.ts'
+import { Company, FLANKING, signsOf, type BattleMap, type Point } from '../src/index.ts'
 import { openField } from '../src/testing.ts'
 import { contentOf, pack, Table } from '../src/testing.ts'
 import { definitions, handlers, soldier } from './fixtures.ts'
@@ -10,6 +10,9 @@ const made = [
   { id: 'feature.dread', name: 'Dread', kind: 'feat', aura: { feature: 'feature.dreading', affects: 'enemies', radius: 5 } },
   { id: 'feature.dreading', name: 'Dreading', kind: 'condition', modifiers: [{ stat: 'save.will', value: -2 }] },
   { id: 'feature.anthem', name: 'Anthem', kind: 'feat', aura: { feature: 'feature.sung', affects: 'allies' } },
+  // Like a feat of a pet that helps everybody near it, but only where they flank together.
+  { id: 'feature.pack', name: 'Pack', kind: 'feat', aura: { feature: 'feature.with-the-pack', affects: 'allies', radius: 30 } },
+  { id: 'feature.with-the-pack', name: 'With the Pack', kind: 'feat', modifiers: [{ stat: 'damage.weapon', value: 3, when: { 'partner-has': 'feature.pack' } }] },
   { id: 'feature.sung', name: 'Sung', kind: 'feat', modifiers: [{ stat: 'attack', value: 1 }] },
 ]
 const content = contentOf(pack('test', [...definitions, ...made], handlers))
@@ -59,6 +62,27 @@ it('tells which enemies are weakened by whoever stands there', () => {
   const { company, brute, a } = trio([15, 5], { a: ['dread'] })
   expect(company.at(at(4, 4)).others).toMatchObject([{ who: brute, with: [a], name: 'Dreading' }])
   expect(company.kindAt(at(3, 4))).toBeNull()
+})
+it('a reach that only works while flanking is a gain where somebody flanks, and nowhere else', () => {
+  const { company, a, b, brute } = trio([6, 5], { b: ['pack'] })
+  expect(company.kindAt(at(2, 2))).toBeNull()
+  expect(company.at(at(2, 2)).own).toEqual([])
+  expect(company.kindAt(at(4, 5))).toBe('flanking')
+  expect(company.at(at(4, 5)).own).toContainEqual(expect.objectContaining({ who: a, target: brute, with: [b], name: 'With the Pack', bonuses: [{ stat: 'damage', value: 3 }] }))
+})
+it('only what few places have gets a sign, flanking always', () => {
+  const [wide, near, flank] = [{ flanking: false, team: ['wide'] }, { flanking: false, team: ['wide', 'near'] }, { flanking: true, team: ['wide'] }]
+  expect(signsOf([wide, wide, near, flank, null])).toEqual([null, null, 'team', 'flanking', null])
+  expect(signsOf([wide, wide, wide])).toEqual([null, null, null])
+  // Half of them is still a choice.
+  expect(signsOf([wide, null])).toEqual(['team', null])
+  expect(signsOf([])).toEqual([])
+})
+it('an aura is the same gain everywhere in its reach, also beside an enemy', () => {
+  const { company } = trio([8, 5], { b: ['banner'] })
+  const [beside, away] = [company.gainsAt(at(6, 4))!, company.gainsAt(at(8, 7))!]
+  expect(beside.team).toEqual(away.team)
+  expect(away.team).toHaveLength(1)
 })
 it('warns of enemies who would have somebody between them', () => {
   const { t, a } = trio([15, 5])

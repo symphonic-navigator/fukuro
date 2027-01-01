@@ -1,5 +1,5 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
-import { averageHit, damageSpan, sees, whoMayStrike, actionDc, Company, type PlaceKind, type Together, type BattleMap, fixtureArea, fixtureRange, operateProblem, pendingWork, smashChance, smashProblem, type Work,
+import { type Boon, averageHit, damageSpan, sees, whoMayStrike, actionDc, Company, signsOf, type PlaceGains, type Together, type BattleMap, fixtureArea, fixtureRange, operateProblem, pendingWork, smashChance, smashProblem, type Work,
   disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, auraOf, auraReach, aurasAround, type AuraReach, canReach, caughtBy, change, chargePath, chargeTrouble, currentActor, fullAttack, facesOf, goodFaces, hitChance, isHarmful, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewDefensive, previewResistance, previewAid, previewSave, previewTouch, profile, rangeSquares, reachProblem, shortfall, space, threatenedSquares, threatLow, together,
   spellbooks, tagsOf, unmoved, weaponSquares, worksWithoutRoll, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type MoveOption, type Peril, type Options, type Point, type SpellOption, type Victim, type World, } from '@fukuro/rules'
 import { spanWords } from '../gui/action-facts.ts'
@@ -1011,13 +1011,13 @@ export class Commander<B extends Board = Session> {
 
   // ---- what friends make possible ----
 
-  #team: { state: GameState; actor: string; weapon: string | undefined; company: Company; full: Map<string, Together>; kinds: Map<string, PlaceKind | null>; waits: boolean } | null = null
+  #team: { state: GameState; actor: string; weapon: string | undefined; company: Company; full: Map<string, Together>; gains: Map<string, PlaceGains | null>; waits: boolean } | null = null
   #company() {
     const { state } = this.session.snapshot
     const { armed } = this
     const actor = this.actor!
     const weapon = armed?.kind === 'attack' && !armed.thrown ? armed.weapon : undefined
-    if (this.#team?.state !== state || this.#team.actor !== actor || this.#team.weapon !== weapon) this.#team = { state, actor, weapon, company: new Company(state, this.session.content, actor, weapon), full: new Map(), kinds: new Map(), waits: false }
+    if (this.#team?.state !== state || this.#team.actor !== actor || this.#team.weapon !== weapon) this.#team = { state, actor, weapon, company: new Company(state, this.session.content, actor, weapon), full: new Map(), gains: new Map(), waits: false }
     return this.#team
   }
   /** What it means to stand at a place, or where they are. */
@@ -1030,13 +1030,13 @@ export class Commander<B extends Board = Session> {
   /** What the places are good for, as far as it is known. The rest is found out a little at a time, so that no picture has to wait. */
   #helpAt(places: Point[]): NonNullable<Overlays['helps']> {
     const team = this.#company()
-    const { kinds, company } = team
+    const { gains, company } = team
     const until = performance.now() + SLICE
-    const open = places.filter((p) => !kinds.has(space.keyOf(p)))
+    const open = places.filter((p) => !gains.has(space.keyOf(p)))
     let left = open.length
     for (const at of open) {
       if (performance.now() > until) break
-      kinds.set(space.keyOf(at), company.kindAt(at))
+      gains.set(space.keyOf(at), company.gainsAt(at))
       left--
     }
     if (left > 0 && !team.waits) {
@@ -1045,7 +1045,9 @@ export class Commander<B extends Board = Session> {
     }
     const { encounter } = this.session.snapshot.state
     const half = this.#read((w) => space.sideOf(w, team.actor)) / 2
-    return places.flatMap((p) => { const kind = kinds.get(space.keyOf(p)); return kind ? [{ kind, at: { x: p.x + half, y: p.y + half, height: space.heightOf(encounter!.map, p) } }] : [] })
+    // Whether an advantage tells places apart is only known once all of them are.
+    const signs = signsOf(places.map((p) => gains.get(space.keyOf(p)) ?? null))
+    return places.flatMap((p, i) => { const kind = left > 0 && signs[i] === 'team' ? null : signs[i]; return kind ? [{ kind, at: { x: p.x + half, y: p.y + half, height: space.heightOf(encounter!.map, p) } }] : [] })
   }
   #pairs(together: Together, end: Point | null): NonNullable<Overlays['pairs']> {
     const actor = this.actor!
@@ -1077,8 +1079,8 @@ export class Commander<B extends Board = Session> {
     const now = this.together()
     const there = end ? this.together(end) : now
     // Against one enemy only what counts against them.
-    const own = target && strikes ? there.own.filter((boon) => boon.target === target || (boon.target === null && boon.bonuses.some((b) => b.stat === 'attack' || b.stat === 'damage'))) : there.own
-    return teamLines(end ? { ...there, own } : { own, others: [], flankedBy: [] }, (id) => state.creatures[id]!.name, end ? now : null)
+    const counts = (boon: Boon) => !target || !strikes || boon.target === target || (boon.target === null && boon.bonuses.some((b) => b.stat === 'attack' || b.stat === 'damage'))
+    return teamLines(end ? there : { own: there.own, others: [], flankedBy: [] }, (id) => state.creatures[id]!.name, end ? now : null, counts)
   }
 
   // ---- what to show ----

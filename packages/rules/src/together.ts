@@ -6,6 +6,7 @@ import type { Content } from './content.ts'
 import { hopedDice } from './dice.ts'
 import { unasked } from './harm.ts'
 import type { DamagePart } from './moments.ts'
+import type { Feature, When } from './schema.ts'
 import type { GameState, Point } from './state.ts'
 import type { World } from './world.ts'
 
@@ -33,6 +34,20 @@ export interface Together {
 }
 /** What a place is good for, quickly. */
 export type PlaceKind = 'flanking' | 'team'
+export interface PlaceGains {
+  flanking: boolean
+  /** Everything else, each with who has it, against whom and how much. The same text at two places is the same gain. */
+  team: string[]
+}
+/**
+ * The sign of each place. Flanking always has one. Everything else only if most places do not have it:
+ * what is there nearly everywhere says nothing about where to go.
+ */
+export function signsOf(places: readonly (PlaceGains | null)[]): (PlaceKind | null)[] {
+  const count = new Map<string, number>()
+  for (const place of places) for (const gain of place?.team ?? []) count.set(gain, (count.get(gain) ?? 0) + 1)
+  return places.map((place) => (place?.flanking ? 'flanking' : place?.team.some((gain) => count.get(gain)! * 2 <= places.length) ? 'team' : null))
+}
 
 export const FLANKING = 'situation/flanking'
 /** So far away that nothing reaches there. */
@@ -64,6 +79,11 @@ export class Company {
   }
   /** Whether a place is good for anything, without saying for what. Cheap enough for many. */
   kindAt(at: Point): PlaceKind | null {
+    const gains = this.gainsAt(at)
+    return gains && (gains.flanking ? 'flanking' : 'team')
+  }
+  /** The same, with what tells one gain from another, so that places can be compared: `signsOf`. */
+  gainsAt(at: Point): PlaceGains | null {
     const here = this.#placed(at)
     const { friends, foes, near } = look(here, this.#content, (w) => {
       const sides = this.#sides(w)
@@ -71,10 +91,9 @@ export class Company {
     })
     // Without a reach and without a partner nothing can come of it.
     if (!near) return null
-    const own = this.#boons(here, this.#who, friends, false)
-    if (own.some((b) => b.source === FLANKING)) return 'flanking'
-    const others = [...friends.flatMap((id) => this.#given(here, id, false)), ...this.#weakened(here, foes)]
-    return others.some((b) => b.source === FLANKING) ? 'flanking' : own.length + others.length > 0 ? 'team' : null
+    const all: Known[] = [...this.#boons(here, this.#who, friends, false), ...friends.flatMap((id) => this.#given(here, id, false)), ...this.#weakened(here, foes)]
+    if (all.length === 0) return null
+    return { flanking: all.some((b) => b.source === FLANKING), team: all.filter((b) => b.source !== FLANKING).map(gainOf) }
   }
 
   #placed(at: Point | undefined): GameState { return at ? moved(this.#state, { [this.#who]: at }) : this.#state }
@@ -126,7 +145,7 @@ export class Company {
         const { bonuses } = found.get(key)!
         if (stat && value !== 0 && !bonuses.some((b) => b.stat === stat)) bonuses.push({ stat, value, ...(dice ? { dice } : {}) })
       }
-      for (const { feature, owner, zone } of w.actives(who)) if (owner !== who && zone === null) put(feature.id, feature.name, null)
+      for (const { feature, owner, zone } of w.actives(who)) if (owner !== who && zone === null && !onlyFlanking(feature)) put(feature.id, feature.name, null)
       for (const stat of WATCHED) for (const part of w.stat(who, stat, { tags: stat === 'ac' ? ['attack', 'melee'] : [] }).parts) if (part.counts) put(idOf(part.source), part.label, null, stat, part.value)
       const weapon = who === this.#who && this.#weapon ? this.#weapon : mainWeapon(w, who)
       if (!w.rule(who, 'can-act') || !w.rule(who, 'can-attack')) return
@@ -159,6 +178,17 @@ function extraDamage(state: GameState, content: Content, w: World, who: string, 
 /** Without the number of the instance. */
 const idOf = (source: string): string => (source.startsWith('feature.') ? source.split('/')[0]! : source)
 type Known = Omit<Boon, 'with'>
+/** What tells one gain from another. An aura that helps to hit is the same gain with and without an enemy in reach. */
+const gainOf = ({ who, target, source, bonuses }: Known): string =>
+  JSON.stringify([who, target, source, bonuses.filter((b) => target !== null || (b.stat !== 'attack' && b.stat !== 'damage')).map((b) => [b.stat, b.value])])
+const needsFlanking = (when: When | undefined): boolean =>
+  when !== undefined && (when['partner-has'] !== undefined || when.tag === 'flanking' || (when.all?.some(needsFlanking) ?? false) || (when.any !== undefined && when.any.length > 0 && when.any.every(needsFlanking)))
+/** A feature that does nothing unless its bearer flanks. To have it is no gain yet: where they flank, the blow itself tells what it adds. */
+function onlyFlanking({ when, modifiers, rules, reductions, actions, features, attacks, reactions, aura, on }: Feature): boolean {
+  if (needsFlanking(when)) return true
+  const parts = [...modifiers, ...rules, ...Object.values(on).flat()]
+  return parts.length > 0 && aura === undefined && parts.every((part) => needsFlanking(part.when)) && reductions.length + actions.length + features.length + attacks.length + reactions.length === 0
+}
 const more = (boon: Known, old: Known | undefined) => boon.bonuses.map((b) => ({ ...b, value: b.value - (old?.bonuses.find((o) => o.stat === b.stat)?.value ?? 0) }))
 /** Something new, or more of it. What friends spoil is said by the roll itself. */
 const better = (boon: Known, old: Known | undefined): boolean => (old === undefined && (boon.source.startsWith('feature.') || boon.bonuses.some((b) => b.value > 0))) || more(boon, old).some((b) => b.value > 0)

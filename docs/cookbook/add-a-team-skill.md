@@ -67,15 +67,16 @@ pnpm check                                             # in a game
 npx vitest run packages/rules/test/together.test.ts packages/rules-data/test/teamwork.test.ts    # in the engine
 ```
 
-A test asks for one place with `new Company(state, content, who).at(point)`: `own` is what they gain, `others` what friends gain from them, `with` names the friends. `kindAt(point)` is the quick answer for a sign: `flanking`, `team` or nothing.
+A test asks for one place with `new Company(state, content, who).at(point)`: `own` is what they gain, `others` what friends gain from them, `with` names the friends. `kindAt(point)` is the quick answer for a sign: `flanking`, `team` or nothing. Which squares get a sign is decided by comparing them: `signsOf(places.map((at) => company.gainsAt(at)))`.
 
-Then fight in the Studio with two who have it. Choose one of them. Squares where it works carry a gold sign: two points towards each other for flanking, two rings for everything else. Point at one, and the words say with whom and how much. **Settings, Show where friends help** has to be on.
+Then fight in the Studio with two who have it. Choose one of them. Squares where it works carry a gold sign: two points towards each other for flanking, two small linked rings for everything else. Only places that differ get the rings: what more than half of the squares in reach have gets none, and the words tell it. Whoever would walk out of it reads `Loses …`. Point at one, and the words say with whom and how much. **Settings, Show where friends help** has to be on.
 
 ## Pitfalls
 
 - A creature has to have the feature on both sides. A skill that works with any friend asks for `tag: flanking`, or its aura has no `has`.
 - `partner-has` is only true while a blow is worked out. It says nothing on a save or on the armor class.
 - Only what can be known beforehand is shown: armor class, combat maneuvers, saves, attack and damage of the main weapon, the features of auras. What a handler does later, such as an opening after a critical hit, stands in the text of the feat.
+- An aura may lend something that only works while flanking: every part of it asks for `partner-has` or `tag: flanking`. Then being near is no gain yet, and only the squares that flank tell it.
 - Somebody with a bow in hand does not flank, neither does somebody who cannot act. There is no sign then, and that is right.
 - Enemies whom the hero cannot see are left out. The signs do not give them away.
 - Auras cost time: they are asked for each square. The signs are worked out in small slices and appear a moment later. Do not work them out all at once.
