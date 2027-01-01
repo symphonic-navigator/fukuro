@@ -1,6 +1,6 @@
 // Sorcerer, bard and ranger. The numbers are those of the Core Rulebook.
 import { describe, expect, it } from 'vitest'
-import { buildFaults, castable, featureOptions, heroKinds, levelProblem, levelUp, loadGame, look, makeHero, onlyInFight, openPicks, optionsFor, previewAttack, rest, saveGame, spellbooks, spellDc, spellFailure, tagsOf, type HeroSpec } from '@fukuro/rules'
+import { buildFaults, castable, featureOptions, heroKinds, levelProblem, levelUp, loadGame, look, loreOf, makeHero, onlyInFight, openPicks, optionsFor, previewAttack, rest, saveGame, spellbooks, spellDc, spellFailure, studyOf, tagsOf, whoKnows, type HeroSpec } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { hero, loadRules } from '../src/node.ts'
 
@@ -397,6 +397,33 @@ describe('the hunt', () => {
   it('an evil outsider has to be both', () => {
     const evil = { 'favored-enemy': ['feature.favored-enemy:evil-outsiders'] }
     expect([foe(1, evil, 'creature.imp')[1], foe(1, evil, 'creature.lantern-archon')[1], foe(1, evil, 'creature.orc')[1]]).toEqual([2, 0, 0])
+  })
+  it('every kind of the rulebook can be chosen, and each of our creatures is some of them', () => {
+    // Table "Ranger Favored Enemies": 11 kinds, humanoids of 12 sorts, outsiders of 9.
+    expect(Object.keys(content.feature('feature.favored-enemy').asks!)).toHaveLength(11 + 12 + 9)
+    const kinds = (enemy: string) => Object.keys(content.feature('feature.favored-enemy').asks!).filter((kind) => foe(1, { 'favored-enemy': [`feature.favored-enemy:${kind}`] }, enemy)[1] === 2)
+    expect(['orc', 'goblin', 'ogre', 'imp', 'hound-archon', 'small-water-elemental', 'hell-hound'].map((it) => kinds(`creature.${it}`))).toEqual([
+      ['orcs'], ['goblinoids'], ['giants'], ['evil-outsiders', 'lawful-outsiders'], ['good-outsiders', 'lawful-outsiders'], ['water-outsiders'], ['evil-outsiders', 'fire-outsiders', 'lawful-outsiders'],
+    ])
+  })
+  it('a people without a line of its own is one of the others', () => {
+    const { t, id } = at(ranger(1, { 'favored-enemy': ['feature.favored-enemy:other-humanoids'] }))
+    const against = (...subtypes: string[]) => { const target = t.hero({ ...plain('fighter', 1), name: 'Y' }); t.edit((w) => { w.creature(target).subtypes = subtypes }); return t.stat(id, 'damage.weapon', { target }) }
+    expect([against('moth-people'), against('human'), against('moth-people', 'human')]).toEqual([2, 0, 0])
+  })
+  it('whoever is two favored enemies at once counts once', () => {
+    const both = { 'favored-enemy': ['feature.favored-enemy:evil-outsiders', 'feature.favored-enemy:lawful-outsiders'] }
+    expect(foe(5, both, 'creature.imp')[1]).toBe(2)
+  })
+  it('a favored enemy is recognised without training, and nothing else about it is known', () => {
+    // An imp: Knowledge (Planes), and the DC is above the 10 that anybody may try.
+    const knows = (kind: string, enemy: string) => { const { t, a, b } = duel(ranger(1, { 'favored-enemy': [`feature.favored-enemy:${kind}`] }), enemy); return t.look((w) => loreOf(w, a, b)) }
+    expect([knows('evil-outsiders', 'creature.imp'), knows('undead', 'creature.imp')]).toEqual([{ skill: 'skill.knowledge-planes', bonus: 2 }, null])
+    const { t, a, b } = duel(ranger(1, { 'favored-enemy': ['feature.favored-enemy:evil-outsiders'] }), 'creature.imp')
+    expect(t.look((w) => w.skillProblem(a, 'skill.knowledge-planes', 15, { target: b }))).toMatch(/needs training/)
+    // The bestiary says the same of an imp that is not here.
+    expect(t.look((w) => whoKnows(w, [a], studyOf(content, 'creature.imp'), 1))).toMatchObject({ who: a, skill: 'skill.knowledge-planes' })
+    expect(t.look((w) => whoKnows(w, [a], studyOf(content, 'creature.hound-archon'), 1))).toBeNull()
   })
   it('at level 5 one of two is hated twice, and only one that is hated already', () => {
     const two = { 'favored-enemy': ['feature.favored-enemy:undead', 'feature.favored-enemy:orcs'], 'favored-enemy-better': ['feature.favored-enemy-better:orcs'] }

@@ -5,7 +5,7 @@ import type { Pill } from '@fukuro/ui'
 import { isGlyph, type GlyphName } from '@fukuro/ui/glyphs'
 import { howOf } from '../gui/action-facts.ts'
 import { numbersOf, signed } from './numbers.ts'
-import { addRank, addSpell, nameFor, optionsAfter, picksOf, togglePick, type LevelSheet, type Named, type PickGroup, type SpellGroup } from './level.ts'
+import { addRank, addSpell, nameFor, optionsAfter, picksOf, togglePick, togglePickFor, type LevelSheet, type Named, type PickGroup, type SpellGroup } from './level.ts'
 import { holdsFeats, pickName } from './chapters.ts'
 
 export interface Card {
@@ -134,7 +134,21 @@ export function lostWith(content: Content, id: string, before: LevelUp, after: L
 
 // ---- one or a few of a kind: domains, a school ----
 
-export function pickCards({ picked, options, room }: PickGroup, content: Content): Card[] {
+/** A choice with one thing in it that has to be said for what, such as a favored enemy: then that is the choice, and every kind has a card of its own. */
+const kindsIn = ({ options }: PickGroup, content: Content) => { const [only] = options; return options.length === 1 ? forWhat(content, only!) : null }
+/** One card for each thing to choose. The id of a card for a kind is the whole pick: "feature.favored-enemy:undead". */
+export function pickCards(group: PickGroup, content: Content): Card[] {
+  const { picked, options, room } = group
+  const kinds = kindsIn(group, content)
+  if (kinds) {
+    const [it] = options
+    const { glyph, shelf } = content.feature(it!.id)
+    return kinds.map(({ value, label, text, there }) => {
+      const id = `${it!.id}:${value}`
+      const on = picked.includes(id)
+      return { id, name: label, text: text ?? it!.text, glyph: drawn(glyph, 'prism'), ...placed(shelf), on, because: on ? null : there ? 'Learned already.' : it!.because.join(' ') || null }
+    })
+  }
   return options.map((it) => {
     const { glyph, shelf } = content.feature(it.id)
     const on = picked.some((f) => splitChoice(f)[0] === it.id)
@@ -142,14 +156,24 @@ export function pickCards({ picked, options, room }: PickGroup, content: Content
   })
 }
 /** The only place there is changes hands. Of several, one has to be taken out first. */
-export function pressPick(up: LevelUp, { shelf, room, options }: PickGroup, content: Content, id: string): Pressed {
+export function pressPick(up: LevelUp, group: PickGroup, content: Content, id: string, what?: string): Pressed {
+  const { shelf, room, options } = group
   const mine = picksOf(up, shelf)
+  if (kindsIn(group, content)) {
+    const card = pickCards(group, content).find((it) => it.id === id)
+    if (!card) return { say: 'It cannot be learned here.' }
+    if (card.because) return { say: card.because }
+    if (!card.on && mine.length >= room && room > 1) return { say: 'All places are taken. Take one out first.' }
+    return { plan: togglePickFor(up, shelf, id, room, content) }
+  }
   const on = mine.some((f) => splitChoice(f)[0] === id)
   const { because = [], taken = false } = options.find((it) => it.id === id) ?? {}
   if (!on && because.length > 0) return { say: because.join(' ') }
   if (!on && taken) return { say: 'They have learned that already.' }
   if (!on && mine.length >= room && room > 1) return { say: 'All places are taken. Take one out first.' }
-  return { plan: togglePick(up, shelf, id, room, content) }
+  if (!on && what === undefined && optionsAfter(content, id)) return { ask: id }
+  const plan = togglePick(up, shelf, id, room, content)
+  return { plan: on || what === undefined ? plan : nameFor(plan, shelf, id, what) }
 }
 
 // ---- skills ----

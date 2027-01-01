@@ -1,33 +1,48 @@
 id: feature.favored-enemy
 name: Favored Enemy
-text: "+2 on attack and damage rolls against one kind of creature, and on Bluff, Knowledge, Perception, Sense Motive and Survival that has to do with it."
+text: "+2 on attack and damage rolls against one kind of creature, and on Bluff, Knowledge, Perception, Sense Motive and Survival that has to do with it. Recognizing it takes no training."
 kind: choice
 tags: [favored-enemy]
+# The table of the rulebook. Whoever is several of these at once counts only once.
 asks:
-  aberrations: { name: Aberrations, is: [aberration] }
-  animals: { name: Animals, is: [animal] }
-  constructs: { name: Constructs, is: [construct] }
-  dragons: { name: Dragons, is: [dragon] }
-  dwarves: { name: Dwarves, is: [dwarf] }
-  elementals: { name: Elementals, is: [elemental] }
-  elves: { name: Elves, is: [elf] }
-  evil-outsiders: { name: Evil outsiders, is: [outsider, evil] }
-  fey: { name: Fey, is: [fey] }
-  giants: { name: Giants, is: [giant] }
-  goblinoids: { name: Goblinoids, is: [goblinoid] }
-  good-outsiders: { name: Good outsiders, is: [outsider, good] }
-  halflings: { name: Halflings, is: [halfling] }
-  humans: { name: Humans, is: [human] }
-  magical-beasts: { name: Magical beasts, is: [magical beast] }
-  oozes: { name: Oozes, is: [ooze] }
-  orcs: { name: Orcs, is: [orc] }
-  plants: { name: Plants, is: [plant] }
-  undead: { name: Undead, is: [undead] }
-  vermin: { name: Vermin, is: [vermin] }
+  aberrations: { name: Aberrations, is: [aberration], text: "Whatever should not be: too many eyes, too many arms, and a mind like nobody else's." }
+  animals: { name: Animals, is: [animal], text: "Wolves, bears, boars, snakes, rats, and everything else that is simply hungry." }
+  constructs: { name: Constructs, is: [construct], text: "Golems, living statues, and other things that somebody has built and set in motion." }
+  dragons: { name: Dragons, is: [dragon], text: "True dragons, drakes and wyverns." }
+  fey: { name: Fey, is: [fey], text: "Dryads, pixies, satyrs, and whoever else laughs between the trees." }
+  aquatic-humanoids: { name: "Humanoids: aquatic", is: [humanoid, aquatic], text: "People who live under water." }
+  dwarves: { name: "Humanoids: dwarves", is: [humanoid, dwarf], text: "Dwarves, from the mountains and from below them." }
+  elves: { name: "Humanoids: elves", is: [humanoid, elf], text: "Elves, half-elves, and the elves of the deep." }
+  giants: { name: "Humanoids: giants", is: [humanoid, giant], text: "Giants, ogres and trolls." }
+  gnolls: { name: "Humanoids: gnolls", is: [humanoid, gnoll], text: "People with the heads of hyenas, and with their laughter." }
+  gnomes: { name: "Humanoids: gnomes", is: [humanoid, gnome], text: "Gnomes, above the ground and below it." }
+  goblinoids: { name: "Humanoids: goblinoids", is: [humanoid, goblinoid], text: "Goblins, hobgoblins and bugbears." }
+  halflings: { name: "Humanoids: halflings", is: [humanoid, halfling], text: "Halflings." }
+  humans: { name: "Humanoids: humans", is: [humanoid, human], text: "Bandits, cultists, soldiers, and anybody with a grudge. Half-elves and half-orcs, too." }
+  orcs: { name: "Humanoids: orcs", is: [humanoid, orc], text: "Orcs and half-orcs." }
+  reptilians: { name: "Humanoids: reptilians", is: [humanoid, reptilian], text: "Lizardfolk, kobolds, and others with scales." }
+  other-humanoids: { name: "Humanoids: all others", is: [humanoid], not: [aquatic, dwarf, elf, giant, gnoll, gnome, goblinoid, halfling, human, orc, reptilian], text: "Every people that has no line of its own here." }
+  magical-beasts: { name: Magical beasts, is: [magical beast], text: "Worgs, griffons, basilisks: like animals, but with something more to them." }
+  monstrous-humanoids: { name: Monstrous humanoids, is: [monstrous humanoid], text: "Minotaurs, harpies, medusas and hags." }
+  oozes: { name: Oozes, is: [ooze], text: "Jellies, puddings and slimes." }
+  air-outsiders: { name: "Outsiders: air", is: [outsider, air], text: "Air elementals, and others who are at home in the sky of another plane." }
+  chaotic-outsiders: { name: "Outsiders: chaotic", is: [outsider, chaotic], text: "Demons above all." }
+  earth-outsiders: { name: "Outsiders: earth", is: [outsider, earth], text: "Earth elementals, and others of stone." }
+  evil-outsiders: { name: "Outsiders: evil", is: [outsider, evil], text: "Everything from hell and the Abyss: imps, devils and demons." }
+  fire-outsiders: { name: "Outsiders: fire", is: [outsider, fire], text: "Fire elementals, hell hounds, and some devils." }
+  good-outsiders: { name: "Outsiders: good", is: [outsider, good], text: "Angels, archons, and whoever else comes down from heaven." }
+  lawful-outsiders: { name: "Outsiders: lawful", is: [outsider, lawful], text: "Devils and archons: whoever keeps to the contract." }
+  native-outsiders: { name: "Outsiders: native", is: [outsider, native], text: "Those with the blood of another plane who were born in this world." }
+  water-outsiders: { name: "Outsiders: water", is: [outsider, water], text: "Water elementals, and others from the depths of another plane." }
+  plants: { name: Plants, is: [plant], text: "Whatever has roots and comes after you all the same." }
+  undead: { name: Undead, is: [undead], text: "Skeletons, zombies, ghouls and ghosts." }
+  vermin: { name: Vermin, is: [vermin], text: "Giant spiders, scorpions, beetles and centipedes." }
 modifiers:
   - { stat: attack, value: 2, when: { target-is: $choice } }
   - { stat: damage.weapon, value: 2, when: { target-is: $choice } }
   - { stat: skill.all, value: 2, when: { all: [{ target-is: $choice }, { tag: [skill.bluff, knowledge, skill.perception, skill.sense-motive, skill.survival] }] } }
+rules:
+  - { rule: untrained, set: true, when: { all: [{ target-is: $choice }, { tag: knowledge }, { tag: recalling }], not: { is-companion: animal } } }
 # An animal companion hunts the same prey.
 aura: { feature: feature.favored-enemy, affects: linked, when: { is-companion: animal } }
 glyph: aim

@@ -135,7 +135,7 @@ function seeThrough(draft: Draft, heroes: readonly string[]): void {
       const [at, there] = [world.places[hero]!, world.places[id]!]
       if (Math.hypot(at.x - there.x, at.y - there.y) * 5 > ambush) return false
       const { feet, sight } = look(world.game, deps.content, (w) => regard(w, world, deps, hero, there, lightOf(world, deps), true))
-      return sight !== 'none' && throwFor(draft, hero, 'perception') - Math.floor(feet / 10) >= throwFor(draft, id, 'disguise')
+      return sight !== 'none' && throwFor(draft, hero, 'perception', id) - Math.floor(feet / 10) >= throwFor(draft, id, 'disguise')
     })
     if (by === undefined) continue
     unmask(draft, id, chest)
@@ -186,7 +186,7 @@ export function watch(draft: Draft, beats = GLANCE): boolean {
       if (hidden) {
         // The heroes look too, and their dice are thrown before the trap is sprung.
         const back = look(world.game, deps.content, (w) => regard(w, world, deps, hero, world.places[id]!, lighting, true))
-        if (back.sight !== 'none' && throwFor(draft, hero, 'perception') - Math.floor(back.feet / 10) >= throwFor(draft, id, 'stealth')) {
+        if (back.sight !== 'none' && throwFor(draft, hero, 'perception', id) - Math.floor(back.feet / 10) >= throwFor(draft, id, 'stealth')) {
           world.spotted.push(id)
           draft.events.push({ type: 'spotted', who: id, by: hero })
         }
@@ -197,7 +197,7 @@ export function watch(draft: Draft, beats = GLANCE): boolean {
       if (seen === 'plain') level = 'aware'
       else if (!tiptoe) level = seen === 'hidden' ? 'aware' : ears && (moves(draft, hero) || known) ? 'suspicious' : null
       else if (seen === 'hidden' || ears) {
-        const more = throwFor(draft, id, 'perception') - Math.floor(feet / 10) - throwFor(draft, hero, 'stealth')
+        const more = throwFor(draft, id, 'perception', hero) - Math.floor(feet / 10) - throwFor(draft, hero, 'stealth')
         // Ears alone tell that somebody is there, not who.
         level = more < 0 ? null : more >= SURE && seen === 'hidden' ? 'aware' : 'suspicious'
       }
@@ -274,16 +274,19 @@ function turn({ world }: Draft, id: string, to: Location): void {
   const at = world.places[id]!
   if (Math.hypot(to.x - at.x, to.y - at.y) > 0.01) world.places[id] = { ...at, facing: Math.round((Math.atan2(to.x - at.x, to.y - at.y) * 180) / Math.PI) }
 }
-/** The dice of one creature for noticing or for hiding. They lie until a minute has passed. */
-function throwFor(draft: Draft, id: string, skill: 'perception' | 'stealth' | 'disguise'): number {
+/** The dice of one creature for noticing or for hiding. They lie until a minute has passed. What counts only against `about`, such as a favored enemy, comes on top: the dice are the same for all. */
+function throwFor(draft: Draft, id: string, skill: 'perception' | 'stealth' | 'disguise', about?: string): number {
+  const { total } = diceFor(draft, id, skill)
+  return about === undefined ? total : total + look(draft.world.game, draft.deps.content, (w) => w.stat(id, `skill.${skill}`, { target: about }).total - w.stat(id, `skill.${skill}`).total)
+}
+function diceFor(draft: Draft, id: string, skill: 'perception' | 'stealth' | 'disguise'): { total: number; clock: number } {
   const { world, deps } = draft
   const key = `${id} ${skill}`
   const old = world.rolls[key]
-  if (old && world.game.clock - old.clock < KEPT) return old.total
+  if (old && world.game.clock - old.clock < KEPT) return old
   const done = change(world.game, deps.content, (w) => w.skillCheck(id, skill, 0, { unseen: true, ...(skill === 'disguise' ? { tags: ['posing'] } : {}) }).total)
   world.game = done.state
-  world.rolls[key] = { total: done.result, clock: world.game.clock }
-  return done.result
+  return (world.rolls[key] = { total: done.result, clock: world.game.clock })
 }
 /** Whoever is this close, in feet, looks around with the one who sees something. Only where everybody has one try at each level. */
 const COMPANY = 30

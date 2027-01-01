@@ -4,13 +4,13 @@ import { ABILITIES, asksOf, bareId, excess, featureOptions, fitOf, heroClasses, 
 /** Where a feature is picked: as a feat, or for a choice of a class. */
 export type Shelf = 'feat' | { progression: string; choice: string }
 export const ABILITY_SHORT: Record<Ability, string> = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' }
-export interface Named { value: string; label: string }
+export interface Named { value: string; label: string; /** What it means, if the content says so. */ text?: string }
 
 /** What has to be named for a feature, such as the weapon of a weapon feat. Null: nothing. */
 export function optionsAfter(content: Content, feature: string): Named[] | null {
   const { tags } = content.feature(feature)
   const asks = asksOf(content, content.feature(feature))
-  if (asks) return Object.entries(asks).map(([value, { name }]) => ({ value, label: name }))
+  if (asks) return Object.entries(asks).map(([value, { name, text }]) => ({ value, label: name, ...(text === undefined ? {} : { text }) }))
   if (tags.includes('needs-weapon')) return content.ofKind('item').filter((i) => i.weapon).map((i) => ({ value: i.id, label: i.name })).sort((a, b) => (a.label < b.label ? -1 : 1))
   if (tags.includes('needs-school')) return content.ofKind('school').filter((it) => it.special).map((it) => ({ value: bareId(it.id), label: it.name }))
   if (tags.includes('needs-skill')) return content.ofKind('skill').map((s) => ({ value: s.id, label: s.name })).sort((a, b) => (a.label < b.label ? -1 : 1))
@@ -65,6 +65,19 @@ export function togglePick(up: LevelUp, shelf: Shelf, feature: string, room: num
   return put(up, shelf, [...old, ...fresh])
 }
 export const nameFor = (up: LevelUp, shelf: Shelf, feature: string, what: string): LevelUp => put(up, shelf, picksOf(up, shelf).map((f) => (splitChoice(f)[0] === feature ? `${feature}:${what}` : f)))
+/** Takes a pick or puts it back, and the feature is not enough to say which: "favored enemy" can be there twice, for two kinds. Where there is only one place it changes hands. */
+export function togglePickFor(up: LevelUp, shelf: Shelf, pick: string, room: number, content: Content): LevelUp {
+  const list = picksOf(up, shelf)
+  const next = list.includes(pick) ? list.filter((it) => it !== pick) : [...(room === 1 ? [] : list), pick]
+  const out = list.filter((it) => !next.includes(it)).map(splitChoice)
+  const stands = (it: string) => { const [feature, what] = splitChoice(it); return content.feature(feature).prerequisites.some((p) => 'feature' in p && p.same && out.some(([f, w]) => f === p.feature && w === what)) }
+  // What stood on exactly this goes with it, such as more against the same enemy.
+  const keep = (all: string[]) => all.filter((it) => !stands(it))
+  let plan = put(up, shelf, next)
+  if (plan.feats) plan = put(plan, 'feat', keep(plan.feats))
+  for (const [progression, choices] of Object.entries(plan.choices ?? {})) for (const [choice, picks] of Object.entries(choices)) plan = put(plan, { progression, choice }, keep(picks))
+  return plan
+}
 export function addRank({ skills = {}, ...up }: LevelUp, skill: string, by: number): LevelUp {
   const { [skill]: had = 0, ...rest } = skills
   const next = had + by > 0 ? { ...rest, [skill]: had + by } : rest
