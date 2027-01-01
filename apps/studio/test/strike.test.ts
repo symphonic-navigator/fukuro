@@ -188,10 +188,11 @@ describe('a blow on the road', () => {
     const strike = async () => { void game.tale.click(on(game, game.ids['orc']!)); await settle() }
     return { ...game, game, skill, strike, own: () => orders.filter((o) => o.actor === game.me).map((o) => o.type) }
   }
-  it.each(['Greatsword', 'Charge', 'Trip', 'Disarm', 'Bull rush', 'Cleave'])('%s is chosen first and then aimed: enemies are offered, however far away', async (name) => {
-    const { game, tale, me, ids, skill } = await ready(9, name)
+  it.each(['Greatsword', 'Charge', 'Trip', 'Disarm', 'Bull rush', 'Cleave'])('%s is chosen first and then aimed: enemies are offered', async (name) => {
+    const { game, tale, me, ids, skill } = await ready(name === 'Charge' ? 4 : 1, name)
     expect(tale.begin(me, skill())).toBeNull()
     expect([tale.aims, tale.isReady(skill()), tale.targets(), tale.strike!.commander.aimsFirst()?.x]).toEqual([true, true, [ids['orc']], 14.5])
+    expect(tale.nobodyFor(me, skill())).toBeNull()
     expect(tale.hint()!.title).toBe(`${name}: at whom?`)
     tale.point(on(game, ids['orc']!))
     expect(tale.aim(tale.hit)).toEqual({ do: 'attack', id: ids['orc'], character: null })
@@ -215,12 +216,46 @@ describe('a blow on the road', () => {
     await strike()
     expect(own()[0]).toBe('charge')
   })
-  it('a charge that is too far says so, and does not promise to strike first', async () => {
-    const { game, tale, me, ids, skill } = await ready(9, 'Charge')
-    tale.begin(me, skill())
+  // In a round of surprise one charges as far as the speed, here 30 feet, and twice as far with a whole turn.
+  it.each([[9, 'Charge', /^too far to charge: 40 feet, and 30 are possible$/], [8, 'Charge', /^too far to charge: 35 feet, and 30 are possible$/], [6, 'Trip', /^out of reach with that one action$/], [6, 'Cleave', /^out of reach/], [9, 'Full attack', /^too far|^out of reach/]])('from %i squares away it is off: %s. It, says why, and begins no fight', async (squares, name, why) => {
+    const scene = yard(squares)
+    const game = await open(name === 'Full attack' ? { ...scene, creatures: scene.creatures.map((c) => (c.key === 'brana' ? { ...c, hero: hero('fighter', 6) } : c)) } as Scene : scene, 'brana')
+    const { tale, desk, me, ids, said } = game
+    const skill = kit(tale.game.world.game, content, me).find((a) => a.name === name)!
+    expect(tale.nobodyFor(me, skill)).toMatch(why)
+    const cell = desk.cells(me).find((c) => c?.all.some((a) => a.key === skill.key))
+    if (name === 'Charge') expect(cell!.front.nobody).toMatch(why)
+    // Whoever takes it all the same reads why at the enemy.
+    tale.begin(me, skill)
+    expect(tale.targets()).toEqual([ids['orc']])
     tale.point(on(game, ids['orc']!))
-    expect(tale.hint()!.lines.join()).toMatch(/Too far for that one action/)
-    expect(tale.hint()!.lines.join()).not.toMatch(/strikes before/)
+    expect(tale.hint()!.problem).toMatch(why)
+    await tale.click(on(game, ids['orc']!))
+    await settle()
+    expect([tale.fighting, said, tale.strike?.ability.name]).toEqual([false, [], name])
+  })
+  it('a charge lights up as soon as it is near enough, and only the enemies it reaches are offered', async () => {
+    const scene = yard(9)
+    const two = { ...scene, creatures: [...scene.creatures, ...yard(9).creatures.filter((c) => c.key === 'orc').map((c) => ({ ...c, key: 'far', at: [24, 6] as [number, number] }))] }
+    const { tale, me, ids } = await open(two, 'brana')
+    const charge = kit(tale.game.world.game, content, me).find((a) => a.name === 'Charge')!
+    expect(tale.nobodyFor(me, charge)).not.toBeNull()
+    const { world } = tale.game
+    tale.game = { ...tale.game, world: { ...world, beat: world.beat + 50, places: { ...world.places, [me]: { ...world.places[me]!, x: world.places[me]!.x + 2 } } } }
+    expect(tale.nobodyFor(me, charge)).toBeNull()
+    tale.begin(me, charge)
+    expect(tale.targets()).toEqual([ids['orc']])
+  })
+  it('against enemies on their guard a charge goes as far as in a whole turn', async () => {
+    const { tale, ids, me, skill } = await ready(10, 'Charge')
+    tale.game = { ...tale.game, world: { ...tale.game.world, notices: { [ids['orc']!]: { [me]: { level: 'suspicious', at: tale.places[me]!, since: 0 } } } } }
+    expect(tale.nobodyFor(me, skill())).toBeNull()
+  })
+  it('without an enemy in sight the blows are off, but not the plain attack', async () => {
+    const scene = yard(6)
+    const { tale, me } = await open({ ...scene, creatures: scene.creatures.filter((c) => c.key !== 'orc') }, 'brana')
+    const of = (name: string) => tale.nobodyFor(me, kit(tale.game.world.game, content, me).find((a) => a.name === name)!)
+    expect([of('Charge'), of('Trip'), of('Greatsword')]).toEqual(['no enemy in sight', 'no enemy in sight', null])
   })
   it.each(['Greatsword', 'Trip', 'Charge', 'Cleave'])('nobody is offered behind a wall: %s', async (name) => {
     const game = await open(yard(9), 'brana')
@@ -234,13 +269,14 @@ describe('a blow on the road', () => {
     expect(tale.strike!.commander.use(strike.shortcut)).toBeNull()
     expect(tale.targets()).not.toContain(ids['orc'])
   })
-  it('what does not reach that far says so before and after, and nobody is stuck with it', async () => {
-    const { game, tale, me, ids, skill, strike, own, said, commander } = await ready(6, 'Trip')
+  it('a plain attack may begin a fight from afar: the card says so before', async () => {
+    const { game, tale, me, ids, skill, strike } = await ready(9, 'Greatsword')
     tale.begin(me, skill())
     tale.point(on(game, ids['orc']!))
-    expect(tale.hint()!.lines).toContain('Too far for that one action.')
+    expect(tale.hint()!.lines.join()).toMatch(/Too far for that one action/)
+    expect(tale.hint()!.lines.join()).not.toMatch(/strikes before/)
     await strike()
-    expect([own(), said, commander.armed]).toEqual([[], ['out of reach, and no move action is left'], null])
+    expect(tale.fighting).toBe(true)
   })
   it('a full attack opens with a single attack, and is ready after the surprise, for the same enemy', async () => {
     const game = await open(SceneSchema.parse({ name: 'T', size: [40, 16], creatures: [{ key: 'brana', hero: hero('fighter', 6), at: [13, 6] }, { key: 'ogre', monster: 'creature.ogre', at: [14, 6] }] }), 'brana')

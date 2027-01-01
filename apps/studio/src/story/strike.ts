@@ -105,5 +105,38 @@ export class Plan implements Board {
   subscribe = (): (() => void) => () => {}
   order(): void {}
 }
+/** With what a fight could begin from where somebody stands. */
+export class Reach {
+  readonly who: string
+  readonly game: StoryWorld['game']
+  #key: string
+  #world: StoryWorld
+  #deps: RunDeps
+  /** With the one action of a surprise, and with a whole turn. */
+  #boards = new Map<boolean, Commander<Board> | null>()
+  #known = new Map<string, string | null>()
+  constructor(world: StoryWorld, deps: RunDeps, who: string) {
+    ;[this.#world, this.#deps, this.who, this.game, this.#key] = [world, deps, who, world.game, keyOf(world)]
+  }
+  /** Nobody has come to another square. */
+  isOf(world: StoryWorld, who: string): boolean { return who === this.who && world.game === this.game && keyOf(world) === this.#key }
+  /** Why the fight would begin with a refusal. `short`: they are surprised, so there is one action and no more. */
+  refusal({ key, shortcut }: Ability, at: string, short: boolean): string | null {
+    const id = `${key} ${at} ${short}`
+    let why = this.#known.get(id)
+    if (why === undefined) this.#known.set(id, why = this.#board(short)?.whyNotOpen(shortcut, at)?.replace(/, and no move action is left$/, ' with that one action') ?? null)
+    return why
+  }
+  #board(short: boolean): Commander<Board> | null {
+    let it = this.#boards.get(short)
+    if (it === undefined) {
+      const state = momentOf(this.#world, this.#deps, this.who, { short })
+      const snapshot = state && { state, shown: state, busy: false, question: null }
+      // Nothing happens on this board: it only answers.
+      this.#boards.set(short, it = snapshot && new Commander<Board>({ scene: this.#deps.scene, content: this.#deps.content, snapshot, subscribe: () => () => {}, order() {} }))
+    }
+    return it
+  }
+}
 /** Everything that decides who stands on which square. */
 const keyOf = ({ places, objects }: StoryWorld): string => JSON.stringify([Object.entries(places).map(([id, { x, y, layer }]) => [id, Math.floor(x), Math.floor(y), layer]), objects])
