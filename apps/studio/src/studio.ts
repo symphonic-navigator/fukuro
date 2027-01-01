@@ -825,6 +825,7 @@ export class Studio {
       stage.setLook(code.looks.find((it) => it.name === wanted) ?? null)
       if (wanted !== null && stage.look !== wanted) backstage.broken.add(wanted)
     }
+    stage.setGhost(backdrop || making || table || this.recap.open || this.leave ? null : editor.held)
     if (backdrop || this.recap.open) {
       stage.setOverlays({ grid: false })
       return stage.hover(null)

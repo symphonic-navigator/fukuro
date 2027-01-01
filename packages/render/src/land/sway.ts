@@ -27,3 +27,14 @@ export function sways(object: Object3D): boolean {
   })
   return found
 }
+/** The same material for a single picture on clear ground. `swayed` marks it in how much it covers, and there nothing would be seen of it. */
+export function atRest<M extends Material>(material: M): M {
+  if (material.userData[BEFORE] === undefined) return material
+  const { [BEFORE]: before, ...kept } = material.userData
+  // Nodes are no plain data, and copying a material goes through JSON.
+  material.userData = {}
+  const still = material.clone() as M & Moved
+  material.userData = { ...kept, [BEFORE]: before }
+  still.outputNode = null
+  return still
+}

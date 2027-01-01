@@ -12,6 +12,7 @@
     "./tsl": "./src/tsl.ts",
     "./land": "./src/land.ts",
     "./figures": "./src/figures.ts",
+    "./things": "./src/things.ts",
     "./fire": "./src/fire.ts",
     "./ui": "./src/ui.tsx",
     "./react": "./src/react.ts",

@@ -6,7 +6,7 @@ import { openGame, sceneProblems, type Found } from '../apps/studio/game-check.t
 import { ENGINE, gameFolder, placesIn, type GameFolder } from '../apps/studio/game-folder.ts'
 import { readScenes } from '../apps/studio/scenes-folder.ts'
 
-const FORWARDED = ['validate', 'new', 'explain', 'map', 'sim', 'story', 'movement']
+const FORWARDED = ['validate', 'new', 'explain', 'map', 'sim', 'story', 'movement', 'prop']
 const HELP = `node scripts/game.ts <folder of the game> <command>
 
   dev                 the Studio in the browser, with this game. Changed files show at once

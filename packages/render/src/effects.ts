@@ -131,7 +131,7 @@ export function disposeAll(object: Object3D): void {
     // A light holds the map of its shadow.
     if (child instanceof Light) return child.dispose()
     if (!(child instanceof Mesh)) return
-    child.geometry.dispose()
+    if (!child.geometry.userData['shared']) child.geometry.dispose()
     for (const material of [child.material].flat()) if (!material.userData['shared']) material.dispose()
   })
 }

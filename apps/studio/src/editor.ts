@@ -1,8 +1,9 @@
 // The scene being built: every change is one step that can be undone. Knows nothing about React or the stage.
 import { battleMap, dangerGaps, inMusicArea, prepare, SceneFightSchema, type MusicArea, seatFor, seatsIn, type PlacedSeat, type Prepared, type Scene, type SceneCreature, inTerritory, inTrigger, TerritorySchema, TriggerSchema, type Territory, type Trigger } from '@fukuro/crpg'
 import { inSlot, look, bareId, type BattleMap, type Content, type GameState, type ItemSpec, type Slot } from '@fukuro/rules'
-import type { Catalog, Hit, Overlays } from '@fukuro/render'
+import type { Catalog, Hit, Overlays, PropView } from '@fukuro/render'
 import { blockAt, BLOCKS, draw, freeKey, hillAt, isBlock, isDrawn, moveBlock, put, sendOut, squaresOfTrap, type BlockKind, type BlockTool, type Handle } from './blocks.ts'
+import { EMPTY_HAND, placeFor, propOf, readyFrom, strewn, type Chance, type Hand, type Ready } from './hand.ts'
 import { listOf, moveAll, putDown, removeAll, samePick, STAYS, thingOf, within, type Carried, type Copied, type Picked } from './several.ts'
 
 export type Selection = Picked | null
@@ -11,7 +12,8 @@ export type Tool =
   /** Every drag draws a frame, every click adds or takes out. */
   | { type: 'several' }
   | { type: 'creature'; entry: Omit<SceneCreature, 'key' | 'at'> }
-  | { type: 'prop'; asset: string }
+  /** `also`: every click takes one of them by chance. */
+  | { type: 'prop'; asset: string; also?: readonly string[] }
   | { type: 'wall'; asset: string }
   | { type: 'rough' }
   | { type: 'secret' }
@@ -50,6 +52,14 @@ export class Editor {
   hit: Hit | null = null
   /** How high the floor is that somebody works on, in feet. What they add goes there. */
   height = 0
+  /** How the thing in the hand is turned, colored and strewn. */
+  hand: Hand = EMPTY_HAND
+  /** Chance is only asked while building. What it decided is written into the scene. */
+  chance: Chance = Math.random
+  /** The very one that is put down next, so that nobody is surprised. */
+  #ready: Ready | null = null
+  /** It is dragged out of the list: letting go puts it down. */
+  carrying = false
   #past: Scene[] = []
   #future: Scene[] = []
   #listeners = new Set<() => void>()
@@ -57,7 +67,7 @@ export class Editor {
   #prepared: ({ scene: Scene } & Prepared) | null = null
   #map: { scene: Scene; map: BattleMap } | null = null
   /** A running drag: the scene before it, and where it began. */
-  #drag: { before: Scene; from: { x: number; y: number }; what: 'move' | 'wall' | 'rough' | 'music' | 'box' | 'squares' | 'corner' | 'draw' | 'block' | 'several'; clear?: boolean; origin?: At; /** Which piece of an area. */ piece?: number; block?: Handle; /** The one of several that is held. */ one?: Picked } | null = null
+  #drag: { before: Scene; from: { x: number; y: number }; what: 'move' | 'wall' | 'rough' | 'music' | 'box' | 'squares' | 'corner' | 'draw' | 'block' | 'several' | 'strew'; clear?: boolean; origin?: At; /** Which piece of an area. */ piece?: number; block?: Handle; /** The one of several that is held. */ one?: Picked } | null = null
 
   constructor(content: Content, catalog: Catalog, scene: Scene, file: string | null = null) {
     this.content = content
@@ -200,10 +210,63 @@ export class Editor {
     return it && thingOf(this.scene, it) !== undefined ? { it } : null
   }
   use(tool: Tool): void {
-    this.tool = JSON.stringify(tool) === JSON.stringify(this.tool) ? { type: 'select' } : tool
+    const before = this.tool
+    this.tool = JSON.stringify(tool) === JSON.stringify(before) ? { type: 'select' } : tool
+    // Another thing begins as it is, and nobody wants to strew houses because of the grass before them.
+    if (tool.type === 'prop' && !(before.type === 'prop' && before.asset === tool.asset)) this.hand = this.hand.strew ? EMPTY_HAND : { ...EMPTY_HAND, free: this.hand.free, mixed: this.hand.mixed }
+    this.#ready = null
     // The round that grows stays chosen.
     if (!['select', 'patrol', 'several'].includes(this.tool.type) && !(isArea(this.tool) && this.tool.area !== undefined)) this.selection = null
     this.#changed()
+  }
+
+  // ---- what is in the hand ----
+
+  /** The kinds in the hand, from which chance takes one. */
+  get kinds(): readonly string[] { return this.tool.type === 'prop' ? [this.tool.asset, ...(this.tool.also ?? [])] : [] }
+  /** `tint: null`: its own color again. */
+  setHand({ tint, ...change }: Partial<Omit<Hand, 'tint'>> & { tint?: string | null }): void {
+    const next: Hand = { ...this.hand, ...change, ...(tint ? { tint } : {}) }
+    if (tint === null) delete next.tint
+    this.hand = next
+    this.#ready = null
+    this.#changed()
+  }
+  /** Takes another kind into the hand as well, or puts it back. */
+  alsoUse(asset: string): void {
+    const { kinds } = this
+    const next = kinds.includes(asset) ? kinds.filter((it) => it !== asset) : [...kinds, asset]
+    this.#ready = null
+    const [first, ...also] = next
+    this.tool = first === undefined ? { type: 'select' } : { type: 'prop', asset: first, ...(also.length > 0 ? { also } : {}) }
+    this.selection = null
+    this.#changed()
+  }
+  get #next(): Ready { return this.#ready ??= readyFrom(this.kinds, this.hand, this.chance) }
+  /** What is in the hand, where it would stand now. */
+  get held(): PropView | null {
+    const { hit } = this
+    if (this.tool.type !== 'prop' || !hit?.point || !hit.square || this.#drag) return null
+    return propOf(this.#next, placeFor([hit.point.x, hit.point.y], this.hand), this.height)
+  }
+  /** Somebody drags it out of the list. */
+  carry(tool: Tool): void {
+    if (JSON.stringify(tool) !== JSON.stringify(this.tool)) this.use(tool)
+    this.carrying = true
+    this.#changed()
+  }
+  /** Lets go of it here. Nowhere: it goes back. */
+  drop(hit: Hit | null): void {
+    this.carrying = false
+    const { tool } = this
+    this.hit = hit
+    if (!hit?.point || !hit.square) return this.select(null)
+    if (tool.type === 'place' || tool.type === 'trap') return this.#put(tool, [hit.point.x, hit.point.y])
+    const before = this.scene
+    this.click(hit)
+    if (this.scene === before || this.selection) return
+    if (tool.type === 'prop') this.select({ kind: 'prop', index: this.scene.props.length - 1 })
+    else if (tool.type === 'creature') this.select({ kind: 'creature', key: this.scene.creatures.at(-1)!.key })
   }
 
   // ---- creatures ----
@@ -328,7 +391,9 @@ export class Editor {
     if (this.copy()) this.paste(null)
     this.copied = before
   }
+  /** Of all that is chosen, or of the thing in the hand. */
   turn(degrees: number): void {
+    if (this.tool.type === 'prop') return this.setHand({ turn: (this.hand.turn + degrees + 360) % 360, mixed: false })
     const turned = this.chosen.filter((it) => ['object', 'place', 'hill', 'floor', 'prop', 'trap'].includes(it.kind) && 'turn' in thingOf(this.scene, it)!)
     if (turned.length > 0) this.edit((scene) => { for (const it of turned) { const thing = thingOf(scene, it)!; thing.turn = (thing.turn! + degrees + 360) % 360 } })
   }
@@ -389,6 +454,12 @@ export class Editor {
     }
     if (tool.type === 'rough' && hit.square) {
       this.#drag = { before: this.scene, from, what: 'rough', clear: this.scene.difficult.includes(`${hit.square.x},${hit.square.y}`) }
+      this.#dragTo(hit)
+      this.#changed()
+      return true
+    }
+    if (tool.type === 'prop' && this.hand.strew) {
+      this.#drag = { before: this.scene, from, what: 'strew' }
       this.#dragTo(hit)
       this.#changed()
       return true
@@ -455,6 +526,14 @@ export class Editor {
   #dragTo(hit: Hit): void {
     const drag = this.#drag!
     const { x, y } = hit.point!
+    if (drag.what === 'strew') {
+      if (!hit.square) return
+      const taken = this.scene.props.filter((it) => (it.height ?? 0) === this.height).map((it) => it.at)
+      const made = strewn([drag.from.x, drag.from.y], [x, y], { hand: this.hand, assets: this.kinds, size: this.scene.size, height: this.height, taken, chance: this.chance })
+      drag.from = { x, y }
+      if (made.length > 0) this.scene = { ...this.scene, props: [...this.scene.props, ...made] }
+      return
+    }
     const next = structuredClone(drag.before)
     if (drag.what === 'rough') {
       if (!hit.square) return
@@ -614,8 +693,9 @@ export class Editor {
       // Heroes are placed one by one, monsters in packs.
       if (tool.entry.hero) this.select({ kind: 'creature', key })
     } else if (tool.type === 'prop') {
-      const { x, y } = hit.square
-      this.edit((scene) => { scene.props.push({ asset: tool.asset, at: [x + 0.5, y + 0.5], ...up, turn: 0, scale: 1 }) })
+      const prop = propOf(this.#next, placeFor([hit.point.x, hit.point.y], this.hand), this.height)
+      this.#ready = null
+      this.edit((scene) => { scene.props.push(prop) })
     } else if (tool.type === 'secret') {
       const { x, y } = hit.square
       const key = this.#freeKey('secret', this.scene.secrets)
@@ -635,7 +715,8 @@ export class Editor {
     const { hit, tool, area } = this
     const countries = tool.type === 'territory' || this.territory !== null
     const zone = tool.type === 'music' || area ? this.#squaresOf(this.scene['music-areas']) : tool.type === 'trigger' || this.trigger ? this.#squaresOf(this.scene.triggers, inTriggerAt) : countries ? this.#squaresOf(this.scene.territories, inTerritoryAt) : []
-    const hover = tool.type !== 'select' && tool.type !== 'several' && hit?.square ? [`${hit.square.x},${hit.square.y}`] : []
+    const wide = tool.type === 'prop' ? this.hand.strew?.around ?? 0 : 0
+    const hover = tool.type === 'select' || tool.type === 'several' || !hit?.square || !hit.point ? [] : wide > 0 ? this.#squaresOf([hit.point], (at, x, y) => Math.hypot(x - at.x, y - at.y) <= wide) : [`${hit.square.x},${hit.square.y}`]
     const creature = this.creature
     const traps = this.scene.traps.flatMap((it) => squaresOfTrap(this.scene, it).squares)
     const hits = this.chosen.flatMap((it) => (it.kind === 'trap' ? squaresOfTrap(this.scene, this.scene.traps[it.index]!).area : []))

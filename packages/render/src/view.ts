@@ -30,7 +30,7 @@ export interface SceneView {
 export interface Mood { sky: string; ground: string; ambient: number; sun: string; sunLevel: number; sunFrom: readonly [number, number, number]; fog: string; lamps: number; exposure: number }
 /** Heights are feet above the ground: five of them are as high as a square is wide. */
 export interface WallView { asset: string; from: [number, number]; to: [number, number]; thickness: number; height?: number | undefined }
-export interface PropView { asset: string; at: [number, number]; turn: number; scale: number; height?: number | undefined }
+export interface PropView { asset: string; at: [number, number]; turn: number; scale: number; height?: number | undefined; /** A color over its own, for things that take one. */ tint?: string | undefined }
 export interface FloorView { asset: string; at: [number, number]; size: [number, number]; turn: number; height: number; thickness: number }
 /** From the lower end to the upper one. Ladders too. */
 export interface StairsView { asset: string; from: [number, number]; to: [number, number]; width: number; bottom: number; top: number }
