@@ -4,8 +4,12 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 
 const LINE = /^line-.*\.mp3$/
-/** Bytes a bundle has at most, on average. It is fetched as a whole before its first line is heard. */
-const ROOM = 400_000
+/** Bytes a bundle has at most, on average. It is fetched as a whole before its first line is heard. Larger ones make fewer files: `FUKURO_BUNDLE_KB`. */
+const room = (): number => {
+  const asked = Number(process.env.FUKURO_BUNDLE_KB ?? 400)
+  if (!(asked > 0)) throw new Error('FUKURO_BUNDLE_KB has to be a number of kilobytes, like 800')
+  return asked * 1000
+}
 const known = new Map<string, string[][]>()
 
 /** The lines of a folder, sorted into bundles by their names alone: a new line changes one bundle and leaves the others as they are. */
@@ -14,8 +18,9 @@ export function bundlesIn(dir: string): string[][] {
   if (!bundles) {
     const names = readdirSync(dir).filter((name) => LINE.test(name)).sort()
     const size = names.reduce((sum, name) => sum + statSync(join(dir, name)).size, 0)
+    const most = room()
     let count = 1
-    while (count * ROOM < size) count *= 2
+    while (count * most < size) count *= 2
     bundles = Array.from({ length: count }, () => [])
     for (const name of names) bundles[createHash('sha256').update(name).digest().readUInt32BE(0) % count]!.push(name)
     known.set(dir, bundles)
