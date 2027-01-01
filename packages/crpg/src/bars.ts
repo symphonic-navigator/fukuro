@@ -50,10 +50,10 @@ function switchOf(ability: Ability, content: Content): 'guard' | 'press' | 'mode
   if (ability.shortcut.kind === 'order') return 'press'
   const action = actionOf(ability.shortcut, content)
   if (!action?.toggle) return 'lasting'
-  const { modifiers } = content.feature(action.toggle)
+  const { modifiers, attacksAs } = content.feature(action.toggle)
   if (action.uses !== undefined) return 'mode'
   if (modifiers.some((m) => m.stat === 'ac' && rises(m.value))) return 'guard'
-  if (modifiers.some((m) => /^(attack|damage|cmb)\b/.test(m.stat))) return 'press'
+  if (attacksAs !== undefined || modifiers.some((m) => /^(attack|damage|cmb)\b/.test(m.stat))) return 'press'
   return modifiers.length > 0 ? 'mode' : 'lasting'
 }
 /** The lower row, place by place. `turns`: time goes by in turns, so that nobody casts everything at once. `slow`: see strikesSlowly. */
@@ -89,11 +89,16 @@ export function lower(kit: readonly Ability[], content: Content, { turns, slow }
   const casts = slow && zaps.length > 0
   const switches = mine.filter((a) => a.group === 'stance')
   const flips = (role: ReturnType<typeof switchOf>) => switches.filter((a) => switchOf(a, content) === role)
+  const [press, mode, lasting] = [flips('press'), flips('mode'), flips('lasting')]
+  // What changes the numbers of every blow comes first. The others get a place of their own while one of the next two is free, because a switch is pressed often and a group takes two presses.
+  const counts = (a: Ability) => { const toggle = actionOf(a.shortcut, content)?.toggle; return Number(toggle !== undefined && content.feature(toggle).modifiers.length > 0) }
+  press.sort((a, b) => counts(b) - counts(a))
+  for (const free of [mode, lasting]) if (free.length === 0 && press.length > 1) free.push(press.splice(1, 1)[0]!)
   const rest = small.filter((a) => ![...zaps, ...buffs, ...aids].includes(a))
   const places: Ability[][] = [
     attacks.slice(0, 1), casts ? zaps : charge, [...attacks.slice(1), ...feats, ...(casts ? charge : zaps), ...mine.filter((a) => ['trip', 'disarm', 'bull-rush'].includes(a.shortcut.kind))], aids,
     ...own, [...all, ...buffs, ...rest], [...urgent, ...mine.filter((a) => a.group === 'tactic' || a.shortcut.kind === 'withdraw')],
-    flips('guard'), flips('press'), flips('mode'), flips('lasting'),
+    flips('guard'), press, mode, lasting,
   ]
   return places.map((it) => it.map((a) => a.shortcut))
 }

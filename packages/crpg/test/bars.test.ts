@@ -60,11 +60,12 @@ test('what is paid from one store shares a place, and an empty place stays empty
   expect(names(cleric[4]!)).toEqual(['action.channel-healing-selective', 'action.channel-destruction'])
   expect(names(cleric[3]!)).toContain('action.stabilize')
   expect(places(state, 'pell')[10]).toEqual([])
-  expect(names(places(state, 'brana')[4]!)).toEqual(['action.cleave'])
+  expect(places(state, 'brana')[4]).toEqual([])
 })
 test('switches lie by what they do: more armor here, harder blows there', () => {
   const state = party(5)
-  expect(names(places(state, 'brana')[9]!)).toContain('action.power-attack')
+  // The second one has a place of its own, one press away, as long as one is free.
+  expect(places(state, 'brana').slice(9, 12).map(names)).toEqual([['action.power-attack'], ['action.cleave'], []])
   expect(names(places(state, 'iselin')[9]!)).toEqual(['cast-defensively'])
 })
 test('all little blessings at once, but only while nobody counts turns', () => {

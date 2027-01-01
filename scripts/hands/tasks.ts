@@ -634,7 +634,7 @@ export const TASKS: Task[] = [
       await player.ask(`(() => { const it = studio.commander.options.spells.find((it) => it.spell === 'action.ray-of-frost'); if (!studio.commander.armed) studio.commander.arm({ kind: 'spell', spell: it.spell, book: it.book, level: it.level }) })()`)
       await player.do('Next one', (hands) => hands.tap('rb'), { often: true })
       await player.do('Cast it', async (hands) => { await player.says('a', /There/); hands.tap('a') }, { often: true })
-      await player.until('it asks', `/^Walks .* feet first/.test(studio.commander.waitsForYes ?? '') && /Walks/.test(document.querySelector('.g-arming')?.textContent)`)
+      await player.until('it asks', `/ first\\. The same once more does it/.test(studio.commander.waitsForYes ?? '') && /The same once more/.test(document.querySelector('.g-arming')?.textContent)`)
       if (!await player.ask(`${at}.x === ${x} && ${at}.y === ${y}`)) throw new Error('They have gone without a yes.')
       await player.do('No, wait', async (hands) => { await player.says('b', /Back/); hands.tap('b') }, { often: true })
       await player.until('it asks no more, and the spell is still there', 'studio.commander.waitsForYes === null && studio.commander.armed?.kind === "spell"')

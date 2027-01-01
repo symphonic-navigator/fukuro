@@ -32,7 +32,7 @@ You say the condition once. The rings, the words beside the pointer, the minds o
    refuses: (ctx, target) => (ctx.rule(target, 'flies') ? 'the storm finds no way into the air' : null),
    ```
 
-3. It can be done, but only a part of it works? `lacks` says what is missing. They get no ring, and a press still does it. Let `run` use the same function as `lacks`, or the two will differ one day. Cleave asks `besides` in both:
+3. It can be done, but only a part of it works? `lacks` says what is missing. They get no ring, and a press still does it. If the action takes the place of an attack, [as Cleave does](change-what-an-attack-does.md), it stays a plain attack against them. Let `run` use the same function as `lacks`, or the two will differ one day. Cleave asks `besides` in both:
 
    <!-- from: packages/rules-data/src/handlers/actions.ts -->
    ```ts

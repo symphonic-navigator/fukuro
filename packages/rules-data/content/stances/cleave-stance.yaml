@@ -1,0 +1,7 @@
+id: feature.cleave-stance
+name: Cleave
+text: A single melee attack goes on to a second enemy beside the first, if there is one, for 2 AC.
+kind: stance
+tags: [single-blow]
+attacksAs: action.cleaving-blow
+glyph: cleave
