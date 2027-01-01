@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkBuild, needsOf, currentActor, defineActionHandler, defineHandler, equip, fullAttack, giveItem, loadGame, moveBefore, optionsFor, saveGame, outcomeFor, space, spellbooks, takeImmediate, together, whoMayStrike, whyNot } from '../src/index.ts'
+import { checkBuild, needsOf, currentActor, defineActionHandler, defineHandler, equip, foreseenStrikes, fullAttack, giveItem, loadGame, moveBefore, optionsFor, saveGame, outcomeFor, space, spellbooks, takeImmediate, together, whoMayStrike, whyNot } from '../src/index.ts'
 import { contentOf, openField, pack, Table } from '../src/testing.ts'
 import { content, definitions, handlers, soldier, table } from './fixtures.ts'
 
@@ -166,6 +166,30 @@ describe('attacks', () => {
     expect(whoMayStrike(t.state, [{ type: 'step', actor: mira, to: { x: 4, y: 5, layer: 0 } }, { type: 'attack', actor: mira, target: far }], content)).toEqual([])
     expect(whoMayStrike(t.state, [walk, { type: 'attack', actor: mira, target: far }], content)).toEqual([near])
     expect(t.state).toEqual(before)
+  })
+  it('can be asked beforehand where on the way they come, and how likely they hit', () => {
+    const t = table()
+    const mira = t.hero(soldier('Mira', { equipment: [{ item: 'item.bow' }] }))
+    const [near, far] = [t.monster('creature.brute'), t.monster('creature.brute')]
+    t.fight({ [mira]: [3, 5], [near]: [6, 6], [far]: [14, 5] }).turnOf(mira)
+    const way = [4, 5, 6, 7, 8].map((x) => ({ x, y: 5, layer: 0 }))
+    const strikes = foreseenStrikes(t.state, [{ type: 'move', actor: mira, path: way }], content)
+    // The first square beside the brute that Mira leaves is the one at 5.
+    expect(strikes).toEqual([{ who: near, at: { x: 5, y: 5, layer: 0 }, chance: expect.any(Number), reason: 'moving' }])
+    // It is the chance of the blow that really comes.
+    t.dice(10, 1).do({ type: 'move', actor: mira, path: way }, 'yes')
+    const blow = t.happened('attack').find((e) => e.opportunity)!
+    const least = Math.min(20, Math.max(2, blow.ac - blow.bonus))
+    expect(strikes[0]!.chance).toBe((21 - least) * 5)
+  })
+  it('come once from each enemy, if they have no more of them, though there is more than one chance', () => {
+    const t = table()
+    const mira = t.hero(soldier('Mira', { equipment: [{ item: 'item.bow' }] }))
+    const near = t.monster('creature.brute')
+    t.fight({ [mira]: [5, 5], [near]: [6, 5] }).turnOf(mira)
+    // Away from it and back beside it, where the shot would be the second chance.
+    const walk = { type: 'move' as const, actor: mira, path: [{ x: 5, y: 4, layer: 0 }, { x: 6, y: 4, layer: 0 }] }
+    expect(foreseenStrikes(t.state, [walk, { type: 'attack', actor: mira, target: near }], content)).toMatchObject([{ who: near, at: { x: 5, y: 5 }, reason: 'moving' }])
   })
   it('of a full attack come one by one, and the second one uses up the move action', () => {
     const t = table()

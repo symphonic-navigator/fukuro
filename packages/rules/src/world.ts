@@ -2,7 +2,7 @@
 // Handlers receive it as `ctx`, with a few extra fields that say whose feature is running.
 import { CONTROLS, type Control, type ControlKind } from './control.ts'
 import { atPeace, diesAtOnce } from './sides.ts'
-import { partnersIn } from './combat.ts'
+import { partnersIn, type Foreseen } from './combat.ts'
 import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
 import { asksOf, asList, broughtBy, type Content } from './content.ts'
 import { rollDie } from './dice.ts'
@@ -133,7 +133,7 @@ interface Run {
   /** A roll nobody at the table knows of. It asks nobody anything. */
   unseen: boolean
   /** Only finding out who would strike: they are noted here, and nobody does. */
-  foreseen: Set<string> | null
+  foreseen: Foreseen[] | null
   /** Who has exerted itself at 0 hit points during this command. */
   strained: Set<string>
 }

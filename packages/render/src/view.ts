@@ -106,6 +106,8 @@ export interface Overlays {
   pairs?: { from: Point2; to: Point2; free?: number; head?: boolean; faint?: boolean }[]
   /** Straight runs, such as those of a charge. `faint`: not the one that is meant right now. `risky`: somebody may strike on the way. `shut`: it is not possible. */
   runs?: { from: Point2; to: Point2; risky?: boolean; faint?: boolean; shut?: boolean }[]
+  /** Who would strike on the way, and where: an arrow from them, with a few letters on it, such as the chance to hit. */
+  strikes?: { from: Point2; to: Point2; text: string }[]
   /** A few letters over the heads of creatures, such as a chance to hit, or why not. */
   notes?: Readonly<Record<string, Mark>>
   grid?: boolean

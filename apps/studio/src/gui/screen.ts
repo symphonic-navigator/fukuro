@@ -274,7 +274,8 @@ function aimingOf({ tale, commander: leads, desk: open, pad }: Studio, id: strin
   const [aim, { armed, chosen }] = [commander.aiming(), commander]
   if (!aim && !armed) return null
   const name = aim ? aim.option.name : armed!.kind === 'delay' ? 'Act after whom?' : commander.kitOf(id).find((a) => commander.isArmed(a))?.name ?? 'Aim'
-  return { words: `${name}${aim?.option.kind === 'creatures' && aim.option.count > 1 ? `: ${chosen.length} of ${aim.option.count}` : ''}`, ready: aim?.option.kind === 'self' || chosen.length > 0, ...(chosen.length > 0 ? { press: 'y' as const } : {}) }
+  const waits = commander.waitsForYes
+  return { ...(waits ? { note: waits } : {}), words: `${name}${aim?.option.kind === 'creatures' && aim.option.count > 1 ? `: ${chosen.length} of ${aim.option.count}` : ''}`, ready: aim?.option.kind === 'self' || chosen.length > 0, ...(chosen.length > 0 ? { press: 'y' as const } : {}) }
 }
 /** "8", or "8:2" inside of a group. */
 const placeOf = (key: string): { slot: number; i?: number } => { const [slot, i] = key.split(':').map(Number); return i === undefined ? { slot: slot! } : { slot: slot!, i } }

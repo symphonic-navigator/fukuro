@@ -603,6 +603,47 @@ export const TASKS: Task[] = [
       await player.do('Out again', (hands) => hands.tap('b'), { often: true })
     },
   },
+  // The first A shows the way, the second one goes: the same thumb on the same button.
+  {
+    name: 'Walk into range for a spell, after a second look', scene: 'counting-house', run: async (player) => {
+      await player.until('somebody acts', 'studio.commander?.actor && !studio.session.snapshot.busy', 40)
+      const { caster, x, y } = await player.ask<{ caster: string; x: number; y: number }>(`(() => {
+        const { session, commander } = studio, state = structuredClone(session.snapshot.state), { encounter } = state
+        const wizard = 'iselin'
+        encounter.turns[wizard] = structuredClone(encounter.turns[commander.actor])
+        encounter.current = encounter.order.findIndex((it) => it.creature === wizard)
+        const [foe, ...others] = Object.keys(state.creatures).filter((id) => state.creatures[id].side === 'monsters' && encounter.positions[id])
+        for (const id of others) delete encounter.positions[id]
+        const [width, height] = session.scene.size
+        // The first square from which they have to walk, and nobody may strike.
+        for (let y = 1; y < height; y++) for (let x = 1; x < width; x++) {
+          encounter.positions[foe] = { x, y, layer: 0 }
+          session.put(structuredClone(state))
+          const spell = commander.options?.spells.find((it) => it.spell === 'action.ray-of-frost')
+          if (!spell) continue
+          if (!commander.armed) commander.arm({ kind: 'spell', spell: spell.spell, book: spell.book, level: spell.level })
+          commander.pointAt(foe)
+          const intent = commander.intent(commander.hit)
+          if (intent?.then?.type === 'cast' && !commander.hint().openings) return { caster: wizard, ...encounter.positions[wizard] }
+        }
+        return { caster: '', x: 0, y: 0 }
+      })()`)
+      if (!caster) throw new Error('There is no square far enough away.')
+      const at = `studio.session.snapshot.state.encounter.positions[${JSON.stringify(caster)}]`
+      await player.until('the wizard acts', `studio.commander.actor === ${JSON.stringify(caster)}`)
+      await player.ask(`(() => { const it = studio.commander.options.spells.find((it) => it.spell === 'action.ray-of-frost'); if (!studio.commander.armed) studio.commander.arm({ kind: 'spell', spell: it.spell, book: it.book, level: it.level }) })()`)
+      await player.do('Next one', (hands) => hands.tap('rb'), { often: true })
+      await player.do('Cast it', async (hands) => { await player.says('a', /There/); hands.tap('a') }, { often: true })
+      await player.until('it asks', `/ first\\. The same once more does it/.test(studio.commander.waitsForYes ?? '') && /The same once more/.test(document.querySelector('.g-arming')?.textContent)`)
+      if (!await player.ask(`${at}.x === ${x} && ${at}.y === ${y}`)) throw new Error('They have gone without a yes.')
+      await player.do('No, wait', async (hands) => { await player.says('b', /Back/); hands.tap('b') }, { often: true })
+      await player.until('it asks no more, and the spell is still there', 'studio.commander.waitsForYes === null && studio.commander.armed?.kind === "spell"')
+      await player.do('Cast it after all', (hands) => hands.tap('a'), { often: true })
+      await player.until('it asks again', 'studio.commander.waitsForYes !== null')
+      await player.do('Yes, go', async (hands) => { await player.says('a', /Yes, go/); hands.tap('a') }, { often: true })
+      await player.until('they have walked and cast', `(${at}.x !== ${x} || ${at}.y !== ${y}) && studio.session.snapshot.log.some((l) => /casts Ray of Frost/.test(l.text))`, 20)
+    },
+  },
   {
     name: 'Strike every blow of a full attack', scene: 'moonlit-crypt', run: async (player) => {
       await myTurn(player)

@@ -43,6 +43,8 @@ export interface Settings {
   showGrid: boolean
   /** Signs in a fight where friends help: flanking, skills of a team. */
   showTeam: boolean
+  /** In a fight: whoever has to walk before a skill or a shot wants a second press for it. Off, they just go, unless somebody may strike on the way or it leads through something bad. */
+  asksToWalk: boolean
   upscale: boolean
   /** Several pictures add up to one that holds still. */
   steady: boolean
@@ -86,7 +88,7 @@ export const FOLLOWS: readonly (readonly [Follow, string])[] = [['target', 'Whoe
 export const CRITICALS: readonly (readonly [Criticals, string])[] = [['short', 'Slow motion, short'], ['great', 'Slow motion, all around'], ['none', 'Like every blow']]
 /** It was yes or no once. */
 const followFrom = (kept: unknown): Follow => (kept === false ? 'never' : FOLLOWS.find(([way]) => way === kept)?.[0] ?? DEFAULTS.follow)
-export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, stops: true, opening: 'full', showBlocked: false, showUses: false, hints: true, minimap: 'view', showAround: true, showGrid: true, showTeam: true, upscale: true, steady: false, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, talk: 0.3, ducking: true, effects: 0.7, showCamera: false, follow: gentle ? 'actor' : 'target', criticals: gentle ? 'none' : 'short', rolls: 'all', look: '', lightning: gentle ? 'soft' : 'full', size: 1, keys: {}, onBreak: 'ask', endTurns: false }
+export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, stops: true, opening: 'full', showBlocked: false, showUses: false, hints: true, minimap: 'view', showAround: true, showGrid: true, showTeam: true, asksToWalk: true, upscale: true, steady: false, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, talk: 0.3, ducking: true, effects: 0.7, showCamera: false, follow: gentle ? 'actor' : 'target', criticals: gentle ? 'none' : 'short', rolls: 'all', look: '', lightning: gentle ? 'soft' : 'full', size: 1, keys: {}, onBreak: 'ask', endTurns: false }
 
 /** What was kept, with whatever has been added since. Whoever kept one volume for voices and dice keeps it for both. */
 export function settingsFrom(kept: Partial<Omit<Settings, 'follow'>> & { follow?: Follow | boolean }): Settings {
