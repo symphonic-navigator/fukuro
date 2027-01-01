@@ -18,7 +18,7 @@ export function birthright(content: Content, ancestry: string, traits: readonly 
   const gone = new Set<string>(trades.flatMap((it) => it.instead))
   return {
     freeScores: (people.freeScore && !gone.has('free-score') ? 1 : 0) + trades.reduce((sum, it) => sum + it.freeScores, 0),
-    bonusFeats: gone.has('bonus-feats') ? 0 : people.bonusFeats,
+    bonusFeats: (gone.has('bonus-feats') ? 0 : people.bonusFeats) + trades.reduce((sum, it) => sum + it.bonusFeats, 0),
     bonusSkills: gone.has('bonus-skills') ? 0 : people.bonusSkills,
     features: [...people.features.filter((f) => !gone.has(f)), ...trades.map((it) => it.feature)],
   }

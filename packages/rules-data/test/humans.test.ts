@@ -1,8 +1,9 @@
 // Humans. The numbers are those of the Core Rulebook (favored class, Skill Focus) and the Advanced Race Guide (traits instead of others).
 import { describe, expect, it } from 'vitest'
-import { buildFaults, heroKinds, levelPreview, loadGame, makeHero, openPicks, saveGame, toggleTrait, type HeroSpec, type Making } from '@fukuro/rules'
+import { birthright, buildFaults, heroKinds, levelPreview, loadGame, makeHero, openPicks, saveGame, toggleTrait, type HeroSpec, type Making } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
-import { loadRules } from '../src/node.ts'
+import { rulesContent } from '../src/index.ts'
+import { loadDefinitions, loadRules } from '../src/node.ts'
 
 const content = loadRules()
 const kind = (id: string) => heroKinds(content).find((k) => k.id === `hero-kind.${id}`)!
@@ -51,6 +52,25 @@ describe('the favored class', () => {
     expect(t.look((w) => openPicks(w, id).favored)).toBe(0)
     const over = sit(plain(1, { favored: { 'class.fighter': { hp: 1, skills: 1 } } }))
     expect(faults(over)).toEqual(['Fighter as a favored class: 2 hit points and skill points for 1 level.'])
+  })
+})
+
+describe('a trait that brings a feat', () => {
+  const people = (more: object) => rulesContent([...loadDefinitions(), { data: { id: 'ancestry.marshfolk', name: 'Marshfolk', size: 'medium', speed: 30, features: ['feature.darkvision'], alternates: [{ feature: 'feature.silver-tongued', instead: ['feature.darkvision'], bonusFeats: 1 }], ...more } }])
+  const room = (rules: ReturnType<typeof loadRules>, level: number, traits: string[]) => {
+    const t = new Table(rules)
+    const id = t.hero({ name: 'Mira', ancestry: 'ancestry.marshfolk', scores: EVEN, classes: [{ id: 'class.fighter', level }], traits })
+    return t.look((w) => openPicks(w, id)).feats
+  }
+  it('costs what it takes the place of, and nothing else', () => {
+    const rules = people({})
+    // Feats come at the levels 1 and 3.
+    expect([1, 3].map((level) => [room(rules, level, []), room(rules, level, ['feature.silver-tongued'])])).toEqual([[1, 2], [2, 3]])
+    expect(birthright(rules, 'ancestry.marshfolk', ['feature.silver-tongued'])).toEqual({ freeScores: 0, bonusFeats: 1, bonusSkills: 0, features: ['feature.silver-tongued'] })
+  })
+  it('adds to the feat that the people has anyway, unless that one goes', () => {
+    expect(room(people({ bonusFeats: 1 }), 1, ['feature.silver-tongued'])).toBe(3)
+    expect(room(people({ bonusFeats: 1, alternates: [{ feature: 'feature.silver-tongued', instead: ['bonus-feats'], bonusFeats: 2 }] }), 1, ['feature.silver-tongued'])).toBe(3)
   })
 })
 
