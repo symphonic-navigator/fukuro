@@ -69,6 +69,19 @@ export function openChapter({ tale, desk }: Play): ChapterId | null {
   if (tale?.journalOpen) return 'journal'
   return desk?.page ? (isBehind(desk.page) ? 'hero' : desk.page) : null
 }
+/** What the player has in front of them that hides the world or wants a choice: a page, a wheel, looking closely at somebody. Time stands still for as long, on the road and in a fight. Null: nothing, or something else comes first and hides the page, such as a conversation or the end of a fight: that has to go on by itself. */
+export function readsNow(studio: Pick<Studio, 'tale' | 'desk' | 'session' | 'making' | 'choosingNow'>): string | null {
+  const { tale, desk, session } = studio
+  if (studio.making) return 'making a hero'
+  if (studio.choosingNow) return 'settings'
+  if (!desk || !session) return null
+  if (tale && (tale.outcome || tale.talk || tale.asking || tale.showing || tale.night || tale.goods || tale.meeting || tale.ready.open)) return null
+  if (desk.wheel) return `wheel: ${desk.wheel.kind}`
+  const chapter = openChapter(studio)
+  // Without a hero there is no book.
+  if (chapter && desk.selected && session.snapshot.shown.creatures[desk.selected]) return `page: ${isBehind(desk.page) ? desk.page : chapter}`
+  return desk.bestiary.looking ? 'looking closely' : null
+}
 /** Map and camp belong to the road: in a fight nobody opens them. The page for preparing spells is there as soon as somebody in the party does that, the one for preparations if the game or the story has opened it, that of the grounds once they have met one, and that of the companions if the story shows what people think. */
 export function chaptersOf(play: Play): ChapterId[] {
   const { tale } = play

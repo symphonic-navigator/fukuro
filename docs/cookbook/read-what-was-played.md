@@ -54,7 +54,7 @@ What a line can be:
 
 | Kind | What it says |
 |---|---|
-| `now` | What the player is doing: walking, talking, fighting, goods, map. `round by round` and `paused`: time stands still |
+| `now` | What the player is doing: walking, talking, fighting, goods, map. `page: level`, `wheel: orders` and the like: what is open. With these, `round by round` and `paused` time stands still |
 | `order` | An order to the rules, of the player or the AI, as JSON |
 | `note` | Another scene, a click on the road, a picture that stood still, somebody who wanted to walk round by round and had no way left |
 | `die` | A die **when it is shown**. The line `log` with the same roll says when its result was told |

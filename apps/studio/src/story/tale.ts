@@ -164,6 +164,8 @@ export interface TaleOptions {
   bark?: (lines: Line[]) => Line[] | void
   /** The player is busy with a page of the book. What they change there is spoken of once it is closed. */
   reading?: () => boolean
+  /** A page or a wheel is open: nobody walks, nobody notices anybody, and nothing begins by itself until it is closed. */
+  holds?: () => boolean
   /** Whom the player has selected. */
   leader: () => string | null
   changed: () => void
@@ -2129,6 +2131,7 @@ export class Tale {
   /** Lets time go by, in seconds. While somebody talks or fights it stands still here. */
   tick(seconds: number): void {
     if (this.#closed) return
+    if (!this.fighting && this.#o.holds?.()) return this.#pose(true)
     if (this.#cutOff.length > 0 && !this.talk && !this.asking && !this.#showing && !this.fighting) {
       const { creatures } = this.game.world.game
       this.#remarks.unshift(...this.#cutOff.splice(0).filter(({ who }) => who === null || (creatures[who] && !this.isAway(who))))
@@ -2196,7 +2199,8 @@ export class Tale {
     this.#hurry = Math.min(1, Math.max(0, this.#hurry + (this.#wary > 0 ? -BRAKE : RISE)))
     return 1 + (most - 1) * this.#hurry
   }
-  #pose(): void {
+  /** `still`: everybody stops where they are, in the middle of a step. */
+  #pose(still = false): void {
     const speed = this.#o.speed?.() ?? 1
     // Nobody talks to people on tiptoe.
     const low = this.talk || this.showing || this.night ? [] : this.game.world.sneaking
@@ -2206,7 +2210,7 @@ export class Tale {
       const stroll = this.#strolls?.get(id)
       if (stroll) return { id, ...stroll, light: lights[id] ?? null }
       const far = Math.hypot(now.x - old.x, now.y - old.y, (now.height - old.height) / 5)
-      return { id, ...this.#between(id), facing: now.facing, pace: this.roaming && far > 0.01 && far < 1.5 ? far * BEATS * (Number.isFinite(speed) ? speed : 1) : 0, ...this.#seat(id), ...(low.includes(id) ? { sneaks: true } : {}), light: lights[id] ?? null }
+      return { id, ...this.#between(id), facing: now.facing, pace: !still && this.roaming && far > 0.01 && far < 1.5 ? far * BEATS * (Number.isFinite(speed) ? speed : 1) : 0, ...this.#seat(id), ...(low.includes(id) ? { sneaks: true } : {}), light: lights[id] ?? null }
     }))
   }
   /** Who carries a light. Asked in every picture, and worked out when the game has changed. */
