@@ -101,6 +101,14 @@ export const TASKS: Task[] = [
       await player.do('Into the skills', (hands) => hands.tap('x'), { often: true })
       await player.do('Find the charge', async (hands) => { hands.tap('down'); await lightOn(player, /Charge/, 'right') }, { often: true })
       await player.do('Take it', (hands) => hands.tap('a'), { often: true })
+      // They are too far away: one of them is shown with the reason, and A does not promise anything.
+      await player.until('it says why not', `${TALE}.strike?.blow && /^too far/.test(${TALE}.hint()?.problem ?? "")`)
+      if (/Charge/.test((await player.deeds()).a?.words ?? '')) throw new Error('A promises a charge that is too far.')
+      // Two of them stand near by now, with their backs to the party.
+      await player.ask(`(() => { const t = ${TALE}, w = t.game.world, me = w.places[t.leader], near = (id, x, y) => [id, { ...w.places[id], x: me.x + x, y: me.y + y, layer: me.layer, facing: 90 }]
+        const [one, two] = t.targets()
+        t.game = { ...t.game, world: { ...w, walks: {}, places: { ...w.places, ...Object.fromEntries([near(one, 4, 0), near(two, 4, -3)]) } } } })()`)
+      await player.do('Next one', (hands) => hands.tap('rb'), { often: true })
       await player.until('it means an enemy', `${TALE}.strike?.blow && ${whom} !== null`)
       const [first, before] = [await player.ask<string>(whom), await player.ask<string>(spot)]
       await player.do('Another one', async (hands) => { await player.says('rb', /Next one/); hands.tap('rb') }, { often: true })
