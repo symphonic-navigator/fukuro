@@ -15,6 +15,7 @@
     "validate": "node scripts/validate.ts",
     "reference": "node scripts/reference.ts",
     "new": "node scripts/new.ts",
+    "prop": "node scripts/prop.ts",
     "explain": "node scripts/explain.ts",
     "map": "node scripts/map.ts",
     "sim": "node scripts/sim.ts",

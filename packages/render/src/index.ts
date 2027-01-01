@@ -17,7 +17,7 @@ export { glowsItself, IRISES, lidsAt, personFigure, PUPILS, SCALES, Wardrobe, ty
 export { Workbench, type Bench, type BenchHands, type Side } from './workbench.ts'
 export { speakWith } from './speaking-model.ts'
 export { sheetOf, type SheetCell } from './sheet.ts'
-export { cuttable, dissolving, landGlow, landGlowFrom, swinging } from './shared.ts'
+export { cuttable, dissolving, landGlow, landGlowFrom, swinging, tinted } from './shared.ts'
 export { isBehind, segmentsClose, Stage, type StageOptions, type Step } from './stage.ts'
 export { LEAST as LEAST_CALM } from './calm.ts'
 export { BULLET, creptAfter, rushAt, rushSeconds, WIND_UP } from './rush.ts'

@@ -66,7 +66,8 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Say how enemies think: courage, tactics, whom they like to strike | [say-how-enemies-think.md](say-how-enemies-think.md) |
 | Let enemies use a new spell or ability well | [let-enemies-use-an-ability.md](let-enemies-use-an-ability.md) |
 | Move slow work off the main thread | [let-a-worker-help.md](let-a-worker-help.md) |
-| Add furniture, a lamp or a tree, and make it easy to find | [add-an-asset.md](add-an-asset.md) |
+| Add furniture, a house, a lamp or a tree, also from a model file, and make it easy to find | [add-an-asset.md](add-an-asset.md) |
+| Dress a scene by hand: drag things into it, turn and color them, strew a wood | [dress-a-scene-by-hand.md](dress-a-scene-by-hand.md) |
 | Draw a floor, stairs, or a thing that moves | [draw-a-floor-or-stairs.md](draw-a-floor-or-stairs.md) |
 | Let heroes heal, bless and drink potions while nobody fights | [let-heroes-use-abilities-on-the-road.md](let-heroes-use-abilities-on-the-road.md) |
 | Let heroes prepare other spells after a night, or keep a spellbook | [let-heroes-prepare-spells.md](let-heroes-prepare-spells.md) |
@@ -195,7 +196,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Find out why an option is missing, a flag is set, or a quest is stuck | [find-out-why.md](find-out-why.md) |
 | Add a weapon, item, feature, spell, class, archetype, path or handler | no recipe yet: [the authoring guide](../authoring/README.md) |
 
-In a game of its own, `pnpm check`, `pnpm map`, `pnpm sim`, `pnpm movement` and `pnpm game . <command>` work as they do here. Commands with `vitest` belong to the engine; leave them out there.
+In a game of its own, `pnpm check`, `pnpm map`, `pnpm sim`, `pnpm movement`, `pnpm prop` and `pnpm game . <command>` work as they do here. Commands with `vitest` belong to the engine; leave them out there.
 
 Every stat, tag, rule, moment and handler: [the reference](../authoring/reference.md). Every condition, effect and field of stories: [the story reference](../authoring/story.md).
 

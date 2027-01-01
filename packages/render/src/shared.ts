@@ -1,11 +1,15 @@
 // Shader pieces that assets and stage share.
 import { abs, bool, dot, float, interleavedGradientNoise, max, mix, normalView, normalWorld, normalize, positionLocal, positionView, screenCoordinate, uniform, vec3 } from 'three/tsl'
-import { Matrix4, SkinnedMesh, Sphere, Vector3, type MeshStandardNodeMaterial, type Node, type Object3D } from 'three/webgpu'
+import { Color, Matrix4, SkinnedMesh, Sphere, Vector3, type MeshStandardNodeMaterial, type Node, type Object3D } from 'three/webgpu'
 
 /** Walls between camera and creatures are cut at this height. The stage sets userData.cut on each wall. */
 const cut = uniform(99).onObjectUpdate(({ object }) => (object?.userData['cut'] as number | undefined) ?? 99)
 /** Tall props in the way dissolve: 1 is solid. The stage sets userData.solid. */
 const solid = uniform(1).onObjectUpdate(({ object }) => (object?.userData['solid'] as number | undefined) ?? 1)
+
+const white = new Color(1, 1, 1)
+/** A color over the one of the material. The stage sets userData.tint. */
+export const tinted = uniform(new Color(1, 1, 1)).onObjectUpdate(({ object }) => (object?.userData['tint'] as Color | undefined) ?? white) as unknown as Node<'vec3'>
 
 /** Makes a wall material cuttable. The shadow stays whole. */
 export function cuttable(material: MeshStandardNodeMaterial): MeshStandardNodeMaterial {

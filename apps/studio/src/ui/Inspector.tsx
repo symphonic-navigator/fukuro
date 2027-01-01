@@ -1,4 +1,6 @@
 // What is selected, and everything about it that can be changed.
+import type { PropAsset } from '@fukuro/render'
+import { gapFor } from '../hand.ts'
 import type { SceneCreature, SceneSecret } from '@fukuro/crpg'
 import { bareId, look, looksOf, type ItemSpec, type Slot } from '@fukuro/rules'
 import { Portrait } from '@fukuro/ui'
@@ -29,6 +31,7 @@ export function Inspector({ studio }: { studio: Studio }) {
   const { selection, creature } = editor
   if (editor.several.length > 0) return <SeveralSheet studio={studio} />
   if (creature) return <CreatureSheet key={creature.key} studio={studio} entry={creature} />
+  if (editor.tool.type === 'prop') return <HandSheet studio={studio} />
   if (selection?.kind === 'prop' || selection?.kind === 'wall') return <ThingSheet studio={studio} kind={selection.kind} index={selection.index} />
   if (selection?.kind === 'secret') return <SecretSheet key={editor.scene.secrets[selection.index]!.key} studio={studio} index={selection.index} />
   if (selection?.kind === 'spot') return <SpotSheet key={editor.scene.spots[selection.index]!.key} studio={studio} index={selection.index} />
@@ -180,6 +183,41 @@ function SeveralSheet({ studio }: { studio: Studio }) {
   )
 }
 const KINDS: Partial<Record<Picked['kind'], string>> = { prop: 'thing', object: 'thing to use', secret: 'hidden', trap: 'trap', spot: 'mark of the story', patrol: 'round', link: 'way up' }
+/** Whether it takes a color: things from model files do. */
+const canTint = (id: string): boolean => { const asset = catalog.assets.get(id); return asset !== undefined && 'tints' in asset && asset.tints === true }
+function TintField({ tint, onTint }: { tint: string | undefined; onTint: (tint: string | undefined) => void }) {
+  return (
+    <Field label="Color"><span className="flex gap-2"><input id="thing-tint" aria-label="Color" title="Laid over its own colors. White leaves it as it is" className="field h-9 min-w-0 flex-1 p-1" type="color" value={tint ?? '#ffffff'} onChange={(e) => onTint(e.target.value === '#ffffff' ? undefined : e.target.value)} />{tint && <button type="button" className="btn" onClick={() => onTint(undefined)}>Its own</button>}</span></Field>
+  )
+}
+/** What is about to be put down. */
+function HandSheet({ studio }: { studio: Studio }) {
+  const { editor } = studio
+  const { hand, kinds } = editor
+  const { strew } = hand
+  const slide = (id: string, label: string, value: number, [min, max, step]: [number, number, number], say: string, change: (value: number) => void, off = false) => (
+    <Field label={label}><input id={`hand-${id}`} className="field accent-jade disabled:opacity-40" type="range" disabled={off} min={min} max={max} step={step} value={value} aria-valuetext={say} title={say} onChange={(e) => change(Number(e.target.value))} /></Field>
+  )
+  const check = (label: string, title: string, on: boolean, change: (on: boolean) => void) => <label className="flex items-center gap-2" title={title}><input type="checkbox" className="size-4 accent-jade" checked={on} onChange={(e) => change(e.target.checked)} />{label}</label>
+  const name = (id: string) => catalog.assets.get(id)?.name ?? id
+  return (
+    <div className="grid gap-2">
+      <h2 className="title text-2xl">{kinds.length === 1 ? name(kinds[0]!) : `One of ${kinds.length}`}</h2>
+      <p className="text-dim">{strew ? 'In your hand. Drag through the scene to strew it.' : 'In your hand. Click into the scene to put it down, as often as you like.'}</p>
+      {kinds.length > 1 && <ul className="flex flex-wrap gap-1">{kinds.map((id) => <li key={id}><button className="btn min-h-0 px-2 py-0.5 text-sm" title="Put this one back" onClick={() => editor.alsoUse(id)}>{name(id)} ✕</button></li>)}</ul>}
+      {slide('turn', 'Turned', hand.turn, [0, 355, 5], `${hand.turn} degrees. R turns it too`, (turn) => editor.setHand({ turn }), hand.mixed)}
+      {slide('size', 'Size', hand.scale, [0.5, 2, 0.05], `${hand.scale}`, (scale) => editor.setHand({ scale }))}
+      {kinds.some(canTint) && <TintField tint={hand.tint} onTint={(tint) => editor.setHand({ tint: tint ?? null })} />}
+      {check('Mixed', 'Each one is turned another way, and a little larger or smaller', hand.mixed, (mixed) => editor.setHand({ mixed }))}
+      {check('Anywhere', 'Not only in the middle of a square', hand.free, (free) => editor.setHand({ free }))}
+      {check('Strew', 'Drag through the scene, and many of them stand there', strew !== null, (on) => editor.setHand(on ? { strew: { gap: gapFor(catalog.list('prop', 'light', 'tree').filter((it) => kinds.includes(it.id)) as PropAsset[]), around: 3 }, mixed: true, free: true } : { strew: null }))}
+      {strew && slide('gap', 'Apart', strew.gap, [0.25, 8, 0.25], `${strew.gap} squares from one to the next`, (gap) => editor.setHand({ strew: { ...strew, gap } }))}
+      {strew && slide('around', 'Width', strew.around, [0, 8, 0.5], strew.around === 0 ? 'One after the other, along your way' : `${strew.around} squares around the pointer`, (around) => editor.setHand({ strew: { ...strew, around } }))}
+      <p className="text-dim">Shift + click in the list takes more kinds into the hand, and chance picks one of them.</p>
+      <div><button className="btn" title="Escape" onClick={() => editor.select(null)}>Put away</button></div>
+    </div>
+  )
+}
 function ThingSheet({ studio, kind, index }: { studio: Studio; kind: 'wall' | 'prop'; index: number }) {
   const { editor } = studio
   const thing = (kind === 'wall' ? editor.scene.walls : editor.scene.props)[index]!
@@ -192,8 +230,9 @@ function ThingSheet({ studio, kind, index }: { studio: Studio; kind: 'wall' | 'p
       <h2 className="title text-2xl">{catalog.assets.get(thing.asset)?.name ?? thing.asset}</h2>
       <p className="text-dim">{{ none: 'In nobody\'s way.', movement: 'Blocks the way, but not the view. Gives cover.', sight: 'Blocks the way and the view.' }[blocks]}</p>
       <Field label="Kind"><Pick label="Kind" value={thing.asset} onPick={(asset) => change<{ asset: string }>((it) => { it.asset = asset })} options={(kind === 'wall' ? catalog.list('wall', 'door') : catalog.list('prop', 'light', 'tree')).map((a) => ({ value: a.id, label: a.name }))} /></Field>
-      {prop && <Field label="Turned"><input id="prop-turn" className="field accent-jade" type="range" min={0} max={345} step={15} value={prop.turn} aria-valuetext={`${prop.turn} degrees`} onChange={(e) => change<typeof prop>((it) => { it.turn = Number(e.target.value) })} /></Field>}
-      {prop && <Field label="Size"><input id="prop-size" className="field accent-jade" type="range" min={0.5} max={2} step={0.1} value={prop.scale} aria-valuetext={`${prop.scale}`} onChange={(e) => change<typeof prop>((it) => { it.scale = Number(e.target.value) })} /></Field>}
+      {prop && <Field label="Turned"><input id="prop-turn" className="field accent-jade" type="range" min={0} max={355} step={5} value={prop.turn} aria-valuetext={`${prop.turn} degrees`} onChange={(e) => change<typeof prop>((it) => { it.turn = Number(e.target.value) })} /></Field>}
+      {prop && <Field label="Size"><input id="prop-size" className="field accent-jade" type="range" min={0.5} max={2} step={0.05} value={prop.scale} aria-valuetext={`${prop.scale}`} onChange={(e) => change<typeof prop>((it) => { it.scale = Number(e.target.value) })} /></Field>}
+      {prop && canTint(prop.asset) && <TintField tint={prop.tint} onTint={(tint) => change<typeof prop>((it) => { if (tint) it.tint = tint; else delete it.tint })} />}
       {wall && <Field label="Thickness"><input id="wall-thickness" className="field accent-jade" type="range" min={0.2} max={3} step={0.1} value={wall.thickness} aria-valuetext={`${wall.thickness}`} onChange={(e) => change<typeof wall>((it) => { it.thickness = Number(e.target.value) })} /></Field>}
       {prop && editor.seatsOn(index) > 0 && <p className="text-dim">{editor.seatsOn(index) === 1 ? 'One seat.' : `${editor.seatsOn(index)} seats.`} Drag somebody onto it, and they sit down.</p>}
       <div className="flex flex-wrap gap-2"><button className="btn" title="Ctrl + D" onClick={() => editor.duplicate()}>Duplicate</button><button className="btn" onClick={() => editor.remove()}>Remove</button></div>

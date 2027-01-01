@@ -475,7 +475,7 @@ export const SceneSchema = z.strictObject({
   /** How bright it is away from all lamps. Without it the mood decides. */
   light: z.enum(LIGHTS).optional(),
   walls: z.array(z.strictObject({ asset: z.string(), from: Where, to: Where, thickness: z.number().min(0.2).max(3).default(1), height: Height })).default([]),
-  props: z.array(z.strictObject({ /** Only for things that something else in the scene names, such as a chair on which somebody sits. */ key: z.string().min(1).optional(), asset: z.string(), at: Where, height: Height, turn: z.number().default(0), scale: z.number().min(0.2).max(5).default(1) })).default([]),
+  props: z.array(z.strictObject({ /** Only for things that something else in the scene names, such as a chair on which somebody sits. */ key: z.string().min(1).optional(), asset: z.string(), at: Where, height: Height, turn: z.number().default(0), scale: z.number().min(0.2).max(5).default(1), /** A color over its own, for things from model files. */ tint: z.string().regex(/^#[0-9a-f]{6}$/i).optional() })).default([]),
   /** What kind of land it is, such as forest or underground: some are at home there. docs/cookbook/say-what-land-it-is.md */
   terrain: z.array(z.string()).default([]),
   /** Rough ground, as "x,y". */

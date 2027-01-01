@@ -26,6 +26,7 @@ Use this first when a game needs something the engine does not have for the eyes
    | Title, intro, credits, game over | `screens` | [add-a-screen.md](add-a-screen.md) |
    | A say in what an enemy does | `fights` | [add-a-fight-script.md](add-a-fight-script.md) |
    | A thing to put down, with its own shader | `assets` | Step 3 |
+   | Furniture or a house from a model file | `assets` | [add-an-asset.md](add-an-asset.md) |
    | A whole place: a village, a ship | `assets` | [design-a-place.md](design-a-place.md) |
 
 2. Write `code/index.ts` with a default export. Every part may be left out:
@@ -59,6 +60,7 @@ Use this first when a game needs something the engine does not have for the eyes
    | `@fukuro/game/tsl` | The shader language of three.js |
    | `@fukuro/game/land` | Noise, textures that repeat, rain: [design-a-place.md](design-a-place.md). `figureGlow` for creatures drawn in code, see below |
    | `@fukuro/game/figures` | Figures from model files of the game: [bring-a-model-into-a-game.md](bring-a-model-into-a-game.md), and like a photograph: [bring-people-that-look-real.md](bring-people-that-look-real.md) |
+   | `@fukuro/game/things` | Things from model files of the game, and what the material of a thing needs: [add-an-asset.md](add-an-asset.md) |
    | `@fukuro/game/ui` | What pages are made of: frames, buttons, rows, portraits |
    | `@fukuro/game/react` | `useState`, `useEffect` and the others |
 
