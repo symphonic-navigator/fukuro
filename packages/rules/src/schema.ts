@@ -559,6 +559,8 @@ export const TradeSchema = z.strictObject({
   instead: z.array(z.union([z.enum(BIRTH_GIFTS), idOf('feature')])).min(1),
   /** It raises so many scores of the player's choice by 2. */
   freeScores: z.number().int().min(0).max(2).default(0),
+  /** So many feats more at the beginning. */
+  bonusFeats: z.number().int().min(0).default(0),
 })
 export type Trade = z.infer<typeof TradeSchema>
 export const AncestrySchema = z.strictObject({
