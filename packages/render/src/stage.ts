@@ -30,7 +30,7 @@ import { Calm } from './calm.ts'
 import { chipDone } from './chip.ts'
 import { Pace, type Level, type Quality, type QualityChoice } from './pace.ts'
 import { GroundPointer } from './pointer.ts'
-import { smoothWay } from './walk.ts'
+import { paceFor, smoothWay } from './walk.ts'
 import { setOnAll } from './shared.ts'
 import { Slices, strips } from './slices.ts'
 import { isSlim, sameSpend, spendOf, type OwnQuality, type Spend } from './spend.ts'
@@ -92,6 +92,8 @@ export class Stage {
   #cover: Cover = { left: 0, right: 0, top: 0, bottom: 0 }
   /** Playing speed of cues; Infinity skips them. */
   speed = 1
+  /** How fast people move in a fight, in squares a second at ordinary playing speed. Only for the eyes: nobody gets any further by it. */
+  march = 4
   readonly backend: 'WebGPU' | 'WebGL 2'
   readonly element: HTMLElement
   #renderer: WebGPURenderer
@@ -930,11 +932,14 @@ export class Stage {
         const heights = [actor.lift, ...steps.map((p) => p.height ?? 0)]
         const [deep, down] = [actor.down, cue.to.down ?? 0]
         actor.hangs = cue.to.hangs ?? false
-        actor.pace = null
         actor.walking = !cue.push
         // A fall is quick, and climbing takes its time.
         const steep = down > deep ? (down - deep) * 0.045 : (deep - down) * 0.09
-        await this.#tween(Math.max(way.length * (cue.push ? 0.09 : (actor.figure.seconds?.walk ?? 0.16)), steep), (t) => {
+        const seconds = Math.max(way.length * (cue.push ? 0.09 : 1 / paceFor(this.march, actor.figure.seconds?.walk, actor.view.ours ?? false)), steep)
+        // The legs go with the ground, also where a climb takes longer than the way is.
+        const pace = cue.push || seconds === 0 ? null : Math.max(1, way.length / seconds)
+        await this.#tween(seconds, (t) => {
+          actor.pace = pace === null || !Number.isFinite(this.speed) ? null : pace * this.speed
           // Off the edge and then down; up the wall and then over the edge.
           const flat = down > deep ? Math.min(1, t / 0.4) : deep > down ? Math.max(0, (t - 0.6) / 0.4) : t
           const drop = way.length === 0 ? t : down > deep ? Math.max(0, (t - 0.3) / 0.7) : Math.min(1, t / 0.7)
@@ -948,6 +953,7 @@ export class Stage {
           if (!this.#glance && this.#accompanied(cue.who)) this.camera.follow(here.x, here.y)
         })
         actor.walking = false
+        actor.pace = null
         return
       }
       case 'strike': {

@@ -269,15 +269,13 @@ export class Actor {
     if (this.#gesture && (this.acting || this.pace || this.walking || this.sits || this.fallen > 0.5 || (this.#gesture.gone += dt) >= this.#gesture.seconds)) this.#gesture = null
     if (this.#gesture) this.#gesture.pose(this.#gesture.gone / this.#gesture.seconds)
     else if (this.acting) this.figure.pose(this.acting.name, this.acting.t, undefined, this.acting.clip)
-    else if (this.pace) {
-      this.#runs = !crouches && run !== undefined && this.pace > (this.#runs ? RUNS[0] : RUNS[1])
+    else if (this.pace || this.walking) {
+      const pace = this.pace ?? 0
+      // While time stands still, they stay as they are in the middle of a stride.
+      if (pace > 0) this.#runs = !crouches && run !== undefined && pace > (this.#runs ? RUNS[0] : RUNS[1])
       const gait = low ? 'sneak' : this.#runs ? 'run' : 'walk'
-      this.figure.pose(gait, this.#stride += dt * this.pace * (low ? sneak : this.#runs ? run! : walk))
+      this.figure.pose(gait, this.#stride += dt * pace * (low ? sneak : this.#runs ? run! : walk))
       this.#tread(gait, this.#stride, crouches)
-    }
-    else if (this.walking) {
-      this.figure.pose('walk', now)
-      this.#tread('walk', now, false)
     }
     else if (settles) this.figure.pose('sit', now + this.#offset)
     else if (low) this.figure.pose('crouch', now + this.#offset)
