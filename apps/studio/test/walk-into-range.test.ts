@@ -284,7 +284,7 @@ describe('the yes to a walk', () => {
   const far = (more: Omit<SceneCreature, 'key'>[] = [], walls: string[] = []) => table('iselin', [{ hero: hero('wizard', 3), at: [1, 3] }, { monster: 'creature.orc', at: [10, 3] }, ...more], walls)
   test('is a second press, if the player wants to be asked', async () => {
     const { commander, spell, click, place, log } = await far()
-    commander.asksToWalk = true
+    commander.confirms = 'always'
     spell('action.ray-of-frost')
     commander.point(orc)
     expect(commander.hint()).toMatchObject({ lines: expect.arrayContaining(['Walks 15 feet first', 'Wants a second press']) })
@@ -292,7 +292,7 @@ describe('the yes to a walk', () => {
     expect(commander.waitsForYes).toBeNull()
     await click(orc)
     expect(place('iselin')).toMatchObject({ x: 1 })
-    expect(commander.waitsForYes).toBe('Walks 15 feet first. The same once more does it')
+    expect(commander.waitsForYes).toEqual({ danger: false, why: 'Walks 15 feet first', deed: 'to do it', by: 'place' })
     // Wherever the pointer is then, the way stays in sight.
     commander.point(null)
     expect(commander.overlays().path).toMatchObject([{}, {}, { x: 4.5 }])
@@ -302,7 +302,7 @@ describe('the yes to a walk', () => {
   })
   test('may be a double click, because nothing can go wrong', async () => {
     const { commander, spell, click, log } = await far()
-    commander.asksToWalk = true
+    commander.confirms = 'always'
     spell('action.ray-of-frost')
     commander.click(orc)
     await click(orc)
@@ -310,7 +310,7 @@ describe('the yes to a walk', () => {
   })
   test('is taken back by whoever turns to something else', async () => {
     const { commander, spell, click, place } = await far([{ monster: 'creature.wolf', at: [10, 8] }])
-    commander.asksToWalk = true
+    commander.confirms = 'always'
     spell('action.ray-of-frost')
     await click(orc)
     commander.pointAt('wolf')
@@ -322,18 +322,18 @@ describe('the yes to a walk', () => {
   })
   test('is not wanted where nobody has to walk, nor for a plain blow', async () => {
     const near = await table('iselin', [{ hero: hero('wizard', 3), at: [6, 3] }, { monster: 'creature.orc', at: [10, 3] }])
-    near.commander.asksToWalk = true
+    near.commander.confirms = 'always'
     near.spell('action.ray-of-frost')
     await near.click(orc)
     expect(near.log()).toContain('Iselin casts Ray of Frost on Orc')
     const { commander, click, place } = await table('brana', [{ hero: hero('fighter', 3), at: [7, 3] }, { monster: 'creature.orc', at: [10, 3] }])
-    commander.asksToWalk = true
+    commander.confirms = 'always'
     await click(orc)
     expect(place('brana')).toMatchObject({ x: 9 })
   })
   test('is not wanted in the score, where it can be taken back', async () => {
     const { session, commander, spell, click } = await far([{ monster: 'creature.wolf', at: [2, 2] }])
-    commander.asksToWalk = true
+    commander.confirms = 'always'
     session.score.begin()
     spell('action.ray-of-frost')
     await click(orc)
@@ -351,7 +351,7 @@ describe('the yes to a walk', () => {
     await click(orc)
     // The second half of a double click has read nothing yet.
     expect(place('iselin')).toMatchObject({ x: 1 })
-    expect(commander.waitsForYes).toMatch(/^Wolf may strike first\. /)
+    expect(commander.waitsForYes).toMatchObject({ danger: true, why: 'Wolf may strike first' })
     await later()
     await click(orc)
     expect(place('iselin').x).toBeGreaterThan(1)
@@ -361,7 +361,7 @@ describe('the yes to a walk', () => {
     const there = at(6.5, 3.5, 'orc')
     await click(there)
     expect(place('brana')).toMatchObject({ x: 1 })
-    expect(commander.waitsForYes).toContain('Wolf may strike first')
+    expect(commander.waitsForYes?.why).toBe('Wolf may strike first')
     await later()
     await click(there)
     expect(place('brana')).toMatchObject({ x: 5 })
@@ -375,7 +375,7 @@ describe('the yes to a walk', () => {
     commander.confirm()
     await new Promise((resolve) => setTimeout(resolve, 30))
     expect(place('iselin')).toMatchObject({ x: 3, y: 3 })
-    expect(commander.waitsForYes).toContain('Leads through Fire')
+    expect(commander.waitsForYes).toMatchObject({ danger: true, by: 'button', why: expect.stringContaining('Leads through Fire') })
     await later()
     commander.confirm()
     await new Promise((resolve) => setTimeout(resolve, 60))

@@ -235,6 +235,8 @@ export class Studio {
   })
   /** What somebody says in passing. The text stands over their head as long as it takes. */
   bark: Spoken | null = null
+  /** Where the text stands instead of over a head, while a sequence lets somebody speak. */
+  barkAt: { x: number; y: number; height?: number } | null = null
   readonly barker = new Teller({
     play: (file, done, who, text) => (this.settings.volume > 0 ? playFile(file, this.settings.volume, done, this.#voiceOf(who), 'voices', text) : null), voice: this.heroVoice,
     wait: (seconds, done) => { const it = { left: seconds, done }; this.#pauses.add(it); return () => this.#pauses.delete(it) },
@@ -1055,7 +1057,7 @@ export class Studio {
     if (part.steady !== undefined) this.stage?.setSteady(part.steady)
     if (part.follow !== undefined && this.stage) this.stage.follow = part.follow
     if (this.stage) this.stage.march = marchOf(this.settings)
-    if (part.asksToWalk !== undefined && this.commander) this.commander.asksToWalk = part.asksToWalk
+    if (part.confirms !== undefined && this.commander) this.commander.confirms = part.confirms
     if (part.onBreak !== undefined && this.session) this.session.score.onBreak = part.onBreak
     if (part.endTurns !== undefined && this.session) this.session.score.endTurns = part.endTurns
     this.#changed()
@@ -1203,7 +1205,7 @@ export class Studio {
     // What the save brings counts more than what this browser remembers.
     session.bars = { ...this.#oldBars(), ...session.bars }
     this.commander = new Commander(session)
-    this.commander.asksToWalk = this.settings.asksToWalk
+    this.commander.confirms = this.settings.confirms
     session.difficulty = this.difficulty()
     session.holds = () => this.reading !== null
     session.score.linger = 900
@@ -1225,7 +1227,7 @@ export class Studio {
     if (story) {
       this.tale = new Tale({
         again: (who, teaches) => this.learnAgain(who, teaches),
-        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1200, ending: (outcome, rounds) => this.backstage.ending(outcome, rounds), ended: (outcome, { title, sub }) => { this.backstage.combat.pop(outcome, title, sub); this.#changed() }, cheers: () => this.backstage.combat.banner?.kind === 'won' || this.recap.holds, looksBack: (outcome) => this.#looksBack(outcome), stops: () => this.settings.stops, begins: () => wordsAt(this.combatWords, beginning.scene.combat).begin, opens: (why, at) => this.#opens(why, at), ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), dream: () => this.dreams.begin(), tell: (lines, after) => (after ? this.teller.add(lines) : this.teller.tell(lines)), answer: (line) => this.settings.volume > 0 && this.teller.begin(line), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, nights: scripts.nights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { this.#settle(); desk.follow(); this.#frameMeeting(); this.#changed() },
+        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1200, ending: (outcome, rounds) => this.backstage.ending(outcome, rounds), ended: (outcome, { title, sub }) => { this.backstage.combat.pop(outcome, title, sub); this.#changed() }, cheers: () => this.backstage.combat.banner?.kind === 'won' || this.recap.holds, looksBack: (outcome) => this.#looksBack(outcome), stops: () => this.settings.stops, begins: () => wordsAt(this.combatWords, beginning.scene.combat).begin, opens: (why, at) => this.#opens(why, at), ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), dream: () => this.dreams.begin(), tell: (lines, after) => (after ? this.teller.add(lines) : this.teller.tell(lines)), answer: (line) => this.settings.volume > 0 && this.teller.begin(line), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, nights: scripts.nights, sequences: stories[this.told ?? '']?.sequences ?? {}, says: (lines, at) => { const over = this.barker.telling(lines); this.barkAt = at; return { over: over.then(() => { this.barkAt = null }), stop: () => { this.barkAt = null; this.barker.hush() } } }, changed: () => { this.#settle(); desk.follow(); this.#frameMeeting(); this.#changed() },
         reading: () => desk.page !== null, holds: () => this.reading !== null,
         screen: {
           setActors: (views) => { if (!this.recap.open) this.stage?.setActors(views) }, play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), tell: (throws) => this.tray.tell(throws), skip: () => { this.tray.skip(); this.stage?.skip() },

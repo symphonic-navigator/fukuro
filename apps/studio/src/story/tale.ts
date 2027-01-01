@@ -1,9 +1,9 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, type SequenceSound, type SequenceWalk, standIn, walkerOf, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, afterLastBlow, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, sneakingSquares, spotsFor, standings, creptThrows, whyNoRest, whyNoSwap, whyNoVisit, hasRaids, nightHere, raidTonight, type NightHere, feed, hungryAt, sleepThrough, supperOf, type Supper,
+  SEQUENCE_OUTCOME, type SequenceSound, type SequenceVoice, type SequenceWalk, standIn, walkerOf, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, afterLastBlow, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, sneakingSquares, spotsFor, standings, creptThrows, whyNoRest, whyNoSwap, whyNoVisit, hasRaids, nightHere, raidTonight, type NightHere, feed, hungryAt, sleepThrough, supperOf, type Supper,
   type Coat, type Companion, type FightScript, type NightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   changedClothes, wornByParty,
-  belongsToParty, leftBehind, coins, dropItems, forSale, isForSale, keeping, load, lookedAt, markNew, moneyIn, stacksOf, unsellable, seatOf, restsHere, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
+  belongsToParty, leftBehind, coins, dropItems, forSale, isForSale, keeping, load, lookedAt, markNew, moneyIn, stacksOf, type Stack, unsellable, seatOf, restsHere, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, findsOf, isBlow, isStrike, kit, tells, throwsOf, fallTogether, type Ability,
   eyeOf, gazes, RUN, foesInSight, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, bestPicker, type Picker, triedLock, triedTrap, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril, regroup, setOff,
   fileNotes, libraryOf, notesOf, readNote, isNeedless,
@@ -31,7 +31,7 @@ import { Readying } from './ready.ts'
 import { Plan, Reach, Strike, type Way } from './strike.ts'
 import { withKept } from '../game/preparing.ts'
 import { groundsOf } from '../game/grounds.ts'
-import { Showing, type Moving, type SequenceCamera } from './showing.ts'
+import { Showing, type Moving, type Saying, type SequenceCamera } from './showing.ts'
 import { againProblem, type Teaches } from '../game/anew.ts'
 import { Atlas, marksOf, type MapMark } from './atlas.ts'
 import { Counter, firstInWords, goodsDepsOf, inWords, placeOf, type Beside } from './goods.ts'
@@ -207,6 +207,8 @@ export interface TaleOptions {
   dream?: () => Promise<void>
   /** Somebody learns everything anew, on a screen of their own. Gives the order for the rules, or null if they leave. Without it nobody can. */
   again?: (who: string, teaches: Teaches) => Promise<CommandOf<'retrain'> | null>
+  /** Somebody speaks in a sequence, at a place or over their head. Without it nobody does. */
+  says?: (lines: Line[], at: Point2 | null) => Saying
   /** What the story can show, by the name it starts it with. */
   sequences?: Readonly<Record<string, Sequence>>
   /** The other scenes of the game, for quests that go on there. */
@@ -362,6 +364,9 @@ export class Tale {
   #showing: { run: Showing; before: Game<World> } | null = null
   /** Whom a sequence lets walk, and where they are in the picture. The game knows nothing of it. */
   #strolls: ReadonlyMap<string, Stroll> | null = null
+  /** Whom a sequence keeps out of the picture. */
+  #unseen: ReadonlySet<string> = new Set()
+  get #seenPeople(): string[] { return this.#unseen.size === 0 ? this.people : this.people.filter((id) => !this.#unseen.has(id)) }
   /** Before what led to this fight. */
   #calm: Game<World> | null = null
   /** How the next fight begins, and how this one did: for another try. */
@@ -579,14 +584,14 @@ export class Tale {
   redraw(): void {
     this.#o.screen.setStates(statesShown(this.now.world, this.scene))
     if (this.fighting) this.session.redraw()
-    else this.#o.screen.setActors(this.#views(this.people))
+    else this.#o.screen.setActors(this.#views(this.#seenPeople))
   }
   /** Gives places to those who came, and lets the others go. */
   #show(atOnce = false): void {
     const { screen } = this.#o
     this.#change((world) => arrivals(world, this.deps, world.ids))
     screen.setStates(statesShown(this.now.world, this.scene))
-    const now = this.people
+    const now = this.#seenPeople
     const [came, left] = [now.filter((id) => !this.#shown.includes(id)), this.#shown.filter((id) => !now.includes(id))]
     this.#shown = now
     this.#before = this.places
@@ -1644,6 +1649,17 @@ export class Tale {
     this.#o.changed()
     void this.#go()
   }
+  /** Somebody is beaten without a fight, and the party finds what they had as after one. */
+  #findLeft(character: string): void {
+    const pile = bodyOf(this.creatureOf(character) ?? character)
+    const { world } = this.game
+    if (!world.piles[pile] || lootState(world, pile) !== 'full') return
+    if (this.story.content.settings.loot['opens-after-a-fight']) this.#spoils = [...new Set([...(this.#spoils ?? []), pile])]
+    else this.#tellLeft(stacksOf(this.goodsDeps, itemsIn(world.game, pile)), moneyIn(world, pile))
+  }
+  #tellLeft(stacks: Stack[], money: number): void {
+    if (stacks.length > 0 || money > 0) this.#add('item', 'Left behind', firstInWords(stacks, this.deps.content, money), [...stacks.slice(0, 4).map((it) => pictureOfThing({ ...it.spec, base: it.spec.item }, this.deps.content)), ...(money > 0 ? [COINS] : [])])
+  }
   #lookThrough(ids: string[], name: string): void {
     const { world, found } = searched(this.game.world, ids)
     this.#openGoods({ kind: 'containers', name, ids })
@@ -2208,7 +2224,8 @@ export class Tale {
     if (this.fighting) return
     this.#showCrept()
     this.#noticeClothes()
-    if (this.#spoils && !this.#o.cheers?.()) this.#openSpoils()
+    this.#noticeReading()
+    if (this.#spoils && !this.talk && !this.asking && !this.#showing && !this.#o.cheers?.()) this.#openSpoils()
     this.#showing?.run.tick(seconds)
     this.#sinceLook += seconds
     if (this.#near) this.#near.for += seconds
@@ -2608,6 +2625,7 @@ export class Tale {
   #aloud(id: string, voice: string | null, text: string, gestures?: Record<string, string>, pause = 0): Line {
     return { id, ...(pause > 0 ? { pause } : {}), who: voice ? this.creatureOf(voice) : null, text, ...(gestures ? { gestures: Object.fromEntries(Object.entries(gestures).flatMap(([who, movement]) => { const one = this.creatureOf(who); return one === null ? [] : [[one, movement]] })) } : {}) }
   }
+  #remarkOf(event: StoryEvent): Line { return this.#aloud(String(event['line']), String(event['who']), String(event['text']), event['gestures'] as Record<string, string> | undefined, Number(event['pause'] ?? 0)) }
   #throwOf(event: StoryEvent): Throw | null {
     const who = this.creatureOf(String(event['roller']))
     if (!who || typeof event['natural'] !== 'number') return null
@@ -2740,6 +2758,8 @@ export class Tale {
   }
   async #go(): Promise<void> {
     for (let i = 0; i < 100 && !this.#closed; i++) {
+      // First what somebody has left behind. Closing it goes on here.
+      if (this.#spoils) return this.#o.changed()
       const before = this.game
       // Somebody saved in the middle of a deal.
       const { running } = this.game.story
@@ -2859,6 +2879,25 @@ export class Tale {
     }
     const strolls = new Map<string, Stroll>()
     this.#strolls = strolls
+    const hidden = new Set<string>()
+    this.#unseen = hidden
+    const hide = (key: string, away: boolean) => {
+      const who = whoIs(key)
+      if (who === null) throw new Error(`Nobody here is called "${key}".`)
+      if (away) hidden.add(who)
+      else hidden.delete(who)
+      this.#show(true)
+    }
+    // Only for the eyes and ears: what the story would make of the bark is looked up and thrown away.
+    const say = (bark: string, { on, height = 0 }: SequenceVoice) => {
+      const { events: told, problems } = this.story.report(this.game, { world: this.game.world, events: [], effects: [{ say: bark }] })
+      const fault = problems.find((p) => p.severity === 'error')
+      if (fault) throw new Error(fault.message)
+      const at = typeof on === 'string' ? placeOf(on) : on
+      if (at === null) throw new Error(`Nobody and nothing here is called "${String(on)}".`)
+      const lines = told.filter((e) => e.type === 'barked').map((e) => this.#remarkOf(e))
+      return lines.length === 0 ? null : this.#o.says?.(lines, at ? { x: at[0], y: at[1], height: this.deps.ground.heightAt(standIn(this.deps.ground, { at })) + height } : null) ?? null
+    }
     const walk = (key: string, { from, to, run }: SequenceWalk) => {
       const who = whoIs(key)
       if (who === null) throw new Error(`Nobody here is called "${key}".`)
@@ -2888,12 +2927,13 @@ export class Tale {
         },
       }
     }
-    const run = new Showing(sequence, { camera: this.#o.screen.camera?.() ?? null, with: params, placeOf, move, walk, sound: (sound, how) => this.#o.screen.sound?.(sound, how), next: () => { next(); for (const [who, it] of strolls) if (it.pace === 0) strolls.delete(who); this.#settle() } })
+    const run = new Showing(sequence, { camera: this.#o.screen.camera?.() ?? null, with: params, placeOf, move, walk, say, hide, sound: (sound, how) => this.#o.screen.sound?.(sound, how), next: () => { next(); for (const [who, it] of strolls) if (it.pace === 0) strolls.delete(who); this.#settle() } })
     this.#showing = { run, before }
     this.#o.changed()
     const end = await run.ended
     this.#showing = null
     this.#strolls = null
+    this.#unseen = new Set()
     if (end.how === 'closed') return
     if (end.how === 'broken' && !failed) {
       console.error(end.error)
@@ -3108,7 +3148,7 @@ export class Tale {
     if (outcome === 'won') {
       const { stacks, money, piles } = leftBehind(this.game.world, ended, this.goodsDeps)
       if (this.story.content.settings.loot['opens-after-a-fight']) spoils = piles
-      else if (stacks.length > 0 || money > 0) this.#add('item', 'Left behind', firstInWords(stacks, this.deps.content, money), [...stacks.slice(0, 4).map((it) => pictureOfThing({ ...it.spec, base: it.spec.item }, this.deps.content)), ...(money > 0 ? [COINS] : [])])
+      else this.#tellLeft(stacks, money)
     }
     this.fighting = false
     this.outcome = null
@@ -3187,7 +3227,14 @@ export class Tale {
     const world = readNote(this.game.world, item)
     if (world === this.game.world) return
     this.game = { ...this.game, world }
+    this.#reads.push(item)
     this.#o.changed()
+  }
+  /** What the player has just read for the first time. The story hears of it once the page is closed. */
+  #reads: string[] = []
+  #noticeReading(): void {
+    if (this.#reads.length === 0 || !this.roaming || this.#o.reading?.()) return
+    void this.#report(this.#reads.splice(0).map((item) => ({ type: 'has-read', item })))
   }
   showJournal(on = !this.journalOpen): void {
     this.journalOpen = on
@@ -3481,7 +3528,8 @@ export class Tale {
     const used = new Set(events.filter((e) => e.type === 'used-item' && e['gone'] === true).map((e) => String(e['item'])))
     for (const event of events) {
       if (isRest(event)) this.#tellRest(event)
-      if (event.type === 'barked') this.#remarks.push(this.#aloud(String(event['line']), String(event['who']), String(event['text']), event['gestures'] as Record<string, string> | undefined, Number(event['pause'] ?? 0)))
+      if (event.type === 'barked') this.#remarks.push(this.#remarkOf(event))
+      if (event.type === 'left-behind') this.#findLeft(String(event['character']))
       if (event.type === 'quest' && known.has(String(event['quest']))) {
         const { name, status, because, text } = this.story.journal(this.game).find((q) => q.quest === event['quest']) ?? { name: content.nameOf(String(event['quest'])), status: '', because: null, text: '' }
         // Whoever fails reads why.

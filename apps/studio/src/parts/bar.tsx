@@ -6,7 +6,7 @@ import { Belt, Cap, Glyph, ItemPicture, useHand, type GlyphName } from '@fukuro/
 export default definePart({
   id: 'bar',
   doc: 'The action bar, always on the screen.',
-  show({ data: { hero, fight, aiming, actions, turn, plight, computer, sets, attacks }, orders, chosen }) {
+  show({ data: { hero, fight, aiming, asks, actions, turn, plight, computer, sets, attacks }, orders, chosen }) {
     const hand = useHand()
     const arming = aiming && (
       <p className="g-arming"><b>{aiming.words}</b>{aiming.note && <span className="g-soft">{aiming.note}</span>}
@@ -24,6 +24,9 @@ export default definePart({
             {attacks && <p key={attacks.left} className="g-attacks-left" role="status" data-asks={attacks.asks || undefined} data-idle={!attacks.reach || undefined}>
               <b>{attacks.left === 1 ? '1 more attack' : `${attacks.left} more attacks`}</b>
               <small>{attacks.asks ? 'End the turn again to give it up' : attacks.reach ? 'Choose whom it is for' : 'Nobody in reach from here'}</small></p>}
+            {asks && <p key={asks.why} className="g-asks" role="alert" data-danger={asks.danger || undefined}>
+              <b>{asks.danger ? `Danger: ${asks.why}` : asks.why}</b>
+              <small>{hand === 'pad' ? <><Cap name={asks.press} /> again</> : asks.again} {asks.deed}</small></p>}
             {arming}
           </div>
         )}

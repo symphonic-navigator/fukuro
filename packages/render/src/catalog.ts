@@ -34,8 +34,14 @@ export interface Figure {
   seconds?: Partial<Record<PoseName, number>>
   /** When its feet come down while it walks, runs or sneaks, counted as `pose` counts. Without it: two steps in 0.44 seconds. */
   tread?(name: PoseName): Tread | null
-  /** Which way it falls when it goes down. Without it: on its back. */
-  falls?: 'back' | 'side'
+  /** Which way it falls when it goes down. Without it: on its back. `limp`: it is not turned at all, and lies down by itself, as `lie` tells it. */
+  falls?: 'back' | 'side' | 'limp'
+  /** How far it has gone down, 0 to 1, before each picture. For those that fall `limp`. */
+  lie?(much: number): void
+  /** Still on its way into the pose it was asked for, such as a snake that winds itself up. Its shadow is drawn anew until it is there. */
+  stirs?(): boolean
+  /** How far from where it stands parts of it may be, in units, if that is more than its height says: the tail of a snake. */
+  room?: number
   /** Called before each picture with how many pixels high the figure is in it, so that it can have fewer triangles from afar. */
   seen?(pixels: number): void
   /** The mouth speaks: `mouth` is what it does right now, `much` from 0 (the face as it is) to 1. Whoever has no such face only moves. */
@@ -118,9 +124,9 @@ export interface LandScape {
    *  in the place of the plain colors of the mood. `level`: how strong, 1 is as in the picture. `seen`: it also stands behind everything, in the place of the haze. */
   around?: { picture: Texture; level?: number; seen?: boolean }
   /** Called before each picture, with the lamps that stand in the scene, and with everybody on it. `leads`: whom the player is looking after
-   *  just now. A wall in front of that one makes way, a wall behind stays. `ours`: one of the party, who may bring light into a dark place. `light`: they carry one that the rules know, such as by a spell. The stage lights figures and ordinary
+   *  just now. A wall in front of that one makes way, a wall behind stays. `ours`: one of the party, who may bring light into a dark place, and for whom `openHouses` opens a house. `light`: they carry one that the rules know, such as by a spell. The stage lights figures and ordinary
    *  materials with it by itself; a land that paints itself uses `CarriedGlow`. */
-  update(now: number, camera: PerspectiveCamera, lamps: PointLight[], people?: { x: number; y: number; height: number; leads?: boolean; ours?: boolean; light?: Glow }[]): void
+  update(now: number, camera: PerspectiveCamera, lamps: PointLight[], people?: { x: number; y: number; /** How high their feet are. */ up?: number; height: number; leads?: boolean; ours?: boolean; light?: Glow }[]): void
   /** How large the picture of the scene is drawn: its share of the canvas on each side. Pictures of your own, such as a reflection,
    *  need not be finer. Called once before the first picture, and whenever it changes. */
   resize?(share: number): void

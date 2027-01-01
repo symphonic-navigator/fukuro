@@ -16,6 +16,7 @@ export { clipTime, cornersOf, figureSkin, modelFigure, modelOf, readGlb, readMod
 export { glowsItself, IRISES, lidsAt, personFigure, PUPILS, SCALES, Wardrobe, type Grown, type PersonColors, type PersonLook } from './person.ts'
 export { Workbench, type Bench, type BenchHands, type Side } from './workbench.ts'
 export { speakWith } from './speaking-model.ts'
+export { Serpent, serpentFigure, type SerpentInfo } from './serpent.ts'
 export { sheetOf, type SheetCell } from './sheet.ts'
 export { cuttable, dissolving, landGlow, landGlowFrom, swinging, tinted } from './shared.ts'
 export { isBehind, segmentsClose, Stage, type StageOptions, type Step } from './stage.ts'

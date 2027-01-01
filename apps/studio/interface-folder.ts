@@ -5,7 +5,7 @@ import { layNames, type Cover } from '@fukuro/rules'
 import { LayoutSchema, layLayouts, LineFileSchema, type Layout, type Line } from '@fukuro/game'
 import { GLYPHS } from '@fukuro/ui/glyphs'
 import { ITEM_ART } from '@fukuro/ui/item-art'
-import { COLORS_OF_A_LOOK, FONTS_OF_A_LOOK, FRAMES, pictureNames, SKIN_NAMES, type SkinName } from '@fukuro/ui/skins'
+import { COLORS_OF_A_LOOK, EVERYWHERE, FONTS_OF_A_LOOK, FRAMES, pictureNames, SKIN_NAMES, type SkinName } from '@fukuro/ui/skins'
 import { parse } from 'yaml'
 import { z } from 'zod'
 import { dirsOf, placesOf, type Where } from './layers.ts'
@@ -23,7 +23,7 @@ const LookSchema = z.strictObject({
   'based-on': z.enum(SKIN_NAMES).default('driftwood'),
   colors: each(COLORS_OF_A_LOOK, style).optional(),
   fonts: each(FONTS_OF_A_LOOK, style).optional(),
-  slice: each(['big', 'small', 'plank'], z.number().int().positive()).optional(),
+  slice: each(['big', 'small', 'plank', 'chosen'], z.number().int().positive()).optional(),
 })
 type Paths = Record<string, string>
 export interface LookFolder {
@@ -104,7 +104,7 @@ function ofOneFolder(dir: string, items?: ReadonlySet<string>): InterfaceFolder 
     }
     shared.looks[id] = {
       ...about, basedOn, fonts: letters, ...(colors ? { colors: colors as Record<string, string> } : {}),
-      frames: pictures(`${id}/frames`, (name) => (names.includes(name) ? null : `no part is called "${name}". Parts are ${[...FRAMES, 'cloth'].join(', ')}, and names can go on with a side and with -dim or -lit: ${names.slice(0, 4).join(', ')}.`)),
+      frames: pictures(`${id}/frames`, (name) => (names.includes(name) ? null : `no part is called "${name}". Parts are ${[...FRAMES, 'cloth', ...EVERYWHERE].join(', ')}, and names can go on with a side and with -dim or -lit: ${names.slice(0, 4).join(', ')}.`)),
       symbols: pictures(`${id}/symbols`, symbol),
       items: pictures(`${id}/items`, (name) => (drawn(name) || shared.items[name] ? null : `the engine has no picture "${name}". One that belongs to every look goes into interface/items.`)),
     }

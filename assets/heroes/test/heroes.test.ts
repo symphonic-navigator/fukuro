@@ -7,7 +7,8 @@ import { HERO_ASSETS, hasFile, takesOf } from '../src/index.ts'
 const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS)
 test.each(HERO_ASSETS.map((a) => [a.id]))('%s has a stand-in while its model is missing', (id) => {
   const figure = catalog.get(id, 'figure')!.build({ asset: id, weapon: 'greatsword' })
-  expect(figure.height).toBeGreaterThan(0.5)
+  // A snake in its coil is low.
+  expect(figure.height).toBeGreaterThan(figure.falls === 'limp' ? 0.25 : 0.5)
   figure.pose('swing', 0.5)
 })
 test('a missing file is no reason to wait', () => {

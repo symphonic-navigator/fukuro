@@ -22,7 +22,7 @@ export interface Paint { color: string; rough: number; metal: number; glow: numb
 const random = (cell: V2, salt = 0): F => hash(floor(cell.x).mul(157.3).add(floor(cell.y).mul(311.7)).add(salt * 17 + 5000)) as F
 
 /** Tilts the surface along a height field, worked out from its change between pixels. */
-function bumped(height: F, strength: number) {
+export function bumped(height: F, strength: number) {
   const [dx, dy, n] = [dFdx(positionView), dFdy(positionView), normalView]
   const [r1, r2] = [cross(dy, n), cross(n, dx)]
   const det = dot(dx, r1)
