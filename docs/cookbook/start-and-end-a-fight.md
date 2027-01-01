@@ -66,3 +66,4 @@ npx vitest run packages/crpg/test/meet.test.ts packages/rules/test/layers.test.t
 - Without `fightRound` nobody comes to help, and a fight in which nobody finds anybody never ends. With it, it ends after three rounds without contact.
 - `state` of the fight is not `world.game`. `endFight` brings it back.
 - Whoever acts outside the fight never gains an action by it: those who come late roll for initiative when they arrive.
+- A fight that the story has called for blocks the story until it has ended. If it could not begin, such as after a fault in a script, `Tale` begins it again when the save is loaded.

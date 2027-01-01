@@ -2732,6 +2732,8 @@ export class Tale {
       const { running } = this.game.story
       if (running?.start === 'trade' && this.#shop(String(running.with['merchant']), true)) return
       if (running?.start === 'retrain') { await this.#again(running.with); continue }
+      // A fight that was called for and never began, such as after a fault: nothing else of the story goes on before it.
+      if (running?.start === 'fight' && !this.fighting) return this.#called(running.with)
       const on = this.story.resume(this.game)
       if (on) return this.#take(on)
       const { journey } = this.game.world
@@ -2756,10 +2758,7 @@ export class Tale {
         if (await this.#talkWith(action.start)) return
         continue
       }
-      if (action.start === 'fight') {
-        const against = [action.with['against'] ?? []].flat().flatMap((id) => this.story.content.members(String(id)))
-        return this.#fight([...new Set([...against, ...game.story.hostile])].filter((c) => game.world.here.includes(c) && !game.story.fates[c]))
-      }
+      if (action.start === 'fight') return this.#called(action.with)
       const sequence = this.#o.sequences?.[action.start]
       if (sequence) {
         await this.#perform(action.start, action.with, sequence, before)
@@ -2774,6 +2773,12 @@ export class Tale {
       this.#tell(done.events)
       this.#settle()
     }
+  }
+  /** The fight the story has called for, and with whoever is hostile anyway. */
+  #called(asked: Record<string, Json>): Promise<void> {
+    const { world, story } = this.game
+    const against = [asked['against'] ?? []].flat().flatMap((id) => this.story.content.members(String(id)))
+    return this.#fight([...new Set([...against, ...story.hostile])].filter((c) => world.here.includes(c) && !story.fates[c]))
   }
   /** Somebody learns everything anew, and the party pays for it only then. */
   async #again({ who, gold: price }: Record<string, Json>): Promise<void> {

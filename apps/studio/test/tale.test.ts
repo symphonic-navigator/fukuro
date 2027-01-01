@@ -726,6 +726,22 @@ describe('from a conversation into a fight', () => {
     expect(later.tale.spots.map((s) => s.key)).toContain('cellar-door')
     expect(later.tale.people.map((id) => later.tale.nameOf(id))).not.toContain('Fat rat')
   })
+  it('a save from after a fight that could not begin begins it, and the story goes on with it', async () => {
+    const game = open()
+    await toTheRats(game)
+    await say(game, 'fight-rats')
+    // As it was when the conversation had asked for the fight and nobody had come to it. Only the fight itself makes an enemy of the rat.
+    const { entry, ...kept } = game.tale.save()
+    const before = JSON.parse(entry!.story) as { story: { hostile: string[] } }
+    before.story.hostile = []
+    const stuck = { ...kept, story: JSON.stringify(before), fighting: false }
+    const later = open({ saved: readSavedTale(stuck)!, state: game.tale.game.world.game })
+    expect(later.tale.game.story.running?.start).toBe('fight')
+    await later.tale.start()
+    expect(later.tale.fighting).toBe(true)
+    await win(later)
+    expect(later.tale.outcome).toBe('won')
+  })
   describe('fight again', () => {
     /** Two rounds later all heroes lie there, and the enemies have moved. */
     async function lose(game: Game) {
