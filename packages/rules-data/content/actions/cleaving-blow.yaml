@@ -1,0 +1,5 @@
+id: action.cleaving-blow
+name: Cleave
+text: A hit goes on to another enemy beside the first. Costs 2 AC until the next turn.
+target: { kind: creature, who: enemies, range: weapon }
+handler: cleave

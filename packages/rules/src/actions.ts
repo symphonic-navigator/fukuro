@@ -710,6 +710,17 @@ export function useAction(w: World, actor: string, given: Action, aim: Aim): voi
   const casterLevel = w.stat(actor, 'level').total
   perform(w, { actor, action, aim, casterLevel, dc: actionDc(w, actor, action), tags: [], level: 0 })
 }
+/** What a stance makes of a single attack on somebody, such as a cleave. Null: it stays a plain attack, with this weapon or against them. */
+export function insteadOfAttack(w: World, actor: string, target: string, weapon = mainWeapon(w, actor), thrown = false): Action | null {
+  if (thrown || weapon !== mainWeapon(w, actor)) return null
+  const casterLevel = w.stat(actor, 'level').total
+  for (const { feature } of w.actives(actor)) {
+    if (!feature.attacksAs) continue
+    const p = { actor, action: w.content.action(feature.attacksAs), casterLevel }
+    if (targetProblem(w, p, target) === null && shortfall(w, p, target) === null) return p.action
+  }
+  return null
+}
 function complete(w: World, command: CastCommand): void {
   const { actor } = command
   const book = spellbooks(w, actor).find((b) => b.id === command.book)!
