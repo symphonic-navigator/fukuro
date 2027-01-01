@@ -107,6 +107,10 @@ export function joinedLand(id: string, catalog: Catalog): LandAsset | undefined 
         resize(share) { for (const { scape } of scapes) scape.resize?.(share) },
         setParts(states) { for (const { scape, parts: own } of scapes) scape.setParts?.(Object.fromEntries(Object.entries(states).filter(([part]) => part in own))) },
         setSky(light) { for (const { scape } of scapes) scape.setSky?.(light) },
+        files() {
+          const each = scapes.map(({ scape }) => scape.files?.() ?? { all: 0, coming: 0 })
+          return { all: each.reduce((sum, it) => sum + it.all, 0), coming: each.reduce((sum, it) => sum + it.coming, 0) }
+        },
         dispose() {
           for (const { scape } of scapes) scape.dispose()
           disposeAll(plain)
