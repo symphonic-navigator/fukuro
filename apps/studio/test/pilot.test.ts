@@ -10,7 +10,7 @@ function table() {
   vi.stubGlobal('HTMLDialogElement', class {})
   vi.stubGlobal('document', { querySelector: () => (window.open ? { dataset: {}, querySelectorAll: () => [], closest: () => null, matches: () => false } : null), querySelectorAll: () => [] })
   const desk = { wheel: null as { kind: string; picked: number | null } | null, setWheel(wheel: { kind: string; picked: number | null } | null) { this.wheel = wheel }, party: ['a', 'b'], selected: 'a', selecting: '', light: null, opened: null, bestiary: { looking: null }, dim() {}, select(id: string) { this.selecting = id } }
-  const studio = { desk, pad: { ...IDLE_PAD }, setPad(next: object) { Object.assign(this.pad, next) }, tale: null, backstage: { combat: { banner: null } }, tray: { lanes: [] }, overture: { now: null }, session: null, commander: null, editor: { scene: {}, tool: {} }, walks: () => false }
+  const studio = { recap: { fight: null, open: false, dark: false, holds: false, offered: false, now: null }, desk, pad: { ...IDLE_PAD }, setPad(next: object) { Object.assign(this.pad, next) }, tale: null, backstage: { combat: { banner: null } }, tray: { lanes: [] }, overture: { now: null }, session: null, commander: null, editor: { scene: {}, tool: {} }, walks: () => false }
   const stage = { camera: { target: { x: 0, y: 0, z: 0 }, distance: 10, look() {} }, pointing: false, setPointer() {}, toScreen: () => null }
   const pilot = new Pilot(studio as unknown as Studio, stage as unknown as Stage)
   return { pilot, desk, studio, window, stage }

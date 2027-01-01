@@ -1048,9 +1048,13 @@ export interface Pages {
       asking: { name: string; n: number; least: number; most: number; side: 'there' | 'bag'; /** What so many would cost. */ cost: { each: string; all: string; purse: Sum } | null } | null
       /** The player wants to go while something lies on the counter. */
       leaving: boolean
+      /** This was left behind after a fight that one can look back at. */
+      canLookBack: boolean
     }
     orders: SiftingOrders & {
       face(side: 'there' | 'bag'): void
+      /** At the fight: who has done what, and its best moments. */
+      lookBack(): void
       /** Takes it, puts it in, or lays one on the counter. */
       press(id: string): void
       /** This one as well. On the counter: all of it. */
@@ -1585,6 +1589,39 @@ export interface Pages {
       lines: readonly LogEntry[]
     }
     orders: { close(): void }
+  }
+  /** After a fight, beside the hero who stands there: who has done what. The film of the best moments belongs to the program. */
+  replay: {
+    data: {
+      /** "Victory", or what the game says instead. */
+      title: string
+      /** "Wick fell in round 4 of 6." */
+      sub: string
+      tab: 'records' | 'everybody'
+      /** Who stands there. */
+      hero: string | null
+      party: readonly { id: string; name: string }[]
+      /** Everybody of the party holds at least one. `watch`: the deed behind it can be seen again. */
+      records: readonly { id: string; /** What it is for: "dealt", "taken", "crits", "felled", "healed", "openings", "way", "unhurt", "hits". */ kind: string; name: string; who: string; whose: string; value: string; note: string; watch: boolean }[]
+      /** Those of the party first. */
+      everybody: readonly { id: string; name: string; ours: boolean; dealt: number; taken: number; healed: number; attacks: number; hits: number; crits: number; felled: number }[]
+      /** What was left behind, or null: nothing. `more`: so many kinds do not stand here. */
+      loot: { things: readonly { id: string; name: string; count: number; quest: boolean; picture: ThingPicture }[]; money: string | null; more: number; /** All of it can be taken with one press. */ takes: boolean } | null
+    }
+    orders: {
+      /** Plays the deed behind a record. */
+      watch(record: string): void
+      look(hero: string): void
+      turn(tab: 'records' | 'everybody'): void
+      /** The best moments again. */
+      film(): void
+      /** Every deed, from the beginning. */
+      whole(): void
+      /** Takes what lies there, and the game goes on. */
+      take(): void
+      /** The game goes on. What lies there is shown as after every fight. */
+      leave(): void
+    }
   }
   /** Large words across the picture: a fight begins, it is won, or a show has something to say. */
   banner: {

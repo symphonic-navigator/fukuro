@@ -498,7 +498,7 @@ describe('a thing that waits for an item', () => {
 /** Into the bag, as a story does it. */
 const give = ({ tale, session }: ReturnType<typeof open>, item: string) => { tale.game = tale.story.report(tale.game, { world: tale.story.host.give(tale.game.world, item, 1), events: [] }).game; session.put(tale.game.world.game) }
 /** What the window of goods is given: as much as a window of a game. */
-const windowOf = ({ tale, session }: { tale: Tale; session: Session }) => () => waresOf({ tale, session, desk: { selected: null, chosen: null, page: null } } as never)
+const windowOf = ({ tale, session }: { tale: Tale; session: Session }) => () => waresOf({ recap: { fight: null }, tale, session, desk: { selected: null, chosen: null, page: null } } as never)
 describe('the window of goods', () => {
   it('gets plain data, and its orders empty a chest', async () => {
     const game = open()

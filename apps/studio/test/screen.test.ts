@@ -29,7 +29,7 @@ async function fight() {
   const desk = new Desk(commander)
   desk.select('brana')
   const seen: string[] = []
-  const studio = { desk, session, commander, tale: null, backstage: { combat: new Combat([], { run: () => undefined } as never) }, overture: { now: null }, shownWhy: null, inspect: (id: string) => seen.push(`inspect ${id}`), stage: { focus: (id: string) => seen.push(`focus ${id}`) }, lookClosely: (id: string) => seen.push(`look ${id}`) } as unknown as Studio
+  const studio = { recap: { fight: null, open: false, dark: false, holds: false, offered: false, now: null }, desk, session, commander, tale: null, backstage: { combat: new Combat([], { run: () => undefined } as never) }, overture: { now: null }, shownWhy: null, inspect: (id: string) => seen.push(`inspect ${id}`), stage: { focus: (id: string) => seen.push(`focus ${id}`) }, lookClosely: (id: string) => seen.push(`look ${id}`) } as unknown as Studio
   const one = (id: string) => ({ id, name: session.snapshot.shown.creatures[id]!.name, hp: 1, maxHp: 1, health: 1, effects: [], dead: false }) as unknown as Hero
   return { studio, session, desk, commander, seen, one, faces: () => facesOf(studio, desk.party.map(one)), turns: () => turnsOf(studio), bar: () => barOf(studio, one(desk.selected!)) }
 }

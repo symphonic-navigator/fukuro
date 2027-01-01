@@ -29,4 +29,6 @@ export function looksSame(a: PadView, b: PadView): boolean {
 /** On the card of a hint, and beside the button of the controller that puts it away. */
 export const GOT_IT = 'Got it'
 /** What B says while large words stand in the picture. */
+/** At the fight that is over. */
+export const LOOK_BACK = 'Look back at the fight'
 export const AWAY = 'Put it away'

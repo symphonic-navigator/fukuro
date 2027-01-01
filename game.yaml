@@ -13,3 +13,4 @@ settings:
   time-to-notice: 2.2
   stop-for-enemies: true
   ended-turns: can-go-on
+  combat: { replay: bosses }

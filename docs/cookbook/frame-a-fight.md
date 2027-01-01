@@ -18,6 +18,7 @@ This happens by itself:
 - A boss falls slowly, and its whole name stands in the picture: `boss: true` on the creature, see [build-a-boss.md](build-a-boss.md).
 - The color of a word over a head says whether it is good for the party. Red numbers are ours, pale ones are theirs. A lost spell is called by its name.
 - Words and dice never lie over each other. The words wait until the last roll has been read, 2.5 seconds at most after it lies, and go at once when a new die falls. This holds for the banner of a show, too.
+- Won fights can be shown once more, with a page of records, if the game switches it on: [look-back-at-a-fight.md](look-back-at-a-fight.md).
 - A click puts the large words away before their time, and so do Esc and B on the controller. Only those at the beginning that wait for the player go on with any press.
 - The combat log keeps all of it.
 

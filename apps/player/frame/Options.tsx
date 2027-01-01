@@ -6,7 +6,7 @@ import { AllHints } from '../../studio/src/gui/FirstHint.tsx'
 import { AllWords } from '../../studio/src/gui/Notes.tsx'
 import { restart } from '../../studio/src/storage.ts'
 import { qualityName } from '../../studio/src/game/quality.ts'
-import { afresh, BATTLES, CRITICALS, FOLLOWS, HASTES, LIGHTNINGS, MINIMAPS, type Settings } from '../../studio/src/settings.ts'
+import { afresh, BATTLES, CRITICALS, FOLLOWS, HASTES, LIGHTNINGS, MINIMAPS, REPLAYS, type Settings } from '../../studio/src/settings.ts'
 import { OVERTURES } from '../../studio/src/game/overture.ts'
 import { Sheet } from './Sheet.tsx'
 import { useFullScreen, type Shown } from './Screens.tsx'
@@ -61,6 +61,7 @@ export function Options(all: Shown & { onReports: () => void }) {
             {one('rolls', 'Rolls on the table', [['all', 'All of them'], ['mine', 'Mine'], ['off', 'None']], 'Each with what it is for and all that is added to it.')}
             {one('follow', 'In a fight the camera follows', FOLLOWS, 'With their target it moves over, and back only if it has to, so that you see where an arrow flies. On your turn it is as you left it.')}
             {one('criticals', 'Critical hits', CRITICALS, 'Time nearly stands still just before the blow lands, and the camera goes around it.')}
+            {studio.looksBack && one('replay', 'Look back at a won fight', REPLAYS, 'Its best moments, and then who has done what. By itself, or from a small sign at the edge that goes away again.')}
             {one('minimap', 'Small map', MINIMAPS, 'On the road, in the corner. The float on its edge shows the way to your quest.')}
             {flag('showUses', 'Always show what can be used', 'On the road, with its name. Otherwise hold Alt, or the right stick.')}
             {flag('hints', 'Hints', 'A small card the first time something comes up. All of them stand under "Controls".')}
