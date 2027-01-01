@@ -550,14 +550,23 @@ export interface Spot {
   stealth: number | null
   perception: number | null
 }
+/** How far one is heard by whoever stands there. Most guards stand still, so it is worked out once for each place they stand in. */
+const ears = new WeakMap<Place, { ground: RunDeps['ground']; key: string; heard: (at: Location) => number }>()
+function earsAt(ground: RunDeps['ground'], place: Place, limit: number, objects: StoryWorld['objects']): (at: Location) => number {
+  const key = `${limit} ${JSON.stringify(objects)}`
+  const old = ears.get(place)
+  if (old?.ground === ground && old.key === key) return old.heard
+  const heard = hearing(ground, place, limit, { objects })
+  ears.set(place, { ground, key, heard })
+  return heard
+}
 /** How well `near`, and everybody who walks with them on tiptoe, could sneak in these places. Throws nothing. */
 export function spotsFor(world: StoryWorld, deps: RunDeps, near: string, places: readonly Location[], feet = 80): Spot[] {
   const { ground, content } = deps
   const { sneaking } = settingsOf(deps)
-  const now = { objects: world.objects }
   const lighting = lightOf(world, deps)
   const lies = (id: string, skill: string) => { const roll = world.rolls[`${id} ${skill}`]; return roll !== undefined && world.game.clock - roll.clock < KEPT }
-  const guards = gazes(world, deps, [near], feet).filter((it) => it.level !== 'aware' && !liesStill(world, deps, it.id)).map(({ id }) => ({ id, search: world.errands[id]?.do === 'search', heard: isAbsorbed(world, deps, id) ? null : hearing(ground, world.places[id]!, sneaking, now) }))
+  const guards = gazes(world, deps, [near], feet).filter((it) => it.level !== 'aware' && !liesStill(world, deps, it.id)).map(({ id }) => ({ id, search: world.errands[id]?.do === 'search', heard: isAbsorbed(world, deps, id) ? null : earsAt(ground, world.places[id]!, sneaking, world.objects) }))
   const inSight = new Set(guards.length > 0 ? foesInSight(world, deps, marching(world, content), lighting) : [])
   const group = groupOf(world, content, near).filter((id) => world.sneaking.includes(id))
   return look(world.game, content, (w) => {
