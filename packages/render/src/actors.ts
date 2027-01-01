@@ -3,6 +3,7 @@ import { RESTING, type Mouth } from '@fukuro/body'
 import { CylinderGeometry, Color, Group, MathUtils, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RingGeometry, SkinnedMesh, TorusGeometry, Vector3, type Object3D } from 'three/webgpu'
 import { time, uniform } from 'three/tsl'
 import type { Catalog, Figure, LandAsset, PoseName } from './catalog.ts'
+import { ashes } from './burning.ts'
 import { ORDER } from './hollows.ts'
 import { boundFigure } from './shared.ts'
 import { landed, USUAL } from './steps.ts'
@@ -38,6 +39,13 @@ export class Actor {
   /** Leans into it, in radians, and is drawn longer by this share: whoever rushes at somebody. */
   lean = 0
   #leans = 0
+  /** No name over them for a while, because there is something better to see. */
+  nameless = false
+  /** Off the ground, in squares, and drawn taller than it is: for whoever is flung into the air. */
+  hop = 0
+  tall = 1
+  /** What is left of it, in its place. */
+  #ashes: Mesh | null = null
   /** Says something right now. */
   talking = false
   /** What the mouth does right now, as long as they speak and somebody can hear it. */
@@ -176,9 +184,21 @@ export class Actor {
     }
     this.#showStand()
     this.#showGlow()
+    this.showAshes(view.remains === 'ashes' ? 1 : 0)
     ;(this.#rimColor.value as Color).set(view.posture === 'dead' ? '#444444' : view.color ?? '#444444')
     this.#fade()
   }
+  /** So much of a heap of ashes, 0 to 1. The figure is still there until `view` says that nothing else remains. */
+  showAshes(share: number): void {
+    if (share <= 0) return void (this.#ashes?.removeFromParent(), this.#ashes = null)
+    const heap = this.#ashes ??= ashes(this.view.space)
+    if (!heap.parent) this.object.add(heap)
+    const wide = Math.max(0.7, this.view.space)
+    heap.scale.set(wide * (0.5 + share * 0.5), wide * share, wide * (0.5 + share * 0.5))
+    heap.position.y = this.view.color === undefined ? 0 : 0.06
+  }
+  /** Its figure is not drawn: there are only ashes. */
+  get #isAshes(): boolean { return this.view.remains === 'ashes' }
   #fade(): void { this.figure.object.traverse((child) => { child.userData['solid'] = this.view.faint ? 0.45 : 1 }) }
   /** Somebody puts something else on. Until its file is there they stay as they are. */
   #change(key: string): void {
@@ -231,7 +251,7 @@ export class Actor {
   /** What does not glow is not drawn. */
   #showGlow(): void { this.#glow.visible = this.view.color !== undefined && this.#glowLevel.value > 0 }
   /** Its shadow changes from picture to picture, more than by breathing. */
-  get moving(): boolean { return this.acting !== null || this.figure.stirs?.() === true || this.lean !== 0 || this.#leans !== 0 || this.#gesture !== null || this.walking || Boolean(this.pace) || this.talking || this.#speaks > 0 || (this.#sat > 0.01 && this.#sat < 0.99) || this.#dying !== (this.#lies ? 1 : 0) || this.#low !== (this.#crouches || (this.view.posture === 'sitting' && this.figure.seconds?.sit === undefined) ? 1 : 0) || Math.abs(FALLEN[this.view.posture] - this.fallen) > 0.01 || Math.abs(this.#turning) > 0.02 }
+  get moving(): boolean { return this.acting !== null || this.figure.stirs?.() === true || this.hop !== 0 || this.tall !== 1 || this.lean !== 0 || this.#leans !== 0 || this.#gesture !== null || this.walking || Boolean(this.pace) || this.talking || this.#speaks > 0 || (this.#sat > 0.01 && this.#sat < 0.99) || this.#dying !== (this.#lies ? 1 : 0) || this.#low !== (this.#crouches || (this.view.posture === 'sitting' && this.figure.seconds?.sit === undefined) ? 1 : 0) || Math.abs(FALLEN[this.view.posture] - this.fallen) > 0.01 || Math.abs(this.#turning) > 0.02 }
   #turning = 0
   /** How far somebody has gone down by themselves, 0 to 1. */
   #dying = 0
@@ -258,7 +278,8 @@ export class Actor {
     // Whoever runs on four feet stays level.
     this.body.rotation.x = aside || limp ? 0 : (-Math.PI / 2) * laid * 0.98 + this.#leans * (1 - laid)
     this.body.rotation.z = aside ? (Math.PI / 2) * laid * 0.94 : 0
-    this.body.position.y = (this.view.color === undefined ? 0 : 0.06) + laid * (aside ? this.figure.height * 0.42 : 0.13 * Math.max(1, this.figure.height))
+    this.body.visible = !this.#isAshes
+    this.body.position.y = this.hop + (this.view.color === undefined ? 0 : 0.06) + laid * (aside ? this.figure.height * 0.42 : 0.13 * Math.max(1, this.figure.height))
     // Lying down pivots around the feet, so move the body back over its base.
     const back = aside ? 0 : laid * this.figure.height * 0.45
     this.body.position.x = Math.sin(this.body.rotation.y) * back
@@ -272,7 +293,7 @@ export class Actor {
     this.#low = MathUtils.clamp(this.#low + (crouches || (rests && !settles) ? dt : -dt) * 4, 0, 1)
     const { walk = 0.16, run, sneak } = this.figure.seconds ?? {}
     // A body that cannot bend its knees is drawn lower.
-    this.body.scale.y = sneak === undefined ? 1 - DUCKS * this.#low : 1
+    this.body.scale.y = this.tall * (sneak === undefined ? 1 - DUCKS * this.#low : 1)
     const low = crouches && sneak !== undefined
     this.#speak(dt)
     this.figure.lie?.(this.fallen < 0.005 ? 0 : this.fallen)

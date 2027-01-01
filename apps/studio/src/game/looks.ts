@@ -1,6 +1,6 @@
 // How creatures look: from who they are and what they wear to the options of a figure.
 import { madeOf } from './noises.ts'
-import { addMonster, canReach, change, depthOf, isWonOver, look, mainWeapon, newGame, partnersIn, profile, sees, sizeOf, SPACE, type Content, type CreatureState, type GameState, type Point, type World } from '@fukuro/rules'
+import { addMonster, canReach, change, depthOf, isWonOver, look, mainWeapon, newGame, partnersIn, profile, sees, sizeOf, space, SPACE, type Content, type CreatureState, type GameState, type Point, type World } from '@fukuro/rules'
 import { CLOTHES, isPerson, PEOPLE as FIGURES } from '@fukuro/assets-heroes'
 import { shownDepth, type ActorView, type CarriedLight, type Look } from '@fukuro/render'
 import { dyingOf, lastingOn, pointsOf } from '@fukuro/crpg'
@@ -127,7 +127,7 @@ const isDrawn = (look: Record<string, unknown> | undefined): look is Look => typ
 function drawingOf(content: Content, definition: string): Look | undefined {
   const look = [definition, ...content.kin(definition)].map((id) => content.creature(id).look).find(isDrawn)
   if (!look) return undefined
-  const { voice: _, ...figure } = look
+  const { voice: _, cries: _c, ...figure } = look
   return figure as Look
 }
 /** A figure for a stat block nobody has drawn yet. */
@@ -199,6 +199,21 @@ export function colorOf(w: World, creature: CreatureState): string {
   if (isFriend(w, creature.id)) return SIDE_COLORS.friends
   return creature.side === 'bystanders' ? SIDE_COLORS.bystanders : SIDE_COLORS.monsters
 }
+/** How whoever dies there ends, by the word `ends` of the ground that lies under one of these squares. */
+export function endOn({ zones, instances }: Pick<GameState, 'zones' | 'instances'>, content: Content, squares: readonly string[]): 'burnt' | null {
+  for (const zone of Object.values(zones)) {
+    const ground = instances[`${zone.id}/effect`]?.feature
+    if (ground?.startsWith('ground.') && zone.squares.some((it) => squares.includes(it)) && lookIn(content, ground)['ends'] === 'burnt') return 'burnt'
+  }
+  return null
+}
+/** What is left of somebody, if it is not a body. `squares`: where they lie. */
+export const remainsOf = (w: World, id: string, squares: readonly string[]): Pick<ActorView, 'remains'> => (w.creature(id).dead && endOn(w.state, w.content, squares) === 'burnt' ? { remains: 'ashes' } : {})
+/** What somebody shouts who burns, and what their ashes have to say: `cries: { burnt: [...] }` in the look of a creature. */
+export function criesOf(creature: CreatureState, content: Content): readonly [string, string?] | null {
+  const { cries } = lookIn(content, creature.definition) as { cries?: { burnt?: readonly [string, string?] } }
+  return cries?.burnt ?? null
+}
 export const postureOf = (w: World, id: string): ActorView['posture'] =>
   w.creature(id).dead ? 'dead' : w.gaveUp(id) ? 'sitting' : !w.isUp(id) || w.has(id, 'feature.asleep') || w.has(id, 'feature.knocked-out') ? 'lying' : w.rule(id, 'prone') ? 'prone' : 'standing'
 export function healthOf(w: World, id: string): number {
@@ -232,7 +247,7 @@ export function actorOf(w: World, id: string, at: Omit<Point, 'layer'> & { layer
   return {
     id, look: lookOf(w, id), at: { ...downAt(w.state, at), ...heightAt(w.state, at) }, space: SPACE[sizeOf(w, id)], color: colorOf(w, creature), label: creature.name,
     health: healthOf(w, id), posture: postureOf(w, id), faint: Boolean(w.rule(id, 'invisible')), ours: w.state.party.some((it) => it.creature === id), against: isAgainst(w, creature),
-    light: lightCarriedBy(w, id), ...(isFlanked(w, id) ? { signs: [FLANKED] } : {}), ...(states.length > 0 ? { states } : {}), ...dyingView(w, id),
+    light: lightCarriedBy(w, id), ...(w.state.encounter?.positions[id] ? remainsOf(w, id, space.squaresOf(w, id).map(space.keyOf)) : {}), ...(isFlanked(w, id) ? { signs: [FLANKED] } : {}), ...(states.length > 0 ? { states } : {}), ...dyingView(w, id),
   }
 }
 /** How high a square of the fight lies, if it does not lie on the ground. */

@@ -116,6 +116,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Dig a pit that somebody falls into and has to climb out of | [dig-a-pit.md](dig-a-pit.md) |
 | Lay a trap, on the ground, a chest or a door; invent one | [add-a-trap.md](add-a-trap.md) |
 | Give ground a look of its own: moss, runes, slime, a sign over blessed water | [paint-the-ground.md](paint-the-ground.md) |
+| Let whoever dies in lava burn as in an early cartoon, with words of their own, or switch it off | [let-somebody-burn-in-a-cartoon.md](let-somebody-burn-in-a-cartoon.md) |
 | Say on whom a skill works, for sure, maybe or not at all, with rings around their feet, how far it goes, when they walk there first, who may strike on the way, and where a song is heard | [say-on-whom-a-skill-works.md](say-on-whom-a-skill-works.md) |
 | Add a team skill, or something that works only beside or across from a friend | [add-a-team-skill.md](add-a-team-skill.md) |
 | Let somebody do something outside of their turn: counter, parry, raise a shield; or change what it costs | [add-a-reaction.md](add-a-reaction.md) |
