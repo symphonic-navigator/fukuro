@@ -6,7 +6,7 @@ import { pickName } from '../../game/chapters.ts'
 import { addRank, swapSpell } from '../../game/level.ts'
 import { bracketsOf, grown } from '../../game/brackets.ts'
 import { numbersOf } from '../../game/numbers.ts'
-import { canGoOn, featCards, featPlaces, forWhat, lostWith, OF_CLASS, POSSIBLE, pressFeat, pressSkill, pressSpell, sift, skillCards, skillsIn, skillWorths, spellCards, type Card, type ListName, type Pressed, type SkillWorth } from '../../game/picking.ts'
+import { canGoOn, featCards, featPlaces, forWhat, forWhich, lostWith, OF_CLASS, POSSIBLE, pressFeat, pressSkill, pressSpell, sift, skillCards, skillsIn, skillWorths, spellCards, type Card, type ListName, type Pressed, type SkillWorth } from '../../game/picking.ts'
 import { actionFacts, saveWords } from '../action-facts.ts'
 import { Asked } from './Asked.tsx'
 import { Cards, ComesTo, Compare, Detail, Head, Leaves, listed, Places, TagKey, TagWords, type Place } from './parts.tsx'
@@ -76,7 +76,7 @@ export function FeatsPage() {
         </div>
         <Detail idle={!card}>{card ? <FeatFacts card={card} cards={cards} /> : <><p className="g-soft">Put the light on a feat.</p>{later.length > 0 && <><h4>You learn more on level</h4><ul className="cs-soon">{later.map((it, i) => <li key={i}><i>{it.level}</i>{it.name}</li>)}</ul></>}</>}</Detail>
       </div>
-      {asked && <Asked title={`${asked.name}: which one?`} options={forWhat(content, asked)!} onPick={(what) => pick(asked.id, what)} onClose={() => setAsk(null)} />}
+      {asked && <Asked title={`${asked.name}: which one?`} options={forWhich(who.as().state, content, who.as().id, asked)} onPick={(what) => pick(asked.id, what)} onClose={() => setAsk(null)} />}
     </>
   )
 }

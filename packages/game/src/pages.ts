@@ -583,6 +583,8 @@ export interface ThingSheet {
   facts: readonly { name: string; value: string }[]
   /** What the magic in it does. */
   magic: readonly { name: string; text: string }[]
+  /** Whoever of the party has feats for this kind of weapon, and which: "Weapon Focus: +1 to hit". */
+  feats: readonly { id: string; name: string; feats: readonly string[] }[]
   /** What it would change for the hero. Null: it is nothing to wear. */
   changes: { title: string; all: readonly { name: string; was: string; now: string; better: boolean }[] } | null
   /** Whether it suits the hero, in words, and who else of the party gets something out of it. Null: there is nothing to say. */

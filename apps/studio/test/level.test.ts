@@ -1,9 +1,9 @@
 // Choosing a level, before it is taken. Numbers from the rulebook.
-import { change, execute, look, openPicks, isOpen, skillRanks, syncFeatures, type GameState, type LevelUp } from '@fukuro/rules'
+import { change, execute, giveItem, look, openPicks, isOpen, skillRanks, syncFeatures, type GameState, type LevelUp } from '@fukuro/rules'
 import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { rulesContent } from '@fukuro/rules-data'
 import { prepare, SceneSchema } from '@fukuro/crpg'
-import { featCards, forWhat, pressFeat } from '../src/game/picking.ts'
+import { featCards, forWhat, forWhich, pressFeat } from '../src/game/picking.ts'
 import { describe, expect, it } from 'vitest'
 import { growthOf } from '../src/gui/screen.ts'
 import { addRaise, addRank, addSpell, alongWords, levelSheet, nextChoice, openWords, picksOf, skillsAsBefore, togglePick, withClass } from '../src/game/level.ts'
@@ -85,6 +85,15 @@ describe('a feat that stands on another one for the same weapon', () => {
     expect(levelSheet(state, content, id, did.plan).problem).toBeNull()
     // Whoever comes around the page is stopped by the rules.
     expect(levelSheet(state, content, id, { ...up, choices: { 'class.fighter': { 'bonus-feat': [`${special}:item.club`] } } }).problem).toBe('Weapon Specialization needs Weapon Focus (Club).')
+  })
+  it('asks for which one with what the hero carries first, and never for a weapon that is of another kind', () => {
+    const { state, id } = fighter(3, 9000, [])
+    const { state: laden } = change(state, content, (w) => { giveItem(w, id, { item: 'item.heavy-mace', name: 'Old Bell Clapper' }); giveItem(w, id, { item: 'item.old-scimitar' }) })
+    const asked = forWhich(laden, content, id, { id: 'feature.weapon-focus' })
+    const mine = Object.fromEntries(asked.filter((it) => it.mine !== null).map((it) => [it.value, it.mine]))
+    expect(mine).toMatchObject({ 'item.heavy-mace': 'Old Bell Clapper', 'item.scimitar': 'Rusty Scimitar' })
+    expect(asked.slice(0, Object.keys(mine).length).every((it) => it.mine !== null)).toBe(true)
+    expect(asked.some((it) => it.value === 'item.old-scimitar')).toBe(false)
   })
   it('says what is missing to somebody without the other one', () => {
     const { state, id } = fighter(3, 9000, [])
