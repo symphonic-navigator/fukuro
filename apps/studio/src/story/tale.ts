@@ -24,7 +24,7 @@ import { answersOf, dialoguesWith, EVERYONE, OWN } from '@fukuro/story'
 import type { CheckDef, CheckView, Effect, Foreseen, Game, HelpView, Json, JournalEntry, Move, OptionView, OutsideEvent, Question, Report, Verdict, Wanting, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import { isPlain, type Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
-import { actorOf, actorsOf, healthOf, lightCarriedBy, SIDE_COLORS } from '../game/looks.ts'
+import { actorOf, actorsOf, healthOf, lightCarriedBy, remainsOf, SIDE_COLORS } from '../game/looks.ts'
 import type { FindsWays } from '../game/minds.ts'
 import { withArranged, type Session } from '../game/session.ts'
 import { Readying } from './ready.ts'
@@ -560,6 +560,7 @@ export class Tale {
       const view = { ...actorOf(w, id, { x: 0, y: 0 }), facing: this.places[id]!.facing, ...this.#seat(id) }
       if (view.posture === 'standing' && restsHere(this.now.world, this.scene, id)) view.posture = 'sitting'
       const { x, y, height } = this.places[id]!
+      Object.assign(view, remainsOf(w, id, [`${Math.floor(x)},${Math.floor(y)}`]))
       view.at = { x: x - view.space / 2, y: y - view.space / 2, height }
       // Bars over everybody's head belong to fights. Between them only wounds count.
       const { health: _, ...calm } = view

@@ -51,6 +51,8 @@ export interface ActorView {
   health?: number
   /** lying: on the ground but alive. sitting: has had enough, and sits where it stood. */
   posture: 'standing' | 'prone' | 'lying' | 'dead' | 'sitting'
+  /** Nothing else is left of them. Only the dead. */
+  remains?: 'ashes'
   /** Half transparent. */
   faint?: boolean
   /** One of the party. A dark landscape can give them light. */
@@ -146,6 +148,9 @@ export type Cue = { sounds?: readonly CueSound[] } & (
   | { type: 'hurt'; who: string }
   | { type: 'dodge'; who: string }
   | { type: 'posture'; who: string; posture: ActorView['posture'] }
+  /** Ends in lava as in an early cartoon: a leap, circles with a burning seat, soot, two eyes, a heap of ashes. `stays`: no heap, they fall over as `posture` says and the soot is gone again.
+   *  `cries`: what they shout while they run, and what the heap has to say. */
+  | { type: 'burnt'; who: string; stays?: 'lying' | 'dead'; cries?: readonly [string, string?] }
   | { type: 'health'; who: string; health: number }
   | { type: 'appear'; actor: ActorView }
   | { type: 'vanish'; who: string }

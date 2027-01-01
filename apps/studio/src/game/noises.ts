@@ -1,6 +1,6 @@
 // Which sounds belong to a step, a blow, a spell or a fall. Only names, best one first: whoever plays them takes the first that somebody has recorded.
 import { naturalAttack, type Action, type Content, type GameEvent, type World } from '@fukuro/rules'
-import type { CueSound, Step } from '@fukuro/render'
+import { BURNING, type CueSound, type Step } from '@fukuro/render'
 
 type Attack = Extract<GameEvent, { type: 'attack' }>
 const word = (look: object | undefined, key: string): string | undefined => { const it = (look as Record<string, unknown> | undefined)?.[key]; return typeof it === 'string' ? it : undefined }
@@ -62,6 +62,9 @@ export function magicSounds(action: Action, at: number): CueSound[] {
 }
 export const fallSounds = (w: World, who: string): CueSound[] => { const made = worn(w, who, false); return [{ at: 0.7, names: [...(made ? [`fall-${made}`] : []), 'fall'] }] }
 
+/** Somebody ends in lava: with the leap, when all is black, and when they fall apart. */
+export const burntSounds = (): CueSound[] => [{ at: BURNING.leaps / BURNING.over, names: ['burnt-leap', 'magic-fire'] }, { at: BURNING.black / BURNING.over, names: ['burnt-poof'] }, { at: BURNING.falls / BURNING.over, names: ['burnt-heap', 'fall'] }]
+
 export interface Noise { names: string[]; loud: number }
 const GAIT = { walk: 0.5, run: 0.7, sneak: 0.12 } as const
 /** Whom the player does not lead stays in the background. */
@@ -76,7 +79,7 @@ export function stepSounds({ who: { look }, gait, surface, leads, near }: Pick<S
   return [{ names, loud }, ...(gear ? [{ names: [`gear-${gear}`], loud: loud * 0.6 }] : [])]
 }
 /** Sounds that have to be there the moment they are wanted. */
-export const isQuick = (name: string): boolean => /^(step|gear|swing|hit|block|shoot|cast|magic|fall|break|smash|trap|ground)(-|$)/.test(name)
+export const isQuick = (name: string): boolean => /^(step|gear|swing|hit|block|shoot|cast|magic|fall|break|smash|trap|ground|burnt)(-|$)/.test(name)
 /** A whole party would sound like a drum roll: whoever comes too soon after another is left out, except the one the player leads. */
 export class Marching {
   #last = -Infinity

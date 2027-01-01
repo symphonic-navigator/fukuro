@@ -27,7 +27,7 @@ const STYLE = `
 .fk-note:empty{display:none}
 .fk-strike{position:absolute;left:0;top:0;padding:0 5px 1px;border-radius:4px;font-size:calc(14px*var(--ui-scale,1));font-weight:800;white-space:nowrap;color:#fff;background:#a32314;box-shadow:0 0 0 1px #000a}
 .fk-word{position:absolute;left:0;top:0;opacity:0;font-weight:800;font-size:calc(19px*var(--ui-scale,1));white-space:nowrap;text-shadow:0 2px 3px #000,0 0 8px #000b}
-.fk-harm{color:#ff6b57}.fk-critical{color:#ffb02e;font-size:calc(27px*var(--ui-scale,1))}.fk-heal{color:#7fe08a}.fk-miss{color:#c9ced8}.fk-good{color:#ffe08a}.fk-info{color:#a9d4ff}.fk-dealt{color:#fff3dc}.fk-bad{color:#ff8a75}.fk-wound{color:#ff3f28;font-size:calc(29px*var(--ui-scale,1))}.fk-grave{color:#ff5a40;font-size:calc(25px*var(--ui-scale,1));animation:fk-grave .25s ease-in-out infinite alternate}@keyframes fk-grave{to{color:#fff;text-shadow:0 2px 3px #000,0 0 14px #ff3b20}}@media(prefers-reduced-motion:reduce){.fk-states,.fk-grave{animation:none}}.fk-miss,.fk-good,.fk-info,.fk-bad{font-size:calc(15px*var(--ui-scale,1))}
+.fk-harm{color:#ff6b57}.fk-critical{color:#ffb02e;font-size:calc(27px*var(--ui-scale,1))}.fk-heal{color:#7fe08a}.fk-miss{color:#c9ced8}.fk-good{color:#ffe08a}.fk-info{color:#a9d4ff}.fk-dealt{color:#fff3dc}.fk-bad{color:#ff8a75}.fk-wound{color:#ff3f28;font-size:calc(29px*var(--ui-scale,1))}.fk-grave{color:#ff5a40;width:max-content;max-width:min(17em,80vw);white-space:normal;text-align:center;font-size:calc(25px*var(--ui-scale,1));animation:fk-grave .25s ease-in-out infinite alternate}@keyframes fk-grave{to{color:#fff;text-shadow:0 2px 3px #000,0 0 14px #ff3b20}}@media(prefers-reduced-motion:reduce){.fk-states,.fk-grave{animation:none}}.fk-miss,.fk-good,.fk-info,.fk-bad{font-size:calc(15px*var(--ui-scale,1))}
 `
 export type Tone = 'harm' | 'heal' | 'miss' | 'good' | 'info' | 'critical' | Bad
 
@@ -70,7 +70,7 @@ export class Labels {
     const seen = new Set<string>()
     for (const actor of actors) {
       const { view } = actor
-      if (view.posture === 'dead' || actor.hidden) continue
+      if (view.posture === 'dead' || actor.hidden || actor.nameless) continue
       seen.add(view.id)
       const label = this.#labels.get(view.id) ?? this.#create(view.id)
       const screen = this.#project(this.#point.set(actor.object.position.x, actor.object.position.y + (1 - actor.fallen * 0.75) * actor.height + 0.28, actor.object.position.z), camera, width, height)
