@@ -900,7 +900,10 @@ export class Commander<B extends Board = Session> {
     if (!intent || !('command' in intent)) return null
     const { command, then } = intent
     // Whoever it is meant for may strike because of the deed itself, as at a trip. That has nothing to do with the walk.
-    if (intent.asks || (then && (this.openingsOf(command).length > 0 || this.openingsOf(command, then).some((id) => id !== then.target)))) return 'danger'
+    if (intent.asks) return 'danger'
+    // Written down is not done: it can be taken back before anybody walks.
+    if (this.session.score?.open) return null
+    if (then && (this.openingsOf(command).length > 0 || this.openingsOf(command, then).some((id) => id !== then.target))) return 'danger'
     return then && this.armed && this.asksToWalk ? 'walk' : null
   }
   /** Asks for the second press if it takes one. True: go. */

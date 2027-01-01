@@ -287,6 +287,15 @@ describe('the yes to a walk', () => {
     await click(orc)
     expect(place('brana')).toMatchObject({ x: 9 })
   })
+  test('is not wanted in the score, where it can be taken back', async () => {
+    const { session, commander, spell, click } = await far([{ monster: 'creature.wolf', at: [2, 2] }])
+    commander.asksToWalk = true
+    session.score.begin()
+    spell('action.ray-of-frost')
+    await click(orc)
+    expect(commander.waitsForYes).toBeNull()
+    expect(session.score.notes.map((n) => n.note.command.type)).toEqual(['move', 'cast'])
+  })
   // The wolf stands beside her.
   const beset = () => far([{ monster: 'creature.wolf', at: [2, 2] }])
   test('is always wanted if somebody may strike on the way', async () => {
