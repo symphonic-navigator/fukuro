@@ -3,7 +3,7 @@ import { begin, prepare, SceneSchema } from '@fukuro/crpg'
 import { currentActor } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
-import { DEFAULTS, paceOf, settingsFrom } from '../src/settings.ts'
+import { DEFAULTS, marchOf, paceOf, settingsFrom } from '../src/settings.ts'
 
 const content = loadRules()
 
@@ -33,4 +33,11 @@ test('whom the camera follows was yes or no once', () => {
   expect(settingsFrom({ follow: true }).follow).toBe(DEFAULTS.follow)
   expect(settingsFrom({ follow: false }).follow).toBe('never')
   expect(settingsFrom({ follow: 'mine' }).follow).toBe('mine')
+})
+test('in fights everybody moves as fast as outside, until the player chooses something else', () => {
+  // 100 % are 60 feet per round of six seconds: two squares a second.
+  expect(marchOf(DEFAULTS)).toBeCloseTo(4)
+  expect(marchOf(settingsFrom({ haste: 3 }))).toBeCloseTo(6)
+  expect(marchOf(settingsFrom({ haste: 3, battle: 1 }))).toBeCloseTo(2)
+  expect(marchOf(settingsFrom({ haste: 1, battle: 'same' }))).toBeCloseTo(2)
 })

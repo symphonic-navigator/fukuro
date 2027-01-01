@@ -1,5 +1,5 @@
 // What a player sets for themselves, once for every game. It is kept in the browser. The page for it: apps/player/frame/Options.tsx, and in the Studio ui/dialogs.tsx.
-import { steeredBy } from '@fukuro/crpg'
+import { BEATS_PER_ROUND, PACE, steeredBy } from '@fukuro/crpg'
 import { ownQualityFrom, type Criticals, type Follow, type Level, type OwnQuality, type QualityChoice } from '@fukuro/render'
 import { keySwaps, type KeySwaps } from '@fukuro/ui'
 import { currentActor, type Content, type GameState } from '@fukuro/rules'
@@ -28,6 +28,8 @@ export interface Settings {
   others: number
   /** How much faster than usual the party walks outside of fights. */
   haste: number
+  /** How much faster than usual everybody moves in a fight, counted as `haste` is. `same`: as the party walks outside. */
+  battle: number | 'same'
   /** Time stops when enemies come in sight who know nothing yet, in games that have it. */
   stops: boolean
   /** How the beginning of a fight is shown. */
@@ -88,7 +90,7 @@ export const FOLLOWS: readonly (readonly [Follow, string])[] = [['target', 'Whoe
 export const CRITICALS: readonly (readonly [Criticals, string])[] = [['short', 'Slow motion, short'], ['great', 'Slow motion, all around'], ['none', 'Like every blow']]
 /** It was yes or no once. */
 const followFrom = (kept: unknown): Follow => (kept === false ? 'never' : FOLLOWS.find(([way]) => way === kept)?.[0] ?? DEFAULTS.follow)
-export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, stops: true, opening: 'full', showBlocked: false, showUses: false, hints: true, minimap: 'view', showAround: true, showGrid: true, showTeam: true, asksToWalk: true, upscale: true, steady: false, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, talk: 0.3, ducking: true, effects: 0.7, showCamera: false, follow: gentle ? 'actor' : 'target', criticals: gentle ? 'none' : 'short', rolls: 'all', look: '', lightning: gentle ? 'soft' : 'full', size: 1, keys: {}, onBreak: 'ask', endTurns: false }
+export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, battle: 'same', stops: true, opening: 'full', showBlocked: false, showUses: false, hints: true, minimap: 'view', showAround: true, showGrid: true, showTeam: true, asksToWalk: true, upscale: true, steady: false, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, talk: 0.3, ducking: true, effects: 0.7, showCamera: false, follow: gentle ? 'actor' : 'target', criticals: gentle ? 'none' : 'short', rolls: 'all', look: '', lightning: gentle ? 'soft' : 'full', size: 1, keys: {}, onBreak: 'ask', endTurns: false }
 
 /** What was kept, with whatever has been added since. Whoever kept one volume for voices and dice keeps it for both. */
 export function settingsFrom(kept: Partial<Omit<Settings, 'follow'>> & { follow?: Follow | boolean }): Settings {
@@ -100,6 +102,12 @@ export function settingsFrom(kept: Partial<Omit<Settings, 'follow'>> & { follow?
 export const choiceOf = ({ quality, ownQuality }: Pick<Settings, 'quality' | 'ownQuality'>): QualityChoice => (quality === 'own' ? ownQuality ?? 'auto' : quality)
 /** The defaults again. What the player has put together with care stays: their keys, and their own quality. */
 export const afresh = ({ keys, ownQuality }: Settings): Settings => ({ ...DEFAULTS, keys, ownQuality })
+
+/** What to choose from for outside of fights, and for fights, where some like to look at every step. */
+export const HASTES = [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3]
+export const BATTLES: readonly (readonly [Settings['battle'], string])[] = [['same', 'As outside of fights'], ...[0.5, 0.75, ...HASTES].map((n) => [n, `${Math.round(n * 100)} %`] as const)]
+/** Squares a second in a fight, at ordinary speed. A round has six seconds. */
+export const marchOf = ({ haste, battle }: Pick<Settings, 'haste' | 'battle'>): number => (battle === 'same' ? haste : battle) * PACE * (BEATS_PER_ROUND / 6)
 
 /** How fast everything goes right now. Turns that nobody steers by hand may have a speed of their own. */
 export function paceOf({ speed, others }: Pick<Settings, 'speed' | 'others'>, state: GameState | undefined, content: Content): number {

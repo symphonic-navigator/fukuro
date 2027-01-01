@@ -51,7 +51,7 @@ Use this when somebody shall be a real 3D model with movements, and not a figure
    "more": { "rest": { "Head": [0, 10, 0] }, "wag": 38 }
    ```
 
-3. Say in `figures.ts` what is in the file. `hit` is the second at which the blow lands, `seconds` how long a pose takes in the game (for `walk` and `run`: one square). Whoever can be one of the party gets a `run` too: at 2.9 squares a second and more they run, which is usual outside of fights. Without it they walk with very quick legs. A pose `sit` is for whoever sits on the ground, such as somebody who sulks ([give somebody a companion](give-somebody-a-companion.md), step 13). Without it the figure is only drawn lower.
+3. Say in `figures.ts` what is in the file. `hit` is the second at which the blow lands, `seconds` how long a pose takes in the game (for `walk` and `run`: one square). Whoever can be one of the party gets a `run` too: at 2.9 squares a second and more they run, which is usual outside of fights. Without it they walk with very quick legs. In a fight the player says how fast everybody moves. Heroes go at exactly that. An enemy whose `walk` takes less than 0.32 seconds for a square, which is what people take, is quicker than the others by as much; one that takes longer keeps up with them. A pose `sit` is for whoever sits on the ground, such as somebody who sulks ([give somebody a companion](give-somebody-a-companion.md), step 13). Without it the figure is only drawn lower.
 
    <!-- from: assets/heroes/src/figures.ts -->
    ```ts

@@ -33,3 +33,9 @@ export function smoothWay(points: Point2[]): Way {
     },
   }
 }
+
+/** Seconds a person takes for one square by the clip of their walk. */
+const PERSON = 0.32
+/** Squares a second in a fight, where people move at `march`. `walk`: the seconds the walk of this body takes for one square.
+ *  Heroes go exactly as fast as the player says. An animal that is quick by nature stays quicker, and the heavy ones hold nobody up. */
+export const paceFor = (march: number, walk: number | undefined, ours: boolean): number => (ours ? march : march * Math.max(1, PERSON / (walk ?? PERSON)))
