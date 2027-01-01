@@ -1,6 +1,6 @@
 // What a scene has planned for its fights: reinforcements, phases of a boss, other goals than to beat everybody.
 // It only looks at the fight as it stands. What has happened already is written down in the world, and saved with it.
-import { look, space, type AnyCommand, type GameState, type Json, type World } from '@fukuro/rules'
+import { holdsOut, look, space, type AnyCommand, type Content, type GameState, type Json, type World } from '@fukuro/rules'
 import { locationIn, standIn } from './ground.ts'
 import { squaresOfPlace, whoIs } from './fixtures.ts'
 import { Draft, freePlace, type RunDeps, type RunEvent } from './run.ts'
@@ -61,12 +61,25 @@ const cleared = (w: World): boolean => !w.present().some((id) => w.isUp(id) && w
 const nameOf = (fight: SceneFight, kind: 'event' | 'goal', index: number, key: string | undefined) => `${fight.key}:${key ?? `${kind}-${index + 1}`}`
 /** Whether this will be true some time, whatever anybody does. Then the others have to be waited for. */
 const certain = (when: When): boolean => Object.entries(when).every(([key, v]) => v === undefined || key === 'round' || key === 'after' || key === 'cleared')
-/** Those who will come for sure and are not here yet. As long as there are any, the fight is not over. */
-export function expected(scene: Scene, world: StoryWorld, here: readonly string[]): string[] {
+/**
+ * Those who will come for sure and are not here yet. As long as there are any, the fight is not over.
+ * Whoever comes by the clock alone is only waited for while somebody the plan is for holds out, or is still to come:
+ * once the boss lies there, nobody waits for his helpers. What asks for `cleared` is a wave of its own.
+ */
+export function expected(scene: Scene, world: StoryWorld, here: readonly string[], content: Content): string[] {
   const happened = world.brawl?.happened ?? {}
   const game = { ...world.game, encounter: world.game.encounter ?? ({ positions: Object.fromEntries(here.map((id) => [id, { x: 0, y: 0, layer: 0 }])), gone: [] } as unknown as NonNullable<GameState['encounter']>) }
-  return [...new Set(scene.fights.filter((f) => fightCounts(f, world, { scene }, game)).flatMap((f) => f.events.flatMap((e, i) => (certain(e.when) && happened[nameOf(f, 'event', i, e.key)] === undefined ? e.do.flatMap((d) => ('enter' in d ? whoIs(scene, world.ids, d.enter) : [])) : []))))]
-    .filter((id) => world.game.creatures[id] && !world.game.creatures[id]!.dead && !here.includes(id))
+  const all = scene.fights.filter((f) => fightCounts(f, world, { scene }, game)).flatMap((f) => {
+    const planned = f.events.flatMap((e, i) => {
+      if (!certain(e.when) || happened[nameOf(f, 'event', i, e.key)] !== undefined) return []
+      const ids = e.do.flatMap((d) => ('enter' in d ? whoIs(scene, world.ids, d.enter) : [])).filter((id) => world.game.creatures[id] && !world.game.creatures[id]!.dead && !here.includes(id))
+      return [{ ids, wave: e.when.cleared !== undefined }]
+    })
+    const leaders = f.with && whoIs(scene, world.ids, f.with, game)
+    const led = !leaders || planned.some((p) => p.ids.some((id) => leaders.includes(id))) || look(game, content, (w) => leaders.some((id) => holdsOut(w, id)))
+    return planned.filter((p) => led || p.wave).flatMap((p) => p.ids)
+  })
+  return [...new Set(all)]
 }
 
 /** Everything whose moment has come. One thing can lead to the next, at the same moment. `world` holds the game of the fight. */

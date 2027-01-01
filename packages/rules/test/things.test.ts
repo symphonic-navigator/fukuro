@@ -189,6 +189,18 @@ it('a fight goes on while others are still to come', () => {
   expect(t.state.encounter!.coming).toEqual([])
 })
 
+it('a fight ends once those who were still to come are called off', () => {
+  const { t, hero, brute } = stage({}, [4, 5], [5, 5])
+  const [late, later] = [t.monster('creature.brute'), t.monster('creature.brute')]
+  t.state.encounter!.coming = [late, later]
+  t.edit((w) => { w.creature(brute).damage = 99; w.checkDown(brute, hero, null) })
+  t.do({ type: 'call-off', creatures: [late] })
+  expect(t.state.encounter).toMatchObject({ winner: null, coming: [later] })
+  t.do({ type: 'call-off', creatures: [later] })
+  expect(t.state.encounter).toMatchObject({ outcome: 'victory', coming: [] })
+  expect(t.state.encounter!.winner).not.toBe(null)
+})
+
 it('goods need a price, and are no keys', () => {
   const faults = (item: object) => checkContent([CORE, pack('test', [...definitions, { id: 'item.fur', name: 'Fur', slot: 'none', goods: true, ...item }], handlers)]).issues.map((i) => [i.id, i.path])
   expect(faults({ price: 3 })).toEqual([])

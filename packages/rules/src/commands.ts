@@ -722,6 +722,13 @@ export const COMMANDS = {
       combat.comeLate(w, c.creatures, c.enmity)
     },
   }),
+  'call-off': command({
+    doc: 'Creatures that were still expected in this fight do not come any more. If nobody else is left to fight, it is over.',
+    schema: z.strictObject({ type: z.literal('call-off'), creatures: z.array(z.string()).min(1) }),
+    turn: false,
+    problem: (w) => (w.state.encounter && w.state.encounter.winner === null ? null : 'there is no fight going on'),
+    run: (w, c) => combat.callOff(w, c.creatures),
+  }),
   escape: command({
     doc: 'Get out of the fight, and stay out of it until it is over. No enemy may be near. `all`: everybody on this side who still stands.',
     schema: z.strictObject({ type: z.literal('escape'), actor, all: z.boolean().default(false) }),

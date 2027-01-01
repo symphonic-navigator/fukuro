@@ -27,7 +27,9 @@ Use this when a fight should have a plot: reinforcements in round 3, a boss who 
          - { key: the-wall, when: { round: 3 }, do: [{ say: Ropes fly over the battlements. They are coming over the wall! }, { enter: [climber-1, climber-2], at: over-the-wall }] }
    ```
 
-   Whoever comes later stands in the scene with `away: true`. As long as they are still to come, the fight is not over.
+   Whoever comes later stands in the scene with `away: true`. As long as they are still to come, the fight is not over, even if no enemy is on their feet.
+
+   Helpers of somebody: name whom they come for in `with`. Once all of those have fallen, nobody waits for `round` and `after` any more, and the fight ends with the last enemy on their feet. If others still fight, the helpers come at their time all the same. Without `with` the fight waits for every wave: right for a siege, wrong for the friends of a boss. A wave with `cleared` is always waited for.
 
    | `when` | True |
    |---|---|
