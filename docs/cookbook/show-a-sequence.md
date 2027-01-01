@@ -46,6 +46,8 @@ Use this when the game shall take the camera for a moment: a gate falls, somebod
    | `wait(seconds)` | Holds the picture |
    | `move(who, movement)` | Somebody does a [movement](make-a-movement.md) once, such as `await stage.move('character.warden', 'curtsy')`. It goes on when the movement is over; without `await` other things happen meanwhile. `who` is a character, or `speaker` for whoever leads the party |
    | `walk(who, { from, to, run })` | Somebody walks or runs, around walls and through doors, until they are there. `from` and `to` are a character, `speaker`, the key of a spot, an object or a passage, or `[x, y]`. What you leave out is where they stand. Only for the eyes: see "Let somebody come running" below |
+   | `say(bark, { on, height })` | Somebody says the lines of a [bark](../authoring/story.md) that fit, heard and read over their head, such as `await stage.say('bark.help')`. It goes on when the last one is said; without `await` other things happen meanwhile. `on` puts the words elsewhere: a character, the key of a spot, an object or a passage, or `[x, y]`; `height` is in feet above it. The story does not count it as said |
+   | `hide(who)` | Somebody is not seen until `hide(who, false)`, or until the sequence is over: they are in a cupboard, or something else stands in for them. They can still speak. `hide('party')` takes everybody in the party out of the picture, for a close-up without backs in the way |
    | `sound(name, { loud, pitch, muffle })` | Plays a [sound](add-a-sound.md) and does not wait for it, such as `stage.sound('gong', { pitch: 0.7 })` |
    | `next()` | The next one of `effects` happens now. Those without a `next()` happen at the end |
    | `with` | What the story said |
@@ -100,6 +102,24 @@ You never put the camera by or fetch it back. The engine does (`camera.push(true
 ```
 
 Somebody goes away the other way round: `await stage.walk(who, { to: [14, 2], run: true })` first, and `go-to` with `to: home` after it. Let them begin and end where the camera does not look. Whoever is to be there at all needs `arrive` before it.
+
+**Beaten without a fight.**
+
+Somebody falls into a well, or is turned to stone. They are gone for good, and what they had shall not be missed. `leave-behind` lays it where they stand, and [the loot opens by itself](add-loot.md) if the game wants that after a fight. A conversation that follows waits until the window is closed.
+
+```ts
+effects: [
+  { do: 'leave-behind', with: { character: 'character.warden' } },
+  { fate: 'character.warden', becomes: 'departed' },
+],
+async show(stage) {
+  await stage.move('character.warden', 'stagger')
+  stage.hide('character.warden')
+  await stage.say('bark.from-the-well', { on: 'well', height: 2 })
+},
+```
+
+Write the same two effects into the node that follows, too. Done twice they change nothing, and the check, which plays without sequences, finds the loot there.
 
 ## Check
 

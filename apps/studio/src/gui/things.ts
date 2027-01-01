@@ -1,6 +1,6 @@
 // Things ready to be shown: the tile, the card with a comparison, and which kinds of them show. For the bag, a chest and a shop.
 // A thing is described by what it is, so goods on a shelf that nobody owns yet work as well as the sword in a hand.
-import { CATEGORIES, differences, FILTERS, fitOf, isFilter, measures, nameOfItem, SORTS, tryOn, without, type Category, type Difference, type Filter, type Fit, type Sort } from '@fukuro/crpg'
+import { CATEGORIES, differences, featsFor, FILTERS, fitOf, isFilter, kindOfWeapon, measures, nameOfItem, SORTS, tryOn, without, type Category, type Difference, type Filter, type Fit, type Sort } from '@fukuro/crpg'
 import type { Sifting, SiftingOrders, Thing, ThingFit, ThingPicture, ThingSheet } from '@fukuro/game'
 import type { Content, GameState, Item, ItemState } from '@fukuro/rules'
 import type { GlyphName } from '@fukuro/ui'
@@ -35,8 +35,12 @@ export const pounds = (n: number): string => `${Math.round(n * 10) / 10}`
 
 const HANDS = { light: 'light', one: 'one-handed', two: 'two-handed' }
 const ARMORS = { light: 'Light armor', medium: 'Medium armor', heavy: 'Heavy armor', shield: 'Shield' }
-function lineOf(item: Item, content: Content): string {
-  if (item.weapon) return `${item.weapon.training === 'exotic' ? 'Exotic' : item.weapon.training === 'martial' ? 'Martial' : 'Simple'} ${HANDS[item.weapon.hands]} weapon`
+function lineOf(item: Item, content: Content, kind: string | null): string {
+  if (item.weapon) {
+    const { training, hands } = item.weapon
+    const words = `${training === 'exotic' ? 'Exotic' : training === 'martial' ? 'Martial' : 'Simple'} ${HANDS[hands]} weapon`
+    return kind ? `${kind}, ${words.toLowerCase()}` : words
+  }
   if (item.armor) return ARMORS[item.armor.kind]
   if (item.slot !== 'none') return content.slots.some((it) => it.id === `slot.${item.slot}`) ? `Worn: ${nameOfSlot(item.slot, content).toLowerCase()}` : item.slot.replace(/^./, (c) => c.toUpperCase()).replaceAll('-', ' ')
   if (item.goods) return 'Trade goods'
@@ -87,14 +91,17 @@ export function verdictOf(state: GameState, content: Content, who: string, party
   const title = fit.has ? `${name} has it` : fit.level === 'unfit' ? `Unsuited for ${name}` : fit.level === 'idle' ? `No gain for ${name}` : `Better for ${name}${fit.mixed ? ', at a price' : ''}`
   return { ...signOfFit(fit)!, title, why: fit.why, party: party.flatMap((one) => { const its = signOfFit(fitFor(state, content, one, item, id, key)); return its ? [{ ...its, id: one, name: state.creatures[one]!.name, on: one === who }] : [] }) }
 }
+/** Whose feats are for this kind of weapon. Who is looked at comes first. */
+export const featsOfParty = (state: GameState, content: Content, who: string | null, party: readonly string[], base: string): ThingSheet['feats'] =>
+  [...party].sort((a, b) => Number(b === who) - Number(a === who)).flatMap((id) => { const feats = featsFor(state, content, id, base); return feats.length > 0 ? [{ id, name: state.creatures[id]!.name, feats: feats.map((it) => (it.brings ? `${it.name}: ${it.brings}` : it.name)) }] : [] })
 /** Everything about a thing. With `who` it says what it would do for that hero. */
-export function sheetOfThing(item: ItemLike, content: Content, compare: { state: GameState; who: string; result: Changed | null } | null, facts: Fact[] = [], quest = false, verdict: ThingSheet['verdict'] = null): ThingSheet {
+export function sheetOfThing(item: ItemLike, content: Content, compare: { state: GameState; who: string; result: Changed | null } | null, facts: Fact[] = [], quest = false, verdict: ThingSheet['verdict'] = null, feats: ThingSheet['feats'] = []): ThingSheet {
   const base = content.item(item.base)
   const magic = [...new Set([...base.features, ...(item.properties ?? [])])].flatMap((p) => { const [feature, choice] = p.split(':'); const it = content.feature(feature!); return it.text && it.text !== base.text ? [{ name: `${it.name}${choice ? ` (${choice})` : ''}`, text: it.text }] : [] })
   const who = compare && compare.state.creatures[compare.who]!.name
   const result = compare?.result
   return {
-    name: nameOfThing(item, content), line: [lineOf(base, content), item.masterwork && !item.enhancement ? 'masterwork' : '', quest ? 'quest item' : ''].filter(Boolean).join(', '), text: base.text ?? '', picture: pictureOfThing(item, content), magic,
+    name: nameOfThing(item, content), line: [lineOf(base, content, kindOfWeapon(content, specOf(item))), item.masterwork && !item.enhancement ? 'masterwork' : '', quest ? 'quest item' : ''].filter(Boolean).join(', '), text: base.text ?? '', picture: pictureOfThing(item, content), magic, feats,
     facts: [...factsOf(base, item.charges), ...facts].map(([name, value]) => ({ name, value })),
     changes: result ? { title: result.worn ? `${who} without it` : `If ${who} wears it`, all: result.changes.map((d) => ({ name: d.name, was: d.was.text, now: d.text, better: d.better })) } : null, verdict,
   }

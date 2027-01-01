@@ -18,4 +18,4 @@ naturalArmor: 1
 attacks: [{ name: Bite, damage: 1d2, types: [piercing, slashing, bludgeoning], features: [feature.adder-bite] }]
 features: [feature.low-light-vision, feature.natural-weapons, feature.weapon-finesse, feature.tiny, feature.climber, feature.no-legs, feature.born-hider, feature.sharp-senses]
 skills: { perception: 1 }
-look: { asset: figure.snake, size: 0.34, fur: "#4d5a3c", belly: "#b9b98a", mark: "#20261a", steps: slither }
+look: { asset: figure.viper, size: 0.34, fur: "#4d5a3c", belly: "#b9b98a", mark: "#20261a", steps: slither }

@@ -18,4 +18,4 @@ attacks:
   - { name: Bite, damage: 1d3, types: [piercing, slashing, bludgeoning], features: [feature.viper-bite] }
 features: [feature.low-light-vision, feature.natural-weapons, feature.climber, feature.no-legs]
 wishes: { feats: [feature.weapon-finesse, feature.toughness, feature.dodge, feature.great-fortitude, feature.improved-initiative, feature.iron-will], skills: [stealth, perception], raise: [dex] }
-look: { asset: figure.snake, size: 0.5, fur: "#6d6b3a", belly: "#c9bd84", mark: "#2f2c1a", steps: slither }
+look: { asset: figure.viper, size: 0.5, fur: "#6d6b3a", belly: "#c9bd84", mark: "#2f2c1a", steps: slither }

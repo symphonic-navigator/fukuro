@@ -95,9 +95,10 @@ export const Verdict = ({ of: { level, mixed, title, why, party } }: { of: NonNu
 )
 const FITS = { good: 'better', idle: 'no gain', unfit: 'unsuited', has: 'has it' }
 /** Everything about a thing, and what it would change. Children stand below. */
-export const ItemCard = ({ of: { picture, name, line, text, facts, magic, changes, verdict }, children }: { of: ThingSheet; children?: ReactNode }) => (
+export const ItemCard = ({ of: { picture, name, line, text, facts, magic, feats, changes, verdict }, children }: { of: ThingSheet; children?: ReactNode }) => (
   <ItemFacts {...seen(picture)} name={name} line={line} text={text} facts={facts.map((it) => [it.name, it.value])} magic={[...magic]}>
     {verdict && <Verdict of={verdict} />}
+    {feats.length > 0 && <div className="g-feats-for" role="group" aria-label="Feats for this kind of weapon">{feats.map((it) => <p key={it.id}><Face id={it.id} /><span><b>{it.name}</b> {it.feats.join(', ')}</span></p>)}</div>}
     {changes && <Changes title={changes.title} changes={[...changes.all]} none="No number changes." />}
     {children}
   </ItemFacts>

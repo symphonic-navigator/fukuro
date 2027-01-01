@@ -1,10 +1,11 @@
 // Remarks in passing: the party comes into a marked area, and somebody says something.
 import { readFileSync } from 'node:fs'
-import { groundOf, prepare } from '@fukuro/crpg'
+import { chooseCommand, groundOf, openStory, prepare, SceneSchema } from '@fukuro/crpg'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog } from '@fukuro/render'
 import { rulesContent } from '@fukuro/rules-data'
-import { loadDefinitions } from '@fukuro/rules-data/node'
+import { currentActor } from '@fukuro/rules'
+import { hero, loadDefinitions } from '@fukuro/rules-data/node'
 import { loadFolder } from '@fukuro/story/node'
 import { expect, it } from 'vitest'
 import { Session } from '../src/game/session.ts'
@@ -75,4 +76,39 @@ it('what a conversation cuts off is said once it is over', async () => {
   expect(tale.talk).toBeNull()
   for (let i = 0; i < 10; i++) { await settle(); pass() }
   expect(shown).toEqual(['Did you hear that?', 'Did you hear that?', 'Two of them. Hungry, and bad at whispering.'])
+})
+it('what a conversation cuts off is forgotten if it turns into a fight, and said again if it does not', async () => {
+  const told = [
+    { id: 'character.herald', summary: 'Stands in the dark.', name: 'Herald', dialogue: 'dialogue.herald' },
+    { id: 'dialogue.herald', summary: 'In the dark.', voice: 'character.herald', start: [{ to: 'who' }], nodes: [{ id: 'who', text: 'Who is there?', options: [{ id: 'us', text: 'We go.', leave: true }, { id: 'you', text: 'Your end.', summary: 'They draw.', effects: [{ hostile: 'character.herald' }], to: 'end' }] }] },
+  ]
+  const hall = SceneSchema.parse({ name: 'Hall', story: 'hall', size: [14, 10], creatures: [{ key: 'brana', hero: { ...hero('fighter', 6) }, at: [5, 5] }, { key: 'herald', character: 'character.herald', monster: 'creature.goblin', side: 'bystanders', at: [7, 5] }] })
+  for (const answer of ['We go.', 'Your end.']) {
+    const { ids, state } = prepare(hall, content, { seed: 5 })
+    const screen = { setActors() {}, play: async () => {}, roll: async () => {}, skip() {}, pose() {}, setStates() {} }
+    const session = new Session(content, screen as never, { scene: { ...hall, creatures: [] }, ids, state } as never)
+    const said: string[] = []
+    const held: Line[] = [{ id: 'dark', who: null, text: 'It is dark in there.' }]
+    const tale: Tale = new Tale({ story: openStory(content, { definitions: told.map((data) => ({ data })) }), scene: hall, ids, ground: groundOf(hall, footprint, land), content, session, screen, leader: () => ids['brana']!, changed: () => {}, random: () => 0.5, bark: (lines) => { said.push(...lines.map((l) => l.text)); return lines.length > 0 ? [] : held.splice(0) } })
+    session.subscribe(() => tale.follow())
+    const until = async (done: () => boolean) => { for (let i = 0; i < 400 && !done(); i++) { tale.tick(0.1); for (let j = 0; j < 8; j++) await Promise.resolve() } }
+    await tale.start()
+    void tale.click(tale.hitAt(tale.middleOf(ids['herald']!)!))
+    await until(() => tale.talk !== null)
+    await tale.choose(tale.talk!.view.options.find((o) => o.text === answer)!)
+    if (answer === 'Your end.') {
+      await until(() => tale.fighting)
+      expect(tale.fighting).toBe(true)
+      for (let i = 0; i < 200 && !tale.outcome; i++) {
+        const { state, question } = session.snapshot
+        if (question) await session.reply(question.options[0]!.id)
+        else await session.order(chooseCommand(state, currentActor(state.encounter!)!, content))
+      }
+      expect(tale.outcome).toBe('won')
+      await tale.goOn()
+    }
+    await until(() => tale.roaming)
+    for (let i = 0; i < 4; i++) await until(() => said.length > 0)
+    expect(said).toEqual(answer === 'We go.' ? ['It is dark in there.'] : [])
+  }
 })

@@ -427,6 +427,20 @@ describe('the story and money', () => {
     world = host.apply(world, { do: 'pay', with: { gold: 100 } }, null)
     expect(moneyIn(world, BAG)).toBe(0)
   })
+  it('lays down what somebody had who is beaten without a fight, once', () => {
+    const { world, ids } = set()
+    const thug = `body:${ids['thug']}`
+    const leave = (from: StoryWorld) => host.apply(from, { do: 'leave-behind', with: { character: 'character.thug' } }, null)
+    const left = leave(world)
+    expect([lootState(left, thug), moneyIn(left, thug), moneyIn(left, `purse:${ids['thug']}`)]).toEqual(['full', 350, 0])
+    expect(names(left, thug)).toContainEqual(['Potion of Cure Light Wounds', 1])
+    expect(left.piles[thug]).toMatchObject({ x: world.places[ids['thug']!]!.x, of: null, name: 'Goblin 1' })
+    expect(leave(left)).toBe(left)
+    // Nobody stands anywhere when a story is only played through: then the party has it.
+    const got = leave({ ...world, places: {} })
+    expect([moneyIn(got, BAG), got.piles]).toEqual([2350, {}])
+    expect(itemsIn(got.game, BAG)).toHaveLength(itemsIn(world.game, BAG).length + itemsIn(left.game, thug).length)
+  })
   it('finds real things in the stash of older saves', () => {
     const { world } = set()
     const old = { ...(host.save(world) as Record<string, unknown>), stash: { 'item.greatsword': 2 } }

@@ -10,6 +10,7 @@ import { layOutWeapons, notePutAway, noteTaken } from './sets.ts'
 import { forgive, moveItem } from './owed.ts'
 import { bookName, excess, fitOf, highestSlot, reserveText, writingLimit, writtenIn } from './prepare.ts'
 import { asksOf, type Content } from './content.ts'
+import { weaponNames } from './combat.ts'
 import { returnPets, syncPets } from './pets.ts'
 import type { World } from './world.ts'
 
@@ -384,8 +385,11 @@ export const levelCap = (w: World, id: string): number => Math.min(Number(w.rule
 export const unmet = (w: World, id: string, pick: string): string[] => needsOf(w, id, pick).filter((it) => !it.met).map(({ text }) => `${w.content.feature(splitChoice(pick)[0]).name} needs ${text}.`)
 /** What a weapon, a school or a skill that a feature was chosen for is called. */
 export const choiceCalled = (content: Content, feature: string, choice: string): string => asksOf(content, content.feature(feature))?.[choice]?.name ?? (content.find(choice) ?? content.school(choice))?.name ?? choice
-/** What somebody has this feature for, such as weapons. */
-const chosenFor = (w: World, id: string, feature: string): string[] => w.actives(id).flatMap((it) => (it.feature.id === feature && typeof it.instance.state['choice'] === 'string' ? [it.instance.state['choice']] : []))
+/** What somebody has this feature for, such as weapons. Older saves may name a weapon that is of a kind now: then it is for the kind too. */
+const chosenFor = (w: World, id: string, feature: string): string[] => w.actives(id).flatMap((it) => {
+  const choice = it.feature.id === feature ? it.instance.state['choice'] : undefined
+  return typeof choice !== 'string' ? [] : choice.startsWith('item.') && w.content.has(choice) ? weaponNames(w.content, choice) : [choice]
+})
 /** Does this feature want to know what it is for, such as the weapon of a weapon feat? */
 export const asksWhatFor = (content: Content, feature: string): boolean => content.feature(feature).asks !== undefined || JSON.stringify({ ...content.feature(feature), text: '' }).includes('$choice')
 /** What a pick comes down to: the features it brings along if it does nothing besides, such as the feat of a combat style. Otherwise itself. */

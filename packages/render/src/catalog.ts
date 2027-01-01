@@ -15,7 +15,7 @@ export interface Footprint { blocks: 'none' | 'movement' | 'sight'; x: number; y
 export interface SeatSpec { at: readonly [number, number]; height: number; facing: number }
 export interface LampInfo { color: string; intensity: number; distance: number; height: number; flicker: number }
 
-export type PoseName = 'idle' | 'walk' | 'run' | 'swing' | 'shoot' | 'bite' | 'cast' | 'hurt' | 'dodge' | 'talk' | 'crouch' | 'sneak' | 'sit'
+export type PoseName = 'idle' | 'walk' | 'run' | 'swing' | 'shoot' | 'bite' | 'cast' | 'hurt' | 'dodge' | 'talk' | 'crouch' | 'sneak' | 'sit' | 'fall'
 /** Poses that go on for as long as they are needed. */
 export const LASTING: ReadonlySet<PoseName> = new Set(['idle', 'walk', 'run', 'talk', 'crouch', 'sneak', 'sit'])
 /** Something to sit on: how high it is, in units, and how far somebody has sat down on it, 0 to 1. */
@@ -30,12 +30,19 @@ export interface Figure {
    *  `clip` names one of the further clips of a model that is to be played in place of the usual one. Whoever has none of that name takes the usual one. */
   pose(name: PoseName, t: number, sitting?: Sitting, clip?: string): void
   /** Poses that take another time than usual, in seconds. For walk, run and sneak it is the time for one square. Only a figure with a time for run is asked to run; the others walk faster.
-   *  Only one with a time for sneak is asked to crouch and to sneak, and only one with a time for sit to sit on the ground; the others are drawn lower. */
+   *  Only one with a time for sneak is asked to crouch and to sneak, and only one with a time for sit to sit on the ground; the others are drawn lower.
+   *  Only one with a time for fall goes down by itself when it dies or faints, and stays as it is at the end of it; the others are laid down as `falls` says. */
   seconds?: Partial<Record<PoseName, number>>
   /** When its feet come down while it walks, runs or sneaks, counted as `pose` counts. Without it: two steps in 0.44 seconds. */
   tread?(name: PoseName): Tread | null
-  /** Which way it falls when it goes down. Without it: on its back. */
-  falls?: 'back' | 'side'
+  /** Which way it falls when it goes down. Without it: on its back. `limp`: it is not turned at all, and lies down by itself, as `lie` tells it. */
+  falls?: 'back' | 'side' | 'limp'
+  /** How far it has gone down, 0 to 1, before each picture. For those that fall `limp`. */
+  lie?(much: number): void
+  /** Still on its way into the pose it was asked for, such as a snake that winds itself up. Its shadow is drawn anew until it is there. */
+  stirs?(): boolean
+  /** How far from where it stands parts of it may be, in units, if that is more than its height says: the tail of a snake. */
+  room?: number
   /** Called before each picture with how many pixels high the figure is in it, so that it can have fewer triangles from afar. */
   seen?(pixels: number): void
   /** The mouth speaks: `mouth` is what it does right now, `much` from 0 (the face as it is) to 1. Whoever has no such face only moves. */

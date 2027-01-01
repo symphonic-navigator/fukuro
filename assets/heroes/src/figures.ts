@@ -1,5 +1,5 @@
 // Heroes with a model of their own. Without the file, or until it has arrived, the figure built by code stands in.
-import { figureFromFile, heldShield, type ShieldShape } from '@fukuro/assets-base'
+import { figureFromFile, serpentFromFile, heldShield, type ShieldShape } from '@fukuro/assets-base'
 import { cornersOf, figureSkin, type Dress, type FigureAsset, type Look, type Model, type ModelInfo } from '@fukuro/render'
 import { DoubleSide, Group, Matrix4, Mesh, MeshStandardMaterial, Vector3, type BufferGeometry, type Material, type Object3D } from 'three/webgpu'
 import { fileBytes, hasFile } from './files.ts'
@@ -137,4 +137,5 @@ export const HERO_ASSETS: FigureAsset[] = [
   hero('figure.rat', 'Giant rat', 'rat.glb', RAT, 'figure.beast', (look) => Number(look['size'] ?? 0.42) / 0.42),
   hero('figure.hound', 'Hound', 'hound.glb', HOUND, 'figure.beast', (look) => Number(look['size'] ?? 0.5) / 0.5),
   hero('figure.wolf', 'Wolf', 'wolf.glb', WOLF, 'figure.beast', (look) => Number(look['size'] ?? 0.55) / 0.55),
+  serpentFromFile({ id: 'figure.viper', name: 'Viper', here: () => hasFile('viper.glb'), bytes: () => fileBytes('viper.glb'), own: '#6e5a43' }),
 ]

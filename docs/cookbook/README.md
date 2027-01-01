@@ -38,6 +38,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Say how risky it is to smash a chest, for the game, a chest or a thing in it | [let-chests-be-smashed.md](let-chests-be-smashed.md) |
 | Add something to read: a letter, a note, a diary the party finds | [add-something-to-read.md](add-something-to-read.md) |
 | Add something that is only there to be sold, such as a pelt or a pound of saffron | [add-trade-goods.md](add-trade-goods.md) |
+| Give a weapon a name of its own, and say which weapon it is in the rules, so that feats count for it | [give-a-weapon-its-own-name.md](give-a-weapon-its-own-name.md) |
 | Make something a quest item, with a mark of its own, that nobody can sell or lose | [make-a-quest-item.md](make-a-quest-item.md) |
 | Add a merchant, with prices and goods that depend on the story | [add-a-merchant.md](add-a-merchant.md) |
 | Let the party rest, set up a camp, and swap companions | [let-the-party-rest-and-swap.md](let-the-party-rest-and-swap.md) |
@@ -67,6 +68,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let enemies use a new spell or ability well | [let-enemies-use-an-ability.md](let-enemies-use-an-ability.md) |
 | Move slow work off the main thread | [let-a-worker-help.md](let-a-worker-help.md) |
 | Add furniture, a house, a lamp or a tree, also from a model file, and make it easy to find | [add-an-asset.md](add-an-asset.md) |
+| Let stones lie around: boulders, slabs, pebbles, rubble, with moss and wear | [make-a-stone.md](make-a-stone.md) |
 | Dress a scene by hand: drag things into it, turn and color them, strew a wood | [dress-a-scene-by-hand.md](dress-a-scene-by-hand.md) |
 | Draw a floor, stairs, or a thing that moves | [draw-a-floor-or-stairs.md](draw-a-floor-or-stairs.md) |
 | Let heroes heal, bless and drink potions while nobody fights | [let-heroes-use-abilities-on-the-road.md](let-heroes-use-abilities-on-the-road.md) |
@@ -114,6 +116,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Dig a pit that somebody falls into and has to climb out of | [dig-a-pit.md](dig-a-pit.md) |
 | Lay a trap, on the ground, a chest or a door; invent one | [add-a-trap.md](add-a-trap.md) |
 | Give ground a look of its own: moss, runes, slime, a sign over blessed water | [paint-the-ground.md](paint-the-ground.md) |
+| Let whoever dies in lava burn as in an early cartoon, with words of their own, or switch it off | [let-somebody-burn-in-a-cartoon.md](let-somebody-burn-in-a-cartoon.md) |
 | Say on whom a skill works, for sure, maybe or not at all, with rings around their feet, how far it goes, when they walk there first, who may strike on the way, and where a song is heard | [say-on-whom-a-skill-works.md](say-on-whom-a-skill-works.md) |
 | Add a team skill, or something that works only beside or across from a friend | [add-a-team-skill.md](add-a-team-skill.md) |
 | Let somebody do something outside of their turn: counter, parry, raise a shield; or change what it costs | [add-a-reaction.md](add-a-reaction.md) |
@@ -155,6 +158,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Give a scene weather: rain one hears, a storm with lightning and thunder | [make-weather.md](make-weather.md) |
 | Let code choose the music | [add-a-music-script.md](add-a-music-script.md) |
 | Give a person or a creature a 3D model with movements | [add-a-creature-model.md](add-a-creature-model.md) |
+| Give something without legs a body: a snake, an eel | [bring-a-body-without-legs.md](bring-a-body-without-legs.md) |
 | Bring a 3D model into a game without touching the engine, let embers and eyes of a model glow | [bring-a-model-into-a-game.md](bring-a-model-into-a-game.md) |
 | Bring people that look like photographs, with light in their skin and their own face as a portrait | [bring-people-that-look-real.md](bring-people-that-look-real.md) |
 | Let the player make a hero: classes, looks, hairstyles, voices, the first day | [let-the-player-make-a-hero.md](let-the-player-make-a-hero.md) |

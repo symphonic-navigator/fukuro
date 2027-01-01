@@ -6,7 +6,7 @@ import { pickName } from '../../game/chapters.ts'
 import { addRank, swapSpell } from '../../game/level.ts'
 import { bracketsOf, grown } from '../../game/brackets.ts'
 import { numbersOf } from '../../game/numbers.ts'
-import { canGoOn, featCards, featPlaces, forWhat, lostWith, OF_CLASS, POSSIBLE, pressFeat, pressSkill, pressSpell, sift, skillCards, skillsIn, skillWorths, spellCards, type Card, type ListName, type Pressed, type SkillWorth } from '../../game/picking.ts'
+import { canGoOn, featCards, featPlaces, forWhat, forWhich, lostWith, OF_CLASS, POSSIBLE, pressFeat, pressSkill, pressSpell, sift, skillCards, skillsIn, skillWorths, spellCards, type Card, type ListName, type Pressed, type SkillWorth } from '../../game/picking.ts'
 import { actionFacts, saveWords } from '../action-facts.ts'
 import { Asked } from './Asked.tsx'
 import { Cards, ComesTo, Compare, Detail, Head, Leaves, listed, Places, TagKey, TagWords, type Place } from './parts.tsx'
@@ -76,7 +76,7 @@ export function FeatsPage() {
         </div>
         <Detail idle={!card}>{card ? <FeatFacts card={card} cards={cards} /> : <><p className="g-soft">Put the light on a feat.</p>{later.length > 0 && <><h4>You learn more on level</h4><ul className="cs-soon">{later.map((it, i) => <li key={i}><i>{it.level}</i>{it.name}</li>)}</ul></>}</>}</Detail>
       </div>
-      {asked && <Asked title={`${asked.name}: which one?`} options={forWhat(content, asked)!} onPick={(what) => pick(asked.id, what)} onClose={() => setAsk(null)} />}
+      {asked && <Asked title={`${asked.name}: which one?`} options={forWhich(who.as().state, content, who.as().id, asked)} onPick={(what) => pick(asked.id, what)} onClose={() => setAsk(null)} />}
     </>
   )
 }
@@ -100,10 +100,12 @@ function FeatFacts({ card, cards }: { card: Card; cards: readonly Card[] }) {
     return bracketsOf(alone.state, content, id, mine ?? card.id)
   }, [alone, card.id])
   const had = card.on ? [] : (forWhat(content, card) ?? []).filter((it) => it.there).map((it) => it.label)
+  const suits = useMemo(() => (known ? forWhich(alone.state, content, id, card).filter((it) => it.ready && (!it.there || card.on)) : []), [alone, card.id, card.on])
   const opens = cards.filter((it) => content.feature(it.id).prerequisites.some((p) => 'feature' in p && p.feature === card.id))
   return (
     <>
       <h3>{card.name}</h3><TagWords tags={card.tags} /><p><Told>{card.text}</Told><ComesTo of={comesTo} /></p>
+      {suits.length > 0 && <p className="cs-suits">In your weapon sets: {listed(suits.map((it) => `${it.label} (${it.mine})`))}.</p>}
       {had.length > 0 && <p className="g-soft">There already for: {listed(had)}.</p>}
       {more && (more.length > 0 ? <Compare list={more} /> : <p className="g-soft">Your basic numbers stay the same. It counts when the moment comes.</p>)}
       {needs.length > 0 && <><h4>It needs</h4><ul className="cs-needs">{needs.map((it) => <li key={it.text} data-met={known ? (it.met ? 'yes' : 'no') : undefined}>{known && <span aria-hidden>{it.met ? '✓' : '✗'}</span>}{capital(it.text)}</li>)}</ul></>}

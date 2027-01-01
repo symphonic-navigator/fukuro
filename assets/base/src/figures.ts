@@ -1,10 +1,11 @@
 // Figures: jointed miniatures with a readable silhouette. Everything that makes one different is an option of its look.
 import {
-  BoxGeometry, CapsuleGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, SphereGeometry, TorusGeometry, type BufferGeometry, type Material, type Object3D,
+  Bone, BoxGeometry, BufferGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Group, IcosahedronGeometry, Mesh, Skeleton, SkinnedMesh, SphereGeometry, TorusGeometry, Uint16BufferAttribute, type Material, type Object3D,
 } from 'three/webgpu'
+import { serpentFigure } from '@fukuro/render'
 import type { Figure, FigureAsset, Look, PoseName, Sitting, Tread } from '@fukuro/render'
 import { shield, type ShieldShape, TWO_HANDED, weapon } from './gear.ts'
-import { paint, wood } from './materials.ts'
+import { figurePaint, paint, wood } from './materials.ts'
 import { assemble } from './merge.ts'
 
 export interface HumanoidLook extends Look {
@@ -733,66 +734,79 @@ function toad(raw: Look): Figure {
   }
 }
 
-/** A snake: links on one line, which wind through a wave. */
+/** A snake as long as three times its size: one skin over a row of bones. How it lies and slithers is the work of `serpentFigure`. */
 function snake(raw: Look): Figure {
   const { size = 0.5, fur = '#6d6b3a', belly = '#c9bd84', eyes = '#ffb52e', mark = '#2f2c1a' } = raw as BeastLook & { mark?: string }
-  const LINKS = 26
-  const object = new Group()
-  const root = joint(0, 0, 0, object)
-  root.scale.setScalar(size / 0.5)
-  const [scales, under, dark] = [paint(fur, { rough: 0.45, noise: 0.35, scale: 40 }), paint(belly, { rough: 0.5 }), paint(mark, { rough: 0.45 })]
-  const thick = (i: number) => 0.052 * Math.min(1, 0.55 + i * 0.09) * Math.min(1, 0.12 + (LINKS - i) * 0.1)
-  const links = Array.from({ length: LINKS }, (_, i) => {
-    const link = joint(0, 0, 0, root)
-    put(new SphereGeometry(thick(i), 10, 8).scale(1, 0.85, 1.5), i % 4 === 1 ? dark : scales, link)
-    return link
-  })
-  const head = joint(0, 0, 0, root)
-  put(new SphereGeometry(0.058, 12, 9).scale(1.05, 0.62, 1.4), scales, head, 0, 0, 0.035)
-  put(new SphereGeometry(0.05, 12, 9).scale(0.95, 0.4, 1.35), under, head, 0, -0.018, 0.035)
-  for (const side of [-1, 1]) put(new SphereGeometry(0.011, 8, 6), paint(eyes, { glow: 1.6, noise: 0 }), head, side * 0.043, 0.02, 0.07)
-  const tongue = joint(0, -0.005, 0.11, head)
-  for (const side of [-1, 1]) put(new BoxGeometry(0.004, 0.003, 0.06), paint('#a8202a'), tongue, side * 0.005, 0, 0.03).rotation.y = side * 0.16
-  assemble(object, false)
-  return {
-    object, height: size * 0.95, falls: 'side',
-    pose(name, t) {
-      root.position.set(0, 0, 0)
-      const strike = name === 'swing' || name === 'shoot' || name === 'cast' ? keys(t, [0, 0], [0.35, -0.35], [0.5, 1], [0.68, 0.7], [1, 0]) : 0
-      if (name === 'hurt' || name === 'dodge') root.position.z = -keys(t, [0, 0], [0.3, 0.12], [1, 0])
-      const going = name === 'walk'
-      const [pace, wide] = going ? [t * 7, 0.12] : [t * 0.7, 0.15]
-      const raised = going ? 0.03 : 0.26
-      // The first links stand up, the others wind behind them.
-      for (const [i, link] of links.entries()) {
-        const up = Math.max(0, 1 - i / 8)
-        const behind = Math.max(0, i - 6)
-        link.position.set(Math.sin(behind * 0.55 + pace) * wide * Math.min(1, behind / 5), 0.045 + raised * up * up, 0.2 - i * (going ? 0.045 : 0.03) + strike * 0.24 * up)
-      }
-      for (const [i, link] of links.entries()) { const to = links[Math.max(0, i - 1)]!.position; if (i > 0) link.lookAt(link.position.clone().multiplyScalar(2).sub(to)) }
-      const first = links[0]!.position
-      head.position.set(first.x + (going ? 0 : Math.sin(t * 0.9) * 0.02), first.y + 0.01, first.z + 0.03)
-      head.rotation.set(-Math.max(0, strike) * 0.35, going ? 0 : Math.sin(t * 0.6) * 0.3, 0)
-      tongue.scale.z = Math.max(0.01, Math.sin(t * 5) * Math.sin(t * 1.1))
-    },
+  // Made one unit long, and then drawn at its size.
+  const [RINGS, AROUND, BONES] = [64, 12, 34]
+  const thick = (v: number) => 0.027 * (v < 0.09 ? 0.85 : 1) * Math.min(1, Math.sqrt(v * 30)) * (v < 0.6 ? 1 : 1 - ((v - 0.6) / 0.4) ** 1.4 * 0.95)
+  const [position, tint, surface, joints, weights, index] = [[], [], [], [], [], []] as number[][] as [number[], number[], number[], number[], number[], number[]]
+  const [scales, under, dark] = [new Color(fur), new Color(belly), new Color(mark)]
+  const HEAD = 0.085
+  const places = [HEAD, ...Array.from({ length: BONES }, (_, i) => HEAD + ((i + 1) * (0.985 - HEAD)) / BONES)]
+  for (let i = 0; i < RINGS; i++) for (let j = 0; j <= AROUND; j++) {
+    const [v, a] = [i / (RINGS - 1), (j / AROUND) * Math.PI * 2]
+    // The head is wider than the neck, and flat.
+    const skull = Math.max(0, 1 - Math.abs(v - 0.05) / 0.045)
+    const r = thick(v)
+    position.push(Math.cos(a) * r * (1 + skull * 0.35), Math.sin(a) * r * (1 - skull * 0.15), -v)
+    const back = Math.sin(a)
+    const zigzag = Math.abs(((v * 15) % 1) - 0.5) * 2 - 0.5
+    ;(back < -0.35 ? under : v > 0.07 && back > 0 && Math.abs(Math.cos(a) - zigzag * 0.7) < 0.4 ? dark : scales).toArray(tint, tint.length)
+    surface.push(0.45, 0, 0, 0.2)
+    const at = Math.max(0, Math.min(BONES, (v - HEAD) / (places[1]! - HEAD)))
+    const bone = Math.min(BONES - 1, Math.floor(at))
+    joints.push(bone, bone + 1, 0, 0)
+    weights.push(1 - (at - bone), at - bone, 0, 0)
+    if (i < RINGS - 1 && j < AROUND) { const [k, m] = [i * (AROUND + 1) + j, (i + 1) * (AROUND + 1) + j]; index.push(k, k + 1, m, k + 1, m + 1, m) }
   }
+  // Eyes and tongue belong to the same skin, so that all of it is one mesh.
+  const TONGUE = BONES + 1
+  const stick = (shape: BufferGeometry, color: string, bone: number, glow = 0) => {
+    const [at, first] = [shape.getAttribute('position'), position.length / 3]
+    for (let i = 0; i < at.count; i++) { position.push(at.getX(i), at.getY(i), at.getZ(i)); new Color(color).toArray(tint, tint.length); surface.push(0.3, 0, glow, 0); joints.push(bone, 0, 0, 0); weights.push(1, 0, 0, 0) }
+    index.push(...Array.from(shape.index!.array, (i) => i + first))
+  }
+  for (const side of [-1, 1]) stick(new SphereGeometry(0.0055, 8, 6).translate(side * 0.022, 0.012, 0.048 - HEAD), eyes, 0, 0.9)
+  const mouth = [-0.004, -0.006] as const
+  for (const side of [-1, 1]) stick(new BoxGeometry(0.003, 0.002, 0.045).translate(0, 0, 0.022).rotateY(side * 0.16).translate(side * 0.003, ...mouth), '#a8202a', TONGUE)
+  const skin = new BufferGeometry()
+  const fill = (name: string, values: number[], n: number) => skin.setAttribute(name, new Float32BufferAttribute(values, n))
+  fill('position', position, 3); fill('tint', tint, 3); fill('surface', surface, 4); fill('skinWeight', weights, 4)
+  fill('grain', position.slice(0, position.length / 3).fill(160), 1)
+  skin.setAttribute('skinIndex', new Uint16BufferAttribute(joints, 4))
+  skin.setIndex(index).computeVertexNormals()
+  const body = new Group()
+  const bones = places.map((d, i) => { const bone = Object.assign(new Bone(), { name: i === 0 ? 'Head' : `Spine${i - 1}` }); bone.position.z = -d; body.add(bone); return bone })
+  const mesh = new SkinnedMesh(skin, figurePaint(false))
+  body.add(mesh)
+  const tongue = Object.assign(new Bone(), { name: 'Tongue' })
+  tongue.position.set(0, mouth[0], HEAD + mouth[1])
+  bones[0]!.add(tongue)
+  body.updateMatrixWorld(true)
+  mesh.bind(new Skeleton([...bones, tongue]))
+  return serpentFigure(body, { length: size * 3 })
 }
 
-/** A chest that is none. The box and the lid are those of `prop.chest`, so that nobody sees the change. */
-function mimic(raw: Look): Figure {
+/** The box and the lid of another chest. The lid has its origin in the hinge. */
+export interface ChestShell { box: Object3D; lid: Object3D }
+/** A chest that is none. The box and the lid are those of `prop.chest`, so that nobody sees the change, or those of a `shell` of the same size. */
+export function mimic(raw: Look, shell?: ChestShell): Figure {
   const { size = 1, wood: plank = '#6b4423', lid: top = '#5d3a1d', metal = '#c08f35', flesh = '#8e2f3c', eyes = '#ffcf3a' } = raw as MimicLook
   const object = new Group()
   const root = joint(0, 0, 0, object)
   root.scale.setScalar(size)
   const [box, gold, meat, maw, bone] = [wood(plank, 'x'), paint(metal, { metal: 0.8, rough: 0.35 }), paint(flesh, { rough: 0.35, noise: 0.35, scale: 20 }), paint('#2a0a10', { rough: 0.9 }), paint('#efe6cf', { rough: 0.4 })]
   const body = joint(0, 0, 0, root)
-  put(new BoxGeometry(0.78, 0.32, 0.48), box, body, 0, 0.16, 0)
+  if (!shell) put(new BoxGeometry(0.78, 0.32, 0.48), box, body, 0, 0.16, 0)
   put(new BoxGeometry(0.69, 0.012, 0.39), maw, body, 0, 0.322, 0)
-  for (const x of [-0.28, 0.28]) put(new BoxGeometry(0.06, 0.318, 0.5), gold, body, x, 0.159, 0)
-  put(new BoxGeometry(0.12, 0.14, 0.03), gold, body, 0, 0.26, 0.25)
+  if (!shell) {
+    for (const x of [-0.28, 0.28]) put(new BoxGeometry(0.06, 0.318, 0.5), gold, body, x, 0.159, 0)
+    put(new BoxGeometry(0.12, 0.14, 0.03), gold, body, 0, 0.26, 0.25)
+  }
   // The lid turns around its rear edge.
   const lid = joint(0, 0.32, -0.24, body)
-  put(new CylinderGeometry(0.24, 0.24, 0.78, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), wood(top, 'x'), lid, 0, 0.012, 0.24)
+  if (!shell) put(new CylinderGeometry(0.24, 0.24, 0.78, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), wood(top, 'x'), lid, 0, 0.012, 0.24)
   put(new BoxGeometry(0.77, 0.02, 0.47), maw, lid, 0, 0.012, 0.24)
   put(new SphereGeometry(0.2, 14, 8).scale(1.6, 0.28, 0.95), meat, lid, 0, -0.005, 0.22)
   const tooth = (parent: Object3D, x: number, y: number, z: number, long: number, down: boolean) => put(new ConeGeometry(0.026, long, 7).rotateX(down ? Math.PI : 0), bone, parent, x, y + (down ? -long / 2 : long / 2), z)
@@ -827,6 +841,13 @@ function mimic(raw: Look): Figure {
   const fist = put(new SphereGeometry(0.11, 12, 9).scale(1.1, 0.8, 1.1), meat, arm.at(-1)!, 0, 0, 0.16)
   fist.castShadow = true
   assemble(object, false)
+  // They have pictures of their own, so they stay out of the one body.
+  if (shell) {
+    lid.position.copy(shell.lid.position)
+    shell.lid.position.set(0, 0, 0)
+    body.add(shell.box)
+    lid.add(shell.lid)
+  }
   const reach = (out: number, high: number) => arm.forEach((part, i) => {
     part.scale.setScalar(i === 0 ? Math.max(0.001, out) : 1)
     part.rotation.x = i === 0 ? -1.1 * high - 0.15 : 0.32 * high - 0.06 * (1 - high)

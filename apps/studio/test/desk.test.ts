@@ -487,6 +487,9 @@ test('crawling is aimed at a square beside them', async () => {
   const square = { point: { x: 2.5, y: 3.5 }, square: { x: 2, y: 3 }, actor: null, thing: null }
   commander.point(square)
   expect(commander.hint()).toMatchObject({ title: 'Crawl 5 feet', openings: ['orc'] })
+  // The orc may strike, so the second press goes.
+  commander.click(square)
+  await new Promise((resolve) => setTimeout(resolve, 420))
   commander.click(square)
   await settled()
   while (session.snapshot.question) { await session.reply('no'); await settled() }

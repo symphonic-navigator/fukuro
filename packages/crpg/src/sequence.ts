@@ -15,6 +15,8 @@ export interface SequenceShot {
 export interface SequenceSound { loud?: number; pitch?: number; muffle?: number }
 /** A way somebody goes for the eyes: `from` and `to` are the key of a spot, an object or a passage, somebody, "speaker", or a place in squares. Without them it is where they stand. */
 export interface SequenceWalk { from?: string | readonly [number, number]; to?: string | readonly [number, number]; /** Not at a walk. */ run?: boolean }
+/** Where the words of somebody stand: at the key of a spot, an object or a passage, somebody, or a place in squares, and `height` feet above it. Without `on` they stand over the head of whoever speaks. */
+export interface SequenceVoice { on?: string | readonly [number, number]; height?: number }
 /** What a sequence can do while it has the camera. Once it is over, also by a skip, nothing here answers any more. */
 export interface SequenceStage {
   /** What the story said with "start". */
@@ -28,6 +30,12 @@ export interface SequenceStage {
   /** Somebody walks or runs, around walls and through doors, until they are there. Where they stand afterwards is up to the effects, such as "go-to": call next() for it first and leave out `to`.
    *  Whoever is not there, or finds no way, leaves it out. */
   walk(who: string, how: SequenceWalk): Promise<void>
+  /** Somebody says the lines of a bark that fit: one hears them, and reads them over their head. It goes on when the last one is said.
+   *  The story hears nothing of it, for whoever skips the sequence has not heard it either. */
+  say(bark: string, how?: SequenceVoice): Promise<void>
+  /** Somebody is not seen until the sequence is over, or until they are shown again: they are in a cupboard, or something else stands in for them. They can still speak.
+   *  "party" is everybody in the party, for a close-up without backs in the way. */
+  hide(who: string, hidden?: boolean): void
   /** A sound of the game or of the engine, by its name. Nothing waits for it. One that nobody has recorded is silent. */
   sound(name: string, how?: SequenceSound): void
   /** Now the next one of the effects happens. */

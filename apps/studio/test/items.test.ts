@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import { Desk, type Held } from '../src/game/desk.ts'
 import { Messages } from '../src/game/messages.ts'
 import { artOf, auraOf, glyphOfSlot, qualityOf, signOf } from '../src/game/item-looks.ts'
-
+import { sheetOfThing } from '../src/gui/things.ts'
 const content = loadRules()
 
 test('every item of the rules has a picture of its own', () => {
@@ -69,4 +69,8 @@ test('a click only shows a thing, and pointing elsewhere comes back to it', () =
 })
 test('a scroll and a wand carry the sign of their spell', () => {
   expect(['item.scroll-of-fireball', 'item.wand-of-sleep', 'item.longsword', 'item.potion-of-haste', 'item.gone'].map((id) => signOf(id, content))).toEqual(['fireball', 'sleep', null, null, null])
+})
+test('the card of a weapon with a name of its own says what it is, and whose feats are for it', () => {
+  const line = (base: string, name: string | null = null) => sheetOfThing({ base, name }, content, null).line
+  expect([line('item.heavy-mace'), line('item.heavy-mace', 'Old Bell Clapper')]).toEqual(['Simple one-handed weapon', 'Heavy Mace, simple one-handed weapon'])
 })

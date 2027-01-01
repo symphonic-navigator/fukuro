@@ -4,7 +4,7 @@ import type { Pages, Sum, Ware } from '@fukuro/game'
 import type { ItemLike } from '../game/desk.ts'
 import { MONEY, placeName, placeOf, type Line, type Side } from '../story/goods.ts'
 import type { Studio } from '../studio.ts'
-import { changesFor, fitFor, pounds, sheetOfThing, showsFit, sifted, siftingOf, siftingOrders, signOfFit, thingOf, verdictOf, type Fact } from './things.ts'
+import { changesFor, featsOfParty, fitFor, pounds, sheetOfThing, showsFit, sifted, siftingOf, siftingOrders, signOfFit, thingOf, verdictOf, type Fact } from './things.ts'
 import { readyOf } from './weapon-sets.ts'
 
 const likeOf = ({ spec: { item, ...rest } }: Line): ItemLike => ({ base: item, ...rest })
@@ -61,7 +61,7 @@ export function waresOf(studio: Studio): Pages['goods'] {
       name: goods.name, trades, note: goods.beside.kind === 'containers' ? goods.beside.note ?? null : null, keeper: keeper && state.creatures[keeper] ? keeper : null,
       there: there.shown.map((it) => wareOf('there', it)), bag: bag.shown.map((it) => wareOf('bag', it)), money: money > 0 ? { id: placeName('there', MONEY), words: say(money), marked: goods.isMarked('there', MONEY) } : null,
       side: goods.side, sifting: siftingOf(kinds, view, passing), purse: say(goods.purse), weight: { now: pounds(load), most: weight.most === null ? null : pounds(weight.most), tooMuch: weight.most !== null && load > weight.most },
-      now: line || onMoney ? desk.chosen : null, about: line && sheetOfThing(likeOf(line), content, compare, factsOf(at.side, line), line.category === 'quest', tells && who ? verdictOf(state, content, who, desk.party, likeOf(line), line.items[0] ?? null, line.keeper ? line.items[0]! : line.key) : null), canAsk: line !== null && line.most > 1 && line.because === null,
+      now: line || onMoney ? desk.chosen : null, about: line && sheetOfThing(likeOf(line), content, compare, factsOf(at.side, line), line.category === 'quest', tells && who ? verdictOf(state, content, who, desk.party, likeOf(line), line.items[0] ?? null, line.keeper ? line.items[0]! : line.key) : null, tells ? featsOfParty(state, content, who, desk.party, likeOf(line).base) : []), canAsk: line !== null && line.most > 1 && line.because === null,
       marked: { side: marks.side, count: marks.ids.length }, canTakeAll: goods.canTakeAll, waiting: goods.waiting,
       counter: !sum ? null : {
         get: say(sum.get), give: say(sum.give), there: goods.laid('there').map((it) => wareOf('there', it.line)), bag: goods.laid('bag').map((it) => wareOf('bag', it.line)),

@@ -1,6 +1,6 @@
 // Brings the pictures of a look onto the page: as one sheet of styles, so that no element carries an address around.
 import { setScenery } from './scenery.ts'
-import { COLORS_OF_A_LOOK, FONTS_OF_A_LOOK, FRAMES, LIGHTS, ownSkin, picturesFor, sidesOf, skinCalled, skinOf } from './skins.ts'
+import { COLORS_OF_A_LOOK, EVERYWHERE, FONTS_OF_A_LOOK, FRAMES, LIGHTS, ownSkin, picturesFor, sidesOf, skinCalled, skinOf } from './skins.ts'
 import { fetchPictures } from '../pictures.ts'
 
 // @ts-ignore Vite puts the list here. The type check of a game does not know Vite.
@@ -45,6 +45,12 @@ async function paintSide(look: string, side: string, find: Finder): Promise<void
       const slice = picked.name && own?.slice?.[kind]
       rules.push(`.ui-frame-${kind}>.ui-skin>${at}>.${light}{--img:url("${await get(picked, ours)}")${same ? ';filter:brightness(1.35)' : ''}${slice ? `;--slice:${slice}` : ''}}`)
     })),
+    // Shown by variables of the whole page (see wearSkin), so one of the sides brings them.
+    ...(side === sidesOf(look)[0] ? EVERYWHERE : []).map(async (name) => {
+      const picked = pick([name], name)
+      const slice = picked.name && own?.slice?.[name]
+      rules.push(`:root{--${name}-${look}:url("${await get(picked, name)}")${slice ? `;--${name}-slice-${look}:${slice}` : ''}}`)
+    }),
     get(pick(picturesFor('cloth', base), `cloth-${base}`), `cloth-${base}`).then((src) => rules.push(`.ui-skin>${at}{--cloth:url("${src}")}`)),
   ])
   const sheet = document.createElement('style')
@@ -85,6 +91,10 @@ export function wearSkin(name: string | null | undefined): void {
   for (const key of COLORS_OF_A_LOOK) set(`--skin-${key}`, colors[key])
   // What shines around a chosen thing. Ours have a warmer one than their lamp.
   set('--skin-glow', own?.colors?.lamp)
+  for (const name of EVERYWHERE) {
+    set(`--${name}`, `var(--${name}-${skin})`)
+    set(`--${name}-slice`, own?.slice?.[name] === undefined ? undefined : `var(--${name}-slice-${skin})`)
+  }
   for (const use of FONTS_OF_A_LOOK) {
     const font = own?.fonts?.[use]
     set(`--skin-font-${use}`, font === undefined ? undefined : typeof font === 'string' ? font : `"${fontOf(skin, use)}", var(--usual-font-${use})`)

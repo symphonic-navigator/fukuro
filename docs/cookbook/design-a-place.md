@@ -77,6 +77,8 @@ A game keeps its places in its own folder: the same files under `code/assets/<pl
        - { state: state.cellar-open, shows: open }
    ```
 
+Stones that lie around come from a few numbers: [make-a-stone.md](make-a-stone.md).
+
 ## Check
 
 ```sh

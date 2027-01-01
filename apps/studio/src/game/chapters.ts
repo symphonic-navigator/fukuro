@@ -1,6 +1,6 @@
 // What there is to decide about a hero, chapter by chapter: what is chosen, and how much is left. What a game does not have gets no chapter. A choice of a class
 // has one of its own, under its own name, unless it is about feats: those stand together on one page. Recipe: docs/cookbook/let-the-player-make-a-hero.md.
-import { ABILITIES, alignmentWord, choiceName, splitChoice, type Ability, type Content } from '@fukuro/rules'
+import { ABILITIES, alignmentWord, choiceCalled, choiceName, splitChoice, type Ability, type Content } from '@fukuro/rules'
 import { ABILITY_SHORT, optionsAfter, picksOf, type PickGroup } from './level.ts'
 import type { Making } from './making.ts'
 import type { GlyphName } from '@fukuro/ui'
@@ -23,10 +23,10 @@ export const holdsFeats = ({ shelf, options, picked }: PickGroup, content: Conte
 /** "Weapon Focus (Club)". */
 export function pickName(content: Content, pick: string): string {
   const [feature, what] = splitChoice(pick)
-  return `${content.feature(feature).name}${what ? ` (${optionsAfter(content, feature)?.find((it) => it.value === what)?.label ?? what})` : ''}`
+  return `${content.feature(feature).name}${what ? ` (${choiceCalled(content, feature, what)})` : ''}`
 }
 /** In a chapter that bears the name of the feature the kind is enough: "Favored Enemy: Undead". */
-export const nameIn = (content: Content, pick: string, chapter: string): string => { const [feature, what] = splitChoice(pick); return what && content.feature(feature).name === chapter ? optionsAfter(content, feature)?.find((it) => it.value === what)?.label ?? what : pickName(content, pick) }
+export const nameIn = (content: Content, pick: string, chapter: string): string => { const [feature, what] = splitChoice(pick); return what && content.feature(feature).name === chapter ? choiceCalled(content, feature, what) : pickName(content, pick) }
 export const few = (names: string[]): string | null => (names.length === 0 ? null : names.length > 2 ? `${names[0]}, ${names[1]} +${names.length - 2}` : names.join(', '))
 /** "Lawful good", or what the leanings of the game call it. */
 export function standsWord({ stands }: Pick<Making, 'stands'>, alignment: string): string {

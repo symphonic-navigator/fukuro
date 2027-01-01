@@ -6,7 +6,7 @@ import { AllHints } from '../../studio/src/gui/FirstHint.tsx'
 import { AllWords } from '../../studio/src/gui/Notes.tsx'
 import { restart } from '../../studio/src/storage.ts'
 import { qualityName } from '../../studio/src/game/quality.ts'
-import { afresh, BATTLES, CRITICALS, FOLLOWS, HASTES, LIGHTNINGS, MINIMAPS, REPLAYS, type Settings } from '../../studio/src/settings.ts'
+import { afresh, BATTLES, CONFIRMS, CRITICALS, FOLLOWS, HASTES, LIGHTNINGS, MINIMAPS, REPLAYS, type Settings } from '../../studio/src/settings.ts'
 import { OVERTURES } from '../../studio/src/game/overture.ts'
 import { Sheet } from './Sheet.tsx'
 import { useFullScreen, type Shown } from './Screens.tsx'
@@ -66,7 +66,7 @@ export function Options(all: Shown & { onReports: () => void }) {
             {flag('showUses', 'Always show what can be used', 'On the road, with its name. Otherwise hold Alt, or the right stick.')}
             {flag('hints', 'Hints', 'A small card the first time something comes up. All of them stand under "Controls".')}
             {settings.hints && <Row onClick={() => studio.setHintsRead([])}><span className="words"><b>Show the hints again</b><small>Each of them comes once more</small></span></Row>}
-            {flag('asksToWalk', 'Ask before walking into range', 'In a fight, when a hero has to walk before a skill or a shot: the first press shows the way, the second one goes. Off, one press does both. If somebody may strike on the way, or it leads through fire or a trap you know of, the game always asks.')}
+            {one('confirms', 'Confirm moves in a fight', CONFIRMS, 'Auto: one press moves, unless it is dangerous: somebody may strike on the way, you would stand between two enemies, or the ground there hurts. Then the second press goes. Always: also before every walk that leads to a skill or a shot. Off: nobody asks, not even before fire.')}
             {flag('showGrid', 'Show the grid', 'In a fight, while you plan a move.')}
             {flag('showTeam', 'Show where friends help', 'Signs on the squares of a planned move: flanking, and skills of a team.')}
           </>
