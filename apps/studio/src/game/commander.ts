@@ -53,6 +53,8 @@ interface Goal {
   cost: Cost
   /** Whether it works from a place, asked with them standing there. */
   works: (w: World) => boolean
+  /** Too far away from these all the same: asked first, because it is quick. */
+  reach?: { of: readonly string[]; feet: number }
   /** Whether it also does all it is made for there. Such a place comes first, as long as nothing bad lies on the way. */
   whole?: (at: Point) => boolean
   /** It lowers their guard: better beside nobody. */
@@ -99,7 +101,7 @@ export class Commander<B extends Board = Session> {
   #asked: { order: string; at: number } | null = null
   #listeners = new Set<() => void>()
   #kits: { state: GameState; of: Map<string, Ability[]> } | null = null
-  #cache: { state: GameState; options: Options | null; threatened: Set<string>; walks: Map<string, Options['moves'][number] | null> } | null = null
+  #cache: { state: GameState; options: Options | null; threatened: Set<string>; walks: Map<string, MoveOption | null>; ways: Map<string, { move: MoveOption; risk: number }[]> } | null = null
   #version = 0
   /** The strike at the end of a walk. */
   #next: { actor: string; command: AnyCommand } | null = null
@@ -270,7 +272,7 @@ export class Commander<B extends Board = Session> {
     const { state } = this.session.snapshot
     const { actor } = this
     if (this.#cache?.state !== state || this.#cache.options?.actor !== (actor ?? undefined)) {
-      this.#cache = { state, options: actor ? this.#read((w) => optionsFor(w, actor)) : null, threatened: actor ? this.#read((w) => threatenedSquares(w, actor)) : new Set(), walks: new Map() }
+      this.#cache = { state, options: actor ? this.#read((w) => optionsFor(w, actor)) : null, threatened: actor ? this.#read((w) => threatenedSquares(w, actor)) : new Set(), walks: new Map(), ways: new Map() }
     }
     return this.#cache
   }
@@ -933,7 +935,7 @@ export class Commander<B extends Board = Session> {
     const action = this.session.content.action(aim.id)
     const p = { actor, action, casterLevel: aim.casterLevel }
     const works = (w: World) => all.every((id) => targetProblem(w, p, id) === null)
-    const goal: Goal = { key: `${aim.id} ${aim.casterLevel} ${[...new Set(all)].sort().join()}`, cost: option.cost, works, open: this.#lowersGuard(aim) }
+    const goal: Goal = { key: `${aim.id} ${aim.casterLevel} ${[...new Set(all)].sort().join()}`, cost: option.cost, works, open: this.#lowersGuard(aim), reach: { of: all, feet: option.range } }
     if (!all.every((id) => option.targets.find((t) => t.target === id)?.problem === null)) return this.#goTo({ ...goal, ...(all.length === 1 ? { whole: (at: Point) => this.#lacks(aim, all[0]!, at) === null } : {}) }, options)
     return action.attack === 'ranged-touch' ? this.#goNearer(goal, all, tagsOf(action), options) : null
   }
@@ -1056,18 +1058,31 @@ export class Commander<B extends Board = Session> {
     const walk = this.#walkTo(goal, options)
     return walk ? { type: 'move', actor: options.actor, path: walk.path } : null
   }
+  /** Where one could go first, the best ways before the others. Through something bad only if there is no other way, and then the player is asked. `open`: beside an enemy is a risk as well. */
+  #waysInOrder(options: Options, cost: Cost, open: boolean): { move: MoveOption; risk: number }[] {
+    const known = this.#known()
+    const id = `${cost} ${open}`
+    let ways = known.ways.get(id)
+    if (!ways) {
+      const beside = new Set(open ? this.#read((w) => options.moves.concat(options.shortcuts).filter(({ at }) => space.squaresAt(space.map(w), at, space.sideOf(w, options.actor)).some((square) => known.threatened.has(space.keyOf(square)))).map(({ at }) => space.keyOf(at))) : [])
+      ways = this.#waysBefore(options, cost).map((move) => ({ move, risk: this.risks(move.path).length + Number(beside.has(space.keyOf(move.at))) }))
+        .sort((a, b) => Number(a.move.harmful) - Number(b.move.harmful) || a.risk - b.risk || a.move.cost - b.move.cost)
+      known.ways.set(id, ways)
+    }
+    return ways
+  }
   /** The best square one move away from which it works: one where it does all it is made for, then few risks, then few steps. */
-  #walkTo({ key, cost, works, whole, open = false, wish = false }: Goal, options: Options): MoveOption | null {
+  #walkTo({ key, cost, works, whole, open = false, wish = false, reach }: Goal, options: Options): MoveOption | null {
     const known = this.#known()
     const id = `${key} ${cost} ${open}`
     const old = known.walks.get(id)
     if (old !== undefined) return old
-    const side = this.#read((w) => space.sideOf(w, options.actor))
-    const beside = (at: Point) => open && this.#read((w) => space.squaresAt(space.map(w), at, side)).some((square) => known.threatened.has(space.keyOf(square)))
-    // Through something bad only if there is no other way, and then the player is asked.
-    const ways = this.#waysBefore(options, cost).map((move) => ({ move, risk: this.risks(move.path).length + Number(beside(move.at)) }))
-      .filter(({ move, risk }) => !wish || (risk === 0 && !move.harmful))
-      .sort((a, b) => Number(a.move.harmful) - Number(b.move.harmful) || a.risk - b.risk || a.move.cost - b.move.cost).map(({ move }) => move)
+    const all = this.#waysInOrder(options, cost, open).filter((way) => !wish || (way.risk === 0 && !way.move.harmful)).map(({ move }) => move)
+    // A reach of 10 feet goes one square farther across a corner than feet are counted.
+    const ways = !reach ? all : this.#read((w) => {
+      const [map, side, goals] = [space.map(w), space.sideOf(w, options.actor), reach.of.map((it) => space.squaresOf(w, it))]
+      return all.filter(({ at }) => { const from = space.squaresAt(map, at, side); return goals.every((to) => space.distanceOf(map, from, to) <= reach.feet + 5) })
+    })
     const there = (move: MoveOption) => look(this.#standingAt(move.at), this.session.content, works)
     // Never through something bad, only to do more.
     const full = whole && ways.find((move) => !move.harmful && there(move) && whole(move.at))

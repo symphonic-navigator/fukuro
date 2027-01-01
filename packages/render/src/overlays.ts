@@ -62,7 +62,7 @@ const arc = (x: number, r: number, from: number, to: number, steps: number): Fla
 const pincer = (): BufferGeometry => fine([-1, 1].map((side) => stroke([[side * 0.22, -0.14], [side * 0.09, 0], [side * 0.22, 0.14]], 0.042, false)))
 /** Two small links of a chain: together. */
 const links = (): BufferGeometry => fine([-1, 1].map((side) => stroke(arc(side * 0.07, 0.105, 0, 2 * Math.PI, 28), 0.032, true)))
-type Band = NonNullable<Overlays['pairs']>[number] & { colors?: { light: string; rim: string } }
+type Band = NonNullable<Overlays['pairs']>[number] & { colors?: { light: string; rim: string }; /** How much broader than usual. */ broad?: number }
 /** Uneven ground: where the sheets lie, and which squares show the grid. */
 export interface Ground { height(x: number, y: number): number; open(x: number, y: number): boolean }
 /** The sheets win against ground that is a hand higher than they think. */
@@ -273,7 +273,7 @@ export class SquareOverlay {
       places.forEach(({ at }, i) => mesh.setMatrixAt(i, matrix.makeTranslation(at.x, this.#lies(at), at.y)))
       mesh.instanceMatrix.needsUpdate = true
     }
-    this.#setPairs([...pairs, ...runs.map(({ risky = false, shut = false, ...run }): Band => ({ ...run, head: true, colors: { light: shut ? RUN.shut : risky ? RUN.risky : RUN.light, rim: RUN.rim } })), ...strikes.map(({ from, to }): Band => ({ from, to, head: true, free: 0.12, colors: STRIKE }))])
+    this.#setPairs([...pairs, ...runs.map(({ risky = false, shut = false, ...run }): Band => ({ ...run, head: true, colors: { light: shut ? RUN.shut : risky ? RUN.risky : RUN.light, rim: RUN.rim } })), ...strikes.map(({ from, to }): Band => ({ from, to, head: true, free: 0.12, colors: STRIKE, broad: 1.8 }))])
   }
   /** Halfway between two places, where a band between them lies. */
   middle(from: Point2, to: Point2): Vector3 {
@@ -287,7 +287,7 @@ export class SquareOverlay {
     if (key === this.#pairsKey) return
     this.#pairsKey = key
     for (const old of [...this.#pairs.children] as Mesh[]) { old.removeFromParent(); old.geometry.dispose(); (old.material as MeshBasicNodeMaterial).dispose() }
-    for (const { from, to, free = 0, head = false, faint = false, colors: { light, rim } = HELP } of pairs) {
+    for (const { from, to, free = 0, head = false, faint = false, colors: { light, rim } = HELP, broad = 1 } of pairs) {
       const long = Math.hypot(to.x - from.x, to.y - from.y)
       const [dx, dy] = [(to.x - from.x) / Math.max(0.01, long), (to.y - from.y) / Math.max(0.01, long)]
       const [start, end] = [Math.min(0.32, long / 4), Math.max(long / 3, long - free)]
@@ -301,11 +301,11 @@ export class SquareOverlay {
         const { r, g, b } = new Color(color)
         const first = positions.length / 3
         const steps = Math.max(1, Math.ceil((neck - start) * 4))
-        for (let i = 0; i <= steps; i++) for (const side of [-1, 1]) positions.push(...place(start - more + ((neck - start + more) * i) / steps, side * wide))
+        for (let i = 0; i <= steps; i++) for (const side of [-1, 1]) positions.push(...place(start - more + ((neck - start + more) * i) / steps, side * wide * broad))
         for (let i = 0; i < steps; i++) { const a = first + i * 2; index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
         if (head) {
           const a = positions.length / 3
-          positions.push(...place(neck - more, -0.16 - more), ...place(neck - more, 0.16 + more), ...place(end + more * 1.6, 0))
+          positions.push(...place(neck - more, -0.16 * broad ** 0.5 - more), ...place(neck - more, 0.16 * broad ** 0.5 + more), ...place(end + more * 1.6, 0))
           index.push(a, a + 1, a + 2)
         }
         while (colors.length < positions.length) colors.push(r, g, b)

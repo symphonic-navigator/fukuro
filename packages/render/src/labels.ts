@@ -133,7 +133,7 @@ export class Labels {
       return true
     })
   }
-  /** The letters on the arrows of those who would strike on the way, each in the middle of its arrow. */
+  /** The letters on the arrows of those who would strike on the way, each above the middle of its arrow. */
   strikes(all: readonly { at: Vector3; text: string }[], camera: PerspectiveCamera, width: number, height: number): void {
     while (this.#strikes.length > all.length) this.#strikes.pop()!.remove()
     for (const [i, { at, text }] of all.entries()) {
@@ -141,7 +141,7 @@ export class Labels {
       if (node.textContent !== text) node.textContent = text
       const screen = this.#project(this.#point.copy(at), camera, width, height)
       node.style.display = screen ? '' : 'none'
-      if (screen) node.style.transform = `translate(${screen.x.toFixed(1)}px,${screen.y.toFixed(1)}px) translate(-50%,-50%)`
+      if (screen) node.style.transform = `translate(${screen.x.toFixed(1)}px,${screen.y.toFixed(1)}px) translate(-50%,calc(-100% - 10px))`
     }
   }
   #create(id: string) {
