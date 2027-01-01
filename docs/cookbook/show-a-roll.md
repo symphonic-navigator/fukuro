@@ -45,6 +45,7 @@ Use this when something new rolls a d20 and the player should see the die: which
 6. A save that ends something the creature already has, such as poison: `ends: true` in the options of `ctx.save`. The slip then says that it is still at work.
 7. If the player aims first, set `coats: coats(parts, roll)` in the hint. `parts` are the counted bonuses, `roll` is the same roll as in step 1. The hint then paints the die bonus by bonus.
 8. To show a die anywhere else, use the component: `<Die value={14} />` is a plain one, `<Percent value={57} goal={21} />` the pair for a number up to 100, `<Die faces={faces} value={14} fall={{ from: { x: 0, y: 400 }, seconds: 1 }} />` falls and comes to lie on 14.
+9. Where the dice lie is not up to the event. `apps/studio/src/game/dice-place.ts` decides it. In a window at least twice as wide as high they lie at the right side, below the small map or left of it, so that the middle stays free. Otherwise, and when so many fall at once that they would reach the middle, they lie beside whom the roll is about. Something new that stands at the right side belongs into `Table` there, with a line in `apps/studio/test/dice-place.test.ts`; if it comes while dice lie there, add its class to the `panel` in `Lane` of `apps/studio/src/ui/Dice.tsx`, and the dice move out of its way.
 
 ## Check
 

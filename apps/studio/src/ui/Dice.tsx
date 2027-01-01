@@ -2,7 +2,8 @@
 import { tells, type Coat } from '@fukuro/crpg'
 import { goodFaces } from '@fukuro/rules'
 import { Die, FaceBand, Percent, solid, toUi, uiHeight, uiWidth, unitSize } from '@fukuro/ui'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { asideFor, SLIP } from '../game/dice-place.ts'
 import { falls, type Falling } from '../game/tray.ts'
 import type { Studio } from '../studio.ts'
 import { signed } from './parts.tsx'
@@ -59,29 +60,37 @@ function Pool({ dice, size, from, word, wasted }: { dice: readonly Thrown[]; siz
   )
 }
 
-/** How wide a slip is, and about how high. */
-const SLIP = { width: 330, height: 74 }
 /** Below this height of the window two slips are all there is room for. */
 const LOW = 560
 /** Below the order of turns. */
 const TOP = 160
-/** Where the die comes to lie: beside whom it is about, but never under the panels. The slips lie on its far side, or at the top where the window is narrow. */
+/** Where the die comes to lie: at the right side of a wide window, otherwise beside whom it is about, but never under the panels. The slips lie on its far side, or at the top where the window is narrow. */
 function placeFor(studio: Studio, die: Falling, lane: number, second: boolean) {
   // The log beside the table takes its part of it.
-  const [w, h] = [uiWidth() - (studio.side !== null && uiWidth() >= 900 ? 28 * unitSize() : 0), uiHeight()]
-  const size = Math.round(Math.max(92, Math.min(150, Math.min(w, h) * 0.17)))
-  const narrow = w < 2.2 * size + 1.5 * SLIP.width
+  const taken = studio.side !== null && uiWidth() >= 900 ? 28 * unitSize() : 0
+  const [wide, h] = [uiWidth() - taken, uiHeight()]
+  const size = Math.round(Math.max(92, Math.min(150, Math.min(wide, h) * 0.17)))
+  // My dice come from my hand at the lower edge, those of the others from beyond the table.
+  const mine = studio.session?.snapshot.shown.creatures[die.who]?.side === 'heroes'
+  const fromHand = (x: number, y: number, left: number) => ({ x: (wide / 2 - x) * 0.7 - left * 120, y: mine ? h - y + size : -y - size })
+  const roomy = (w: number) => w >= 2.2 * size + 1.5 * SLIP.width
+  const corner = document.querySelector('.g-minimap')?.getBoundingClientRect()
+  const aside = asideFor({ width: uiWidth(), height: h, taken, top: studio.leave ? 0 : 60, unit: unitSize(), size, map: corner?.width ? { left: toUi(corner.left), bottom: toUi(corner.bottom) } : null, fight: !studio.tale || studio.tale.fighting }, lane, studio.tray.lanes.length)
+  if (aside) return { ...aside, w: wide, h, size, left: 1, narrow: false, aside: true, from: fromHand(aside.x, aside.y, 1) }
+  // The small map keeps its corner, unless so little would be left that the slips had to go to the top.
+  const w = corner?.width && roomy(toUi(corner.left) - 8) ? Math.min(wide, toUi(corner.left) - 8) : wide
+  const narrow = !roomy(w)
   const seen = studio.stage?.screen(die.target ?? die.who)
   const about = seen ? { x: toUi(seen.x), y: toUi(seen.y) } : { x: w / 2, y: h * 0.4 }
   // Several at once lie on both sides, then in rows.
-  const left = (about.x > w * 0.6 ? -1 : 1) * (lane % 2 ? -1 : 1)
   const beyond = narrow ? size : size * 0.6 + SLIP.width + 12
+  // Beside the small map there may be no room without covering them.
+  const other = about.x > wide * 0.6 || (w < wide && about.x + size * 0.9 > w - beyond)
+  const left = (other ? -1 : 1) * (lane % 2 ? -1 : 1)
   const x = Math.max(left < 0 ? beyond : size, Math.min(w - (left > 0 ? beyond : size), about.x + left * size * 1.25))
   // A second pair of dice lies below the first one, and has a slip of its own.
   const y = Math.max(narrow ? TOP + SLIP.height * (second ? 2 : 1) + size * 0.6 : size * 0.6 + 60, Math.min(h - 270 - size * (second ? 1.3 : 0.6), about.y + (Math.floor(lane / 2) * 1.35 - 0.35) * size))
-  // My dice come from my hand at the lower edge, those of the others from beyond the table.
-  const mine = studio.session?.snapshot.shown.creatures[die.who]?.side === 'heroes'
-  return { x, y, w, h, size, left, narrow, from: { x: (w / 2 - x) * 0.7 - left * 120, y: mine ? h - y + size : -y - size } }
+  return { x, y, w, h, size, left, narrow, aside: false, from: fromHand(x, y, left) }
 }
 export function DiceTray({ studio }: { studio: Studio }) {
   return studio.tray.lanes.map((throws, lane) => {
@@ -95,7 +104,7 @@ function Lane({ studio, throws, die, lane }: { studio: Studio; throws: readonly 
   const beside = die ? throws[throws.indexOf(die) + 1] : undefined
   const percent = beside?.together && beside.percent ? beside : undefined
   // The camera may move on; the die stays where it fell.
-  const { x, y, w, h, size, left, narrow, from } = useRef(placeFor(studio, die ?? throws[0]!, lane, percent !== undefined)).current
+  const { x, y, w, h, size, left, narrow, aside: atSide, from } = useRef(placeFor(studio, die ?? throws[0]!, lane, percent !== undefined)).current
   const names = studio.session!.snapshot.shown.creatures
   // A die that lay there already when the table was laid does not fall again.
   const lay = useRef(new Set(throws.flatMap((t) => (t.lies && !(tells(t) && performance.now() - (t.since ?? 0) < t.seconds * 1000) ? [t.id] : [])))).current
@@ -107,7 +116,8 @@ function Lane({ studio, throws, die, lane }: { studio: Studio; throws: readonly 
   const pool = all.length <= MOST && all.every((d) => solid(d.sides)) ? all : []
   // None of them may leave the picture at the side.
   const reach = Math.max(rowOf(pool.length, size).wide, 170) / 2 + 6
-  const aside = Math.max(reach, Math.min(w - reach, x)) - x
+  // At the side of a wide window they do not go under the slips either.
+  const aside = atSide ? Math.min(0, size * 0.6 - rowOf(pool.length, size).wide / 2) : Math.max(reach, Math.min(w - reach, x)) - x
   const wasted = blow.some((t) => t.harm?.wasted && t.lies)
   const amount = blow.find((t) => t.dice && t.kind === 'roll')
   const word = wasted ? 'Damage: not needed' : blow.some((t) => t.harm || t.kind === 'damage') ? 'Damage' : amount?.what ?? ''
@@ -119,13 +129,24 @@ function Lane({ studio, throws, die, lane }: { studio: Studio; throws: readonly 
   const at = narrow
     ? { left: Math.max(SLIP.width / 2 + 6, Math.min(w - SLIP.width / 2 - 6, x)) - x, top: TOP - y, transform: 'translateX(-50%)' }
     : { [left > 0 ? 'left' : 'right']: die ? size * 0.6 : -SLIP.width / 2, top: middle, transform: 'translateY(-50%)' }
+  // One blow at the side of a wide window: its damage lies left of the d20, so that all of it stays flat enough for the corner. Not over the order of turns.
+  const poolHalf = Math.max(rowOf(pool.length, size).wide, 150) / 2
+  const beside20 = atSide && studio.tray.lanes.length === 1 && x - size * 0.6 - 2 * poolHalf > w / 2 + 16 * unitSize()
+  // The card of whom one aims at, and a question before a blow, come to the same side. Dice that still lie there move out of their way.
+  const foot = y + Math.max(middle + half, percent || (pool.length > 0 && !beside20) ? size * 1.45 : size * 0.6 + 24)
+  const [moved, move] = useState(0)
+  useLayoutEffect(() => {
+    if (!atSide) return
+    const panel = document.querySelector('.g-reacting > *, .g-aim')?.getBoundingClientRect()
+    move(panel && toUi(panel.top) < foot ? Math.min(0, toUi(panel.left) - w) : 0)
+  })
   const under = die ? size * (percent ? 1.45 : 0.66) : middle + half + 8
   const below = !die || percent !== undefined || y + under + size * 0.7 < h - 190
   return (
-    <div className="pointer-events-none absolute z-20" data-die={throws.at(-1)!.lies ? 'lies' : 'falls'} style={{ left: x, top: y }}>
+    <div className="pointer-events-none absolute z-20" data-aside={atSide || undefined} data-die={throws.at(-1)!.lies ? 'lies' : 'falls'} style={{ left: x, top: y, translate: moved ? `${moved}px 0` : undefined }}>
       {die && <div className="absolute -translate-x-1/2 -translate-y-1/2"><Die faces={die.faces} value={die.natural} size={size} fall={fallOf(die)} label={`${names[die.who]?.name ?? ''}: ${die.what}, ${die.title}`} /></div>}
       {percent && <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ top: size * 1.02, left: narrow ? 0 : -left * size * 0.2 }}><Percent value={percent.natural} goal={percent.goal!} size={size * 0.72} fall={fallOf(percent)} label={`${names[percent.who]?.name ?? ''}: ${percent.what}, ${percent.title}`} /></div>}
-      {pool.length > 0 && <div className="absolute -translate-x-1/2" style={below ? { top: under, left: aside } : { bottom: size * 0.62, left: aside }}><Pool dice={pool} size={size} from={from} word={word} wasted={wasted} /></div>}
+      {pool.length > 0 && <div className="absolute -translate-x-1/2" style={beside20 && !moved ? { top: 0, left: -size * 0.6 - poolHalf, transform: 'translateY(-50%)' } : below ? { top: under, left: aside } : { bottom: size * 0.62, left: aside }}><Pool dice={pool} size={size} from={from} word={word} wasted={wasted} /></div>}
       {die && pool.length > 0 && <b className="die-word absolute" style={{ top: size * 0.4, left: 0, transform: 'translateX(-50%)' }}>{die.kind === 'confirm' ? 'Critical?' : die.kind === 'attack' ? 'To hit' : die.what}</b>}
       {/* None over the log where there is little room: it stands there anyway. */}
       {!(narrow && studio.side !== null) && <div className="slips" style={{ ...at, width: SLIP.width }}>{read.map((t, i) => <Slip key={t.id} of={t} after={read[i - 1]} helps={t.kind === 'check' && t.target !== null && names[t.target]?.side === names[t.who]?.side} nameOf={(id) => names[id]?.name ?? ''} />)}</div>}
