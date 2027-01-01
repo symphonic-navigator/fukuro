@@ -809,6 +809,22 @@ test('who goes away reads what a friend loses, and whoever stands well sees it w
   expect(commander.hint()!.team).toEqual([{ kind: 'flanking', text: 'Flanks Ogre with Brana: +2 to hit, Sneak Attack +2d6' }])
   expect(actorsOf(session.snapshot.state, content).filter((a) => a.signs).map((a) => a.id)).toEqual(['ogre'])
 })
+test('an aura that reaches nearly every square gets no signs, and who would leave it reads so', async () => {
+  const signs = async (at: [number, number]) => {
+    const it = await table('pell', [{ hero: hero('fighter', 3), at }, { monster: 'creature.ogre', at: [11, 11] }, { hero: hero('rogue', 3), at: [3, 5] }])
+    it.session.put(change(it.session.snapshot.state, content, (w) => { w.applyFeature('brana', 'feature.protective-ward', { source: 'brana' }) }).state)
+    let helps = it.commander.overlays().helps!
+    for (let i = 0; i < 40; i++) { await settled(); helps = it.commander.overlays().helps! }
+    return { ...it, helps, moves: it.commander.options!.moves.length }
+  }
+  // Ten feet around Brana: few of the squares Pell can walk to.
+  const { helps, moves, commander } = await signs([4, 5])
+  expect(helps.length).toBeGreaterThan(0)
+  expect(helps.length * 2).toBeLessThanOrEqual(moves)
+  expect(helps.every((h) => h.kind === 'team')).toBe(true)
+  commander.point(at(9.5, 5.5))
+  expect(commander.hint()!.team).toEqual([{ kind: 'lost', text: expect.stringMatching(/^Loses Warded: \+\d AC/) }])
+})
 describe('somebody stands over a fallen friend', () => {
   const HELP = 'action.first-aid'
   /** Pell lies there, and the orc stands on the same square. */

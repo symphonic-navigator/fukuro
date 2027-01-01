@@ -23,29 +23,43 @@ const RUN = { light: '#9fd8ff', risky: '#ffb05a', shut: '#ff4a3a', rim: '#07121e
 /** Farther than any scene is large, in squares. */
 const EVERYWHERE = 1e4
 type Flat = [x: number, y: number]
-/** Flat shapes on the ground, the later ones on top. */
-function flat(shapes: { points: Flat[]; color: string }[]): BufferGeometry {
+/** A fine stroke of gold with a soft shade around it, so that it can be read on light and on dark ground. `closed`: the last point leads back to the first. */
+function stroke(points: Flat[], width: number, closed: boolean, shade = 0.055): { light: Strip; shade: Strip } {
+  const n = points.length
+  const along = (i: number): Flat => { const [a, b] = [points[i]!, points[(i + 1) % n]!]; const long = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / long, (b[1] - a[1]) / long] }
+  // Across the stroke at each point. In a corner it reaches further, so that both arms stay equally wide.
+  const sides = points.map((_, i): Flat => {
+    const [into, out] = [along(closed ? (i + n - 1) % n : Math.max(0, i - 1)), along(closed ? i : Math.min(n - 2, i))]
+    const [x, y] = [into[0] + out[0], into[1] + out[1]]
+    const more = 2 / (x * x + y * y)
+    return [-y * more, x * more]
+  })
+  const band = (reach: number, color: string, alphas: [number, number]): Strip => ({
+    color, alphas, closed,
+    rows: points.map(([x, y], i) => [-1, 0, 1].map((side): Flat => [x + sides[i]![0] * side * reach, y + sides[i]![1] * side * reach])),
+  })
+  return { light: band(width / 2, HELP.light, [0.95, 0.95]), shade: band(width / 2 + shade, HELP.rim, [0, 0.75]) }
+}
+interface Strip { rows: Flat[][]; color: string; /** At the edges and in the middle. */ alphas: [edge: number, middle: number]; closed: boolean }
+/** First all shades, then all light, so that no shade darkens a neighbour. */
+function fine(strokes: { light: Strip; shade: Strip }[]): BufferGeometry {
   const [positions, colors, index]: [number[], number[], number[]] = [[], [], []]
-  for (const { points, color } of shapes) {
+  for (const { rows, color, alphas: [edge, middle], closed } of [...strokes.map((s) => s.shade), ...strokes.map((s) => s.light)]) {
     const first = positions.length / 3
     const { r, g, b } = new Color(color)
-    for (const [x, y] of points) { positions.push(x, 0, y); colors.push(r, g, b) }
-    for (let i = 1; i + 1 < points.length; i++) index.push(first, first + i + 1, first + i)
+    for (const row of rows) row.forEach(([x, y], i) => { positions.push(x, 0, y); colors.push(r, g, b, i === 1 ? middle : edge) })
+    for (let i = 0; i < rows.length - (closed ? 0 : 1); i++) for (const side of [0, 1]) {
+      const [a, c] = [first + i * 3 + side, first + ((i + 1) % rows.length) * 3 + side]
+      index.push(a, c, a + 1, a + 1, c, c + 1)
+    }
   }
-  return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(positions, 3)).setAttribute('color', new Float32BufferAttribute(colors, 3)).setIndex(index)
+  return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(positions, 3)).setAttribute('color', new Float32BufferAttribute(colors, 4)).setIndex(index)
 }
-/** Two points that close in on what is between them. */
-const pincer = (): BufferGeometry => {
-  const wedge = (side: number, more: number): Flat[] => [[side * (0.06 - more * 0.6), 0], [side * (0.36 + more), -0.21 - more * 1.5], [side * (0.36 + more), 0.21 + more * 1.5]]
-  return flat([...[-1, 1].map((side) => ({ points: wedge(side, 0.045), color: HELP.rim })), ...[-1, 1].map((side) => ({ points: wedge(side, 0), color: HELP.light }))])
-}
-/** A ring: together. */
-const ring = (): BufferGeometry => {
-  const steps = 28
-  const at = (i: number, r: number): Flat => [Math.cos((i / steps) * 2 * Math.PI) * r, Math.sin((i / steps) * 2 * Math.PI) * r]
-  const band = (inner: number, outer: number, color: string) => Array.from({ length: steps }, (_, i) => ({ points: [at(i, inner), at(i, outer), at(i + 1, outer), at(i + 1, inner)], color }))
-  return flat([...band(0.09, 0.27, HELP.rim), ...band(0.13, 0.23, HELP.light)])
-}
+const arc = (x: number, r: number, from: number, to: number, steps: number): Flat[] => Array.from({ length: steps }, (_, i) => { const turn = from + ((to - from) * i) / steps; return [x + Math.cos(turn) * r, Math.sin(turn) * r] })
+/** Two slim points that close in on what is between them. */
+const pincer = (): BufferGeometry => fine([-1, 1].map((side) => stroke([[side * 0.22, -0.14], [side * 0.09, 0], [side * 0.22, 0.14]], 0.042, false)))
+/** Two small links of a chain: together. */
+const links = (): BufferGeometry => fine([-1, 1].map((side) => stroke(arc(side * 0.07, 0.105, 0, 2 * Math.PI, 28), 0.032, true)))
 type Band = NonNullable<Overlays['pairs']>[number] & { colors?: { light: string; rim: string } }
 /** Uneven ground: where the sheets lie, and which squares show the grid. */
 export interface Ground { height(x: number, y: number): number; open(x: number, y: number): boolean }
@@ -91,7 +105,7 @@ export class SquareOverlay {
       mesh.frustumCulled = false
       return mesh
     }
-    this.#helps = { flanking: sign(pincer()), team: sign(ring()) }
+    this.#helps = { flanking: sign(pincer()), team: sign(links()) }
   }
   setSize(size: [number, number], ground: Ground | null = null): void {
     this.#size = size

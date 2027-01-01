@@ -10,8 +10,9 @@ const amounts = ({ bonuses }: Boon): string => bonuses.map((b) => `${b.dice ? `+
 const list = (names: string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
 const same = (a: Boon, b: Boon) => a.who === b.who && a.target === b.target && a.source === b.source
 
-/** `before`: what there is where they stand now, for what would be lost by going. */
-export function teamLines({ own, others, flankedBy }: Together, nameOf: (id: string) => string, before: Together | null = null): TeamLine[] {
+/** `before`: what there is where they stand now, for what would be lost by going. `counts`: which of their own gains are worth a word. What is lost always is. */
+export function teamLines({ own: all, others, flankedBy }: Together, nameOf: (id: string) => string, before: Together | null = null, counts: (boon: Boon) => boolean = () => true): TeamLine[] {
+  const own = all.filter(counts)
   const names = (ids: string[]) => list(ids.map(nameOf))
   // What comes of flanking stands behind it, on the same line.
   const behind = (flank: Boon, all: Boon[]) => all.filter((it) => it.source !== FLANKING && it.who === flank.who && it.target === flank.target)
@@ -33,6 +34,8 @@ export function teamLines({ own, others, flankedBy }: Together, nameOf: (id: str
     ...flanks(others).map((boon) => flanking(boon, others, `${nameOf(boon.who)} too`)),
     ...loose(others).map((boon) => team(boon, `${nameOf(boon.who)}: ${boon.name}`)),
     ...[...flanks(before?.others ?? []), ...loose(before?.others ?? [])].filter((old) => !others.some((boon) => same(old, boon))).map((old): TeamLine => ({ kind: 'lost', text: old.source === FLANKING ? `${nameOf(old.who)} no longer flanks ${nameOf(old.target!)}` : `${nameOf(old.who)} loses ${old.name}` })),
+    // Against one enemy it changes with every step. What holds against everybody is the reach of a friend.
+    ...loose(before?.own ?? []).filter((old) => old.target === null && !all.some((boon) => same(old, boon))).map((old): TeamLine => ({ kind: 'lost', text: [`Loses ${old.name}`, amounts(old)].filter(Boolean).join(': ') })),
     ...(flankedBy.length > 0 ? [{ kind: 'threat' as const, text: `Flanked by ${names(flankedBy)}` }] : []),
   ]
 }
