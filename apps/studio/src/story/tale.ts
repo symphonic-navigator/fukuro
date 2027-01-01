@@ -1117,6 +1117,19 @@ export class Tale {
     const buffs = this.deed ? this.ready.blessingsOf(this.deed.who, this.deed.ability) : []
     return buffs.length === 0 ? null : this.ready.areOn(buffs, null) ? 'Off for everybody' : 'For everybody'
   }
+  /** What waits for somebody can be switched on for everybody now, and is not yet. */
+  get offersAll(): boolean {
+    const buffs = this.deed && this.deed.chosen.length === 0 ? this.ready.blessingsOf(this.deed.who, this.deed.ability) : []
+    return buffs.length > 0 && !this.ready.areOn(buffs, null)
+  }
+  /** For whom the little blessing that is being given is on already, in words. Null: for nobody, or it is none. */
+  get onFor(): string | null {
+    const buffs = this.deed ? this.ready.blessingsOf(this.deed.who, this.deed.ability) : []
+    if (buffs.length === 0) return null
+    if (this.ready.areOn(buffs, null)) return 'On for everybody'
+    const on = this.#active().filter((id) => buffs.some((b) => b.whom.includes(id)) && this.ready.areOn(buffs, id))
+    return on.length === 0 ? null : `On for ${listed(on.map((id) => this.nameOf(id)))}`
+  }
   /** Puts away what waits for a click: the last one chosen, then all of it. Says whether there was anything. */
   cancel(): boolean {
     if (this.strike) {

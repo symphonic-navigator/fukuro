@@ -86,7 +86,7 @@ It is off. A game switches it on, or its story gives it to the player. One part 
 
    | Where | What the player does |
    |---|---|
-   | The bar, on the road | Take a little blessing, or "All little blessings", and click a hero: on. Once more: off. "For everybody" beside it (Y, Enter) is for all of them, also for whoever joins later |
+   | The bar, on the road | Take a little blessing, or "All little blessings", and click a hero: on. Once more: off. "For everybody" beside it (Enter) is for all of them, also for whoever joins later. On a controller the light is on it first, so A means everybody; the stick or a trigger goes to one hero, and then A means them and Y everybody. Beside the question stands for whom it is on |
    | The page Preparations | "All the time": a switch for each hero, the name of the spell for everybody, and one switch for all of it |
 
    How it goes on from there, in `keepUp`:

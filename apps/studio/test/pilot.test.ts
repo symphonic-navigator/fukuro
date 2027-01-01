@@ -148,21 +148,22 @@ test('B takes back what is armed before it closes the log', () => {
 })
 
 /** Three of the party stand around on the road, and a blessing asks for whom it is. */
-function forWhom() {
+function forWhom({ offersAll = false } = {}) {
   const it = table()
   const at: Record<string, { x: number; y: number; height: number }> = { a: { x: 5, y: 5, height: 0 }, b: { x: 7, y: 5, height: 0 }, c: { x: 3, y: 5, height: 0 } }
   const steered: unknown[] = []
   const clicked: (string | null)[] = []
   const middleOf = (id: string) => at[id]!
   const tale = {
-    roaming: true, leader: 'a', hit: null as { actor: string | null } | null, strike: null, armed: false, aims: true, chosen: 0, finish: null, inRounds: false, busy: false, walking: false, hurdle: null, disarmable: null, lines: [], sneaking: false,
+    roaming: true, leader: 'a', hit: null as { actor: string | null } | null, strike: null, armed: false, aims: true, chosen: 0, finish: offersAll ? 'For everybody' : null, inRounds: false, busy: false, walking: false, hurdle: null, disarmable: null, lines: [], sneaking: false,
+    offersAll, confirm: () => { clicked.push('everybody'); tale.deed = null; tale.aims = false },
     deed: { who: 'a', ability: { key: 'guidance', name: 'Guidance' }, whom: [], count: 1, chosen: [] as string[] } as object | null,
     middleOf, targets: () => ['a', 'b', 'c'], marks: () => ['a', 'b', 'c'].map((actor) => ({ actor, point: at[actor], square: null, thing: null })), ahead: () => null,
     aim: (hit: { actor: string } | null) => (hit?.actor ? { do: tale.deed ? 'aid' : 'talk', id: hit.actor } : null), canTakeAll: () => false,
     steer: (way: unknown) => void (way && steered.push(way)), hitAt: () => ({ actor: null }), deps: { ground: { locate: () => null } },
     click: (hit: { actor: string } | null) => { clicked.push(hit?.actor ?? null); tale.deed = null; tale.aims = false },
   }
-  Object.assign(it.desk, { party: ['a', 'b', 'c'], onTheRoad: true, preparing: { isThere: false }, leaveBar: () => false, next: () => void (tale.deed = null) })
+  Object.assign(it.desk, { party: ['a', 'b', 'c'], onTheRoad: true, preparing: { isThere: false }, unpeek() {}, leaveBar: () => false, next: () => void (tale.deed = null) })
   Object.assign(it.studio, { tale, settings: {}, dreams: { holds: false }, commander: { actor: null, armed: null }, editor: { scene: { size: [20, 20] } }, point: (hit: typeof tale.hit) => void (tale.hit = hit), firstHint: null })
   Object.assign(it.stage, { focus() {}, camera: { target: { x: 5, y: 0, z: 5 }, distance: 10, yaw: 0, loose: false, camera: { position: { length: () => 10 } }, look(x: number, z: number) { Object.assign(this.target, { x, z }) } } })
   const press = (...buttons: number[]) => { const one = pad(false) as unknown as { buttons: { pressed: boolean; value: number }[] }[]; for (const i of buttons) Object.assign(one[0]!.buttons[i]!, { pressed: true, value: 1 }); return one as unknown as Parameters<Pilot['step']>[0] }
@@ -190,6 +191,27 @@ test('while something asks for whom it is, the stick goes to somebody else and n
   step(press())
   step(pad(false, 1, 0), 2)
   expect(steered.length).toBeGreaterThan(0)
+})
+test('what can be for everybody means everybody at first, and A does what looks chosen', () => {
+  const { tale, clicked, press, step, studio } = forWhom({ offersAll: true })
+  expect([tale.hit, studio.pad.everybody]).toEqual([null, true])
+  expect((studio as unknown as Studio).deeds!().a?.words).toBe('For everybody')
+  step(press(0))
+  expect(clicked).toEqual(['everybody'])
+  step(press(), 2)
+  expect(studio.pad.everybody).toBe(false)
+})
+for (const [by, buttons, x] of [['a trigger', [7], 0], ['a shoulder button', [5], 0], ['the stick', [], 1]] as const) test(`${by} goes from everybody to one hero, and then A means only them`, () => {
+  const { tale, clicked, press, step, studio } = forWhom({ offersAll: true })
+  step(x ? pad(false, x, 0) : press(...buttons), x ? 8 : 1)
+  step(press(), 8)
+  expect(studio.pad.everybody).toBe(false)
+  const one = tale.hit!.actor
+  expect(['a', 'b', 'c']).toContain(one)
+  // Y still is for all of them.
+  expect((studio as unknown as Studio).deeds!().y?.words).toBe('For everybody')
+  step(press(0))
+  expect(clicked).toEqual([one])
 })
 test('while something asks for whom it is, the triggers go to another hero and do not put it away', () => {
   const { tale, press, step } = forWhom()

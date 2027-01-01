@@ -9,6 +9,8 @@ export interface PadView {
   keys: boolean
   /** It walks through the buttons on the screen; otherwise it points at the table. */
   hud: boolean
+  /** On the road something asks for whom it is, and A means everybody: the light is on that button, not on a hero. */
+  everybody: boolean
   /** About the marked button. */
   words: { text: string; bad: boolean } | null
   holding: Button | null
@@ -17,7 +19,7 @@ export interface PadView {
   /** Where it points, in pixels of the window. Changes without a notice. */
   at: { x: number; y: number } | null
 }
-export const IDLE_PAD: PadView = { active: false, type: 'xbox', keys: false, hud: false, words: null, holding: null, hints: [], at: null }
+export const IDLE_PAD: PadView = { active: false, type: 'xbox', keys: false, hud: false, everybody: false, words: null, holding: null, hints: [], at: null }
 
 /** Whether the screen can stay as it is. Only the place it points at may change unseen: whoever follows it looks by themselves. */
 export function looksSame(a: PadView, b: PadView): boolean {

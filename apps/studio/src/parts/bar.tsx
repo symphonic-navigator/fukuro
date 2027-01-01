@@ -9,8 +9,8 @@ export default definePart({
   show({ data: { hero, fight, aiming, actions, turn, plight, computer, sets, attacks }, orders, chosen }) {
     const hand = useHand()
     const arming = aiming && (
-      <p className="g-arming"><b>{aiming.words}</b>
-        {aiming.ready && <button type="button" className="btn btn-main" onClick={() => orders.confirm()}>{aiming.finish ?? 'Do it'}</button>}<button type="button" className="btn" onClick={() => orders.cancel()}>Never mind</button></p>
+      <p className="g-arming"><b>{aiming.words}</b>{aiming.note && <span className="g-soft">{aiming.note}</span>}
+        {aiming.ready && <button type="button" className={`btn${hand === 'pad' && aiming.press === 'y' ? '' : ' btn-main'}`} onClick={() => orders.confirm()}>{hand === 'pad' && <Cap name={aiming.press ?? 'a'} />} {aiming.finish ?? 'Do it'}</button>}<button type="button" className="btn" onClick={() => orders.cancel()}>Never mind</button></p>
     )
     return (
       <div className="g-belts" data-pad="bar">
