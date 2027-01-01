@@ -1,14 +1,14 @@
 # Change what an attack does with a switch
 
-Use this when a hero should strike or shoot another way for as long as the player wants, such as with blows that go on to a second enemy. The player switches it on once and then attacks as always. For a skill that is aimed by itself each time, write an action without a switch.
+Use this when a hero should strike or shoot another way for as long as the player wants: every blow goes on to a second enemy, or whoever shoots comes closer first. The player switches it on once and then attacks as always. For a skill that is aimed by itself each time, write an action without a switch.
 
 ## Files
 
 | File | What you do there |
 |---|---|
-| `content/stances/<name>.yaml` | The stance: `attacksAs` |
+| `content/stances/<name>.yaml` | The stance: `attacksAs` or the rule `comes-within` |
 | `content/actions/<name>.yaml` | The switch: `cost: free`, `target: { kind: self }` and `toggle` |
-| `content/actions/<blow>.yaml` | The blow itself |
+| `content/actions/<blow>.yaml` | Only for `attacksAs`: the blow itself |
 | `content/feats/<name>.yaml` or any other feature | `actions: [action.<switch>]` gives the switch to whoever has the feature |
 
 ## Steps
@@ -44,7 +44,16 @@ Use this when a hero should strike or shoot another way for as long as the playe
    toggle: feature.cleave-stance
    ```
 
-4. Would your game rather have a button that is aimed each time? Give the blow to the feat, in `content` of your game:
+4. To let whoever shoots come closer first, set the rule `comes-within`, in feet. It is a wish of the player, and the rules move nobody by it.
+
+   <!-- from: packages/rules-data/content/stances/point-blank-stance.yaml -->
+   ```yaml
+   rules: [{ rule: comes-within, set: 30, when: { tag: ranged } }]
+   ```
+
+   The bonus itself belongs to the feat and holds without the switch.
+
+5. Would your game rather have a button that is aimed each time? Give the blow to the feat, in `content` of your game:
 
    ```yaml
    change: feature.cleave

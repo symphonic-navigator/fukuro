@@ -1,0 +1,7 @@
+id: feature.point-blank-stance
+name: Point-Blank Shot
+text: Comes within 30 feet before shooting, if the way is short and safe.
+kind: stance
+tags: [shooting-distance]
+rules: [{ rule: comes-within, set: 30, when: { tag: ranged } }]
+glyph: bow

@@ -325,6 +325,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `two-weapon-penalty-reduction` | 0 | 1: the feat, off-hand penalty shrinks. Higher values give more off-hand attacks. |
 | `secondary-penalty-reduction` | 0 | How much of the -5 on secondary natural attacks is taken away: 3 with Multiattack. |
 | `finesse` | false | True: light weapons use Dexterity for attack rolls. |
+| `comes-within` | 0 | Feet. Whoever shoots from farther away than this walks up to here first, if that costs nothing but the move action. 0: shoots from wherever it is possible. A wish for whoever gives the orders; the rules themselves move nobody. Tags: those of the weapon. |
 | `into-melee-penalty` | -4 | Penalty for shooting at someone in melee with a friend: either of the two threatens the other, and they are less than 10 feet apart. |
 | `natural-one-misses` | true | False: a natural 1 is only a low roll. |
 | `natural-twenty-hits` | true | False: a natural 20 is only a high roll. |

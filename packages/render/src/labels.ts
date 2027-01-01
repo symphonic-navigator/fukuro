@@ -25,6 +25,7 @@ const STYLE = `
 .fk-note{font-size:17px;font-weight:800;color:color-mix(in srgb,var(--skin-good,${GOOD}) 75%,#fff);text-shadow:0 1px 2px #000,0 0 6px #000;white-space:nowrap}
 .fk-note.is-off{font-size:13px;font-weight:700;color:#e8d9c8}.fk-note.is-bad{color:color-mix(in srgb,var(--skin-bad,${BAD}) 75%,#fff)}
 .fk-note:empty{display:none}
+.fk-strike{position:absolute;left:0;top:0;padding:0 5px 1px;border-radius:4px;font-size:calc(14px*var(--ui-scale,1));font-weight:800;white-space:nowrap;color:#fff;background:#a32314;box-shadow:0 0 0 1px #000a}
 .fk-word{position:absolute;left:0;top:0;opacity:0;font-weight:800;font-size:calc(19px*var(--ui-scale,1));white-space:nowrap;text-shadow:0 2px 3px #000,0 0 8px #000b}
 .fk-harm{color:#ff6b57}.fk-critical{color:#ffb02e;font-size:calc(27px*var(--ui-scale,1))}.fk-heal{color:#7fe08a}.fk-miss{color:#c9ced8}.fk-good{color:#ffe08a}.fk-info{color:#a9d4ff}.fk-dealt{color:#fff3dc}.fk-bad{color:#ff8a75}.fk-wound{color:#ff3f28;font-size:calc(29px*var(--ui-scale,1))}.fk-grave{color:#ff5a40;font-size:calc(25px*var(--ui-scale,1));animation:fk-grave .25s ease-in-out infinite alternate}@keyframes fk-grave{to{color:#fff;text-shadow:0 2px 3px #000,0 0 14px #ff3b20}}@media(prefers-reduced-motion:reduce){.fk-states,.fk-grave{animation:none}}.fk-miss,.fk-good,.fk-info,.fk-bad{font-size:calc(15px*var(--ui-scale,1))}
 `
@@ -48,6 +49,7 @@ export class Labels {
   colors(): { good: string; bad: string } { const style = getComputedStyle(this.element); return { good: style.getPropertyValue('--skin-good').trim() || GOOD, bad: style.getPropertyValue('--skin-bad').trim() || BAD } }
   #labels = new Map<string, { root: HTMLElement; name: HTMLElement; bar: HTMLElement; fill: HTMLElement; signs: HTMLElement; states: HTMLElement; note: HTMLElement; dying: HTMLElement; far: HTMLElement; points: HTMLElement; hope: HTMLElement }>()
   #words: (Lifted & { node: HTMLElement })[] = []
+  #strikes: HTMLElement[] = []
   #point = new Vector3()
 
   constructor() {
@@ -130,6 +132,17 @@ export class Labels {
       } else word.node.style.opacity = '0'
       return true
     })
+  }
+  /** The letters on the arrows of those who would strike on the way, each above the middle of its arrow. */
+  strikes(all: readonly { at: Vector3; text: string }[], camera: PerspectiveCamera, width: number, height: number): void {
+    while (this.#strikes.length > all.length) this.#strikes.pop()!.remove()
+    for (const [i, { at, text }] of all.entries()) {
+      const node = (this.#strikes[i] ??= this.element.appendChild(Object.assign(document.createElement('div'), { className: 'fk-strike' })))
+      if (node.textContent !== text) node.textContent = text
+      const screen = this.#project(this.#point.copy(at), camera, width, height)
+      node.style.display = screen ? '' : 'none'
+      if (screen) node.style.transform = `translate(${screen.x.toFixed(1)}px,${screen.y.toFixed(1)}px) translate(-50%,calc(-100% - 10px))`
+    }
   }
   #create(id: string) {
     const make = (name: string, tag = 'div') => Object.assign(document.createElement(tag), { className: name })

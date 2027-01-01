@@ -412,6 +412,14 @@ describe('items and feats', () => {
     t.edit((w) => { w.state.encounter!.positions[c] = { x: 4, y: 3, layer: 0 }; w.applyFeature(a, 'feature.cleave-stance', { source: a }) })
     expect(t.look((w) => insteadOfAttack(w, a, b)?.id)).toBe('action.cleaving-blow')
   })
+  it('Point-Blank Shot is a wish about distance for shots alone, and the +1 is there without it', () => {
+    const { t, a, b } = duel({ ...hero('ranger', 2), equipment: [{ item: 'item.longbow' }] }, 'creature.orc', [8, 2])
+    const wish = (...tags: string[]) => t.look((w) => w.rule(a, 'comes-within', { tags }))
+    const near = () => preview(t, a, b).parts.find((it) => it.source === 'feature.point-blank-shot')?.value
+    expect([wish('ranged'), near()]).toEqual([0, 1])
+    t.do({ type: 'use', actor: a, action: 'action.point-blank-shot' })
+    expect([wish('ranged'), wish('melee'), near()]).toEqual([30, 0, 1])
+  })
   it('whoever fails badly at a trip falls, unless the weapon is made for it', () => {
     const falls = (item: string) => {
       const { t, a, b } = duel({ ...wielding('fighter', 1, { item }), feats: [], scores: { str: 1, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } })

@@ -72,7 +72,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add a formation the party can walk in | [add-a-formation.md](add-a-formation.md) |
 | Put scrolls and wands into chests and shops, or make another thing that carries spells | [add-scrolls-and-wands.md](add-scrolls-and-wands.md) |
 | Change the two rows of the action bar and the groups that fill themselves, or say who is healed by what harms others | [change-the-action-bar.md](change-the-action-bar.md) |
-| Let a switch change what an attack does, such as Cleave | [change-what-an-attack-does.md](change-what-an-attack-does.md) |
+| Let a switch change what an attack does, such as Cleave, or let whoever shoots come closer first | [change-what-an-attack-does.md](change-what-an-attack-does.md) |
 | Add a class: spells without preparing, bloodlines, songs, favored enemies, fighting styles | [add-a-class.md](add-a-class.md) |
 | Add a cantrip: a small spell that never runs out; make somebody tired or dazzled; give temporary hit points | [add-a-cantrip.md](add-a-cantrip.md) |
 | Let a feature be for something the player names: a favored enemy, a kind of land, a cantrip | [let-a-feature-be-for-something.md](let-a-feature-be-for-something.md) |
@@ -109,7 +109,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Dig a pit that somebody falls into and has to climb out of | [dig-a-pit.md](dig-a-pit.md) |
 | Lay a trap, on the ground, a chest or a door; invent one | [add-a-trap.md](add-a-trap.md) |
 | Give ground a look of its own: moss, runes, slime, a sign over blessed water | [paint-the-ground.md](paint-the-ground.md) |
-| Say on whom a skill works, for sure, maybe or not at all, with rings around their feet, how far it goes, and where a song is heard | [say-on-whom-a-skill-works.md](say-on-whom-a-skill-works.md) |
+| Say on whom a skill works, for sure, maybe or not at all, with rings around their feet, how far it goes, when they walk there first, who may strike on the way, and where a song is heard | [say-on-whom-a-skill-works.md](say-on-whom-a-skill-works.md) |
 | Add a team skill, or something that works only beside or across from a friend | [add-a-team-skill.md](add-a-team-skill.md) |
 | Let somebody do something outside of their turn: counter, parry, raise a shield; or change what it costs | [add-a-reaction.md](add-a-reaction.md) |
 | Let code of a game decide something: rules, fights, dialogues, shops, music, lines on a page | [write-a-script.md](write-a-script.md) |
