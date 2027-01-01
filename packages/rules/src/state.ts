@@ -1,7 +1,7 @@
 // The whole game as plain JSON. Definitions are referenced by id, handlers never appear here.
 import { z } from 'zod'
 import { DiceState, seededDice } from './dice.ts'
-import { ABILITIES, ALIGNMENTS, EndsSchema, PASSIVE, PRONOUNS, REACTION_MODES, SIZES, type Json } from './schema.ts'
+import { ABILITIES, ALIGNMENTS, EndsSchema, FAVORS, PASSIVE, PRONOUNS, REACTION_MODES, SIZES, type Json } from './schema.ts'
 
 export const FORMAT_VERSION = 5
 
@@ -58,7 +58,7 @@ export const CreatureStateSchema = z.strictObject({
   /** What they did before. */
   background: z.string().optional(),
   /** Their favored classes, and what the levels in them have brought. Whoever has none, as in older saves, has nothing to choose there. */
-  favored: z.record(z.string(), z.strictObject({ hp: z.number().int().min(0).default(0), skills: z.number().int().min(0).default(0) })).optional(),
+  favored: z.record(z.string(), z.strictObject({ hp: z.number().int().min(0).default(0), skills: z.number().int().min(0).default(0), /** The one chosen last. Older saves do not know it. */ last: z.enum(FAVORS).optional() })).optional(),
   /** Ability scores raised by levels, in order. The scores above hold them already. */
   raised: z.array(z.enum(ABILITIES)).default([]),
   damage: z.number(),

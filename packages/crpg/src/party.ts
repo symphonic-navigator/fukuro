@@ -1,5 +1,5 @@
 // Who travels together. No limit on the size; the reserve waits, temporary members leave again.
-import { BAG, container, look, moveItem, type Content, type GameState, type World } from '@fukuro/rules'
+import { BAG, container, favorClass, look, moveItem, type Content, type GameState, type World } from '@fukuro/rules'
 import type { RunSettings } from './run.ts'
 
 /** The money of somebody who is not in the party. */
@@ -18,6 +18,7 @@ export function joinParty(w: World, creature: string, as: PartyRole = 'active'):
   const member = w.state.party.find((m) => m.creature === creature)
   if (member) member.as = as
   else w.state.party.push({ creature, as })
+  favorClass(w, creature)
   // From now on they share: only what they wear stays theirs.
   for (const item of Object.values(w.state.items)) if (item.where.at === 'carried' && item.where.creature === creature) item.where = { at: 'in', container: BAG }
   const purse = w.state.containers[purseOf(creature)]

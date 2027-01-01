@@ -4,6 +4,7 @@ import { sortOut } from './aside.ts'
 import type { Content } from './content.ts'
 import { syncFeatures, takeBackDoubles } from './build.ts'
 import { change, openQuestion } from './commands.ts'
+import { favorClass } from './experience.ts'
 import { FORMAT_VERSION, GameStateSchema, type GameState } from './state.ts'
 
 /** Turns the state of one version into the next. The key is the version it starts from. */
@@ -95,5 +96,7 @@ export function loadGame(text: string, content: Content, options: { migrations?:
     notes.push('The interrupted action could not be continued and starts over.')
     game.pending = null
   }
+  // Somebody may have joined before the game gave everybody a favored class.
+  if (content.experience['favored-class'] !== 'own' && game.party.length > 0) game = change(game, content, (w) => { for (const { creature } of w.state.party) if (w.state.creatures[creature]) favorClass(w, creature) }).state
   return { ok: true, state: game, notes }
 }

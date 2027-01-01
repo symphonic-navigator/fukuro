@@ -1,6 +1,6 @@
 // Experience in the running world. What a fight is worth comes from the rulebook, the shares from the settings.
 import { describe, expect, it } from 'vitest'
-import { award, change, experienceOf, hide, look, progressOf, reveal } from '@fukuro/rules'
+import { award, change, experienceOf, hide, look, progressOf, reveal, type ExperienceSettings, type GameState } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { act, beginFight, endFight, groundOf, openStory, prepare, SceneSchema, sceneWorld, storyHost, storyWorld, type StoryWorld } from '../src/index.ts'
@@ -141,5 +141,42 @@ describe('somebody who joins later', () => {
   it('catches up with the main character, and the player takes the level. Whoever has more keeps it', () => {
     expect(joined('main')).toEqual([{ level: 1, experience: 2000, ready: 1 }, { level: 1, experience: 2000, ready: 1 }, { level: 3, experience: 5000, ready: 0 }])
     expect(joined('main', 6000)[2]).toEqual({ level: 3, experience: 6000, ready: 0 })
+  })
+})
+
+// By the rulebook every level in the favored class brings a hit point or a skill point, to everybody with a class.
+describe('a favored class for the whole party', () => {
+  const yard = SceneSchema.parse({ name: 'yard', size: [12, 10], creatures: [
+    { key: 'brana', hero: hero('fighter', 3), at: [2, 5] }, { key: 'guide', hero: hero('rogue', 1), character: 'character.guide', at: [5, 5], as: 'neutral' }, { key: 'foe', hero: hero('fighter', 3), at: [9, 5], side: 'monsters' },
+    { key: 'clever', hero: { ...hero('rogue', 2), favored: { 'class.rogue': { skills: 2 } } }, at: [3, 5] },
+  ] })
+  const play = (experience: ExperienceSettings) => {
+    const rules = rulesContent(loadDefinitions(), { name: 'game', definitions: [], experience })
+    const prepared = prepare(yard, rules, { seed: 4 })
+    return { rules, ids: prepared.ids, host: storyHost(rules), world: sceneWorld({ scene: yard, content: rules, ground: groundOf(yard, () => ({ blocks: 'none', x: 0, y: 0 })) }, prepared) }
+  }
+  const favors = ({ game }: { game: GameState }, ids: Record<string, string>) => Object.fromEntries(Object.entries(ids).map(([key, id]) => [key, game.creatures[id]!.favored ?? null]))
+  const join = { do: 'join', with: { character: 'character.guide' } }
+  const own = { 'class.rogue': { hp: 0, skills: 2 } }
+
+  it('only whoever brings one has it, if the game says nothing', () => {
+    const { host, world, ids } = play({})
+    expect(favors(host.apply(world, join, null), ids)).toEqual({ brana: null, guide: null, foe: null, clever: own })
+  })
+  it('everybody has it from when they join, and enemies have not', () => {
+    const { host, world, ids, rules } = play({ 'favored-class': 'hp' })
+    expect(favors(world, ids)).toEqual({ brana: { 'class.fighter': { hp: 3, skills: 0 } }, guide: null, foe: null, clever: own })
+    const after = host.apply(world, join, null)
+    expect(favors(after, ids).guide).toEqual({ 'class.rogue': { hp: 1, skills: 0 } })
+    const hp = (key: string) => look(after.game, rules, (w) => w.stat(ids[key]!, 'hp').total)
+    expect(hp('brana') - hp('foe')).toBe(3)
+  })
+  it('an older save catches up when it is loaded, once', () => {
+    const before = play({})
+    const joined = before.host.apply(before.world, join, null)
+    const { host, ids } = play({ 'favored-class': 'hp' })
+    const loaded = host.load(before.host.save(joined))
+    expect(favors(loaded, ids)).toEqual({ brana: { 'class.fighter': { hp: 3, skills: 0 } }, guide: { 'class.rogue': { hp: 1, skills: 0 } }, foe: null, clever: own })
+    expect(host.load(host.save(loaded)).game.creatures).toEqual(loaded.game.creatures)
   })
 })

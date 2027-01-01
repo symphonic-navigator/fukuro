@@ -1,5 +1,5 @@
 // A level as somebody is still choosing it. Nothing here touches the game: it goes there as one command, when everything is said.
-import { ABILITIES, asksOf, bareId, excess, featureOptions, fitOf, heroClasses, highestSlot, isClassSkill, isOpen, lastingPicks, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, outlook, preparable, profile, progressOf, skillRanks, spellbooks, spellLevelIn, splitChoice, swappable, writtenIn, type Ability, type Content, type Favor, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
+import { ABILITIES, asksOf, bareId, excess, featureOptions, fitOf, heroClasses, highestSlot, isClassSkill, isOpen, lastingPicks, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, outlook, preparable, profile, progressOf, skillRanks, spellbooks, spellLevelIn, splitChoice, swappable, writtenIn, type Ability, type Content, type CreatureState, type Favor, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
 
 /** Where a feature is picked: as a feat, or for a choice of a class. */
 export type Shelf = 'feat' | { progression: string; choice: string }
@@ -27,6 +27,12 @@ export function withArchetype({ archetypes = [], ...up }: LevelUp, id: string): 
 }
 /** What the level brings for a favored class, or back. */
 export const withFavor = ({ favored, ...up }: LevelUp, what: Favor): LevelUp => (favored === what ? up : { ...up, favored: what })
+/** What the level before has brought for a favored class. Null: nothing yet, or it is none. */
+export function favorBefore({ favored }: CreatureState, cls: string): Favor | null {
+  const it = favored?.[cls]
+  if (!it || it.hp + it.skills === 0) return null
+  return it.last ?? (it.skills > it.hp ? 'skill' : 'hp')
+}
 export const picksOf = (up: LevelUp, shelf: Shelf): string[] => (shelf === 'feat' ? up.feats : up.choices?.[shelf.progression]?.[shelf.choice]) ?? []
 function put(up: LevelUp, shelf: Shelf, list: string[]): LevelUp {
   if (shelf === 'feat') {

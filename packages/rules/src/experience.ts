@@ -30,6 +30,8 @@ export const ExperienceSchema = z.strictObject({
   reserve: Share.default(1),
   /** What somebody brings who joins the party. "own": what they have. "main": as much as the main character, if they have less. */
   newcomers: z.enum(['own', 'main']).default('own'),
+  /** Who in the party has a favored class. "own": only whoever brings one. "hp": everybody has, the class they began with. The levels they have already count as hit points, and the player chooses from the next one on. */
+  'favored-class': z.enum(['own', 'hp']).default('own'),
 }).superRefine((settings, context) => {
   let before = 0
   for (let level = 2; level <= Math.max(LAST, ...Object.keys(settings.levels).map(Number)); level++) {
@@ -111,6 +113,16 @@ export function catchUp(w: World, who: string): void {
   w.creature(who).experience = total
   const { level, ready } = progressOf(w, who)
   w.log({ type: 'experience', who, amount: total - before.experience, total, reason: 'joining', about: main, reached: ready > before.ready ? level + ready : null })
+}
+/** Whoever is in the party and has no favored class yet gets the one they began with, if the game wants it. Their levels so far have brought hit points. */
+export function favorClass(w: World, who: string): void {
+  if (w.content.experience['favored-class'] !== 'hp') return
+  const { favored, ancestry, progressions } = w.creature(who)
+  const first = progressions.find((it) => it.id.startsWith('class.') && !w.content.progression(it.id).companion)
+  if (favored || !first || !ancestry || w.content.ancestry(ancestry).favoredClasses === 0) return
+  w.mustWrite('give a favored class')
+  w.creature(who).favored = { [first.id]: { hp: first.level, skills: 0 } }
+  w.touch()
 }
 /** The level of the party: the average of those who are there. */
 export function partyLevel(w: World): number {
