@@ -20,7 +20,7 @@ Use this when a game should show a page of the book its own way: the companions 
    export default defineCode(() => ({ parts: [camp] }))
    ```
 
-   Every page of the book can be copied: `map`, `journal`, `hero`, `gear`, `potions`, `skills`, `feats`, `spells`, `formation`, `preparations`, `bestiary`, `grounds`, `companions` and `camp`. So can five windows outside the book: `goods`, the bag beside a chest, somebody who has fallen, or a merchant, `talk`, a conversation, `ready`, the card that gets the party ready, `difficulty`, the levels of difficulty, and `quality`, that of the picture. What is always on the screen, such as the party and the action bar: [replace-a-piece-of-the-screen.md](replace-a-piece-of-the-screen.md).
+   Every page of the book can be copied: `map`, `journal`, `hero`, `gear`, `potions`, `skills`, `feats`, `spells`, `formation`, `preparations`, `bestiary`, `grounds`, `companions` and `camp`. So can six windows outside the book: `goods`, the bag beside a chest, somebody who has fallen, or a merchant, `talk`, a conversation, `ready`, the card that gets the party ready, `difficulty`, the levels of difficulty, `quality`, that of the picture, and `replay`, who has done what in the last fight. What is always on the screen, such as the party and the action bar: [replace-a-piece-of-the-screen.md](replace-a-piece-of-the-screen.md).
 2. `pnpm dev`, press Play, press N. It looks as before, but it is yours now.
 3. Change it. The page gets everything ready-made:
 
@@ -60,7 +60,8 @@ Use this when a game should show a page of the book its own way: the companions 
    | `gear` | `places` (`side`, `thing`, `both`, `wanted`), `bag`, `near`, `numbers` (`now`, `then`), `about`, `acts`, `empty`, `together`, `asking`, `purse`, `sifting` | `press(id, how)`: puts it on, takes it off, or drinks it, as its `deed` says. `act('use')` does the same, `point`, `drag`, `mark`, `act(id)`, `actTogether`, `turn` and `settle` (how many), `sift`, `nextKind`, `nextOrder`, `turnAround` |
    | `feats` | `chapters` (each with its `feats`: `name`, `text`, `from`), `about` | none |
    | `potions` | `chapters` (each with its `things`), `now`, `about`, `costs` (what it takes in a fight, and who may strike first) | `use(id)`: the hero drinks it |
-   | `goods` | `there`, `bag`, `money`, `trades`, `counter` (null without a merchant), `about`, `marked`, `asking`, `leaving`, `sifting` | `press(id)`, `mark`, `ask(id)`, `lay(id, n)`, `together()`, `undo()`, `leave()`, `stay()`, and those of `sifting` |
+   | `goods` | `there`, `bag`, `money`, `trades`, `counter` (null without a merchant), `about`, `marked`, `asking`, `leaving`, `sifting`, `canLookBack` | `press(id)`, `mark`, `ask(id)`, `lay(id, n)`, `together()`, `undo()`, `leave()`, `stay()`, `lookBack()`, and those of `sifting` |
+   | `replay` | `title`, `sub`, `tab`, `hero`, `party`, `records` (`name`, `value`, `note`, `who`, `watch`), `everybody`, `loot` (null if there is none) | `watch(id)`, `film()`, `whole()`, `look(id)`, `turn(tab)`, `take()`, `leave()` |
    | `ready` | `parts` (each with `words`, `whole`, `counted`, `takes`), `now`, `people` (armor class `from` and `to`), `casters`, `missing`, `canTakeBack` | `prepare(part)`, `plan()`, `takeBack()`, `close()` |
    | `talk` | `speaker` (with `regards`), `turns` (what was said), `answers` (each with `skill`, `chance`, `because`, `rollers`, `minded`), `reactions` (what the last answer has done to people), `question`, `moment`, `count`, `busy` | `say(id)`, `answer(id)` for `question`, `hand(id, roller)` lets somebody else roll |
    | `difficulty` | `running` (false before a new game), `levels` (each with `on`, `own`, `problem`), `text`, `summary`, `from` (the level an own one began with), `groups` of lines (`value`, `tag`, `was`, `least`, `most`, `settled`), `bigger`, `problem`, `current`, `example` | `look(id)`, `turn(line, by)`, `undo(line)`, `undoAll()`, `take()`, `leave()` |
@@ -68,7 +69,7 @@ Use this when a game should show a page of the book its own way: the companions 
 
    `reactions` lies behind the page `hero` and has no pennant. Levels, which fill the whole window, and the portrait studio lie there too and belong to the program: a page of your own opens them with its orders. The bar below the page `skills` belongs to the program: it takes what is in the hand.
 
-   `goods`, `talk`, `ready`, `difficulty` and `quality` are no pages of the book: no pennant, no `page` in `definePart`. The frame, and what lies on its edge, belong to the program. Another place or size for a conversation: styles for `.g-talk`, with `!important`. The camera makes room for as much as it takes at the bottom.
+   `goods`, `talk`, `ready`, `difficulty`, `quality` and `replay` are no pages of the book: no pennant, no `page` in `definePart`. The frame, and what lies on its edge, belong to the program. Another place or size for a conversation: styles for `.g-talk`, with `!important`. The camera makes room for as much as it takes at the bottom.
 
    Each field is explained in `packages/game/src/pages.ts`, in `Pages`, and in `contract.ts`, in `PartProps`.
 4. Build it from the parts of the interface. They wear the look of the game, and keyboard, mouse and controller know them:

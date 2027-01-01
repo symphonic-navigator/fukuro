@@ -179,8 +179,10 @@ export interface TaleOptions {
   ending?: (outcome: Ending, rounds: number) => { title: string; sub: string } | null
   /** Shows it. Without `cheers` a conversation that follows at once has it instead. */
   ended?: (outcome: Ending, words: { title: string; sub: string }) => void
-  /** Whether the words about a won fight still stand there. What the enemies have left waits for them, and so does whoever wants to talk. */
+  /** Whether the words about a won fight still stand there, or the player looks back at it. What the enemies have left waits for them, and so does whoever wants to talk. */
   cheers?: () => boolean
+  /** A fight is over. True: the player sees it again first, and `cheers` is true as long as they do. */
+  looksBack?: (outcome: Ending | 'lost') => boolean
   /** Looks for long ways somewhere else, so that the picture doesn't wait. Without it they are found here. */
   ways?: FindsWays
   /** Whether time stops when enemies come in sight. The game has to want it too. */
@@ -1573,6 +1575,8 @@ export class Tale {
     const { name } = this.game.world.piles[pile]!
     this.#lookThrough(ids, ids.length > 1 ? `${name} and what lies around` : name)
   }
+  /** While the player looks back at a fight, what the beaten have left is there already, so that it can be shown and taken. */
+  spread(): void { if (this.#spoils?.some((id) => this.game.world.piles[id] && lootState(this.game.world, id) === 'full')) this.#openSpoils() }
   /** The fight is won and everybody has read it: what the beaten have left, all of it at once. */
   #openSpoils(): void {
     const { piles } = this.game.world
@@ -3025,7 +3029,8 @@ export class Tale {
     this.#closing = text && `${text}.`
     this.game = { ...this.game, world: { ...ended, game: world.game } }
     this.#bringAbout(last.effects as Effect[])
-    if (spoils.length > 0 || (words && this.#o.cheers)) {
+    const looksBack = outcome !== null && this.#o.looksBack?.(outcome) === true
+    if (spoils.length > 0 || looksBack || (words && this.#o.cheers)) {
       // First the words, then the loot if there is any, and then what the story makes of it: nobody begins to talk before it.
       this.#closing = null
       this.#spoils = spoils

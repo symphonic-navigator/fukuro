@@ -752,10 +752,10 @@ export class Stage {
 
   // ---- what happens ----
 
-  /** Plays cues: the steps one after the other, the cues inside a step together. */
-  async play(steps: Cue[][]): Promise<void> {
+  /** Plays cues: the steps one after the other, the cues inside a step together. `on`: asked before every step whether it shall still go on, for whoever may want to see something else meanwhile. */
+  async play(steps: Cue[][], on: () => boolean = () => true): Promise<void> {
     for (const [i, step] of steps.entries()) {
-      if (this.#disposed) return
+      if (this.#disposed || !on()) return
       if (this.#staged && step.some((cue) => WAITS.has(cue.type))) await this.#staged.over
       const aim = aimOf(steps, i)
       if (aim) (aim.who.forEach((id) => this.#accompany(id)), this.aim(aim))

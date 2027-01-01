@@ -12,6 +12,7 @@ import { z } from 'zod'
 import { cuesFor } from './cues.ts'
 import { actorsOf } from './looks.ts'
 import { Messages, type MessageKind } from './messages.ts'
+import { Reel } from './reel.ts'
 import { lift, NO_GAME, stamp, type PlayedGame } from './save-steps.ts'
 import type { Composer } from './minds.ts'
 import { Score } from './score.ts'
@@ -46,7 +47,8 @@ export interface Snapshot {
 }
 const LONGEST = 5000
 const TONES: Partial<Record<MessageKind, LogLine['tone']>> = { quest: 'turn', done: 'good', level: 'good', healed: 'good', rested: 'good', injury: 'bad', bad: 'bad' }
-interface Film { events: GameEvent[]; after: GameState }
+interface Film { events: GameEvent[]; after: GameState; who: string | null }
+const actingIn = ({ encounter }: GameState): string | null => (encounter && encounter.winner === null ? currentActor(encounter) : null)
 
 export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, HeroBars>; spellLists?: SpellList[]; loreRead?: Record<string, number>; portraits?: Record<string, Likeness>; /** What those think whom nobody leads, from a saved fight. */ minds?: Minds | null; /** Where they think: in a worker, or here. */ brain?: Brain; /** Where the score is worked out, if not here and at once. */ composer?: Composer }
 
@@ -91,6 +93,8 @@ export class Session {
   dropped: Record<string, Intention> = {}
   /** What the player is told on the screen, whoever says it. */
   readonly messages = new Messages(() => this.#tell())
+  /** The fight so far, for whoever wants to see it again. */
+  readonly reel: Reel
   readonly #brain: Brain
   /** They are making up their minds right now, about this state. */
   #making: { state: GameState; minds: Promise<Minds | null> } | null = null
@@ -106,6 +110,7 @@ export class Session {
   constructor(content: Content, screen: Screen, { scene, ids, state, events = [], log = [], bars = {}, spellLists = [], loreRead = {}, portraits = {}, minds = null, brain = brainHere(content), composer }: Beginning) {
     // What it does on this thread can be traced as well.
     this.#brain = { muse: (seen) => this.watch({ type: 'think', actor: seen.me }, () => brain.muse(seen)) }
+    this.reel = new Reel(content)
     this.#minds = minds
     this.#table = tableOf(scene, ids, content, DIFFICULTIES.normal, () => this.live())
     this.bars = bars
@@ -155,6 +160,8 @@ export class Session {
     this.dropped = {}
     this.#making = null
     this.thought = null
+    // What has happened in a fight can still be looked at after it, until the next one begins.
+    if (state.encounter && state.encounter.winner === null) this.reel.begin()
     this.#set({ state, shown: state, question: null, busy: false, notice: null })
     this.score.close()
     this.#say(events, state)
@@ -281,7 +288,12 @@ export class Session {
     return scenes.map((scene) => ({ ...scene, ...fallTogether(scene.throws, scene.told) }))
   }
   /** Shows what happened. Several films run together: their dice fall at the same time, and so do their blows. */
-  async #show(films: Film[]): Promise<void> {
+  async #show(films: Film[], goesOn = false): Promise<void> {
+    let before = this.#now.shown
+    for (const { events, after, who } of films) {
+      this.reel.add({ before, after, events, who }, goesOn)
+      before = after
+    }
     const cut = films.map(({ events, after }) => {
       const scenes = this.#scenes(events, after).map((scene) => ({ ...scene, after }))
       // Dice of deeds that happen together fall together. Only a walk that leads up to a die is seen before it.
@@ -359,7 +371,7 @@ export class Session {
         this.#set({ state: result.state })
         said.push(...await this.#ponder(events, result.state, command.actor))
         if (this.#closed) break
-        films.push({ events, after: result.state })
+        films.push({ events, after: result.state, who: command.actor })
       }
       results.push({ well: wentWell(events, this.#now.state, this.content, side), problem: null })
     }
@@ -413,12 +425,13 @@ export class Session {
       if (this.#closed) return
     }
     const fresh = result.events.slice(this.#told)
+    const goesOn = this.#told > 0
     this.#told = result.status === 'question' ? result.events.length : 0
     this.#set({ state: result.state, busy: true, notice: null })
     // They think about what comes next while everybody watches what has just happened.
     const thoughts = result.status === 'done' && before.encounter ? this.#ponder(result.events, result.state, currentActor(before.encounter)) : Promise.resolve([])
     this.#skipped = false
-    await this.#show([{ events: fresh, after }])
+    await this.#show([{ events: fresh, after, who: actingIn(before) }], goesOn)
     if (this.#closed) return
     const said = await thoughts
     if (this.#closed) return

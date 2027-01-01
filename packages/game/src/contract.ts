@@ -274,7 +274,7 @@ export const PAGE_IDS = ['map', 'journal', 'bestiary', 'grounds', 'hero', 'gear'
 export const SCREEN_IDS = ['world', 'hero', 'party'] as const
 export type ScreenId = (typeof SCREEN_IDS)[number]
 /** What a part can replace outside the pages with a pennant: windows, a page behind that of a hero, the levels of difficulty, the quality of the picture, and what is always on the screen. */
-export const WINDOW_IDS = ['goods', 'talk', 'reactions', 'ready', 'difficulty', 'quality', 'party', 'turns', 'quest', 'minimap', 'bar', 'log', 'news', 'moment', 'banner', 'score', 'dream'] as const
+export const WINDOW_IDS = ['goods', 'talk', 'reactions', 'ready', 'difficulty', 'quality', 'replay', 'party', 'turns', 'quest', 'minimap', 'bar', 'log', 'news', 'moment', 'banner', 'score', 'dream'] as const
 /** What stands on the wheel of the menu, on the road and in a fight, and what a page can take the place of on the wheel of orders. */
 export const WHEEL_IDS = ['map', 'journal', 'hero', 'gear', 'skills', 'spells', 'preparations', 'formation', 'camp', 'sneak', 'rounds', 'potions', 'numbers', 'log', 'camera', 'score'] as const
 export interface Part<Id extends string = string> {

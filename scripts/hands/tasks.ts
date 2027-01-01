@@ -208,6 +208,53 @@ export const TASKS: Task[] = [
       if (Math.hypot(to.x - from.x, to.y - from.y) < 0.5) throw new Error('Nobody has walked.')
     },
   })),
+  // The fight once more: by itself as after a boss, or from the small sign on the road.
+  ...(['film', 'sign'] as const).map((how): Task => ({
+    name: how === 'film' ? 'Skip the film of a fight, read its records, and go on' : 'Look back at a small fight from the road, and put the sign away', scene: 'night-at-the-well', run: async (player) => {
+      const win = async () => {
+        await player.until('a hero acts', `${TALE}.fighting && studio.commander?.actor && !studio.session.snapshot.busy`, 40)
+        await player.ask(`(() => {
+          const { session, commander } = studio, { state } = session.real
+          const foe = Object.keys(state.creatures).find((id) => state.creatures[id].side === 'monsters' && state.encounter.positions[id])
+          session.reel.add({ before: state, after: state, who: commander.actor, events: [{ type: 'damage', source: commander.actor, target: foe, amount: 5, parts: [], critical: false }] })
+          session.put({ ...state, encounter: { ...state.encounter, winner: 'heroes', outcome: 'won' } })
+          ${TALE}.follow()
+          return true
+        })()`)
+        await player.ask(`(void ${TALE}.goOn(), true)`)
+      }
+      await player.ask(`(studio.set({ replay: '${how === 'film' ? 'always' : 'game'}', hints: false }), true)`)
+      await player.until('time stands still', `${TALE}.meeting`, 5)
+      await player.do('Walk on', async (hands) => { await player.says('b', /Walk on/); hands.tap('b') })
+      await player.until('they walk about', `${TALE}.roaming`)
+      await player.do('Strike', async (hands) => {
+        for (let i = 0; i < 8 && !/Attack/.test((await player.deeds()).a?.words ?? ''); i++) (hands.tap('rb'), hands.wait(0.3))
+        hands.tap('a')
+      }, { calm: true })
+      await win()
+      if (how === 'film') {
+        await player.until('the film runs', `studio.recap.now?.at === 'film'`, 20)
+        await player.do('Skip the film', async (hands) => { await player.says('b', /Skip the film/); hands.tap('b') }, { often: true })
+      } else {
+        for (let i = 0; i < 6 && !(await player.ask('studio.recap.offered')); i++) await player.do('Put away what was left behind', (hands) => { hands.wait(0.5); hands.tap('b') }, { calm: true })
+        await player.until('the sign stands there', 'studio.recap.offered', 5)
+        await player.do('Look back', async (hands) => { await player.says('y', /Look back/); hands.tap('y') }, { often: true })
+      }
+      await player.until('the page is open', `studio.recap.now?.at === 'page'`, 5)
+      await player.do('Go to another record', (hands) => { hands.wait(0.4); hands.tap('down') }, { often: true })
+      await player.do('Look at the table', async (hands) => { await player.says('rb', /Everybody/); hands.tap('rb') })
+      await player.until('the table is there', `studio.recap.tab === 'everybody'`, 2)
+      await player.do('Go on', async (hands) => { await player.says('y', /go on/i); hands.tap('y') }, { often: true })
+      await player.until('the game goes on', `!studio.recap.holds && ${TALE}.roaming`, 10)
+      if (how === 'film') return
+      // Looking back once is enough, and whoever does not want to at all puts the sign away.
+      if (await player.ask('studio.recap.offered')) throw new Error('The sign is back.')
+      await player.ask(`(studio.recap.keep({ ...studio.session.reel.fight }, 'asked'), true)`)
+      await player.until('the sign of another fight stands there', 'studio.recap.offered', 5)
+      await player.do('Away with it', async (hands) => { await player.says('b', /Put it away/); hands.tap('b') }, { often: true })
+      await player.until('it is gone', '!studio.recap.offered', 1)
+    },
+  })),
   // The words of the rules in a text, without a mouse.
   ...[
     { name: 'Have a word of the rules explained in the book of skills', scene: 'dry-cellar-tavern', open: async (player: Player) => {

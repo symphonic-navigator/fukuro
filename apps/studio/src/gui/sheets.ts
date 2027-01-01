@@ -19,6 +19,7 @@ import { groundsPageOf } from './grounds.ts'
 import { preparationsOf, readyOf } from './preparing.ts'
 import { levelsSheet } from './levels.ts'
 import { qualitySheet } from './quality.ts'
+import { replayOf } from './replay.ts'
 import { reactionsSheet } from './reactions.ts'
 import { heroPageOf, masterOf, whatOf } from './hero.ts'
 import { bannerOf, dreamOf, barOf, facesOf, logOf, minimapOf, momentOf, newsOf, questOf, turnsOf } from './screen.ts'
@@ -110,6 +111,7 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
   reactions: reactionsSheet,
   difficulty: levelsSheet,
   quality: qualitySheet,
+  replay: replayOf,
   bestiary({ desk, session }) {
     const { bestiary } = desk!
     const { shown } = session!.snapshot

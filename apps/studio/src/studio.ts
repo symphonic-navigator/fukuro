@@ -36,6 +36,7 @@ import { Arrival } from './game/arrival.ts'
 import { Backstage } from './game/backstage.ts'
 import { wordsAt } from './game/combat.ts'
 import { Overture } from './game/overture.ts'
+import { Replay, whenOf } from './game/replay.ts'
 import type { Why } from './story/meeting.ts'
 import { addChapters, goTo, readsNow } from './game/book.ts'
 import { Commander } from './game/commander.ts'
@@ -249,6 +250,18 @@ export class Studio {
   })
   readonly backstage: Backstage
   /** How a fight begins, while the player sees it. */
+  /** Looking back at the last fight. */
+  readonly recap = new Replay({
+    stage: () => this.stage,
+    calm: () => this.settings.criticals === 'none',
+    changed: () => { if (this.recap.open) this.tale?.spread(); this.#changed() },
+    closed: (take) => {
+      this.#limit()
+      this.tale?.redraw()
+      const goods = this.tale?.goods
+      if (take && goods && !goods.trades && goods.canTakeAll) goods.takeAll()
+    },
+  })
   readonly overture = new Overture(() => { if (!this.overture.now) this.#begun(); this.#changed() })
   #spreads = false
   /** Gives the camera back after it. */
@@ -319,6 +332,10 @@ export class Studio {
     this.#spreads = this.overture.now !== null
     for (const it of [...this.#pauses]) if ((it.left -= seconds) <= 0) (this.#pauses.delete(it), it.done())
     this.dreams.tick(seconds)
+    this.recap.tick(seconds, this.backstage.combat.banner !== null)
+    if (this.tale?.roaming) this.recap.walksOn(seconds)
+    // The next fight is another one.
+    else if (this.tale?.fighting && this.recap.offered) this.recap.forget()
     // Nobody walks up to the party in the dark.
     // And nobody walks on while the camera shows what somebody has found far away.
     if (!this.curtain?.dark && !this.dreams.holds && !this.stage?.elsewhere) this.tale?.tick(seconds)
@@ -807,7 +824,7 @@ export class Studio {
       stage.setLook(code.looks.find((it) => it.name === wanted) ?? null)
       if (wanted !== null && stage.look !== wanted) backstage.broken.add(wanted)
     }
-    if (backdrop) {
+    if (backdrop || this.recap.open) {
       stage.setOverlays({ grid: false })
       return stage.hover(null)
     }
@@ -930,7 +947,7 @@ export class Studio {
   }
   get soundOutput() { return soundOutput() }
   /** How fast everything goes right now. */
-  get pace(): number { return paceOf(this.settings, this.session?.snapshot.shown, content) }
+  get pace(): number { return this.recap.open ? 1 : paceOf(this.settings, this.session?.snapshot.shown, content) }
   /** Puts the interface out of the way, or brings it back. */
   hideAll(on: boolean): void {
     if (this.bare === on) return
@@ -1152,6 +1169,7 @@ export class Studio {
     this.#bring(beginning.state)
     this.#unwatch?.()
     this.overture.end()
+    this.recap.forget()
     this.tale?.close()
     this.tale = null
     this.#fighting = false
@@ -1200,11 +1218,11 @@ export class Studio {
     if (story) {
       this.tale = new Tale({
         again: (who, gold) => this.learnAgain(who, gold),
-        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1200, ending: (outcome, rounds) => this.backstage.ending(outcome, rounds), ended: (outcome, { title, sub }) => { this.backstage.combat.pop(outcome, title, sub); this.#changed() }, cheers: () => this.backstage.combat.banner?.kind === 'won', stops: () => this.settings.stops, begins: () => wordsAt(this.combatWords, beginning.scene.combat).begin, opens: (why, at) => this.#opens(why, at), ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), dream: () => this.dreams.begin(), tell: (lines, after) => (after ? this.teller.add(lines) : this.teller.tell(lines)), answer: (line) => this.settings.volume > 0 && this.teller.begin(line), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, nights: scripts.nights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { this.#settle(); desk.follow(); this.#frameMeeting(); this.#changed() },
+        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1200, ending: (outcome, rounds) => this.backstage.ending(outcome, rounds), ended: (outcome, { title, sub }) => { this.backstage.combat.pop(outcome, title, sub); this.#changed() }, cheers: () => this.backstage.combat.banner?.kind === 'won' || this.recap.holds, looksBack: (outcome) => this.#looksBack(outcome), stops: () => this.settings.stops, begins: () => wordsAt(this.combatWords, beginning.scene.combat).begin, opens: (why, at) => this.#opens(why, at), ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), dream: () => this.dreams.begin(), tell: (lines, after) => (after ? this.teller.add(lines) : this.teller.tell(lines)), answer: (line) => this.settings.volume > 0 && this.teller.begin(line), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, nights: scripts.nights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { this.#settle(); desk.follow(); this.#frameMeeting(); this.#changed() },
         reading: () => desk.page !== null, holds: () => this.reading !== null,
         screen: {
-          setActors: (views) => this.stage?.setActors(views), play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), tell: (throws) => this.tray.tell(throws), skip: () => { this.tray.skip(); this.stage?.skip() },
-          pose: (poses) => { if (!this.making) this.stage?.pose(poses) }, setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,
+          setActors: (views) => { if (!this.recap.open) this.stage?.setActors(views) }, play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), tell: (throws) => this.tray.tell(throws), skip: () => { this.tray.skip(); this.stage?.skip() },
+          pose: (poses) => { if (!this.making && !this.recap.open) this.stage?.pose(poses) }, setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,
           gesture: (who, movement) => { const wrong = unknownMovement(movement, this.movements); if (wrong) throw new Error(wrong); return this.stage?.gesture(who, movement) ?? null },
           sound: (name, how) => playSound(name, how),
         },
@@ -1304,6 +1322,7 @@ export class Studio {
     return readBars(recall<unknown>('bars', {}), content)
   }
   #limit(): void {
+    if (this.recap.open) return
     this.stage?.camera.setLimits(this.freeCamera ? FREE : this.commander ? PLAYING : EDITING)
   }
   /** The camera goes to whomever the player picks. It goes along with them, unless it is somebody else's turn. */
@@ -1365,6 +1384,15 @@ export class Studio {
   hasStory(scene: Scene): boolean { return this.storyOf(scene) !== null }
   /** Without a story of its own, a scene has one in which nothing happens. So there is only one way to walk around. */
   /** How fights look here, as the settings say it. */
+  /** What the large words say after a victory. */
+  get wonWords(): string { return wordsAt(this.combatWords, this.session?.scene.combat).won || 'Victory' }
+  /** The game shows won fights again, so the player can say how often. */
+  get looksBack(): boolean { return this.combatWords.replay !== 'off' }
+  #looksBack(outcome: string): boolean {
+    const when = whenOf(wordsAt(this.combatWords, this.session!.scene.combat).replay, this.settings.replay)
+    if (outcome !== 'won' || when === 'off') return this.recap.forget(), false
+    return this.recap.keep(this.session!.reel.fight, when)
+  }
   get combatWords(): CombatWords { return this.#storyFor().content.settings.combat }
   #storyFor(told = this.told): Story<StoryWorld> {
     const story = this.storyNamed(told) ?? (this.#plain ??= openStory(content, { definitions: withGameSettings([], game.settings) }))
@@ -1553,6 +1581,7 @@ export class Studio {
     this.curtain = null
     this.dreams.end()
     this.overture.end()
+    this.recap.forget()
     this.tale?.close()
     this.tale = null
     this.#fighting = false

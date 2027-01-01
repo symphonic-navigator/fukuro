@@ -70,11 +70,12 @@ export function openChapter({ tale, desk }: Play): ChapterId | null {
   return desk?.page ? (isBehind(desk.page) ? 'hero' : desk.page) : null
 }
 /** What the player has in front of them that hides the world or wants a choice: a page, a wheel, looking closely at somebody. Time stands still for as long, on the road and in a fight. Null: nothing, or something else comes first and hides the page, such as a conversation or the end of a fight: that has to go on by itself. */
-export function readsNow(studio: Pick<Studio, 'tale' | 'desk' | 'session' | 'making' | 'choosingNow'>): string | null {
+export function readsNow(studio: Pick<Studio, 'tale' | 'desk' | 'session' | 'making' | 'choosingNow'> & { recap?: Pick<Studio['recap'], 'open'> }): string | null {
   const { tale, desk, session } = studio
   if (studio.making) return 'making a hero'
   if (studio.choosingNow) return 'settings'
   if (!desk || !session) return null
+  if (studio.recap?.open) return 'looking back at a fight'
   if (tale && (tale.outcome || tale.talk || tale.asking || tale.showing || tale.night || tale.goods || tale.meeting || tale.ready.open)) return null
   if (desk.wheel) return `wheel: ${desk.wheel.kind}`
   const chapter = openChapter(studio)

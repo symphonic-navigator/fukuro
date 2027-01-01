@@ -171,7 +171,7 @@ export const bannerOf = (studio: Studio): Pages['banner'] => {
   return { data: { banner: combat.banner }, orders: { dismiss(id) { if (combat.banner?.stays) return; combat.clear(id); studio.refreshPicture() } } }
 }
 /** Something lies over the world, and nobody sees what stands on it. */
-const isCovered = (studio: Studio): boolean => { const { tale, curtain } = studio; return Boolean(curtain) || openChapter(studio) !== null || Boolean(tale && (tale.goods || tale.night || tale.ready.open)) }
+const isCovered = (studio: Studio): boolean => { const { tale, curtain } = studio; return Boolean(curtain) || studio.recap.holds || openChapter(studio) !== null || Boolean(tale && (tale.goods || tale.night || tale.ready.open)) }
 /** What can be seen of the messages now. While a window lies over the world, or a scene has not begun yet, what has happened waits, and its time with it. */
 export function newsNow(studio: Studio): readonly Message[] {
   const { tale, session } = studio
@@ -211,7 +211,8 @@ export function inTheWay(studio: Studio): (() => void) | null {
   const { banner } = studio.backstage.combat
   if (banner && !banner.stays && studio.tray.lanes.length === 0) return () => bannerOf(studio).orders.dismiss(banner.id)
   const find = momentsShown(studio).find((it) => isFind(it.kind) && !it.going)
-  return find ? () => studio.session!.messages.burst(find.id) : null
+  if (find) return () => studio.session!.messages.burst(find.id)
+  return studio.recap.offered ? () => studio.recap.decline() : null
 }
 /** The one the player follows, or else the most important open one, so that nobody has to look it up. */
 export const questNow = (tale: Tale): JournalEntry | null => tale.following ?? tale.journal.filter((q) => q.status === 'active' && q.partOf === undefined).sort((a, b) => Number(b.main) - Number(a.main))[0] ?? null
