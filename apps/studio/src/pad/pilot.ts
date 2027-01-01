@@ -802,7 +802,7 @@ export class Pilot {
     const away = inTheWay(this.#studio)
     const shut = this.#shut
     const { actor, armed, chosen, session } = commander!
-    const waits = commander!.waitsForYes !== null
+    const waits = Boolean(commander!.waitsForYes)
     const aims = armed !== null || waits
     const wheel = (kind: WheelKind) => () => desk!.setWheel({ kind, picked: null })
     const closely = { words: desk!.bestiary.foes.length > 0 ? 'Look closely' : '', run: () => void this.#studio.lookClosely(this.#hit?.actor) }
