@@ -138,7 +138,7 @@ export function kit(state: GameState, content: Content, id: string): Ability[] {
   add('maneuver', { kind: 'withdraw' }, 'Withdraw', 'Leave a fight at twice your speed. The first square does not provoke.', 'full-round', whole && o.moves.length > 0 ? null : 'needs a whole turn')
   add('maneuver', { kind: 'trip' }, 'Trip', 'Bring an enemy to the ground, instead of an attack.', 'standard', o.hurdles.trip, { nobody: nobody(o.trip) })
   add('maneuver', { kind: 'disarm' }, 'Disarm', 'Strike the weapon from an enemy\'s hand, instead of an attack.', 'standard', o.hurdles.disarm, { nobody: nobody(o.disarm) })
-  add('maneuver', { kind: 'bull-rush' }, 'Bull rush', 'Push an enemy straight back: 5 feet, or more if it goes well. Over an edge they fall.', 'standard', o.hurdles['bull-rush'], { nobody: nobody(o['bull-rush']) })
+  add('maneuver', { kind: 'bull-rush' }, 'Bull rush', 'Push an enemy straight back: 5 feet, or more if it goes well. Over an edge they fall. Too far to walk up to: as the end of a charge, with +2.', 'standard', o.hurdles['bull-rush'], { nobody: nobody(o['bull-rush']) })
   add('tactic', { kind: 'order', order: 'total-defense' }, 'Total defense', 'Only defend: +4 to AC until your next turn.', 'standard', o.totalDefense)
   add('tactic', { kind: 'order', order: 'enemy-approaches' }, 'Strike who comes close', 'Wait with an attack until an enemy comes into reach. Ends the turn.', 'standard', o.totalDefense)
   add('tactic', { kind: 'order', order: 'enemy-casts' }, 'Strike who casts', 'Wait with an attack until an enemy in reach casts a spell. Ends the turn.', 'standard', o.totalDefense)

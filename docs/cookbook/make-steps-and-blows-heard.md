@@ -65,6 +65,7 @@ Nobody plays a sound here. A thing says what it is, the engine makes names of th
 |---|---|
 | A foot comes down | `step-<ground>-<feet>`, `step-<feet>`, `step-<ground>`, `step`; with mail or plate also `gear-<armor>` |
 | A weapon is swung | `swing-heavy` with two hands, `swing-light`, `swing` |
+| Somebody charges, or throws themselves against another | `rush` |
 | Something is shot | `shoot-<sounds>`, `shoot-crossbow` or `shoot-bow`, `shoot` |
 | A blow lands | `hit-<sounds or name>`, `hit-<damage>`, `hit`; a critical one also `hit-critical` |
 | A blow misses by a little | `block-<what it struck>`, `block`. First the shield, then the armor, then the `hide` |

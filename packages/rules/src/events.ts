@@ -31,6 +31,8 @@ export type EventBody =
       /** Which ability it takes from. */
       ability?: Ability }
   | { type: 'attack'; attacker: string; target: string; weapon: string; label: string; ranged: boolean; touch: boolean; opportunity: boolean
+      /** The blow at the end of a charge. */
+      charge?: true
       natural: number; bonus: number; total: number; ac: number; outcome: 'hit' | 'critical' | 'miss' | 'concealed' | 'negated'
       confirm: Confirmation | null; parts: CountedPart[]; acParts: CountedPart[]
       /** It would have hit, but the target is hard to see: a d100 has to show more than `chance`. */

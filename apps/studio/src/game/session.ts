@@ -10,6 +10,7 @@ import type { ThingPicture } from '@fukuro/game'
 import type { ActorView, Aim, Cue } from '@fukuro/render'
 import { z } from 'zod'
 import { cuesFor } from './cues.ts'
+import { arriving, rushAfter, stageRush, type Rush } from './rush.ts'
 import { actorsOf } from './looks.ts'
 import { Messages, type MessageKind } from './messages.ts'
 import { lift, NO_GAME, stamp, type PlayedGame } from './save-steps.ts'
@@ -28,6 +29,8 @@ export interface Screen {
   play(steps: Cue[][]): Promise<void>
   /** Shows dice before what they decide: one list for each deed that happens now. Without it, nobody waits for dice. */
   roll?(...lanes: Throw[][]): Promise<void>
+  /** Lets dice fall while something else is seen, and nobody waits to read them: how many seconds they take, and when they lie. */
+  along?(...lanes: Throw[][]): { seconds: number; done: Promise<void> }
   /** Shows throws that decide nothing, such as damage, and holds nothing up. */
   tell?(...lanes: Throw[][]): void
   /** Somebody aims at somebody, and the die for it is about to fall: whoever watches may look there already. */
@@ -244,9 +247,12 @@ export class Session {
   /** Ends the show of this action: no more dice, no more film. The log still tells everything. */
   skip(): void {
     this.#skipped = true
+    if (this.#rush) this.#rush = { ...this.#rush, slow: false }
     this.#screen.skip()
   }
   #skipped = false
+  /** Somebody charges, and has not got there yet. A question may come in between. */
+  #rush: Rush | null = null
   /** The player leads the heroes who are far away, or lets them run. */
   setRuns(on: boolean): void { this.runs = on; this.#set({}); void this.#go() }
 
@@ -279,7 +285,7 @@ export class Session {
     return scenes.map((scene) => ({ ...scene, ...fallTogether(scene.throws, scene.told) }))
   }
   /** Shows what happened. Several films run together: their dice fall at the same time, and so do their blows. */
-  async #show(films: Film[]): Promise<void> {
+  async #show(films: Film[], asks = false): Promise<void> {
     const cut = films.map(({ events, after }) => {
       const scenes = this.#scenes(events, after).map((scene) => ({ ...scene, after }))
       // Dice of deeds that happen together fall together. Only a walk that leads up to a die is seen before it.
@@ -287,22 +293,51 @@ export class Session {
       return scenes
     })
     const reels = fallsLast(cut)
+    // The dice of this piece have fallen already, while the one before it was seen.
+    let fallen = false
     for (let i = 0; i < Math.max(...reels.map((r) => r.length)); i++) {
       const now = reels.flatMap((r) => (r[i] ? [r[i]!] : []))
       // Neither the log nor a figure may give a result away before its die lies.
       const lanes = now.map((s) => s.throws).filter((t) => t.length > 0)
       const blows = now.flatMap(({ events: [first] }) => (first?.type === 'attack' ? [first] : []))
-      if (lanes.length > 0 && blows.length > 0 && !this.#skipped) this.#screen.aim?.({ who: blows.map((it) => it.attacker), at: blows.map((it) => it.target) })
-      if (lanes.length > 0 && !this.#skipped) await this.#screen.roll!(...lanes)
+      if (lanes.length > 0 && blows.length > 0 && !this.#skipped && !fallen) this.#screen.aim?.({ who: blows.map((it) => it.attacker), at: blows.map((it) => it.target) })
+      if (lanes.length > 0 && !this.#skipped && !fallen) await this.#screen.roll!(...lanes)
+      fallen = false
       if (this.#closed) return
       for (const { events, after } of now) this.#say(events, after)
       const told = now.map((s) => s.told)
       if (told.some((t) => t.length > 0) && !this.#skipped) this.#screen.tell?.(...told)
       const cues = now.map(({ events, after }) => cuesFor(events, after, this.content).filter((step) => films.length === 1 || step[0]!.type !== 'focus'))
-      const steps = Array.from({ length: Math.max(0, ...cues.map((c) => c.length)) }, (_, k) => cues.flatMap((c) => c[k] ?? []))
-      if (!this.#skipped) await this.#screen.play(steps)
+      let steps = Array.from({ length: Math.max(0, ...cues.map((c) => c.length)) }, (_, k) => cues.flatMap((c) => c[k] ?? []))
+      let along = Promise.resolve()
+      const next = reels[0]![i + 1]
+      if (films.length === 1 && now[0] && !this.#skipped) {
+        const staged = stageRush(steps, now[0].events, this.#rush, next?.events[0], asks)
+        ;({ steps, rush: this.#rush } = staged)
+        // No pause before the blow of a charge: its die falls while they run.
+        if (staged.arrives && next!.throws.length > 0 && this.#screen.along) {
+          // Whatever comes before the run is seen first. Only how somebody takes the blow on the way may go together with the die.
+          const before = steps.splice(0, steps.length - 1)
+          const last = before.length > 1 ? before.splice(-1) : []
+          if (before.length > 0) await this.#screen.play(before)
+          if (this.#closed) return
+          if (!this.#skipped) {
+            const { seconds, done } = this.#screen.along(next!.throws)
+            const began = performance.now()
+            if (last.length > 0) await this.#screen.play(last)
+            if (this.#closed) return
+            steps = arriving(steps, Math.max(0, seconds - (last.length > 0 ? (performance.now() - began) / 1000 : 0)))
+            along = done
+            fallen = true
+          }
+        }
+      } else if (films.length === 1 && now[0]) this.#rush = rushAfter(now[0].events, this.#rush)
+      if (!this.#skipped) await Promise.all([this.#screen.play(steps), along])
       if (this.#closed) return
     }
+    if (!asks) this.#rush = null
+    // What came after the press in the same piece may have begun slow motion.
+    if (this.#skipped) this.#screen.skip()
   }
   /** Deeds of several creatures on one beat: the rules do them one after the other, the screen shows them as one. Says of each whether it went well, or why it couldn't be done. */
   async perform(commands: (AnyCommand & { actor: string })[], skip: (at: number, state: GameState) => boolean = () => false): Promise<{ well: boolean; problem: string | null; skipped?: boolean }[]> {
@@ -416,7 +451,7 @@ export class Session {
     // They think about what comes next while everybody watches what has just happened.
     const thoughts = result.status === 'done' && before.encounter ? this.#ponder(result.events, result.state, currentActor(before.encounter)) : Promise.resolve([])
     this.#skipped = false
-    await this.#show([{ events: fresh, after }])
+    await this.#show([{ events: fresh, after }], result.status === 'question')
     if (this.#closed) return
     const said = await thoughts
     if (this.#closed) return

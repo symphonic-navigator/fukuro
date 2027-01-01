@@ -687,7 +687,7 @@ export class Commander<B extends Board = Session> {
   /** Whether the armed blow goes to them with a few steps first. */
   #walksTo(id: string): boolean {
     const intent = this.intent(this.#on(id))
-    return intent !== null && 'command' in intent && intent.then !== undefined
+    return intent !== null && 'command' in intent && (intent.then !== undefined || (this.armed?.kind === 'bull-rush' && intent.command.type === 'charge'))
   }
   /** Whom the armed thing can be aimed at, otherwise the enemies on their feet. The nearest come first. */
   targets(): string[] {
@@ -921,6 +921,11 @@ export class Commander<B extends Board = Session> {
       const command = { type, actor, target } as AnyCommand
       if (problem === null) return { command }
       const walk = type !== 'charge' && problem && FROM_HERE.test(problem) ? this.#goAndStrike(target, this.#read((w) => mainWeapon(w, actor)), 'standard', command, options) : null
+      // Too far to walk there and push: then with a run, if there is one.
+      if (!walk && type === 'bull-rush' && problem && FROM_HERE.test(problem)) {
+        const run = { type: 'charge', actor, target, push: true } as const
+        if (this.#read((w) => whyNot(w.state, run, this.session.content)) === null) return { command: run }
+      }
       return walk ?? { problem: type !== 'charge' && problem === 'out of reach' ? outOfReach(options) : problem ?? 'cannot be a target' }
     }
     if (armed?.kind === 'charge' || armed?.kind === 'trip' || armed?.kind === 'disarm' || armed?.kind === 'bull-rush') return from(options[armed.kind], armed.kind)
@@ -1510,7 +1515,7 @@ export class Commander<B extends Board = Session> {
     if (command.type === 'attack' || command.type === 'full-attack') return this.#attackHint(command as AnyCommand & { target: string }, options)
     if ('target' in command && command.target) {
       const { type, target } = command
-      return type === 'charge' || isManeuver(type) ? this.#maneuverHint(type, target) : { title: `${type}: ${name(target)}`, lines: [], sums: [] }
+      return type === 'charge' || isManeuver(type) ? this.#maneuverHint(type, target, undefined, command.type === 'charge' && command.push === true) : { title: `${type}: ${name(target)}`, lines: [], sums: [] }
     }
     if (command.type === 'move' || command.type === 'withdraw') {
       const move = options.moves.find((m) => m.path === command.path)
@@ -1634,16 +1639,16 @@ export class Commander<B extends Board = Session> {
     return { title, lines, ...(warning ? { warning } : {}), chance: Math.round((goodFaces(facesOf(roll)) / 20) * (100 - (veil?.chance ?? 0)) * (past?.passes ?? 1) * works), coats: coats(touch.attack.parts, roll), sums: [{ title: `Attack ${signed(roll.bonus)}`, parts: touch.attack.parts }, { title: `Touch AC ${roll.goal}`, parts: touch.ac.parts }] }
   }
   #veiled(veil: Veil): string { return `${veil.chance}% miss chance: ${veilWords(veil.why, this.session.content).because}` }
-  #maneuverHint(type: 'charge' | Maneuver, target: string, state = this.session.snapshot.state): Hint {
+  #maneuverHint(type: 'charge' | Maneuver, target: string, state = this.session.snapshot.state, push = false): Hint {
     const actor = this.actor!
     if (type === 'charge') {
       const path = this.#read((w) => chargePath(w, actor, target))
       const there = typeof path === 'string' || path.length === 0 ? state : this.#standingAt(path.at(-1)!)
       const running = change(there, this.session.content, (w) => { w.applyFeature(actor, 'feature.charging', { source: actor, duration: { rounds: 1 } }) }).state
-      const hint = this.#attackHint({ type: 'charge', actor, target }, this.options!, running)
-      return { ...hint, title: `Charge: ${state.creatures[target]!.name}`, lines: [...hint.lines, '-2 to AC until the next turn'] }
+      const hint = push ? this.#maneuverHint('bull-rush', target, running, true) : this.#attackHint({ type: 'charge', actor, target }, this.options!, running)
+      return { ...hint, title: `${push ? 'Charge and push' : 'Charge'}: ${state.creatures[target]!.name}`, lines: [...hint.lines, '-2 to AC until the next turn'] }
     }
-    const { roll, parts, goalParts } = look(state, this.session.content, (w) => maneuverRoll(w, actor, target, type))
+    const { roll, parts, goalParts } = look(state, this.session.content, (w) => maneuverRoll(w, actor, target, type, push ? ['charge'] : []))
     return {
       title: `${{ trip: 'Trip', disarm: 'Disarm', 'bull-rush': 'Bull rush' }[type]}: ${state.creatures[target]!.name}`, chance: goodFaces(facesOf(roll)) * 5, coats: coats(parts, roll), lines: [`${signed(roll.bonus)} against CMD ${roll.goal}`],
       sums: [{ title: `Maneuver ${signed(roll.bonus)}`, parts }, { title: `CMD ${roll.goal}`, parts: goalParts }],

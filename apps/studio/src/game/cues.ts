@@ -92,14 +92,14 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
       switch (event.type) {
         case 'turn': add({ type: 'focus', who: event.who }); break
         case 'moved':
-          add({ type: 'move', who: event.who, to: { ...downAt(after, event.to), ...heightAt(after, event.to) }, push: FLUNG.has(event.kind ?? '') })
+          add({ ...(event.kind === 'charge' ? { sounds: [{ at: 0, names: ['rush'] }] } : {}), type: 'move', who: event.who, to: { ...downAt(after, event.to), ...heightAt(after, event.to) }, push: FLUNG.has(event.kind ?? ''), ...(event.kind === 'charge' ? { rush: true } : {}) })
           break
         case 'attack': {
           const weapon = after.items[event.weapon]
           const thrown = weapon && event.ranged && content.item(weapon.base).weapon?.melee
           const { strike, flight } = blowSounds(w, event)
           const clip = after.creatures[event.attacker] && naturalAttack(w, event.attacker, event.weapon)?.look?.['clip']
-          add(heard({ type: 'strike', who: event.attacker, target: event.target, style: event.ranged && !thrown ? 'shoot' : event.weapon.startsWith('natural') ? 'bite' : 'swing', ...(typeof clip === 'string' ? { clip } : {}) }, strike))
+          add(heard({ type: 'strike', who: event.attacker, target: event.target, style: event.ranged && !thrown ? 'shoot' : event.weapon.startsWith('natural') ? 'bite' : 'swing', ...(typeof clip === 'string' ? { clip } : {}), ...(event.charge ? { rush: true } : {}) }, strike))
           if (event.ranged) add(heard({ type: 'projectile', from: event.attacker, to: event.target, look: weapon && /crossbow/.test(weapon.base) ? 'bolt' : 'arrow', color: '#d8c7a0' }, flight))
           if (event.outcome === 'miss') add({ type: 'dodge', who: event.target }, word(event.target, 'miss', 'miss'))
           else if (event.outcome === 'concealed' || event.outcome === 'negated') add(word(event.target, event.veil && event.outcome === 'concealed' ? `${veilWords(event.veil.why, content).lost}, ${event.veil.chance}%` : 'blocked', 'miss'))
@@ -118,7 +118,9 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
           // A spell is gone for nothing, and which one it was.
           if (event.data['lost'] === true && content.has(event.feature)) add(heard({ type: 'flash', who: event.who, color: '#6b6474' }, [{ at: 0, names: ['spell-lost'] }]), word(event.who, `${content.action(event.feature).name} lost`, ours(event.who) ? 'grave' : 'good'))
           break
-        case 'check': add(word(event.actor, `${checkKind(content, event.check)?.name ?? event.check} ${event.success ? 'succeeds' : 'fails'}`, event.success ? 'good' : 'miss')); break
+        case 'check':
+          if (event.check === 'bull-rush' && event.target && !gone(event.target)) add(heard({ type: 'shove', who: event.actor, target: event.target }, [{ at: 0, names: ['rush', 'swing-heavy'] }]))
+          add(word(event.actor, `${checkKind(content, event.check)?.name ?? event.check} ${event.success ? 'succeeds' : 'fails'}`, event.success ? 'good' : 'miss')); break
         case 'found': {
           // The place lights up and the camera shows it, so that nobody has to look for what has been found.
           const mine = after.creatures[event.who]?.side === 'heroes'
@@ -228,7 +230,7 @@ function walks(steps: Cue[][]): Cue[][] {
   const result: Cue[][] = []
   for (const step of steps) {
     const [now, before] = [step[0]!, result.at(-1)?.[0]]
-    const goesOn = step.length === 1 && result.at(-1)?.length === 1 && now.type === 'move' && before?.type === 'move' && now.who === before.who && !now.push && !before.push
+    const goesOn = step.length === 1 && result.at(-1)?.length === 1 && now.type === 'move' && before?.type === 'move' && now.who === before.who && !now.push && !before.push && now.rush === before.rush
     if (goesOn) result[result.length - 1] = [{ ...now, through: [...(before.through ?? []), before.to] }]
     else result.push(step)
   }

@@ -147,26 +147,34 @@ export function previewManeuver(w: World, id: string, target: string, kind: stri
 /** Without a weapon in hand it is harder to take one away. */
 const disarmBonus = (w: World, id: string): number => { const weapon = combat.mainWeapon(w, id); return weapon === 'unarmed' || weapon.startsWith('natural') ? -4 : 0 }
 /** What the die has to do for a trip or for disarming somebody. */
-export function maneuverRoll(w: World, id: string, target: string, kind: 'trip' | 'disarm' | 'bull-rush'): { roll: Roll; parts: CountedPart[]; goalParts: CountedPart[] } {
-  const { cmb, cmd } = previewManeuver(w, id, target, kind)
+export function maneuverRoll(w: World, id: string, target: string, kind: 'trip' | 'disarm' | 'bull-rush', more: string[] = []): { roll: Roll; parts: CountedPart[]; goalParts: CountedPart[] } {
+  const { cmb, cmd } = previewManeuver(w, id, target, kind, more)
   const extra = kind === 'disarm' ? disarmBonus(w, id) : 0
   return { roll: { goal: cmd.total, bonus: cmb.total + extra }, parts: stack([...cmb.parts, ...(extra ? [{ value: extra, type: 'untyped' as const, label: 'no weapon in hand', source: 'situation' }] : [])]).parts, goalParts: cmd.parts }
 }
 export function maneuver(w: World, id: string, target: string, kind: string, options: { provokes?: boolean; bonus?: number; tags?: string[] } = {}): { success: boolean; margin: number } {
   breakPeace(w, id, target)
+  let hurt = 0
   if (options.provokes !== false && w.rule(id, 'provokes-by-maneuver', { tags: [kind] })) {
+    const before = w.run.events.length
     combat.provoke(w, id, 'maneuver', { only: target })
     if (!w.isUp(id)) return { success: false, margin: -99 }
+    // What the target does to them in between makes it that much harder.
+    for (const e of w.run.events.slice(before)) if (e.type === 'damage' && e.source === target && e.target === id) hurt += e.amount
   }
   const tags = [kind, 'maneuver', ...(options.tags ?? [])]
   const { cmb, cmd } = previewManeuver(w, id, target, kind, options.tags)
   const before = w.emit('maneuver.before', { actor: id, target, maneuver: kind, bonus: options.bonus ?? 0 })
+  const extra = before.bonus - hurt
   const roll = w.d20(id, kind, tags)
-  const total = roll.natural + cmb.total + before.bonus + roll.bonus
+  const total = roll.natural + cmb.total + extra + roll.bonus
   const success = roll.natural === 20 || (roll.natural !== 1 && total >= cmd.total)
   const after = w.emit('maneuver.after', { actor: id, target, maneuver: kind, success, margin: total - cmd.total })
-  const situation: Part[] = before.bonus ? [{ value: before.bonus, type: 'untyped', label: 'situation', source: 'situation' }] : []
-  w.log({ type: 'check', actor: id, target, check: kind, natural: roll.natural, bonus: cmb.total + before.bonus + roll.bonus, total, dc: cmd.total, success: after.success, parts: stack([...cmb.parts, ...situation]).parts, faces: facesOf({ goal: cmd.total, bonus: cmb.total + before.bonus + roll.bonus }) })
+  const situation: Part[] = [
+    ...(before.bonus ? [{ value: before.bonus, type: 'untyped', label: 'situation', source: 'situation' } as const] : []),
+    ...(hurt ? [{ value: -hurt, type: 'untyped', label: `hit by ${w.name(target)}`, source: 'hurt' } as const] : []),
+  ]
+  w.log({ type: 'check', actor: id, target, check: kind, natural: roll.natural, bonus: cmb.total + extra + roll.bonus, total, dc: cmd.total, success: after.success, parts: stack([...cmb.parts, ...situation]).parts, faces: facesOf({ goal: cmd.total, bonus: cmb.total + extra + roll.bonus }) })
   return { success: after.success, margin: after.margin }
 }
 export function knockProne(w: World, target: string, source: string): boolean {
@@ -180,13 +188,14 @@ export function tripProblem(w: World, id: string, target: string): string | null
   return combat.canReach(w, id, target, combat.mainWeapon(w, id))
 }
 
+const tooBig = (w: World, id: string, target: string): boolean => space.sideOf(w, target) > space.sideOf(w, id) + 1
 export function rushProblem(w: World, id: string, target: string): string | null {
   if (w.isOwn(id, target)) return 'only against enemies'
-  if (space.sideOf(w, target) > space.sideOf(w, id) + 1) return 'too big'
+  if (tooBig(w, id, target)) return 'too big'
   return combat.canReach(w, id, target, combat.mainWeapon(w, id))
 }
 /** Pushes somebody straight back if the roll says so: 5 feet, and 5 more for every 5 above their defense. */
-export function bullRush(w: World, id: string, target: string, options: { provokes?: boolean } = {}): void {
+export function bullRush(w: World, id: string, target: string, options: { provokes?: boolean; tags?: string[] } = {}): void {
   const { success, margin } = maneuver(w, id, target, 'bull-rush', options)
   if (success) combat.push(w, target, id, 1 + Math.max(0, Math.floor(margin / 5)))
 }
@@ -321,8 +330,8 @@ export const COMMANDS = {
     },
   }),
   charge: command({
-    doc: 'Run at least 10 feet in a straight line and attack with +2, at -2 to AC. Up to twice the speed, for the whole turn. Whoever has only one action, as in a surprise round, gets as far as their speed.',
-    schema: z.strictObject({ type: z.literal('charge'), actor, target: z.string() }),
+    doc: 'Run at least 10 feet in a straight line and attack with +2, at -2 to AC. Up to twice the speed, for the whole turn. Whoever has only one action, as in a surprise round, gets as far as their speed. With `push` it ends in a bull rush with +2 in place of the blow.',
+    schema: z.strictObject({ type: z.literal('charge'), actor, target: z.string(), push: z.boolean().optional() }),
     turn: true,
     problem(w, c) {
       return firstProblem(
@@ -330,6 +339,7 @@ export const COMMANDS = {
         w.state.creatures[c.target] && !w.isOwn(c.actor, c.target) && !w.creature(c.target).dead ? null : 'no such enemy',
         () => (combat.sees(w, c.actor, c.target) ? null : 'cannot be seen'),
         () => { const path = combat.chargePath(w, c.actor, c.target); return typeof path === 'string' ? path : null },
+        () => (c.push && tooBig(w, c.actor, c.target) ? 'too big' : null),
       )
     },
     run(w, c) {
@@ -340,7 +350,8 @@ export const COMMANDS = {
       w.applyFeature(c.actor, 'feature.charging', { source: c.actor, duration: { rounds: 1 } })
       if (!combat.walk(w, c.actor, path, 'charge')) return settle(w, c.actor)
       const weapon = combat.mainWeapon(w, c.actor)
-      if (combat.canReach(w, c.actor, c.target, weapon) === null) strike(w, c.actor, c.target, { weapon, label: 'charge', penalty: 0, offHand: false }, { tags: ['charge'] })
+      if (c.push) { if (rushProblem(w, c.actor, c.target) === null) bullRush(w, c.actor, c.target, { tags: ['charge'] }) }
+      else if (combat.canReach(w, c.actor, c.target, weapon) === null) strike(w, c.actor, c.target, { weapon, label: 'charge', penalty: 0, offHand: false }, { tags: ['charge'] })
       turnOf(w, c.actor).hits = []
     },
   }),

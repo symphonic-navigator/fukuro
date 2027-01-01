@@ -323,7 +323,7 @@ export function resolveAttack(w: World, options: AttackOptions): 'hit' | 'critic
   }
   const outcome = negated ? 'negated' : critical ? 'critical' : hit ? 'hit' : concealed ? 'concealed' : 'miss'
   w.log({
-    type: 'attack', attacker, target, weapon: slot.weapon, label: p.profile.name, ranged: p.profile.ranged, touch: p.profile.touch, opportunity: options.opportunity ?? false,
+    type: 'attack', attacker, target, weapon: slot.weapon, label: p.profile.name, ranged: p.profile.ranged, touch: p.profile.touch, opportunity: options.opportunity ?? false, ...(p.tags.includes('charge') ? { charge: true } : {}),
     natural: roll.natural, bonus, total, ac: p.ac, outcome, confirm, parts: p.parts, acParts: p.acParts, ...(veil ? { veil } : {}), faces: facesOf(attackRoll(w, p, attacker, query, roll.bonus)), ...(p.profile.dice === '0' ? {} : { dice: p.profile.dice }),
   })
   if (!hit || negated) {

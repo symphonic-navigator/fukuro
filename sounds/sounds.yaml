@@ -42,6 +42,8 @@ hit-incorporeal-touch: { takes: magic-negative, loud: 0.6, pitch: 1.3 }
 hit-critical: { loud: 0.8 }
 swing-light: { loud: 0.7 }
 swing-heavy: { loud: 0.8 }
+# The wind of a charge.
+rush: { takes: swing-heavy, loud: 1.3, pitch: 0.55 }
 shoot-crossbow: { loud: 0.8 }
 block: { takes: block-wood }
 block-mail: { takes: block-metal, loud: 0.8, pitch: 1.08 }

@@ -35,6 +35,9 @@ export class Actor {
   /** A single movement in between, such as a curtsy. */
   #gesture: { movement: string; seconds: number; pose: (t: number) => void; gone: number } | null = null
   walking = false
+  /** Leans into it, in radians, and is drawn longer by this share: whoever rushes at somebody. */
+  lean = 0
+  #leans = 0
   /** Says something right now. */
   talking = false
   /** What the mouth does right now, as long as they speak and somebody can hear it. */
@@ -226,7 +229,7 @@ export class Actor {
   /** What does not glow is not drawn. */
   #showGlow(): void { this.#glow.visible = this.view.color !== undefined && this.#glowLevel.value > 0 }
   /** Its shadow changes from picture to picture, more than by breathing. */
-  get moving(): boolean { return this.acting !== null || this.#gesture !== null || this.walking || Boolean(this.pace) || this.talking || this.#speaks > 0 || (this.#sat > 0.01 && this.#sat < 0.99) || this.#low !== (this.#crouches || (this.view.posture === 'sitting' && this.figure.seconds?.sit === undefined) ? 1 : 0) || Math.abs(FALLEN[this.view.posture] - this.fallen) > 0.01 || Math.abs(this.#turning) > 0.02 }
+  get moving(): boolean { return this.acting !== null || this.lean !== 0 || this.#leans !== 0 || this.#gesture !== null || this.walking || Boolean(this.pace) || this.talking || this.#speaks > 0 || (this.#sat > 0.01 && this.#sat < 0.99) || this.#low !== (this.#crouches || (this.view.posture === 'sitting' && this.figure.seconds?.sit === undefined) ? 1 : 0) || Math.abs(FALLEN[this.view.posture] - this.fallen) > 0.01 || Math.abs(this.#turning) > 0.02 }
   #turning = 0
   turnTo(x: number, y: number): void {
     const { x: cx, y: cy } = this.center
@@ -239,7 +242,11 @@ export class Actor {
     this.body.rotation.y += far * (1 - Math.exp(-dt * 12))
     this.fallen += (FALLEN[this.view.posture] - this.fallen) * (1 - Math.exp(-dt * 7))
     const aside = this.figure.falls === 'side'
-    this.body.rotation.x = aside ? 0 : (-Math.PI / 2) * this.fallen * 0.98
+    this.#leans += (this.lean - this.#leans) * (1 - Math.exp(-dt * 30))
+    if (Math.abs(this.#leans) < 0.001) this.#leans = 0
+    this.body.scale.z = 1 + Math.max(0, this.#leans) * 0.7
+    // Whoever runs on four feet stays level.
+    this.body.rotation.x = aside ? 0 : (-Math.PI / 2) * this.fallen * 0.98 + this.#leans * (1 - this.fallen)
     this.body.rotation.z = aside ? (Math.PI / 2) * this.fallen * 0.94 : 0
     this.body.position.y = (this.view.color === undefined ? 0 : 0.06) + this.fallen * (aside ? this.figure.height * 0.42 : 0.13 * Math.max(1, this.figure.height))
     // Lying down pivots around the feet, so move the body back over its base.

@@ -286,6 +286,21 @@ describe('trip, disarm and bull rush walk up like any other blow', () => {
     expect(commander.armed).toBeNull()
     expect(commander.options!.turn).toMatchObject({ move: 0, standard: 0 })
   })
+  test('a bull rush at somebody too far to walk to becomes a charge that pushes, with +2', async () => {
+    const { session, commander } = await table('brana', [{ hero: hero('fighter', 3), at: [1, 3] }, { monster: 'creature.orc', at: [11, 3] }])
+    const orc = at(11.5, 3.5, 'orc')
+    commander.arm({ kind: 'bull-rush' })
+    expect(commander.targets()).toEqual(['orc'])
+    expect(commander.intent(orc)).toEqual({ command: { type: 'charge', actor: 'brana', target: 'orc', push: true } })
+    commander.point(orc)
+    expect(commander.hint()).toMatchObject({ title: 'Charge and push: Orc', chance: 80, lines: ['+9 against CMD 14', '-2 to AC until the next turn'] })
+    commander.click(orc)
+    for (let i = 0; i < 5; i++) {
+      await settled()
+      if (session.snapshot.question) await session.reply('no')
+    }
+    expect(session.snapshot.state.encounter!.positions['brana']!.x).toBe(10)
+  })
   test('too far away, or without a move action, it says why', async () => {
     const far = await table('brana', [{ hero: hero('fighter', 3), at: [1, 1] }, { monster: 'creature.orc', at: [13, 9] }])
     far.commander.arm({ kind: 'trip' })

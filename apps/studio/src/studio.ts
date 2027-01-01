@@ -1156,7 +1156,7 @@ export class Studio {
     this.inspected = null
     this.#shownScene = null
     const session = new Session(content, {
-      setActors: (views) => this.stage?.setActors([...views, ...(this.tale?.watchers() ?? [])]), play: (steps) => this.#film(steps), skip: () => { this.tray.skip(); this.stage?.skip() }, roll: (...lanes) => this.#dice(() => this.tray.roll(...lanes)), tell: (...lanes) => this.tray.tell(...lanes), aim: (aim) => this.stage?.aim(aim),
+      setActors: (views) => this.stage?.setActors([...views, ...(this.tale?.watchers() ?? [])]), play: (steps) => this.#film(steps), skip: () => { this.tray.skip(); this.stage?.skip() }, roll: (...lanes) => this.#dice(() => this.tray.roll(...lanes)), along: (...lanes) => this.tray.along(...lanes), tell: (...lanes) => this.tray.tell(...lanes), aim: (aim) => this.stage?.aim(aim),
     }, { brain: brainOf(helping(), content), composer: composerOf(helping()), ...beginning })
     session.watch = (command, work) => {
       if (command.type !== 'think') {

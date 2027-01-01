@@ -34,8 +34,18 @@ const KEPT = 3
 /** Dice one sees falling: a d20, or two for a number up to 100. */
 export const falls = (one: Throw): boolean => one.faces !== '' || one.percent === true
 
+/** A die that falls while somebody runs: how long it takes, how long it lies before the one that confirms falls, and how long that one takes, in seconds. */
+const [BRISK, BETWEEN, AFTER] = [0.55, 0.12, 0.35]
+
 /** How long the dice take that say how much. Nobody waits for them. */
 const TOLD = 0.6
+
+/** What falls together is one beat. */
+function beatsOf(throws: readonly Throw[]): Throw[][] {
+  const beats: Throw[][] = []
+  for (const one of throws) if (one.together && beats.length > 0) beats.at(-1)!.push(one); else beats.push([one])
+  return beats
+}
 
 export class Tray {
   /** One die for each lane: several deeds at once have several dice. */
@@ -62,7 +72,13 @@ export class Tray {
   get current(): Falling | null { return this.dice[0] ?? null }
 
   /** Comes back when the last die lies and its number has been seen. The dice of a lane fall one after the other, the lanes together. */
-  async roll(...lanes: Throw[][]): Promise<void> {
+  roll(...lanes: Throw[][]): Promise<void> { return this.#roll(lanes, false) }
+  /** The same while something else is seen: they fall faster, and nobody waits until they have been read. Says how many seconds it takes. */
+  along(...lanes: Throw[][]): { seconds: number; done: Promise<void> } {
+    const beats = Math.max(0, ...this.#shown(lanes).map((throws) => beatsOf(throws).length))
+    return { seconds: beats === 0 ? 0 : (BRISK + (beats - 1) * (BETWEEN + AFTER)) / Math.max(0.1, this.#options.speed()), done: this.#roll(lanes, true) }
+  }
+  async #roll(lanes: Throw[][], brisk: boolean): Promise<void> {
     const wanted = this.#shown(lanes)
     this.#skipped = false
     if (wanted.length === 0) return
@@ -72,7 +88,7 @@ export class Tray {
     const old = performance.now() - READ / Math.max(0.5, this.#options.speed())
     this.#lanes = this.#lanes.map((lane) => lane.filter((die) => (die.since ?? Infinity) > old))
     const turn = ++this.#turn
-    await Promise.all(wanted.map((throws, lane) => this.#lane(throws, lane)))
+    await Promise.all(wanted.map((throws, lane) => this.#lane(throws, lane, brisk)))
     this.#linger(turn)
   }
   /** Lays more beside the throws without holding anything up: how much a blow does, once it has landed. */
@@ -123,16 +139,14 @@ export class Tray {
     const before = (this.#lanes[lane] ?? []).filter((d) => d.id !== die.id)
     this.#lanes[lane] = [...before, die].slice(-KEPT)
   }
-  async #lane(throws: Throw[], lane: number): Promise<void> {
+  async #lane(throws: Throw[], lane: number, brisk: boolean): Promise<void> {
     const { speed, isMine, changed, heard } = this.#options
-    // What falls together is one beat.
-    const beats: Throw[][] = []
-    for (const one of throws) if (one.together && beats.length > 0) beats.at(-1)!.push(one); else beats.push([one])
+    const beats = beatsOf(throws)
     for (const [i, beat] of beats.entries()) {
       if (this.#skipped && i > 0) break
       const pace = Math.max(0.1, speed())
       // The second die in a row falls faster, and so do those of others. Several at once don't land on the same beat.
-      const fall = (FALL * (i > 0 || performance.now() - this.#last < 4000 ? 0.7 : 1) * (isMine(beat[0]!.who) ? 1 : 0.75) + lane * 0.13) / pace
+      const fall = brisk ? (i > 0 ? AFTER : BRISK) / pace : (FALL * (i > 0 || performance.now() - this.#last < 4000 ? 0.7 : 1) * (isMine(beat[0]!.who) ? 1 : 0.75) + lane * 0.13) / pace
       // Other dice than those are there at once.
       const dice = beat.map((one): Falling => ({ ...one, id: ++this.#count, seconds: falls(one) ? fall : 0, lies: false }))
       for (const die of dice) {
@@ -146,7 +160,9 @@ export class Tray {
       this.#last = performance.now()
       changed()
       const special = beat.some((one) => (one.faces !== '' && (one.natural === 20 || one.natural === 1)) || one.kind === 'confirm')
-      await this.#wait((i < beats.length - 1 ? 0.6 : special ? 0.75 : 0.45) / pace)
+      if (brisk && i === beats.length - 1) return
+      if (brisk) await this.#wait(BETWEEN / pace)
+      else await this.#wait((i < beats.length - 1 ? 0.6 : special ? 0.75 : 0.45) / pace)
     }
   }
   /** The die lies at once, and no other one follows. */
