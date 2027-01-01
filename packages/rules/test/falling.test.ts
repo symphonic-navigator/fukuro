@@ -156,3 +156,81 @@ describe('somebody who has had enough instead of falling', () => {
     expect(t.look((w) => w.present().filter((id) => w.isUp(id)))).toEqual([brute])
   })
 })
+
+describe('somebody who is down to a single action in the middle of the turn', () => {
+  const more = contentOf(pack('short', [...definitions, { id: 'feature.slow', name: 'Slow', kind: 'condition', rules: [{ rule: 'single-action', set: true }] },
+    { id: 'feature.sick', name: 'Sick', kind: 'condition', rules: [{ rule: 'move-only', set: true }] }], handlers))
+  const start = (item = 'item.sword', level = 1) => {
+    const t = new Table(more)
+    const mira = t.hero(soldier('Mira', { classes: [{ id: 'class.soldier', level }], equipment: [{ item }] }))
+    const brute = t.monster('creature.brute')
+    t.fight({ [mira]: [5, 5], [brute]: [6, 5] }).turnOf(mira)
+    const attack = { type: 'attack', actor: mira, target: brute } as const
+    const standUp = { type: 'stand-up', actor: mira } as const
+    const left = () => { const { standard, move } = t.state.encounter!.turns[mira]!; return [standard, move] }
+    /** The brute strikes at the next chance, and that leaves exactly 0 hit points. */
+    const doomed = (command: Parameters<typeof t.do>[0]) => {
+      const before = t.state
+      t.dice(19, 1, 3, 3, 3).do(command, 'yes')
+      const lost = t.happened('damage').find((e) => e.target === mira)!.amount
+      t.state = before
+      t.edit((w) => { w.creature(mira).damage += w.hp(mira) - lost })
+      t.dice(19, 1, 3, 3, 3).do(command, 'yes')
+      expect(t.hp(mira)).toBe(0)
+    }
+    return { t, mira, brute, attack, standUp, left, doomed }
+  }
+  it('has used it by standing up', () => {
+    const { t, mira, attack, standUp, doomed, left } = start()
+    t.edit((w) => { w.applyFeature(mira, 'feature.prone', { source: mira }) })
+    doomed(standUp)
+    expect(t.has(mira, 'feature.disabled')).toBe(true)
+    expect(left()).toEqual([0, 0])
+    expect(t.refused(attack)).toBe('only one action in this turn')
+    // The next turn has one again.
+    t.do({ type: 'end-turn', actor: mira })
+    t.do({ type: 'end-turn', actor: t.look((w) => w.state.encounter!.order[w.state.encounter!.current]!.creature) })
+    expect(left()).toEqual([1, 0])
+  })
+  it('has used it by attacking, and gets no further blows of a full attack', () => {
+    const { t, mira, brute, left, doomed } = start('item.bow', 6)
+    const full = { type: 'full-attack', actor: mira, target: brute } as const
+    doomed(full)
+    expect(left()).toEqual([0, 0])
+    expect(t.state.encounter!.turns[mira]!.attacks).toEqual([])
+    expect(t.refused(full)).toBe('needs a whole turn')
+    expect(t.refused({ type: 'move', actor: mira, path: [{ x: 4, y: 5, layer: 0 }, { x: 3, y: 5, layer: 0 }] })).toBe('too far')
+  })
+  it('still has it if nothing has been done yet, and loses nothing twice', () => {
+    const { t, mira, left, attack } = start()
+    t.edit((w) => { w.applyFeature(mira, 'feature.slow', { source: mira }) })
+    for (let i = 0; i < 2; i++) {
+      t.do({ type: 'step', actor: mira, to: { x: 5, y: 5 + (i === 0 ? 1 : 0), layer: 0 } })
+      expect(left()).toEqual([1, 0])
+      if (i === 0) t.state.encounter!.turns[mira]!.stepped = false
+    }
+    t.dice(2).do(attack)
+    expect(left()).toEqual([0, 0])
+  })
+  it('has it no longer after a friend has taken over for a while', () => {
+    const t = new Table(more)
+    const [a, b] = [t.hero(soldier('A')), t.hero(soldier('B'))]
+    const brute = t.monster('creature.brute')
+    t.fight({ [a]: [2, 5], [b]: [4, 5], [brute]: [12, 5] }).turnOf(a)
+    t.do({ type: 'move', actor: a, path: [{ x: 2, y: 6, layer: 0 }, { x: 2, y: 7, layer: 0 }] })
+    t.do({ type: 'switch', actor: a, to: b })
+    t.edit((w) => { w.applyFeature(a, 'feature.slow', { source: b }) })
+    t.do({ type: 'switch', actor: b, to: a })
+    expect(t.state.encounter!.turns[a]).toMatchObject({ standard: 0, move: 0 })
+  })
+  it('keeps only the move action when sick', () => {
+    for (const moved of [false, true]) {
+      const { t, mira, left, attack } = start()
+      if (moved) t.state.encounter!.turns[mira]!.move = 0
+      t.edit((w) => { w.applyFeature(mira, 'feature.sick', { source: mira }) })
+      t.do({ type: 'step', actor: mira, to: { x: 5, y: 6, layer: 0 } })
+      expect(left()).toEqual([0, moved ? 0 : 1])
+      expect(t.refused(attack)).toBe('the standard action is used')
+    }
+  })
+})

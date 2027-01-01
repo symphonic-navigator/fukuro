@@ -63,8 +63,8 @@ export function costProblem(w: World, id: string, cost: Cost): string | null {
     case 'free': return null
     case 'swift':
     case 'immediate': return turn.swift >= 1 ? null : 'the swift action is used'
-    case 'move': return turn.move >= 1 || turn.standard >= 1 ? null : 'no move action left'
-    case 'standard': return turn.standard >= 1 ? null : 'the standard action is used'
+    case 'move': return turn.move >= 1 || turn.standard >= 1 ? null : turn.single ? 'only one action in this turn' : 'no move action left'
+    case 'standard': return turn.standard >= 1 ? null : turn.single ? 'only one action in this turn' : 'the standard action is used'
     case '1-round':
     case 'full-round': return turn.standard >= 1 && turn.move >= 1 ? null : 'needs a whole turn'
   }
@@ -962,7 +962,10 @@ function runCommand(state: GameState, raw: Command, answers: Answer[], content: 
     ;(COMMANDS[parsed.name] as CommandType<any>).run(w, parsed.command)
     strain(w)
     if (w.run.question) throw new QuestionSignal(w.run.question)
-    if (w.state.encounter && w.state.encounter.winner === null) afterwards(w)
+    if (w.state.encounter && w.state.encounter.winner === null) {
+      combat.limitTurns(w)
+      afterwards(w)
+    }
   } catch (error) {
     if (error instanceof Refusal) return { status: 'rejected', reason: error.message }
     // Even if a handler has swallowed the signal, the open question counts.

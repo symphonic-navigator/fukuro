@@ -226,6 +226,10 @@ export const TurnSchema = z.strictObject({
   /** Hits so far in the running full attack, for abilities like "both claws hit". */
   hits: z.array(z.strictObject({ weapon: z.string(), label: z.string(), target: z.string() })),
   started: z.boolean(),
+  /** There is only one action in this turn, and that is already taken into account above. */
+  single: z.literal(true).optional(),
+  /** Whom it has attacked hand to hand since its turn began, in the turns of others too. */
+  struck: z.array(z.string()).optional(),
   /** What was in the hands, and in the sets, before they were changed in this turn, as long as nothing else has happened since. Going back to it gives the action back.
    * `paid`: what it took. "over" ended a full attack, and nothing gives that back. */
   arranged: z.strictObject({ hands: HandSetSchema, sets: z.array(HandSetSchema), active: z.number().int(), paid: z.enum(['none', 'move', 'standard', 'over']) }).optional(),
