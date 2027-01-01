@@ -16,7 +16,7 @@ Use this for a new chapter beside Map, Journal, Gear, Formation and the others, 
 
 ## Steps
 
-1. Add a line to `CHAPTERS`. `screen` says on which of the three screens it stands: `world` for what is out there, `hero` for one of them, `party` for all of you. The order there is the order of the pennants, and of LB and RB, which turn the pages of one screen. The letter opens and closes the page. No letter is free any more: M, J, H, I, K, U and N open pages, and the others do something on the road or in a fight. With Shift, a letter can have a second page: `Shift I` is the page of potions, `Shift K` that of feats. Without a letter of its own, let `key` be empty, as for the bestiary, the grounds and the companions; the page is still there with its pennant, LB and RB.
+1. Add a line to `CHAPTERS`. `screen` says on which of the three screens it stands: `world` for what is out there, `hero` for one of them, `party` for all of you. The order there is the order of the pennants, and of LB and RB, which turn the pages of one screen. The letter opens and closes the page. No letter is free any more: M, J, H, I, K, U and N open pages, and the others do something on the road or in a fight. With Shift, a letter can have a second page: `Shift I` is the page of potions, `Shift K` that of feats, `Shift J` the library. Without a letter of its own, let `key` be empty, as for the bestiary, the grounds and the companions; the page is still there with its pennant, LB and RB.
 
    <!-- from: apps/studio/src/game/book.ts -->
    ```ts
@@ -26,7 +26,7 @@ Use this for a new chapter beside Map, Journal, Gear, Formation and the others, 
 
    <!-- from: apps/studio/src/game/desk.ts -->
    ```ts
-   export const PAGES = ['hero', 'level', 'portrait', 'reactions', 'gear', 'potions', 'skills', 'feats', 'spells', 'formation', 'preparations', 'bestiary', 'grounds', 'companions'] as const
+   export const PAGES = ['hero', 'level', 'portrait', 'reactions', 'gear', 'potions', 'skills', 'feats', 'spells', 'formation', 'preparations', 'bestiary', 'library', 'grounds', 'companions'] as const
    ```
 
    Something of the story, such as a list of rumors, is kept by `Tale`, as `journalOpen` is. Then add a line to `openChapter`, one for closing and one for opening to `turnTo`. If it cannot be read at any time, or is of no use to every party, say when in `chaptersOf`: Spells is there only if somebody prepares spells, Grounds only once the party has met some, Companions only if the story shows what people think.
@@ -57,7 +57,7 @@ Use this for a new chapter beside Map, Journal, Gear, Formation and the others, 
 
    <!-- from: apps/studio/src/gui/Book.tsx -->
    ```tsx
-   const PARTS: Record<EngineChapter | 'reactions', unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, potions: POTIONS, skills: SKILLS, feats: FEATS, spells: SPELLS, formation: FORMATION, preparations: PREPARATIONS, bestiary: BESTIARY, grounds: GROUNDS, companions: COMPANIONS, camp: CAMP, reactions: REACTIONS }
+   const PARTS: Record<EngineChapter | 'reactions', unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, potions: POTIONS, skills: SKILLS, feats: FEATS, spells: SPELLS, formation: FORMATION, preparations: PREPARATIONS, bestiary: BESTIARY, library: LIBRARY, grounds: GROUNDS, companions: COMPANIONS, camp: CAMP, reactions: REACTIONS }
    ```
 5. Say what the buttons of a controller do, in the markup of the page: `data-deed` for A, `data-ui-key` for X and Y. The keyboard then has them too, and the line at the bottom names them. How: [add-a-controller-button.md](add-a-controller-button.md).
 6. Lay it out in `gui.css` with `[data-page=diary]`, in units: `calc(2 * var(--u))` and no `px`. For small screens and large letters add rules with `[data-room~=narrow]` (one column) and `[data-room~=low]`.

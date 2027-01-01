@@ -11,6 +11,7 @@ export const CHAPTERS = [
   { id: 'map', name: 'Map', glyph: 'map', key: 'M', screen: 'world' },
   { id: 'journal', name: 'Journal', glyph: 'scroll', key: 'J', screen: 'world' },
   { id: 'bestiary', name: 'Bestiary', glyph: 'paw', key: '', screen: 'world' },
+  { id: 'library', name: 'Library', glyph: 'library', key: 'Shift J', screen: 'world' },
   { id: 'grounds', name: 'Grounds', glyph: 'drop', key: '', screen: 'world' },
   { id: 'hero', name: 'Hero', glyph: 'person', key: 'H', screen: 'hero' },
   { id: 'gear', name: 'Gear', glyph: 'bag', key: 'I', screen: 'hero' },
@@ -83,11 +84,11 @@ export function readsNow(studio: Pick<Studio, 'tale' | 'desk' | 'session' | 'mak
   if (chapter && desk.selected && session.snapshot.shown.creatures[desk.selected]) return `page: ${isBehind(desk.page) ? desk.page : chapter}`
   return desk.bestiary.looking ? 'looking closely' : null
 }
-/** Map and camp belong to the road: in a fight nobody opens them. The page for preparing spells is there as soon as somebody in the party does that, the one for preparations if the game or the story has opened it, that of the grounds once they have met one, and that of the companions if the story shows what people think. */
+/** Map and camp belong to the road: in a fight nobody opens them. The library is there in every story. The page for preparing spells is there as soon as somebody in the party does that, the one for preparations if the game or the story has opened it, that of the grounds once they have met one, and that of the companions if the story shows what people think. */
 export function chaptersOf(play: Play): ChapterId[] {
   const { tale } = play
   const [calm, joined] = [isCalm(play), isJoined(play)]
-  return own.chapters.map((it) => it.id).filter((id) => (!isOurs(id) ? own.mayOpen(id) : id === 'map' || id === 'camp' || id === 'formation' ? calm : id === 'journal' ? tale !== null && !joined : id === 'spells' ? play.desk?.spells.isThere === true : id === 'preparations' ? tale !== null && !tale.fighting && play.desk?.preparing.hasPage === true : id === 'grounds' ? play.desk?.hasMetGround === true : id === 'companions' ? tale?.hasCompanions === true : true))
+  return own.chapters.map((it) => it.id).filter((id) => (!isOurs(id) ? own.mayOpen(id) : id === 'map' || id === 'camp' || id === 'formation' ? calm : id === 'journal' ? tale !== null && !joined : id === 'library' ? tale !== null : id === 'spells' ? play.desk?.spells.isThere === true : id === 'preparations' ? tale !== null && !tale.fighting && play.desk?.preparing.hasPage === true : id === 'grounds' ? play.desk?.hasMetGround === true : id === 'companions' ? tale?.hasCompanions === true : true))
 }
 /** The pages of one screen that can be read now. */
 export const leavesOf = (play: Play, screen: ScreenId): ChapterId[] => { const open = chaptersOf(play); return own.chapters.filter((it) => it.screen === screen && open.includes(it.id)).map((it) => it.id) }

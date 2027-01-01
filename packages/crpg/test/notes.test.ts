@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { addItem, BAG, change, container, itemsIn, NOTES } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions } from '@fukuro/rules-data/node'
-import { fileNotes, groundOf, load, moveItems, notesOf, prepare, readNote, SceneSchema, sceneWorld, type StoryWorld } from '../src/index.ts'
+import { fileNotes, groundOf, libraryOf, load, moveItems, notesOf, prepare, readNote, SceneSchema, sceneWorld, type StoryWorld } from '../src/index.ts'
 
 const definitions = loadDefinitions()
 const note = (id: string, more: object = {}) => ({ data: { id: `item.${id}`, name: id, text: `This is ${id}.`, slot: 'none', note: true, ...more } })
@@ -34,4 +34,21 @@ test('the heaviest book fits, for it does not stay in the bag', () => {
   if (!moved.ok) throw new Error(moved.because)
   expect(moved.left).toBe(0)
   expect(load(fileNotes(moved.world, content, 'Cellar'), deps).now).toBe(load(world, deps).now)
+})
+test('the library has them by acts, the newest one first, and leaves out those without any', () => {
+  const acts = { prologue: 'Prologue', war: 'The Long War', peace: 'Peace' }
+  const read = (of: StoryWorld, by: Record<string, string> = acts) => libraryOf(of, content, by).map((act) => [act.name, act.notes.map((it) => it.name)])
+  let now = fileNotes(give(world, 'a'), content, 'Cellar')
+  expect(read(now)).toEqual([['Prologue', ['a']]])
+  now = fileNotes(give({ ...now, act: 'war' }, 'b'), content, 'Cellar')
+  expect(read(now)).toEqual([['The Long War', ['b']], ['Prologue', ['a']]])
+  // A game without acts has one list, and an act that is gone counts as the first one.
+  expect(read(now, {})).toEqual([[null, ['b', 'a']]])
+  expect(read(now, { prologue: 'Before' })).toEqual([['Before', ['b', 'a']]])
+  expect(read(world)).toEqual([])
+})
+test('what an older save knows nothing of was found in the first act', () => {
+  const now = fileNotes(give(world, 'a'), content, 'Cellar')
+  const old = { ...now, notes: now.notes.map(({ act: _, ...it }) => it) }
+  expect(libraryOf(old, content, { prologue: 'Prologue' }).map((it) => it.name)).toEqual(['Prologue'])
 })
