@@ -850,7 +850,7 @@ export class Tale {
     const { leader } = this
     if (!this.roaming || leader === null || !world.sneaking.includes(leader)) return {}
     const at = Math.floor((world.game.clock * 60 + world.beat) / 5)
-    if (this.#watched && this.#creeps) return this.#watched.squares
+    if (this.#watched && this.#holds) return this.#watched.squares
     if (this.#watched?.at !== at || (world.rounds && this.#watched.world !== world)) this.#watched = { at, world, squares: sneakingSquares(world, this.deps, leader) }
     return this.#watched.squares
   }
@@ -1097,7 +1097,7 @@ export class Tale {
   get standings(): readonly (StandingWords & { id: string })[] {
     if (!this.roaming || this.meeting || this.game.world.sneaking.length === 0) return []
     const key = this.#glimpse()
-    if (this.#stands?.key !== key && !(this.#stands && this.#creeps)) this.#stands = { key, all: standings(this.game.world, this.deps).map((it) => ({ id: it.by, ...standingWords(it, (id) => this.nameOf(id)) })) }
+    if (this.#stands?.key !== key && !(this.#stands && this.#holds)) this.#stands = { key, all: standings(this.game.world, this.deps).map((it) => ({ id: it.by, ...standingWords(it, (id) => this.nameOf(id)) })) }
     return this.#stands.all
   }
   #stands: { key: string; all: (StandingWords & { id: string })[] } | null = null
@@ -1108,7 +1108,7 @@ export class Tale {
     const aim = this.aims ? null : this.aim(this.hit)
     const to = aim?.do === 'walk' && !this.hit?.actor ? aim.to : null
     const key = `${this.#glimpse()} ${leader} ${to ? `${Math.floor(to.x)},${Math.floor(to.y)},${to.layer}` : ''}`
-    if (this.#foot?.key !== key && !(this.#foot && this.#creeps)) {
+    if (this.#foot?.key !== key && !(this.#foot && this.#holds)) {
       const { world } = this.game
       const near = gazes(world, this.deps, [leader]).length > 0
       const spot = near ? spotsFor(world, this.deps, leader, [to ?? world.places[leader]!])[0]! : null
@@ -1124,8 +1124,9 @@ export class Tale {
   }
   /** What has been rolled on tiptoe and has not been shown yet. */
   #crept: GameEvent[] = []
-  /** They are falling. Until they lie, neither the ground nor the words say what has come of them. */
   #creeps = false
+  /** Dice are falling, or about to. Until they lie, neither the ground nor the words say what has come of them. */
+  get #holds(): boolean { return this.#creeps || this.#crept.length > 0 }
   /** Nobody waits for these dice. What falls a moment later comes after them, so that each of them can be read. `now`: a fight begins. */
   #showCrept(now = false): void {
     if (this.#crept.length === 0 || (this.#creeps && !now)) return
@@ -2076,6 +2077,8 @@ export class Tale {
     const { world, events } = done
     const before = this.game.world
     const news = world.game !== before.game
+    // First of all, so that nobody who hears of the news shows what has come of the dice.
+    this.#crept.push(...events.flatMap((e) => (e.type === 'rules' && e.event.type === 'crept' ? [e.event] : [])))
     this.game = { ...this.game, world }
     if (news) this.session.put(world.game)
     this.session.record(events.flatMap((e) => (e.type === 'rules' ? [e.event] : [])), world.game)
@@ -2088,7 +2091,6 @@ export class Tale {
     const rules = events.flatMap((e) => (e.type === 'rules' ? [e.event] : []))
     const finds = rules.flatMap((e) => findsOf(e, content))
     if (finds.length > 0) screen.tell?.(finds)
-    this.#crept.push(...rules.filter((e) => e.type === 'crept'))
     this.#showCrept(events.some((e) => e.type === 'noticed'))
     // Slipping is not shown on the road, getting up is.
     if (rules.length > 0) void screen.play(cuesFor(rules, world.game, content).map((step) => step.filter((c) => c.type !== 'posture' || c.posture === 'standing')))

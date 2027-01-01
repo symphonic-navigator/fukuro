@@ -21,7 +21,8 @@ function open(seed = 5, light = 'dim') {
   let landed = () => {}
   const screen = { setActors() {}, play: async () => {}, roll: (throws: Throw[]) => { rolled.push(throws); return new Promise<void>((done) => { landed = done }) }, skip() {}, pose() {}, setStates() {} }
   const session = new Session(content, screen as never, { scene: { ...scene, creatures: [] }, ids, state } as never)
-  const tale: Tale = new Tale({ story: openStory(content, { definitions: withGameSettings([], {} as never) }), scene, ids, ground: groundOf(scene, footprint, land), content, session, screen: screen as never, leader: () => ids['mira']!, changed() {}, random: () => 0.5 })
+  const tale: Tale = new Tale({ story: openStory(content, { definitions: withGameSettings([], {} as never) }), scene, ids, ground: groundOf(scene, footprint, land), content, session, screen: screen as never, leader: () => ids['mira']!, changed() { if (tale) void [tale.overlays(), tale.footing, tale.standings] }, random: () => 0.5 })
+  session.subscribe(() => void [tale.overlays(), tale.footing, tale.standings])
   const pass = async (seconds: number) => { for (let i = 0; i < seconds * 10; i++) { tale.tick(0.1); for (let j = 0; j < 5; j++) await Promise.resolve() } }
   return { tale, ids, rolled, pass, lands: () => landed() }
 }
