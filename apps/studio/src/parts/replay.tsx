@@ -35,7 +35,7 @@ export default definePart({
               </Row></li>
             ))}</ul>
           ) : (
-            <table className="g-deeds"><thead><tr><td />{COLUMNS.map((c) => <th key={c.short} scope="col" title={c.words}>{c.short}</th>)}</tr></thead>
+            <table className="g-tally"><thead><tr><td />{COLUMNS.map((c) => <th key={c.short} scope="col" title={c.words}>{c.short}</th>)}</tr></thead>
               <tbody>{everybody.map((it) => <tr key={it.id} data-foe={!it.ours || undefined}><th scope="row"><span>{it.ours && <Face id={it.id} />}{it.name}</span></th>{COLUMNS.map((c) => <td key={c.short} data-none={c.of(it) === 0 || undefined}>{c.of(it)}</td>)}</tr>)}</tbody></table>
           )}
         </section>
