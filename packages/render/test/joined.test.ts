@@ -64,3 +64,10 @@ test('one place with a sky of its own lends it to all, also when the picture com
   scape.around = { picture: new Texture(), level: 0.8 }
   expect(both.around).toBe(scape.around)
 })
+test('files that one place still fetches are counted for all', () => {
+  const fetching: LandScape = { object: new Group(), files: () => ({ all: 3, coming: 2 }), update() {}, dispose() {} }
+  const lands = [{ ...hill, build: () => fetching }, { ...hill, id: 'land.bare' }, { id: 'floor.moss', name: 'Moss', group: 'floor' as const, build: () => new MeshBasicMaterial() }]
+  const both = (one: string, two: string) => new Catalog(lands).land(`joined ${JSON.stringify({ floor: 'floor.moss', size: [30, 12], regions: [{ at: [0, 0], size: [10, 8], floor: 'floor.moss', land: one }, { at: [20, 2], size: [10, 8], floor: 'floor.moss', land: two }] })}`)!.build('high')
+  expect(both('land.hill', 'land.bare').files!()).toEqual({ all: 3, coming: 2 })
+  expect(both('land.hill', 'land.hill').files!()).toEqual({ all: 6, coming: 4 })
+})

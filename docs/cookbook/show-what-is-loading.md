@@ -53,9 +53,11 @@ Wait for something more:
 
 1. A figure that fetches a file says so by itself, if it goes through `fromFile` (`assets/base`) or `person` (`assets/heroes`). Then there is nothing to do.
 
-2. Another thing that takes long and belongs into the first picture: count it in `figures()`, where `studio.ts` makes the `Arrival`. `coming` is how many are still on their way, `all` how many there are.
+2. A landscape that fetches files, such as the models of its houses, says how many in `files()`: [design-a-place.md](design-a-place.md). Count one that could not be had as come.
 
-3. Another moment that builds a scene: put the screen up first, do the work, then take it away.
+3. Another thing that takes long and belongs into the first picture: count it in `figures()`, where `studio.ts` makes the `Arrival`. `coming` is how many are still on their way, `all` how many there are.
+
+4. Another moment that builds a scene: put the screen up first, do the work, then take it away.
 
    <!-- from: apps/player/frame/table.ts -->
    ```ts
@@ -64,7 +66,7 @@ Wait for something more:
 
    `done()` waits until everything is there. `done(true)` only waits for the picture: for a page that lies over the scene. `drop()` takes the screen away at once, for when something went wrong. Always call one of them, in the error case too, or nobody can press anything ever again.
 
-4. Pause the game while the screen is up, or somebody speaks behind it.
+5. Pause the game while the screen is up, or somebody speaks behind it.
 
 ## Check
 
