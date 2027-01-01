@@ -158,6 +158,19 @@ export const TASKS: Task[] = [
       await player.until('it is gone', 'studio.backstage.combat.banner === null', 1)
     },
   },
+  {
+    name: 'Point, and walk again with B', scene: 'night-at-the-well', run: async (player) => {
+      await player.until('time stands still', `${TALE}.meeting`, 5)
+      await player.do('Walk on', async (hands) => { await player.says('b', /Walk on/); hands.tap('b') })
+      await player.until('they walk about', `${TALE}.roaming`)
+      await player.do('Turn the pointer on', (hands) => { hands.wait(1); hands.tap('ls') }, { calm: true })
+      await player.says('left-stick', /Point/)
+      // A hint that is there, or whoever was picked, comes first.
+      for (let i = 0; i < 4 && (await player.deeds()).b?.words !== 'Move'; i++) await player.do('Put away what is in the way', (hands) => { hands.tap('b'); hands.wait(0.3) }, { calm: true })
+      await player.do('Walk again', async (hands) => { await player.says('b', /^Move$/); hands.tap('b') })
+      await player.says('left-stick', /Walk/)
+    },
+  },
   // However a fight ends, the stick walks: nobody has to find out first what it does now.
   ...(['won', 'fled', 'lost'] as const).map((end): Task => ({
     name: `Walk on after a fight that was ${end}, with the pointer turned on before it`, scene: 'night-at-the-well', run: async (player) => {
