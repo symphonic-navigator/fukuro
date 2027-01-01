@@ -20,6 +20,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Say what a spot is good for: hiding, shooting, a post, a way out | [add-a-place.md](add-a-place.md) |
 | Add barrels that burn, a catapult, an altar, falling rocks | [add-something-to-use-in-a-fight.md](add-something-to-use-in-a-fight.md) |
 | Say where the camera looks by itself: at targets, at what was found | [point-the-camera.md](point-the-camera.md) |
+| Let somebody rush at an enemy, with streaks of wind, and slow motion for a blow on the way | [show-a-charge.md](show-a-charge.md) |
 | Show critical hits in slow motion with the camera around them, or stage a blow of your own | [stage-a-critical-hit.md](stage-a-critical-hit.md) |
 | Show a won fight once more: film of its best moments, and who has done what | [look-back-at-a-fight.md](look-back-at-a-fight.md) |
 | Change the words when a fight begins and ends, and the red edge meanwhile | [frame-a-fight.md](frame-a-fight.md) |

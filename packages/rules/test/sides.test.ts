@@ -250,6 +250,34 @@ describe('bull rush', () => {
     t.fight({ [mira]: [3, 1], [brute]: [6, 1] }).turnOf(mira)
     expect(t.refused({ type: 'bull-rush', actor: mira, target: brute })).toBe('out of reach')
   })
+  // The rulebook: +2 on the roll of a bull rush at the end of a charge. 4 + 2 + 8 = 14, and with 7 it is one too few.
+  it('can end a charge in place of the blow, with +2', () => {
+    const run = (die: number) => {
+      const t = table()
+      const [mira, brute] = [t.hero(soldier('Mira')), t.monster('creature.brute')]
+      t.fight({ [mira]: [3, 1], [brute]: [8, 1] }).turnOf(mira)
+      t.dice(die, 3, 4, 5).do({ type: 'charge', actor: mira, target: brute, push: true })
+      expect(t.happened('attack').filter((e) => e.attacker === mira)).toEqual([])
+      expect(t.stat(mira, 'ac')).toBe(9)
+      return t.state.encounter!.positions[brute]
+    }
+    expect(run(7)).toMatchObject({ x: 8 })
+    expect(run(8)).toMatchObject({ x: 9 })
+  })
+  // The rulebook: whoever is hit by the target takes the damage as a penalty on the roll.
+  it('gets harder by the damage the target does in between', () => {
+    const t = table()
+    const [mira, brute] = [t.hero(soldier('Mira')), t.monster('creature.brute')]
+    t.fight({ [mira]: [3, 1], [brute]: [4, 1] }).turnOf(mira)
+    t.edit((w) => { w.state.encounter!.acted = [mira, brute]; w.creature(brute).reactions = { ...w.creature(brute).reactions, 'reaction.opportunity': { mode: 'always' } } })
+    t.dice(18, 1, 10).do({ type: 'bull-rush', actor: mira, target: brute })
+    const [hit] = t.happened('damage')
+    expect(hit).toMatchObject({ source: brute, target: mira })
+    const [check] = t.happened('check')
+    expect(check!.bonus).toBe(4 - hit!.amount)
+    expect(check!.parts.reduce((sum, p) => sum + p.value, 0)).toBe(check!.bonus)
+    expect(check!.success).toBe(false)
+  })
   it('can be planned: where somebody would land', () => {
     const t = table()
     const [mira, brute] = [t.hero(soldier('Mira')), t.monster('creature.brute')]

@@ -131,12 +131,20 @@ const plan = async (o: Parameters<typeof open>[0]) => {
 it('only what works from there is offered: a charge from afar, and no blow that does not reach', async () => {
   // Four squares between them: 25 feet, and a surprised enemy can be charged as far as one walks, 30 feet.
   const t = await plan({ from: 13 })
-  expect(t.ways()).toEqual(['Charge'])
+  // A push may be the end of a charge.
+  expect(t.ways()).toEqual(['Charge', 'Bull rush'])
   expect(t.tale.hint()).toMatchObject({ title: 'Charge: Goblin', chance: expect.any(Number) })
   expect(t.tale.overlays().marked).toEqual([t.ids['gob0']])
   t.key('Enter')
   await t.pass(3)
   expect([t.orders()[0], t.fails.mock.calls]).toMatchObject([{ type: 'charge', actor: t.ids['mira'], target: t.ids['gob0'] }, []])
+})
+it('a push from afar is the end of a charge', async () => {
+  const t = await plan({ from: 13 })
+  t.tale.chooseWay(t.tale.plan!.ways.find((it) => it.ability.name === 'Bull rush')!.ability.key)
+  t.key('Enter')
+  await t.pass(3)
+  expect([t.orders()[0], t.fails.mock.calls]).toMatchObject([{ type: 'charge', push: true, actor: t.ids['mira'], target: t.ids['gob0'] }, []])
 })
 it('beside them it is a blow, a trip or a push, and the plate says why there is no charge', async () => {
   const t = await plan({ from: 17 })

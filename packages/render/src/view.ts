@@ -127,8 +127,16 @@ export type Bad = 'grave' | 'bad' | 'wound' | 'dealt'
 export type Staged = 'usual' | 'near' | Staging
 export type Cue = { sounds?: readonly CueSound[] } & (
   /** `through` are the squares on the way. The figure rounds its corners. */
-  | { type: 'move'; who: string; to: Point2 & { /** Into a hole, as in `ActorView`. */ down?: number; hangs?: boolean }; through?: Point2[]; push?: boolean }
-  | { type: 'strike'; who: string; target: string; style: 'swing' | 'shoot' | 'bite'; /** A clip of the model in the place of the usual one. */ clip?: string; staged?: Staged }
+  | { type: 'move'; who: string; to: Point2 & { /** Into a hole, as in `ActorView`. */ down?: number; hangs?: boolean }; through?: Point2[]; push?: boolean
+      /** They rush at somebody: a jerk, and they are there, with streaks of wind behind them. It ends slow motion that a `rush` has begun. */
+      rush?: boolean
+      /** A rush gets there no sooner than after so many seconds. They gather themselves that much longer first. */
+      arrives?: number }
+  | { type: 'strike'; who: string; target: string; style: 'swing' | 'shoot' | 'bite'; /** A clip of the model in the place of the usual one. */ clip?: string; /** Right out of a rush: the arm is up already. */ rush?: boolean; staged?: Staged }
+  /** Slow motion in the middle of a rush, for a blow at whoever rushes past. `again`: it is not the first one in this rush, and goes by faster. It lasts until `slow` is false or they rush on. */
+  | { type: 'rush'; who: string; slow: boolean; again?: boolean }
+  /** Throws itself against somebody, to push them back. */
+  | { type: 'shove'; who: string; target: string }
   | { type: 'cast'; who: string; color: string; at?: Point2 }
   | { type: 'projectile'; from: string; to: string | Point2; look: 'arrow' | 'bolt' | 'orb' | 'ray'; color: string; staged?: Staged }
   | { type: 'burst'; squares: string[]; color: string; /** Feet above the ground. */ height?: number }

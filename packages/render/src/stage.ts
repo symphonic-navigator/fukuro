@@ -35,6 +35,7 @@ import { setOnAll } from './shared.ts'
 import { Slices, strips } from './slices.ts'
 import { isSlim, sameSpend, spendOf, type OwnQuality, type Spend } from './spend.ts'
 import { sways } from './land/sway.ts'
+import { BULLET, creptAfter, LANDED, LEGS, rushAt, rushSeconds, RushTrail, WIND_UP } from './rush.ts'
 import { Tempo } from './tempo.ts'
 import { atLeast, flightOf, keepInside, GREAT, NEAR, rateFor, SHORT, type Criticals, type Staging } from './flight.ts'
 import { Steady } from './steady.ts'
@@ -81,6 +82,10 @@ const corner = new Vector3()
 const [seen, sight, room] = [new Frustum(), new Matrix4(), new Sphere()]
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
 const BLUE = new Color(BOLT)
+/** Somebody who rushes at somebody. `dash`: which way. `creeps`: time holds its breath, and they go on by a hair from there. `go` ends that. */
+interface Rushing { trail: RushTrail; dash: { x: number; y: number }; creeps: { x: number; y: number; for: number } | null; go: (() => void) | null; /** Stopped for good: they do not run on. */ halted?: true }
+/** How far a blow out of a rush has got when they arrive, as a share of it. It lands at half. */
+const RAISED = 0.28
 
 export class Stage {
   readonly camera: TableCamera
@@ -174,6 +179,8 @@ export class Stage {
   #leading: string | null = null
   /** How fast time goes on the table. Whoever wants slow motion holds it back: `tempo.hold(0.2)`. */
   readonly tempo = new Tempo()
+  /** Those who rush at somebody. */
+  #rushes = new Map<string, Rushing>()
   #sun = new DirectionalLight()
   #sky = new HemisphereLight()
   #view: SceneView | null = null
@@ -769,6 +776,7 @@ export class Stage {
   skip(): void {
     this.#sounds = []
     this.tempo.free()
+    for (const id of [...this.#rushes.keys()]) this.#endRush(id)
     this.#staged?.end()
     for (const tween of [...this.#tweens]) this.#finish(tween)
   }
@@ -776,6 +784,7 @@ export class Stage {
   halt(): void {
     this.#sounds = []
     this.#staged?.end()
+    for (const [id, rush] of [...this.#rushes]) (rush.halted = true, this.#endRush(id))
     for (const tween of [...this.#tweens]) {
       this.#tweens.delete(tween)
       tween.done()
@@ -801,13 +810,13 @@ export class Stage {
     tween.step(1)
     tween.done()
   }
-  async #act(actor: Actor, name: PoseName, usual: number, onHalf?: () => void, clip?: string): Promise<void> {
-    const seconds = actor.figure.seconds?.[name] ?? usual
+  async #act(actor: Actor, name: PoseName, usual: number, onHalf?: () => void, clip?: string, from = 0): Promise<void> {
+    const seconds = (actor.figure.seconds?.[name] ?? usual) * (1 - from)
     let half = false
-    const pose = { name, t: 0, ...(clip === undefined ? {} : { clip }) }
+    const pose = { name, t: from, ...(clip === undefined ? {} : { clip }) }
     actor.acting = pose
-    await this.#tween(seconds, (t) => {
-      pose.t = t
+    await this.#tween(seconds, (share) => {
+      const t = pose.t = from + (1 - from) * share
       if (t >= 0.5 && !half) {
         half = true
         onHalf?.()
@@ -869,7 +878,9 @@ export class Stage {
     }
     const actor = this.#actors.get(cue.who)
     if (!actor) return
-    this.#sound(cue, cue.type === 'strike' ? actor.figure.seconds?.[cue.style] ?? (cue.style === 'shoot' ? 0.55 : 0.5) : cue.type === 'cast' ? 0.8 : cue.type === 'posture' ? 0.35 : 0, () => actor.object.position)
+    const early = cue.type === 'strike' && cue.rush ? RAISED : 0
+    // Whoever rushes off is heard when they are off.
+    if (cue.type !== 'move' || !cue.rush) this.#sound(early > 0 ? { ...cue, sounds: cue.sounds?.map((it) => ({ ...it, at: Math.max(0, it.at - early) })) ?? [] } : cue, cue.type === 'strike' ? actor.figure.seconds?.[cue.style] ?? (cue.style === 'shoot' ? 0.55 : 0.5) : cue.type === 'cast' ? 0.8 : cue.type === 'posture' ? 0.35 : 0, () => actor.object.position)
     if (cue.type === 'move' && !cue.push) this.#accompany(cue.who)
     switch (cue.type) {
       case 'moment': {
@@ -897,7 +908,24 @@ export class Stage {
         if (to) actor.turnTo(to.x, to.y)
         return
       }
+      case 'rush': return this.#bullet(cue.who, actor, cue.slow, cue.again ?? false)
+      case 'shove': {
+        const target = this.#actors.get(cue.target)
+        if (!target) return
+        actor.turnTo(target.center.x, target.center.y)
+        const from = actor.object.position.clone()
+        const toward = target.object.position.clone().sub(from).setY(0).normalize().multiplyScalar(0.5)
+        // Whoever comes running has gathered themselves long ago.
+        if (!this.#rushes.has(cue.who)) await this.#tween(0.16, () => { actor.lean = -0.14 })
+        actor.lean = 0.5
+        await this.#tween(0.1, (t) => actor.object.position.copy(from).addScaledVector(toward, t))
+        actor.lean = 0
+        // They come back by themselves while the other one flies.
+        void this.#tween(0.25, (t) => actor.object.position.copy(from).addScaledVector(toward, 1 - ease(t)))
+        return
+      }
       case 'move': {
+        if (cue.rush && !cue.push && !cue.to.hangs && !cue.to.down && !actor.down) return this.#dash(actor, cue)
         const half = actor.view.space / 2
         const { x, z } = actor.object.position
         const steps = [...(cue.through ?? []), cue.to]
@@ -935,13 +963,13 @@ export class Stage {
         if (cue.style === 'shoot' || !target) return this.#act(actor, cue.style, 0.55)
         const from = actor.object.position.clone()
         const toward = target.object.position.clone().sub(from).setY(0)
-        const lunge = toward.normalize().multiplyScalar(0.22)
+        const lunge = toward.normalize().multiplyScalar(cue.rush ? 0.4 : 0.22)
         const seconds = actor.figure.seconds?.[cue.style] ?? 0.5
         const how = this.#stagingOf(cue.staged)
         let landed = () => {}
         const hit = new Promise<void>((done) => { landed = done })
-        const swing = this.#act(actor, cue.style, 0.5, landed, cue.clip)
-        const goes = this.#tween(seconds, (t) => actor.object.position.copy(from).addScaledVector(lunge, Math.sin(Math.PI * Math.min(1, t * 1.15)))).then(() => { actor.object.position.copy(from) })
+        const swing = this.#act(actor, cue.style, 0.5, () => { landed(); this.#landed(cue.target) }, cue.clip, early)
+        const goes = this.#tween(seconds * (1 - early), (t) => actor.object.position.copy(from).addScaledVector(lunge, Math.sin(Math.PI * Math.min(1, t * 1.15)))).then(() => { actor.object.position.copy(from) })
         const whole = Promise.all([swing, goes])
         if (!how) return void await whole
         // What follows happens when the blow lands, and not when the arm is down again.
@@ -1000,6 +1028,122 @@ export class Stage {
       case 'text':
         if (Number.isFinite(this.speed)) this.#labels.say(new Vector3(actor.object.position.x, actor.object.position.y + actor.height + 0.2, actor.object.position.z), cue.text, cue.tone, this.speed)
         return
+    }
+  }
+  /** A charge: they gather themselves, and then they are there. */
+  async #dash(actor: Actor, cue: Extract<Cue, { type: 'move' }>): Promise<void> {
+    const half = actor.view.space / 2
+    const { x, z } = actor.object.position
+    const steps = [...(cue.through ?? []), cue.to]
+    const way = smoothWay([{ x, y: z }, ...steps.map((p) => ({ x: p.x + half, y: p.y + half }))])
+    const heights = [actor.lift, ...steps.map((p) => p.height ?? 0)]
+    const rush = this.#rushOf(cue.who, actor)
+    const standing = rush.creeps === null
+    const first = way.at(0)
+    rush.dash = { x: first.dx, y: first.dy }
+    actor.face(first.dx, first.dy)
+    const run = rushSeconds(way.length)
+    const speed = Number.isFinite(this.speed) ? Math.max(0.1, this.speed) : 1
+    // The die that falls meanwhile goes by the clock on the wall, and this by time on the table.
+    const waits = Math.max(standing ? WIND_UP / speed : 0, (cue.arrives ?? 0) - run / speed)
+    if (waits > 0) {
+      if (standing) actor.lean = -0.16
+      const long = Math.hypot(first.dx, first.dy) || 1
+      const back = standing ? 0.14 : 0
+      await this.#tween(waits, (t) => { if (back > 0) actor.object.position.set(x - (first.dx / long) * back * ease(Math.min(1, t * 1.4)), actor.object.position.y, z - (first.dy / long) * back * ease(Math.min(1, t * 1.4))) }, 1)
+    }
+    if (rush.halted) return
+    const { x: fromX, z: fromZ } = actor.object.position
+    this.#awake(rush)
+    this.#sound(cue, 0, () => actor.object.position)
+    actor.lean = 0.42
+    let gone = 0
+    await this.#tween(run, (t) => {
+      const far = rushAt(t, standing)
+      const here = way.at(far * way.length)
+      // From where they have crept to, or leaned back to.
+      const rest = Math.max(0, 1 - far * 4)
+      actor.object.position.set(here.x + (fromX - x) * rest, actor.object.position.y, here.y + (fromZ - z) * rest)
+      const at = far * (heights.length - 1)
+      const [low, high] = [heights[Math.floor(at)]!, heights[Math.min(heights.length - 1, Math.floor(at) + 1)]!]
+      actor.lift = low + (high - low) * (at - Math.floor(at))
+      actor.pace = LEGS
+      actor.face(here.dx, here.dy)
+      if (here.dx !== 0 || here.dy !== 0) rush.dash = { x: here.dx, y: here.dy }
+      if (Number.isFinite(this.speed)) rush.trail.run((far - gone) * way.length)
+      gone = far
+      if (!this.#glance && this.#accompanied(cue.who)) this.camera.follow(here.x, here.y)
+    })
+    actor.pace = null
+    actor.lean = 0
+    rush.trail.end()
+  }
+  #rushOf(who: string, actor: Actor): Rushing {
+    const old = this.#rushes.get(who)
+    if (old) return old
+    const made: Rushing = { trail: new RushTrail(actor, this.art === 'low' ? 0 : this.art === 'medium' ? 1.6 : 1), dash: { x: 0, y: 0 }, creeps: null, go: null }
+    this.#effects.add(made.trail.object)
+    this.#rushes.set(who, made)
+    return made
+  }
+  /** Time goes on as usual. */
+  #awake(rush: Rushing): void {
+    rush.go?.()
+    rush.go = rush.creeps = null
+  }
+  /** The blow at somebody who rushes past is over. Time picks up again. */
+  #landed(who: string): void {
+    const rush = this.#rushes.get(who)
+    if (!rush?.go) return
+    const before = rush.go
+    rush.go = this.tempo.hold(LANDED)
+    before()
+  }
+  async #bullet(who: string, actor: Actor, slow: boolean, again: boolean): Promise<void> {
+    if (slow) {
+      if (!Number.isFinite(this.speed)) return
+      const rush = this.#rushOf(who, actor)
+      this.#awake(rush)
+      rush.go = this.tempo.hold(BULLET[again ? 1 : 0])
+      rush.creeps = { ...actor.center, for: 0 }
+      return
+    }
+    const rush = this.#rushes.get(who)
+    if (!rush?.creeps) return
+    const { x, y } = rush.creeps
+    const from = { ...actor.center }
+    this.#awake(rush)
+    rush.trail.end()
+    actor.pace = null
+    actor.lean = 0
+    // Nobody rushes on: back to the square they have got to.
+    return this.#tween(0.15, (t) => actor.object.position.set(from.x + (x - from.x) * t, actor.object.position.y, from.y + (y - from.y) * t))
+  }
+  #endRush(who: string): void {
+    const rush = this.#rushes.get(who)
+    if (!rush) return
+    this.#awake(rush)
+    rush.trail.dispose()
+    this.#rushes.delete(who)
+    const actor = this.#actors.get(who)
+    if (actor) (actor.pace = null, actor.lean = 0)
+  }
+  #runOn(dt: number): void {
+    for (const [who, rush] of this.#rushes) {
+      const actor = this.#actors.get(who)
+      if (!actor) { this.#endRush(who); continue }
+      if (rush.creeps) {
+        const { creeps, dash } = rush
+        const long = Math.hypot(dash.x, dash.y)
+        const standing = actor.view.posture === 'standing'
+        creeps.for += standing ? dt : 0
+        const far = long === 0 ? 0 : creptAfter(creeps.for) / long
+        actor.object.position.x = creeps.x + dash.x * far
+        actor.object.position.z = creeps.y + dash.y * far
+        actor.pace = standing && long > 0 ? LEGS : null
+        actor.lean = standing ? 0.3 : 0
+      }
+      if (!rush.trail.step(dt) && !rush.creeps) this.#endRush(who)
     }
   }
   async #shoot(cue: Extract<Cue, { type: 'projectile' }>): Promise<void> {
@@ -1771,6 +1915,7 @@ export class Stage {
       if (tween.t >= 1) this.#finish(tween)
       else tween.step(tween.t)
     }
+    this.#runOn(dt)
     for (const actor of this.#actors.values()) {
       actor.update(dt, now)
       const { x, y } = actor.center
@@ -1918,7 +2063,7 @@ export class Stage {
 }
 
 /** What has to wait until a blow in slow motion is over: it moves the camera, or those who were in it. */
-const WAITS: ReadonlySet<Cue['type']> = new Set(['move', 'strike', 'projectile', 'focus', 'gleam', 'moment', 'vanish'])
+const WAITS: ReadonlySet<Cue['type']> = new Set(['move', 'strike', 'shove', 'projectile', 'focus', 'gleam', 'moment', 'vanish'])
 interface Blow { over: Promise<unknown>; end(): void; /** What the camera flies around, as soon as it is near. */ around: { x: number; y: number } | null }
 interface Tween { t: number; length: number; real?: number; step(t: number): void; done(): void }
 /** How bright a carried light is, right beside it. */

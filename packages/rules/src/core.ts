@@ -27,9 +27,9 @@ export const CORE: ContentPack = {
       rules: [{ rule: 'prone', set: true }],
       modifiers: [{ stat: 'attack', value: -4, when: { tag: 'melee' } }],
     }),
-    condition('charging', 'Charging', '+2 on attack rolls, -2 to AC until the next turn.', {
+    condition('charging', 'Charging', '+2 on attack rolls and on pushing somebody back at the end of the run, -2 to AC until the next turn.', {
       glyph: 'charge',
-      modifiers: [{ stat: 'attack', value: 2, when: { tag: 'charge' } }, { stat: 'ac', value: -2 }],
+      modifiers: [{ stat: 'attack', value: 2, when: { tag: 'charge' } }, { stat: 'cmb', value: 2, when: { all: [{ tag: 'charge' }, { tag: 'bull-rush' }] } }, { stat: 'ac', value: -2 }],
     }),
     condition('total-defense', 'Total Defense', '+4 dodge bonus to AC until the next turn, no attacks of opportunity.', {
       glyph: 'guard',
