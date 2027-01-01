@@ -2882,9 +2882,11 @@ export class Tale {
     this.#unseen = hidden
     const hide = (key: string, away: boolean) => {
       const who = whoIs(key)
-      if (who === null) throw new Error(`Nobody here is called "${key}".`)
-      if (away) hidden.add(who)
-      else hidden.delete(who)
+      if (who === null && key !== 'party') throw new Error(`Nobody here is called "${key}".`)
+      for (const one of who === null ? activeParty(this.game.world.game) : [who]) {
+        if (away) hidden.add(one)
+        else hidden.delete(one)
+      }
       this.#show(true)
     }
     // Only for the eyes and ears: what the story would make of the bark is looked up and thrown away.
