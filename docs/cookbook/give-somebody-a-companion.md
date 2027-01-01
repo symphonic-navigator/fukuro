@@ -177,7 +177,7 @@ pnpm validate
 npx vitest run packages/rules/test/pets.test.ts packages/crpg/test/pets.test.ts    # in the engine
 ```
 
-A test asks `petOf(state, master, 'animal')`. Then look: `pnpm dev`, take the level, and the animal stands beside its master and in the party bar. Its face stands right behind that of its master, tied to it by a cord, wherever faces of the party are shown. Its page **Hero** has **Give a name** and **Goes with …**, and the page of its master leads to it. Put it into a fight, and put its master on the other side with [lose-a-companion.md](lose-a-companion.md): it goes along.
+A test asks `petOf(state, master, 'animal')`. Then look: `pnpm dev`, take the level, and the animal stands beside its master and in the party bar. Its face stands right behind that of its master, tied to it by a cord, wherever faces of the party are shown. Click it: it gets the golden frame of whoever is selected, though on the road a hero still goes first. Its page **Hero** has **Give a name** and **Goes with …**, and the page of its master leads to it. Put it into a fight, and put its master on the other side with [lose-a-companion.md](lose-a-companion.md): it goes along.
 
 ## Pitfalls
 
