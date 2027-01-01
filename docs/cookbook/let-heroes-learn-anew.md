@@ -25,7 +25,9 @@ Use this when somebody in your game shall be able to undo what a player has chos
    | Parameter | Meaning |
    |---|---|
    | `gold` | What it costs. The party pays when the player says yes at the end, not before. Without it: nothing |
-   | `who` | The character who learns. Without it: whoever talks, so a player can bring anybody of the party |
+   | `everything` | `true`: the main character can also become somebody else: name, portrait, species with its traits, sex, looks, background and alignment. Without it they stay who they are. Companions always do: the story knows them |
+| `peoples` | With `everything`: the species there are, such as `[human, elf]`. Without it those of `chosen` in this scene, and if it says nothing, only the traits can change. What they are already is always among them |
+| `who` | The character who learns. Without it: whoever talks, so a player can bring anybody of the party |
 
 2. With a price, ask for the money first, so that nobody is sent away at the last moment:
 
@@ -38,11 +40,24 @@ Use this when somebody in your game shall be able to undo what a player has chos
      then: { done: well-done, left: another-time }
    ```
 
-3. Nothing else is needed. This stays: name, looks, portrait, species and its traits, sex, background, alignment, everything they carry, their experience, mythic paths, and spells that were copied into a book of the same class. This is open again: class, archetype, scores, feats, skills and spells.
+3. Nothing else is needed. This stays, unless the teacher teaches `everything`: name, looks, portrait, species and its traits, sex, background, alignment. This always stays: everything they carry, their experience, mythic paths, and spells that were copied into a book of the same class. This is open again: class, archetype, scores, feats, skills and spells.
 
    The hero is shown where they stand. Single things around them make way, and the camera takes the first side from which no wall, table or barrel of the landscape hides them.
 
-4. In code it is one command, `retrain`, for tests and tools. It does not ask for money.
+4. Somebody gets up as another species? The story hears of it: the event `reborn` says `from`, `to`, and with `was` the pronoun from before. In a conversation no time goes by, so this line is only said right after it happened:
+
+   ```yaml
+   - id: after
+     lines:
+       - id: with-a-beard
+         text: "You sat down as an elf. And now look at that beard."
+         when: { all: [{ happened: reborn, with: { from: elf, to: dwarf } }, { none: [{ since: { happened: reborn, with: { from: elf, to: dwarf } }, at-least: { seconds: 1 } }] }] }
+       - { id: better, text: "There. Much better." }
+   ```
+
+   In a playthrough: `{ report: reborn, with: { from: elf, to: dwarf, was: she } }` before the step `finish: retrain`.
+
+5. In code it is one command, `retrain`, for tests and tools. `person` says who they are from now on. It does not ask for money.
 
 ## Check
 
@@ -58,4 +73,6 @@ When the conversation is over, the screen for new levels opens, and after it the
 
 - Put the option into a conversation that has little else to prove. In a dialogue on which a quest depends, every new option multiplies the situations the check has to try.
 - Conditions on `class` or `level` can be true before and false afterwards. Until the levels are taken again the hero is at level 1.
+- With `everything` all facts about the main character can change: `ancestry`, `background`, `pronoun`, `alignment`. Where a story wants to know what somebody was when they came, it has to remember that in a state.
+- Another alignment puts the leanings that decide about it back to where that alignment begins. Other leanings stay.
 - Armor and weapons stay on, even if the new class cannot use them well.

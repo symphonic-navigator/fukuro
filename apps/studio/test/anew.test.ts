@@ -5,7 +5,7 @@ import { Catalog } from '@fukuro/render'
 import { BAG, look, progressOf, type CommandOf } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
-import { againFor, orderAgain, sceneAgain } from '../src/game/anew.ts'
+import { againFor, orderAgain, peoplesAgain, sceneAgain } from '../src/game/anew.ts'
 import { chaptersOf } from '../src/game/chapters.ts'
 import { chosenIn, Making } from '../src/game/making.ts'
 import { Session } from '../src/game/session.ts'
@@ -15,15 +15,15 @@ const content = loadRules()
 const story = openStory(content, { definitions: [
   { id: 'character.teacher', summary: 'Knows everything, and says so.', name: 'Teacher', dialogue: 'dialogue.teacher' },
   { id: 'dialogue.teacher', summary: 'Teaches.', voice: 'character.teacher', start: [{ to: 'hello' }], nodes: [
-    { id: 'hello', text: 'Again?', options: [{ id: 'yes', text: 'Again.', effects: [{ start: 'retrain', with: { gold: 30 } }], then: { done: 'after', left: 'pity' } }, { id: 'bye', text: 'No.', leave: true }] },
+    { id: 'hello', text: 'Again?', options: [{ id: 'yes', text: 'Again.', effects: [{ start: 'retrain', with: { gold: 30 } }], then: { done: 'after', left: 'pity' } }, { id: 'all', text: 'All of it.', effects: [{ start: 'retrain', with: { gold: 30, everything: true } }], then: { done: 'after', left: 'pity' } }, { id: 'bye', text: 'No.', leave: true }] },
     { id: 'after', text: 'Better.', to: 'end' }, { id: 'pity', text: 'A pity.', to: 'end' },
   ] },
 ].map((data) => ({ data })) })
 const { footprint } = new Catalog(BASE_ASSETS)
 const looks = { skin: '#123456', style: 'bun', outfit: 'robe' }
-function open(money: number, again?: TaleOptions['again']) {
+function open(money: number, again?: TaleOptions['again'], chosen?: object) {
   const scene = SceneSchema.parse({ name: 'school', story: 'school', size: [12, 10], creatures: [
-    { key: 'mira', hero: { ...hero('fighter', 3, 'Mira'), background: 'background.fisher', pronoun: 'she', looks }, at: [2, 5], money },
+    { key: 'mira', hero: { ...hero('fighter', 3, 'Mira'), background: 'background.fisher', pronoun: 'she', looks }, at: [2, 5], money, ...(chosen ? { chosen } : {}) },
     { key: 'teacher', character: 'character.teacher', hero: hero('wizard', 1), side: 'bystanders', at: [4, 5] },
   ] })
   const prepared = prepare(scene, content, { seed: 5 })
@@ -33,12 +33,12 @@ function open(money: number, again?: TaleOptions['again']) {
   return { tale, scene, id: prepared.ids['mira']!, teacher: prepared.ids['teacher']! }
 }
 const settle = async () => { for (let i = 0; i < 60; i++) await Promise.resolve() }
-async function ask({ tale, teacher }: ReturnType<typeof open>) {
+async function ask({ tale, teacher }: ReturnType<typeof open>, option = 0) {
   await tale.start()
   const work = tale.click(tale.hitAt(tale.middleOf(teacher)!))
   for (let i = 0; i < 400 && !tale.talk; i++) { tale.tick(0.1); await settle() }
   await work
-  await tale.choose(tale.talk!.view.options[0]!)
+  await tale.choose(tale.talk!.view.options[option]!)
   await settle()
 }
 function again(game: ReturnType<typeof open>) {
@@ -74,6 +74,49 @@ describe('the screen for somebody who learns anew', () => {
     expect(making.wrong).toBeNull()
     making.begin()
     expect(ends).toMatchObject([{ type: 'retrain', into: 'class.wizard' }])
+  })
+})
+describe('a teacher who teaches everything', () => {
+  const PEOPLES = { peoples: ['human', 'dwarf'] }
+  const whole = (game = open(40, undefined, PEOPLES)) => {
+    const ends: (CommandOf<'retrain'> | null)[] = []
+    const { game: state } = game.tale.game.world
+    const making = new Making(sceneAgain(game.scene, state, game.id, { x: 2.5, y: 5.5 }, null, peoplesAgain(game.scene, [])), { content, changed: () => {}, done: (made) => { ends.push(made && orderAgain(game.id, chosenIn(made)!.hero!, true)) }, again: againFor(state, content, game.id, 0, true) })
+    return { game, making, ends }
+  }
+  it('leaves open who they are, and it is what it was until somebody says otherwise', () => {
+    const { making } = whole()
+    const who = chaptersOf(making).filter((it) => it.group === 'Who I am')
+    expect(who.map((it) => [it.id, it.value, it.left])).toEqual([['species', 'Human', 0], ['sex', 'Woman', 0], ['looks', 'Chosen', 0], ['background', 'Fisher', 0], ['stands', expect.any(String), 0], ['name', 'Mira', 0]])
+    expect(making.peoples.map((it) => it.name)).toEqual(['Human', 'Dwarf'])
+  })
+  it('the species are those of the teacher, or of the scene, and always what they are already', () => {
+    const game = open(40, undefined, PEOPLES)
+    expect([peoplesAgain(game.scene, []), peoplesAgain(game.scene, ['elf']), peoplesAgain(open(40).scene, [])]).toEqual([['human', 'dwarf'], ['elf'], []])
+    const { game: state } = game.tale.game.world
+    expect(chosenIn(sceneAgain(game.scene, state, game.id, { x: 2, y: 5 }, null, ['elf']))!.chosen).toEqual({ peoples: ['elf', 'human'] })
+  })
+  it('whoever changes nothing about themselves is who they were, with their own things', () => {
+    const { making, ends, game } = whole()
+    making.kind('hero-kind.fighter')
+    making.fate(dice())
+    expect(making.wrong).toBeNull()
+    making.begin()
+    expect(ends[0]!.person).toMatchObject({ name: 'Mira', ancestry: 'ancestry.human', background: 'background.fisher', pronoun: 'she', looks })
+    const worn = Object.values(game.tale.game.world.game.items).filter((it) => it.where.at === 'worn' && it.where.creature === game.id).map((it) => it.base)
+    expect(making.scene.creatures[0]!.hero!.equipment!.map((it) => it.item).sort()).toEqual(worn.sort())
+  })
+  const reborn = () => { const game: ReturnType<typeof open> = open(40, async (_who, teaches) => { expect(teaches).toEqual({ gold: 30, everything: true, peoples: [] }); const { making, ends } = whole(game); making.people('ancestry.dwarf'); making.figure('figure.person-man'); making.kind('hero-kind.cleric'); making.set({ name: 'Borin' }); making.fate(dice()); making.begin(); return ends[0]! }, PEOPLES); return game }
+  it('lets somebody get up as somebody else, and the story hears of it', async () => {
+    const game = reborn()
+    await ask(game, 1)
+    expect(game.tale.game.world.game.creatures[game.id]).toMatchObject({ name: 'Borin', ancestry: 'ancestry.dwarf', pronoun: 'he', progressions: [{ id: 'class.cleric', level: 1 }] })
+    expect(game.tale.game.story.log.filter((it) => it.type === 'reborn')).toMatchObject([{ from: 'human', to: 'dwarf', was: 'she' }])
+  })
+  it('says nothing of a new species to the story if it is the old one', async () => {
+    const game: ReturnType<typeof open> = open(40, async () => { const { making, ends } = whole(game); making.kind('hero-kind.wizard'); making.fate(dice()); making.begin(); return ends[0]! }, PEOPLES)
+    await ask(game, 1)
+    expect(game.tale.game.story.log.filter((it) => it.type === 'reborn')).toEqual([])
   })
 })
 describe('a teacher', () => {

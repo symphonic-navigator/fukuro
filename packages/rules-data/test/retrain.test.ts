@@ -36,6 +36,34 @@ describe('learning everything anew', () => {
     const fresh = start()
     expect(t.state.creatures[id]).toMatchObject({ raised: [], scores: fresh.t.state.creatures[fresh.id]!.scores })
   })
+  it('leaves who they are alone, unless that is said too: then they are as if they had begun like that', () => {
+    const { t, id } = start()
+    const other: Making = { name: 'Borin', ancestry: 'ancestry.dwarf', background: 'background.hunter', pronoun: 'he', alignment: 'LG' }
+    const { spec } = makeHero(content, kind('cleric'), other)
+    t.do({ type: 'retrain', actor: id, ...asked(spec), person: { name: 'Borin', ancestry: 'ancestry.dwarf', background: 'background.hunter', pronoun: 'he', alignment: 'LG', looks: { hair: '#aa3300' } } })
+    const fresh = start(spec)
+    const [mine, theirs] = [t.state.creatures[id]!, fresh.t.state.creatures[fresh.id]!]
+    for (const key of ['name', 'scores', 'ancestry', 'type', 'subtypes', 'size', 'traits', 'background', 'pronoun', 'alignment', 'progressions', 'feats', 'skills'] as const) expect(mine[key], key).toEqual(theirs[key])
+    expect(mine.looks).toEqual({ hair: '#aa3300' })
+    for (const feature of ['feature.darkvision', 'feature.hunter', 'feature.fisher']) expect(t.look((w) => w.has(id, feature)), feature).toBe(fresh.t.look((w) => w.has(fresh.id, feature)))
+    expect(t.stat(id, 'hp')).toBe(fresh.t.stat(fresh.id, 'hp'))
+    expect(loadGame(saveGame(t.state), content).ok).toBe(true)
+  })
+  it('somebody else stands for something else: where they say so, what they have done counts no more', () => {
+    const { t, id } = start({ ...made('fighter'), alignment: 'LG', leanings: { 'leaning.good-and-evil': 80 } })
+    const who = { name: 'Mira', ancestry: 'ancestry.human', background: 'background.fisher' }
+    t.do({ type: 'retrain', actor: id, ...asked(made('fighter')), person: { ...who, alignment: 'LG' } })
+    expect(t.state.creatures[id]!.leanings['leaning.good-and-evil']?.value).toBe(80)
+    t.do({ type: 'retrain', actor: id, ...asked(made('fighter')), person: { ...who, alignment: 'CE' } })
+    expect(t.state.creatures[id]).toMatchObject({ alignment: 'CE', leanings: {} })
+  })
+  it('a species, a trait or a background that is not there changes nothing', () => {
+    const { t, id } = start()
+    const why = (person: object) => whyNot(t.state, { type: 'retrain', actor: id, ...asked(made('fighter')), person: { name: 'Mira', ancestry: 'ancestry.human', ...person } }, content)
+    expect(why({ ancestry: 'ancestry.nobody' })).toMatch(/there is no "ancestry.nobody"/)
+    expect(why({ background: 'background.nobody' })).toMatch(/there is no "background.nobody"/)
+    expect(why({ ancestry: 'ancestry.dwarf', traits: ['feature.dual-talent'] })).toMatch(/no trait of the Dwarf people/)
+  })
   it('kills nobody, and leaves what they carry', () => {
     const { t, id } = start({ ...made('fighter'), classes: [{ ...made('fighter').classes[0]!, level: 5 }] })
     const things = () => Object.keys(t.state.items).length

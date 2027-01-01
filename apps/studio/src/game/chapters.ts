@@ -74,8 +74,8 @@ export function chaptersOf(making: Making): Chapter[] {
     ...(has('class') && learned.length > 0 ? [chapter('spells', 'Spells', WHAT, 'book', making.known ? few(spells) : null, count(open.spells.reduce((sum, it) => sum + it.count, 0)))] : []),
     ...(making.mythic ? [{ ...chapter('mythic', 'Mythic path', LATER, 'flame', null, 0), later: true as const }] : []),
   ]
-  // Who learns anew is still who they are.
-  const mine = making.again ? list.filter((it) => it.group !== WHO) : list
+  // Who learns anew is still who they are, unless the teacher is a very good one.
+  const mine = making.again && !making.again.everything ? list.filter((it) => it.group !== WHO) : list
   known.set(choice, mine)
   return mine
 }

@@ -485,7 +485,7 @@ export class Making implements Chooser {
   }
   #sceneOf(choice: Choice): Scene {
     // Who has been there before looks as before, whatever they learn.
-    if (this.again) {
+    if (this.again && !this.again.everything) {
       const { looks, pronoun, name } = this.#entry.hero!
       const hero: HeroSpec = { ...this.madeOf(choice).spec, equipment: this.again.equipment, name, ...(pronoun ? { pronoun } : {}), ...(looks ? { looks: bare(this.#scaly(choice, looks)) } : {}) }
       return { ...this.#scene, creatures: this.#scene.creatures.map((c) => (c.key === this.key ? { ...c, hero } : c)) }
@@ -493,10 +493,12 @@ export class Making implements Chooser {
     const { looks, portrait } = choice
     const pronoun = FIGURES.find((it) => it.id === looks.figure)?.pronoun ?? this.#entry.hero?.pronoun
     const { spec } = this.madeOf(choice)
-    const hero: HeroSpec = { ...spec, equipment: [...(wishes(this.#entry).with ?? []), ...spec.equipment ?? []], name: choice.name.trim() || this.#entry.hero!.name, ...(pronoun ? { pronoun } : {}), looks: bare({ ...this.#scaly(choice, looks), ...peopleLooks(this.content, choice.ancestry).looks }) }
+    const hero: HeroSpec = { ...spec, equipment: this.again?.equipment ?? [...(wishes(this.#entry).with ?? []), ...spec.equipment ?? []], name: choice.name.trim() || this.#entry.hero!.name, ...(pronoun ? { pronoun } : {}), looks: bare({ ...this.#unasked, ...this.#scaly(choice, looks), ...peopleLooks(this.content, choice.ancestry).looks }) }
     const { name: _name, portrait: _portrait, ...rest } = this.#entry
     return { ...this.#scene, creatures: this.#scene.creatures.map((c) => (c.key === this.key ? { ...rest, hero, ...(portrait ? { portrait } : {}) } : c)) }
   }
+  /** What somebody who learns anew has in their looks and no page asks about. */
+  get #unasked(): Record<string, string> { const { looks } = this.choice; return this.again ? Object.fromEntries(Object.entries(this.#entry.hero!.looks ?? {}).filter(([key]) => !(key in looks))) : {} }
   /** The scene with the hero as they are now, or as they would be with what is tried on. */
   get scene(): Scene { return this.#build().scene }
   get prepared(): Prepared { return this.#build().prepared }

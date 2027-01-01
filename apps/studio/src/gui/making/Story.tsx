@@ -58,11 +58,11 @@ export function StoryPage() {
 export function AnewPage() {
   const { making, onward } = usePage()
   const { choice, content } = making
-  const { gold, level } = making.again!
+  const { gold, level, everything } = making.again!
   const all = chaptersOf(making)
   const get = (id: ChapterId) => all.find((it) => it.id === id)
   const open = all.filter((it) => it.left > 0).length
-  const [kind, archetype, scores, feats, spells] = (['class', 'archetype', 'scores', 'feats', 'spells'] as const).map(get)
+  const [kind, archetype, scores, feats, spells, species, sex, background, stands] = (['class', 'archetype', 'scores', 'feats', 'spells', 'species', 'sex', 'background', 'stands'] as const).map(get)
   const best = [...ABILITIES].sort((x, y) => making.total(y) - making.total(x))[0]!
   const next = nextOpen(making)
   const nothing = making.untouched
@@ -72,8 +72,12 @@ export function AnewPage() {
       <div className="cs-told">
         <h2>{open === 0 ? 'This is me now' : 'And if I begin again?'}</h2>
         <p className="cs-tale">
-          I am still {choice.name}, {a(making.ancestry.name)}. {choice.background && <>{content.background(choice.background).line}{' '}</>}
-          But from now on I am <Gap to="class" open={!kind!.value}>{kind!.value ? a(kind!.value.toLowerCase()) : 'something, but what?'}</Gap>
+          {everything ? <>
+            I am <Gap to="name" open={!choice.name.trim()}>{choice.name.trim() || 'someone without a name'}</Gap>, <Gap to="species" open={false}>{a(species!.value ?? '')}</Gap>, <Gap to="sex" open={false}>{a((sex!.value ?? '').toLowerCase())}</Gap>, and this is <Gap to="looks" open={false}>what I look like</Gap>.{' '}
+            {background && <><Gap to="background" open={!choice.background}>{choice.background ? content.background(choice.background).line : 'Where I grew up is another story.'}</Gap>{' '}</>}
+            {stands && <>What I stand for is <Gap to="stands" open={false}>{stands.value?.toLowerCase()}</Gap>.{' '}</>}
+          </> : <>I am still {choice.name}, {a(making.ancestry.name)}. {choice.background && <>{content.background(choice.background).line}{' '}</>}But </>}
+          {everything ? 'From' : 'from'} now on I am <Gap to="class" open={!kind!.value}>{kind!.value ? a(kind!.value.toLowerCase()) : 'something, but what?'}</Gap>
           {kind!.value && archetype && <>, <Gap to="archetype" open={!archetype.value}>{!archetype.value ? 'in a way of my own, or not' : choice.archetypes.length > 0 ? `and go my own way as ${a(archetype.value)}` : 'as it is in the book'}</Gap></>}.{' '}
           What I am made of is <Gap to="scores" open={scores!.left > 0}>{scores!.value ? `above all ${ABILITY_NAMES[best]}` : 'still to be seen'}</Gap>.{' '}
           I have learned <Gap to="feats" open={feats!.left > 0}>{feats!.value ?? 'tricks that nobody knows yet'}</Gap>{spells && <>, and I carry <Gap to="spells" open={spells.left > 0}>{spells.value ?? 'spells without names'}</Gap></>}.
@@ -84,7 +88,7 @@ export function AnewPage() {
           <button type="button" className="cs-quiet" onClick={() => making.cancel()}>Stay as I am</button>
         </div>
         {making.wrong && open === 0 && <p className="g-bad" role="status">{making.wrong}</p>}
-        <p className="g-soft">{open > 0 ? `${open} still open. ` : ''}{level > 1 ? `This is level 1. ${level === 2 ? 'Level 2 follows' : `Levels 2 to ${level} follow`} right after: what you have lived through still counts. ` : ''}{price ? `The ${price} are paid only when you say yes. ` : ''}Your things and your looks stay.</p>
+        <p className="g-soft">{open > 0 ? `${open} still open. ` : ''}{level > 1 ? `This is level 1. ${level === 2 ? 'Level 2 follows' : `Levels 2 to ${level} follow`} right after: what you have lived through still counts. ` : ''}{price ? `The ${price} are paid only when you say yes. ` : ''}{everything ? 'You can become somebody else, too, or stay who you are. Your things stay.' : 'Your things and your looks stay.'}</p>
       </div>
       <Stage />
       {open > 0 && <button type="button" hidden data-ui-key="y" data-ui-words="Let fate choose the rest" onClick={() => making.fate(Math.random)} />}

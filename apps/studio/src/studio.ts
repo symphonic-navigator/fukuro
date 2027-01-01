@@ -44,7 +44,7 @@ import { Desk } from './game/desk.ts'
 import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
 import { Leveling } from './game/leveling.ts'
 import { qualityName, Tuning } from './game/quality.ts'
-import { againFor, orderAgain, sceneAgain } from './game/anew.ts'
+import { againFor, orderAgain, peoplesAgain, sceneAgain, type Teaches } from './game/anew.ts'
 import { chosenIn, Making, type Choice } from './game/making.ts'
 import { missingMods, missingWords, withMade } from './game/save-steps.ts'
 import { ON_BREAK } from './game/score.ts'
@@ -926,7 +926,7 @@ export class Studio {
     })
   }
   /** Somebody learns everything anew in the middle of the game, on the same screen. Gives the order for the rules, or null if they leave. */
-  async learnAgain(id: string, gold: number): Promise<CommandOf<'retrain'> | null> {
+  async learnAgain(id: string, { gold, everything, peoples }: Teaches): Promise<CommandOf<'retrain'> | null> {
     const { tale, session } = this
     if (this.making || !tale || !session) return null
     const { game } = tale.game.world
@@ -937,9 +937,10 @@ export class Studio {
         this.making = null
         this.#shownScene = null
         const hero = made && chosenIn(made)?.hero
-        resolve(hero ? orderAgain(id, hero) : null)
+        if (hero && everything) session.setPortrait(id, chosenIn(made)!.portrait ?? null)
+        resolve(hero ? orderAgain(id, hero, everything) : null)
       }
-      this.making = new Making(sceneAgain(tale.scene, game, id, at, session.portraits[id]), { content, changed: () => this.#changed(), done, daybreak: true, mythic: settings.mythic === 'announced', again: againFor(game, content, id, gold) })
+      this.making = new Making(sceneAgain(tale.scene, game, id, at, session.portraits[id], everything ? peoplesAgain(tale.scene, peoples) : []), { content, changed: () => this.#changed(), done, daybreak: true, mythic: settings.mythic === 'announced', again: againFor(game, content, id, gold, everything) })
       this.#shownScene = null
       this.#changed()
     })
@@ -1222,7 +1223,7 @@ export class Studio {
     const story = told && this.#storyFor()
     if (story) {
       this.tale = new Tale({
-        again: (who, gold) => this.learnAgain(who, gold),
+        again: (who, teaches) => this.learnAgain(who, teaches),
         story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1200, ending: (outcome, rounds) => this.backstage.ending(outcome, rounds), ended: (outcome, { title, sub }) => { this.backstage.combat.pop(outcome, title, sub); this.#changed() }, cheers: () => this.backstage.combat.banner?.kind === 'won' || this.recap.holds, looksBack: (outcome) => this.#looksBack(outcome), stops: () => this.settings.stops, begins: () => wordsAt(this.combatWords, beginning.scene.combat).begin, opens: (why, at) => this.#opens(why, at), ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), dream: () => this.dreams.begin(), tell: (lines, after) => (after ? this.teller.add(lines) : this.teller.tell(lines)), answer: (line) => this.settings.volume > 0 && this.teller.begin(line), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, nights: scripts.nights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { this.#settle(); desk.follow(); this.#frameMeeting(); this.#changed() },
         reading: () => desk.page !== null, holds: () => this.reading !== null,
         screen: {
