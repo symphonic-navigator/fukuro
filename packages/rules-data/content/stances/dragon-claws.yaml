@@ -6,4 +6,5 @@ tags: [dragon-claws]
 attacks: [{ name: Claw, damage: 1d4, types: [slashing, bludgeoning], count: 2 }]
 rules: [{ rule: holds-weapons, set: false }]
 features: [feature.magic-claws]
+look: { looks: { claws: "#2a211c" } }
 glyph: claw

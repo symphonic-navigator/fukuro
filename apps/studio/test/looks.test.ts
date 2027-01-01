@@ -54,6 +54,19 @@ it('a scene says as much as it wants to about somebody', () => {
   expect(seen('Ute', { pronoun: 'she', looks: { hair: '#8a3b1c' } })).toEqual({ ...usual, hair: '#8a3b1c', brows: '#8a3b1c' })
   expect(seen('Ute', { looks: { figure: 'figure.person-man', shape: 'age 70' } })).toMatchObject({ asset: 'figure.person-man', shape: 'age 70' })
 })
+it('the blood of a dragon shows on the skin, and its claws only while they are out', () => {
+  const one = { ...hero('sorcerer', 1, 'Ute'), ancestry: 'ancestry.human', equipment: [{ item: 'item.spear' }] }
+  one.classes[0]!.choices = { bloodline: ['feature.draconic-bloodline:red'] }
+  const scene = SceneSchema.parse({ name: 'Jetty', size: [8, 8], creatures: [{ key: 'one', hero: one, at: [1, 1] }] })
+  const { state, ids } = prepare(scene, content)
+  const id = ids['one']!
+  const before = look(state, content, (w) => lookOf(w, id))
+  expect(before).toMatchObject({ scales: 'temples', scaleColor: '#9c2018', weapon: 'spear' })
+  expect(before['claws']).toBeUndefined()
+  const out = change(state, content, (w) => { w.applyFeature(id, 'feature.dragon-claws', { source: id }); return lookOf(w, id) }).result
+  expect(out['claws']).toMatch(/^#/)
+  expect(out['weapon']).toBeUndefined()
+})
 it('Brana is known by her name, and keeps her voice', () => {
   expect(seen('Brana', {}, 'fighter')).toMatchObject({ asset: 'figure.person-woman', style: 'sidecut', voice: 'brana' })
   expect(seen('Brana', { looks: { figure: 'figure.person-woman' } }, 'fighter').voice).toBeNull()

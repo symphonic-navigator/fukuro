@@ -24,4 +24,6 @@ on:
   spellbooks.assembling:
     - { handler: book-spells, params: { book: class.sorcerer, spells: { action.mage-armor: 1 } }, when: { at-least: [class.sorcerer, 3] } }
     - { handler: book-spells, params: { book: class.sorcerer, spells: { action.resist-energy: 2 } }, when: { at-least: [class.sorcerer, 5] } }
+# Everybody with this blood has the first of these, until they choose another in the editor.
+look: { choices: { scales: [temples, throat, stardust, one-side] } }
 glyph: wing
