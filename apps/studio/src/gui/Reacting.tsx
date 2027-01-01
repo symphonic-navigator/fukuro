@@ -61,7 +61,7 @@ export function Reacting({ studio, question }: { studio: Studio; question: Quest
         <span><Cap name="x" type={type} /><span className="what">From now on, {name(on.who)}, {reaction.name}:</span></span>
         <span className="g-three" role="radiogroup" aria-label="From now on">{MODES.map((it) => <button type="button" role="radio" key={it.id} tabIndex={-1} aria-checked={it.id === mode} data-mode={it.id} onClick={() => later(it.id)}>{it.name}</button>)}</span>
         <button type="button" hidden data-ui-key="x" data-ui-words="From now on" onClick={() => later(nextMode(mode))} />
-        <button type="button" className="g-link" tabIndex={-1} data-ui-key="start" data-ui-words="All reactions" onClick={() => { desk.select(on.who); if (goTo(studio, 'hero')) desk.open('reactions', on.reaction) }}><Cap name="start" type={type} />All reactions</button>
+        <button type="button" className="g-link" tabIndex={-1} data-ui-key="y" data-ui-words="All reactions" onClick={() => { desk.select(on.who); if (goTo(studio, 'hero')) desk.open('reactions', on.reaction) }}><Cap name="y" type={type} />All reactions</button>
       </div>
     </Frame></div></>
   )

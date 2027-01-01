@@ -30,14 +30,14 @@ export default definePart({
           </div>
           <Plank disabled={current} data-ui-skip onClick={() => orders.take()}>{current ? 'In use' : 'Use this'}</Plank>
           {now && <p className="g-quality-now" aria-label="Right now"><b>{now.pace === null ? '…' : now.pace < 10 ? now.pace.toFixed(1) : Math.round(now.pace)}</b> pictures a second<small>{now.pixels} drawn<br />{now.effort.toFixed(1)} ms script, {now.backend}</small></p>}
-          <button type="button" hidden data-ui-key="start" data-ui-words="Use this" disabled={current} onClick={() => orders.take()} />
+          <button type="button" hidden data-ui-key="y" data-ui-words="Use this" disabled={current} onClick={() => orders.take()} />
         </section>
         <section className="g-level-lines" data-ui-lane aria-label="What it spends" data-ui-scroll>
           <header>
             <p>{from !== null ? `Begun with ${from}.` : text}{!current && ' Not in use yet.'}</p>
           </header>
           {groups.map(({ name, rows }) => <div key={name}><h3>{name}</h3>{rows.map(line)}</div>)}
-          {from !== null && <Plank data-ui-key="y" data-ui-words={`All back to ${from}`} data-ui-skip onClick={() => orders.undoAll()}>All back to {from}</Plank>}
+          {from !== null && <Plank data-ui-key="x" data-ui-words={`All back to ${from}`} data-ui-skip onClick={() => orders.undoAll()}>All back to {from}</Plank>}
         </section>
       </Page>
     )

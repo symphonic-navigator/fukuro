@@ -47,6 +47,8 @@ function Spells({ data, orders, party, selected, chosen, choose }: PartProps<'sp
     choose(next?.dataset['about'] ?? null)
     lightUp(next, hand !== 'mouse')
   }
+  // Held, so that nobody pays for a scroll by accident.
+  const first = data.makes[0]?.because === null ? data.makes[0] : null
   const empty = slots.flatMap((l) => l.slots).filter((s) => s.spell === null).length
   return (
     <Page name="spells">
@@ -83,7 +85,7 @@ function Spells({ data, orders, party, selected, chosen, choose }: PartProps<'sp
       </section>
       <About data={data} orders={orders} spell={spell} name={name} />
       {spell && <button type="button" hidden data-ui-key="x" data-ui-words="One less" disabled={spell.count === 0} onClick={() => orders.less(spell.id)} />}
-      <button type="button" hidden data-ui-key="y" data-ui-words="Lists" onClick={() => orders.openPlans(true)} />
+      <button type="button" hidden data-ui-key="y" data-ui-words="Lists" data-ui-hold={first ? 'Make it' : undefined} ref={hears({ 'ui-hold': () => first && orders.make(first.id) })} onClick={() => orders.openPlans(true)} />
       <button type="button" hidden data-ui-key="rs" data-ui-words="Next level" onClick={() => leap(1)} />
       <button type="button" hidden data-ui-key="back" data-ui-words={hand === 'pad' && canUndo ? 'Undo' : ''} onClick={() => orders.undo()} />
       <Said data={data} />
@@ -152,11 +154,11 @@ function About({ data, orders, spell, name }: { data: Data; orders: Orders; spel
     </aside>
   )
 }
-/** What can be made out of the spell, such as a scroll. The first one has a button on the pad. */
+/** What can be made out of the spell, such as a scroll. Y held makes the first one. */
 function Makes({ data: { makes }, orders }: { data: Data; orders: Orders }) {
-  return makes.length > 0 && <div className="g-spells-makes">{makes.map(({ id, name, price, because }, i) => (
+  return makes.length > 0 && <div className="g-spells-makes">{makes.map(({ id, name, price, because }) => (
     <div key={id}>
-      <button type="button" className="btn" tabIndex={-1} data-ui-skip data-ui-key={i === 0 ? 'start' : undefined} data-ui-words={i === 0 ? 'Make it' : undefined} disabled={because !== null} onClick={() => orders.make(id)}><Glyph name="scroll" size={22} /><span>{name}</span></button>
+      <button type="button" className="btn" tabIndex={-1} data-ui-skip disabled={because !== null} onClick={() => orders.make(id)}><Glyph name="scroll" size={22} /><span>{name}</span></button>
       <p className="g-soft">{because ? <>{because} <b>{price}</b></> : <><b>{price}</b>, and the spell for today.</>}</p>
     </div>
   ))}</div>

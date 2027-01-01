@@ -23,7 +23,7 @@ function Shelves({ list, cards, begin = NONE, notes, onPick }: { list: ListName;
   const clear = () => setOn([])
   return (
     <>
-      <TagBar rows={[{ pills }]} type={studio.pad.type} onTag={(tag) => setOn(on.includes(tag) ? on.filter((it) => it !== tag) : [...on, tag])} onClear={clear} />
+      <TagBar rows={[{ pills }]} type={studio.pad.type} control="x" onTag={(tag) => setOn(on.includes(tag) ? on.filter((it) => it !== tag) : [...on, tag])} onClear={clear} />
       <Cards groups={groups} empty="Nothing has all of these tags." {...(notes ? { notes } : {})} onPick={onPick} />
       <TagKey studio={studio} onClear={clear} />
     </>
