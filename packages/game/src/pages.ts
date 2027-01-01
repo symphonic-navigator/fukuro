@@ -878,6 +878,8 @@ export interface Pages {
       naming: { longest: number } | null
       /** "something is still to be chosen" for a companion, whose levels come with those of its master. `openLevels` leads there. Null: nothing, or it is no companion. */
       choosing: string | null
+      /** For a companion that goes up with its master: at which level there is something to choose for it the next time, or null if never. Null for everybody else. */
+      grows: { next: number | null } | null
       /** Who belongs to this hero. `what`: "Animal Companion 3, animal". */
       companions: readonly { id: string; name: string; what: string }[]
     }

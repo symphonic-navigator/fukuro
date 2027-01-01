@@ -72,5 +72,5 @@ Nothing is baked. Scenes and saves hold only the wishes, and the photo is taken 
 - Ids of expressions are in scenes and saves. Never rename them. An unknown one is a calm face.
 - Calm stays the first one.
 - The mouth is painted and has no jaw. It can part, but not open wide or speak.
-- Only people from the one body have a photo. Creatures with other models are drawn, or have a painted portrait.
+- Only people from the one body have a photo. Creatures with other models are photographed without wishes ([add-a-creature-model.md](add-a-creature-model.md)), or have a painted portrait.
 - The files of the body are not in the repository. Without them a figure built by code sits for the photo, and it has no expressions.

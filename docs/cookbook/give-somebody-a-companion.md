@@ -158,6 +158,8 @@ Use this when a class, a feat or anything else that is a feature brings a creatu
 
    With `tag` instead of `from` it offers whatever has this tag. Give things that only this animal can learn `kind: choice`, or every hero is offered them as a feat. What is chosen stays while it grows, and goes with the level that brought it. Its face shows the sign that something is still to be chosen, its page **Hero** leads there, and in a script it is the command `level-up` with the animal as `actor` and no `into`.
 
+    Nobody takes a level for the animal. The page on which its master goes up says what it gains, and so does the message afterwards: numbers, and the features that come with the level, by `name` and `text`. So give a change that comes with a level a feature of its own in `table`, even if it is only asked for by another one with `has`. A condition on the level alone, such as `at-least`, is not seen by the player. Its page **Hero** says at which level there is something to choose the next time.
+
 18. **Two attacks at once.** A second kind of attack gets `secondary: true` and goes along with the first in a full attack, at -5. One that comes with a level stands in the `attacks` of a feature in `table`. `feature.multiattack` makes it -2. A bite that pushes back whom it hits, as that of a wolf trips:
 
    <!-- from: packages/rules-data/test/handlers.test.ts -->

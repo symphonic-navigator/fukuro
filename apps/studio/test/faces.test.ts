@@ -21,8 +21,10 @@ test('only what a photo shows makes a new one', () => {
 test('whoever has no face to photograph is drawn', () => {
   expect(sitterOf({ asset: 'figure.dire-rat' })).toBeNull()
 })
-test('a creature with a figure of its own is shown as a whole, and people and those with a drawn face are not', () => {
-  expect(creatureShot({ asset: 'figure.adder', size: 0.4, calm: true, color: '#553311' })).toEqual({ look: { asset: 'figure.adder', color: '#553311' }, pixels: 256 })
+test('a creature with a figure of its own shows its head in small places and all of it in large ones, and people and those with a drawn face are not', () => {
+  const adder = { asset: 'figure.adder', size: 0.4, calm: true, color: '#553311' }
+  expect(creatureShot(adder)).toEqual({ look: { asset: 'figure.adder', color: '#553311' }, pixels: 256, head: true })
+  expect(creatureShot(adder, false, true)).toEqual({ look: { asset: 'figure.adder', color: '#553311' }, pixels: 256 })
   expect(creatureShot({ asset: 'figure.humanoid', weapon: 'sword' })).toBeNull()
   expect(creatureShot(look)).toBeNull()
 })

@@ -1,5 +1,5 @@
 // A level as somebody is still choosing it. Nothing here touches the game: it goes there as one command, when everything is said.
-import { ABILITIES, asksOf, bareId, excess, featureOptions, fitOf, heroClasses, highestSlot, isClassSkill, lastingPicks, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, preparable, profile, progressOf, skillRanks, spellbooks, spellLevelIn, splitChoice, swappable, writtenIn, type Ability, type Content, type Favor, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
+import { ABILITIES, asksOf, bareId, excess, featureOptions, fitOf, heroClasses, highestSlot, isClassSkill, isOpen, lastingPicks, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, outlook, preparable, profile, progressOf, skillRanks, spellbooks, spellLevelIn, splitChoice, swappable, writtenIn, type Ability, type Content, type Favor, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
 
 /** Where a feature is picked: as a feat, or for a choice of a class. */
 export type Shelf = 'feat' | { progression: string; choice: string }
@@ -123,8 +123,12 @@ export interface LevelSheet {
   numbers: { name: string; before: number; after: number }[]
   /** What they can do from now on. */
   gains: { name: string; text: string; /** With what it was chosen for. */ pick: string }[]
+  /** Who goes up along with them, and what that brings. */
+  along: Along[]
   problem: string | null
 }
+/** `from`: the level a companion has now, 0 for one that comes only now. `next`: at which level there is something to choose for it again. */
+export interface Along { id: string; name: string; from: number; level: number; numbers: LevelSheet['numbers']; gains: LevelSheet['gains']; open: boolean; next: number | null }
 const readNumbers = (state: GameState, content: Content, id: string) => look(state, content, (w) => {
   const weapon = profile(w, id, mainWeapon(w, id))
   const stats: [string, number][] = [
@@ -133,13 +137,39 @@ const readNumbers = (state: GameState, content: Content, id: string) => look(sta
   ]
   return { stats, features: new Map(w.actives(id).filter((a) => a.owner === id && a.instance.source === 'build').map((a) => [a.feature.id, { name: a.feature.name, text: a.feature.text ?? '', pick: typeof a.instance.state['choice'] === 'string' ? `${a.feature.id}:${a.instance.state['choice']}` : a.feature.id }])), slots: spellbooks(w, id).flatMap((b) => b.slots.map((n, level): [string, number] => [`${content.has(b.id) ? content.progression(b.id).name : b.id} spells, level ${level}`, n]).slice(1)) }
 })
+/** What is another number, and what is new. */
+function compare(old: ReturnType<typeof readNumbers> | null, fresh: ReturnType<typeof readNumbers>): Pick<LevelSheet, 'numbers' | 'gains'> {
+  const before = new Map(old && [...old.stats, ...old.slots])
+  return {
+    numbers: [...fresh.stats, ...fresh.slots].map(([name, n]) => ({ name, before: before.get(name) ?? 0, after: n })).filter((n) => n.before !== n.after),
+    gains: [...fresh.features].filter(([key]) => !old?.features.has(key)).map(([, f]) => f),
+  }
+}
+/** The level at which there is something to choose for a companion the next time. Null: never again. */
+export function nextChoice(state: GameState, content: Content, pet: string): number | null {
+  const [entry] = state.creatures[pet]!.progressions
+  return entry ? outlook(content, entry.id).find((it) => it.is === 'choice' && it.plays && it.level > entry.level)?.level ?? null : null
+}
+/** The companions of somebody that go up with them, or come with the new level. */
+export function companionsAlong(state: GameState, after: GameState, content: Content, master: string): Along[] {
+  const levelOf = (at: GameState, id: string) => at.creatures[id]?.progressions[0]?.level ?? 0
+  return Object.values(after.creatures).filter((it) => it.link?.to === master && it.link.by !== undefined && !it.dead && levelOf(after, it.id) > levelOf(state, it.id)).map(({ id, name }) => ({
+    id, name, from: levelOf(state, id), level: levelOf(after, id), next: nextChoice(after, content, id),
+    open: look(after, content, (w) => isOpen(lastingPicks(openPicks(w, id)))),
+    ...compare(state.creatures[id] ? readNumbers(state, content, id) : null, readNumbers(after, content, id)),
+  }))
+}
+/** The same in words, for the news after a level: "Rex goes along to level 4: hit points 26, attack +5. New: Evasion." */
+export function alongWords({ name, from, level, numbers, gains, open }: Along): string {
+  const most = numbers.slice(0, 3).map((it) => `${it.name.toLowerCase()} ${it.name === 'Hit points' || it.name === 'Armor class' ? '' : it.after < 0 ? '−' : '+'}${Math.abs(it.after)}`)
+  return `${name} ${from === 0 ? 'comes along, at' : 'goes along to'} level ${level}${most.length > 0 ? `: ${most.join(', ')}` : ''}.${from > 0 && gains.length > 0 ? ` New: ${gains.map((it) => it.name).join(', ')}.` : ''}${open ? ` There is something to choose for ${name}.` : ''}`
+}
 /** `slots`: also asks for spells to prepare. With a new level it does, because the level brings the slots. Between levels they are a matter of the page of the spells. */
 export function levelSheet(state: GameState, content: Content, id: string, up: LevelUp, { slots = up.into !== undefined }: { slots?: boolean } = {}): LevelSheet {
   const { progress, problem, had } = look(state, content, (w) => ({ progress: progressOf(w, id), problem: levelProblem(w, id, up), had: Object.fromEntries(content.ofKind('skill').map((s) => [s.id, skillRanks(w, id, s.id)])) }))
   const creature = state.creatures[id]!
   const after = levelPreview(state, content, id, up)
   const [old, fresh] = [readNumbers(state, content, id), readNumbers(after, content, id)]
-  const before = new Map([...old.stats, ...old.slots])
   const own = new Map(creature.progressions.map((p) => [p.id, p.level]))
   const classes = progress.ready < 1 ? [] : heroClasses(content).map((c): ClassOption => ({
     id: c.id, name: c.name, level: (own.get(c.id) ?? 0) + 1, text: c.text ?? '', archetypes: own.has(c.id) ? [] : content.ofKind('archetype').filter((a) => a.of === c.id).map((a) => ({ id: a.id, name: a.name, text: a.text ?? '' })),
@@ -195,8 +225,7 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
       raises: { room: (up.raise?.length ?? 0) + open.raises, rows: ABILITIES.filter((a) => creature.scores[a] !== null).map((a) => { const now = up.raise?.filter((r) => r === a).length ?? 0; return { id: a, name: a.toUpperCase(), text: '', had: look(state, content, (o) => o.stat(id, `score.${a}`).total), now, most: now + open.raises } }) },
       picks: shelves.map((shelf) => ({ shelf, room: room(shelf), picked: picksOf(up, shelf), options: featureOptions(w, id, shelf) })),
       skills: { room: ranks + open.skills, rows: ranks + open.skills === 0 ? [] : content.ofKind('skill').map((s): Row => ({ id: s.id, name: s.name, text: s.text ?? '', had: had[s.id]!, now: up.skills?.[s.id] ?? 0, most: Math.max(0, level - had[s.id]!), own: isClassSkill(w, id, s.id) })).sort((a, b) => Number(b.had > 0) - Number(a.had > 0) || Number(b.own) - Number(a.own) || (a.name < b.name ? -1 : 1)) },
-      numbers: [...fresh.stats, ...fresh.slots].map(([name, n]) => ({ name, before: before.get(name) ?? 0, after: n })).filter((n) => n.before !== n.after),
-      gains: [...fresh.features].filter(([key]) => !old.features.has(key)).map(([, f]) => f),
+      ...compare(old, fresh), along: up.into ? companionsAlong(state, after, content, id) : [],
     }
   })
 }
