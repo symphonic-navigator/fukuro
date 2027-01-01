@@ -87,3 +87,14 @@ it('those words come after everybody has seen the fall', () => {
   const kinds = hurt('mira', 12).map((c) => c.type)
   expect(kinds.indexOf('fate')).toBeGreaterThan(kinds.indexOf('moment'))
 })
+
+it('a critical hit is staged: where the blow goes, or the arrow, and only near by when somebody runs past', () => {
+  const attack = (more: object) => ({ seq: 1, type: 'attack', attacker: ids['mira']!, target: ids['rat']!, weapon: 'none', label: '', ranged: false, opportunity: false, outcome: 'critical', ...more }) as never
+  const staged = (more: object, how = {}) => cuesFor([attack(more)], state, content, how).flat().flatMap((c) => ((c.type === 'strike' || c.type === 'projectile') && c.staged ? [[c.type, c.staged]] : []))
+  expect(staged({})).toEqual([['strike', 'usual']])
+  expect(staged({ ranged: true })).toEqual([['projectile', 'usual']])
+  expect(staged({ opportunity: true })).toEqual([['strike', 'near']])
+  expect(staged({ outcome: 'hit' })).toEqual([])
+  const slow = { seconds: 5, after: 1, turn: 300, close: 5, tilt: 10 }
+  expect(staged({ opportunity: true }, { critical: slow })).toEqual([['strike', slow]])
+})

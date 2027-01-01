@@ -11,6 +11,8 @@ import type { Said } from './story/tale.ts'
 export interface Watched {
   readonly mode: 'edit' | 'play'
   readonly paused: boolean
+  /** The page or the wheel that is open. */
+  readonly reading?: string | null
   readonly notice: { text: string; bad: boolean } | null
   readonly bark: { who: string | null; text: string } | null
   readonly session: { readonly real: { state: GameState; log: readonly LogLine[]; question: { decider: string; prompt: string; kind: string; options: readonly { id: string }[] } | null }; readonly messages: { readonly all: readonly Message[] } } | null
@@ -64,7 +66,7 @@ export function followPlay(studio: Watched, log: PlayLog, content: Content): () 
     const encounter = state?.encounter ?? null
     const fighting = encounter !== null && encounter.winner === null && (!tale || tale.fighting)
     const now = studio.mode === 'edit' ? 'building' : !session ? 'nothing' : fighting ? 'fighting' : tale?.showing ? 'a scene plays' : tale?.asking ? 'asked' : tale?.talk ? 'talking' : tale?.goods ? 'goods' : tale?.map ? 'map' : tale?.company ? 'camp' : tale?.night ? 'night' : 'walking'
-    const words = `${now}${now === 'walking' && tale?.inRounds ? ', round by round' : ''}${studio.paused ? ', paused' : ''}`
+    const words = `${now}${now === 'walking' && tale?.inRounds ? ', round by round' : ''}${studio.reading ? `, ${studio.reading}` : ''}${studio.paused ? ', paused' : ''}`
     if (words !== doing) log.note('now', doing = words)
     // Another tale counts from the beginning.
     const halted = tale?.halts ?? 0

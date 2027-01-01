@@ -64,9 +64,11 @@ Use this for a new chapter beside Map, Journal, Gear, Formation and the others, 
 7. In `sheets.ts` orders go through the commander, never into the state: `studio.commander!.order({ type: 'stand-up', actor: id })`. Putting something on and taking it off works between fights too, with `studio.dress(command)`; more in [show-items.md](show-items.md). Whether somebody may act is `studio.commander!.actor === id`.
 8. The wheel of the menu has eight fixed places, and they are all taken on the road. Pages that people open often may take one, in `menuItems` of `game/menu.ts`. The others are a press of LB or RB away.
 9. A page that leads to another one uses `jump(studio, 'hero', id)` from `game/book.ts`: B then goes back to where one came from, and to the hero who was selected there. `goTo` is for wheels, keys and pennants, and begins the way anew.
+10. Time stands still while a page or a wheel is open, by itself: `readsNow` in `game/book.ts` says so, and `studio.reading` names what is open. Something new that covers the world and is neither a page of the book nor a wheel needs its line there. What the player does not see must not count, or time would stand still for ever.
 
 ## Check
 
+- `npx vitest run apps/studio/test/reading.test.ts`: nobody finds the party, and no enemy acts, while something is open. Add your page to its list.
 - `pnpm typecheck` names every place that still lacks the new id.
 - `npx vitest run apps/studio/test/book.test.ts apps/studio/test/desk.test.ts` passes; adjust the tests that turn the pages.
 - In the Studio: open the page with its key, its pennant and with RB. Then put the mouse away and do everything on it with the arrow keys and Enter.
