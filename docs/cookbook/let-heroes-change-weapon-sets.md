@@ -50,7 +50,7 @@ npx vitest run packages/rules/test/sets.test.ts packages/crpg/test/goods.test.ts
 pnpm dev   # press Play, open Gear (I): 1 to 4 take a set, a double click puts a thing in or takes it out, N in all sets, Z resets
 ```
 
-In a fight hold Z, or B on a controller, for the wheel of sets. On the road, left on the cross takes the next set that has something in it.
+In a fight hold Z, or B on a controller, for the wheel of sets; this works from the action bar too. With a controller the tiles beside the bar come after the last skill to the right, and A takes one. A `bar` part of your own gets that by itself if its tiles are buttons inside an element with the class `g-bar-sets`, without `data-ui-skip`. On the road, left on the cross takes the next set that has something in it.
 
 ## Pitfalls
 
