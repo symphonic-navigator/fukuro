@@ -5,6 +5,7 @@ import type { BarPart, BarThing, Effected, Hero, LogEntry, MomentNow, Notice, Pa
 import { currentActor, isOpen, lastingPicks, look, openPicks, progressOf, type Content, type GameState, type World } from '@fukuro/rules'
 import type { JournalEntry } from '@fukuro/story'
 import { goTo, openChapter } from '../game/book.ts'
+import { goingAlong } from '../game/rises.ts'
 import { isFind, isMoment, isWord, type Message } from '../game/messages.ts'
 import { STRIP } from '../game/desk.ts'
 import { colorOf } from '../game/looks.ts'
@@ -32,6 +33,12 @@ function growth(w: World, id: string): string | null {
   if (creature.dead || creature.progressions.length === 0 || !w.state.party.some((m) => m.creature === (pet ? creature.link!.to : id))) return null
   return !pet && progressOf(w, id).ready > 0 ? LEVEL : isOpen(lastingPicks(openPicks(w, id))) ? 'something is still to be chosen' : null
 }
+/** The sign on a face: what there is to choose for them, or that their level waits for the one of their master. `rises`: it is a level. */
+export function signOf(w: World, id: string): { growth: string | null; rises: boolean } {
+  const growth = growthOf(w, id)
+  const master = goingAlong(w.state, w.content).get(id)
+  return { growth: growth ?? (master ? `a level is ready, together with ${w.state.creatures[master]!.name}` : null), rises: growth === LEVEL || master !== undefined }
+}
 /** Who goes up next when somebody is done: whoever has a level to take, and then whoever still has something to choose. */
 export function whoIsNext(state: GameState, content: Content, party: readonly string[], done: string): string[] {
   return look(state, content, (w) => {
@@ -50,7 +57,7 @@ function knownOf({ tale }: Studio, state: GameState, content: Content, id: strin
   if (!it) all.set(id, (it = look(state, content, (w): Known => {
     const plight = plightOf(w, id, tale ? settingsOf(tale.deps).held : undefined)
     return {
-      hp: w.hp(id), maxHp: w.stat(id, 'hp').total, up: w.isUp(id), color: colorOf(w, w.state.creatures[id]!), growth: growthOf(w, id), rises: growthOf(w, id) === LEVEL,
+      hp: w.hp(id), maxHp: w.stat(id, 'hp').total, up: w.isUp(id), color: colorOf(w, w.state.creatures[id]!), ...signOf(w, id),
       dying: dyingWords(w, id) || null,
       plight: plight && { kind: plight.kind ?? 'confused', name: plight.name, text: plight.text, left: plight.left, words: plightWords(w, plight), ...symbolOfEffect(plight.feature, true, content) },
     }
@@ -92,7 +99,7 @@ export function facesOf(studio: Studio, heroes: readonly Hero[]): Pages['party']
       ...hero, effects: road ? folded(hero.effects, road.ready.keptOn(id).map((it) => content.feature(it).name)) : hero.effects, wants, aimed, ready, ended, waits, alone, leads: leading, selected: id === desk.selected, acting: !road && busy && id === current,
       note: road ? (aimed ? `${road.deed!.ability.name} for ${hero.name}` : waits ? 'Waits somewhere else' : wants ? 'Wants to talk to you' : alone ? 'Is on their own' : leading ? 'Goes first, and does the talking' : null) : aimed ? 'Aim at them' : dying ?? (ended ? 'Has ended the turn, and can still go on with it' : ready ? 'Can act now' : null),
       left: road || !group.includes(id) ? null : ACTIONS.map(([cost, name]) => ({ cost, name, spent: begun && turn !== undefined && turn[cost] < 1 })),
-      plight, growth, rises, risen: tale?.rises.now.includes(id) ?? false,
+      plight, growth, rises, risen: tale?.rises.now.includes(goingAlong(shown, content).get(id) ?? id) ?? false,
     }
   }
   return {

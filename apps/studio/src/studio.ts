@@ -55,7 +55,7 @@ import { contentOf, scriptsOf, type GameRules } from './game/rules.ts'
 import { readLists, writeList } from './game/lists.ts'
 import { Music } from './game/music.ts'
 import { isQuick, Marching, stepSounds } from './game/noises.ts'
-import { isFree, RISE_SOUND, whoRises } from './game/rises.ts'
+import { goingAlong, isFree, RISE_SOUND, whoRises } from './game/rises.ts'
 import { Speaker } from './game/speaker.ts'
 import { Teller, type Line as Spoken } from './game/teller.ts'
 import { Tray } from './game/tray.ts'
@@ -739,7 +739,8 @@ export class Studio {
     if (did === 'missed') for (const it of session.messages.all.filter((m) => m.kind === 'level')) session.messages.forget(it.id)
     if (did === 'begins') {
       this.#noise([RISE_SOUND], 1, 0)
-      for (const id of tale.rises.now) {
+      const { now } = tale.rises
+      for (const id of [...now, ...[...goingAlong(session.snapshot.state, session.content)].flatMap(([pet, master]) => (now.includes(master) ? [pet] : []))]) {
         const at = stage?.where(id)
         if (at) void stage!.play([[{ type: 'flash', who: id, color: '#ffcf7a' }, { type: 'burst', squares: [`${at.x - 0.5},${at.y - 0.5}`], color: LIFT, height: at.height ?? 0 }]])
       }
