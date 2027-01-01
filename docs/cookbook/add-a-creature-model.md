@@ -84,7 +84,7 @@ Use this when somebody shall be a real 3D model with movements, and not a figure
 
    A name the model does not know changes nothing. What the attack does is a matter of the rules, not of the picture.
 
-7. Nobody has to draw a portrait for it. In the turn order and in lists a figure of its own is shown by a small photo of all of it. Only people have faces.
+7. Nobody has to draw a portrait for it. A figure of its own is photographed: its head in the party bar, in the turn order and on its pages, and all of it where there is room. For that the bone of the head has to be called `Head` or `head`; jaw and ears may hang on it. Without one, all of it is shown everywhere. If you change how it stands in the picture (`packages/render/src/closeup.ts`), raise `WHOLES` in `photo.ts`, because browsers keep photos.
 
 ## Check
 

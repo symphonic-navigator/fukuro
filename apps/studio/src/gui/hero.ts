@@ -1,6 +1,7 @@
 // The page of a hero, ready to be shown: the numbers, what they are made of, and who decides in a fight.
 import type { Hero, Pages } from '@fukuro/game'
 import { LONGEST_NAME, look, progressOf, type Content, type CreatureState, type GameState } from '@fukuro/rules'
+import { nextChoice } from '../game/level.ts'
 import { numbersOf, signed, type Figure, type Numbers } from '../game/numbers.ts'
 import type { Studio } from '../studio.ts'
 import { regardsAt } from './regards.ts'
@@ -57,6 +58,7 @@ export function heroPageOf(studio: Studio, hero: Hero): Pages['hero'] {
       leanings: n.leanings, regards: tale ? regardsAt(tale, 'sheet', id) : [],
       computer: creature.controller === 'ai', naming: creature.link?.by === undefined || shown.encounter ? null : { longest: LONGEST_NAME },
       choosing: creature.link?.by === undefined ? null : look(shown, content, (w) => growthOf(w, id)),
+      grows: creature.link?.by === undefined ? null : { next: nextChoice(shown, content, id) },
       companions: companionsWith(shown, id).map((it) => { const { classes, kin } = whatOf(shown, content, it.id); return { id: it.id, name: it.name, what: [classes, kin].filter(Boolean).join(', ') } }),
     },
     orders: {

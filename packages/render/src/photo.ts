@@ -2,22 +2,27 @@
 import { Box3, DoubleSide, Group, Mesh, type Object3D, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGPURenderer } from 'three/webgpu'
 import { lightRoom } from './booth.ts'
 import type { Catalog, Figure } from './catalog.ts'
+import { aimAtAll, pointsOf } from './closeup.ts'
 import { disposeAll } from './effects.ts'
 import { aimAtFace, headOf, holdHead, shine, type FaceShot } from './face.ts'
 import type { Look } from './view.ts'
 
-/** An asset by its ID, a figure by its look, or only its face, 5 by 7 and with nothing behind it. `pixels`: how large the whole figure is, 144 without it. */
-export type Wish = { asset: string } | { look: Look; face?: FaceShot; pixels?: number }
+/** An asset by its ID, a figure by its look, or only its face, 5 by 7 and with nothing behind it. `pixels`: how large the whole figure is, 144 without it. `head`: only the head of an animal, for small places. Without a bone "Head" it is all of them. */
+export type Wish = { asset: string } | { look: Look; face?: FaceShot; pixels?: number; head?: true }
 const SIZE = 144
 /** Another number, and faces that browsers have kept are taken anew. */
 const FACES = 1
+/** The same for figures as a whole, and for the heads of animals. */
+const WHOLES = 1
+/** How much of a picture somebody fills. A head has room for the neck. */
+const FILLS = { whole: 0.92, head: 0.72 }
 /** Seconds without work after which the graphics chip gets its memory back. */
 const REST = 8
 
 /** The same words for the same picture. If the code that builds an asset changes, so does its key. */
 export function wishKey(wish: Wish, catalog: Catalog): string {
   const asset = catalog.assets.get('look' in wish ? wish.look.asset : wish.asset)
-  const text = `${'look' in wish ? JSON.stringify(wish.face ? [FACES, wish.look, wish.face] : wish.pixels ? [wish.look, wish.pixels] : wish.look) : ''}${asset?.build.toString() ?? ''}`
+  const text = `${'look' in wish ? JSON.stringify(wish.face ? [FACES, wish.look, wish.face] : [WHOLES, wish.look, wish.pixels, wish.head]) : ''}${asset?.build.toString() ?? ''}`
   let sum = 7
   for (let i = 0; i < text.length; i++) sum = (Math.imul(sum, 31) + text.charCodeAt(i)) | 0
   return `${asset?.id ?? '?'}-${(sum >>> 0).toString(36)}`
@@ -99,7 +104,8 @@ export class Photographer {
     object.traverse((child) => { child.userData['solid'] = 1 })
     this.#scene.add(holder)
     try {
-      this.#aim(holder, 'look' in wish)
+      if ('look' in wish) this.#aimAtFigure(holder, wish.head === true)
+      else this.#aim(holder)
       const size = ('look' in wish ? wish.pixels : undefined) ?? SIZE
       renderer.setSize(size, size, false)
       renderer.render(this.#scene, this.#camera)
@@ -183,13 +189,17 @@ export class Photographer {
       default: return null
     }
   }
+  /** Seen from a little above, and nothing is cut off: not the nose of a dog that comes towards the camera either. */
+  #aimAtFigure(holder: Object3D, head: boolean): void {
+    const near = head ? pointsOf(holder, true) : []
+    aimAtAll(this.#camera, near.length > 0 ? near : pointsOf(holder), new Vector3(0, 0.12, 1), near.length > 0 ? FILLS.head : FILLS.whole)
+  }
   /** Whatever it is, it fills the picture, seen from a little above. */
-  #aim(object: Object3D, figure: boolean): void {
+  #aim(object: Object3D): void {
     const box = new Box3().setFromObject(object)
     const [middle, size] = [box.getCenter(new Vector3()), box.getSize(new Vector3())]
-    const from = new Vector3(figure ? 0 : 0.75, figure ? 0.12 : 0.62, 1).normalize()
-    const half = figure ? Math.max(size.y, size.x) / 2 : size.length() / 2
-    const far = (half * 1.06) / Math.sin((this.#camera.fov * Math.PI) / 360)
+    const from = new Vector3(0.75, 0.62, 1).normalize()
+    const far = ((size.length() / 2) * 1.06) / Math.sin((this.#camera.fov * Math.PI) / 360)
     this.#camera.position.copy(middle).addScaledVector(from, far)
     this.#camera.near = Math.max(0.01, far - size.length())
     this.#camera.far = far + size.length() * 2
