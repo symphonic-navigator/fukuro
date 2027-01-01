@@ -698,7 +698,9 @@ export class Studio {
   }
   async #film(steps: Parameters<Stage['play']>[0]): Promise<void> {
     if (!this.stage || !this.guard.ok) await this.#seen()
-    await this.stage?.play(steps)
+    const { stage, session } = this
+    if (stage) stage.criticals = session && !wordsAt(this.combatWords, session.scene.combat).criticals ? 'none' : this.settings.criticals
+    await stage?.play(steps)
   }
   async #dice(work: () => Promise<void>): Promise<void> {
     if (!this.stage || !this.guard.ok) await this.#seen()

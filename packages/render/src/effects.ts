@@ -1,5 +1,5 @@
 // Short-lived things: projectiles, bursts of light, sparks. Everything is a mesh that glows and goes.
-import { AdditiveBlending, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, Light, Mesh, MeshBasicNodeMaterial, Object3D, PlaneGeometry, type Node, SphereGeometry, Sprite, SpriteNodeMaterial, Vector3 } from 'three/webgpu'
+import { AdditiveBlending, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, Light, Mesh, MeshBasicNodeMaterial, Object3D, PlaneGeometry, type Node, SphereGeometry, Sprite, SpriteNodeMaterial, TorusGeometry, Vector3 } from 'three/webgpu'
 import { float, max, mx_noise_float, normalView, positionGeometry, positionViewDirection, positionWorld, pow, sin, time, uniform, uv, vec3 } from 'three/tsl'
 
 const glowing = (color: string, strength = 3) => {
@@ -134,4 +134,39 @@ export function disposeAll(object: Object3D): void {
     child.geometry.dispose()
     for (const material of [child.material].flat()) if (!material.userData['shared']) material.dispose()
   })
+}
+
+/** Sparks where a great blow lands. `set`: how much of their time has gone. They fly in the time of the table, so in slow motion they hang in the air. */
+export function sparks(color: string, along: Vector3): { object: Object3D; set(t: number): void } {
+  const group = new Group()
+  const { material, level } = glowing(color, 4)
+  const shape = new ConeGeometry(0.014, 0.3, 5).rotateX(Math.PI / 2)
+  const all = Array.from({ length: 18 }, (_, i) => {
+    // Evenly around, and more of them the way the blow goes.
+    const [turn, up] = [i * 2.4, 1 - (2 * (i + 0.5)) / 18]
+    const flat = Math.sqrt(1 - up * up)
+    const way = new Vector3(Math.cos(turn) * flat, up, Math.sin(turn) * flat).addScaledVector(along, 0.8).normalize()
+    const mesh = new Mesh(shape, material)
+    mesh.lookAt(way)
+    group.add(mesh)
+    return { mesh, way, far: 0.5 + ((i * 7) % 5) * 0.14 }
+  })
+  const set = (t: number) => {
+    const gone = 1 - (1 - t) * (1 - t)
+    for (const { mesh, way, far } of all) {
+      mesh.position.copy(way).multiplyScalar(0.12 + gone * far)
+      mesh.scale.setScalar(Math.max(0.01, 1 - t * 0.7))
+    }
+    level.value = 1 - t * t
+  }
+  set(0)
+  return { object: group, set }
+}
+/** A ripple in the air behind something very fast. */
+export function ripple(): { object: Object3D; set(t: number): void } {
+  const { material, level } = glowing('#cfe4ff', 1)
+  const mesh = new Mesh(new TorusGeometry(0.1, 0.007, 6, 32), material)
+  const set = (t: number) => { mesh.scale.setScalar(0.6 + t * 2.4); level.value = 0.55 * (1 - t) }
+  set(0)
+  return { object: mesh, set }
 }
