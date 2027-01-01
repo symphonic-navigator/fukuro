@@ -1,9 +1,9 @@
 // Everything a hero has learned that is no number: feats, what the class brings, what they were born with, and where each of it comes from. The page Feats shows it,
 // and so does the screen on which somebody goes up a level.
-import { asksWhatFor, assembleProgression, birthrightOf, choiceCalled, choiceName, givenBy, look, splitChoice, type Content, type GameState } from '@fukuro/rules'
+import { asksWhatFor, assembleProgression, birthrightOf, choiceCalled, choiceName, comesTo, comesToWords, givenBy, look, splitChoice, type Content, type GameState } from '@fukuro/rules'
 import { isGlyph, type GlyphName } from '@fukuro/ui/glyphs'
 
-export interface Learned { id: string; name: string; text: string; glyph: GlyphName; /** Where it comes from, such as "Ranger, level 2: Combat Style". */ from: string }
+export interface Learned { id: string; name: string; text: string; glyph: GlyphName; /** Where it comes from, such as "Ranger, level 2: Combat Style". */ from: string; /** What it comes to for them, if it depends on them: "+2 attacks of opportunity per round, from Dexterity bonus +2". */ comesTo?: string }
 export interface LearnedGroup { title: string; list: Learned[] }
 type Shelf = 'Feats' | 'Class' | 'Species' | 'Background' | 'More'
 const SHELVES: readonly Shelf[] = ['Feats', 'Class', 'Species', 'Background', 'More']
@@ -41,7 +41,8 @@ export function learnedOf(state: GameState, content: Content, id: string): Learn
       const by = root === pick || !content.has(splitChoice(root)[0]) || ways.has(pick) || givenBy(content, root).includes(it.feature) ? from : [from, content.feature(splitChoice(root)[0]).name].filter(Boolean).join(': ')
       const place: Shelf = feature.kind === 'feat' ? 'Feats' : shelf
       const named = what !== null && asksWhatFor(content, it.feature) ? `${feature.name} (${choiceCalled(content, it.feature, what)})` : feature.name
-      found.set(pick, { id: pick, name: named, text: feature.text ?? '', glyph: feature.glyph && isGlyph(feature.glyph) ? feature.glyph : SIGNS[place], from: by, shelf: place })
+      const worth = comesToWords(comesTo(w, id, pick))
+      found.set(pick, { id: pick, name: named, text: feature.text ?? '', glyph: feature.glyph && isGlyph(feature.glyph) ? feature.glyph : SIGNS[place], from: by, ...(worth ? { comesTo: worth } : {}), shelf: place })
     }
     return SHELVES.map((title) => ({ title, list: [...found.values()].filter((it) => it.shelf === title).map(({ shelf: _, ...it }) => it).sort((a, b) => (a.name < b.name ? -1 : 1)) })).filter(({ list }) => list.length > 0)
   })

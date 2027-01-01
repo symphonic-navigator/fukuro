@@ -32,9 +32,16 @@ export interface Handler<M extends Moment = Moment, P extends z.ZodType = z.ZodT
   run(ctx: HandlerContext<z.infer<P>>, event: Moments[M], moment: M): void
   /** On the ground: a few words for whoever points at it, such as "again in 3 rounds". What it does is found out without it. */
   tells?(view: Telling<z.infer<P>>): string | null
+  /** What its params mean in numbers. See Amounts. */
+  amounts?(params: z.infer<P>): readonly Amounts[]
   /** The code itself, if `run` only wraps it. The fingerprint is made of it. */
   text?: string
 }
+/**
+ * What the params of a handler mean in numbers, for the line that tells a player what a feature comes to for their hero. Dice and values stay as they are written:
+ * whoever asks works them out, and leaves out what does not depend on the hero. `is` and `to` are words, such as "damage" and "on the check". `lasts`: so many rounds. `gives`: a feature it puts on somebody, with this state.
+ */
+export type Amounts = { is: string; dice?: string | undefined; times?: Expr | undefined; bonus?: Expr | undefined } | { adds: Expr; to: string } | { lasts: Expr } | { gives: string; state?: Record<string, Expr> | undefined; dc?: Expr | undefined }
 /** What an action handler gets when it is asked how long its work lasts: who does it, with which action. */
 export interface Lasts<P = unknown> { readonly w: World; readonly self: string; readonly action: Action; readonly params: P }
 export interface ActionHandler<P extends z.ZodType = z.ZodType> {
@@ -51,6 +58,8 @@ export interface ActionHandler<P extends z.ZodType = z.ZodType> {
   certain?: true
   /** How long the main thing that `run` leaves behind lasts, for the card of the skill. `rolled`: so many rounds, or hours, by these dice. Only reads. */
   lasts?(it: Lasts<z.infer<P>>): Duration | { rolled: string; of?: 'rounds' | 'hours' } | null
+  /** What its params mean in numbers. See Amounts. */
+  amounts?(params: z.infer<P>): readonly Amounts[]
   text?: string
 }
 /** The code behind a reaction, in halves: what it could do, and doing it. */
@@ -85,9 +94,11 @@ export function defineHandler<const M extends Moment, P extends z.ZodType = NoPa
   params?: P
   run(ctx: HandlerContext<z.infer<P>>, event: Moments[M], moment: M): void
   tells?(view: Telling<z.infer<P>>): string | null
+  /** What its params mean in numbers. See Amounts. */
+  amounts?(params: z.infer<P>): readonly Amounts[]
 }): Handler<M, P> {
   const moments = (Array.isArray(definition.on) ? definition.on : [definition.on]) as readonly M[]
-  return { type: 'moment', name: definition.name, moments, doc: definition.doc, params: (definition.params ?? NoParams) as P, run: definition.run, ...(definition.tells ? { tells: definition.tells } : {}) }
+  return { type: 'moment', name: definition.name, moments, doc: definition.doc, params: (definition.params ?? NoParams) as P, run: definition.run, ...(definition.tells ? { tells: definition.tells } : {}), ...(definition.amounts ? { amounts: definition.amounts } : {}) }
 }
 /** Code that runs as part of an action or spell, after its building blocks. */
 export function defineActionHandler<P extends z.ZodType = NoParams>(definition: Omit<ActionHandler<P>, 'type' | 'params' | 'text'> & { params?: P }): ActionHandler<P> {
