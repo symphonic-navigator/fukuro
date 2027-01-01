@@ -240,6 +240,11 @@ test('a click on an enemy a few steps away walks up and strikes', async () => {
   expect(session.snapshot.state.pending).toBeNull()
   expect(hint.lines[0]).toMatch(/^Walks \d+ feet first$/)
   commander.setDefensive(false)
+  // An ogre reaches ten feet, so it may strike before she stands beside it. The game asks.
+  expect(hint).toMatchObject({ openings: ['ogre'], warning: 'Wants a second press' })
+  commander.click(hit)
+  await new Promise((resolve) => setTimeout(resolve, 420))
+  expect(session.snapshot.state.encounter!.positions['brana']).toMatchObject({ x: 3, y: 3 })
   commander.click(hit)
   for (let i = 0; i < 5; i++) {
     await settled()

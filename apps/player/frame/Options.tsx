@@ -64,6 +64,7 @@ export function Options(all: Shown & { onReports: () => void }) {
             {flag('showUses', 'Always show what can be used', 'On the road, with its name. Otherwise hold Alt, or the right stick.')}
             {flag('hints', 'Hints', 'A small card the first time something comes up. All of them stand under "Controls".')}
             {settings.hints && <Row onClick={() => studio.setHintsRead([])}><span className="words"><b>Show the hints again</b><small>Each of them comes once more</small></span></Row>}
+            {flag('asksToWalk', 'Ask before walking into range', 'In a fight, when a hero has to walk before a skill or a shot: the first press shows the way, the second one goes. Off, one press does both. If somebody may strike on the way, or it leads through fire or a trap you know of, the game always asks.')}
             {flag('showGrid', 'Show the grid', 'In a fight, while you plan a move.')}
             {flag('showTeam', 'Show where friends help', 'Signs on the squares of a planned move: flanking, and skills of a team.')}
           </>
