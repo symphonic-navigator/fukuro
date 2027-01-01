@@ -42,13 +42,13 @@ export function ChapterList({ chapters, page, go }: { chapters: readonly Chapter
 }
 
 /** Y leads to the tags and back to where one was. Held, it takes all of them off. */
-export const TagKey = ({ studio, onClear }: { studio: Studio; onClear: () => void }) => <AnyTagKey area=".cs-main" first=".cs-cards [data-at]" lit={lit(studio)} onClear={onClear} />
+export const TagKey = ({ studio, onClear }: { studio: Studio; onClear: () => void }) => <AnyTagKey control="x" area=".cs-main" first=".cs-cards [data-at]" lit={lit(studio)} onClear={onClear} />
 
 /** One thing to choose. Why it cannot be chosen now stands on it, and it can be read all the same. */
-export function Option({ at, name, text, glyph, how, on, because = null, first, deed, note, onPick, className = '' }: { at: string; name: ReactNode; text?: string | undefined; glyph?: GlyphName | undefined; /** Stands between name and text. */ how?: string | undefined; on: boolean; because?: string | null; first?: boolean | undefined; deed?: string; note?: ReactNode; onPick: () => void; className?: string }) {
+export function Option({ at, name, text, glyph, face, how, on, because = null, first, deed, note, onPick, className = '' }: { at: string; name: ReactNode; text?: string | undefined; glyph?: GlyphName | undefined; /** In the place of a symbol. */ face?: ReactNode; /** Stands between name and text. */ how?: string | undefined; on: boolean; because?: string | null; first?: boolean | undefined; deed?: string; note?: ReactNode; onPick: () => void; className?: string }) {
   return (
     <button type="button" className={`cs-card ${className}`} data-at={at} data-first={first ? '' : undefined} data-on={on || undefined} data-later={because ? '' : undefined} data-deed={deed ?? (because ? '' : on ? 'Take out' : 'Choose')} aria-pressed={on} onClick={onPick}>
-      {glyph && <Glyph name={glyph} size="1.75em" />}
+      {face ?? (glyph && <Glyph name={glyph} size="1.75em" />)}
       <span><b>{name}</b>{how && <small data-how>{how}</small>}{(because ?? text) && <small>{because ?? text}</small>}</span>
       {note !== undefined && <em>{note}</em>}
       <Float on={on} />
@@ -82,6 +82,8 @@ export const Head = ({ title, children }: { title: string; children: ReactNode }
 /** What stands beside a list: more about the thing one looks at. The right stick scrolls it. */
 /** `idle`: the light is on nothing, so where there is little room it steps aside. */
 export const Detail = ({ children, className = '', idle = false }: { children: ReactNode; className?: string; idle?: boolean }) => <aside className={`cs-detail ${className}`} data-idle={idle || undefined} data-ui-scroll>{children}</aside>
+/** What a feature comes to for this hero, in brackets behind its text. */
+export const ComesTo = ({ of }: { of: string | null | undefined }) => (of ? <> <b className="cs-comes-to">({of})</b></> : null)
 export const TagWords = ({ tags }: { tags: readonly string[] }) => (tags.length > 0 ? <p className="cs-words">{tags.map((it) => <span key={it}>{it}</span>)}</p> : null)
 export const Gifts = ({ list }: { list: readonly { by?: string; bad?: boolean; name: string; text?: ReactNode }[] }) => <ul className="cs-gifts">{list.map((it) => <li key={it.name} data-bad={it.bad || undefined}>{it.by && <b>{it.by}</b>} <span><b>{it.name}</b> {typeof it.text === 'string' ? <Told>{it.text}</Told> : it.text}</span></li>)}</ul>
 /** What a choice changes about the numbers. */

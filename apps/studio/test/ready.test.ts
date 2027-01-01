@@ -228,3 +228,29 @@ test('without the card the page shows only what stays on, with one switch for al
   desk.preparing.undo()
   expect(page().always).toEqual({ on: true })
 })
+
+test('what only one can have at a time is a choice: another hero takes it over, and the page says so', async () => {
+  const { tale, desk, ids, studio } = await road()
+  const [fighter, rogue, cleric, wizard] = ['fighter', 'rogue', 'cleric', 'wizard'].map((it) => ids[it]!) as [string, string, string, string]
+  const { preparing } = desk
+  const row = () => preparationsOf(studio).data.parts.flatMap((p) => p.rows).find((r) => r.id === 'action.light')!
+  const has = () => row().cells.filter((c) => c.on).map((c) => c.who)
+  // The cleric and the wizard have it, each for one.
+  expect(row().most).toBe(2)
+  preparing.turnCaster('action.light', 1)
+  expect(row().most).toBe(1)
+  preparing.toggle('action.light', fighter)
+  expect(has()).toEqual([fighter])
+  preparing.toggle('action.light', rogue)
+  expect([has(), preparing.said?.text]).toEqual([[rogue], `Light goes from ${tale.nameOf(fighter)} to ${tale.nameOf(rogue)}. It can be on one of you at a time.`])
+  // "Everybody" is not offered: with one it is off, and with none one has to choose.
+  preparing.toggleAll('action.light')
+  expect(has()).toEqual([])
+  preparing.toggleAll('action.light')
+  expect([has(), preparing.said?.text]).toEqual([[], 'It can be on one of you at a time. Choose who gets it.'])
+  // With both casters there are two, and the third takes it from the one who was chosen first.
+  while (tale.ready.plan['action.light']?.by) preparing.turnCaster('action.light', 1)
+  for (const who of [wizard, cleric, fighter]) preparing.toggle('action.light', who)
+  expect(has().sort()).toEqual([cleric, fighter].sort())
+  expect(preparationsOf(studio).data.parts.flatMap((p) => p.rows).find((r) => r.id === 'action.mage-armor')!.most).toBeNull()
+})

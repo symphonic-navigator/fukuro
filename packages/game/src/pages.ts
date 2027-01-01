@@ -411,6 +411,8 @@ export interface PrepRow extends SkillSign {
   name: string
   /** "self": only for whoever casts it. "all": for everybody at once, so it has a single cell. */
   aim: 'one' | 'several' | 'all' | 'self'
+  /** Only so many can have it at once, and choosing one more takes it from another. Null: there is no such limit. */
+  most: number | null
   /** "50 minutes" */
   lasts: string
   /** It is on somebody by this plan. */
@@ -790,7 +792,7 @@ export interface MomentNow {
   going: boolean
 }
 /** A feat, or something that class, species or background bring. `from` says which of them, such as "Ranger, level 2: Combat Style". */
-export interface Learned { id: string; name: string; text: string; glyph: string; from: string }
+export interface Learned { id: string; name: string; text: string; glyph: string; from: string; /** What it comes to for this hero, if it depends on them: "+2 attacks of opportunity per round, from Dexterity bonus +2". */ comesTo?: string }
 export interface Pages {
   /** What one knows of quests. `chosen` is the quest or the note that is read. */
   journal: {

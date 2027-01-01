@@ -247,6 +247,40 @@ function afterFight(press: number) {
   }
   return { ...it, walks, fight }
 }
+test('B ends pointing and says so, in the words of the stick press, and the stick walks again', () => {
+  const { walks, step, press, studio, desk } = afterFight(10)
+  Object.assign(studio, { side: null })
+  Object.assign(desk, { unaim() {} })
+  const deeds = () => (studio as unknown as Studio).deeds!()
+  expect([deeds().b?.words, deeds().ls?.words]).toEqual(['Move', 'Move'])
+  step(press(1))
+  step(press())
+  expect(walks()).toBe(true)
+  // It only ends it: another press does not bring the pointer back.
+  expect(deeds().b?.words).toBe('')
+  step(press(1))
+  step(press())
+  expect(walks()).toBe(true)
+})
+test('what B has to do otherwise comes before the end of pointing', () => {
+  const it = afterFight(10)
+  const { tale, walks, step, press } = it
+  const studio = withLog(it)
+  const words = () => (studio as unknown as Studio).deeds!().b?.words
+  const b = () => { step(press(1)); step(press()) }
+  Object.assign(studio, { firstHint: {}, readHint: () => void Object.assign(studio, { firstHint: null }) })
+  Object.assign(it.desk, { unaim: () => Object.assign(tale, { deed: null, aims: false }) })
+  Object.assign(tale, { deed: { who: 'a', ability: { key: 'guidance', name: 'Guidance' }, whom: [], count: 1, chosen: [] }, aims: true })
+  step(press())
+  for (const first of ['Back', 'Got it', 'Close the log']) {
+    expect(words()).toBe(first)
+    b()
+  }
+  expect(words()).toBe('Move')
+  expect(walks()).toBe(false)
+  b()
+  expect(walks()).toBe(true)
+})
 test('after a fight the stick walks again, whatever it did before', () => {
   const { tale, walks, fight, step, press } = afterFight(10)
   fight()

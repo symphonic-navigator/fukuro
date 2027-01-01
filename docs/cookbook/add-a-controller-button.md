@@ -93,5 +93,6 @@ Use this when a button should do something new, or when a new page or dialog nee
 - `run` and `hold` on the same button must not harm each other: whoever lets go too early gets `run`.
 - The tables are built anew in every frame. Keep them free of slow work.
 - A list that can run empty needs something the light can stay on, as `data-bare` in `parts/goods.tsx`. Otherwise it jumps to the closest button, and the next A does something nobody meant.
-- B goes back one step only: first the marks, then the window. After a question the light returns to where it was; `role="alertdialog"` is what makes a question.
+- B goes back one step only: first the marks, then the window. On the road it ends the pointing of the left stick last of all, `back` in `#roam`: a new step back goes before it. After a question the light returns to where it was; `role="alertdialog"` is what makes a question.
+- Never `data-ui-key="start"`. In a finished game Start (Options) opens the menu of the game from everywhere, so the button would do nothing there, and the Studio does not show it. To go on, to finish or to begin is Y. `apps/studio/test/pad.test.ts` looks for it.
 - Two buttons with the same `data-ui-key` in one window: the last one in the markup wins.

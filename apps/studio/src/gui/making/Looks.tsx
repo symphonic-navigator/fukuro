@@ -3,7 +3,7 @@ import { heroVoices, takesOf } from '@fukuro/assets-heroes'
 import { BODY, EYE_SHAPES, eyesOfShape, FACE, type Slider } from '@fukuro/body'
 import { LetterBoard, Written } from '@fukuro/game/ui'
 import { look, looksOf } from '@fukuro/rules'
-import { Choice, Frame, Glyph, Plank, Portrait, Slide } from '@fukuro/ui'
+import { Choice, Frame, Glyph, hears, Plank, Portrait, Slide } from '@fukuro/ui'
 import { useMemo, useState } from 'react'
 import { chaptersOf } from '../../game/chapters.ts'
 import { lookOf, paintedAs } from '../../game/looks.ts'
@@ -48,9 +48,16 @@ export function LooksPage() {
         </div>
         <Stage><button type="button" className="cs-near" data-ui-key="rs" data-ui-words={near ? 'Whole figure' : 'Closer'} onClick={() => making.lookAt(near ? 'body' : 'face')}>{near ? 'Whole figure' : 'Closer'}</button></Stage>
       </div>
-      <button type="button" hidden data-ui-key="y" data-ui-words="Surprise me" onClick={() => making.surprise(Math.random)} />
+      <Surprise making={making} leaf={leaf} />
     </>
   )
+}
+/** The sliders of each leaf, for the way back to how they were at first. */
+const AT_FIRST: Record<Leaf, () => string[]> = { looks: () => [], eyes: () => EYES.map((it) => it.key), face: () => REST.flatMap((group) => group.sliders.map((it) => it.key)), body: () => BODY.map((it) => it.key) }
+/** X makes somebody else of them. Held, the sliders of this leaf are as at first. Y goes on, as everywhere here. */
+function Surprise({ making, leaf }: { making: Making; leaf: Leaf }) {
+  const keys = AT_FIRST[leaf]()
+  return <button type="button" hidden data-ui-key="x" data-ui-words="Surprise me" data-ui-hold={making.begun(keys) ? undefined : 'As at first'} ref={hears({ 'ui-hold': () => making.asBegun(keys) })} onClick={() => making.surprise(Math.random)} />
 }
 function Strangers({ onDone }: { onDone: () => void }) {
   const { making } = usePage()
@@ -61,7 +68,7 @@ function Strangers({ onDone }: { onDone: () => void }) {
     <>
       <Head title="Whom do you see in the water?">Six strangers. Take one who comes close, and then change whatever you like.</Head>
       <div className="cs-strangers" role="tabpanel">{all.map((looks, i) => <Stranger key={`${round} ${i}`} looks={looks} first={i === 0} onPick={() => { making.be(looks); onDone() }} />)}</div>
-      <div className="cs-planks" data-middle><Plank data-ui-key="y" data-ui-words="Six others" onClick={() => setRound(round + 1)}>Six others</Plank>{making.has('looks') && <Plank onClick={onDone}>Stay as I am</Plank>}</div>
+      <div className="cs-planks" data-middle><Plank data-ui-key="x" data-ui-words="Six others" onClick={() => setRound(round + 1)}>Six others</Plank>{making.has('looks') && <Plank onClick={onDone}>Stay as I am</Plank>}</div>
     </>
   )
 }
@@ -111,7 +118,6 @@ function Slides({ making, sliders, first }: { making: Making; sliders: readonly 
     return <Slide key={key} data-first={first && i === 0 ? '' : undefined} name={name} value={value} least={least} most={most} step={step} {...(least < 0 ? { usual } : {})} shown={shown} onChange={(to) => making.slide(key, to)} />
   })
 }
-const AsBegun = ({ making, keys }: { making: Making; keys: readonly string[] }) => <button type="button" hidden data-ui-key="x" data-ui-words="As at first" disabled={making.begun(keys)} onClick={() => making.asBegun(keys)} />
 const EYES = FACE.find((it) => it.name === 'Eyes')!.sliders
 function Eyes({ making }: { making: Making }) {
   const { looks } = making.choice
@@ -134,7 +140,6 @@ function Eyes({ making }: { making: Making }) {
       {/* Nothing: like the first one. */}
       <Colors name="Other eye" colors={['', ...colors]} value={looks.otherEye} turn={turn} near="face" onPick={(otherEye) => making.look({ otherEye })} />
       <Slides making={making} sliders={EYES} />
-      <AsBegun making={making} keys={EYES.map((it) => it.key)} />
     </>
   )
 }
@@ -145,11 +150,10 @@ function Face({ making }: { making: Making }) {
     <>
       <Choice data-first="" name="Kind of face" value={face ?? 'Your own'} turn={(by) => { making.face = face === null ? faces.at(by < 0 ? -1 : 0)! : after(faces, face, by) }} />
       {REST.map(({ name, sliders }) => <section key={name} className="g-slides"><h3>{name}</h3><Slides making={making} sliders={making.choice.looks.ears ? sliders.filter((it) => it.key !== 'elfEars') : sliders} /></section>)}
-      <AsBegun making={making} keys={REST.flatMap((group) => group.sliders.map((it) => it.key))} />
     </>
   )
 }
-const Body = ({ making }: { making: Making }) => <><Slides making={making} sliders={BODY} first /><AsBegun making={making} keys={BODY.map((it) => it.key)} /></>
+const Body = ({ making }: { making: Making }) => <Slides making={making} sliders={BODY} first />
 
 const NAMING = [{ id: 'name', name: 'Name and voice' }, { id: 'portrait', name: 'Portrait' }] as const
 export function NamePage() {
@@ -194,11 +198,11 @@ function Name() {
     <>
       <div className="g-letters">
         {picks ? <Written text={choice.name} empty="Your name" label="Name" /> : <input type="text" data-first="" value={choice.name} maxLength={LONGEST_NAME} aria-label="Name" placeholder="Your name" autoComplete="off" spellCheck={false} onChange={(event) => making.set({ name: event.target.value }, 'name')} />}
-        {picks && <LetterBoard large={making.begins} type={studio.pad.type} onLetter={(c) => making.letter(c)} onErase={() => making.erase()} />}
+        {picks && <LetterBoard space={null} large={making.begins} type={studio.pad.type} onLetter={(c) => making.letter(c)} onErase={() => making.erase()} />}
       </div>
       <button type="button" className="ui-row" onClick={() => making.anotherName()}>Suggest a name</button>
       {voices.length > 0 && <Choice name="Voice" value={capital((choice.looks.voice || voices[0]!).slice('hero-'.length))} turn={(by) => say(after(voices, choice.looks.voice, by))} />}
-      {!picks && <button type="button" hidden data-ui-key="y" data-ui-words="Another name" onClick={() => making.anotherName()} />}
+      {!picks && <button type="button" hidden data-ui-key="x" data-ui-words="Another name" onClick={() => making.anotherName()} />}
     </>
   )
 }

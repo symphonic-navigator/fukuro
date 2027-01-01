@@ -4,11 +4,12 @@ import { TagBar, Told } from '@fukuro/ui'
 import { useMemo, useState, type ReactNode } from 'react'
 import { pickName } from '../../game/chapters.ts'
 import { addRank, swapSpell } from '../../game/level.ts'
+import { bracketsOf, grown } from '../../game/brackets.ts'
 import { numbersOf } from '../../game/numbers.ts'
 import { canGoOn, featCards, featPlaces, forWhat, lostWith, OF_CLASS, POSSIBLE, pressFeat, pressSkill, pressSpell, sift, skillCards, skillsIn, skillWorths, spellCards, type Card, type ListName, type Pressed, type SkillWorth } from '../../game/picking.ts'
 import { actionFacts, saveWords } from '../action-facts.ts'
 import { Asked } from './Asked.tsx'
-import { Cards, Compare, Detail, Head, Leaves, listed, Places, TagKey, TagWords, type Place } from './parts.tsx'
+import { Cards, ComesTo, Compare, Detail, Head, Leaves, listed, Places, TagKey, TagWords, type Place } from './parts.tsx'
 import { useLists } from './page.ts'
 
 const NONE: readonly string[] = []
@@ -22,7 +23,7 @@ function Shelves({ list, cards, begin = NONE, notes, onPick }: { list: ListName;
   const clear = () => setOn([])
   return (
     <>
-      <TagBar rows={[{ pills }]} type={studio.pad.type} onTag={(tag) => setOn(on.includes(tag) ? on.filter((it) => it !== tag) : [...on, tag])} onClear={clear} />
+      <TagBar rows={[{ pills }]} type={studio.pad.type} control="x" onTag={(tag) => setOn(on.includes(tag) ? on.filter((it) => it !== tag) : [...on, tag])} onClear={clear} />
       <Cards groups={groups} empty="Nothing has all of these tags." {...(notes ? { notes } : {})} onPick={onPick} />
       <TagKey studio={studio} onClear={clear} />
     </>
@@ -93,11 +94,16 @@ function FeatFacts({ card, cards }: { card: Card; cards: readonly Card[] }) {
     if (!('plan' in did)) return null
     return changed(alone, who.as(did.plan), content)
   }, [alone, card.id, card.on, card.because])
+  const comesTo = useMemo(() => {
+    if (!known) return null
+    const mine = [...(who.picks.feats ?? []), ...Object.values(who.picks.choices ?? {}).flatMap((it) => Object.values(it).flat())].find((it) => splitChoice(it)[0] === card.id)
+    return bracketsOf(alone.state, content, id, mine ?? card.id)
+  }, [alone, card.id])
   const had = card.on ? [] : (forWhat(content, card) ?? []).filter((it) => it.there).map((it) => it.label)
   const opens = cards.filter((it) => content.feature(it.id).prerequisites.some((p) => 'feature' in p && p.feature === card.id))
   return (
     <>
-      <h3>{card.name}</h3><TagWords tags={card.tags} /><p><Told>{card.text}</Told></p>
+      <h3>{card.name}</h3><TagWords tags={card.tags} /><p><Told>{card.text}</Told><ComesTo of={comesTo} /></p>
       {had.length > 0 && <p className="g-soft">There already for: {listed(had)}.</p>}
       {more && (more.length > 0 ? <Compare list={more} /> : <p className="g-soft">Your basic numbers stay the same. It counts when the moment comes.</p>)}
       {needs.length > 0 && <><h4>It needs</h4><ul className="cs-needs">{needs.map((it) => <li key={it.text} data-met={known ? (it.met ? 'yes' : 'no') : undefined}>{known && <span aria-hidden>{it.met ? '✓' : '✗'}</span>}{capital(it.text)}</li>)}</ul></>}
@@ -105,10 +111,10 @@ function FeatFacts({ card, cards }: { card: Card; cards: readonly Card[] }) {
     </>
   )
 }
-/** The basic numbers that are others with one more choice. */
+/** The basic numbers that are others with one more choice, and what it makes of the feats and features they have. */
 export function changed(before: { state: GameState; id: string }, after: { state: GameState; id: string }, content: Content): { name: string; from: string; to: string }[] {
   const was = numbersOf(before.state, before.id, content).main
-  return numbersOf(after.state, after.id, content).main.flatMap((it, i) => (it.value === was[i]!.value ? [] : [{ name: it.name, from: was[i]!.value, to: it.value }]))
+  return [...numbersOf(after.state, after.id, content).main.flatMap((it, i) => (it.value === was[i]!.value ? [] : [{ name: it.name, from: was[i]!.value, to: it.value }])), ...(before.id === after.id ? grown(before.state, after.state, after.id, content) : [])]
 }
 const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
 

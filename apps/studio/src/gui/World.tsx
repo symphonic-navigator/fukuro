@@ -6,7 +6,7 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { CLOSING, OPENING } from '../game/dream.ts'
 import { openChapter } from '../game/book.ts'
 import { aloneItem, orderItems } from '../game/orders.ts'
-import { openLevel, whoRises } from '../game/rises.ts'
+import { openLevel, whoChooses, whoRises } from '../game/rises.ts'
 import { perilWords } from '../story/peril.ts'
 import type { Tale } from '../story/tale.ts'
 import { ownLayout } from '../own-looks.ts'
@@ -199,16 +199,18 @@ function RoadDeck({ studio, tale }: { studio: Studio; tale: Tale }) {
     </div>
   )
 }
-/** Stays as long as somebody has a level to take, and leads there. */
+/** Stays as long as somebody has a level to take, or a companion something to learn, and leads there. */
 function LevelChip({ studio, tale }: { studio: Studio; tale: Tale }) {
-  const all = whoRises(studio)
+  const rising = whoRises(studio)
+  const all = rising.length > 0 ? rising : whoChooses(studio)
+  const what = rising.length > 0 ? 'New level' : 'Still to choose'
   // The sound comes first.
   if (all.length === 0 || tale.rises.waiting.length > 0) return null
   const { pad } = studio
   const names = all.map((id) => tale.nameOf(id))
   return (
-    <button type="button" className="g-level-chip" tabIndex={-1} data-ui-skip title={`${names.join(', ')}: a new level (Shift H)`} onClick={() => void openLevel(studio)}>
-      <Glyph name="grow" size={18} /><b>New level</b><span>{names.length > 2 ? `${names[0]} and ${names.length - 1} more` : names.join(', ')}</span>
+    <button type="button" className="g-level-chip" tabIndex={-1} data-ui-skip title={`${names.join(', ')}: ${what.toLowerCase()} (Shift H)`} onClick={() => void openLevel(studio)}>
+      <Glyph name="grow" size={18} /><b>{what}</b><span>{names.length > 2 ? `${names[0]} and ${names.length - 1} more` : names.join(', ')}</span>
       {pad.active && !pad.keys ? <i>Hold <Cap name="up" type={pad.type} /></i> : <Key>Shift H</Key>}
     </button>
   )

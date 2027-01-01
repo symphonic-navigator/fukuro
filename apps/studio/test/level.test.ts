@@ -200,7 +200,7 @@ it('says what a companion gains that goes up along with its master, and when the
   expect(attack!.after - attack!.before).toBe(1)
   // With the third hit die comes the second feat, and it picks that by itself.
   expect(along!.gains).toHaveLength(1)
-  const rex = { ...along!, name: 'Rex', gains: [{ name: 'Evasion', text: '' }], numbers: [{ name: 'Hit points', before: 13, after: 21 }, { name: 'Attack', before: 2, after: 4 }] }
+  const rex = { ...along!, name: 'Rex', gains: [{ name: 'Evasion', text: '', pick: 'feature.evasion' }], numbers: [{ name: 'Hit points', before: 13, after: 21 }, { name: 'Attack', before: 2, after: 4 }] }
   expect(alongWords(rex)).toBe('Rex goes along to level 2: hit points 21, attack +4. New: Evasion.')
   expect(alongWords({ ...rex, from: 0, open: true })).toBe('Rex comes along, at level 2: hit points 21, attack +4. There is something to choose for Rex.')
 })

@@ -5,6 +5,7 @@ import { type LevelUp } from '@fukuro/rules'
 import { Cap, lightUp, Plank, Told } from '@fukuro/ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { goTo } from '../../game/book.ts'
+import { bracketsOf, grown } from '../../game/brackets.ts'
 import { nextIn, type Chapter, type ChapterId } from '../../game/chapters.ts'
 import { learnedOf, type LearnedGroup } from '../../game/learned.ts'
 import { addRaise, alongWords, nextChoice, openWords, skillsAsBefore } from '../../game/level.ts'
@@ -15,13 +16,14 @@ import { symbolOfClass } from '../../game/symbols.ts'
 import { content, type Studio } from '../../studio.ts'
 import { personOf, pictureOf } from '../../ui/people.tsx'
 import { progressFor } from '../hero.ts'
-import { Foot } from '../parts.tsx'
+import { FaceOf, Foot } from '../parts.tsx'
+import { whoIsNext } from '../screen.ts'
 import { Who } from '../Who.tsx'
 import { Levels } from './Levels.tsx'
 import { changed, FeatsPage, SkillsPage, SpellsPage, usePress } from './Lists.tsx'
 import { ClassFacts, PickList, Steps, Swaps } from './Options.tsx'
 import { leapIn, ListContext, lit, useLight, useStepBack, useLists, type Choosing } from './page.ts'
-import { basics, Cards, ChapterList, Compare, Detail, Gifts, Head, HeroFrame, Places } from './parts.tsx'
+import { basics, Cards, ChapterList, ComesTo, Compare, Detail, Gifts, Head, HeroFrame, Option, Places } from './parts.tsx'
 import './making.css'
 
 const NOTHING: LevelUp = {}
@@ -43,6 +45,8 @@ export function LevelScreen({ studio, id }: { studio: Studio; id: string }) {
   const [at, setAt] = useLight(dialog)
   const [said, setSaid] = useState<string | null>(null)
   const [levels, setLevels] = useState<{ cls: string; archetype: string | null } | null>(null)
+  /** They are done, and others wait: what was just learned, and whether there are spells to choose for the day. */
+  const [done, setDone] = useState<{ id: string; news: string; spells: boolean } | null>(null)
   /** Where somebody is while they choose: the first choice turns no page. */
   const place = useRef<PageId>('level')
   const plan = (next: LevelUp) => { setTurned({ id, page: place.current }); setPast((before) => [...before.slice(1 - STEPS), { id, up }]); desk.plan(id, Object.keys(next).length > 0 ? next : null) }
@@ -62,13 +66,13 @@ export function LevelScreen({ studio, id }: { studio: Studio; id: string }) {
   place.current = here
   const next = nextIn(chapters, here)
   const open = chapters.filter((it) => it.left > 0).length
-  const go = (page: PageId) => { setTurned({ id, page }); setAt(null); setSaid(null) }
+  const go = (page: PageId) => { setDone(null); setTurned({ id, page }); setAt(null); setSaid(null) }
   const onward = () => go(next && next.id !== here ? next.id : 'level')
-  useEffect(() => { setSaid(null); setAt(null) }, [id])
+  useEffect(() => { setSaid(null); setAt(null); setDone(null) }, [id])
   useEffect(() => {
     lightUp(work.current!.querySelector<HTMLElement>('[data-first]') ?? work.current!.querySelector<HTMLElement>('[role=tabpanel] button'), lit(studio))
     if (!lit(studio)) work.current!.scrollTop = 0
-  }, [here, id])
+  }, [here, id, done])
 
   const calm = studio.tale?.roaming === true
   const wrong = !calm ? 'Levels are taken between the fights, while the party walks around.' : started && sheet.problem ? `${sheet.problem.charAt(0).toUpperCase()}${sheet.problem.slice(1)}.` : null
@@ -87,9 +91,19 @@ export function LevelScreen({ studio, id }: { studio: Studio; id: string }) {
     // A companion goes up by itself, so it is said what that brought.
     const more = [news, ...sheet.along.map(alongWords)].join(' ')
     if (after === 'level') return setSaid(`${more} There is another level to take.`)
+    if (waitingNow().length > 0) return setDone({ id, news: more, spells: after === 'spells' })
     if (after === 'spells' && goTo(studio, 'spells')) return studio.say(`${more} Choose the spells to have in mind.`)
     desk.open('hero')
     studio.say(more)
+  }
+  const waitingNow = () => { const { state: now } = studio.session!.snapshot; return whoIsNext(now, content, desk.party, id) }
+  const others = done?.id === id ? whoIsNext(state, content, desk.party, id) : []
+  const leave = (to: 'spells' | 'hero') => {
+    const news = done!.news
+    setDone(null)
+    if (to === 'spells' && goTo(studio, 'spells')) return studio.say('Choose the spells to have in mind.')
+    desk.open('hero')
+    studio.say(news)
   }
   const mine = past.filter((it) => it.id === id)
   const undo = () => {
@@ -102,7 +116,7 @@ export function LevelScreen({ studio, id }: { studio: Studio; id: string }) {
   // Whoever came from a question goes back to it.
   const { inside, toList } = useStepBack(dialog)
   const near = here !== 'level' && inside && lit(studio)
-  const back = () => (near ? toList() : here !== 'level' ? go('level') : question ? goTo(studio, null) : desk.open('hero'))
+  const back = () => (others.length > 0 ? leave('hero') : near ? toList() : here !== 'level' ? go('level') : question ? goTo(studio, null) : desk.open('hero'))
   const pad = studio.pad.active && !studio.pad.keys
   const many = desk.party.length > 1
   const lists: Choosing = { studio, who: rising, at, say: setSaid, leap: leapIn(dialog, studio) }
@@ -121,7 +135,8 @@ export function LevelScreen({ studio, id }: { studio: Studio; id: string }) {
           <ChapterList chapters={list} page={here} go={go} />
         </HeroFrame>
         <section className="cs-work" ref={work} key={`${id} ${here}`} aria-label={list.find((it) => it.id === here)?.name ?? 'What changes'}>
-          {here === 'level' ? <Overview rising={rising} name={person.name} next={next?.name ?? null} wrong={wrong} label={label} onward={onward} take={take} again={() => plan(NOTHING)} />
+          {others.length > 0 ? <NextPage studio={studio} news={done!.news} others={others} spells={done!.spells} leave={leave} />
+            : here === 'level' ? <Overview rising={rising} name={person.name} next={next?.name ?? null} wrong={wrong} label={label} onward={onward} take={take} again={() => plan(NOTHING)} />
             : here === 'class' ? <ClassPage rising={rising} onward={onward} levels={(cls) => setLevels({ cls, archetype: null })} /> : here === 'archetype' ? <ArchetypePage rising={rising} levels={(archetype) => setLevels({ cls: up.into!, archetype })} />
             : here === 'scores' ? <RaisePage rising={rising} /> : here === 'skills' ? <SkillsPage /> : here === 'feats' ? <FeatsPage /> : here === 'spells' ? <SpellsPage /> : here === 'learned' ? <LearnedPage groups={learned} />
             : group && <PickList group={group} {...rising.nameOf(group)} />}
@@ -131,14 +146,14 @@ export function LevelScreen({ studio, id }: { studio: Studio; id: string }) {
           <div className="cs-ways" data-ui-skip>
             <button type="button" tabIndex={-1} className="cs-quiet" title="Take the last step back" disabled={mine.length === 0} data-ui-key="back" data-ui-keys="Z" data-ui-words={pad && mine.length > 0 ? 'Undo' : ''} onClick={undo}>Undo</button>
             {(here !== 'level' || (started && open === 0)) && (
-              <button type="button" tabIndex={-1} className="cs-onward" data-ui-key="start" data-ui-words="" onClick={() => (here === 'level' ? take() : onward())}>
-                <span>{open > 0 ? `${open} still open` : 'Nothing is open'}</span><b>{here === 'level' ? label : next && next.id !== here ? `Go on: ${next.name}` : 'What changes'} ›</b>{pad && <Cap name="start" type={studio.pad.type} />}
+              <button type="button" tabIndex={-1} className="cs-onward" data-ui-key={here === 'level' && !wrong ? undefined : 'y'} data-ui-words="" onClick={() => (here === 'level' ? take() : onward())}>
+                <span>{open > 0 ? `${open} still open` : 'Nothing is open'}</span><b>{here === 'level' ? label : next && next.id !== here ? `Go on: ${next.name}` : 'What changes'} ›</b>{pad && <Cap name="y" type={studio.pad.type} />}
               </button>
             )}
           </div>
           <Foot studio={studio} plain />
         </footer>
-        <button type="button" hidden data-ui-key="b" data-ui-words={here === 'level' ? 'Back' : near ? 'To the list' : 'What changes'} onClick={back} />
+        <button type="button" hidden data-ui-key="b" data-ui-words={others.length > 0 ? 'Done' : here === 'level' ? 'Back' : near ? 'To the list' : 'What changes'} onClick={back} />
         {/* The spells of several levels turn with the same two buttons. */}
         {many && here !== 'spells' && <><button type="button" hidden data-ui-key="lt" data-ui-words="Other hero" onClick={() => desk.next(-1)} /><button type="button" hidden data-ui-key="rt" data-ui-words="Other hero" onClick={() => desk.next(1)} /></>}
         {levels && <Levels studio={studio} content={content} name={content.progression(levels.cls).name} cls={levels.cls} archetype={levels.archetype} onClose={() => setLevels(null)} />}
@@ -150,6 +165,15 @@ export function LevelScreen({ studio, id }: { studio: Studio; id: string }) {
 /** Before it is taken: what it is now, and what it becomes. */
 function Overview({ rising, name, next, wrong, label, onward, take, again }: { rising: Rising; name: string; next: string | null; wrong: string | null; label: string; onward: () => void; take: () => void; again: () => void }) {
   const { state, id, sheet: { progress, numbers, gains, along, open, classes }, chapters, started } = rising
+  const { changes, fresh, beside } = useMemo(() => {
+    if (!started) return { changes: [], fresh: [], beside: [] }
+    const after = rising.as().state
+    const withWorth = (who: string, list: typeof gains) => list.map((it) => ({ name: it.name, text: <><Told>{it.text}</Told><ComesTo of={bracketsOf(after, rising.content, who, it.pick)} /></> }))
+    return {
+      changes: grown(state, after, id, rising.content), fresh: withWorth(id, gains),
+      beside: along.map((it) => ({ ...it, changes: it.from === 0 ? [] : grown(state, after, it.id, rising.content), fresh: withWorth(it.id, it.gains) })),
+    }
+  }, [rising])
   const left = [...(classes.length > 0 && !rising.cls ? ['the class'] : []), ...openWords(open)]
   const title = progress.level === 0 ? `${name} has no class` : rising.cls ? `${name}, level ${rising.level}` : classes.length > 0 ? `${name} goes up a level` : `${name}, level ${progress.level}`
   const link = state.creatures[id]?.link
@@ -162,13 +186,13 @@ function Overview({ rising, name, next, wrong, label, onward, take, again }: { r
       {progress.level === 0 && <p>Whoever has no class does not go up levels.</p>}
       {way && <Progress of={way} />}
       {progress.level > 0 && chapters.length === 0 && <p>{master ? `${name} goes up a level whenever ${master} does. There is nothing to choose right now${later === null ? '' : `, but there is at level ${later}`}.` : progress.next === null ? 'There is nothing left to learn.' : `${(progress.next - progress.experience).toLocaleString('en')} more experience, and ${name} goes up a level. Fights bring it, and so do quests, conversations, checks and discoveries.`}</p>}
-      {started && <section><h3>What changes</h3>{numbers.length + gains.length === 0 ? <p className="g-soft">No number yet.</p> : <Compare list={numbers.map((it) => ({ name: it.name, from: String(it.before), to: String(it.after) }))} />}</section>}
-      {gains.length > 0 && <section><h3>What is new</h3><Gifts list={gains.map(({ name, text }) => ({ name, text }))} /></section>}
-      {along.map((it) => (
+      {started && <section><h3>What changes</h3>{numbers.length + gains.length + changes.length === 0 ? <p className="g-soft">No number yet.</p> : <Compare list={[...numbers.map((it) => ({ name: it.name, from: String(it.before), to: String(it.after) })), ...changes]} />}</section>}
+      {gains.length > 0 && <section><h3>What is new</h3><Gifts list={fresh} /></section>}
+      {beside.map((it) => (
         <section key={it.id}>
           <h3>{it.from === 0 ? `${it.name} comes along` : `${it.name} goes along to level ${it.level}`}</h3>
-          <Compare list={it.numbers.map((n) => ({ name: n.name, from: String(n.before), to: String(n.after) }))} />
-          {it.from > 0 && it.gains.length > 0 && <Gifts list={it.gains} />}
+          <Compare list={[...it.numbers.map((n) => ({ name: n.name, from: String(n.before), to: String(n.after) })), ...it.changes]} />
+          {it.from > 0 && it.gains.length > 0 && <Gifts list={it.fresh} />}
           <p className="g-soft">{it.open ? `Afterwards there is something to choose for ${it.name}.` : it.next === null ? `There is nothing to choose for ${it.name}.` : `There is nothing to choose for ${it.name} yet. At level ${it.next} there is.`}</p>
         </section>
       ))}
@@ -181,8 +205,30 @@ function Overview({ rising, name, next, wrong, label, onward, take, again }: { r
           {started && <button type="button" className="cs-quiet" onClick={again}>Start over</button>}
         </div>
       )}
+      {/* The same button as below at the right, with its name in the line of hints. */}
       {started && !wrong && <button type="button" hidden data-ui-key="y" data-ui-words={label} onClick={take} />}
       {started && <button type="button" hidden data-ui-key="x" data-ui-words="Start over" onClick={again} />}
+    </div>
+  )
+}
+
+/** Somebody is done. Who goes up next is for the player to say. */
+function NextPage({ studio, news, others, spells, leave }: { studio: Studio; news: string; others: readonly string[]; spells: boolean; leave: (to: 'spells' | 'hero') => void }) {
+  const { state } = studio.session!.snapshot
+  return (
+    <div className="cs-told cs-rise cs-next" role="tabpanel">
+      <h2>Who is next?</h2>
+      <p role="status">{news}</p>
+      <div className="cs-next-ones">{others.map((id, i) => {
+        const person = personOf(state, id)
+        const level = progressFor(state, content, id)
+        const rises = level !== null && level.ready > 0
+        return <Option key={id} at={id} name={person.name} face={<FaceOf studio={studio} person={person} />} text={rises ? `Level ${level.level} → ${level.level + 1}` : 'Something is still to be chosen'} on={false} first={i === 0} deed="Go up" onPick={() => studio.desk!.select(id)} />
+      })}</div>
+      <div className="cs-planks">
+        {spells && <Plank onClick={() => leave('spells')}>Choose the spells of the day</Plank>}
+        <button type="button" className="cs-quiet" onClick={() => leave('hero')}>That is all for now</button>
+      </div>
     </div>
   )
 }
@@ -200,7 +246,7 @@ function ClassPage({ rising, onward, levels }: { rising: Rising; onward: () => v
         <div className="cs-main"><Cards groups={['Go on', 'Something new'].map((name) => ({ name, cards: cards.filter((it) => it.group === name) })).filter((it) => it.cards.length > 0)} empty="" notes={new Map(classes.map((it) => [it.id, `Level ${it.level}`]))} deedOf={(it) => (it.on ? 'Go on' : 'Choose')} onPick={(id) => { if (picks.into === id) return onward(); rising.rise(id); leap() }} /></div>
         <Detail idle={!looked}>{looked ? <><h3>{looked.name}, level {looked.level}</h3><Brings rising={rising} cls={looked.id} /><ClassFacts content={content} cls={looked.id} /><Plank data-ui-skip className="cs-all" onClick={() => levels(looked.id)}>All levels</Plank></> : <p className="g-soft">Nothing is chosen for you here.</p>}</Detail>
       </div>
-      <button type="button" hidden data-ui-key="y" data-ui-words="All levels" onClick={() => (looked ? levels(looked.id) : say('Put the light on a class first.'))} />
+      <button type="button" hidden data-ui-key="x" data-ui-words="All levels" onClick={() => (looked ? levels(looked.id) : say('Put the light on a class first.'))} />
     </>
   )
 }
@@ -225,7 +271,7 @@ function ArchetypePage({ rising, levels }: { rising: Rising; levels: (archetype:
         <div className="cs-main"><Cards groups={[{ name: '', cards }]} empty="" onPick={(id) => { rising.archetype(id === PLAIN ? null : id); leap() }} /></div>
         <Detail><h3>{looked.name}</h3><p><Told>{looked.text}</Told></p>{which && <Swaps content={content} cls={cls.id} archetype={which} />}<Plank data-ui-skip className="cs-all" onClick={() => levels(which)}>All levels</Plank></Detail>
       </div>
-      <button type="button" hidden data-ui-key="y" data-ui-words="All levels" onClick={() => levels(which)} />
+      <button type="button" hidden data-ui-key="x" data-ui-words="All levels" onClick={() => levels(which)} />
     </>
   )
 }
@@ -238,7 +284,7 @@ function LearnedPage({ groups }: { groups: readonly LearnedGroup[] }) {
       <Head title="Learned">Feats, and what class, species and background have brought so far.</Head>
       <div className="cs-two">
         <div className="cs-main"><Cards groups={groups.map(({ title, list }) => ({ name: title, cards: list.map(({ id, name, text, glyph }): Card => ({ id, name, text, glyph, group: title, tags: [], on: false, because: null })) }))} empty="" deedOf={() => ''} onPick={() => {}} /></div>
-        <Detail idle={!looked}>{looked ? <><h3>{looked.name}</h3>{looked.from && <p className="g-soft">{looked.from}</p>}<p><Told>{looked.text}</Told></p></> : <p className="g-soft">Put the light on something to read about it.</p>}</Detail>
+        <Detail idle={!looked}>{looked ? <><h3>{looked.name}</h3>{looked.from && <p className="g-soft">{looked.from}</p>}<p><Told>{looked.text}</Told><ComesTo of={looked.comesTo} /></p></> : <p className="g-soft">Put the light on something to read about it.</p>}</Detail>
       </div>
     </>
   )

@@ -65,9 +65,11 @@ export interface PrepBuff {
   more: boolean
   /** Somebody can cast it as often as they like, so it can be kept up all the time. */
   always: boolean
+  /** Each caster can keep it on one creature at a time: the next casting ends the one before it, as with Light. */
+  single: boolean
 }
-/** What works on somebody right now: rounds left of so many. */
-export interface Running { left: number; of: number }
+/** What works on somebody right now: rounds left of so many, and who has caused it. */
+export interface Running { left: number; of: number; by: string | null }
 export type Stock = Record<string, number>
 /** Everything there is to plan with. It is made of the state and holds nothing of its own. */
 export interface PrepBoard {
@@ -133,6 +135,14 @@ function giftsOf(calm: GameState, content: Content, who: string, command: AnyCom
   if (known.size > 2000) known.clear()
   known.set(key, gifts)
   return gifts
+}
+/** Whether somebody who causes it on a second one loses it on the first. Tried out, so that it follows from the rules of the effect. */
+function isSingle(calm: GameState, content: Content, { who, gifts }: PrepWay, [one, other]: readonly string[]): boolean {
+  if (one === undefined || other === undefined) return false
+  const { feature, state } = gifts[0]!
+  const has = (game: GameState) => Object.values(game.instances).some((it) => it.feature === feature && it.source === who && it.bearer.id === one)
+  const first = change(calm, content, (w) => { w.applyFeature(one, feature, { source: who, state }) }).state
+  return has(first) && !has(change(first, content, (w) => { w.applyFeature(other, feature, { source: who, state }) }).state)
 }
 /** With the switch of the game, what lasts for minutes a level holds until the next night. */
 const holdsOn = (rounds: number, casterLevel: number, long: boolean): number => (long && rounds >= casterLevel * MINUTE ? Infinity : rounds)
@@ -214,7 +224,7 @@ export function prepBoard(world: Pick<StoryWorld, 'game' | 'places'>, deps: Pick
   for (const { id, aim, ways } of fixed.buffs) {
     const { feature } = ways[0]!.gifts[0]!
     const ofTheirs = (who: string) => ((aim === 'self' ? ways.find((w) => w.who === who) : undefined) ?? ways[0]!).rounds
-    running[id] = Object.fromEntries(onSomebody.filter((it) => it.feature === feature && people.includes(it.bearer.id)).map((it) => [it.bearer.id, { left: roundsLeft(it.ends, state.clock), of: ofTheirs(it.bearer.id) }]))
+    running[id] = Object.fromEntries(onSomebody.filter((it) => it.feature === feature && people.includes(it.bearer.id)).map((it) => [it.bearer.id, { left: roundsLeft(it.ends, state.clock), of: ofTheirs(it.bearer.id), by: it.source }]))
   }
   return { people, ...fixed, now: stockIn(state, content, fixed.buffs), running, calm, content }
 }
@@ -237,7 +247,8 @@ function fixedFor(calm: GameState, content: Content, people: readonly string[], 
       const count = aim === 'several' ? look(calm, content, (w) => maxTargets(w, { actor: who, action: it.action, casterLevel })) : 1
       return [{ who, kind: it.kind, level: it.level, casterLevel, pool: it.pool, of: it.of, book: it.book, gifts, rounds: Math.min(...gifts.map((g) => g.rounds)), count, takes: cost === '1-round' ? whole : 1 }]
     }).sort((a, b) => b.rounds - a.rounds || b.casterLevel - a.casterLevel || people.indexOf(a.who) - people.indexOf(b.who))
-    return ways.length === 0 ? [] : [{ id, aim, ways, whom: aim === 'self' ? people.filter((p) => ways.some((w) => w.who === p)) : near, more: ways[0]!.gifts.some((g) => isMore(content.feature(g.feature))), always: always && ways.some((w) => w.kind === 'cantrip') && !shines(all[0]!.action, content) }]
+    const single = ways.length > 0 && (aim === 'one' || aim === 'several') && isSingle(calm, content, ways[0]!, near)
+    return ways.length === 0 ? [] : [{ id, aim, single, ways, whom: aim === 'self' ? people.filter((p) => ways.some((w) => w.who === p)) : near, more: ways[0]!.gifts.some((g) => isMore(content.feature(g.feature))), always: always && !single && ways.some((w) => w.kind === 'cantrip') && !shines(all[0]!.action, content) }]
   })
   return { buffs, rested: stockIn(calm, content, buffs), ...valuesOf(calm, content, people, buffs) }
 }
@@ -282,10 +293,14 @@ export function prepLines({ buffs, content }: PrepBoard, plan: PrepPlan, part: P
   return buffs.filter((b) => prepPart(plan, b) === part).sort((a, b) => has(b) - has(a) || (b.ways[0]!.rounds === a.ways[0]!.rounds ? 0 : b.ways[0]!.rounds - a.ways[0]!.rounds) || (name(a) < name(b) ? -1 : 1))
 }
 const upTo = (part: PrepPart) => PREP_PARTS.slice(0, PREP_PARTS.indexOf(part) + 1)
-/** On whom it is planned: for what reaches everybody that is everybody, also whoever has come along since. */
+/** On so many at once it can be: one for each who can cast it, if they can keep it on one only. */
+export const mostAtOnce = (plan: PrepPlan, { id, single, ways }: PrepBuff): number => (!single ? Infinity : prepLine(plan, id).by ? 1 : Math.max(1, new Set(ways.filter((w) => w.of > 0).map((w) => w.who)).size))
+/** On whom it is planned: for what reaches everybody that is everybody, also whoever has come along since. Never more than can have it at once, whatever an old plan says. */
 export function plannedOn(plan: PrepPlan, buff: PrepBuff): string[] {
   const { on } = prepLine(plan, buff.id)
-  return buff.aim === 'all' ? (on.length > 0 ? buff.whom : []) : on.includes(EVERYBODY) ? buff.whom : buff.whom.filter((p) => on.includes(p))
+  if (buff.aim === 'all') return on.length > 0 ? buff.whom : []
+  const all = on.includes(EVERYBODY) ? buff.whom : buff.whom.filter((p) => on.includes(p))
+  return buff.single ? all.slice(0, mostAtOnce(plan, buff)) : all
 }
 const plannedFor = (board: PrepBoard, plan: PrepPlan, person: string, part: PrepPart) => board.buffs.filter((b) => upTo(part).includes(prepPart(plan, b)) && plannedOn(plan, b).includes(person))
 
@@ -334,14 +349,16 @@ export function suggestedPlan(board: PrepBoard, only?: readonly string[]): PrepP
     const good = buff.whom.filter((p) => !worth.get(p)!.vain && gains(p).every((g) => g.by > 0) && (gains(p).length > 0 || buff.aim === 'self'))
     const rank = (p: string) => { const score = gains(p).map((g) => /^score\.(.+)$/.exec(g.stat)?.[1]).find(Boolean); return score ? board.scores[p]![score]! : board.front[p]! }
     good.sort((a, b) => rank(b) - rank(a) || board.people.indexOf(a) - board.people.indexOf(b))
+    const busy = new Set<string>()
     const take = (p: string): boolean => {
-      const way = (buff.aim === 'self' ? buff.ways.filter((w) => w.who === p) : buff.ways).find((w) => left(w) >= 1)
+      const way = (buff.aim === 'self' ? buff.ways.filter((w) => w.who === p) : buff.ways).find((w) => left(w) >= 1 && !busy.has(w.who))
+      if (way && buff.single) busy.add(way.who)
       if (way) spent[way.pool] = (spent[way.pool] ?? 0) + 1
       return way !== undefined
     }
     const on: string[] = []
     if (buff.aim === 'all') { if (good.length > 0 && take(good[0]!)) on.push(...buff.whom) }
-    else if (buff.aim === 'several') { const { count } = buff.ways[0]!; for (let i = 0; i < good.length && take(good[i]!); i += count) on.push(...good.slice(i, i + count)) }
+    else if (buff.aim === 'several') { const count = buff.single ? 1 : buff.ways[0]!.count; for (let i = 0; i < good.length && take(good[i]!); i += count) on.push(...good.slice(i, i + count)) }
     else for (const p of good) if (take(p)) on.push(p)
     if (on.length > 0) plan[buff.id] = { on: board.people.filter((p) => on.includes(p)), by: null, when: null }
   }
@@ -365,14 +382,18 @@ export function prepWork(board: PrepBoard, plan: PrepPlan, part: PrepPart, { res
   const misses: PrepMiss[] = []
   for (const buff of upTo(part).filter((p) => p !== 'always').flatMap((p) => prepLines(board, plan, p))) {
     const line = prepLine(plan, buff.id)
-    const open = plannedOn(plan, buff).filter((p) => !there(buff.id, p))
+    const wanted = plannedOn(plan, buff)
+    const open = wanted.filter((p) => !there(buff.id, p))
+    // Whoever keeps it on somebody of the plan would end it there with the next one.
+    const busy = new Set(buff.single ? wanted.filter((p) => !open.includes(p)).map((p) => board.running[buff.id]?.[p]?.by) : [])
     const able = (p: string) => (buff.aim === 'self' ? buff.ways.filter((w) => w.who === p) : line.by ? buff.ways.filter((w) => w.who === line.by) : buff.ways)
     const without: string[] = []
     while (open.length > 0) {
-      const way = able(open[0]!).filter((w) => left[w.pool]! > 0).sort((a, b) => (b.rounds === a.rounds ? 0 : b.rounds - a.rounds) || b.casterLevel - a.casterLevel || (left[a.pool] === left[b.pool] ? 0 : left[b.pool]! - left[a.pool]!))[0]
-      const on = buff.aim === 'all' ? (open.splice(0), [...buff.whom]) : open.splice(0, buff.aim === 'several' ? way?.count ?? 1 : 1)
+      const way = able(open[0]!).filter((w) => left[w.pool]! > 0 && !busy.has(w.who)).sort((a, b) => (b.rounds === a.rounds ? 0 : b.rounds - a.rounds) || b.casterLevel - a.casterLevel || (left[a.pool] === left[b.pool] ? 0 : left[b.pool]! - left[a.pool]!))[0]
+      const on = buff.aim === 'all' ? (open.splice(0), [...buff.whom]) : open.splice(0, buff.aim === 'several' && !buff.single ? way?.count ?? 1 : 1)
       if (!way) { without.push(...on); continue }
       left[way.pool]!--
+      if (buff.single) busy.add(way.who)
       ;(queues[way.who] ??= []).push({ cast: { buff: buff.id, by: way.who, on, round: 0, takes: way.takes }, long: way.rounds, free: way.kind === 'cantrip' })
     }
     if (without.length > 0) {

@@ -70,6 +70,7 @@ export const DIVINE: AnyHandler[] = [
   defineActionHandler({
     name: 'know-by-touch', certain: true, doc: 'The party learns about the target what a check with this total would have told: one part for reaching the DC, one more for each 5 above it.', params: z.strictObject({ total: Amount }),
     refuses: (ctx, target) => ((ctx.state.lore[loreKey(ctx.creature(target))]?.level ?? 0) >= ALL_KNOWN ? 'is known already' : null),
+    amounts: ({ total }) => [{ is: 'as the total of the check', bonus: total }],
     run(ctx) {
       for (const id of ctx.targets) {
         const over = ctx.value(ctx.params.total) - loreDc(ctx, id)

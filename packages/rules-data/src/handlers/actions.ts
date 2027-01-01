@@ -61,6 +61,7 @@ export const ACTIONS: ActionHandler<any>[] = [
     params: z.strictObject({ of: z.array(FeatureId).min(1), stat: z.string(), share: z.number().positive().max(1), radius: Amount, feature: FeatureId, mark: FeatureId, rounds: Amount }),
     lasts: ({ params }) => ({ rounds: params.rounds }),
     refuses: (ctx, target) => (given(ctx, ctx.self, target) > 0 ? null : 'there is no bonus against them'),
+    amounts: ({ rounds }) => [{ lasts: rounds }],
     run(ctx) {
       const { share, radius, feature, mark, rounds } = ctx.params
       const [reach, lasts] = [ctx.value(radius), { rounds: ctx.value(rounds) }]
@@ -185,6 +186,7 @@ export const ACTIONS: ActionHandler<any>[] = [
     name: 'hit-dice-pool', doc: 'Affects creatures up to a number of hit dice, the weakest first, each with a save. A spell knows its DC, everything else says it in `dc`. With `in-all` those who have the feature already from whoever does it count against the pool, and are left alone. `dice` are rolled on top of the pool.',
     params: z.strictObject({ pool: Amount, dice: z.string().optional(), save: z.enum(['fort', 'ref', 'will']), dc: Amount.optional(), feature: FeatureId, duration: Lasting, 'in-all': z.boolean().default(false) }),
     lasts: ({ params }) => params.duration,
+    amounts: ({ pool, dice, dc, feature }) => [{ is: 'hit dice in all', dice, bonus: pool }, { gives: feature, dc }],
     run(ctx) {
       const { pool, dice: more, save, feature, duration } = ctx.params
       const dice = (id: string) => ctx.stat(id, 'level').total

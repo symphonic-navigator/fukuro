@@ -158,6 +158,19 @@ export const TASKS: Task[] = [
       await player.until('it is gone', 'studio.backstage.combat.banner === null', 1)
     },
   },
+  {
+    name: 'Point, and walk again with B', scene: 'night-at-the-well', run: async (player) => {
+      await player.until('time stands still', `${TALE}.meeting`, 5)
+      await player.do('Walk on', async (hands) => { await player.says('b', /Walk on/); hands.tap('b') })
+      await player.until('they walk about', `${TALE}.roaming`)
+      await player.do('Turn the pointer on', (hands) => { hands.wait(1); hands.tap('ls') }, { calm: true })
+      await player.says('left-stick', /Point/)
+      // A hint that is there, or whoever was picked, comes first.
+      for (let i = 0; i < 4 && (await player.deeds()).b?.words !== 'Move'; i++) await player.do('Put away what is in the way', (hands) => { hands.tap('b'); hands.wait(0.3) }, { calm: true })
+      await player.do('Walk again', async (hands) => { await player.says('b', /^Move$/); hands.tap('b') })
+      await player.says('left-stick', /Walk/)
+    },
+  },
   // However a fight ends, the stick walks: nobody has to find out first what it does now.
   ...(['won', 'fled', 'lost'] as const).map((end): Task => ({
     name: `Walk on after a fight that was ${end}, with the pointer turned on before it`, scene: 'night-at-the-well', run: async (player) => {
@@ -922,7 +935,7 @@ export const TASKS: Task[] = [
       await player.do('Turn to the class', async (hands) => { for (let i = 0; i < 12 && (await player.ask('document.querySelector("dialog.cs").dataset.chapter')) !== 'class'; i++) { hands.tap('rb'); hands.wait(0.05) } })
       await chapter('class')
       await player.do('Become a wizard', async (hands) => { await lightOn(player, /Wizard/, 'down', 6); hands.tap('a') })
-      await player.do('See all levels', async (hands) => { await player.says('y', /All levels/); hands.tap('y') })
+      await player.do('See all levels', async (hands) => { await player.says('x', /All levels/); hands.tap('x') })
       await player.until('the levels are there', 'document.querySelector(".cs-levels")')
       await player.do('Close them', (hands) => hands.tap('b'))
       await player.do('Turn to the abilities', async (hands) => { for (let i = 0; i < 4 && (await player.ask('document.querySelector("dialog.cs").dataset.chapter')) !== 'scores'; i++) { hands.tap('rb'); hands.wait(0.05) } })
@@ -950,7 +963,7 @@ export const TASKS: Task[] = [
       await player.until('it goes on', `studio.making && !document.querySelector('.cs-asked')`)
       await player.do('Let fate choose the rest', async (hands) => { await player.says('y', /fate/); hands.tap('y') })
       await player.until('nothing is open', 'studio.making.wrong === null')
-      await player.do('Begin', async (hands) => { await player.says('start', /go/).catch(() => player.says('a', /go|Press/)); hands.tap('start') })
+      await player.do('Begin', async (hands) => { await player.says('a', /go|Press/); hands.tap('y') })
       await player.until('the day can be prepared', 'studio.desk?.page === "spells"', 20)
     },
   },
@@ -981,13 +994,13 @@ export const TASKS: Task[] = [
       await player.look()
       await player.do('Stay a fighter', async (hands) => { await lightOn(player, /Fighter/, 'up', 4); hands.tap('a') })
       await player.until('the class is chosen', `${plan}?.into === 'class.fighter'`)
-      await player.do('Go on', (hands) => hands.tap('start'))
+      await player.do('Go on', (hands) => hands.tap('y'))
       await chapter('scores')
       await player.do('Raise an ability', (hands) => hands.tap('a'))
       await player.until('it is raised', `${plan}.raise?.length === 1`)
       await player.do('Take that back, and choose the next one', (hands) => { hands.tap('back'); hands.wait(0.05); hands.tap('right'); hands.tap('a') })
       await player.until('another one is raised', `${plan}.raise?.length === 1`)
-      await player.do('Go on', (hands) => hands.tap('start'))
+      await player.do('Go on', (hands) => hands.tap('y'))
       // The skill points go on as before by themselves, so the next open thing is a feat.
       await chapter('feats')
       const points = `Object.values(${plan}.skills ?? {}).reduce((sum, n) => sum + n, 0)`
@@ -1005,6 +1018,35 @@ export const TASKS: Task[] = [
       await player.until('the next one is offered', `!${plan} && document.querySelector('dialog.cs')?.dataset.chapter === 'class'`)
       await player.do('Leave', async (hands) => { hands.tap('b'); hands.wait(0.1); await player.says('b', /What changes/); hands.tap('b'); hands.wait(0.1); await player.says('b', /Back/); hands.tap('b') })
       await player.until('the page of the hero is there', 'studio.desk.page === "hero"')
+    },
+  },
+  {
+    name: 'Go up one after the other', scene: 'fire-at-the-ford', run: async (player) => {
+      const plan = 'studio.desk.plans.get(studio.desk.selected)'
+      const title = (text: string) => `document.querySelector('dialog.cs h2')?.textContent === '${text}'`
+      // Enough for level 4, and no more: each of them has one level to take.
+      await player.ask(`(() => {
+        const tale = ${TALE}, game = structuredClone(tale.game.world.game)
+        for (const { creature } of game.party) game.creatures[creature].experience = 9000
+        tale.game = { ...tale.game, world: { ...tale.game.world, game } }
+        studio.desk.select(game.party[0].creature)
+        tale.session.put(game)
+        tale.calm(); tale.showJournal(false)
+        return true
+      })()`)
+      await player.until('the way to the level is there', 'document.querySelector(".g-level-chip")', 20)
+      await player.do('Take the new level', async (hands) => { await player.says('up', /New level/, true); hands.hold('up'); hands.wait(0.8); hands.release('up') })
+      await player.until('the class is asked for', `document.querySelector('dialog.cs')?.dataset.chapter === 'class'`)
+      await player.look(0.6)
+      await player.do('Stay a fighter', async (hands) => { await lightOn(player, /Fighter/, 'up', 4); hands.tap('a') })
+      await player.until('the class is chosen', `${plan}?.into === 'class.fighter'`)
+      await player.do('The rest can wait', async (hands) => { await player.says('b', /What changes/); hands.tap('b') })
+      await player.until('the overview is there', `document.querySelector('dialog.cs')?.dataset.chapter === 'level'`)
+      await player.do('Take the level', async (hands) => { await player.says('y', /Take level 4/); hands.tap('y') })
+      await player.until('it asks who is next', title('Who is next?'))
+      await player.look()
+      await player.do('The one on whom the light is', async (hands) => { await player.says('a', /Go up/); hands.tap('a') })
+      await player.until('it is about somebody else, and their class', `studio.desk.selected !== studio.desk.party[0] && document.querySelector('dialog.cs')?.dataset.chapter === 'class'`)
     },
   },
 ]
