@@ -8,7 +8,7 @@ import type { Tale } from './tale.ts'
 /** Through what one can begin a fight with: beside each other, or a row on. */
 const WAY_KEYS: Readonly<Record<string, number>> = { arrowleft: -1, arrowright: 1, arrowup: -WAYS_IN_ROW, arrowdown: WAYS_IN_ROW }
 /** Says whether the key meant the story. */
-export function taleKey({ desk, stage, dreams, overture }: Studio, tale: Tale, { key: raw, code, repeat, shiftKey, target }: KeyboardEvent): boolean {
+export function taleKey({ desk, stage, dreams, overture, recap }: Studio, tale: Tale, { key: raw, code, repeat, shiftKey, target }: KeyboardEvent): boolean {
   const key = raw.toLowerCase()
   const once = (run: () => void) => { if (!repeat) run(); return true }
   // A sequence has the camera: one can skip it, and nothing else.
@@ -91,6 +91,7 @@ export function taleKey({ desk, stage, dreams, overture }: Studio, tale: Tale, {
   if (key === ' ' && !onButton) return once(() => { if (tale.walking || tale.aims || !desk?.preparing.isThere) tale.skip(); else desk.preparing.open() })
   if (key === 'z' && tale.ready.canTakeBack) return once(() => tale.ready.takeBack())
   if (key === 'escape' && tale.aims) return once(() => void desk?.unaim(true))
+  if (key === 'f' && shiftKey && recap.offered) return once(() => recap.page())
   if (key === 'f') return once(() => { if (tale.leader) stage?.focus(tale.leader) })
   if (key === 'tab' && (target === document.body || !onButton)) return once(() => desk?.next(shiftKey ? -1 : 1))
   return key === 'l' || key === 'enter' && !onButton

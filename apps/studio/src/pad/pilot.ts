@@ -16,9 +16,10 @@ import { hasSets, nextFilledSet, setsNow } from '../game/sets.ts'
 import type { Studio } from '../studio.ts'
 import type { Atlas } from '../story/atlas.ts'
 import type { Counter } from '../story/goods.ts'
+import type { Replay } from '../game/replay.ts'
 import { useWords, type Tale } from '../story/tale.ts'
 import { inTheWay } from '../gui/screen.ts'
-import { AWAY, GOT_IT } from './view.ts'
+import { AWAY, LOOK_BACK, GOT_IT } from './view.ts'
 import { carries, drawn, follow, glide, neighbour, reads, settle, towards, type Spot } from './steer.ts'
 
 const TURN = 2.4
@@ -448,10 +449,10 @@ export class Pilot {
       if (popped) this.#enter('[data-first]', ENDING)
       // The score has asked something: afterwards the light is on it again.
       else if (asked?.matches('.g-helpers, .g-written-ask') && this.#score?.open && !this.#score.playing) this.#climb()
-      else if (!openChapter(this.#studio) && !tale?.goods && !desk?.bestiary.looking) this.#leave()
+      else if (!openChapter(this.#studio) && !this.#studio.recap.open && !tale?.goods && !desk?.bestiary.looking) this.#leave()
     }
     const chapter = openChapter(this.#studio)
-    const page = tale?.goods ? 'goods' : chapter ? `${chapter}${isBehind(desk?.page) ? ` ${desk!.page}` : ''} ${desk?.selected}${chapter === 'map' && desk?.inQuests ? ' quests' : ''}` : desk?.bestiary.looking ? 'look' : null
+    const page = this.#studio.recap.now ? (document.querySelector('[data-ui-window=replay]') ? 'replay' : null) : tale?.goods ? 'goods' : chapter ? `${chapter}${isBehind(desk?.page) ? ` ${desk!.page}` : ''} ${desk?.selected}${chapter === 'map' && desk?.inQuests ? ' quests' : ''}` : desk?.bestiary.looking ? 'look' : null
     if (page !== before.page && (page === null || document.querySelector(WINDOW))) {
       const opened = before.page === null || before.page.split(' ')[0] !== page?.split(' ')[0]
       before.page = page
@@ -564,6 +565,8 @@ export class Pilot {
     const { dreams } = this.#studio
     if (dreams.holds) return [{ name: 'dream', stops: true, deeds: { ...nothing, a: { words: 'Skip', quiet: true, run: () => { if (this.#calm === 0) dreams.skip() } }, b: { words: 'Skip', quiet: true, run: () => dreams.skip() } } }]
     const { overture } = this.#studio
+    const { recap: replay } = this.#studio
+    if (replay.now) return [this.#replay(replay)]
     if (overture.now) return [{ name: 'overture', stops: true, deeds: { ...nothing, a: { words: 'Go on', run: () => { if (this.#calm === 0) overture.end() } }, ...Object.fromEntries((['b', 'x', 'y'] as const).map((it) => [it, { words: '', quiet: true, run: () => { if (this.#calm === 0) overture.end() } }])) } }]
     const table = [common, roaming ? this.#roam(roaming) : this.#table()]
     if (roaming?.night) return [...table, { name: 'night', stops: true, deeds: { ...nothing, 'left-stick': { words: '', quiet: true }, a: { words: roaming.raid ? 'To arms' : 'Get up', run: () => { if (this.#calm === 0) void roaming.wake() } }, b: { words: '', run: () => void roaming.wake() } } }]
@@ -650,7 +653,7 @@ export class Pilot {
       b: hurdle ? { words: 'Stay here', run: () => tale.decline() } : { ...back, ...(tale.aims || this.#picked ? {} : this.#sets('')) },
       x: disarmable ? { words: `Disarm (${tale.disarmWords(disarmable)})`, run: () => { if (this.#calm === 0) void tale.disarm(disarmable.key) } } : tale.aims ? { words: '', run: () => desk.backToBar() } : this.#skills(),
       left: { ...(hasSets(this.#studio) && !tale.aims ? { words: 'Weapons', run: () => nextFilledSet(this.#studio) } : { words: '', quiet: true, run: () => this.#changeStick(tale) }), ...(desk.party.length > 1 ? { hold: { words: '', keys: 'Shift P', run: () => aloneItem(tale, desk).run() } } : {}) }, up: { ...straight('formation', 'Formation'), ...(!tale.aims && whoRises(this.#studio).length + whoChooses(this.#studio).length > 0 ? { hold: { words: whoRises(this.#studio).length > 0 ? 'New level' : 'Still to choose', keys: 'Shift H', run: () => void openLevel(this.#studio) } } : {}) }, right: straight('gear', 'Gear'), down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', run: () => tale.sneak() },
-      y: tale.finish !== null ? { words: tale.finish, run: () => tale.confirm() } : tale.inRounds ? { words: 'End round', run: () => tale.endRound(), ...ready } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: tale.canTakeAll(this.#hit) ? 'Take all' : '', run: () => { const hit = this.#hit; this.#picked = null; void tale.takeAll(hit) }, ...ready },
+      y: tale.finish !== null ? { words: tale.finish, run: () => tale.confirm() } : tale.inRounds ? { words: 'End round', run: () => tale.endRound(), ...ready } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : this.#studio.recap.offered && !tale.canTakeAll(this.#hit) ? { words: LOOK_BACK, run: () => this.#studio.recap.page(), ...ready } : { words: tale.canTakeAll(this.#hit) ? 'Take all' : '', run: () => { const hit = this.#hit; this.#picked = null; void tale.takeAll(hit) }, ...ready },
       lb: next(-1), rb: next(1),
       lt: { ...other(-1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
       rt: { ...other(1), hold: { words: 'Orders', after: WHEEL, run: wheel('orders') } },
@@ -774,6 +777,18 @@ export class Pilot {
     }
     deeds['up'] = { words: group && !inside && !(carried && isGroup(carried.what)) ? 'Into the group' : '', quiet: true }
     return deeds
+  }
+  /** Looking back at a fight: its film, or the page after it. What the buttons of the page do stands in the markup. */
+  #replay(replay: Replay): Layer {
+    const calm = (run: () => void) => () => { if (this.#calm === 0) run() }
+    const quiet = { ...nothing, 'left-stick': { words: '', quiet: true } }
+    if (replay.now?.at === 'film') {
+      const { film: { list, index, back } } = replay.now
+      const next = { words: '', quiet: true, run: () => replay.step(1) }
+      const before = { words: index > 0 ? 'Before' : list.length > 1 ? 'Once more' : '', run: () => replay.step(-1) }
+      return { name: 'replay', stops: true, deeds: { ...quiet, a: { words: index + 1 < list.length ? 'Next' : 'To the page', run: calm(() => replay.step(1)) }, b: { words: back ? 'Back' : 'Skip the film', run: calm(() => replay.page()) }, lb: before, rb: next, left: { ...before, words: '', quiet: true }, right: next } }
+    }
+    return { name: 'replay', stops: true, deeds: { ...quiet, 'right-stick': { words: '', quiet: true }, dpad: { words: 'Choose' }, a: { words: 'Press', run: calm(() => this.#focus.press()) }, ...this.#own(document.querySelector(WINDOW)) } }
   }
   /** The bag, and what lies beside it. What Y, the right stick and View do stands in the markup. */
   #goods(goods: Counter): Layer {

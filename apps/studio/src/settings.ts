@@ -4,6 +4,7 @@ import { ownQualityFrom, type Criticals, type Follow, type Level, type OwnQualit
 import { keySwaps, type KeySwaps } from '@fukuro/ui'
 import { currentActor, type Content, type GameState } from '@fukuro/rules'
 import type { OvertureLook } from './game/overture.ts'
+import type { ReplayWish } from './game/replay.ts'
 import type { OnBreak } from './game/score.ts'
 import type { DiceShown } from './game/tray.ts'
 import type { LightningLook } from './game/weather.ts'
@@ -68,6 +69,8 @@ export interface Settings {
   follow: Follow
   /** How critical hits are shown. */
   criticals: Criticals
+  /** Whether a won fight is shown again. Only where the game has it. */
+  replay: ReplayWish
   /** Whose rolls are explained on the table. */
   rolls: DiceShown
   /** A look for the whole picture. Empty: what the scene says. "none": never one. */
@@ -88,9 +91,10 @@ const gentle = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-
 export const LIGHTNINGS: readonly (readonly [LightningLook, string])[] = [['full', 'With flicker'], ['soft', 'A soft glow'], ['off', 'None']]
 export const FOLLOWS: readonly (readonly [Follow, string])[] = [['target', 'Whoever acts, and their target'], ['actor', 'Whoever acts'], ['mine', 'Only my heroes'], ['never', 'Never']]
 export const CRITICALS: readonly (readonly [Criticals, string])[] = [['short', 'Slow motion, short'], ['great', 'Slow motion, all around'], ['none', 'Like every blow']]
+export const REPLAYS: readonly (readonly [ReplayWish, string])[] = [['game', 'As the game has it'], ['always', 'After every one'], ['asked', 'Only when I ask'], ['never', 'Never']]
 /** It was yes or no once. */
 const followFrom = (kept: unknown): Follow => (kept === false ? 'never' : FOLLOWS.find(([way]) => way === kept)?.[0] ?? DEFAULTS.follow)
-export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, battle: 'same', stops: true, opening: 'full', showBlocked: false, showUses: false, hints: true, minimap: 'view', showAround: true, showGrid: true, showTeam: true, asksToWalk: true, upscale: true, steady: false, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, talk: 0.3, ducking: true, effects: 0.7, showCamera: false, follow: gentle ? 'actor' : 'target', criticals: gentle ? 'none' : 'short', rolls: 'all', look: '', lightning: gentle ? 'soft' : 'full', size: 1, keys: {}, onBreak: 'ask', endTurns: false }
+export const DEFAULTS: Settings = { quality: 'auto', ownQuality: null, limit: 0, calm: true, speed: 1, others: 1, haste: 2, battle: 'same', stops: true, opening: 'full', showBlocked: false, showUses: false, hints: true, minimap: 'view', showAround: true, showGrid: true, showTeam: true, asksToWalk: true, upscale: true, steady: false, showPace: false, volume: 0.8, dice: 0.8, music: 0.5, talk: 0.3, ducking: true, effects: 0.7, showCamera: false, follow: gentle ? 'actor' : 'target', criticals: gentle ? 'none' : 'short', replay: gentle ? 'asked' : 'game', rolls: 'all', look: '', lightning: gentle ? 'soft' : 'full', size: 1, keys: {}, onBreak: 'ask', endTurns: false }
 
 /** What was kept, with whatever has been added since. Whoever kept one volume for voices and dice keeps it for both. */
 export function settingsFrom(kept: Partial<Omit<Settings, 'follow'>> & { follow?: Follow | boolean }): Settings {

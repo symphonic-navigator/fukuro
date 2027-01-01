@@ -8,11 +8,11 @@ import { momentsShown, newsNow } from './screen.ts'
 export function News({ studio }: { studio: Studio }) {
   const messages = studio.session?.messages
   // While a sequence has the camera they wait, and their time with them.
-  const news = !messages || studio.tale?.showing ? [] : newsNow(studio)
+  const news = !messages || studio.tale?.showing || studio.recap.open ? [] : newsNow(studio)
   // One that is taken away from under the mouse, such as by a page, never tells that the mouse has left.
   const none = news.length === 0
   useEffect(() => { if (none) messages?.hold(false) }, [none, messages])
-  if (!messages || studio.tale?.showing) return null
+  if (!messages || studio.tale?.showing || studio.recap.open) return null
   return (
     <>
       {[...news, ...momentsShown(studio)].map((it) => <Clock key={it.id} of={it} messages={messages} />)}

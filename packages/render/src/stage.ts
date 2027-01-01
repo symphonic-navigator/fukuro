@@ -83,7 +83,7 @@ const [seen, sight, room] = [new Frustum(), new Matrix4(), new Sphere()]
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
 const BLUE = new Color(BOLT)
 /** Somebody who rushes at somebody. `dash`: which way. `creeps`: time holds its breath, and they go on by a hair from there. `go` ends that. */
-interface Rushing { trail: RushTrail; dash: { x: number; y: number }; creeps: { x: number; y: number; for: number } | null; go: (() => void) | null }
+interface Rushing { trail: RushTrail; dash: { x: number; y: number }; creeps: { x: number; y: number; for: number } | null; go: (() => void) | null; /** Stopped for good: they do not run on. */ halted?: true }
 /** How far a blow out of a rush has got when they arrive, as a share of it. It lands at half. */
 const RAISED = 0.28
 
@@ -761,10 +761,10 @@ export class Stage {
 
   // ---- what happens ----
 
-  /** Plays cues: the steps one after the other, the cues inside a step together. */
-  async play(steps: Cue[][]): Promise<void> {
+  /** Plays cues: the steps one after the other, the cues inside a step together. `on`: asked before every step whether it shall still go on, for whoever may want to see something else meanwhile. */
+  async play(steps: Cue[][], on: () => boolean = () => true): Promise<void> {
     for (const [i, step] of steps.entries()) {
-      if (this.#disposed) return
+      if (this.#disposed || !on()) return
       if (this.#staged && step.some((cue) => WAITS.has(cue.type))) await this.#staged.over
       const aim = aimOf(steps, i)
       if (aim) (aim.who.forEach((id) => this.#accompany(id)), this.aim(aim))
@@ -784,6 +784,7 @@ export class Stage {
   halt(): void {
     this.#sounds = []
     this.#staged?.end()
+    for (const [id, rush] of [...this.#rushes]) (rush.halted = true, this.#endRush(id))
     for (const tween of [...this.#tweens]) {
       this.#tweens.delete(tween)
       tween.done()
@@ -1051,6 +1052,7 @@ export class Stage {
       const back = standing ? 0.14 : 0
       await this.#tween(waits, (t) => { if (back > 0) actor.object.position.set(x - (first.dx / long) * back * ease(Math.min(1, t * 1.4)), actor.object.position.y, z - (first.dy / long) * back * ease(Math.min(1, t * 1.4))) }, 1)
     }
+    if (rush.halted) return
     const { x: fromX, z: fromZ } = actor.object.position
     this.#awake(rush)
     this.#sound(cue, 0, () => actor.object.position)

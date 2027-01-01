@@ -29,6 +29,7 @@ function Goods({ data, orders, party, choose }: PartProps<'goods'>) {
       <Shelf side="there" data={data} orders={orders} choose={choose} />
       <aside className="g-counter">
         {!trades && <Together data={data} orders={orders} />}
+        {data.canLookBack && <button type="button" className="btn g-look-back" tabIndex={-1} data-ui-skip data-ui-key="back" data-ui-words="Look back" title="Who has done what, and the best moments again (Z)" onClick={() => orders.lookBack()}><Cap name="back" />Look back at the fight</button>}
         <div className="g-about" data-ui-scroll>
           {about && ware ? (
             <ItemCard of={about}>
