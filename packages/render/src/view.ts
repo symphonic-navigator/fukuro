@@ -51,6 +51,8 @@ export interface ActorView {
   health?: number
   /** lying: on the ground but alive. sitting: has had enough, and sits where it stood. */
   posture: 'standing' | 'prone' | 'lying' | 'dead' | 'sitting'
+  /** The movement they stay in until this is gone, such as sitting on the ground. Whoever walks or fights leaves it. */
+  stays?: string
   /** Half transparent. */
   faint?: boolean
   /** One of the party. A dark landscape can give them light. */

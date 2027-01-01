@@ -7,7 +7,7 @@ import { earn, overcome } from './experience.ts'
 import { leaveBehind } from './loot.ts'
 import { activeParty, isFull, joinParty, leaveParty, sleepers } from './party.ts'
 import { welcome } from './march.ts'
-import { newRun, SETTINGS, type RunSettings, type RunState } from './run.ts'
+import { newRun, SETTINGS, type RunSettings, type RunState, type Sent } from './run.ts'
 import { helped, helpsWith, totalWithHelp } from './help.ts'
 import { pointsLeft, withPoints, type RerollRules } from './points.ts'
 import { readPreparations } from './preparing.ts'
@@ -43,6 +43,10 @@ function withReturned(before: StoryWorld, world: StoryWorld): StoryWorld {
   const back = Object.values(world.game.creatures).filter((c) => c.link && !c.dead && before.game.creatures[c.id]?.dead && world.places[c.id]).map((c) => c.id)
   return back.length === 0 ? world : { ...world, places: Object.fromEntries(Object.entries(world.places).filter(([id]) => !back.includes(id))) }
 }
+
+/** Whether a character is in this scene right now, in the party or not. */
+const isPresent = (world: StoryWorld, character: string, creature: string): boolean =>
+  world.here.includes(character) || (world.game.party.some((m) => m.creature === creature && m.as !== 'reserve') && !isElsewhere(world, creature))
 
 /** Words of a game on top of what the rules know. "who" is a creature. */
 export interface StoryWords {
@@ -224,7 +228,13 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         part: { params: { character: 'character' }, doc: 'Somebody leaves the party, but stays where they are.' },
         lose: { params: { character: 'character', 'berserk?': 'flag' }, doc: 'A companion is lost for good and turns against the party, with all they wear. They strike at whoever is closest; with "berserk: false" they fight with a clear head, on the side of the enemies. The main character is never lost. "join" brings somebody back.' },
         arrive: { changes: 'nothing', params: { character: 'character', 'in?': 'any' }, doc: 'Somebody comes to where the party is. With "in", the name of the file of another scene, they go there instead, and the party finds them at their place, whether it has been there or not.' },
-        'go-to': { changes: 'nothing', params: { character: 'character', to: 'any' }, doc: 'Somebody who is here, and not of the party, stands somewhere else in this scene from now on. "to" is party, for a place beside whoever leads it, home, for their own place in the scene, or the key of a spot, an object or a passage. They are there at once: a sequence can show the way with stage.walk().' },
+        'go-to': {
+          changes: 'nothing', params: { character: 'character', to: 'any', 'facing?': 'number', 'exactly?': 'flag', 'walks?': 'flag' },
+          doc: 'Somebody who is here stands somewhere else in this scene from now on. "to" is party, for a place beside whoever leads it, home, for their own place in the scene, the key of a spot, an object or a passage, a place in squares such as [16.5, 12.5], or a character: then they are shoulder to shoulder, at the left hand of that one. "facing" is where they look, in degrees: 0 toward greater y, 90 toward greater x. With "exactly" whoever stands there makes room. They are there at once: a sequence can show the way with stage.walk(). With "walks", and only to home, they go there on their own feet.',
+        },
+        gather: { changes: 'nothing', params: { to: 'any', 'toward?': 'any' }, doc: 'The party stands around a place from now on, such as at the side of a stage, where it is not in the way of the camera. Whoever stays in a movement is left alone. "to" is the key of a spot, an object or a passage, a place in squares, or a character. "toward" is what they look at, named in the same way.' },
+        'stay-in': { changes: 'nothing', params: { character: 'character', movement: 'text' }, doc: 'Somebody who is here does a movement and stays in it, such as sitting on the ground, until they walk, fight or "get-up". The movement says with its marks "stays" and "rises" between which moments they stay.' },
+        'get-up': { changes: 'nothing', params: { character: 'character' }, doc: 'Somebody does the rest of the movement they stay in, and is on their feet again.' },
         'set-object': { changes: 'nothing', params: { object: 'any', to: 'any' }, doc: 'A door, trapdoor or lever of the scene gets another state: open, closed, locked, up or down. A trap: armed, disarmed or sprung, without anything happening to anybody. One of another scene is called by its file and its key, such as mill/gate.' },
         'show-secret': { changes: 'nothing', params: { secret: 'any' }, doc: 'A hidden thing of the scene is known from now on, without a roll: somebody has told of it, or the time for it has come. A chest hidden behind it is there. A trap is called by its own key. One of another scene is called by its file and its key, such as mill/loose-board.' },
         overcome: { params: { character: 'character', 'times?': 'number' }, doc: 'The party has got the better of somebody without a fight. It is worth as much experience as beating them, and only once. "times": as if there were so many of them.' },
@@ -408,14 +418,32 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
           if (effect.with['in'] !== undefined && world.scene !== null && effect.with['in'] !== world.scene) return sendElsewhere(world, String(effect.with['in']), character, creature)
           return { ...fetched(world, character, creature), here: [...without(world.here, character), character] }
         case 'go-to': {
-          if (creature === undefined || !world.here.includes(character)) return world
-          // Whoever has no place gets one: arrivals().
-          const { [creature]: _place, ...places } = world.places
+          if (creature === undefined || !isPresent(world, character, creature)) return world
           const { [creature]: _walk, ...walks } = world.walks
           const { [creature]: _errand, ...errands } = world.errands
           const { [creature]: _sent, ...sent } = world.sent ?? {}
-          const to = String(effect.with['to'])
-          return { ...world, places, walks, errands, sent: to === 'home' ? sent : { ...sent, [creature]: to } }
+          const { to, facing, exactly, walks: onFoot } = effect.with
+          const goal: Sent = { to: to as Sent['to'], ...(typeof facing === 'number' ? { facing } : {}), ...(exactly === true ? { exactly } : {}), ...(onFoot === true && to === 'home' ? { walks: true } : {}) }
+          // Whoever has no place gets one: arrivals().
+          const { [creature]: place, ...places } = world.places
+          return { ...world, places: goal.walks && place ? world.places : places, walks, errands, sent: { ...sent, [creature]: goal } }
+        }
+        case 'gather': {
+          const ours = party(world).present.flatMap((c) => creatureOf(world, c) ?? []).filter((id) => !world.staying?.[id])
+          const all = new Set([...ours, ...Object.values(world.game.creatures).filter((c) => c.link && ours.includes(c.link.to)).map((c) => c.id)])
+          const rest = <T>(of: Readonly<Record<string, T>>): Record<string, T> => Object.fromEntries(Object.entries(of).filter(([id]) => !all.has(id)))
+          const goal = { to: effect.with['to'] as Sent['to'], ...(effect.with['toward'] === undefined ? {} : { toward: effect.with['toward'] as Sent['to'] }) }
+          return { ...world, places: rest(world.places), walks: rest(world.walks), sent: { ...world.sent, ...Object.fromEntries(ours.map((id) => [id, goal])) } }
+        }
+        case 'stay-in': {
+          const movement = String(effect.with['movement'])
+          if (creature === undefined || !isPresent(world, character, creature) || world.staying?.[creature]?.movement === movement) return world
+          return { ...world, staying: { ...world.staying, [creature]: { movement } } }
+        }
+        case 'get-up': {
+          if (creature === undefined || !world.staying?.[creature]) return world
+          const { [creature]: _staying, ...staying } = world.staying
+          return { ...world, staying }
         }
         case 'overcome':
           if (creature === undefined) throw new Error(`${character} cannot be overcome: nobody has said which creature of the rules they are.`)

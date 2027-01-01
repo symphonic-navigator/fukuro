@@ -3,7 +3,7 @@ import {
   SEQUENCE_OUTCOME, type SequenceSound, type SequenceVoice, type SequenceWalk, standIn, walkerOf, beginsAt, sameAround, INJURED, breakageOf, strongest, act, groupOf, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, afterLastBlow, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, sneakingSquares, spotsFor, standings, creptThrows, whyNoRest, whyNoSwap, whyNoVisit, hasRaids, nightHere, raidTonight, type NightHere, feed, hungryAt, sleepThrough, supperOf, type Supper,
   type Coat, type Companion, type FightScript, type NightScript, type GoodsDeps, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   changedClothes, wornByParty,
-  belongsToParty, leftBehind, coins, dropItems, forSale, isForSale, keeping, load, lookedAt, markNew, moneyIn, stacksOf, type Stack, unsellable, seatOf, restsHere, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
+  belongsToParty, leftBehind, coins, dropItems, forSale, isForSale, keeping, load, lookedAt, markNew, moneyIn, stacksOf, type Stack, unsellable, seatOf, restsHere, movementKept, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, AT_PIN, dropPin, followPin, leavePin, pinAt, pinGoal, pinOf, setPin, questGoals, withParts, storeyAt, storeysOf, shapesOf, type ShapeNow, type Guide, type OtherScenes, type Pin, type PlayerMap, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, findsOf, isBlow, isStrike, kit, tells, throwsOf, fallTogether, type Ability,
   eyeOf, gazes, RUN, foesInSight, isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, bestPicker, type Picker, triedLock, triedTrap, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril, regroup, setOff,
   fileNotes, libraryOf, notesOf, readNote, isNeedless,
@@ -564,6 +564,8 @@ export class Tale {
     return this.#read((w) => ids.map((id) => {
       const view = { ...actorOf(w, id, { x: 0, y: 0 }), facing: this.places[id]!.facing, ...this.#seat(id) }
       if (view.posture === 'standing' && restsHere(this.now.world, this.scene, id)) view.posture = 'sitting'
+      const stays = this.fighting && this.session.real.state.encounter?.positions[id] ? null : movementKept(this.now.world, id)
+      if (view.posture === 'standing' && stays) view.stays = stays
       const { x, y, height } = this.places[id]!
       view.at = { x: x - view.space / 2, y: y - view.space / 2, height }
       // Bars over everybody's head belong to fights. Between them only wounds count.
@@ -2320,7 +2322,7 @@ export class Tale {
     this.#facing = voice ?? this.#facing
     const front = this.inFront(this.talker)
     const at = front && this.middleOf(front)
-    if (id && at && id !== front && !this.#active().includes(id)) this.#face(id, at)
+    if (id && at && id !== front && !this.#active().includes(id) && movementKept(this.game.world, id) === null) this.#face(id, at)
   }
   #facing: string | null = null
 

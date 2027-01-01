@@ -48,6 +48,8 @@ Use this when people shall sit in a tavern, on a throne or around a table. A thi
    - { key: old-dog, monster: creature.companion-dog, at: [6, 3], rests: true, side: bystanders }
    ```
 
+7. **For one moment of the story**, sitting down before everybody's eyes, beside a friend, hand in hand: a movement that stays, with the effects `stay-in` and `get-up`. See "Stay in a movement" in [show-a-sequence.md](show-a-sequence.md).
+
 ## Check
 
 ```sh

@@ -2,7 +2,7 @@
 import { bonesOf, BodyShaper, expressionOf, EYE, Follower, HEAD, LOOSE, mimicOf, placed, SEAM, settle, SPEAKING, speakingFace, slacken, stoop, type BodyFile, type BodyInfo, type Drawn, type Mimic, type Shape, type Slice, type Surface, type Turn, type Turns, type Vec, type WornInfo } from '@fukuro/body'
 import { Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshStandardNodeMaterial, NoColorSpace, QuaternionKeyframeTrack, RepeatWrapping, Skeleton, SkinnedMesh, SRGBColorSpace, Texture, Vector3, Vector4, VectorKeyframeTrack, type Interpolant, type Node, type Object3D } from 'three/webgpu'
 import { abs, atan, attribute, Fn, If, cos, cross, dFdx, dFdy, dot, equal, float, fwidth, inverseSqrt, max, min, mix, normalMap, normalView, positionView, select, sin, smoothstep, step, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
-import { bake, earsAlone, tailAlone, wingsAlone, type Library, type Mover, type Moves } from '@fukuro/movement'
+import { bake, earsAlone, markAt, tailAlone, wingsAlone, type Library, type Mover, type Moves } from '@fukuro/movement'
 import { LASTING, type Figure, type PoseName } from './catalog.ts'
 import { modelFigure, sampledOf, upright, type Dress, type Learned, type Model, type ModelInfo, type Sampled } from './model.ts'
 import { figureGlow, dissolving } from './shared.ts'
@@ -578,6 +578,11 @@ export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<M
   }
   return { ...figure, speak, seen: (pixels) => show(pixels > (now === 'close' ? CLOSE * 0.9 : CLOSE) ? 'close' : pixels > (now === 'far' ? MIDDLE * 1.1 : MIDDLE) ? 'middle' : 'far') }
 }
+/** Between its marks "stays" and "rises" somebody can stay in a movement. */
+function staysOf(all: Library, movement: string): Pick<Learned, 'stays'> {
+  const [from, to] = [markAt(all, movement, 'stays'), markAt(all, movement, 'rises')]
+  return from === undefined ? {} : { stays: [from, Math.max(from, to ?? from)] }
+}
 /** Bakes single movements when they are needed, each once, until the movements of the game change. */
 function learnerOf(repertoire: () => Library, mover: Mover): (movement: string) => Learned | null {
   let from: Library | null = null
@@ -588,7 +593,7 @@ function learnerOf(repertoire: () => Library, mover: Mover): (movement: string) 
     from = all
     if (!Object.hasOwn(all, movement)) return null
     const baked = known.has(movement) ? null : bake(all, movement, mover)
-    if (baked) known.set(movement, { clip: sampledOf(baked), seconds: baked.seconds })
+    if (baked) known.set(movement, { clip: sampledOf(baked), seconds: baked.seconds, ...staysOf(all, movement) })
     return known.get(movement) ?? null
   }
 }

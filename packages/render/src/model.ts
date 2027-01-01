@@ -285,7 +285,7 @@ export interface Dress { tints?: Tints; wears?: { bone: string; thing: Object3D 
   /** The model belongs to this figure alone, so it need not be copied. */ single?: boolean; /** Called when the bones have their pose, before the hands take what they hold. */ settle?: (name: PoseName, seconds: number, sits: boolean, clip: Sampled | null) => void;
   /** What the workshop has to know of its body. */ mover?: Mover
   /** Bakes a movement for its body, or null if there is none of this name. */ learn?: (movement: string) => Learned | null }
-export interface Learned { clip: Sampled; seconds: number }
+export interface Learned { clip: Sampled; seconds: number; /** Between which moments somebody can stay in it. */ stays?: readonly [number, number] }
 /** A new figure from the model. `right` and `left` are what it holds: grip at the origin, pointing up (+y). */
 /** Whoever does one of these has a hand free for something that stands beside them. */
 const CALM: ReadonlySet<PoseName> = new Set(['idle', 'talk', 'hurt'])
@@ -426,9 +426,9 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
       gesture(movement: string) {
         const learned = dress.learn!(movement)
         if (!learned) return null
-        const { clip, seconds } = learned
+        const { clip, seconds, stays } = learned
         for (const { bone: name } of clip.tracks) { const found = body.getObjectByName(name); if (found) bones.set(name, found) }
-        return { seconds, pose: (t: number) => show(`gesture ${movement}`, clip, Math.min(1, Math.max(0, t)) * clip.duration, t * seconds) }
+        return { seconds, ...(stays ? { stays } : {}), pose: (t: number, part = '') => show(`gesture ${movement} ${part}`, clip, Math.min(1, Math.max(0, t)) * clip.duration, t * seconds) }
       },
     } : {}),
   }

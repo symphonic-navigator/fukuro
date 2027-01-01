@@ -115,7 +115,7 @@ function goalFaults(story: string, quests: readonly QuestDef[], scenes: GameScen
     return there.includes(key) ? [] : [`the objective ${objective.id} of ${quest.id} is at "${where}", and no scene of this story has that key.${among([...new Set(there)])}`]
   }))))
 }
-function checkOne(scene: Scene, { content, library, catalog, scripts, nights = [], code, scenes, rooms }: Game, file: string | null): SceneProblem[] {
+function checkOne(scene: Scene, { content, library, catalog, scripts, nights = [], code, scenes, rooms, movements }: Game, file: string | null): SceneProblem[] {
   const problems: SceneProblem[] = []
   const say = (text: string, where = '') => problems.push({ severity: 'fault', code: 'other', where, text, line: text })
 
@@ -160,7 +160,7 @@ function checkOne(scene: Scene, { content, library, catalog, scripts, nights = [
   for (const o of scene.objects) if (o.kind === 'lever') for (const { set } of o.does) if (!objects.includes(set) && !scene.traps.some((t) => t.key === set)) say(`${o.key} sets off "${set}", which is not among the objects.${among([...objects, ...scene.traps.map((t) => t.key)])}`, `objects.${o.key}`)
   for (const [i, { through }] of scene.links.entries()) if (through !== undefined && !objects.includes(through)) say(`a link leads through "${through}", which is not among the objects.${among(objects)}`, `links.${i + 1}`)
   const deeds = scene.fights.flatMap((f) => f.events.flatMap((e, i) => e.do.flatMap((d) => ('effects' in d ? [{ effects: d.effects, where: `fights.${f.key}`, of: `the event ${e.key ?? i + 1} of the fight "${f.key}"` }] : []))))
-  if (scenes) for (const { effects, of, where } of deeds) for (const text of journeyFaults(effects, scenes, of)) say(text, where)
+  if (scenes) for (const { effects, of, where } of deeds) for (const text of journeyFaults(effects, { ...scenes, names: scenes.names, ...(movements ? { movements: movements() } : {}) }, of)) say(text, where)
   if (scene.story === undefined) {
     for (const { of, where } of deeds) say(`${of} has effects, but the scene has no story.`, where)
     return problems

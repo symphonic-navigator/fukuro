@@ -53,3 +53,10 @@ export function restsHere(world: StoryWorld, scene: Scene, id: string): boolean 
 /** On their feet: whoever walks, fights, goes along with the party, or is not alive. */
 const needed = (world: StoryWorld, id: string): boolean =>
   Boolean(world.walks[id]) || world.brawl?.sides[id] !== undefined || (world.game.creatures[id]?.dead ?? true) || world.game.party.some((m) => m.creature === id && m.as !== 'reserve')
+/** The movement somebody stays in right now, or null: whoever has gone elsewhere, walks, fights or is dead has stopped. */
+export function movementKept(world: StoryWorld, id: string): string | null {
+  const it = world.staying?.[id]
+  const place = world.places[id]
+  if (!it || !place || world.walks[id] || (world.game.creatures[id]?.dead ?? true) || (world.brawl && world.brawl.sides[id] !== undefined)) return null
+  return !it.at || Math.hypot(place.x - it.at.x, place.y - it.at.y) < 0.15 ? it.movement : null
+}

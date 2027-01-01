@@ -86,7 +86,18 @@ it('a hidden thing in another scene has to be there', () => {
 it('whoever is sent across a scene needs something of that name', () => {
   const others = { names: ['inn', 'broken'], find: (name: string) => (name === 'inn' ? scene('Inn', { spots: [{ key: 'stove', name: 'Stove', at: [2, 2], opens: 'dialogue.stove' }] }) : null) }
   const go = (to: string) => ({ do: 'go-to', with: { character: 'character.tam', to } })
-  expect(journeyFaults(['party', 'home', 'stove', 'oven'].map(go), others, 'x')).toEqual(['x: character.tam is sent to "oven", and no scene has a spot, an object or a passage of that name. Or write party or home.'])
+  expect(journeyFaults(['party', 'home', 'stove', 'oven'].map(go), others, 'x')).toEqual(['x: character.tam is sent to "oven", and no scene has a spot, an object or a passage of that name. Or write party, home, a character or a place such as [4, 7].'])
+})
+it('whoever is sent to somebody, to a place, or stays in a movement is looked at too', () => {
+  const others = { names: [], find: () => null, movements: ['kneel'] }
+  const go = (more: object) => ({ do: 'go-to', with: { character: 'character.tam', ...more } })
+  const stay = (movement: string) => ({ do: 'stay-in', with: { character: 'character.tam', movement } })
+  expect(journeyFaults([go({ to: [4, 7.5], facing: 90, exactly: true }), go({ to: 'character.host' }), go({ to: 'home', walks: true }), stay('kneel')], others, 'x')).toEqual([])
+  expect(journeyFaults([go({ to: [4] }), go({ to: 'party', walks: true }), stay('neel')], others, 'x')).toEqual([
+    'x: character.tam is sent to [4]. A place is two numbers, such as [4, 7].',
+    'x: character.tam can only walk home by themselves. Leave out "walks", or show the way in a sequence.',
+    'x: character.tam stays in the movement "neel", which is not there.',
+  ])
 })
 it('a look of the interface that nobody has drawn is a fault, wherever a story asks for it', () => {
   const others = { names: [], find: () => null, skins: ['driftwood', 'other'] }

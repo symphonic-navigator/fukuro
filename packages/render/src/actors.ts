@@ -2,7 +2,7 @@
 import { RESTING, type Mouth } from '@fukuro/body'
 import { CylinderGeometry, Color, Group, MathUtils, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RingGeometry, SkinnedMesh, TorusGeometry, Vector3, type Object3D } from 'three/webgpu'
 import { time, uniform } from 'three/tsl'
-import type { Catalog, Figure, LandAsset, PoseName } from './catalog.ts'
+import type { Catalog, Figure, Gesture, LandAsset, PoseName } from './catalog.ts'
 import { ORDER } from './hollows.ts'
 import { boundFigure } from './shared.ts'
 import { landed, USUAL } from './steps.ts'
@@ -34,6 +34,8 @@ export class Actor {
   acting: { name: PoseName; t: number; clip?: string } | null = null
   /** A single movement in between, such as a curtsy. */
   #gesture: { movement: string; seconds: number; pose: (t: number) => void; gone: number } | null = null
+  /** A movement it stays in. `rises`: it does the rest of it and is done. */
+  #stay: { movement: string; gesture: Gesture; gone: number; rises: boolean } | null = null
   walking = false
   /** Leans into it, in radians, and is drawn longer by this share: whoever rushes at somebody. */
   lean = 0
@@ -108,6 +110,8 @@ export class Actor {
     this.yaw = MathUtils.degToRad(view.facing ?? 0)
     this.apply(view)
     this.place(view.at)
+    // It has been like this for a while.
+    if (this.#stay) this.#stay.gone = this.#stay.gesture.stays?.[0] ?? this.#stay.gesture.seconds
   }
   #build(): Figure {
     const asset = this.#catalog.get(this.view.look.asset, 'figure')
@@ -162,6 +166,7 @@ export class Actor {
   }
   apply(view: ActorView): void {
     const key = JSON.stringify(view.look)
+    const stayed = this.view.stays
     this.view = view
     if (key !== this.#lookKey) {
       this.#lookKey = key
@@ -172,6 +177,8 @@ export class Actor {
       const wide = Math.max(0.6, view.space)
       for (const part of this.#feet) part.scale.set(wide, 1, wide)
     }
+    if (view.stays !== undefined && (view.stays !== stayed || !this.#stay)) this.#stayIn(view.stays)
+    if (view.stays === undefined && this.#stay) this.#stay.rises = true
     this.#showStand()
     this.#showGlow()
     ;(this.#rimColor.value as Color).set(view.posture === 'dead' ? '#444444' : view.color ?? '#444444')
@@ -195,10 +202,27 @@ export class Actor {
     this.#lit = null
     // The new body has to bake the movement for itself, and goes on where the old one was.
     if (this.#gesture) this.#gesture.pose = this.figure.gesture?.(this.#gesture.movement)?.pose ?? (() => {})
+    const gesture = this.#stay && this.figure.gesture?.(this.#stay.movement)
+    if (gesture) this.#stay!.gesture = gesture
+    else if (this.view.stays !== undefined) { this.#stayIn(this.view.stays); if (this.#stay) this.#stay.gone = this.#stay.gesture.stays?.[0] ?? this.#stay.gesture.seconds }
+  }
+  #stayIn(movement: string): void {
+    const gesture = this.figure.gesture?.(movement)
+    this.#stay = gesture ? { movement, gesture, gone: 0, rises: false } : null
+  }
+  /** One picture of the movement it stays in. */
+  #staysOn(dt: number): void {
+    const it = this.#stay!
+    const { seconds, stays: [from, to] = [seconds, seconds] } = it.gesture
+    it.gone += dt
+    if (it.rises) it.gone = Math.max(it.gone, to)
+    else if (it.gone >= to) it.gone = to > from ? from + ((it.gone - from) % (to - from)) : from
+    it.gesture.pose(Math.min(1, it.gone / seconds), it.rises ? 'rises' : '')
+    if (it.rises && it.gone >= seconds) this.#stay = null
   }
   /** Does a movement once and then goes on with what it did before. Null if it cannot right now: it sits, lies, walks or fights, or its body takes no movements. */
   gesture(movement: string): { seconds: number; stop(): void } | null {
-    if (this.sits || this.#sat > 0.01 || this.view.posture !== 'standing' || this.acting || this.walking || this.pace) return null
+    if (this.sits || this.#sat > 0.01 || this.view.posture !== 'standing' || this.acting || this.walking || this.pace || this.#stay) return null
     const found = this.figure.gesture?.(movement)
     if (!found) return null
     const own = { movement, ...found, gone: 0 }
@@ -225,11 +249,11 @@ export class Actor {
     this.#showGlow()
   }
   /** Whoever sits has no stand under the bench. */
-  #showStand(): void { for (const part of [this.#base, this.#rim]) part.visible = this.view.color !== undefined && this.#sat < 0.5 && !this.hangs }
+  #showStand(): void { for (const part of [this.#base, this.#rim]) part.visible = this.view.color !== undefined && this.#sat < 0.5 && !this.hangs && !this.#stay }
   /** What does not glow is not drawn. */
-  #showGlow(): void { this.#glow.visible = this.view.color !== undefined && this.#glowLevel.value > 0 }
+  #showGlow(): void { this.#glow.visible = this.view.color !== undefined && !this.#stay && this.#glowLevel.value > 0 }
   /** Its shadow changes from picture to picture, more than by breathing. */
-  get moving(): boolean { return this.acting !== null || this.figure.stirs?.() === true || this.lean !== 0 || this.#leans !== 0 || this.#gesture !== null || this.walking || Boolean(this.pace) || this.talking || this.#speaks > 0 || (this.#sat > 0.01 && this.#sat < 0.99) || this.#low !== (this.#crouches || (this.view.posture === 'sitting' && this.figure.seconds?.sit === undefined) ? 1 : 0) || Math.abs(FALLEN[this.view.posture] - this.fallen) > 0.01 || Math.abs(this.#turning) > 0.02 }
+  get moving(): boolean { return this.acting !== null || this.figure.stirs?.() === true || this.lean !== 0 || this.#leans !== 0 || this.#gesture !== null || this.#stay !== null || this.walking || Boolean(this.pace) || this.talking || this.#speaks > 0 || (this.#sat > 0.01 && this.#sat < 0.99) || this.#low !== (this.#crouches || (this.view.posture === 'sitting' && this.figure.seconds?.sit === undefined) ? 1 : 0) || Math.abs(FALLEN[this.view.posture] - this.fallen) > 0.01 || Math.abs(this.#turning) > 0.02 }
   #turning = 0
   turnTo(x: number, y: number): void {
     const { x: cx, y: cy } = this.center
@@ -268,7 +292,9 @@ export class Actor {
     this.figure.lie?.(this.fallen < 0.005 ? 0 : this.fallen)
     // Whatever is meant seriously goes before a gesture.
     if (this.#gesture && (this.acting || this.pace || this.walking || this.sits || this.fallen > 0.5 || (this.#gesture.gone += dt) >= this.#gesture.seconds)) this.#gesture = null
+    if (this.#stay && (this.acting || this.pace || this.walking || this.sits || this.fallen > 0.5)) this.#stay = null
     if (this.#gesture) this.#gesture.pose(this.#gesture.gone / this.#gesture.seconds)
+    else if (this.#stay) this.#staysOn(dt)
     else if (this.acting) this.figure.pose(this.acting.name, this.acting.t, undefined, this.acting.clip)
     else if (this.pace || this.walking) {
       const pace = this.pace ?? 0

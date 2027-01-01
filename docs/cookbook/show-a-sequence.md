@@ -103,6 +103,34 @@ You never put the camera by or fetch it back. The engine does (`camera.push(true
 
 Somebody goes away the other way round: `await stage.walk(who, { to: [14, 2], run: true })` first, and `go-to` with `to: home` after it. Let them begin and end where the camera does not look. Whoever is to be there at all needs `arrive` before it.
 
+**Stay in a movement.**
+
+`stage.move` shows a movement once, and then it is over. Whoever shall sit on the ground, kneel or hold a hand for the whole conversation that follows gets an effect, `stay-in`. They stay until `get-up`, or until they walk or fight. A save keeps it.
+
+```ts
+'friend-sits-down': {
+  doc: 'The friend sits down beside the warden, and both look at the gate.',
+  params: {},
+  effects: [
+    // Exactly there, looking toward greater y. Whoever stands in the way makes room.
+    { do: 'go-to', with: { character: 'character.warden', to: [9.5, 7.2], facing: 0, exactly: true } },
+    { do: 'stay-in', with: { character: 'character.warden', movement: 'sit-on-the-ground' } },
+    // The party steps aside, out of the picture.
+    { do: 'gather', with: { to: [6, 8], toward: 'character.warden' } },
+    // Shoulder to shoulder: at the left hand of the warden, looking where the warden looks.
+    { do: 'go-to', with: { character: 'character.friend', to: 'character.warden' } },
+    { do: 'stay-in', with: { character: 'character.friend', movement: 'sit-on-the-ground' } },
+  ],
+  async show(stage) { stage.next(); stage.next(); stage.next(); stage.next(); stage.next(); await stage.wait(4) },
+},
+```
+
+- The movement says when they stay: between its marks `stays` and `rises`, again and again. See [make-a-movement.md](make-a-movement.md).
+- From one `stay-in` into another they glide over. Let the second begin as the first one stays.
+- Write `stay-in` into the node that follows, too. Done twice it changes nothing.
+- `{ do: get-up, with: { character: … } }` in a later node lets them do the rest of it. `{ do: go-to, with: { character: …, to: home, walks: true } }` sends them back to their own place on their own feet, once the conversation is over.
+- Hands of two people meet where both movements say so. Shoulder to shoulder is 0.45 squares, 69 cm: a hand 34 cm `outward` is in the middle.
+
 **Beaten without a fight.**
 
 Somebody falls into a well, or is turned to stone. They are gone for good, and what they had shall not be missed. `leave-behind` lays it where they stand, and [the loot opens by itself](add-loot.md) if the game wants that after a fight. A conversation that follows waits until the window is closed.
