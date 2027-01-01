@@ -122,7 +122,7 @@ export interface LevelSheet {
   open: OpenPicks
   numbers: { name: string; before: number; after: number }[]
   /** What they can do from now on. */
-  gains: { name: string; text: string }[]
+  gains: { name: string; text: string; /** With what it was chosen for. */ pick: string }[]
   problem: string | null
 }
 const readNumbers = (state: GameState, content: Content, id: string) => look(state, content, (w) => {
@@ -131,7 +131,7 @@ const readNumbers = (state: GameState, content: Content, id: string) => look(sta
     ['Hit points', w.stat(id, 'hp').total], ['Attack', w.stat(id, 'attack', { tags: weapon.tags, weapon: weapon.ref, ability: weapon.ability, strength: weapon.strength }).total], ['Armor class', w.stat(id, 'ac').total],
     ['Fortitude', w.stat(id, 'save.fort').total], ['Reflex', w.stat(id, 'save.ref').total], ['Will', w.stat(id, 'save.will').total], ['Initiative', w.stat(id, 'initiative').total],
   ]
-  return { stats, features: new Map(w.actives(id).filter((a) => a.owner === id && a.instance.source === 'build').map((a) => [a.feature.id, { name: a.feature.name, text: a.feature.text ?? '' }])), slots: spellbooks(w, id).flatMap((b) => b.slots.map((n, level): [string, number] => [`${content.has(b.id) ? content.progression(b.id).name : b.id} spells, level ${level}`, n]).slice(1)) }
+  return { stats, features: new Map(w.actives(id).filter((a) => a.owner === id && a.instance.source === 'build').map((a) => [a.feature.id, { name: a.feature.name, text: a.feature.text ?? '', pick: typeof a.instance.state['choice'] === 'string' ? `${a.feature.id}:${a.instance.state['choice']}` : a.feature.id }])), slots: spellbooks(w, id).flatMap((b) => b.slots.map((n, level): [string, number] => [`${content.has(b.id) ? content.progression(b.id).name : b.id} spells, level ${level}`, n]).slice(1)) }
 })
 /** `slots`: also asks for spells to prepare. With a new level it does, because the level brings the slots. Between levels they are a matter of the page of the spells. */
 export function levelSheet(state: GameState, content: Content, id: string, up: LevelUp, { slots = up.into !== undefined }: { slots?: boolean } = {}): LevelSheet {

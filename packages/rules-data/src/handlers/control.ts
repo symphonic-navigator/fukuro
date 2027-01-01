@@ -77,6 +77,7 @@ export const CONTROL: AnyHandler[] = [
       if (int === null || int > (ctx.params['highest-int'] ?? Infinity)) return 'does not have the mind for it'
       return ctx.has(target, feature) ? 'is calm already' : ctx.has(target, tried) ? 'has been asked today' : null
     },
+    amounts: ({ bonus }) => [{ adds: bonus, to: 'on the check' }],
     run(ctx) {
       const { check, bonus, harder, feature, hours, tried } = ctx.params
       const goal = ctx.value(ctx.state.encounter && !ctx.state.encounter.calm ? ctx.params['in-fight'] ?? ctx.params.dc : ctx.params.dc)

@@ -16,6 +16,7 @@ import type { Studio } from '../studio.ts'
 
 export const ACTIONS = [['standard', 'Standard'], ['move', 'Move'], ['swift', 'Swift']] as const
 
+const LEVEL = 'a level is ready'
 const grown = new WeakMap<GameState, Map<string, string | null>>()
 /** What there is to choose for a hero, or null. Faces, sheets and the bar all ask, so it is worked out once for each state. */
 export function growthOf(w: World, id: string): string | null {
@@ -29,7 +30,15 @@ function growth(w: World, id: string): string | null {
   // A companion goes up with its master. What its class lets the player choose is asked for like anything else.
   const pet = creature.link?.by !== undefined
   if (creature.dead || creature.progressions.length === 0 || !w.state.party.some((m) => m.creature === (pet ? creature.link!.to : id))) return null
-  return !pet && progressOf(w, id).ready > 0 ? 'a level is ready' : isOpen(lastingPicks(openPicks(w, id))) ? 'something is still to be chosen' : null
+  return !pet && progressOf(w, id).ready > 0 ? LEVEL : isOpen(lastingPicks(openPicks(w, id))) ? 'something is still to be chosen' : null
+}
+/** Who goes up next when somebody is done: whoever has a level to take, and then whoever still has something to choose. */
+export function whoIsNext(state: GameState, content: Content, party: readonly string[], done: string): string[] {
+  return look(state, content, (w) => {
+    const all = party.filter((id) => id !== done && growthOf(w, id) !== null)
+    const level = (id: string) => growthOf(w, id) === LEVEL
+    return [...all.filter(level), ...all.filter((id) => !level(id))]
+  })
 }
 interface Known { hp: number; maxHp: number; up: boolean; color: string; growth: string | null; rises: boolean; plight: PersonPlight | null; dying: string | null }
 /** Reading a creature costs a little, and the pieces are drawn often. They are only read again when something has changed. */
@@ -41,7 +50,7 @@ function knownOf({ tale }: Studio, state: GameState, content: Content, id: strin
   if (!it) all.set(id, (it = look(state, content, (w): Known => {
     const plight = plightOf(w, id, tale ? settingsOf(tale.deps).held : undefined)
     return {
-      hp: w.hp(id), maxHp: w.stat(id, 'hp').total, up: w.isUp(id), color: colorOf(w, w.state.creatures[id]!), growth: growthOf(w, id), rises: growthOf(w, id) === 'a level is ready',
+      hp: w.hp(id), maxHp: w.stat(id, 'hp').total, up: w.isUp(id), color: colorOf(w, w.state.creatures[id]!), growth: growthOf(w, id), rises: growthOf(w, id) === LEVEL,
       dying: dyingWords(w, id) || null,
       plight: plight && { kind: plight.kind ?? 'confused', name: plight.name, text: plight.text, left: plight.left, words: plightWords(w, plight), ...symbolOfEffect(plight.feature, true, content) },
     }

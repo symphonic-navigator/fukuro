@@ -790,7 +790,7 @@ export interface MomentNow {
   going: boolean
 }
 /** A feat, or something that class, species or background bring. `from` says which of them, such as "Ranger, level 2: Combat Style". */
-export interface Learned { id: string; name: string; text: string; glyph: string; from: string }
+export interface Learned { id: string; name: string; text: string; glyph: string; from: string; /** What it comes to for this hero, if it depends on them: "+2 attacks of opportunity per round, from Dexterity bonus +2". */ comesTo?: string }
 export interface Pages {
   /** What one knows of quests. `chosen` is the quest or the note that is read. */
   journal: {

@@ -1,8 +1,9 @@
 // Pages on which one thing is chosen out of a few: species, sex, background, class, archetype, and what a class lets somebody pick. Whatever the light is on is
 // worn by the figure at once, and everything about it stands beside it.
-import { ABILITY_NAMES, birthright, insteadOf, outlook, type Ability, type Content, type OutlookStep } from '@fukuro/rules'
+import { ABILITY_NAMES, birthright, insteadOf, outlook, splitChoice, type Ability, type Content, type OutlookStep } from '@fukuro/rules'
 import { isGlyph, Plank, Told, type GlyphName } from '@fukuro/ui'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useMemo, type ReactNode } from 'react'
+import { bracketsOf } from '../../game/brackets.ts'
 import { chaptersOf, type ChapterId } from '../../game/chapters.ts'
 import { FIGURES } from '../../game/making.ts'
 import type { PickGroup } from '../../game/level.ts'
@@ -10,7 +11,7 @@ import { pickCards, pressPick, type Card } from '../../game/picking.ts'
 import { symbolOfClass } from '../../game/symbols.ts'
 import { signed } from '../../ui/parts.tsx'
 import { usePress } from './Lists.tsx'
-import { Cards, Detail, Gifts, Head, Option, Stage } from './parts.tsx'
+import { Cards, ComesTo, Detail, Gifts, Head, Option, Stage } from './parts.tsx'
 import { useLists, usePage } from './page.ts'
 
 interface One { id: string; name: string; text: string; glyph?: GlyphName | undefined; group?: string }
@@ -162,6 +163,7 @@ export function PickList({ group, name, text, stage }: { group: PickGroup; name:
   const press = usePress()
   const cards = pickCards(group, who.content)
   const looked = cards.find((it) => it.id === at) ?? cards.find((it) => it.on)
+  const comesTo = useMemo(() => { if (!looked || !who.known) return null; const { state, id } = who.as(); return bracketsOf(state, who.content, id, group.picked.find((it) => splitChoice(it)[0] === looked.id) ?? looked.id) }, [who.stamp, looked?.id])
   const left = group.room - group.picked.length
   const pick = (id: string) => {
     const did = pressPick(who.picks, group, who.content, id)
@@ -177,7 +179,7 @@ export function PickList({ group, name, text, stage }: { group: PickGroup; name:
         {stage ? <div className="cs-options" role="tabpanel" data-ui-lane><section>{cards.map(option)}</section></div>
           : <div className="cs-main"><Cards groups={[{ name: '', cards }]} empty="There is nothing to choose here." onPick={pick} /></div>}
         {stage}
-        <Detail>{looked ? <><h3>{looked.name}</h3><p><Told>{looked.text}</Told></p>{looked.because && <p className="g-bad">{looked.because}</p>}</> : <p className="g-soft">Nothing is chosen for you here.</p>}</Detail>
+        <Detail>{looked ? <><h3>{looked.name}</h3><p><Told>{looked.text}</Told><ComesTo of={comesTo} /></p>{looked.because && <p className="g-bad">{looked.because}</p>}</> : <p className="g-soft">Nothing is chosen for you here.</p>}</Detail>
       </div>
     </>
   )

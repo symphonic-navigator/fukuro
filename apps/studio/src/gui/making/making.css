@@ -63,6 +63,9 @@
 /* ---- going up a level ---- */
 .cs-new { color: var(--lamp) } .cs-who > .g-who { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0; min-height: 0; gap: calc(0.1 * var(--u)) } .cs-who > .g-who > * { flex: none } .cs-who > .g-who button { padding: calc(0.2 * var(--u)) } .cs-who > .g-who .g-face { width: calc(2.4 * var(--u)) } .cs-who > .g-who button > span:last-child:not(:only-child) { display: none }
 .cs-rise { justify-content: flex-start; max-width: calc(52 * var(--u)); gap: calc(1.4 * var(--u)); padding-top: calc(0.6 * var(--u)) } .cs-rise section { display: grid; gap: calc(0.5 * var(--u)); font-size: calc(1.15 * var(--u)) } .cs-rise dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(20 * var(--u)), 1fr)); gap: calc(0.3 * var(--u)) calc(3 * var(--u)) } .cs-rise dl > div { display: flex; justify-content: space-between; gap: calc(1 * var(--u)) } .cs-rise dt { color: var(--soft) } .cs-rise > p { font-size: calc(1.2 * var(--u)) }
+.cs-rise .cs-compare dd { white-space: nowrap }
+.cs-comes-to { font-weight: 600; color: var(--lamp) }
+.cs-next-ones { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(20 * var(--u)), 1fr)); gap: calc(0.6 * var(--u)) } .cs-next-ones .g-face { flex: none; width: calc(4 * var(--u)) }
 
 /* ---- lists ---- */
 .cs-two { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) calc(20 * var(--u)); gap: calc(1.4 * var(--u)) } .cs-main { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: calc(0.7 * var(--u)) } .cs-main > * { flex: none }

@@ -998,4 +998,33 @@ export const TASKS: Task[] = [
       await player.until('the page of the hero is there', 'studio.desk.page === "hero"')
     },
   },
+  {
+    name: 'Go up one after the other', scene: 'fire-at-the-ford', run: async (player) => {
+      const plan = 'studio.desk.plans.get(studio.desk.selected)'
+      const title = (text: string) => `document.querySelector('dialog.cs h2')?.textContent === '${text}'`
+      // Enough for level 4, and no more: each of them has one level to take.
+      await player.ask(`(() => {
+        const tale = ${TALE}, game = structuredClone(tale.game.world.game)
+        for (const { creature } of game.party) game.creatures[creature].experience = 9000
+        tale.game = { ...tale.game, world: { ...tale.game.world, game } }
+        studio.desk.select(game.party[0].creature)
+        tale.session.put(game)
+        tale.calm(); tale.showJournal(false)
+        return true
+      })()`)
+      await player.until('the way to the level is there', 'document.querySelector(".g-level-chip")', 20)
+      await player.do('Take the new level', async (hands) => { await player.says('up', /New level/, true); hands.hold('up'); hands.wait(0.8); hands.release('up') })
+      await player.until('the class is asked for', `document.querySelector('dialog.cs')?.dataset.chapter === 'class'`)
+      await player.look(0.6)
+      await player.do('Stay a fighter', async (hands) => { await lightOn(player, /Fighter/, 'up', 4); hands.tap('a') })
+      await player.until('the class is chosen', `${plan}?.into === 'class.fighter'`)
+      await player.do('The rest can wait', async (hands) => { await player.says('b', /What changes/); hands.tap('b') })
+      await player.until('the overview is there', `document.querySelector('dialog.cs')?.dataset.chapter === 'level'`)
+      await player.do('Take the level', async (hands) => { await player.says('y', /Take level 4/); hands.tap('y') })
+      await player.until('it asks who is next', title('Who is next?'))
+      await player.look()
+      await player.do('The one on whom the light is', async (hands) => { await player.says('a', /Go up/); hands.tap('a') })
+      await player.until('it is about somebody else, and their class', `studio.desk.selected !== studio.desk.party[0] && document.querySelector('dialog.cs')?.dataset.chapter === 'class'`)
+    },
+  },
 ]

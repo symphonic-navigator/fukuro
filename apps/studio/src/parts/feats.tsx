@@ -21,7 +21,7 @@ export default definePart({
           {chapters.length === 0 && <p className="g-none">Nothing has been learned yet.</p>}
           {chapters.map(({ title, feats }) => <section key={title}><h3>{title}</h3><div>{feats.map(row)}</div></section>)}
         </section>
-        <aside className="g-about" data-ui-scroll aria-live="polite">{about && <><h3>{about.name}</h3>{about.from && <p className="g-soft">{about.from}</p>}<p><Told>{about.text}</Told></p></>}</aside>
+        <aside className="g-about" data-ui-scroll aria-live="polite">{about && <><h3>{about.name}</h3>{about.from && <p className="g-soft">{about.from}</p>}<p><Told>{about.text}</Told>{about.comesTo && <> <b className="g-comes-to">({about.comesTo})</b></>}</p></>}</aside>
       </Page>
     )
   },
