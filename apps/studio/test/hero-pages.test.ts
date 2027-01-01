@@ -5,6 +5,7 @@ import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { expect, test, vi } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
+import { openLevel, whoChooses, whoRises } from '../src/game/rises.ts'
 import { learnedOf } from '../src/game/learned.ts'
 import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
@@ -380,6 +381,12 @@ test('the page of an animal leads to what is still to be chosen for it, and its 
   expect([page(wolf).data.choosing, page(wolf).data.progress, page(ids['ranger']!).data.choosing]).toEqual(['something is still to be chosen', null, null])
   page(wolf).orders.openLevels()
   expect(desk.page).toBe('level')
+  // On the road the sign for a new level leads to the animal too, once its master has nothing left to take.
+  const road = { ...studio, tale: { roaming: true, fighting: false } } as unknown as Studio
+  expect([whoRises(road), whoChooses(road)]).toEqual([[], [wolf]])
+  desk.select(ids['ranger']!)
+  expect([openLevel(road), desk.selected, desk.page]).toEqual([true, wolf, 'level'])
   session.put(change(session.snapshot.state, open, (w) => levelUp(w, wolf, { choices: { 'class.animal-companion': { trick: ['feature.dodge'] } } })).state)
   expect(page(wolf).data.choosing).toBeNull()
+  expect(whoChooses(road)).toEqual([])
 })
