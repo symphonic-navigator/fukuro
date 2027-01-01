@@ -142,6 +142,19 @@ export const TASKS: Task[] = [
   },
   // A hint stays as long as what it is about: somebody without a mouse has to get rid of it too.
   {
+    name: 'Answer a question about a lock: go back, then the second answer', scene: 'old-watchtower', run: async (player) => {
+      const ask = () => player.ask(`(() => { const object = ${TALE}.scene.objects.find((it) => it.key === 'strongroom'); ${TALE}.offer = { object, uses: ['pick', 'smash'] }; studio.set({}) })()`)
+      await ask()
+      await player.look(0.5)
+      await player.do('Leave it', async (hands) => { await player.says('b', /^Leave it$/); hands.tap('b') }, { often: true })
+      await player.until('nobody asks any more', `!${TALE}.offer`, 1)
+      await ask()
+      await player.look(0.5)
+      await player.do('Smash it open', async (hands) => { await player.says('x', /^Smash it open$/); hands.tap('x') }, { often: true })
+      await player.until('somebody does it', `!${TALE}.offer`, 1)
+    },
+  },
+  {
     name: 'Put a hint away while walking', scene: 'raven-bluff', run: async (player) => {
       await player.until('a hint is there', HINT, 12)
       await player.do('Walk', (hands) => { hands.push('left', UP); hands.wait(0.5) }, { often: true })
@@ -1118,7 +1131,7 @@ export const TASKS: Task[] = [
       await player.until('it is gone', '(studio.making.made.picks.feats ?? []).length === 0')
       await player.do('Go to the story', async (hands) => { await player.says('b', /To the list/); hands.tap('b'); hands.wait(0.1); await player.says('b', /My story/); hands.tap('b') })
       await chapter('story')
-      const ASKS = `document.querySelector('.cs-asked[open]')?.textContent.includes('waits for you') && document.querySelector('[data-pad-on]')?.textContent === 'Stay'`
+      const ASKS = `document.querySelector('.cs-asked[open]')?.textContent.includes('waits for you') && document.querySelector('[data-pad-on]')?.textContent.endsWith('Stay')`
       await player.do('Press back once too often', (hands) => hands.tap('b'))
       await player.until('it asks at once', ASKS)
       await player.do('And once more', (hands) => hands.tap('b'))

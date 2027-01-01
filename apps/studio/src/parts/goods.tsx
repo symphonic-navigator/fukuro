@@ -63,7 +63,7 @@ function Goods({ data, orders, party, choose }: PartProps<'goods'>) {
 /** Everything together: the marked things, or all there is. */
 function Together({ data: { marked: { side, count }, canTakeAll }, orders }: Both) {
   const words = count > 0 ? `${side === 'there' ? 'Take' : 'Put in'} ${count}` : 'Take all'
-  return <Plank data-ui-skip data-ui-key="y" data-ui-words={words} disabled={count === 0 && !canTakeAll} title={count > 0 ? 'What is marked' : 'Everything, as long as it fits'} onClick={() => orders.together()}><Cap name="y" />{words}</Plank>
+  return <Plank data-ui-skip data-ui-key="y" data-ui-words={words} disabled={count === 0 && !canTakeAll} title={count > 0 ? 'What is marked' : 'Everything, as long as it fits'} onClick={() => orders.together()}>{words}</Plank>
 }
 const Purse = ({ of: { now, then, same, short } }: { of: Sum }) => <p data-bad={short || undefined}><span>Purse</span><b>{same ? now : `${now} → ${then}`}</b></p>
 /** The counter: what lies on it, what it comes to, and the handshake. */
@@ -86,7 +86,7 @@ function Counter({ counter: { get, give, there, bag, pays, purse, empty, problem
         <p className="g-sum"><span>{pays.you ? 'You pay' : `${name} pays you`}</span><b>{pays.words}</b></p>
         <Purse of={purse} />
       </div>
-      <Plank data-ui-skip data-ui-key="y" data-ui-words="Shake on it" disabled={empty || problem !== null} onClick={() => orders.together()}><Cap name="y" />{problem ?? 'Shake on it'}</Plank>
+      <Plank data-ui-skip data-ui-key="y" data-ui-words="Shake on it" disabled={empty || problem !== null} onClick={() => orders.together()}>{problem ?? 'Shake on it'}</Plank>
       {canUndo && <button type="button" className="btn" data-ui-skip data-ui-key="back" data-ui-words={pad ? 'Undo the deal' : ''} title="Takes the last deal back (Z)" onClick={() => orders.undo()}>{!pad && <kbd className="ui-key">Z</kbd>} Undo the last deal</button>}
       {waiting > 0 && <button type="button" hidden data-ui-key="rs" data-ui-words="Lay out what is for sale" onClick={() => orders.layOut()} />}
     </div>

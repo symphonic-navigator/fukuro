@@ -16,7 +16,7 @@ export interface Task {
 }
 interface Words { words: string; hold: string | null }
 
-const LIGHT = `(() => { const it = document.querySelector('[data-pad-on], [data-lit]'); return (it?.getAttribute('aria-label') || it?.textContent || 'nothing').replace(/\\s+/g, ' ').trim().slice(0, 80) })()`
+const LIGHT = `(() => { const it = document.querySelector('[data-pad-on], [data-lit]'); return (it?.getAttribute('aria-label') || [...(it?.querySelectorAll('kbd') ?? [])].reduce((text, sign) => text.replace(sign.textContent, ''), it?.textContent ?? '') || 'nothing').replace(/\\s+/g, ' ').trim().slice(0, 80) })()`
 
 export class Player {
   readonly steps: Step[] = []

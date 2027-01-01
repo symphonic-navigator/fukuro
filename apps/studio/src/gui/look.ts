@@ -34,7 +34,7 @@ export function followLook(studio: Studio): void {
   const follow = () => {
     const { tale, desk } = studio
     const skin = skinOf(studio.dressing?.look ?? toldIn(studio) ?? studio.interface)
-    setScenery({ lean: leanIn(studio, tale?.leader ?? desk?.selected ?? null), hand: handOf(studio) })
+    setScenery({ lean: leanIn(studio, tale?.leader ?? desk?.selected ?? null), hand: handOf(studio), pad: studio.pad.type })
     if (last?.skin === skin) { last.world = studio.session; return }
     const shown = last !== null && last.world === studio.session && studio.session !== null && !studio.dressing?.open
     const before = last?.skin

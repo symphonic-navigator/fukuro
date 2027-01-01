@@ -1,5 +1,5 @@
 // A short question above the page: for which weapon, for which skill. What is there already can be read, but not chosen.
-import { Plank } from '@fukuro/ui'
+import { Ways } from '@fukuro/ui'
 import { useEffect, useRef } from 'react'
 
 export function Asked({ title, options, onPick, onClose }: { title: string; options: readonly { value: string; label: string; there: boolean }[]; onPick: (value: string) => void; onClose: () => void }) {
@@ -8,18 +8,21 @@ export function Asked({ title, options, onPick, onClose }: { title: string; opti
   useEffect(() => { ref.current!.showModal() }, [])
   return (
     <dialog ref={ref} className="cs-asked" aria-label={title} onClose={(event) => { event.stopPropagation(); onClose() }} onCancel={(event) => event.stopPropagation()} onClick={(event) => { if (event.target === event.currentTarget) onClose() }}>
-      <div><h2>{title}</h2><div className="ui-pills">{options.map((it) => { const { there } = it; return <button key={it.value} type="button" className="ui-pill" data-first={it === first ? '' : undefined} data-deed={there ? undefined : 'This one'} aria-disabled={there || undefined} onClick={() => { if (!there) onPick(it.value) }}>{it.label}{there && <small>there already</small>}</button> })}</div></div>
+      <div><h2>{title}</h2><div className="ui-pills">{options.map((it) => { const { there } = it; return <button key={it.value} type="button" className="ui-pill" data-first={it === first ? '' : undefined} data-deed={there ? undefined : 'This one'} aria-disabled={there || undefined} onClick={() => { if (!there) onPick(it.value) }}>{it.label}{there && <small>there already</small>}</button> })}</div><Ways ways={[{ words: 'Back', back: true, run: onClose }]} className="cs-back" /></div>
     </dialog>
   )
 }
 
-/** Before somebody leaves who only wanted to go back. The light begins on staying, and B stays too: two presses in a row never lead out. */
+/** Before somebody leaves who only wanted to go back. The light begins on staying, and B stays too: two presses in a row never lead out. Only X does. */
 export function Leaving({ title, note, onStay, onLeave }: { title: string; note: string; onStay: () => void; onLeave: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { ref.current!.showModal() }, [])
   return (
     <dialog ref={ref} className="cs-asked" aria-label={title} onClose={(event) => { event.stopPropagation(); onStay() }} onCancel={(event) => event.stopPropagation()} onClick={(event) => { if (event.target === event.currentTarget) onStay() }}>
-      <div><h2>{title}</h2><p>{note}</p><div className="cs-planks"><Plank data-first="" data-deed="Stay" onClick={onStay}>Stay</Plank><Plank data-deed="Leave" onClick={onLeave}>Leave</Plank></div></div>
+      <div>
+        <h2>{title}</h2><p>{note}</p>
+        <Ways ways={[{ words: 'Stay', back: true, run: onStay }, { words: 'Leave', run: onLeave }]} />
+      </div>
     </dialog>
   )
 }

@@ -1,5 +1,5 @@
 // Everything on the screen of a finished game: the table, the panels of the play, and the menus around them.
-import { Glossaries, Plank, Row } from '@fukuro/ui'
+import { Glossaries, Row, Ways } from '@fukuro/ui'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { GameStyles, ScreenView } from '@fukuro/game/view'
 import { Hud, Pace } from '../../studio/src/ui/App.tsx'
@@ -68,10 +68,7 @@ export function Screens(all: Shown) {
       {page === 'confirm' && player.question && (
         <Sheet studio={studio} name="confirm" title={player.question.title} wide={32} onBack={() => player.back()}>
           <p className="g-words">{player.question.text}</p>
-          <div className="g-acts">
-            <Plank data-first="" onClick={() => player.back()}>No, go back</Plank>
-            <Plank onClick={() => void player.agree(player.question!.act)}>{player.question.yes}</Plank>
-          </div>
+          <Ways ways={[{ words: 'No, go back', back: true, run: () => player.back() }, { words: player.question.yes, run: () => void player.agree(player.question!.act) }]} />
         </Sheet>
       )}
       {studio.leveling && <LevelsWindow studio={studio} page={studio.leveling} />}

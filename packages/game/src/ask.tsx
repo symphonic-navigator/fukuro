@@ -1,6 +1,6 @@
 // Small questions above a window: how many of a stack, and what to do with something. The buttons stand in the markup, as docs/cookbook/add-a-controller-button.md says.
 import { useState, type ReactNode } from 'react'
-import { Cap, Frame, hears, Plank, Row, useHand, type Control, type PadType } from '@fukuro/ui'
+import { Cap, Frame, hears, Plank, Row, useHand, WayCap, wayKeys, wayProps, type Control, type PadType } from '@fukuro/ui'
 import { useHost } from './host.tsx'
 
 /** Lies above everything until it is answered. A click beside it is a no. */
@@ -17,12 +17,15 @@ export function Question({ title, note, className = '', onClose, children }: { t
     </div>,
   )
 }
-/** One of a few things to do. */
-export const Choose = ({ title, note, rows, onClose }: { title: string; note?: string; rows: { words: string; problem?: string | null | undefined; run: () => void }[]; onClose: () => void }) => (
-  <Question title={title} note={note} onClose={onClose}>
-    <div className="g-choose">{rows.map(({ words, problem, run }, i) => <Row key={words} data-first={i === 0 ? '' : undefined} data-deed={problem ? '' : 'Choose'} disabled={Boolean(problem)} title={problem ?? undefined} onClick={run}>{words}{problem && <small> {problem}</small>}</Row>)}</div>
+const FEW = 3
+/** One of a few things to do. Up to three have a button each, as the answers of `Ways` do, and B goes back. */
+export const Choose = ({ title, note, rows, onClose }: { title: string; note?: string; rows: { words: string; problem?: string | null | undefined; run: () => void }[]; onClose: () => void }) => {
+  // In a longer list a button would mean something else each time: there the light does it, with A.
+  const keys = wayKeys(rows.map(() => ({}))).map((key, i) => (i > 0 && rows.length > FEW ? null : key))
+  return <Question title={title} note={note} onClose={onClose}>
+    <div className="g-choose">{rows.map(({ words, problem, run }, i) => <Row key={words} {...wayProps(keys[i]!, i === 0, '')} data-deed={problem ? '' : 'Choose'} disabled={Boolean(problem)} title={problem ?? undefined} onClick={run}><WayCap of={keys[i]!} /><span>{words}</span>{problem && <small> {problem}</small>}</Row>)}</div>
   </Question>
-)
+}
 /** How many? Left and right for one, the shoulders for ten, Y for all. */
 export function Dial({ name, n, least, most, deed, onTurn, onDone, children }: { name: string; n: number; least: number; most: number; /** What happens with them, in a word or two. */ deed: string; onTurn: (by: number) => void; onDone: (yes: boolean) => void; children?: ReactNode }) {
   const step = (by: 1 | -1) => <button type="button" tabIndex={-1} data-ui-skip disabled={by < 0 ? n <= least : n >= most} aria-label={by < 0 ? 'One less' : 'One more'} onClick={(event) => { event.stopPropagation(); onTurn(by) }}>{by < 0 ? '‹' : '›'}</button>
@@ -31,7 +34,7 @@ export function Dial({ name, n, least, most, deed, onTurn, onDone, children }: {
       <div className="g-dial" role="spinbutton" aria-label={`How many of ${name}`} aria-valuemin={least} aria-valuemax={most} aria-valuenow={n} data-ui-turn data-first data-deed={deed} ref={hears({ 'ui-turn': onTurn })} onClick={(event) => { if (event.target === event.currentTarget) onDone(true) }}>{step(-1)}<b>{n}</b>{step(1)}</div>
       <input type="range" tabIndex={-1} data-ui-skip min={least} max={most} value={n} aria-label="How many" onChange={(event) => onTurn(Number(event.target.value) - n)} />
       {children}
-      <Plank data-ui-skip onClick={() => onDone(true)}>{deed}</Plank>
+      <Plank data-ui-skip cap="a" onClick={() => onDone(true)}>{deed}</Plank>
       {most > 10 && <><button type="button" hidden data-ui-key="lb" data-ui-words="Ten" onClick={() => onTurn(-10)} /><button type="button" hidden data-ui-key="rb" data-ui-words="Ten" onClick={() => onTurn(10)} /></>}
       <button type="button" hidden data-ui-key="y" data-ui-words={n === most ? 'None' : `All ${most}`} onClick={() => onTurn(n === most ? -most : most)} />
     </Question>
@@ -61,7 +64,7 @@ export function NameIt({ title, value, most, onDone }: { title: string; value: s
         {picks ? <Written text={name} label={title} /> : <input type="text" autoFocus data-first="" value={name} maxLength={most} aria-label={title} autoComplete="off" spellCheck={false} onFocus={(event) => event.target.select()} onChange={(event) => setName(event.target.value)} />}
         {picks && <LetterBoard large={large} type={type} onLetter={(c) => setName((it) => (it.length < most ? `${it}${large ? c : c.toLowerCase()}` : it))} onErase={erase} />}
       </form>
-      <Plank data-ui-skip data-ui-key="rt" data-ui-words={picks ? 'Done' : ''} onClick={() => onDone(name)}>Done{picks && <Cap name="rt" type={type} />}</Plank>
+      <Plank data-ui-skip data-ui-key="rt" data-ui-words={picks ? 'Done' : ''} cap={picks ? 'rt' : 'a'} onClick={() => onDone(name)}>Done</Plank>
     </Question>
   )
 }

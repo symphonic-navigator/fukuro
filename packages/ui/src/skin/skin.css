@@ -82,6 +82,15 @@ span.ui-frame { display: block; }
 .ui-cap { display: inline-grid; place-items: center; flex: none; min-width: calc(1.7 * var(--u)); height: calc(1.7 * var(--u)); border: calc(0.1 * var(--u)) solid currentcolor; border-radius: calc(1 * var(--u)); background: #10181a; color: #fff; font: 700 calc(1 * var(--u)) / 1 var(--ui-text); }
 .ui-cap[data-wide] { padding: 0 calc(0.45 * var(--u)); border-radius: calc(0.45 * var(--u)); border-color: #ffffff55; font-size: calc(0.9 * var(--u)); }
 .ui-key { display: inline-grid; place-items: center; flex: none; min-width: calc(1.6 * var(--u)); height: calc(1.6 * var(--u)); padding: 0 calc(0.4 * var(--u)); border-radius: calc(0.3 * var(--u)); background: #e9e0cd; color: #1b2426; box-shadow: 0 calc(0.12 * var(--u)) 0 #8d8470; font: 700 calc(0.9 * var(--u)) / 1 var(--ui-text); white-space: nowrap; }
+/* The answers to a question, each with its button. Under the light an answer shows A, and its own button makes room for it. */
+.ui-ways { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: calc(0.5 * var(--u)) calc(1 * var(--u)); }
+.ui-ways .btn { display: inline-flex; align-items: center; gap: calc(0.6 * var(--u)); }
+.ui-way-cap { display: inline-grid; flex: none; } .ui-way-cap:empty { display: none; } .ui-way-cap > * { grid-area: 1 / 1; place-self: center; }
+.ui-way-cap:not([data-own=a]) > :last-child { visibility: hidden; }
+:root:is([data-hand=pad], [data-hand=keys]) [data-first] > * > .ui-way-cap[data-own=a] { visibility: hidden; }
+[data-pad-on] .ui-way-cap.ui-way-cap > :last-child { visibility: visible; } [data-pad-on] .ui-way-cap > :not(:last-child) { visibility: hidden; }
+.ui-way-cap:not([data-own]) { display: none; } [data-pad-on] .ui-way-cap:not([data-own]), :root:is([data-hand=pad], [data-hand=keys]) .ui-row > .ui-way-cap { display: inline-grid; }
+@media (pointer: coarse) { :root:not([data-hand=pad]) .ui-way-cap { display: none !important; } }
 .ui-caps { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: calc(0.3 * var(--u)) calc(1.3 * var(--u)); }
 .ui-caps button { display: flex; align-items: center; gap: calc(0.4 * var(--u)); padding: calc(0.15 * var(--u)) 0; border: 0; background: none; color: var(--text); font: 400 calc(1.05 * var(--u)) / 1.3 var(--ui-text); cursor: pointer; white-space: nowrap; }
 /* The directions of the cross, one behind the other. */
