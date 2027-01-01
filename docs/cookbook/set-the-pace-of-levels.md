@@ -42,9 +42,12 @@ Use this to say how much experience a level costs, what the party gets experienc
      quests: 0.5      # a completed quest
      reserve: 1       # those who wait at home: 1 is as much as the others, 0 nothing
      newcomers: own   # who joins later: own is what they bring, main is as much as the main character
+     favored-class: own # who in the party has a favored class: own is whoever brings one, hp is everybody
    ```
 
    With `newcomers: main` whoever joins by the effect `do: join` catches up with the main character, and keeps what they have if it is more. Nobody goes up by themselves: the levels wait, with the sign over the hero, and the player chooses.
+
+   With `favored-class: hp` companions have a favored class as the main character has: the one they began with. The levels they have when they join count as one hit point each, and from the next level on the player chooses. Whoever is in the party of an older save gets it when the save is loaded. Animal companions and enemies have none. A people with `favoredClasses: 0` has none either: [add-a-people.md](add-a-people.md).
 
    Single quests and checks can be worth more or less, and a story can give experience itself: [give-experience.md](give-experience.md).
 

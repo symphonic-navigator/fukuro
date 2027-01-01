@@ -50,7 +50,7 @@ Use this when heroes shall come from a people of your own, when a people shall o
 
 3. `alternates` are traits one can have **instead** of others. `instead` names what goes: features of the people, or `free-score`, `bonus-feats`, `bonus-skills`. Two that take the place of the same thing never go together; the editor swaps them. `freeScores: 2` lets a trait raise two scores by 2. Humans have six of them: `packages/rules-data/content/ancestries/human.yaml`. To give one more to a people of the engine, see [change-what-the-engine-brings.md](change-what-the-engine-brings.md).
 
-4. Favored classes come with the people. `favoredClasses: 1` is the rule of the book and the default: each level in the class a hero begins with brings one more hit point or skill point. 0 leaves it out of your game. Ready-made heroes have it only if they say `favored: hp` or `favored: skill`.
+4. Favored classes come with the people. `favoredClasses: 1` is the rule of the book and the default: each level in the class a hero begins with brings one more hit point or skill point. 0 leaves it out of your game. Ready-made heroes have it only if they say `favored: hp` or `favored: skill`, or if the game gives it to the whole party: `favored-class` in [set-the-pace-of-levels.md](set-the-pace-of-levels.md).
 
 5. Let the player choose: `chosen: { peoples: [human, marshfolk] }`. Without `peoples` the hero of the scene says it, and the page **Species** only shows the traits. Traits of a hero written out in a scene: `traits: [feature.bog-lungs]`.
 
