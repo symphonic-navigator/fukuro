@@ -47,6 +47,16 @@ Use this for a mimic, or for anybody else who sits in a scene as a chest until a
 
 5. A smaller or larger version is a creature `under` the mimic. Its figure is `figure.mimic`, with `size`, `wood`, `lid`, `metal`, `flesh` and `eyes`. Give the chest another `asset`, and it no longer looks like the mimic does.
 
+   Chests from a model file (`add-an-asset.md`, with `opens`) need a mimic that wears the same file. Put this into `assets` of `code/index.ts`. With the `id` of ours every mimic of the game changes, with one of your own those that name it in their `look`:
+
+   ```ts
+   import { mimicFrom } from '@fukuro/game/figures'
+
+   mimicFrom(engine, { id: 'figure.mimic', name: 'Mimic', file: 'chest.glb' })
+   ```
+
+   The lid is the node `lid` of the file, or the one you say as `lid`. Its origin lies in the hinge. The chest is as large as ours, or teeth and eyes sit beside it. `wood`, `lid` and `metal` of the look do nothing then.
+
 6. For something sticky of your own, these are the pieces: `apply-on-hit` with `feature.stuck-fast`, `hold-weapon` with `feature.weapon-stuck`, the action handler `squeeze`, and `end-with-source`, which lets go of everybody when the creature is down. They are in `content/monster-abilities/adhesive.yaml` and `sticky-slam.yaml`.
 
 ## Check

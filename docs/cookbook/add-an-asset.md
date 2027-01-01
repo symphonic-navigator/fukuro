@@ -57,10 +57,13 @@ For a `.glb`, from a 3D program or made by a service. Model files belong to a ga
    | `asIs: true` | The size and the height above the ground are those of the file. A foundation may reach below 0 |
    | `windows: '#ffb35c'` | Half clear places in its picture glow in this color |
    | `glows: 2` | How bright its picture of glowing places is |
+   | `opens: [{ part: 'lid', degrees: -105 }]` | This node of the file turns when the thing is opened. Around `x`, or the `axis` you say: `y` for a door. The origin of the node lies in the hinge |
    | `seats`, `lamp` | As for any other thing |
    | `standIn: () => ...` | What is built without the file. Otherwise a plain block of the same size |
 
 4. That is all. The file is fetched when a scene or a picture needs it, the loading screen waits for it, a hundred of them share one shape, and everybody can give it a color. Rules and tests only know `wide` and `deep`, so they are the same with the file and without it. The list in the Studio says **no file** then.
+
+A chest of your own in every scene: give it the `id` of ours, `prop.chest`, and the same size (0.78 wide, 0.48 deep, the lid begins at 0.32). It stays open once somebody has opened it, so it needs an inside. Then let the mimic wear it too: `disguise-somebody-as-a-chest.md`.
 
 For a thing with a material of your own, such as leaves on cards: wrap the material in `dissolving` and multiply its color by `tinted`, both from `@fukuro/game/things`, and set `tints: true`. Mark shapes and materials that several share with `userData.shared = true`, or the first one that goes takes them along.
 

@@ -788,21 +788,25 @@ function snake(raw: Look): Figure {
   return serpentFigure(body, { length: size * 3 })
 }
 
-/** A chest that is none. The box and the lid are those of `prop.chest`, so that nobody sees the change. */
-function mimic(raw: Look): Figure {
+/** The box and the lid of another chest. The lid has its origin in the hinge. */
+export interface ChestShell { box: Object3D; lid: Object3D }
+/** A chest that is none. The box and the lid are those of `prop.chest`, so that nobody sees the change, or those of a `shell` of the same size. */
+export function mimic(raw: Look, shell?: ChestShell): Figure {
   const { size = 1, wood: plank = '#6b4423', lid: top = '#5d3a1d', metal = '#c08f35', flesh = '#8e2f3c', eyes = '#ffcf3a' } = raw as MimicLook
   const object = new Group()
   const root = joint(0, 0, 0, object)
   root.scale.setScalar(size)
   const [box, gold, meat, maw, bone] = [wood(plank, 'x'), paint(metal, { metal: 0.8, rough: 0.35 }), paint(flesh, { rough: 0.35, noise: 0.35, scale: 20 }), paint('#2a0a10', { rough: 0.9 }), paint('#efe6cf', { rough: 0.4 })]
   const body = joint(0, 0, 0, root)
-  put(new BoxGeometry(0.78, 0.32, 0.48), box, body, 0, 0.16, 0)
+  if (!shell) put(new BoxGeometry(0.78, 0.32, 0.48), box, body, 0, 0.16, 0)
   put(new BoxGeometry(0.69, 0.012, 0.39), maw, body, 0, 0.322, 0)
-  for (const x of [-0.28, 0.28]) put(new BoxGeometry(0.06, 0.318, 0.5), gold, body, x, 0.159, 0)
-  put(new BoxGeometry(0.12, 0.14, 0.03), gold, body, 0, 0.26, 0.25)
+  if (!shell) {
+    for (const x of [-0.28, 0.28]) put(new BoxGeometry(0.06, 0.318, 0.5), gold, body, x, 0.159, 0)
+    put(new BoxGeometry(0.12, 0.14, 0.03), gold, body, 0, 0.26, 0.25)
+  }
   // The lid turns around its rear edge.
   const lid = joint(0, 0.32, -0.24, body)
-  put(new CylinderGeometry(0.24, 0.24, 0.78, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), wood(top, 'x'), lid, 0, 0.012, 0.24)
+  if (!shell) put(new CylinderGeometry(0.24, 0.24, 0.78, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), wood(top, 'x'), lid, 0, 0.012, 0.24)
   put(new BoxGeometry(0.77, 0.02, 0.47), maw, lid, 0, 0.012, 0.24)
   put(new SphereGeometry(0.2, 14, 8).scale(1.6, 0.28, 0.95), meat, lid, 0, -0.005, 0.22)
   const tooth = (parent: Object3D, x: number, y: number, z: number, long: number, down: boolean) => put(new ConeGeometry(0.026, long, 7).rotateX(down ? Math.PI : 0), bone, parent, x, y + (down ? -long / 2 : long / 2), z)
@@ -837,6 +841,13 @@ function mimic(raw: Look): Figure {
   const fist = put(new SphereGeometry(0.11, 12, 9).scale(1.1, 0.8, 1.1), meat, arm.at(-1)!, 0, 0, 0.16)
   fist.castShadow = true
   assemble(object, false)
+  // They have pictures of their own, so they stay out of the one body.
+  if (shell) {
+    lid.position.copy(shell.lid.position)
+    shell.lid.position.set(0, 0, 0)
+    body.add(shell.box)
+    lid.add(shell.lid)
+  }
   const reach = (out: number, high: number) => arm.forEach((part, i) => {
     part.scale.setScalar(i === 0 ? Math.max(0.001, out) : 1)
     part.rotation.x = i === 0 ? -1.1 * high - 0.15 : 0.32 * high - 0.06 * (1 - high)
