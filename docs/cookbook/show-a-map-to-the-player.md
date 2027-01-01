@@ -42,7 +42,7 @@ Use this to put names on the map of a scene, to say where a quest goes on, to la
 
    If it is in another scene, the map shows the way there. Leave `where` out if the player shall search: then the journal says that nobody knows.
 
-4. Take the picture. It shows the scene straight from above, by day and without people. Take it again when the scene changes much.
+4. Take the picture. It shows the scene straight from above, by day and without people. Take it again when the scene changes much. Models that a place reads from files are on it too: it waits for them, if the landscape says how many are missing (`files`).
 
    ```sh
    pnpm game . map-picture my-scene     # writes maps/my-scene.webp. Without a name: all scenes
