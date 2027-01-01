@@ -183,7 +183,7 @@ export const FeatureSchema = z.strictObject({
   reductions: z.array(z.strictObject({ amount: ExprSchema, bypass: z.array(z.string()).default([]) })).default([]),
   actions: z.array(idOf('action')).default([]),
   features: z.array(idOf('feature')).default([]),
-  /** Natural attacks the bearer gains, such as the claws of a transformed creature. "using: this-item" means these attacks. */
+  /** Natural attacks the bearer gains, such as the claws of a transformed creature. "using: this-item" means these attacks. Their dice are those of somebody of medium size. */
   attacks: z.array(NaturalAttackSchema).default([]),
   /** Uses. The maximum is also the stat resource.<name>, so other features can raise it. */
   resources: z.record(z.string(), z.strictObject({
@@ -201,9 +201,10 @@ export const FeatureSchema = z.strictObject({
   /**
    * Whoever takes it says what it is for, one of these: by its id, a name and what it means to `target-is: $choice`: all of `is` have to fit, and none of `not`.
    * `text` stands on the card when somebody chooses. Without it, the one of the feature does.
+   * `features` come along with that choice and with no other, and `look` is how whoever has chosen it looks.
    * For weapons, schools and skills the tags needs-weapon, needs-school and needs-skill do the same without a list.
    */
-  asks: z.record(z.string().regex(/^[a-z0-9][a-z0-9-]*$/), z.strictObject({ name: z.string().min(1), text: z.string().optional(), is: z.array(z.string()).min(1).optional(), not: z.array(z.string()).min(1).optional() })).optional(),
+  asks: z.record(z.string().regex(/^[a-z0-9][a-z0-9-]*$/), z.strictObject({ name: z.string().min(1), text: z.string().optional(), is: z.array(z.string()).min(1).optional(), not: z.array(z.string()).min(1).optional(), features: z.array(idOf('feature')).default([]), ...Look })).optional(),
   /** For properties of items: counts for the price like so much enhancement. */
   worth: z.number().min(0).default(0),
   /** What happens if it is applied while already active. strongest: the higher numbers and the longer duration of both count. */

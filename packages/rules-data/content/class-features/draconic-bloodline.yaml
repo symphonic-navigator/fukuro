@@ -1,0 +1,27 @@
+id: feature.draconic-bloodline
+name: Draconic Bloodline
+text: "A dragon stands somewhere in your family tree. Claws for a few rounds a day, spells of its energy that hurt for 1 more per die, and Perception as a class skill. From level 3 on resistance 5 against that energy, +1 natural armor, and Mage Armor. From level 5 on Resist Energy, and your claws count as magic."
+kind: choice
+tags: [bloodline]
+# The shapes of the breath come with level 9: a line of 60 feet or a cone of 30.
+asks:
+  black: { name: "Black dragon: acid", text: "Lives in swamps and holds grudges. Later its breath is a line of acid.", features: [feature.dragon-blood-acid], look: { looks: { scaleColor: "#24262e" } } }
+  blue: { name: "Blue dragon: electricity", text: "Lives in deserts and likes order, its own. Later its breath is a line of lightning.", features: [feature.dragon-blood-electricity], look: { looks: { scaleColor: "#24549c" } } }
+  green: { name: "Green dragon: acid", text: "Lives in old forests and lies for pleasure. Later its breath is a cone of acid.", features: [feature.dragon-blood-acid], look: { looks: { scaleColor: "#35703a" } } }
+  red: { name: "Red dragon: fire", text: "Lives in mountains, and all of them are its own. Later its breath is a cone of fire.", features: [feature.dragon-blood-fire], look: { looks: { scaleColor: "#9c2018" } } }
+  white: { name: "White dragon: cold", text: "Lives in the ice and thinks with its teeth. Later its breath is a cone of cold.", features: [feature.dragon-blood-cold], look: { looks: { scaleColor: "#dfe8ee" } } }
+  brass: { name: "Brass dragon: fire", text: "Lives in warm sand and talks to everybody. Later its breath is a line of fire.", features: [feature.dragon-blood-fire], look: { looks: { scaleColor: "#c8a04c", scaleSheen: metal } } }
+  bronze: { name: "Bronze dragon: electricity", text: "Lives at the sea and cannot look away from injustice. Later its breath is a line of lightning.", features: [feature.dragon-blood-electricity], look: { looks: { scaleColor: "#7d5a30", scaleSheen: metal } } }
+  copper: { name: "Copper dragon: acid", text: "Lives in hills and knows a joke about them. Later its breath is a line of acid.", features: [feature.dragon-blood-acid], look: { looks: { scaleColor: "#b8643a", scaleSheen: metal } } }
+  gold: { name: "Gold dragon: fire", text: "Lives wherever it is needed, and takes its time. Later its breath is a cone of fire.", features: [feature.dragon-blood-fire], look: { looks: { scaleColor: "#e0ab32", scaleSheen: metal } } }
+  silver: { name: "Silver dragon: cold", text: "Lives on high peaks and is fond of people. Later its breath is a cone of cold.", features: [feature.dragon-blood-cold], look: { looks: { scaleColor: "#c3cbd4", scaleSheen: metal } } }
+resources: { dragon-claws: { max: "3 + mod.cha", per: rest } }
+actions: [action.dragon-claws]
+rules: [{ rule: class-skill, set: true, when: { tag: skill.perception } }]
+modifiers: [{ stat: ac, value: 1, type: natural-armor, when: { at-least: [class.sorcerer, 3] } }]
+on:
+  turn.started: { handler: upkeep, params: { tag: dragon-claws, uses: dragon-claws } }
+  spellbooks.assembling:
+    - { handler: book-spells, params: { book: class.sorcerer, spells: { action.mage-armor: 1 } }, when: { at-least: [class.sorcerer, 3] } }
+    - { handler: book-spells, params: { book: class.sorcerer, spells: { action.resist-energy: 2 } }, when: { at-least: [class.sorcerer, 5] } }
+glyph: wing

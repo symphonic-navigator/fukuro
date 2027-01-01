@@ -1,6 +1,6 @@
 // Sorcerer, bard and ranger. The numbers are those of the Core Rulebook.
 import { describe, expect, it } from 'vitest'
-import { buildFaults, castable, featureOptions, heroKinds, levelProblem, levelUp, loadGame, look, loreOf, makeHero, onlyInFight, openPicks, optionsFor, previewAttack, rest, saveGame, spellbooks, spellDc, spellFailure, studyOf, tagsOf, whoKnows, type HeroSpec } from '@fukuro/rules'
+import { buildFaults, castable, damageSpan, fullAttack, mainWeapon, profile, weaponTraits, featureOptions, heroKinds, levelProblem, levelUp, loadGame, look, loreOf, makeHero, onlyInFight, openPicks, optionsFor, previewAttack, rest, saveGame, spellbooks, spellDc, spellFailure, studyOf, tagsOf, whoKnows, type HeroSpec } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { hero, loadRules } from '../src/node.ts'
 
@@ -9,7 +9,7 @@ const TENS = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }
 /** A halfling with Charisma 16 (bonus 3) and Wisdom 14, and nothing else. */
 const plain = (cls: string, level: number, choices: Record<string, string[]> = {}, more: Partial<HeroSpec> = {}): HeroSpec =>
   ({ name: 'X', ancestry: 'ancestry.halfling', scores: { ...TENS, cha: 14, wis: 14 }, classes: [{ id: `class.${cls}`, level, choices }], ...more })
-const blood = (name: string, level: number, more: Partial<HeroSpec> = {}) => plain('sorcerer', level, { bloodline: [`feature.${name}-bloodline`] }, more)
+const blood = (name: string, level: number, more: Partial<HeroSpec> = {}) => plain('sorcerer', level, { bloodline: [`feature.${name}-bloodline${name === 'draconic' ? ':red' : ''}`] }, more)
 const at = (spec: HeroSpec) => { const t = new Table(content); return { t, id: t.hero(spec) } }
 const stat = (spec: HeroSpec, name: string, tags: string[] = []) => { const { t, id } = at(spec); return t.stat(id, name, { tags }) }
 /** Somebody beside an enemy that can take a lot. */
@@ -107,14 +107,14 @@ describe('one known spell for another', () => {
 describe('bloodlines', () => {
   const extra = (name: string, level: number) => { const { t, id } = at(blood(name, level)); return t.look((w) => spellbooks(w, id)[0]!.extra.map((e) => e.spell.slice(7))) }
   it('bring a spell at level 3 and another one at level 5', () => {
-    for (const [name, first, second] of [['infernal', 'protection-from-good', 'scorching-ray'], ['celestial', 'bless', 'resist-energy'], ['fey', 'entangle', 'hideous-laughter']] as const) {
+    for (const [name, first, second] of [['infernal', 'protection-from-good', 'scorching-ray'], ['celestial', 'bless', 'resist-energy'], ['fey', 'entangle', 'hideous-laughter'], ['draconic', 'mage-armor', 'resist-energy']] as const) {
       expect([extra(name, 2), extra(name, 3), extra(name, 4), extra(name, 5)], name).toEqual([[], [first], [first], [first, second]])
       const { t, id } = at(blood(name, 5))
       expect(t.look((w) => castable(w, id)).filter((o) => o.level > 0 && o.left > 0).map((o) => o.spell)).toEqual(expect.arrayContaining([`action.${first}`, `action.${second}`]))
     }
   })
   it('make one more skill a class skill', () => {
-    for (const [name, skill] of [['infernal', 'diplomacy'], ['celestial', 'heal'], ['fey', 'knowledge-nature']] as const) {
+    for (const [name, skill] of [['infernal', 'diplomacy'], ['celestial', 'heal'], ['fey', 'knowledge-nature'], ['draconic', 'perception']] as const) {
       const more = (n: string) => stat(blood(n, 1, { skills: { [skill]: 1 } }), `skill.${skill}`)
       expect(more(name) - more(name === 'fey' ? 'infernal' : 'fey'), name).toBe(3)
     }
@@ -174,6 +174,73 @@ describe('bloodlines', () => {
   })
   it('Fey: rough ground does not slow them from level 3 on', () => {
     expect([2, 3].map((n) => { const { t, id } = at(blood('fey', n)); return t.look((w) => w.rule(id, 'ignores-difficult-terrain')) })).toEqual([false, true])
+  })
+})
+
+describe('the blood of a dragon', () => {
+  const ENERGY = { black: 'acid', blue: 'electricity', green: 'acid', red: 'fire', white: 'cold', brass: 'fire', bronze: 'electricity', copper: 'acid', gold: 'fire', silver: 'cold' }
+  const of = (dragon: string, level: number, more: Partial<HeroSpec> = {}) => plain('sorcerer', level, { bloodline: [`feature.draconic-bloodline:${dragon}`] }, more)
+  const knows = (...spells: string[]): Partial<HeroSpec> => ({ spells: { 'class.sorcerer': { known: spells.map((s) => `action.${s}`) } } })
+  const cast = (t: Table, a: string, spell: string, level: number, more: object) => t.do({ type: 'cast', actor: a, book: 'class.sorcerer', spell: `action.${spell}`, level, ...more } as never)
+  it('ten dragons, each with its energy: resistance 5 and 1 natural armor from level 3 on', () => {
+    expect(Object.keys(content.feature('feature.draconic-bloodline').asks!)).toEqual(Object.keys(ENERGY))
+    const all = ['acid', 'cold', 'electricity', 'fire']
+    for (const [dragon, energy] of Object.entries(ENERGY)) {
+      expect([1, 2, 3, 5].map((n) => all.map((it) => stat(of(dragon, n), `resist.${it}`))), dragon).toEqual([[0, 0, 0, 0], [0, 0, 0, 0], ...[3, 5].map(() => all.map((it) => (it === energy ? 5 : 0)))])
+    }
+    expect([2, 3].map((n) => stat(of('red', n), 'ac') - stat(blood('fey', n), 'ac'))).toEqual([0, 1])
+    expect(stat(of('red', 3), 'ac', ['touch']) - stat(blood('fey', 3), 'ac', ['touch'])).toBe(0)
+  })
+  it('it has to be said which dragon', () => {
+    const { t, id } = at(plain('fighter', 1))
+    t.edit((w) => { w.creature(id).experience = 1e6 })
+    const problem = (pick: string) => t.look((w) => levelProblem(w, id, { into: 'class.sorcerer', choices: { 'class.sorcerer': { bloodline: [pick] } } }))
+    expect([problem('feature.draconic-bloodline'), problem('feature.draconic-bloodline:gold')]).toEqual(['Draconic Bloodline has to say what it is for', null])
+  })
+  it('spells of its energy hurt for 1 more per die, and no others', () => {
+    const burn = (dragon: string) => { const { t, a, b } = duel(of(dragon, 3, knows('burning-hands'))); t.dice(2, 3, 4, 1); cast(t, a, 'burning-hands', 1, { at: { x: 3, y: 2, layer: 0 } }); return t.happened('damage').find((it) => it.target === b)!.amount }
+    // 3d4 at level 3.
+    expect([burn('red'), burn('gold'), burn('blue')]).toEqual([12, 12, 9])
+  })
+  it('every missile of its own, critical dice too, and what a spell does later', () => {
+    const { t, a, b } = duel(of('black', 5, knows('acid-arrow')), 'creature.orc', [6, 2])
+    t.dice(15, 2, 2)
+    cast(t, a, 'acid-arrow', 2, { targets: [b] })
+    expect(t.happened('damage')[0]).toMatchObject({ target: b, amount: 6 })
+    t.dice(1, 2)
+    for (let i = 0; i < 4 && (i === 0 || t.happened('damage').length === 0); i++) t.do({ type: 'end-turn', actor: t.state.encounter!.order[t.state.encounter!.current]!.creature })
+    expect(t.happened('damage')[0]).toMatchObject({ target: b, amount: 5 })
+    const ray = duel(of('red', 5, knows('scorching-ray')), 'creature.orc', [6, 2])
+    ray.t.dice(20, 20, 1, 1, 1, 1, 1, 1, 1, 1)
+    cast(ray.t, ray.a, 'scorching-ray', 2, { targets: [ray.b] })
+    expect(ray.t.happened('damage')[0]!.amount).toBe(16)
+  })
+  it('the card and the minds know of it', () => {
+    const { t, id } = at(of('red', 5))
+    expect(t.look((w) => damageSpan(w, content.action('action.scorching-ray'), id, 5))).toEqual({ least: 8, most: 28, average: 18 })
+  })
+  it('Dragon Claws: two at the full bonus, 1d4 and smaller for the small, 3 and Charisma rounds a day', () => {
+    const { t, a, b, use, round, uses } = duel(of('red', 1, { equipment: [{ item: 'item.spear' }] }))
+    expect(uses('dragon-claws')).toBe(6)
+    const before = t.look((w) => mainWeapon(w, a))
+    use('dragon-claws')
+    expect([uses('dragon-claws'), t.state.encounter!.turns[a]!.standard]).toEqual([5, 1])
+    expect(t.look((w) => fullAttack(w, a)).map((it) => [it.label, it.penalty])).toEqual([['claw', 0], ['claw', 0]])
+    // A halfling.
+    expect(t.look((w) => profile(w, a, mainWeapon(w, a)).dice)).toBe('1d3')
+    const human = at({ ...of('red', 1), ancestry: 'ancestry.human' })
+    human.t.edit((w) => w.applyFeature(human.id, 'feature.dragon-claws', { source: human.id }))
+    expect(human.t.look((w) => profile(w, human.id, mainWeapon(w, human.id)).dice)).toBe('1d4')
+    t.dice(15, 2).do({ type: 'attack', actor: a, target: b })
+    expect(t.happened('damage')).toHaveLength(1)
+    round()
+    expect(uses('dragon-claws')).toBe(4)
+    use('dragon-claws')
+    expect([uses('dragon-claws'), t.look((w) => mainWeapon(w, a))]).toEqual([4, before])
+  })
+  it('the claws count as magic from level 5 on', () => {
+    const traits = (n: number) => { const { t, id } = at(of('red', n)); t.edit((w) => w.applyFeature(id, 'feature.dragon-claws', { source: id })); return t.look((w) => weaponTraits(w, mainWeapon(w, id), id)) }
+    expect([4, 5].map((n) => traits(n).includes('magic'))).toEqual([false, true])
   })
 })
 

@@ -597,7 +597,7 @@ function checkMeaning(
       feature.reductions.forEach((reduction, i) => value(reduction.amount, `reductions.${i}.amount`))
       feature.prerequisites.forEach((needed, i) => {
         const other = 'feature' in needed && needed.same ? known.definitions.get(needed.feature) as Feature | undefined : undefined
-        if (other && !JSON.stringify({ ...other, text: '' }).includes('$choice')) report(`prerequisites.${i}.same`, `nobody says what ${other.name} is for`)
+        if (other && !other.asks && !JSON.stringify({ ...other, text: '' }).includes('$choice')) report(`prerequisites.${i}.same`, `nobody says what ${other.name} is for`)
       })
       for (const [name, resource] of Object.entries(feature.resources)) value(resource.max, `resources.${name}.max`)
       if (feature.aura) {
@@ -883,5 +883,10 @@ function fingerprint(definitions: Map<string, Definition>, handlers: Map<string,
 }
 
 export { evalExpr }
+/** The features that come along with one: its own, and those of what it was chosen for. */
+export const broughtBy = (content: Content, feature: string, choice: unknown): string[] => {
+  const { features, asks } = content.feature(feature)
+  return typeof choice === 'string' && asks?.[choice] ? [...features, ...asks[choice].features] : features
+}
 /** What somebody can say a feature is for, see `asks`. One that stands on another for the same thing asks what that one asks. */
 export const asksOf = (content: Content, feature: Feature): Feature['asks'] => feature.asks ?? feature.prerequisites.flatMap((it) => ('feature' in it && it.same ? [content.feature(it.feature).asks] : [])).find((it) => it !== undefined)
