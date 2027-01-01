@@ -30,7 +30,7 @@ function Rank({ rank }: { rank: number }) {
   // A line above and below: without them a single stroke is a handle of what stands over it.
   const bars = [0, HIGH].map((y) => `M-2.6 ${y}H${wide + 2.6}`).join('')
   return (
-    <g className="ui-rank" transform={`translate(${3 * squeeze} ${30 - HIGH}) scale(${squeeze} 1)`} fill="none" strokeLinecap="round" strokeLinejoin="round">
+    <g className="ui-rank" transform={`translate(${1.6 + 3.6 * squeeze} ${28.6 - HIGH}) scale(${squeeze} 1)`} fill="none" strokeLinecap="round" strokeLinejoin="round">
       <g stroke="#0b1012" strokeWidth={6}>{lines}<path d={bars} /></g>
       <g stroke="#fff6dc" strokeWidth={2.8}>{lines}<path d={bars} strokeWidth={1.8} /></g>
     </g>
@@ -39,9 +39,10 @@ function Rank({ rank }: { rank: number }) {
 export function Sign({ of: { glyph, color, rank, art }, size = '1em' }: { of: SignLook; size?: number | string }) {
   return (
     <svg viewBox="0 0 32 32" style={{ color, width: sized(size), height: sized(size) }} aria-hidden className="ui-glyph" data-rank={rank ?? undefined}>
-      {/* Bottles leave much room at their sides, so they are drawn a little larger than their field. */}
+      {/* With a number the symbol moves a little up and to the right, but never so far that it or the number touches the frame of its button.
+          Bottles leave much room at their sides, so they are drawn a little larger than their field. */}
       {art ? <g transform={rank ? 'translate(2 -3) scale(.98)' : 'translate(-2.200 -2.200) scale(1.14)'}><ItemIcon art={art as ItemArtName} size="32px" /></g>
-        : <g transform={rank ? 'translate(5.500 -1.500) scale(.74)' : undefined}><GlyphLines name={glyph as GlyphName} /></g>}
+        : <g transform={rank ? 'translate(5.200 1.800) scale(.74)' : undefined}><GlyphLines name={glyph as GlyphName} /></g>}
       {rank ? <Rank rank={rank} /> : null}
     </svg>
   )
