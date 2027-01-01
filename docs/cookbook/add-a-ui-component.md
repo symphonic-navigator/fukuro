@@ -7,7 +7,8 @@ Look first at what is there:
 | Part | For |
 |---|---|
 | `Frame` | Boards and rope around something: `big`, `small`, `plank`, `slot`, `wheel`, `rule` |
-| `Plank` | The one thing to press here |
+| `Plank` | The one thing to press here. With `data-ui-key` it shows its button by itself |
+| `Ways` | The answers to a question, each with its button: [ask-the-player-something.md](ask-the-player-something.md) |
 | `Row` | A line of a list |
 | `Choice` | A row with a value that goes on to the left and to the right |
 | `SpokeWheel` | Places in a circle that never change. Give it eight, with `null` for the empty ones: so the picture is drawn. With any other number the picture is cut and put together anew, so that its lines lie between the places |

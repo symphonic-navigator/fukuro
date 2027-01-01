@@ -28,7 +28,7 @@ export default definePart({
               </Row>
             ))}
           </div>
-          <Plank disabled={problem !== null || current} data-ui-skip onClick={() => orders.take()}>{current ? 'You play this' : <>{running ? 'Change to this' : 'Begin'}<Cap name="y" /></>}</Plank>
+          <Plank disabled={problem !== null || current} data-ui-skip cap={current ? null : 'y'} onClick={() => orders.take()}>{current ? 'You play this' : running ? 'Change to this' : 'Begin'}</Plank>
           <button type="button" hidden data-ui-key="y" data-ui-words={running ? 'Change to this' : 'Begin'} disabled={problem !== null || current} onClick={() => orders.take()} />
         </section>
         <section className="g-level-lines" data-ui-lane aria-label="What it means" data-ui-scroll>

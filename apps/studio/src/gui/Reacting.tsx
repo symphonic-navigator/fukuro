@@ -54,8 +54,8 @@ export function Reacting({ studio, question }: { studio: Studio; question: Quest
       </div>
       {on.roll && <p className="g-reacting-die"><Die faces={on.roll.faces} size={Math.round(3.2 * unitSize())} /><span>{signed(on.roll.bonus)} against {on.roll.goal}<FaceBand faces={on.roll.faces} /></span></p>}
       <div className="g-reacting-answers" data-ui-skip>
-        <Plank data-ui-key="a" data-ui-words="Do it" onClick={reply(on.id)}><Cap name="a" type={type} />{reaction.verb ?? 'Do it'}</Plank>
-        <Plank data-ui-key="b" data-ui-words="Let it happen" onClick={reply('no')}><Cap name="b" type={type} />Let it happen</Plank>
+        <Plank data-ui-key="a" data-ui-words="Do it" onClick={reply(on.id)}>{reaction.verb ?? 'Do it'}</Plank>
+        <Plank data-ui-key="b" data-ui-words="Let it happen" onClick={reply('no')}>Let it happen</Plank>
       </div>
       <div className="g-reacting-later" data-ui-skip>
         <span><Cap name="x" type={type} /><span className="what">From now on, {name(on.who)}, {reaction.name}:</span></span>

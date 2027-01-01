@@ -1,5 +1,5 @@
 // Enemies in sight: what each of them knows, and what the player wants to do about it. And the moment in which a fight begins.
-import { Frame, Glyph, Plank, toUi } from '@fukuro/ui'
+import { Cap, Frame, Glyph, Key, toUi, Ways } from '@fukuro/ui'
 import { useEffect, useRef, type CSSProperties, type RefObject } from 'react'
 import { symbolOf } from '../game/symbols.ts'
 import { WAYS_IN_ROW } from '../story/meeting.ts'
@@ -111,14 +111,15 @@ export function MeetingPlate({ studio, tale }: { studio: Studio; tale: Tale }) {
         {strike && <Openers studio={studio} tale={tale} />}
         {strike && (party || enemies) && (
           <div className="pick">
-            {party && <button type="button" className="btn" title="Somebody else strikes (Tab)" onClick={() => tale.nextStriker()}>Other hero</button>}
-            {enemies && <button type="button" className="btn" title="At somebody else (T)" onClick={() => tale.nextStruck()}>Other enemy</button>}
+            {party && <button type="button" className="btn" title="Somebody else strikes (Tab)" onClick={() => tale.nextStriker()}><Cap name="rt" /> Other hero</button>}
+            {enemies && <button type="button" className="btn" title="At somebody else (T)" onClick={() => tale.nextStruck()}>{studio.pad.active && !studio.pad.keys ? <Cap name="rb" /> : <Key>T</Key>} Other enemy</button>}
           </div>
         )}
-        <div className="to">
-          {strike ? <Plank title="Enter" onClick={() => tale.strikeNow()}>Begin the fight</Plank> : <><Plank title="Enter" onClick={() => tale.sneakUp()}>{tale.sneaking ? 'Sneak on' : 'Sneak up'}</Plank>{tale.canStrikeFirst && <Plank title="Choose who strikes, at whom, and with what (X)" onClick={() => tale.planStrike()}>Strike first</Plank>}</>}
-          {(strike || !tale.sneaking) && <button type="button" className="btn" title="Esc" onClick={() => tale.goOnWalking()}>{strike ? 'Not yet' : 'Walk on'}</button>}
-        </div>
+        <Ways still ways={[
+          strike ? { words: 'Begin the fight', run: () => tale.strikeNow() } : { words: tale.sneaking ? 'Sneak on' : 'Sneak up', run: () => tale.sneakUp() },
+          ...(!strike && tale.canStrikeFirst ? [{ words: 'Strike first', title: 'Choose who strikes, at whom, and with what', run: () => tale.planStrike() }] : []),
+          ...(strike || !tale.sneaking ? [{ words: strike ? 'Not yet' : 'Walk on', back: true, run: () => tale.goOnWalking() }] : []),
+        ]} />
       </Frame>
     </div>
   )

@@ -28,7 +28,7 @@ export default definePart({
               </Row>
             ))}
           </div>
-          <Plank disabled={current} data-ui-skip onClick={() => orders.take()}>{current ? 'In use' : 'Use this'}</Plank>
+          <Plank disabled={current} data-ui-skip cap={current ? null : 'y'} onClick={() => orders.take()}>{current ? 'In use' : 'Use this'}</Plank>
           {now && <p className="g-quality-now" aria-label="Right now"><b>{now.pace === null ? '…' : now.pace < 10 ? now.pace.toFixed(1) : Math.round(now.pace)}</b> pictures a second<small>{now.pixels} drawn<br />{now.effort.toFixed(1)} ms script, {now.backend}</small></p>}
           <button type="button" hidden data-ui-key="y" data-ui-words="Use this" disabled={current} onClick={() => orders.take()} />
         </section>

@@ -46,7 +46,7 @@ export default definePart({
             {loot.more > 0 && <li><span>and {loot.more} more</span></li>}
           </ul>}
           <div data-ui-skip>
-            <Plank tabIndex={-1} data-ui-key="y" data-ui-words={go} onClick={() => orders.take()}><Cap name="y" />{loot?.takes ? <span>Take all<span data-long> and go on</span></span> : go}</Plank>
+            <Plank tabIndex={-1} data-ui-key="y" data-ui-words={go} onClick={() => orders.take()}>{loot?.takes ? <span>Take all<span data-long> and go on</span></span> : go}</Plank>
             <button type="button" className="btn" tabIndex={-1} data-ui-key="x" data-ui-words="Best moments" onClick={() => orders.film()}><Cap name="x" />Best moments</button>
             <button type="button" className="btn" tabIndex={-1} data-ui-key="lb" data-ui-words="Whole fight" onClick={() => orders.whole()}><Cap name="lb" />Whole fight</button>
             {loot && <button type="button" className="btn" tabIndex={-1} data-ui-key="b" data-ui-words="Choose what to take" onClick={() => orders.leave()}><Cap name="b" /><span>Choose<span data-long> what to take</span></span></button>}

@@ -2,7 +2,7 @@
 import { onTheWay, sideName } from '@fukuro/crpg'
 import { currentActor } from '@fukuro/rules'
 import { Effects } from '@fukuro/game/ui'
-import { Cap, Die, Frame, Glyph, Heading, Plank, uiHeight, uiWidth, unitSize } from '@fukuro/ui'
+import { Cap, Die, Frame, Glyph, Heading, Plank, uiHeight, uiWidth, unitSize, Ways } from '@fukuro/ui'
 import { useEffect } from 'react'
 import { goTo, openChapter } from '../game/book.ts'
 import type { Studio } from '../studio.ts'
@@ -81,10 +81,10 @@ export function Fight({ studio }: { studio: Studio }) {
         {question && !question.offers && (
           <Frame kind="small" role="alertdialog" aria-label="Question" className="g-ask">
             <div className="die">{typeof question.about['natural'] === 'number' && <Die value={question.about['natural']} size={Math.round(5 * unitSize())} />}<p className="words"><b>{question.prompt}</b>{typeof question.about['chance'] === 'number' && <><br />{question.about['chance']}% to hit</>}</p></div>
-            <div className="to">
-              {question.options.map((o) => <Plank key={o.id} onClick={() => void session.reply(o.id)}>{o.label}</Plank>)}
-              {question.options.some((o) => o.id === 'yes') && <><button type="button" className="btn" title="Do not ask again" onClick={() => void session.reply('yes', true)}>Always</button><button type="button" className="btn" title="Do not ask again" onClick={() => void session.reply('no', true)}>Never</button></>}
-            </div>
+            <Ways ways={[
+              ...question.options.map((o) => ({ words: o.label, back: o.id === 'no', run: () => void session.reply(o.id) })),
+              ...(question.options.some((o) => o.id === 'yes') ? [{ words: 'Always', quiet: true, title: 'Do not ask again', run: () => void session.reply('yes', true) }, { words: 'Never', quiet: true, title: 'Do not ask again', run: () => void session.reply('no', true) }] : []),
+            ]} />
           </Frame>
         )}
         {over && (studio.tale ? <TaleEnding studio={studio} tale={studio.tale} /> : <Ending studio={studio} />)}
@@ -136,12 +136,12 @@ function Ending({ studio }: { studio: Studio }) {
   return (
     <Frame kind="big" data-pad="ending" className="g-ask">
       <Heading sub={`After ${round} ${round === 1 ? 'round' : 'rounds'}.`}>{winner === 'heroes' ? 'The heroes win' : winner === 'nobody' || winner === null ? 'Nobody is left standing' : winner === 'monsters' ? 'The monsters win' : `${sideName(winner)} win`.replace(/^the/, 'The')}</Heading>
-      <div className="to">
-        <Plank data-first onClick={() => studio.play(undefined, scene)}>Again, new dice</Plank>
-        <Plank onClick={() => studio.play(studio.seed, scene)}>Again, same dice</Plank>
-        {winner === 'heroes' && <><Plank onClick={() => studio.playOn(true)}>Rest, then the next fight</Plank><Plank onClick={() => studio.playOn(false)}>Next fight, no rest</Plank></>}
-        {studio.leave ? <Plank onClick={studio.leave}>Back to the title</Plank> : <Plank onClick={() => studio.edit()}>Back to editing</Plank>}
-      </div>
+      <Ways ways={[
+        { words: 'Again, new dice', run: () => studio.play(undefined, scene) },
+        { words: 'Again, same dice', run: () => studio.play(studio.seed, scene) },
+        ...(winner === 'heroes' ? [{ words: 'Rest, then the next fight', run: () => studio.playOn(true) }, { words: 'Next fight, no rest', run: () => studio.playOn(false) }] : []),
+        { words: studio.leave ? 'Back to the title' : 'Back to editing', run: () => (studio.leave ? studio.leave() : studio.edit()) },
+      ]} />
     </Frame>
   )
 }
