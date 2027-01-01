@@ -347,7 +347,12 @@ describe('items and feats', () => {
   it('archers: rapid shot adds an arrow, precise shot ignores the scuffle, deadly aim trades', () => {
     const archer: HeroSpec = { ...wielding('fighter', 1, { item: 'item.longbow' }), scores: { str: 10, dex: 16, con: 10, int: 10, wis: 10, cha: 10 }, feats: ['feature.point-blank-shot', 'feature.precise-shot', 'feature.rapid-shot', 'feature.deadly-aim'] }
     const { t, a, b, feat } = duel(archer, 'creature.orc', [6, 2])
-    expect(t.look((w) => fullAttack(w, a, ['feature.rapid-shot']).map((s) => s.penalty))).toEqual([-2, -2])
+    const arrows = () => t.look((w) => fullAttack(w, a).map((s) => s.penalty))
+    const single = preview(t, a, b).bonus
+    expect(arrows()).toEqual([0])
+    t.do({ type: 'use', actor: a, action: 'action.rapid-shot' })
+    // A single shot stays what it was.
+    expect([arrows(), preview(t, a, b).bonus]).toEqual([[-2, -2], single])
     const friend = t.hero(hero('fighter', 1))
     t.edit((w) => { w.state.encounter!.positions[friend] = { x: 7, y: 2, layer: 0 } })
     expect(preview(t, a, b).parts.map((p) => p.label)).not.toContain('into melee')
@@ -419,6 +424,11 @@ describe('items and feats', () => {
     expect([wish('ranged'), near()]).toEqual([0, 1])
     t.do({ type: 'use', actor: a, action: 'action.point-blank-shot' })
     expect([wish('ranged'), wish('melee'), near()]).toEqual([30, 0, 1])
+  })
+  it('Rapid Shot does nothing for a blade', () => {
+    const { t, a } = duel({ ...wielding('fighter', 1, { item: 'item.longsword' }), scores: { str: 10, dex: 16, con: 10, int: 10, wis: 10, cha: 10 }, feats: ['feature.point-blank-shot', 'feature.rapid-shot'] })
+    t.do({ type: 'use', actor: a, action: 'action.rapid-shot' })
+    expect(t.look((w) => [fullAttack(w, a).map((s) => s.penalty), w.rule(a, 'attacks-fully', { tags: ['melee'] }), w.rule(a, 'attacks-fully', { tags: ['ranged'] })])).toEqual([[0], false, true])
   })
   it('whoever fails badly at a trip falls, unless the weapon is made for it', () => {
     const falls = (item: string) => {

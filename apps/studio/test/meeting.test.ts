@@ -17,7 +17,7 @@ const content = rulesContent(loadDefinitions())
 const { footprint, land } = new Catalog(BASE_ASSETS)
 const slow = { 'time-to-notice': 2.2, 'stop-for-enemies': true }
 /** Two heroes, and goblins down a meadow. They look to the middle of it, so to the other side of a long one. */
-function open({ settings = slow as object, away = true, goblins = [[18, 10]] as [number, number][], group = false, weapon = null as string | null, from = 4, more = {} as Partial<TaleOptions>, mira = 'fighter', level = 3 } = {}) {
+function open({ settings = slow as object, away = true, goblins = [[18, 10]] as [number, number][], group = false, weapon = null as string | null, from = 4, more = {} as Partial<TaleOptions>, mira = 'fighter', level = 3, on = null as string | null } = {}) {
   const scene = SceneSchema.parse({
     name: 'Meadow', size: [away ? 60 : 20, 20],
     creatures: [
@@ -28,6 +28,7 @@ function open({ settings = slow as object, away = true, goblins = [[18, 10]] as 
     ...(group ? { groups: [{ key: 'gang', as: 'foe', members: goblins.map((_, i) => `gob${i}`) }] } : {}),
   })
   const { ids, state } = prepare(scene, content, { seed: 5 })
+  if (on) state.instances['on'] = { id: 'on', feature: on, bearer: { kind: 'creature', id: ids['mira']! }, source: ids['mira']!, ends: [], state: {} }
   const cues: Cue[] = []
   const screen = { setActors() {}, play: async (steps: Cue[][]) => { cues.push(...steps.flat()) }, roll: async () => {}, skip() {}, pose() {}, setStates() {} }
   const session = new Session(content, screen as never, { scene: { ...scene, creatures: [] }, ids, state } as never)
@@ -181,9 +182,9 @@ it('on their guard there is a whole turn for it: one charges twice as far, and i
   expect(t.tale.meetingWords!.title).toBe('Mira attacks')
   expect(t.tale.plan!.ways.map((it) => it.ability.name)).toContain('Charge')
 })
-it('Rapid Shot has to wait until after the surprise, the plate says so, and the bow is offered', async () => {
-  const t = await plan({ mira: 'ranger', from: 8 })
-  expect(t.tale.meetingWords!.lines.join()).toMatch(/Needs a whole turn, so not before the next one: .*Rapid Shot/)
+it('with Rapid Shot switched on it is one shot in the surprise, and the plate says so beforehand', async () => {
+  const t = await plan({ mira: 'ranger', from: 8, on: 'feature.rapid-shot-stance' })
+  expect(t.tale.hint()!.lines).toContain('One attack only. All 2 take the whole turn')
   expect(t.tale.plan!.way!.ability.shortcut.kind).toBe('attack')
   t.key('Enter')
   await t.pass(3)

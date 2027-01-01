@@ -1,12 +1,12 @@
 # Change what an attack does with a switch
 
-Use this when a hero should strike or shoot another way for as long as the player wants: every blow goes on to a second enemy, or whoever shoots comes closer first. The player switches it on once and then attacks as always. For a skill that is aimed by itself each time, write an action without a switch.
+Use this when a hero should strike or shoot another way for as long as the player wants: every blow goes on to a second enemy, whoever shoots comes closer first, or a full attack has one more shot. The player switches it on once and then attacks as always. For a skill that is aimed by itself each time, write an action without a switch.
 
 ## Files
 
 | File | What you do there |
 |---|---|
-| `content/stances/<name>.yaml` | The stance: `attacksAs` or the rule `comes-within` |
+| `content/stances/<name>.yaml` | The stance: `attacksAs`, the rule `comes-within`, or a handler at `attacks.assembling` with the rule `attacks-fully` |
 | `content/actions/<name>.yaml` | The switch: `cost: free`, `target: { kind: self }` and `toggle` |
 | `content/actions/<blow>.yaml` | Only for `attacksAs`: the blow itself |
 | `content/feats/<name>.yaml` or any other feature | `actions: [action.<switch>]` gives the switch to whoever has the feature |
@@ -53,7 +53,21 @@ Use this when a hero should strike or shoot another way for as long as the playe
 
    The bonus itself belongs to the feat and holds without the switch.
 
-5. Would your game rather have a button that is aimed each time? Give the blow to the feat, in `content` of your game:
+5. To change a full attack, let the stance answer the moment `attacks.assembling`. `extra-attack` adds a blow and lowers them all:
+
+   <!-- from: packages/rules-data/content/stances/rapid-shot-stance.yaml -->
+   ```yaml
+   rules: [{ rule: attacks-fully, set: true, when: { tag: ranged } }]
+   on:
+     attacks.assembling: { handler: extra-attack, params: { penalty: -2, ranged: true } }
+   ```
+
+   - The rule `attacks-fully` saves the player a press: a plain attack begins the full attack, as long as the whole turn is there and it has more than one blow. After the first blow they may still walk away instead.
+   - With only one action, as in a surprise round, or after a walk, it stays one blow without the penalty. The card says so before the press.
+   - Does your game want every attack to be a full one when it can be? Set the rule on everybody, [in the basics](change-what-the-engine-brings.md), without any stance.
+   - Should it be a button in the bar and no switch? Give the feat the tag `full-attack-style` and the handler `style: true`.
+
+6. Would your game rather have a button that is aimed each time? Give the blow to the feat, in `content` of your game:
 
    ```yaml
    change: feature.cleave

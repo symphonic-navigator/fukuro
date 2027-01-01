@@ -440,6 +440,7 @@ export class Commander<B extends Board = Session> {
     const aim = this.aiming()
     if (aim && aim.option.kind !== 'place') return this.#aimHint(aim, this.hit!, actor!)
     const { kind } = would
+    if (kind === 'attack' && this.#fully(would, options!)) return this.#attackHint({ type: 'full-attack', actor: actor!, target, style: [], index: 0 }, options!)
     if (kind === 'attack') return this.#attackHint({ type: 'attack', actor: actor!, target, weapon: would.weapon, thrown: would.thrown }, options!)
     if (kind === 'full-attack') return this.#attackHint({ type: 'full-attack', actor: actor!, target, style: would.style, index: 0 }, options!)
     if (kind === 'charge' || kind === 'trip' || kind === 'disarm' || kind === 'bull-rush') return this.#maneuverHint(kind, target)
@@ -1005,7 +1006,8 @@ export class Commander<B extends Board = Session> {
       return walk ?? { problem: type !== 'charge' && problem === 'out of reach' ? outOfReach(options) : problem ?? 'cannot be a target' }
     }
     if (armed?.kind === 'charge' || armed?.kind === 'trip' || armed?.kind === 'disarm' || armed?.kind === 'bull-rush') return from(options[armed.kind], armed.kind)
-    if (armed?.kind === 'full-attack' || (options.fullAttack.running && options.fullAttack.problem === null && armed === null)) {
+    const fully = this.#fully(armed, options)
+    if (armed?.kind === 'full-attack' || fully || (options.fullAttack.running && options.fullAttack.problem === null && armed === null)) {
       if (options.fullAttack.problem) return { problem: options.fullAttack.problem }
       const style = armed?.kind === 'full-attack' ? armed.style : []
       const command = (index: number) => ({ type: 'full-attack', actor, target, style, index }) as const
@@ -1016,7 +1018,9 @@ export class Commander<B extends Board = Session> {
       const way = !here ? this.#goTo(goal, options) : shot!.ranged ? this.#goNearer(goal, [target], shot!.tags, options) : null
       const end = way ? way.path.at(-1)! : null
       const there = end ? look(this.#standingAt(end), this.session.content, (w) => this.#slotIn(w, target, options, style)) : here
-      return !there ? { problem: 'out of reach' } : way ? { command: way, then: command(there.index) } : { command: command(there.index) }
+      if (there) return way ? { command: way, then: command(there.index) } : { command: command(there.index) }
+      // Whoever only has it switched on walks up to them for a single one.
+      if (!fully || options.fullAttack.running) return { problem: 'out of reach' }
     }
     const choice = armed?.kind === 'attack' ? options.attacks.find((a) => a.weapon === armed.weapon && a.thrown === armed.thrown) : options.attacks.find((a) => !a.thrown)
     if (!choice) return null
@@ -1030,6 +1034,14 @@ export class Commander<B extends Board = Session> {
     if (walk) return walk
     const charge = options.charge.find((t) => t.target === target)
     return { problem: charge && charge.problem === null ? `${problem}, but a charge would do it` : problem === 'out of reach' ? outOfReach(options) : problem }
+  }
+  /** Whether a plain attack begins a full one or goes on with it, because whoever strikes has it switched on, such as Rapid Shot. */
+  #fully(armed: Armed | null, { actor, fullAttack }: Options): boolean {
+    if (fullAttack.problem !== null || (fullAttack.slots.length < 2 && !fullAttack.running) || (armed !== null && (armed.kind !== 'attack' || armed.thrown))) return false
+    return this.#read((w) => {
+      const main = mainWeapon(w, actor)
+      return (armed === null || armed.weapon === main) && Boolean(w.rule(actor, 'attacks-fully', { tags: profile(w, actor, main).tags }))
+    })
   }
   /** Where one could go first and still do it. A 5-foot step takes no time, so that is possible whenever a step is. */
   #waysBefore(options: Options, cost: Cost): Options['moves'] {
@@ -1132,7 +1144,7 @@ export class Commander<B extends Board = Session> {
     this.#asked = null
     this.#done()
     if (hit?.actor && this.#read((w) => !w.isAlly(this.actor!, hit.actor!))) this.#eyed = hit.actor
-    const keep = (intent.then ?? intent.command).type === 'full-attack' ? this.armed : null
+    const keep: Armed | null = (intent.then ?? intent.command).type !== 'full-attack' ? null : this.armed?.kind === 'attack' ? { kind: 'full-attack', style: [] } : this.armed
     this.chosen = []
     this.armed = keep
     this.#next = intent.then ? { actor: this.actor!, command: intent.then } : null
@@ -1814,6 +1826,8 @@ export class Commander<B extends Board = Session> {
       const low = threatLow(w, actor, p, { tags: preview.tags, target: command.target, weapon: p.ref })
       // What a stance makes of it, such as a cleave.
       const instead = command.type === 'attack' ? insteadOfAttack(w, actor, command.target, slot.weapon, thrown) : null
+      // Switched on, but there is no time for all of them.
+      const all = command.type === 'attack' && !thrown && !instead && w.rule(actor, 'attacks-fully', { tags: p.tags }) ? slotsOf(w, actor, []).length : 0
       const lying = preview.parts.filter((it) => it.source === 'feature.prone').reduce((n, it) => n + it.value, 0)
       return {
         title: `${p.name}: ${w.name(command.target)}`, chance: hitChance(w, preview, actor),
@@ -1821,6 +1835,7 @@ export class Commander<B extends Board = Session> {
         lines: [
           `${signed(preview.bonus)} against AC ${preview.ac}`, ...(p.dice === '0' ? ['No damage', ...this.#bringsWith(w, actor, p.ref)] : [`${p.dice}${damage.total ? ` ${signed(damage.total)}` : ''} damage, ${Math.floor(averageHit(w, actor, command.target, preview))} on average, ${low < 20 ? `${low}–20` : '20'}/×${p.crit[1]}`]),
           ...(preview.veil ? [this.#veiled(preview.veil)] : []),
+          ...(all > 1 ? [`One attack only. All ${all} take the whole turn`] : []),
           ...(instead ? [`${instead.name}: ${instead.text}`] : []),
           ...(options.lies ? [`From the ground${lying ? `: ${signed(lying)} to hit` : ''}`] : []),
           ...(full ? [attacksWords((options.fullAttack.running ? options.fullAttack.slots : slotsOf(w, actor, style)).length, options.fullAttack.running)] : []),

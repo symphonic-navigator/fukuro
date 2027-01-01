@@ -112,6 +112,7 @@ export const RULES: Record<string, RuleInfo> = {
   'secondary-penalty-reduction': { default: 0, doc: 'How much of the -5 on secondary natural attacks is taken away: 3 with Multiattack.' },
   'finesse': { instead: ['mod.dex', 'mod.str'], default: false, doc: 'True: light weapons use Dexterity for attack rolls.' },
   'comes-within': { word: ['foot of distance, and nearer if need be', 'feet of distance, and nearer if need be'], default: 0, doc: 'Feet. Whoever shoots from farther away than this walks up to here first, if that costs nothing but the move action. 0: shoots from wherever it is possible. A wish for whoever gives the orders; the rules themselves move nobody. Tags: those of the weapon.' },
+  'attacks-fully': { default: false, doc: 'True: whoever is told to attack begins a full attack, if the whole turn is still there and it brings more than one blow. A wish for whoever gives the orders; the command `attack` stays one blow. Tags: those of the weapon.' },
   'into-melee-penalty': { default: -4, doc: 'Penalty for shooting at someone in melee with a friend: either of the two threatens the other, and they are less than 10 feet apart.' },
   'natural-one-misses': { default: true, doc: 'False: a natural 1 is only a low roll.' },
   'natural-twenty-hits': { default: true, doc: 'False: a natural 20 is only a high roll.' },

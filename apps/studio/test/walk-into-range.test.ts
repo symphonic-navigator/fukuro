@@ -196,6 +196,39 @@ describe('shots', () => {
     expect(commander.intent(orc)).toMatchObject({ command: { type: 'attack', target: 'orc' } })
   })
 })
+describe('with Rapid Shot switched on, a plain attack', () => {
+  const archer = () => ({ ...hero('fighter', 3), scores: { str: 10, dex: 16, con: 10, int: 10, wis: 10, cha: 10 }, equipment: [{ item: 'item.shortbow' }], feats: ['feature.point-blank-shot', 'feature.rapid-shot'] })
+  const orc = at(7.5, 3.5, 'orc')
+  const ready = async () => {
+    const t = await table('brana', [{ hero: archer(), at: [1, 3] }, { monster: 'creature.ogre', at: [20, 9] }, { monster: 'creature.orc', at: [7, 3] }])
+    expect(t.commander.intent(orc)).toMatchObject({ command: { type: 'attack' } })
+    await t.session.order({ type: 'use', actor: 'brana', action: 'action.rapid-shot' })
+    return t
+  }
+  test('looses both arrows while the whole turn is there, one press each', async () => {
+    const { commander, click, session } = await ready()
+    expect(commander.intent(orc)).toMatchObject({ command: { type: 'full-attack', target: 'orc' } })
+    commander.pointAt('orc')
+    expect(commander.hint()!.lines.join()).toMatch(/2 attacks/)
+    const bow = commander.kitOf('brana').find((a) => a.shortcut.kind === 'attack')!
+    expect(bow.text).toMatch(/^All 2 attacks if the whole turn is still there/)
+    commander.use(bow.shortcut)
+    await click(orc)
+    expect(commander.attacksLeft?.left).toBe(1)
+    await click(at(20.5, 9.5, 'ogre'))
+    expect(session.snapshot.log.filter((l) => /^Brana .*(Orc|Ogre) \(/.test(l.text))).toHaveLength(2)
+    expect([commander.armed, commander.attacksLeft]).toEqual([null, null])
+  })
+  test('is one shot without the penalty when there is no time for more, and says so', async () => {
+    const { commander, turn } = await ready()
+    turn({ move: 0 })
+    expect(commander.intent(orc)).toMatchObject({ command: { type: 'attack', target: 'orc' } })
+    commander.pointAt('orc')
+    const hint = commander.hint()!
+    expect(hint.lines).toContain('One attack only. All 2 take the whole turn')
+    expect(hint.sums![0]!.parts.map((it) => it.label)).not.toContain('Rapid Shot')
+  })
+})
 test('with Cleave switched on, a plain attack goes to where the blow goes on to somebody else', async () => {
   const cleaver = { ...hero('fighter', 3), equipment: [{ item: 'item.greatsword' }], feats: ['feature.power-attack', 'feature.cleave'] }
   const { commander, session } = await table('brana', [{ hero: cleaver, at: [3, 1] }, { monster: 'creature.orc', at: [5, 5] }, { monster: 'creature.wolf', at: [5, 6] }])
