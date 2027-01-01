@@ -73,7 +73,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add a formation the party can walk in | [add-a-formation.md](add-a-formation.md) |
 | Put scrolls and wands into chests and shops, or make another thing that carries spells | [add-scrolls-and-wands.md](add-scrolls-and-wands.md) |
 | Change the two rows of the action bar and the groups that fill themselves, or say who is healed by what harms others | [change-the-action-bar.md](change-the-action-bar.md) |
-| Let a switch change what an attack does, such as Cleave | [change-what-an-attack-does.md](change-what-an-attack-does.md) |
+| Let a switch change what an attack does, such as Cleave, let whoever shoots come closer first, or add a shot to a full attack such as Rapid Shot | [change-what-an-attack-does.md](change-what-an-attack-does.md) |
 | Add a class: spells without preparing, bloodlines, songs, favored enemies, fighting styles | [add-a-class.md](add-a-class.md) |
 | Add a cantrip: a small spell that never runs out; make somebody tired or dazzled; give temporary hit points | [add-a-cantrip.md](add-a-cantrip.md) |
 | Let a feature be for something the player names: a favored enemy, a kind of land, a cantrip | [let-a-feature-be-for-something.md](let-a-feature-be-for-something.md) |

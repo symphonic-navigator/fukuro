@@ -1,0 +1,9 @@
+id: feature.rapid-shot-stance
+name: Rapid Shot
+text: One more shot in every full attack, and all of them at -2. Whoever shoots with the whole turn still there begins a full attack.
+kind: stance
+tags: [rapid-shot]
+rules: [{ rule: attacks-fully, set: true, when: { tag: ranged } }]
+on:
+  attacks.assembling: { handler: extra-attack, params: { penalty: -2, ranged: true } }
+glyph: volley

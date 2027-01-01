@@ -1,6 +1,6 @@
 // The classes, peoples, spells, monsters and items of round 1: one test for everything that has a mind of its own.
 import { describe, expect, it } from 'vitest'
-import { actionsOf, castable, fullAttack, insteadOfAttack, mainWeapon, previewAttack, previewTouch, sizeOf, space, spellbooks, type HeroSpec, type ItemSpec } from '@fukuro/rules'
+import { actionsOf, attacksFully, castable, fullAttack, insteadOfAttack, mainWeapon, previewAttack, previewTouch, sizeOf, space, spellbooks, type HeroSpec, type ItemSpec } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { hero, loadRules } from '../src/node.ts'
 
@@ -71,7 +71,13 @@ describe('rogue', () => {
   })
   it('two blades from level 3', () => {
     const { t, a } = duel(hero('rogue', 3))
-    expect(t.look((w) => fullAttack(w, a, ['two-weapon']).map((s) => s.penalty))).toEqual([-2, -2])
+    const blows = () => t.look((w) => fullAttack(w, a).map((s) => s.penalty))
+    expect(blows()).toEqual([0])
+    t.do({ type: 'use', actor: a, action: 'action.two-weapons' })
+    expect([blows(), t.look((w) => attacksFully(w, a))]).toEqual([[-2, -2], true])
+    // With one hand empty there is nothing to switch, and it is one blow again.
+    t.edit((w) => { const off = Object.values(w.state.items).find((i) => i.where.at === 'worn' && i.where.creature === a && i.where.slot === 'off-hand')!; off.where = { at: 'carried', creature: a }; w.touch() })
+    expect([blows(), t.look((w) => attacksFully(w, a)), t.look((w) => actionsOf(w, a)).includes('action.two-weapons')]).toEqual([[0], false, false])
   })
 })
 
@@ -347,7 +353,12 @@ describe('items and feats', () => {
   it('archers: rapid shot adds an arrow, precise shot ignores the scuffle, deadly aim trades', () => {
     const archer: HeroSpec = { ...wielding('fighter', 1, { item: 'item.longbow' }), scores: { str: 10, dex: 16, con: 10, int: 10, wis: 10, cha: 10 }, feats: ['feature.point-blank-shot', 'feature.precise-shot', 'feature.rapid-shot', 'feature.deadly-aim'] }
     const { t, a, b, feat } = duel(archer, 'creature.orc', [6, 2])
-    expect(t.look((w) => fullAttack(w, a, ['feature.rapid-shot']).map((s) => s.penalty))).toEqual([-2, -2])
+    const arrows = () => t.look((w) => fullAttack(w, a).map((s) => s.penalty))
+    const single = preview(t, a, b).bonus
+    expect(arrows()).toEqual([0])
+    t.do({ type: 'use', actor: a, action: 'action.rapid-shot' })
+    // A single shot stays what it was.
+    expect([arrows(), preview(t, a, b).bonus]).toEqual([[-2, -2], single])
     const friend = t.hero(hero('fighter', 1))
     t.edit((w) => { w.state.encounter!.positions[friend] = { x: 7, y: 2, layer: 0 } })
     expect(preview(t, a, b).parts.map((p) => p.label)).not.toContain('into melee')
@@ -411,6 +422,19 @@ describe('items and feats', () => {
     const c = t.monster('creature.orc')
     t.edit((w) => { w.state.encounter!.positions[c] = { x: 4, y: 3, layer: 0 }; w.applyFeature(a, 'feature.cleave-stance', { source: a }) })
     expect(t.look((w) => insteadOfAttack(w, a, b)?.id)).toBe('action.cleaving-blow')
+  })
+  it('Point-Blank Shot is a wish about distance for shots alone, and the +1 is there without it', () => {
+    const { t, a, b } = duel({ ...hero('ranger', 2), equipment: [{ item: 'item.longbow' }] }, 'creature.orc', [8, 2])
+    const wish = (...tags: string[]) => t.look((w) => w.rule(a, 'comes-within', { tags }))
+    const near = () => preview(t, a, b).parts.find((it) => it.source === 'feature.point-blank-shot')?.value
+    expect([wish('ranged'), near()]).toEqual([0, 1])
+    t.do({ type: 'use', actor: a, action: 'action.point-blank-shot' })
+    expect([wish('ranged'), wish('melee'), near()]).toEqual([30, 0, 1])
+  })
+  it('Rapid Shot does nothing for a blade', () => {
+    const { t, a } = duel({ ...wielding('fighter', 1, { item: 'item.longsword' }), scores: { str: 10, dex: 16, con: 10, int: 10, wis: 10, cha: 10 }, feats: ['feature.point-blank-shot', 'feature.rapid-shot'] })
+    t.do({ type: 'use', actor: a, action: 'action.rapid-shot' })
+    expect(t.look((w) => [fullAttack(w, a).map((s) => s.penalty), w.rule(a, 'attacks-fully', { tags: ['melee'] }), w.rule(a, 'attacks-fully', { tags: ['ranged'] })])).toEqual([[0], false, true])
   })
   it('whoever fails badly at a trip falls, unless the weapon is made for it', () => {
     const falls = (item: string) => {
