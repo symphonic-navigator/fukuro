@@ -30,6 +30,8 @@ export class Teller {
   #o: TellerOptions
   #stop: (() => void) | null = null
   #left: Line[] = []
+  /** What is being said, after the lines it belongs to: a line with a pause before it makes no sense without the one before. */
+  #begun: Line[] = []
   constructor(options: TellerOptions) { this.#o = options }
   /** Begins with new lines, whatever is still being said. */
   tell(lines: Line[]): void {
@@ -48,12 +50,16 @@ export class Teller {
     this.#left.push(...lines)
     if (!this.#stop) this.#next()
   }
-  hush(): void {
+  /** Falls silent. Gives back what nobody has heard to its end, so that it can be said later. */
+  hush(): Line[] {
+    const unheard = [...this.#begun, ...this.#left]
+    this.#begun = []
     this.#left = []
     this.#stop?.()
     this.#stop = null
     this.#o.speaking(null)
     this.#o.line?.(null)
+    return unheard
   }
   #next(): void {
     if (this.#left.length > 0 && this.#o.covered?.()) return void (this.#stop = this.#o.wait(LOOK, () => this.#next()))
@@ -61,12 +67,14 @@ export class Teller {
     this.#stop = null
     this.#o.speaking(line?.who ?? null)
     if (!line) return
+    this.#begun = line.pause ? [...this.#begun, line] : [line]
     this.#o.line?.(line)
     for (const [who, movement] of Object.entries(line.gestures ?? {})) this.#o.gesture(who, movement)
     let over = false
     const done = () => {
       if (over) return
       over = true
+      if (!this.#left[0]?.pause) this.#begun = []
       this.#o.speaking(null)
       this.#o.line?.(null)
       this.#stop = this.#left.length > 0 ? this.#o.wait(this.#left[0]!.pause ?? BREATH, () => this.#next()) : null

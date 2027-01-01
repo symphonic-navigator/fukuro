@@ -48,7 +48,7 @@ async function open() {
   const session = new Session(content, screen as never, { scene: { ...scene, creatures: [] }, ids: prepared.ids, state: prepared.state } as never)
   const page = { open: true }
   const said: string[] = []
-  const tale = new Tale({ story, scene, ids: prepared.ids, ground: groundOf(scene, footprint), content, session, screen, leader: () => null, changed: () => {}, random: () => 0.5, reading: () => page.open, bark: (lines) => said.push(...lines.map((l) => l.text)) })
+  const tale = new Tale({ story, scene, ids: prepared.ids, ground: groundOf(scene, footprint), content, session, screen, leader: () => null, changed: () => {}, random: () => 0.5, reading: () => page.open, bark: (lines) => { said.push(...lines.map((l) => l.text)) } })
   session.subscribe(() => tale.follow())
   await tale.start()
   expect(tale.change([{ do: 'join', with: { character: 'character.smith' } }])).toBeNull()
