@@ -2,10 +2,10 @@ import { existsSync } from 'node:fs'
 import { describe, expect, test, vi } from 'vitest'
 import { addPicture, fetchPictures, hasPicture, pictureNow } from '../src/pictures.ts'
 import { setScenery } from '../src/skin/scenery.ts'
-import { addSkin, artOf, DEFAULT_SKIN, FLICKER, FLICKER_LENGTH, flickerAt, pictureNames, picturesFor, seamAt, sidesOf, SKIN_NAMES, skinCalled, skinNames, skinOf, SKINS } from '../src/skin/skins.ts'
+import { addSkin, artOf, DEFAULT_SKIN, EVERYWHERE, FLICKER, FLICKER_LENGTH, flickerAt, pictureNames, picturesFor, seamAt, sidesOf, SKIN_NAMES, skinCalled, skinNames, skinOf, SKINS } from '../src/skin/skins.ts'
 
 test('every look has all of its pictures', () => {
-  const missing = SKIN_NAMES.flatMap((name) => sidesOf(name)).flatMap(artOf).filter((name) => !existsSync(new URL(`../src/skin/art/${name}.webp`, import.meta.url)))
+  const missing = [...SKIN_NAMES.flatMap((name) => sidesOf(name)).flatMap(artOf), ...EVERYWHERE].filter((name) => !existsSync(new URL(`../src/skin/art/${name}.webp`, import.meta.url)))
   expect(missing).toEqual([])
 })
 test('a look nobody knows any more becomes the usual one', () => {
@@ -45,6 +45,8 @@ describe('a look that a game brings', () => {
     expect(picturesFor('cloth', 'thorns')).toEqual(['cloth-thorns', 'cloth'])
     expect(pictureNames('wire-and-thorns')).toEqual(expect.arrayContaining(['plank', 'plank-thorns-dim', 'cloth-wire']))
     expect(pictureNames('driftwood')).not.toContain('plank-wire')
+    // The frame around whoever is selected has no sides and no light of its own.
+    expect(pictureNames('wire-and-thorns').filter((name) => name.startsWith('chosen'))).toEqual(['chosen'])
   })
 })
 describe('pictures of a game', () => {

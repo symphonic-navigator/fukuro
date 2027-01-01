@@ -23,7 +23,7 @@ export interface OwnSkin {
   /** Families as in styles, or the file of a font. */
   fonts?: Partial<Record<(typeof FONTS_OF_A_LOOK)[number], string | LoadFile>> | undefined
   /** Where the pictures of the frames are cut, in their own pixels. */
-  slice?: Partial<Record<FrameKind, number>> | undefined
+  slice?: Partial<Record<FrameKind | (typeof EVERYWHERE)[number], number>> | undefined
   /** Pictures of frames by name: see picturesFor. */
   frames?: Readonly<Record<string, LoadFile>> | undefined
 }
@@ -56,6 +56,8 @@ export const ownSkin = (name: string): OwnSkin | undefined => own.get(name)?.fro
 /** The parts that are drawn. Each lies in "art" twice for every side: in the dark, and where the lamp shines on it. */
 export const FRAMES = ['big', 'small', 'plank', 'slot', 'wheel', 'rule'] as const
 export type FrameKind = (typeof FRAMES)[number]
+/** Pictures without sides and lights, one for the whole look: the frame around whoever is selected. Ours is the same in every look. */
+export const EVERYWHERE = ['chosen'] as const
 export const LIGHTS = ['dim', 'lit'] as const
 export const sidesOf = (name: string): readonly string[] => [...new Set(skinCalled(name).sides)]
 /** The files that belong to a side. */
@@ -64,7 +66,7 @@ export const artOf = (side: string): string[] => [...FRAMES.flatMap((kind) => LI
 export const picturesFor = (part: FrameKind | 'cloth', side: string, light?: (typeof LIGHTS)[number]): string[] =>
   (light ? [`${part}-${side}-${light}`, `${part}-${side}`, `${part}-${light}`, part] : [`${part}-${side}`, part])
 /** Every name that a picture of a look based on this one can have. */
-export const pictureNames = (basedOn: SkinName): string[] => [...new Set(SKINS[basedOn].sides.flatMap((side) => [...FRAMES.flatMap((kind) => LIGHTS.flatMap((light) => picturesFor(kind, side, light))), ...picturesFor('cloth', side)]))]
+export const pictureNames = (basedOn: SkinName): string[] => [...new Set(SKINS[basedOn].sides.flatMap((side) => [...FRAMES.flatMap((kind) => LIGHTS.flatMap((light) => picturesFor(kind, side, light))), ...picturesFor('cloth', side)])), ...EVERYWHERE]
 
 /** Where the seam is, between 0 and 1 across the screen. `lean` goes from -1 to 1. Never quite at the edge, so that the other side can always be seen. */
 export const seamAt = (lean: number): number => 0.5 + Math.max(-1, Math.min(1, lean)) * 0.4
