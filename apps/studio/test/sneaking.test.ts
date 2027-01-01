@@ -67,3 +67,14 @@ it('words for every kind of place', () => {
   expect(spotWords({ ...spot, is: 'risky', chance: 3, of: 4, stealth: null, perception: null }, false, name).line).toBe('Dim light helps against Guard. Nobody has rolled yet. Mira is the easiest to notice of you 4')
   expect(standingWords({ by: 'Guard', who: 'Mira', view: 'none', why: 'back', dice: { stealth: 17, perception: 12, left: 42 } }, name)).toEqual({ tone: 'safe', text: '17 beats 12', note: "Looks away. Mira's Stealth 17 against Perception 12. New dice in 42 s" })
 })
+it('the ground does not give the dice away while they fall', async () => {
+  const t = open()
+  await t.tale.start()
+  t.tale.sneak()
+  await t.pass(0.6)
+  const squares = () => t.tale.overlays().squares as Record<'hidden' | 'glimpsed' | 'watched', string[]>
+  expect(squares().glimpsed).toContain('14,4')
+  t.lands()
+  await t.pass(0.1)
+  expect(squares()[t.rolled[0]![1]!.good ? 'hidden' : 'watched']).toContain('14,4')
+})

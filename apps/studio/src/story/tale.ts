@@ -1920,6 +1920,8 @@ export class Tale {
     if (!this.roaming) return
     this.#watched = null
     this.#order({ do: 'sneak', ...(this.leader === null ? {} : { who: this.leader, with: true }), on })
+    // What it is worth before the dice fall. They may fall before the next picture.
+    void [this.#gaze(), this.footing, this.standings]
     this.#o.changed()
   }
   /** Round by round without a fight. */
