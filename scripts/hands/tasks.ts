@@ -1148,6 +1148,26 @@ export const TASKS: Task[] = [
     },
   },
   {
+    // A rogue has so many points that their places fill several rows.
+    name: 'Choose what the favored class brings', scene: 'festival-green', run: async (player) => {
+      const chapter = (id: string) => player.until(`the chapter "${id}"`, `document.querySelector('dialog.cs')?.dataset.chapter === '${id}'`)
+      await player.ask('(studio.edit(), void studio.make().then((scene) => scene && studio.play(7, scene)), true)')
+      await chapter('story')
+      await player.do('Turn to the class', async (hands) => { for (let i = 0; i < 12 && (await player.ask('document.querySelector("dialog.cs").dataset.chapter')) !== 'class'; i++) { hands.tap('rb'); hands.wait(0.05) } })
+      await chapter('class')
+      await player.do('Become a rogue', async (hands) => { await lightOn(player, /Rogue/, 'down', 8); hands.tap('a') })
+      await player.ask('(studio.making.fate(() => 0.5), true)')
+      await player.until('nothing is open', 'studio.making.wrong === null')
+      await player.do('Turn to the skills', async (hands) => { for (let i = 0; i < 12 && (await player.ask('document.querySelector("dialog.cs").dataset.chapter')) !== 'skills'; i++) { hands.tap('rb'); hands.wait(0.05) } })
+      await chapter('skills')
+      // Whoever does not see them does not know that there is a choice.
+      const hidden = await player.ask<string[]>(`[...document.querySelectorAll('.cs-place')].filter((it) => /point more/.test(it.textContent)).filter((it) => { const { left, top, width, height } = it.getBoundingClientRect(); return ![0.1, 0.9].every((part) => it.contains(document.elementFromPoint(left + width / 2, top + height * part))) }).map((it) => it.textContent)`)
+      if (hidden.length > 0) throw new Error(`Cut off: ${hidden.join(', ')}.`)
+      await player.do('Take the skill point', async (hands) => { await lightOn(player, /1 hit point more/, 'up', 8); hands.tap('right'); await player.says('a', /Choose/); hands.tap('a') })
+      await player.until('it is chosen', 'studio.making.choice.favored === "skill"')
+    },
+  },
+  {
     name: 'Go up a level', scene: 'fire-at-the-ford', run: async (player) => {
       const chapter = (id: string) => player.until(`the chapter "${id}"`, `document.querySelector('dialog.cs')?.dataset.chapter === '${id}'`)
       const plan = 'studio.desk.plans.get(studio.desk.selected)'
