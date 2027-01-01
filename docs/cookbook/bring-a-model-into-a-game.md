@@ -54,7 +54,7 @@ pnpm dev    # /gallery.html?gl&poses=figure.golem shows all poses, then play the
 ## Pitfalls
 
 - Blows with natural weapons play `bite`, blows with a weapon from the bag play `swing`. A creature that has only one of them gives both the same clip.
-- Without the file a figure built by code stands in. `standIn` names another one than `figure.humanoid`, and it takes its colors from the look. So keep them there.
+- Without the file a figure built by code stands in. While the file is on its way nobody is seen there: [show-what-is-loading.md](show-what-is-loading.md). `standIn` names another one than `figure.humanoid`, and it takes its colors from the look. So keep them there.
 - `glows` does nothing without a picture for it in the file, and nothing on a figure with `own` colors: there the same picture says what is hair, skin and cloth.
 - Rust and skin in strong light can count as embers, above all with a low number. Look at the picture the tool writes.
 - From where the player looks, eyes are only a few points wide. If the picture is too small for them, paint your own and set it as the emissive picture of the material.

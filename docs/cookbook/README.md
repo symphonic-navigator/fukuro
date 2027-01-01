@@ -131,6 +131,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Change what the engine brings: single things of a definition, all of it, or begin with nothing | [change-what-the-engine-brings.md](change-what-the-engine-brings.md) |
 | Make a mod: lay new and changed things over a game, and leave the game as it is | [make-a-mod.md](make-a-mod.md) |
 | Fetch, open, update and send games in the Studio, without a terminal | [manage-projects-in-the-studio.md](manage-projects-in-the-studio.md) |
+| Change what shows while something loads, or make the game wait for a file | [show-what-is-loading.md](show-what-is-loading.md) |
 | Put a game online: the player without the Studio, for browsers and phones | [put-a-game-online.md](put-a-game-online.md) |
 | Say under which licenses a game is given away, AI-made files included | [say-what-may-be-done-with-a-game.md](say-what-may-be-done-with-a-game.md) |
 | Keep old saves working when something gets another name | [bring-old-saves-up-to-date.md](bring-old-saves-up-to-date.md) |

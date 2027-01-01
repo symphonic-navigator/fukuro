@@ -43,6 +43,8 @@ export const shotOf = ({ turn = TURN.usual, tilt = TILT.usual, zoom = ZOOM.usual
 export class Faces {
   #snapshots: () => Pick<Snapshots, 'of'>
   #changed: () => void
+  /** Some photos are still being taken. */
+  get posing(): boolean { return this.#asked.size > this.#ready.size }
   /** Null: there is none. */
   #ready = new Map<string, string | null>()
   #asked = new Set<string>()

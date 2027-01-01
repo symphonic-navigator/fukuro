@@ -116,7 +116,7 @@ function Deck({ studio }: { studio: Studio }) {
   return (
     <div className="g-deck">
       {!score.open && desk.party.length > 1 && <Piece studio={studio} name="party" />}
-      <button type="button" className="g-acting" tabIndex={-1} data-person={selected} data-aimed={target || undefined} title={target ? `Aim at ${person.name}` : 'Numbers, gear and skills'} onClick={() => { if (target) commander.clickOn(selected); else studio.stage?.focus(selected) }} onDoubleClick={() => { if (!target) goTo(studio, 'hero') }}><Effects of={person.effects} /><Frame kind="small" as="span" lean={leanIn(studio, selected)}><FaceOf studio={studio} person={person} /></Frame></button>
+      <button type="button" className="g-acting" tabIndex={-1} data-person={selected} data-selected data-aimed={target || undefined} title={target ? `Aim at ${person.name}` : 'Numbers, gear and skills'} onClick={() => { if (target) commander.clickOn(selected); else studio.stage?.focus(selected) }} onDoubleClick={() => { if (!target) goTo(studio, 'hero') }}><Effects of={person.effects} /><Frame kind="small" as="span" lean={leanIn(studio, selected)}><FaceOf studio={studio} person={person} /></Frame></button>
       <ActionBar studio={studio} />
       <div className="g-ends">
         {mine && options?.work && options.work.of > 1 && <button type="button" className="btn" title="What you have done so far is lost" onClick={() => commander.order({ type: 'let-go', actor: selected })}>Break it off</button>}

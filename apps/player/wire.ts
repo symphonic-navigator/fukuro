@@ -37,6 +37,8 @@ export const AskSchema = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('facts') }),
   /** A sheet of the play log. The shell has nobody who keeps it, unless the game was packed for that. */
   z.strictObject({ do: z.literal('log'), table: z.enum(['playlogs', 'playgames']), id: z.string().regex(/^[a-z0-9-]{1,80}$/i), sheet: z.record(z.string(), z.unknown()) }),
+  /** What the title needs is on its way: how much of it has come, or null when nobody can say. */
+  z.strictObject({ do: z.literal('loading'), share: z.number().min(0).max(1).nullable() }),
   /** The game is on the screen: the picture before it can go. */
   z.strictObject({ do: z.literal('drawn') }),
 ])
@@ -51,4 +53,6 @@ export interface Insets { top: number; right: number; bottom: number; left: numb
 /** What the frame gets when it begins. */
 export interface Start { game: GameInfo; shelf: Record<string, string>; insets: Insets; facts: Facts; /** Draw with WebGL, even where WebGPU is there. */ webgl: boolean; /** The last visit ended without a goodbye. */ last: LastWords | null }
 export type News = { news: 'facts'; facts: Facts } | { news: 'back' } | /** Another window wants to go on with the game. */ { news: 'leave' } | { news: 'insets'; insets: Insets }
+  /** A file is on its way: how many bytes of it have come, and how many there are. */
+  | { news: 'file'; name: string; come: number; size: number }
 export type Reply = { id: number; ok: true; value: unknown } | { id: number; ok: false; problem: string }

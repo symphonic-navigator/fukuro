@@ -525,6 +525,8 @@ export class Pilot {
     }
   }
   #layers(): Layer[] {
+    // Behind the screen that shows while something loads there is nothing to press.
+    if (this.#studio.arrival?.holds) return [{ name: 'loading', stops: true, deeds: nothing }]
     const { menu } = this.#studio
     if (!menu) return this.#play()
     const start = { words: 'Menu', quiet: true, run: () => menu.toggle() }

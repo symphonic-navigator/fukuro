@@ -14,6 +14,10 @@ export async function fileBytes(name: string): Promise<ArrayBuffer> {
 /** A finished game has its files beside the page and not inside of scripts. Their addresses begin with "file:", and this says how to get them. */
 let fetchBytes: (name: string) => Promise<ArrayBuffer> = (name) => Promise.reject(new Error(`nobody can fetch "${name}"`))
 export const fetchFilesWith = (get: typeof fetchBytes): void => { fetchBytes = get }
+/** How much of the models has come since the page began, in bytes. Recordings do not count: nobody waits for them. */
+const loads = new Map<string, { come: number; size: number }>()
+export const heardOf = (name: string, come: number, size: number): void => { if (!name.endsWith('.mp3')) loads.set(name, { come, size }) }
+export const fetched = (): { come: number; size: number } => { const all = [...loads.values()]; return { come: all.reduce((sum, it) => sum + it.come, 0), size: all.reduce((sum, it) => sum + it.size, 0) } }
 /** Not every place on the web gives a model to visitors, so it travels as text: `{ file, base64 }`. */
 const AS_TEXT = '.base64.json'
 const fromText = (text: string): ArrayBuffer => Uint8Array.from(atob(text), (char) => char.charCodeAt(0)).buffer

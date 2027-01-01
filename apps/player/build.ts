@@ -153,7 +153,7 @@ ${title ? `<img src="${title}" alt="" fetchpriority="high">` : `<h1>${escaped(op
 <div id="waiting"><p id="step" role="status">Loading the game</p><div id="progress" role="progressbar" aria-label="Loading ${escaped(open.name)}"><b></b><i></i></div></div>
 </div>
 <div id="insets"></div>
-<script type="application/json" id="game">${JSON.stringify({ game, code, style, files: [...media.keys(), licenses], size: Buffer.byteLength(frame.js) + Buffer.byteLength(frame.css), boot }).replaceAll('<', '\\u003c')}</script>
+<script type="application/json" id="game">${JSON.stringify({ game, code, style, files: Object.fromEntries([...media.keys(), licenses].map((name) => [name, Buffer.byteLength(files.get(name)!)])), size: Buffer.byteLength(frame.js) + Buffer.byteLength(frame.css), boot }).replaceAll('<', '\\u003c')}</script>
 <script type="module" src="${shellCode}"></script>
 </body>
 </html>
