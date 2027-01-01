@@ -107,6 +107,16 @@ it('is marked until somebody has read it, also in a save', () => {
   expect([game.tale.unread, again().tale.unread]).toEqual([0, 0])
   expect(again().tale.notes).toMatchObject([{ place: 'Office', day: 1 }])
 })
+it('the story hears once that somebody has read it, and only when the page is closed', async () => {
+  const { tale } = game
+  const heard = () => tale.game.story.log.filter((e) => e.type === 'has-read').map((e) => e['item'])
+  tale.readNote('item.letter')
+  expect(heard()).toEqual([])
+  await while_(tale, new Promise((done) => { tale.tick(0.1); done(null) }))
+  tale.readNote('item.letter')
+  tale.tick(0.1)
+  expect(heard()).toEqual(['item.letter'])
+})
 it('what a conversation takes stays in the library, and what it gives is told once', async () => {
   const { tale, ids } = game
   await while_(tale, tale.click(tale.hitAt(tale.middleOf(ids['clerk']!)!)))

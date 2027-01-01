@@ -32,7 +32,18 @@ export class Teller {
   #left: Line[] = []
   /** What is being said, after the lines it belongs to: a line with a pause before it makes no sense without the one before. */
   #begun: Line[] = []
+  #over: (() => void) | null = null
   constructor(options: TellerOptions) { this.#o = options }
+  /** Begins with these, and says when the last of them is said, or cut off. */
+  telling(lines: Line[]): Promise<void> {
+    this.tell(lines)
+    return this.#stop ? new Promise((resolve) => { this.#over = resolve }) : Promise.resolve()
+  }
+  #rest(): void {
+    const over = this.#over
+    this.#over = null
+    over?.()
+  }
   /** Begins with new lines, whatever is still being said. */
   tell(lines: Line[]): void {
     this.hush()
@@ -61,6 +72,7 @@ export class Teller {
     this.#stop = null
     this.#o.speaking(null)
     this.#o.line?.(null)
+    this.#rest()
     return unheard
   }
   #next(): void {
@@ -80,6 +92,7 @@ export class Teller {
       this.#o.speaking(null)
       this.#o.line?.(null)
       this.#stop = this.#left.length > 0 ? this.#o.wait(this.#left[0]!.pause ?? BREATH, () => this.#next()) : null
+      if (!this.#stop) this.#rest()
     }
     const read = () => this.#o.wait(Math.max(this.#o.least ?? 0, line.text.length / LETTERS_A_SECOND), done)
     // Who is cut off by a shout falls silent, and what they wanted to say can still be read.

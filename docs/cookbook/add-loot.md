@@ -53,6 +53,12 @@ Use this when there shall be something to take: a chest, money and things on an 
 
    An item of the story can lie with an enemy too, such as the key of a jailer. Write it into `loot` in the scene, and tell the proof of the quests where it comes from: `sources: [{ where: on the jailer, when: { fate: character.jailer, is: dead } }]` on the item. A playthrough gets it with `{ get: item.jailers-key }`. Then no conversation gives it away a second time.
 
+   Somebody who is beaten without a fight, by a trick or in a [sequence](show-a-sequence.md), leaves everything with this effect, and the party finds it in the same way. It has to come before they depart:
+
+   ```yaml
+   effects: [{ do: leave-behind, with: { character: character.thief } }, { fate: character.thief, becomes: departed }]
+   ```
+
 4. A story hears of it once per body, with the character, or the key of a creature the story does not know:
 
    ```yaml
