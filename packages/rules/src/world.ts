@@ -4,7 +4,7 @@ import { CONTROLS, type Control, type ControlKind } from './control.ts'
 import { atPeace, diesAtOnce } from './sides.ts'
 import { partnersIn } from './combat.ts'
 import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
-import { asksOf, asList, type Content } from './content.ts'
+import { asksOf, asList, broughtBy, type Content } from './content.ts'
 import { rollDie } from './dice.ts'
 import { facesOf } from './faces.ts'
 import type { EventBody, GameEvent, RollUse } from './events.ts'
@@ -1019,7 +1019,7 @@ export class World {
   addInstance(instance: Instance): string {
     this.mustWrite('add')
     this.state.instances[instance.id] = instance
-    for (const granted of this.content.feature(instance.feature).features) {
+    for (const granted of broughtBy(this.content, instance.feature, instance.state['choice'])) {
       const definition = this.content.feature(granted)
       this.addInstance({ id: `${instance.id}>${granted.slice('feature.'.length)}`, feature: granted, bearer: instance.bearer, source: instance.source, ends: [], state: { ...structuredClone(definition.state), ...(instance.state['$weapon'] === undefined ? {} : { $weapon: instance.state['$weapon'] }) } })
     }
