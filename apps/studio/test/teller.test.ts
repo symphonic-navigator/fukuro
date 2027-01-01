@@ -126,7 +126,8 @@ test('whoever is hushed gives back what nobody has heard, and a line with a paus
   const look = { id: 'look', who: 'odo', text: 'Somebody should have a look at...' }
   const it = { id: 'it', who: 'odo', text: '...it.', pause: 2 }
   teller.add([...lines, look, it])
-  expect(teller.hush()).toEqual([...lines, look, it])
+  const again = (line: object) => ({ ...line, again: true })
+  expect(teller.hush()).toEqual([again(lines[0]!), lines[1], look, it])
   expect(teller.hush()).toEqual([])
   teller.add([...lines, look, it])
   seen.end()
@@ -134,16 +135,39 @@ test('whoever is hushed gives back what nobody has heard, and a line with a paus
   expect(teller.hush()).toEqual([lines[1], look, it])
   teller.add([look, it])
   seen.end()
-  expect(teller.hush()).toEqual([look, it])
+  expect(teller.hush()).toEqual([again(look), it])
   teller.add([look, it])
   seen.end()
   seen.end()
-  expect(teller.hush()).toEqual([look, it])
+  expect(teller.hush()).toEqual([again(look), again(it)])
   teller.add([look, it])
   seen.end()
   seen.end()
   seen.end()
   expect(teller.hush()).toEqual([])
+})
+test('whoever has said more than a word or two does not begin again, and nobody begins a third time', () => {
+  let now = 0
+  const teller = new Teller({ play: () => () => {}, wait: () => () => {}, speaking() {}, gesture() {}, now: () => now })
+  const look = { id: 'look', who: 'odo', text: 'Somebody should have a look at...' }
+  const it = { id: 'it', who: 'odo', text: '...it.', pause: 2 }
+  teller.add(lines)
+  now += 2
+  expect(teller.hush()).toEqual([lines[1]])
+  teller.add(lines)
+  now += 0.5
+  const rest = teller.hush()
+  expect(rest.map((l) => l.id)).toEqual(['come-in', 'water'])
+  teller.add(rest)
+  expect(teller.hush()).toEqual([lines[1]])
+  // The end of a joke needs its beginning, once. After that it stays away with it.
+  teller.add([look, it, ...lines])
+  now += 2
+  const joke = teller.hush()
+  expect(joke.map((l) => l.id)).toEqual(['look', 'it', 'come-in', 'water'])
+  teller.add(joke)
+  now += 2
+  expect(teller.hush()).toEqual(lines)
 })
 test('whoever stays behind says nothing more, but the one who is speaking finishes', () => {
   const { teller, seen } = open()

@@ -247,6 +247,8 @@ const soonest = (state: GameState, content: Content): string[] => look(state, co
 
 const NOT_NOW = 'Not while something else happens.'
 
+/** A conversation can turn into a fight. Before it is clear that it does not, nobody takes up a remark again. In seconds. */
+const SETTLES = 0.5
 export class Tale {
   readonly story: Story<World>
   readonly scene: Scene
@@ -294,8 +296,10 @@ export class Tale {
   lines: Said[] = []
   /** What somebody has said in passing. It waits until nobody talks any more. */
   #remarks: Line[] = []
-  /** Remarks that a conversation has cut off. They come once nobody talks or fights, from whoever is still there. */
+  /** Remarks that a conversation has cut off. They come once the party walks again, from whoever is still there. A fight or another scene makes them stale. */
   #cutOff: Line[] = []
+  /** For how long the party has been free to walk since then, in seconds. */
+  #freeFor = 0
   get news(): News[] { return this.session.messages.all.filter((it) => !it.going && it.kind !== 'note' && it.kind !== 'bad' && it.kind !== 'warn') }
   hit: Hit | null = null
   /** The next click attacks. */
@@ -411,7 +415,7 @@ export class Tale {
       if (this.fighting && saved.entry) this.#entry = { ...saved.entry, game: load(saved.entry.story) }
     } else if (arrived) {
       this.game = arrived.game
-      this.#cutOff = [...(arrived.unsaid ?? [])]
+      this.#remarks = (arrived.unsaid ?? []).filter(({ who }) => this.isHere(who))
     }
     else this.game = story.start(namedWorld(sceneWorld(this.deps, { state: session.real.state, ids }), place), { seed: Math.floor((options.random ?? Math.random)() * 1e9) }).game
     this.game = { ...this.game, world: { ...this.game.world, begins: beginsAt(scene, content) } }
@@ -486,7 +490,7 @@ export class Tale {
     }
   }
   /** Remarks that nobody has begun with yet. */
-  get unsaid(): Line[] { return [...this.#cutOff, ...this.#remarks] }
+  get unsaid(): Line[] { return [...this.#remarks] }
   /** Whether somebody can still say something here. The narrator always can. */
   isHere(who: string | null): boolean { return who === null || (this.game.world.game.creatures[who] !== undefined && !this.isAway(who)) }
   /** `moving`: the party goes on to another scene, and whoever makes a remark finishes it on the way. */
@@ -2212,7 +2216,8 @@ export class Tale {
   tick(seconds: number): void {
     if (this.#closed) return
     if (!this.fighting && this.#o.holds?.()) return this.#pose(true)
-    if (this.#cutOff.length > 0 && !this.talk && !this.asking && !this.#showing && !this.fighting) {
+    this.#freeFor = this.roaming ? this.#freeFor + seconds : 0
+    if (this.#cutOff.length > 0 && this.#freeFor > SETTLES) {
       this.#remarks.unshift(...this.#cutOff.splice(0).filter(({ who }) => this.isHere(who)))
     }
     if (this.#remarks.length > 0 && !this.talk && !this.#showing) this.#o.bark?.(this.#remarks.splice(0))
@@ -3030,6 +3035,7 @@ export class Tale {
       return this.#report([{ type: 'action', action: 'fight', outcome: 'won' }])
     }
     const again = this.fighting
+    this.#cutOff = []
     if (!again || !this.begun) this.begun = this.#whyNow(begun.state, opening)
     this.#entry = { game: this.game, against, opening }
     this.game = { ...this.game, world: begun.world }

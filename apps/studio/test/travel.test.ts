@@ -227,7 +227,7 @@ test('whoever makes a remark finishes it on the way, and what still waited is sa
   const at = { game: game.all.tale!.game, from: 'field' }
   const world = () => ({ ids: game.ids, state: at.game.world.game })
   const tale = game.start('yard', world(), { bark, arrived: { ...at, unsaid: [line(game.ids['brana']!, 'It is dark down here.'), line('left-behind', 'Wait for me!'), line(null, 'Water drips.')] } })
-  expect(tale.unsaid).toHaveLength(3)
+  expect(tale.unsaid).toHaveLength(2)
   await until(game.all, () => calls.length > 0)
   expect(calls).toEqual([['It is dark down here.', 'Water drips.']])
   expect(tale.unsaid).toEqual([])

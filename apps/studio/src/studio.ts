@@ -242,7 +242,7 @@ export class Studio {
     wait: (seconds, done) => { const it = { left: seconds, done }; this.#pauses.add(it); return () => this.#pauses.delete(it) },
     speaking: (who) => this.stage?.setTalking(who, mouthNow),
     gesture: (who, movement) => { const wrong = unknownMovement(movement, this.movements); if (wrong) console.warn(wrong); else this.stage?.gesture(who, movement) },
-    line: (line) => { this.bark = line; this.#changed() }, least: 3, covered: () => this.backstage.combat.banner !== null || this.tale?.night != null || voiceSounds() || this.curtain?.dark === true,
+    line: (line) => { this.bark = line; this.#changed() }, now: () => this.#clock, least: 3, covered: () => this.backstage.combat.banner !== null || this.tale?.night != null || voiceSounds() || this.curtain?.dark === true,
   })
   readonly tray = new Tray({
     shown: () => this.settings.rolls, hurried: () => Boolean(this.tale?.talk) && uiWidth() < 900, speed: () => this.pace, changed: () => this.#changed(),
@@ -332,6 +332,7 @@ export class Studio {
     if (reading === null) this.overture.tick(seconds)
     if (this.overture.now || this.#spreads) this.stage?.spread(this.overture.ring)
     this.#spreads = this.overture.now !== null
+    this.#clock += seconds
     for (const it of [...this.#pauses]) if ((it.left -= seconds) <= 0) (this.#pauses.delete(it), it.done())
     this.dreams.tick(seconds)
     this.recap.tick(seconds, this.backstage.combat.banner !== null)
@@ -386,6 +387,8 @@ export class Studio {
   hearing: { area?: string } | null = null
   /** What happens after a while. A pause holds it back. */
   #pauses = new Set<{ left: number; done(): void }>()
+  /** Seconds that have gone by, without those in which everything stood still. */
+  #clock = 0
   readonly music = new Music(musicScripts, { has: hasTrack, warn: (text) => this.say(text, true) })
   /** A sequence had the camera when the table was drawn last. */
   #showing = false
