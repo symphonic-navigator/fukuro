@@ -445,6 +445,11 @@ describe('its own people and looks', () => {
     expect(making.choice.looks.eyeGlow).toBe('glowing')
     making.people('ancestry.tidefolk')
     expect(making.choice.looks).toMatchObject({ eyeGlow: 'none', pupil: 'round' })
+    // Somebody who learns anew brings the eyes of their old people along, written down as if somebody had chosen them.
+    making.people('ancestry.embers')
+    making.look({ iris: 'infernal', pupil: 'cat' })
+    making.people('ancestry.tidefolk')
+    expect(making.choice.looks).toMatchObject({ iris: 'plain', pupil: 'round' })
     making.look({ eyeGlow: 'glowing', pupil: 'star' })
     making.people('ancestry.embers')
     making.look({ eyeGlow: 'none' })

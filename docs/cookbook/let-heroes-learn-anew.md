@@ -44,6 +44,8 @@ Use this when somebody in your game shall be able to undo what a player has chos
 
    The hero is shown where they stand. Single things around them make way, and the camera takes the first side from which no wall, table or barrel of the landscape hides them.
 
+   Whoever becomes another species leaves ears, tail and the eyes of the old one behind. Eyes that somebody has chosen stay.
+
 4. Somebody gets up as another species? The story hears of it: the event `reborn` says `from`, `to`, and with `was` the pronoun from before. In a conversation no time goes by, so this line is only said right after it happened:
 
    ```yaml

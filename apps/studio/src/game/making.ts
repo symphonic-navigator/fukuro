@@ -94,7 +94,7 @@ const grown = (will: PeopleLooks, now: Partial<Looks> = {}, was?: PeopleLooks): 
     const all = choices[word]
     if (all?.length) return all.includes(now[word] ?? '') ? [] : [[word, all[0]!]]
     // Eyes that came with a people stay with it. Those that somebody has chosen stay as they are.
-    const left = now[word] === was?.choices[word]?.[0] || GAZES[word].some((it) => it.id === now[word] && it.theirs)
+    const left = now[word] === (was?.looks[word] ?? was?.choices[word]?.[0]) || GAZES[word].some((it) => it.id === now[word] && it.theirs)
     return now[word] && left ? [[word, ORDINARY[word]]] : []
   })
   const kept = now.eyeGlow && was && now.eyeGlow !== usualGlow(was) && (choices.eyeGlow?.includes(now.eyeGlow) ?? true)

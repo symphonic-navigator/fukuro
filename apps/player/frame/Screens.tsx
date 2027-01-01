@@ -50,7 +50,7 @@ export function Screens(all: Shown) {
       <Table key={studio.picture} studio={studio} />
       <Hud studio={studio} />
       {mode === 'play' && <Playing studio={studio} />}
-      {mode === 'play' && !studio.tale?.showing && (
+      {mode === 'play' && !making && !studio.tale?.showing && (
         <div className="corner" data-bare={studio.bare || undefined}>
           {studio.settings.showPace && <div className="panel px-2 py-1"><Pace studio={studio} /></div>}
           <button className="btn menu-button" onClick={() => player.toggle()} title="Menu (Escape)" aria-label="Menu" data-pad="menu" data-ui-skip><i /><i /><i /></button>
