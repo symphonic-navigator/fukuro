@@ -25,6 +25,8 @@ export function pickName(content: Content, pick: string): string {
   const [feature, what] = splitChoice(pick)
   return `${content.feature(feature).name}${what ? ` (${optionsAfter(content, feature)?.find((it) => it.value === what)?.label ?? what})` : ''}`
 }
+/** In a chapter that bears the name of the feature the kind is enough: "Favored Enemy: Undead". */
+export const nameIn = (content: Content, pick: string, chapter: string): string => { const [feature, what] = splitChoice(pick); return what && content.feature(feature).name === chapter ? optionsAfter(content, feature)?.find((it) => it.value === what)?.label ?? what : pickName(content, pick) }
 export const few = (names: string[]): string | null => (names.length === 0 ? null : names.length > 2 ? `${names[0]}, ${names[1]} +${names.length - 2}` : names.join(', '))
 /** "Lawful good", or what the leanings of the game call it. */
 export function standsWord({ stands }: Pick<Making, 'stands'>, alignment: string): string {
@@ -63,7 +65,8 @@ export function chaptersOf(making: Making): Chapter[] {
     ...picks.filter((it) => !holdsFeats(it, content)).map((group) => {
       const { choice: key, progression } = group.shelf as Exclude<PickGroup['shelf'], 'feat'>
       const it = content.progression(progression).choices[key] ?? choice.archetypes.map((a) => content.archetype(a).choices[key]).find((c) => c)
-      return chapter(`pick:${key}`, choiceName(key, it ?? {}), WHAT, 'prism', few(names(group)), count(group.room - group.picked.length))
+      const name = choiceName(key, it ?? {})
+      return chapter(`pick:${key}`, name, WHAT, 'prism', few(making.known ? picksOf(making.made.picks, group.shelf).map((pick) => nameIn(content, pick, name)) : []), count(group.room - group.picked.length))
     }),
     chapter('scores', 'Abilities', WHAT, 'power', making.left < POINTS ? best : null, making.left + free),
     chapter('skills', 'Skills', WHAT, 'search', making.known ? few(skills) : null, count(open.skills + (making.ancestry.favoredClasses > 0 && !has('favored') ? 1 : 0))),

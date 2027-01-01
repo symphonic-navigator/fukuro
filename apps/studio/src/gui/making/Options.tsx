@@ -2,14 +2,15 @@
 // worn by the figure at once, and everything about it stands beside it.
 import { ABILITY_NAMES, birthright, insteadOf, outlook, splitChoice, type Ability, type Content, type OutlookStep } from '@fukuro/rules'
 import { isGlyph, Plank, Told, type GlyphName } from '@fukuro/ui'
-import { useEffect, useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { bracketsOf } from '../../game/brackets.ts'
 import { chaptersOf, type ChapterId } from '../../game/chapters.ts'
 import { FIGURES } from '../../game/making.ts'
 import type { PickGroup } from '../../game/level.ts'
-import { pickCards, pressPick, type Card } from '../../game/picking.ts'
+import { forWhat, pickCards, pressPick, type Card } from '../../game/picking.ts'
 import { symbolOfClass } from '../../game/symbols.ts'
 import { signed } from '../../ui/parts.tsx'
+import { Asked } from './Asked.tsx'
 import { usePress } from './Lists.tsx'
 import { Cards, ComesTo, Detail, Gifts, Head, Option, Stage } from './parts.tsx'
 import { useLists, usePage } from './page.ts'
@@ -163,11 +164,13 @@ export function PickList({ group, name, text, stage }: { group: PickGroup; name:
   const press = usePress()
   const cards = pickCards(group, who.content)
   const looked = cards.find((it) => it.id === at) ?? cards.find((it) => it.on)
-  const comesTo = useMemo(() => { if (!looked || !who.known) return null; const { state, id } = who.as(); return bracketsOf(state, who.content, id, group.picked.find((it) => splitChoice(it)[0] === looked.id) ?? looked.id) }, [who.stamp, looked?.id])
+  const comesTo = useMemo(() => { if (!looked || !who.known) return null; const { state, id } = who.as(); return bracketsOf(state, who.content, id, group.picked.find((it) => it === looked.id || splitChoice(it)[0] === looked.id) ?? looked.id) }, [who.stamp, looked?.id])
   const left = group.room - group.picked.length
-  const pick = (id: string) => {
-    const did = pressPick(who.picks, group, who.content, id)
-    press(did)
+  const [ask, setAsk] = useState<string | null>(null)
+  const asked = group.options.find((it) => it.id === ask)
+  const pick = (id: string, what?: string) => {
+    const did = pressPick(who.picks, group, who.content, id, what)
+    setAsk(press(did))
     // Where there is only one to choose, that was it. Whoever takes it out again stays.
     if ('plan' in did && group.room === 1 && !group.picked.includes(id)) leap()
   }
@@ -181,6 +184,7 @@ export function PickList({ group, name, text, stage }: { group: PickGroup; name:
         {stage}
         <Detail>{looked ? <><h3>{looked.name}</h3><p><Told>{looked.text}</Told><ComesTo of={comesTo} /></p>{looked.because && <p className="g-bad">{looked.because}</p>}</> : <p className="g-soft">Nothing is chosen for you here.</p>}</Detail>
       </div>
+      {asked && <Asked title={`${asked.name}: for what?`} options={forWhat(who.content, asked)!} onPick={(what) => pick(asked.id, what)} onClose={() => setAsk(null)} />}
     </>
   )
 }

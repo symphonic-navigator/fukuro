@@ -18,10 +18,14 @@ import { react, useSettings, type ReactionOffer } from './reactions.ts'
 import { baseParts, baseSpeed, checkKind, saveBase, skillRanks } from './stats.ts'
 import { BAG, type Answer, type AttackSlot, type CreatureState, type GameState, type Instance, type ItemState, type Point } from './state.ts'
 
+/** What `target-is` can ask about a creature. */
+export interface Kind { type: string; subtypes: readonly string[]; alignment: string }
 export interface Query {
   tags?: string[]
   /** The other side: who is attacked, or who attacks. */
   target?: string | undefined
+  /** Of what kind somebody is who is not here, such as a creature in a book. Only `target-is` reads it, and only without a target. */
+  about?: Kind | undefined
   /** Item id, "natural:0" or "unarmed". */
   weapon?: string | undefined
   /** Which ability score applies to an attack, and how much strength goes into damage. */
@@ -31,6 +35,8 @@ export interface Query {
   /** Only this skill itself, even if another one could stand in for it. */
   ownSkill?: boolean
 }
+const AXES: Record<string, string> = { L: 'lawful', C: 'chaotic', G: 'good', E: 'evil' }
+const traitsOf = ({ type, subtypes, alignment }: Kind): string[] => [type, ...subtypes, ...[...alignment].map((letter) => AXES[letter] ?? 'neutral')]
 /** A feature that currently works for a creature. */
 export interface Active {
   feature: Feature
@@ -233,8 +239,7 @@ export class World {
   /** Does it match a creature type, subtype, alignment axis or step of a leaning? */
   is(id: string, what: string | string[]): boolean {
     const creature = this.creature(id)
-    const axes = { L: 'lawful', C: 'chaotic', G: 'good', E: 'evil' } as Record<string, string>
-    const traits = [creature.type, ...creature.subtypes, ...[...creature.alignment].map((letter) => axes[letter] ?? 'neutral'), ...this.content.leanings.flatMap((l) => standingOn(creature, l).map((s) => s.id))]
+    const traits = [...traitsOf(creature), ...this.content.leanings.flatMap((l) => standingOn(creature, l).map((s) => s.id))]
     return asList(what).some((entry) => traits.includes(entry))
   }
   /** The active instance of a feature on a creature, for reading or changing its state. */
@@ -383,11 +388,11 @@ export class World {
     if (when['target-has'] !== undefined && !(query.target && this.own(query.target).some((a) => a.feature.id === when['target-has']))) return false
     if (when['partner-has'] !== undefined && !(query.target && query.tags?.includes('flanking') && partnersIn(this, bearer, query.target).some((id) => this.own(id).some((a) => a.feature.id === when['partner-has'])))) return false
     if (when['target-is'] !== undefined) {
-      const { target } = query
+      const { target, about } = query
       const choice = String(active.instance.state['choice'])
-      const means = asksOf(this.content, active.feature)?.[choice]?.is ?? [choice]
-      const fits = (what: string) => (what === '$source' ? target === active.instance.source : this.is(target!, what)) || what === (this.isAlly(bearer, target!) ? 'ally' : 'enemy')
-      if (!target || !asList(when['target-is']).some((what) => (what === '$choice' ? means.every(fits) : fits(what)))) return false
+      const { is = [choice], not = [] } = asksOf(this.content, active.feature)?.[choice] ?? {}
+      const fits = (what: string) => (target === undefined ? traitsOf(about!).includes(what) : (what === '$source' ? target === active.instance.source : this.is(target, what)) || what === (this.isAlly(bearer, target) ? 'ally' : 'enemy'))
+      if ((target ?? about) === undefined || !asList(when['target-is']).some((what) => (what === '$choice' ? is.every(fits) && !not.some(fits) : fits(what)))) return false
     }
     if (when.wearing !== undefined) {
       const kinds: string[] = this.worn(bearer).map((item) => this.content.item(item.base).armor?.kind ?? '').filter(Boolean)
@@ -677,17 +682,17 @@ export class World {
 
   // ---- skills ----
 
-  /** Why a creature cannot even try a skill, or null. Without a DC: whether it could try something easy. */
-  skillProblem(id: string, name: string, dc = -Infinity): string | null {
+  /** Why a creature cannot even try a skill, or null. Without a DC: whether it could try something easy. `query`: whom it is about, and what for. */
+  skillProblem(id: string, name: string, dc = -Infinity, query: Query = {}): string | null {
     const kind = checkKind(this.content, name)
     if (!kind) return `this game has no skill "${name}"`
     if (!this.isUp(id) || !this.rule(id, 'can-act')) return 'cannot do anything now'
-    return kind.skill && this.lacksTraining(id, name, dc) ? `needs training in ${kind.skill.name}` : null
+    return kind.skill && this.lacksTraining(id, name, dc, query) ? `needs training in ${kind.skill.name}` : null
   }
   /** Whether a creature would first have to learn a skill, also while it lies on the ground. */
-  lacksTraining(id: string, name: string, dc = -Infinity): boolean {
+  lacksTraining(id: string, name: string, dc = -Infinity, query: Query = {}): boolean {
     const kind = checkKind(this.content, name)
-    if (!kind?.skill || kind.skill.untrained === true || skillRanks(this, id, name) > 0 || this.rule(id, 'untrained', { tags: kind.tags })) return false
+    if (!kind?.skill || kind.skill.untrained === true || skillRanks(this, id, name) > 0 || this.rule(id, 'untrained', { ...query, tags: [...kind.tags, ...(query.tags ?? [])] })) return false
     const other = this.skillBy(id, kind.id, { tags: kind.tags })
     if (other && skillRanks(this, id, other.id) > 0) return false
     return kind.skill.untrained === false || dc > kind.skill.untrained
@@ -698,7 +703,7 @@ export class World {
    */
   skillCheck(actor: string, name: string, dc: number, options: { target?: string; tags?: string[]; unseen?: boolean; one?: boolean; twenty?: boolean; /** What else counts this time, such as a tool. */ extra?: readonly Part[]; /** Takes 10 instead of rolling. */ ten?: boolean } = {}): CheckResult {
     const kind = checkKind(this.content, name)
-    if (!kind || this.skillProblem(actor, name, dc)) return { success: false, natural: null, bonus: 0, total: 0, dc, parts: [] }
+    if (!kind || this.skillProblem(actor, name, dc, { target: options.target, tags: options.tags ?? [] })) return { success: false, natural: null, bonus: 0, total: 0, dc, parts: [] }
     const { target = null, one = false, twenty = false } = options
     const { id, skill } = kind
     const tags = [...kind.tags, ...(options.tags ?? [])]

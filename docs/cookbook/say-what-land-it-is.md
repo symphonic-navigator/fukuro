@@ -34,6 +34,8 @@ Use this so that somebody can be at home there: a ranger with the favored terrai
    asks: { whale: { name: Inside of a whale } }
    ```
 
+   More about `asks`: [let-a-feature-be-for-something.md](let-a-feature-be-for-something.md).
+
 ## Check
 
 ```sh

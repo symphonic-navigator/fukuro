@@ -5,7 +5,7 @@ import { prepare, SceneSchema } from '@fukuro/crpg'
 import { describe, expect, it } from 'vitest'
 import { nextIn } from '../src/game/chapters.ts'
 import { picksOf, swapSpell } from '../src/game/level.ts'
-import { canGoOn, featCards, inPlaces, pressFeat, pressSkill, pressSpell, skillCards, skillsIn, spellCards, type Pressed } from '../src/game/picking.ts'
+import { canGoOn, featCards, inPlaces, pickCards, pressFeat, pressPick, pressSkill, pressSpell, skillCards, skillsIn, spellCards, type Card, type Pressed } from '../src/game/picking.ts'
 import { pressRaise, raiseCards, Rising } from '../src/game/rising.ts'
 
 const content = loadRules()
@@ -145,6 +145,32 @@ describe('a level', () => {
     it.now().rise('class.fighter')
     expect(it.now().as().state.creatures[it.id]!.progressions).toMatchObject([{ id: 'class.fighter', level: 4 }])
     expect(JSON.stringify(it.state)).toBe(before)
+  })
+})
+describe('a choice that has to be said for what', () => {
+  const group = (rising: Rising, choice: string) => rising.sheet.picks.find((it) => it.shelf !== 'feat' && it.shelf.choice === choice)!
+  const take = (it: ReturnType<typeof begin>, choice: string, id: string, what?: string) => { const did = pressPick(it.now().picks, group(it.now(), choice), content, id, what); if ('plan' in did) it.now().plan(did.plan); return did }
+  it('a ranger of level 5 picks a second favored enemy, and hates one of the two more', () => {
+    const one = begin('ranger', 4, 1e6)
+    one.now().rise('class.ranger')
+    const names = (choice: string, which: (card: Card) => boolean) => pickCards(group(one.now(), choice), content).filter(which).map((card) => card.name)
+    expect(names('favored-enemy', (card) => card.because !== null)).toEqual(['Undead'])
+    expect(names('favored-enemy-better', () => true)).toEqual(['Undead'])
+    take(one, 'favored-enemy', 'feature.favored-enemy:dragons')
+    expect(names('favored-enemy-better', () => true)).toEqual(['Dragons', 'Undead'])
+    take(one, 'favored-enemy-better', 'feature.favored-enemy-better:dragons')
+    expect(one.now().picks.choices!['class.ranger']).toMatchObject({ 'favored-enemy-better': ['feature.favored-enemy-better:dragons'] })
+    // What stood on the dragons goes with them.
+    take(one, 'favored-enemy', 'feature.favored-enemy:oozes')
+    expect(one.now().picks.choices!['class.ranger']).toEqual({ 'favored-enemy': ['feature.favored-enemy:oozes'] })
+  })
+  it('one of several things asks for what before it is taken', () => {
+    const rogue = begin('rogue', 1, 1e6)
+    // The first talent comes with level 2.
+    rogue.now().rise('class.rogue')
+    expect(take(rogue, 'talent', 'feature.minor-magic')).toEqual({ ask: 'feature.minor-magic' })
+    take(rogue, 'talent', 'feature.minor-magic', 'light')
+    expect(rogue.now().picks.choices!['class.rogue']).toEqual({ talent: ['feature.minor-magic:light'] })
   })
 })
 describe('skill points', () => {

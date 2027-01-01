@@ -74,6 +74,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Change the two rows of the action bar and the groups that fill themselves, or say who is healed by what harms others | [change-the-action-bar.md](change-the-action-bar.md) |
 | Add a class: spells without preparing, bloodlines, songs, favored enemies, fighting styles | [add-a-class.md](add-a-class.md) |
 | Add a cantrip: a small spell that never runs out; make somebody tired or dazzled; give temporary hit points | [add-a-cantrip.md](add-a-cantrip.md) |
+| Let a feature be for something the player names: a favored enemy, a kind of land, a cantrip | [let-a-feature-be-for-something.md](let-a-feature-be-for-something.md) |
 | Give somebody a companion that comes with a feature and grows with them: an animal, a familiar | [give-somebody-a-companion.md](give-somebody-a-companion.md) |
 | Say what kind of land a scene is, so that a ranger is at home there | [say-what-land-it-is.md](say-what-land-it-is.md) |
 | Add a people to play, with traits to choose from; let players choose among several peoples; favored classes | [add-a-people.md](add-a-people.md) |

@@ -199,10 +199,11 @@ export const FeatureSchema = z.strictObject({
   reactions: z.array(idOf('reaction')).default([]),
   prerequisites: z.array(PrerequisiteSchema).default([]),
   /**
-   * Whoever takes it says what it is for, one of these: by its id, a name and what it means to `target-is: $choice`, where all of them have to fit.
+   * Whoever takes it says what it is for, one of these: by its id, a name and what it means to `target-is: $choice`: all of `is` have to fit, and none of `not`.
+   * `text` stands on the card when somebody chooses. Without it, the one of the feature does.
    * For weapons, schools and skills the tags needs-weapon, needs-school and needs-skill do the same without a list.
    */
-  asks: z.record(z.string().regex(/^[a-z0-9][a-z0-9-]*$/), z.strictObject({ name: z.string().min(1), is: z.array(z.string()).min(1).optional() })).optional(),
+  asks: z.record(z.string().regex(/^[a-z0-9][a-z0-9-]*$/), z.strictObject({ name: z.string().min(1), text: z.string().optional(), is: z.array(z.string()).min(1).optional(), not: z.array(z.string()).min(1).optional() })).optional(),
   /** For properties of items: counts for the price like so much enhancement. */
   worth: z.number().min(0).default(0),
   /** What happens if it is applied while already active. strongest: the higher numbers and the longer duration of both count. */

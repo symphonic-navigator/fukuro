@@ -1,6 +1,6 @@
 // Who notices whom, who walks their rounds, and who comes to a fight. The distances come from the scene, the rest from the rulebook.
 import { describe, expect, it } from 'vitest'
-import { change, currentActor, execute, look, rest, type AnyCommand, type GameState } from '@fukuro/rules'
+import { change, currentActor, execute, look, rest, type AnyCommand, type GameState, type HeroSpec } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { act, afterFight, BEATS_PER_ROUND, beginFight, endFight, eyeOf, fightRound, groundOf, isFoe, isHold, nearDanger, openStory, prepare, roundOf, SceneSchema, sceneWorld, settingsOf, squaresNow, stanceOf, statesShown, isHidden, unawareOf, usesOf, type Footprint, type Opening, type Order, type RunDeps, type RunEvent, type StoryWorld } from '../src/index.ts'
@@ -474,6 +474,17 @@ describe('surprise', () => {
     t.world = { ...t.world, notices: { [t.id('two')]: { [t.id('pell')]: { level: 'suspicious', at: { x: 1, y: 10, layer: 0 }, since: 0 } } } }
     const f = t.fight(['one'], { first: t.id('pell') })
     expect(f.state.encounter!.unaware).toEqual([t.id('one')])
+  })
+  it('a ranger notices a favored enemy who lies in wait 2 points better, with the same dice', () => {
+    const spotted = (kind: string) => {
+      const ranger: HeroSpec = { name: 'Lina', ancestry: 'ancestry.human', scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, classes: [{ id: 'class.ranger', level: 1, choices: { 'favored-enemy': [`feature.favored-enemy:${kind}`] } }] }
+      const t = play({ creatures: [{ key: 'lina', hero: ranger, at: [13, 10] }, goblin('gob', [15, 10], { hides: true })] })
+      // 10 feet away: -1. So 14 against 16.
+      t.world = { ...t.world, rolls: { [`${t.id('lina')} perception`]: { total: 15, clock: t.world.game.clock }, [`${t.id('gob')} stealth`]: { total: 16, clock: t.world.game.clock } } }
+      t.pass(20)
+      return t.events.some((e) => e.type === 'spotted')
+    }
+    expect([spotted('goblinoids'), spotted('undead')]).toEqual([true, false])
   })
   it('those who lie in wait surprise the party, unless somebody notices them', () => {
     const scene = { creatures: [mira([4, 10]), goblin('gob', [15, 10], { hides: true })] }

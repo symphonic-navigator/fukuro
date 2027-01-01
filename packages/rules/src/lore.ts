@@ -6,7 +6,7 @@ import type { Content } from './content.ts'
 import { ABILITIES, bareId, type Ability, type DamageType, type Feature, type Fame, type Size } from './schema.ts'
 import { sizeOf } from './stats.ts'
 import { newGame, type CreatureState } from './state.ts'
-import { World } from './world.ts'
+import { World, type Query } from './world.ts'
 
 /** What each step reveals, in this order. Defence and attack are numbers of this one version, nature and gifts belong to all of its kin. */
 export const LORE_STEPS = ['defence', 'nature', 'attack', 'gifts'] as const
@@ -31,10 +31,11 @@ export const loreSkills = (content: Content, creature: Pick<CreatureState, 'type
 
 /** The skill with which somebody knows most about it, and their bonus. Null: they cannot even try. */
 export function loreOf(w: World, who: string, about: string): { skill: string; bonus: number } | null {
-  return bestLore(w, who, loreSkills(w.content, w.creature(about)), loreDc(w, about), about)
+  return bestLore(w, who, loreSkills(w.content, w.creature(about)), loreDc(w, about), { target: about })
 }
-function bestLore(w: World, who: string, skills: readonly string[], dc: number, target?: string): { skill: string; bonus: number } | null {
-  const can = skills.filter((skill) => !w.skillProblem(who, skill, dc)).map((skill) => ({ skill, bonus: w.stat(who, skill, { tags: ['recalling'], ...(target === undefined ? {} : { target }) }).total }))
+function bestLore(w: World, who: string, skills: readonly string[], dc: number, of: Pick<Query, 'target' | 'about'>): { skill: string; bonus: number } | null {
+  const query = { ...of, tags: ['recalling'] }
+  const can = skills.filter((skill) => !w.skillProblem(who, skill, dc, query)).map((skill) => ({ skill, bonus: w.stat(who, skill, query).total }))
   return can.reduce<{ skill: string; bonus: number } | null>((best, one) => (best && best.bonus >= one.bonus ? best : one), null)
 }
 
@@ -166,8 +167,8 @@ export function studyOf(content: Content, definition: string): Study {
 }
 
 /** Who of these would find out most about it, and what the die has to show for this step, from 1. More than 20: too hard for now. Null: nobody of them is trained in it. */
-export function whoKnows(w: World, heroes: readonly string[], about: Pick<Study, 'dc' | 'skills'>, step: number): { who: string; skill: string; die: number } | null {
-  const best = heroes.flatMap((who) => { const can = bestLore(w, who, about.skills, about.dc); return can ? [{ who, ...can }] : [] }).reduce<{ who: string; skill: string; bonus: number } | null>((a, b) => (a && a.bonus >= b.bonus ? a : b), null)
+export function whoKnows(w: World, heroes: readonly string[], about: Pick<Study, 'dc' | 'skills' | 'type' | 'subtypes' | 'alignment'>, step: number): { who: string; skill: string; die: number } | null {
+  const best = heroes.flatMap((who) => { const can = bestLore(w, who, about.skills, about.dc, { about }); return can ? [{ who, ...can }] : [] }).reduce<{ who: string; skill: string; bonus: number } | null>((a, b) => (a && a.bonus >= b.bonus ? a : b), null)
   return best && { who: best.who, skill: best.skill, die: Math.max(1, stepDc(about.dc, step) - best.bonus) }
 }
 

@@ -1,7 +1,7 @@
 // Somebody goes up a level, on the screen on which heroes are made: chapters, what is still open, and where one goes afterwards. The plan waits on the desk until it
 // is taken as one command. What there is to choose comes from the class: docs/cookbook/set-the-pace-of-levels.md.
 import { ABILITY_NAMES, choiceName, levelPreview, look, openPicks, outlook, type Ability, type Content, type Favor, type GameState, type LevelUp, type OutlookStep } from '@fukuro/rules'
-import { few, holdsFeats, pickName, type Chapter, type ChapterId } from './chapters.ts'
+import { few, holdsFeats, nameIn, pickName, type Chapter, type ChapterId } from './chapters.ts'
 import { addRaise, levelSheet, skillsAsBefore, withArchetype, withClass, withFavor, type ClassOption, type LevelSheet, type PickGroup } from './level.ts'
 import type { Card, Chooser, Pressed } from './picking.ts'
 
@@ -95,7 +95,7 @@ export class Rising implements Chooser {
     return (this.#chapters = [
       ...(classes.length > 0 ? [chapter('class', 'Class', 'star', cls ? `${cls.name} ${cls.level}` : null, cls ? 0 : 1)] : []),
       ...(this.archetypes.length > 0 ? [chapter('archetype', 'Archetype', 'unravel', this.picks.archetypes?.map((it) => content.archetype(it).name).join(', ') ?? 'As written', 0)] : []),
-      ...others.map((it) => chapter(pickChapter(it), this.nameOf(it).name, 'prism', few(names(it)), it.room - it.picked.length)),
+      ...others.map((it) => chapter(pickChapter(it), this.nameOf(it).name, 'prism', few(it.picked.map((pick) => nameIn(content, pick, this.nameOf(it).name))), it.room - it.picked.length)),
       ...(raises.room > 0 ? [chapter('scores', 'Abilities', 'power', some(raises.rows.map((it) => ({ name: large(ABILITY_NAMES[it.id as Ability]), now: it.now }))), open.raises)] : []),
       ...(skills.room > 0 || favored ? [chapter('skills', 'Skills', 'search', some(skills.rows), open.skills + open.favored)] : []),
       ...(feats.length > 0 ? [chapter('feats', 'Feats', 'rise', few(feats.flatMap(names)), feats.reduce((sum, it) => sum + it.room - it.picked.length, 0))] : []),

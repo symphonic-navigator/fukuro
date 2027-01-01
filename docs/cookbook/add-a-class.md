@@ -62,7 +62,7 @@ Read next to it: `sorcerer`, `bard` and `ranger` in `packages/rules-data/content
 
    Animals that come along with a class: [give-somebody-a-companion.md](give-somebody-a-companion.md). At home in one kind of land: [say-what-land-it-is.md](say-what-land-it-is.md).
 4. **A new spell list** is only the name of it under `lists` of the spells. Scrolls and wands keep the level of the classes that cast most: a bard's list changes them only for spells that nobody else has.
-5. **Something to choose.** Give each thing a feature with the tag of the choice. A bloodline brings features, spells and actions at a level, all of it in one file:
+5. **Something to choose.** Give each thing a feature with the tag of the choice. If it is one feature for one of many kinds, such as a favored enemy, write one file with a list: [let-a-feature-be-for-something.md](let-a-feature-be-for-something.md). A bloodline brings features, spells and actions at a level, all of it in one file:
 
    <!-- from: packages/rules-data/content/class-features/fey-bloodline.yaml -->
    ```yaml

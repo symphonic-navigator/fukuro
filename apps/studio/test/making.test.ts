@@ -4,7 +4,7 @@ import { hero, loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
 import { faceOf } from '../src/game/symbols.ts'
 import { chaptersOf, nextOpen } from '../src/game/chapters.ts'
-import { featCards, POSSIBLE, pressFeat, pressPick, pressSkill, pressSpell, sift, skillWorths, type Card, type Pressed } from '../src/game/picking.ts'
+import { featCards, pickCards, POSSIBLE, pressFeat, pressPick, pressSkill, pressSpell, sift, skillWorths, type Card, type Pressed } from '../src/game/picking.ts'
 import { lookOf, voiceOf } from '../src/game/looks.ts'
 import { CLOTHS, chosenIn, Making, type MakingDeps } from '../src/game/making.ts'
 import { readScene, writeScene } from '../src/scene-file.ts'
@@ -419,6 +419,19 @@ describe('the player makes a hero', () => {
       expect(hp()).toBe(10)
       making.favor('hp')
       expect(hp()).toBe(11)
+    })
+    it('a favored enemy is chosen out of all kinds, and another one takes its place', () => {
+      const { making } = start()
+      making.kind('hero-kind.ranger')
+      const group = () => making.sheet.picks.find((it) => it.shelf !== 'feat' && it.shelf.choice === 'favored-enemy')!
+      const cards = () => pickCards(group(), content)
+      expect(cards().map((it) => it.name)).toEqual(Object.values(content.feature('feature.favored-enemy').asks!).map((it) => it.name))
+      expect(cards().filter((it) => it.on || it.because)).toEqual([])
+      for (const kind of ['evil-outsiders', 'undead']) press(making, pressPick(making.made.picks, group(), content, `feature.favored-enemy:${kind}`))
+      expect([spec(making).classes[0]!.choices!['favored-enemy'], cards().filter((it) => it.on).map((it) => it.name)]).toEqual([['feature.favored-enemy:undead'], ['Undead']])
+      expect(chaptersOf(making).find((it) => it.id === 'pick:favored-enemy')).toMatchObject({ value: 'Undead', left: 0 })
+      press(making, pressPick(making.made.picks, group(), content, 'feature.favored-enemy:undead'))
+      expect(spec(making).classes[0]!.choices!['favored-enemy']).toEqual([])
     })
     it('a school changes hands, two domains do not', () => {
       const { making } = start()
