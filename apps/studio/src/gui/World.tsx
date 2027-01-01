@@ -18,6 +18,7 @@ import { NightOver } from './NightOver.tsx'
 import { GoodsWindow } from './GoodsWindow.tsx'
 import { Asking, News } from './News.tsx'
 import { AimCard, PointerHint } from './Hint.tsx'
+import { LoadingBar } from './Loading.tsx'
 import { Foot, Shape } from './parts.tsx'
 import { ActionBar, Piece } from './Pieces.tsx'
 import { QuestPointer } from './Quest.tsx'
@@ -109,7 +110,7 @@ function Wants({ studio, tale }: { studio: Studio; tale: Tale }) {
 /** Dark while the party is on the way to another scene, with the name of the place they come to. */
 export function Veil({ studio }: { studio: Studio }) {
   const { curtain } = studio
-  return <div className="veil gui" data-dark={curtain?.dark || undefined} role="status" aria-live="polite">{curtain && <h2>{curtain.name}</h2>}</div>
+  return <div className="veil gui" data-dark={curtain?.dark || undefined} role="status" aria-live="polite">{curtain && <h2>{curtain.name}</h2>}{curtain?.dark && curtain.share !== undefined && <LoadingBar share={curtain.share} name={curtain.name} />}</div>
 }
 /** From the evening to the morning: dark, with a pattern in it. The button is for whoever has seen it often enough. */
 export function Sleeping({ studio }: { studio: Studio }) {

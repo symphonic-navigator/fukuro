@@ -76,6 +76,10 @@ export class Actor {
   #offset = Math.random() * 10
   #space = 0
   #gone = false
+  /** What is there belongs to what it looks like now, and does not only stand in. */
+  #real = false
+  /** The file of its figure is still on its way. */
+  #coming = false
 
   constructor(view: ActorView, catalog: Catalog) {
     this.view = view
@@ -106,12 +110,24 @@ export class Actor {
     const asset = this.#catalog.get(this.view.look.asset, 'figure')
     if (!asset) throw new Error(`there is no figure "${this.view.look.asset}"`)
     const key = this.#lookKey
-    asset.loading?.(this.view.look)?.then(() => { if (!this.#gone && this.#lookKey === key) this.#replace() }, (reason: unknown) => console.warn(`${asset.id} stays a stand-in:`, reason))
+    const coming = asset.loading?.(this.view.look) ?? null
+    this.#coming = coming !== null
+    this.#real = coming === null
+    coming?.then(() => { if (!this.#gone && this.#lookKey === key) this.#replace() }, (reason: unknown) => {
+      if (this.#gone || this.#lookKey !== key) return
+      console.warn(`${asset.id} stays a stand-in:`, reason)
+      this.#coming = false
+      this.figure.object.visible = true
+    })
     const figure = asset.build(this.view.look)
+    // Nobody sees a stand-in turn into somebody else.
+    figure.object.visible = !this.#coming
     figure.object.traverse((child: Object3D) => { child.castShadow = child.receiveShadow = true })
     boundFigure(figure.object, figure.height)
     return figure
   }
+  /** The figure it should have is not there yet. */
+  get coming(): boolean { return this.#coming }
   get center(): { x: number; y: number } { return { x: this.object.position.x, y: this.object.position.z } }
   get height(): number { return this.figure.height * (1 - DUCKS * this.#low) }
   get #crouches(): boolean { return this.sneaks && !this.sits && this.view.posture === 'standing' }
@@ -146,7 +162,7 @@ export class Actor {
     this.view = view
     if (key !== this.#lookKey) {
       this.#lookKey = key
-      this.#replace()
+      this.#change(key)
     }
     if (view.space !== this.#space) {
       this.#space = view.space
@@ -159,6 +175,14 @@ export class Actor {
     this.#fade()
   }
   #fade(): void { this.figure.object.traverse((child) => { child.userData['solid'] = this.view.faint ? 0.45 : 1 }) }
+  /** Somebody puts something else on. Until its file is there they stay as they are. */
+  #change(key: string): void {
+    const coming = this.#real ? this.#catalog.get(this.view.look.asset, 'figure')?.loading?.(this.view.look) : null
+    if (!coming) return this.#replace()
+    this.#coming = true
+    const go = () => { if (!this.#gone && this.#lookKey === key) this.#replace() }
+    coming.then(go, go)
+  }
   #replace(): void {
     this.figure.object.removeFromParent()
     dispose(this.figure.object)
