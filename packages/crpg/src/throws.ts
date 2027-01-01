@@ -1,5 +1,5 @@
 // Rolls of the d20 as something to look at: what was thrown, what it had to beat, and what every face was worth.
-import { ABILITY_NAMES, checkKind, facesOf, type Content, type CountedPart, type Faces, type GameEvent, type GameState, type Roll, type RollUse } from '@fukuro/rules'
+import { ABILITY_NAMES, checkKind, facesOf, type Content, type CountedPart, type Faces, type GameEvent, type GameState, type KeptRoll, type Roll, type RollUse } from '@fukuro/rules'
 import { CHECKS, damageRows, rollRows, SAVE_NAMES, ROLL_USES, veilWords, wholeParts, workRows } from './log.ts'
 
 export interface Throw {
@@ -28,6 +28,8 @@ export interface Throw {
   against: string
   /** One letter for each side of a d20. Empty: it was another die. */
   faces: Faces
+  /** It only says what somebody else has to beat, so no face is better than another. */
+  plain?: true
   /** The dice that say how much, each with what it shows. They fall beside the slip. */
   dice?: { sides: number; value: number }[]
   /** What the weapon does if it hits, such as "2d6". */
@@ -154,6 +156,42 @@ export function findsOf(event: GameEvent, content: Content): Throw[] {
     who, target: null, kind: 'check', what: 'Skill check', title, ...(who === event.who ? { note: name } : {}), natural, bonus, parts: wholeParts(parts, bonus), total, goal, against: 'DC',
     faces: facesOf({ goal, bonus, one: false, twenty: false }), good, word: who === event.who ? 'Found' : good ? 'Success' : 'Failure',
   }))
+}
+
+/**
+ * The dice of everybody who sneaks, all that fell in the same moment: whoever could notice, and after them the hero who came closest to being noticed.
+ * Only dice that are new. What the others have thrown stands in a note, and everything is in the log.
+ */
+export function creptThrows(events: readonly GameEvent[], state: GameState): Throw[] {
+  const all = events.flatMap((e) => (e.type === 'crept' && e.thrown.length > 0 ? [e] : []))
+  const spare = (e: (typeof all)[number]) => e.stealth.total - (e.perception.total - e.far)
+  const worst = all.reduce<(typeof all)[number] | null>((a, b) => (a && spare(a) <= spare(b) ? a : b), null)
+  if (!worst) return []
+  const name = (id: string) => state.creatures[id]?.name ?? id
+  // Several heroes against one guard: its die is new only for the first of them.
+  const fresh = { stealth: all.some((e) => e.who === worst.who && e.thrown.includes('stealth')), perception: all.some((e) => e.by === worst.by && e.thrown.includes('perception')) }
+  const { who, by, feet, far, stealth, perception, outcome, seen } = worst
+  const others = (what: 'stealth' | 'perception', but: string) => {
+    const rolls = new Map(all.filter((e) => e.thrown.includes(what) && (what === 'stealth' || e.seen)).map((e) => (what === 'stealth' ? [e.who, e.stealth.total] : [e.by, e.perception.total]) as [string, number]))
+    return [...rolls].filter(([id]) => id !== but).map(([id, total]) => `${name(id)} ${total}`).join(', ')
+  }
+  const one = (roller: string, target: string | null, title: string, { natural, bonus, total, parts }: KeptRoll, goal: number, notes: string[], words: [string, string]): Throw[] => natural === 0 ? [] : [{
+    who: roller, target, kind: 'check', what: 'Skill check', title, ...(notes.some(Boolean) ? { note: notes.filter(Boolean).join(' ') } : {}), natural, bonus, parts: wholeParts(parts, bonus), total, goal, against: 'DC',
+    faces: facesOf({ goal, bonus, one: false, twenty: false }), good: total >= goal, word: total >= goal ? words[0] : words[1],
+  }]
+  const also = { stealth: others('stealth', who), perception: others('perception', by) }
+  const distance = far > 0 ? `, ${far} less for ${feet} feet` : ''
+  const heard = perception.total - far
+  // A tie goes to whoever listens, so sneaking has to come out higher.
+  const ours = fresh.stealth ? one(who, seen ? by : null, 'Stealth', stealth, heard + 1, [`To beat: Perception ${perception.total}${distance}.`, also.stealth && `Also: ${also.stealth}.`], ['Unnoticed', outcome === 'aware' ? 'Noticed' : 'Heard']) : []
+  const theirs = fresh.perception && seen ? one(by, who, 'Perception', perception, stealth.total + far, [`Stealth ${stealth.total}${far > 0 ? `, ${far} more for ${feet} feet` : ''}.`, also.perception && `Also: ${also.perception}.`], [outcome === 'aware' ? 'Notices' : 'Suspicious', 'Nothing']) : []
+  // Both are new: the first die says what to beat and gives nothing away, and the second one decides.
+  if (ours.length > 0 && theirs.length > 0) {
+    const { note: _, ...it } = theirs[0]!
+    const notes = [far > 0 && `${far} less for ${feet} feet.`, also.perception && `Also: ${also.perception}.`].filter(Boolean).join(' ')
+    return [{ ...it, goal: null, against: '', faces: 'h'.repeat(20), plain: true, good: true, word: `${heard} to beat`, ...(notes ? { note: notes } : {}) }, ...ours]
+  }
+  return [...theirs, ...ours]
 }
 
 export interface Coat { label: string; value: number; faces: Faces }

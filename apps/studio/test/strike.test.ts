@@ -15,7 +15,8 @@ import { readScene } from '../src/scene-file.ts'
 import { itemsOfStories, Library } from '../src/story/library.ts'
 import { Tale, type TaleScreen } from '../src/story/tale.ts'
 
-const definitions = loadDefinitions()
+/** As a game could have it: Cleave is a button of its own that is aimed, and no switch. */
+const definitions = loadDefinitions().map((it) => { const data = it.data as { id: string }; return data.id === 'feature.cleave' ? { ...it, data: { ...data, actions: ['action.cleaving-blow'] } } : it })
 const folders = { tavern: { definitions: loadFolder(new URL('../../../stories/tavern', import.meta.url).pathname) } }
 const content = rulesContent(definitions, itemsOfStories(folders, definitions))
 const library = new Library(folders, content)

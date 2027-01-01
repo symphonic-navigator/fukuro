@@ -1,6 +1,7 @@
 // What the stage draws. It knows no rules: whoever uses it translates their world into these views.
 // One square is one unit. Scene (x, y) becomes (x, z) in 3D, and y points up.
 
+import type { Staging } from './flight.ts'
 import type { CarriedLight } from './carried.ts'
 
 export interface SceneView {
@@ -81,7 +82,7 @@ export interface ActorView {
 /** A place to sit: its middle, its height above the ground in feet, and which way one looks, in degrees. */
 export interface Seat { at: readonly [number, number]; height: number; facing: number }
 /** `reach`: one can walk there and still act. `far`: there, and no action is left. `works`: under somebody on whom the skill in hand does all that it is made for. `range`: as far as it goes. */
-export type SquareKind = 'range' | 'place' | 'reach' | 'far' | 'through' | 'area' | 'danger' | 'zone' | 'target' | 'hover' | 'blocked' | 'found' | 'watched' | 'glimpsed'
+export type SquareKind = 'range' | 'place' | 'reach' | 'far' | 'through' | 'area' | 'danger' | 'zone' | 'target' | 'hover' | 'blocked' | 'found' | 'watched' | 'glimpsed' | 'hidden'
 /** What lies on the ground, such as water or fire. `look` is the name of a paint, `sign` another one over it. */
 export interface GroundView { look: string; /** What steps in it sound like, if not like what lies under it. */ steps?: string | undefined; /** Without it: that of the paint. */ color?: string | undefined; sign?: { look: string; color?: string | undefined } | undefined; /** As "x,y" or "x,y,layer". */ squares: readonly string[]; /** Of a hole: how deep it is, in feet. */ feet?: number | undefined }
 export interface Overlays {
@@ -120,12 +121,14 @@ export interface Point2 { x: number; y: number; /** Feet above the ground. */ he
 export interface CueSound { at: number; names: readonly string[]; /** 1 is as usual. */ loud?: number }
 /** What is bad for the party: `grave` nobody may miss, `wound` is a critical blow. `dealt`: damage that others take. */
 export type Bad = 'grave' | 'bad' | 'wound' | 'dealt'
+/** A critical hit in slow motion. "usual": as the player has chosen it. "near": only closer and slower. Or said exactly, whatever the player has chosen. */
+export type Staged = 'usual' | 'near' | Staging
 export type Cue = { sounds?: readonly CueSound[] } & (
   /** `through` are the squares on the way. The figure rounds its corners. */
   | { type: 'move'; who: string; to: Point2 & { /** Into a hole, as in `ActorView`. */ down?: number; hangs?: boolean }; through?: Point2[]; push?: boolean }
-  | { type: 'strike'; who: string; target: string; style: 'swing' | 'shoot' | 'bite'; /** A clip of the model in the place of the usual one. */ clip?: string }
+  | { type: 'strike'; who: string; target: string; style: 'swing' | 'shoot' | 'bite'; /** A clip of the model in the place of the usual one. */ clip?: string; staged?: Staged }
   | { type: 'cast'; who: string; color: string; at?: Point2 }
-  | { type: 'projectile'; from: string; to: string | Point2; look: 'arrow' | 'bolt' | 'orb' | 'ray'; color: string }
+  | { type: 'projectile'; from: string; to: string | Point2; look: 'arrow' | 'bolt' | 'orb' | 'ray'; color: string; staged?: Staged }
   | { type: 'burst'; squares: string[]; color: string; /** Feet above the ground. */ height?: number }
   | { type: 'flash'; who: string; color: string }
   /** A ring of light runs over the squares, from somebody up to `reach`, in squares: a song begins. `rim`: they have an edge, and it lights up. Whom it reaches flashes as it passes. */

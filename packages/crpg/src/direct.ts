@@ -16,10 +16,10 @@ export interface Plan { world: StoryWorld; entering: string[]; commands: AnyComm
 export const isDirected = (scene: Scene): boolean => scene.fights.length + scene.places.length + scene.objects.length > 0
 /** Whether this fight of the scene is the one that goes on. */
 export const fightCounts = (fight: SceneFight, world: StoryWorld, { scene }: Pick<RunDeps, 'scene'>, game: GameState): boolean => {
-  if (!fight.with) return true
   const { positions = {}, gone = [] } = game.encounter ?? {}
-  return whoIs(scene, world.ids, fight.with, game).some((id) => positions[id] !== undefined || gone.includes(id))
+  return countsWith(fight, world, scene, game, (id) => positions[id] !== undefined || gone.includes(id))
 }
+const countsWith = (fight: SceneFight, world: StoryWorld, scene: Scene, game: GameState, takesPart: (id: string) => boolean): boolean => !fight.with || whoIs(scene, world.ids, fight.with, game).some(takesPart)
 /** Whether something is true at this moment of the fight. */
 export function holds(when: When, fight: Pick<SceneFight, 'key'>, world: StoryWorld, deps: RunDeps, game: GameState): boolean {
   const { encounter } = game
@@ -65,18 +65,20 @@ const certain = (when: When): boolean => Object.entries(when).every(([key, v]) =
  * Those who will come for sure and are not here yet. As long as there are any, the fight is not over.
  * Whoever comes by the clock alone is only waited for while somebody the plan is for holds out, or is still to come:
  * once the boss lies there, nobody waits for his helpers. What asks for `cleared` is a wave of its own.
+ * It is also asked before the fight begins. Then there is no encounter yet, and `here` says who will be in it.
  */
 export function expected(scene: Scene, world: StoryWorld, here: readonly string[], content: Content): string[] {
   const happened = world.brawl?.happened ?? {}
-  const game = { ...world.game, encounter: world.game.encounter ?? ({ positions: Object.fromEntries(here.map((id) => [id, { x: 0, y: 0, layer: 0 }])), gone: [] } as unknown as NonNullable<GameState['encounter']>) }
-  const all = scene.fights.filter((f) => fightCounts(f, world, { scene }, game)).flatMap((f) => {
+  const { game } = world
+  const { encounter } = game
+  const all = scene.fights.filter((f) => countsWith(f, world, scene, game, (id) => here.includes(id) || (encounter?.gone.includes(id) ?? false))).flatMap((f) => {
     const planned = f.events.flatMap((e, i) => {
       if (!certain(e.when) || happened[nameOf(f, 'event', i, e.key)] !== undefined) return []
       const ids = e.do.flatMap((d) => ('enter' in d ? whoIs(scene, world.ids, d.enter) : [])).filter((id) => world.game.creatures[id] && !world.game.creatures[id]!.dead && !here.includes(id))
       return [{ ids, wave: e.when.cleared !== undefined }]
     })
     const leaders = f.with && whoIs(scene, world.ids, f.with, game)
-    const led = !leaders || planned.some((p) => p.ids.some((id) => leaders.includes(id))) || look(game, content, (w) => leaders.some((id) => holdsOut(w, id)))
+    const led = !leaders || planned.some((p) => p.ids.some((id) => leaders.includes(id))) || look(game, content, (w) => leaders.some((id) => (encounter ? holdsOut(w, id) : here.includes(id) && w.isUp(id))))
     return planned.filter((p) => led || p.wave).flatMap((p) => p.ids)
   })
   return [...new Set(all)]

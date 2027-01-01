@@ -248,27 +248,57 @@ const horns: Grown = (_moved, joints, _scale, skin) => {
   const thing = new Object3D()
   for (const side of [1, -1]) {
     const way = new CatmullRomCurve3(([[0.05, -0.05, 0.05], [0.078, -0.012, 0.045], [0.1, 0.02, 0.012], [0.108, 0.06, -0.012], [0.092, 0.098, 0.004]] as const).map(([x, y, z]) => new Vector3(x * side, top + y, at + z)))
-    const [rings, around] = [26, 10]
-    const horn = new TubeGeometry(way, rings, 0.0165, around)
-    const [place, colors, middle, dark, light] = [horn.getAttribute('position'), [] as number[], new Vector3(), new Color('#2a1210'), new Color('#7d5a48')]
-    for (let i = 0; i <= rings; i++) {
-      way.getPointAt(i / rings, middle)
-      // Thinner to the tip, with a ridge now and then.
-      const thick = (1 - (i / rings) ** 1.4) * (1 + 0.09 * Math.sin(i * 2.1)) + 0.03
-      for (let j = 0; j <= around; j++) {
-        const k = i * (around + 1) + j
-        place.setXYZ(k, middle.x + (place.getX(k) - middle.x) * thick, middle.y + (place.getY(k) - middle.y) * thick, middle.z + (place.getZ(k) - middle.z) * thick)
-        colors.push(...dark.clone().lerp(light, (i / rings) ** 2).toArray())
-      }
-    }
-    horn.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3))
-    horn.deleteAttribute('uv')
-    horn.computeVertexNormals()
-    const mesh = new Mesh(horn, materialOf('solid'))
-    mesh.frustumCulled = false
-    thing.add(mesh)
+    const [dark, light] = [new Color('#2a1210'), new Color('#7d5a48')]
+    // Thinner to the tip, with a ridge now and then.
+    thing.add(tapered(way, 26, 10, 0.0165, (t, ring) => (1 - t ** 1.4) * (1 + 0.09 * Math.sin(ring * 2.1)) + 0.03, (t) => dark.clone().lerp(light, t ** 2)))
   }
   return { bone: 'Head', thing }
+}
+/** The tips of the left fingers on the woman in the file, the thumb first. The right ones are their mirror. */
+const TIPS = [[0.481, 0.914, 0.131], [0.559, 0.855, 0.103], [0.56, 0.837, 0.079], [0.543, 0.838, 0.052], [0.522, 0.853, 0.027]] as const
+const CLAW = { long: 0.03, thick: 0.0058, rings: 7, around: 7 }
+/** One claw at each tip, curved toward the palm. */
+const clawsOn = (color: string): Grown[] => (['Left', 'Right'] as const).map((side) => (_moved, _joints, _scale, place, rest) => {
+  const sign = side === 'Left' ? 1 : -1
+  const thing = new Object3D()
+  const [dark, light] = [new Color(color), new Color(color).lerp(new Color('#e8dcc8'), 0.35)]
+  for (const [x, y, z] of TIPS) {
+    const [tip, root, palm] = [new Vector3(), new Vector3(), new Vector3(-0.786 * sign, -0.618, 0)]
+    let [count, behind] = [0, 0]
+    for (let i = 0; i < rest.length; i += 3) {
+      const far = Math.hypot(rest[i]! - x * sign, rest[i + 1]! - y, rest[i + 2]! - z)
+      if (far < 0.006) { tip.add(new Vector3(place[i]!, place[i + 1]!, place[i + 2]!)); count++ } else if (far > 0.01 && far < 0.017) { root.add(new Vector3(place[i]!, place[i + 1]!, place[i + 2]!)); behind++ }
+    }
+    if (count === 0 || behind === 0) continue
+    tip.divideScalar(count)
+    const way = tip.clone().sub(root.divideScalar(behind)).normalize()
+    const from = tip.clone().addScaledVector(way, -0.004)
+    const middle = from.clone().addScaledVector(way, CLAW.long * 0.55).addScaledVector(palm, -0.002)
+    const claw = tapered(new CatmullRomCurve3([from, middle, from.clone().addScaledVector(way, CLAW.long).addScaledVector(palm, 0.01)]), CLAW.rings, CLAW.around, CLAW.thick, (t) => (1 - t ** 1.5) + 0.02, (t) => dark.clone().lerp(light, t * t))
+    thing.add(claw)
+  }
+  return { bone: `${side}Hand`, thing }
+})
+/** A tube along a curve that is thinner here and there, with a color along its way. */
+function tapered(way: CatmullRomCurve3, rings: number, around: number, radius: number, thick: (t: number, ring: number) => number, paint: (t: number) => Color): Mesh {
+  const tube = new TubeGeometry(way, rings, radius, around)
+  const [place, colors, middle] = [tube.getAttribute('position'), [] as number[], new Vector3()]
+  for (let i = 0; i <= rings; i++) {
+    way.getPointAt(i / rings, middle)
+    const share = thick(i / rings, i)
+    const color = paint(i / rings).toArray()
+    for (let j = 0; j <= around; j++) {
+      const k = i * (around + 1) + j
+      place.setXYZ(k, middle.x + (place.getX(k) - middle.x) * share, middle.y + (place.getY(k) - middle.y) * share, middle.z + (place.getZ(k) - middle.z) * share)
+      colors.push(...color)
+    }
+  }
+  tube.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3))
+  tube.deleteAttribute('uv')
+  tube.computeVertexNormals()
+  const mesh = new Mesh(tube, materialOf('solid'))
+  mesh.frustumCulled = false
+  return mesh
 }
 /** How high the bare head reaches, and where its middle is from front to back. */
 function crownOf(skin: Float32Array, joints: Record<string, readonly number[]>): { top: number; at: number } {
@@ -282,9 +312,12 @@ function crownOf(skin: Float32Array, joints: Record<string, readonly number[]>):
 }
 /** Whether somebody has ears on top of the head, and which. */
 export const earsIn = (look: Readonly<Record<string, unknown>>): EarKind | undefined => EAR_KINDS.find((it) => it.id === look['ears'])?.id
-/** What a look says about wings, a tail, ears, and a halo or horns. `earSize`: that of the slider, from -1 to 1. */
+/** The color of somebody's claws, or null: they have hands like everybody. */
+export const clawsIn = (look: Readonly<Record<string, unknown>>): string | null => { const color = text(look['claws'], 'none'); return color === 'none' ? null : color }
+/** What a look says about claws, wings, a tail, ears, and a halo or horns. `earSize`: that of the slider, from -1 to 1. */
 export function extrasOf(look: Readonly<Record<string, unknown>>, hair: string, earSize = 0): Grown[] {
   const ears = earsIn(look)
   const [wings, tail] = [WING_KINDS.find((it) => it.id === look['wings'])?.id, TAIL_KINDS.find((it) => it.id === look['tail'])?.id]
-  return [...(wings ? wingsOn(wings, text(look['wingColor'], wings === 'bat' ? '#6d2a24' : wings === 'gossamer' ? '#7fd8e8' : '#efe8d8')) : []), ...(tail ? [tailOn(tail, text(look['tailColor'], hair))] : []), ...(ears ? earsOn(ears, hair, text(look['skin'], '#e0ab88'), 1 + earSize * 0.28) : []), ...(look['grown'] === 'halo' ? [halo] : look['grown'] === 'horns' ? [horns] : [])]
+  const claws = clawsIn(look)
+  return [...(claws ? clawsOn(claws) : []), ...(wings ? wingsOn(wings, text(look['wingColor'], wings === 'bat' ? '#6d2a24' : wings === 'gossamer' ? '#7fd8e8' : '#efe8d8')) : []), ...(tail ? [tailOn(tail, text(look['tailColor'], hair))] : []), ...(ears ? earsOn(ears, hair, text(look['skin'], '#e0ab88'), 1 + earSize * 0.28) : []), ...(look['grown'] === 'halo' ? [halo] : look['grown'] === 'horns' ? [horns] : [])]
 }

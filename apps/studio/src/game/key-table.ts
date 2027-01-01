@@ -74,6 +74,8 @@ export const KEYS: readonly KeyLine[] = [
   { key: 'Y', place: 'window', what: 'All that is marked, or shake on the deal' },
   { key: 'Q, E', codes: ['q', 'e'], place: 'window', what: 'Another page of the same screen' },
   { key: 'C', place: 'window', what: 'Explain the colored words. Then go from one to the next', held: true },
+  { key: 'F', place: 'window', what: 'In the bag, a chest or a shop: only what this hero can wear. Once more: all. Elsewhere like Enter' },
+  { key: 'U', place: 'window', what: 'In the bag, a chest or a shop: only what this hero can use up. Once more: all' },
   { key: 'N', place: 'window', what: 'In a shop or a chest: how many. Among the gear: put it in the place of another piece' },
   { key: 'Z', place: 'window', what: 'Take back a deal, or a change of spells or gear' },
   { key: '+, -', codes: ['+', '-'], place: 'window', what: 'On the map: closer and farther. Page up and Page down change the floor' },

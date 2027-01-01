@@ -1,0 +1,10 @@
+id: action.dragon-claws
+name: Dragon Claws
+shelf: [Melee, Damage, Switch on and off]
+text: "Claws grow out of your fingers: two of them with a full attack, 1d4 damage each. Whatever weapon you hold rests meanwhile. Each round of it counts."
+tags: [dragon-claws]
+cost: free
+target: { kind: self }
+uses: dragon-claws
+toggle: feature.dragon-claws
+glyph: claw

@@ -190,7 +190,7 @@ export interface PartyFace extends Hero {
   /** What is left of their turn, or null. */
   left: readonly TurnAction[] | null
   plight: PersonPlight | null
-  /** "a level is ready", "something is still to be chosen", or null. An empty slot for a spell is not meant. */
+  /** "a level is ready", "something is still to be chosen", or null. A companion whose level waits for that of its master has the sign too. An empty slot for a spell is not meant. */
   growth: string | null
   /** A level waits, and not only something that is left of one. */
   rises: boolean
@@ -546,7 +546,11 @@ export interface Thing {
   out: boolean
   /** Whose weapon sets need it, for <SetTag of={it.ready}>. It does not leave the bag then. Null: nobody's. */
   ready: ThingReady | null
+  /** Whether it suits the hero this page is about, for a sign on the tile. Null: there is nothing to say, or the game does not say it. */
+  fit: ThingFit | null
 }
+/** good: better than what they have, or made for what they can do. idle: does no harm and no good. unfit: harms them, or does not work. has: theirs already. `mixed`: better at what it is for, worse at something else. */
+export interface ThingFit { level: 'good' | 'idle' | 'unfit' | 'has'; mixed: boolean }
 export interface ThingReady {
   who: string
   name: string
@@ -581,11 +585,17 @@ export interface ThingSheet {
   magic: readonly { name: string; text: string }[]
   /** What it would change for the hero. Null: it is nothing to wear. */
   changes: { title: string; all: readonly { name: string; was: string; now: string; better: boolean }[] } | null
+  /** Whether it suits the hero, in words, and who else of the party gets something out of it. Null: there is nothing to say. */
+  verdict: (ThingFit & { title: string; why: string; party: readonly (ThingFit & { id: string; name: string; on: boolean })[] }) | null
 }
 /** Which kinds of things show and in which order, for <Sieve of={it} orders={orders}>. */
 export interface Sifting {
   /** `there`: something of it lies here. */
   kinds: readonly { id: string; name: string; glyph: string; there: boolean }[]
+  /** What suits the hero: each is chosen like a kind, by its ID. What does not pass is not shown at all. `count`: how many kinds of things pass. `first`: it stands before "All". `letter`: its key. */
+  filters: readonly { id: string; name: string; glyph: string; note: string; count: number; first: boolean; letter: string }[]
+  /** With a filter: how many things it hides. */
+  hidden: number
   /** Null: all. */
   kind: string | null
   /** The name of the order. */
@@ -593,7 +603,7 @@ export interface Sifting {
   turned: boolean
 }
 export interface SiftingOrders {
-  /** Null: all kinds. */
+  /** Null: all. Otherwise the ID of a kind or of a filter. */
   sift(kind: string | null): void
   nextKind(way: 1 | -1): void
   nextOrder(way: 1 | -1): void
@@ -619,7 +629,7 @@ export interface Ware extends Thing {
   most: number
   /** So many of it lie on the counter. */
   laid: number
-  /** The hero would only gain by wearing it. */
+  /** It is better for the hero than what they have: the same as `fit.level === 'good'`. */
   better: boolean
 }
 /** Who rolls, and against what. <Die of={id}> shows how good it looks. */
@@ -880,6 +890,8 @@ export interface Pages {
       naming: { longest: number } | null
       /** "something is still to be chosen" for a companion, whose levels come with those of its master. `openLevels` leads there. Null: nothing, or it is no companion. */
       choosing: string | null
+      /** A level waits for its master, and this companion goes up with them. `openLevels` leads there. Null: no level, or it is no companion. */
+      goesUpWith: { id: string; name: string } | null
       /** For a companion that goes up with its master: at which level there is something to choose for it the next time, or null if never. Null for everybody else. */
       grows: { next: number | null } | null
       /** Who belongs to this hero. `what`: "Animal Companion 3, animal". */

@@ -1,19 +1,19 @@
 // The player makes a hero before the game begins. This holds what was chosen so far and gives the scene with that hero in it. No window, no camera.
 // Nothing is chosen at first. Whatever nobody has said yet has a value to draw and to count with, but it is still open: `choice.said` knows the difference.
 // What there is to decide, chapter by chapter: chapters.ts.
-import { BEARDS, CLOTHES, EAR_KINDS, EYES, GLOW_KINDS, glowOf, heroVoices, IRIS_KINDS, PEOPLE, PERSON_HAIR, type PersonId, PUPIL_KINDS, TAIL_KINDS } from '@fukuro/assets-heroes'
+import { BEARDS, CLOTHES, EAR_KINDS, EYES, GLOW_KINDS, glowOf, heroVoices, IRIS_KINDS, PEOPLE, PERSON_HAIR, type PersonId, PUPIL_KINDS, SCALE_KINDS, TAIL_KINDS } from '@fukuro/assets-heroes'
 import { FACES, FACIAL, readShape, withFace, withShape, writeShape, type Shape } from '@fukuro/body'
 import { prepare, type Prepared, type Scene, type SceneCreature } from '@fukuro/crpg'
 import type { Likeness } from '@fukuro/portraits'
-import { ABILITIES, alignmentAt, bareId, birthright, heroKinds, lastingPicks, makeHero, pointsFor, SCORE_COST, type Ability, type Ancestry, type Archetype, type Background, type Birthright, type Content, type Favor, type HeroKind, type HeroScores, type HeroSpec, isOpen, leaningShown, outlook, type OutlookStep, type GameState, type Leaning, type LevelUp, type Made, type OpenPicks, type Picks, raisedAtBirth, toggleTrait, unmadeHero } from '@fukuro/rules'
-import { asPeople, peopleLooks, type PeopleLooks } from './looks.ts'
+import { ABILITIES, addHero, alignmentAt, change, bareId, birthright, heroKinds, lastingPicks, makeHero, pointsFor, SCORE_COST, type Ability, type Ancestry, type Archetype, type Background, type Birthright, type Content, type Favor, type HeroKind, type HeroScores, type HeroSpec, isOpen, leaningShown, outlook, type OutlookStep, type GameState, type Leaning, type LevelUp, type Made, newGame, type OpenPicks, type Picks, raisedAtBirth, toggleTrait, unmadeHero } from '@fukuro/rules'
+import { asPeople, featureLooks, peopleLooks, type PeopleLooks } from './looks.ts'
 import { levelSheet, type LevelSheet } from './level.ts'
-import { anybody, CLOTHS, HAIRS, one, SKINS, TRIMS } from './anybody.ts'
+import { anybody, CLOTHS, HAIRS, one, SCALES, SKINS, TRIMS } from './anybody.ts'
 import { chaptersOf } from './chapters.ts'
 import type { Again } from './anew.ts'
 import type { Chooser } from './picking.ts'
 
-export { CLOTHS, HAIRS, SKINS, TRIMS }
+export { CLOTHS, HAIRS, SCALES, SKINS, TRIMS }
 export { EYES, IRIS_KINDS, PUPIL_KINDS }
 /** What grows on some peoples, and is chosen among what theirs has. */
 export const GROWTHS = { ears: EAR_KINDS, tail: TAIL_KINDS } as const
@@ -37,7 +37,7 @@ export const [LOWEST, HIGHEST] = [Math.min(...Object.keys(SCORE_COST).map(Number
 export const LONGEST_NAME = 24
 
 /** `eyes` is the color of both, unless `otherEye` says something else about the right one. `shape` is one line, such as "height 172, weight 0.35", with whatever the sliders have changed. */
-export interface Looks { figure: string; skin: string; hair: string; style: string; beard: string; eyes: string; otherEye: string; iris: string; pupil: string; /** Whether the eyes glow: `none` or `glowing`. */ eyeGlow: string; /** Animal ears and a tail, for peoples that have them. */ ears: string; tail: string; outfit: string; cloth: string; trim: string; shape: string; voice: string }
+export interface Looks { figure: string; skin: string; hair: string; style: string; beard: string; eyes: string; otherEye: string; iris: string; pupil: string; /** Whether the eyes glow: `none` or `glowing`. */ eyeGlow: string; /** Animal ears and a tail, for peoples that have them. */ ears: string; tail: string; /** Where scales grow and their color, for those who have them. Empty: as their blood says. */ scales: string; scaleColor: string; outfit: string; cloth: string; trim: string; shape: string; voice: string }
 export type Alignment = NonNullable<HeroSpec['alignment']>
 /** What somebody says about their hero. The scores, the name and whatever is picked from a list speak for themselves. */
 export type Said = 'species' | 'sex' | 'looks' | 'background' | 'stands' | 'class' | 'archetype' | 'freeScore' | 'otherScore' | 'favored'
@@ -53,8 +53,8 @@ const EVEN = Object.fromEntries(ABILITIES.map((a) => [a, 10])) as HeroScores
 /** So many steps can be taken back. */
 const STEPS = 60
 /** Nobody has said yet what they look like: they are of clay, and in the dark as long as nobody has said a word. */
-const CLAY = { skin: '#8d8781', hair: '#6d6863', eyes: '#8d8781', otherEye: '', cloth: '#77716b', trim: '#8a847d' }
-const DARK = { skin: '#0d1517', hair: '#0a1113', eyes: '#0d1517', otherEye: '', cloth: '#0b1315', trim: '#0f191b' }
+const CLAY = { scales: 'none', skin: '#8d8781', hair: '#6d6863', eyes: '#8d8781', otherEye: '', cloth: '#77716b', trim: '#8a847d' }
+const DARK = { scales: 'none', skin: '#0d1517', hair: '#0a1113', eyes: '#0d1517', otherEye: '', cloth: '#0b1315', trim: '#0f191b' }
 
 /** The hero of this scene whom the player makes, if there is one. */
 export const chosenIn = (scene: Scene): SceneCreature | null => scene.creatures.find((c) => c.hero && c.chosen) ?? null
@@ -102,6 +102,8 @@ const grown = (will: PeopleLooks, now: Partial<Looks> = {}, was?: PeopleLooks): 
 }
 /** Looks from before the glow of the eyes was a choice of its own. */
 const settled = <T extends Partial<Looks>>(looks: T): T => (looks.iris && !looks.eyeGlow ? { ...looks, eyeGlow: glowOf(looks), ...(looks.iris === 'glowing' ? { iris: 'plain' } : {}) } : looks)
+/** Only what somebody has said. */
+const bare = (looks: object): Record<string, string> => Object.fromEntries(Object.entries(looks).filter(([, value]) => value !== ''))
 const eyesOf = ({ eyes }: PeopleLooks): string => eyes[0] ?? EYES[2]
 
 export interface MakingDeps {
@@ -138,6 +140,7 @@ export class Making implements Chooser {
   /** What somebody is only looking at. */
   #tried: Partial<Choice> | null = null
   #made = new Map<string, Made>()
+  #blood = new WeakMap<Made, readonly string[]>()
   #sheet: { made: Made; sheet: LevelSheet } | null = null
   #shown: Shown | null = null
   constructor(scene: Scene, { content, changed, done, from = null, daybreak = true, mythic = false, again = null }: MakingDeps) {
@@ -163,7 +166,7 @@ export class Making implements Chooser {
     const said: Said[] = [...(this.peoples.length === 1 ? ['species' as const] : []), ...(this.kinds.length === 1 ? ['class' as const] : [])]
     this.#first = {
       said, name: '', kind: kind.id, archetypes: [], scores: { ...EVEN }, freeScore: kind.freeScore, otherScore: nextBest(kind.scores, kind.freeScore), ancestry: people.id, traits: [], background: null, favored: null, alignment: hero.alignment ?? 'N', portrait: null, picks: {},
-      looks: { figure: figure.id, skin: SKINS[1]!, hair: HAIRS[2]!, style: STYLES.some((it) => it.id === style) ? style! : PEOPLE[figure.id].hair, beard: 'none', eyes: eyesOf(peopleLooks(content, people.id)), otherEye: '', iris: 'plain', pupil: 'round', ...grown(peopleLooks(content, people.id)), shape: writeShape(asPeople(readShape('', PEOPLE[figure.id].start), people.id, content), PEOPLE[figure.id].start), ...worn(kind, OUTFITS.find((it) => it.id === outfit)?.id), voice: heroVoices()[0] ?? '', ...Object.fromEntries(Object.entries(looks).filter(([, value]) => value)) },
+      looks: { figure: figure.id, skin: SKINS[1]!, hair: HAIRS[2]!, style: STYLES.some((it) => it.id === style) ? style! : PEOPLE[figure.id].hair, beard: 'none', eyes: eyesOf(peopleLooks(content, people.id)), otherEye: '', iris: 'plain', pupil: 'round', scales: '', scaleColor: '', ...grown(peopleLooks(content, people.id)), shape: writeShape(asPeople(readShape('', PEOPLE[figure.id].start), people.id, content), PEOPLE[figure.id].start), ...worn(kind, OUTFITS.find((it) => it.id === outfit)?.id), voice: heroVoices()[0] ?? '', ...Object.fromEntries(Object.entries(looks).filter(([, value]) => value)) },
     }
     if (again) {
       const { name, traits = [], background = null, looks: mine = {} } = hero
@@ -286,6 +289,17 @@ export class Making implements Chooser {
     if (looks[word] !== undefined) return []
     return GAZES[word].filter((it) => choices[word]?.includes(it.id) ?? !it.theirs)
   }
+  /** Where scales can grow on them, the usual place first. Nothing: neither their people nor anything they have picked says that they have any. */
+  get scales(): { id: string; name: string }[] { const all = this.#scalesOf(this.choice); return all.length > 0 ? [...all, 'none'].flatMap((id) => SCALE_KINDS.filter((it) => it.id === id)) : [] }
+  /** The place of the scales as they are now, whoever has chosen it. */
+  get scaled(): string { const all = this.scales; return (all.find((it) => it.id === this.choice.looks.scales) ?? all[0])?.id ?? '' }
+  #scalesOf(choice: Choice): string[] {
+    const made = this.madeOf(choice)
+    if (!this.#blood.has(made)) this.#blood.set(made, change(newGame({ fingerprint: this.content.fingerprint }), this.content, (w) => featureLooks(w, addHero(w, made.spec))).result.choices.scales ?? [])
+    return [...new Set([...peopleLooks(this.content, choice.ancestry).choices.scales ?? [], ...this.#blood.get(made)!])].filter((it) => it !== 'none')
+  }
+  /** Scales that somebody has chosen go when the blood goes that brought them. */
+  #scaly<T extends object>(choice: Choice, looks: T): T { const { scales, scaleColor } = looks as Partial<Looks>; return (scales || scaleColor) && this.#scalesOf(choice).length === 0 ? { ...looks, scales: '', scaleColor: '' } : looks }
   /** Colors for the eyes: those of their people first. */
   get eyes(): string[] { return [...new Set([...this.theirs.eyes, ...EYES])] }
   /** A trait instead of others, or back to those. */
@@ -473,13 +487,13 @@ export class Making implements Chooser {
     // Who has been there before looks as before, whatever they learn.
     if (this.again) {
       const { looks, pronoun, name } = this.#entry.hero!
-      const hero: HeroSpec = { ...this.madeOf(choice).spec, equipment: this.again.equipment, name, ...(pronoun ? { pronoun } : {}), ...(looks ? { looks } : {}) }
+      const hero: HeroSpec = { ...this.madeOf(choice).spec, equipment: this.again.equipment, name, ...(pronoun ? { pronoun } : {}), ...(looks ? { looks: bare(this.#scaly(choice, looks)) } : {}) }
       return { ...this.#scene, creatures: this.#scene.creatures.map((c) => (c.key === this.key ? { ...c, hero } : c)) }
     }
     const { looks, portrait } = choice
     const pronoun = FIGURES.find((it) => it.id === looks.figure)?.pronoun ?? this.#entry.hero?.pronoun
     const { spec } = this.madeOf(choice)
-    const hero: HeroSpec = { ...spec, equipment: [...(wishes(this.#entry).with ?? []), ...spec.equipment ?? []], name: choice.name.trim() || this.#entry.hero!.name, ...(pronoun ? { pronoun } : {}), looks: Object.fromEntries(Object.entries({ ...looks, ...peopleLooks(this.content, choice.ancestry).looks }).filter(([, value]) => value !== '')) }
+    const hero: HeroSpec = { ...spec, equipment: [...(wishes(this.#entry).with ?? []), ...spec.equipment ?? []], name: choice.name.trim() || this.#entry.hero!.name, ...(pronoun ? { pronoun } : {}), looks: bare({ ...this.#scaly(choice, looks), ...peopleLooks(this.content, choice.ancestry).looks }) }
     const { name: _name, portrait: _portrait, ...rest } = this.#entry
     return { ...this.#scene, creatures: this.#scene.creatures.map((c) => (c.key === this.key ? { ...rest, hero, ...(portrait ? { portrait } : {}) } : c)) }
   }

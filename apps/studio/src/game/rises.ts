@@ -1,6 +1,6 @@
 // The moment in which the player learns that somebody can go up a level: a sound, light around the figure, and their face flashes. It never comes over something else:
 // a fight and its last word, dice, a conversation, a page. Afterwards the sign on the face goes on blinking until the level is taken. Recipe: docs/cookbook/set-the-pace-of-levels.md.
-import { isOpen, lastingPicks, look, openPicks, progressOf, type Content, type GameState } from '@fukuro/rules'
+import { isOpen, lastingPicks, levelPreview, look, openPicks, progressOf, type Content, type GameState } from '@fukuro/rules'
 import type { Studio } from '../studio.ts'
 import type { Tale } from '../story/tale.ts'
 import { goTo, openChapter } from './book.ts'
@@ -49,6 +49,22 @@ function ableIn(state: GameState, content: Content): ReadonlySet<string> {
   if (!all) able.set(state, (all = look(state, content, (w) => new Set(state.party.map((m) => m.creature).filter((id) => state.creatures[id] && !state.creatures[id]!.dead && progressOf(w, id).ready > 0)))))
   return all
 }
+/** Companion → master, for those whose next level waits for the one of their master. */
+const along = new WeakMap<GameState, ReadonlyMap<string, string>>()
+export function goingAlong(state: GameState, content: Content): ReadonlyMap<string, string> {
+  let all = along.get(state)
+  if (!all) {
+    const levelOf = (at: GameState, id: string) => at.creatures[id]?.progressions[0]?.level ?? 0
+    along.set(state, (all = new Map([...ableIn(state, content)].flatMap((master): [string, string][] => {
+      const pets = Object.values(state.creatures).filter((it) => it.link?.by !== undefined && it.link.to === master && !it.dead).map((it) => it.id)
+      if (pets.length === 0) return []
+      // Nobody knows yet which class it will be. One of those they have is enough.
+      const next = state.creatures[master]!.progressions.filter((it) => it.id.startsWith('class.')).map((it) => levelPreview(state, content, master, { into: it.id }))
+      return pets.filter((id) => next.some((after) => levelOf(after, id) > levelOf(state, id))).map((id) => [id, master])
+    }))))
+  }
+  return all
+}
 /** Companions go up by themselves, and only some levels leave something to choose for them. */
 const choosing = new WeakMap<GameState, readonly string[]>()
 function choosingIn(state: GameState, content: Content): readonly string[] {
@@ -65,8 +81,11 @@ export function whoChooses({ tale, desk, session }: Pick<Studio, 'tale' | 'desk'
 /** Whoever walks with the party and has a level to take. The one who is selected comes first. */
 export function whoRises({ tale, desk, session }: Pick<Studio, 'tale' | 'desk' | 'session'>): string[] {
   if (!tale || tale.fighting || !desk || !session) return []
-  const all = ableIn(session.snapshot.state, session.content)
-  return desk.party.filter((id) => all.has(id)).sort((a, b) => Number(b === desk.selected) - Number(a === desk.selected))
+  const { snapshot: { state }, content } = session
+  const all = ableIn(state, content)
+  // Whoever has a companion selected means the one who takes the level for both.
+  const first = desk.selected === null ? null : goingAlong(state, content).get(desk.selected) ?? desk.selected
+  return desk.party.filter((id) => all.has(id)).sort((a, b) => Number(b === first) - Number(a === first))
 }
 /** Straight to the page on which the next one of them takes the level, or a companion learns something. Says whether there is one. */
 export function openLevel(studio: Studio): boolean {

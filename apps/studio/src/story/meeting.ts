@@ -62,7 +62,7 @@ export function strikeWords(world: StoryWorld, deps: RunDeps, { foes, who, at }:
   const feet = feetBetween(world, who, at)
   return {
     title: unaware.length > 0 ? `${nameOf(who)} strikes first` : `${nameOf(who)} attacks`,
-    lines: [`At ${nameOf(at)}, ${feet} feet away`, ...restWords(rest, foes), ...(unaware.length === 0 ? ['They are on their guard: the initiative decides who begins.'] : [unaware.length === all.length ? 'They have noticed nothing: each of you has one action before they do.' : `${groupWords(unaware, nameOf)} ${unaware.length > 1 ? 'have' : 'has'} noticed nothing. ${groupWords(guard, nameOf)} ${guard.length > 1 ? 'are' : 'is'} on guard, and acts in the surprise round too.`]), ...(plan?.closer ? [`${nameOf(who)} first goes ${plan.closer} feet to a better place, and nobody notices it.`] : []), ...(plan && plan.waits.length > 0 ? [`Needs a whole turn, so not before the next one: ${listed(plan.waits)}.`] : []), ...(plan?.noCharge ? [`No charge: ${plan.noCharge}.`] : [])],
+    lines: [`At ${nameOf(at)}, ${feet} feet away`, ...restWords(rest, foes), ...(unaware.length === 0 ? ['They are on their guard: the initiative decides who begins.'] : [unaware.length === all.length ? 'They have noticed nothing: each of you has one action before they do, enough for one attack.' : `${groupWords(unaware, nameOf)} ${unaware.length > 1 ? 'have' : 'has'} noticed nothing. ${groupWords(guard, nameOf)} ${guard.length > 1 ? 'are' : 'is'} on guard, and acts in the surprise round too.`]), ...(plan?.closer ? [`${nameOf(who)} first goes ${plan.closer} feet to a better place, and nobody notices it.`] : []), ...(plan && plan.waits.length > 0 ? [`Needs a whole turn, so not before the next one: ${listed(plan.waits)}.`] : []), ...(plan?.noCharge ? [`No charge: ${plan.noCharge}.`] : [])],
   }
 }
 
@@ -73,7 +73,7 @@ export function whyWords(world: StoryWorld, deps: RunDeps, fought: GameState, { 
   const [blind, ours] = [unaware.filter((id) => foes.includes(id)), unaware.filter((id) => !foes.includes(id))]
   const line = !surprise ? 'Nobody is surprised.'
     : ours.length > 0 ? 'You did not see it coming: they have one action before you.'
-      : blind.length === foes.length ? 'They have noticed nothing: each of you has one action before they do.'
+      : blind.length === foes.length ? 'They have noticed nothing: each of you has one action before they do, enough for one attack.'
         : `${groupWords(blind, nameOf)} ${blind.length > 1 ? 'have' : 'has'} noticed nothing. Everybody else has one action before the first round.`
   const from = by && whom ? `${feetBetween(world, by, whom)} feet away${how === 'noticed' ? inLight(world, deps, whom) : ''}` : ''
   const against = foes.length > 1 ? `Against ${groupWords(foes, nameOf)}` : ''

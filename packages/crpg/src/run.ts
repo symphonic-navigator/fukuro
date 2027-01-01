@@ -1,6 +1,6 @@
 // The world while nobody fights: who stands where, who walks, what is open. One order comes in, the next world comes out.
 // Time runs in beats, ten to a second. No clock and no chance in here, so the same orders always give the same world.
-import { space, addItem, BAG, change, container, COPPER, execute, itemsIn, look, noteFailure, removeItem, SETS, sizeOf, SPACE, tryProblem, type BattleMap, type Content, type GameEvent, type GameState, type Point, type World } from '@fukuro/rules'
+import { space, addItem, BAG, change, container, COPPER, execute, itemsIn, look, noteFailure, removeItem, SETS, sizeOf, SPACE, tryProblem, type BattleMap, type Content, type CountedPart, type GameEvent, type GameState, type Point, type World } from '@fukuro/rules'
 import { MONSTERS } from './sides.ts'
 import { along, CELLS, cutWay, findWay, placeNear, sees, shutAt, steer, WALKER, type Ground, type Location, type Now, type ObjectStates, type Walker, type Way, type WayQuery } from '@fukuro/world'
 import { BEATS_PER_ROUND, MOST_HASTE, PACE } from './beats.ts'
@@ -142,7 +142,7 @@ export interface RunState {
   /** Observer → whom they have noticed. */
   notices: Record<string, Record<string, Notice>>
   /** Dice are not thrown again as long as nothing has changed. */
-  rolls: Record<string, { total: number; clock: number }>
+  rolls: Record<string, { total: number; clock: number; /** What the total is made of. Saves from before it was shown have none. */ die?: { natural: number; bonus: number; parts: CountedPart[] } }>
   /** Observer → how sure they are that somebody is there whom they look at, 0 to 1. See `sure` in the settings. */
   eyes: Record<string, number>
   errands: Record<string, Errand>

@@ -1,0 +1,5 @@
+id: feature.magic-claws
+name: Magic Claws
+kind: class-feature
+tags: [counts-as-magic]
+when: { at-least: [class.sorcerer, 5] }

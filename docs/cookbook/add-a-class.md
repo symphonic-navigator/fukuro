@@ -82,6 +82,8 @@ Read next to it: `sorcerer`, `bard` and `ranger` in `packages/rules-data/content
    glyph: leaf
    ```
 
+   A bloodline that differs from hero to hero, such as which dragon it was: `draconic-bloodline`. Its claws are a stance with `attacks` that is switched on by an action with `uses`, and the handler `upkeep` counts the rounds. While the stance says `holds-weapons: false`, weapons in hand rest.
+
    **Only for some:** `prerequisites: [{ is: good }]` or `{ not: [good, neutral] }`, by type, subtype or alignment. What does not fit is offered in grey and says why.
 
    **It has an answer for everybody.** `usual` in a choice of a class names what counts as long as nobody has picked: the first whose prerequisites fit. The page for making a hero still asks, but nothing is reported as missing. Use it when a class that heroes already have gets a new choice, so that saves and scenes go on.

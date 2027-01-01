@@ -1,11 +1,12 @@
 // The pages of a hero and of gear: what they are given and what their orders do. They know no more than a page of a game.
 import { begin, prepare, SceneSchema, stacksOf } from '@fukuro/crpg'
-import { addHero, addItem, change, execute, levelUp, newGame, placeFor, type AnyCommand, type HeroSpec } from '@fukuro/rules'
+import { addHero, addItem, change, execute, levelUp, look, newGame, placeFor, type AnyCommand, type HeroSpec } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { expect, test, vi } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { openLevel, whoChooses, whoRises } from '../src/game/rises.ts'
+import { signOf } from '../src/gui/screen.ts'
 import { learnedOf } from '../src/game/learned.ts'
 import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
@@ -389,4 +390,51 @@ test('the page of an animal leads to what is still to be chosen for it, and its 
   session.put(change(session.snapshot.state, open, (w) => levelUp(w, wolf, { choices: { 'class.animal-companion': { trick: ['feature.dodge'] } } })).state)
   expect(page(wolf).data.choosing).toBeNull()
   expect(whoChooses(road)).toEqual([])
+  // A level waits for the master, and the animal goes along: both have the sign, and both lead to the level of the master.
+  const sign = (id: string) => look(session.snapshot.state, open, (w) => signOf(w, id))
+  expect([sign(wolf), page(wolf).data.goesUpWith]).toEqual([{ growth: null, rises: false }, null])
+  session.put(change(session.snapshot.state, open, (w) => { w.creature(ids['ranger']!).experience = 99_999 }).state)
+  expect([sign(wolf).rises, sign(ids['ranger']!).rises, page(wolf).data.goesUpWith]).toEqual([true, true, { id: ids['ranger'], name: ranger.name }])
+  expect([whoRises(road), openLevel(road), desk.selected]).toEqual([[ids['ranger']], true, ids['ranger']])
+  desk.select(wolf)
+  page(wolf).orders.openLevels()
+  expect([desk.selected, desk.page]).toEqual([ids['ranger'], 'level'])
+})
+
+test('whether a thing suits the hero stands on the thing and on its card, in the words of the rules', () => {
+  // Rulebook: a cloak of resistance +1 adds 1 to every save. Padded armor gives 1, less than any armor a fighter begins with.
+  const { page, find, desk, who, session } = packed('item.cloak-of-resistance', 'item.padded', 'item.scroll-of-mage-armor', 'item.salt')
+  expect(['Cloak of Resistance', 'Padded Armor', 'Salt'].map((name) => find(name).fit?.level ?? null)).toEqual(['good', 'idle', null])
+  desk.mark(find('Cloak of Resistance').id)
+  const { name } = session.snapshot.state.creatures[who]!
+  expect(page().data.about!.verdict).toMatchObject({ level: 'good', mixed: false, title: `Better for ${name}`, party: [{ id: who, on: true, level: 'good' }] })
+})
+test('the filter Wearable shows only what suits, the best first, and says how much it hides', () => {
+  const { page, desk } = packed('item.padded', 'item.cloak-of-resistance', 'item.salt', 'item.potion-of-cure-light-wounds')
+  const all = page().data
+  expect([all.sifting.hidden, all.sifting.filters.map((it) => [it.id, it.first])]).toEqual([0, [['usables', true], ['wearable', false]]])
+  page().orders.nextKind(1)
+  const { bag, sifting } = page().data
+  expect([desk.kind, sifting.kind]).toEqual(['wearable', 'wearable'])
+  // What is better comes before what only fits.
+  const good = bag.filter((it) => it.fit?.level === 'good').map((it) => it.name)
+  expect(good).toContain('Cloak of Resistance')
+  expect([bag.slice(0, good.length).map((it) => it.name), bag.at(-1)!.name]).toEqual([good, 'Padded Armor'])
+  expect(bag.length + sifting.hidden).toBe(all.bag.length)
+  expect(bag.length).toBe(sifting.filters.find((it) => it.id === 'wearable')!.count)
+  expect(bag.every((it) => it.fit?.level !== 'unfit' && !it.out)).toBe(true)
+})
+test('the filter Usables shows potions, and scrolls only to whoever has the spell', () => {
+  const { page } = packed('item.padded', 'item.scroll-of-mage-armor', 'item.potion-of-cure-light-wounds')
+  page().orders.nextKind(-1)
+  expect(page().data.bag.map((it) => it.name)).toEqual(['Potion of Cure Light Wounds'])
+  page().orders.sift(null)
+  expect(page().data.sifting.hidden).toBe(0)
+})
+test('a game can keep to itself what suits whom, and the filters stay', () => {
+  const { page, find, desk, studio } = packed('item.cloak-of-resistance')
+  Object.assign(studio, { tale: { story: { content: { settings: { 'show-fit': false } } }, sale: [], goodsDeps: { content }, game: { world: { fresh: [] } }, keeps: () => null, fighting: false, purse: { money: '0 gp', now: 0, most: null } } })
+  desk.mark(find('Cloak of Resistance').id)
+  expect([find('Cloak of Resistance').fit, page().data.about!.verdict]).toEqual([null, null])
+  expect(page().data.sifting.filters.find((it) => it.id === 'wearable')!.count).toBeGreaterThan(0)
 })

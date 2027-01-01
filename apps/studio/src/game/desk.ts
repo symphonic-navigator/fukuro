@@ -2,7 +2,7 @@
 // Knows nothing about React and nothing about pixels, so mouse, keys and controller all go through here.
 import {
   across, atHand, below, blank, bundle, choose, everything, freshPages, front, frontKey, ground, GROUND_ROLES, groundBook, idOf, isGroup, join, keyOf, lay, liesDown, lower, lowerBar, MOST, noBars, offBar, opens, PLACES, resolve, ROLES, shows, steeredBy, stepIn, stepOn, strikesSlowly, takeIn, takenOn, titleOf, upper, used, whatAt,
-  type Ability, type Bar, type BarPlace, type Category, type GroundPage, type HeroBars, type Page, type Shortcut, type Sort, type Way, type What, withPets, besideMasters,
+  type Ability, type Bar, type BarPlace, type Category, type Filter, type GroundPage, type HeroBars, type Page, type Shortcut, type Sort, type Way, type What, withPets, besideMasters,
 } from '@fukuro/crpg'
 import type { AnyCommand, GameState, HandSets, LevelUp, Slot } from '@fukuro/rules'
 import type { Press } from '@fukuro/ui'
@@ -128,8 +128,8 @@ export class Desk {
   /** What takes items, by the first part of its name: "worn" for "worn:armor". Every window brings its own. */
   readonly itemPlaces = new Map<string, ItemPlace>()
   wheel: { kind: WheelKind; picked: number | null } | null = null
-  /** What the bag shows: one kind of things, or all. */
-  kind: Category | null = null
+  /** What the bag shows: one kind of things, what suits the hero, or all. */
+  kind: Category | Filter | null = null
   /** How the bag is sorted, what is picked in it to go together, by the keys of the stacks, and what is asked about it. */
   pack: Pack = PACK
   /** The weapon sets as they were when the page of gear was opened, by hero: the way back. */
@@ -842,7 +842,7 @@ export class Desk {
     this.enterBar(came)
   }
   /** Shows only one kind of things in the bag. The kinds that are empty are left out on the way round. */
-  sift(kind: Category | null): void {
+  sift(kind: Category | Filter | null): void {
     this.kind = kind
     this.#changed()
   }

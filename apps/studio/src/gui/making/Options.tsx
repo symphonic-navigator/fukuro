@@ -184,7 +184,7 @@ export function PickList({ group, name, text, stage }: { group: PickGroup; name:
         {stage}
         <Detail>{looked ? <><h3>{looked.name}</h3><p><Told>{looked.text}</Told><ComesTo of={comesTo} /></p>{looked.because && <p className="g-bad">{looked.because}</p>}</> : <p className="g-soft">Nothing is chosen for you here.</p>}</Detail>
       </div>
-      {asked && <Asked title={`${asked.name}: for what?`} options={forWhat(who.content, asked)!} onPick={(what) => pick(asked.id, what)} onClose={() => setAsk(null)} />}
+      {asked && <Asked title={`${asked.name}: which one?`} options={forWhat(who.content, asked)!} onPick={(what) => pick(asked.id, what)} onClose={() => setAsk(null)} />}
     </>
   )
 }

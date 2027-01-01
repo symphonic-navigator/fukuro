@@ -433,6 +433,37 @@ describe('the player makes a hero', () => {
       press(making, pressPick(making.made.picks, group(), content, 'feature.favored-enemy:undead'))
       expect(spec(making).classes[0]!.choices!['favored-enemy']).toEqual([])
     })
+    it('a draconic bloodline asks which dragon, and brings its scales', () => {
+      const { making } = start()
+      making.figure('figure.person-woman')
+      making.be({ skin: '#e3b38f' })
+      making.kind('hero-kind.sorcerer')
+      const group = () => making.sheet.picks.find((it) => it.shelf !== 'feat' && it.shelf.choice === 'bloodline')!
+      const take = (id: string, what?: string) => { const did = pressPick(making.made.picks, group(), content, id, what); press(making, did); return did }
+      const shown = () => { const { state, ids } = making.prepared; return look(state, content, (w) => lookOf(w, ids['me']!)) as Record<string, unknown> }
+      const mine = () => making.scene.creatures.find((c) => c.key === 'me')!.hero!.looks!
+      expect([making.scales, making.scaled, shown()['scales']]).toEqual([[], '', undefined])
+      expect(pressPick(making.made.picks, group(), content, 'feature.draconic-bloodline')).toEqual({ ask: 'feature.draconic-bloodline' })
+      take('feature.draconic-bloodline', 'gold')
+      expect(making.scales.map((it) => it.id)).toEqual(['temples', 'throat', 'stardust', 'one-side', 'none'])
+      expect(shown()).toMatchObject({ scales: 'temples', scaleColor: '#e0ab32', scaleSheen: 'metal' })
+      // Nobody has chosen that, so it is not written down, and another dragon has other scales.
+      expect(mine()).not.toHaveProperty('scales')
+      take('feature.draconic-bloodline')
+      expect([making.scales, shown()['scales']]).toEqual([[], undefined])
+      take('feature.draconic-bloodline', 'green')
+      expect(shown()).toMatchObject({ scales: 'temples', scaleColor: '#35703a' })
+      expect(shown()['scaleSheen']).toBeUndefined()
+      making.look({ scales: 'one-side', scaleColor: '#5b3a7a' })
+      expect([making.scaled, shown()['scales'], shown()['scaleColor']]).toEqual(['one-side', 'one-side', '#5b3a7a'])
+      making.look({ scales: 'none' })
+      expect([making.scaled, shown()['scales']]).toEqual(['none', 'none'])
+      // Without the blood there are none, whatever was chosen before.
+      making.look({ scales: 'throat' })
+      take('feature.fey-bloodline')
+      expect([making.scales, shown()['scales']]).toEqual([[], undefined])
+      expect(mine()).not.toHaveProperty('scales')
+    })
     it('a school changes hands, two domains do not', () => {
       const { making } = start()
       const group = (choice: string) => making.sheet.picks.find((it) => it.shelf !== 'feat' && it.shelf.choice === choice)!

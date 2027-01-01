@@ -1,0 +1,8 @@
+id: feature.dragon-blood-electricity
+name: Blood of Electricity
+text: "Your spells of electricity hurt for 1 more per die. From level 3 on resistance 5 against electricity."
+kind: class-feature
+modifiers:
+  - { stat: damage.die, value: 1, when: { tag: electricity } }
+  - { stat: resist.electricity, value: 5, when: { at-least: [class.sorcerer, 3] } }
+glyph: bolt

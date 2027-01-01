@@ -32,7 +32,7 @@ You say the condition once. The rings, the words beside the pointer, the minds o
    refuses: (ctx, target) => (ctx.rule(target, 'flies') ? 'the storm finds no way into the air' : null),
    ```
 
-3. It can be done, but only a part of it works? `lacks` says what is missing. They get no ring, and a press still does it. Let `run` use the same function as `lacks`, or the two will differ one day. Cleave asks `besides` in both:
+3. It can be done, but only a part of it works? `lacks` says what is missing. They get no ring, and a press still does it. If the action takes the place of an attack, [as Cleave does](change-what-an-attack-does.md), it stays a plain attack against them. Let `run` use the same function as `lacks`, or the two will differ one day. Cleave asks `besides` in both:
 
    <!-- from: packages/rules-data/src/handlers/actions.ts -->
    ```ts
@@ -68,7 +68,7 @@ You say the condition once. The rings, the words beside the pointer, the minds o
 6. How far it goes: a line on the ground shows how far a skill reaches, as soon as the player chooses it or looks at it in the bar. You do nothing for it: it follows from `target.range`, from the reach of the weapon, or from its range when it shoots or is thrown.
 
    - Inside the line lies every square where the rules let somebody be a target. Walls cut it off.
-   - What walks up first, such as Cleave or a trip, shows its line around the place where the walk ends while the player points at somebody.
+   - What walks up first, such as an attack or a trip, shows its line around the place where the walk ends while the player points at somebody.
    - There is no line if nothing on the map is too far away, for a cone or a line, for a charge, which shows its runs, and for what stays with whoever does it.
    - A script that sends something farther than `target.range` says would make the line lie. Write the range into `target`, with a formula if it grows: `"25 + 5 * floor(caster.level / 2)"`.
    - In code: `rangeSquares(w, { actor, action, casterLevel })` and `weaponSquares(w, actor, weapon, thrown)` in `packages/rules`. Any overlay draws it with `squares.range`, and a ring with `notes`: `{ text, fate, bad }`. `unmoved(w, { actor, action, casterLevel }, id)` says why it leaves somebody cold.
