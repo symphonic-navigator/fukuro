@@ -103,6 +103,8 @@ span.ui-frame { display: block; }
 /* ---- the wheel ---- */
 .ui-spokes { width: min(calc(37 * var(--u)), 92vw, 88vh); aspect-ratio: 1; flex: none; container-type: inline-size; font-size: min(calc(1 * var(--u)), 2.4vh); }
 .ui-spokes > .ui-skin > .ui-side > .lit { -webkit-mask-image: radial-gradient(circle, transparent 68%, #000 70%); mask-image: radial-gradient(circle, transparent 68%, #000 70%); }
+/* A piece of a wheel that has not eight places: see wheel.ts. A little wider than it has to be, so that no gap shows between two of them. */
+.ui-side > .art.piece { -webkit-mask: conic-gradient(from calc(var(--from) - .2deg), #000 calc(var(--wide) + .4deg), transparent 0); mask: conic-gradient(from calc(var(--from) - .2deg), #000 calc(var(--wide) + .4deg), transparent 0); }
 .ui-slice { position: absolute; inset: 4.5%; border-radius: 50%; background: conic-gradient(from calc(var(--share) / -2), color-mix(in srgb, var(--glow) 40%, transparent) var(--share), transparent 0); -webkit-mask: radial-gradient(circle, transparent 39%, #000 39.5%); mask: radial-gradient(circle, transparent 39%, #000 39.5%); transition: transform .08s; }
 .ui-spoke { position: absolute; left: 50%; top: 50%; width: 21%; height: 21%; margin: -10.5%; padding: 0; border: 0; background: none; color: inherit; transform: rotate(var(--a)) translateY(-152%) rotate(calc(var(--a) * -1)); display: grid; place-items: center; align-content: center; gap: .1em; text-align: center; font: 700 max(2.8cqw, .84em) / 1.05 var(--ui-text); cursor: pointer; }
 .ui-spoke > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-width: 86%; }

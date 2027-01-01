@@ -9,26 +9,30 @@ import { COLORS, NAMES, type PadType } from '../Keycap.tsx'
 import { join, stir, type Own } from './lamp.ts'
 import { useHand, useSkin } from './scenery.ts'
 import type { FrameKind } from './skins.ts'
+import { wheelPieces } from './wheel.ts'
 
 export interface FrameProps extends HTMLAttributes<HTMLDivElement> {
   kind: FrameKind
   /** What the one inside leans to, from -1 to 1. Then the frame shows their side and not the one that lies at this place of the screen. */
   lean?: number | undefined
+  /** So many places the wheel has. Its picture is drawn with eight. */
+  places?: number | undefined
   as?: 'div' | 'span'
   ref?: RefObject<HTMLDivElement | null> | undefined
 }
 /** Something to look at stands inside of it, or nothing at all, as in a plank. */
-export function Frame({ kind, lean = 0, as: Tag = 'div', className = '', children, ref: given, ...rest }: FrameProps) {
+export function Frame({ kind, lean = 0, places = 8, as: Tag = 'div', className = '', children, ref: given, ...rest }: FrameProps) {
   const { sides } = useSkin()
   const mine = useRef<HTMLDivElement>(null)
   const ref = given ?? mine
   const own: Own = lean > 0 ? 0 : lean < 0 ? 1 : null
   useEffect(() => join(ref.current!, own), [own, sides])
   const cloth = kind === 'big' || kind === 'small'
+  const pieces = kind === 'wheel' ? wheelPieces(places) : null
   return (
     <Tag ref={ref as never} className={`ui-frame ui-frame-${kind} ${className}`} {...rest}>
       <span className="ui-skin" aria-hidden>
-        {sides.map((side, i) => <span key={side} className="ui-side" data-side={side} data-half={sides.length > 1 ? i : undefined}>{cloth && <i className="cloth" />}<i className="art dim" /><i className="art lit" /></span>)}
+        {sides.map((side, i) => <span key={side} className="ui-side" data-side={side} data-half={sides.length > 1 ? i : undefined}>{cloth && <i className="cloth" />}{pieces ? pieces.map((it, n) => <i key={n} className="art dim piece" style={{ '--from': `${it.middle - it.width / 2}deg`, '--wide': `${it.width}deg`, transform: `rotate(${it.turn}deg)` } as CSSProperties} />) : <><i className="art dim" /><i className="art lit" /></>}</span>)}
         {cloth && sides.length > 1 && <i className="ui-seam" />}
       </span>
       {children}
@@ -138,13 +142,13 @@ export function Hints({ hints, type, holding, words, onPress }: { hints: Hint[];
 }
 
 export interface Spoke { id: string; name: string; /** Something else than a glyph, such as a face. */ picture?: ReactNode; glyph?: GlyphName | undefined; color?: string | undefined; note?: string | undefined; problem?: string | null | undefined }
-/** Eight places in a circle that never change: hold, flick, let go. Empty ones stay where they are. */
+/** Places in a circle that never change, best eight of them: hold, flick, let go. Empty ones stay where they are. */
 export function SpokeWheel({ spokes, picked, title, empty = '', onPick, onHover, onMiddle, onTake, start, deed, className = '', children }: { spokes: readonly (Spoke | null)[]; picked: number | null; title: string; empty?: ReactNode; onPick: (index: number) => void; onHover?: ((index: number | null) => void) | undefined; /** The middle is no choice: pointing there takes nothing, and a press there leaves. */ onMiddle?: (() => void) | undefined; /** Things can be dragged out of the places, and into them. */ onTake?: (event: PointerEvent, index: number) => void; start?: number | undefined; /** What a press does, for the line of hints. */ deed?: string | undefined; className?: string; children?: ReactNode }) {
   useEffect(() => stir(), [picked])
   const here = picked === null ? null : spokes[picked]
   const share = 360 / spokes.length
   return (
-    <Frame kind="wheel" className={`ui-spokes ${className}`} role="menu" aria-label={title} style={{ '--share': `${share}deg` } as CSSProperties}>
+    <Frame kind="wheel" places={spokes.length} className={`ui-spokes ${className}`} role="menu" aria-label={title} style={{ '--share': `${share}deg` } as CSSProperties}>
       {picked !== null && <i className="ui-slice" style={{ transform: `rotate(${picked * share}deg)` }} />}
       {spokes.map((it, i) => (
         <button key={i} type="button" role="menuitem" className="ui-spoke" data-slot={onTake ? i : undefined} data-deed={deed === undefined ? undefined : it || deed !== 'Take' ? deed : ''} onPointerDown={onTake && ((event) => onTake(event, i))} data-on={i === picked || undefined} data-off={it?.problem ? '' : undefined} data-ui-start={i === start ? '' : undefined} style={{ '--a': `${i * share}deg` } as CSSProperties} onPointerEnter={(event) => { if (event.pointerType !== 'touch') onHover?.(i) }} onClick={() => onPick(i)} aria-label={it ? it.name : `Empty place ${i + 1}`}>
