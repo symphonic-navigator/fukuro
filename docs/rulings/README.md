@@ -10,6 +10,8 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Spells that take a round to cast | They work just before the caster's next turn, and damage in between can break them. Where they land is chosen at the start, not at the end. | `packages/rules-data/test/slice.test.ts` |
 | Bonus damage on spells (evoker) | Added once per spell: to the one roll of an area, or to the first missile or ray that strikes. | `packages/rules-data/test/slice.test.ts` |
 | Exertion at 0 hit points | The action happens first, then it costs 1 hit point, unless it has healed its doer. | `packages/rules-data/test/slice.test.ts` |
+| Down to one action in the middle of a turn | What has been done counts: after standing up at 0 hit points there is no blow left. What is under way, such as a walk or a charge, is finished, but a full attack gets no further blows. | `packages/rules/test/falling.test.ts` |
+| Shooting into melee | -4 if the target or a friend beside it threatens the other. Somebody helpless counts only if the other has struck at them since its last turn began. The smaller penalty against much larger targets: later. | `packages/rules/test/fight.test.ts` |
 | Helpless creatures | Dexterity counts as 0 everywhere: -5 on AC, Reflex saves and everything else that uses it. | `packages/rules-data/test/slice.test.ts` |
 | Waking a sleeper | A standard action for anyone within reach. | `packages/rules-data/test/slice.test.ts` |
 | Web | Those who are stuck cannot move and get -2 on attacks and -4 Dexterity until they break free with a standard action. Any fire sets webs alight: 2d4 for whoever is in them, they are free, and the fire takes the next square a round later. | `packages/rules-data/test/slice.test.ts`, `ground.test.ts` |

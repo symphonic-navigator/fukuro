@@ -1,7 +1,7 @@
 // Runs actions and spells from their building blocks.
 import { aidFor, aidNeed, giveAid } from './aid.ts'
 import { bookState, cantripsOf, spellbooks, spellLevelIn, withoutCantrips } from './build.ts'
-import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady, spared, veilOver, weaponSquares } from './combat.ts'
+import { canReach, engaged, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, triggerReady, spared, veilOver, weaponSquares } from './combat.ts'
 import { damageFate } from './damage.ts'
 import type { Book, DamagePart } from './moments.ts'
 import type { Confirmation, EventOf, RollUse, Veil } from './events.ts'
@@ -361,9 +361,8 @@ export function previewTouch(w: World, p: Pick<Performance, 'actor' | 'action'>,
   const query: Query = { tags: attackTags, target, ability: ranged ? 'dex' : 'str' }
   const extra: Part[] = []
   if (ranged && w.state.encounter) {
-    const melee = w.present().some((id) => id !== p.actor && id !== target && w.isAlly(id, p.actor) && w.isUp(id) && space.threatens(w, id, space.squaresOf(w, target), threatRange(w, id)))
     const penalty = Number(w.rule(p.actor, 'into-melee-penalty', query))
-    if (melee && penalty !== 0) extra.push({ value: penalty, type: 'untyped', label: 'into melee', source: 'situation/into melee' })
+    if (engaged(w, target, p.actor) && penalty !== 0) extra.push({ value: penalty, type: 'untyped', label: 'into melee', source: 'situation/into melee' })
   }
   const attack = stack([...w.stat(p.actor, 'attack', query).parts, ...extra])
   const ac = w.stat(target, 'ac', { tags: [...attackTags, ...(attackTags.includes('denied-dex') ? ['flat-footed'] : [])], target: p.actor })

@@ -44,6 +44,8 @@ type Aiming = NonNullable<ReturnType<Commander['aiming']>>
 /** What is shown around a skill: what it does to everybody it concerns, and for a whole area where it goes. */
 interface Field { notes: Record<string, Mark>; area?: { squares: string[]; people: string[]; danger: string[] }; runs?: { from: Point2; to: Point2; risky: boolean; target: string }[] }
 /** Kinds that are aimed at enemies, beside spells and abilities. */
+/** One blow with the weapon in hand. Where it does not reach, they may charge instead. */
+export const isPlain = (what: Shortcut): boolean => what.kind === 'attack' && what.hand === 'main-hand' && !what.thrown
 const AT_ENEMIES: readonly string[] = ['attack', 'full-attack', 'charge', 'trip', 'disarm', 'bull-rush']
 type Intent = { arm: Armed } | { command: AnyCommand; then?: AnyCommand & { target?: string }; /** It leads through something bad: only the second press counts. */ asks?: Peril[] } | { choose: string } | { problem: string }
 const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`)
@@ -151,16 +153,34 @@ export class Commander<B extends Board = Session> {
         this.expect(who, what, null, at)
         return fails(problem)
       }
-      const { options } = this
-      const intent = this.intent(this.#on(at))
-      if (intent && 'command' in intent && !intent.asks) return this.clickOn(at)
+      const falls = this.#falls(at, !what || single || isPlain(what))
+      if (falls === 'as aimed') return this.clickOn(at)
       this.arm(null)
-      const charge = !what || single || (what.kind === 'attack' && what.hand === 'main-hand' && !what.thrown) ? options?.charge.find((t) => t.target === at) : undefined
-      const way = charge?.problem === null ? this.#read((w) => chargePath(w, who, at)) : null
-      if (Array.isArray(way) && this.#read((w) => perilsOn(w, who, way)).length === 0) return this.order({ type: 'charge', actor: who, target: at })
-      fails(intent && 'problem' in intent ? intent.problem : 'the way there is dangerous')
+      if (falls === 'as a charge') return this.order({ type: 'charge', actor: who, target: at })
+      fails(falls.fails)
     }
     queueMicrotask(go)
+  }
+  /** How the blow in hand would reach them in this turn. `runs`: if not otherwise, they may charge instead. */
+  #falls(at: string, runs: boolean): 'as aimed' | 'as a charge' | { fails: string } {
+    const intent = this.intent(this.#on(at))
+    if (intent && 'command' in intent && !intent.asks) return 'as aimed'
+    const way = runs && this.options?.charge.find((t) => t.target === at)?.problem === null ? this.#read((w) => chargePath(w, this.actor!, at)) : null
+    if (Array.isArray(way) && this.#read((w) => perilsOn(w, this.actor!, way)).length === 0) return 'as a charge'
+    return { fails: intent && 'problem' in intent ? intent.problem : 'the way there is dangerous' }
+  }
+  /** Why a fight that begins now with this at them would begin with a refusal. Null: it falls, or takes a whole turn and waits for one. */
+  whyNotOpen(what: Shortcut, at: string): string | null {
+    // Before a fight whoever is no enemy counts as a friend, and nothing says how far a blow at them would go.
+    if (this.#isFriend(at)) return null
+    this.arm(null)
+    this.#eyed = at
+    const problem = this.use(what)
+    const single = what.kind === 'full-attack' && problem !== null
+    if (problem !== null && !single) return problem === 'needs a whole turn' ? null : problem
+    const falls = this.#falls(at, single || isPlain(what))
+    this.arm(null)
+    return typeof falls === 'string' ? null : falls.fails
   }
   #grant(): void {
     const blow = this.#blow

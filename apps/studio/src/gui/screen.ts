@@ -253,7 +253,7 @@ export function minimapOf(studio: Studio): Pages['minimap'] {
 }
 
 /** What is being aimed, on the road or in a fight. */
-function aimingOf({ tale, commander: leads, desk: open }: Studio, id: string): Pages['bar']['data']['aiming'] {
+function aimingOf({ tale, commander: leads, desk: open, pad }: Studio, id: string): Pages['bar']['data']['aiming'] {
   const [commander, desk] = [leads!, open!]
   if (desk.onTheRoad) {
     if (!tale) return null
@@ -262,12 +262,12 @@ function aimingOf({ tale, commander: leads, desk: open }: Studio, id: string): P
     const many = strike ? strike.blow || option?.kind === 'creatures' : deed !== null
     const words = strike ? `${strike.ability.name}: ${many ? 'at whom' : 'where'}?` : deed ? `${deed.ability.name}: for whom?` : tale.armed ? 'Attack whom?' : null
     const count = strike ? (option?.kind === 'creatures' ? option.count : 1) : deed?.count ?? 1
-    return words === null ? null : { words: `${words}${count > 1 ? ` ${tale.chosen} of ${count}` : ''}`, ready: tale.finish !== null, ...(tale.finish === null ? {} : { finish: tale.finish }) }
+    return words === null ? null : { words: `${words}${count > 1 ? ` ${tale.chosen} of ${count}` : ''}`, ready: tale.finish !== null, ...(tale.finish === null ? {} : { finish: tale.finish, press: pad.everybody ? 'a' : 'y' }), ...(tale.onFor === null ? {} : { note: tale.onFor }) }
   }
   const [aim, { armed, chosen }] = [commander.aiming(), commander]
   if (!aim && !armed) return null
   const name = aim ? aim.option.name : armed!.kind === 'delay' ? 'Act after whom?' : commander.kitOf(id).find((a) => commander.isArmed(a))?.name ?? 'Aim'
-  return { words: `${name}${aim?.option.kind === 'creatures' && aim.option.count > 1 ? `: ${chosen.length} of ${aim.option.count}` : ''}`, ready: aim?.option.kind === 'self' || chosen.length > 0 }
+  return { words: `${name}${aim?.option.kind === 'creatures' && aim.option.count > 1 ? `: ${chosen.length} of ${aim.option.count}` : ''}`, ready: aim?.option.kind === 'self' || chosen.length > 0, ...(chosen.length > 0 ? { press: 'y' as const } : {}) }
 }
 /** "8", or "8:2" inside of a group. */
 const placeOf = (key: string): { slot: number; i?: number } => { const [slot, i] = key.split(':').map(Number); return i === undefined ? { slot: slot! } : { slot: slot!, i } }

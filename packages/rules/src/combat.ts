@@ -267,10 +267,16 @@ export function attackRoll(w: World, preview: Preview, attacker: string, query: 
     threat: immune ? 21 : threatLow(w, attacker, preview.profile, query),
   }
 }
-/** Is anyone hostile to it close enough to be in melee with it? */
-function engaged(w: World, target: string, shooter: string): boolean {
-  return w.present().some((id) => id !== shooter && id !== target && w.isAlly(id, shooter) && w.isUp(id) && !w.isAlly(id, target)
-    && space.threatens(w, id, space.squaresOf(w, target), threatRange(w, id)))
+/**
+ * Is the target in melee with a friend of the shooter? It is if either of the two threatens the other. Somebody helpless only counts while being attacked.
+ * A friend who is 10 feet away or more leaves room enough for the shot.
+ */
+export function engaged(w: World, target: string, shooter: string): boolean {
+  const threatens = (id: string, other: string) => space.threatens(w, id, space.squaresOf(w, other), threatRange(w, id))
+  const attacks = (id: string, other: string) => w.state.encounter?.turns[id]?.struck?.includes(other) ?? false
+  const counts = (id: string, other: string) => (w.isUp(id) && !w.rule(id, 'helpless')) || attacks(other, id)
+  return w.present().some((id) => id !== shooter && id !== target && !w.creature(id).dead && w.isAlly(id, shooter) && !w.isAlly(id, target)
+    && w.distance(id, target) < 10 && (threatens(id, target) || threatens(target, id)) && counts(id, target) && counts(target, id))
 }
 
 export function threatLow(w: World, attacker: string, p: Profile, query: Query): number {
@@ -285,6 +291,8 @@ export function resolveAttack(w: World, options: AttackOptions): 'hit' | 'critic
   if (w.emit('attack.declared', { ...facts, tags: previewAttack(w, options).tags, prevented: false }).prevented) return 'stopped'
   if (!w.isUp(attacker) || w.creature(target).dead) return 'stopped'
   const p = previewAttack(w, options)
+  const turn = w.state.encounter?.turns[attacker]
+  if (turn && !p.profile.ranged && !turn.struck?.includes(target)) turn.struck = [...(turn.struck ?? []), target]
   const query: Query = { tags: p.tags, target, weapon: slot.weapon, ability: p.profile.ability, strength: p.profile.strength }
   const roll = w.d20(attacker, 'attack', p.tags)
   const bonus = p.bonus + roll.bonus
@@ -334,7 +342,6 @@ export function resolveAttack(w: World, options: AttackOptions): 'hit' | 'critic
     amount: Math.max(1, rolled + (fixed + damage.total) * multiplier), type: p.profile.types[0]!, alsoTypes: p.profile.types.slice(1), label: p.profile.name,
     ...(multiplier > 1 ? { extra: (multiplier - 1) / multiplier } : {}), work: { dice: p.profile.dice, results, times: multiplier, parts: damage.parts },
   }]
-  const turn = w.state.encounter?.turns[attacker]
   if (turn && !options.opportunity) turn.hits.push({ weapon: slot.weapon, label: slot.label, target })
   const tags = critical ? [...p.tags, 'critical'] : p.tags
   w.damage({ target, source: attacker, parts, tags, weapon: slot.weapon, critical })
@@ -616,7 +623,29 @@ export function newTurn(w: World, id: string, surprise: boolean): Turn {
   const extra = (name: string) => Number(w.rule(id, `extra-${name}-actions`))
   return {
     standard: moveOnly ? 0 : 1 + extra('standard'), move: slow && !moveOnly ? 0 : 1 + extra('move'), swift: 1 + extra('swift'),
-    moved: false, stepped: false, attacks: [], hits: [], started: true,
+    moved: false, stepped: false, attacks: [], hits: [], started: true, ...(slow ? { single: true as const } : {}),
+  }
+}
+/** Whoever is down to a single action, or to moving, in the middle of a turn: what has been done counts, and a full attack ends. */
+export function limitTurns(w: World): void {
+  const encounter = fight(w)
+  for (const id of new Set([currentActor(encounter), ...encounter.waiting, ...encounter.ended])) {
+    const turn = id === null ? undefined : encounter.turns[id]
+    if (id === null || !turn || !w.state.creatures[id] || w.creature(id).dead) continue
+    const moveOnly = Boolean(w.rule(id, 'move-only'))
+    const single = !turn.single && Boolean(w.rule(id, 'single-action'))
+    if (moveOnly ? turn.standard <= 0 : !single) continue
+    if (moveOnly) turn.standard = 0
+    else {
+      const whole = (name: string) => 1 + Number(w.rule(id, `extra-${name}-actions`))
+      const spent = whole('standard') - turn.standard + whole('move') - Math.max(0, turn.move)
+      turn.single = true
+      turn.standard = Math.min(turn.standard, Math.max(0, whole('standard') - spent))
+      turn.move = Math.min(turn.move, 0)
+    }
+    finishAttacks(w, id)
+    turn.attacks = []
+    w.touch()
   }
 }
 export function startCombat(w: World, positions: Record<string, Point>, map: Encounter['map'], unaware: string[], more: { enmity?: Enmity[]; first?: string | undefined; fixtures?: Record<string, Fixture>; coming?: string[]; together?: readonly (readonly string[])[]; partyCanDie?: boolean; goOn?: boolean; place?: string | undefined } = {}): void {
@@ -933,6 +962,7 @@ function startTurn(w: World, id: string): boolean {
   const turn = encounter.turns[id]!
   turn.standard = Math.min(turn.standard, limits.standard)
   turn.move = Math.min(turn.move, limits.move)
+  if (limits.single) turn.single = true
   // Still at it: this turn goes into the work, too.
   if (encounter.casting[id]) Object.assign(turn, { standard: Math.min(0, turn.standard), move: Math.min(0, turn.move) })
   return true

@@ -56,6 +56,8 @@ export interface Road {
   readonly rounds?: boolean
   /** Why they cannot do it now, or null. */
   problemOf(who: string, ability: Ability): string | null
+  /** They could, but it is of no use from here, and why. */
+  nobodyFor?(who: string, ability: Ability): string | null
   /** Does it, or waits for a click on whom it is meant for. Says what is in the way. */
   begin(who: string, ability: Ability): string | null
   /** Is this what waits for a click? */
@@ -316,7 +318,7 @@ export class Desk {
     const see = (shortcut: Shortcut): Ability => {
       const key = keyOf(shortcut)
       const known = abilities.get(key)
-      if (known) return this.onTheRoad ? { ...known, problem: this.road?.problemOf(id, known) ?? null } : known
+      if (known) return this.onTheRoad ? { ...known, problem: this.road?.problemOf(id, known) ?? null, nobody: this.road?.nobodyFor?.(id, known) ?? null } : known
       const old = this.#seen.get(`${id} ${key}`)
       const base = { key, shortcut, group: 'ability', name: nameOf(shortcut, content), text: '', cost: 'free', nobody: null, on: null, range: 0, action: null, weapon: null, item: null, spell: null } as const
       return { ...base, ...old, left: 0, problem: 'not there now' }

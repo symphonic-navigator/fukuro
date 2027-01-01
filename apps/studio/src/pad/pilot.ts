@@ -87,6 +87,8 @@ export class Pilot {
   #hit: Hit | null = null
   /** Something farther away that was picked with the shoulder buttons. */
   #picked: Hit | null = null
+  /** Something asks for whom it is, and nobody has been chosen yet: A means everybody, until a stick or a trigger goes to somebody. */
+  #everybody = false
   #seen: unknown[] = []
   #calm = 0
   /** What was open before the controller was picked up. Whoever presses then has seen it already. */
@@ -272,7 +274,7 @@ export class Pilot {
     this.#show()
     // After a press other things may be possible already.
     // A line of the log can be read where it stands. Below it would only take the room of the hints.
-    this.#studio.setPad({ hints: hintsOf(this.#deeds()), holding: this.#runner.holding === 'y' ? 'y' : null, words: this.#studio.pad.hud && !this.#inBar() && !this.#focus.element?.closest('.g-log-lines') ? this.#focus.words : null })
+    this.#studio.setPad({ hints: hintsOf(this.#deeds()), everybody: this.#everybody, holding: this.#runner.holding === 'y' ? 'y' : null, words: this.#studio.pad.hud && !this.#inBar() && !this.#focus.element?.closest('.g-log-lines') ? this.#focus.words : null })
   }
   /** However a fight ends, and whoever has the mouse then: from now on the stick walks. */
   #afterFight(dt: number): void {
@@ -315,7 +317,7 @@ export class Pilot {
     this.#stage.pointing = false
     this.#stage.setPointer(null)
     this.#focus.mark(null)
-    this.#studio.setPad({ hud: false, words: null, at: null, holding: null })
+    this.#studio.setPad({ hud: false, everybody: false, words: null, at: null, holding: null })
     this.#drop()
     this.#runner.forget()
   }
@@ -408,9 +410,14 @@ export class Pilot {
     if (armed !== before.armed) {
       const struck = before.armed.startsWith('[')
       before.armed = armed
+      this.#everybody = false
       if (!roaming) this.#aim()
       else if (roaming.strike) this.#aimStrike(roaming.strike.commander)
-      else if (roaming.deed) this.#choose(roaming.targets()[0] ?? null)
+      else if (roaming.deed) {
+        this.#choose(roaming.targets()[0] ?? null)
+        // The camera is there, but the light is on the button: what looks chosen is what A does.
+        if (roaming.offersAll) [this.#picked, this.#everybody] = [null, true]
+      }
       else if (struck && roaming.roaming && !this.#inBar()) this.#home(roaming)
     }
     // One more attack, and nobody left where the pointer is: it goes to the next one by itself.
@@ -489,6 +496,7 @@ export class Pilot {
     const point = id && this.#roaming?.middleOf(id)
     if (!point) return
     this.#picked = { actor: id, point, square: null, thing: null }
+    this.#everybody = false
     this.#height = point.height ?? 0
     this.#jump(point)
   }
@@ -603,6 +611,7 @@ export class Pilot {
       const id = neighbour(marks.map((_, i) => String(i)), here < 0 ? null : String(here), way)
       if (id === null) return
       this.#picked = marks[Number(id)]!
+      this.#everybody = false
       this.#height = this.#picked.point!.height ?? 0
       this.#jump(this.#picked.point!)
     } })
@@ -611,7 +620,7 @@ export class Pilot {
       if (!deed) return { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(way) }
       const wanted = tale.targets()
       const list = [...desk.party.filter((id) => wanted.includes(id)), ...wanted.filter((id) => !desk.party.includes(id))]
-      return { words: list.length > 1 ? 'Other hero' : '', run: () => this.#choose(neighbour(list, this.#hit?.actor ?? null, way)) }
+      return { words: this.#everybody ? 'One hero' : list.length > 1 ? 'Other hero' : '', run: () => this.#choose(neighbour(list, this.#hit?.actor ?? null, way)) }
     }
     // Whoever points or counts rounds reads more in the line. What is on a wheel as well makes room.
     const full = this.#stick === 'pointer' || tale.inRounds || strike !== null || deed !== null
@@ -623,7 +632,7 @@ export class Pilot {
     return { name: 'roaming', deeds: {
       back: { words: 'Map', quiet: full && !shut, run: () => { goTo(this.#studio, 'map') }, hold: { words: this.#studio.side === 'log' ? CLOSE_LOG : '', keys: 'L', run: () => this.#log() } },
       'left-stick': { words: deed ? 'Choose' : this.#stick === 'move' && !strike ? 'Walk' : 'Point', quiet: !strike && !deed },
-      a: hurdle ? { words: hurdle.found ? 'Go on' : tale.guarded ? 'Open it anyway' : 'Walk through', run: () => { if (this.#calm === 0) void tale.goThrough() } } : { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : aim.do === 'cast' ? (aim.because === null ? strike!.ability.name : '') : aim.do === 'aid' ? deed!.ability.name : tale.armed || aim.do === 'attack' ? strike?.ability.name ?? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'trap' ? 'Disarm' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
+      a: hurdle ? { words: hurdle.found ? 'Go on' : tale.guarded ? 'Open it anyway' : 'Walk through', run: () => { if (this.#calm === 0) void tale.goThrough() } } : this.#everybody && tale.finish !== null ? { words: tale.finish, run: () => { if (this.#calm === 0) tale.confirm() } } : { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : aim.do === 'cast' ? (aim.because === null ? strike!.ability.name : '') : aim.do === 'aid' ? deed!.ability.name : tale.armed || aim.do === 'attack' ? strike?.ability.name ?? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'trap' ? 'Disarm' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
       b: hurdle ? { words: 'Stay here', run: () => tale.decline() } : { words: tale.aims ? 'Back' : this.#picked ? 'Never mind' : away ? AWAY : firstHint ? GOT_IT : shut?.words ?? '', run: () => { if (!tale.aims && !this.#picked && away) return away(); if (!tale.aims && !this.#picked && firstHint) return this.#studio.readHint(); if (!tale.aims && !this.#picked && shut) return shut.run(); desk.unaim(true); if (!tale.deed && !tale.strike) this.#home(tale) }, ...(tale.aims || this.#picked ? {} : this.#sets('')) },
       x: disarmable ? { words: `Disarm (${tale.disarmWords(disarmable)})`, run: () => { if (this.#calm === 0) void tale.disarm(disarmable.key) } } : tale.aims ? { words: '', run: () => desk.backToBar() } : this.#skills(),
       left: { ...(hasSets(this.#studio) && !tale.aims ? { words: 'Weapons', run: () => nextFilledSet(this.#studio) } : { words: '', quiet: true, run: () => this.#changeStick(tale) }), ...(desk.party.length > 1 ? { hold: { words: '', keys: 'Shift P', run: () => aloneItem(tale, desk).run() } } : {}) }, up: { ...straight('formation', 'Formation'), ...(!tale.aims && whoRises(this.#studio).length > 0 ? { hold: { words: 'New level', keys: 'Shift H', run: () => void openLevel(this.#studio) } } : {}) }, right: straight('gear', 'Gear'), down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', run: () => tale.sneak() },
@@ -1063,6 +1072,7 @@ export class Pilot {
     roaming?.steer(null)
     if (now.left.x || now.left.y) {
       this.#picked = null
+      this.#everybody = false
       camera.loose = true
       // The camera went somewhere else meanwhile: go on from what is in the picture.
       const middle = this.#middle()
@@ -1114,7 +1124,7 @@ export class Pilot {
     if (place) this.#height = ground.heightAt(place)
     // What asks for whom it is always means somebody, also while the pointer is on its way.
     const meant = tale.deed ? this.#meant(tale) : null
-    this.#hit = this.#picked ?? (meant !== null ? { actor: meant, point: tale.middleOf(meant), square: null, thing: null } : (tale.strike?.commander ?? tale).hitAt({ ...this.#at, height: this.#height }))
+    this.#hit = this.#everybody ? null : this.#picked ?? (meant !== null ? { actor: meant, point: tale.middleOf(meant), square: null, thing: null } : (tale.strike?.commander ?? tale).hitAt({ ...this.#at, height: this.#height }))
     if (JSON.stringify(tale.hit) !== JSON.stringify(this.#hit)) this.#studio.point(this.#hit)
   }
   #changeStick(tale: Tale): void {

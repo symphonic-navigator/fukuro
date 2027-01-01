@@ -21,13 +21,13 @@ import type { ActorView, CarriedLight, Cue, Hit, Overlays, Point2, Pose } from '
 import { change, removeItem, space, BAG, together, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type CommandOf, type Content, type GameEvent, type GameState, type Point, type Roll, leaningShown, leanOf, type Lean } from '@fukuro/rules'
 import { answersOf, dialoguesWith, EVERYONE, OWN } from '@fukuro/story'
 import type { CheckDef, CheckView, Effect, Foreseen, Game, HelpView, Json, JournalEntry, Move, OptionView, OutsideEvent, Question, Report, Verdict, Wanting, Step, Story, StoryEvent, Talk } from '@fukuro/story'
-import type { Hint } from '../game/commander.ts'
+import { isPlain, type Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
 import { actorOf, actorsOf, healthOf, lightCarriedBy, SIDE_COLORS } from '../game/looks.ts'
 import type { FindsWays } from '../game/minds.ts'
 import { withArranged, type Session } from '../game/session.ts'
 import { Readying } from './ready.ts'
-import { Plan, Strike } from './strike.ts'
+import { Plan, Reach, Strike } from './strike.ts'
 import { withKept } from '../game/preparing.ts'
 import { groundsOf } from '../game/grounds.ts'
 import { Showing, type Moving, type SequenceCamera } from './showing.ts'
@@ -36,7 +36,7 @@ import { Atlas, marksOf, type MapMark } from './atlas.ts'
 import { Counter, firstInWords, goodsDepsOf, inWords, placeOf, type Beside } from './goods.ts'
 
 /** How a fight begins: also with a spell, and with creatures that are no characters beside those that are. */
-interface Beginning extends Opening { /** Who has noticed whom, if that is why. */ noticed?: { by: string; who: string }; also?: string[]; cast?: { what: Ability['shortcut']; name: string; command: AnyCommand }; /** Whom the player has told `first` to strike. */ blow?: string; /** With what, if they have chosen a skill for it. */ what?: Ability['shortcut'] }
+interface Beginning extends Opening { /** Who has noticed whom, if that is why. */ noticed?: { by: string; who: string }; also?: string[]; cast?: { what: Ability['shortcut']; name: string; command: AnyCommand }; /** Whom the player has told `first` to strike. */ blow?: string; /** With what, if they have chosen a skill for it. */ what?: Ability['shortcut']; /** The player has read that nothing reaches them yet: no need to try it and say so again. */ idle?: boolean }
 /** The part of the stage a story needs; tests use a silent one. */
 export interface TaleScreen {
   setActors(views: ActorView[]): void
@@ -661,7 +661,7 @@ export class Tale {
       if (fate) return to && !this.armed ? { do: 'walk', to } : { do: 'nothing', id: actor, because: fate === 'dead' ? 'dead' : fate }
       const known = character !== id
       if (!known && this.game.world.game.creatures[id]!.dead) return to ? { do: 'walk', to } : null
-      const refusal = this.strike?.commander.refusal(id) ?? null
+      const refusal = this.strike ? this.strike.commander.refusal(id) ?? (known ? null : this.#tooFar(this.strike.who, this.strike.ability, id)) : null
       if (refusal !== null) return { do: 'nothing', id, because: refusal }
       if (!known && (this.armed || isFoe(this.game.world, this.deps, id))) return { do: 'attack', id, character: null }
       if (this.armed) return { do: 'attack', id, character }
@@ -894,7 +894,13 @@ export class Tale {
     return found.sort((a, b) => a.worth - b.worth)[0]?.hit ?? null
   }
   targets(): string[] {
-    if (this.strike) return this.strike.commander.targets()
+    if (this.strike) {
+      const { who, ability, blow, commander } = this.strike
+      const all = commander.targets()
+      const near = blow ? all.filter((id) => this.#tooFar(who, ability, id) === null) : all
+      // If it reaches nobody, they are all shown: then one reads why.
+      return near.length > 0 ? near : all
+    }
     if (this.deed) {
       const { who, ability, whom, chosen } = this.deed
       const heals = ability.action !== null && this.#o.content.action(ability.action).heal !== undefined
@@ -1003,12 +1009,13 @@ export class Tale {
     const { meeting } = this
     if (meeting?.do !== 'strike') return
     const way = this.plan?.way ?? null
+    const idle = this.plan !== null && way === null && surprises(this.game.world, this.deps, meeting.foes)
     this.meeting = null
     this.#plan = null
     // A spell begins it the way it does on the road.
     if (way && !isBlow(way.ability, this.#o.content)) return void this.#cast(meeting.who, way.ability, way.command)
     this.#calm = this.game
-    void this.#fight([meeting.at], { first: meeting.who, blow: meeting.at, ...(way ? { what: way.ability.shortcut } : {}) })
+    void this.#fight([meeting.at], { first: meeting.who, blow: meeting.at, ...(way ? { what: way.ability.shortcut } : {}), idle })
   }
   /** One step back: from the blow to the choice, and from there on the way as before. */
   goOnWalking(): void {
@@ -1053,6 +1060,31 @@ export class Tale {
     // Asked for every slot of the bar with every picture.
     return !world.rounds && world.places[who] && this.#active().includes(who) ? null : deedProblem(world, this.deps, who, ability)
   }
+  /** It could be used, but reaches no enemy in sight from here, and why. */
+  nobodyFor(who: string, ability: Ability): string | null {
+    if (!isBlow(ability, this.#o.content) || isPlain(ability.shortcut) || !this.roaming || !this.places[who]) return null
+    const { world } = this.game
+    const at = this.#glance(who)
+    if (this.#foes?.at !== at || this.#foes.who !== who || this.#foes.game !== world.game) this.#foes = { at, who, game: world.game, ids: this.#strikable(foesInSight(world, this.deps), who) }
+    const { ids } = this.#foes
+    if (ids.length === 0) return 'no enemy in sight'
+    const whys = ids.map((id) => this.#tooFar(who, ability, id))
+    return whys.includes(null) ? null : whys[0]!
+  }
+  #foes: { at: string; who: string; game: GameState; ids: string[] } | null = null
+  /** Why a fight with them should not begin with this skill: the first thing the player would hear is that it does not work. A plain attack may always begin one. */
+  #tooFar(who: string, ability: Ability, id: string): string | null {
+    if (!isBlow(ability, this.#o.content) || isPlain(ability.shortcut)) return null
+    const { world } = this.game
+    const at = this.#glance(who)
+    const old = this.#reach
+    if (!old || old.reach.who !== who || old.at !== at || old.reach.game !== world.game) this.#reach = { at, reach: old?.reach.isOf(world, who) ? old.reach : new Reach(world, this.deps, who) }
+    return this.#reach!.reach.refusal(ability, id, surprises(world, this.deps, [id]))
+  }
+  #reach: { at: string; reach: Reach } | null = null
+  /** It takes a moment to find out, so this is asked anew once a second, and when somebody has come to a halt. */
+  #glance(who: string): string { return `${Math.floor(this.game.world.beat / BEATS)} ${this.game.world.walks[who] !== undefined || this.#steering !== null}` }
+  #glanced = ''
   /** A hero uses something from their bar. An attack and what is meant for somebody wait for a click; the same thing once more puts it away again. Says why not. */
   begin(who: string, ability: Ability): string | null {
     if (!this.roaming) return 'not now'
@@ -1116,6 +1148,19 @@ export class Tale {
     if (this.chosen > 0) return 'Do it'
     const buffs = this.deed ? this.ready.blessingsOf(this.deed.who, this.deed.ability) : []
     return buffs.length === 0 ? null : this.ready.areOn(buffs, null) ? 'Off for everybody' : 'For everybody'
+  }
+  /** What waits for somebody can be switched on for everybody now, and is not yet. */
+  get offersAll(): boolean {
+    const buffs = this.deed && this.deed.chosen.length === 0 ? this.ready.blessingsOf(this.deed.who, this.deed.ability) : []
+    return buffs.length > 0 && !this.ready.areOn(buffs, null)
+  }
+  /** For whom the little blessing that is being given is on already, in words. Null: for nobody, or it is none. */
+  get onFor(): string | null {
+    const buffs = this.deed ? this.ready.blessingsOf(this.deed.who, this.deed.ability) : []
+    if (buffs.length === 0) return null
+    if (this.ready.areOn(buffs, null)) return 'On for everybody'
+    const on = this.#active().filter((id) => buffs.some((b) => b.whom.includes(id)) && this.ready.areOn(buffs, id))
+    return on.length === 0 ? null : `On for ${listed(on.map((id) => this.nameOf(id)))}`
   }
   /** Puts away what waits for a click: the last one chosen, then all of it. Says whether there was anything. */
   cancel(): boolean {
@@ -1231,6 +1276,12 @@ export class Tale {
       return this.#o.changed()
     }
     const { strike } = this
+    if (aim.do === 'attack' && aim.character === null && strike?.blow) {
+      // Somebody may have gone on since it was asked last.
+      this.#reach = null
+      const far = this.#tooFar(strike.who, strike.ability, aim.id)
+      if (far !== null) return this.#complain(far)
+    }
     const by = strike?.who ?? this.leader
     if (aim.do === 'attack' && this.armed && by) this.did?.(by, strike?.ability.shortcut ?? { kind: 'attack', hand: 'main-hand', thrown: false })
     this.forgetDeed()
@@ -2051,6 +2102,12 @@ export class Tale {
   #beat(): void {
     // The marks of what guards see move with them, and their eyes fill up.
     if (this.game.world.beat % 5 === 0 && (this.sneaking || this.#eyed())) this.#o.changed()
+    // What reaches somebody from here lights up in the bar.
+    const glance = this.leader === null ? '' : this.#glance(this.leader)
+    if (glance !== this.#glanced) {
+      this.#glanced = glance
+      if (this.#foes?.ids.length || foesInSight(this.game.world, this.deps).length > 0) this.#o.changed()
+    }
     this.#spoke = false
     const { leader } = this
     const haste = this.#hasten()
@@ -2800,9 +2857,9 @@ export class Tale {
     // The screen still shows how the last try has ended.
     if (again) this.redraw()
     const begin = () => {
-      const { cast, first, blow, what } = opening
+      const { cast, first, blow, what, idle } = opening
       if (cast && first) this.casts?.(first, cast.what, begun.state.encounter!.first === first ? cast.command : null)
-      else if (blow && first && soonest(begun.state, this.#o.content).includes(first)) this.strikes?.(first, blow, what)
+      else if (blow && first && !idle && soonest(begun.state, this.#o.content).includes(first)) this.strikes?.(first, blow, what)
       // Somebody was faster. A plain attack is decided anew, a skill stays ready.
       else if (blow && first && what && what.kind !== 'attack') this.casts?.(first, what, null, blow)
       void this.session.start()

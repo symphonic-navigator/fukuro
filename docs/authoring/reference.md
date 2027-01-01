@@ -281,7 +281,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `holds-weapons` | true | False: weapons in hand do not count, only natural attacks (a transformed body). |
 | `can-move` | true | False: stuck in place. |
 | `can-charge` | true | False: cannot charge (fatigued). |
-| `single-action` | false | True: one standard or one move action per turn (staggered, zombies). |
+| `single-action` | false | True: one standard or one move action per turn (staggered, zombies). If it begins in the middle of a turn, what has been done counts. |
 | `move-only` | false | True: only one move action per turn (nauseated). |
 | `helpless` | false | True: Dexterity counts as 0 and melee attacks get +4. |
 | `body-blocks` | false | True: its body is in the way when it lies there dying or dead. Everybody else can be walked over once they are down. |
@@ -325,7 +325,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `two-weapon-penalty-reduction` | 0 | 1: the feat, off-hand penalty shrinks. Higher values give more off-hand attacks. |
 | `secondary-penalty-reduction` | 0 | How much of the -5 on secondary natural attacks is taken away: 3 with Multiattack. |
 | `finesse` | false | True: light weapons use Dexterity for attack rolls. |
-| `into-melee-penalty` | -4 | Penalty for shooting at someone engaged in melee. |
+| `into-melee-penalty` | -4 | Penalty for shooting at someone in melee with a friend: either of the two threatens the other, and they are less than 10 feet apart. |
 | `natural-one-misses` | true | False: a natural 1 is only a low roll. |
 | `natural-twenty-hits` | true | False: a natural 20 is only a high roll. |
 | `crit-range-factor` | 1 | Multiplies the threat range of the weapon (keen: 2). Doublings do not stack. |

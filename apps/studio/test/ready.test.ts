@@ -185,6 +185,16 @@ test('one press is for everybody, and the button says so', async () => {
   await use(tale, cleric, 'All little blessings', null)
   expect(Object.values(tale.ready.plan).flatMap((it) => it.on)).toEqual([])
 })
+test('while it asks for whom, it says for whom it is on already', async () => {
+  const { tale, ids } = await road(CALM)
+  const cleric = ids['cleric']!
+  const ask = () => { tale.begin(cleric, kit(tale.game.world.game, content, cleric).find((it) => it.name === 'Resistance')!); const said = [tale.onFor, tale.offersAll]; tale.cancel(); return said }
+  expect(ask()).toEqual([null, true])
+  await use(tale, cleric, 'Resistance', ids['rogue']!)
+  expect(ask()).toEqual([`On for ${tale.nameOf(ids['rogue']!)}`, true])
+  await use(tale, cleric, 'Resistance', null)
+  expect(ask()).toEqual(['On for everybody', false])
+})
 test('on the road they are one sign on the portrait, and other effects keep their own', () => {
   const effect = (name: string, harms = false) => ({ name, harms, glyph: 'star', color: '#fff', brief: '10r', rounds: 10 })
   const all = [effect('Guidance'), effect('Shaken', true), effect('Resistance'), effect('Bless')]
