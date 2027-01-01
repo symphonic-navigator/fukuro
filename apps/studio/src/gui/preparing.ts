@@ -1,10 +1,10 @@
 // The plan for preparing and the card that gets the party ready, as data for their pages. What the buttons do: game/preparing.ts. The rules: packages/crpg/src/preparing.ts.
-import { buffIn, EVERYBODY, fightsWorth, holdsNow, MANY_FIGHTS, plannedOn, prepAhead, prepLine, prepLines, prepPart, PREP_PARTS, prepSums, prepWork, prepWorth, statWords, type PrepBoard, type PrepBuff, type PrepGain, type PrepPart, type PrepPlan, type PrepSums, type PrepWay, type PrepWork } from '@fukuro/crpg'
+import { buffIn, EVERYBODY, fightsWorth, holdsNow, MANY_FIGHTS, mostAtOnce, plannedOn, prepAhead, prepLine, prepLines, prepPart, PREP_PARTS, prepSums, prepWork, prepWorth, statWords, type PrepBoard, type PrepBuff, type PrepGain, type PrepPart, type PrepPlan, type PrepSums, type PrepWay, type PrepWork } from '@fukuro/crpg'
 import type { Pages, PrepAbout, PrepMissing, PrepRow, PrepSupply } from '@fukuro/game'
 import type { Content } from '@fukuro/rules'
 import { signed } from '@fukuro/ui'
 import { goTo } from '../game/book.ts'
-import { countedIn, isKeptOn, lengthOf, PART_NAMES } from '../game/preparing.ts'
+import { atOnceWords, countedIn, isKeptOn, lengthOf, PART_NAMES } from '../game/preparing.ts'
 import { symbolOfAction } from '../game/symbols.ts'
 import type { Studio } from '../studio.ts'
 
@@ -61,7 +61,8 @@ export function preparationsOf(studio: Studio): Pages['preparations'] {
         words: no ? 'nothing left for it' : planned ? (vain ? 'planned, in vain' : running ? `in place, ${lengthOf(running.left)}${running.left === Infinity ? '' : ' left'}` : 'planned') : vain ? 'would be in vain' : 'not planned',
       }
     }
-    return { ...signOf(content, id), aim, lasts: lengthOf(way.rounds), planned: on.length > 0, supply: supplyOf(way, aim === 'all' ? Math.min(1, short.length) : aim === 'several' ? Math.ceil(short.length / way.count) : short.length), cells: aim === 'all' ? [cell('*', people)] : people.map((p) => cell(p, [p])) }
+    const most = mostAtOnce(plan, buff)
+    return { ...signOf(content, id), aim, most: most < can.length ? most : null, lasts: lengthOf(way.rounds), planned: on.length > 0, supply: supplyOf(way, aim === 'all' ? Math.min(1, short.length) : aim === 'several' ? Math.ceil(short.length / way.count) : short.length), cells: aim === 'all' ? [cell('*', people)] : people.map((p) => cell(p, [p])) }
   }
   const plain = prepSums(board, plan, null)
   const then = prepSums(board, plan, part)
@@ -77,7 +78,7 @@ export function preparationsOf(studio: Studio): Pages['preparations'] {
     const usedBy = (p: PrepPart) => all.casts.filter((c) => { const b = buffIn(board, c.buff)!; return prepPart(plan, b) === p && c.by === way.who && b.ways.find((w) => w.who === c.by)!.pool === way.pool }).length
     const goes = ([['day', 'for the day'], ['fight', 'for each fight'], ['worst', 'for the worst']] as const).filter(([p]) => usedBy(p) > 0).map(([p, words]) => `${usedBy(p)} ${words}`)
     const has = supply.kind === 'prepared' ? `has prepared it ${times(supply.of)}` : supply.kind === 'uses' ? `can do it ${times(supply.of)} a day` : `can cast ${count(supply.of, 'spell')} of level ${supply.level} a day, whichever they are`
-    const spells = supply.kind === 'cantrip' ? 'It is never used up.' : supply.kind === 'prepared' && supply.of === 0 ? `${supply.name} has not prepared it. That is done on the page for spells.` : `${supply.name} ${has}: ${[...goes, `${supply.left || 'none'} free`].join(', ')}.${today < supply.of ? ` Left today: ${today || 'none'}.` : ''}`
+    const spells = supply.kind === 'cantrip' ? `It is never used up.${buff.single ? ` ${atOnceWords(plan, buff)}` : ''}` : supply.kind === 'prepared' && supply.of === 0 ? `${supply.name} has not prepared it. That is done on the page for spells.` : `${supply.name} ${has}: ${[...goes, `${supply.left || 'none'} free`].join(', ')}.${today < supply.of ? ` Left today: ${today || 'none'}.` : ''}`
     const effect = effectOf(gains, content)
     return {
       ...signOf(content, id), text: content.action(id).text ?? '', who: aim === 'all' ? null : who, whose: aim === 'all' ? 'For all of you' : nameOf(who),

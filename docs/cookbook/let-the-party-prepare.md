@@ -64,6 +64,8 @@ It is off. A game switches it on, or its story gives it to the player. One part 
 
 5. The numbers come from `modifiers`. Two bonuses of the same type do not add up, so the page says "in vain" by itself. An effect without numbers "helps in its own way" and is never called vain.
 
+   What a caster can keep on one creature at a time, such as Light, is a choice of one: the line says "1 at a time", and picking another hero moves it. With two casters it is "2 at a time". Nothing has to be said for that: the board casts it twice and looks whether the first one still has it. The handler `only-the-newest` makes such an effect. It is never kept up "all the time".
+
 6. To keep something of yours out of it: `duration: combat`, or make it a stance with `toggle`. Both wait for a fight or are switched by hand.
 
 7. In code, from a scene to a party that is ready:
@@ -78,7 +80,7 @@ It is off. A game switches it on, or its story gives it to the player. One part 
 
    - The sign beside the orders says how the party stands and which button opens the card. A hint explains it once: `get-ready` in `packages/game/src/hints.ts`, and a game can [say it anew](tell-something-once.md).
    - Hold Y, or press Space: the card. It says how each part stands, what would be cast, and what it does to the armor class. A does it. Y opens the plan.
-   - The plan: a line for each spell, a column for each hero. A puts somebody in or takes them out, X everybody it helps, X held makes a suggestion. LT and RT choose who casts it, the right stick moves it to another part, View or Z takes a change back.
+   - The plan: a line for each spell, a column for each hero. A puts somebody in or takes them out, X everybody it helps (or nobody, where only one can have it), X held makes a suggestion. LT and RT choose who casts it, the right stick moves it to another part, View or Z takes a change back.
    - The pill beside a spell says what it costs: "Level 1" with a dot for each one that is prepared, "Level 2, 3 of 5 shared" where all spells of a level use the same slots, "Cantrip" for what never runs out.
    - Until somebody takes a step, all of it can be taken back: Z, or the button on the card.
 

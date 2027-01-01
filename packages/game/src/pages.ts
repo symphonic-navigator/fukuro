@@ -411,6 +411,8 @@ export interface PrepRow extends SkillSign {
   name: string
   /** "self": only for whoever casts it. "all": for everybody at once, so it has a single cell. */
   aim: 'one' | 'several' | 'all' | 'self'
+  /** Only so many can have it at once, and choosing one more takes it from another. Null: there is no such limit. */
+  most: number | null
   /** "50 minutes" */
   lasts: string
   /** It is on somebody by this plan. */
