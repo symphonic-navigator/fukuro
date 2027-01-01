@@ -17,9 +17,11 @@
 /* Beside the action bar. */
 .g-belts:has(> [data-sets]) :is(.g-bars, .g-belt-line), .g-belts:has(> [data-sets]) > .g-acting-line { --s: min(calc(4.1 * var(--u)), calc((100cqw - calc(14.5 * var(--u))) / 12.6), 9vh) }
 .g-belt-line[data-sets] { padding-right: calc(14 * var(--u)) } .g-belt-line[data-sets] > .g-change { left: calc(100% - calc(13.9 * var(--u))) }
+.g-sets-key { position: absolute; right: 0; bottom: calc(100% + calc(.35 * var(--u))); display: flex; align-items: center; gap: calc(.3 * var(--u)); font-size: calc(.95 * var(--u)); color: #d9d2bd; white-space: nowrap; text-shadow: 0 0 .3em #000 }
 .g-bar-sets { position: absolute; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(2, calc(5.4 * var(--u))); grid-auto-rows: calc(1.95 * var(--u)); gap: calc(.2 * var(--u)) }
 .g-bar-sets button { display: flex; align-items: center; justify-content: space-between; gap: 0; padding: 0 calc(.35 * var(--u)); border: 0; border-radius: calc(.3 * var(--u)); background: #0b1719e6; box-shadow: inset 0 0 0 calc(.08 * var(--u)) #ffffff40; color: inherit; font-size: calc(1 * var(--u)); cursor: pointer } .g-bar-sets b { margin-right: auto; font: 700 1em / 1 var(--ui-text); letter-spacing: .05em } .g-bar-sets button:hover { background: #1b2c2f } .g-bar-sets button[data-held] { background: #4a3a1ce6; box-shadow: inset 0 0 0 calc(.14 * var(--u)) var(--lamp) } .g-bar-sets button:disabled { opacity: .45; cursor: default }
 [data-room~=tight] .g-belts:has(> [data-sets]) :is(.g-bars, .g-belt-line), [data-room~=tight] .g-belts:has(> [data-sets]) > .g-acting-line { --s: min(calc(4.1 * var(--u)), calc((100cqw - calc(.6 * var(--u))) / 6.4)) } [data-room~=tight] .g-belt-line[data-sets] { padding-right: 0 }
+[data-room~=tight] .g-sets-key { display: none }
 [data-room~=tight] .g-bar-sets { position: static; margin-top: calc(.5 * var(--u)); grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: calc(2.6 * var(--u)) }
 [data-room~=tight] .g-belt-line[data-sets] > .g-change { left: auto }
 [data-wheel=sets] .ui-hub b { font: 700 1.5em / 1.2 var(--ui-text); letter-spacing: .05em }

@@ -1,4 +1,5 @@
 // What players want most, played with two hands in the scenes of the engine. How to add one: docs/cookbook/test-the-controls-with-two-hands.md.
+import type { Hands } from './model.ts'
 import type { Player, Task } from './player.ts'
 
 const LEFT = { x: -1, y: 0 }
@@ -27,6 +28,15 @@ async function lightOn(player: Player, words: RegExp, way: 'up' | 'down' | 'left
   throw new Error(`The light never came to ${words}. ${await player.where()}`)
 }
 const myTurn = (player: Player) => player.until('a hero acts', 'studio.commander?.actor && !studio.session.snapshot.busy && studio.deeds().a?.words === "Go or strike"', 40)
+
+/** Gives whoever is selected a second set for the hands: the second set is empty, and the third holds the same as the first. */
+const SECOND_SET = `(() => {
+  const { desk, session } = studio
+  const worn = Object.entries(session.snapshot.state.items).filter(([, it]) => it.where.at === 'worn' && it.where.creature === desk.selected && /hand/.test(it.where.slot))
+  const hands = Object.fromEntries(worn.map(([item, it]) => [it.where.slot, item]))
+  return studio.dress({ type: 'arrange', actor: desk.selected, active: 0, sets: [hands, {}, hands, {}] })
+})()`
+const SET_IN_USE = 'studio.session.snapshot.state.creatures[studio.desk.selected].sets.active'
 
 /** Opens the gear and marks three things that lie beside each other: down one, and back to the left. What is in a weapon set cannot be marked. */
 async function markRow(player: Player): Promise<void> {
@@ -639,18 +649,11 @@ export const TASKS: Task[] = [
   {
     name: 'Next weapons on the road', scene: 'dry-cellar-tavern', run: async (player) => {
       await player.until('walking about', TALE)
-      // Somebody with a second set: nothing in the first hand, but the weapon in the second set as well.
-      await player.ask(`(() => {
-        const { desk, session } = studio
-        const worn = Object.entries(session.snapshot.state.items).filter(([, it]) => it.where.at === 'worn' && it.where.creature === desk.selected && /hand/.test(it.where.slot))
-        const hands = Object.fromEntries(worn.map(([item, it]) => [it.where.slot, item]))
-        return studio.dress({ type: 'arrange', actor: desk.selected, active: 0, sets: [hands, {}, hands, {}] })
-      })()`)
-      const active = 'studio.session.snapshot.state.creatures[studio.desk.selected].sets.active'
+      await player.ask(SECOND_SET)
       await player.says('left', /Weapons/)
       await player.says('right', /Gear/)
       await player.do('The next weapons', (hands) => hands.tap('left'), { often: true })
-      await player.until('the set after the empty one is in hand', `${active} === 2`, 2)
+      await player.until('the set after the empty one is in hand', `${SET_IN_USE} === 2`, 2)
     },
   },
   {
@@ -658,6 +661,36 @@ export const TASKS: Task[] = [
       await myTurn(player)
       await player.says('b', /Weapon sets/, true)
       await player.do('Another weapon set', (hands) => { hands.hold('b'); hands.wait(0.3); hands.push('left', spoke(4)); hands.wait(0.1); hands.release('b'); hands.let('left') }, { often: true })
+    },
+  },
+  {
+    name: 'Change the weapons out of the skills', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      await player.ask(SECOND_SET)
+      await player.do('Into the skills', (hands) => hands.tap('x'), { often: true })
+      await player.says('b', /Weapon sets/, true)
+      await player.do('Open the wheel and point', (hands) => { hands.hold('b'); hands.wait(0.3); hands.push('left', spoke(4)); hands.wait(0.1) }, { often: true })
+      await player.says('b', /Let go: take it/)
+      await player.do('Take it', (hands) => { hands.release('b'); hands.let('left') }, { often: true })
+      await player.until('the third set is in hand', `${SET_IN_USE} === 2`, 2)
+    },
+  },
+  {
+    name: 'Walk from the skills onto the weapon sets', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      await player.ask(SECOND_SET)
+      await player.do('Into the skills', (hands) => hands.tap('x'), { often: true })
+      const on = `document.querySelector('.g-bar-sets [data-pad-on]')?.getAttribute('aria-label') ?? ''`
+      const right = (hands: Hands) => { hands.push('left', RIGHT); hands.wait(0.05); hands.let('left') }
+      for (let i = 0; i < 14 && !(await player.ask<string>(on)); i++) await player.do('One on', right, { often: true })
+      if (!(await player.ask<string>(on))) throw new Error(`The light never comes to the weapon sets. It is on: ${await player.light()}`)
+      // And back into the bar, the way one came.
+      await player.do('Back to the skills', (hands) => { hands.push('left', LEFT); hands.wait(0.05); hands.let('left') })
+      await player.until('the light is in the bar', 'studio.desk.light !== null', 1)
+      await player.do('To the sets again', right)
+      for (let i = 0; i < 4 && !/^Set III/.test(await player.ask<string>(on)); i++) await player.do('To the third one', (hands) => { const way = i % 2 === 0 ? DOWN : LEFT; hands.push('left', way); hands.wait(0.05); hands.let('left') })
+      await player.do('Take it', (hands) => hands.tap('a'), { often: true })
+      await player.until('the third set is in hand', `${SET_IN_USE} === 2`, 2)
     },
   },
   {

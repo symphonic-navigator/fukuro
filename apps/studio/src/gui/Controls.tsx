@@ -7,7 +7,7 @@ import type { Studio } from '../studio.ts'
 export const BUTTONS: { on: Control[]; what: string }[] = [
   { on: ['a'], what: 'Do it: talk, open, walk there, strike, press. Hold it on several things: how many' },
   { on: ['b'], what: 'Never mind, back, close. In the book one step back on the way you came' },
-  { on: ['b'], what: 'Hold it: the wheel of weapon sets' },
+  { on: ['b'], what: 'Hold it: the wheel of weapon sets, in the skills too. Let go to take one. The sets also stand to the right of the skills: walk there and press A' },
   { on: ['b'], what: 'While a hint is there: got it. Hold the left stick down for no more hints' },
   { on: ['x'], what: 'Into the skills. Hold it: the last skill again. In the bag, a chest, a shop or the book of skills: mark it. Hold it and move: mark a row' },
   { on: ['y'], what: 'Skip what is playing. Hold it on the road: get the party ready, if the game has that. In the skills: change the bar. Before a chest: take all. In a window: all that is marked, or shake on the deal. In a fight: look closely at an enemy. Hold it there: end the turn' },

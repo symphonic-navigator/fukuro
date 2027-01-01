@@ -5,7 +5,7 @@ import type { Board, Commander } from '../game/commander.ts'
 import { isGroup, opens, PLACES } from '@fukuro/crpg'
 import type { Hit, Stage } from '@fukuro/render'
 import { WAYS_IN_ROW } from '../story/meeting.ts'
-import { type Deed, DeedRunner, hintsOf, isField, keyed, KeyPad, markPlace, PadFocus, PadReader, resolve, together, wheelIndex, type Control, type Deeds, type Direction, type Layer, type PadState, type RawPad, WordWalk } from '@fukuro/ui'
+import { type Deed, DeedRunner, hintsOf, isField, keyed, KeyPad, markPlace, nearest, PadFocus, PadReader, resolve, together, wheelIndex, type Control, type Deeds, type Direction, type Layer, type PadState, type RawPad, WordWalk } from '@fukuro/ui'
 import { behind, goBack, goTo, isJoined, nameOf, openChapter, screenOf, toggle, turnPage, type ChapterId } from '../game/book.ts'
 import { isBehind, STRIP, WHEEL_SIZE, type WheelKind } from '../game/desk.ts'
 import { nameOfPlace, placeNamed } from '../game/carry.ts'
@@ -44,6 +44,8 @@ const SPRUNG = 0.12
 /** How long X is held until it does the last thing again. */
 const ONCE_MORE = 0.32
 const BAR = '[data-pad=bar]'
+/** The weapon sets beside the bar. */
+const SETS = '.g-bar-sets'
 /** Whom these are for has to be a creature: the pointer rests on nothing else. */
 const AT_SOMEBODY = ['trip', 'disarm', 'charge', 'bull-rush', 'delay']
 const WINDOW = '[data-ui-window]'
@@ -552,7 +554,7 @@ export class Pilot {
     } }
     // Behind the screen on which a hero is made nothing can be reached.
     if (this.#studio.making) return [{ name: 'making', deeds: nothing }, this.#buttons()]
-    if (desk?.wheel) return [{ name: 'wheel', stops: true, deeds: { 'left-stick': { words: 'Choose' }, a: { words: 'Take it', run: () => pickWheel(this.#studio, desk.wheel?.picked ?? null) }, b: { words: 'Never mind', run: () => desk.setWheel(null) } } }]
+    if (desk?.wheel) return [{ name: 'wheel', stops: true, deeds: { 'left-stick': { words: 'Choose' }, a: { words: 'Take it', run: () => pickWheel(this.#studio, desk.wheel?.picked ?? null) }, b: { words: 'Never mind', run: () => desk.setWheel(null) }, ...this.#letGo(desk.wheel) } }]
     if (!commander || !desk) return this.#studio.pad.hud || PadFocus.asked ? [common, this.#editing(), this.#buttons()] : [common, this.#editing()]
     const roaming = this.#roaming
     if (roaming?.showing) return [{ name: 'sequence', stops: true, deeds: { ...nothing, a: { words: 'Skip', run: () => { if (this.#calm === 0) roaming.skip() } }, b: { words: 'Skip', quiet: true, run: () => roaming.skip() } } }]
@@ -578,7 +580,11 @@ export class Pilot {
   }
   /** Held, B opens the wheel of weapon sets, where the game has them. */
   #sets(words: string): Pick<Deed, 'hold'> {
-    return hasSets(this.#studio) ? { hold: { words, keys: 'Hold Z', after: WHEEL, run: () => this.#studio.desk!.setWheel({ kind: 'sets', picked: null }) } } : {}
+    return hasSets(this.#studio) && !this.#score?.open ? { hold: { words, keys: 'Hold Z', after: WHEEL, run: () => this.#studio.desk!.setWheel({ kind: 'sets', picked: null }) } } : {}
+  }
+  /** The button that holds this wheel open cannot put it away as well: letting go takes what the stick is on. */
+  #letGo({ kind, picked }: { kind: WheelKind; picked: number | null }): Deeds {
+    return kind === 'sets' && !this.#wheelKey && !this.#byKeys ? { a: { words: '', run: () => pickWheel(this.#studio, picked) }, b: { words: picked === null ? 'Let go: nothing' : 'Let go: take it' } } : {}
   }
   /** Held, the left stick wants no more hints, while one is there. What a short press does stays as it is. */
   #enough(): Pick<Deed, 'hold'> { return this.#studio.firstHint ? { hold: { words: '', after: ENOUGH, run: () => this.#studio.noMoreHints() } } : {} }
@@ -904,7 +910,7 @@ export class Pilot {
       ...nothing,
       'left-stick': { words: '', quiet: true }, dpad: { words: 'Choose' },
       a: { words: strip ? 'Switch off' : !there ? 'Fill it' : group ? 'Open the group' : ability?.on ? 'Switch off' : desk.canLock(ability) ? 'For this round' : ability?.on === false ? 'Switch on' : 'Use it', run: () => { if (this.#calm === 0) desk.press() }, ...(desk.canLock(ability) ? { hold: { words: 'Lock it', after: LONGER, run: () => { if (this.#calm === 0) desk.lock() } } } : inside && ability !== null && ability.on === null ? { hold: { words: 'My choice', after: LONGER, run: () => { if (this.#calm === 0) desk.prefer() } } } : {}) },
-      b: { words: inside ? 'Close the group' : 'Back', run: () => { if (!desk.closeGroup()) desk.leaveBar() } },
+      b: { words: inside ? 'Close the group' : 'Back', run: () => { if (!desk.closeGroup()) desk.leaveBar() }, ...this.#sets('Weapon sets') },
       x: { words: '', run: () => void desk.leaveBar() }, y: { words: 'Change the bar', run: () => desk.change(), ...this.#ends() },
       lb: page(-1), rb: page(1),
       lt: { words: many ? 'Other hero' : '', run: () => desk.next(-1), hold: { words: '', after: WHEEL, run: wheel('menu') } },
@@ -929,7 +935,9 @@ export class Pilot {
     }
     const shut = this.#focus.element?.closest('.g-side') ? this.#shut : null
     const beside = shut ? { back: this.#logs(), 'right-stick': { words: 'Scroll', quiet: true } } : {}
-    return { name: 'buttons', deeds: { ...deeds, ...beside, b: shut ?? { words: 'Back', run: () => this.#leave() }, x: { words: '', run: () => this.#leave() }, y: { words: '', ...this.#ends() }, ...this.#own(null) } }
+    const sets = this.#focus.element?.closest(SETS) ? { a: { words: 'Take it', run: () => { if (this.#calm === 0) this.#focus.press() } } } : {}
+    const held = this.#focus.element?.closest(SETS) ? this.#sets('Weapon sets') : {}
+    return { name: 'buttons', deeds: { ...deeds, ...beside, ...sets, b: shut ?? { words: 'Back', run: () => this.#leave(), ...held }, x: { words: '', run: () => this.#leave() }, y: { words: '', ...this.#ends() }, ...this.#own(null) } }
   }
   #editing(): Layer {
     const { editor } = this.#studio
@@ -1011,7 +1019,12 @@ export class Pilot {
   #stepBar(way: Direction): void {
     const desk = this.#studio.desk!
     const from = desk.light!
-    const beside = way === 'right' && from.i === undefined && !desk.page ? [...document.querySelectorAll<HTMLElement>('.g-ends button')].find((it) => !it.closest('[data-ui-skip]') && it.checkVisibility()) : undefined
+    const shown = (place: string) => [...document.querySelectorAll<HTMLElement>(`${place} button`)].filter((it) => !it.closest('[data-ui-skip]') && it.checkVisibility())
+    // The weapon sets come first, in the row the light is in. Behind them, or without them, the end of the turn.
+    const sets = way === 'right' && from.i === undefined && !desk.page ? shown(SETS) : []
+    const on = this.#focus.element?.getBoundingClientRect()
+    const row = on ? nearest(on, sets.map((it) => it.getBoundingClientRect()), 'right') : null
+    const beside = way === 'right' && from.i === undefined && !desk.page ? sets[row ?? 0] ?? shown('.g-ends')[0] : undefined
     const went = desk.walkBar(way)
     if (went && beside && desk.light!.i === undefined && desk.light!.slot <= from.slot) {
       desk.leaveBar()
