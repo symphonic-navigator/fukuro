@@ -8,3 +8,4 @@ export { lookedAt, rainfall, rainRings, type Rain, type RainOptions } from './ra
 export { BOLT, HAZE_LIGHT, type SkyLight } from '../lightning.ts'
 export { cuttable, dissolving, figureGlow } from '../shared.ts'
 export { stone, STONE_KINDS, stoneDetail, type StoneKind, type StoneLook, type StoneMesh } from './stone.ts'
+export { openHouses, outsideHouse, type HousePerson, type HouseSide, type OpenableHouse, type OpenedHouse } from './open-houses.ts'
