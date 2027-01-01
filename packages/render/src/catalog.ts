@@ -34,8 +34,14 @@ export interface Figure {
   seconds?: Partial<Record<PoseName, number>>
   /** When its feet come down while it walks, runs or sneaks, counted as `pose` counts. Without it: two steps in 0.44 seconds. */
   tread?(name: PoseName): Tread | null
-  /** Which way it falls when it goes down. Without it: on its back. */
-  falls?: 'back' | 'side'
+  /** Which way it falls when it goes down. Without it: on its back. `limp`: it is not turned at all, and lies down by itself, as `lie` tells it. */
+  falls?: 'back' | 'side' | 'limp'
+  /** How far it has gone down, 0 to 1, before each picture. For those that fall `limp`. */
+  lie?(much: number): void
+  /** Still on its way into the pose it was asked for, such as a snake that winds itself up. Its shadow is drawn anew until it is there. */
+  stirs?(): boolean
+  /** How far from where it stands parts of it may be, in units, if that is more than its height says: the tail of a snake. */
+  room?: number
   /** Called before each picture with how many pixels high the figure is in it, so that it can have fewer triangles from afar. */
   seen?(pixels: number): void
   /** The mouth speaks: `mouth` is what it does right now, `much` from 0 (the face as it is) to 1. Whoever has no such face only moves. */

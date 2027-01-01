@@ -45,6 +45,8 @@ Use this when somebody shall be a real 3D model with movements, and not a figure
    node tools/rig-beast.ts raw.glb tools/rat.json files/rat.glb 512
    ```
 
+   **Without legs:** a snake needs bones but no clips: [bring-a-body-without-legs.md](bring-a-body-without-legs.md).
+
    What only some beasts have stands under `more` in the same file. `rest` turns bones in every clip, for a model whose head looks aside. `wag` is how far a tail wags, in degrees; without it the tail only hangs. `tongue` makes a tongue that lies in the mouth until a clip needs it: `at` is inside the mouth, `looks` is where the mouth points.
 
    ```json
