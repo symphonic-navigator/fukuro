@@ -1,5 +1,5 @@
 // Everything a creature can do, as one list with one form, for skill bars, books and whoever else wants to offer it.
-import { currentActor, isHarmful, look, mainWeapon, needsSquares, newTurn, onlyInFight, optionsFor, profile, READIED_ATTACK, reactionsOf, type Action, type AimedOption, type Content, type Cost, type Encounter, type GameState } from '@fukuro/rules'
+import { attacksFully, currentActor, isHarmful, look, mainWeapon, needsSquares, newTurn, onlyInFight, optionsFor, READIED_ATTACK, reactionsOf, type Action, type AimedOption, type Content, type Cost, type Encounter, type GameState } from '@fukuro/rules'
 import { z } from 'zod'
 
 // `step` is only in old saves. One square and nothing else is that step by itself.
@@ -110,23 +110,25 @@ export function kit(state: GameState, content: Content, id: string): Ability[] {
   // Turns that have ended leave nothing behind that says what the next one brings.
   const running = currentActor(encounter) === id || encounter.waiting.includes(id) || encounter.ended.includes(id)
   const seen = running ? state : { ...state, encounter: { ...encounter, turns: { ...encounter.turns, [id]: look(state, content, (w) => newTurn(w, id, encounter.surprise)) } } }
-  const { o, waits, origins, fully } = look(seen, content, (w) => ({ o: optionsFor(w, id), fully: Boolean(w.rule(id, 'attacks-fully', { tags: profile(w, id, mainWeapon(w, id)).tags })) ? mainWeapon(w, id) : null, origins: new Map(w.actives(id).flatMap(({ feature }) => feature.actions.map((action): [string, string] => [action, feature.kind]))), waits: reactionsOf(w, id).filter((r) => r.cost === 'readied' && r.id !== READIED_ATTACK) }))
+  const { o, waits, origins, main, fully } = look(seen, content, (w) => ({ o: optionsFor(w, id), main: mainWeapon(w, id), fully: attacksFully(w, id), origins: new Map(w.actives(id).flatMap(({ feature }) => feature.actions.map((action): [string, string] => [action, feature.kind]))), waits: reactionsOf(w, id).filter((r) => r.cost === 'readied' && r.id !== READIED_ATTACK) }))
   const abilities: Ability[] = []
   const add = (group: Group, shortcut: Shortcut, name: string, text: string, cost: Cost, problem: string | null, more: Partial<Ability> = {}) =>
     abilities.push({ key: keyOf(shortcut), shortcut, group, name, text, cost, problem, nobody: null, left: null, on: null, range: 0, action: null, weapon: null, item: null, spell: null, ...more })
   const aimed = (a: AimedOption): Partial<Ability> => ({ left: a.uses, on: a.toggled, ...(a.locked ? { locked: true } : {}), range: a.range, action: a.id })
 
   const slots = o.fullAttack.slots.length
-  // Whoever takes the same weapon or style again in the middle of a full attack means the next attack of it.
+  // Whoever takes the same weapon or style again in the middle of a full attack means the next attack of it, and with the weapon they began with also the one of the other hand.
   const goesOn = o.fullAttack.running && o.fullAttack.problem === null
   for (const a of o.attacks) {
-    const next = goesOn && !a.thrown && o.fullAttack.slots.some((s) => s.weapon === a.weapon)
+    const next = goesOn && !a.thrown && (a.weapon === main || o.fullAttack.slots.some((s) => s.weapon === a.weapon))
     const where = state.items[a.weapon]?.where
     const hand = where?.at === 'worn' ? where.slot : a.weapon
-    add('attack', { kind: 'attack', hand, thrown: a.thrown }, a.thrown ? `Throw ${a.name}` : a.name, a.thrown ? 'One throw. The weapon lies where it lands.' : [next ? `Goes on with the full attack (${slots} left).` : fully === a.weapon && !a.thrown && slots > 1 ? `All ${slots} attacks if the whole turn is still there, otherwise one.` : 'One attack.', ...a.instead.map((it) => `Against ${it.against.join(', ')}: ${it.name}.`)].join(' '), next ? 'full-round' : 'standard', next ? null : a.problem, { weapon: a.weapon })
+    add('attack', { kind: 'attack', hand, thrown: a.thrown }, a.thrown ? `Throw ${a.name}` : a.name, a.thrown ? 'One throw. The weapon lies where it lands.' : [next ? `Goes on with the full attack (${slots} left).` : fully && main === a.weapon && !a.thrown && slots > 1 ? `All ${slots} attacks if the whole turn is still there, otherwise one.` : 'One attack.', ...a.instead.map((it) => `Against ${it.against.join(', ')}: ${it.name}.`)].join(' '), next ? 'full-round' : 'standard', next ? null : a.problem, { weapon: a.weapon })
   }
   if (o.fullAttack.running || slots > 1) add('attack', { kind: 'full-attack', style: [] }, o.fullAttack.running ? `Next attack (${slots} left)` : 'Full attack', o.fullAttack.running ? 'Goes on with the full attack.' : `All ${slots} attacks, for the whole turn.`, 'full-round', o.fullAttack.problem)
-  for (const s of o.styles) add('attack', { kind: 'full-attack', style: [s.id] }, s.name, goesOn ? `Goes on with the full attack (${slots} left).` : 'A full attack in this style, for the whole turn.', 'full-round', o.fullAttack.problem)
+  // Both hands have a switch. The button is for a game that takes the switch away.
+  const styles = o.styles.filter((s) => s.id !== 'two-weapon' || !o.actions.some((a) => a.id === 'action.two-weapons'))
+  for (const s of styles) add('attack', { kind: 'full-attack', style: [s.id] }, s.name, goesOn ? `Goes on with the full attack (${slots} left).` : 'A full attack in this style, for the whole turn.', 'full-round', o.fullAttack.problem)
   const { turn } = o
   const whole = turn.standard >= 1 && turn.move >= 1 && !turn.moved && !turn.stepped
   // Only there while they lie on the ground: the bar of the ground begins with them.

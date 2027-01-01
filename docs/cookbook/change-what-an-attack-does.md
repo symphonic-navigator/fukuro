@@ -63,6 +63,7 @@ Use this when a hero should strike or shoot another way for as long as the playe
    ```
 
    - The rule `attacks-fully` saves the player a press: a plain attack begins the full attack, as long as the whole turn is there and it has more than one blow. After the first blow they may still walk away instead.
+   - The engine brings one such switch itself: `action.two-weapons`, for whoever holds a weapon in each hand. Its stance sets the rule `both-hands`. A game changes both like any other content, or takes the action out at the moment `actions.listing`; then the bar has a button "Two weapons" instead.
    - With only one action, as in a surprise round, or after a walk, it stays one blow without the penalty. The card says so before the press.
    - Does your game want every attack to be a full one when it can be? Give the rule to the peoples or classes of the game, without any stance: [change-what-the-engine-brings.md](change-what-the-engine-brings.md).
    - Should it be a button in the bar and no switch? Give the feat the tag `full-attack-style` and the handler `style: true`.

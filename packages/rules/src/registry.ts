@@ -112,7 +112,8 @@ export const RULES: Record<string, RuleInfo> = {
   'secondary-penalty-reduction': { default: 0, doc: 'How much of the -5 on secondary natural attacks is taken away: 3 with Multiattack.' },
   'finesse': { instead: ['mod.dex', 'mod.str'], default: false, doc: 'True: light weapons use Dexterity for attack rolls.' },
   'comes-within': { word: ['foot of distance, and nearer if need be', 'feet of distance, and nearer if need be'], default: 0, doc: 'Feet. Whoever shoots from farther away than this walks up to here first, if that costs nothing but the move action. 0: shoots from wherever it is possible. A wish for whoever gives the orders; the rules themselves move nobody. Tags: those of the weapon.' },
-  'attacks-fully': { default: false, doc: 'True: whoever is told to attack begins a full attack, if the whole turn is still there and it brings more than one blow. A wish for whoever gives the orders; the command `attack` stays one blow. Tags: those of the weapon.' },
+  'both-hands': { default: false, doc: 'True: a full attack strikes with the off hand as well, with the penalties for two weapons. Says nothing while one hand is empty.' },
+  'attacks-fully': { default: false, doc: 'True: whoever is told to attack begins a full attack, if the whole turn is still there and it brings more than one blow. A wish for whoever gives the orders; the command `attack` stays one blow. Tags: those of the weapon, and both-hands with a weapon in each hand.' },
   'into-melee-penalty': { default: -4, doc: 'Penalty for shooting at someone in melee with a friend: either of the two threatens the other, and they are less than 10 feet apart.' },
   'natural-one-misses': { default: true, doc: 'False: a natural 1 is only a low roll.' },
   'natural-twenty-hits': { default: true, doc: 'False: a natural 20 is only a high roll.' },
@@ -188,7 +189,7 @@ function editDistance(a: string, b: string): number {
 /** Tags the engine itself puts on rolls, attacks and damage. Content adds its own: every tag of a weapon, spell or action is on its attacks too. */
 export const TAGS: Record<string, string> = {
   attack: 'every attack roll with a weapon', melee: 'melee attack', ranged: 'ranged attack', thrown: 'thrown weapon', touch: 'touch attack',
-  opportunity: 'attack of opportunity', charge: 'attack at the end of a charge', 'full-attack': 'part of a full attack', 'off-hand': 'attack with the off hand',
+  opportunity: 'attack of opportunity', charge: 'attack at the end of a charge', 'full-attack': 'part of a full attack', 'off-hand': 'attack with the off hand', 'both-hands': 'at the rule attacks-fully: a weapon in each hand',
   flanking: 'the target is flanked', 'higher-ground': 'in melee: the attacker stands higher', 'denied-dex': 'the target cannot dodge', 'within-30': 'the target is at most 30 feet away', critical: 'on damage: a critical hit',
   'confirm-only': 'only on the roll that confirms a critical hit', 'flat-footed': 'on AC and CMD: Dexterity does not count', 'provoked-by-moving': 'on AC: an attack of opportunity because of movement',
   natural: 'natural attack', unarmed: 'unarmed strike', manufactured: 'made weapon', simple: 'simple weapon', martial: 'martial weapon', exotic: 'exotic weapon',

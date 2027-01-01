@@ -395,10 +395,14 @@ export function averageHit(w: World, attacker: string, target: string, { profile
 
 // ---- full attacks ----
 
+export const holdsTwo = (w: World, id: string): boolean => held(w, id, 'main-hand') !== null && held(w, id, 'off-hand') !== null
+/** Whether they want every attack with the weapon in hand to be a full one, as long as there is time for it. */
+export const attacksFully = (w: World, id: string): boolean =>
+  Boolean(w.rule(id, 'attacks-fully', { tags: [...profile(w, id, mainWeapon(w, id)).tags, ...(holdsTwo(w, id) ? ['both-hands'] : [])] }))
 /** Styles beyond the plain full attack: two-weapon fighting and those that come from features. */
 export function attackStyles(w: World, id: string): { id: string; name: string }[] {
   const styles: { id: string; name: string }[] = []
-  if (held(w, id, 'main-hand') && held(w, id, 'off-hand')) styles.push({ id: 'two-weapon', name: 'Two weapons' })
+  if (holdsTwo(w, id)) styles.push({ id: 'two-weapon', name: 'Two weapons' })
   for (const active of w.actives(id)) if (active.feature.tags.includes('full-attack-style') && !styles.some((s) => s.id === active.feature.id)) styles.push({ id: active.feature.id, name: active.feature.name })
   return styles
 }
@@ -413,7 +417,7 @@ export function fullAttack(w: World, id: string, style: string[] = []): AttackSl
     const bab = w.stat(id, 'bab').total
     const count = Math.max(1, Math.min(Number(w.rule(id, 'max-iterative-attacks')), Math.ceil(bab / 5)))
     const off = held(w, id, 'off-hand')
-    const both = style.includes('two-weapon') && main !== null && off !== null
+    const both = (style.includes('two-weapon') || Boolean(w.rule(id, 'both-hands'))) && main !== null && off !== null
     let mainPenalty = 0
     let offPenalty = 0
     const trained = Number(w.rule(id, 'two-weapon-penalty-reduction'))

@@ -1,7 +1,7 @@
 // Runs actions and spells from their building blocks.
 import { aidFor, aidNeed, giveAid } from './aid.ts'
 import { bookState, cantripsOf, spellbooks, spellLevelIn, withoutCantrips } from './build.ts'
-import { canReach, engaged, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, triggerReady, spared, veilOver, weaponSquares } from './combat.ts'
+import { canReach, engaged, fight, holdsTwo, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, triggerReady, spared, veilOver, weaponSquares } from './combat.ts'
 import { damageFate } from './damage.ts'
 import type { Book, DamagePart } from './moments.ts'
 import type { Confirmation, EventOf, RollUse, Veil } from './events.ts'
@@ -48,7 +48,7 @@ export function costOf(w: World, id: string, action: Action): Cost {
 export function actionsOf(w: World, id: string): string[] {
   const own = w.actives(id).flatMap((active) => active.feature.actions)
   const aid = aidFor(w, id)
-  return [...new Set(w.emit('actions.listing', { who: id, actions: ['action.fight-defensively', ...own, ...(aid ? [aid] : [])] }).actions)]
+  return [...new Set(w.emit('actions.listing', { who: id, actions: ['action.fight-defensively', ...(holdsTwo(w, id) ? ['action.two-weapons'] : []), ...own, ...(aid ? [aid] : [])] }).actions)]
 }
 
 export const actionValue = (w: World, p: Pick<Performance, 'actor' | 'casterLevel'>, expr: number | string | undefined, fallback = 0): number =>

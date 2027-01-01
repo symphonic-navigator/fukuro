@@ -118,7 +118,10 @@ test('a full attack goes on by clicking, attack by attack', async () => {
 /** A blade in each hand, the first blow is struck, and two ogres stand in reach. */
 async function volley() {
   const it = await table('pell', [{ hero: hero('rogue', 3), at: [3, 3] }, { monster: 'creature.ogre', at: [4, 3] }, { monster: 'creature.ogre', at: [3, 4] }, { monster: 'creature.orc', at: [12, 9] }])
-  const style = it.commander.kitOf('pell').find((a) => a.shortcut.kind === 'full-attack' && a.shortcut.style.length > 0)!
+  // Both hands are a switch, and no button of their own.
+  expect(it.commander.kitOf('pell').filter((a) => a.shortcut.kind === 'full-attack')).toEqual([])
+  await it.session.order({ type: 'use', actor: 'pell', action: 'action.two-weapons' })
+  const style = it.commander.kitOf('pell').find((a) => a.shortcut.kind === 'full-attack')!
   it.commander.use(style.shortcut)
   const [first, second] = Object.keys(it.session.snapshot.state.creatures).filter((id) => id.startsWith('ogre')) as [string, string]
   it.commander.clickOn(first)
@@ -136,10 +139,10 @@ test('while attacks are left it says how many, and the last one puts the aim awa
   expect(commander.armed).toBeNull()
 })
 test('the same style or weapon out of the bar goes on with the full attack', async () => {
-  for (const pick of ['style', 'weapon']) {
+  for (const pick of ['style', 'weapon', 'first weapon']) {
     const { commander, style, blows, first } = await volley()
     const slot = commander.options!.fullAttack.slots[0]!
-    const ability = pick === 'style' ? style : commander.kitOf('pell').find((a) => a.shortcut.kind === 'attack' && a.weapon === slot.weapon && !a.shortcut.thrown)!
+    const ability = pick === 'style' ? style : pick === 'first weapon' ? commander.kitOf('pell').find((a) => a.shortcut.kind === 'attack' && a.shortcut.hand === 'main-hand' && !a.shortcut.thrown)! : commander.kitOf('pell').find((a) => a.shortcut.kind === 'attack' && a.weapon === slot.weapon && !a.shortcut.thrown)!
     expect(commander.use(ability.shortcut), pick).toBeNull()
     expect(commander.armed?.kind, pick).toBe('full-attack')
     commander.clickOn(first)

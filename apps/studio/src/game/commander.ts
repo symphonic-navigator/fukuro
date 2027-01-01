@@ -1,5 +1,5 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
-import { type Boon, averageHit, damageSpan, sees, foreseenStrikes, actionValue, aimProblem, targetProblem, type Foreseen, actionDc, Company, signsOf, type PlaceGains, type Together, type BattleMap, fixtureArea, fixtureRange, operateProblem, pendingWork, smashChance, smashProblem, type Work,
+import { attacksFully, type Boon, averageHit, damageSpan, sees, foreseenStrikes, actionValue, aimProblem, targetProblem, type Foreseen, actionDc, Company, signsOf, type PlaceGains, type Together, type BattleMap, fixtureArea, fixtureRange, operateProblem, pendingWork, smashChance, smashProblem, type Work,
   disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, auraOf, auraReach, aurasAround, type AuraReach, canReach, caughtBy, change, chargePath, chargeTrouble, currentActor, fullAttack, facesOf, goodFaces, hitChance, insteadOfAttack, isHarmful, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewDefensive, previewResistance, previewAid, previewSave, previewTouch, profile, rangeSquares, reachProblem, shortfall, space, threatenedSquares, threatLow, together,
   spellbooks, tagsOf, unmoved, weaponSquares, worksWithoutRoll, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type MoveOption, type Peril, type Options, type Point, type SpellOption, type Victim, type World, } from '@fukuro/rules'
 import { spanWords } from '../gui/action-facts.ts'
@@ -345,7 +345,7 @@ export class Commander<B extends Board = Session> {
       case 'attack': {
         if (ability.weapon === null) return null
         const { fullAttack } = this.options ?? {}
-        if (this.attacksLeft && !shortcut.thrown && fullAttack!.slots.some((s) => s.weapon === ability.weapon)) return { kind: 'full-attack', style: [] }
+        if (this.attacksLeft && !shortcut.thrown && (ability.weapon === this.#read((w) => mainWeapon(w, this.actor!)) || fullAttack!.slots.some((s) => s.weapon === ability.weapon))) return { kind: 'full-attack', style: [] }
         return { kind: 'attack', weapon: ability.weapon, thrown: shortcut.thrown }
       }
       case 'full-attack': return { kind: 'full-attack', style: shortcut.style }
@@ -1035,13 +1035,10 @@ export class Commander<B extends Board = Session> {
     const charge = options.charge.find((t) => t.target === target)
     return { problem: charge && charge.problem === null ? `${problem}, but a charge would do it` : problem === 'out of reach' ? outOfReach(options) : problem }
   }
-  /** Whether a plain attack begins a full one or goes on with it, because whoever strikes has it switched on, such as Rapid Shot. */
+  /** Whether a plain attack begins a full one or goes on with it, because whoever strikes has it switched on, such as Rapid Shot or both weapons. */
   #fully(armed: Armed | null, { actor, fullAttack }: Options): boolean {
     if (fullAttack.problem !== null || (fullAttack.slots.length < 2 && !fullAttack.running) || (armed !== null && (armed.kind !== 'attack' || armed.thrown))) return false
-    return this.#read((w) => {
-      const main = mainWeapon(w, actor)
-      return (armed === null || armed.weapon === main) && Boolean(w.rule(actor, 'attacks-fully', { tags: profile(w, actor, main).tags }))
-    })
+    return this.#read((w) => (armed === null || armed.weapon === mainWeapon(w, actor)) && attacksFully(w, actor))
   }
   /** Where one could go first and still do it. A 5-foot step takes no time, so that is possible whenever a step is. */
   #waysBefore(options: Options, cost: Cost): Options['moves'] {
@@ -1827,7 +1824,7 @@ export class Commander<B extends Board = Session> {
       // What a stance makes of it, such as a cleave.
       const instead = command.type === 'attack' ? insteadOfAttack(w, actor, command.target, slot.weapon, thrown) : null
       // Switched on, but there is no time for all of them.
-      const all = command.type === 'attack' && !thrown && !instead && w.rule(actor, 'attacks-fully', { tags: p.tags }) ? slotsOf(w, actor, []).length : 0
+      const all = command.type === 'attack' && !thrown && !instead && slot.weapon === mainWeapon(w, actor) && attacksFully(w, actor) ? slotsOf(w, actor, []).length : 0
       const lying = preview.parts.filter((it) => it.source === 'feature.prone').reduce((n, it) => n + it.value, 0)
       return {
         title: `${p.name}: ${w.name(command.target)}`, chance: hitChance(w, preview, actor),

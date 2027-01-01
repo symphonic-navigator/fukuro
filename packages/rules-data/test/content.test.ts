@@ -1,6 +1,6 @@
 // The classes, peoples, spells, monsters and items of round 1: one test for everything that has a mind of its own.
 import { describe, expect, it } from 'vitest'
-import { actionsOf, castable, fullAttack, insteadOfAttack, mainWeapon, previewAttack, previewTouch, sizeOf, space, spellbooks, type HeroSpec, type ItemSpec } from '@fukuro/rules'
+import { actionsOf, attacksFully, castable, fullAttack, insteadOfAttack, mainWeapon, previewAttack, previewTouch, sizeOf, space, spellbooks, type HeroSpec, type ItemSpec } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { hero, loadRules } from '../src/node.ts'
 
@@ -71,7 +71,13 @@ describe('rogue', () => {
   })
   it('two blades from level 3', () => {
     const { t, a } = duel(hero('rogue', 3))
-    expect(t.look((w) => fullAttack(w, a, ['two-weapon']).map((s) => s.penalty))).toEqual([-2, -2])
+    const blows = () => t.look((w) => fullAttack(w, a).map((s) => s.penalty))
+    expect(blows()).toEqual([0])
+    t.do({ type: 'use', actor: a, action: 'action.two-weapons' })
+    expect([blows(), t.look((w) => attacksFully(w, a))]).toEqual([[-2, -2], true])
+    // With one hand empty there is nothing to switch, and it is one blow again.
+    t.edit((w) => { const off = Object.values(w.state.items).find((i) => i.where.at === 'worn' && i.where.creature === a && i.where.slot === 'off-hand')!; off.where = { at: 'carried', creature: a }; w.touch() })
+    expect([blows(), t.look((w) => attacksFully(w, a)), t.look((w) => actionsOf(w, a)).includes('action.two-weapons')]).toEqual([[0], false, false])
   })
 })
 
