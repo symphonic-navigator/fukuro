@@ -46,6 +46,8 @@ describe('dice', () => {
     expect(resizeDamage('1d8', 1)).toBe('2d6')
     expect(resizeDamage('1d12', 1)).toBe('3d6')
     expect(resizeDamage('1d8', -1)).toBe('1d6')
+    // What does no damage does none at any size.
+    expect([resizeDamage('0', -1), resizeDamage('0', 1)]).toEqual(['0', '0'])
   })
 })
 
