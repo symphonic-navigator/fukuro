@@ -19,7 +19,10 @@ export function Leaving({ title, note, onStay, onLeave }: { title: string; note:
   useEffect(() => { ref.current!.showModal() }, [])
   return (
     <dialog ref={ref} className="cs-asked" aria-label={title} onClose={(event) => { event.stopPropagation(); onStay() }} onCancel={(event) => event.stopPropagation()} onClick={(event) => { if (event.target === event.currentTarget) onStay() }}>
-      <div><h2>{title}</h2><p>{note}</p><Ways ways={[{ words: 'Stay', back: true, run: onStay }, { words: 'Leave', run: onLeave }]} /></div>
+      <div>
+        <h2>{title}</h2><p>{note}</p>
+        <Ways ways={[{ words: 'Stay', back: true, run: onStay }, { words: 'Leave', run: onLeave }]} />
+      </div>
     </dialog>
   )
 }

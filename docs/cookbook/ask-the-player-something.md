@@ -2,7 +2,7 @@
 
 Use this for every small window with a few answers: what to do with a chest, whether to leave, whether to strike back. The answers get their buttons by themselves, and a button means the same in every window of every game.
 
-## The language
+**The language:**
 
 | Button | Keyboard | Answer |
 |---|---|---|
