@@ -1,13 +1,13 @@
 /** @jsxImportSource react */
 // Boards and rope around something, and the parts that are made of them. The pictures come from the look that is on (skins.ts), the light from the lamp.
-import { useEffect, useRef, type ComponentProps, type CSSProperties, type HTMLAttributes, type PointerEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, type ComponentProps, type CSSProperties, type HTMLAttributes, type PointerEvent, type ReactElement, type ReactNode, type RefObject } from 'react'
 import { Glyph } from '../Glyph.tsx'
 import type { GlyphName } from '../glyphs.ts'
 import type { Control, Hint } from '../deeds.ts'
 import { keyWords, useKeySwaps } from '../keymap.ts'
 import { COLORS, NAMES, type PadType } from '../Keycap.tsx'
 import { join, stir, type Own } from './lamp.ts'
-import { useHand, useSkin } from './scenery.ts'
+import { useHand, usePadType, useSkin } from './scenery.ts'
 import type { FrameKind } from './skins.ts'
 import { wheelPieces } from './wheel.ts'
 
@@ -39,10 +39,11 @@ export function Frame({ kind, lean = 0, places = 8, as: Tag = 'div', className =
     </Tag>
   )
 }
+const signOf = (cap: Control | ReactElement | null | undefined) => (typeof cap === 'string' ? <Cap name={cap} /> : cap)
 type ButtonProps = Omit<ComponentProps<'button'>, 'type'>
-/** A plank tied at both ends: the one thing to press here. */
-export const Plank = ({ children, glyph, on, className = '', ...rest }: ButtonProps & { glyph?: GlyphName | undefined; on?: boolean | undefined }) => (
-  <button type="button" className={`ui-plank ${className}`} data-on={on || undefined} {...rest}><Frame kind="plank" as="span" /><span className="ui-plank-label">{glyph && <Glyph name={glyph} size="1.35em" />}{children}</span></button>
+/** A plank tied at both ends: the one thing to press here. With `data-ui-key` it shows its button by itself. `cap`: another button, or a sign of your own, for a plank that is pressed in some other way. Null: none. */
+export const Plank = ({ children, glyph, on, cap, className = '', ...rest }: ButtonProps & { glyph?: GlyphName | undefined; on?: boolean | undefined; cap?: Control | ReactElement | null | undefined; 'data-ui-key'?: Control | undefined }) => (
+  <button type="button" className={`ui-plank ${className}`} data-on={on || undefined} {...rest}><Frame kind="plank" as="span" /><span className="ui-plank-label">{signOf(cap === undefined ? rest['data-ui-key'] : cap)}{glyph && <Glyph name={glyph} size="1.35em" />}{children}</span></button>
 )
 /** A line of a list. No box around it: the lamp shows where you are. */
 export const Row = ({ on, className = '', ...rest }: ButtonProps & { on?: boolean | undefined }) => <button type="button" className={`ui-row ${className}`} data-on={on || undefined} {...rest} />
@@ -109,8 +110,10 @@ export const KEY_NAMES: Partial<Record<Control, string>> = { a: 'Enter', b: 'Esc
 /** A key of the keyboard, as it is called there now. "Q, E" and the like are fine too. */
 export const Key = ({ children }: { children: string }) => <kbd className="ui-key">{keyWords(children, useKeySwaps())}</kbd>
 /** A button of whatever the player holds right now. `always`: of the controller, whatever they hold. */
-export function Cap({ name, type, held = false, always = false }: { name: Control; type: PadType; held?: boolean; always?: boolean }) {
+export function Cap({ name, type: given, held = false, always = false }: { name: Control; /** Whose signs. Without it those of the controller that is used. */ type?: PadType | undefined; held?: boolean; always?: boolean }) {
   const hand = useHand()
+  const used = usePadType()
+  const type = given ?? used
   if (hand !== 'pad' && !always) {
     const key = held && name === 'rt' ? 'R' : held && name === 'x' ? 'C' : KEY_NAMES[name]
     return key ? <Key>{key}</Key> : null

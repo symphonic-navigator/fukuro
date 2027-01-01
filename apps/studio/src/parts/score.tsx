@@ -3,7 +3,7 @@
 // Light paper, so that nobody takes what is written for what has happened.
 import { definePart, type ScoreNote, type ScoreRope } from '@fukuro/game'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from '@fukuro/game/react'
-import { Face, Frame, Glyph, Plank, Sign, type GlyphName } from '@fukuro/game/ui'
+import { Face, Frame, Glyph, Sign, Ways, type GlyphName } from '@fukuro/game/ui'
 
 type Spot = readonly [number, number]
 interface Box { left: number; right: number; y: number }
@@ -131,7 +131,7 @@ export default definePart({
       {broken !== null && <Frame kind="small" role="alertdialog" aria-label="The rope broke" className="g-written-ask">
           <h2>The rope broke</h2>
           <p>{broken}</p>
-          <div><Plank data-first onClick={orders.play}>Play on</Plank><Plank data-ui-key="b" data-ui-words="Change the rest" onClick={orders.change}>Change the rest</Plank></div>
+          <Ways ways={[{ words: 'Play on', run: orders.play }, { words: 'Change the rest', back: true, run: orders.change }]} />
       </Frame>}
       {data.meeting && data.gather && <Frame kind="small" role="alertdialog" aria-label="Gather" className="g-written-ask">
           <h2>Wait for {data.gather.at}?</h2>
@@ -139,7 +139,7 @@ export default definePart({
           <p className="g-bad">{names(data.gather.first)} {data.gather.first.length === 1 ? 'acts' : 'act'} before that.</p>
           {data.gather.late.length > 0 && <p className="g-soft">{names(data.gather.late)} {data.gather.late.length === 1 ? 'has' : 'have'} acted already and can't wait.</p>}
           {notes.some((n) => n.fate === 'open') && <p className="g-soft">What is written is taken off the sheet. Nobody has done it yet.</p>}
-          <div><Plank data-first glyph="hourglass" onClick={orders.gather}>Gather</Plank><Plank data-ui-key="b" data-ui-words="Never mind" onClick={() => orders.meet(false)}>Never mind</Plank></div>
+          <Ways ways={[{ words: 'Gather', glyph: 'hourglass', run: orders.gather }, { words: 'Never mind', back: true, run: () => orders.meet(false) }]} />
       </Frame>}
       </>
     )

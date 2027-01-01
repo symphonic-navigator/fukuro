@@ -201,7 +201,7 @@ function Overview({ rising, name, next, wrong, label, onward, take, again }: { r
       {chapters.length > 0 && (
         <div className="cs-planks">
           {next && <Plank data-first="" onClick={onward}>{`Go on: ${next}`}</Plank>}
-          {started && <Plank {...(next ? {} : { 'data-first': '' })} disabled={wrong !== null} title={wrong ?? ''} onClick={take}>{label}</Plank>}
+          {started && <Plank {...(next ? {} : { 'data-first': '' })} disabled={wrong !== null} title={wrong ?? ''} cap={wrong === null ? 'y' : null} onClick={take}>{label}</Plank>}
           {started && <button type="button" className="cs-quiet" onClick={again}>Start over</button>}
         </div>
       )}

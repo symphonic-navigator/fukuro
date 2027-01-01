@@ -1,6 +1,6 @@
 // The morning after a night in the camp or by the road.
 import { morningWords } from '@fukuro/crpg'
-import { Frame, Heading, Plank } from '@fukuro/ui'
+import { Frame, Heading, Ways } from '@fukuro/ui'
 import type { Studio } from '../studio.ts'
 import type { Tale } from '../story/tale.ts'
 import { personOf } from '../ui/people.tsx'
@@ -20,7 +20,7 @@ export function NightOver({ studio, tale }: { studio: Studio; tale: Tale }) {
             return <li key={id} className="g-own-face"><FaceOf studio={studio} person={p} /><span><b className="g-name">{p.name}</b><br />{morningWords(morning) || (p.dead ? 'Dead' : tale.raid ? 'Nothing yet' : 'Slept well')}</span></li>
           })}
         </ul>
-        <div className="to"><Plank data-first>{tale.raid ? 'To arms' : 'Get up'}</Plank></div>
+        <Ways still ways={[{ words: tale.raid ? 'To arms' : 'Get up', run: () => {} }]} />
       </Frame>
     </div>
   )

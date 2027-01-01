@@ -42,8 +42,8 @@ export function StoryPage() {
           {stands && <>{' '}What I stand for is <Gap to="stands" open={!stands.value}>{stands.value?.toLowerCase() ?? 'nobody’s business so far'}</Gap>.</>}
         </p>
         <div className="cs-planks">
-          {open === 0 && !making.wrong ? <Plank data-first="" onClick={() => making.begin()}>Let’s go{pad && <Cap name="y" type={studio.pad.type} />}</Plank> : next && <Plank data-first="" onClick={onward}>{nothing ? 'Begin with the first word' : `Go on: ${next.name}`}</Plank>}
-          {open > 0 && <Plank onClick={() => making.fate(Math.random)}>Let fate choose the rest</Plank>}
+          {open === 0 && !making.wrong ? <Plank data-first="" cap={pad ? 'y' : null} onClick={() => making.begin()}>Let’s go</Plank> : next && <Plank data-first="" onClick={onward}>{nothing ? 'Begin with the first word' : `Go on: ${next.name}`}</Plank>}
+          {open > 0 && <Plank cap="y" onClick={() => making.fate(Math.random)}>Let fate choose the rest</Plank>}
           {!nothing && <button type="button" className="cs-quiet" onClick={() => making.anew()}>Begin anew</button>}
         </div>
         {open === 0 ? making.wrong && <p className="g-bad" role="status">{making.wrong}</p> : <p className="g-soft">{nothing ? 'Nothing is decided. Begin with any word, in any order.' : `${open} still open. Any word, in any order.`}</p>}
@@ -80,7 +80,7 @@ export function AnewPage() {
         </p>
         <div className="cs-planks">
           {open === 0 && !making.wrong ? <Plank data-first="" onClick={() => making.begin()}>{price ? `Learn it, for ${price}` : 'Learn it'}</Plank> : next && <Plank data-first="" onClick={onward}>{nothing ? 'Begin with the first word' : `Go on: ${next.name}`}</Plank>}
-          {open > 0 && <Plank onClick={() => making.fate(Math.random)}>Let fate choose the rest</Plank>}
+          {open > 0 && <Plank cap="y" onClick={() => making.fate(Math.random)}>Let fate choose the rest</Plank>}
           <button type="button" className="cs-quiet" onClick={() => making.cancel()}>Stay as I am</button>
         </div>
         {making.wrong && open === 0 && <p className="g-bad" role="status">{making.wrong}</p>}

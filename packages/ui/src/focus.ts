@@ -38,12 +38,18 @@ const FIELD = 'input:not([type]), input[type=text], input[type=search], input[ty
 const WALKABLE = `button, select, summary, input[type=checkbox], input[type=range], [data-ui-turn], [data-ui-press], ${FIELD}`
 /** Something to write in. */
 export const isField = (it: Element | null): boolean => it?.matches(FIELD) ?? false
+/** What is written on a button, without the signs of the buttons that press it. */
+function wordsOn(it: HTMLElement): string {
+  const copy = it.cloneNode(true) as HTMLElement
+  for (const sign of copy.querySelectorAll('kbd')) sign.remove()
+  return copy.textContent?.trim() ?? ''
+}
 /**
  * Buttons with a control of their own: `data-ui-key="y"` on a button lets Y press it from anywhere in the window that is open. Its words are `data-ui-words`,
  * or what is written on it. It may be hidden or stand in a part that is skipped. With `data-ui-hold="Suggest"` it hears `ui-hold` when the button is held.
  */
 export function keyed(area: ParentNode | null): { control: Control; words: string; keys: string | null; press: () => void; hold: { words: string; press: () => void } | null }[] {
-  return [...(area?.querySelectorAll<HTMLButtonElement>('[data-ui-key]:not(:disabled)') ?? [])].map((it) => ({ control: it.dataset['uiKey'] as Control, words: it.dataset['uiWords'] ?? it.textContent?.trim() ?? '', keys: it.dataset['uiKeys'] ?? null, press: () => it.click(), hold: it.dataset['uiHold'] === undefined ? null : { words: it.dataset['uiHold'], press: () => { it.dispatchEvent(new CustomEvent('ui-hold')) } } }))
+  return [...(area?.querySelectorAll<HTMLButtonElement>('[data-ui-key]:not(:disabled)') ?? [])].map((it) => ({ control: it.dataset['uiKey'] as Control, words: it.dataset['uiWords'] ?? wordsOn(it), keys: it.dataset['uiKeys'] ?? null, press: () => it.click(), hold: it.dataset['uiHold'] === undefined ? null : { words: it.dataset['uiHold'], press: () => { it.dispatchEvent(new CustomEvent('ui-hold')) } } }))
 }
 /** Where the buttons are that count now: an open dialog, then a question, then a window with what belongs to it, then everything. */
 function areas(): ParentNode[] {

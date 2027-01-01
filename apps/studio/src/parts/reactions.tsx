@@ -43,7 +43,7 @@ export default definePart({
           <h3>{now.name}</h3><p><Told>{now.text}</Told></p>
           <dl><div><dt>When</dt><dd>{now.when}</dd></div><div><dt>Costs</dt><dd>{now.costs}</dd></div></dl>
           <p>{THEN[now.mode]}</p>
-          {now.own && <><p className="g-soft">Everybody else: <b>{now.usual}</b></p><Plank data-ui-key="x" data-ui-words="Like everybody" onClick={() => orders.reset(now.id)}><Cap name="x" />Like everybody</Plank></>}
+          {now.own && <><p className="g-soft">Everybody else: <b>{now.usual}</b></p><Plank data-ui-key="x" data-ui-words="Like everybody" onClick={() => orders.reset(now.id)}>Like everybody</Plank></>}
           {now.apart.map((h) => <p key={h.id} className="g-apart"><Face id={h.id} />{h.name}: <b>{h.words}</b></p>)}
         </>}</aside>
       </Page>

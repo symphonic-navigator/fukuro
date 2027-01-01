@@ -1,7 +1,7 @@
 // Between the fights: the party walks around, talks, and has a look at things.
 import { GameStyles } from '@fukuro/game/view'
 import { nameOfObject } from '@fukuro/crpg'
-import { Cap, Frame, Glyph, Heading, Plank, toUi, uiHeight, uiWidth, unitSize, type GlyphName, Key } from '@fukuro/ui'
+import { Cap, Frame, Glyph, Heading, toUi, uiHeight, uiWidth, unitSize, type GlyphName, Key, Ways } from '@fukuro/ui'
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { CLOSING, OPENING } from '../game/dream.ts'
 import { openChapter } from '../game/book.ts'
@@ -143,7 +143,7 @@ function Offer({ tale }: { tale: Tale }) {
       <h3>{nameOfObject(object)}</h3>
       {tale.triedWords(object).map((line) => <p key={line}>{line}</p>)}
       {uses.includes('smash') && tale.risk(object).map((line) => <p key={line}>{line}</p>)}
-      <div className="to">{uses.map((use) => <Plank key={use} onClick={() => tale.use(object, use)}>{tale.wordsFor(object, use)}</Plank>)}<button type="button" className="btn" onClick={() => tale.decline()}>Leave it</button></div>
+      <Ways ways={[...uses.map((use) => ({ words: tale.wordsFor(object, use), run: () => tale.use(object, use) })), { words: 'Leave it', back: true, run: () => tale.decline() }]} />
     </Frame>
   )
 }
@@ -173,7 +173,11 @@ function Hurdle({ studio, tale }: { studio: Studio; tale: Tale }) {
       <Frame kind="small" role="group" aria-label={title} className="g-ask">
         <h3>{found ? `Noticed: ${title}` : title}</h3>
         <div role="status">{[...lines, ...tale.disarmTried].map((line) => <p key={line}>{line}</p>)}</div>
-        <div className="to">{disarmable && <Plank title="Whoever is best at it goes there and tries (X)" onClick={() => void tale.disarm(disarmable.key)}>Disarm ({tale.disarmWords(disarmable)})</Plank>}<Plank title={found ? 'Around it, if there is a way' : 'Or the same goal once more'} onClick={() => void tale.goThrough()}>{found ? 'Go on' : guarded ? 'Open it anyway' : 'Walk through'}</Plank><button type="button" className="btn" onClick={() => tale.decline()}>Stay here</button></div>
+        <Ways still ways={[
+          { words: found ? 'Go on' : guarded ? 'Open it anyway' : 'Walk through', title: found ? 'Around it, if there is a way' : 'Or the same goal once more', run: () => void tale.goThrough() },
+          ...(disarmable ? [{ words: `Disarm (${tale.disarmWords(disarmable)})`, title: 'Whoever is best at it goes there and tries', run: () => void tale.disarm(disarmable.key) }] : []),
+          { words: 'Stay here', back: true, run: () => tale.decline() },
+        ]} />
       </Frame>
     </div>
   )
@@ -267,11 +271,11 @@ export function TaleEnding({ studio, tale }: { studio: Studio; tale: Tale }) {
   return (
     <Frame kind="big" data-pad="ending" className="g-ask">
       <Heading>The heroes have fallen</Heading>
-      <div className="to">
-        <Plank data-first onClick={() => void tale.again()}>Fight again</Plank>
-        <Plank onClick={() => void tale.back()}>Back to before the fight</Plank>
-        {tale.mayLose && <Plank onClick={() => void tale.goOn()}>Live with it</Plank>}
-      </div>
+      <Ways ways={[
+        { words: 'Fight again', run: () => void tale.again() },
+        { words: 'Back to before the fight', run: () => void tale.back() },
+        ...(tale.mayLose ? [{ words: 'Live with it', run: () => void tale.goOn() }] : []),
+      ]} />
       {/* To find out why, and to change something about it. */}
       <div className="g-acts">
         <button type="button" className="btn" aria-pressed={studio.side === 'log'} onClick={() => studio.showSide(studio.side === 'log' ? null : 'log')}>What happened</button>
