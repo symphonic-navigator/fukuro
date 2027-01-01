@@ -6,9 +6,8 @@ import { AllHints } from '../../studio/src/gui/FirstHint.tsx'
 import { AllWords } from '../../studio/src/gui/Notes.tsx'
 import { restart } from '../../studio/src/storage.ts'
 import { qualityName } from '../../studio/src/game/quality.ts'
-import { afresh, CRITICALS, FOLLOWS, LIGHTNINGS, MINIMAPS, REPLAYS, type Settings } from '../../studio/src/settings.ts'
+import { afresh, BATTLES, CRITICALS, FOLLOWS, HASTES, LIGHTNINGS, MINIMAPS, REPLAYS, type Settings } from '../../studio/src/settings.ts'
 import { OVERTURES } from '../../studio/src/game/overture.ts'
-import { HASTES } from '../../studio/src/ui/dialogs.tsx'
 import { Sheet } from './Sheet.tsx'
 import { useFullScreen, type Shown } from './Screens.tsx'
 
@@ -54,6 +53,7 @@ export function Options(all: Shown & { onReports: () => void }) {
           <>
             {changing && <Row data-first="" onClick={() => void studio.chooseLevel()}><span className="words"><b>Difficulty: {studio.levelName}</b><small>Of this game. Look at it, or change it</small></span></Row>}
             <Choice data-first={changing ? undefined : ''} name="Walking speed" aria-valuenow={Math.round(settings.haste * 100)} value={`${Math.round(settings.haste * 100)} %`} data-least={settings.haste <= HASTES[0]! || undefined} data-most={settings.haste >= HASTES.at(-1)! || undefined} note="Outside of fights. With an enemy in sight, and on tiptoe, everybody walks at the usual pace." turn={(by) => studio.set({ haste: stepIn(HASTES, settings.haste, by) })} />
+            {one('battle', 'Movement speed in fights', BATTLES, 'Heroes and enemies. Only for the eyes: nobody gets further in a turn. "Speed of everything" comes on top.')}
             {one('speed', 'Speed of everything', [[0.6, 'Slow'], [1, 'Normal'], [2, 'Fast'], [4, 'Very fast']], 'Fights, dice and the clock of the world.')}
             {one('others', 'Turns you do not play', [[1, 'Like everything'], [1.5, '1.5 times as fast'], [2, 'Twice as fast'], [4, '4 times as fast']], 'Enemies, and heroes who play by themselves. Your own turns keep their speed.')}
             {studio.meets && flag('stops', 'Stop when enemies come in sight', 'Time stands still, and you choose: sneak up, strike first, or walk on. Once for each group.')}

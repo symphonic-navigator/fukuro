@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { smoothWay } from '../src/walk.ts'
+import { paceFor, smoothWay } from '../src/walk.ts'
 
 const p = (x: number, y: number) => ({ x, y })
 test('a straight walk stays straight', () => {
@@ -29,4 +29,15 @@ test('a zigzag turns softly', () => {
     last = Math.atan2(dy, dx)
   }
   expect(sharpest).toBeLessThan(Math.PI / 12)
+})
+
+test('heroes move as fast as the player says, whatever body they have', () => {
+  for (const walk of [0.17, 0.22, 0.32, 0.42, undefined]) expect(paceFor(4, walk, true)).toBe(4)
+})
+test('whoever is quick by nature stays quicker than people, and nobody holds a fight up', () => {
+  // A wolf, by its body 0.17 seconds for a square, beside people with 0.32.
+  expect(paceFor(4, 0.17, false)).toBeCloseTo(4 * 0.32 / 0.17)
+  expect(paceFor(2, 0.17, false)).toBeCloseTo(2 * 0.32 / 0.17)
+  expect(paceFor(4, 0.42, false)).toBe(4)
+  expect(paceFor(4, undefined, false)).toBe(4)
 })

@@ -67,7 +67,7 @@ import { hasTrack, mixes, soundBook, voices } from './recordings.ts'
 import { sheetsOf, type Sheet } from './maps.ts'
 import { glossaryOf } from './gui/glossary.ts'
 import { Fresh } from './game/fresh.ts'
-import { choiceOf, DEFAULTS, paceOf, settingsFrom, type Settings } from './settings.ts'
+import { choiceOf, DEFAULTS, marchOf, paceOf, settingsFrom, type Settings } from './settings.ts'
 import { forgetMusic, mouthNow, playAmbience, playDie, playFile, playMusic, playScore, playSound, readySounds, restSound, setDucking, setLevels, setRoom, soundOutput, voiceSounds, volumeOfEffects, volumeOfShows } from './sound.ts'
 import { scenesIn } from './scene-check.ts'
 import { fileName, nameIn, readScene, writeScene } from './scene-file.ts'
@@ -748,6 +748,7 @@ export class Studio {
     if (this.#resting) stage.rest(true)
     this.#limit()
     stage.follow = this.settings.follow
+    stage.march = marchOf(this.settings)
     this.quality = stage.quality
     stage.speed = this.paused ? 0 : this.pace
     this.#changed()
@@ -1050,6 +1051,7 @@ export class Studio {
     if (part.upscale !== undefined) this.stage?.setUpscale(part.upscale)
     if (part.steady !== undefined) this.stage?.setSteady(part.steady)
     if (part.follow !== undefined && this.stage) this.stage.follow = part.follow
+    if (this.stage) this.stage.march = marchOf(this.settings)
     if (part.asksToWalk !== undefined && this.commander) this.commander.asksToWalk = part.asksToWalk
     if (part.onBreak !== undefined && this.session) this.session.score.onBreak = part.onBreak
     if (part.endTurns !== undefined && this.session) this.session.score.endTurns = part.endTurns

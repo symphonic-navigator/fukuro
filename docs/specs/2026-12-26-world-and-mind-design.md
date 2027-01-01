@@ -228,6 +228,7 @@ Later, 2026-12-28:
 - The player chooses how fast the party walks outside of fights: 100 to 300 % of the double pace, 200 % to begin with. It is `haste` in the orders `pass` and `steer`, not a part of the world, so saves know nothing of it.
 - It is the feet and not the clock. Effects, rounds of guards and villagers go on as always.
 - `nearDanger` says when it is no moment to hurry: an enemy the party can see from 75 feet (15 more than they are noticed from), or a suspicious one. Those who lie in wait or stand in the dark do not count, or slowing down would give them away. On tiptoe and round by round haste does not count.
+- Later, 2027-01-01: how fast everybody moves in a fight is an option beside it, `battle` in `settings.ts`, and as fast as outside to begin with. The stage knows it as `march`, squares a second. Only the picture changes, so neither the rules nor saves know of it.
 
 Stage 1:
 
