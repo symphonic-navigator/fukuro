@@ -2,8 +2,8 @@
 // line-<ID of the text>.mp3 for dialogues, line-<ID>.<voice>.mp3 for what the hero says in one of several voices, and music-<name>.mp3.
 import { fileNames, hasFile } from './files.ts'
 
-export type Moment = 'start' | 'move' | 'strike' | 'hurt' | 'won' | 'down'
-const MOMENTS: Moment[] = ['start', 'move', 'strike', 'hurt', 'won', 'down']
+export type Moment = 'start' | 'move' | 'strike' | 'hurt' | 'won' | 'down' | 'burnt'
+const MOMENTS: Moment[] = ['start', 'move', 'strike', 'hurt', 'won', 'down', 'burnt']
 const TAKES = [1, 2, 3, 4]
 
 /** Recordings of a voice for a moment, empty when there are none. */
@@ -17,4 +17,4 @@ export const musicFile = (name: string): string | null => (hasFile(`music-${name
 export const musicNames = (): string[] => fileNames().flatMap((file) => /^music-(.+)\.mp3$/.exec(file)?.[1] ?? [])
 export const hasVoice = (voice: string): boolean => MOMENTS.some((moment) => takesOf(voice, moment).length > 0)
 /** Voices a player can choose for a hero of their own: recordings that begin with "hero-", such as hero-calm-strike-1.mp3. */
-export const heroVoices = (): string[] => [...new Set(fileNames().flatMap((file) => /^(hero-[a-z]+)-(?:start|move|strike|hurt|won|down)-\d\.mp3$/.exec(file)?.[1] ?? []))].sort()
+export const heroVoices = (): string[] => [...new Set(fileNames().flatMap((file) => /^(hero-[a-z]+)-(?:start|move|strike|hurt|won|down|burnt)-\d\.mp3$/.exec(file)?.[1] ?? []))].sort()

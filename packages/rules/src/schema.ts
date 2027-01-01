@@ -354,6 +354,8 @@ export const ActionSchema = z.strictObject({
 export type Action = z.infer<typeof ActionSchema>
 
 const WeaponSchema = z.strictObject({
+  /** For a weapon with a name of its own: the weapon it is in the rules, such as item.heavy-mace for a bell clapper. Training and feats for that weapon count for it, and players read it below the name. */
+  kind: idOf('item').optional(),
   training: z.enum(['simple', 'martial', 'exotic', 'natural']),
   hands: z.enum(['light', 'one', 'two']),
   melee: z.boolean().default(true),

@@ -303,6 +303,17 @@ it('plays a sound at its moment, and none any more once it was skipped', async (
   await skipped.go(2)
   expect(skipped.seen.sounds).toEqual([['gong', { loud: 0.5 }]])
 })
+it('a close-up takes the whole party out of the picture', async () => {
+  const one = open(with_({ show: async (stage) => { stage.hide('party'); await stage.wait(1); stage.hide('party', false); await stage.wait(1) } }))
+  const seen = () => { const actors = one.seen.actors.filter((it) => it !== 'Warden'); return actors.length }
+  one.tale.start()
+  const all = one.tale.people.length
+  await one.pull()
+  await one.go(0.5)
+  const away = seen()
+  await one.go(1)
+  expect([away, seen(), one.tale.complaint]).toEqual([0, all, null])
+})
 it('somebody out of sight speaks where the sequence says, and the show waits for it', async () => {
   const warden = 'character.warden'
   const effects: Sequence['effects'] = [{ do: 'arrive', with: { character: warden } }, { do: 'set-object', with: { object: 'gate', to: 'closed' } }]

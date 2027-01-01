@@ -12,7 +12,7 @@ Nobody keeps a list of lines by hand. It comes from the stories, so it grows wit
 | `assets/heroes/files/line-<ID>.<hero voice>.mp3` | The same for what the hero says, once for each voice, such as `line-why-me~4ab1cd.hero-woman.mp3` |
 | `sounds/voices.yaml` | Who speaks for whom, and which voices the hero of the player can have |
 | `sounds/spoken.yaml` | What each recording says. `pnpm story recorded` writes it, nobody else |
-| `assets/heroes/files/<voice>-<moment>-<take>.mp3` | Calls in a fight: `start`, `move`, `strike`, `hurt`, `won`, `down`, takes 1 to 4 |
+| `assets/heroes/files/<voice>-<moment>-<take>.mp3` | Calls in a fight: `start`, `move`, `strike`, `hurt`, `won`, `down`, takes 1 to 4. `burnt`, for who [burns in lava](let-somebody-burn-in-a-cartoon.md): without it they call `down` |
 | `content/creatures/<name>.yaml`, `content/heroes/<name>.yaml` | `voice` says who has which voice in a fight. Dialogues need nothing here |
 
 The folder `files` is not in the repository, `sounds/*.yaml` is. Whatever is missing stays silent, and the text stands as long as it takes to read it.

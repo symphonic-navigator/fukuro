@@ -1,9 +1,9 @@
 // What happened, as a small film: rule events become steps for the stage.
-import { auraReach, checkKind, look, naturalAttack, sees, space, type Action, type Content, type GameEvent, type GameState } from '@fukuro/rules'
+import { auraReach, checkKind, look, naturalAttack, sees, space, weaponKind, type Action, type Content, type GameEvent, type GameState } from '@fukuro/rules'
 import { isSerious, veilWords } from '@fukuro/crpg'
 import type { Cue, CueSound, Staging } from '@fukuro/render'
-import { actorOf, downAt, heightAt, isAgainst } from './looks.ts'
-import { blowSounds, castSounds, fallSounds, magicSounds } from './noises.ts'
+import { actorOf, criesOf, downAt, endOn, heightAt, isAgainst } from './looks.ts'
+import { blowSounds, burntSounds, castSounds, fallSounds, magicSounds } from './noises.ts'
 
 /** With what is heard with it. Nothing to hear leaves the cue as it is. */
 const heard = <T extends Cue>(cue: T, sounds: CueSound[]): T => (sounds.length > 0 ? { ...cue, sounds } : cue)
@@ -71,6 +71,14 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content,
       return [heard({ type: 'moment', who, kind: 'boss', title: content.creature(definition).name, sub: 'has fallen', seconds: BOSS, slow: 0.25 }, [{ at: 0, names: ['boss-down'] }])]
     }
 
+    /** Going down, or what the ground makes of it. */
+    const falls = (who: string, posture: 'lying' | 'dead') => {
+      const there = after.encounter?.positions[who] && endOn(after, content, space.squaresOf(w, who).map(space.keyOf))
+      if (!there) return add(heard({ type: 'posture', who, posture }, fallSounds(w, who)), ...momentOf(who))
+      const [cries, stays] = [criesOf(w.creature(who), content), posture === 'lying' || after.party.some((m) => m.creature === who)]
+      add(heard({ type: 'burnt', who, ...(stays ? { stays: posture } : {}), ...(cries ? { cries } : {}) }, burntSounds()))
+      add(...momentOf(who))
+    }
     // What has become of them all, said once, after the last of them has fallen.
     const end = events.findLast((e) => e.type === 'dropped' || e.type === 'died')
     const fates = (): Cue[] => {
@@ -103,7 +111,7 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content,
           const staged = event.outcome === 'critical' ? { staged: critical ?? (event.opportunity ? 'near' as const : 'usual' as const) } : {}
           const clip = after.creatures[event.attacker] && naturalAttack(w, event.attacker, event.weapon)?.look?.['clip']
           add(heard({ type: 'strike', who: event.attacker, target: event.target, style: event.ranged && !thrown ? 'shoot' : event.weapon.startsWith('natural') ? 'bite' : 'swing', ...(typeof clip === 'string' ? { clip } : {}), ...(event.charge ? { rush: true } : {}), ...(event.ranged ? {} : staged) }, strike))
-          if (event.ranged) add(heard({ type: 'projectile', from: event.attacker, to: event.target, look: weapon && /crossbow/.test(weapon.base) ? 'bolt' : 'arrow', color: '#d8c7a0', ...staged }, flight))
+          if (event.ranged) add(heard({ type: 'projectile', from: event.attacker, to: event.target, look: weapon && /crossbow/.test(weaponKind(content, weapon.base)) ? 'bolt' : 'arrow', color: '#d8c7a0', ...staged }, flight))
           if (event.outcome === 'miss') add({ type: 'dodge', who: event.target }, word(event.target, 'miss', 'miss'))
           else if (event.outcome === 'concealed' || event.outcome === 'negated') add(word(event.target, event.veil && event.outcome === 'concealed' ? `${veilWords(event.veil.why, content).lost}, ${event.veil.chance}%` : 'blocked', 'miss'))
           else if (event.outcome === 'critical') add(word(event.target, 'critical', 'critical'))
@@ -149,8 +157,8 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content,
         case 'immune': add(word(event.target, 'immune', 'miss')); break
         case 'resisted': add(word(event.target, 'resists', ours(event.target) ? 'good' : 'bad')); break
         case 'ability-damage': add(word(event.target, `${event.ability.toUpperCase()} −${event.amount}`, ours(event.target) ? 'harm' : 'dealt')); break
-        case 'dropped': add(heard({ type: 'posture', who: event.who, posture: 'lying' }, fallSounds(w, event.who)), ...momentOf(event.who)); break
-        case 'died': add(heard({ type: 'posture', who: event.who, posture: 'dead' }, fallSounds(w, event.who)), ...momentOf(event.who)); break
+        case 'dropped': falls(event.who, 'lying'); break
+        case 'died': falls(event.who, 'dead'); break
         case 'joined': {
           const at = event.at ?? after.encounter?.positions[event.who]
           if (at && !gone(event.who) && event.who !== event.by) add({ type: 'appear', actor: actorOf(w, event.who, at) })

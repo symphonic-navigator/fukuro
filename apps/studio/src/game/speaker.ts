@@ -4,11 +4,12 @@ import type { Cue } from '@fukuro/render'
 
 /** How often a moment brings a line, and how many seconds of silence it wants before it. */
 const HABITS: Record<Moment, { chance: number; quiet: number }> = {
-  start: { chance: 1, quiet: 0 }, won: { chance: 1, quiet: 0 }, down: { chance: 1, quiet: 0 },
+  start: { chance: 1, quiet: 0 }, won: { chance: 1, quiet: 0 }, down: { chance: 1, quiet: 0 }, burnt: { chance: 1, quiet: 0 },
   strike: { chance: 0.6, quiet: 4 }, hurt: { chance: 0.6, quiet: 3 }, move: { chance: 0.35, quiet: 9 },
 }
 export function momentOf(cue: Cue): { who: string; moment: Moment } | null {
   if (cue.type === 'strike') return { who: cue.who, moment: 'strike' }
+  if (cue.type === 'burnt') return { who: cue.who, moment: 'burnt' }
   if (cue.type === 'hurt') return { who: cue.who, moment: 'hurt' }
   if (cue.type === 'posture' && (cue.posture === 'lying' || cue.posture === 'dead')) return { who: cue.who, moment: 'down' }
   if (cue.type === 'move' && !cue.push) return { who: cue.who, moment: 'move' }
@@ -43,7 +44,9 @@ export class Speaker {
     const voice = voiceOf(who)
     const { chance, quiet } = HABITS[moment]
     if (voice === null || now() - this.#last < quiet || random() >= chance) return false
-    const takes = takesOf(voice, moment)
+    // Nobody has to record how somebody burns: then it is how they go down.
+    const own = takesOf(voice, moment)
+    const takes = own.length === 0 && moment === 'burnt' ? takesOf(voice, 'down') : own
     if (takes.length === 0) return false
     const key = `${voice} ${moment}`
     const take = this.#takes.get(key) ?? 0

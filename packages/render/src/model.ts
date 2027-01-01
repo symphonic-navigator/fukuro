@@ -19,7 +19,9 @@ export interface ModelInfo {
   poses: Partial<Record<PoseName, ClipUse>> & { idle: ClipUse }
   /** Clips that no pose plays by itself. A look can put them in the place of a pose: `clips: { bite: lick }`. */
   more?: Record<string, ClipUse>
-  /** How long poses take, in seconds. */
+  /** In every clip the body goes where the clip says, also forward and to the side: lunges, and bodies that sway over feet that stand still. Without it only up and down. */
+  sways?: boolean
+  /** How long poses take, in seconds. With one for `fall` it goes down as its clip says, and not as a stiff body. */
   seconds?: Partial<Record<PoseName, number>>
   /** Names of the bones that hold things, and the one that carries the body. */
   bones: { hips: string; right: string; left: string; feet?: [string, string]; /** Thigh, shin and foot of each leg, and upper arm, forearm and hand of each arm. Whoever has them can sit. */ legs?: Triad[]; arms?: Triad[] }
@@ -108,7 +110,8 @@ export function modelOf(scene: Object3D, animations: AnimationClip[], info: Mode
   for (const bone of Object.values(info.bones).flat(2)) if (!scene.getObjectByName(bone)) throw new Error(`the model has no bone "${bone}"`)
   const clips = new Map(animations.map((clip) => [clip.name, sampled(clip, info.bones.hips)]))
   for (const use of [...Object.values(info.poses), ...Object.values(info.more ?? {})]) if (!clips.has(use.clip)) throw new Error(`the model has no clip "${use.clip}"`)
-  if (info.bones.feet) for (const [name, use] of Object.entries(info.poses)) {
+  if (info.sways) for (const clip of clips.values()) clip.whole = true
+  else if (info.bones.feet) for (const [name, use] of Object.entries(info.poses)) {
     if (name !== 'walk' && name !== 'run') clips.get(use.clip)!.stand = standOn(clone(scene), clips.get(use.clip)!, use.from ?? 0, info.bones)
   }
   const grip = (hand: 'right' | 'left') => {

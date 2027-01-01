@@ -1,6 +1,6 @@
 // What clothes make of people: the numbers that things change, and trying something on before putting it on.
 // The rules do it on a copy, so nothing has to be listed here when a new ring or belt comes along.
-import { BAG, change, equip, giveItem, inSlot, isTwoHanded, itemsIn, keeperOf, look, mainWeapon, parseDice, profile, slotsFor, spellbooks, unequip, type Content, type GameState, type ItemSpec, type Slot, type World } from '@fukuro/rules'
+import { BAG, change, equip, giveItem, inSlot, isTwoHanded, itemsIn, keeperOf, look, mainWeapon, parseDice, profile, slotsFor, spellbooks, unequip, weaponNames, type Content, type GameState, type ItemSpec, type Slot, type World } from '@fukuro/rules'
 
 export interface Measure {
   key: string
@@ -64,7 +64,7 @@ export function placeFor(w: World, id: string, item: string): Slot | null {
 /** Somebody with a free hand takes a weapon and a shield out of the bag, the best they are trained with. What is in a weapon set of somebody else stays there. */
 export function arm(w: World, id: string): void {
   const free = itemsIn(w.state, BAG).filter((it) => { const keeper = keeperOf(w.state, it.id); return keeper === null || keeper.creature === id })
-  const trained = (kind: string, base: string) => Boolean(w.rule(id, 'proficient', { tags: [kind, base] }))
+  const trained = (kind: string, base: string) => Boolean(w.rule(id, 'proficient', { tags: [kind, ...weaponNames(w.content, base)] }))
   const best = <T extends { id: string }>(list: T[], ...worth: ((it: T) => number)[]) =>
     list.sort((a, b) => worth.reduce((so, of) => so || of(b) - of(a), 0) || (a.id < b.id ? -1 : 1))[0]
   const shields = free.flatMap((it) => { const { armor } = w.content.item(it.base); return armor && slotsFor(w, it.id).includes('off-hand') && trained(armor.kind, it.base) ? [{ id: it.id, bonus: armor.bonus + it.enhancement }] : [] })

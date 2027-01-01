@@ -4,7 +4,7 @@ import { hero, loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
 import { faceOf } from '../src/game/symbols.ts'
 import { chaptersOf, nextOpen } from '../src/game/chapters.ts'
-import { featCards, pickCards, POSSIBLE, pressFeat, pressPick, pressSkill, pressSpell, sift, skillWorths, type Card, type Pressed } from '../src/game/picking.ts'
+import { forWhich, featCards, pickCards, POSSIBLE, pressFeat, pressPick, pressSkill, pressSpell, sift, skillWorths, type Card, type Pressed } from '../src/game/picking.ts'
 import { lookOf, voiceOf } from '../src/game/looks.ts'
 import { CLOTHS, chosenIn, Making, type MakingDeps } from '../src/game/making.ts'
 import { readScene, writeScene } from '../src/scene-file.ts'
@@ -387,6 +387,14 @@ describe('the player makes a hero', () => {
       feat(making, 'weapon-focus', 'item.club')
       expect([spec(making).classes[0]!.choices!['bonus-feat'], chaptersOf(making).find((it) => it.id === 'feats')!.value]).toEqual([['feature.weapon-focus:item.club'], 'Weapon Focus (Club)'])
       expect(featCards(making.sheet, content).find((it) => it.id === 'feature.weapon-focus')!.on).toBe(true)
+    })
+    it('and names the weapon the class begins with', () => {
+      const { making } = start({ peoples: ['dwarf'] })
+      making.kind('hero-kind.fighter')
+      const { state, id } = making.as()
+      const [first] = forWhich(state, content, id, { id: 'feature.weapon-focus' })
+      const held = Object.values(state.items).find((it) => it.where.at === 'worn' && it.where.slot === 'main-hand')!
+      expect(first).toMatchObject({ value: held.base, mine: 'in set I', ready: true })
     })
     it('another class keeps what still fits, and what belongs to the class is open again', () => {
       const { making } = start()

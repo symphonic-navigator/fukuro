@@ -515,14 +515,17 @@ describe('its own people and looks', () => {
       { id: 'creature.x', under: 'creature.soot-hound', name: 'X', look: { asset: 'figure.beest' } },
       { id: 'feature.x', name: 'X', kind: 'feat', glyph: 'flme' },
       { id: 'ground.x', name: 'X', look: { like: 'soott', color: 'black' } },
+      { id: 'ground.y', name: 'Y', look: { ends: 'burntt' } },
+      { id: 'creature.y', under: 'creature.soot-hound', name: 'Y', look: { cries: { burnt: [] } } },
       { id: 'ancestry.x', name: 'X', size: 'medium', speed: 30, look: { body: { hight: 3 } } },
       { id: 'ancestry.y', name: 'Y', size: 'medium', speed: 30, look: { choices: { ears: ['cat-foldd'] }, looks: { pupil: 'cta' } } },
       { id: 'feature.y', name: 'Y', kind: 'choice', look: { choices: { scales: ['thraot'] } }, asks: { coal: { name: 'Coal', look: { looks: { scalColor: '#222222' } } } } },
     ].map((data) => ({ data }))
     const said = lookFaults(rulesContent([...definitionsOf(gameFolder(dir)), ...wrong], scripts.pack), catalog, [], paints)
-    for (const [id, meant] of [['item.x: look.held', 'sword'], ['item.x: look.pictur', 'picture'], ['item.y', 'gloves'], ['creature.x', 'figure.beast'], ['feature.x: glyph', 'flame'], ['ground.x: look.like', 'soot'], ['ancestry.x', 'height'], ['ancestry.y', 'cat-folded'], ['ancestry.y', 'cat'], ['feature.y: look.choices.scales', 'throat'], ['feature.y: asks.coal.look', 'scaleColor']] as const) {
+    for (const [id, meant] of [['item.x: look.held', 'sword'], ['item.x: look.pictur', 'picture'], ['item.y', 'gloves'], ['creature.x', 'figure.beast'], ['feature.x: glyph', 'flame'], ['ground.x: look.like', 'soot'], ['ground.y: look.ends', 'burnt'], ['ancestry.x', 'height'], ['ancestry.y', 'cat-folded'], ['ancestry.y', 'cat'], ['feature.y: look.choices.scales', 'throat'], ['feature.y: asks.coal.look', 'scaleColor']] as const) {
       expect(said.some((it) => it.startsWith(id) && it.includes(`did you mean "${meant}"`)), `${id} in\n${said.join('\n')}`).toBe(true)
     }
+    expect(said.join('\n')).toContain('creature.y: look.cries: write one or two lines')
     expect(problemsWith({ id: 'hero-kind.x', name: 'X', text: 'X.', class: 'class.stoker', scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, freeScore: 'dex', skills: ['engins'] })).toContain('did you mean "engines"')
   })
 })

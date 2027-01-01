@@ -757,6 +757,11 @@ function checkMeaning(
       const places = [...known.definitions.values()].filter((d) => kindOf(d.id) === 'slot').flatMap((d) => (d as SlotDef).takes ?? [bareId(d.id)])
       if (item.slot !== 'none') oneOf(item.slot, new Set([...places, 'none']), 'slot', 'slot that takes')
       item.weapon?.types.forEach((type) => listed('damage-type', type, 'weapon.types', 'damage type'))
+      if (item.weapon?.kind !== undefined) {
+        const kind = known.definitions.get(item.weapon.kind) as Item | undefined
+        if (kind && !kind.weapon) report('weapon.kind', `${kind.name} is no weapon`)
+        else if (item.weapon.kind === item.id || kind?.weapon?.kind !== undefined) report('weapon.kind', 'a kind is a weapon of the rulebook, and not of a kind itself')
+      }
       if (item.slot === 'weapon' && !item.weapon) report('weapon', 'a weapon needs its weapon values')
       if (item.reader?.skill !== undefined) oneOf(bareSkill(item.reader.skill), known.skills, 'reader.skill', 'skill')
       if ((item.reader || item.teaches) && (!item.use || !(known.definitions.get(item.use) as Action | undefined)?.spell)) report('use', 'only a spell can be read or taught')

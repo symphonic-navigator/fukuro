@@ -2,8 +2,9 @@
 import { figureSkin, modelFigure, readGlb, readModel, serpentFigure, speakWith, type Dress, type FigureAsset, type Look, type Model, type ModelInfo } from '@fukuro/render'
 import { Color, Mesh, type MeshStandardMaterial, type Object3D } from 'three/webgpu'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
-import { FIGURES, heldWeapon } from './figures.ts'
+import { FIGURES, heldWeapon, mimic } from './figures.ts'
 import { TWO_HANDED } from './gear.ts'
+import { partOf, skinned } from './prop-from-file.ts'
 
 export interface FigureFromFile {
   id: string
@@ -70,6 +71,29 @@ export function serpentFromFile({ id, name, here, bytes, standIn: other = 'figur
         child.material = painted.get(old)!
       })
       return serpentFigure(copy, { length: lengthOf(look) })
+    },
+  }
+}
+export interface MimicFromFile extends Pick<FigureFromFile, 'id' | 'name' | 'here' | 'bytes'> {
+  /** The name of the lid in the file, "lid" without it. */
+  lid?: string
+}
+/** A mimic that wears the chest of a model file, the same file as the chest it poses as. The file is as large as `prop.chest`: 0.78 wide, 0.48 deep, the lid begins at 0.32. */
+export function mimicFromFile({ id, name, here, bytes, lid = 'lid' }: MimicFromFile): FigureAsset {
+  let chest: Object3D | null = null
+  let coming: Promise<void> | null = null
+  return {
+    id, name, group: 'figure',
+    loading() {
+      if (chest || !here()) return null
+      return coming ??= bytes().then(readGlb).then(({ scene }) => { partOf(scene, lid); chest = skinned(scene) }).catch((error: unknown) => { coming = null; throw error })
+    },
+    build(look: Look) {
+      if (!chest) return mimic(look)
+      const box = chest.clone()
+      const top = partOf(box, lid)
+      top.removeFromParent()
+      return mimic(look, { box, lid: top })
     },
   }
 }

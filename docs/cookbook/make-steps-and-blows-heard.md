@@ -74,6 +74,7 @@ Nobody plays a sound here. A thing says what it is, the engine makes names of th
 | It arrives | `magic-<damage, word of the spell, healing, school>`, `magic` |
 | Ground appears whose look says `arrives` | `ground-<arrives>`, `ground` |
 | Somebody falls | `fall-<armor>`, `fall` |
+| Somebody [burns as in a cartoon](let-somebody-burn-in-a-cartoon.md) | `burnt-leap` or `magic-fire`, `burnt-poof`, `burnt-heap` or `fall` |
 | A chest is struck, something breaks, a trap goes off | `smash`, `break`, `trap` |
 | Somebody can go up a level | `level-up`. When it is played: [set-the-pace-of-levels.md](set-the-pace-of-levels.md) |
 

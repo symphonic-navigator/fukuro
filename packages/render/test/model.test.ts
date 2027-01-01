@@ -344,6 +344,41 @@ test('in a fight the legs go as fast as the ground goes by, and stand still when
   expect(step(0)[0]).toBe('idle')
 })
 
+test('whoever knows how to fall does it alone, once, and nobody lays them down', () => {
+  const actorWith = (seconds: Figure['seconds'], posture: ActorView['posture'] = 'standing') => {
+    const asked: [string, number][] = []
+    const figure: Figure = { object: new Group(), height: 1, falls: 'side', seconds: seconds!, pose: (name, t) => { asked.push([name, t]) } }
+    const view: ActorView = { id: 'a', look: { asset: 'figure.test' }, at: { x: 0, y: 0 }, space: 1, color: '#fff', label: 'A', posture }
+    const actor = new Actor(view, new Catalog([{ id: 'figure.test', name: 'Test', group: 'figure', build: () => figure } satisfies FigureAsset]))
+    return { actor, be: (now: ActorView['posture']) => actor.apply({ ...view, posture: now }), after: (seconds: number) => { for (let t = 0; t < seconds - 0.001; t += 0.1) actor.update(0.1, t); return asked.at(-1)! } }
+  }
+  const spider = actorWith({ fall: 2 })
+  expect(spider.after(0.2)[0]).toBe('idle')
+  spider.be('dead')
+  const [name, t] = spider.after(1)
+  expect([name, spider.actor.moving]).toEqual(['fall', true])
+  expect(t).toBeCloseTo(0.5)
+  expect(spider.after(1.5)).toEqual(['fall', 1])
+  expect([spider.actor.moving, spider.actor.body.rotation.z, spider.actor.body.rotation.x]).toEqual([false, 0, 0])
+  // Somebody has helped it up.
+  spider.be('standing')
+  expect(spider.after(1.5)[0]).toBe('idle')
+  // Whoever trips is not dead.
+  spider.be('prone')
+  expect(spider.after(1)[0]).toBe('idle')
+  expect(spider.actor.body.rotation.z).toBeGreaterThan(1)
+  // Whoever lies there already when the scene opens does not die once more.
+  expect(actorWith({ fall: 2 }, 'dead').after(0.1)).toEqual(['fall', 1])
+  const wolf = actorWith({}, 'dead')
+  expect(wolf.after(0.2)[0]).toBe('idle')
+  expect(wolf.actor.body.rotation.z).toBeGreaterThan(1)
+})
+test('a body that sways goes where its clip says', () => {
+  const figure = modelFigure(source({ ...INFO, sways: true }))
+  figure.pose('swing', 1)
+  expect(figure.object.getObjectByName('Hips')!.position.toArray()).toEqual([5, 0.5, 5])
+})
+
 test('whoever sneaks crouches, standing and walking, and never runs', () => {
   const asked: string[] = []
   const actorWith = (seconds: Figure['seconds']) => {

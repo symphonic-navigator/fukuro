@@ -10,7 +10,7 @@ import { ITEM_ART } from '@fukuro/ui/item-art'
 import { HELD } from './game/held.ts'
 
 const isRecord = (it: unknown): it is Record<string, unknown> => typeof it === 'object' && it !== null && !Array.isArray(it)
-const WORDS = { feature: ['glow', 'light', 'counts', 'looks', 'choices'], ancestry: ['beards', 'body', 'looks', 'choices', 'eyes', 'painted'], item: ['held', 'picture', 'sounds'], slot: ['picture'], 'hero-kind': ['outfit', 'cloth'], ground: ['like', 'color', 'sign', 'signColor', 'steps', 'arrives'] } as const
+const WORDS = { feature: ['glow', 'light', 'counts', 'looks', 'choices'], ancestry: ['beards', 'body', 'looks', 'choices', 'eyes', 'painted'], item: ['held', 'picture', 'sounds'], slot: ['picture'], 'hero-kind': ['outfit', 'cloth'], ground: ['like', 'color', 'sign', 'signColor', 'steps', 'arrives', 'ends'] } as const
 /** What people can have, for all of a people or to choose from. */
 const GROWN = { ears: EAR_KINDS, tail: TAIL_KINDS, wings: WING_KINDS, iris: IRIS_KINDS, pupil: PUPIL_KINDS, eyeGlow: GLOW_KINDS, scales: SCALE_KINDS, scaleSheen: SHEENS.map((id) => ({ id })) } as const
 /** These are colors. */
@@ -57,11 +57,16 @@ export function lookFaults(content: Content, catalog: Catalog, pictures: readonl
     if (words) for (const word of Object.keys(look)) oneOf(id, `look.${word}`, word, words, `a ${kind} has no word`)
     // What figures without sliders can wear or be is up to the figure.
     if (kind === 'creature' && look['asset'] !== undefined) oneOf(id, 'look.asset', look['asset'], figures, 'there is no figure')
+    if (kind === 'creature' && look['cries'] !== undefined) {
+      const burnt = isRecord(look['cries']) ? look['cries']['burnt'] : undefined
+      if (!Array.isArray(burnt) || burnt.length < 1 || burnt.length > 2 || burnt.some((it) => typeof it !== 'string')) faults.push(`${id}: look.cries: write one or two lines, { burnt: ["Hot! Hot!", "Oh."] }.`)
+    }
     if (kind !== 'creature' && look['outfit'] !== undefined) oneOf(id, 'look.outfit', look['outfit'], outfits, 'there are no clothes')
     if (kind === 'item' && look['held'] !== undefined) oneOf(id, 'look.held', look['held'], content.item(id).armor?.kind === 'shield' ? SHIELDS : Object.keys(HELD), 'no figure can hold')
     if ((kind === 'item' || kind === 'slot') && look['picture'] !== undefined) oneOf(id, 'look.picture', look['picture'], drawn, 'there is no picture')
     if (kind === 'feature' && look['light'] !== undefined && !COLOR.test(String(look['light']))) faults.push(`${id}: look.light: "${String(look['light'])}" is no color. Write it like "#cfeaff".`)
     if (kind === 'ground') {
+      if (look['ends'] !== undefined) oneOf(id, 'look.ends', look['ends'], ['burnt'], 'nobody can end')
       for (const word of ['like', 'sign']) if (look[word] !== undefined) oneOf(id, `look.${word}`, look[word], [...GROUND_PAINTS, ...paints].map((it) => it.name), 'nobody has painted a ground')
       for (const word of ['color', 'signColor']) if (look[word] !== undefined && !COLOR.test(String(look[word]))) faults.push(`${id}: look.${word}: "${String(look[word])}" is no color. Write it like "#3a2a12".`)
     }

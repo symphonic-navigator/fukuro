@@ -1,6 +1,7 @@
 // Lists to choose from: feats, skills, spells and whatever a class lets somebody pick. What stands on a card, by which tags one finds it, and what a press on it does.
 // Group and tags come from `shelf` in the content: docs/cookbook/sort-what-players-choose-from.md. No window here, and nothing about a hero who is made only.
-import { splitChoice, type Content, type Favor, type GameState, type LevelUp, type OutlookStep } from '@fukuro/rules'
+import { nameOfItem, roman, specOf } from '@fukuro/crpg'
+import { BAG, keeperOf, look, setsOf, splitChoice, weaponKind, type Content, type Favor, type GameState, type LevelUp, type OutlookStep } from '@fukuro/rules'
 import type { Pill } from '@fukuro/ui'
 import { isGlyph, type GlyphName } from '@fukuro/ui/glyphs'
 import { howOf } from '../gui/action-facts.ts'
@@ -103,6 +104,34 @@ export function featCards(sheet: LevelSheet, content: Content): Card[] {
 /** What a feat can be chosen for, such as weapons, and which of it is `there` already. Null: nothing has to be said. */
 export const forWhat = (content: Content, { id, had = [], only }: Pick<Card, 'id' | 'had' | 'only'>): (Named & { there: boolean })[] | null =>
   optionsAfter(content, id)?.filter((it) => only === undefined || only.includes(it.value)).map((it) => ({ ...it, there: had.includes(it.value) })) ?? null
+/** What the hero has of a kind: its name, and where it is. `sets`: the weapon sets it belongs to. None: it lies in the bag. */
+export interface Mine { name: string; sets: number[]; where: string }
+/** The weapons of a hero by what they are in the rules, and those in the bag that are in nobody else's sets. What is in a set comes first. */
+export function weaponsByKind(state: GameState, content: Content, hero: string): Map<string, Mine[]> {
+  const { list } = look(state, content, (w) => setsOf(w, hero))
+  const all = Object.values(state.items).flatMap((it) => {
+    if (!content.item(it.base).weapon) return []
+    const sets = list.flatMap((set, i) => (Object.values(set).includes(it.id) ? [i] : []))
+    const { where } = it
+    const near = sets.length > 0 || (where.at === 'in' ? where.container === BAG && [null, hero].includes(keeperOf(state, it.id)?.creature ?? null) : 'creature' in where && where.creature === hero)
+    const place = sets.length === 0 ? 'in the bag' : list.length === 1 ? 'in hand' : `in set ${sets.map(roman).join(', ')}`
+    return near ? [{ kind: weaponKind(content, it.base), name: nameOfItem(content, specOf(it)), sets, where: place }] : []
+  }).sort((a, b) => (a.sets[0] ?? Infinity) - (b.sets[0] ?? Infinity) || 0)
+  const kinds = new Map<string, Mine[]>()
+  for (const { kind, ...mine } of all) {
+    const others = kinds.get(kind) ?? []
+    if (!others.some((it) => it.name === mine.name && it.where === mine.where)) kinds.set(kind, [...others, mine])
+  }
+  return kinds
+}
+/** "Old Bell Clapper, in set I". The name is left out where it would only say the kind again. */
+export const mineWords = (label: string, mine: readonly Mine[]): string => mine.map((it) => (it.name === label ? it.where : `${it.name}, ${it.where}`)).join('; ')
+/** The same for the question which one: what is in a weapon set of the hero comes first, then what lies in the bag, and both say so. A bell clapper stands at the heavy mace, because that is what it is. */
+export function forWhich(state: GameState, content: Content, hero: string, card: Pick<Card, 'id' | 'had' | 'only'>): (Named & { there: boolean; mine: string | null; ready: boolean })[] {
+  const kinds = weaponsByKind(state, content, hero)
+  const rank = (it: { mine: string | null; ready: boolean }) => (it.ready ? 0 : it.mine !== null ? 1 : 2)
+  return (forWhat(content, card) ?? []).map((it) => { const mine = kinds.get(it.value); return { ...it, mine: mine ? mineWords(it.label, mine) : null, ready: mine?.some((m) => m.sets.length > 0) ?? false } }).sort((a, b) => rank(a) - rank(b))
+}
 /** What a press did: a new plan, a question that comes first, or why nothing happened. */
 export type Pressed = { plan: LevelUp; say?: string } | { ask: string } | { say: string }
 /** Takes a feat, or puts it back. It goes into the narrowest place where it fits, so that the wide ones stay free. */

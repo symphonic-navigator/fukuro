@@ -9,6 +9,7 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Actor, FOOT } from './actors.ts'
 import { Bearers, CARRIED_LIGHTS, type Glow } from './carried.ts'
+import { blacken, Blaze, BURNING, faceOf, PANIC, scorchedAt, SINGED } from './burning.ts'
 import { aimOf, type Aim } from './aim.ts'
 import { TableCamera, type CameraReport, type Cover } from './camera.ts'
 import type { Place } from './framing.ts'
@@ -887,7 +888,7 @@ export class Stage {
     if (!actor) return
     const early = cue.type === 'strike' && cue.rush ? RAISED : 0
     // Whoever rushes off is heard when they are off.
-    if (cue.type !== 'move' || !cue.rush) this.#sound(early > 0 ? { ...cue, sounds: cue.sounds?.map((it) => ({ ...it, at: Math.max(0, it.at - early) })) ?? [] } : cue, cue.type === 'strike' ? actor.figure.seconds?.[cue.style] ?? (cue.style === 'shoot' ? 0.55 : 0.5) : cue.type === 'cast' ? 0.8 : cue.type === 'posture' ? 0.35 : 0, () => actor.object.position)
+    if (cue.type !== 'move' || !cue.rush) this.#sound(early > 0 ? { ...cue, sounds: cue.sounds?.map((it) => ({ ...it, at: Math.max(0, it.at - early) })) ?? [] } : cue, cue.type === 'strike' ? actor.figure.seconds?.[cue.style] ?? (cue.style === 'shoot' ? 0.55 : 0.5) : cue.type === 'cast' ? 0.8 : cue.type === 'posture' ? 0.35 : cue.type === 'burnt' ? BURNING.over * Math.max(1, Number.isFinite(this.speed) ? this.speed : 1) : 0, () => actor.object.position)
     if (cue.type === 'move' && !cue.push) this.#accompany(cue.who)
     switch (cue.type) {
       case 'moment': {
@@ -1024,6 +1025,7 @@ export class Stage {
       case 'posture':
         actor.apply({ ...actor.view, posture: cue.posture })
         return this.#tween(0.35, () => {})
+      case 'burnt': return this.#burn(actor, cue)
       case 'health':
         actor.apply({ ...actor.view, health: cue.health })
         return
@@ -1036,6 +1038,78 @@ export class Stage {
         if (Number.isFinite(this.speed)) this.#labels.say(new Vector3(actor.object.position.x, actor.object.position.y + actor.height + 0.2, actor.object.position.z), cue.text, cue.tone, this.speed)
         return
     }
+  }
+  /** In lava, as in an early cartoon. */
+  async #burn(actor: Actor, cue: Extract<Cue, { type: 'burnt' }>): Promise<void> {
+    const end = () => {
+      actor.pace = actor.acting = null
+      actor.hop = 0
+      actor.tall = 1
+      const { remains: _, ...view } = actor.view
+      actor.apply(cue.stays ? { ...view, posture: cue.stays } : { ...view, posture: 'dead', remains: 'ashes' })
+    }
+    // Whoever skips only wants to know how it ends.
+    if (!Number.isFinite(this.speed)) return end()
+    const looks = this.follow !== 'never' && !this.still && !this.busy && !this.camera.loose
+    const { distance, raise } = this.camera
+    // Close enough to see the eyes, with room above for the leap and the words, and later for the heap.
+    if (looks) (this.#glance = null, this.camera.glide(actor.center.x, actor.center.y), this.camera.distance = Math.min(distance, Math.max(7, actor.height * 4.5)), this.camera.raise = raise + actor.height * 0.4)
+    actor.nameless = true
+    const from = actor.object.position.clone()
+    const blaze = new Blaze(actor.height, this.art === 'low' ? 7 : 16)
+    this.#effects.add(blaze.object)
+    const [here, seat] = [new Vector3(), new Vector3()]
+    let before = 0
+    const soot: { wash?: () => void } = {}
+    const cries = [...(cue.cries ?? [])]
+    const say = (high: number) => { const text = cries.shift(); if (text) this.#labels.say(here.copy(actor.object.position).setY(actor.object.position.y + high), text, 'grave', 1) }
+    const over = cue.stays ? SINGED : BURNING.over
+    // It is there to be laughed at, so it does not go by faster in a faster game.
+    await this.#tween(over, (t) => {
+      const now = t * over
+      const at = scorchedAt(now)
+      const passed = now - before
+      actor.object.position.set(from.x + at.x, actor.object.position.y, from.z + at.y)
+      actor.hop = at.up
+      actor.tall = at.tall
+      actor.pace = at.does === 'runs' ? PANIC : null
+      actor.acting = at.does === 'flies' ? { name: 'hurt', t: 0.5 } : null
+      if (at.does === 'runs') actor.face(at.way.x, at.way.y)
+      const eye = this.camera.camera.position
+      if (at.does === 'stares') actor.turnTo(eye.x, eye.z)
+      if (before < BURNING.leaps && now >= BURNING.leaps) say(actor.height + 0.5)
+      if (now >= BURNING.black && !soot.wash) {
+        soot.wash = blacken(actor.figure.object)
+        if (looks) this.camera.raise = raise
+        blaze.poof(here.copy(actor.object.position).setY(actor.object.position.y + actor.height * 0.35))
+      }
+      if (before < BURNING.falls && now >= BURNING.falls && !cue.stays) blaze.poof(here.copy(actor.object.position).setY(actor.object.position.y + 0.1), 9, 0.34)
+      if (before < BURNING.heap && now >= BURNING.heap) say(0.75)
+      actor.showAshes(at.heap)
+      if (at.does === 'is-gone') actor.tall = 0.001
+      const back = actor.body.rotation.y + Math.PI
+      const ground = here.copy(actor.object.position).setY(actor.object.position.y + at.up)
+      blaze.burn(ground, at.burns ? { x: Math.sin(back), y: Math.cos(back) } : null, now)
+      blaze.step(passed, at.burns ? seat.copy(ground).setY(ground.y + actor.figure.height * 0.6) : null)
+      // The eyes come down with the face, and lie on the heap in the end.
+      const face = faceOf(actor, eye)
+      const top = actor.object.position.y + 0.27 * Math.max(0.7, actor.view.space)
+      if (at.heap > 0) face.set(actor.object.position.x, Math.max(top, MathUtils.lerp(actor.object.position.y + actor.figure.height * 0.94, top, Math.min(1, (now - BURNING.falls) / 0.22))), actor.object.position.z).addScaledVector(seat.copy(eye).sub(face).setY(0).normalize(), MathUtils.lerp(actor.figure.height * 0.19, 0.24, at.heap))
+      blaze.look(face, at.eyes, eye)
+      before = now
+    }, Math.min(1, this.speed))
+    soot.wash?.()
+    actor.object.position.set(from.x, actor.object.position.y, from.z)
+    disposeAll(blaze.object)
+    actor.nameless = false
+    end()
+    // Whoever has taken the camera meanwhile keeps it.
+    if (!looks) return
+    this.camera.raise = raise
+    if (this.camera.loose || this.still) return
+    this.camera.distance = distance
+    const lead = this.#leading === null ? null : this.#actors.get(this.#leading)
+    if (lead) this.camera.glide(lead.center.x, lead.center.y)
   }
   /** A charge: they gather themselves, and then they are there. */
   async #dash(actor: Actor, cue: Extract<Cue, { type: 'move' }>): Promise<void> {
@@ -1370,7 +1444,7 @@ export class Stage {
   /** The place just above the head of a creature in the window, for what it says. */
   overHead(id: string): { x: number; y: number } | null {
     const found = this.#actors.get(id)
-    if (!found) return null
+    if (!found || found.nameless) return null
     const at = new Vector3(found.object.position.x, found.object.position.y + found.height * 1.12, found.object.position.z).project(this.camera.camera)
     const box = this.canvas.getBoundingClientRect()
     return { x: box.left + ((at.x + 1) / 2) * box.width, y: box.top + ((1 - at.y) / 2) * box.height }
