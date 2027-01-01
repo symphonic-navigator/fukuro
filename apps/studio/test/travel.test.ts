@@ -6,6 +6,7 @@ import { currentActor } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
 import { Session } from '../src/game/session.ts'
+import type { Line } from '../src/game/teller.ts'
 import type { Hit } from '@fukuro/render'
 import { Tale, type SavedTale, type TaleOptions } from '../src/story/tale.ts'
 
@@ -216,4 +217,23 @@ test('a game can do without warnings', async () => {
   const game = open({ told: [FRIENDS, { id: 'settings', 'warn-of-failing': false }] })
   await leave(game, 'out')
   expect(game.all.tale!.scene.name).toBe('Field')
+})
+
+test('whoever makes a remark finishes it on the way, and what still waited is said in the other scene', async () => {
+  const game = open()
+  const calls: string[][] = []
+  const bark = (lines: Line[]) => { calls.push(lines.map((l) => l.text)) }
+  const line = (who: string | null, text: string): Line => ({ id: text, who, text })
+  const at = { game: game.all.tale!.game, from: 'field' }
+  const world = () => ({ ids: game.ids, state: at.game.world.game })
+  const tale = game.start('yard', world(), { bark, arrived: { ...at, unsaid: [line(game.ids['brana']!, 'It is dark down here.'), line('left-behind', 'Wait for me!'), line(null, 'Water drips.')] } })
+  expect(tale.unsaid).toHaveLength(3)
+  await until(game.all, () => calls.length > 0)
+  expect(calls).toEqual([['It is dark down here.', 'Water drips.']])
+  expect(tale.unsaid).toEqual([])
+  tale.close(true)
+  expect(calls).toHaveLength(1)
+  // Whoever loads another game hears nothing more.
+  game.start('yard', world(), { bark }).close()
+  expect(calls.at(-1)).toEqual([])
 })

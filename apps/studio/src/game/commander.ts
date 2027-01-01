@@ -1,5 +1,5 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
-import { type Boon, averageHit, damageSpan, sees, foreseenStrikes, actionValue, aimProblem, targetProblem, type Foreseen, actionDc, Company, signsOf, type PlaceGains, type Together, type BattleMap, fixtureArea, fixtureRange, operateProblem, pendingWork, smashChance, smashProblem, type Work,
+import { attacksFully, type Boon, averageHit, damageSpan, sees, foreseenStrikes, actionValue, aimProblem, targetProblem, type Foreseen, actionDc, Company, signsOf, type PlaceGains, type Together, type BattleMap, fixtureArea, fixtureRange, operateProblem, pendingWork, smashChance, smashProblem, type Work,
   disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, auraOf, auraReach, aurasAround, type AuraReach, canReach, caughtBy, change, chargePath, chargeTrouble, currentActor, fullAttack, facesOf, goodFaces, hitChance, insteadOfAttack, isHarmful, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewDefensive, previewResistance, previewAid, previewSave, previewTouch, profile, rangeSquares, reachProblem, shortfall, space, threatenedSquares, threatLow, together,
   spellbooks, tagsOf, unmoved, weaponSquares, worksWithoutRoll, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type MoveOption, type Peril, type Options, type Point, type SpellOption, type Victim, type World, } from '@fukuro/rules'
 import { spanWords } from '../gui/action-facts.ts'
@@ -56,7 +56,7 @@ interface Goal {
   /** Too far away from these all the same: asked first, because it is quick. */
   reach?: { of: readonly string[]; feet: number }
   /** Whether it also does all it is made for there. Such a place comes first, as long as nothing bad lies on the way. */
-  whole?: (at: Point) => boolean
+  whole?: (move: MoveOption) => boolean
   /** It lowers their guard: better beside nobody. */
   open?: boolean
   /** Only a wish, for whoever could do it from here as well: nothing is risked for it. */
@@ -270,8 +270,6 @@ export class Commander<B extends Board = Session> {
     this.#stand = this.#standingAt(at)
     try { return ask() } finally { this.#stand = before }
   }
-  /** How near whoever acts wants to be before they shoot with something of these tags, in feet. 0: as far away as it reaches. They walk there only if it costs them nothing else. */
-  within: (actor: string, tags: readonly string[]) => number = () => 0
   get options(): Options | null { return this.#known().options }
   #known() {
     const { state } = this.session.snapshot
@@ -352,7 +350,7 @@ export class Commander<B extends Board = Session> {
       case 'attack': {
         if (ability.weapon === null) return null
         const { fullAttack } = this.options ?? {}
-        if (this.attacksLeft && !shortcut.thrown && fullAttack!.slots.some((s) => s.weapon === ability.weapon)) return { kind: 'full-attack', style: [] }
+        if (this.attacksLeft && !shortcut.thrown && (ability.weapon === this.#read((w) => mainWeapon(w, this.actor!)) || fullAttack!.slots.some((s) => s.weapon === ability.weapon))) return { kind: 'full-attack', style: [] }
         return { kind: 'attack', weapon: ability.weapon, thrown: shortcut.thrown }
       }
       case 'full-attack': return { kind: 'full-attack', style: shortcut.style }
@@ -450,6 +448,7 @@ export class Commander<B extends Board = Session> {
     const aim = this.aiming()
     if (aim && aim.option.kind !== 'place') return this.#aimHint(aim, this.hit!, actor!)
     const { kind } = would
+    if (kind === 'attack' && this.#fully(would, options!)) return this.#attackHint({ type: 'full-attack', actor: actor!, target, style: [], index: 0 }, options!)
     if (kind === 'attack') return this.#attackHint({ type: 'attack', actor: actor!, target, weapon: would.weapon, thrown: would.thrown }, options!)
     if (kind === 'full-attack') return this.#attackHint({ type: 'full-attack', actor: actor!, target, style: would.style, index: 0 }, options!)
     if (kind === 'charge' || kind === 'trip' || kind === 'disarm' || kind === 'bull-rush') return this.#maneuverHint(kind, target)
@@ -990,7 +989,7 @@ export class Commander<B extends Board = Session> {
     const p = { actor, action, casterLevel: aim.casterLevel }
     const works = (w: World) => all.every((id) => targetProblem(w, p, id) === null)
     const goal: Goal = { key: `${aim.id} ${aim.casterLevel} ${[...new Set(all)].sort().join()}`, cost: option.cost, works, open: this.#lowersGuard(aim), reach: { of: all, feet: option.range } }
-    if (!all.every((id) => option.targets.find((t) => t.target === id)?.problem === null)) return this.#goTo({ ...goal, ...(all.length === 1 ? { whole: (at: Point) => this.#lacks(aim, all[0]!, at) === null } : {}) }, options)
+    if (!all.every((id) => option.targets.find((t) => t.target === id)?.problem === null)) return this.#goTo({ ...goal, ...(all.length === 1 ? { whole: ({ at }: MoveOption) => this.#lacks(aim, all[0]!, at) === null } : {}) }, options)
     return action.attack === 'ranged-touch' ? this.#goNearer(goal, all, tagsOf(action), options) : null
   }
   /** A spell for which somebody beside them could strike first. */
@@ -1018,7 +1017,7 @@ export class Commander<B extends Board = Session> {
       return theirs.some((square) => area.has(space.keyOf(square)))
     }
     if (this.#read(reaches)) return { command }
-    const way = this.#goTo({ ...goal, works: reaches, whole: (from) => this.#from(from, () => this.#caught(aim.id, aim.casterLevel, at)).others.length === 0 }, options)
+    const way = this.#goTo({ ...goal, works: reaches, whole: ({ at: from }) => this.#from(from, () => this.#caught(aim.id, aim.casterLevel, at)).others.length === 0 }, options)
     return way ? { command: way, then: command } : { command }
   }
   /** The armed trap one points at, on the ground or on a thing, if the party knows of it. */
@@ -1066,7 +1065,8 @@ export class Commander<B extends Board = Session> {
       return walk ?? { problem: type !== 'charge' && problem === 'out of reach' ? outOfReach(options) : problem ?? 'cannot be a target' }
     }
     if (armed?.kind === 'charge' || armed?.kind === 'trip' || armed?.kind === 'disarm' || armed?.kind === 'bull-rush') return from(options[armed.kind], armed.kind)
-    if (armed?.kind === 'full-attack' || (options.fullAttack.running && options.fullAttack.problem === null && armed === null)) {
+    const fully = this.#fully(armed, options)
+    if (armed?.kind === 'full-attack' || fully || (options.fullAttack.running && options.fullAttack.problem === null && armed === null)) {
       if (options.fullAttack.problem) return { problem: options.fullAttack.problem }
       const style = armed?.kind === 'full-attack' ? armed.style : []
       const command = (index: number) => ({ type: 'full-attack', actor, target, style, index }) as const
@@ -1077,7 +1077,9 @@ export class Commander<B extends Board = Session> {
       const way = !here ? this.#goTo(goal, options) : shot!.ranged ? this.#goNearer(goal, [target], shot!.tags, options) : null
       const end = way ? way.path.at(-1)! : null
       const there = end ? look(this.#standingAt(end), this.session.content, (w) => this.#slotIn(w, target, options, style)) : here
-      return !there ? { problem: 'out of reach' } : way ? { command: way, then: command(there.index) } : { command: command(there.index) }
+      if (there) return way ? { command: way, then: command(there.index) } : { command: command(there.index) }
+      // Whoever only has it switched on walks up to them for a single one.
+      if (!fully || options.fullAttack.running) return { problem: 'out of reach' }
     }
     const choice = armed?.kind === 'attack' ? options.attacks.find((a) => a.weapon === armed.weapon && a.thrown === armed.thrown) : options.attacks.find((a) => !a.thrown)
     if (!choice) return null
@@ -1092,6 +1094,11 @@ export class Commander<B extends Board = Session> {
     const charge = options.charge.find((t) => t.target === target)
     return { problem: charge && charge.problem === null ? `${problem}, but a charge would do it` : problem === 'out of reach' ? outOfReach(options) : problem }
   }
+  /** Whether a plain attack begins a full one or goes on with it, because whoever strikes has it switched on, such as Rapid Shot or both weapons. */
+  #fully(armed: Armed | null, { actor, fullAttack }: Options): boolean {
+    if (fullAttack.problem !== null || (fullAttack.slots.length < 2 && !fullAttack.running) || (armed !== null && (armed.kind !== 'attack' || armed.thrown))) return false
+    return this.#read((w) => (armed === null || armed.weapon === mainWeapon(w, actor)) && attacksFully(w, actor))
+  }
   /** Where one could go first and still do it. A 5-foot step takes no time, so that is possible whenever a step is. */
   #waysBefore(options: Options, cost: Cost): Options['moves'] {
     const leaves = leavesFor(options.turn, cost)
@@ -1103,13 +1110,16 @@ export class Commander<B extends Board = Session> {
   }
   /** Up to them and then the blow, or near enough for the shot, if both fit into the turn. */
   #goAndStrike(target: string, weapon: string, thrown: boolean, then: AnyCommand, options: Options): Intent | null {
-    const way = this.#goTo(this.#shotAt(target, weapon, thrown), options)
+    // With Cleave switched on, rather to where the blow goes on, unless the way there is more dangerous.
+    const more = this.#read((w) => w.actives(options.actor).some(({ feature }) => feature.attacksAs !== undefined))
+    const whole = ({ at, path }: MoveOption) => this.risks(path).length === 0 && look(this.#standingAt(at), this.session.content, (w) => insteadOfAttack(w, options.actor, target, weapon, thrown)) !== null
+    const way = this.#goTo({ ...this.#shotAt(target, weapon, thrown), ...(more ? { whole } : {}) }, options)
     return way ? { command: way, then } : null
   }
   /** Nearer to all of them than they have to be, because whoever shoots wants it so. */
   #goNearer(goal: Goal, all: readonly string[], tags: readonly string[], options: Options): Walk | null {
     const { actor } = options
-    const feet = this.within(actor, tags)
+    const feet = this.#read((w) => Number(w.rule(actor, 'comes-within', { tags: [...tags, 'ranged'] })))
     const near = (w: World) => all.every((id) => w.distance(actor, id) <= feet)
     return feet <= 0 || this.#read(near) ? null : this.#goTo({ ...goal, key: `${goal.key} within ${feet}`, works: (w) => near(w) && goal.works(w), wish: true }, options)
   }
@@ -1144,7 +1154,7 @@ export class Commander<B extends Board = Session> {
     })
     const there = (move: MoveOption) => look(this.#standingAt(move.at), this.session.content, works)
     // Never through something bad, only to do more.
-    const full = whole && ways.find((move) => !move.harmful && there(move) && whole(move.at))
+    const full = whole && ways.find((move) => !move.harmful && there(move) && whole(move))
     const best = full ?? ways.find(there) ?? null
     known.walks.set(id, best)
     return best
@@ -1184,7 +1194,7 @@ export class Commander<B extends Board = Session> {
     else if (!this.#agreed(intent)) return
     this.#done()
     if (hit?.actor && this.#read((w) => !w.isAlly(this.actor!, hit.actor!))) this.#eyed = hit.actor
-    const keep = (intent.then ?? intent.command).type === 'full-attack' ? this.armed : null
+    const keep: Armed | null = (intent.then ?? intent.command).type !== 'full-attack' ? null : this.armed?.kind === 'attack' ? { kind: 'full-attack', style: [] } : this.armed
     this.chosen = []
     this.armed = keep
     this.#next = intent.then ? { actor: this.actor!, command: intent.then } : null
@@ -1870,6 +1880,8 @@ export class Commander<B extends Board = Session> {
       const low = threatLow(w, actor, p, { tags: preview.tags, target: command.target, weapon: p.ref })
       // What a stance makes of it, such as a cleave.
       const instead = command.type === 'attack' ? insteadOfAttack(w, actor, command.target, slot.weapon, thrown) : null
+      // Switched on, but there is no time for all of them.
+      const all = command.type === 'attack' && !thrown && !instead && slot.weapon === mainWeapon(w, actor) && attacksFully(w, actor) ? slotsOf(w, actor, []).length : 0
       const lying = preview.parts.filter((it) => it.source === 'feature.prone').reduce((n, it) => n + it.value, 0)
       return {
         title: `${p.name}: ${w.name(command.target)}`, chance: hitChance(w, preview, actor),
@@ -1877,6 +1889,7 @@ export class Commander<B extends Board = Session> {
         lines: [
           `${signed(preview.bonus)} against AC ${preview.ac}`, ...(p.dice === '0' ? ['No damage', ...this.#bringsWith(w, actor, p.ref)] : [`${p.dice}${damage.total ? ` ${signed(damage.total)}` : ''} damage, ${Math.floor(averageHit(w, actor, command.target, preview))} on average, ${low < 20 ? `${low}–20` : '20'}/×${p.crit[1]}`]),
           ...(preview.veil ? [this.#veiled(preview.veil)] : []),
+          ...(all > 1 ? [`One attack only. All ${all} take the whole turn`] : []),
           ...(instead ? [`${instead.name}: ${instead.text}`] : []),
           ...(options.lies ? [`From the ground${lying ? `: ${signed(lying)} to hit` : ''}`] : []),
           ...(full ? [attacksWords((options.fullAttack.running ? options.fullAttack.slots : slotsOf(w, actor, style)).length, options.fullAttack.running)] : []),

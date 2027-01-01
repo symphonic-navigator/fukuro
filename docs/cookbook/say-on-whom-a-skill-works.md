@@ -97,7 +97,7 @@ You say the condition once. The rings, the words beside the pointer, the minds o
    - Between fights nobody walks for a spell by themselves. Blows do: the fight begins first.
    - The player sees the way, the square and the range from there beforehand. Chance and damage are those from there as well.
    - `refuses` is asked as if they stood there already, like `lacks`.
-   - Somebody wants to be nearer than they have to be, such as for a bonus at short range? `commander.within = (actor, tags) => 30` says so in feet, with the tags of the shot. It is only a wish: without the time, or if somebody may strike on the way, they shoot from where they stand.
+   - Somebody wants to be nearer than they have to be, such as for a bonus at short range? The rule `comes-within` says so in feet, [as the switch of Point-Blank Shot does](change-what-an-attack-does.md). It is only a wish: without the time, or if somebody may strike on the way, they shoot from where they stand.
 
 9. Who may strike on the way: a red arrow from each of them to the place where they would, with their chance to hit. It is there for every walk, charge, shot and spell that lowers the guard, and you do nothing for it.
 

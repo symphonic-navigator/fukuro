@@ -66,6 +66,12 @@ describe('character', () => {
     expect(choices(0).size).toBe(1)
     expect(choices(1).size).toBeGreaterThan(2)
   })
+  it('switches a stance on that makes the whole turn worth more, such as one more shot', () => {
+    const g = arena({ hero: { is: 'wizard:5', at: [8, 10] }, foe: { is: 'ranger:5', at: [13, 10], side: 'monsters' } }).turnOf('foe')
+    const done = Array.from({ length: 5 }, () => g.next().thought.command)
+    expect(done).toContainEqual(expect.objectContaining({ type: 'use', action: 'action.rapid-shot' }))
+    expect(done.filter((it) => it.type === 'full-attack')).toHaveLength(2)
+  })
   it('a zombie walks on easy exactly as on normal', () => {
     const walk = (difficulty: (typeof DIFFICULTIES)[keyof typeof DIFFICULTIES]) => {
       const g = arena({ hero: { is: 'fighter:3', at: [3, 10] }, other: { is: 'rogue:3', at: [6, 4] }, zombie: { is: 'creature.zombie', at: [16, 10] } }, { difficulty })

@@ -1,0 +1,8 @@
+id: action.point-blank-shot
+name: Point-Blank Shot
+shelf: [Ranged, Accuracy, Damage]
+text: "Switched on, whoever shoots comes within 30 feet first, if the move action is enough and nobody can strike on the way. The +1 within 30 feet counts either way."
+cost: free
+target: { kind: self }
+toggle: feature.point-blank-stance
+glyph: bow

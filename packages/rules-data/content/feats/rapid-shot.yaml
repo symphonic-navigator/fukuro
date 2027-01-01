@@ -1,10 +1,9 @@
 id: feature.rapid-shot
 name: Rapid Shot
-text: One more ranged attack in a full attack, but all of them at -2.
+text: A switch. One more ranged attack in a full attack, but all of them at -2.
 kind: feat
-tags: [combat-feat, full-attack-style]
+tags: [combat-feat]
 prerequisites: [{ value: score.dex, min: 13 }, { feature: feature.point-blank-shot }]
-on:
-  attacks.assembling: { handler: extra-attack, params: { penalty: -2, style: true, ranged: true } }
+actions: [action.rapid-shot]
 glyph: volley
-shelf: [Ranged, Damage]
+shelf: [Ranged, Damage, Switch on and off]
