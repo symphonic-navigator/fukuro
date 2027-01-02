@@ -94,6 +94,30 @@ export const TASKS: Task[] = [
     },
   },
   {
+    name: 'Read a long text to its end, and answer', scene: 'dry-cellar-tavern', run: async (player) => {
+      const to = await towards(player, `${TALE}.middleOf('odo')`)
+      await player.do('Walk there', async (hands) => {
+        hands.push('left', to)
+        await player.until('somebody to talk to', 'studio.deeds().a?.words === "Talk"')
+      }, { often: true })
+      await player.do('Talk', (hands) => hands.tap('a'), { often: true })
+      await player.until('they talk', `${TALE}.talk && !${TALE}.busy`)
+      // Longer than the window, whatever stands in the story.
+      await player.ask(`(() => {
+        const { tale } = studio, last = tale.lines.at(-1)
+        tale.lines = [...tale.lines, ...Array.from({ length: 8 }, (_, i) => ({ ...last, id: last.id + 1 + i, text: 'It is a long story, and it takes its time. '.repeat(5) }))]
+        studio.set({})
+      })()`)
+      await player.until('there is more to read', `${TALE}.readOn`, 2)
+      await player.do('Read on to the end', async (hands) => {
+        for (let i = 0; i < 12 && await player.ask<boolean>(`Boolean(${TALE}.readOn)`); i++) (hands.tap('a'), hands.wait(0.4))
+      }, { often: true })
+      const said = await player.ask<number>(`${TALE}.lines.length`)
+      await player.do('Answer', async (hands) => { await player.says('a', /Say it/); hands.tap('a') }, { often: true })
+      await player.until('the answer is heard', `${TALE}.lines.length !== ${said}`, 2)
+    },
+  },
+  {
     name: 'Choose what to do when enemies come in sight', scene: 'night-at-the-well', run: async (player) => {
       await player.until('time stands still', `${TALE}.meeting`, 5)
       await player.do('Strike first', async (hands) => { await player.says('x', /Strike first/); hands.tap('x') }, { often: true })
