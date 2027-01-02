@@ -2,8 +2,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { bytesOf, fetchFilesWith } from '@fukuro/assets-heroes'
+import { build } from 'vite'
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { bundled, bundleOf, bundles, bundlesIn, forgetBundles } from '../bundles.ts'
+import { besideThePage, bundled, bundleOf, bundles, bundlesIn, forgetBundles } from '../bundles.ts'
 
 const dir = mkdtempSync(join(tmpdir(), 'fukuro-lines-'))
 const names = Array.from({ length: 40 }, (_, i) => `line-word-${i}~abc${100 + i}.mp3`)
@@ -66,4 +67,26 @@ test('a bundle that could not be fetched is asked for again', async () => {
   fetchFilesWith(async () => { if (++calls === 1) throw new Error('offline'); return new Uint8Array([1, 2, 3]).buffer })
   await expect(bytesOf('file:files/lines-01.mp3#0-2')).rejects.toThrow('offline')
   expect([...new Uint8Array(await bytesOf('file:files/lines-01.mp3#1-3'))]).toEqual([2, 3])
+})
+test('recordings of a built Studio lie beside the page as they are, if somebody asks for it', async () => {
+  writeFileSync(join(dir, 'main.js'), `globalThis.all = [() => import("./${names[0]}?inline"), () => import("./music-hearth.mp3?inline")]`)
+  const made = async () => {
+    const { output } = (await build({ configFile: false, root: dir, logLevel: 'silent', plugins: [besideThePage(), bundles()], build: { write: false, rolldownOptions: { input: join(dir, 'main.js') } } })) as Extract<Awaited<ReturnType<typeof build>>, { output: unknown }>
+    return { scripts: output.filter((it) => it.type === 'chunk').map((it) => it.fileName), sounds: output.filter((it) => it.fileName.endsWith('.mp3')), code: output.flatMap((it) => (it.type === 'chunk' ? [it.code] : [])).join('\n') }
+  }
+  const usual = await made()
+  expect(usual.sounds).toEqual([])
+  expect(usual.code).toContain('data:audio/mpeg;base64,')
+  vi.stubEnv('FUKURO_SOUNDS_BESIDE', '1')
+  const { sounds, code, scripts } = await made()
+  // No script for each of them: there may be a thousand.
+  expect(scripts).toHaveLength(1)
+  expect(code).not.toContain('base64')
+  expect(sounds).toHaveLength(2)
+  const of = (start: string) => sounds.find((it) => it.fileName.startsWith(`files/${start}`)) as { fileName: string; source: Uint8Array }
+  expect(Buffer.from(of('music-hearth').source).toString()).toBe('long')
+  expect(code).toContain(`file:${of('music-hearth').fileName}`)
+  const { data, from, to } = bundled(join(dir, names[0]!))!
+  expect(Buffer.from(of('lines-').source).equals(data)).toBe(true)
+  expect(code).toContain(`file:${of('lines-').fileName}#${from}-${to}`)
 })

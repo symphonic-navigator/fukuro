@@ -1,5 +1,6 @@
 import game from 'virtual:game'
 import written from 'virtual:rules-data'
+import { fetchFilesWith } from '@fukuro/assets-heroes'
 import { DifficultySchema, lay } from '@fukuro/rules'
 import { setUiScale, skinOf } from '@fukuro/ui'
 import { artifactKeeper, PlayLog, watchPage } from '@fukuro/blackbox'
@@ -20,6 +21,12 @@ import { App } from './ui/App.tsx'
 import { Workshop, type Draft } from './workshop.ts'
 import { Net } from './ui/Reports.tsx'
 
+// Only a page that was built with its recordings beside it asks for any.
+fetchFilesWith(async (name) => {
+  const answer = await fetch(name)
+  if (!answer.ok) throw new Error(`"${name}" could not be fetched: ${answer.status}`)
+  return answer.arrayBuffer()
+})
 const studio = new Studio()
 Object.assign(globalThis, { studio })
 setUiScale(studio.settings.size)
