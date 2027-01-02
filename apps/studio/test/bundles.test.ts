@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { bytesOf, fetchFilesWith } from '@fukuro/assets-heroes'
@@ -89,4 +89,20 @@ test('recordings of a built Studio lie beside the page as they are, if somebody 
   const { data, from, to } = bundled(join(dir, names[0]!))!
   expect(Buffer.from(of('lines-').source).equals(data)).toBe(true)
   expect(code).toContain(`file:${of('lines-').fileName}#${from}-${to}`)
+})
+test('short sounds whose names begin with the same word travel together, long ones and those of other folders alone', async () => {
+  const sounds = join(dir, 'sounds')
+  mkdirSync(sounds)
+  const put = (name: string, size: number, fill: number) => writeFileSync(join(sounds, name), Buffer.alloc(size, fill))
+  put('step-grass-1.mp3', 900, 1); put('step-stone-1.mp3', 800, 2); put('step-march.mp3', 400_000, 3); put('owl-1.mp3', 700, 4); put('thunder.mp3', 700, 5)
+  expect(bundleOf(join(sounds, 'step-stone-1.mp3'))).toEqual({ name: 'sounds-step', files: ['step-grass-1.mp3', 'step-stone-1.mp3'] })
+  for (const alone of ['step-march.mp3', 'owl-1.mp3', 'thunder.mp3']) expect(bundleOf(join(sounds, alone)), alone).toBeNull()
+  const { data, from, to } = bundled(join(sounds, 'step-stone-1.mp3'))!
+  expect(Buffer.from(data.subarray(from, to)).equals(Buffer.alloc(800, 2))).toBe(true)
+  writeFileSync(join(dir, 'step-one.mp3'), 'x'); writeFileSync(join(dir, 'step-two.mp3'), 'y')
+  expect(bundleOf(join(dir, 'step-one.mp3'))).toBeNull()
+  const { transform, resolveId, load } = bundles()
+  const { code } = transform(`import("${join(sounds, 'step-grass-1.mp3')}?inline")`, join(dir, 'virtual.js'))!
+  const script = load(resolveId(/import\("(virtual:[^"]*)"\)/.exec(code)![1]!)!)!
+  expect(Object.keys(JSON.parse(script.slice('export default '.length)))).toEqual(['step-grass-1.mp3', 'step-stone-1.mp3'])
 })

@@ -3,6 +3,9 @@ import { AnimationClip, Color, Group, LoadingManager, MathUtils, Matrix4, Mesh, 
 import { dot, float, max, mix, normalize, smoothstep, texture, uniform, vec3, vertexColor } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
+// The usual decoder is WebAssembly, which neither the sandbox of a finished game nor every page that takes one allows. This one is plain script. The package does not offer it by name.
+// @ts-expect-error It has no types.
+import { MeshoptDecoder } from '../node_modules/meshoptimizer/meshopt_decoder_reference.js'
 import type { Baked, Mover, Stance } from '@fukuro/movement'
 import { LASTING, type Figure, type FigureAsset, type PoseName, type Sitting } from './catalog.ts'
 import { treadOf, type Tread } from './steps.ts'
@@ -77,7 +80,7 @@ export function readGlb(bytes: ArrayBuffer): Promise<{ scene: Object3D; animatio
     // The loader asks once, at the start, how to decode pictures. Bitmaps would be fetched, plain images are not.
     const bitmap = globalThis.createImageBitmap
     Object.assign(globalThis, { createImageBitmap: undefined })
-    const reading = new GLTFLoader(manager).parseAsync(bytes, '')
+    const reading = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes, '')
     Object.assign(globalThis, { createImageBitmap: bitmap })
     const { scene, animations } = await reading
     return { scene, animations }

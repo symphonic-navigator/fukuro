@@ -12,6 +12,7 @@ import { gameCode } from '../studio/code-plugin.ts'
 import { ENGINE, placesIn, type GameFolder } from '../studio/game-folder.ts'
 import { game as gameModule } from '../studio/game-plugin.ts'
 import { looks } from '../studio/interface-plugin.ts'
+import { asText, readLight } from '../studio/lighter.ts'
 import { maps } from '../studio/maps-plugin.ts'
 import { movements } from '../studio/movements-plugin.ts'
 import { music } from '../studio/music-plugin.ts'
@@ -33,7 +34,7 @@ const KNOWN = new Set(['.mp3', '.ogg', '.wav', '.webm', '.mp4', '.webp', '.png',
 export function forTheWeb(path: string, data: Uint8Array): { name: string; data: string | Uint8Array } {
   const ending = extname(path)
   const name = `files/${basename(path, ending).replace(/[^\w-]/g, '-')}-${hash(data)}${ending}`
-  return KNOWN.has(ending.toLowerCase()) ? { name, data } : { name: `${name}.base64.json`, data: JSON.stringify({ file: basename(path), base64: Buffer.from(data).toString('base64') }) }
+  return KNOWN.has(ending.toLowerCase()) ? { name, data } : { name: `${name}.base64.json`, data: JSON.stringify({ file: basename(path), packed: asText(data) }) }
 }
 /** Models and recordings lie beside the page and not inside of the script. The game gets their names and asks the shell for them. */
 function beside(files: Files): Plugin {
@@ -47,7 +48,7 @@ function beside(files: Files): Plugin {
       const found = await this.resolve(id.slice(0, -'?inline'.length), from, { skipSelf: true })
       return found && `\0beside:${found.id}.js`
     },
-    load(id) {
+    async load(id) {
       if (!id.startsWith('\0beside:')) return null
       const path = id.slice('\0beside:'.length, -'.js'.length)
       const bundle = bundled(path)
@@ -57,7 +58,7 @@ function beside(files: Files): Plugin {
         files.set(name, bundle.data)
         return `export default ${JSON.stringify(`file:${name}#${bundle.from}-${bundle.to}`)}`
       }
-      const { name, data } = forTheWeb(path, readFileSync(path))
+      const { name, data } = forTheWeb(path, await readLight(path))
       files.set(name, data)
       return `export default ${JSON.stringify(`file:${name}`)}`
     },

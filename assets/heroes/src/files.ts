@@ -18,12 +18,15 @@ export const fetchFilesWith = (get: typeof fetchBytes): void => { fetchBytes = g
 const loads = new Map<string, { come: number; size: number }>()
 export const heardOf = (name: string, come: number, size: number): void => { if (!name.endsWith('.mp3')) loads.set(name, { come, size }) }
 export const fetched = (): { come: number; size: number } => { const all = [...loads.values()]; return { come: all.reduce((sum, it) => sum + it.come, 0), size: all.reduce((sum, it) => sum + it.size, 0) } }
-/** Not every place on the web gives a model to visitors, so it travels as text: `{ file, base64 }`. */
+/** Not every place on the web gives a model to visitors, so it travels as text: `{ file, packed }`, as `asText` in apps/studio/lighter.ts makes it. */
 const AS_TEXT = '.base64.json'
+/** How the address of a file begins that is packed inside of a script. */
+const PACKED = 'data:application/x-deflate;base64,'
 const fromText = (text: string): ArrayBuffer => Uint8Array.from(atob(text), (char) => char.charCodeAt(0)).buffer
+const unpacked = (text: string): Promise<ArrayBuffer> => new Response(new Blob([fromText(text)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()
 /** Small files lie together in bundles. The last few stay here, because who has said one line will soon say another. */
 const bundles = new Map<string, Promise<ArrayBuffer>>()
-const KEPT = 12
+const KEPT = 20
 function bundle(name: string): Promise<ArrayBuffer> {
   const all = bundles.get(name) ?? fetchBytes(name)
   bundles.delete(name)
@@ -36,8 +39,8 @@ function bundle(name: string): Promise<ArrayBuffer> {
 export async function bytesOf(text: string): Promise<ArrayBuffer> {
   if (text.startsWith('file:')) {
     const [, name = '', from, to] = /^file:([^#]*)(?:#(\d+)-(\d+))?$/.exec(text) ?? []
-    if (name.endsWith(AS_TEXT)) return fromText((JSON.parse(new TextDecoder().decode(await fetchBytes(name))) as { base64: string }).base64)
+    if (name.endsWith(AS_TEXT)) return unpacked((JSON.parse(new TextDecoder().decode(await fetchBytes(name))) as { packed: string }).packed)
     return from === undefined ? fetchBytes(name) : (await bundle(name)).slice(Number(from), Number(to))
   }
-  return fromText(text.slice(text.indexOf(',') + 1))
+  return text.startsWith(PACKED) ? unpacked(text.slice(PACKED.length)) : fromText(text.slice(text.indexOf(',') + 1))
 }
