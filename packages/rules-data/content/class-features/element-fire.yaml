@@ -1,0 +1,6 @@
+id: feature.element-fire
+name: Element of Fire
+text: "Your spells that do damage by energy do it by fire, unless you want it otherwise."
+kind: class-feature
+rules: [{ rule: energy-of-spells, set: fire, when: { not: { has: feature.keeping-the-element } } }]
+glyph: flame

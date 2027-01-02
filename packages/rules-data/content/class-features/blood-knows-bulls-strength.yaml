@@ -1,0 +1,7 @@
+id: feature.blood-knows-bulls-strength
+name: "Blood Magic: Bull's Strength"
+text: "You know Bull's Strength without learning it. It was in the blood."
+kind: class-feature
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.sorcerer, spells: { action.bulls-strength: 2 } } }
+glyph: bull

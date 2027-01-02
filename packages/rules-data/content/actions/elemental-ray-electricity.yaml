@@ -1,0 +1,9 @@
+id: action.elemental-ray-electricity
+name: Elemental Ray
+shelf: [Damage, Ranged]
+text: "A ray of electricity flies up to 30 feet, for 1d6 and 1 per two levels."
+target: { kind: creature, who: enemies, range: 30 }
+attack: ranged-touch
+uses: elemental-ray
+damage: [{ dice: 1d6, bonus: "floor(class.sorcerer / 2)", type: electricity }]
+glyph: ray

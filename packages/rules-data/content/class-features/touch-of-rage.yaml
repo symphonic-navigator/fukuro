@@ -1,0 +1,7 @@
+id: feature.touch-of-rage
+name: Touch of Rage
+text: "A touch that puts a friend in a rage for a round, 3 and your Charisma bonus times a day."
+kind: class-feature
+resources: { touch-of-rage: { max: "3 + mod.cha", per: rest } }
+actions: [action.touch-of-rage]
+glyph: rage

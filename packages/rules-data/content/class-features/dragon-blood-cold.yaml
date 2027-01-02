@@ -1,8 +1,6 @@
 id: feature.dragon-blood-cold
 name: Blood of Cold
-text: "Your spells of cold hurt for 1 more per die. From level 3 on resistance 5 against cold."
+text: "Your spells of cold hurt for 1 more per die."
 kind: class-feature
-modifiers:
-  - { stat: damage.die, value: 1, when: { tag: cold } }
-  - { stat: resist.cold, value: 5, when: { at-least: [class.sorcerer, 3] } }
+modifiers: [{ stat: damage.die, value: 1, when: { tag: cold } }]
 glyph: frost

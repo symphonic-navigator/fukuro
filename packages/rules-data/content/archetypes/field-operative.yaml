@@ -1,0 +1,15 @@
+id: archetype.field-operative
+name: Field Operative
+text: "A ranger who tracks people, not animals. Has a name for every town, a file on every enemy, and never leaves a loose end."
+of: class.ranger
+removes: [feature.wild-empathy, feature.hunters-bond]
+without: [favored-enemy, favored-enemy-better, favored-terrain, hunters-bond]
+adds:
+  1: [feature.cover-identity, feature.dossier]
+  4: [feature.loose-ends]
+choices:
+  tradecraft: { at: [3], tag: tradecraft, name: Tradecraft, text: "What nobody teaches you in the woods." }
+ahead:
+  - { at: [8, 13, 18], name: Tradecraft, text: "One more trick of the trade.", choice: true, of: tradecraft }
+  - { at: [8, 12, 16, 20], name: "Loose Ends {n}d6", from: 2, text: "More damage against whoever did not see you coming.", of: feature.loose-ends }
+  - { at: [10, 15, 20], name: "Dossier +{n}", from: 3, text: "You know even more about them.", of: feature.dossier }

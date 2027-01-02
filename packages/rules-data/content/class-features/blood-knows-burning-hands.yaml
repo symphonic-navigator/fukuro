@@ -1,0 +1,7 @@
+id: feature.blood-knows-burning-hands
+name: "Blood Magic: Burning Hands"
+text: "You know Burning Hands without learning it. It was in the blood."
+kind: class-feature
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.sorcerer, spells: { action.burning-hands: 1 } } }
+glyph: fan

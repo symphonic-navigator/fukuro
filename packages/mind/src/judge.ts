@@ -1,6 +1,7 @@
 // What a deed is worth to somebody: hit points gained or saved, as a share of what a creature of their level does in a usual round.
 // Deeds are judged by what their data says they do, never by their names.
 import {
+  actionBy,
   aimProblem, areaPreview, canReach, cantripsOf, castsSpells, change, climbDc, damageFate, edgesAt, fullAttack, groundPreview, harmOf, hitChance, insteadOfAttack, mainWeapon, moreByDice, parseDice, pendingWork, pitOf, previewAttack, profile, space, spellbooks, tagsOf,
   type Action, type AimedOption, type AnyCommand, type AttackSlot, type DamagePart, type GroundPreview, type Options, type Performance, type Point, type Role, type SpellOption, type World,
 } from '@fukuro/rules'
@@ -241,7 +242,7 @@ export interface Use {
 }
 const isSpell = (o: AimedOption | SpellOption): o is SpellOption => 'casterLevel' in o
 const levelOf = (j: Judge, o: AimedOption | SpellOption): number => (isSpell(o) ? o.casterLevel : j.w.stat(j.me, 'level').total)
-const actionOf = (j: Judge, o: AimedOption | SpellOption): Action => j.w.content.action(isSpell(o) ? o.spell : o.id)
+const actionOf = (j: Judge, o: AimedOption | SpellOption): Action => actionBy(j.w, j.me, isSpell(o) ? o.spell : o.id)
 
 /** What one use of it does to one creature, in points: more than 0 is good for whoever uses it, if that creature is an enemy. */
 function effectOn(j: Judge, use: Use, id: string): { hurt: number; hold: number; about: string[] } {

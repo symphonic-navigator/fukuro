@@ -1,0 +1,8 @@
+id: action.touch-of-rage
+name: Touch of Rage
+shelf: [Blessing, Melee]
+text: "You touch somebody, and they see red: for a round they have a bonus of half your level on attacks, damage and Will saves."
+target: { kind: creature, who: allies, range: touch, self: true }
+uses: touch-of-rage
+apply: [{ feature: feature.touched-by-rage, duration: { rounds: 1 }, state: { amount: "max(1, floor(class.sorcerer / 2))" } }]
+glyph: rage

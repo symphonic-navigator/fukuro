@@ -1,5 +1,5 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
-import { attacksFully, type Boon, averageHit, damageSpan, sees, foreseenStrikes, actionValue, aimProblem, targetProblem, type Foreseen, actionDc, Company, signsOf, type PlaceGains, type Together, type BattleMap, fixtureArea, fixtureRange, operateProblem, pendingWork, smashChance, smashProblem, type Work,
+import { actionBy, attacksFully, type Boon, averageHit, damageSpan, sees, foreseenStrikes, actionValue, aimProblem, targetProblem, type Foreseen, actionDc, Company, signsOf, type PlaceGains, type Together, type BattleMap, fixtureArea, fixtureRange, operateProblem, pendingWork, smashChance, smashProblem, type Work,
   disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, auraOf, auraReach, aurasAround, type AuraReach, canReach, caughtBy, change, chargePath, chargeTrouble, currentActor, fullAttack, facesOf, goodFaces, hitChance, insteadOfAttack, isHarmful, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewDefensive, previewResistance, previewAid, previewSave, previewTouch, profile, rangeSquares, reachProblem, shortfall, space, threatenedSquares, threatLow, together,
   spellbooks, tagsOf, unmoved, weaponSquares, worksWithoutRoll, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type MoveOption, type Peril, type Options, type Point, type SpellOption, type Victim, type World, } from '@fukuro/rules'
 import { spanWords } from '../gui/action-facts.ts'
@@ -789,6 +789,8 @@ export class Commander<B extends Board = Session> {
     })
   }
   #isFriend(id: string): boolean { return id === this.actor || this.#read((w) => w.isAlly(this.actor!, id)) }
+  /** A spell or ability as whoever acts does it, with the energy of their blood. */
+  #asDone(action: string): Action { return this.#read((w) => actionBy(w, this.actor!, action)) }
   #outcome(action: string, id: string): Outcome { return this.#read((w) => outcomeFor(w, this.actor!, this.session.content.action(action), id)) }
   /** Whether anybody would want to do this to them. */
   #means(action: string, id: string): boolean { return this.#outcome(action, id).does === (this.#isFriend(id) ? 'helps' : 'harms') }
@@ -1595,7 +1597,7 @@ export class Commander<B extends Board = Session> {
   #visible(): string[] { return this.#read((w) => w.present().filter((id) => !w.creature(id).dead && (this.#isFriend(id) || sees(w, this.actor!, id)))) }
   /** How likely it does all of it to somebody, once it goes off there. Null: nobody can say. */
   #chanceIn(aim: Aiming, id: string): number | null {
-    const action = this.session.content.action(aim.id)
+    const action = this.#asDone(aim.id)
     const actor = this.actor!
     const works = this.#getsThrough(aim)
     return this.#read((w) => {
@@ -1801,7 +1803,7 @@ export class Commander<B extends Board = Session> {
     const key = JSON.stringify([command, now.encounter?.positions[this.actor!]])
     if (this.#before?.state !== state || this.#before.key !== key) {
       const { content } = this.session
-      const action = content.action(id)
+      const action = this.#asDone(id)
       const { at, targets } = command as { at?: Point; targets?: string[] }
       const dc = 'dc' in option ? option.dc : this.#read((w) => actionDc(w, this.actor!, action))
       this.#before = { state, key, seen: groundPreview(now, content, { actor: this.actor!, action, aim: { ...(at ? { at } : {}), ...(targets ? { targets } : {}) }, casterLevel, dc, tags: [], level: 'level' in option ? option.level : 0 }) }
@@ -1829,7 +1831,7 @@ export class Commander<B extends Board = Session> {
     const spell = 'dc' in option ? option : null
     const { obeys, failure, kept } = this.#hurdles(aim)
     const works = this.#getsThrough(aim)
-    const action = this.session.content.action(aim.id)
+    const action = this.#asDone(aim.id)
     const { save, attack } = action
     const touch = attack && hit.actor && option.kind === 'creatures' ? this.#read((w) => previewTouch(w, { actor, action }, hit.actor!, tagsOf(action))) : null
     const lines = [

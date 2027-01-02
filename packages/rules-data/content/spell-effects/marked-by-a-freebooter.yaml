@@ -1,0 +1,7 @@
+id: feature.marked-by-a-freebooter
+name: Freebooter's Bane
+text: The whole crew goes for this one.
+kind: spell-effect
+on:
+  feature.applied: { as: anyone, handler: only-the-newest }
+glyph: pointing

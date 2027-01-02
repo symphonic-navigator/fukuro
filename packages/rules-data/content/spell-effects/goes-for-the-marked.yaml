@@ -1,0 +1,10 @@
+id: feature.goes-for-the-marked
+name: Goes for the Marked
+text: A freebooter has pointed at somebody. A bonus on attacks and weapon damage against that one.
+kind: spell-effect
+stacking: strongest
+state: { bonus: 1 }
+modifiers:
+  - { stat: attack, value: state.bonus, when: { target-has: feature.marked-by-a-freebooter } }
+  - { stat: damage.weapon, value: state.bonus, when: { target-has: feature.marked-by-a-freebooter } }
+glyph: pointing

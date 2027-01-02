@@ -195,6 +195,24 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     },
   }),
   defineHandler({
+    name: 'comes-with-levels', on: 'progression.assembling',
+    doc: 'What this feature brings on later levels of a class, as if it stood in its table: `features` by level. An archetype can make a choice of it, for whoever has two such features: every choice with the name `choice`, or beginning with it, such as power-3, offers what has come by its level, and then nothing comes by itself.',
+    params: z.strictObject({ progression: z.string().regex(/^(class|path)\./), choice: z.string().regex(/^[a-z0-9][a-z0-9-]*$/).optional(), features: z.record(z.string().regex(/^[1-9]\d*$/), z.array(FeatureId).min(1)) }),
+    run(ctx, event) {
+      const { progression, choice, features } = ctx.params
+      if (event.progression !== progression) return
+      const open = choice === undefined ? [] : Object.entries(event.choices).flatMap(([key, it]) => (key === choice || key.startsWith(`${choice}-`) ? [it] : []))
+      for (const [level, list] of Object.entries(features)) {
+        if (open.length === 0) event.table[level] = [...(event.table[level] ?? []), ...list]
+        for (const it of open) if (Number(level) <= Math.min(...it.at)) it.from = [...new Set([...(it.from ?? []), ...list])]
+      }
+    },
+  }),
+  defineHandler({
+    name: 'give-action', on: 'actions.listing', doc: 'The bearer has this action. Only for what hangs on a condition beside the handler (`when`): everything else stands in `actions` of the feature.', params: z.strictObject({ action: ActionId }),
+    run(ctx, event) { event.actions.push(ctx.params.action) },
+  }),
+  defineHandler({
     name: 'swap-action', on: 'actions.listing', doc: 'Puts a better action in the place of another.', params: z.strictObject({ from: ActionId, to: ActionId }),
     run(ctx, event) { event.actions = event.actions.map((id) => (id === ctx.params.from ? ctx.params.to : id)) },
   }),

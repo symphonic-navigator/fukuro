@@ -77,7 +77,7 @@ export type EventBody =
   | { type: 'dropped'; who: string; by: string }
   | { type: 'died'; who: string; by: string }
   | { type: 'moved'; who: string; from: Point; to: Point; kind: MoveKind }
-  | { type: 'cast'; caster: string; spell: string; at: Point | null; targets: string[]; squares: string[] }
+  | { type: 'cast'; caster: string; spell: string; /** What its energy was turned into. */ energy?: string; at: Point | null; targets: string[]; squares: string[] }
   | { type: 'used'; actor: string; action: string; targets: string[]; squares: string[] }
   /** Somebody has used a thing. */
   | { type: 'operated'; who: string; thing: string; name: string; from: string; to: string }

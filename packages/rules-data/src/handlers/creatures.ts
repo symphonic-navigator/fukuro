@@ -1,5 +1,5 @@
 // Handlers for what creatures are and do. None of them knows a certain creature.
-import { defineActionHandler, defineHandler, dropItem, equip, HAPPENINGS, inSlot, maneuver, moreByDice, parseDice, takeUp, type AnyHandler, type World } from '@fukuro/rules'
+import { defineActionHandler, defineHandler, dropItem, equip, HAPPENINGS, inSlot, maneuver, moreByDice, parseDice, takeUp, withEnergy, type AnyHandler, type World } from '@fukuro/rules'
 import { z } from 'zod'
 import { Amount, FeatureId, Lasting } from './params.ts'
 
@@ -150,11 +150,13 @@ export const CREATURES: AnyHandler[] = [
     params: z.strictObject({ sides: Amount.optional(), dice: z.string().optional(), type: z.string() }).refine((it) => (it.sides === undefined) !== (it.dice === undefined), 'needs one of sides and dice'),
     run(ctx) {
       const { sides, dice, type } = ctx.params
-      const { source, state: { spell } } = ctx.instance
+      const { source, state: { spell, energy } } = ctx.instance
+      // The spell was of another energy than usual, and so is what it leaves behind.
+      const other = typeof energy === 'string' && ctx.content.damageType(type)?.energy ? energy : undefined
       const rolled = dice ?? `1d${ctx.value(sides!)}`
-      const more = typeof spell === 'string' && ctx.content.has(spell) && ctx.state.creatures[source] ? moreByDice(ctx, source, ctx.content.action(spell), parseDice(rolled).count) : { total: 0, parts: [] }
+      const more = typeof spell === 'string' && ctx.content.has(spell) && ctx.state.creatures[source] ? moreByDice(ctx, source, withEnergy(ctx.content, ctx.content.action(spell), other), parseDice(rolled).count) : { total: 0, parts: [] }
       const amount = ctx.roll(rolled, source, ctx.feature.name, 1, { use: 'damage' }) + more.total
-      ctx.damage({ target: ctx.self, source, parts: [{ amount, type: type as 'fire', label: ctx.feature.name, ...(more.total === 0 ? {} : { plus: more.parts }) }] })
+      ctx.damage({ target: ctx.self, source, parts: [{ amount, type: (other ?? type) as 'fire', label: ctx.feature.name, ...(more.total === 0 ? {} : { plus: more.parts }) }] })
     },
   }),
   defineActionHandler({

@@ -1,0 +1,7 @@
+id: feature.blood-knows-entangle
+name: "Blood Magic: Entangle"
+text: "You know Entangle without learning it. It was in the blood."
+kind: class-feature
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.sorcerer, spells: { action.entangle: 1 } } }
+glyph: leaf

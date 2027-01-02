@@ -1,0 +1,11 @@
+id: action.freebooters-bane
+name: Freebooter's Bane
+shelf: [Strength for friends, Many at once]
+text: "That one! You and your friends within 30 feet have a bonus on attacks and weapon damage against this enemy, until it falls or you choose another."
+cost: move
+target: { kind: creature, who: enemies, range: 200 }
+apply: [{ feature: feature.marked-by-a-freebooter, duration: combat }]
+handler: all-near-get
+params: { feature: feature.goes-for-the-marked, radius: 30, duration: combat, state: { bonus: "1 + floor(class.ranger / 5)" } }
+roll: No roll
+glyph: pointing

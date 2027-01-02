@@ -1,0 +1,10 @@
+id: action.open-dossier
+name: Open a Dossier
+shelf: [Accuracy, Damage]
+text: "Likes: red wine, betrayal. Left knee: bad. Against this one enemy you have a bonus on attacks and weapon damage, until it falls or you open the file of somebody else."
+cost: move
+target: { kind: creature, who: enemies, range: 60 }
+apply: [{ feature: feature.on-file, duration: combat }]
+roll: No roll
+worth: 4
+glyph: scroll

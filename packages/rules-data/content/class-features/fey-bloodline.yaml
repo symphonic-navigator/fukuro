@@ -3,15 +3,12 @@ name: Fey Bloodline
 text: "Someone danced too long under the hill. A touch that makes others laugh, compulsions that are harder to resist (+2 to their DC), and Knowledge (nature) as a class skill. From level 3 on nothing slows you in rough ground, and you know Entangle. From level 5 on Hideous Laughter."
 kind: choice
 tags: [bloodline]
-resources: { laughing-touch: { max: "3 + mod.cha", per: rest } }
-actions: [action.laughing-touch]
 rules:
   - { rule: class-skill, set: true, when: { tag: skill.knowledge-nature } }
-  - { rule: ignores-difficult-terrain, set: true, when: { at-least: [class.sorcerer, 3] } }
-modifiers:
-  - { stat: spell-dc, value: 2, when: { tag: compulsion } }
+modifiers: [{ stat: spell-dc, value: 2, when: { tag: compulsion } }]
+# One blood brings all of this by itself. Whoever has two of them chooses: archetypes/crossblooded.yaml
 on:
-  spellbooks.assembling:
-    - { handler: book-spells, params: { book: class.sorcerer, spells: { action.entangle: 1 } }, when: { at-least: [class.sorcerer, 3] } }
-    - { handler: book-spells, params: { book: class.sorcerer, spells: { action.hideous-laughter: 2 } }, when: { at-least: [class.sorcerer, 5] } }
+  progression.assembling:
+    - { handler: comes-with-levels, params: { progression: class.sorcerer, choice: bloodline-power, features: { 1: [feature.laughing-touch], 3: [feature.fey-stride] } } }
+    - { handler: comes-with-levels, params: { progression: class.sorcerer, choice: bloodline-spell, features: { 3: [feature.blood-knows-entangle], 5: [feature.blood-knows-hideous-laughter] } } }
 glyph: leaf

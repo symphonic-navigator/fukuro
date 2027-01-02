@@ -460,6 +460,8 @@ const ChoiceSchema = z.strictObject({
   from: z.array(idOf('feature')).optional(),
   /** What counts as long as nobody has picked anything: the first of these whose prerequisites are met. Heroes from before there was this choice lose nothing, and nobody is reminded of it. */
   usual: z.array(idOf('feature')).min(1).optional(),
+  /** Never the same one twice, not even for something else: two bloodlines are two different ones. */
+  different: z.boolean().optional(),
 }).refine((c) => (c.tag === undefined) !== (c.from === undefined), 'needs exactly one of tag and from')
 export type Choice = z.infer<typeof ChoiceSchema>
 
@@ -538,6 +540,8 @@ export const ArchetypeSchema = z.strictObject({
   ...Named,
   of: idOf('class', 'path'),
   removes: z.array(idOf('feature')).default([]),
+  /** Choices of the class that this one does not have, such as favored-enemy. Whoever only changes one writes it anew under `choices`. */
+  without: z.array(z.string()).default([]),
   /** Level → features gained. */
   adds: z.record(z.string().regex(/^\d+$/), z.array(idOf('feature'))).default({}),
   choices: z.record(z.string(), ChoiceSchema).default({}),
@@ -770,6 +774,8 @@ export const DamageTypeSchema = z.strictObject({
   id: idOf('damage-type'), ...Named,
   /** Like a blow: damage reduction works against it, and energy resistance does not. Things take it in full. */
   physical: z.boolean().default(false),
+  /** One of the energies that magic is made of: whoever can change the energy of a spell changes these. */
+  energy: z.boolean().default(false),
   ...Shown,
 })
 export type DamageTypeDef = z.infer<typeof DamageTypeSchema>

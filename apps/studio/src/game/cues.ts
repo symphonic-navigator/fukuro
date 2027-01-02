@@ -1,5 +1,5 @@
 // What happened, as a small film: rule events become steps for the stage.
-import { auraReach, checkKind, look, naturalAttack, sees, space, weaponKind, type Action, type Content, type GameEvent, type GameState } from '@fukuro/rules'
+import { auraReach, checkKind, look, naturalAttack, sees, space, weaponKind, withEnergy, type Action, type Content, type GameEvent, type GameState } from '@fukuro/rules'
 import { isSerious, veilWords } from '@fukuro/crpg'
 import type { Cue, CueSound, Staging } from '@fukuro/render'
 import { actorOf, criesOf, downAt, endOn, heightAt, isAgainst } from './looks.ts'
@@ -171,7 +171,7 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content,
         }
         case 'lost': add({ type: 'focus', who: event.who }); add({ type: 'flash', who: event.who, color: '#c77dff' }, word(event.who, event.main ? 'loses their hold' : 'is lost', 'critical')); break
         case 'left': add({ type: 'vanish', who: event.who }); break
-        case 'cast': effect(event.caster, content.action(event.spell), event.targets, event.squares); break
+        case 'cast': effect(event.caster, withEnergy(content, content.action(event.spell), event.energy), event.targets, event.squares); break
         case 'used': {
           const action = content.action(event.action)
           if (action.toggle || action.handler === 'strike') add(word(event.actor, action.name, 'info'))

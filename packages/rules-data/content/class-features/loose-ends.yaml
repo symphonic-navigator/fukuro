@@ -1,0 +1,11 @@
+id: feature.loose-ends
+name: Loose Ends
+text: "1d6 more damage against the enemy in your dossier while it is flanked or cannot dodge."
+kind: class-feature
+on:
+  damage.building:
+    as: source
+    handler: extra-damage
+    params: { dice: 1d6, times: "floor(class.ranger / 4)", type: weapon, precision: true }
+    when: { all: [{ target-has: feature.on-file }, { tag: [flanking, denied-dex] }, { tag: [melee, within-30] }] }
+glyph: dagger
