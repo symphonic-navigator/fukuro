@@ -284,7 +284,7 @@ function sitDown(object: Object3D, hips: Object3D, { legs = [], arms = [] }: Mod
   })
 }
 /** What makes one figure of a model different from the next: other colors, and things that sit on a bone, in the place where they are on the model as it stands in the file. */
-export interface Dress { tints?: Tints; wears?: { bone: string; thing: Object3D }[]; /** Stands more quietly: this share of the movements while idle. */ calm?: number;
+export interface Dress { tints?: Tints; wears?: { bone: string; thing: Object3D; /** Out of sight together with what the hands hold, such as a shield on the arm. */ held?: boolean }[]; /** Stands more quietly: this share of the movements while idle. */ calm?: number;
   /** The model belongs to this figure alone, so it need not be copied. */ single?: boolean; /** Called when the bones have their pose, before the hands take what they hold. */ settle?: (name: PoseName, seconds: number, sits: boolean, clip: Sampled | null) => void;
   /** What the workshop has to know of its body. */ mover?: Mover
   /** Bakes a movement for its body, or null if there is none of this name. */ learn?: (movement: string) => Learned | null }
@@ -324,6 +324,7 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
     if (found) bones.set(name, found)
   }
   const start = hips.position.clone()
+  const inHands = [held.right, held.left, ...wears.map((it) => (it.held ? it.thing : null))].filter((thing) => thing != null)
   for (const thing of [held.right, held.left]) if (thing) object.add(thing)
 
   // When the pose changes, the bones glide from where they were.
@@ -366,7 +367,7 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
     if (held.right || held.left) holdThings()
   }
   /** Sets the joints as the clip has them at `at`, `seconds` after this began. Everything that is no pose of the game counts as standing. */
-  const show = (key: string, clip: Sampled, at: number, seconds: number, pose?: { name: PoseName; t: number; quiet: boolean; sitting: Sitting | undefined }) => {
+  const show = (key: string, clip: Sampled, at: number, seconds: number, pose?: { name: PoseName; t: number; quiet: boolean; sitting: Sitting | undefined }, free = false) => {
     const { name = 'idle', sitting } = pose ?? {}
     if (key !== last || seconds < since) {
       if (last !== null) {
@@ -398,8 +399,8 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
     const sits = sitting && sitting.share > 0 && (name === 'idle' || name === 'talk') && info.bones.legs
     if (sits) sitDown(object, hips, info.bones, sitting, figureHeight, name === 'talk' ? pose!.t : null)
     dress.settle?.(name, seconds, Boolean(sits), clip)
-    // Nobody sits at a table with a sword in the hand.
-    for (const thing of [held.right, held.left]) if (thing) thing.visible = !sits || sitting.share < 0.4
+    // Nobody sits at a table with a sword in the hand, or mourns with one.
+    for (const thing of inHands) thing.visible = !free && (!sits || sitting.share < 0.4)
     if (held.right || held.left) holdThings()
   }
   return {
@@ -431,7 +432,7 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
         if (!learned) return null
         const { clip, seconds, stays } = learned
         for (const { bone: name } of clip.tracks) { const found = body.getObjectByName(name); if (found) bones.set(name, found) }
-        return { seconds, ...(stays ? { stays } : {}), pose: (t: number, part = '') => show(`gesture ${movement} ${part}`, clip, Math.min(1, Math.max(0, t)) * clip.duration, t * seconds) }
+        return { seconds, ...(stays ? { stays } : {}), pose: (t: number, part = '', free = false) => show(`gesture ${movement} ${part}`, clip, Math.min(1, Math.max(0, t)) * clip.duration, t * seconds, undefined, free) }
       },
     } : {}),
   }

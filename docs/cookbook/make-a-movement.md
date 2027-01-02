@@ -103,7 +103,7 @@ looks: { figure: figure.person-woman, moves: 'idle look-around, walk walk-with-a
 
 **Once, in a story.** Nobody has to use a movement all the time. A line of a dialogue has `gesture: curtsy` ([add-a-dialogue.md](add-a-dialogue.md)), a sequence has `await stage.move('character.miller', 'curtsy')` ([show-a-sequence.md](show-a-sequence.md)). Of a movement that repeats this shows one round. Let it begin and end near an ordinary standing pose; the figure glides over at both ends.
 
-**Stay in it.** Somebody sits down, and stays there while others talk. Two marks say between which moments: `stays` and `rises`. That part is shown again and again, and the rest when they get up. Let all keys be the same at both marks, or it jerks. Without marks they stay as they are at the end. A story asks for it with the effect `stay-in`: [show-a-sequence.md](show-a-sequence.md).
+**Stay in it.** Somebody sits down, and stays there while others talk. Two marks say between which moments: `stays` and `rises`. That part is shown again and again, and the rest when they get up. Let all keys be the same at both marks, or it jerks. Without marks they stay as they are at the end. Their hands are empty meanwhile: weapon and shield go out of sight on the way down and are back when they get up. A story asks for it with the effect `stay-in`: [show-a-sequence.md](show-a-sequence.md).
 
 ```yaml
 name: Sit on the ground

@@ -148,7 +148,7 @@ function person(id: PersonId): FigureAsset {
           ...extrasOf(look, colors.hair, who.shape['earSize']),
           ...(top ? [growOn(wardrobe, top, colors.hair)] : []),
           ...(chin ? [growOn(wardrobe, chin, text(look['beard'], colors.hair), true)] : []),
-          ...(shield ? [(_moved: Float32Array, joints: Record<string, [number, number, number]>, scale: number) => ({ bone: 'LeftForeArm', thing: shieldAt(new Vector3(...joints['LeftForeArm']!), new Vector3(...joints['LeftHand']!), scale, shield, colors.main) })] : []),
+          ...(shield ? [(_moved: Float32Array, joints: Record<string, [number, number, number]>, scale: number) => ({ bone: 'LeftForeArm', held: true, thing: shieldAt(new Vector3(...joints['LeftForeArm']!), new Vector3(...joints['LeftHand']!), scale, shield, colors.main) })] : []),
         ],
       })
     },

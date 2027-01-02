@@ -36,7 +36,8 @@ export class Actor {
   /** A single movement in between, such as a curtsy. */
   #gesture: { movement: string; seconds: number; pose: (t: number) => void; gone: number } | null = null
   /** A movement it stays in. `rises`: it does the rest of it and is done. */
-  #stay: { movement: string; gesture: Gesture; gone: number; rises: boolean } | null = null
+  /** `free`: what it holds is out of sight, from the way down until it is nearly up again. */
+  #stay: { movement: string; gesture: Gesture; gone: number; rises: boolean; free: boolean } | null = null
   walking = false
   /** Leans into it, in radians, and is drawn longer by this share: whoever rushes at somebody. */
   lean = 0
@@ -230,7 +231,8 @@ export class Actor {
   }
   #stayIn(movement: string): void {
     const gesture = this.figure.gesture?.(movement)
-    this.#stay = gesture ? { movement, gesture, gone: 0, rises: false } : null
+    // From one movement into the next the hands stay empty.
+    this.#stay = gesture ? { movement, gesture, gone: 0, rises: false, free: this.#stay?.free ?? false } : null
   }
   /** One picture of the movement it stays in. */
   #staysOn(dt: number): void {
@@ -239,7 +241,8 @@ export class Actor {
     it.gone += dt
     if (it.rises) it.gone = Math.max(it.gone, to)
     else if (it.gone >= to) it.gone = to > from ? from + ((it.gone - from) % (to - from)) : from
-    it.gesture.pose(Math.min(1, it.gone / seconds), it.rises ? 'rises' : '')
+    it.free = it.rises ? it.gone < to + (seconds - to) * 0.65 : it.free || it.gone >= Math.min(0.6, from * 0.35)
+    it.gesture.pose(Math.min(1, it.gone / seconds), it.rises ? 'rises' : '', it.free)
     if (it.rises && it.gone >= seconds) this.#stay = null
   }
   /** Does a movement once and then goes on with what it did before. Null if it cannot right now: it sits, lies, walks or fights, or its body takes no movements. */

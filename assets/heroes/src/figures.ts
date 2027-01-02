@@ -121,7 +121,7 @@ function dressed(model: Model, look: Look): Dress {
   if (hair && style) wears.push({ bone: 'Head', thing: hairOn(model, style, hair) })
   if (beard && chin) wears.push({ bone: 'Head', thing: hairOn(model, chin, beard) })
   const shield = text(look['shield']) as 'round' | undefined
-  if (shield) wears.push({ bone: 'LeftForeArm', thing: shieldOn(model, shield, cloth ?? '#7a2f2f') })
+  if (shield) wears.push({ bone: 'LeftForeArm', held: true, thing: shieldOn(model, shield, cloth ?? '#7a2f2f') })
   return { ...calm, tints: { ...(hair ? { hair } : {}), ...(skin ? { skin } : {}), ...(cloth ? { cloth } : {}) }, wears }
 }
 

@@ -55,8 +55,8 @@ export interface Figure {
   gesture?(movement: string): Gesture | null
 }
 /** A movement for a single time. `pose` sets the joints; `t` runs from 0 to 1. */
-/** With `part` the joints glide from one part of it to another. `stays`: the seconds between which somebody stays in it; without them it is its last moment. */
-export interface Gesture { seconds: number; stays?: readonly [number, number]; pose(t: number, part?: string): void }
+/** With `part` the joints glide from one part of it to another. `stays`: the seconds between which somebody stays in it; without them it is its last moment. `free`: what the hands hold is out of sight. */
+export interface Gesture { seconds: number; stays?: readonly [number, number]; pose(t: number, part?: string, free?: boolean): void }
 interface Common { id: string; name: string; /** Words to find it by, such as "furniture" or "wood". The Studio makes filters from them. */ tags?: readonly string[] }
 /** `surface`: what steps on it sound like, such as `stone`, `boards` or `grass`. docs/cookbook/make-steps-and-blows-heard.md */
 interface Trodden { surface?: string }
