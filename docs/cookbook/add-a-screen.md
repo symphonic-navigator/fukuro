@@ -41,6 +41,8 @@ Use this for what a player sees before, between and after the scenes: title, int
 
    `look` and `music` go beside them. Everything that moves behind the text is [a show](add-a-show.md).
 
+   `still: true` on the title says that `title.jpg` looks like its scene. A phone then shows the picture, and the scene is not fetched, built or drawn. Its music plays all the same, its shows do not run. A new game mostly begins somewhere else, so the files would have been for nothing. Everything else gets the living scene. Without `still`, phones do too. Keep the picture up to date: [put-a-game-online.md](put-a-game-online.md).
+
 3. The component gets `screen`. Ask before you offer something, because not every program can do everything:
 
    <!-- from: code/screens/title.tsx -->

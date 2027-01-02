@@ -7,6 +7,8 @@ export interface ScreenHost {
   do(action: ScreenAction): void
   /** The last screen is over. */
   over(screen: string): void
+  /** The address of the picture that stands in for the scene of a screen with `still`. Null, or not there at all: the scene is built. */
+  picture?(): string | null
   /** The clock of the program. */
   every: Clock
   changed(): void
@@ -22,6 +24,8 @@ export class Screens {
     this.#host = host
   }
   get now(): Screen | null { return this.#open.at(-1) ?? null }
+  /** The picture that shows instead of the scene behind this screen, as an address. Null: the scene is built. */
+  get picture(): string | null { return this.now?.still ? this.#host.picture?.() ?? null : null }
   /** False: the game has none for this, and the host shows its own. */
   open(name: string): boolean {
     const screen = this.all.find((it) => it.name === name)

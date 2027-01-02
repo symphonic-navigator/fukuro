@@ -75,6 +75,17 @@ describe('a body from sliders', () => {
     expect(found[0]).toBe(index('LeftLeg'))
     expect(share.reduce((a, b) => a + b, 0)).toBe(255)
   })
+  it('finds the same carriers as if it had looked at every point, far outside as well, and fast', () => {
+    let seed = 7
+    const next = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+    const skin = Float32Array.from({ length: 3 * 20_000 }, (_, i) => Math.round(next() * (i % 3 === 1 ? 1800 : 400)) / 1000)
+    const points = Float32Array.from({ length: 3 * 300 }, (_, i) => next() * (i % 3 === 1 ? 2.2 : 0.8) - 0.2)
+    const { near: found } = carriers(points, skin)
+    for (let i = 0; i < 300; i++) {
+      const far = Array.from({ length: 20_000 }, (_, p): [number, number] => [[0, 1, 2].reduce((sum, k) => sum + (skin[p * 3 + k]! - points[i * 3 + k]!) ** 2, 0), p])
+      expect([...found.subarray(i * 4, i * 4 + 4)]).toEqual(far.sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 4).map(([, p]) => p))
+    }
+  })
   it('what lies below clothes is left out', () => {
     const writer = new FileWriter()
     const info: WornInfo = { kind: 'clothes', version: 1, name: 'sash', points: 1, point: writer.put([0], 'u16'), uv: none, triangles: none, bones: none, weights: none, place: writer.put([0, 1, 0], 'f32'), near: writer.put([0], 'u16'), share: writer.put([255], 'u8'), shows: writer.put([0b10100000], 'u8'), usual: [], seen: none, simple: { middle: none, far: none }, pictures: { color: none, normal: none, mask: none } }

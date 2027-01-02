@@ -7,7 +7,7 @@ import { readMoves, WRITTEN, type Library } from '@fukuro/movement'
 import { clawsIn, earsIn, extrasOf } from './extras.ts'
 import { MAN, shieldAt } from './figures.ts'
 import { fileBytes, hasFile } from './files.ts'
-import { BEARDS, growHair, HAIR, scalpOf, type HairStyle } from './hair.ts'
+import { BEARDS, growHair, HAIR, scalpOf, type HairStyle, type Scalp } from './hair.ts'
 
 /** Clothes, with the colors they have when nobody chooses others. Each has a file `person-<id>.body`. */
 export const CLOTHES = [
@@ -92,19 +92,26 @@ const missing = ({ clothes, hair }: PersonLook) => [...(wardrobe ? [] : ['']), .
 
 const beards = new Map<string, { geometry: BufferGeometry; near: Uint16Array; share: Uint8Array; from: Float32Array; moved: Float32Array }>()
 const materials = new Map<string, Material>()
+/** The head all of it grows on. Measuring it takes a while, so it happens once. */
+let measured: { clothes: Wardrobe; scalp: Scalp; place: Float32Array; moved: Float32Array } | null = null
+function headOf(clothes: Wardrobe) {
+  if (measured?.clothes === clothes) return measured
+  const { shaper } = clothes
+  const { place, moved, joints } = shaper.shape(startShape('man'))
+  const { info } = shaper.file
+  const [point, corners] = [shaper.file.raw(info.point), shaper.file.raw(info.triangles)]
+  // The bone of the head begins as high as the chin.
+  const lowest = joints['Head']![1] + 0.004
+  const at = (corner: number) => new Vector3().fromArray(place, point[corner]! * 3)
+  const head: Vector3[] = []
+  for (let t = 0; t < corners.length; t += 3) { const three = [0, 1, 2].map((k) => at(corners[t + k]!)); if (three.every((p) => p.y > lowest)) head.push(...three) }
+  return (measured = { clothes, scalp: scalpOf(head), place, moved })
+}
 /** Beards and hair made by code grow on the head that a man has to begin with. From there they go along with the skin below them. */
 function growOn(clothes: Wardrobe, style: HairStyle, color: string, chin = false): Grown {
   if (!beards.has(style.id)) {
-    const { shaper } = clothes
-    const { place, moved, joints } = shaper.shape(startShape('man'))
-    const { info } = shaper.file
-    const [point, corners] = [shaper.file.raw(info.point), shaper.file.raw(info.triangles)]
-    // The bone of the head begins as high as the chin.
-    const lowest = joints['Head']![1] + 0.004
-    const at = (corner: number) => new Vector3().fromArray(place, point[corner]! * 3)
-    const head: Vector3[] = []
-    for (let t = 0; t < corners.length; t += 3) { const three = [0, 1, 2].map((k) => at(corners[t + k]!)); if (three.every((p) => p.y > lowest)) head.push(...three) }
-    const geometry = growHair(style, scalpOf(head))
+    const { scalp, place, moved } = headOf(clothes)
+    const geometry = growHair(style, scalp)
     const from = Float32Array.from(geometry.getAttribute('position').array)
     beards.set(style.id, { geometry, from, moved, ...carriers(from, place) })
   }

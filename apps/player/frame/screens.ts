@@ -6,6 +6,8 @@ import type { Player } from './player.ts'
 export interface Outside { install(): boolean; update(): boolean; tell(what: 'install' | 'update'): void }
 export class OwnScreens {
   outside: Outside | null = null
+  /** The address of the picture of the title, if this device should rather show that than build a scene. */
+  still: string | null = null
   #screens: Screens
   #player: Player
   /** The page whose screen is open: the title or the pause menu. */
@@ -54,6 +56,7 @@ export class OwnScreens {
     else if (action === 'quit') void player.leave()
     else if (action === 'install' || action === 'update') this.outside?.tell(action)
   }
+  picture = (): string | null => this.still
   over = (): void => {
     const after = this.#after
     this.#after = null

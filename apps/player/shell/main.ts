@@ -1,6 +1,7 @@
 // The page around a finished game. It keeps what has to last, fetches files, and is the only one that talks to the network. The game runs in a sandbox and asks (../wire.ts).
 import { artifactKeeper } from '@fukuro/blackbox'
 import { CallSchema, type Facts, type GameInfo, type Insets, type News, type Reply, type Start } from '../wire.ts'
+import { onPhone } from '../phone.ts'
 import { Clerk, Refusal } from './clerk.ts'
 import { Installer, isSafari, thisDevice } from './install.ts'
 import { Opening, patiently, readBytes, readText } from './opening.ts'
@@ -11,7 +12,7 @@ import { Visit, watchdog, type LastWords } from './watchdog.ts'
 import { allowPainting, askForKey, installGuide, make, openWindow, showProblem } from './windows.ts'
 import './shell.css'
 
-interface Manifest { game: GameInfo; code: string; style: string; /** All files of the game, with their bytes. */ files: Record<string, number>; /** Bytes of code and style. */ size: number; /** The page of the frame, as text. */ boot: string }
+interface Manifest { game: GameInfo; code: string; style: string; /** All files of the game, with their bytes. */ files: Record<string, number>; /** Bytes of code and style. */ size: number; /** The picture of the title, if there is one. */ title: string | null; /** The page of the frame, as text. */ boot: string }
 const manifest = JSON.parse(document.getElementById('game')!.textContent!) as Manifest
 const { game, boot } = manifest
 const opening = new Opening(manifest.size)
@@ -135,6 +136,8 @@ async function begin(): Promise<void> {
   frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-pointer-lock')
   const code = Promise.all([bytes(manifest.code).then((r) => readText(r, opening.heard)), bytes(manifest.style).then((r) => readText(r, opening.heard)), store.all('shelf')])
   code.catch(() => {})
+  // A phone is spared the scene behind the title: many files, and a minute on a slow line. Without the picture it is built all the same.
+  const still = manifest.title && onPhone() ? bytes(manifest.title).then((r) => r.blob()).catch(() => null) : null
   addEventListener('message', (event) => {
     if (event.source !== frame.contentWindow) return
     const failed: unknown = event.data?.failed
@@ -152,7 +155,7 @@ async function begin(): Promise<void> {
     }
     code.then(async ([js, css, shelf]) => {
       await opening.build()
-      const start: Start = { game, shelf: Object.fromEntries(shelf.map(([key, text]) => [key, String(text)])), insets: insets(), facts: facts(), webgl: new URLSearchParams(location.search).has('gl'), last }
+      const start: Start = { game, shelf: Object.fromEntries(shelf.map(([key, text]) => [key, String(text)])), insets: insets(), facts: facts(), webgl: new URLSearchParams(location.search).has('gl'), last, still: await still }
       frame.contentWindow!.postMessage({ js, css, start }, '*', [line.port2, dog])
     }).catch(cannotBegin)
   })

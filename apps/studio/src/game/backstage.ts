@@ -33,7 +33,7 @@ export class Backstage {
   readonly combat: Combat
   readonly screens: Screens
   /** Who does what a screen asks for, in a finished game. In the Studio most of it does not exist. */
-  hands: Pick<ScreenHost, 'can' | 'do' | 'over'> | null = null
+  hands: Pick<ScreenHost, 'can' | 'do' | 'over' | 'picture'> | null = null
   /** The show that somebody tries out while editing. */
   trying: Trying | null = null
   /** The scene behind the screen that shows. */
@@ -73,7 +73,7 @@ export class Backstage {
         this.screens.close()
         if (action === 'new-game') studio.play()
       },
-      over: (screen) => this.hands?.over(screen), every: this.every, changed: () => this.#soon(),
+      over: (screen) => this.hands?.over(screen), picture: () => this.hands?.picture?.() ?? null, every: this.every, changed: () => this.#soon(),
     }, this.calls)
   }
   /** Shows say so in the middle of other things. The Studio looks when those are done. */
@@ -166,7 +166,7 @@ export class Backstage {
     const { trying } = this
     const view = this.view()
     const areas = this.#studio.areas
-    const wanted: Wanted[] = now ? (now.shows ?? []).map(({ show, with: given = {} }, i) => ({ key: `${now.name} ${i}`, show, with: given }))
+    const wanted: Wanted[] = this.screens.picture !== null ? [] : now ? (now.shows ?? []).map(({ show, with: given = {} }, i) => ({ key: `${now.name} ${i}`, show, with: given }))
       : trying ? [{ key: 'try', ...trying }]
         : mode === 'play' && session ? this.#studio.played!.shows.map((it, i) => ({ it, key: String(i) })).filter(({ it }) => isOn(it, view.mode, view.state, areas)).map(({ it, key }) => ({ key, show: it.show, with: it.with })) : []
     if (wanted.length > 0 || this.shows.names.length > 0) this.shows.follow(wanted, view, trying !== null || now !== null)
