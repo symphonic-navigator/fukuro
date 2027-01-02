@@ -14,12 +14,14 @@ export interface Again {
   level: number
   /** They can become somebody else, too: name, species, sex, looks, background and what they stand for. */
   everything: boolean
+  /** They get the things of their new class instead of those they wear and hold. */
+  newGear: boolean
 }
-export interface Teaches { gold: number; everything: boolean; /** The species there are. Empty: as the scene says. */ peoples: string[] }
-export function againFor(state: GameState, content: Content, id: string, gold = 0, everything = false): Again {
+export interface Teaches { gold: number; everything: boolean; /** The species there are. Empty: as the scene says. */ peoples: string[]; /** The things of the new class instead of the old ones. */ newGear?: boolean }
+export function againFor(state: GameState, content: Content, id: string, gold = 0, everything = false, newGear = false): Again {
   const equipment = Object.values(state.items).flatMap((it) => (it.where.at === 'worn' && it.where.creature === id ? [{ ...specOf(it), slot: it.where.slot }] : []))
   const { level, ready } = look(state, content, (w) => progressOf(w, id))
-  return { id, gold, equipment, level: level + ready, everything }
+  return { id, gold, equipment, level: level + ready, everything, newGear }
 }
 /** Why nobody can teach them anything anew, or null. */
 export function againProblem(state: GameState, content: Content, id: string, gold: number, purse: number): string | null {
@@ -49,13 +51,14 @@ export function peoplesAgain({ creatures }: Scene, said: readonly string[]): str
   return said.length > 0 ? [...said] : typeof chosen === 'object' && !Array.isArray(chosen) ? chosen.peoples ?? [] : []
 }
 /** What the rules are told in the end. `everything`: who they are, too. */
-export function orderAgain(id: string, hero: HeroSpec, everything = false): CommandOf<'retrain'> {
+export function orderAgain(id: string, hero: HeroSpec, everything = false, newGear = false): CommandOf<'retrain'> {
   const { scores, freeScore, otherScore, favored, classes: [first], feats, skills, spells } = hero
   const { name, ancestry, traits, background, alignment, pronoun, looks } = hero
   const favor = favored?.[first!.id]
   return {
     type: 'retrain', actor: id, into: first!.id, archetypes: first!.archetypes ?? [], choices: first!.choices ?? {}, scores, freeScore, otherScore, feats: feats ?? [], skills: skills ?? {}, spells: spells ?? {},
     ...(favor?.hp ? { favored: 'hp' as const } : favor?.skills ? { favored: 'skill' as const } : {}),
+    ...(newGear ? { equipment: hero.equipment ?? [] } : {}),
     ...(everything ? { person: { name, ancestry, ...(traits ? { traits } : {}), ...(background ? { background } : {}), ...(alignment ? { alignment } : {}), ...(pronoun ? { pronoun } : {}), ...(looks ? { looks } : {}) } } : {}),
   }
 }

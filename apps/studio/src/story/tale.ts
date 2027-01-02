@@ -2821,15 +2821,15 @@ export class Tale {
     return this.#fight([...new Set([...against, ...story.hostile])].filter((c) => world.here.includes(c) && !story.fates[c]))
   }
   /** Somebody learns everything anew, and the party pays for it only then. */
-  async #again({ who, gold: price, everything, peoples }: Record<string, Json>): Promise<void> {
+  async #again({ who, gold: price, everything, peoples, 'new-gear': gear }: Record<string, Json>): Promise<void> {
     const gold = Math.max(0, Number(price ?? 0))
-    const id = who === undefined ? this.leader : this.creatureOf(String(who))
+    const id = who === undefined ? this.talker : this.creatureOf(String(who))
     const { content } = this.#o
     const purse = moneyIn(this.game.world, BAG) / 100
-    const problem = id ? againProblem(this.game.world.game, content, id, gold, purse) : 'Nobody is there who could learn anew.'
+    const problem = id && isElsewhere(this.game.world, id) ? `${this.nameOf(id)} is not here.` : id ? againProblem(this.game.world.game, content, id, gold, purse) : 'Nobody is there who could learn anew.'
     if (problem) this.#complain(problem)
     this.#o.changed()
-    const order = problem ? null : (await this.#o.again?.(id!, { gold, everything: everything === true && this.isHero(id!), peoples: [peoples ?? []].flat().map(String) })) ?? null
+    const order = problem ? null : (await this.#o.again?.(id!, { gold, everything: everything === true && this.isHero(id!), peoples: [peoples ?? []].flat().map(String), ...(gear === true ? { newGear: true } : {}) })) ?? null
     if (this.#closed) return
     let { world } = this.game
     let outcome = 'left'
