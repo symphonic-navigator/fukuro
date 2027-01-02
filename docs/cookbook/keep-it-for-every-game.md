@@ -1,6 +1,6 @@
 # Keep it for every game
 
-Use this before you add anything to the engine: a rule, a page, a number, a creature. Fukuro is for many games that feel like Pathfinder. What only one of them wants must not get in the way of the others.
+Use this before you add anything to the engine: a rule, a page, a number, a creature. Fukuro is for many games that feel like the old rulebook at a table. What only one of them wants must not get in the way of the others.
 
 ## Files
 
