@@ -1,6 +1,7 @@
 // What a question about a reaction tells: what is happening, to whom, and how bad it will be. Only what the side that is asked can know.
 import { goalOfSave, moreByDice, previewSave, tagsOf } from './actions.ts'
 import { averageHit, previewAttack } from './combat.ts'
+import { actionBy, asDoneBy } from './energy.ts'
 import { parseDice } from './expr.ts'
 import { facesOf, goodFaces } from './faces.ts'
 import type { Moment, Moments } from './moments.ts'
@@ -23,7 +24,7 @@ const TELLERS: { [M in Moment]?: Teller<M> } = {
   'attack.hit': (w, e) => {
     const spell = e.weapon.startsWith('action.') ? w.content.action(e.weapon) : null
     const preview = spell ? null : previewAttack(w, { attacker: e.attacker, target: e.target, slot: { weapon: e.weapon, label: '', penalty: 0, offHand: false }, tags: e.tags })
-    const harm = Math.floor(preview ? averageHit(w, e.attacker, e.target, preview) * (e.critical ? preview.profile.crit[1] : 1) : averageDamageOf(w, spell!, e.attacker, w.stat(e.attacker, 'caster-level').total) * (e.critical ? 2 : 1))
+    const harm = Math.floor(preview ? averageHit(w, e.attacker, e.target, preview) * (e.critical ? preview.profile.crit[1] : 1) : averageDamageOf(w, asDoneBy(w, e.attacker, spell!), e.attacker, w.stat(e.attacker, 'caster-level').total) * (e.critical ? 2 : 1))
     return {
       prompt: `${w.name(e.attacker)} hits ${w.name(e.target)} with ${spell?.name ?? preview!.profile.name}`,
       news: { ...quiet, cause: e.attacker, sub: `${e.total} against armor class ${e.ac}${e.critical ? ', a critical hit' : ''}`, effect: harm > 0 ? `${harm} damage on average` : '', victims: [{ who: e.target, harm, saves: null }] },
@@ -34,7 +35,7 @@ const TELLERS: { [M in Moment]?: Teller<M> } = {
     const best = tries.find((it) => it.success) ?? tries.toSorted((a, b) => b.natural + b.bonus - a.natural - a.bonus)[0]
     const skill = best ? (w.content.skill(best.skill)?.name ?? best.skill) : ''
     if (!best?.success) return { prompt: `${w.name(e.caster)} casts something`, news: { ...quiet, cause: e.caster, sub: best ? `${w.name(best.who)} does not recognise it` : 'Nobody recognises it', seen: best ? `${skill} ${best.natural} + ${best.bonus}` : '', effect: 'What it will do, nobody here knows' } }
-    const action = w.content.action(e.spell)
+    const action = actionBy(w, e.caster, e.spell)
     const harm = averageDamageOf(w, action, e.caster, e.casterLevel)
     const p = { actor: e.caster, action, casterLevel: e.casterLevel, dc: e.dc }
     const victims = e.targets.filter((id) => w.sideOf(id) === side).map((who): Victim => {
@@ -62,7 +63,8 @@ export function newsOf<M extends Moment>(w: World, moment: M, event: Moments[M],
 
 const timesOf = (w: World, d: Action['damage'][number], actor: string, casterLevel: number): number => (d.times === undefined ? 1 : w.value(d.times, undefined, { casterLevel }, actor))
 /** What an action can do to one creature: the least, the most and the average, before saves and resistances. Without a target every part counts. One of several rays or missiles. */
-export function damageSpan(w: World, action: Action, actor: string, casterLevel: number, target: string | null = null): { least: number; most: number; average: number } | null {
+export function damageSpan(w: World, given: Action, actor: string, casterLevel: number, target: string | null = null): { least: number; most: number; average: number } | null {
+  const action = asDoneBy(w, actor, given)
   const parts = target === null ? action.damage : action.damage.filter((d) => (d.only.length === 0 || w.is(target, d.only)) && !w.is(target, d.except))
   if (parts.length === 0) return null
   const span = { least: 0, most: 0, average: 0 }

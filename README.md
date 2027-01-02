@@ -116,7 +116,7 @@ pnpm sim --heroes fighter:3,wizard:3 --monsters "orc*4,wolf" --seed 7 --runs 500
 pnpm sim --heroes two-handed-fighter:5,rogue:5,cleric:5,wizard:5 --monsters "troll,ghoul*3" --seed 3
 ```
 
-Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`, `wizard`, `sorcerer`, `bard`, `ranger`. Monsters:
+Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`, `wizard`, `sorcerer`, `bard`, `ranger`. Archetypes to choose: Two-Handed Fighter, Crossblooded (two bloodlines), Freebooter and Field Operative. Monsters:
 
 - `dire-rat`, `dog`, `fire-beetle`, `ghoul`, `giant-spider`, `goblin`, `ogre`, `orc`, `shadow`, `skeleton`, `troll`, `wolf`, `zombie`
 - From hell: `lemure`, `imp`, `cinder-imp`, `dretch`, `hell-hound`, `bearded-devil`, `fiendish-wolf`

@@ -1,0 +1,7 @@
+id: feature.heavenly-fire
+name: Heavenly Fire
+text: "A ray that burns the evil and heals the good, 3 and your Charisma bonus times a day."
+kind: class-feature
+resources: { heavenly-fire: { max: "3 + mod.cha", per: rest } }
+actions: [action.heavenly-fire, action.heavenly-fire-healing]
+glyph: halo-ray

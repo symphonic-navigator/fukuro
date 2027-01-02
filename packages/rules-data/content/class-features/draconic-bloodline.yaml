@@ -15,15 +15,13 @@ asks:
   copper: { name: "Copper dragon: acid", text: "Lives in hills and knows a joke about them. Later its breath is a line of acid.", features: [feature.dragon-blood-acid], look: { looks: { scaleColor: "#b8643a", scaleSheen: metal } } }
   gold: { name: "Gold dragon: fire", text: "Lives wherever it is needed, and takes its time. Later its breath is a cone of fire.", features: [feature.dragon-blood-fire], look: { looks: { scaleColor: "#e0ab32", scaleSheen: metal } } }
   silver: { name: "Silver dragon: cold", text: "Lives on high peaks and is fond of people. Later its breath is a cone of cold.", features: [feature.dragon-blood-cold], look: { looks: { scaleColor: "#c3cbd4", scaleSheen: metal } } }
-resources: { dragon-claws: { max: "3 + mod.cha", per: rest } }
-actions: [action.dragon-claws]
-rules: [{ rule: class-skill, set: true, when: { tag: skill.perception } }]
-modifiers: [{ stat: ac, value: 1, type: natural-armor, when: { at-least: [class.sorcerer, 3] } }]
+rules:
+  - { rule: class-skill, set: true, when: { tag: skill.perception } }
+# One blood brings all of this by itself. Whoever has two of them chooses: archetypes/crossblooded.yaml
 on:
-  turn.started: { handler: upkeep, params: { tag: dragon-claws, uses: dragon-claws } }
-  spellbooks.assembling:
-    - { handler: book-spells, params: { book: class.sorcerer, spells: { action.mage-armor: 1 } }, when: { at-least: [class.sorcerer, 3] } }
-    - { handler: book-spells, params: { book: class.sorcerer, spells: { action.resist-energy: 2 } }, when: { at-least: [class.sorcerer, 5] } }
+  progression.assembling:
+    - { handler: comes-with-levels, params: { progression: class.sorcerer, choice: bloodline-power, features: { 1: [feature.dragons-claws], 3: [feature.dragons-hide] } } }
+    - { handler: comes-with-levels, params: { progression: class.sorcerer, choice: bloodline-spell, features: { 3: [feature.blood-knows-mage-armor], 5: [feature.blood-knows-resist-energy] } } }
 # Everybody with this blood has the first of these, until they choose another in the editor.
 look: { choices: { scales: [temples, throat, stardust, one-side] } }
 glyph: wing

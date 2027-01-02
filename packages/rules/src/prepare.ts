@@ -1,5 +1,6 @@
 // Spellbooks between the fights: which spells lie in which slot from the next night on, and what a wizard writes down.
 import { bookState, spellbooks, spellLevelIn, withoutCantrips } from './build.ts'
+import { actionBy } from './energy.ts'
 import type { Book, Reserved } from './moments.ts'
 import type { SpellbookState } from './state.ts'
 import type { World } from './world.ts'
@@ -51,8 +52,8 @@ export function writingRoom(w: World, id: string, book: Book): number {
   return Math.min(left, Math.max(0, writingLimit(w, id, book) - all.filter((spell) => !copied.includes(spell)).length))
 }
 /** The tags of a spell from this book, for modifiers and rules. */
-export function spellTags(w: World, spell: string, book: Book): string[] {
-  const action = w.content.action(spell)
+export function spellTags(w: World, id: string, spell: string, book: Book): string[] {
+  const action = actionBy(w, id, spell)
   return ['spell', book.list, book.casting.arcane ? 'arcane' : 'divine', spell, ...action.tags, ...(action.spell ? [action.spell.school, ...action.spell.descriptors] : [])]
 }
 
@@ -66,15 +67,15 @@ export interface Fit {
   reserved: readonly { name: string; slots: readonly number[]; has(spell: string): boolean }[]
 }
 export const slotsNeeded = (w: World, id: string, book: Book, spell: string): number =>
-  (w.content.has(spell) ? Math.max(1, Number(w.rule(id, 'slots-needed', { tags: [book.id, ...spellTags(w, spell, book)] }))) : 1)
-const isFor = (w: World, { tag, spells }: Reserved, book: Book, spell: string): boolean =>
-  Boolean(spells?.includes(spell)) || (tag !== undefined && w.content.has(spell) && spellTags(w, spell, book).includes(tag))
+  (w.content.has(spell) ? Math.max(1, Number(w.rule(id, 'slots-needed', { tags: [book.id, ...spellTags(w, id, spell, book)] }))) : 1)
+const isFor = (w: World, id: string, { tag, spells }: Reserved, book: Book, spell: string): boolean =>
+  Boolean(spells?.includes(spell)) || (tag !== undefined && w.content.has(spell) && spellTags(w, id, spell, book).includes(tag))
 export function fitOf(w: World, id: string, book: Book): Fit {
   const takes = new Map<string, number>()
   return {
     slots: book.slots,
     takes: (spell) => { let n = takes.get(spell); if (n === undefined) takes.set(spell, (n = slotsNeeded(w, id, book, spell))); return n },
-    reserved: (book.reserved ?? []).map((it) => ({ name: it.name, slots: it.slots, has: (spell) => isFor(w, it, book, spell) })),
+    reserved: (book.reserved ?? []).map((it) => ({ name: it.name, slots: it.slots, has: (spell) => isFor(w, id, it, book, spell) })),
   }
 }
 export interface Excess { /** By how many slots there is too much. */ by: number; /** So many slots the plan takes. */ all: number; /** The slots that are kept for other spells, if it is because of them. */ reserve: { name: string; count: number } | null }

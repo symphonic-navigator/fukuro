@@ -1,0 +1,8 @@
+id: feature.one-step-ahead
+name: One Step Ahead
+text: "Expects to be betrayed, and usually is: +2 on initiative, and acts even in a surprise round nobody has seen coming."
+kind: choice
+tags: [tradecraft]
+modifiers: [{ stat: initiative, value: 2 }]
+rules: [{ rule: acts-in-surprise, set: true }]
+glyph: eye-near

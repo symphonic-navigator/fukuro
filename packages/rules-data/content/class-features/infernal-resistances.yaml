@@ -1,0 +1,8 @@
+id: feature.infernal-resistances
+name: Infernal Resistances
+text: "Resistance 5 against fire, and +2 on saves against poison."
+kind: class-feature
+modifiers:
+  - { stat: resist.fire, value: 5 }
+  - { stat: save.all, value: 2, when: { tag: poison } }
+glyph: flame

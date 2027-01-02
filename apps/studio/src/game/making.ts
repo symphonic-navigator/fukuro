@@ -468,7 +468,9 @@ export class Making implements Chooser {
     return this.#sheet!.sheet
   }
   /** What the class has in its hands and what it has learned, for feats that are for one weapon or one skill. */
-  get things(): string[] { return [...(this.again?.equipment ?? this.now.equipment).map((it) => it.item), ...Object.keys(this.made.picks.skills ?? {})] }
+  get things(): string[] { return [...this.#gear(this.now.equipment).map((it) => it.item), ...Object.keys(this.made.picks.skills ?? {})] }
+  /** What they wear and hold: that of the class, or for somebody who learns anew what they have already. */
+  #gear(ofClass: HeroSpec['equipment'] = [], choice = this.choice): NonNullable<HeroSpec['equipment']> { return !this.again || (this.again.newGear && choice.said.includes('class')) ? ofClass : this.again.equipment }
   get picks(): LevelUp { return this.made.picks }
   get stamp(): Choice { return this.choice }
   get bonus(): Chooser['bonus'] { return this.ancestry.favoredClasses > 0 ? { picked: this.has('favored') ? this.choice.favored : null } : null }
@@ -521,13 +523,13 @@ export class Making implements Chooser {
     // Who has been there before looks as before, whatever they learn.
     if (this.again && !this.again.everything) {
       const { looks, pronoun, name } = this.#entry.hero!
-      const hero: HeroSpec = { ...this.madeOf(choice).spec, equipment: this.again.equipment, name, ...(pronoun ? { pronoun } : {}), ...(looks ? { looks: bare(this.#scaly(choice, looks)) } : {}) }
+      const hero: HeroSpec = { ...this.madeOf(choice).spec, equipment: this.#gear(this.madeOf(choice).spec.equipment, choice), name, ...(pronoun ? { pronoun } : {}), ...(looks ? { looks: bare(this.#scaly(choice, looks)) } : {}) }
       return { ...this.#scene, creatures: this.#scene.creatures.map((c) => (c.key === this.key ? { ...c, hero } : c)) }
     }
     const { looks, portrait } = choice
     const pronoun = FIGURES.find((it) => it.id === looks.figure)?.pronoun ?? this.#entry.hero?.pronoun
     const { spec } = this.madeOf(choice)
-    const hero: HeroSpec = { ...spec, equipment: this.again?.equipment ?? [...(wishes(this.#entry).with ?? []), ...spec.equipment ?? []], name: choice.name.trim() || this.#entry.hero!.name, ...(pronoun ? { pronoun } : {}), looks: bare({ ...this.#unasked, ...this.#scaly(choice, looks), ...peopleLooks(this.content, choice.ancestry).looks }) }
+    const hero: HeroSpec = { ...spec, equipment: this.again ? this.#gear(spec.equipment, choice) : [...(wishes(this.#entry).with ?? []), ...spec.equipment ?? []], name: choice.name.trim() || this.#entry.hero!.name, ...(pronoun ? { pronoun } : {}), looks: bare({ ...this.#unasked, ...this.#scaly(choice, looks), ...peopleLooks(this.content, choice.ancestry).looks }) }
     const { name: _name, portrait: _portrait, ...rest } = this.#entry
     return { ...this.#scene, creatures: this.#scene.creatures.map((c) => (c.key === this.key ? { ...rest, hero, ...(portrait ? { portrait } : {}) } : c)) }
   }

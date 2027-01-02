@@ -1,6 +1,7 @@
 // A very simple mind: strike what is near, walk to what isn't, cast what hurts most, help who is badly hurt.
 // It only knows chooseCommand() and decide(), so something better can take its place without touching anything else.
 import {
+  actionBy,
   aimProblem, areaPreview, bestOffer, canReach, fullAttack, hitChance, look, mainWeapon, optionsFor, outcomeFor, parseDice, previewAttack, profile, space, threatenedSquares, weaponAgainst,
   type AnyCommand, type Content, type GameState, type Options, type Point, type Question, type SpellOption, type World,
 } from '@fukuro/rules'
@@ -130,7 +131,7 @@ const inDanger = (w: World, actor: string): boolean => {
 }
 
 function ideasFor(w: World, actor: string, option: Pick<SpellOption, 'spell' | 'kind' | 'targets' | 'count' | 'casterLevel' | 'range'>, enemies: string[], command: (aim: { targets?: string[]; at?: Point }) => AnyCommand): Idea[] {
-  const action = w.content.action(option.spell)
+  const action = actionBy(w, actor, option.spell)
   const value = (expr: number | string | undefined, fallback: number) => (expr === undefined ? fallback : w.value(expr, undefined, { casterLevel: option.casterLevel }, actor))
   const damage = action.damage.reduce((sum, d) => sum + (d.dice ? average(d.dice) * value(d.times, 1) : 0) + value(d.bonus, 0), 0)
   // Handlers say in their params which features they hand out.

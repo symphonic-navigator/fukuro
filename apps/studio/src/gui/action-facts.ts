@@ -1,5 +1,5 @@
 // What the entry of a spell or an ability says in numbers, for whoever uses it: area, range, how long it lasts, damage. A player should not need the rulebook for it.
-import { damageSpan, isHarmful, paidByRound, parseDice, type Action, type Duration, type World } from '@fukuro/rules'
+import { asDoneBy, energyOf, damageSpan, isHarmful, paidByRound, parseDice, type Action, type Duration, type World } from '@fukuro/rules'
 
 /** The kinds of creatures that have a plural of their own. */
 const PLURALS: Readonly<Record<string, string>> = { undead: 'undead' }
@@ -75,6 +75,8 @@ export function actionFacts(w: World, action: Action, id: string, casterLevel: n
     const span = damageSpan(w, { ...action, damage }, id, casterLevel)
     if (span && span.most > 0) list.push([`${against === null ? 'Damage' : `Against ${allOf(against)}`}${shots > 1 ? `, ${shots} times` : ''}`, spanWords(span)])
   }
+  const own = asDoneBy(w, id, action)
+  if (own !== action) list.push(['Energy', `${w.content.damageType(energyOf(w, id))!.name}, like your blood`])
   if (heal) {
     const healed = damageSpan(w, { ...action, damage: [{ ...heal, type: 'positive', only: [], except: [] }] }, id, casterLevel)
     if (healed && healed.most > 0) list.push(['Heals', spanWords(healed)])

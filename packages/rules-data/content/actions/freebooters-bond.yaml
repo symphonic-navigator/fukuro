@@ -1,0 +1,9 @@
+id: action.freebooters-bond
+name: Freebooter's Bond
+shelf: [Strength for friends, Many at once]
+text: "All hands! For this fight, you and your friends within 30 feet have another +2 on attacks while you flank an enemy with one of the others."
+cost: move
+target: { kind: self }
+handler: all-near-get
+params: { feature: feature.one-of-the-crew, radius: 30, duration: combat }
+glyph: crew

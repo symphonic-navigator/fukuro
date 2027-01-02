@@ -1,0 +1,6 @@
+id: feature.fey-stride
+name: Fey Stride
+text: "Rough ground does not slow you."
+kind: class-feature
+rules: [{ rule: ignores-difficult-terrain, set: true }]
+glyph: leaf

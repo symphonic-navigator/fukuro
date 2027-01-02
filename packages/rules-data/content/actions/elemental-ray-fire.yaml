@@ -1,0 +1,5 @@
+id: action.elemental-ray-fire
+name: Elemental Ray
+like: action.elemental-ray-acid
+text: "A ray of fire flies up to 30 feet, for 1d6 and 1 per two levels."
+damage: [{ dice: 1d6, bonus: "floor(class.sorcerer / 2)", type: fire }]

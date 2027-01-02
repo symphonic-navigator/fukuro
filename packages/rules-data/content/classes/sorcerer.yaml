@@ -9,7 +9,7 @@ skillPoints: 2
 table:
   1: [feature.simple-weapons]
 choices:
-  bloodline: { at: [1], tag: bloodline, name: Bloodline, text: "Where your magic comes from. It brings powers, a class skill and spells of its own." }
+  bloodline: { at: [1], tag: bloodline, different: true, name: Bloodline, text: "Where your magic comes from. It brings powers, a class skill and spells of its own." }
 casting:
   list: wizard
   ability: cha

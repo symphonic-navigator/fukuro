@@ -3,6 +3,7 @@ import { aidFor, aidNeed, giveAid } from './aid.ts'
 import { bookState, cantripsOf, spellbooks, spellLevelIn, withoutCantrips } from './build.ts'
 import { canReach, engaged, fight, holdsTwo, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, triggerReady, spared, veilOver, weaponSquares } from './combat.ts'
 import { damageFate } from './damage.ts'
+import { actionBy, asDoneBy, energyOf } from './energy.ts'
 import type { Book, DamagePart } from './moments.ts'
 import type { Confirmation, EventOf, RollUse, Veil } from './events.ts'
 import { parseDice } from './expr.ts'
@@ -193,15 +194,18 @@ export function aimProblem(w: World, p: Pick<Performance, 'actor' | 'action' | '
 /** What an action is, in words that modifiers can ask for. */
 export const tagsOf = (action: Action): string[] => [...action.tags, ...(action.spell ? ['spell', action.spell.school, ...action.spell.descriptors] : [])]
 
-export function perform(w: World, p: Performance): void {
+export function perform(w: World, given: Performance): void {
+  // A thing does it the way it was built, whoever pulls the lever.
+  const p = given.from ? given : { ...given, action: asDoneBy(w, given.actor, given.action) }
   const { actor, action, aim } = p
+  const turned = action !== given.action ? { energy: energyOf(w, actor) } : {}
   const inFight = w.state.encounter !== null
   // Meant for enemies, or it hurts and is aimed: whoever gets it from a friend is one no longer.
   if (inFight && action.target.kind.startsWith('creature') && (action.target.who === 'enemies' || action.damage.length > 0)) for (const id of new Set(aim.targets ?? [])) breakPeace(w, actor, id)
   const area = areaFor(w, p, aim)
   const squares = area.map(space.keyOf)
   const caught = caughtBy(w, p, aim, area)
-  if (action.spell) w.log({ type: 'cast', caster: actor, spell: action.id, at: aim.at ?? null, targets: [...new Set(caught)], squares })
+  if (action.spell) w.log({ type: 'cast', caster: actor, spell: action.id, ...turned, at: aim.at ?? null, targets: [...new Set(caught)], squares })
   else w.log({ type: 'used', actor, action: action.id, targets: [...new Set(caught)], squares })
 
   const targets = action.shots !== undefined ? spread(caught, maxTargets(w, p)) : caught
@@ -350,11 +354,14 @@ export function moreByDice(w: World, who: string, action: Action, dice: number, 
   return { total: total * dice, parts: parts.map((part) => ({ ...part, value: part.value * dice })) }
 }
 function applyAll(w: World, p: Performance, target: string, result: 'failed' | 'succeeded'): void {
+  // What comes later, such as the acid that goes on burning, is of the same energy.
+  const own = p.action.spell && !p.from ? energyOf(w, p.actor) : ''
+  const energy = [...p.action.damage.map((d) => d.type), ...(p.action.spell?.descriptors ?? [])].includes(own) ? own : ''
   for (const entry of p.action.apply) {
     if (p.action.save && entry.save !== 'always' && entry.save !== result) continue
     const to = entry.to === 'self' ? p.actor : target
     if (entry.fresh && w.has(to, entry.feature)) continue
-    const state: Record<string, Json> = { casterLevel: p.casterLevel, spellLevel: p.level, dc: p.dc, ...(p.action.spell ? { spell: p.action.id } : {}) }
+    const state: Record<string, Json> = { casterLevel: p.casterLevel, spellLevel: p.level, dc: p.dc, ...(p.action.spell ? { spell: p.action.id, ...(energy ? { energy } : {}) } : {}) }
     for (const [key, value] of Object.entries(entry.state)) state[key] = actionValue(w, p, value)
     w.applyFeature(to, entry.feature, { source: p.actor, duration: entry.duration, state, query: { casterLevel: p.casterLevel } })
   }
@@ -420,7 +427,8 @@ export const immunityTo = (w: World, action: Action, target: string): string | n
 /** What an action does to somebody in the end, and the damage type or tag that decides it, if it is their nature that turns it around. */
 export interface Outcome { does: 'harms' | 'helps' | 'nothing'; why: string | null }
 /** Healing harms the undead, and fire helps whoever it heals: who is a sensible target follows from what a creature is, never from a list. */
-export function outcomeFor(w: World, actor: string, action: Action, target: string): Outcome {
+export function outcomeFor(w: World, actor: string, given: Action, target: string): Outcome {
+  const action = asDoneBy(w, actor, given)
   const { only, except } = action.target
   if ((only.length > 0 && !w.is(target, only)) || w.is(target, except)) return { does: 'nothing', why: null }
   const immune = immunityTo(w, action, target)
@@ -583,10 +591,10 @@ export function castable(w: World, id: string): CastOption[] {
   return options
 }
 export function casterLevel(w: World, id: string, book: Book, spell: string): number {
-  return w.stat(id, 'caster-level', { casterLevel: book.casterLevel, tags: spellTags(w, spell, book) }).total
+  return w.stat(id, 'caster-level', { casterLevel: book.casterLevel, tags: spellTags(w, id, spell, book) }).total
 }
 export function spellDc(w: World, id: string, book: Book, spell: string, _slot: number): number {
-  return 10 + (spellLevelIn(w, book, spell) ?? 0) + w.mod(id, book.casting.ability) + w.stat(id, 'spell-dc', { tags: spellTags(w, spell, book) }).total
+  return 10 + (spellLevelIn(w, book, spell) ?? 0) + w.mod(id, book.casting.ability) + w.stat(id, 'spell-dc', { tags: spellTags(w, id, spell, book) }).total
 }
 export function concentrate(w: World, id: string, book: Book | null, dc: number, reason: string, tags: string[] = []): boolean {
   if (!w.rule(id, 'spells-provoke-concentration')) return true
@@ -623,7 +631,7 @@ type CastCommand = { actor: string; book: string; spell: string; level: number; 
 export function cast(w: World, command: CastCommand): void {
   const { actor } = command
   const book = spellbooks(w, actor).find((b) => b.id === command.book)!
-  const action = w.content.action(command.spell)
+  const action = actionBy(w, actor, command.spell)
   const base = spellLevelIn(w, book, command.spell) ?? command.level
   const declared = w.emit('spell.declared', { caster: actor, book: book.id, spell: command.spell, level: command.level, prevented: false, keepsSlot: false })
   if (!declared.keepsSlot) useSlot(w, actor, book, command.spell, command.level)
@@ -736,8 +744,8 @@ function complete(w: World, command: CastCommand): void {
   const book = spellbooks(w, actor).find((b) => b.id === command.book)!
   const action = w.content.action(command.spell)
   const base = spellLevelIn(w, book, command.spell) ?? command.level
-  perform(w, { actor, action, aim: command, casterLevel: casterLevel(w, actor, book, command.spell), dc: spellDc(w, actor, book, command.spell, command.level), tags: spellTags(w, command.spell, book), level: base })
-  w.emit('spell.cast', { caster: actor, book: book.id, spell: command.spell, level: command.level, targets: command.targets ?? [], tags: spellTags(w, command.spell, book) })
+  perform(w, { actor, action, aim: command, casterLevel: casterLevel(w, actor, book, command.spell), dc: spellDc(w, actor, book, command.spell, command.level), tags: spellTags(w, actor, command.spell, book), level: base })
+  w.emit('spell.cast', { caster: actor, book: book.id, spell: command.spell, level: command.level, targets: command.targets ?? [], tags: spellTags(w, actor, command.spell, book) })
 }
 /** Takes the slot, or the prepared spell. */
 export function useSlot(w: World, id: string, book: Book, spell: string, level: number): void {

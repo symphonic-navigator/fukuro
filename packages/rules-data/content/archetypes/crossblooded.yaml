@@ -1,0 +1,20 @@
+id: archetype.crossblooded
+name: Crossblooded
+text: "Two bloodlines in one body. You have the gift and the class skill of both, and choose between their powers. They also quarrel in your head: -2 on Will saves, and one spell less known of each level."
+of: class.sorcerer
+extraPicks: { bloodline: 1 }
+adds:
+  1: [feature.conflicting-blood]
+# Each blood puts its own into these: the handler comes-with-levels.
+choices:
+  bloodline-power-1: { at: [1], from: [], name: Bloodline Power, text: "The first power of one of your bloodlines." }
+  bloodline-power-3: { at: [3], from: [], name: Bloodline Power, text: "A power of one of your bloodlines, of this level or a lower one." }
+  bloodline-spell-3: { at: [3], from: [], name: Bloodline Spell, text: "A spell that one of your bloodlines brings along." }
+  bloodline-spell-5: { at: [5], from: [], name: Bloodline Spell, text: "A spell that one of your bloodlines brings along, of this level or a lower one." }
+casting:
+  known:
+    1: [3, 1]
+    2: [4, 1]
+    3: [4, 2]
+    4: [5, 2, 0]
+    5: [5, 3, 1]

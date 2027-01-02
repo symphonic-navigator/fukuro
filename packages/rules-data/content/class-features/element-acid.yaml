@@ -1,0 +1,6 @@
+id: feature.element-acid
+name: Element of Acid
+text: "Your spells that do damage by energy do it by acid, unless you want it otherwise."
+kind: class-feature
+rules: [{ rule: energy-of-spells, set: acid, when: { not: { has: feature.keeping-the-element } } }]
+glyph: splash

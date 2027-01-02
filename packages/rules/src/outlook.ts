@@ -43,14 +43,14 @@ export function outlook(content: Content, id: string, archetypes: readonly strin
     }
   }
   features(it.table, {}, (f) => others.find((a) => a.removes.includes(f))?.name)
-  choices(it.choices, {}, (key) => others.find((a) => a.choices[key])?.name)
+  choices(it.choices, {}, (key) => others.find((a) => a.choices[key] || a.without.includes(key))?.name)
   for (const a of others) {
     features(a.adds, { by: a.name }, () => undefined)
     choices(a.choices, { by: a.name }, () => undefined)
     for (const [key, count] of Object.entries(a.extraPicks)) { const choice = it.choices[key]; if (choice) add({ level: choice.at[0] ?? 1, name: choiceName(key, choice), text: choice.text ?? '', is: 'choice', count, plays: true, choice: key, by: a.name }) }
   }
   for (const { by, ahead } of [{ by: undefined, ahead: it.ahead }, ...others.map((a) => ({ by: a, ahead: a.ahead }))]) for (const more of ahead) more.at.forEach((level, i) => {
-    const out = by ? undefined : others.find((a) => (more.of !== undefined && (a.removes.includes(more.of) || a.choices[more.of])) || a.ahead.some((other) => other.instead.includes(more.name)))?.name
+    const out = by ? undefined : others.find((a) => (more.of !== undefined && (a.removes.includes(more.of) || a.without.includes(more.of) || a.choices[more.of])) || a.ahead.some((other) => other.instead.includes(more.name)))?.name
     add({ level, name: more.name.replaceAll('{n}', String(more.from + i)), text: more.text, is: more.choice ? 'choice' : 'given', count: 1, plays: more.plays, ...(more.of?.startsWith('feature.') ? { feature: more.of } : {}), ...(by ? { by: by.name } : {}), ...mark(out) })
   })
 

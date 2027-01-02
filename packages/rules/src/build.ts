@@ -11,6 +11,7 @@ import { forgive, moveItem } from './owed.ts'
 import { bookName, excess, fitOf, highestSlot, reserveText, writingLimit, writtenIn } from './prepare.ts'
 import { asksOf, type Content } from './content.ts'
 import { weaponNames } from './combat.ts'
+import { choiceName } from './outlook.ts'
 import { returnPets, syncPets } from './pets.ts'
 import type { World } from './world.ts'
 
@@ -144,6 +145,7 @@ export function assembleProgression(w: World, id: string, entry: CreatureState['
     const archetype = w.content.archetype(name)
     for (const level of Object.keys(table)) table[level] = table[level]!.filter((feature) => !archetype.removes.includes(feature))
     for (const [level, features] of Object.entries(archetype.adds)) table[level] = [...(table[level] ?? []), ...features]
+    for (const choice of archetype.without) delete choices[choice]
     Object.assign(choices, structuredClone(archetype.choices))
     for (const [choice, extra] of Object.entries(archetype.extraPicks)) {
       const existing = choices[choice]
@@ -492,6 +494,12 @@ export function buildFaults(w: World, id: string): BuildFault[] {
         if (other && !w.rule(id, 'archetypes-overlap')) fault(`${entry.id} ${feature} overlap`, `${archetype.name} and ${other} both replace ${name(feature)}.`)
         touched.set(feature, archetype.name)
       }
+      for (const choice of new Set([...archetype.without, ...Object.keys(archetype.choices)])) {
+        if (!progression.choices[choice]) continue
+        const other = touched.get(choice)
+        if (other && !w.rule(id, 'archetypes-overlap')) fault(`${entry.id} ${choice} overlap`, `${archetype.name} and ${other} both replace ${choiceName(choice, progression.choices[choice])}.`)
+        touched.set(choice, archetype.name)
+      }
     }
     const { choices } = assembleProgression(w, id, entry)
     for (const [key, choice] of Object.entries(choices)) {
@@ -499,6 +507,7 @@ export function buildFaults(w: World, id: string): BuildFault[] {
       const allowed = choice.at.filter((n) => n <= entry.level).length
       if (picks.length !== allowed && !(choice.usual && picks.length === 0)) fault(`${entry.id} ${key} ${picks.length < allowed ? 'open' : 'over'}`, `${progression.name}: ${picks.length} of ${allowed} picks made for "${key}".`, Math.abs(picks.length - allowed), picks.length < allowed)
       const options = choiceOptions(w, id, key, choice)
+      if (choice.different) for (const again of new Set(picks.map((p) => splitChoice(p)[0]).filter((it, i, all) => all.indexOf(it) !== i))) fault(`${entry.id} ${key} ${again} twice`, `${name(again)} is there already.`)
       for (const pick of picks) if (!options.includes(splitChoice(pick)[0])) fault(`${entry.id} ${key} ${pick}`, `${name(splitChoice(pick)[0])} cannot be chosen for "${key}".`)
     }
     for (const key of Object.keys(entry.choices)) if (!choices[key]) fault(`${entry.id} ${key} unknown`, `${progression.name} has no choice "${key}".`)

@@ -1,0 +1,6 @@
+id: feature.conflicting-blood
+name: Conflicting Blood
+text: "Two voices in one head. -2 on Will saves."
+kind: class-feature
+modifiers: [{ stat: save.will, value: -2 }]
+glyph: spiral

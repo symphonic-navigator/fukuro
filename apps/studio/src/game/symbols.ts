@@ -1,7 +1,7 @@
 // Which symbol and which colour stands for what a hero can do, and the drawn face of a creature.
 import { strengthOf, type Ability } from '@fukuro/crpg'
 import type { Look } from '@fukuro/render'
-import { growsOn, leaningShown, leanOf, shareOf, type Action, type Content, type GameState, type World } from '@fukuro/rules'
+import { growsOn, leaningShown, leanOf, shareOf, withEnergy, type Action, type Content, type GameState, type World } from '@fukuro/rules'
 import { isGlyph, type Face, type GlyphName, type ItemArtName, type Mark } from '@fukuro/ui'
 import { ELEMENT_COLORS } from '@fukuro/assets-base'
 import { colorOfAction } from './cues.ts'
@@ -24,7 +24,7 @@ export function symbolOfAction(action: Action, content: Content): Symbol {
   const guess = action.damage.map((d) => drawn(content.damageType(d.type)?.glyph)).find(Boolean) ?? (action.heal ? 'heal' : action.spell && drawn(content.school(action.spell.school)?.glyph)) ?? 'star'
   return { glyph: drawn(action.glyph) ?? guess, color: colorOfAction(action, content), rank: strengthOf(action.id, content) }
 }
-export function symbolOf({ shortcut, weapon, on, name = '' }: Ability, state: GameState, content: Content): Symbol {
+export function symbolOf({ shortcut, weapon, on, name = '', energy }: Ability, state: GameState, content: Content): Symbol {
   switch (shortcut.kind) {
     case 'attack': {
       const item = weapon ? state.items[weapon] : undefined
@@ -47,7 +47,7 @@ export function symbolOf({ shortcut, weapon, on, name = '' }: Ability, state: Ga
     case 'spell': case 'action': {
       const id = shortcut.kind === 'spell' ? shortcut.spell : shortcut.action
       if (!content.has(id)) return { glyph: 'star', color: STEEL }
-      const symbol = symbolOfAction(content.action(id), content)
+      const symbol = symbolOfAction(withEnergy(content, content.action(id), energy), content)
       return on === null || shortcut.kind === 'spell' ? symbol : { ...symbol, color: STANCE }
     }
     default: return { glyph: MOVES[shortcut.kind]!, color: MOVE }

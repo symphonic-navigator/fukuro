@@ -1,0 +1,6 @@
+id: feature.element-cold
+name: Element of Cold
+text: "Your spells that do damage by energy do it by cold, unless you want it otherwise."
+kind: class-feature
+rules: [{ rule: energy-of-spells, set: cold, when: { not: { has: feature.keeping-the-element } } }]
+glyph: frost

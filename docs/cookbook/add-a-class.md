@@ -62,27 +62,20 @@ Read next to it: `sorcerer`, `bard` and `ranger` in `packages/rules-data/content
 
    Animals that come along with a class: [give-somebody-a-companion.md](give-somebody-a-companion.md). At home in one kind of land: [say-what-land-it-is.md](say-what-land-it-is.md).
 4. **A new spell list** is only the name of it under `lists` of the spells. Scrolls and wands keep the level of the classes that cast most: a bard's list changes them only for spells that nobody else has.
-5. **Something to choose.** Give each thing a feature with the tag of the choice. If it is one feature for one of many kinds, such as a favored enemy, write one file with a list: [let-a-feature-be-for-something.md](let-a-feature-be-for-something.md). A bloodline brings features, spells and actions at a level, all of it in one file:
+5. **Something to choose.** Give each thing a feature with the tag of the choice. If it is one feature for one of many kinds, such as a favored enemy, write one file with a list: [let-a-feature-be-for-something.md](let-a-feature-be-for-something.md). A bloodline brings something on several levels: each thing is a small feature of its own, and the bloodline says when it comes.
 
    <!-- from: packages/rules-data/content/class-features/fey-bloodline.yaml -->
    ```yaml
    kind: choice
    tags: [bloodline]
-   resources: { laughing-touch: { max: "3 + mod.cha", per: rest } }
-   actions: [action.laughing-touch]
    rules:
      - { rule: class-skill, set: true, when: { tag: skill.knowledge-nature } }
-     - { rule: ignores-difficult-terrain, set: true, when: { at-least: [class.sorcerer, 3] } }
-   modifiers:
-     - { stat: spell-dc, value: 2, when: { tag: compulsion } }
-   on:
-     spellbooks.assembling:
-       - { handler: book-spells, params: { book: class.sorcerer, spells: { action.entangle: 1 } }, when: { at-least: [class.sorcerer, 3] } }
-       - { handler: book-spells, params: { book: class.sorcerer, spells: { action.hideous-laughter: 2 } }, when: { at-least: [class.sorcerer, 5] } }
-   glyph: leaf
+   modifiers: [{ stat: spell-dc, value: 2, when: { tag: compulsion } }]
    ```
 
-   A bloodline that differs from hero to hero, such as which dragon it was: `draconic-bloodline`. Its claws are a stance with `attacks` that is switched on by an action with `uses`, and the handler `upkeep` counts the rounds. While the stance says `holds-weapons: false`, weapons in hand rest.
+   Its `on` hands out the rest with `comes-with-levels`: [add-an-archetype.md](add-an-archetype.md). Spells come with a feature such as `blood-knows-entangle`.
+
+   A bloodline that differs from hero to hero, such as which dragon it was: `draconic-bloodline`. Its claws (`dragons-claws`) are a stance with `attacks` that is switched on by an action with `uses`, and the handler `upkeep` counts the rounds. While the stance says `holds-weapons: false`, weapons in hand rest.
 
    **Only for some:** `prerequisites: [{ is: good }]` or `{ not: [good, neutral] }`, by type, subtype or alignment. What does not fit is offered in grey and says why.
 

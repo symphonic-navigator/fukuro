@@ -80,6 +80,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Change the two rows of the action bar and the groups that fill themselves, or say who is healed by what harms others | [change-the-action-bar.md](change-the-action-bar.md) |
 | Let a switch change what an attack does, such as Cleave, let whoever shoots come closer first, or add a shot to a full attack such as Rapid Shot | [change-what-an-attack-does.md](change-what-an-attack-does.md) |
 | Add a class: spells without preparing, bloodlines, songs, favored enemies, fighting styles | [add-a-class.md](add-a-class.md) |
+| Add an archetype: a class in another shape, such as a sorcerer with two bloodlines | [add-an-archetype.md](add-an-archetype.md) |
 | Add a cantrip: a small spell that never runs out; make somebody tired or dazzled; give temporary hit points | [add-a-cantrip.md](add-a-cantrip.md) |
 | Let a feature be for something the player names: a favored enemy, a kind of land, a cantrip | [let-a-feature-be-for-something.md](let-a-feature-be-for-something.md) |
 | Give somebody a companion that comes with a feature and grows with them: an animal, a familiar | [give-somebody-a-companion.md](give-somebody-a-companion.md) |
@@ -163,7 +164,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Bring people that look like photographs, with light in their skin and their own face as a portrait | [bring-people-that-look-real.md](bring-people-that-look-real.md) |
 | Let the player make a hero: classes, looks, hairstyles, voices, the first day | [let-the-player-make-a-hero.md](let-the-player-make-a-hero.md) |
 | Say what a hero did before the game, with a small gift | [add-a-background.md](add-a-background.md) |
-| Let a hero learn everything anew at a teacher, for a price | [let-heroes-learn-anew.md](let-heroes-learn-anew.md) |
+| Let a hero learn everything anew at a teacher, for a price, or let the player choose the class of a companion who joins | [let-heroes-learn-anew.md](let-heroes-learn-anew.md) |
 | Show what a class or an archetype brings on all levels | [show-the-levels-of-a-class.md](show-the-levels-of-a-class.md) |
 | Put feats, spells and skills into groups, with tags to search by | [sort-what-players-choose-from.md](sort-what-players-choose-from.md) |
 | Add a slider, clothes, a hairstyle or a kind of face for people made of one body | [shape-people-from-one-body.md](shape-people-from-one-body.md) |
@@ -198,7 +199,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Lead the party to another scene and back, through a gate or down a hole | [lead-to-another-scene.md](lead-to-another-scene.md) |
 | Join two scenes into one, so that the party walks across without a break | [join-scenes-without-a-seam.md](join-scenes-without-a-seam.md) |
 | Find out why an option is missing, a flag is set, or a quest is stuck | [find-out-why.md](find-out-why.md) |
-| Add a weapon, item, feature, spell, class, archetype, path or handler | no recipe yet: [the authoring guide](../authoring/README.md) |
+| Add a weapon, item, feature, spell, path or handler | no recipe yet: [the authoring guide](../authoring/README.md) |
 
 In a game of its own, `pnpm check`, `pnpm map`, `pnpm sim`, `pnpm movement`, `pnpm prop` and `pnpm game . <command>` work as they do here. Commands with `vitest` belong to the engine; leave them out there.
 

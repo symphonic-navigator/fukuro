@@ -26,8 +26,9 @@ Use this when somebody in your game shall be able to undo what a player has chos
    |---|---|
    | `gold` | What it costs. The party pays when the player says yes at the end, not before. Without it: nothing |
    | `everything` | `true`: the main character can also become somebody else: name, portrait, species with its traits, sex, looks, background and alignment. Without it they stay who they are. Companions always do: the story knows them |
-| `peoples` | With `everything`: the species there are, such as `[human, elf]`. Without it those of `chosen` in this scene, and if it says nothing, only the traits can change. What they are already is always among them |
-| `who` | The character who learns. Without it: whoever talks, so a player can bring anybody of the party |
+   | `peoples` | With `everything`: the species there are, such as `[human, elf]`. Without it those of `chosen` in this scene, and if it says nothing, only the traits can change. What they are already is always among them |
+| `who` | The character who learns. Without it: whoever talks. With `who-talks: main` that is always the hero of the player, so companions need an option of their own, see below |
+   | `new-gear` | `true`: they get what their new class begins with. What they wore and held is gone, except for quest items. For somebody who has just joined, not for a teacher: every visit would bring new things |
 
 2. With a price, ask for the money first, so that nobody is sent away at the last moment:
 
@@ -61,6 +62,25 @@ Use this when somebody in your game shall be able to undo what a player has chos
 
 5. In code it is one command, `retrain`, for tests and tools. `person` says who they are from now on. It does not ask for money.
 
+6. Somebody joins, and the player may say what they are good at? Let them ask once, right after `join`. Name, face and story stay; class, scores, feats, skills and spells can change. Whoever wants them as they are picks the other answer. If they can join in two places, both start the same dialogue with `{ start: dialogue.what-mira-does }`.
+
+   ```yaml
+   # dialogue.what-mira-does, voice: character.mira
+   - id: what-i-do
+     text: I hit things. If you need something else, say so now.
+     options:
+       - { id: as-you-are, text: Stay as you are., to: good }
+       - id: something-else
+         text: What else could you be?
+         summary: The player chooses class, scores, feats, skills and spells for Mira.
+         effects: [{ start: retrain, with: { who: character.mira, new-gear: true } }]
+         then: { done: that-is-me, left: good }
+   - { id: good, text: Good., to: end }
+   - { id: that-is-me, text: Then that is what I am now., to: end }
+   ```
+
+7. A teacher for companions: one option for each, with `when: { in-party: character.mira }`, `unavailable: hide` and `who: character.mira`. No `new-gear` there.
+
 ## Check
 
 ```sh
@@ -77,4 +97,5 @@ When the conversation is over, the screen for new levels opens, and after it the
 - Conditions on `class` or `level` can be true before and false afterwards. Until the levels are taken again the hero is at level 1.
 - With `everything` all facts about the main character can change: `ancestry`, `background`, `pronoun`, `alignment`. Where a story wants to know what somebody was when they came, it has to remember that in a state.
 - Another alignment puts the leanings that decide about it back to where that alignment begins. Other leanings stay.
-- Armor and weapons stay on, even if the new class cannot use them well.
+- Lines in which a companion shows what they can do stay as they are written. If one of them only fits a class, ask for it: `{ fact: class, of: character.mira, includes: fighter }`.
+- Without `new-gear` armor and weapons stay on, even if the new class cannot use them well.

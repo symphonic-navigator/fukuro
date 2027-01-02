@@ -78,6 +78,23 @@ export const ACTIONS: ActionHandler<any>[] = [
     },
   }),
   defineActionHandler({
+    name: 'all-near-get', certain: true,
+    doc: 'The doer and every friend within `radius` feet who sees the doer get `feature`, with numbers of the doer in its `state`. Whoever had it from the doer before loses it first. To give a bonus against one enemy, put a mark on that one with `apply` and let the feature ask for it with `target-has`.',
+    params: z.strictObject({ feature: FeatureId, radius: Amount, duration: Lasting, self: z.boolean().default(true), state: z.record(z.string(), Amount).default({}) }),
+    lasts: ({ params }) => params.duration,
+    amounts: ({ feature, state }) => [{ gives: feature, state }],
+    run(ctx) {
+      const { feature, radius, duration, self } = ctx.params
+      const state = Object.fromEntries(Object.entries(ctx.params.state).map(([key, value]) => [key, ctx.value(value)]))
+      const reach = ctx.value(radius)
+      for (const it of Object.values(ctx.state.instances)) if (it.feature === feature && it.source === ctx.self) ctx.removeInstance(it.id, 'there is a newer one')
+      for (const who of ctx.present()) {
+        const near = who === ctx.self ? self : ctx.isAlly(who, ctx.self) && ctx.isUp(who) && ctx.distance(ctx.self, who) <= reach && sees(ctx, who, ctx.self)
+        if (near) ctx.applyFeature(who, feature, { source: ctx.self, duration, state })
+      }
+    },
+  }),
+  defineActionHandler({
     name: 'for-others', certain: true, doc: 'Not for oneself. The rest stands in the action.',
     refuses: (ctx, target) => (target === ctx.self ? 'not for oneself' : null),
     run() {},

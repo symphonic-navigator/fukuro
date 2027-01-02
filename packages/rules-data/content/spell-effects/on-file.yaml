@@ -1,0 +1,7 @@
+id: feature.on-file
+name: On File
+text: Somebody knows everything about them, the left knee included.
+kind: spell-effect
+on:
+  feature.applied: { as: anyone, handler: only-the-newest }
+glyph: dossier

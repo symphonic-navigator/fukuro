@@ -1,6 +1,6 @@
 // Somebody learns everything anew at a teacher. The costs of levels are those of the rulebook.
 import { describe, expect, it } from 'vitest'
-import { heroKinds, makeHero, openPicks, progressOf, saveGame, loadGame, type HeroSpec, whyNot, type Making } from '@fukuro/rules'
+import { giveItem, heroKinds, makeHero, openPicks, progressOf, saveGame, loadGame, type HeroSpec, whyNot, type Making } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { loadRules } from '../src/node.ts'
 
@@ -72,6 +72,23 @@ describe('learning everything anew', () => {
     t.do({ type: 'retrain', actor: id, ...asked(made('wizard')) })
     expect(t.state.creatures[id]!.damage).toBe(t.stat(id, 'hp') - 1)
     expect(things()).toBe(before)
+  })
+  it('gives them the things of their new class, if that is asked for: what they wore and held is gone', () => {
+    const { t, id } = start()
+    const potion = t.edit((w) => giveItem(w, id, { item: 'item.potion-of-cure-light-wounds' }))
+    const ranger = made('ranger')
+    t.do({ type: 'retrain', actor: id, ...asked(ranger), equipment: ranger.equipment! })
+    const other = start(made('ranger'))
+    const worn = (it: typeof other) => it.t.look((w) => Object.fromEntries(w.worn(it.id).map((i) => [i.where.at === 'worn' ? i.where.slot : '', i.base])))
+    expect(worn({ t, id })).toEqual(worn(other))
+    const bases = (it: typeof other) => Object.values(it.t.state.items).map((i) => i.base).sort()
+    // The shortbow was neither worn nor held.
+    expect(bases({ t, id })).toEqual([...bases(other), 'item.shortbow', 'item.potion-of-cure-light-wounds'].sort())
+    expect(t.state.items[potion]).toBeDefined()
+    const sets = (it: typeof other) => it.t.state.creatures[it.id]!.sets?.list.map((set) => Object.fromEntries(Object.entries(set).map(([slot, item]) => [slot, it.t.state.items[item]?.base])))
+    expect(sets({ t, id })).toEqual(sets(other))
+    expect(whyNot(t.state, { type: 'retrain', actor: id, ...asked(ranger), equipment: [{ item: 'item.nobody' }] }, content)).toMatch(/there is no "item.nobody"/)
+    expect(loadGame(saveGame(t.state), content).ok).toBe(true)
   })
   it('leaves what was copied into a book, and only there', () => {
     const { t, id } = start(made('wizard'))

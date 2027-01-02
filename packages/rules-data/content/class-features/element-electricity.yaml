@@ -1,0 +1,6 @@
+id: feature.element-electricity
+name: Element of Electricity
+text: "Your spells that do damage by energy do it by electricity, unless you want it otherwise."
+kind: class-feature
+rules: [{ rule: energy-of-spells, set: electricity, when: { not: { has: feature.keeping-the-element } } }]
+glyph: bolt
