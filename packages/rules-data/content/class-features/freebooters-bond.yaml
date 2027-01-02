@@ -3,4 +3,4 @@ name: Freebooter's Bond
 text: "Calls the crew together: whoever flanks an enemy with another of you has another +2 on attacks."
 kind: class-feature
 actions: [action.freebooters-bond]
-glyph: together
+glyph: crew

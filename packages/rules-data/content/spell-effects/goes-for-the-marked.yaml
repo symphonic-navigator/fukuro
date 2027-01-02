@@ -7,4 +7,4 @@ state: { bonus: 1 }
 modifiers:
   - { stat: attack, value: state.bonus, when: { target-has: feature.marked-by-a-freebooter } }
   - { stat: damage.weapon, value: state.bonus, when: { target-has: feature.marked-by-a-freebooter } }
-glyph: pointing
+glyph: marked

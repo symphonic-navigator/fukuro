@@ -6,4 +6,4 @@ cost: move
 target: { kind: self }
 handler: all-near-get
 params: { feature: feature.one-of-the-crew, radius: 30, duration: combat }
-glyph: together
+glyph: crew

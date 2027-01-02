@@ -9,4 +9,4 @@ on:
     - { handler: give-action, params: { action: action.elemental-ray-cold }, when: { has: feature.element-cold } }
     - { handler: give-action, params: { action: action.elemental-ray-electricity }, when: { has: feature.element-electricity } }
     - { handler: give-action, params: { action: action.elemental-ray-fire }, when: { has: feature.element-fire } }
-glyph: ray
+glyph: element-ray

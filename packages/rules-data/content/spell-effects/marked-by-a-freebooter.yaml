@@ -4,4 +4,4 @@ text: The whole crew goes for this one.
 kind: spell-effect
 on:
   feature.applied: { as: anyone, handler: only-the-newest }
-glyph: pointing
+glyph: marked

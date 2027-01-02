@@ -8,4 +8,4 @@ modifiers:
   - { stat: attack, value: state.amount, type: morale }
   - { stat: damage.weapon, value: state.amount, type: morale }
   - { stat: save.will, value: state.amount, type: morale }
-glyph: rage
+glyph: rage-hand

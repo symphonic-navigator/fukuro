@@ -8,4 +8,4 @@ apply: [{ feature: feature.marked-by-a-freebooter, duration: combat }]
 handler: all-near-get
 params: { feature: feature.goes-for-the-marked, radius: 30, duration: combat, state: { bonus: "1 + floor(class.ranger / 5)" } }
 roll: No roll
-glyph: pointing
+glyph: marked

@@ -2,14 +2,15 @@
 import { describe, expect, it } from 'vitest'
 import { FEATURE_KINDS, leansOnHero, comesTo, comesToWords, type Feature, type HeroSpec } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
-import { loadRules } from '../src/node.ts'
+import { rulesContent } from '../src/index.ts'
+import { loadDefinitions, loadRules } from '../src/node.ts'
 
 const content = loadRules()
 const TENS = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }
 /** A dwarf, so that no free score goes anywhere: Constitution and Wisdom +2, Charisma -2. */
 const who = (cls: string, level: number, scores: Partial<typeof TENS> = {}, more: Partial<HeroSpec> = {}): HeroSpec => ({ name: 'X', ancestry: 'ancestry.dwarf', scores: { ...TENS, ...scores }, classes: [{ id: `class.${cls}`, level }], ...more })
-function says(spec: HeroSpec, pick: string): string | null {
-  const t = new Table(content)
+function says(spec: HeroSpec, pick: string, rules = content): string | null {
+  const t = new Table(rules)
   const id = t.hero(spec)
   return t.look((w) => comesToWords(comesTo(w, id, `feature.${pick}`)))
 }
@@ -66,9 +67,10 @@ describe('what a class brings', () => {
     // 4, Charisma 16 - 2 = 14, and 2 for each of two levels beyond the first.
     expect(says(who('bard', 3, { cha: 16 }), 'bardic-performance')).toBe('10 rounds a day, from Bard level 3 and Charisma bonus +2')
   })
-  it('what is not there yet is not promised: resistances of a bloodline come on level 3', () => {
-    expect(says(who('sorcerer', 1), 'celestial-bloodline')).not.toContain('resistance')
-    expect(says(who('sorcerer', 3), 'celestial-bloodline')).toContain('+5 resistance to acid')
+  it('what is not there yet is not promised', () => {
+    const later = rulesContent([...loadDefinitions(), { source: 'scaly.yaml', data: { id: 'feature.scaly', name: 'Scaly', kind: 'class-feature', modifiers: [{ stat: 'resist.acid', value: 5, when: { 'at-least': ['class.sorcerer', 3] } }] } }])
+    expect(says(who('sorcerer', 1), 'scaly', later) ?? '').not.toContain('resistance')
+    expect(says(who('sorcerer', 3), 'scaly', later)).toContain('+5 resistance to acid')
   })
   it('leaves the game as it was', () => {
     const t = new Table(content)

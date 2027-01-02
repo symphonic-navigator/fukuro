@@ -3,4 +3,4 @@ name: Freebooter's Bane
 text: "Points at one enemy, and everybody within 30 feet goes for it: +1 on attacks and weapon damage against it, +2 from level 5 on, until it falls or you point at another."
 kind: class-feature
 actions: [action.freebooters-bane]
-glyph: pointing
+glyph: marked

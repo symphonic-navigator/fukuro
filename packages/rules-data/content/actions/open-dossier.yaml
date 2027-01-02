@@ -7,4 +7,4 @@ target: { kind: creature, who: enemies, range: 60 }
 apply: [{ feature: feature.on-file, duration: combat }]
 roll: No roll
 worth: 4
-glyph: scroll
+glyph: dossier

@@ -7,4 +7,4 @@ modifiers:
   - { stat: attack, value: "1 + floor(class.ranger / 5)", when: { target-has: feature.on-file } }
   - { stat: damage.weapon, value: "2 + 2 * floor(class.ranger / 5)", when: { target-has: feature.on-file } }
   - { stat: skill.all, value: 2, when: { all: [{ target-has: feature.on-file }, { tag: [skill.bluff, skill.perception, skill.sense-motive] }] } }
-glyph: scroll
+glyph: dossier

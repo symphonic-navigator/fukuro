@@ -4,4 +4,4 @@ text: "+2 on attacks against whoever you flank together with another of the crew
 kind: spell-effect
 stacking: ignore
 modifiers: [{ stat: attack, value: 2, when: { partner-has: feature.one-of-the-crew } }]
-glyph: together
+glyph: crew

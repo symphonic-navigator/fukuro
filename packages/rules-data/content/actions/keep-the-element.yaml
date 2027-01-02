@@ -5,4 +5,4 @@ text: "Your blood makes every energy its own. While this is on, it keeps out of 
 cost: free
 target: { kind: self }
 toggle: feature.keeping-the-element
-glyph: prism
+glyph: element-held

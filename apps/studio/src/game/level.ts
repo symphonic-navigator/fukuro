@@ -1,5 +1,5 @@
 // A level as somebody is still choosing it. Nothing here touches the game: it goes there as one command, when everything is said.
-import { ABILITIES, asksOf, bareId, excess, featureOptions, fitOf, heroClasses, highestSlot, isClassSkill, isOpen, lastingPicks, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, outlook, preparable, profile, progressOf, skillRanks, spellbooks, spellLevelIn, splitChoice, swappable, writtenIn, type Ability, type Content, type CreatureState, type Favor, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
+import { assembleProgression, ABILITIES, asksOf, bareId, excess, featureOptions, fitOf, heroClasses, highestSlot, isClassSkill, isOpen, lastingPicks, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, outlook, preparable, profile, progressOf, skillRanks, spellbooks, spellLevelIn, splitChoice, swappable, writtenIn, type Ability, type Content, type CreatureState, type Favor, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
 
 /** Where a feature is picked: as a feat, or for a choice of a class. */
 export type Shelf = 'feat' | { progression: string; choice: string }
@@ -199,6 +199,10 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
     const favorite = mine.find((it) => it === up.into) ?? mine[0]
     const level = progress.level + (up.into ? 1 : 0)
     const shelves: Shelf[] = [...open.choices.map(({ progression, choice }): Shelf => ({ progression, choice })), ...Object.entries(up.choices ?? {}).flatMap(([progression, picks]) => Object.keys(picks).filter((choice) => !open.choices.some((c) => c.progression === progression && c.choice === choice)).map((choice): Shelf => ({ progression, choice })))]
+    // In the order of the class, whatever is filled already: a power comes after the blood it runs in.
+    const order = w.creature(id).progressions.flatMap((entry) => Object.keys(assembleProgression(w, id, entry).choices).map((choice) => `${entry.id} ${choice}`))
+    const placeOf = (shelf: Shelf) => (shelf === 'feat' ? order.length : order.indexOf(`${shelf.progression} ${shelf.choice}`))
+    shelves.sort((a, b) => placeOf(a) - placeOf(b))
     if (open.feats > 0 || up.feats?.length) shelves.push('feat')
     const room = (shelf: Shelf) => picksOf(up, shelf).length + (shelf === 'feat' ? open.feats : open.choices.find((c) => c.progression === shelf.progression && c.choice === shelf.choice)?.count ?? 0)
     const ranks = Object.values(up.skills ?? {}).reduce((sum, n) => sum + n, 0)
