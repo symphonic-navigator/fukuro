@@ -58,7 +58,7 @@ export function StoryPage() {
 export function AnewPage() {
   const { making, onward } = usePage()
   const { choice, content } = making
-  const { gold, level, everything } = making.again!
+  const { gold, level, everything, newGear } = making.again!
   const all = chaptersOf(making)
   const get = (id: ChapterId) => all.find((it) => it.id === id)
   const open = all.filter((it) => it.left > 0).length
@@ -88,7 +88,7 @@ export function AnewPage() {
           <button type="button" className="cs-quiet" onClick={() => making.cancel()}>Stay as I am</button>
         </div>
         {making.wrong && open === 0 && <p className="g-bad" role="status">{making.wrong}</p>}
-        <p className="g-soft">{open > 0 ? `${open} still open. ` : ''}{level > 1 ? `This is level 1. ${level === 2 ? 'Level 2 follows' : `Levels 2 to ${level} follow`} right after: what you have lived through still counts. ` : ''}{price ? `The ${price} are paid only when you say yes. ` : ''}{everything ? 'You can become somebody else, too, or stay who you are. Your things stay.' : 'Your things and your looks stay.'}</p>
+        <p className="g-soft">{open > 0 ? `${open} still open. ` : ''}{level > 1 ? `This is level 1. ${level === 2 ? 'Level 2 follows' : `Levels 2 to ${level} follow`} right after: what you have lived through still counts. ` : ''}{price ? `The ${price} are paid only when you say yes. ` : ''}{everything ? 'You can become somebody else, too, or stay who you are. ' : 'Your looks stay. '}{newGear ? 'You get the things of your new class instead of those you wear and hold.' : 'Your things stay.'}</p>
       </div>
       <Stage />
       {open > 0 && <button type="button" hidden data-ui-key="y" data-ui-words="Let fate choose the rest" onClick={() => making.fate(Math.random)} />}

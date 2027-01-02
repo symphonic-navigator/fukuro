@@ -14,22 +14,24 @@ import { Tale, type TaleOptions, type TaleScreen } from '../src/story/tale.ts'
 const content = loadRules()
 const story = openStory(content, { definitions: [
   { id: 'character.teacher', summary: 'Knows everything, and says so.', name: 'Teacher', dialogue: 'dialogue.teacher' },
+  { id: 'character.pal', summary: 'Comes along.', name: 'Pal' },
   { id: 'dialogue.teacher', summary: 'Teaches.', voice: 'character.teacher', start: [{ to: 'hello' }], nodes: [
-    { id: 'hello', text: 'Again?', options: [{ id: 'yes', text: 'Again.', effects: [{ start: 'retrain', with: { gold: 30 } }], then: { done: 'after', left: 'pity' } }, { id: 'all', text: 'All of it.', effects: [{ start: 'retrain', with: { gold: 30, everything: true } }], then: { done: 'after', left: 'pity' } }, { id: 'bye', text: 'No.', leave: true }] },
+    { id: 'hello', text: 'Again?', options: [{ id: 'yes', text: 'Again.', effects: [{ start: 'retrain', with: { gold: 30 } }], then: { done: 'after', left: 'pity' } }, { id: 'all', text: 'All of it.', effects: [{ start: 'retrain', with: { gold: 30, everything: true } }], then: { done: 'after', left: 'pity' } }, { id: 'pal', text: 'Not me.', effects: [{ do: 'join', with: { character: 'character.pal' } }, { start: 'retrain', with: { who: 'character.pal', everything: true, 'new-gear': true } }], then: { done: 'after', left: 'pity' } }, { id: 'bye', text: 'No.', leave: true }] },
     { id: 'after', text: 'Better.', to: 'end' }, { id: 'pity', text: 'A pity.', to: 'end' },
   ] },
 ].map((data) => ({ data })) })
 const { footprint } = new Catalog(BASE_ASSETS)
 const looks = { skin: '#123456', style: 'bun', outfit: 'robe' }
-function open(money: number, again?: TaleOptions['again'], chosen?: object) {
-  const scene = SceneSchema.parse({ name: 'school', story: 'school', size: [12, 10], creatures: [
+function open(money: number, again?: TaleOptions['again'], chosen?: object, { leads, ...more }: { leads?: string; settings?: object } = {}) {
+  const scene = SceneSchema.parse({ name: 'school', story: 'school', ...(more ?? {}), size: [12, 10], creatures: [
     { key: 'mira', hero: { ...hero('fighter', 3, 'Mira'), background: 'background.fisher', pronoun: 'she', looks }, at: [2, 5], money, ...(chosen ? { chosen } : {}) },
     { key: 'teacher', character: 'character.teacher', hero: hero('wizard', 1), side: 'bystanders', at: [4, 5] },
+    { key: 'pal', character: 'character.pal', hero: hero('fighter', 1, 'Pal'), side: 'bystanders', at: [6, 5] },
   ] })
   const prepared = prepare(scene, content, { seed: 5 })
   const screen: TaleScreen = { setActors() {}, play: async () => {}, roll: async () => {}, skip() {}, pose() {}, setStates() {} }
   const session = new Session(content, screen as never, { scene: { ...scene, creatures: [] }, ids: prepared.ids, state: prepared.state } as never)
-  const tale = new Tale({ story, scene, ids: prepared.ids, ground: groundOf(scene, footprint), content, session, screen, leader: () => prepared.ids['mira']!, changed: () => {}, random: () => 0.5, ...(again ? { again } : {}) })
+  const tale = new Tale({ story, scene, ids: prepared.ids, ground: groundOf(scene, footprint), content, session, screen, leader: () => prepared.ids[leads ?? 'mira']!, changed: () => {}, random: () => 0.5, ...(again ? { again } : {}) })
   return { tale, scene, id: prepared.ids['mira']!, teacher: prepared.ids['teacher']! }
 }
 const settle = async () => { for (let i = 0; i < 60; i++) await Promise.resolve() }
@@ -117,6 +119,35 @@ describe('a teacher who teaches everything', () => {
     const game: ReturnType<typeof open> = open(40, async () => { const { making, ends } = whole(game); making.kind('hero-kind.wizard'); making.fate(dice()); making.begin(); return ends[0]! }, PEOPLES)
     await ask(game, 1)
     expect(game.tale.game.story.log.filter((it) => it.type === 'reborn')).toEqual([])
+  })
+})
+describe('somebody who joins', () => {
+  it('can learn something else at once, stays who they are, and gets the things for it', async () => {
+    const asks: unknown[] = []
+    const game: ReturnType<typeof open> = open(40, async (who, teaches) => {
+      asks.push(who, teaches)
+      const { game: state } = game.tale.game.world
+      const ends: (CommandOf<'retrain'> | null)[] = []
+      const old = againFor(state, content, who, 0, false, true)
+      const making = new Making(sceneAgain(game.scene, state, who, { x: 6.5, y: 5.5 }), { content, changed: () => {}, done: (made) => { ends.push(made && orderAgain(who, chosenIn(made)!.hero!, false, true)) }, again: old })
+      const wears = () => making.scene.creatures[0]!.hero!.equipment!.map((it) => it.item)
+      // Until a class is chosen they stand there as they came.
+      expect(wears()).toEqual(old.equipment.map((it) => it.item))
+      making.kind('hero-kind.ranger')
+      expect(wears()).toContain('item.longbow')
+      making.fate(dice()); making.begin()
+      return ends[0]!
+    })
+    await ask(game, 2)
+    const pal = game.tale.creatureOf('character.pal')!
+    // "everything" is for the main character alone.
+    expect(asks).toEqual([pal, { gold: 0, everything: false, peoples: [], newGear: true }])
+    const { creatures, items } = game.tale.game.world.game
+    expect(creatures[pal]).toMatchObject({ name: 'Pal', progressions: [{ id: 'class.ranger', level: 1 }] })
+    expect(creatures[game.id]!.progressions[0]!.id).toBe('class.fighter')
+    const worn = Object.values(items).filter((it) => it.where.at === 'worn' && it.where.creature === pal).map((it) => it.base)
+    expect(worn).toContain('item.longbow')
+    expect(worn).not.toContain('item.greatsword')
   })
 })
 describe('a teacher', () => {

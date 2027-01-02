@@ -932,7 +932,7 @@ export class Studio {
     })
   }
   /** Somebody learns everything anew in the middle of the game, on the same screen. Gives the order for the rules, or null if they leave. */
-  async learnAgain(id: string, { gold, everything, peoples }: Teaches): Promise<CommandOf<'retrain'> | null> {
+  async learnAgain(id: string, { gold, everything, peoples, newGear = false }: Teaches): Promise<CommandOf<'retrain'> | null> {
     const { tale, session } = this
     if (this.making || !tale || !session) return null
     const { game } = tale.game.world
@@ -944,9 +944,9 @@ export class Studio {
         this.#shownScene = null
         const hero = made && chosenIn(made)?.hero
         if (hero && everything) session.setPortrait(id, chosenIn(made)!.portrait ?? null)
-        resolve(hero ? orderAgain(id, hero, everything) : null)
+        resolve(hero ? orderAgain(id, hero, everything, newGear) : null)
       }
-      this.making = new Making(sceneAgain(tale.scene, game, id, at, session.portraits[id], everything ? peoplesAgain(tale.scene, peoples) : []), { content, changed: () => this.#changed(), done, daybreak: true, mythic: settings.mythic === 'announced', again: againFor(game, content, id, gold, everything) })
+      this.making = new Making(sceneAgain(tale.scene, game, id, at, session.portraits[id], everything ? peoplesAgain(tale.scene, peoples) : []), { content, changed: () => this.#changed(), done, daybreak: true, mythic: settings.mythic === 'announced', again: againFor(game, content, id, gold, everything, newGear) })
       this.#shownScene = null
       this.#changed()
     })

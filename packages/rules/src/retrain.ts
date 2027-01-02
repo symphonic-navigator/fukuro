@@ -2,10 +2,11 @@
 // The levels after that are taken as always, one after the other, because their experience still counts.
 import { z } from 'zod'
 import { birthright } from './people.ts'
-import { asksWhatFor, buildFaults, classLevel, HeroSpecSchema, raisedAtBirth, spellbooks, splitChoice, syncFeatures, withoutCantrips } from './build.ts'
+import { asksWhatFor, buildFaults, classLevel, giveItem, HeroSpecSchema, ItemSpecSchema, raisedAtBirth, removeItem, spellbooks, splitChoice, syncFeatures, unequip, withoutCantrips } from './build.ts'
 import type { Content } from './content.ts'
 import { experienceOf } from './experience.ts'
 import { ABILITIES, ALIGNMENTS, bareId, FAVORS, kindOf, type Ability } from './schema.ts'
+import { layOutWeapons } from './sets.ts'
 import { copyState, type GameState } from './state.ts'
 import { World } from './world.ts'
 
@@ -27,6 +28,8 @@ export const RetrainShape = {
   skills: z.record(z.string(), z.number().int().min(1)).default({}),
   /** Spellbook → spells. */
   spells: z.record(z.string(), z.strictObject({ known: z.array(z.string()).optional(), prepared: z.array(z.strictObject({ spell: z.string(), level: z.number().int().min(0) })).optional() })).default({}),
+  /** What they wear and hold from now on. What they wore, held and had ready in another set is gone. Without it they keep everything. */
+  equipment: z.array(ItemSpecSchema).optional(),
   /** Who they are from now on, if that changes too. Everything that is not said is gone: no traits, no background. Without it they stay who they are. */
   person: z.strictObject({
     name: z.string().min(1), ancestry: z.string(), traits: HeroSpecSchema.shape.traits, background: z.string().optional(), alignment: z.enum(ALIGNMENTS).optional(),
@@ -50,6 +53,18 @@ function become(w: World, id: string, { name, ancestry, traits = [], background,
   if (alignment === undefined || alignment === creature.alignment) return
   creature.alignment = alignment
   for (const leaning of w.content.leanings) if (leaning.alignment.some((a) => a.at !== undefined)) delete creature.leanings[leaning.id]
+}
+/** Other things instead of those on them and in their sets. Whatever else they have brought along stays, and so does what a quest needs. */
+function reequip(w: World, id: string, equipment: NonNullable<Retrain['equipment']>): void {
+  const creature = w.creature(id)
+  const own = new Set([...w.worn(id).map((it) => it.id), ...(creature.sets?.list ?? []).flatMap((set) => Object.values(set))])
+  for (const item of own) {
+    if (!w.state.items[item]) continue
+    if (w.content.item(w.itemState(item).base).quest === true) unequip(w, item)
+    else removeItem(w, item)
+  }
+  delete creature.sets
+  layOutWeapons(w, id, equipment.map((it) => giveItem(w, id, it)))
 }
 /** Puts the new beginning into the build, without asking whether it fits. */
 function apply(w: World, id: string, what: Retrain): void {
@@ -83,6 +98,7 @@ function apply(w: World, id: string, what: Retrain): void {
   }
   w.touch()
   syncFeatures(w, id)
+  if (what.equipment) reequip(w, id, what.equipment)
   // Fewer hit points do not kill anybody.
   creature.damage = Math.max(0, Math.min(creature.damage, w.stat(id, 'hp').total - 1))
   w.touch()
@@ -97,7 +113,7 @@ export function retrainProblem(w: World, id: string, what: Retrain): string | nu
   if (classLevel(creature) === 0) return `${creature.name} has no class`
   if (ABILITIES.some((a) => creature.scores[a] === null)) return `${creature.name} is no creature that learns anew`
   const picks = [...feats, ...Object.values(choices).flat()]
-  const unknown = has(w, [what.into, ...archetypes, ...picks.map((it) => splitChoice(it)[0]), ...Object.values(spells).flatMap((it) => [...it.known ?? [], ...(it.prepared ?? []).map((p) => p.spell)])])
+  const unknown = has(w, [what.into, ...(what.equipment ?? []).map((it) => it.item), ...archetypes, ...picks.map((it) => splitChoice(it)[0]), ...Object.values(spells).flatMap((it) => [...it.known ?? [], ...(it.prepared ?? []).map((p) => p.spell)])])
   if (unknown !== undefined) return `there is no "${unknown}"`
   const { person } = what
   const strange = person && has(w, [person.ancestry, ...(person.traits ?? []), ...(person.background === undefined ? [] : [person.background])])

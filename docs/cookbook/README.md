@@ -163,7 +163,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Bring people that look like photographs, with light in their skin and their own face as a portrait | [bring-people-that-look-real.md](bring-people-that-look-real.md) |
 | Let the player make a hero: classes, looks, hairstyles, voices, the first day | [let-the-player-make-a-hero.md](let-the-player-make-a-hero.md) |
 | Say what a hero did before the game, with a small gift | [add-a-background.md](add-a-background.md) |
-| Let a hero learn everything anew at a teacher, for a price | [let-heroes-learn-anew.md](let-heroes-learn-anew.md) |
+| Let a hero learn everything anew at a teacher, for a price, or let the player choose the class of a companion who joins | [let-heroes-learn-anew.md](let-heroes-learn-anew.md) |
 | Show what a class or an archetype brings on all levels | [show-the-levels-of-a-class.md](show-the-levels-of-a-class.md) |
 | Put feats, spells and skills into groups, with tags to search by | [sort-what-players-choose-from.md](sort-what-players-choose-from.md) |
 | Add a slider, clothes, a hairstyle or a kind of face for people made of one body | [shape-people-from-one-body.md](shape-people-from-one-body.md) |
