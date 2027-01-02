@@ -407,6 +407,17 @@ describe('the player makes a hero', () => {
       making.kind('hero-kind.wizard')
       expect([spec(making).feats, spec(making).skills, making.has('archetype'), spec(making).classes[0]!.archetypes]).toEqual([['feature.toughness'], { climb: 1 }, false, undefined])
     })
+    it('drops a pick when the archetype takes that choice away, and knows it again without the archetype', () => {
+      const { making } = start()
+      making.kind('hero-kind.ranger')
+      const enemies = () => spec(making).classes[0]!.choices?.['favored-enemy']
+      making.plan({ ...making.picks, choices: { 'class.ranger': { 'favored-enemy': ['feature.favored-enemy:undead'] } } })
+      expect(enemies()).toEqual(['feature.favored-enemy:undead'])
+      making.archetype('archetype.field-operative')
+      expect([enemies(), making.made.faults]).toEqual([undefined, []])
+      making.archetype(null)
+      expect(enemies()).toEqual(['feature.favored-enemy:undead'])
+    })
     it('skills cost a point each, and there are no more than there are', () => {
       const { making } = start()
       making.kind('hero-kind.fighter')
