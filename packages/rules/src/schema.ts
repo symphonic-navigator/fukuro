@@ -572,6 +572,8 @@ export type Trade = z.infer<typeof TradeSchema>
 export const AncestrySchema = z.strictObject({
   id: idOf('ancestry'),
   ...Named, ...Look,
+  /** The species this one is a subspecies of, as a name on screen: "Marshfolk". Those with the same one unfold below it where a hero is made. */
+  kin: z.string().min(1).optional(),
   size: z.enum(SIZES),
   speed: z.number(),
   type: z.string().default('humanoid'),
@@ -582,6 +584,7 @@ export const AncestrySchema = z.strictObject({
   bonusFeats: z.number().int().default(0),
   /** Extra skill points per level. */
   bonusSkills: z.number().int().default(0),
+  /** One with `asks` lets each of them say what it is for. */
   features: z.array(idOf('feature')).default([]),
   /** Traits somebody of this people can have instead of the usual ones. */
   alternates: z.array(TradeSchema).default([]),
@@ -826,7 +829,7 @@ export const HeroSchema = z.strictObject({
   /** Only for a trait that raises two. */
   otherScore: z.enum(ABILITIES).optional(),
   /** Traits they have instead of the usual ones of their people. */
-  traits: z.array(idOf('feature')).optional(),
+  traits: z.array(chosenFeature).optional(),
   background: idOf('background').optional(),
   /** Their class is their favored one, and this is what each of its levels brings. Without it they have none. */
   favored: z.enum(FAVORS).optional(),

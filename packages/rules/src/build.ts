@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { Book, Moments } from './moments.ts'
 import { bareId, ABILITIES, ALIGNMENTS, PRONOUNS, SIZES, type Ability, type Choice, type Json, type Prerequisite, type Progression, type Slot } from './schema.ts'
 import { LinkSchema, type CreatureState, type ItemState, type SpellbookState } from './state.ts'
-import { birthright, birthrightOf, insteadOf, tradesClash } from './people.ts'
+import { birthright, birthrightOf, insteadOf, splitChoice, tradesClash } from './people.ts'
 import { alignmentAt, freshLean, standingOn } from './leanings.ts'
 import { placeFor } from './containers.ts'
 import { layOutWeapons, notePutAway, noteTaken } from './sets.ts'
@@ -39,8 +39,8 @@ export const HeroSpecSchema = z.strictObject({
   freeScore: z.enum(ABILITIES).optional(),
   /** Only for a trait that raises two. */
   otherScore: z.enum(ABILITIES).optional(),
-  /** Traits they have instead of the usual ones of their people. */
-  traits: z.array(z.string().regex(/^feature\.[a-z0-9-]+$/)).optional(),
+  /** Traits they have instead of the usual ones of their people, and what a trait is for that asks: "feature.family-trade:smith". */
+  traits: z.array(chosen).optional(),
   /** What they did before: background.fisher. */
   background: z.string().optional(),
   /** Favored class → what its levels have brought so far: { class.fighter: { hp: 2, skills: 1 } }. Without it they have none. */
@@ -185,11 +185,7 @@ function wantedFeatures(w: World, id: string): { feature: string; state: Record<
   for (const leaning of w.content.leanings) for (const step of standingOn(creature, leaning)) step.features.forEach((f) => want(f))
   return wanted
 }
-/** "feature.weapon-focus:item.longsword" → the feature and what was chosen for it. */
-export function splitChoice(text: string): [string, string | null] {
-  const at = text.indexOf(':')
-  return at < 0 ? [text, null] : [text.slice(0, at), text.slice(at + 1)]
-}
+export { splitChoice }
 
 /** Brings the active features in line with the build. What stays keeps its state. */
 export function syncFeatures(w: World, id: string): void {
@@ -461,7 +457,10 @@ export function buildFaults(w: World, id: string): BuildFault[] {
 
   if (creature.ancestry) {
     const people = w.content.ancestry(creature.ancestry)
-    const mine = (creature.traits ?? []).map((trait) => ({ trait, trade: people.alternates.find((it) => it.feature === trait) }))
+    const traits = (creature.traits ?? []).map(splitChoice)
+    for (const [trait, what] of traits) if (what !== null && w.content.has(trait) && !w.content.feature(trait).asks?.[what]) fault(`trait ${trait} for`, `${name(trait)} cannot be for "${what}".`)
+    // What is only said about one of the usual traits takes the place of nothing.
+    const mine = traits.filter(([trait, what]) => what === null || !(people.features as readonly string[]).includes(trait)).map(([trait]) => ({ trait, trade: people.alternates.find((it) => it.feature === trait) }))
     mine.forEach(({ trait, trade }, i) => {
       if (!trade) return fault(`trait ${trait}`, `${w.content.has(trait) ? name(trait) : trait} is no trait of the ${people.name} people.`)
       const other = mine.slice(0, i).find((it) => it.trade && tradesClash(it.trade, trade))

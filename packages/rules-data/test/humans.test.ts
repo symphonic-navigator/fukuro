@@ -1,6 +1,6 @@
 // Humans. The numbers are those of the Core Rulebook (favored class, Skill Focus) and the Advanced Race Guide (traits instead of others).
 import { describe, expect, it } from 'vitest'
-import { birthright, buildFaults, heroKinds, levelPreview, loadGame, makeHero, openPicks, saveGame, toggleTrait, type HeroSpec, type Making } from '@fukuro/rules'
+import { birthright, buildFaults, heroKinds, levelPreview, loadGame, makeHero, openPicks, saveGame, sayTrait, toggleTrait, type HeroSpec, type Making } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { rulesContent } from '../src/index.ts'
 import { loadDefinitions, loadRules } from '../src/node.ts'
@@ -66,11 +66,44 @@ describe('a trait that brings a feat', () => {
     const rules = people({})
     // Feats come at the levels 1 and 3.
     expect([1, 3].map((level) => [room(rules, level, []), room(rules, level, ['feature.silver-tongued'])])).toEqual([[1, 2], [2, 3]])
-    expect(birthright(rules, 'ancestry.marshfolk', ['feature.silver-tongued'])).toEqual({ freeScores: 0, bonusFeats: 1, bonusSkills: 0, features: ['feature.silver-tongued'] })
+    expect(birthright(rules, 'ancestry.marshfolk', ['feature.silver-tongued'])).toEqual({ freeScores: 0, bonusFeats: 1, bonusSkills: 0, features: ['feature.silver-tongued'], open: [] })
   })
   it('adds to the feat that the people has anyway, unless that one goes', () => {
     expect(room(people({ bonusFeats: 1 }), 1, ['feature.silver-tongued'])).toBe(3)
     expect(room(people({ bonusFeats: 1, alternates: [{ feature: 'feature.silver-tongued', instead: ['bonus-feats'], bonusFeats: 2 }] }), 1, ['feature.silver-tongued'])).toBe(3)
+  })
+})
+
+describe('a trait that asks what it is for', () => {
+  const rules = rulesContent([...loadDefinitions(), ...[
+    { id: 'ancestry.marshfolk', name: 'Marshfolk', size: 'medium', speed: 30, features: ['feature.family-trade'], alternates: [{ feature: 'feature.silver-tongued', instead: ['feature.family-trade'] }, { feature: 'feature.wet-feet', instead: ['free-score'] }] },
+    { id: 'feature.family-trade', name: 'Family Trade', kind: 'racial-trait', asks: { climber: { name: 'Climber', features: ['feature.climbs-well'] }, swimmer: { name: 'Swimmer', features: ['feature.swims-well'] } } },
+    { id: 'feature.climbs-well', name: 'Climbs Well', kind: 'racial-trait', modifiers: [{ stat: 'skill.climb', value: 2, type: 'racial' }] },
+    { id: 'feature.swims-well', name: 'Swims Well', kind: 'racial-trait', modifiers: [{ stat: 'skill.swim', value: 2, type: 'racial' }] },
+    { id: 'feature.wet-feet', name: 'Wet Feet', kind: 'racial-trait', asks: { left: { name: 'Left' }, right: { name: 'Right' } } },
+  ].map((data) => ({ data }))])
+  const [people, trade] = ['ancestry.marshfolk', 'feature.family-trade']
+  const born = (traits: string[]) => { const t = new Table(rules); const id = t.hero({ ...plain(), ancestry: people, traits }); return t.look((w) => ({ climb: w.stat(id, 'skill.climb').total, swim: w.stat(id, 'skill.swim').total, faults: buildFaults(w, id).filter((f) => !f.missing).map((f) => f.text) })) }
+  it('is for the first thing until somebody says another, and says that it is still open', () => {
+    expect(birthright(rules, people)).toMatchObject({ features: [`${trade}:climber`], open: [trade] })
+    expect(birthright(rules, people, [`${trade}:swimmer`])).toMatchObject({ features: [`${trade}:swimmer`], open: [] })
+    expect([born([]), born([`${trade}:swimmer`])]).toEqual([{ climb: 2, swim: 0, faults: [] }, { climb: 0, swim: 2, faults: [] }])
+  })
+  it('cannot be for something it does not know', () => {
+    expect(birthright(rules, people, [`${trade}:baker`])).toMatchObject({ features: [`${trade}:climber`], open: [trade] })
+    expect(born([`${trade}:baker`]).faults).toEqual(['Family Trade cannot be for "baker".'])
+    expect(sayTrait(rules, people, [], trade, 'baker')).toEqual([])
+  })
+  it('is said anew, goes with what takes its place, and stays when something else is traded', () => {
+    const said = sayTrait(rules, people, [], trade, 'swimmer')
+    expect([said, sayTrait(rules, people, said, trade, 'climber')]).toEqual([[`${trade}:swimmer`], [`${trade}:climber`]])
+    expect(toggleTrait(rules, people, said, 'feature.silver-tongued')).toEqual(['feature.silver-tongued'])
+    const wet = toggleTrait(rules, people, said, 'feature.wet-feet')
+    expect(wet).toEqual([...said, 'feature.wet-feet'])
+    expect(birthright(rules, people, wet).open).toEqual(['feature.wet-feet'])
+    // One that is taken instead of another can ask, too, and can be given back with its answer.
+    const right = sayTrait(rules, people, wet, 'feature.wet-feet', 'right')
+    expect([right, toggleTrait(rules, people, right, 'feature.wet-feet'), born(right).faults]).toEqual([[...said, 'feature.wet-feet:right'], said, []])
   })
 })
 

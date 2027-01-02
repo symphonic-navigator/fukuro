@@ -45,12 +45,13 @@ export function ChapterList({ chapters, page, go }: { chapters: readonly Chapter
 export const TagKey = ({ studio, onClear }: { studio: Studio; onClear: () => void }) => <AnyTagKey control="x" area=".cs-main" first=".cs-cards [data-at]" lit={lit(studio)} onClear={onClear} />
 
 /** One thing to choose. Why it cannot be chosen now stands on it, and it can be read all the same. */
-export function Option({ at, name, text, glyph, face, how, on, because = null, first, deed, note, onPick, className = '' }: { at: string; name: ReactNode; text?: string | undefined; glyph?: GlyphName | undefined; /** In the place of a symbol. */ face?: ReactNode; /** Stands between name and text. */ how?: string | undefined; on: boolean; because?: string | null; first?: boolean | undefined; deed?: string; note?: ReactNode; onPick: () => void; className?: string }) {
+export function Option({ at, name, text, glyph, face, how, on, because = null, first, deed, note, unfolds, onPick, className = '' }: { at: string; name: ReactNode; text?: string | undefined; glyph?: GlyphName | undefined; /** In the place of a symbol. */ face?: ReactNode; /** Stands between name and text. */ how?: string | undefined; on: boolean; because?: string | null; first?: boolean | undefined; deed?: string; note?: ReactNode; /** It holds more, and whether that can be seen. */ unfolds?: boolean; onPick: () => void; className?: string }) {
   return (
-    <button type="button" className={`cs-card ${className}`} data-at={at} data-first={first ? '' : undefined} data-on={on || undefined} data-later={because ? '' : undefined} data-deed={deed ?? (because ? '' : on ? 'Take out' : 'Choose')} aria-pressed={on} onClick={onPick}>
+    <button type="button" className={`cs-card ${className}`} data-at={at} data-first={first ? '' : undefined} data-on={on || undefined} data-later={because ? '' : undefined} data-deed={deed ?? (because ? '' : on ? 'Take out' : 'Choose')} {...(unfolds === undefined ? { 'aria-pressed': on } : { 'aria-expanded': unfolds })} onClick={onPick}>
       {face ?? (glyph && <Glyph name={glyph} size="1.75em" />)}
       <span><b>{name}</b>{how && <small data-how>{how}</small>}{(because ?? text) && <small>{because ?? text}</small>}</span>
       {note !== undefined && <em>{note}</em>}
+      {unfolds !== undefined && <i className="cs-more" aria-hidden />}
       <Float on={on} />
     </button>
   )

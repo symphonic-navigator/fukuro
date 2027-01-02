@@ -24,7 +24,8 @@ import { ENGINE, gameFolder, placesIn } from '../game-folder.ts'
 import { mixesOf } from '../sounds-folder.ts'
 import { mixOnTop } from '../src/game/place-sound.ts'
 import { sceneView } from '../src/game/scene-view.ts'
-import { Making } from '../src/game/making.ts'
+import { speciesOf, Making } from '../src/game/making.ts'
+import { chaptersOf } from '../src/game/chapters.ts'
 import { artOf } from '../src/game/item-looks.ts'
 import { lookOf, shapeOf } from '../src/game/looks.ts'
 import { symbolOfAction, symbolOfClass, symbolOfEffect } from '../src/game/symbols.ts'
@@ -432,6 +433,44 @@ describe('its own people and looks', () => {
     making.people('ancestry.tidefolk')
     expect(making.choice.looks).toMatchObject({ ears: '', tail: '', eyes: human })
   })
+  it('a people can ask something, have skin and hair of its own, and cracks in it that glow', () => {
+    const clay = [
+      { data: { id: 'ancestry.kiln-folk', name: 'Kiln Folk', size: 'medium', speed: 30, features: ['feature.glaze'], look: { skins: ['#6e6864', '#3f3b3a'], hairs: ['#77767a'], cracks: ['none', '#ff6a1e'], choices: { cracks: ['deep', 'fine'], eyeGlow: ['glowing', 'none'] } } } },
+      { data: { id: 'feature.glaze', name: 'Glaze', kind: 'racial-trait', asks: { salt: { name: 'Salt' }, ash: { name: 'Ash' } } } },
+    ]
+    const more = rulesContent([...definitionsOf(gameFolder(dir)), ...clay], scripts.pack)
+    const chosen = { ...scene, creatures: scene.creatures.map((c) => (c.key === 'one' ? { ...c, chosen: { peoples: ['tidefolk', 'kiln-folk'] } } : c)) }
+    const making = new Making(chosen, { content: more, changed: () => {}, done: () => {} })
+    const species = () => chaptersOf(making).find((it) => it.id === 'species')
+    const before = making.choice.looks
+    expect([before.cracks, before.crackColor, making.embers, making.asking]).toEqual(['', '', [], []])
+    making.people('ancestry.kiln-folk')
+    expect(species()).toMatchObject({ value: 'Kiln Folk', left: 1 })
+    expect(making.asking).toEqual([{ feature: 'feature.glaze', what: null }])
+    making.say('feature.glaze', 'ash')
+    expect([making.asking, making.choice.traits, species()!.left]).toEqual([[{ feature: 'feature.glaze', what: 'ash' }], ['feature.glaze:ash'], 0])
+    expect(making.choice.looks).toMatchObject({ skin: '#6e6864', hair: '#77767a', cracks: 'deep', crackColor: 'none', eyeGlow: 'glowing' })
+    expect([making.skins, making.hairs[0], making.hairs.length > 1, making.growths('cracks').map((it) => it.id)]).toEqual([['#6e6864', '#3f3b3a'], '#77767a', true, ['deep', 'fine']])
+    // Strangers are of that skin, and their eyes glow as is usual there.
+    expect(making.stranger(() => 0.99)).toMatchObject({ skin: '#3f3b3a', hair: '#77767a', cracks: 'fine', crackColor: '#ff6a1e', eyeGlow: 'glowing' })
+    making.be({ cracks: 'fine', crackColor: '#ff6a1e' })
+    const { state, ids } = making.with()
+    expect(look(state, more, (w) => lookOf(w, ids['one']!))).toMatchObject({ cracks: 'fine', crackColor: '#ff6a1e', skin: '#6e6864' })
+    making.people('ancestry.tidefolk')
+    expect(making.choice.looks).toMatchObject({ skin: before.skin, hair: before.hair, cracks: '', crackColor: '' })
+    // Whoever leaves it to chance has said everything in the end.
+    making.people('ancestry.kiln-folk')
+    making.fate(() => 0)
+    expect([making.birth.open, making.wrong]).toEqual([[], null])
+  })
+  it('subspecies stand together below their species, and one that is alone is a species itself', () => {
+    const folk = (id: string, name: string, kin?: string) => ({ data: { id: `ancestry.${id}`, name, size: 'medium', speed: 30, ...(kin ? { kin } : {}) } })
+    const more = rulesContent([...definitionsOf(gameFolder(dir)), folk('reed', 'Marshfolk of the Reeds', 'Marshfolk'), folk('clay', 'Clay'), folk('bog', 'Bog People', 'Marshfolk')], scripts.pack)
+    const told = (...ids: string[]) => speciesOf(ids.map((id) => more.ancestry(`ancestry.${id}`))).map((it) => [it.name, ...it.kinds.map((kind) => kind.name)])
+    expect(told('clay', 'reed', 'bog')).toEqual([['Clay'], ['Marshfolk', 'Of the Reeds', 'Bog People']])
+    expect(told('reed', 'clay', 'bog')).toEqual([['Marshfolk', 'Of the Reeds', 'Bog People'], ['Clay']])
+    expect(told('reed', 'clay')).toEqual([['Marshfolk of the Reeds'], ['Clay']])
+  })
   it('a people can have eyes that glow unless somebody puts them out, and nobody takes them along to another people', () => {
     const embers = { data: { id: 'ancestry.embers', name: 'Embers', size: 'medium', speed: 30, look: { looks: { iris: 'infernal' }, choices: { pupil: ['cat'] } } } }
     const more = rulesContent([...definitionsOf(gameFolder(dir)), embers], scripts.pack)
@@ -504,7 +543,7 @@ describe('its own people and looks', () => {
   })
   it('its own people is one to choose, and trades a gift for a trait of its own', () => {
     const { spec, faults } = makeHero(content, heroKinds(content)[0]!, { name: 'Ada', ancestry: 'ancestry.tidefolk', traits: ['feature.sea-legs'] })
-    expect([birthright(content, 'ancestry.tidefolk', spec.traits), faults, spec.favored]).toEqual([{ freeScores: 1, bonusFeats: 0, bonusSkills: 0, features: ['feature.sea-legs'] }, [], undefined])
+    expect([birthright(content, 'ancestry.tidefolk', spec.traits), faults, spec.favored]).toEqual([{ freeScores: 1, bonusFeats: 0, bonusSkills: 0, features: ['feature.sea-legs'], open: [] }, [], undefined])
   })
   it('a word that nobody can draw is said, with the one that was meant', () => {
     const catalog = new Catalog(BASE_ASSETS)
