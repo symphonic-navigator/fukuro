@@ -84,7 +84,7 @@ Use this when a class shall also come in another shape: a ranger who is a spy, a
        - { handler: book-forbids, params: { book: class.witch, tag: fire } }
    ```
 
-9. **Another way to cast.** Only what differs stands in the archetype. Whatever goes by the ability of the class asks for `casting-mod.class.x`, and follows by itself.
+9. **Another way to cast.** Only what differs stands in the archetype. Whatever goes by the ability of the class asks for `casting-mod.class.x`, and follows by itself. So do the best score and the free bonus of a new hero: in the `hero-kind` the two abilities change places.
 
    <!-- from: packages/rules-data/content/archetypes/defiant-witch.yaml -->
    ```yaml

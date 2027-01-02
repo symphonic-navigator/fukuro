@@ -1,6 +1,6 @@
 // The witch at levels 1 to 5, her hexes and patrons, and two archetypes. The numbers of the witch and the Winter Witch are those of the rulebooks, those of the Defiant Witch are our own.
 import { describe, expect, it } from 'vitest'
-import { buildFaults, castable, featureOptions, levelProblem, levelUp, listOf, openPicks, petOf, preparable, rest, spellbooks, spellDc, writingLimit, type GameEvent, type HeroSpec } from '@fukuro/rules'
+import { buildFaults, castable, featureOptions, levelProblem, levelUp, listOf, makeHero, openPicks, petOf, preparable, rest, spellbooks, spellDc, writingLimit, type GameEvent, type HeroSpec } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { loadRules } from '../src/node.ts'
 
@@ -332,6 +332,13 @@ describe('Winter Witch', () => {
 })
 
 describe('Defiant Witch', () => {
+  it('made without a word about scores, her best one is Charisma', () => {
+    const kind = content.ofKind('hero-kind').find((it) => it.id === 'hero-kind.witch')!
+    const made = (...archetypes: string[]) => makeHero(content, kind, { name: 'X', ancestry: 'ancestry.human', archetypes }).spec
+    expect([made().scores, made().freeScore]).toMatchObject([{ int: 16, cha: 10 }, 'int'])
+    expect([made('archetype.defiant-witch').scores, made('archetype.defiant-witch').freeScore]).toMatchObject([{ int: 10, cha: 16 }, 'cha'])
+    expect(made('archetype.winter-witch').scores).toMatchObject({ int: 16 })
+  })
   const defiant = (level: number, hexes: string[] = [], more: More = {}) => witch(level, hexes, { ...more, archetype: 'defiant-witch' })
   it('no patron and no familiar: she knows her spells herself and casts them with Charisma', () => {
     const { t, id } = at(defiant(5))

@@ -17,6 +17,15 @@ export const pointsFor = (scores: HeroScores): number => ABILITIES.reduce((sum, 
 /** Such as "fighter" for "hero-kind.fighter": what scenes call it. */
 export const heroKinds = (content: Content): HeroKind[] => content.ofKind('hero-kind').sort((a, b) => a.order - b.order)
 
+/** What suits somebody of this kind with these archetypes. Whoever casts with another ability than their class puts their best score there, and the one they no longer cast with takes its place. */
+export function suited(content: Content, kind: HeroKind, archetypes: readonly string[] = []): HeroKind {
+  const was = content.progression(kind.class).casting?.ability
+  const is = archetypes.map((id) => content.archetype(id).casting?.ability).findLast((it) => it !== undefined)
+  if (!was || !is || was === is) return kind
+  const other = (a: Ability): Ability => (a === was ? is : a === is ? was : a)
+  return { ...kind, scores: Object.fromEntries(ABILITIES.map((a) => [a, kind.scores[other(a)]])) as HeroScores, freeScore: other(kind.freeScore) }
+}
+
 /** Everybody who is ready-made, by what scenes call them. */
 export const readyHeroes = (content: Content): Map<string, ReadyHero> => new Map(content.ofKind('hero').map((it) => [bareId(it.id), it]))
 /** One of them at a level. */
@@ -76,7 +85,7 @@ export interface Made {
   faults: string[]
 }
 
-const blank = (content: Content, kind: HeroKind, { picks: _, favored = 'hp', archetypes = [], scores = kind.scores, freeScore = kind.freeScore, ...who }: Making) =>
+const blank = (content: Content, kind: HeroKind, { picks: _, favored = 'hp', archetypes = [], scores = suited(content, kind, archetypes).scores, freeScore = suited(content, kind, archetypes).freeScore, ...who }: Making) =>
   ({ ...who, scores, freeScore, ...(content.ancestry(who.ancestry).favoredClasses > 0 ? { favored: { [kind.class]: favored === null ? {} : favored === 'hp' ? { hp: 1 } : { skills: 1 } } } : {}), classes: [{ id: kind.class, level: 1, ...(archetypes.length > 0 ? { archetypes } : {}), choices: {} as Record<string, string[]> }], feats: [] as string[], skills: {} as Record<string, number>, equipment: kind.equipment }) satisfies HeroSpec
 /** The hero before anything is picked, for a window in which somebody picks. */
 export function unmadeHero(content: Content, kind: HeroKind, making: Making): { state: GameState; id: string } {

@@ -137,6 +137,17 @@ describe('the player makes a hero', () => {
       expect(ends[0]!.creatures[0]).toEqual(scene().creatures[0])
     }
   })
+  it('fate gives the best score to what an archetype casts with', () => {
+    // A witch casts with Intelligence, a defiant one with Charisma.
+    for (const [archetype, best] of [[null, 'int'], ['archetype.defiant-witch', 'cha']] as const) {
+      const { making } = start()
+      making.kind('hero-kind.witch')
+      making.archetype(archetype)
+      making.fate(dice())
+      const { scores } = making.choice
+      expect([Object.entries(scores).sort(([, a], [, b]) => b - a)[0]![0], making.choice.freeScore, making.wrong]).toEqual([best, best, null])
+    }
+  })
   it('takes steps back, and all small steps of one slider at once', () => {
     const { making } = start()
     making.background('background.fisher')
