@@ -1,0 +1,10 @@
+id: feature.hex-flight
+name: "Flight"
+text: "The older you get, the less the ground holds you. +4 on Swim. From level 5 on you can fly, a minute a day for every level."
+kind: choice
+tags: [hex]
+resources: { witch-flight: { max: "class.witch * min(1, floor(class.witch / 5))", per: rest } }
+modifiers: [{ stat: skill.swim, value: 4, type: racial }]
+on:
+  actions.listing: { handler: give-action, params: { action: action.witch-flight }, when: { at-least: [class.witch, 5] } }
+glyph: broom

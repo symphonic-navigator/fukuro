@@ -1,0 +1,12 @@
+id: action.fortune
+name: Fortune
+shelf: [Strength for friends]
+text: "For a round a friend rolls the first attack, save or check of the round twice and takes the better one. Cackle keeps it going. Once a day for the same one."
+tags: [hex]
+target: { kind: creature, who: allies, range: 30, self: true }
+apply: [{ feature: feature.fortune, duration: { rounds: "1 + floor(class.witch / 8)" } }]
+handler: once-each
+params: { mark: feature.had-fortune }
+worth: 3
+roll: No roll
+glyph: horseshoe

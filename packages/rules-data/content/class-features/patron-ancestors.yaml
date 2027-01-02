@@ -1,0 +1,10 @@
+id: feature.patron-ancestors
+name: "Ancestors"
+text: "The dead of your family have opinions. Your familiar learns Bless with level 2 and Aid with level 4."
+kind: choice
+tags: [patron]
+on:
+  spellbooks.assembling:
+    - { handler: book-spells, params: { book: class.witch, spells: { action.bless: 1 } }, when: { at-least: [class.witch, 2] } }
+    - { handler: book-spells, params: { book: class.witch, spells: { action.aid: 2 } }, when: { at-least: [class.witch, 4] } }
+glyph: grave

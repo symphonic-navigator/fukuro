@@ -3,7 +3,7 @@ name: See Invisibility
 text: "You see what cannot be seen, for 10 minutes per level."
 target: { kind: self }
 apply: [{ feature: feature.see-invisibility, duration: { minutes: "10 * caster.level" } }]
-spell: { lists: { bard: 3, wizard: 2 }, school: divination }
+spell: { lists: { bard: 3, witch: 2, wizard: 2 }, school: divination }
 worth: 0
 glyph: eye
 shelf: [Senses and light, Lasts long]

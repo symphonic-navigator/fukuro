@@ -1,0 +1,10 @@
+id: feature.patron-winter
+name: "Winter"
+text: "It is patient, and it is always cold where it is. Your familiar learns Unshakable Chill, which takes level 3 to cast, and Resist Energy (cold) with level 4."
+kind: choice
+tags: [patron]
+on:
+  spellbooks.assembling:
+    - { handler: book-spells, params: { book: class.witch, spells: { action.unshakable-chill: 2 } }, when: { at-least: [class.witch, 2] } }
+    - { handler: book-spells, params: { book: class.witch, spells: { action.resist-cold: 2 } }, when: { at-least: [class.witch, 4] } }
+glyph: frost

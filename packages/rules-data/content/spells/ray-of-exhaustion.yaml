@@ -7,6 +7,6 @@ save: { type: fort, effect: partial }
 apply:
   - { feature: feature.exhausted, duration: { minutes: caster.level } }
   - { feature: feature.fatigued, duration: { minutes: caster.level }, save: succeeded }
-spell: { lists: { wizard: 3 }, school: necromancy, resistance: true }
+spell: { lists: { witch: 3, wizard: 3 }, school: necromancy, resistance: true }
 glyph: ball-and-chain
 shelf: [Control, Ranged]

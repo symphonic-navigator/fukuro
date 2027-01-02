@@ -1,0 +1,9 @@
+id: feature.fortune
+name: "Fortune"
+text: "Rolls the first d20 of each round twice and takes the better."
+kind: spell-effect
+tags: [hexed]
+resources: { fortune: { max: 1, per: round } }
+on:
+  roll.before: { handler: roll-twice, params: { uses: fortune, purpose: [attack, save, skill, ability] } }
+glyph: horseshoe

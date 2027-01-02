@@ -1,0 +1,11 @@
+id: action.burning-look
+name: Burning Look
+shelf: [Damage, Ranged, Fire]
+text: "1d6 fire damage to somebody within 30 feet, unless a Fortitude save stops it. Whoever it hurts needs a Reflex save, or burns on for 1d6 every round. It does nothing to those who burn already."
+tags: [fire]
+target: { kind: creature, who: enemies, range: 30 }
+save: { type: fort, dc: state.dc, effect: negates }
+damage: [{ dice: 1d6, type: fire }]
+handler: second-save
+params: { save: ref, feature: feature.burning, duration: { minutes: 1 }, state: { sides: 6 } }
+glyph: fire-look

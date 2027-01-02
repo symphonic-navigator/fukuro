@@ -83,20 +83,36 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     },
   }),
   defineHandler({
+    name: 'after-save', on: 'save.after',
+    doc: 'Depends on how a save went, which `when` cannot ask for: after a success, or with `success: false` after a failure. `feature` takes hold of whoever has made the save, for so long. Without it this feature ends. With `as: source` it hears the saves against what the bearer does.',
+    params: z.strictObject({ success: z.boolean().default(true), feature: FeatureId.optional(), duration: Lasting.default({ rounds: 1 }) }),
+    run(ctx, event) {
+      const { success, feature, duration } = ctx.params
+      if (event.success !== success) return
+      if (feature) ctx.applyFeature(event.saver, feature, { source: ctx.self, duration })
+      else ctx.removeInstance(ctx.instance.id, 'over')
+    },
+  }),
+  defineHandler({
     name: 'set-roll', on: 'roll.before',
     doc: 'Some kinds of d20 roll always show the same number. `purpose` is the beginning of the kind of roll ("attack", "save", "skill"), or several of them.', params: z.strictObject({ purpose: Purposes, to: z.number().int().min(1).max(20) }),
     run(ctx, event) { if (meant(ctx.params.purpose, event.purpose)) event.forced = ctx.params.to },
   }),
   defineHandler({
     name: 'roll-twice', on: 'roll.before',
-    doc: 'Rolls two d20 instead of one and keeps the better, or with `keep: low` the worse. Both at once cancel each other. `purpose` is the beginning of the kind of roll ("attack", "save", "skill"), or several of them; without it every d20. With `uses` it happens by itself as long as there is a use left. Narrow it with `when: { tag: skill.bluff }`.',
-    params: z.strictObject({ keep: z.enum(['high', 'low']).default('high'), purpose: Purposes.default(''), uses: z.string().optional() }),
+    doc: 'Rolls two d20 instead of one and keeps the better, or with `keep: low` the worse. Both at once cancel each other. `purpose` is the beginning of the kind of roll ("attack", "save", "skill"), or several of them; without it every d20. With `uses` it happens by itself as long as there is a use left. With `times` the feature ends after so many rolls, and needs `state: { rolled: 0 }`. Narrow it with `when: { tag: skill.bluff }`.',
+    params: z.strictObject({ keep: z.enum(['high', 'low']).default('high'), purpose: Purposes.default(''), uses: z.string().optional(), times: Amount.optional() }),
     run(ctx, event) {
       const { keep, purpose, uses } = ctx.params
       if (!meant(purpose, event.purpose) || event.forced !== null || (event.count > 1 && event.keep === keep)) return
       if (uses !== undefined && !ctx.spend(ctx.self, uses)) return
       event.count = event.count > 1 ? 1 : 2
       event.keep = event.count > 1 ? keep : 'high'
+      if (ctx.params.times === undefined) return
+      const { state, id } = ctx.instance
+      state['rolled'] = Number(state['rolled'] ?? 0) + 1
+      ctx.touch()
+      if (Number(state['rolled']) >= ctx.value(ctx.params.times)) ctx.removeInstance(id, 'used up')
     },
   }),
   defineHandler({
@@ -144,6 +160,15 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     run(ctx, event) {
       const book = ctx.params.book ? event.books.find((b) => b.id === ctx.params.book) : event.books[0]
       if (book) for (const [spell, level] of Object.entries(ctx.params.spells)) if (level < book.slots.length) book.extra.push({ spell, level })
+    },
+  }),
+  defineHandler({
+    name: 'book-forbids', on: 'spellbooks.assembling',
+    doc: 'Spells with the `tag`, a school or a descriptor, are not on the list of this class for the bearer: nobody can learn, prepare or cast them from this book.',
+    params: z.strictObject({ book: z.string(), tag: z.string() }),
+    run(ctx, event) {
+      const { book, tag } = ctx.params
+      event.books.find((b) => b.id === book)?.forbidden.push(...ctx.content.ofKind('action').filter(({ spell }) => spell && (spell.school === tag || spell.descriptors.includes(tag))).map((it) => it.id))
     },
   }),
   defineHandler({

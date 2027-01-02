@@ -5,6 +5,6 @@ cost: 1-round
 target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", only: [humanoid] }
 save: { type: fort, effect: negates, harmless: true }
 apply: [{ feature: feature.enlarged, duration: { minutes: caster.level } }]
-spell: { lists: { wizard: 1 }, school: transmutation, resistance: true }
+spell: { lists: { witch: 1, wizard: 1 }, school: transmutation, resistance: true }
 glyph: grow
 shelf: [Strength for friends]

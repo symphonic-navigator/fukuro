@@ -1,0 +1,7 @@
+id: feature.hex-cackle
+name: "Cackle"
+text: "You laugh, and it is not nice. Your hexes on everybody within 30 feet last a round longer: Evil Eye, Fortune and Misfortune."
+kind: choice
+tags: [hex]
+actions: [action.cackle]
+glyph: cackle

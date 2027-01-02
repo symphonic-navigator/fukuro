@@ -1,0 +1,10 @@
+id: feature.brand-ember
+name: "Ember Brand"
+text: "Something glows under your skin. Resistance 5 against fire, 10 from level 5 on. But you give off light, and nobody hides well who glows: -4 on Stealth."
+kind: choice
+tags: [brand]
+modifiers:
+  - { stat: resist.fire, value: "5 + 5 * min(1, floor(class.witch / 5))" }
+  - { stat: skill.stealth, value: -4 }
+rules: [{ rule: sheds-light, set: 10 }]
+glyph: flame

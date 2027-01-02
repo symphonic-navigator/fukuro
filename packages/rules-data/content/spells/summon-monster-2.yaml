@@ -7,6 +7,6 @@ worth: "4 * min(3, caster.level)"
 handler: summon
 params: { creatures: [creature.giant-spider, creature.wolf, creature.small-air-elemental, creature.small-earth-elemental, creature.small-fire-elemental, creature.small-water-elemental, creature.lemure], rounds: caster.level }
 roll: No roll
-spell: { lists: { bard: 2, cleric: 2, wizard: 2 }, school: conjuration, descriptors: [summoning] }
+spell: { lists: { bard: 2, cleric: 2, witch: 2, wizard: 2 }, school: conjuration, descriptors: [summoning] }
 glyph: paw
 shelf: [Calling]

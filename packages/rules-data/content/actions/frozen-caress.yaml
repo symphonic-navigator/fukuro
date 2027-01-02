@@ -1,0 +1,10 @@
+id: action.frozen-caress
+name: Frozen Caress
+shelf: [Damage]
+text: "The next touch spell that hurts somebody this turn does 1d4 cold damage more."
+tags: [hex, cold]
+cost: swift
+target: { kind: self }
+apply: [{ feature: feature.frozen-caress, duration: { rounds: 1 } }]
+worth: 1
+glyph: cold-hand

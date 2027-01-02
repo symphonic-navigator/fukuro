@@ -1,0 +1,8 @@
+id: feature.hex-frozen-caress
+name: "Frozen Caress"
+text: "As a swift action you put winter into your next touch: a touch spell that hurts does 1d4 cold damage more."
+kind: choice
+tags: [hex]
+prerequisites: [{ feature: feature.ice-magic }]
+actions: [action.frozen-caress]
+glyph: cold-hand

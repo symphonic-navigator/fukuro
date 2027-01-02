@@ -1,0 +1,10 @@
+id: feature.brand-hollow
+name: "Hollow Brand"
+text: "You cast no shadow, and there is room inside you. +4 on saves against fear, and from level 5 on nothing frightens you at all. But people feel it: -4 on Diplomacy."
+kind: choice
+tags: [brand]
+modifiers:
+  - { stat: save.all, value: 4, when: { tag: fear } }
+  - { stat: skill.diplomacy, value: -4 }
+rules: [{ rule: immune.fear, set: true, when: { at-least: [class.witch, 5] } }]
+glyph: unseen

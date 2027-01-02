@@ -1,0 +1,11 @@
+id: action.cackle
+name: Cackle
+shelf: [Control, Strength for friends]
+text: "Your Evil Eye, Fortune and Misfortune on everybody within 30 feet last one round longer. Do it every round, and they never end."
+tags: [hex]
+cost: move
+target: { kind: self }
+handler: prolong
+params: { tag: hexed, feet: 30 }
+worth: 5
+glyph: cackle

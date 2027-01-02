@@ -1,0 +1,11 @@
+id: action.ward-hex
+name: Ward
+shelf: [Protection]
+text: "+2 armor class (deflection) and +2 on saves (resistance) for a friend, until a blow hits them or they fail a save. Only one friend at a time, and never you."
+tags: [hex, carried, peaceful]
+target: { kind: creature, who: allies, range: touch }
+apply: [{ feature: feature.witchs-ward, duration: rest, state: { amount: "2 + floor(class.witch / 8)" } }]
+handler: for-others
+worth: 3
+roll: No roll
+glyph: charm-bag

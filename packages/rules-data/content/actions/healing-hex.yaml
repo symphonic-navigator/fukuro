@@ -1,0 +1,11 @@
+id: action.healing-hex
+name: Healing Hex
+shelf: [Healing]
+text: "1d8 hit points and 1 per level, up to 5. From level 5 on 2d8, and 1 per level up to 10. Once a day for the same one."
+tags: [hex, carried, peaceful]
+target: { kind: creature, who: allies, range: touch, self: true, except: [undead, construct] }
+heal: { dice: 1d8, times: "1 + min(1, floor(class.witch / 5))", bonus: "min(5 + 5 * min(1, floor(class.witch / 5)), class.witch)" }
+handler: once-each
+params: { mark: feature.had-healing-hex }
+roll: No roll
+glyph: kind-hand

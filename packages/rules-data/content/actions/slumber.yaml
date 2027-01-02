@@ -1,0 +1,11 @@
+id: action.slumber
+name: Slumber
+shelf: [Control]
+text: "Somebody falls asleep for a round per level. Pain wakes them, and so does a friend with an action. A Will save stops it, and for a day you cannot try it on the same one again."
+tags: [hex, sleep, nasty]
+target: { kind: creature, who: enemies, range: 30, except: [undead, construct] }
+save: { type: will, dc: "10 + floor(class.witch / 2) + casting-mod.class.witch", effect: partial }
+apply: [{ feature: feature.asleep, duration: { rounds: class.witch }, save: failed }]
+handler: once-each
+params: { mark: feature.had-slumber }
+glyph: slumber

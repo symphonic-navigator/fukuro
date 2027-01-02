@@ -1,0 +1,7 @@
+id: feature.hex-ward
+name: "Ward"
+text: "You touch a friend, and something watches over them: +2 armor class and +2 on saves, until the first blow or the first bad save. One friend at a time, and never you."
+kind: choice
+tags: [hex]
+actions: [action.ward-hex]
+glyph: charm-bag

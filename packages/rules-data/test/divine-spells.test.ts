@@ -225,7 +225,7 @@ describe('that change minds and senses', () => {
     expect([lasts('suggested'), ...['can-attack', 'can-cast'].map((rule) => t.look((w) => w.rule(b, rule)))]).toEqual([5 * 60 * MINUTE, false, false])
     t.edit((w) => w.damage({ target: b, source: friend, parts: [{ amount: 1, type: 'slashing', label: 'x' }] }))
     expect(t.has(b, 'feature.suggested')).toBe(false)
-    expect(content.action('action.suggestion').spell!.lists).toEqual({ bard: 2, wizard: 3 })
+    expect(content.action('action.suggestion').spell!.lists).toEqual({ bard: 2, witch: 3, wizard: 3 })
   })
   it('Calm Animals: 2d4 and the level in hit dice, the weakest first', () => {
     const { t, a, b, cast, beside } = field(1, 'calm-animals', 1, { domains: ['animal', 'war'], enemy: 'creature.wolf' })

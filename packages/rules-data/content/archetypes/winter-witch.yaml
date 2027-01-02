@@ -1,0 +1,14 @@
+id: archetype.winter-witch
+name: Winter Witch
+text: "Her patron lives where the sun does not go. Cold spells come easily to her, and fire spells never."
+of: class.witch
+adds:
+  1: [feature.ice-magic, feature.cold-flesh]
+choices:
+  familiar: { at: [1], from: [feature.familiar-cat, feature.familiar-hawk, feature.familiar-raven, feature.familiar-rat, feature.familiar-weasel], name: Familiar, text: "An animal with a thick coat, that keeps all your spells in mind." }
+  patron: { at: [1], from: [feature.patron-ancestors, feature.patron-winter, feature.patron-wisdom], name: Patron, text: "Not every power likes the cold. These do." }
+  hex: { at: [1, 2], tag: hex, name: Hex, text: "Small magic that is never used up. Two of them only the north knows." }
+ahead:
+  - { at: [6, 8, 10, 12, 14, 16, 18, 20], name: Hex, text: "One hex more, a major one from level 10 on, a grand one from 18.", choice: true }
+  - { at: [9], name: Cold Flesh, text: "Resistance 10 against cold.", of: feature.cold-flesh }
+  - { at: [14], name: Cold Flesh, text: "Cold cannot hurt you any more.", of: feature.cold-flesh }

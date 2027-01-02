@@ -1,0 +1,10 @@
+id: feature.ice-magic
+name: Ice Magic
+text: "Spells of cold are harder to resist, +1 to their save. You know Ray of Frost. You cannot learn or cast spells of fire."
+kind: class-feature
+modifiers: [{ stat: spell-dc, value: 1, when: { tag: cold } }]
+on:
+  spellbooks.assembling:
+    - { handler: book-spells, params: { book: class.witch, spells: { action.ray-of-frost: 0 } } }
+    - { handler: book-forbids, params: { book: class.witch, tag: fire } }
+glyph: frost

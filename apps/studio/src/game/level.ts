@@ -1,5 +1,5 @@
 // A level as somebody is still choosing it. Nothing here touches the game: it goes there as one command, when everything is said.
-import { assembleProgression, ABILITIES, asksOf, bareId, excess, featureOptions, fitOf, heroClasses, highestSlot, isClassSkill, isOpen, lastingPicks, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, outlook, preparable, profile, progressOf, skillRanks, spellbooks, spellLevelIn, splitChoice, swappable, writtenIn, type Ability, type Content, type CreatureState, type Favor, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
+import { assembleProgression, ABILITIES, asksOf, bareId, excess, featureOptions, fitOf, heroClasses, highestSlot, isClassSkill, isOpen, lastingPicks, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, outlook, preparable, profile, progressOf, skillRanks, spellbooks, spellLevelIn, splitChoice, swappable, readableIn, type Ability, type Content, type CreatureState, type Favor, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
 
 /** Where a feature is picked: as a feat, or for a choice of a class. */
 export type Shelf = 'feat' | { progression: string; choice: string }
@@ -124,7 +124,7 @@ export interface ClassOption { id: string; name: string; level: number; text: st
 export interface Row { id: string; name: string; text: string; /** What there is already, and what is new. */ had: number; now: number; most: number; /** One of their class, or trained in it before. */ own?: boolean }
 export interface PickGroup { shelf: Shelf; room: number; picked: string[]; options: FeatureOption[] }
 /** `upTo`: spells of level 1 to `level`, for a book that is written. */
-export interface SpellGroup { book: string; name: string; kind: 'known' | 'prepared'; level: number; upTo?: true; room: number; rows: Row[]
+export interface SpellGroup { book: string; name: string; kind: 'known' | 'prepared'; level: number; upTo?: true; /** What holds them, if they are written down. */ holder?: string; room: number; rows: Row[]
   /** One of these can be given up with this level, for another in this group. `room`: places that are still empty. */
   swap?: { spells: { id: string; name: string }[]; given: string | null; room: number } }
 export interface LevelSheet {
@@ -212,10 +212,10 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
       const mine = up.spells?.[book.id]?.known ?? []
       const room = mine.length + (open.spells.find((s) => s.book === book.id && s.upTo)?.count ?? 0)
       if (room === 0) return []
-      const has = writtenIn(w, id, book)
+      const has = readableIn(w, id, book)
       const rows = listOf(w, book).filter((s) => s.level > 0 && (mine.includes(s.spell) || !has.includes(s.spell))).sort((a, b) => b.level - a.level)
         .map(({ spell, level: at }): Row => ({ id: spell, name: `${content.action(spell).name}${highestSlot(book) > 1 ? ` (level ${at})` : ''}`, text: content.action(spell).text ?? '', had: 0, now: mine.includes(spell) ? 1 : 0, most: 1 }))
-      return [{ book: book.id, name: nameOfBook(book.id), kind: 'known', level: highestSlot(book), upTo: true, room, rows }]
+      return [{ book: book.id, name: nameOfBook(book.id), kind: 'known', level: highestSlot(book), upTo: true, holder: book.casting.written!.in, room, rows }]
     })
     const spells: SpellGroup[] = spellbooks(w, id).flatMap((book) => (book.knows ?? book.slots).flatMap((_, slot): SpellGroup[] => {
       const kind = book.knows ? 'known' : 'prepared'

@@ -47,7 +47,7 @@ export function spellsOf({ desk: open, session }: Studio): Pages['spells'] {
   const makes = from ? makesOf(shown, content, desk.selected!, from.book, from.spell) : []
   return {
     data: {
-      book: page && { id: page.book, name: page.name }, books: spells.booksOf(desk.selected!).map((id) => ({ id, name: content.progression(id).name })), written: page?.written ?? false, fresh: page?.fresh ?? true, problem: spells.problem,
+      book: page && { id: page.book, name: page.name }, books: spells.booksOf(desk.selected!).map((id) => ({ id, name: content.progression(id).name })), written: page?.written ?? false, holder: page?.holder ?? 'spellbook', fresh: page?.fresh ?? true, problem: spells.problem,
       slots: fromTop(page?.slots ?? []).map(({ level, all }) => ({ level, slots: all.map(({ spell, ready, more = false, only = null }) => ({ spell: spell === null ? null : signed(spell), ready, more, only })) })),
       levels: levels.map(({ level, all }) => ({ level, spells: all.map(({ spell, count, ready, goes, atOnce, takes }) => ({ ...signed(spell), level, count, ready, goes, atOnce, takes, full: noRoom(page!, spell) })) })),
       scrolls: (page?.copies ?? []).map(({ item, spell, name, level }) => ({ ...signed(spell), id: item, name, level })), missing: page?.missing ?? [], always: page?.always ?? [],

@@ -313,6 +313,16 @@ def main(study, woman_file, clothes_file, name, words_file):
     moved, head = place.copy(), bare & (y > 1.45)
     for _ in range(30):
         moved += np.median(spots[tree.query(moved[head], workers=-1)[1]] - moved[head], axis=0)
+    # No picture gives quite the same pose. Hands and feet are brought to those of the body first, arms and legs bend along.
+    for side in (1, -1):
+        hand, out = bare & (y < 1.35) & (place[:, 0] * side > 0.3), moved[:, 0] * side
+        if hand.sum() < 50:
+            continue
+        for _ in range(30):
+            by = np.median(spots[tree.query(moved[hand], workers=-1)[1]] - moved[hand], axis=0)
+            moved += (step(0.16, 0.5, out) * step(0.7, 0.85, moved[:, 1]))[:, None] * by
+    middle = lambda p: (p[p[:, 1] < 0.06].max(0) + p[p[:, 1] < 0.06].min(0)) / 2
+    moved[:, 2] += (middle(body) - middle(moved))[2] * (1 - step(0, 1.3, moved[:, 1]))
     print(f"  bare points {bare.sum()}, moved by {np.round((moved - place)[0] * 1000, 1)} mm")
     place = fit(moved, clothes["sound"], bare, spots, looks)
 

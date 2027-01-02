@@ -1,0 +1,7 @@
+id: feature.hex-misfortune
+name: "Misfortune"
+text: "Somebody within 30 feet has terrible luck for a round: every d20 twice, and the worse one counts. Once a day on the same one."
+kind: choice
+tags: [hex]
+actions: [action.misfortune]
+glyph: jinx

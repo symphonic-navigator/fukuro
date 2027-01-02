@@ -3,7 +3,7 @@ import { addHero, asksWhatFor, buildFaults, hasElsewhere, spellbooks, splitChoic
 import { change } from './commands.ts'
 import type { Content } from './content.ts'
 import { featureOptions, openPicks, roomLeft, type LevelUp, type OpenPicks } from './level.ts'
-import { excess, fitOf, listOf, preparable, writtenIn, type Fit } from './prepare.ts'
+import { excess, fitOf, listOf, preparable, readableIn, type Fit } from './prepare.ts'
 import { ABILITIES, bareId, type Ability, type Favor, type HeroKind, type ReadyHero } from './schema.ts'
 import { newGame, type GameState } from './state.ts'
 import type { World } from './world.ts'
@@ -27,7 +27,7 @@ export function heroAt(it: ReadyHero, level: number, name = it.name): HeroSpec {
   return {
     name, ancestry: it.ancestry, scores: it.scores, ...(it.alignment ? { alignment: it.alignment } : {}), ...(it.pronoun ? { pronoun: it.pronoun } : {}), ...(it.freeScore ? { freeScore: it.freeScore } : {}),
     ...(it.otherScore ? { otherScore: it.otherScore } : {}), ...(it.traits ? { traits: it.traits } : {}), ...(it.background ? { background: it.background } : {}), ...(it.favored ? { favored: { [it.class]: it.favored === 'hp' ? { hp: level } : { skills: level } } } : {}),
-    classes: [{ id: it.class, level, ...(it.archetypes.length > 0 ? { archetypes: it.archetypes } : {}), choices: Object.fromEntries(Object.entries(it.choices).map(([choice, picks]) => [choice, upTo(picks)])) }],
+    classes: [{ id: it.class, level, ...(it.archetypes.length > 0 ? { archetypes: it.archetypes } : {}), choices: Object.fromEntries(Object.entries(it.choices).map(([choice, picks]) => [choice, upTo(picks)] as const).filter(([, picks]) => picks.length > 0)) }],
     feats: upTo(it.feats), raised: upTo(it.raised), skills: Object.fromEntries(it.skills.map((skill) => [skill, level])),
     ...(it.spells ? { spells: { [it.class]: {
       ...(known ? { known: upTo(known) } : {}),
@@ -149,7 +149,7 @@ export function makeHero(content: Content, kind: HeroKind, making: Making, { res
       // Read out here: outside of this call there is no world to ask.
       const cost = new Map(list.map((spell) => [spell, takes(spell)]))
       const own = reserved.map((r) => ({ ...r, spells: new Set(list.filter(r.has)) }))
-      return [list, upTo ? writtenIn(w, id, it) : [], { slots, takes: (spell: string) => cost.get(spell) ?? 1, reserved: own.map(({ name, slots: n, spells }) => ({ name, slots: n, has: (spell: string) => spells.has(spell) })) } satisfies Fit] as const
+      return [list, upTo ? readableIn(w, id, it) : [], { slots, takes: (spell: string) => cost.get(spell) ?? 1, reserved: own.map(({ name, slots: n, spells }) => ({ name, slots: n, has: (spell: string) => spells.has(spell) })) } satisfies Fit] as const
     })
     const mine = mySpells[book]?.[how]
     const byHand = how === 'known' ? mySpells[book]?.known ?? [] : (mySpells[book]?.prepared ?? []).filter((p) => p.level === level).map((p) => p.spell)

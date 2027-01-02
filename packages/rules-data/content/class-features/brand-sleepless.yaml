@@ -1,0 +1,10 @@
+id: feature.brand-sleepless
+name: "Sleepless Brand"
+text: "It took your sleep. Nothing can put you to sleep, and from level 5 on nobody surprises you either. But you are always a little tired: -2 on initiative."
+kind: choice
+tags: [brand]
+modifiers: [{ stat: initiative, value: -2 }]
+rules:
+  - { rule: immune.sleep, set: true }
+  - { rule: acts-in-surprise, set: true, when: { at-least: [class.witch, 5] } }
+glyph: eye

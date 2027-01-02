@@ -1,0 +1,5 @@
+id: feature.had-healing-hex
+name: "Had a Healing Hex"
+text: "This witch cannot heal them with the hex again today."
+kind: spell-effect
+glyph: kind-hand

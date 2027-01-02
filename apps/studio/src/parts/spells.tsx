@@ -7,6 +7,7 @@ import { Facts, Glyph, hears, lightUp, NameIt, Page, Question, Row, Sign, useHan
 type Data = Pages['spells']['data']
 type Orders = Pages['spells']['orders']
 interface Point { chosen: string | null; choose(key: string): void }
+const large = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
 const levelName = (level: number) => `Level ${level}`
 /** Waits for the next night. */
 const Moon = () => <svg className="g-moon" viewBox="0 0 24 24" aria-hidden><path d="M15 3A9.500 9.500 0 1 0 21 15.500 8 8 0 0 1 15 3Z" /></svg>
@@ -17,7 +18,7 @@ function usePointing(choose: (key: string) => void) {
 }
 
 function Spells({ data, orders, party, selected, chosen, choose }: PartProps<'spells'>) {
-  const { book, books, written, fresh, problem, slots, levels, scrolls, missing, always, known, now, canUndo, plans, naming } = data
+  const { book, books, written, holder, fresh, problem, slots, levels, scrolls, missing, always, known, now, canUndo, plans, naming } = data
   const hand = useHand()
   const pointing = usePointing(choose)
   const list = useRef<HTMLElement | null>(null)
@@ -75,13 +76,13 @@ function Spells({ data, orders, party, selected, chosen, choose }: PartProps<'sp
         ))}
       </aside>
       <section className="g-spells" ref={(it) => { list.current = it; return hears({ 'ui-turn': leap })(it) }} data-ui-group="spells" data-ui-stick aria-label={book.name}>
-        <header><h2>{written ? 'Spellbook' : `${book.name} spells`}</h2><p>{written ? `What ${name} has written down` : 'All of the list'}. A press puts one into a slot.</p></header>
-        {scrolls.length > 0 && <section><h3>Scrolls that fit into the book</h3>{scrolls.map((it) => (
-          <Row key={it.id} className="g-spell" on={it.id === now} {...pointing(it.id)} data-ui-start={it.id === now ? '' : undefined} data-deed="Copy into the book" onClick={() => orders.press(it.id)}><Sign of={it} size={26} /><span className="words"><b>{it.name}</b></span><small>Level {it.level}</small><Glyph name="scroll" size={24} /></Row>
+        <header><h2>{written ? large(holder) : `${book.name} spells`}</h2><p>{written ? (holder === 'spellbook' ? `What ${name} has written down` : `What the ${holder} keeps in mind for ${name}`) : 'All of the list'}. A press puts one into a slot.</p></header>
+        {scrolls.length > 0 && <section><h3>Scrolls for the {holder === 'spellbook' ? 'book' : holder}</h3>{scrolls.map((it) => (
+          <Row key={it.id} className="g-spell" on={it.id === now} {...pointing(it.id)} data-ui-start={it.id === now ? '' : undefined} data-deed={holder === 'spellbook' ? 'Copy into the book' : `Teach the ${holder}`} onClick={() => orders.press(it.id)}><Sign of={it} size={26} /><span className="words"><b>{it.name}</b></span><small>Level {it.level}</small><Glyph name="scroll" size={24} /></Row>
         ))}</section>}
         {levels.map(({ level: l, spells }) => <section key={l}><h3>{levelName(l)}</h3>{spells.map((it) => <Line key={it.id} spell={it} on={it.id === now} orders={orders} choose={choose} pointing={pointing(it.id)} />)}</section>)}
         {always.length > 0 && <p className="g-soft g-spells-missing">Cantrips are always there and need no slot: {always.join(', ')}.</p>}
-        {missing.length > 0 && <p className="g-soft g-spells-missing">Not in the book yet: {missing.join(', ')}. A new level or a scroll brings them.</p>}
+        {missing.length > 0 && <p className="g-soft g-spells-missing">Not {holder === 'spellbook' ? 'in the book' : `known to the ${holder}`} yet: {missing.join(', ')}. A new level or a scroll brings them.</p>}
       </section>
       <About data={data} orders={orders} spell={spell} name={name} />
       {spell && <button type="button" hidden data-ui-key="x" data-ui-words="One less" disabled={spell.count === 0} onClick={() => orders.less(spell.id)} />}

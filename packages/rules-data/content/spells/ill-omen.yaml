@@ -1,0 +1,9 @@
+id: action.ill-omen
+name: Ill Omen
+text: "The next d20 they roll, they roll twice and take the worse one. One roll more for every five caster levels. No save helps."
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)" }
+apply: [{ feature: feature.ill-omen, duration: { rounds: caster.level } }]
+spell: { lists: { witch: 1 }, school: enchantment, descriptors: [compulsion, curse, mind-affecting], components: VSM, resistance: true }
+worth: 3
+glyph: broken-mirror
+shelf: [Control, Mind]

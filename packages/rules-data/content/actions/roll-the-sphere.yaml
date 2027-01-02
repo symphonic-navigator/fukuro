@@ -1,0 +1,11 @@
+id: action.roll-the-sphere
+name: Roll the Sphere
+shelf: [Damage, Ranged, Fire]
+text: "The ball of fire rolls into somebody: 3d6 fire damage, unless a Reflex save gets them out of the way. Once a round."
+tags: [fire]
+cost: move
+target: { kind: creature, who: enemies, range: "100 + 10 * caster.level" }
+uses: sphere
+save: { type: ref, dc: state.dc, effect: negates }
+damage: [{ dice: 3d6, type: fire }]
+glyph: fire-rolls

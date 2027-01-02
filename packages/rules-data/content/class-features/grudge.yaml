@@ -1,0 +1,7 @@
+id: feature.grudge
+name: Grudge
+text: "You do not forget. Whoever makes the save against one of your spells or hexes has -2 on saves until the end of your next turn."
+kind: class-feature
+on:
+  save.after: { as: source, handler: after-save, params: { feature: feature.held-against-them, duration: { rounds: 2 } }, when: { tag: [spell, hex] } }
+glyph: grudge

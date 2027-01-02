@@ -1,0 +1,35 @@
+id: class.witch
+name: Witch
+text: "Somebody lent her power, and never said who. Her familiar keeps the spells, and her hexes never run out."
+hitDie: 6
+bab: half
+goodSaves: [will]
+skills: [craft, fly, heal, intimidate, knowledge-arcana, knowledge-history, knowledge-nature, knowledge-planes, profession, spellcraft, use-magic-device]
+skillPoints: 2
+table:
+  1: [feature.simple-weapons, feature.hexes]
+choices:
+  familiar: { at: [1], tag: familiar, name: Familiar, text: "An animal that keeps all your spells in mind. Every morning you ask it for some of them." }
+  patron: { at: [1], tag: patron, name: Patron, text: "The power behind your magic. Nobody knows it well. It teaches your familiar spells of its own." }
+  hex: { at: [1, 2, 4], tag: hex, name: Hex, text: "Small magic that is never used up. No armor is in its way, and no blade disturbs it." }
+casting:
+  list: witch
+  ability: int
+  kind: prepared
+  arcane: true
+  written: { first: 3, each: 2, in: familiar }
+  slots:
+    1: [3, 1]
+    2: [4, 2]
+    3: [4, 2, 1]
+    4: [4, 3, 2]
+    5: [4, 3, 2, 1]
+glyph: witch-hat
+look: { cloth: "#4a2140", trim: "#55632f", outfit: ragged-shawl, hat: wizard }
+# Levels to come, for the page that shows them all: docs/cookbook/show-the-levels-of-a-class.md
+ahead:
+  - { at: [7, 9, 11, 13, 15, 17], name: "Spells of level {n}", from: 4, text: "The first spells of this level." }
+  - { at: [6, 8, 12, 14, 16], name: Hex, text: "One hex more.", choice: true, of: hex }
+  - { at: [6, 8, 10, 12, 14, 16, 18], name: Patron Spell, text: "One more spell that your patron teaches the familiar.", of: patron }
+  - { at: [10], name: Major Hex, text: "From here on there are hexes that nobody forgets, and another hex.", choice: true, of: hex }
+  - { at: [18, 20], name: Grand Hex, text: "Hexes that end a story.", choice: true, of: hex }

@@ -1,0 +1,5 @@
+id: feature.had-fortune
+name: "Had Fortune"
+text: "This witch cannot give them more good luck today."
+kind: spell-effect
+glyph: horseshoe

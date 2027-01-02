@@ -1,0 +1,7 @@
+id: feature.hex-fortune
+name: "Fortune"
+text: "A friend within 30 feet has good luck for a round: the first attack, save or check of each round is rolled twice, and the better one counts. Once a day for the same one."
+kind: choice
+tags: [hex]
+actions: [action.fortune]
+glyph: horseshoe

@@ -5,6 +5,6 @@ target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", except: [un
 save: { type: will, effect: negates }
 handler: command-word
 params: { halted: feature.halted, called: feature.called, sent-away: feature.sent-away }
-spell: { lists: { cleric: 1 }, school: enchantment, descriptors: [compulsion, language, mind-affecting], resistance: true }
+spell: { lists: { cleric: 1, witch: 1 }, school: enchantment, descriptors: [compulsion, language, mind-affecting], resistance: true }
 glyph: word
 shelf: [Control, Mind]

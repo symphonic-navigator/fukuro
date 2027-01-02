@@ -1,0 +1,7 @@
+id: feature.hex-slumber
+name: "Slumber"
+text: "Somebody within 30 feet falls asleep, however strong they are. Once a day on the same one."
+kind: choice
+tags: [hex]
+actions: [action.slumber]
+glyph: slumber

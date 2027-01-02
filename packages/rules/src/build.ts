@@ -1,7 +1,7 @@
 // Puts creatures together: classes, archetypes, choices, feats, stat blocks, equipment, spellbooks.
 import { z } from 'zod'
 import type { Book, Moments } from './moments.ts'
-import { bareId, ABILITIES, ALIGNMENTS, PRONOUNS, SIZES, type Ability, type Choice, type Json, type Prerequisite, type Progression, type Slot } from './schema.ts'
+import { bareId, ABILITIES, ALIGNMENTS, PRONOUNS, SIZES, type Ability, type Casting, type Choice, type Json, type Prerequisite, type Progression, type Slot } from './schema.ts'
 import { LinkSchema, type CreatureState, type ItemState, type SpellbookState } from './state.ts'
 import { birthright, birthrightOf, insteadOf, tradesClash } from './people.ts'
 import { alignmentAt, freshLean, standingOn } from './leanings.ts'
@@ -284,16 +284,21 @@ export function unequip(w: World, id: string): void {
 const rowFor = (table: Record<string, number[]>, level: number): number[] =>
   table[String(Math.max(...Object.keys(table).map(Number).filter((n) => n <= level)))] ?? []
 
+/** How a class or a path casts, with what its archetypes change. Undefined: not at all. */
+export function castingOf(content: Content, progression: string, archetypes: readonly string[]): Casting | undefined {
+  let casting = content.progression(progression).casting
+  for (const name of archetypes) {
+    const change = content.archetype(name).casting
+    if (change === null) casting = undefined
+    else if (change && casting) casting = Object.fromEntries(Object.entries({ ...casting, ...change }).filter(([, part]) => part !== null)) as unknown as Casting
+  }
+  return casting
+}
 export function spellbooks(w: World, id: string): Book[] {
   const creature = w.creature(id)
   const books: Book[] = []
   for (const entry of creature.progressions) {
-    let casting = w.content.progression(entry.id).casting
-    for (const name of entry.archetypes) {
-      const change = w.content.archetype(name).casting
-      if (change === null) casting = undefined
-      else if (change && casting) casting = { ...casting, ...change } as typeof casting
-    }
+    const casting = castingOf(w.content, entry.id, entry.archetypes)
     if (!casting) continue
     const level = Math.max(0, entry.level - creature.negativeLevels)
     const row = rowFor(casting.slots, level)
@@ -538,7 +543,7 @@ export function buildFaults(w: World, id: string): BuildFault[] {
     if (book.casting.written) {
       const own = writtenIn(w, id, book).filter((spell) => !state.copied.includes(spell)).length
       const limit = writingLimit(w, id, book)
-      if (own > limit) fault(`${book.id} written`, `${bookName(w, book.id)}: ${own} spells in the spellbook, but only ${limit} allowed.`, own - limit)
+      if (own > limit) fault(`${book.id} written`, `${bookName(w, book.id)}: ${own} spells in the ${book.casting.written.in}, but only ${limit} allowed.`, own - limit)
       for (const spell of state.known) {
         const needs = spellLevelIn(w, book, spell)
         if (needs === null) fault(`${book.id} ${spell}`, `${w.content.action(spell).name} is not on the spell list.`)

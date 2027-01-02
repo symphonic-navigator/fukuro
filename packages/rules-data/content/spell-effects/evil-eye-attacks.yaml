@@ -1,0 +1,8 @@
+id: feature.evil-eye-attacks
+name: "Evil Eye: Attacks"
+text: "The hand slips. -2 on attack rolls."
+kind: spell-effect
+tags: [hexed, mind-affecting]
+state: { amount: 2 }
+modifiers: [{ stat: attack, value: "-state.amount" }]
+glyph: evil-eye

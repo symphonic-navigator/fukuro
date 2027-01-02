@@ -1,0 +1,8 @@
+id: feature.evil-eye-saves
+name: "Evil Eye: Saves"
+text: "Always a moment too late. -2 on saves."
+kind: spell-effect
+tags: [hexed, mind-affecting]
+state: { amount: 2 }
+modifiers: [{ stat: save.all, value: "-state.amount" }]
+glyph: evil-eye

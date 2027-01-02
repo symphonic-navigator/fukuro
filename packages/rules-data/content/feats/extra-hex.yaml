@@ -1,0 +1,9 @@
+id: feature.extra-hex
+name: Extra Hex
+text: One hex more.
+kind: feat
+prerequisites: [{ feature: feature.hexes }]
+on:
+  progression.assembling: { handler: open-choice, params: { progression: class.witch, choice: extra-hex, name: Extra Hex, text: "One more hex, from the feat.", tag: hex } }
+glyph: evil-eye
+shelf: [Magic]

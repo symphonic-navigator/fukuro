@@ -117,7 +117,7 @@ export class SpellDesk {
     const it = page?.copies.find((c) => c.item === item)
     if (!page || !it || !this.#do({ type: 'copy-spell', actor: this.#desk.selected!, book: page.book, item })) return
     this.#desk.choose(it.spell)
-    this.say(`${it.name} is in the book for good. The scroll is used up.`)
+    this.say(`${it.name} is ${page.holder === 'spellbook' ? 'in the book' : `known to the ${page.holder}`} for good. The scroll is used up.`)
   }
 
   // ---- lists ----

@@ -1177,6 +1177,8 @@ export interface Pages {
       books: readonly { id: string; name: string }[]
       /** They write down what they know. Otherwise the whole list is there. */
       written: boolean
+      /** What holds them then: `spellbook`, or whatever the class says, such as `familiar`. */
+      holder: string
       /** No spell was cast today: every change counts at once. */
       fresh: boolean
       /** Why nothing can be changed now, or null. */

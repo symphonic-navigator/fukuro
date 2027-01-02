@@ -5,6 +5,6 @@ target: { kind: creature, range: touch }
 attack: melee-touch
 save: { type: will, effect: half }
 damage: [{ dice: 2d8, bonus: "min(10, caster.level)", type: negative }]
-spell: { lists: { cleric: 2 }, school: necromancy, resistance: true }
+spell: { lists: { cleric: 2, witch: 2 }, school: necromancy, resistance: true }
 glyph: skull
 shelf: [Damage]

@@ -1,0 +1,9 @@
+id: feature.ill-omen
+name: "Ill Omen"
+text: "Rolls the next d20 twice and takes the worse."
+kind: spell-effect
+tags: [curse, mind-affecting]
+state: { rolled: 0 }
+on:
+  roll.before: { handler: roll-twice, params: { keep: low, times: "1 + min(4, floor(caster.level / 5))" } }
+glyph: broken-mirror

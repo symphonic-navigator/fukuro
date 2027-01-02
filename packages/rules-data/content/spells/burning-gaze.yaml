@@ -1,0 +1,9 @@
+id: action.burning-gaze
+name: Burning Gaze
+text: "For a round per level your eyes burn. Look at somebody within 30 feet: 1d6 fire damage, unless a Fortitude save stops it, and without a Reflex save they are on fire."
+target: { kind: self }
+apply: [{ feature: feature.burning-gaze, duration: { rounds: caster.level } }]
+spell: { lists: { druid: 2, witch: 2, wizard: 2 }, school: evocation, descriptors: [fire], components: VSM }
+worth: 5
+glyph: fire-eyes
+shelf: [Damage, Fire]

@@ -1,0 +1,13 @@
+id: feature.witchs-ward
+name: "Witch's Ward"
+text: "+2 armor class and +2 on saves, until a blow hits or a save fails."
+kind: spell-effect
+state: { amount: 2 }
+modifiers:
+  - { stat: ac, value: state.amount, type: deflection }
+  - { stat: save.all, value: state.amount, type: resistance }
+on:
+  feature.applied: { as: anyone, handler: only-the-newest }
+  attack.hit: { as: target, handler: end-feature, params: { reason: struck } }
+  save.after: { as: saver, handler: after-save, params: { success: false } }
+glyph: charm-bag

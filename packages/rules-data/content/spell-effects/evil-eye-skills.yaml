@@ -1,0 +1,8 @@
+id: feature.evil-eye-skills
+name: "Evil Eye: Skills"
+text: "Ten thumbs. -2 on skills."
+kind: spell-effect
+tags: [hexed, mind-affecting]
+state: { amount: 2 }
+modifiers: [{ stat: skill.all, value: "-state.amount" }]
+glyph: evil-eye

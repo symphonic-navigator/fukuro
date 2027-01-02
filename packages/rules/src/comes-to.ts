@@ -1,6 +1,6 @@
 // What a feature comes to for one hero: "+2 attacks of opportunity per round, from Dexterity bonus +2". Nothing of it is written down anywhere: it is read from the
 // same values by which the feature works. What a stat or a rule is called stands in registry.ts as `word`. Recipe: docs/cookbook/say-what-a-feature-comes-to.md
-import { choiceCalled, splitChoice, syncFeatures } from './build.ts'
+import { castingOf, choiceCalled, splitChoice, syncFeatures } from './build.ts'
 import { broughtBy, type Amounts, type Content } from './content.ts'
 import { exprNames, parseDice, type Expr } from './expr.ts'
 import { lookupName } from './registry.ts'
@@ -38,7 +38,7 @@ const asList = <T>(it: T | readonly T[]): readonly T[] => (Array.isArray(it) ? i
 const count = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
 
 /** Values that belong to whoever has the feature. Others belong to a moment, such as how many friends stand beside them. */
-const OWN = new Set(['level', 'bab', 'ranks', 'mod', 'score', 'class', 'path', 'stat', 'leaning', 'mythic', 'casting'])
+const OWN = new Set(['level', 'bab', 'ranks', 'mod', 'score', 'class', 'path', 'stat', 'leaning', 'mythic', 'casting', 'casting-mod'])
 const isOwn = (name: string): boolean => OWN.has(name.split('.')[0]!)
 
 /** What an ability or a handler hands on to another feature, by the name under which it is read there. `known`: worked out, and from where. */
@@ -71,6 +71,7 @@ class Teller {
     const key = rest.join('.')
     const n = w.value(name, active, { tags })
     if (family === 'mod') return [`${large(ABILITY_NAMES[key as Ability])} bonus ${signed(n)}`]
+    if (family === 'casting-mod') { const ability = castingOf(content, key, w.creature(id).progressions.find((p) => p.id === key)?.archetypes ?? [])?.ability; return ability ? [`${large(ABILITY_NAMES[ability])} bonus ${signed(n)}`] : [] }
     if (family === 'score') return [`${large(ABILITY_NAMES[key as Ability])} ${n}`]
     if (family === 'class' || family === 'path') return [`${content.progression(name).name} level ${n}`]
     if (name === 'level') return [`level ${n}`]
@@ -268,7 +269,7 @@ export function comesTo(w: World, id: string, pick: string): ComesTo[] {
 /** Whether any value of a feature, or of an ability that comes with it, leans on whoever has it. */
 export function leansOnHero(content: Content, id: string): boolean {
   const feature = content.feature(id)
-  const leans = (it: unknown): boolean => (typeof it === 'string' ? /(^|[^\w.-])(level|bab|ranks|(mod|class|path|stat|score)\.[a-z-]+)($|[^\w.-])/.test(it) && !/^(class|path)\.[a-z-]+$/.test(it) : Array.isArray(it) ? it.some(leans) : typeof it === 'object' && it !== null && Object.values(it).some(leans))
+  const leans = (it: unknown): boolean => (typeof it === 'string' ? /(^|[^\w.-])(level|bab|ranks|(mod|casting-mod|class|path|stat|score)\.[a-z.-]+)($|[^\w.-])/.test(it) && !/^(class|path)\.[a-z-]+$/.test(it) : Array.isArray(it) ? it.some(leans) : typeof it === 'object' && it !== null && Object.values(it).some(leans))
   const { modifiers, rules, resources, on, reductions } = feature
   return leans([modifiers, rules, resources, reductions, Object.values(on)]) || feature.actions.some((it) => { const { damage, heal, save, apply, params } = content.action(it); return leans([damage, heal ?? null, save ?? null, apply, params]) })
 }

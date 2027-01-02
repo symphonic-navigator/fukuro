@@ -14,11 +14,13 @@ export const bookName = (w: World, book: string): string => (w.content.has(book)
 /** The highest level of spells somebody has a slot for. */
 export const highestSlot = (book: Book): number => book.slots.findLastIndex((n) => n > 0)
 
-/** What stands in a written spellbook. Whatever was prepared from it once stands there too, and cantrips need no page. */
+/** What stands in a written spellbook. Whatever was prepared from it once stands there too, and cantrips need no page. What a patron or a school gives on top is not among it: it costs no page. */
 export function writtenIn(w: World, id: string, book: Book): string[] {
   const { known, copied, prepared } = stateOf(w, id, book.id)
-  return [...new Set([...known, ...copied, ...prepared.map((p) => p.spell)])].filter((spell) => (spellLevelIn(w, book, spell) ?? 0) > 0)
+  return [...new Set([...known, ...copied, ...prepared.map((p) => p.spell).filter((spell) => !book.extra.some((e) => e.spell === spell))])].filter((spell) => (spellLevelIn(w, book, spell) ?? 0) > 0)
 }
+/** The same, and what somebody has on top: all that needs no learning any more. */
+export const readableIn = (w: World, id: string, book: Book): string[] => [...new Set([...writtenIn(w, id, book), ...book.extra.map((e) => e.spell)])]
 /** Every spell of the list that somebody could learn or prepare with this book, the lowest first. */
 export function listOf(w: World, book: Book): SlotPlan[] {
   const top = highestSlot(book)
@@ -33,7 +35,7 @@ export function listOf(w: World, book: Book): SlotPlan[] {
 export function preparable(w: World, id: string, book: Book): SlotPlan[] {
   const list = withoutCantrips(listOf(w, book))
   if (!book.casting.written) return list
-  const mine = new Set([...writtenIn(w, id, book), ...book.extra.map((e) => e.spell)])
+  const mine = new Set(readableIn(w, id, book))
   return list.filter(({ spell }) => mine.has(spell))
 }
 /** How many slots of each level can be filled. Cantrips need none. */
@@ -54,7 +56,7 @@ export function writingRoom(w: World, id: string, book: Book): number {
 /** The tags of a spell from this book, for modifiers and rules. */
 export function spellTags(w: World, id: string, spell: string, book: Book): string[] {
   const action = actionBy(w, id, spell)
-  return ['spell', book.list, book.casting.arcane ? 'arcane' : 'divine', spell, ...action.tags, ...(action.spell ? [action.spell.school, ...action.spell.descriptors] : [])]
+  return ['spell', ...(action.target.range === 'touch' ? ['touch-spell'] : []), book.list, book.casting.arcane ? 'arcane' : 'divine', spell, ...action.tags, ...(action.spell ? [action.spell.school, ...action.spell.descriptors] : [])]
 }
 
 // ---- how much fits ----
@@ -145,7 +147,7 @@ export function planProblem(w: World, id: string, name: string, plan: readonly S
     if (!w.content.has(spell)) return `there is no spell "${spell}"`
     const needs = offered.get(spell)
     if (needs === undefined && spellLevelIn(w, book, spell) === 0) return `${w.content.action(spell).name} is always there and needs no slot`
-    if (needs === undefined) return `${w.content.action(spell).name} is not in the spellbook`
+    if (needs === undefined) return `${w.content.action(spell).name} is not in the ${book.casting.written?.in ?? 'spellbook'}`
     if (needs > level) return `${w.content.action(spell).name} does not fit into a slot of level ${level}`
   }
   const fit = fitOf(w, id, book)
@@ -175,12 +177,13 @@ export function copyProblem(w: World, id: string, name: string, spell: string): 
   if (!book?.casting.written) return 'has no book to write into'
   const level = w.content.action(spell).spell ? spellLevelIn(w, book, spell) : null
   if (level === null) return 'is not on the spell list'
-  if (level === 0 || writtenIn(w, id, book).includes(spell)) return 'is in the book already'
+  if (level === 0 || readableIn(w, id, book).includes(spell)) return book.casting.written.in === 'spellbook' ? 'is in the book already' : `is known to the ${book.casting.written.in} already`
   return level > highestSlot(book) ? 'is still too difficult' : null
 }
 export function copySpell(w: World, id: string, name: string, spell: string): void {
   w.mustWrite('copy')
+  const into = spellbooks(w, id).find((b) => b.id === name)?.casting.written?.in ?? 'spellbook'
   bookState(w.creature(id), name).copied.push(spell)
   w.touch()
-  w.log({ type: 'copied', who: id, book: name, spell })
+  w.log({ type: 'copied', who: id, book: name, spell, ...(into === 'spellbook' ? {} : { into }) })
 }

@@ -20,7 +20,7 @@ it('people whom nobody has described are somebody all the same, and always the s
   expect(seen('Ute')).toEqual(seen('Ute'))
   expect(seen('Ute')).not.toEqual(seen('Uwe'))
   // Their class says what they wear.
-  expect(['fighter', 'wizard', 'rogue', 'sorcerer', 'bard', 'ranger'].map((kind) => seen('Ute', {}, kind as 'fighter')['clothes'])).toEqual(['leather', 'mage-coat', 'traveller', 'flame-coat', 'doublet', 'cowl'])
+  expect(['fighter', 'wizard', 'rogue', 'sorcerer', 'bard', 'ranger', 'witch'].map((kind) => seen('Ute', {}, kind as 'fighter')['clothes'])).toEqual(['leather', 'mage-coat', 'traveller', 'flame-coat', 'doublet', 'cowl', 'ragged-shawl'])
 })
 it('the figure of a stranger follows the pronoun', () => {
   for (const name of ['Ute', 'Uwe', 'Kim']) expect([seen(name, { pronoun: 'he' }).asset, seen(name, { pronoun: 'she' }).asset]).toEqual(['figure.person-man', 'figure.person-woman'])

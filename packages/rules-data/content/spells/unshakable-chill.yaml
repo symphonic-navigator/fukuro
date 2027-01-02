@@ -1,0 +1,10 @@
+id: action.unshakable-chill
+name: Unshakable Chill
+text: "Winter moves into their bones and stays for 10 minutes per level: 1d6 cold damage, and they are fatigued. A Fortitude save keeps it out."
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", except: [undead, construct] }
+save: { type: fort, effect: negates }
+damage: [{ dice: 1d6, type: cold }]
+apply: [{ feature: feature.fatigued, duration: { minutes: "10 * caster.level" }, fresh: true }]
+spell: { lists: { druid: 2, witch: 2, wizard: 2 }, school: necromancy, descriptors: [cold], components: VSM, resistance: true }
+glyph: cold-bones
+shelf: [Control, Damage]

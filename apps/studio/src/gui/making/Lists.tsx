@@ -175,11 +175,11 @@ export function SpellsPage() {
   const pick = (id: string) => void press(pressSpell(who.picks, group, id))
   return (
     <>
-      <Head title="Spells">{group.upTo ? `What you write down is yours for good. Which of them you have in mind, you decide ${who.fresh ? 'on your first morning' : 'every morning'}.` : 'What you know is yours for good. Every morning you have the power for some spells, and decide only when you cast which ones.'}</Head>
+      <Head title="Spells">{group.upTo ? `${group.holder === 'spellbook' ? 'What you write down' : `What you teach your ${group.holder}`} is yours for good. Which of them you have in mind, you decide ${who.fresh ? 'on your first morning' : 'every morning'}.` : 'What you know is yours for good. Every morning you have the power for some spells, and decide only when you cast which ones.'}</Head>
       <div className="cs-two">
         <div className="cs-main" key={turned}>
           {groups.length > 1 && <Leaves leaves={groups.map((it, i) => ({ id: String(i), name: it.level > 0 ? `${groups.some((other) => other.book !== it.book) ? `${it.name}, level` : 'Level'} ${it.level}` : it.name, left: it.room - count(it) }))} now={turned} type={studio.pad.type} onTurn={setTurned} />}
-          <Places places={[{ name: group.upTo ? 'Pages of the spellbook' : 'Places', room: group.room, filled: cards.filter((it) => it.on) }]} onOut={pick}>
+          <Places places={[{ name: group.upTo ? (group.holder === 'spellbook' ? 'Pages of the spellbook' : `What the ${group.holder} keeps in mind`) : 'Places', room: group.room, filled: cards.filter((it) => it.on) }]} onOut={pick}>
             {group.swap && <section><h4>One can go for another</h4><div>{group.swap.spells.map(({ id, name }) => { const on = group.swap!.given === id; return <button key={id} type="button" className="cs-place" data-on={!on || undefined} aria-pressed={on} data-deed={on ? 'Keep it' : 'Give it up'} title={on ? 'Given up. Press to keep it after all' : `Gives up ${name} for another spell of this level`} onClick={() => who.plan(swapSpell(who.picks, sheet, group.book, id))}>{on ? <s>{name}</s> : name}</button> })}</div></section>}
           </Places>
           <Shelves list="spells" cards={cards} onPick={pick} />

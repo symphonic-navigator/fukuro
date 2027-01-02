@@ -1,5 +1,5 @@
 // What a creature can do right now, and why the rest isn't possible. The interface and the AI both live from this.
-import { actionsOf, areaOf, castable, costOf, isLocked, maxTargets, needProblem, rangeOf, spellFailure, switchesOff, targetProblem, type CastOption } from './actions.ts'
+import { actionsOf, aimProblem, areaOf, castable, costOf, isLocked, maxTargets, needProblem, rangeOf, spellFailure, switchesOff, targetProblem, type CastOption } from './actions.ts'
 import { spellbooks } from './build.ts'
 import * as combat from './combat.ts'
 import { chargeFeet } from './combat.ts'
@@ -137,7 +137,7 @@ export function optionsFor(w: World, actor: string): Options {
     const choosing = kind === 'creature' || kind === 'creatures' || (action.shots !== undefined && !off)
     return {
       id, name: action.name, text: action.text ?? '', cost, uses, count: maxTargets(w, p), range: rangeOf(w, p),
-      problem: costProblem(w, actor, cost) ?? (uses !== null && uses < 1 && !off ? 'no uses left' : null) ?? (off ? null : needProblem(w, actor, action) ?? aidProblem(w, actor, action)),
+      problem: costProblem(w, actor, cost) ?? (uses !== null && uses < 1 && !off ? 'no uses left' : null) ?? (off ? null : needProblem(w, actor, action) ?? aidProblem(w, actor, action) ?? (kind === 'self' && w.state.encounter ? aimProblem(w, p, {}) : null)),
       kind: choosing ? 'creatures' : kind === 'self' || (kind === 'burst' && action.target.range === 0) ? 'self' : 'place',
       targets: choosing ? [actor, ...others].map((target) => ({ target, problem: targetProblem(w, p, target), chance: action.aid && aidNeed(w, action.aid, target) === null ? goodFaces(facesOf(previewAid(w, actor, action.aid, target).roll)) * 5 : null })) : [],
       toggled: action.toggle ? w.has(actor, action.toggle) : null,

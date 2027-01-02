@@ -6,6 +6,6 @@ tags: [only-dying]
 worth: 1
 handler: stabilize
 roll: No roll
-spell: { lists: { cleric: 0 }, school: conjuration }
+spell: { lists: { cleric: 0, witch: 0 }, school: conjuration }
 glyph: pulse
 shelf: [Healing]

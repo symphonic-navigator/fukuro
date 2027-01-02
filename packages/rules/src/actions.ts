@@ -136,7 +136,7 @@ export function reachProblem(w: World, p: Pick<Performance, 'actor' | 'action' |
 }
 /** Who does the touching: whoever casts, or a companion that carries it for them. */
 const handsOf = (w: World, { actor, action }: Pick<Performance, 'actor' | 'action'>): string[] =>
-  action.spell === undefined || action.target.range !== 'touch' ? [actor]
+  (action.spell === undefined && !action.tags.includes('carried')) || action.target.range !== 'touch' ? [actor]
     : [actor, ...w.present().filter((id) => w.creature(id).link?.to === actor && w.isUp(id) && w.rule(id, 'carries-touch') && w.rule(id, 'can-act'))]
 function isBeyond(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>): (from: Point[], to: Point[]) => boolean {
   const [m, range] = [space.map(w), rangeOf(w, p)]
@@ -166,7 +166,7 @@ export function aimProblem(w: World, p: Pick<Performance, 'actor' | 'action' | '
   const { target } = p.action
   const calm = w.state.encounter ? null : onlyInFight(p.action)
   if (calm) return calm
-  if (target.kind === 'self') return null
+  if (target.kind === 'self') return askHandler(w, p, 'refuses', p.actor)
   if (target.kind === 'creature' || target.kind === 'creatures' || p.action.shots !== undefined) {
     const targets = aim.targets ?? []
     if (targets.length === 0) return 'needs a target'
@@ -721,7 +721,8 @@ export function finishCast(w: World, id: string): void {
   else operate(w, command)
 }
 /** What a save against a special action has to reach. */
-export const actionDc = (w: World, actor: string, action: Action): number => (action.save?.dc === undefined ? 10 : w.value(action.save.dc, undefined, { casterLevel: w.stat(actor, 'level').total }, actor))
+/** What a feature offers can ask for its state: `state.dc` is the one of the spell that has put it there. */
+export const actionDc = (w: World, actor: string, action: Action): number => (action.save?.dc === undefined ? 10 : w.value(action.save.dc, w.actives(actor).find((it) => it.feature.actions.includes(action.id)), { casterLevel: w.stat(actor, 'level').total }, actor))
 /** A special action does what it does, with everything paid. */
 export function useAction(w: World, actor: string, given: Action, aim: Aim): void {
   const action = switchesOff(w, actor, given) ? justOff(given) : given

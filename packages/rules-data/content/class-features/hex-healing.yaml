@@ -1,0 +1,7 @@
+id: feature.hex-healing
+name: "Healing"
+text: "You touch somebody, and wounds close as with Cure Light Wounds, from level 5 on as with Cure Moderate Wounds. Once a day for the same one."
+kind: choice
+tags: [hex]
+actions: [action.healing-hex]
+glyph: kind-hand

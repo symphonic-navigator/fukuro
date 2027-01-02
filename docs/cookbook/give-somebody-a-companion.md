@@ -91,12 +91,12 @@ Use this when a class, a feat or anything else that is a feature brings a creatu
 10. **One more familiar** for wizards takes two files:
 
    - `creatures/familiar-<name>.yaml`: copy `familiar-cat.yaml`. The scores of the animal, with `hitDice`, `bab` and `saves` at 0, because `class.familiar` sets them. In `skills` only its own ranks. `reach: 5`, or something tiny cannot bite anybody.
-   - `class-features/familiar-<name>.yaml`, with the tag `arcane-bond` and what its master has of it:
+   - `class-features/familiar-<name>.yaml`, with the tags `arcane-bond` (wizards) and `familiar` (witches), and what its master has of it:
 
       <!-- from: packages/rules-data/content/class-features/familiar-cat.yaml -->
       ```yaml
-      tags: [arcane-bond]
-      brings: { as: familiar, creature: creature.familiar-cat, class: class.familiar, level: class.wizard }
+      tags: [arcane-bond, familiar]
+      brings: { as: familiar, creature: creature.familiar-cat, class: class.familiar, level: "class.wizard + class.witch" }
       modifiers: [{ stat: skill.stealth, value: 3, when: { companion: familiar } }]
       ```
 
