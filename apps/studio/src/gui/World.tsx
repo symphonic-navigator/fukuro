@@ -1,7 +1,7 @@
 // Between the fights: the party walks around, talks, and has a look at things.
 import { GameStyles } from '@fukuro/game/view'
 import { nameOfObject } from '@fukuro/crpg'
-import { Cap, Frame, Glyph, Heading, toUi, uiHeight, uiWidth, unitSize, type GlyphName, Key, Ways } from '@fukuro/ui'
+import { Cap, Frame, Glyph, Heading, toUi, uiHeight, uiWidth, unitSize, useRoom, type GlyphName, Key, Ways } from '@fukuro/ui'
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { CLOSING, OPENING } from '../game/dream.ts'
 import { openChapter } from '../game/book.ts'
@@ -38,17 +38,18 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
   const desk = studio.desk!
   const talking = tale.talk !== null || tale.asking !== null
   const { showing } = tale
+  const palm = useRoom('palm')
   const back = studio.recap.open || studio.recap.dark
   const beside = studio.side === 'log'
   const meets = tale.meeting !== null
   const plans = tale.meeting?.do === 'strike'
   useEffect(() => {
     if (talking || back) return
-    const cover = () => { const u = unitSize(); if (showing) studio.cover(0, 0, 0, 0); else studio.cover(0, uiWidth() < 900 || !beside ? 0 : 27 * u, (studio.leave ? 0 : 60) + 2 * u, (meets ? (plans ? 36 : 24) : uiHeight() <= 30 * u ? 9 : uiWidth() <= 80 * u ? 16 : 11) * u) }
+    const cover = () => { const u = unitSize(); if (showing) studio.cover(0, 0, 0, 0); else studio.cover(palm ? 5 * u : 0, uiWidth() < 900 || !beside ? 0 : 27 * u, (studio.leave ? 0 : 60) + (palm ? 0 : 2 * u), (meets ? (plans ? 36 : 24) : palm ? 5 : uiHeight() <= 30 * u ? 9 : uiWidth() <= 80 * u ? 16 : 11) * u) }
     cover()
     addEventListener('resize', cover)
     return () => removeEventListener('resize', cover)
-  }, [studio, talking, showing, back, beside, meets, plans])
+  }, [studio, talking, showing, back, beside, meets, plans, palm])
   // The picture for the map is there when somebody opens it.
   const { scene } = tale.game.world
   useEffect(() => { void studio.sheets(scene) }, [studio, scene])
@@ -70,7 +71,7 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
   return (
     <>
       {!talking && !tale.goods && !tale.map && !tale.night && <><PlaceMarks studio={studio} tale={tale} /><Spots studio={studio} tale={tale} /></>}
-      {free && <><QuestPointer studio={studio} tale={tale} /><Piece studio={studio} name="quest" />{studio.settings.minimap !== 'off' && <Piece studio={studio} name="minimap" />}</>}
+      {free && <><QuestPointer studio={studio} tale={tale} /><Piece studio={studio} name="quest" />{studio.settings.minimap !== 'off' && !palm && <Piece studio={studio} name="minimap" />}</>}
       {free && <>{!tale.meeting && <RoadDeck studio={studio} tale={tale} />}<Foot studio={studio} /></>}
       {free && <Side studio={studio} />}
       {free && <Wants studio={studio} tale={tale} />}

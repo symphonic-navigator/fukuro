@@ -49,6 +49,7 @@ Look first at what is there:
    | `[data-room~=narrow] .ui-thing` | Two columns no longer fit |
    | `[data-room~=tight] .ui-thing` | A phone held upright, or very large letters |
    | `[data-room~=low] .ui-thing` | A phone held across: there is no height |
+   | `[data-room~=palm] .ui-thing` | The same, and a finger plays: [play-on-a-phone.md](play-on-a-phone.md) |
 
    Code that needs a size in pixels asks `unitSize()`. Code that measures the window has to convert, with the functions from `@fukuro/ui`:
 

@@ -111,6 +111,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add a look (wounded, older) or a style for portraits | [add-a-portrait-look.md](add-a-portrait-look.md) |
 | Ask the player something in a small window, with the same buttons as everywhere | [ask-the-player-something.md](ask-the-player-something.md) |
 | Give a controller button something to do, or a page buttons of its own | [add-a-controller-button.md](add-a-controller-button.md) |
+| Fit a piece of the screen to a phone held sideways | [play-on-a-phone.md](play-on-a-phone.md) |
 | Find out whether two hands can do it: which fingers, how far, how often | [test-the-controls-with-two-hands.md](test-the-controls-with-two-hands.md) |
 | Make heroes go around fire and the like, or let them walk right in | [keep-heroes-out-of-harm.md](keep-heroes-out-of-harm.md) |
 | Let the ground burn, freeze, be slippery or remember who has been on it; pour something out; let spells answer to it | [add-a-ground.md](add-a-ground.md) |

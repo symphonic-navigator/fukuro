@@ -19,6 +19,8 @@ html, body { overscroll-behavior: none; }
 .menu-button { display: grid; place-content: center; gap: 5px; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: #0a1517b8; color: #e8dec8; box-shadow: none; }
 .menu-button i { width: 20px; height: 2px; border-radius: 1px; background: currentColor; }
 [data-pad-active] .menu-button { display: none; }
+/* A phone held sideways has one menu for everything. */
+.game:has(.g-palm) .menu-button { display: none; }
 /* The sheet of the score reaches the corner: its own button to close it stands beside this one. */
 :root:not([data-pad-active]) .game:has(.menu-button) .g-paper > header { padding-right: 48px; }
 /* In a small window the news stand in the same corner: below the button. Below the small map or in a slim window they are low enough. */

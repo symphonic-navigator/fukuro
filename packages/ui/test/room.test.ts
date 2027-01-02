@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { roomFor, unitFor } from '../src/skin/room.ts'
 
-const at = (width: number, height: number, scale = 1) => { const unit = unitFor(width, height); return roomFor({ width: width / scale / unit, height: height / scale / unit }) }
+const at = (width: number, height: number, scale = 1, touch = false) => { const unit = unitFor(width, height); return roomFor({ width: width / scale / unit, height: height / scale / unit, touch }) }
 
 test('a letter grows with the window, but never becomes too small to read', () => {
   expect(unitFor(3840, 2160)).toBe(30)
@@ -28,4 +28,12 @@ test('the names of six pages never run over the three screens beside them', () =
     if (letters - 19.2 < 55.8) expect(at(width, height)).toContain('brief')
   }
   expect(at(1180, 820)).toBe('snug')
+})
+test('a phone held sideways has a word of its own, but only for fingers', () => {
+  expect(at(780, 360, 1, true)).toBe('snug brief narrow low palm')
+  // The bars of a browser or an app leave no more than this.
+  expect(at(703, 287, 1, true)).toContain('palm')
+  expect(at(703, 287)).not.toContain('palm')
+  expect(at(390, 760, 1, true)).not.toContain('palm')
+  expect(at(1180, 820, 1, true)).not.toContain('palm')
 })

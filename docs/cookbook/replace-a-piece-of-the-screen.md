@@ -75,3 +75,4 @@ In the engine: `npx vitest run apps/studio/test/screen.test.ts`.
 - `problem` is a sentence that says why something does not work. Show it as dim, and let `press` be: the program then says why.
 - They are drawn whenever something happens. Nothing slow in `show`.
 - Use `var(--u)` for every size, and look at it in a narrow window.
+- On a phone held sideways `party` and `turns` are columns of faces at the left edge, and `bar` is one row: [play-on-a-phone.md](play-on-a-phone.md). Holding a face calls `open` or `look`: of a hero their pages, of an enemy what is known.

@@ -1,5 +1,6 @@
 // Stand-in symbols, drawn on 32 by 32. A line that starts with "o" is an outline with round ends, "f" is filled, "h" is filled and faint.
 export const GLYPHS = {
+  menu: ['o M6 9H26', 'o M6 16H26', 'o M6 23H26'],
   sword: ['f M23.5 4 28 4 28 8.5 14.5 22 10 17.5Z', 'o M7 17 15 25', 'o M10.5 21.5 5 27'],
   greatsword: ['f M22 2.5 29.5 2.5 29.5 10 15 24 8 17Z', 'h M24.5 7.5 13.5 18.5', 'o M4.5 16.5 15.5 27.5', 'o M9 23 4 28'],
   dagger: ['f M22 6 26 6 26 10 16.5 19.5 12.5 15.5Z', 'o M10 15 17 22', 'o M12.5 19.5 7.5 24.5'],
