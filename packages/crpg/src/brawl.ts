@@ -311,18 +311,20 @@ function inContact(state: GameState, content: Content): boolean {
 const trapStates = ({ zones }: GameState): Record<string, TrapState> => Object.fromEntries(Object.values(zones).flatMap((z) => (z.trap ? [[z.id, z.trap.is]] : [])))
 const inView = (w: World, a: string, b: string): boolean => space.hasLine(w.state.encounter!.map, space.squaresOf(w, a), space.squaresOf(w, b))
 /**
- * A hero who is far from the fight runs there by itself: no enemy near or in sight, and a friend fights further away than
- * one comes in a turn. Where nobody fights at a distance the player decides, also if the next enemy is out of sight.
+ * A hero who is cut off from the fight runs there by itself: no enemy near or in sight, no friend who fights in sight either,
+ * and the nearest of them further away than one comes in a turn. In all other cases the player decides.
+ * `fought`: who has just shot, struck or cast. They count as fighting, also when the enemy they aimed at has fallen.
  */
-export function onTheWay(state: GameState, actor: string, content: Content): boolean {
+export function onTheWay(state: GameState, actor: string, content: Content, fought: readonly string[] = []): boolean {
   return look(state, content, (w) => {
     if (!w.isUp(actor)) return false
     const up = w.present().filter((id) => w.isUp(id))
     const foes = up.filter((id) => !w.isAlly(actor, id))
     const fights = (who: string) => foes.some((id) => space.distanceBetween(w, who, id) <= CLOSE || inView(w, who, id))
     if (foes.length === 0 || fights(actor)) return false
-    const fighting = up.filter((id) => id !== actor && w.isAlly(actor, id) && fights(id)).map((id) => space.squaresOf(w, id))
-    if (fighting.length === 0) return false
+    const friends = up.filter((id) => id !== actor && w.isAlly(actor, id) && (fought.includes(id) || fights(id)))
+    if (friends.length === 0 || friends.some((id) => inView(w, actor, id))) return false
+    const fighting = friends.map((id) => space.squaresOf(w, id))
     const m = space.map(w)
     const side = space.sideOf(w, actor)
     const ways = [...space.reachable(w, actor, 2 * moveSpeed(w, actor)).values()].filter((r) => r.canStop)
