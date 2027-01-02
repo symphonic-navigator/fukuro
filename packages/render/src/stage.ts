@@ -43,6 +43,7 @@ import { Steady } from './steady.ts'
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js'
 import { upscale, type Small } from './upscale.ts'
 import { heardFrom, platformAt, type Heard } from './steps.ts'
+import { Swing } from './swing.ts'
 import type { ActorView, Cue, CueSound, Follow, Hit, Mood, Overlays, Point2, Pose, PropView, SceneView, Staged, ThingKind, WallView } from './view.ts'
 
 const LEVEL = [0, 0] as const
@@ -150,7 +151,7 @@ export class Stage {
   #props: { object: Object3D; at: Vector2; radius: number; bottom: number; height: number; solid: number }[] = []
   #storeys: Storey[] = []
   /** Parts of objects that turn, and how far they have. */
-  #swings: { key: string; parts: Object3D[]; share: number; object: Object3D; rubble: Object3D | null }[] = []
+  #swings: { key: string; swing: Swing; object: Object3D; rubble: Object3D | null }[] = []
   #states: Record<string, string> = {}
   /** Where the camera looks at, above the ground. */
   #level = 0
@@ -570,7 +571,8 @@ export class Stage {
       const wall = this.#catalog.get(thing.asset, 'wall', 'door')
       const asset = wall ?? this.#catalog.get(thing.asset, 'thing', 'prop')
       if (!asset) return
-      const object = 'height' in asset ? this.#thing(asset, undefined, 'object') : asset.build(thing.size[0], thing.size[1])
+      const swing = new Swing(ajar(thing.state))
+      const object = 'height' in asset ? this.#thing(asset, undefined, 'object', (late) => swing.take(late)) : asset.build(thing.size[0], thing.size[1])
       const bottom = wall ? thing.height * FOOT : this.#standsAt(thing.at, thing.height)
       const a = MathUtils.degToRad(thing.turn)
       if (wall) {
@@ -581,11 +583,9 @@ export class Stage {
       object.position.set(thing.at[0], bottom, thing.at[1])
       object.rotation.y = -a
       this.#own(object, 'object', index)
-      const parts: Object3D[] = []
-      object.traverse((child) => { if (child.userData['swing']) parts.push(child) })
+      swing.take(object)
       this.#states[thing.key] = thing.state
-      this.#swings.push({ key: thing.key, parts, share: ajar(thing.state), object, rubble: null })
-      swing(parts, ajar(thing.state))
+      this.#swings.push({ key: thing.key, swing, object, rubble: null })
     })
   }
   /** Doors open and close softly. "broken" leaves rubble, "unseen" nothing at all. */
@@ -1553,8 +1553,8 @@ export class Stage {
     object.traverse((child) => { child.castShadow = child.receiveShadow = true })
     this.#world.add(object)
   }
-  /** A thing of the scene. One whose file is on its way is an empty place until then. */
-  #thing(asset: PropAsset, tint: string | undefined, kind: 'prop' | 'object' | 'ghost'): Object3D {
+  /** A thing of the scene. One whose file is on its way is an empty place until then, and `late` gets what it brings. */
+  #thing(asset: PropAsset, tint: string | undefined, kind: 'prop' | 'object' | 'ghost', late?: (object: Object3D) => void): Object3D {
     const color = tint === undefined || !asset.tints ? null : new Color(tint)
     const dress = (it: Object3D) => it.traverse((child) => {
       if (color) child.userData['tint'] = color
@@ -1571,6 +1571,7 @@ export class Stage {
       dress(object)
       setOnAll(object, 'solid', (place.userData['solid'] as number | undefined) ?? 1)
       place.add(object)
+      late?.(object)
       this.#shade.all = true
     })
     return place
@@ -2064,10 +2065,7 @@ export class Stage {
         }
         if (it.rubble) it.rubble.visible = broken
       }
-      const goal = ajar(this.#states[it.key] ?? '')
-      if (Math.abs(goal - it.share) < 0.001) continue
-      it.share += (goal - it.share) * (1 - Math.exp(-dt * 7))
-      swing(it.parts, it.share)
+      it.swing.toward(ajar(this.#states[it.key] ?? ''), dt)
     }
     this.#comeBack(dt)
     this.camera.update(passed, this.speed)
@@ -2191,12 +2189,6 @@ const levelOf = (of: Level | OwnQuality): Level => (typeof of === 'string' ? of 
 const capsOf = (object: Object3D): Object3D[] => { const caps: Object3D[] = []; object.traverse((child) => { if (child.userData['cap']) caps.push(child) }); return caps }
 /** 0: shut, 1: open. A lever that is down counts as open. */
 const ajar = (state: string): number => (state === 'open' || state === 'down' ? 1 : 0)
-function swing(parts: Object3D[], share: number): void {
-  for (const part of parts) {
-    const { axis, shut, open } = part.userData['swing'] as { axis: 'x' | 'y' | 'z'; shut: number; open: number }
-    part.rotation[axis] = shut + (open - shut) * share
-  }
-}
 const inside = ({ at, along, half }: Storey, x: number, z: number): boolean => {
   const [dx, dz] = [x - at.x, z - at.y]
   return Math.abs(dx * along.x + dz * along.y) <= half[0] + 0.01 && Math.abs(dz * along.x - dx * along.y) <= half[1] + 0.01
