@@ -51,7 +51,7 @@ export interface Facts { install: InstallState; update: boolean; lasting: 'yes' 
 export interface GameInfo { id: string; name: string; version: string; engine: string; built: string; /** The file with all licenses. */ licenses: string }
 export interface Insets { top: number; right: number; bottom: number; left: number }
 /** What the frame gets when it begins. */
-export interface Start { game: GameInfo; shelf: Record<string, string>; insets: Insets; facts: Facts; /** Draw with WebGL, even where WebGPU is there. */ webgl: boolean; /** The last visit ended without a goodbye. */ last: LastWords | null }
+export interface Start { game: GameInfo; shelf: Record<string, string>; insets: Insets; facts: Facts; /** Draw with WebGL, even where WebGPU is there. */ webgl: boolean; /** The last visit ended without a goodbye. */ last: LastWords | null; /** The picture of the title, where it shows instead of the scene behind it. */ still: Blob | null }
 export type News = { news: 'facts'; facts: Facts } | { news: 'back' } | /** Another window wants to go on with the game. */ { news: 'leave' } | { news: 'insets'; insets: Insets }
   /** A file is on its way: how many bytes of it have come, and how many there are. */
   | { news: 'file'; name: string; come: number; size: number }

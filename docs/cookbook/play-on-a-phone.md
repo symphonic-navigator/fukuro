@@ -12,6 +12,7 @@ Use this when something you show on the road or in a fight has to work on a phon
 | `apps/studio/src/gui/PalmMenu.tsx` | The round buttons in the corners, and the menu behind the three lines |
 | `packages/ui/src/holds.ts` | Makes a right click of a finger that stays, also where the browser doesn't |
 | `apps/player/frame/whole-screen.ts` | The first tap takes the whole screen |
+| `apps/player/phone.ts` | `onPhone()`: what counts as a phone |
 | Your game: `styles` and `parts` | The same words and hooks: [replace-a-piece-of-the-screen.md](replace-a-piece-of-the-screen.md) |
 
 ## Steps

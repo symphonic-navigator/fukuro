@@ -7,7 +7,7 @@ import { OwnScreens } from '../frame/screens.ts'
 function setup(...names: string[]) {
   let own: OwnScreens
   const world = { text: null as string | null }
-  const screens = new Screens(names.map((name) => defineScreen({ name, doc: name, show: () => null })), { can: (it) => own.can(it), do: (it) => own.do(it), over: () => own.over(), every: () => () => {}, changed: () => {} }, new Calls(() => {}))
+  const screens = new Screens(names.map((name) => defineScreen({ name, doc: name, show: () => null, ...(name === 'title' ? { scene: 'village', still: true } : {}) })), { can: (it) => own.can(it), do: (it) => own.do(it), over: () => own.over(), picture: () => own.picture(), every: () => () => {}, changed: () => {} }, new Calls(() => {}))
   const table: Table = {
     text: () => world.text, load: async (text) => { world.text = text; return true }, end: () => { world.text = null }, pause: () => {}, place: () => 'Here', before: () => null, moment: () => 'walk', say: () => {},
     begin: async () => { await own.between('intro'); world.text = 'begun' },
@@ -99,4 +99,13 @@ test('a title without an intro is gone once the game has begun', async () => {
   press('new-game')
   await settled()
   expect([now(), own.showing, player.playing]).toEqual([null, false, true])
+})
+
+test('a picture stands in for the scene of the title where the page has sent one, and only there', async () => {
+  const { own, screens } = setup('title', 'credits')
+  expect(screens.picture).toBe(null)
+  own.still = 'blob:title'
+  expect(screens.picture).toBe('blob:title')
+  screens.powers(screens.now!).go('credits')
+  expect(screens.picture).toBe(null)
 })

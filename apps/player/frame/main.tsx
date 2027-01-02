@@ -69,6 +69,7 @@ const player: Player = new Player(tableOf(studio, { intro: () => own.between('in
 })
 const own = new OwnScreens(studio.backstage.screens, player)
 own.outside = { install: () => around.facts.install !== 'none', update: () => around.facts.update, tell: (what) => link.tell({ do: what }) }
+own.still = start.still && URL.createObjectURL(start.still)
 studio.backstage.hands = own
 studio.leave = () => void player.leave()
 // The graphics chip is gone, and the page may follow it.

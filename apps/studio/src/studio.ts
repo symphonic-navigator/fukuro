@@ -651,7 +651,7 @@ export class Studio {
   /** The screen between two places. The finished game puts it up, and whoever travels waits behind the dark. */
   readonly arrival = new Arrival({
     next: () => new Promise((resolve) => { const late = setTimeout(resolve, 1000); requestAnimationFrame(() => { clearTimeout(late); resolve() }) }),
-    now: () => performance.now(), frames: () => this.stage?.frames ?? null, blind: () => !this.guard.ok || this.unable, figures: () => this.#figures(), fetched, posing: () => this.faces.posing, changed: () => this.#changed(),
+    now: () => performance.now(), frames: () => this.stage?.frames ?? null, blind: () => !this.guard.ok || this.unable || this.backstage.screens.picture !== null, figures: () => this.#figures(), fetched, posing: () => this.faces.posing, changed: () => this.#changed(),
   })
   /** Figures of the scene who are not to be seen yet, such as those who come in the middle of a fight. */
   #hidden = { all: 0, coming: 0 }
@@ -796,6 +796,8 @@ export class Studio {
     stage.speed = this.paused ? 0 : this.pace
     const { backstage } = this
     backstage.stage((name) => this.game.scenes.find(name))
+    // A picture lies over the whole table: the scene behind it only says what is to be heard.
+    if (backstage.screens.picture !== null) return
     const { backdrop } = backstage
     const making = backdrop ? null : this.making
     const scene = making?.scene ?? backstage.scene

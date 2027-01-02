@@ -58,6 +58,7 @@ export function Screens(all: Shown) {
       )}
       {/* A new key begins the little film anew. */}
       {player.playing && player.kept > 0 && <span key={player.kept} className="kept-sign" role="status">Saved</span>}
+      {screens.picture !== null && <img className="still" src={screens.picture} alt="" />}
       {screens.now && <ScreenView screens={screens} calls={calls} />}
       {studio.making && <CharacterScreen studio={studio} making={studio.making} />}
       {first.waits && <Begin first={first} name={screens.now ? null : all.game.name} />}

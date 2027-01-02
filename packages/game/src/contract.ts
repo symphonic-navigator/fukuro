@@ -238,6 +238,8 @@ export interface Screen {
   doc: string
   /** A file in "scenes", without ".yaml", as background. */
   scene?: string
+  /** The picture of the title looks like this scene. Where little fits through the line, as on a phone, it shows instead: nothing has to be fetched, built or drawn. */
+  still?: boolean
   /** Where the camera begins. */
   shot?: Shot
   shows?: readonly { show: string; with?: Readonly<Record<string, ParamValue>> }[]

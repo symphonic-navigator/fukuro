@@ -278,19 +278,68 @@ export function follow(from: Float32Array, near: Uint16Array, share: Uint8Array,
   }
   return place
 }
+/** Points sorted into boxes, so that nobody has to look at all of them: long hair on a real body would take seconds. */
+class Boxes {
+  /** Wide enough for a few points of a head, in metres. */
+  static readonly SIZE = 0.02
+  #points: Float32Array
+  #low: [number, number, number] = [Infinity, Infinity, Infinity]
+  #many: [number, number, number] = [0, 0, 0]
+  /** The points of box b are `#order[#from[b]]` up to `#order[#from[b + 1]]`. */
+  #from: Uint32Array
+  #order: Uint32Array
+  constructor(points: Float32Array) {
+    this.#points = points
+    const high = [-Infinity, -Infinity, -Infinity]
+    points.forEach((n, i) => { this.#low[i % 3] = Math.min(this.#low[i % 3]!, n); high[i % 3] = Math.max(high[i % 3]!, n) })
+    this.#many = high.map((n, k) => Math.max(1, Math.floor((n - this.#low[k]!) / Boxes.SIZE) + 1)) as [number, number, number]
+    const box = Uint32Array.from({ length: points.length / 3 }, (_, p) => this.#box(...([0, 1, 2].map((k) => this.#along(k, points[p * 3 + k]!)) as [number, number, number])))
+    this.#from = new Uint32Array(this.#many[0] * this.#many[1] * this.#many[2] + 1)
+    for (const b of box) this.#from[b + 1]!++
+    for (let b = 1; b < this.#from.length; b++) this.#from[b]! += this.#from[b - 1]!
+    const next = this.#from.slice()
+    this.#order = new Uint32Array(box.length)
+    box.forEach((b, p) => { this.#order[next[b]!++] = p })
+  }
+  #along(k: number, n: number): number { return Math.floor((n - this.#low[k]!) / Boxes.SIZE) }
+  #box(x: number, y: number, z: number): number { return (z * this.#many[1] + y) * this.#many[0] + x }
+  /** The nearest points with the square of how far they are, the nearest first. Of two that are as near, the one with the smaller number. */
+  nearest(x: number, y: number, z: number, each: number): [number, number][] {
+    const [points, [wide, high, deep]] = [this.#points, this.#many]
+    const [cx, cy, cz] = [this.#along(0, x), this.#along(1, y), this.#along(2, z)]
+    const best: [number, number][] = []
+    // Around the box of the point, one shell after the other, until nothing nearer can come.
+    const last = Math.max(cx, wide - 1 - cx, cy, high - 1 - cy, cz, deep - 1 - cz)
+    const first = Math.max(0, -cx, cx - wide + 1, -cy, cy - high + 1, -cz, cz - deep + 1)
+    for (let ring = first; ring <= last; ring++) {
+      if (best.length === each && best[each - 1]![0] < (Math.max(0, ring - 1) * Boxes.SIZE) ** 2) break
+      for (let bz = Math.max(0, cz - ring); bz <= Math.min(deep - 1, cz + ring); bz++) for (let by = Math.max(0, cy - ring); by <= Math.min(high - 1, cy + ring); by++) {
+        const whole = Math.abs(bz - cz) === ring || Math.abs(by - cy) === ring
+        for (let bx = whole ? Math.max(0, cx - ring) : cx - ring; bx <= Math.min(wide - 1, cx + ring); bx += whole || ring === 0 ? 1 : 2 * ring) {
+          if (bx < 0) continue
+          const b = this.#box(bx, by, bz)
+          for (let at = this.#from[b]!; at < this.#from[b + 1]!; at++) {
+            const p = this.#order[at]!
+            const far = (points[p * 3]! - x) ** 2 + (points[p * 3 + 1]! - y) ** 2 + (points[p * 3 + 2]! - z) ** 2
+            const worst = best[each - 1]
+            if (worst && (far > worst[0] || (far === worst[0] && p > worst[1]))) continue
+            best.push([far, p])
+            best.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+            if (best.length > each) best.pop()
+          }
+        }
+      }
+    }
+    return best
+  }
+}
 /** Finds the points of the skin that carry something which grows on it, such as a beard. `skin` are the points of the same body. */
 export function carriers(points: Float32Array, skin: Float32Array, each = 4): { near: Uint16Array; share: Uint8Array } {
   const count = points.length / 3
   const [near, share] = [new Uint16Array(count * each), new Uint8Array(count * each)]
+  const boxes = new Boxes(skin)
   for (let i = 0; i < count; i++) {
-    const best: [number, number][] = []
-    for (let p = 0; p < skin.length; p += 3) {
-      const far = (skin[p]! - points[i * 3]!) ** 2 + (skin[p + 1]! - points[i * 3 + 1]!) ** 2 + (skin[p + 2]! - points[i * 3 + 2]!) ** 2
-      if (best.length === each && far >= best[each - 1]![0]) continue
-      best.push([far, p / 3])
-      best.sort((a, b) => a[0] - b[0])
-      if (best.length > each) best.pop()
-    }
+    const best = boxes.nearest(points[i * 3]!, points[i * 3 + 1]!, points[i * 3 + 2]!, each)
     const wide = Math.max(Math.sqrt(best[0]![0]), 0.006)
     const weights = best.map(([far]) => Math.exp(-(((Math.sqrt(far) - Math.sqrt(best[0]![0])) / wide) ** 2)))
     const all = weights.reduce((a, b) => a + b, 0)

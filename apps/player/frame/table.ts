@@ -26,6 +26,8 @@ export function tableOf(studio: Studio, between: Between): Table {
         // Time and sound stand still until everything is there.
         studio.pause(true)
         if (await studio.loadText(text, anyway)) {
+          // The title would keep its own scene on the table, and nobody would wait for the right one.
+          between.clear()
           if (!(await arrival.done())) studio.say(LATE, true)
           return true
         }
@@ -61,6 +63,7 @@ export function tableOf(studio: Studio, between: Between): Table {
         const scene = await making
         if (!scene) return back()
         await arrival.cover(scene.name, studio.editor.file)
+        between.clear()
         // Time and sound stand still until everything is there.
         studio.pause(true)
         studio.play(undefined, scene)
