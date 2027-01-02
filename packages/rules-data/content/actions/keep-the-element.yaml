@@ -1,0 +1,8 @@
+id: action.keep-the-element
+name: Spells as They Are
+shelf: [Switch on and off]
+text: "Your blood makes every energy its own. While this is on, it keeps out of it: a ray of frost is cold again. Good against whoever does not mind your element."
+cost: free
+target: { kind: self }
+toggle: feature.keeping-the-element
+glyph: element-held

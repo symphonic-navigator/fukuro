@@ -687,6 +687,7 @@ function checkMeaning(
       const { of } = definition as Archetype
       const its = known.definitions.get(of) as Progression | undefined
       if (its) ahead(definition as Archetype, its)
+      if (its) (definition as Archetype).without.forEach((choice, i) => { if (!its.choices[choice]) report(`without.${i}`, `${its.name} has no choice "${choice}"; there are: ${Object.keys(its.choices).join(', ') || 'none'}`) })
       for (const [i, more] of (definition as Archetype).ahead.entries()) for (const name of more.instead) if (its && !its.ahead.some((it) => it.name === name)) report(`ahead.${i}.instead`, `${its.name} has nothing ahead called "${name}"`)
       break
     }

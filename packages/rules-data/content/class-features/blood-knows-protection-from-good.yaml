@@ -1,0 +1,7 @@
+id: feature.blood-knows-protection-from-good
+name: "Blood Magic: Protection from Good"
+text: "You know Protection from Good without learning it. It was in the blood."
+kind: class-feature
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.sorcerer, spells: { action.protection-from-good: 1 } } }
+glyph: ward-good

@@ -3,15 +3,12 @@ name: Infernal Bloodline
 text: "Somebody in your family made a deal. A touch that corrupts, charms that are harder to resist (+2 to their DC), and Diplomacy as a class skill. From level 3 on fire resistance 5, +2 on saves against poison, and Protection from Good. From level 5 on Scorching Ray."
 kind: choice
 tags: [bloodline]
-resources: { corrupting-touch: { max: "3 + mod.cha", per: rest } }
-actions: [action.corrupting-touch]
-rules: [{ rule: class-skill, set: true, when: { tag: skill.diplomacy } }]
-modifiers:
-  - { stat: spell-dc, value: 2, when: { tag: charm } }
-  - { stat: resist.fire, value: 5, when: { at-least: [class.sorcerer, 3] } }
-  - { stat: save.all, value: 2, when: { all: [{ tag: poison }, { at-least: [class.sorcerer, 3] }] } }
+rules:
+  - { rule: class-skill, set: true, when: { tag: skill.diplomacy } }
+modifiers: [{ stat: spell-dc, value: 2, when: { tag: charm } }]
+# One blood brings all of this by itself. Whoever has two of them chooses: archetypes/crossblooded.yaml
 on:
-  spellbooks.assembling:
-    - { handler: book-spells, params: { book: class.sorcerer, spells: { action.protection-from-good: 1 } }, when: { at-least: [class.sorcerer, 3] } }
-    - { handler: book-spells, params: { book: class.sorcerer, spells: { action.scorching-ray: 2 } }, when: { at-least: [class.sorcerer, 5] } }
+  progression.assembling:
+    - { handler: comes-with-levels, params: { progression: class.sorcerer, choice: bloodline-power, features: { 1: [feature.corrupting-touch], 3: [feature.infernal-resistances] } } }
+    - { handler: comes-with-levels, params: { progression: class.sorcerer, choice: bloodline-spell, features: { 3: [feature.blood-knows-protection-from-good], 5: [feature.blood-knows-scorching-ray] } } }
 glyph: flame

@@ -1,5 +1,5 @@
 // Everything a creature can do, as one list with one form, for skill bars, books and whoever else wants to offer it.
-import { attacksFully, currentActor, isHarmful, look, mainWeapon, needsSquares, newTurn, onlyInFight, optionsFor, READIED_ATTACK, reactionsOf, type Action, type AimedOption, type Content, type Cost, type Encounter, type GameState } from '@fukuro/rules'
+import { actionBy, attacksFully, currentActor, energyOf, isHarmful, look, mainWeapon, needsSquares, newTurn, onlyInFight, optionsFor, READIED_ATTACK, reactionsOf, type Action, type AimedOption, type Content, type Cost, type Encounter, type GameState } from '@fukuro/rules'
 import { z } from 'zod'
 
 // `step` is only in old saves. One square and nothing else is that step by itself.
@@ -57,6 +57,8 @@ export interface Ability {
   spell: { book: string; level: number; dc: number; failure: number } | null
   /** For actions: the kind of the feature they come from, such as "class-feature" or "condition". Null: everybody can do it, or somebody else is the reason. */
   origin?: string | null
+  /** What whoever casts it makes of its energy, such as fire out of frost. */
+  energy?: string
 }
 /** It is a light. That one moves from one to the next, and gives away whoever carries it. */
 export const shines = (action: Action, content: Content): boolean => action.apply.some(({ feature }) => content.feature(feature).rules.some((r) => r.rule === 'sheds-light'))
@@ -154,9 +156,10 @@ export function kit(state: GameState, content: Content, id: string): Ability[] {
   add('tactic', { kind: 'delay' }, 'Act later', 'Choose someone who acts later this round. From now on you act right after them.', 'free', turn.standard >= 1 && !turn.moved && !turn.stepped ? (later.length > 0 || !running ? null : 'nobody acts later this round') : 'has already acted')
   for (const a of o.actions) add(a.toggled === null ? 'ability' : 'stance', { kind: 'action', action: a.id }, a.name, a.text, a.cost, a.problem, { ...aimed(a), origin: origins.get(a.id) ?? null })
   if (o.spells.length > 0) add('stance', { kind: 'order', order: 'cast-defensively' }, 'Cast Defensively', 'Spells allow no attacks of opportunity, but each needs a concentration check.', 'free', null, { on: false })
+  const turned = (id: string) => look(state, content, (w) => (actionBy(w, o.actor, id) === content.action(id) ? {} : { energy: energyOf(w, o.actor) }))
   for (const s of o.spells) {
     add('spell', { kind: 'spell', book: s.book, spell: s.spell, level: s.level }, s.name, s.text, s.cost, s.problem, {
-      ...aimed(s), left: Number.isFinite(s.left) ? s.left : null, spell: { book: s.book, level: s.level, dc: s.dc, failure: s.failure },
+      ...aimed(s), ...turned(s.spell), left: Number.isFinite(s.left) ? s.left : null, spell: { book: s.book, level: s.level, dc: s.dc, failure: s.failure },
     })
   }
   for (const base of new Set(o.potions.map((p) => state.items[p.item]!.base))) {

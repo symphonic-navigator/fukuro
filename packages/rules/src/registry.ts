@@ -148,6 +148,7 @@ export const RULES: Record<string, RuleInfo> = {
   'class-skill': { default: false, doc: 'True: counts as a class skill, whatever the class says. Tags: the id of the skill and its tags.' },
   untrained: { default: false, doc: 'True: can try a skill that needs training without a single rank. Tags: the id of the skill and its tags, such as knowledge.' },
   'skill-by': { default: '', doc: 'The id of another skill, such as skill.perform, whose whole bonus counts instead if it is higher. Tags: the id of the skill it stands in for, and its tags.' },
+  'energy-of-spells': { default: '', doc: 'A kind of energy, such as fire: spells that do damage by another energy do it by this one, and count as spells of it. Cantrips, scrolls and wands too.' },
   'ignores-prerequisites': { default: false, doc: 'True: features can be taken without their prerequisites.' },
   'level-cap': { default: 20, doc: 'Highest character level.' },
   'archetypes-overlap': { default: false, doc: 'True: archetypes may touch the same feature.' },

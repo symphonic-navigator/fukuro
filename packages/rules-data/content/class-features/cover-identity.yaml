@@ -1,0 +1,9 @@
+id: feature.cover-identity
+name: Cover Identity
+text: "You have been a wool merchant, a widow, and twice a bishop. Bluff, Diplomacy, Disable Device, Disguise, Knowledge (local), Sense Motive and Sleight of Hand are class skills, and you have half your level, at least 1, on Bluff and Disguise."
+kind: class-feature
+rules: [{ rule: class-skill, set: true, when: { tag: [skill.bluff, skill.diplomacy, skill.disable-device, skill.disguise, skill.knowledge-local, skill.sense-motive, skill.sleight-of-hand] } }]
+modifiers:
+  - { stat: skill.bluff, value: "max(1, floor(class.ranger / 2))" }
+  - { stat: skill.disguise, value: "max(1, floor(class.ranger / 2))" }
+glyph: mask

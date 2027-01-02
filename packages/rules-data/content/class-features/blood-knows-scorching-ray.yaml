@@ -1,0 +1,7 @@
+id: feature.blood-knows-scorching-ray
+name: "Blood Magic: Scorching Ray"
+text: "You know Scorching Ray without learning it. It was in the blood."
+kind: class-feature
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.sorcerer, spells: { action.scorching-ray: 2 } } }
+glyph: ray

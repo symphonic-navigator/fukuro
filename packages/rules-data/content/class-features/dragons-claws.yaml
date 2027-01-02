@@ -1,0 +1,9 @@
+id: feature.dragons-claws
+name: Dragon's Claws
+text: "Claws grow out of your fingers, for 3 and your Charisma bonus rounds a day. From level 5 on they count as magic."
+kind: class-feature
+resources: { dragon-claws: { max: "3 + mod.cha", per: rest } }
+actions: [action.dragon-claws]
+on:
+  turn.started: { handler: upkeep, params: { tag: dragon-claws, uses: dragon-claws } }
+glyph: claw

@@ -1,0 +1,8 @@
+id: feature.heavenly-resistances
+name: Heavenly Resistances
+text: "Resistance 5 against acid and cold."
+kind: class-feature
+modifiers:
+  - { stat: resist.acid, value: 5 }
+  - { stat: resist.cold, value: 5 }
+glyph: sun

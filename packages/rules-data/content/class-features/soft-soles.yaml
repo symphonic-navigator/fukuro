@@ -1,0 +1,8 @@
+id: feature.soft-soles
+name: Soft Soles
+text: "Sneaks at full speed, and has +2 on Stealth."
+kind: choice
+tags: [tradecraft]
+rules: [{ rule: sneaks-at-full-speed, set: true }]
+modifiers: [{ stat: skill.stealth, value: 2 }]
+glyph: step

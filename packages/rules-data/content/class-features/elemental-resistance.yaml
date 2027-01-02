@@ -1,0 +1,10 @@
+id: feature.elemental-resistance
+name: Elemental Resistance
+text: "Resistance 10 against the energy of your element."
+kind: class-feature
+modifiers:
+  - { stat: resist.acid, value: 10, when: { has: feature.element-acid } }
+  - { stat: resist.cold, value: 10, when: { has: feature.element-cold } }
+  - { stat: resist.electricity, value: 10, when: { has: feature.element-electricity } }
+  - { stat: resist.fire, value: 10, when: { has: feature.element-fire } }
+glyph: storm

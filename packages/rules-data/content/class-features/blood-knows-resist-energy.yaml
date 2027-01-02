@@ -1,0 +1,7 @@
+id: feature.blood-knows-resist-energy
+name: "Blood Magic: Resist Energy"
+text: "You know Resist Energy without learning it. It was in the blood."
+kind: class-feature
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.sorcerer, spells: { action.resist-energy: 2 } } }
+glyph: umbrella

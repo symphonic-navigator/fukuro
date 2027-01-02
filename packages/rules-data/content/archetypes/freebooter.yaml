@@ -1,0 +1,12 @@
+id: archetype.freebooter
+name: Freebooter
+text: "Half hunter, half pirate. Points at whoever has it coming, and the whole crew goes for them."
+of: class.ranger
+removes: [feature.hunters-bond]
+without: [favored-enemy, favored-enemy-better, hunters-bond]
+adds:
+  1: [feature.freebooters-bane]
+  4: [feature.freebooters-bond]
+ahead:
+  - { at: [7], name: Fast Swimmer, text: "Swims as others walk.", instead: [Woodland Stride] }
+  - { at: [10, 15, 20], name: "Freebooter's Bane +{n}", from: 3, text: "More against whoever the crew goes for.", of: feature.freebooters-bane }

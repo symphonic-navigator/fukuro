@@ -1,0 +1,8 @@
+id: feature.orcish-fearlessness
+name: Fearless
+text: "+4 on saves against fear, and +1 natural armor."
+kind: class-feature
+modifiers:
+  - { stat: save.all, value: 4, when: { tag: fear } }
+  - { stat: ac, value: 1, type: natural-armor }
+glyph: shield

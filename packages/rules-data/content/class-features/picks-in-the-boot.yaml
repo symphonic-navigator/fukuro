@@ -1,0 +1,10 @@
+id: feature.picks-in-the-boot
+name: Picks in the Boot
+text: "Half the level, at least 1, on Disable Device and on Perception to find traps. Can disarm magic traps."
+kind: choice
+tags: [tradecraft]
+modifiers:
+  - { stat: skill.disable-device, value: "max(1, floor(class.ranger / 2))" }
+  - { stat: skill.perception, value: "max(1, floor(class.ranger / 2))", when: { tag: trap } }
+rules: [{ rule: disarms-magic-traps, set: true }]
+glyph: lock

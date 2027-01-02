@@ -1,0 +1,7 @@
+id: feature.laughing-touch
+name: Laughing Touch
+text: "A touch that makes others laugh, 3 and your Charisma bonus times a day."
+kind: class-feature
+resources: { laughing-touch: { max: "3 + mod.cha", per: rest } }
+actions: [action.laughing-touch]
+glyph: feather

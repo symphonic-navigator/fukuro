@@ -1,0 +1,15 @@
+id: feature.orc-bloodline
+name: Orc Bloodline
+text: "An orc is among your forebears, and nobody was ever bored at your family's table. Every spell that does damage hurts for 1 more per die, you see 60 feet in the dark, and Survival is a class skill. A touch of yours puts others in a rage. From level 3 on +4 against fear and +1 natural armor, and Burning Hands. From level 5 on Bull's Strength."
+kind: choice
+tags: [bloodline]
+rules:
+  - { rule: class-skill, set: true, when: { tag: skill.survival } }
+  - { rule: darkvision, set: 60 }
+modifiers: [{ stat: damage.die, value: 1 }]
+# One blood brings all of this by itself. Whoever has two of them chooses: archetypes/crossblooded.yaml
+on:
+  progression.assembling:
+    - { handler: comes-with-levels, params: { progression: class.sorcerer, choice: bloodline-power, features: { 1: [feature.touch-of-rage], 3: [feature.orcish-fearlessness] } } }
+    - { handler: comes-with-levels, params: { progression: class.sorcerer, choice: bloodline-spell, features: { 3: [feature.blood-knows-burning-hands], 5: [feature.blood-knows-bulls-strength] } } }
+glyph: rage

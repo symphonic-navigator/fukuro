@@ -1,0 +1,11 @@
+id: feature.dragons-hide
+name: Dragon's Hide
+text: "+1 natural armor, and resistance 5 against the energy of your dragon."
+kind: class-feature
+modifiers:
+  - { stat: ac, value: 1, type: natural-armor }
+  - { stat: resist.acid, value: 5, when: { has: feature.dragon-blood-acid } }
+  - { stat: resist.cold, value: 5, when: { has: feature.dragon-blood-cold } }
+  - { stat: resist.electricity, value: 5, when: { has: feature.dragon-blood-electricity } }
+  - { stat: resist.fire, value: 5, when: { has: feature.dragon-blood-fire } }
+glyph: wing

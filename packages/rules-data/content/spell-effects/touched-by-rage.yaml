@@ -1,0 +1,11 @@
+id: feature.touched-by-rage
+name: Touch of Rage
+text: "A bonus on attacks, damage and Will saves."
+kind: spell-effect
+tags: [mind-affecting]
+state: { amount: 1 }
+modifiers:
+  - { stat: attack, value: state.amount, type: morale }
+  - { stat: damage.weapon, value: state.amount, type: morale }
+  - { stat: save.will, value: state.amount, type: morale }
+glyph: rage-hand

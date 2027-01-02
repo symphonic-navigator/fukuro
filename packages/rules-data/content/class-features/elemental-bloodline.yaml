@@ -1,0 +1,20 @@
+id: feature.elemental-bloodline
+name: Elemental Bloodline
+text: "The power of an element runs in your blood. Spells that do damage by energy do it by yours, cantrips and all, and Knowledge (planes) is a class skill. You throw rays of your element. From level 3 on resistance 10 against it, and Burning Hands. From level 5 on Scorching Ray."
+kind: choice
+tags: [bloodline]
+# Which element: every spell of energy takes its kind.
+asks:
+  air: { name: "Air: electricity", text: "Your hair stands on end, and so does that of everybody you hit.", features: [feature.element-electricity] }
+  earth: { name: "Earth: acid", text: "What the earth does with everything in the end, only faster.", features: [feature.element-acid] }
+  fire: { name: "Fire: fire", text: "Everything burns. Some things only need a little encouragement.", features: [feature.element-fire] }
+  water: { name: "Water: cold", text: "The sea is patient, deep, and colder than any heart.", features: [feature.element-cold] }
+rules:
+  - { rule: class-skill, set: true, when: { tag: skill.knowledge-planes } }
+actions: [action.keep-the-element]
+# One blood brings all of this by itself. Whoever has two of them chooses: archetypes/crossblooded.yaml
+on:
+  progression.assembling:
+    - { handler: comes-with-levels, params: { progression: class.sorcerer, choice: bloodline-power, features: { 1: [feature.elemental-ray], 3: [feature.elemental-resistance] } } }
+    - { handler: comes-with-levels, params: { progression: class.sorcerer, choice: bloodline-spell, features: { 3: [feature.blood-knows-burning-hands], 5: [feature.blood-knows-scorching-ray] } } }
+glyph: storm

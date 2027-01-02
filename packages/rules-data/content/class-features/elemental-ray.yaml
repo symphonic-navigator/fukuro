@@ -1,0 +1,12 @@
+id: feature.elemental-ray
+name: Elemental Ray
+text: "A ray of your element, 3 and your Charisma bonus times a day."
+kind: class-feature
+resources: { elemental-ray: { max: "3 + mod.cha", per: rest } }
+on:
+  actions.listing:
+    - { handler: give-action, params: { action: action.elemental-ray-acid }, when: { has: feature.element-acid } }
+    - { handler: give-action, params: { action: action.elemental-ray-cold }, when: { has: feature.element-cold } }
+    - { handler: give-action, params: { action: action.elemental-ray-electricity }, when: { has: feature.element-electricity } }
+    - { handler: give-action, params: { action: action.elemental-ray-fire }, when: { has: feature.element-fire } }
+glyph: element-ray

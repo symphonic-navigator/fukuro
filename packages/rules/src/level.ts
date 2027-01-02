@@ -91,10 +91,10 @@ export function featureOptions(w: World, id: string, of: { progression: string; 
   const creature = w.creature(id)
   const picked = [...creature.feats, ...creature.progressions.flatMap((p) => Object.values(p.choices).flat())].map(splitChoice)
   const had = new Set(picked.map(([feature]) => feature))
+  const entry = of === 'feat' ? undefined : creature.progressions.find((p) => p.id === of.progression)
+  const choice = entry && of !== 'feat' ? assembleProgression(w, id, entry).choices[of.choice] : undefined
   const ids = (): string[] => {
     if (of === 'feat') return w.content.ofKind('feature').filter((f) => f.kind === 'feat').map((f) => f.id)
-    const entry = creature.progressions.find((p) => p.id === of.progression)
-    const choice = entry && assembleProgression(w, id, entry).choices[of.choice]
     return choice ? choiceOptions(w, id, of.choice, choice) : []
   }
   const free = Boolean(w.rule(id, 'ignores-prerequisites'))
@@ -117,7 +117,7 @@ export function featureOptions(w: World, id: string, of: { progression: string; 
     const only = free ? null : onlyFor(w, id, option)
     const mine = picked.flatMap(([feature, whatFor]) => (feature === option && whatFor !== null ? [whatFor] : []))
     const way = of === 'feat' && because.length > 0 ? wayTo(option) : null
-    return { id: option, name, text, because, ...(way ? { way } : {}), taken: hasElsewhere(w, id, option) || had.has(option) && (!asksWhatFor(w.content, option) || (only !== null && only.every((it) => mine.includes(it)))), had: mine, ...(only ? { only } : {}) }
+    return { id: option, name, text, because, ...(way ? { way } : {}), taken: hasElsewhere(w, id, option) || had.has(option) && (choice?.different || !asksWhatFor(w.content, option) || (only !== null && only.every((it) => mine.includes(it)))), had: mine, ...(only ? { only } : {}) }
   }).sort((a, b) => (a.name < b.name ? -1 : 1))
 }
 

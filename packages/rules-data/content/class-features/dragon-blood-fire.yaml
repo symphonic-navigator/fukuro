@@ -1,8 +1,6 @@
 id: feature.dragon-blood-fire
 name: Blood of Fire
-text: "Your spells of fire hurt for 1 more per die. From level 3 on resistance 5 against fire."
+text: "Your spells of fire hurt for 1 more per die."
 kind: class-feature
-modifiers:
-  - { stat: damage.die, value: 1, when: { tag: fire } }
-  - { stat: resist.fire, value: 5, when: { at-least: [class.sorcerer, 3] } }
+modifiers: [{ stat: damage.die, value: 1, when: { tag: fire } }]
 glyph: flame
