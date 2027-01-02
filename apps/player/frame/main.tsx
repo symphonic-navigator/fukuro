@@ -29,7 +29,7 @@ const shelf = new Map(Object.entries(start.shelf))
 const kept = { get: (key: string) => shelf.get(key) ?? null, set: (key: string, text: string) => { shelf.set(key, text); link.tell({ do: 'shelf', key, text }) } }
 useShelf(kept)
 useRestart(() => link.tell({ do: 'restart' }))
-fetchFilesWith((name) => link.ask({ do: 'file', name }))
+fetchFilesWith((name) => link.ask<ArrayBuffer>({ do: 'file', name }).catch((error: unknown) => { console.warn(`The file "${name}" did not come:`, error); throw error }))
 useDownload((name, content) => void (typeof content === 'string' ? Promise.resolve(content) : content.arrayBuffer()).then((it) => link.tell({ do: 'download', name: name.replace(/[^\w .()-]/g, '-').slice(0, 120), content: it })))
 useDesk({
   ask: (method, painter, what, body) => what === 'paint'

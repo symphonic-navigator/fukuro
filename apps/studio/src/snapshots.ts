@@ -7,10 +7,10 @@ const idle = () => new Promise<void>((resolve) => { typeof requestIdleCallback =
 
 export class Snapshots {
   #catalog: Catalog
-  #camera: Pick<Photographer, 'take'>
+  #camera: Pick<Photographer, 'take'> & Partial<Pick<Photographer, 'trouble'>>
   #shelf: Shelf | null
   #known = new Map<string, Promise<string | null>>()
-  constructor(catalog: Catalog, camera: Pick<Photographer, 'take'> = new Photographer(catalog, idle), shelf: Shelf | null = browserShelf()) {
+  constructor(catalog: Catalog, camera: Pick<Photographer, 'take'> & Partial<Pick<Photographer, 'trouble'>> = new Photographer(catalog, idle), shelf: Shelf | null = browserShelf()) {
     this.#catalog = catalog
     this.#camera = camera
     this.#shelf = shelf
@@ -25,6 +25,8 @@ export class Snapshots {
     void made.then((picture) => { if (picture === null) this.#known.delete(key) })
     return made
   }
+  /** Why the last picture did not come to be. */
+  get trouble(): 'files' | 'chip' { return this.#camera.trouble ?? 'chip' }
   /** Right now, for somebody who still moves the sliders. Nothing of it is kept. */
   live(wish: Wish, wanted: () => boolean): Promise<string | null> { return this.#camera.take(wish, wanted, true) }
   async #make(key: string, wish: Wish, wanted: () => boolean): Promise<string | null> {

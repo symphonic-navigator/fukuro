@@ -121,3 +121,13 @@ test('a fault in what is watched never reaches the game', async () => {
   await log.flush()
   expect(lines.filter((it) => it.kind === 'trouble')).toHaveLength(1)
 })
+test('what the page tells the console stands in the log as well, until nobody listens any more', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const { log, lines, end } = setup()
+  console.warn('The graphics chip refused')
+  end()
+  console.warn('Too late')
+  await log.flush()
+  expect(lines.filter((it) => it.kind === 'console').map((it) => it.text)).toEqual(['warn: The graphics chip refused'])
+  warn.mockRestore()
+})

@@ -84,7 +84,7 @@ function bring(name: string): Promise<void> {
   const promise = get()
   coming.set(name, promise)
   // One that did not come is asked for again by whoever needs it next.
-  promise.catch(() => { coming.delete(name) })
+  promise.catch((error: unknown) => { coming.delete(name); console.warn(`"${name === '' ? bodyFile : fileOf(name)}" cannot be used:`, error) })
   return promise
 }
 /** The names of what this look needs and what is not there yet. */

@@ -1,4 +1,5 @@
 export { artifactKeeper, type Host } from './artifact.ts'
+export { hearConsole } from './console.ts'
 export { PictureGuard, type GuardState } from './guard.ts'
 export { packedText, unpackedText } from './packed.ts'
 export { pageStore, watchPage } from './page.ts'

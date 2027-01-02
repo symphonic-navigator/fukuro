@@ -709,7 +709,7 @@ export class Studio {
       seed: this.mode === 'play' ? this.seed : undefined,
       picture: stage ? `${stage.drawn.width} × ${stage.drawn.height}, ${this.drawnWith}${settings.steady ? ', steady edges' : ''}${settings.upscale ? (settings.steady ? ', enlarged' : ', FSR') : ''}, ${stage.backend}` : 'none',
       'graphics chip': this.#chip ?? undefined, window: `${innerWidth} × ${innerHeight} at ${devicePixelRatio}, interface ${Math.round(uiScale() * 100)}%`, browser: navigator.userAgent,
-      'camera follows': settings.follow,
+      'camera follows': settings.follow, models: `${(fetched().come / 1e6).toFixed(1)} of ${(fetched().size / 1e6).toFixed(1)} MB`,
       memory: memory ? `${Math.round(memory.usedJSHeapSize / 2 ** 20)} MB` : undefined, 'open for': `${Math.round(performance.now() / 1000)} s`,
     }
   }

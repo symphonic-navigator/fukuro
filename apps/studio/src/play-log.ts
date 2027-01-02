@@ -2,7 +2,7 @@
 // It only watches. Nothing in the game knows of it, and nothing depends on it.
 import { currentActor, look, type Content, type GameState } from '@fukuro/rules'
 import type { LogLine } from '@fukuro/crpg'
-import type { PlayLog, Recorder } from '@fukuro/blackbox'
+import { hearConsole, type PlayLog, type Recorder } from '@fukuro/blackbox'
 import type { Falling } from './game/tray.ts'
 import type { Message } from './game/messages.ts'
 import type { Said } from './story/tale.ts'
@@ -126,6 +126,8 @@ export function followPlay(studio: Watched, log: PlayLog, content: Content): () 
     before?.(report)
   }
   studio.recorder.told = (text) => log.note(text.startsWith('{') ? 'order' : 'note', text)
+  // What a graphics chip could not do stands nowhere else.
+  const deaf = hearConsole((voice, text) => log.note('console', `${voice}: ${text}`))
   const end = studio.subscribe(() => safely(follow))
   safely(follow)
   let [frames, at, since] = [0, performance.now(), 0]
@@ -148,6 +150,7 @@ export function followPlay(studio: Watched, log: PlayLog, content: Content): () 
   return () => {
     clearInterval(timer)
     end()
+    deaf()
     studio.recorder.told = null
     studio.recorder.heard = before
     document.removeEventListener('visibilitychange', leave)

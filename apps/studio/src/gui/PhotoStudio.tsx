@@ -22,8 +22,8 @@ const degrees = (n: number, less: string, more: string, none: string) => (n === 
 const one = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!
 const between = ({ step }: { step: number }, from: number, to: number) => Math.round((from + Math.random() * (to - from)) / step) * step
 
-/** The photo with these wishes, as soon as it is there. Until then the one before. */
-export function usePhoto(wish: Wish | null): string | null {
+/** The photo with these wishes, as soon as it is there. Until then the one before. `failed` hears why there is none: files are missing, or this device could not draw it. */
+export function usePhoto(wish: Wish | null, failed?: (why: 'files' | 'chip') => void): string | null {
   const [photo, setPhoto] = useState<string | null>(null)
   const latest = useRef('')
   const key = JSON.stringify(wish)
@@ -31,7 +31,7 @@ export function usePhoto(wish: Wish | null): string | null {
   useEffect(() => {
     if (!wish) return
     let open = true
-    void snapshots().live(wish, () => latest.current === key).then((made) => { if (open && made) setPhoto(made) })
+    void snapshots().live(wish, () => latest.current === key).then((made) => { if (!open) return; if (made) setPhoto(made); else if (latest.current === key) failed?.(snapshots().trouble) })
     return () => { open = latest.current !== '' }
   }, [key])
   useEffect(() => () => { latest.current = '' }, [])

@@ -19,6 +19,13 @@ const WHOLES = 1
 const FILLS = { whole: 0.92, head: 0.72 }
 /** Seconds without work after which the graphics chip gets its memory back. */
 const REST = 8
+/** Seconds after which a chip that is not ready counts as one that never will be, and after which it is worth a word. */
+const [NEVER, SLOW] = [90, 4]
+const about = (renderer: WebGPURenderer): string => {
+  const { gl } = renderer.backend as unknown as { gl?: WebGL2RenderingContext }
+  const chip = gl?.getExtension('WEBGL_debug_renderer_info')
+  return gl ? `${String(gl.getParameter(chip?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER))}, ${String(gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS))} pictures, ${String(gl.getParameter(gl.MAX_VARYING_VECTORS))} varyings, ${String(gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS))} uniforms` : 'no WebGL'
+}
 
 /** The same words for the same picture. If the code that builds an asset changes, so does its key. */
 export function wishKey(wish: Wish, catalog: Catalog): string {
@@ -29,6 +36,8 @@ export function wishKey(wish: Wish, catalog: Catalog): string {
   return `${asset?.id ?? '?'}-${(sum >>> 0).toString(36)}`
 }
 
+/** The file of a figure did not come. Without it somebody else would sit there. */
+class Missing extends Error {}
 export class Photographer {
   #catalog: Catalog
   #renderer: Promise<WebGPURenderer> | null = null
@@ -42,6 +51,10 @@ export class Photographer {
   /** Fails when the graphics chip is lost. */
   #lost: Promise<never> | null = null
   #rest: ReturnType<typeof setTimeout> | undefined
+  /** Waited for in vain. Nobody waits again, unless the chip comes to an end after all. */
+  #never: Error | null = null
+  /** Why the last picture did not come to be: a file is missing, or the graphics chip could not do it. Null: it did. */
+  trouble: 'files' | 'chip' | null = null
   /** Waits until the page has time. */
   #pause: () => Promise<void>
   constructor(catalog: Catalog, pause: () => Promise<void> = () => new Promise((resolve) => setTimeout(resolve, 30))) {
@@ -56,9 +69,13 @@ export class Photographer {
     const work = async () => {
       try {
         if (!soon) await this.#pause()
-        return wanted() ? await this.#take(wish) : null
+        if (!wanted()) return null
+        const picture = await this.#take(wish)
+        this.trouble = null
+        return picture
       } catch (error) {
-        console.warn('No picture of', wish, error)
+        this.trouble = error instanceof Missing ? 'files' : 'chip'
+        console.warn('No picture:', error, wish)
         return null
       } finally {
         if (--this.#waiting === 0) this.#rest = setTimeout(() => this.close(), REST * 1000)
@@ -128,7 +145,7 @@ export class Photographer {
     if (this.#sitter?.key !== key) {
       const asset = this.#catalog.get(look.asset, 'figure')
       if (!asset) return null
-      await asset.loading?.(look)?.catch(() => {})
+      await asset.loading?.(look)?.catch((error: unknown) => { throw new Missing(error instanceof Error ? error.message : String(error)) })
       if (this.#sitter) disposeAll(this.#sitter.figure.object)
       this.#sitter = { key, figure: asset.build(look) }
       this.#sitter.figure.object.traverse((child) => { child.userData['solid'] = 1; child.castShadow = child.receiveShadow = true })
@@ -151,8 +168,7 @@ export class Photographer {
       // Drawn twice as large, so that single hairs stay smooth.
       renderer.setSize(wide * 2, high * 2, false)
       figure.seen?.((high * 2 * figure.height) / tall)
-      // On a lost chip nothing ever gets ready.
-      await Promise.race([renderer.compileAsync(this.#scene, camera), this.#lost])
+      await this.#ready(renderer, camera)
       // Otherwise bones and lights are taken over only once in every picture of the screen, and nobody waits for one here.
       renderer.updateFrame()
       renderer.render(this.#scene, camera)
@@ -167,6 +183,18 @@ export class Photographer {
       figure.object.removeFromParent()
       shine(this.#scene, this.#lights!, null)
     }
+  }
+  /** Waits until the chip knows how to draw them. On a lost one nothing ever gets ready, and a weak one may never come to an end. */
+  async #ready(renderer: WebGPURenderer, camera: PerspectiveCamera): Promise<void> {
+    if (this.#never) throw this.#never
+    const begun = performance.now()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const never = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(this.#never = new Error(`The graphics chip was not ready after ${NEVER} seconds: ${about(renderer)}`)), NEVER * 1000) })
+    try {
+      await Promise.race([renderer.compileAsync(this.#scene, camera).then(() => { this.#never = null }), this.#lost, never])
+    } finally { clearTimeout(timer) }
+    const seconds = (performance.now() - begun) / 1000
+    if (seconds > SLOW) console.warn(`The graphics chip needed ${seconds.toFixed(1)} s for one face: ${about(renderer)}`)
   }
   async #build(wish: Wish): Promise<Object3D | null> {
     if ('look' in wish) {
