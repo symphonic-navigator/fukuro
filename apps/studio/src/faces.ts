@@ -12,7 +12,7 @@ export const HIGHEST = 1120
 export const FACE_FRAME = { x: 0.07, y: 0.045, side: 0.86 }
 
 /** What of a look can be seen on a photo. Weapons, size and movements cannot, so they make no new one. */
-const SEEN = ['asset', 'skin', 'hair', 'brows', 'style', 'beard', 'beardStyle', 'eyes', 'otherEye', 'iris', 'pupil', 'eyeGlow', 'scales', 'scaleColor', 'scaleSheen', 'clothes', 'cloth', 'trim', 'shape', 'wings', 'wingColor', 'ears', 'tail', 'tailColor'] as const
+const SEEN = ['asset', 'skin', 'hair', 'brows', 'style', 'beard', 'beardStyle', 'eyes', 'otherEye', 'iris', 'pupil', 'eyeGlow', 'scales', 'scaleColor', 'scaleSheen', 'cracks', 'crackColor', 'clothes', 'cloth', 'trim', 'shape', 'wings', 'wingColor', 'ears', 'tail', 'tailColor'] as const
 /** What changes nothing on the photo of a figure of its own, or only makes all of it larger. */
 const UNSEEN = new Set(['calm', 'voice', 'size'])
 const allOf = (look: Look): Look => ({ ...Object.fromEntries(Object.entries(look).filter(([key]) => !UNSEEN.has(key))), asset: look.asset })

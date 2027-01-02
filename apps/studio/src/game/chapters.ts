@@ -54,7 +54,7 @@ export function chaptersOf(making: Making): Chapter[] {
   const learned = sheet.spells.filter((it) => it.kind === 'known')
   const spells = learned.flatMap((it) => it.rows.filter((row) => row.now > 0).map((row) => content.action(row.id).name))
   const list: Chapter[] = [
-    chapter('species', 'Species', WHO, 'paw', has('species') ? making.ancestry.name : null),
+    chapter('species', 'Species', WHO, 'paw', has('species') ? making.ancestry.name : null, has('species') ? making.birth.open.length : 1),
     chapter('sex', 'Sex', WHO, 'person', has('sex') ? FIGURES.find((it) => it.id === choice.looks.figure)!.name : null),
     chapter('looks', 'Looks', WHO, 'mirror', has('looks') ? 'Chosen' : null),
     ...(making.backgrounds.length > 0 ? [chapter('background', 'Background', WHO, 'house', choice.background ? content.background(choice.background).name : null)] : []),

@@ -529,7 +529,7 @@ describe('the player makes a hero', () => {
   describe('the species they are born as', () => {
     it('is that of the scene, and there is nothing to choose if the scene names no other', () => {
       const { making } = start()
-      expect([making.peoples.map((it) => it.name), making.choice.ancestry, making.birth]).toEqual([['Human'], 'ancestry.human', { freeScores: 1, bonusFeats: 1, bonusSkills: 1, features: [] }])
+      expect([making.peoples.map((it) => it.name), making.choice.ancestry, making.birth]).toEqual([['Human'], 'ancestry.human', { freeScores: 1, bonusFeats: 1, bonusSkills: 1, features: [], open: [] }])
     })
     it('can be one of several, each with its own scores, traits and body', () => {
       const { making, ends } = start({ peoples: ['human', 'dwarf'] })
