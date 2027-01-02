@@ -32,11 +32,14 @@ Use this when somebody shall play a game without the Studio: in the browser, on 
    pnpm play 5000     # at another port
    ```
 
-4. Pack it and put the folder `player` online as it is. Any place for static files with `https` does: a page of a repository, a place for browser games, your own server. It may lie in a subfolder. Some places take a thousand files at most: spoken lines travel in bundles (`files/lines-*.mp3`), so a game with many of them stays below. If a place takes even fewer files, pack with `FUKURO_BUNDLE_KB=800` in front: larger bundles, half as many files. 400 is the default, and a whole bundle is fetched before its first line is heard, so do not go higher than you have to. Some places give visitors only kinds of files that every browser knows, although the owner sees everything: so models travel as text (`files/*.base64.json`). To let another kind of file through as it is, add its ending to `KNOWN` in `apps/player/build.ts`. Before you share an address, open it once as a stranger would, in a private window.
+4. Pack it and put the folder `player` online as it is. Any place for static files with `https` does: a page of a repository, a place for browser games, your own server. It may lie in a subfolder. Some places take only a few hundred files: spoken lines travel in bundles (`files/lines-*.mp3`), and so do short sounds whose names begin with the same word (`files/sounds-step-*.mp3`), so a game with many of them stays below. If a place takes even fewer files, pack with `FUKURO_BUNDLE_KB=800` in front: larger bundles, half as many files. 400 is the default, and a whole bundle is fetched before its first line is heard, so do not go higher than you have to. Some places give visitors only kinds of files that every browser knows, although the owner sees everything: so models travel as packed text (`files/*.base64.json`). To let another kind of file through as it is, add its ending to `KNOWN` in `apps/player/build.ts`. Before you share an address, open it once as a stranger would, in a private window.
 
    ```sh
    pnpm player
    ```
+
+
+   Models get lighter by themselves on the way into the folder, also in a built Studio, to about six tenths: put them into the game as good as they are. Nothing in the game is changed by it. What may differ from the file is far too small to be seen: a house of ten meters is right to a third of a millimeter. Pictures, clips and bones stay as they are, bit for bit. So if the whole is still too large for a place, look at the pictures inside of the models and at the music next: they are most of what is left. The numbers are in `BITS` in `apps/studio/lighter.ts`.
 
 5. A new version is the same again, to the same address. Whoever has played before sees "Start the new version" on the title.
 
