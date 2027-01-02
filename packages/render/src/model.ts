@@ -366,7 +366,7 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
     if (held.right || held.left) holdThings()
   }
   /** Sets the joints as the clip has them at `at`, `seconds` after this began. Everything that is no pose of the game counts as standing. */
-  const show = (key: string, clip: Sampled, at: number, seconds: number, pose?: { name: PoseName; t: number; quiet: boolean; sitting: Sitting | undefined }) => {
+  const show = (key: string, clip: Sampled, at: number, seconds: number, pose?: { name: PoseName; t: number; quiet: boolean; sitting: Sitting | undefined }, free = false) => {
     const { name = 'idle', sitting } = pose ?? {}
     if (key !== last || seconds < since) {
       if (last !== null) {
@@ -398,8 +398,8 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
     const sits = sitting && sitting.share > 0 && (name === 'idle' || name === 'talk') && info.bones.legs
     if (sits) sitDown(object, hips, info.bones, sitting, figureHeight, name === 'talk' ? pose!.t : null)
     dress.settle?.(name, seconds, Boolean(sits), clip)
-    // Nobody sits at a table with a sword in the hand.
-    for (const thing of [held.right, held.left]) if (thing) thing.visible = !sits || sitting.share < 0.4
+    // Nobody sits at a table with a sword in the hand, or mourns with one.
+    for (const thing of [held.right, held.left]) if (thing) thing.visible = !free && (!sits || sitting.share < 0.4)
     if (held.right || held.left) holdThings()
   }
   return {
@@ -431,7 +431,7 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
         if (!learned) return null
         const { clip, seconds, stays } = learned
         for (const { bone: name } of clip.tracks) { const found = body.getObjectByName(name); if (found) bones.set(name, found) }
-        return { seconds, ...(stays ? { stays } : {}), pose: (t: number, part = '') => show(`gesture ${movement} ${part}`, clip, Math.min(1, Math.max(0, t)) * clip.duration, t * seconds) }
+        return { seconds, ...(stays ? { stays } : {}), pose: (t: number, part = '', free = false) => show(`gesture ${movement} ${part}`, clip, Math.min(1, Math.max(0, t)) * clip.duration, t * seconds, undefined, free) }
       },
     } : {}),
   }
