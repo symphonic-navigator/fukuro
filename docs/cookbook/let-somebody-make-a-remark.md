@@ -25,7 +25,7 @@ Use this for a bark: a line over the head of whoever says it, while the game goe
 
    The first line whose condition is met is said. `held` takes an item, or a group for a whole kind of items: put `groups: [group.rods]` on each of them.
 
-2. Say who speaks. Without `voice` it is `speaker`: whoever of the party goes first. `voice: main` is always the hero of the player. `voice: character.brana` is somebody else, for the whole bark or for a line. Lines of people who are not there are left out.
+2. Say who speaks. Without `voice` it is `speaker`: whoever of the party goes first. `voice: main` is always the hero of the player. `voice: character.brana` is somebody else, for the whole bark or for a line. Lines of people who are not there are left out. There means anywhere in the scene, however far away. A companion who can also stay behind in this scene needs `when: { in-party: character.brana }` on the line, or their voice comes from nowhere.
 
 3. `pick` says which lines are said, of those that fit:
 
