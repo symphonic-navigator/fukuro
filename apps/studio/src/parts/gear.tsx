@@ -89,6 +89,8 @@ export default definePart({
               {use && (use.problem ? <p className="g-bad">Not possible: {use.problem}.</p> : costs && <p className="g-soft">{costs}</p>)}
             </ItemCard>
           ) : <><h3>{empty ? empty.name : 'Gear'}</h3><p>{empty ? (empty.fits.length > 0 ? `Nothing there. In the bag: ${empty.fits.join(', ')}.` : 'Nothing there, and nothing in the bag that fits.')
+            // A finger points at nothing.
+            : mouse && matchMedia('(pointer: coarse)').matches ? 'Tap something from the bag to see what it does. Tap it twice to put it on or to drink it. Hold it to mark it.'
             : mouse ? 'Point at something from the bag to try it on. A click keeps it in view. A double click puts it on or drinks it. Or drag it to its place.' : 'Choose something from the bag to try it on.'}</p></>}
         </aside>
         {together && <button type="button" hidden data-ui-key="y" data-ui-words={together.words} onClick={() => orders.openTogether(true)} />}
