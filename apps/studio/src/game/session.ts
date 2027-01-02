@@ -53,7 +53,11 @@ const TONES: Partial<Record<MessageKind, LogLine['tone']>> = { quest: 'turn', do
 interface Film { events: GameEvent[]; after: GameState; who: string | null }
 const actingIn = ({ encounter }: GameState): string | null => (encounter && encounter.winner === null ? currentActor(encounter) : null)
 
-export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, HeroBars>; spellLists?: SpellList[]; loreRead?: Record<string, number>; portraits?: Record<string, Likeness>; /** What those think whom nobody leads, from a saved fight. */ minds?: Minds | null; /** Where they think: in a worker, or here. */ brain?: Brain; /** Where the score is worked out, if not here and at once. */ composer?: Composer }
+/** Who takes which part in the running fight. `led`: the player has given them an order. `fought`: the round in which they last shot, struck or cast. */
+const PartSchema = z.object({ led: z.array(z.string()), fought: z.record(z.string(), z.number()) })
+type Part = z.infer<typeof PartSchema>
+const nobodyYet = (): Part => ({ led: [], fought: {} })
+export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, HeroBars>; spellLists?: SpellList[]; loreRead?: Record<string, number>; portraits?: Record<string, Likeness>; /** What those think whom nobody leads, from a saved fight. */ minds?: Minds | null; /** Who has done what in it. */ part?: Part; /** Where they think: in a worker, or here. */ brain?: Brain; /** Where the score is worked out, if not here and at once. */ composer?: Composer }
 
 /** A piece of the film: the dice that fall before it, and what is told beside it. */
 interface Take { throws: Throw[]; told: Throw[]; events: GameEvent[] }
@@ -87,8 +91,9 @@ export class Session {
   live: () => LiveFight | null = () => null
   /** The player reads a page or holds a wheel open: what has begun ends, and nobody begins anything new by themselves. Whoever closes it calls goOn(). */
   holds: () => boolean = () => false
-  /** Heroes who are far from the fight run there by themselves. */
+  /** Heroes who are cut off from the fight run there by themselves, until the player has given them an order in it. */
   runs = true
+  #part: Part
   /** What everybody thinks whom nobody leads. Null: there is no fight, or they still have to make up their minds. */
   #minds: Minds | null
   #table: SceneTable
@@ -110,11 +115,12 @@ export class Session {
   /** Waits for the end of an action that asks the player something. */
   #finished: ((events: GameEvent[]) => void) | null = null
 
-  constructor(content: Content, screen: Screen, { scene, ids, state, events = [], log = [], bars = {}, spellLists = [], loreRead = {}, portraits = {}, minds = null, brain = brainHere(content), composer }: Beginning) {
+  constructor(content: Content, screen: Screen, { scene, ids, state, events = [], log = [], bars = {}, spellLists = [], loreRead = {}, portraits = {}, minds = null, part = nobodyYet(), brain = brainHere(content), composer }: Beginning) {
     // What it does on this thread can be traced as well.
     this.#brain = { muse: (seen) => this.watch({ type: 'think', actor: seen.me }, () => brain.muse(seen)) }
     this.reel = new Reel(content)
     this.#minds = minds
+    this.#part = part
     this.#table = tableOf(scene, ids, content, DIFFICULTIES.normal, () => this.live())
     this.bars = bars
     this.spellLists = spellLists
@@ -160,6 +166,7 @@ export class Session {
     this.#told = 0
     this.#standing = []
     this.#minds = null
+    this.#part = nobodyYet()
     this.dropped = {}
     this.#making = null
     this.thought = null
@@ -214,7 +221,11 @@ export class Session {
   async order(command: AnyCommand): Promise<void> {
     if (this.#now.busy || this.#now.question) return
     if (this.score.open) return this.score.write(command)
-    await this.#take(this.#execute(this.#now.state, command))
+    const { state } = this.#now
+    const result = this.#execute(state, command)
+    // Looking at another hero is no order.
+    if (result.status !== 'rejected' && command.type !== 'switch' && state.encounter) this.#lead(currentActor(state.encounter))
+    await this.#take(result)
     await this.#go()
   }
   async reply(choice: string, always = false): Promise<void> {
@@ -263,11 +274,32 @@ export class Session {
   /** Somebody charges, and has not got there yet. A question may come in between. */
   #rush: Rush | null = null
   /** The player leads the heroes who are far away, or lets them run. */
-  setRuns(on: boolean): void { this.runs = on; this.#set({}); void this.#go() }
+  setRuns(on: boolean): void {
+    this.runs = on
+    // Whoever lets them run means those they have led as well.
+    if (on) this.#part = { ...this.#part, led: [] }
+    this.#set({})
+    void this.#go()
+  }
+  /** Whoever has had an order in this fight is led by the player from then on. */
+  #lead(who: string | null): void {
+    if (who !== null && !this.#part.led.includes(who) && steeredBy(this.#now.state, this.content, who) === 'player') this.#part = { ...this.#part, led: [...this.#part.led, who] }
+  }
+  /** Is this hero cut off from the fight, so that they run there without an order? */
+  runsThere(state: GameState, who: string): boolean {
+    const { led, fought } = this.#part
+    if (!this.runs || !this.around || !state.encounter || led.includes(who)) return false
+    const { round } = state.encounter
+    return onTheWay(state, who, this.content, Object.keys(fought).filter((id) => fought[id]! >= round - 1))
+  }
 
   #say(events: GameEvent[], state: GameState): void {
     const lines = describeAll(events, state, this.content).map((line) => ({ ...line, seq: this.#lineId++ }))
     if (lines.length > 0) this.#set({ log: [...this.#now.log, ...lines].slice(-LONGEST) })
+    if (state.encounter) for (const e of events) {
+      const who = e.type === 'attack' ? e.attacker : e.type === 'cast' ? e.caster : e.type === 'used' ? e.actor : null
+      if (who !== null) this.#part = { ...this.#part, fought: { ...this.#part.fought, [who]: state.encounter.round } }
+    }
     // Help that has run out without a word is missed when it is needed. The log has said it already.
     for (const e of events) {
       // Whoever plays looks at the ground before the heroes, not at the log.
@@ -391,6 +423,7 @@ export class Session {
         results.push({ well: false, problem: result.reason })
         continue
       }
+      this.#lead(command.actor)
       this.#set({ busy: true, notice: null })
       let { events } = result
       if (result.status === 'question') {
@@ -511,12 +544,12 @@ export class Session {
       const alone = steeredBy(state, this.content, actor) !== 'ai'
       // Heroes who gather wait in their turn, until the last one is there.
       const waits = steeredBy(state, this.content, actor) === 'player' ? this.score.waits() : null
-      if (alone && !waits && !(this.runs && this.around && onTheWay(state, actor, this.content))) return
+      if (alone && !waits && !this.runsThere(state, actor)) return
       const command = waits ?? (alone ? runUp(state, actor, this.content) : await this.#next(state, actor))
       // Something else has happened meanwhile: a thought about yesterday is worth nothing.
       if (!command) continue
       // Nobody has ordered this, so the player is told why it happens.
-      if (alone && !waits && command.type === 'move') this.announce('note', '', `${state.creatures[actor]!.name} is far from the fight, and runs there.`)
+      if (alone && !waits && command.type === 'move') this.announce('note', '', `${state.creatures[actor]!.name} is cut off from the fight, and runs there.`)
       let result = this.#execute(state, command)
       // What it believed was wrong, or somebody runs into a wall: a refused order would come again and again.
       if (result.status === 'rejected') result = this.#execute(state, { type: 'end-turn', actor })
@@ -593,7 +626,7 @@ export class Session {
   /** With `find`, the pictures of the portraits are written along, so the text is complete by itself. `at`: the file of the scene. If it is `filed` there just as it is played, the save does without it. `copy`: it is, but for now the save has it with it. */
   save(find: (id: string) => string | undefined = () => undefined, more: Record<string, unknown> = {}, played: PlayedGame = NO_GAME, at: { place: string | null; filed: boolean; copy?: boolean } = { place: null, filed: false }): string {
     const pictures = packed([...Object.values(this.portraits), ...this.scene.creatures.flatMap((c) => (c.portrait ? [c.portrait] : []))], find)
-    return JSON.stringify({ format: 'fukuro-studio-save', place: at.place, ...(at.filed ? {} : { scene: this.scene, ...(at.copy ? { copy: true } : {}) }), ids: this.ids, bars: this.bars, spellLists: this.spellLists, loreRead: this.loreRead, portraits: this.portraits, pictures, log: this.#now.log.slice(-300), minds: this.#minds, game: JSON.parse(saveGame(this.#now.state)), ...stamp(played), ...more })
+    return JSON.stringify({ format: 'fukuro-studio-save', place: at.place, ...(at.filed ? {} : { scene: this.scene, ...(at.copy ? { copy: true } : {}) }), ids: this.ids, bars: this.bars, spellLists: this.spellLists, loreRead: this.loreRead, portraits: this.portraits, pictures, log: this.#now.log.slice(-300), minds: this.#minds, part: this.#part, game: JSON.parse(saveGame(this.#now.state)), ...stamp(played), ...more })
   }
 }
 
@@ -637,7 +670,7 @@ function soundingLike(scene: Scene, today: () => unknown): Scene {
 
 export type LoadedSession = ({ ok: true; notes: string[]; pictures: Pictures; /** What a story has saved along. */ tale?: unknown; /** The level it is played with. */ difficulty?: unknown; /** The file of the scene, if the save knows it. */ place: string | null; /** The scene comes from the game and not from the save. */ filed: boolean; /** It comes from the save, but is only what the game had when the fight began. */ copy: boolean; /** The folder of the story that is told. Undefined: that of the scene. */ told?: string } & Beginning) | { ok: false; problems: string[] }
 export function readSave(text: string, content: Content, played: PlayedGame = NO_GAME): LoadedSession {
-  let raw: { format?: unknown; scene?: unknown; ids?: unknown; log?: unknown; bars?: unknown; spellLists?: unknown; loreRead?: unknown; portraits?: unknown; pictures?: unknown; game?: unknown; tale?: unknown; minds?: unknown; place?: unknown; told?: unknown; difficulty?: unknown; copy?: unknown }
+  let raw: { format?: unknown; scene?: unknown; ids?: unknown; log?: unknown; bars?: unknown; spellLists?: unknown; loreRead?: unknown; portraits?: unknown; pictures?: unknown; game?: unknown; tale?: unknown; minds?: unknown; part?: unknown; place?: unknown; told?: unknown; difficulty?: unknown; copy?: unknown }
   try {
     raw = JSON.parse(text)
   } catch {
@@ -666,5 +699,5 @@ export function readSave(text: string, content: Content, played: PlayedGame = NO
   const portraits = z.record(z.string(), LikenessSchema).safeParse(raw.portraits ?? {})
   const game = loadGame(JSON.stringify(raw.game), content)
   if (!game.ok) return game
-  return { ok: true, place, filed, copy, difficulty: raw.difficulty, ...(typeof raw.told === 'string' ? { told: raw.told } : {}), scene: copy ? soundingLike(scene.data, () => played.scene?.(place)) : scene.data, ids: known.data ?? {}, bars: readBars(raw.bars, content), spellLists: readSpellLists(raw.spellLists), loreRead: loreRead.data ?? {}, portraits: portraits.data ?? {}, pictures: readPictures(raw.pictures), state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: [...lifted.notes, ...game.notes], tale: raw.tale, minds: readMinds(raw.minds) }
+  return { ok: true, place, filed, copy, difficulty: raw.difficulty, ...(typeof raw.told === 'string' ? { told: raw.told } : {}), scene: copy ? soundingLike(scene.data, () => played.scene?.(place)) : scene.data, ids: known.data ?? {}, bars: readBars(raw.bars, content), spellLists: readSpellLists(raw.spellLists), loreRead: loreRead.data ?? {}, portraits: portraits.data ?? {}, pictures: readPictures(raw.pictures), state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: [...lifted.notes, ...game.notes], tale: raw.tale, minds: readMinds(raw.minds), part: PartSchema.safeParse(raw.part).data ?? nobodyYet() }
 }

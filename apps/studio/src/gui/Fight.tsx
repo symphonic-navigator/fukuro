@@ -1,5 +1,5 @@
 // The fight on the screen: the order of turns, whoever is selected with their belt of skills, the card of whom one aims at, questions, log and numbers.
-import { onTheWay, sideName } from '@fukuro/crpg'
+import { sideName } from '@fukuro/crpg'
 import { currentActor } from '@fukuro/rules'
 import { Effects } from '@fukuro/game/ui'
 import { Cap, Die, Frame, Glyph, Heading, Plank, uiHeight, uiWidth, unitSize, Ways } from '@fukuro/ui'
@@ -112,7 +112,7 @@ function Deck({ studio }: { studio: Studio }) {
   const mine = actor === selected
   const current = shown.encounter ? currentActor(shown.encounter) : null
   const target = commander.aimsAt(selected)
-  const far = studio.tale && session.runs && !mine && current && desk.party.includes(current) && onTheWay(state, current, content)
+  const far = studio.tale && !mine && current && desk.party.includes(current) && session.runsThere(state, current)
   return (
     <div className="g-deck">
       {!score.open && desk.party.length > 1 && <Piece studio={studio} name="party" />}
@@ -120,8 +120,8 @@ function Deck({ studio }: { studio: Studio }) {
       <ActionBar studio={studio} />
       <div className="g-ends">
         {mine && options?.work && options.work.of > 1 && <button type="button" className="btn" title="What you have done so far is lost" onClick={() => commander.order({ type: 'let-go', actor: selected })}>Break it off</button>}
-        {far && <button type="button" className="btn" title="Heroes who are far away run to the fight by themselves. Stop that, and lead them yourself." onClick={() => session.setRuns(false)}>Lead them myself</button>}
-        {studio.tale && !session.runs && <button type="button" className="btn" title="Heroes who are far away run to the fight by themselves" onClick={() => session.setRuns(true)}>Let them run</button>}
+        {far && <button type="button" className="btn" title="Heroes who are cut off run to the fight by themselves. Stop that, and lead them yourself." onClick={() => session.setRuns(false)}>Lead them myself</button>}
+        {studio.tale && !session.runs && <button type="button" className="btn" title="Heroes who are cut off run to the fight by themselves" onClick={() => session.setRuns(true)}>Let them run</button>}
         {shown.encounter?.surprise && <b className="g-surprise" title="Whoever knew of the fight has one standard or move action before the others notice">Surprise round<small>One action each</small></b>}
         {!score.open && (score.gathering || score.apart) && <button type="button" className="btn g-gather" data-not={score.gathering === null || undefined} title={score.apart ?? 'Wait for the last of you, and act together from then on (T)'} onClick={() => score.meet(true)}><Glyph name="hourglass" size="1.1em" />Gather</button>}
         {score.open && !score.playing ? <Plank data-ui-calm className="g-play" data-holding={studio.pad.holding === 'y' || undefined} disabled={!score.ready} onClick={() => void score.play()}>Play</Plank> : actor ? <Plank data-ui-skip onClick={() => commander.endTurn()}>{commander.attacksLeft?.asks ? 'End it anyway' : 'End turn'}</Plank> : busy && <Plank onClick={() => session.skip()}>Skip</Plank>}

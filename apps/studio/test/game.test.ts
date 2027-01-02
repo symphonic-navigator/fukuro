@@ -275,9 +275,40 @@ const divided = async (mira: [number, number], runs = true) => {
     else if (!now.busy && currentActor(now.state.encounter!) === actor && actor !== of('orc')) await session.order({ type: 'end-turn', actor: actor! })
     else await new Promise((next) => setTimeout(next, 1))
   }
-  return { moved: JSON.stringify(session.snapshot.state.encounter!.positions[of('mira')]) !== JSON.stringify(before), said: session.snapshot.log.some((l) => l.text === 'Mira is far from the fight, and runs there.') }
+  return { moved: JSON.stringify(session.snapshot.state.encounter!.positions[of('mira')]) !== JSON.stringify(before), said: session.snapshot.log.some((l) => l.text === 'Mira is cut off from the fight, and runs there.') }
 }
 test('a hero who is far from the fight runs there and says why, unless the player leads them', async () => {
   expect(await divided([16, 2])).toEqual({ moved: true, said: true })
   expect(await divided([16, 2], false)).toEqual({ moved: false, said: false })
+})
+test('a hero the player has led in this fight never runs by themselves again, not even after loading', async () => {
+  const cutOff = scene({
+    size: [60, 20], walls: [{ asset: 'wall.brick', from: [30.5, 0], to: [30.5, 18], thickness: 1 }] as Scene['walls'],
+    creatures: SceneSchema.parse({ name: 'x', size: [60, 20], creatures: [{ key: 'mira', hero: hero('fighter', 3), at: [16, 2] }, { key: 'pell', hero: hero('rogue', 3), at: [38, 2] }, { key: 'orc', monster: 'creature.orc', at: [40, 2] }] }).creatures,
+  })
+  const { session } = open(cutOff)
+  const mira = session.ids.mira!
+  session.around = () => []
+  session.runs = false
+  await session.start()
+  const acting = () => currentActor(session.snapshot.state.encounter!)!
+  for (let i = 0; i < 20 && acting() !== mira; i++) {
+    if (session.snapshot.question) await session.reply(session.snapshot.question.options[0]!.id)
+    else await session.order({ type: 'end-turn', actor: acting() })
+  }
+  expect(acting()).toBe(mira)
+  session.runs = true
+  expect(session.runsThere(session.real.state, mira)).toBe(true)
+  const { x, y, layer } = session.real.state.encounter!.positions[mira]!
+  await session.order({ type: 'move', actor: mira, path: [{ x: x - 1, y, layer }] })
+  expect(session.runsThere(session.real.state, mira)).toBe(false)
+  const saved = readSave(session.save(), content)
+  if (!saved.ok) throw new Error(saved.problems.join())
+  const again = new Session(content, new Quiet(), saved)
+  again.around = () => []
+  expect(again.runsThere(again.real.state, mira)).toBe(false)
+  // "Let them run" means everybody.
+  again.hold(true)
+  again.setRuns(true)
+  expect(again.runsThere(again.real.state, mira)).toBe(true)
 })
