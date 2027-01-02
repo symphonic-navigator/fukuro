@@ -58,9 +58,35 @@ Use this when heroes shall come from a people of your own, when a people shall o
      - { feature: feature.dry-feet, instead: [feature.darkvision, feature.reed-walker], bonusFeats: 1 }   # +2 on Stealth
    ```
 
+   A trait can ask what it is for. It stands among `features`, and the page **Species** asks about it. Until it is answered, the page stays open. In a scene the answer stands behind a colon: `traits: [feature.old-songs:daze]`. Without one the first counts.
+
+   ```yaml
+   id: feature.old-songs
+   name: Old Songs
+   text: One cantrip of your choice, as often as you like.
+   kind: racial-trait
+   asks:
+     daze: { name: Daze, text: "..." }
+     light: { name: Light, text: "..." }
+   on:
+     actions.listing: { handler: offer-chosen, params: { action: action.old-song-$choice } }
+   ```
+
+   Each answer needs its action: `content/actions/old-song-daze.yaml` with `like: action.daze`, `provokes: true` and a `save: { dc: ... }` of its own if Daze has a save. Whoever has no class that casts has no other number for it.
+
 4. Favored classes come with the people. `favoredClasses: 1` is the rule of the book and the default: each level in the class a hero begins with brings one more hit point or skill point. 0 leaves it out of your game. Ready-made heroes have it only if they say `favored: hp` or `favored: skill`, or if the game gives it to the whole party: `favored-class` in [set-the-pace-of-levels.md](set-the-pace-of-levels.md).
 
 5. Let the player choose: `chosen: { peoples: [human, marshfolk] }`. Without `peoples` the hero of the scene says it, and the page **Species** only shows the traits. Traits of a hero written out in a scene: `traits: [feature.bog-lungs]`.
+
+   **Subspecies** are peoples with the same `kin`, which is the name of the species. On the page **Species** only that name stands in the list; a press unfolds what is below it. The name of the species is left out there, so "Marshfolk of the Reeds" is called "Of the Reeds". If a scene offers only one of them, it stands there by its full name.
+
+   ```yaml
+   id: ancestry.marshfolk-reeds
+   name: Marshfolk of the Reeds
+   kin: Marshfolk
+   size: medium
+   speed: 30
+   ```
 
 6. How they look, from the height to pointed ears: [shape-people-from-one-body.md](shape-people-from-one-body.md). The editor puts it on the hero as soon as the people is chosen, and leaves the sliders alone that somebody has moved.
 
@@ -75,6 +101,10 @@ Use this when heroes shall come from a people of your own, when a people shall o
    ```
 
    Scales: `choices: { scales: [throat, temples] }` and `looks: { scaleColor: "#35703a" }`. Then the editor has the rows **Scales** and **Color of scales**. A feature can say the same about whoever has it, such as the bloodline of a dragon: [say-what-things-look-like.md](say-what-things-look-like.md).
+
+   Skin and hair: `skins: ["#6e6864", "#3f3b3a"]` are the only skins they come in, `hairs: [...]` stand before the usual colors of hair. The first of each is the usual one.
+
+   Cracks in the skin, as in dry clay: `choices: { cracks: [deep, fine] }`, and `cracks: ["#ff6a1e", none, "#4fb6e0"]` for what glows in them. `none` is cold. Then the editor has the rows **Cracks** and **Glow in the cracks**. The skin gets dull and dry with them, and the white of the eyes dark.
 
    Every player can choose the pupils of a cat and eyes that glow (`eyeGlow: none` or `glowing`), whatever the people. Chance picks neither. Eyes of a people whose iris is `infernal` glow from the start, and the player can put them out. If that is not for your people, say so: `looks: { pupil: round, eyeGlow: none }` takes the choice away.
 

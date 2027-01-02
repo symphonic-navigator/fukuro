@@ -116,7 +116,7 @@ export function retrainProblem(w: World, id: string, what: Retrain): string | nu
   const unknown = has(w, [what.into, ...(what.equipment ?? []).map((it) => it.item), ...archetypes, ...picks.map((it) => splitChoice(it)[0]), ...Object.values(spells).flatMap((it) => [...it.known ?? [], ...(it.prepared ?? []).map((p) => p.spell)])])
   if (unknown !== undefined) return `there is no "${unknown}"`
   const { person } = what
-  const strange = person && has(w, [person.ancestry, ...(person.traits ?? []), ...(person.background === undefined ? [] : [person.background])])
+  const strange = person && has(w, [person.ancestry, ...(person.traits ?? []).map((it) => splitChoice(it)[0]), ...(person.background === undefined ? [] : [person.background])])
   if (strange !== undefined) return `there is no "${strange}"`
   for (const skill of Object.keys(skills)) if (!content.skill(skill)) return `there is no skill "${skill}"`
   for (const pick of picks) if (splitChoice(pick)[1] === null && asksWhatFor(content, splitChoice(pick)[0])) return `${content.feature(splitChoice(pick)[0]).name} has to say what it is for`

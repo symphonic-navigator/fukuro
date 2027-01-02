@@ -407,6 +407,17 @@ describe('the player makes a hero', () => {
       making.kind('hero-kind.wizard')
       expect([spec(making).feats, spec(making).skills, making.has('archetype'), spec(making).classes[0]!.archetypes]).toEqual([['feature.toughness'], { climb: 1 }, false, undefined])
     })
+    it('drops a pick when the archetype takes that choice away, and knows it again without the archetype', () => {
+      const { making } = start()
+      making.kind('hero-kind.ranger')
+      const enemies = () => spec(making).classes[0]!.choices?.['favored-enemy']
+      making.plan({ ...making.picks, choices: { 'class.ranger': { 'favored-enemy': ['feature.favored-enemy:undead'] } } })
+      expect(enemies()).toEqual(['feature.favored-enemy:undead'])
+      making.archetype('archetype.field-operative')
+      expect([enemies(), making.made.faults]).toEqual([undefined, []])
+      making.archetype(null)
+      expect(enemies()).toEqual(['feature.favored-enemy:undead'])
+    })
     it('skills cost a point each, and there are no more than there are', () => {
       const { making } = start()
       making.kind('hero-kind.fighter')
@@ -529,7 +540,7 @@ describe('the player makes a hero', () => {
   describe('the species they are born as', () => {
     it('is that of the scene, and there is nothing to choose if the scene names no other', () => {
       const { making } = start()
-      expect([making.peoples.map((it) => it.name), making.choice.ancestry, making.birth]).toEqual([['Human'], 'ancestry.human', { freeScores: 1, bonusFeats: 1, bonusSkills: 1, features: [] }])
+      expect([making.peoples.map((it) => it.name), making.choice.ancestry, making.birth]).toEqual([['Human'], 'ancestry.human', { freeScores: 1, bonusFeats: 1, bonusSkills: 1, features: [], open: [] }])
     })
     it('can be one of several, each with its own scores, traits and body', () => {
       const { making, ends } = start({ peoples: ['human', 'dwarf'] })
