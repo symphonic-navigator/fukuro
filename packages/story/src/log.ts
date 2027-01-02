@@ -29,6 +29,8 @@ export const EVENTS: Record<string, { params: ParamsOf; doc: string }> = {
   reacted: { params: { reaction: 'text' }, doc: 'A reaction fired.' },
 }
 
+const NONE: readonly StoryEvent[] = []
+
 /**
  * Answers questions about a log without reading all of it. It grows in layers: a working copy adds a layer of its own
  * and never touches the ones below, so older games keep their view of the past.
@@ -38,6 +40,10 @@ export class LogIndex {
   #depth: number
   /** Under the type, and under the type with each of its words, such as "entered place place.crypt". */
   #byType = new Map<string, StoryEvent[]>()
+  /** What "ofType" has put together from all layers. The ones below never change. */
+  #all = new Map<string, readonly StoryEvent[]>()
+  /** What was found for questions that mean the same whoever asks. */
+  #answers = new WeakMap<object, { from: unknown; found: readonly StoryEvent[] }>()
   #chosen = new Set<string>()
   #offered = new Set<string>()
   #most = new Map<string, number>()
@@ -60,6 +66,7 @@ export class LogIndex {
     }
   }
   add(event: StoryEvent): void {
+    this.#answers = new WeakMap()
     this.#file(event.type, event)
     for (const [field, value] of Object.entries(event)) {
       if (field === 'type') continue
@@ -72,13 +79,22 @@ export class LogIndex {
     if (had > 0) this.#most.set(String(event['item']), Math.max(had, this.#most.get(String(event['item'])) ?? 0))
   }
   #file(under: string, event: StoryEvent): void {
+    this.#all.delete(under)
     const list = this.#byType.get(under)
     if (list) list.push(event)
     else this.#byType.set(under, [event])
   }
   /** Entries of a type with a word in a field, oldest first. */
-  with(type: string, field: string, word: string): StoryEvent[] {
+  with(type: string, field: string, word: string): readonly StoryEvent[] {
     return this.ofType(`${type} ${field} ${keyOf(word)}`)
+  }
+  /** What "find" finds among the entries of a type. Where a layer has none of them, the one below knows it already. `from`: what else the answer depends on. */
+  answer(question: object, type: string, from: unknown, find: (index: LogIndex) => readonly StoryEvent[]): readonly StoryEvent[] {
+    const known = this.#answers.get(question)
+    if (known && known.from === from) return known.found
+    const found = this.#below && !this.#byType.has(type) ? this.#below.answer(question, type, from, find) : find(this)
+    this.#answers.set(question, { from, found })
+    return found
   }
   chosen(option: string): boolean {
     return this.#chosen.has(keyOf(option)) || (this.#below?.chosen(option) ?? false)
@@ -91,10 +107,14 @@ export class LogIndex {
     return Math.max(this.#most.get(item) ?? 0, this.#below?.most(item) ?? 0)
   }
   /** All entries of a type, oldest first. */
-  ofType(type: string): StoryEvent[] {
-    const own = this.#byType.get(type) ?? []
-    const older = this.#below?.ofType(type) ?? []
-    return older.length === 0 ? own : own.length === 0 ? older : [...older, ...own]
+  ofType(type: string): readonly StoryEvent[] {
+    const known = this.#all.get(type)
+    if (known) return known
+    const own = this.#byType.get(type) ?? NONE
+    const older = this.#below?.ofType(type) ?? NONE
+    const all = older.length === 0 ? own : own.length === 0 ? older : [...older, ...own]
+    this.#all.set(type, all)
+    return all
   }
 }
 

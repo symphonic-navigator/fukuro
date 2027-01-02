@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { Draft, readContent, type AnyHook, type Asker, type Condition, type Effect, type Game, type StoryContent, type Vocabulary } from '../src/index.ts'
 import { applyEffect } from '../src/effects.ts'
-import { evaluate } from '../src/conditions.ts'
+import { evaluate, holds } from '../src/conditions.ts'
 import { newStory } from '../src/state.ts'
 import { parseDefinitions } from '../src/node.ts'
 import { newWorld, referenceHost, type RefWorld, type WorldInput } from '../src/testing.ts'
@@ -39,6 +39,9 @@ export class Bench {
     return evaluate(condition, this.draft.reader(this.asker))
   }
   test(condition: Condition): boolean {
-    return this.asks(condition).met
+    const { met } = this.asks(condition)
+    // The short answer and the one with reasons never differ.
+    expect(holds(condition, this.draft.reader(this.asker))).toBe(met)
+    return met
   }
 }

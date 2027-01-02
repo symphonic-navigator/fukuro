@@ -1,5 +1,5 @@
 // Plays everything a player can do, and remembers which situations lead where.
-import { evaluate, eventsLike, fateOf, ownersOf, startOf, stepsOf, totals, valueOf, type Reader } from './conditions.ts'
+import { evaluate, eventsLike, holds, fateOf, ownersOf, startOf, stepsOf, totals, valueOf, type Reader } from './conditions.ts'
 import type { StoryContent } from './content.ts'
 import type { CheckView, OptionView, Step, Talk } from './dialogue.ts'
 import { readerOf } from './draft.ts'
@@ -189,7 +189,7 @@ class Search<W> {
       this.#callers.map((d) => callingOf(reader, d)),
       this.#chosen.map((o) => index.chosen(o)), this.#offered.map((o) => index.offered(o)),
       this.#timed.map((c) => Math.min(Number(evaluate(c, reader).values['passed'] ?? -1), secondsOf((c as { 'at-least': { days?: number } })['at-least']))),
-      this.#counted.map((c) => [Math.min(eventsLike(reader, c).length, c['at-least'] ?? 1), c.before ? [evaluate(c, reader).met, eventsLike(reader, c.before).length > 0] : 0]),
+      this.#counted.map((c) => [Math.min(eventsLike(reader, c).length, c['at-least'] ?? 1), c.before ? [holds(c, reader), eventsLike(reader, c.before).length > 0] : 0]),
       this.slice.tokens.has('world') || this.#characters.length > 0 ? [party.present, [...host.here(world)].sort()] : 0,
       this.slice.tokens.has('world') ? this.#facts.map((f) => party.present.map((p) => host.fact(world, f, p))) : 0,
     ]
@@ -399,7 +399,7 @@ class Search<W> {
     }
     for (const i of this.#items) {
       const has = held.get(i.id) ?? 0
-      if (has <= (this.#needs.get(i.id) ?? 1) && i.sources.some((s) => (s.again || reader.index.most(i.id) === 0) && (!s.when || evaluate(s.when, reader).met))) {
+      if (has <= (this.#needs.get(i.id) ?? 1) && i.sources.some((s) => (s.again || reader.index.most(i.id) === 0) && (!s.when || holds(s.when, reader)))) {
         moves.push(outside({ get: i.id, count: 1, into: 'carried' }, { world: host.give(world, i.id, 1), events: [] }))
       }
       if (has > 0 && !mustStay(i)) moves.push(outside({ lose: i.id, count: 1 }, { world: host.take(world, i.id, 1), events: [] }))
@@ -413,7 +413,7 @@ class Search<W> {
         if ((held.get(id) ?? 0) <= (this.#needs.get(id) ?? 1) && reader.index.most(id) < most) moves.push(outside({ get: id, count: 1, into: 'carried' }, { world: host.give(world, id, 1), events: [] }))
       }
     }
-    for (const p of content.all('place')) if (tokens.has(p.id) && (!p.when || evaluate(p.when, reader).met)) moves.push(outside({ enter: p.id }, { world, events: [{ type: 'entered', place: p.id }] }))
+    for (const p of content.all('place')) if (tokens.has(p.id) && (!p.when || holds(p.when, reader))) moves.push(outside({ enter: p.id }, { world, events: [{ type: 'entered', place: p.id }] }))
     for (const r of this.#reports) moves.push(outside(r, { world, events: [{ ...r.with, type: r.report }] }))
     for (const g of this.#given) for (const owner of this.#owners(reader, g)) {
       const [now, whose] = [Number(valueOf(reader, g.def, owner)), partsOf(owner)]

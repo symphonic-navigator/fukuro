@@ -1,5 +1,5 @@
 // What a merchant has on the shelf at this moment, and by which numbers it is traded. What things are worth, only the game knows.
-import { evaluate } from './conditions.ts'
+import { holds } from './conditions.ts'
 import type { Draft } from './draft.ts'
 import { covers, runHook } from './run-hook.ts'
 import { keyOf, type Json } from './names.ts'
@@ -48,7 +48,7 @@ export function openShop<W>(draft: Draft<W>, id: string, by?: string): Shop {
   const { content, host, world } = draft
   const def = content.get('merchant', id)
   const reader = draft.reader({ speaker: by ?? host.party(world).main })
-  const now = (it: { when?: ArticleDef['when'] }) => !it.when || evaluate(it.when, reader).met
+  const now = (it: { when?: ArticleDef['when'] }) => !it.when || holds(it.when, reader)
   const article = ({ of, price, asks, ratio, refuses }: Omit<ArticleDef, 'when'>): Shop['articles'][number] => ({ items: content.members(of), price: price ?? null, asks: asks ?? null, ratio: ratio ?? null, refuses: refuses ?? null })
   const { trade } = content.settings
   let shelf: Shelf[] = def.stock.filter(now).map((s) => ({ id: keyOf(s.id), item: s.item, count: s.count ?? null, price: s.price ?? null, asks: s.asks ?? null, ratio: s.ratio ?? null, as: s.as ?? {} }))

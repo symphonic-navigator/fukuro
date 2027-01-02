@@ -1,5 +1,5 @@
 // Before anything happens between the party and the world: may it? Asking changes nothing.
-import { evaluate, fateOf, refusal, type Explanation } from './conditions.ts'
+import { fateOf, holds, refusal, type Explanation } from './conditions.ts'
 import { filler } from './fill.ts'
 import type { Draft } from './draft.ts'
 import { kindOf } from './names.ts'
@@ -46,7 +46,7 @@ export function decide<W>(draft: Draft<W>, it: Interaction): Verdict {
     if (!rule || rule.on !== it.on || (rule.with !== undefined && !about.has(rule.with))) continue
     // Where the engine refuses, only a rule made for exactly that may speak.
     if (!refused.every((r) => (rule['even-if'] as string[]).includes(r.code))) continue
-    if (c.when && !evaluate(c.when, reader).met) continue
+    if (c.when && !holds(c.when, reader)) continue
     let answer: VerdictInput = rule.allow ? { allow: true } : rule.forbid !== undefined ? { forbid: rule.forbid } : rule.redirect !== undefined ? { redirect: rule.redirect } : rule.ask ? { ask: rule.ask } : null
     if (rule.hook) answer = runHook(draft, rule.hook, 'preflight', reader, (hook, base: HookReader<any>) => (hook.at === 'preflight' ? hook.run({ ...base, on: it.on, with: it.with, to: it.to ?? null }) : null))
     if (!answer) continue

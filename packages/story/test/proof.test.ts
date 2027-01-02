@@ -251,6 +251,12 @@ describe('read', () => {
     expect(mine(planned)).toEqual(['note'])
     expect(mine(planned.replace('not-built-yet: true\n', ''))).toEqual(['error'])
   })
+  it('still looks far for what nobody finds close by', () => {
+    const far = (steps: number) => `${PEOPLE}---\n{ id: state.patience, summary: How long she was asked., owner: world, kind: number, range: [0, ${steps}] }\n${talk('      - { id: ask~bbbbbb, text: Please., summary: Asks once more., effects: [{ change: state.patience, by: 1 }], to: hello }\n      - { id: far~cccccc, text: At last., when: { state: state.patience, at-least: 300 }, to: hello }')}`
+    const never = (yaml: string) => check(yaml).problems.filter((p) => p.code === 'never-reached').length
+    expect(never(far(300))).toBe(0)
+    expect(never(far(299))).toBe(1)
+  })
   it('proves a quest once for all parties that make no difference to it, and again for one that does', () => {
     const casts = { one: newWorld({ main: 'hero', party: ['hero'], here: ['character.ann'] }), two: newWorld({ main: 'other', party: ['other'], here: ['character.ann'], facts: { other: { level: 5 } } }) }
     const all = (yaml: string) => checkStory(contentOf(yaml), { host, casts }).quests.map(({ quest: _, cast, ...found }) => found)

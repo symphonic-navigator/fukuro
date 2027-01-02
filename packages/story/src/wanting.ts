@@ -1,5 +1,5 @@
 // Who has something to say and waits for a quiet moment. The log remembers it: from "wants-to-talk" until "talk" or "too-late".
-import { evaluate, isHere, type Reader } from './conditions.ts'
+import { holds, isHere, type Reader } from './conditions.ts'
 import type { DialogueDef } from './schema.ts'
 
 type Caller = DialogueDef & { voice: string; 'wants-to-talk': NonNullable<DialogueDef['wants-to-talk']> }
@@ -31,10 +31,10 @@ export function callsOf<W>(reader: Reader<W>): Call[] {
     const now = callingOf(reader, d)
     if (now === 'over') return []
     const { when, until } = d['wants-to-talk']
-    const late = until !== undefined && evaluate(until, reader).met
+    const late = until !== undefined && holds(until, reader)
     const about = { dialogue: d.id, who: d.voice }
     if (now === 'waits') return late ? [{ type: 'too-late', ...about }] : []
-    return !late && evaluate(when, reader).met ? [{ type: 'wants-to-talk', ...about }] : []
+    return !late && holds(when, reader) ? [{ type: 'wants-to-talk', ...about }] : []
   })
 }
 /** Everybody who waits and is there, the most urgent first, then whoever has waited longest. */

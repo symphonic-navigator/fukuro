@@ -61,7 +61,7 @@ export function ownersOf<W>(r: Reader<W>, def: StateDef, of: string | undefined,
   return of === undefined ? [] : subjects(r, of)
 }
 export function valueOf<W>(r: Reader<W>, def: StateDef, owner: string): Json {
-  if (def.when) return evaluate(def.when, { ...r, asker: { ...r.asker, owner } }).met
+  if (def.when) return holds(def.when, { ...r, asker: { ...r.asker, owner } })
   return r.story.values[owner]?.[def.id] ?? startOf(r, def, owner)
 }
 /** The steps a number stands on. */
@@ -103,14 +103,20 @@ export const totals = <W>(r: { host: Host<W>; world: W }): Map<string, number> =
 }
 const itemsOf = (content: StoryContent, ids: string | string[]): string[] => [...new Set([ids].flat().flatMap((id) => content.members(id)))]
 
+/** Words in a question that mean somebody else whenever somebody else asks. */
+const ASKERS = ['speaker', 'main', 'owner', 'anyone']
 /** Entries that fit: every field that is asked for has the value, or belongs to the group. */
-export function eventsLike<W>(r: Reader<W>, query: EventQuery): StoryEvent[] {
+export function eventsLike<W>(r: Reader<W>, query: EventQuery): readonly StoryEvent[] {
+  const depends = query.with !== undefined && Object.values(query.with).some((wanted) => ASKERS.includes(wanted as string))
+  return depends ? findEvents(r, query, r.index) : r.index.answer(query, query.happened, r.content, (index) => findEvents(r, query, index))
+}
+function findEvents<W>(r: Reader<W>, query: EventQuery, index: LogIndex): readonly StoryEvent[] {
   const fields = Object.entries(query.with ?? {}).map(([name, wanted]) => {
-    const values = typeof wanted !== 'string' ? [wanted] : ['speaker', 'main', 'owner', 'anyone'].includes(wanted) ? subjects(r, wanted) : r.content.members(wanted)
+    const values = typeof wanted !== 'string' ? [wanted] : ASKERS.includes(wanted) ? subjects(r, wanted) : r.content.members(wanted)
     return [name, values.map((v) => (typeof v === 'string' ? keyOf(v) : v))] as const
   })
   const words = fields.find(([, values]) => values.every((v) => typeof v === 'string'))
-  const found = words ? words[1].flatMap((word) => r.index.with(query.happened, words[0], word as string)) : r.index.ofType(query.happened)
+  const found = words ? words[1].flatMap((word) => index.with(query.happened, words[0], word as string)) : index.ofType(query.happened)
   // One entry can hold several of the words.
   const candidates = words && words[1].length > 1 ? [...new Set(found)].sort((a, b) => a.n - b.n) : found
   return candidates.filter((event) => fields.every(([name, values]) => {
@@ -134,10 +140,29 @@ export function objectiveStatus<W>(r: Reader<W>, id: string): 'open' | 'done' | 
   if (evaluating.has(id)) return 'open'
   evaluating.add(id)
   try {
-    return evaluate(home.objective.done, { ...r, asker: { player: r.asker.player ?? null } }).met ? 'done' : 'open'
+    return holds(home.objective.done, { ...r, asker: { player: r.asker.player ?? null } }) ? 'done' : 'open'
   } finally {
     evaluating.delete(id)
   }
+}
+
+/** Whose value a condition about a state looks at, and which of them fit. */
+function stateOf<W>(c: Extract<Condition, { state: string }>, r: Reader<W>) {
+  const def = r.content.get('state', c.state)
+  const owners = ownersOf(r, def, c.of, c.toward)
+  const values = owners.map((owner) => valueOf(r, def, owner))
+  const on = owners.map((owner) => (c.step === undefined ? [] : stepsOf(r, def, owner)))
+  const fits = values.map((value, i) => passes(value, c, on[i]))
+  const met = fits.length > 0 && (c.of === 'everyone' || c.toward === 'everyone' ? fits.every(Boolean) : fits.some(Boolean))
+  return { def, owners, values, on, fits, met }
+}
+/** Whether a condition is met, and no word why. Stops at the first part that decides, so ask this wherever nobody reads the explanation. */
+export function holds<W>(c: Condition, r: Reader<W>): boolean {
+  if ('all' in c) return c.all.every((part) => holds(part, r))
+  if ('any' in c) return c.any.some((part) => holds(part, r))
+  if ('none' in c) return !c.none.some((part) => holds(part, r))
+  if ('state' in c) return stateOf(c, r).met
+  return evaluate(c, r).met
 }
 
 export function evaluate<W>(condition: Condition, r: Reader<W>): Explanation {
@@ -150,12 +175,7 @@ export function evaluate<W>(condition: Condition, r: Reader<W>): Explanation {
     return { met: 'none' in c ? met === 0 : met >= needs, code, values: { met, needs: 'none' in c ? 0 : needs, of: parts.length }, parts }
   }
   if ('state' in c) {
-    const def = r.content.get('state', c.state)
-    const owners = ownersOf(r, def, c.of, c.toward)
-    const values = owners.map((owner) => valueOf(r, def, owner))
-    const on = owners.map((owner) => (c.step === undefined ? [] : stepsOf(r, def, owner)))
-    const fits = values.map((value, i) => passes(value, c, on[i]))
-    const met = fits.length > 0 && (c.of === 'everyone' || c.toward === 'everyone' ? fits.every(Boolean) : fits.some(Boolean))
+    const { def, owners, values, on, fits, met } = stateOf(c, r)
     const best = values[Math.max(0, fits.indexOf(true))] ?? null
     return {
       met, code: 'state', values: { state: c.state, ...(c.of === undefined ? {} : { of: c.of }), ...(c.toward === undefined ? {} : { toward: c.toward }), value: best, ...wants(c), ...(c.step === undefined ? {} : { on: on[Math.max(0, fits.indexOf(true))] ?? [] }) },
