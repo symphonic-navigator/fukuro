@@ -113,6 +113,7 @@ pnpm dev     # open burning-hall, press Play
 
 ## Pitfalls
 
+- On a phone held sideways the bar is one row with pages, without empty places: [play-on-a-phone.md](play-on-a-phone.md). A finger that stays shows the card there and on tablets. Pushing it up does what holding does with the mouse.
 - LB, RB, the cross and the portraits go only to those who are meant. The stick reaches everybody. Keep it so: a fire bolt at a friend is allowed, but never offered.
 - What is in the way of a skill is said, and its chance is shown all the same. Hide nothing the hero could know.
 - A bar is changed only through the functions of `bar.ts`. They return a new one, and undo depends on that.

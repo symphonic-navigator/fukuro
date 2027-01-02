@@ -13,6 +13,7 @@ import { Net } from '../../studio/src/ui/Reports.tsx'
 import type { Facts, Insets } from '../wire.ts'
 import { wakeSound } from '../../studio/src/sound.ts'
 import { FirstPress } from './first-press.ts'
+import { phoneTakesWholeScreen } from './whole-screen.ts'
 import { begun, Link } from './link.ts'
 import { notesIn } from './notes.ts'
 import { Player } from './player.ts'
@@ -107,6 +108,7 @@ setInterval(() => {
   player.tick(1)
 }, 1000)
 
+phoneTakesWholeScreen()
 const first = new FirstPress(wakeSound, changed, (text) => studio.say(text))
 const asked = first.begin(studio.settings.volume > 0)
 await studio.start({ all: (table) => link.ask({ do: 'store.all', table }), put: (table, key, value) => link.ask({ do: 'store.put', table, key, value }), drop: (table, key) => link.ask({ do: 'store.drop', table, key }) })

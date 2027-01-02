@@ -110,4 +110,6 @@ it('a song goes on by itself, a stance is for this round', () => {
   expect(untilWhen(ability('lea', 'action.inspire-courage'), content, on)).toBe('Goes on until you stop it. Each round costs one.')
   expect(untilWhen({ ...ability('lea', 'action.fight-defensively'), action: 'action.animal-rage' }, content, on)).toBe('A switch. Press: on for this round. Hold: on until you switch it off. Each round costs one.')
   expect(untilWhen(ability('lea', 'action.fight-defensively'), content, on)).toBe('A switch. Press: on for this round. Hold: on until you switch it off.')
+  // A finger that stays reads the card and locks nothing.
+  expect(untilWhen(ability('lea', 'action.fight-defensively'), content, { ...on, finger: true })).toBe('A switch. Tap: on for this round.')
 })

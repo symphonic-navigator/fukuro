@@ -143,7 +143,11 @@ export function turnsOf(studio: Studio): Pages['turns'] {
     orders: {
       press(id) { if (commander.aimsAt(id)) commander.clickOn(id); else { studio.inspect(id); studio.stage?.focus(id) } },
       point(id) { if (id === null) commander.point(null); else commander.pointAt(id) },
-      look: (id) => studio.lookClosely(id),
+      // Of an enemy the bestiary knows something. A hero has pages of their own, with the spells in them.
+      look(id) {
+        if (!studio.desk!.party.includes(id)) studio.lookClosely(id)
+        else if (!commander.aimsAt(id)) { if (id !== studio.desk!.selected) studio.desk!.select(id); void goTo(studio, 'hero') }
+      },
     },
   }
 }

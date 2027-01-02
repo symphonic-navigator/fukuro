@@ -1,13 +1,17 @@
 /** @jsxImportSource @fukuro/game */
 // The action bar of whoever is selected. In a fight their name, their health and what is left of their turn stand above it.
 import { definePart } from '@fukuro/game'
-import { Belt, Cap, Glyph, ItemPicture, useHand, type GlyphName } from '@fukuro/game/ui'
+import { useState } from '@fukuro/game/react'
+import { Belt, Cap, Glyph, ItemPicture, useHand, useRoom, type GlyphName } from '@fukuro/game/ui'
 
 export default definePart({
   id: 'bar',
   doc: 'The action bar, always on the screen.',
   show({ data: { hero, fight, aiming, asks, actions, turn, plight, computer, sets, attacks }, orders, chosen }) {
     const hand = useHand()
+    // On a phone only the set in the hands has room. A press shows the others.
+    const palm = useRoom('palm')
+    const [choosing, choose] = useState(false)
     const arming = aiming && (
       <p className="g-arming"><b>{aiming.words}</b>{aiming.note && <span className="g-soft">{aiming.note}</span>}
         {aiming.ready && <button type="button" className={`btn${hand === 'pad' && aiming.press === 'y' ? '' : ' btn-main'}`} onClick={() => orders.confirm()}>{hand === 'pad' && <Cap name={aiming.press ?? 'a'} />} {aiming.finish ?? 'Do it'}</button>}<button type="button" className="btn" onClick={() => orders.cancel()}>Never mind</button></p>
@@ -33,8 +37,8 @@ export default definePart({
         <div className="g-belt-line" data-sets={sets ? '' : undefined}>
           <Belt />
           <button type="button" tabIndex={-1} data-ui-skip className="g-change" title="Change the bar" aria-label="Change the bar" onClick={() => orders.change()}>{hand === 'pad' && chosen !== null ? <Cap name="y" /> : <Glyph name="scroll" size={26} />}</button>
-          {sets && <div className="g-bar-sets" role="group" aria-label="Weapon sets">{hand === 'pad' && <small className="g-sets-key" aria-hidden>Hold <Cap name="b" /></small>}{sets.map((it, i) => (
-            <button key={it.name} type="button" tabIndex={-1} data-ui-calm data-held={it.held || undefined} aria-pressed={it.held} disabled={it.problem !== null} title={`${it.words}. ${it.problem ?? it.note}`} aria-label={`Set ${it.name}: ${it.words}`} onClick={() => orders.takeSet(i)}>
+          {sets && <div className="g-bar-sets" data-open={choosing || undefined} role="group" aria-label="Weapon sets">{hand === 'pad' && <small className="g-sets-key" aria-hidden>Hold <Cap name="b" /></small>}{sets.map((it, i) => (
+            <button key={it.name} type="button" tabIndex={-1} data-ui-calm data-held={it.held || undefined} aria-pressed={it.held} disabled={it.problem !== null && !(palm && it.held)} title={`${it.words}. ${it.problem ?? it.note}`} aria-label={`Set ${it.name}: ${it.words}`} onClick={() => { choose(palm && it.held && !choosing); if (!palm || !it.held) orders.takeSet(i) }}>
               <b>{it.name}</b>{it.pictures.map((picture, n) => <ItemPicture key={n} of={picture} size="1.7em" />)}
             </button>
           ))}</div>}

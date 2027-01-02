@@ -1,6 +1,7 @@
 export * from './carry.ts'
 export * from './deeds.ts'
 export * from './focus.ts'
+export * from './holds.ts'
 export * from './keypad.ts'
 export * from './keymap.ts'
 export * from './terms.tsx'

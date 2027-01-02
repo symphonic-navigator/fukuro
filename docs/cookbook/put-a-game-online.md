@@ -52,7 +52,7 @@ What a finished game has without your doing anything:
 | Title, pause, options | New game, continue, load, quality of the picture with single settings, FSR, voices, dice and music each with a volume, speed, also of the turns the player does not play, controls, with every letter where the player wants it, words of the rules. "Hide the interface" (F8) shows only the picture |
 | Saves | By itself after fights and conversations, every two minutes, and when the page goes into the background: the last two are kept, and the one from before the last fight. Quick save and quick load in the pause. By name, which closes the window and leads back into the game, and into files |
 | Scenes for trying things out | Left out, with every way there: `tryout: true`, in [lead-to-another-scene.md](lead-to-another-scene.md) |
-| Touch, mouse, keyboard, controller | One tap acts, two fingers turn and zoom, a long press looks closely at an enemy |
+| Touch, mouse, keyboard, controller | One tap acts, two fingers turn and zoom, a long press looks closely at an enemy. On a phone the first tap takes the whole screen where that is allowed, and road and fights have [a layout of their own](play-on-a-phone.md) |
 | Offline | After the first visit it needs no network |
 | Install | A button where the browser can do it. On an iPhone or iPad a guide with pictures |
 | Licenses | Options, About, "Rules and licenses": the texts of the game, then the engine, the rules and all libraries. Also a file beside the page, `licenses-….txt` |

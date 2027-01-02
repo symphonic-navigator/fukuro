@@ -2,7 +2,7 @@
 import { sideName } from '@fukuro/crpg'
 import { currentActor } from '@fukuro/rules'
 import { Effects } from '@fukuro/game/ui'
-import { Cap, Die, Frame, Glyph, Heading, Plank, uiHeight, uiWidth, unitSize, Ways } from '@fukuro/ui'
+import { Cap, Die, Frame, Glyph, Heading, Plank, uiHeight, uiWidth, unitSize, useRoom, Ways } from '@fukuro/ui'
 import { useEffect } from 'react'
 import { goTo, openChapter } from '../game/book.ts'
 import type { Studio } from '../studio.ts'
@@ -36,6 +36,7 @@ export function Fight({ studio }: { studio: Studio }) {
   // A question about reactions waits while its settings are open.
   const reacting = Boolean(question?.offers) && !open
   const begins = studio.overture.now !== null
+  const palm = useRoom('palm')
   useEffect(() => {
     const cover = () => {
       const u = unitSize()
@@ -43,6 +44,8 @@ export function Fight({ studio }: { studio: Studio }) {
       const tight = document.documentElement.dataset['room']?.includes('tight')
       // The window with the question stands on the right, and on a phone at the bottom.
       if (reacting) return studio.cover(0, tight ? 0 : 33 * u, top + 6 * u, tight ? uiHeight() * 0.68 : 4 * u)
+      // The faces stand at the left, and one row below.
+      if (palm && !writing && !begins) return studio.cover(5 * u, 0, studio.leave ? 0 : 60, 6 * u)
       studio.cover(0, uiWidth() < 900 || !side ? 0 : 27 * u, writing ? top + (4 + 3.55 * session.score.voices.length) * u : top + (uiHeight() <= 500 ? 4 : 6) * u, writing ? 120 : begins ? 20 * u : (uiHeight() <= 500 ? 6 : 11) * u)
     }
     cover()
@@ -50,7 +53,7 @@ export function Fight({ studio }: { studio: Studio }) {
     if (writing && commander.actor) studio.stage?.focus(commander.actor)
     addEventListener('resize', cover)
     return () => removeEventListener('resize', cover)
-  }, [studio, side, writing, reacting, begins, session.score.voices.length])
+  }, [studio, side, writing, reacting, begins, palm, session.score.voices.length])
   const hint = commander.hint()
   const at = commander.hit?.actor ?? null
   const card = hint !== null && at !== null && !over && !open && !desk.bestiary.looking

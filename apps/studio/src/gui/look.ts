@@ -1,6 +1,6 @@
 // Which look the interface has right now, where its seam lies, and the flicker when a story changes it. Where the pictures come from is up to `find`.
 import '../own-looks.ts'
-import { fetchSkin, FLICKER_LENGTH, flickerAt, sidesOf, SKINS, skinNames, skinOf, setScenery, startLamp, stir, watchRoom, wearSkin, type Hand } from '@fukuro/ui'
+import { fetchSkin, FLICKER_LENGTH, flickerAt, sidesOf, SKINS, skinNames, skinOf, setScenery, startLamp, stir, watchHolds, watchRoom, wearSkin, type Hand } from '@fukuro/ui'
 import { bytesOf } from '@fukuro/assets-heroes'
 import { interfaceTold } from '@fukuro/crpg'
 import { leanOf, type CreatureState, type Leaning } from '@fukuro/rules'
@@ -26,6 +26,7 @@ export const handOf = ({ pad }: Studio): Hand => (!pad.active ? 'mouse' : pad.ke
 /** Keeps the look in step with the game. Once, when the page begins. */
 export function followLook(studio: Studio): void {
   watchRoom()
+  watchHolds()
   measureBook(() => !/\b(narrow|tight)\b/.test(document.documentElement.dataset['room'] ?? ''))
   startLamp()
   /** Whose look is worn: another game or a loaded one gets its look without any show, and so does whoever tries one on. */

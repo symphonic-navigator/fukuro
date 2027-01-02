@@ -9,7 +9,7 @@ export default definePart({
   show({ data: { people, fight }, orders }) {
     const card = (p: PartyFace) => (
       <button key={p.id} type="button" className="g-hero" data-person={p.id} data-on={p.leads || undefined} data-selected={p.selected || undefined} data-acting={p.acting || undefined} data-ready={p.ready || undefined} data-ended={p.ended || undefined} data-aimed={p.aimed || undefined} data-waits={p.waits || undefined} data-alone={p.alone || undefined} data-goes-with={p.goesWith?.id} data-plight={p.plight?.kind} data-risen={p.risen || undefined}
-        onClick={(e) => (e.ctrlKey || e.metaKey ? orders.part(p.id) : orders.press(p.id))} onDoubleClick={() => orders.open(p.id)} title={p.plight?.words ?? p.note ?? (p.goesWith ? `Goes with ${p.goesWith.name}` : undefined)} aria-pressed={p.selected}
+        onClick={(e) => (e.ctrlKey || e.metaKey ? orders.part(p.id) : orders.press(p.id))} onDoubleClick={() => orders.open(p.id)} data-holds="" onContextMenu={(e) => { e.preventDefault(); orders.open(p.id) }} title={p.plight?.words ?? p.note ?? (p.goesWith ? `Goes with ${p.goesWith.name}` : undefined)} aria-pressed={p.selected}
         aria-label={`${p.name}, ${p.goesWith ? `with ${p.goesWith.name}, ` : ''}${p.dead ? 'dead' : `${p.hp} of ${p.maxHp} hit points`}${p.leads ? ', goes first' : ''}${p.acting ? ', acting' : p.ended ? ', has ended the turn, can still go on' : p.ready ? ', can act now' : ''}${p.plight ? `. ${p.plight.words}` : ''}${p.rises ? '. A level is ready' : ''}${p.wants ? '. Wants to talk to you' : ''}${p.alone ? '. On their own' : ''}`}>
         <Effects of={p.effects} />
         <Face id={p.id} framed>
