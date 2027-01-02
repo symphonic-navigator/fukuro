@@ -245,7 +245,9 @@ function sunk(normal: Node<'vec3'>, depth: Node<'float'>): Node<'vec3'> {
 
 /** Skin, eyes, brows and what is worn below everything. Woman and man are mixed point by point. */
 type SkinPictures = Record<keyof Pick<BodyInfo['pictures'], 'womanColor' | 'manColor' | 'womanNormal' | 'manNormal' | 'cloth' | 'face'>, Texture> & Partial<Record<'wrinkles' | 'marks', Texture>>
-function skinOf(pictures: SkinPictures, usual: BodyInfo['usual']): MeshStandardNodeMaterial {
+/** What only some people have on their skin. Each costs the graphics chip a lot before it can draw anything, and on a phone too much, so nobody else has it in their material. */
+export interface Rare { cracks: boolean; scales: boolean }
+function skinOf(pictures: SkinPictures, usual: BodyInfo['usual'], rare: Rare): MeshStandardNodeMaterial {
   const material = new MeshStandardNodeMaterial({ metalness: 0 })
   const man = attribute<'float'>('man', 'float')
   const both = (a: Node<'vec3'>, b: Node<'vec3'>) => mix(a, b, man)
@@ -288,18 +290,20 @@ function skinOf(pictures: SkinPictures, usual: BodyInfo['usual']): MeshStandardN
     result = mix(result, mix(PAINT.brow.mul(0.8), result, 0.18), stubble.mul(shaved).mul(skull).mul(0.95))
   }
   // Burnt skin has no blood in it: what is left are light and dark, and the eyes lie deep.
-  const cracks = cracksOf(rest)
-  const ashen = PAINT.skin.mul(vec3(dot(own, vec3(0.3, 0.5, 0.2))).pow(1.25)).mul(cracks.tone).mul(float(1).sub(spot(0.037, 1.579, 0.027, 0.017).mul(step(0.02, rest.z)).mul(0.5)))
-  result = mix(result, mix(ashen, ashen.mul(0.12), cracks.open), cracks.there)
-  const scales = scalesOf(rest)
-  result = mix(result, mix(scales.color, scales.color.mul(own.clamp(0.5, 1.4)), 0.5), scales.there)
+  const cracks = rare.cracks ? cracksOf(rest) : null
+  if (cracks) {
+    const ashen = PAINT.skin.mul(vec3(dot(own, vec3(0.3, 0.5, 0.2))).pow(1.25)).mul(cracks.tone).mul(float(1).sub(spot(0.037, 1.579, 0.027, 0.017).mul(step(0.02, rest.z)).mul(0.5)))
+    result = mix(result, mix(ashen, ashen.mul(0.12), cracks.open), cracks.there)
+  }
+  const scales = rare.scales ? scalesOf(rest) : null
+  if (scales) result = mix(result, mix(scales.color, scales.color.mul(own.clamp(0.5, 1.4)), 0.5), scales.there)
   result = mix(result, min(color.div(mean('brow')), vec3(1.5)).mul(PAINT.brow), mix(face.r, face.g, man))
   // The white of the eye comes from the picture, without the iris that is painted there.
   const left = step(0, rest.x)
   const side = left.mul(2).sub(1)
   // An infernal eye has nothing white, and an iris that nearly fills it, as with a cat.
   const infernal = select(equal(PAINT.gaze.x, float(5)), float(1), float(0))
-  const white = mix(mix(color, vec3(0.62, 0.58, 0.55).mul(fall(1.584, 1.594, rest.y).mul(0.5).add(0.5)), face.b), vec3(0.012, 0.004, 0.006), max(infernal, cracks.there.mul(0.82)))
+  const white = mix(mix(color, vec3(0.62, 0.58, 0.55).mul(fall(1.584, 1.594, rest.y).mul(0.5).add(0.5)), face.b), vec3(0.012, 0.004, 0.006), cracks ? max(infernal, cracks.there.mul(0.82)) : infernal)
   // A lid that is pulled up takes the skin of the eye along. The iris stays round, and a little smaller.
   const wide = MIMIC.look.y
   const onEye = vec2(abs(rest.x).sub(EYE.x).sub(MIMIC.look.z.mul(side).mul(0.0094)), rest.y.sub(EYE.y).mul(max(rest.y.sub(EYE.y).sign(), 0).mul(wide).mul(0.22).add(1)).sub(MIMIC.look.w.mul(0.0094)))
@@ -355,14 +359,17 @@ function skinOf(pictures: SkinPictures, usual: BodyInfo['usual']): MeshStandardN
   result = mix(result, mix(deep, ivory, bite.mul(smoothstep(0.0012, 0.0028, tall))), parted).toVar()
 
   material.colorNode = result
-  const bareSkin = float(1).sub(covered).mul(float(1).sub(cloth.b)).mul(float(1).sub(lid)).mul(float(1).sub(parted)).mul(cracks.there).toVar()
-  const scaly = scales.there.mul(float(1).sub(covered)).mul(float(1).sub(cloth.b)).mul(float(1).sub(lid)).toVar()
-  material.metalnessNode = scaly.mul(PAINT.scaled.y).mul(0.65)
-  material.roughnessNode = mix(mix(mix(mix(mix(float(0.6), float(0.92), cracks.there), scales.gloss, scaly), float(0.9), covered), float(0.1), cloth.b.mul(float(1).sub(lid))), float(0.35), parted)
+  const bareSkin = float(1).sub(covered).mul(float(1).sub(cloth.b)).mul(float(1).sub(lid)).mul(float(1).sub(parted)).toVar()
+  const scaly = scales ? scales.there.mul(float(1).sub(covered)).mul(float(1).sub(cloth.b)).mul(float(1).sub(lid)).toVar() : null
+  if (scaly) material.metalnessNode = scaly.mul(PAINT.scaled.y).mul(0.65)
+  const rough = cracks ? mix(float(0.6), float(0.92), cracks.there) : float(0.6)
+  material.roughnessNode = mix(mix(mix(scales && scaly ? mix(rough, scales.gloss, scaly) : rough, float(0.9), covered), float(0.1), cloth.b.mul(float(1).sub(lid))), float(0.35), parted)
   const smooth = mix(normalMap(both(texture(pictures.womanNormal).rgb, texture(pictures.manNormal).rgb)), normalView, max(max(max(lid, parted), corners), patch))
   const creased = (wrinkled ? bend(smooth, wrapped, wrinkled.rg.sub(0.5).mul(2.6).mul(lined).mul(upon).mul(float(1).sub(cloth.b))) : smooth).normalize()
-  material.normalNode = sunk(bend(creased, scales.place, scales.bent.mul(scaly)), cracks.depth.mul(bareSkin).mul(0.0005)).normalize()
-  material.emissiveNode = figureGlow(result).add(gaze.color.mul(gaze.glow).mul(gaze.inside).mul(cloth.b).mul(float(1).sub(lid)).mul(1.6)).add(PAINT.embers.mul(cracks.core).mul(bareSkin).mul(0.7))
+  const tiled = scales && scaly ? bend(creased, scales.place, scales.bent.mul(scaly)) : creased
+  material.normalNode = cracks ? sunk(tiled, cracks.depth.mul(bareSkin).mul(cracks.there).mul(0.0005)).normalize() : tiled.normalize()
+  const light = figureGlow(result).add(gaze.color.mul(gaze.glow).mul(gaze.inside).mul(cloth.b).mul(float(1).sub(lid)).mul(1.6))
+  material.emissiveNode = cracks ? light.add(PAINT.embers.mul(cracks.core).mul(bareSkin).mul(cracks.there).mul(0.7)) : light
   material.userData['shared'] = true
   return dissolving(material)
 }
@@ -416,15 +423,16 @@ interface Worn { /** How much shaved hair shows beside this one, 0 to 1. */ shav
 export class Wardrobe {
   readonly shaper: BodyShaper
   readonly bones: ReturnType<typeof bonesOf>
-  readonly skin: MeshStandardNodeMaterial
+  readonly #skinWith: (rare: Rare) => MeshStandardNodeMaterial
+  readonly #skins = new Map<string, MeshStandardNodeMaterial>()
   readonly #rest: Float32Array
   readonly #worn = new Map<string, Worn>()
   readonly #cuts = new Map<string, Cut>()
   readonly #clips: { name: string; sampled: Sampled; middle: Record<string, Vec> }[]
-  private constructor(file: BodyFile<BodyInfo>, skin: MeshStandardNodeMaterial) {
+  private constructor(file: BodyFile<BodyInfo>, skinWith: (rare: Rare) => MeshStandardNodeMaterial) {
     this.shaper = new BodyShaper(file)
     this.bones = bonesOf(file.info.skeleton)
-    this.skin = skin
+    this.#skinWith = skinWith
     this.#rest = file.numbers(file.info.woman)
     const { names, woman, man } = file.info.skeleton
     const middle = Object.fromEntries(names.map((name, i) => [name, woman[i]!.map((n, k) => (n + man[i]![k]!) / 2) as Vec]))
@@ -440,7 +448,15 @@ export class Wardrobe {
     const all = await Promise.all(names.map((name) => pictureOf(file, pictures[name]!, name.endsWith('Color'))))
     // These go all the way around the head.
     names.forEach((name, i) => { if (name === 'wrinkles' || name === 'marks') all[i]!.wrapS = RepeatWrapping })
-    return new Wardrobe(file, skinOf(Object.fromEntries(names.map((name, i) => [name, all[i]!])) as SkinPictures, usual))
+    const skin = Object.fromEntries(names.map((name, i) => [name, all[i]!])) as SkinPictures
+    return new Wardrobe(file, (rare) => skinOf(skin, usual, rare))
+  }
+  /** One material for everybody whose skin has the same rare things on it. */
+  skin(rare: Rare): MeshStandardNodeMaterial {
+    const key = `${rare.cracks} ${rare.scales}`
+    const made = this.#skins.get(key) ?? this.#skinWith(rare)
+    this.#skins.set(key, made)
+    return made
   }
   has(name: string): boolean { return this.#worn.has(name) }
   async add(file: BodyFile<WornInfo>): Promise<void> {
@@ -500,6 +516,8 @@ const interpolant = (track: unknown) => (track as { createInterpolant(): Interpo
 export interface PersonLook { shape: Shape; /** The id of one of `EXPRESSIONS`. Without it, and for any other: calm. */ expression?: string; clothes: string; hair: string; colors: PersonColors; /** Some of `IRISES` and `PUPILS`. */ iris?: string; pupil?: string; /** Whether the eyes give light. Without it the iris says so. */ glows?: boolean; /** One of `SCALES`, and whether they shine like metal. */ scales?: string; metal?: boolean; /** Scales on the hands. */ claws?: boolean; /** One of `CRACKS`. */ cracks?: string }
 /** Something that grows on the skin and is no part of a file, such as a beard. `moved`: how far each point of the skin is from where it is on the woman. `place`: where it is. `rest`: where it is on the woman, always the same. */
 export type Grown = (moved: Float32Array, joints: Record<string, Vec>, scale: number, place: Float32Array, rest: Float32Array) => { bone: string; thing: Object3D; held?: boolean; /** Goes along while the mouth speaks. `push`: how far each point of the skin is from where it was in `moved`. */ speaks?(push: Float32Array): void }
+/** Claws are covered with scales, so they need them as well. */
+export const rareOf = ({ cracks = 'none', scales = 'none', claws = false }: Pick<PersonLook, 'cracks' | 'scales' | 'claws'>): Rare => ({ cracks: CRACKS.indexOf(cracks as 'none') > 0, scales: claws || SCALES.indexOf(scales as 'none') > 0 })
 /** `poses` says which pose is which piece of which clip. */
 export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<ModelInfo, 'poses' | 'seconds' | 'carry'> & { bones: ModelInfo['bones'] }, held: Parameters<typeof modelFigure>[1] = {}, size = 1, dress: Pick<Dress, 'wears' | 'calm'> & { grown?: Grown[]; /** Movements from the workshop, and which pose is which of them. */ moves?: { all: Library; uses: Moves }; /** All movements there are right now, for a single one in between. */ repertoire?: () => Library; fists?: { right?: boolean; left?: boolean } } = {}): Figure {
   // A hand that holds nothing is a little bent, as hands are.
@@ -530,7 +548,7 @@ export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<M
     scene.add(mesh)
     parts.push({ mesh, surface, cut, ...(skin ? { skin } : {}) })
   }
-  add('body', body, wardrobe.skin, (detail) => wardrobe.bodyCut(clothes ? look.clothes : '', hair ? look.hair : '', detail), true)
+  add('body', body, wardrobe.skin(rareOf(look)), (detail) => wardrobe.bodyCut(clothes ? look.clothes : '', hair ? look.hair : '', detail), true)
   if (clothes) add('clothes', clothes.follower.on(body), clothes.material, (detail) => wardrobe.wornCut(clothes, detail))
   if (hair) add('hair', hair.follower.on(body), hair.material, (detail) => wardrobe.wornCut(hair, detail))
 

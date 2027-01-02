@@ -4,7 +4,7 @@ import { BODY, EYE_SHAPES, eyesOfShape, FACE, type Slider } from '@fukuro/body'
 import { LetterBoard, Written } from '@fukuro/game/ui'
 import { look, looksOf } from '@fukuro/rules'
 import { Choice, Frame, Glyph, hears, Plank, Portrait, Slide } from '@fukuro/ui'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { chaptersOf } from '../../game/chapters.ts'
 import { lookOf, paintedAs } from '../../game/looks.ts'
 import { BEARD_STYLES, CLOTHS, LONGEST_NAME, OUTFITS, SCALES, STYLES, TRIMS, type Gaze, type Growth, type Looks, type Making } from '../../game/making.ts'
@@ -28,6 +28,13 @@ export function sitting({ content, key }: Making, { state, ids }: ReturnType<Mak
 type Leaf = 'looks' | 'eyes' | 'face' | 'body'
 const LEAVES = [{ id: 'looks', name: 'Looks' }, { id: 'eyes', name: 'Eyes' }, { id: 'face', name: 'Face' }, { id: 'body', name: 'Body' }] as const satisfies { id: Leaf; name: string }[]
 const SOMEBODY = 6
+/** Milliseconds after which whoever waits for the first face hears why. */
+const PATIENCE = 6000
+const WORDS = {
+  slow: 'The first face takes a while. The others come faster.',
+  files: 'The faces did not arrive. Check your connection, then ask for six others.',
+  chip: 'This device cannot draw the faces. Choose anybody: everything can be changed on the next page.',
+} as const
 export function LooksPage() {
   const { studio, making } = usePage()
   const [leaf, setLeaf] = useState<Leaf>('looks')
@@ -63,23 +70,27 @@ function Strangers({ onDone }: { onDone: () => void }) {
   const { making } = usePage()
   const { ancestry, looks: { figure } } = making.choice
   const [round, setRound] = useState(0)
+  const [news, setNews] = useState<keyof typeof WORDS | 'seen' | null>(null)
+  useEffect(() => { const timer = setTimeout(() => setNews((it) => it ?? 'slow'), PATIENCE); return () => clearTimeout(timer) }, [])
   const all = useMemo(() => Array.from({ length: SOMEBODY }, () => making.stranger(Math.random)), [making, ancestry, figure, round])
   return (
     <>
       <Head title="Whom do you see in the water?">Six strangers. Take one who comes close, and then change whatever you like.</Head>
-      <div className="cs-strangers" role="tabpanel">{all.map((looks, i) => <Stranger key={`${round} ${i}`} looks={looks} first={i === 0} onPick={() => { making.be(looks); onDone() }} />)}</div>
+      {news && news !== 'seen' && <p className="cs-wait" role="status">{WORDS[news]}</p>}
+      <div className="cs-strangers" role="tabpanel">{all.map((looks, i) => <Stranger key={`${round} ${i}`} looks={looks} first={i === 0} onSeen={() => setNews('seen')} onFailed={(why) => setNews((it) => (it === 'seen' ? it : why))} onPick={() => { making.be(looks); onDone() }} />)}</div>
       <div className="cs-planks" data-middle><Plank data-ui-key="x" data-ui-words="Six others" onClick={() => setRound(round + 1)}>Six others</Plank>{making.has('looks') && <Plank onClick={onDone}>Stay as I am</Plank>}</div>
     </>
   )
 }
-function Stranger({ looks, first, onPick }: { looks: Partial<Looks>; first: boolean; onPick: () => void }) {
+function Stranger({ looks, first, onSeen, onFailed, onPick }: { looks: Partial<Looks>; first: boolean; onSeen: () => void; onFailed: (why: 'files' | 'chip') => void; onPick: () => void }) {
   const { making } = usePage()
   const wish = useMemo(() => {
     const { look: seen, face } = sitting(making, making.with({ looks: { ...making.choice.looks, ...looks } }))
     const who = sitterOf(seen, 'calm', face.grown)
     return who && { look: who, face: shotOf({}, roomFor(who, face.grown), 360) }
   }, [looks])
-  const photo = usePhoto(wish)
+  const photo = usePhoto(wish, onFailed)
+  useEffect(() => { if (photo) onSeen() }, [photo])
   return <button type="button" data-first={first ? '' : undefined} data-deed="This one" className="cs-stranger" aria-label="This one" onClick={onPick}>{photo ? <img src={photo} alt="" /> : <Glyph name="person" size="4em" />}</button>
 }
 type Near = 'body' | 'face'

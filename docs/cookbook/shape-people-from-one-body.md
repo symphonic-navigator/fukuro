@@ -93,6 +93,8 @@ Add it to the list in `anybody.ts`, or to `EYES`. Players can pick any other col
    /sheet.html?gl&size=520&wide=0.9#[[{"face":true,"high":0.24,"turn":-20,"look":{"asset":"figure.person-man","scales":"throat","scaleColor":"#9c2018"}}]]
    ```
 
+**Something rare on the skin.** What only some people have must not be in the material of everybody: a phone has to prepare all of it before it can draw the first face. Cracks and scales each have a switch in `Rare`, and `rareOf` says who needs which. `Wardrobe.skin` makes one material for each mix that somebody has. Something new of this kind gets a switch there as well, and all that belongs to it stands behind that switch in `skinOf`.
+
 **Another kind of cracks.** Add its name to `CRACKS` in `packages/render/src/person.ts` and to `CRACK_KINDS` in `assets/heroes/src/person.ts`, in the same order. `cracksOf` says how big the clods are and how wide the gaps. Look at it with `"cracks":"deep","crackColor":"#ff6a1e"` in the address above, also from afar: there the net must melt into the color of the skin and not flicker.
 
 **A new iris or pupil.**
