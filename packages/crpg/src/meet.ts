@@ -25,7 +25,7 @@ const SEARCHING = 3 * BEATS_PER_ROUND
 const KEPT = 10
 /** Whoever walks behind somebody else keeps this distance, in beats. */
 const BEHIND = 9
-const STROLL = 6 / BEATS_PER_ROUND
+export const STROLL = 6 / BEATS_PER_ROUND
 const SECOND = BEATS_PER_ROUND / 6
 /** Within so many feet nobody has to look twice, and within so many it takes half as long. */
 const PLAIN = 10

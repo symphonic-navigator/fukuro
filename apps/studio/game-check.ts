@@ -67,7 +67,9 @@ export async function sceneProblems(game: GameFolder, hint: (text: string) => vo
   const scripts = [...await scriptsIn(placesIn(game, 'music')), ...more.music]
 
   const others = scenesIn(() => sceneFiles, (text) => { const read = readScene(text, content); return read.ok ? read.scene : null }, lookNames(placesIn(game, 'looks')))
-  const journeys = Object.entries(library.folders).flatMap(([name, { definitions }]) => definitions.flatMap(({ data, source }) => journeyFaults(data, others, source ? `stories/${source.replaceAll('\\', '/')}` : `stories/${name}`)))
+  const repertoire = readRepertoire(movementFiles(placesIn(game, 'movements')))
+  others.movements = Object.keys(repertoire.all)
+  const journeys = Object.entries(library.folders).flatMap(([name, { definitions, sequences = {} }]) => [...Object.entries(sequences).flatMap(([id, { effects = [] }]) => journeyFaults(effects, others, `stories/${name}, the sequence "${id}"`)), ...definitions.flatMap(({ data, source }) => journeyFaults(data, others, source ? `stories/${source.replaceAll('\\', '/')}` : `stories/${name}`))])
   const { rooms } = mixOnTop(mixesOf(placesIn(game, 'sounds')))
   const problemsOf = (scene: Scene, name: string): string[] => checkScene(scene, { content, library, catalog, scripts, nights: more.nights, code, rooms: () => rooms, scenes: others }, name).flatMap(({ line: text, ...it }) => {
     const line = `scenes/${name}.yaml: ${text}`
@@ -91,7 +93,7 @@ export async function sceneProblems(game: GameFolder, hint: (text: string) => vo
   }
   const own = interfaceIn(placesIn(game, 'looks'), new Set(content.ofKind('item').map((it) => it.id.slice('item.'.length))))
   for (const { dir } of placesIn(game, 'code')) for (const text of oldCopies(dir)) hint(text)
-  return [...codeProblems, ...own.problems, ...lookFaults(content, catalog, Object.keys(own.items), code.grounds), ...faultsOfLines(own.lines, code), ...journeys, ...(await Promise.all(placesIn(game, 'music').map(async ({ dir }) => musicFolderProblems(dir, await scriptsIn(dir))))).flat(), ...placesIn(game, 'sounds').flatMap(({ dir }) => soundFolderProblems(dir)), ...readRepertoire(movementFiles(placesIn(game, 'movements'))).problems.map((line) => `movements/${line}`), ...Object.entries(sceneFiles).flatMap(([name, text]) => {
+  return [...codeProblems, ...own.problems, ...lookFaults(content, catalog, Object.keys(own.items), code.grounds), ...faultsOfLines(own.lines, code), ...journeys, ...(await Promise.all(placesIn(game, 'music').map(async ({ dir }) => musicFolderProblems(dir, await scriptsIn(dir))))).flat(), ...placesIn(game, 'sounds').flatMap(({ dir }) => soundFolderProblems(dir)), ...repertoire.problems.map((line) => `movements/${line}`), ...Object.entries(sceneFiles).flatMap(([name, text]) => {
     const read = readScene(text, content)
     return (read.ok ? [...problemsOf(read.scene, name), ...combatFaults('combat', read.scene.combat?.scripts, more.combat)] : [read.problem]).map((problem) => `scenes/${name}.yaml: ${problem}`)
   })]

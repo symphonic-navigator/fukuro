@@ -189,9 +189,15 @@ export interface RunState {
   left: Record<string, LeftPlace>
   /** The party is about to go to another scene. */
   journey: Journey | null
-  /** Creatures the story has sent across this scene, and where to: "party", or the key of a spot, an object or a passage. They stand there as soon as the scene has looked for a place. */
-  sent?: Record<string, string>
+  /** Creatures the story has sent across this scene. They stand there as soon as the scene has looked for a place. */
+  sent?: Record<string, Sent>
+  /** Creatures the story keeps in a movement, such as kneeling, until they walk, fight or are told to get up. */
+  staying?: Record<string, Staying>
 }
+/** `to`: "party", "home", the key of a spot, an object or a passage, a character to stand beside, or a place in squares. */
+export interface Sent { to: string | readonly [number, number]; /** Where they look, in degrees. */ facing?: number; /** Whom or what they look at, named as in `to`. */ toward?: string | readonly [number, number]; /** Whoever stands in the way makes room. */ exactly?: true; /** They go on their own feet as soon as time goes on. */ walks?: true }
+/** Where they began with it: whoever is elsewhere has stopped. Not known before the scene has looked for a place. */
+export interface Staying { movement: string; at?: { x: number; y: number } }
 export interface Journey { to: string; /** Where they arrive: the key of a passage, a spot or a camp. Null: at the way back. */ arrive: string | null; /** The key of the passage they take. Without it the story sends them. */ through?: string; /** Nobody is asked, and nothing keeps them. */ anyway?: boolean }
 export interface Pile extends Place {
   name: string

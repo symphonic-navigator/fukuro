@@ -104,7 +104,7 @@ export function sceneFaults(scene: Scene, ground: Ground, factions: Readonly<Rec
 }
 
 /** The other scenes of a game, for whoever wants to know where a way leads. */
-export interface OtherScenes { names: readonly string[]; /** Null: it cannot be read. */ find(file: string): Scene | null; /** The joined scene this file is a part of. */ within?(file: string): string | null; /** The looks the interface can have. */ skins?: readonly string[] }
+export interface OtherScenes { names: readonly string[]; /** Null: it cannot be read. */ find(file: string): Scene | null; /** The joined scene this file is a part of. */ within?(file: string): string | null; /** The looks the interface can have. */ skins?: readonly string[]; /** The movements figures can do. */ movements?: readonly string[] }
 /** Where one goes, and whether one arrives. `from`: the file of the scene the way begins in, if there is one. */
 function wayFault(others: OtherScenes, to: string, arrive: string | null, from: string | null): string | null {
   if (!others.names.includes(to)) return `leads to the scene "${to}", which is not there. There are: ${others.names.join(', ')}.`
@@ -139,9 +139,13 @@ export function journeyFaults(value: unknown, others: OtherScenes, of: string): 
     const fault = wayFault(others, given['to'], typeof given['arrive'] === 'string' ? given['arrive'] : null, null)
     if (fault) own.push(`${of}: the journey ${fault}`)
   }
-  const goal = does === 'go-to' ? given['to'] : undefined
+  const goal = does === 'go-to' || does === 'gather' ? given['to'] : undefined
+  const who = does === 'gather' ? 'The party' : String(given['character'])
   // The effect does not say in which scene, so any of them will do.
-  if (typeof goal === 'string' && !['party', 'home'].includes(goal) && others.names.every((name) => { const there = others.find(name); return !there || !placeCalled(there, goal) })) own.push(`${of}: ${String(given['character'])} is sent to "${goal}", and no scene has a spot, an object or a passage of that name. Or write party or home.`)
+  if (typeof goal === 'string' && !['party', 'home'].includes(goal) && !goal.startsWith('character.') && others.names.every((name) => { const there = others.find(name); return !there || !placeCalled(there, goal) })) own.push(`${of}: ${who} is sent to "${goal}", and no scene has a spot, an object or a passage of that name. Or write party, home, a character or a place such as [4, 7].`)
+  if (goal !== undefined && typeof goal !== 'string' && !(Array.isArray(goal) && goal.length === 2 && goal.every((n) => typeof n === 'number'))) own.push(`${of}: ${who} is sent to ${JSON.stringify(goal)}. A place is two numbers, such as [4, 7].`)
+  if (does === 'go-to' && given['walks'] === true && goal !== 'home') own.push(`${of}: ${String(given['character'])} can only walk home by themselves. Leave out "walks", or show the way in a sequence.`)
+  if (does === 'stay-in' && others.movements && !others.movements.includes(String(given['movement']))) own.push(`${of}: ${String(given['character'])} stays in the movement "${String(given['movement'])}", which is not there.`)
   const to = does === 'arrive' ? given['in'] : undefined
   if (typeof to === 'string') {
     const who = String(given['character'])

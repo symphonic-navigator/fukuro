@@ -35,9 +35,9 @@ function open(sequences: Record<string, Sequence> = good, saved?: SavedTale) {
   camera.setBounds([16, 12])
   camera.setLimits({ near: 6, far: 30 })
   camera.look(4, 8)
-  const seen = { poses: {} as Record<string, { x: number; y: number; pace: number }>, sounds: [] as unknown[], moves: [] as string[], states: {} as Readonly<Record<string, string>>, actors: [] as string[], said: [] as unknown[], heard: () => {} }
+  const seen = { poses: {} as Record<string, { x: number; y: number; pace: number }>, sounds: [] as unknown[], moves: [] as string[], states: {} as Readonly<Record<string, string>>, actors: [] as string[], said: [] as unknown[], views: [] as { id: string; stays?: string }[], heard: () => {} }
   const gesture = (who: string, movement: string) => { if (movement === 'gone') throw new Error('There is no movement called "gone".'); if (who === tale.creatureOf('character.warden')) return null; seen.moves.push(movement); return { seconds: 1.6, stop: () => seen.moves.push('stop') } }
-  const screen = { gesture, sound: (name: string, how: object) => { seen.sounds.push([name, how]) }, setActors: (views: { label: string }[]) => { seen.actors = views.map((v) => v.label) }, play: async (steps: Cue[][]) => { for (const cue of steps.flat()) if (cue.type === 'appear') seen.actors.push(cue.actor.label) }, roll: async () => {}, skip() {}, pose: (all: { id: string; x: number; y: number; pace: number }[]) => { seen.poses = Object.fromEntries(all.map((it) => [it.id, it])) }, setStates: (states: Readonly<Record<string, string>>) => { seen.states = states }, camera: () => camera }
+  const screen = { gesture, sound: (name: string, how: object) => { seen.sounds.push([name, how]) }, setActors: (views: { id: string; label: string; stays?: string }[]) => { seen.views = views; seen.actors = views.map((v) => v.label) }, play: async (steps: Cue[][]) => { for (const cue of steps.flat()) if (cue.type === 'appear') seen.actors.push(cue.actor.label) }, roll: async () => {}, skip() {}, pose: (all: { id: string; x: number; y: number; pace: number }[]) => { seen.poses = Object.fromEntries(all.map((it) => [it.id, it])) }, setStates: (states: Readonly<Record<string, string>>) => { seen.states = states }, camera: () => camera }
   const session = new Session(content, screen as never, { scene, ids: prepared.ids, state: prepared.state } as never)
   const tale = new Tale({ story, scene, ids: prepared.ids, ground: groundOf(scene, footprint, land), content, session, screen: screen as never, leader: () => null, changed: () => {}, random: () => 0.5, sequences, saved, says: (lines, at) => { seen.said.push([lines.map((it) => it.id), at]); return { over: new Promise((done) => { seen.heard = done }), stop: () => seen.said.push('stop') } } })
   const go = async (seconds: number) => { for (let i = 0; i < seconds * 20; i++) { tale.tick(0.05); await settle() } }
@@ -205,6 +205,46 @@ it('the story sends somebody across the scene, and home again', async () => {
   expect(send('home')).toBeNull()
   expect(at()).toEqual(home)
   expect(tale.game.world.sent).toBeUndefined()
+})
+it('somebody sits down beside a friend, stays there through a save, gets up, and walks home', async () => {
+  const { tale, seen, go } = open()
+  const [warden, friend] = [tale.creatureOf('character.warden')!, tale.leader!]
+  const all = (...effects: [string, object][]) => tale.change(effects.map(([what, more]) => ({ do: what, with: more as Record<string, never> })))
+  expect(all(['arrive', { character: 'character.warden' }])).toBeNull()
+  const home = tale.places[warden]!
+  const kneels = () => seen.views.find((v) => v.id === warden)?.stays
+  expect(all(['go-to', { character: friend, to: [6, 9.5], facing: 90, exactly: true }], ['go-to', { character: 'character.warden', to: friend }], ['stay-in', { character: 'character.warden', movement: 'kneel' }])).toBeNull()
+  expect(tale.places[friend]).toMatchObject({ x: 6.5, y: 9.5, facing: 90 })
+  // Whoever looks toward greater x has smaller y at the left hand.
+  expect(tale.places[warden]).toMatchObject({ x: expect.closeTo(6.5), y: expect.closeTo(9.05), facing: 90 })
+  expect(kneels()).toBe('kneel')
+  expect(JSON.parse(JSON.stringify(tale.game.world.staying))).toEqual({ [warden]: { movement: 'kneel', at: { x: expect.closeTo(6.5), y: expect.closeTo(9.05) } } })
+  // Somebody else is put there, and whoever stood in the way makes room. Whoever stays in something does not.
+  expect(all(['get-up', { character: 'character.warden' }], ['go-to', { character: friend, to: [6.5, 9.1], exactly: true }])).toBeNull()
+  expect(kneels()).toBeUndefined()
+  expect(Math.hypot(tale.places[warden]!.x - 6.5, tale.places[warden]!.y - 9.1)).toBeGreaterThan(0.5)
+  // Home on their own feet, and there they look where they looked before.
+  expect(all(['stay-in', { character: 'character.warden', movement: 'kneel' }], ['go-to', { character: 'character.warden', to: 'home', walks: true }])).toBeNull()
+  expect(kneels()).toBeUndefined()
+  const far = () => Math.hypot(tale.places[warden]!.x - home.x, tale.places[warden]!.y - home.y)
+  const before = far()
+  await go(1)
+  expect(far()).toBeLessThan(before)
+  expect(far()).toBeGreaterThan(0)
+  await go(8)
+  expect(tale.places[warden]).toEqual(home)
+  expect(tale.game.world.staying).toEqual({})
+})
+it('the party gathers at a place and looks at somebody, and whoever kneels stays where they are', () => {
+  const { tale } = open()
+  const [warden, leader] = [tale.creatureOf('character.warden')!, tale.leader!]
+  expect(tale.change([{ do: 'arrive', with: { character: 'character.warden' } }, { do: 'gather', with: { to: [3, 3], toward: 'character.warden' } }])).toBeNull()
+  const [at, seen] = [tale.places[leader]!, tale.places[warden]!]
+  expect(Math.hypot(at.x - 3.5, at.y - 3.5)).toBeLessThan(0.5)
+  expect(at.facing).toBeCloseTo((Math.atan2(seen.x - at.x, seen.y - at.y) * 180) / Math.PI, 0)
+  expect(tale.change([{ do: 'stay-in', with: { character: leader, movement: 'kneel' } }])).toBeNull()
+  expect(tale.change([{ do: 'gather', with: { to: [12, 9] } }])).toBeNull()
+  expect(tale.places[leader]).toEqual(at)
 })
 it('a show without an end can be skipped, and leaving the game gives the camera back', async () => {
   let signal: AbortSignal | null = null

@@ -304,6 +304,29 @@ test('an actor does a gesture once, and whatever is meant seriously ends it', ()
   expect(actor.gesture('nod')).toBeNull()
 })
 
+test('an actor stays in a movement until it is told to get up, and begins in the middle when it is drawn anew', () => {
+  const seen: string[] = []
+  const figure: Figure = { object: new Group(), height: 1, pose: (name) => { seen.push(name) }, gesture: (movement) => (movement === 'sit' ? { seconds: 10, stays: [2, 6], pose: (t, part) => { seen.push(`${(t * 10).toFixed(1)}${part}`) } } : movement === 'bow' ? { seconds: 1, pose: (t) => { seen.push(`bow ${t}`) } } : null) }
+  const catalog = new Catalog([{ id: 'figure.test', name: 'Test', group: 'figure', build: () => figure } satisfies FigureAsset])
+  const view = { id: 'a', look: { asset: 'figure.test' }, at: { x: 4, y: 5 }, space: 1, color: '#fff', label: 'A', posture: 'standing' as const }
+  const actor = new Actor(view, catalog)
+  const run = (n: number, of = actor) => { seen.length = 0; for (let i = 0; i < n; i++) of.update(1, i); return seen.join(', ') }
+  actor.apply({ ...view, stays: 'sit' })
+  expect(run(8)).toBe('1.0, 2.0, 3.0, 4.0, 5.0, 2.0, 3.0, 4.0')
+  // Nothing new: it goes on. Nobody bows while they sit.
+  actor.apply({ ...view, stays: 'sit' })
+  expect(actor.gesture('bow')).toBeNull()
+  expect([run(1), actor.moving]).toEqual(['5.0', true])
+  actor.apply(view)
+  expect(run(6)).toBe('6.0rises, 7.0rises, 8.0rises, 9.0rises, 10.0rises, idle')
+  // Without marks it stays as it is at the end.
+  actor.apply({ ...view, stays: 'bow' })
+  expect(run(3)).toBe('bow 1, bow 1, bow 1')
+  actor.pace = 2
+  expect(run(1)).toBe('walk')
+  expect(run(1, new Actor({ ...view, stays: 'sit' }, catalog))).toBe('3.0')
+})
+
 test('in a fight the legs go as fast as the ground goes by, and stand still when time does', () => {
   const asked: [string, number][] = []
   const figure: Figure = { object: new Group(), height: 1, seconds: { walk: 0.32, run: 0.22 }, pose: (name, t) => { asked.push([name, t]) } }
