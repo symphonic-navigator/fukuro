@@ -84,6 +84,8 @@ Use this when heroes shall come from a people of your own, when a people shall o
    id: ancestry.marshfolk-reeds
    name: Marshfolk of the Reeds
    kin: Marshfolk
+   size: medium
+   speed: 30
    ```
 
 6. How they look, from the height to pointed ears: [shape-people-from-one-body.md](shape-people-from-one-body.md). The editor puts it on the hero as soon as the people is chosen, and leaves the sliders alone that somebody has moved.
