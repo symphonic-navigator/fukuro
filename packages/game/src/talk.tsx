@@ -17,13 +17,23 @@ export function Reading({ count, orders, children }: { /** How many lines there 
     now.current.readOn(more ? readOn : null)
     return () => now.current.readOn(null)
   }, [more])
+  // Where the text was put by itself. Null: the player has moved it since.
+  const put = useRef<number | null>(null)
+  const scrolled = () => {
+    if (put.current !== null && Math.abs(ref.current!.scrollTop - put.current) > 1) put.current = null
+    look()
+  }
   useEffect(() => {
     const fresh = now.current.unread()
-    // Down to the newest, but never past its beginning. Another size of the window or the letters moves it again.
+    put.current = 0
+    // Down to the newest, but never past its beginning. Another size of the window or the letters moves it again, but never away from where the player is reading:
+    // "More" comes and goes, which changes the size as well.
     const show = () => {
+      if (put.current === null) return look()
       const it = ref.current!
       const first = it.querySelector<HTMLElement>(`[data-line="${fresh}"]`)
       it.scrollTop = Math.min(it.scrollHeight, first ? first.offsetTop - 12 : Infinity)
+      put.current = it.scrollTop
       look()
     }
     show()
@@ -33,7 +43,7 @@ export function Reading({ count, orders, children }: { /** How many lines there 
   }, [count])
   return (
     <>
-      <div className="g-lines" ref={ref} role="log" aria-live="polite" onScroll={look}>{children}</div>
+      <div className="g-lines" ref={ref} role="log" aria-live="polite" onScroll={scrolled}>{children}</div>
       {more && <button type="button" className="g-more" tabIndex={-1} data-ui-skip title="There is more to read (Space)" onClick={readOn}>More ▾</button>}
     </>
   )
