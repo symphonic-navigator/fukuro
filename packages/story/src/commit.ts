@@ -1,5 +1,5 @@
 // The end of a transaction: the working copy becomes the game, and everything that follows from it happens.
-import { evaluate, eventsLike, totals } from './conditions.ts'
+import { eventsLike, holds, totals } from './conditions.ts'
 import type { Draft } from './draft.ts'
 import { applyEffect, setFate } from './effects.ts'
 import type { Deed } from './host.ts'
@@ -45,7 +45,7 @@ export function commit<W>(draft: Draft<W>, quiet = false): Commit<W> {
     const calls = callsOf(reader)
     const due: ReactionDef[] = []
     for (const reaction of content.all('reaction')) {
-      const met = evaluate(reaction.when, reader).met
+      const met = holds(reaction.when, reader)
       if (reaction.again) {
         if (met && !quiet && !fired.has(reaction.id) && queriesOf(reaction.when).some((q) => (eventsLike(reader, q).at(-1)?.n ?? 0) > last)) due.push(reaction)
         continue

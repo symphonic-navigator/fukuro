@@ -178,6 +178,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
   const house = typeof said === 'function' ? said : () => said
   const facts = { ...FACTS(content), ...words.facts }
   const learned = new WeakMap<GameState, Map<string, Json>>()
+  const held = new WeakMap<GameState, Holding[]>()
   const effects = { ...EFFECTS(() => ({ heals: house().night, ...words.night })), ...words.effects }
   const edit = (world: StoryWorld, run: (w: World) => void): StoryWorld => ({ ...world, game: change(world.game, content, run).state })
   const creatureOf = creatureIn
@@ -303,6 +304,9 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
       return creature ? { name: creature.name, ...(creature.pronoun ? { pronoun: creature.pronoun } : {}) } : {}
     },
     holdings(world) {
+      // Every condition about an item asks for them, and the game is a new object as soon as anything in it changes.
+      const known = held.get(world.game)
+      if (known) return known
       const counted = new Map<string, Holding>()
       const add = (item: string, where: Holding['where'], count: number) => {
         const known = counted.get(`${where} ${item}`)
@@ -310,7 +314,9 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         else counted.set(`${where} ${item}`, { item, count, where })
       }
       for (const { item, where } of owned(world)) add(item.base, where, 1)
-      return [...counted.values()]
+      const all = [...counted.values()]
+      held.set(world.game, all)
+      return all
     },
     give(world, item, count, where = 'carried') {
       const creature = creatureOf(world, party(world).main)

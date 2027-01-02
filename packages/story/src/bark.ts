@@ -1,5 +1,5 @@
 // What somebody says in passing: a line over a head, without a conversation.
-import { evaluate, isHere, type Asker } from './conditions.ts'
+import { holds, isHere, type Asker } from './conditions.ts'
 import type { Draft } from './draft.ts'
 import { filler } from './fill.ts'
 import { sameId } from './names.ts'
@@ -14,7 +14,7 @@ export function sayBark<W>(draft: Draft<W>, id: string, asker: Asker): void {
   const speaker = asker.speaker ?? draft.by ?? main
   const reader = draft.reader({ ...asker, speaker })
   const fitting = bark.lines.map((line) => { const voice = line.voice ?? bark.voice; return { ...line, who: voice === 'speaker' ? speaker : voice === 'main' ? main : voice } })
-    .filter((line) => isHere(reader, line.who) && (!line.when || evaluate(line.when, reader).met))
+    .filter((line) => isHere(reader, line.who) && (!line.when || holds(line.when, reader)))
   if (fitting.length === 0) return
   const told = filler(host, content, draft.world, speaker)
   for (const line of bark.pick === 'all' ? fitting : [bark.pick === 'first' ? fitting[0]! : next()]) {

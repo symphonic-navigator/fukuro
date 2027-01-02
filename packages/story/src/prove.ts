@@ -29,6 +29,8 @@ export const DEFAULT_BUDGET: Budget = { situations: 20_000, steps: 400_000 }
 const PLANNED = 60
 /** So many of what waits for a state that is not built yet. */
 const COMING = 3000
+/** So many at first when looking for what no quest has led to. What one party looks for in vain, another one often finds at the first step, so everybody has a short look before anybody has a long one. */
+const SHORT = 100
 
 export function checkStory<W>(content: StoryContent, { host, casts, budget = DEFAULT_BUDGET }: CheckOptions<W>): StoryReport {
   const problems = checkContent(content)
@@ -113,7 +115,7 @@ export function checkStory<W>(content: StoryContent, { host, casts, budget = DEF
   /** What hangs on such a state may lie at the end of a long story. There the playthroughs say that it can be reached, one party is enough, and the search is a short one. What it does not find is only a note. */
   const waiting = new Set<string>()
   const played = { nodes: new Set(report.playthroughs.flatMap((p) => p.reached.nodes)), options: new Set(report.playthroughs.flatMap((p) => p.reached.options)), reactions: new Set(report.playthroughs.flatMap((p) => p.reached.reactions)) }
-  const search = (cast: string, world: W, id: string, tokens: (lost: Wanted) => string[], lost: Wanted): void => {
+  const search = (cast: string, world: W, id: string, tokens: (lost: Wanted) => string[], lost: Wanted, most: number): void => {
     if (waiting.has(id)) return
     if (coming.length > 0) { const slice = sliceOf(playable, tokens(lost), asked).tokens; if (coming.some((state) => slice.has(state))) waiting.add(id) }
     // Where a playthrough has been, nobody has to look for a way.
@@ -121,19 +123,19 @@ export function checkStory<W>(content: StoryContent, { host, casts, budget = DEF
     for (const [mine, was, now] of [[nodes, lost.nodes, left.nodes], [options, lost.options, left.options], [reactions, lost.reactions, left.reactions]] as const) was.filter((k) => !now.includes(k)).forEach((k) => mine.add(k))
     if (left.nodes.length + left.options.length + left.reactions.length === 0) return
     if (waiting.has(id)) play(cast, world, tokens(left), undefined, left, { situations: Math.min(budget.situations, COMING), steps: budget.steps }, coming)
-    else play(cast, world, tokens(left), undefined, left)
+    else play(cast, world, tokens(left), undefined, left, { situations: most, steps: budget.steps })
   }
   const talks = (lost: Wanted) => [...lost.nodes.map((k) => `node:${k}`), ...lost.options.map((k) => `option:${k}`)]
-  for (const [cast, world] of Object.entries(casts)) {
+  for (const most of budget.situations > SHORT ? [SHORT, budget.situations] : [budget.situations]) for (const [cast, world] of Object.entries(casts)) {
     for (const d of playable.all('dialogue')) {
       const lost = { nodes: d.nodes.map((n) => keyOf(n.id)).filter((k) => !nodes.has(k)), options: d.nodes.flatMap((n) => n.options).map((o) => keyOf(o.id)).filter((k) => !options.has(k)), reactions: [] }
-      if (lost.nodes.length + lost.options.length > 0) search(cast, world, d.id, talks, lost)
+      if (lost.nodes.length + lost.options.length > 0) search(cast, world, d.id, talks, lost, most)
     }
     for (const c of playable.all('contribution')) {
       const lost = { nodes: c.nodes.map((n) => keyOf(n.id)).filter((k) => !nodes.has(k)), options: [...c.add, ...c.replace.map((r) => r.by), ...c.nodes.flatMap((n) => n.options)].map((o) => keyOf(o.id)).filter((k) => !options.has(k)), reactions: [] }
-      if (lost.nodes.length + lost.options.length > 0) search(cast, world, c.id, talks, lost)
+      if (lost.nodes.length + lost.options.length > 0) search(cast, world, c.id, talks, lost, most)
     }
-    for (const r of playable.all('reaction')) if (!reactions.has(r.id)) search(cast, world, r.id, () => [r.id], { nodes: [], options: [], reactions: [r.id] })
+    for (const r of playable.all('reaction')) if (!reactions.has(r.id)) search(cast, world, r.id, () => [r.id], { nodes: [], options: [], reactions: [r.id] }, most)
   }
   const never = (id: string, what: string) => problems.push({ code: 'never-reached', severity: waiting.has(id) ? 'note' : 'warning', id, message: `No way leads to ${what}.`, ...(content.sources.get(id)?.source === undefined ? {} : { file: content.sources.get(id)!.source! }) })
   for (const { node, dialogue, contribution } of playable.nodes()) if (!nodes.has(keyOf(node.id))) never((dialogue ?? contribution)!.id, `the node ${node.id}`)

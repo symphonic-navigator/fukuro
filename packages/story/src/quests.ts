@@ -1,5 +1,5 @@
 // Quests observe. They are judged against one picture of the world, and only then changed.
-import { evaluate, fateOf, objectiveStatus, type Reader } from './conditions.ts'
+import { fateOf, holds, objectiveStatus, type Reader } from './conditions.ts'
 import { pick } from './content.ts'
 import type { Draft } from './draft.ts'
 import { applyEffect, type EffectContext } from './effects.ts'
@@ -51,14 +51,14 @@ export function judge<W>(r: Reader<W>, quest: QuestDef): Verdict | null {
   const verdict = course(r, quest)
   const now = r.story.quests[quest.id]
   if (quest.names.length === 0 || !now || now.status === 'unknown') return verdict
-  const name = quest.names.find((it) => evaluate(it.when, r).met)?.name ?? quest.name
+  const name = quest.names.find((it) => holds(it.when, r))?.name ?? quest.name
   return name === now.called.at(-1) ? verdict : { ...(verdict ?? { quest, objectives: {} }), name }
 }
 /** How it goes on. */
 function course<W>(r: Reader<W>, quest: QuestDef): Verdict | null {
   const now: QuestState = r.story.quests[quest.id] ?? newQuest()
   const verdict: Verdict = { quest, objectives: {} }
-  const lockOut = () => quest['lock-outs'].find((l) => evaluate(l.when, r).met)
+  const lockOut = () => quest['lock-outs'].find((l) => holds(l.when, r))
   const main = quest['part-of'] === undefined ? undefined : r.content.find('quest', quest['part-of'])
   const above = main && (r.story.quests[main.id]?.status ?? 'unknown')
   const over = above !== undefined && isFinal(above) ? `“${questName(r.story, main!)}” is over.` : null
@@ -67,7 +67,7 @@ function course<W>(r: Reader<W>, quest: QuestDef): Verdict | null {
     const locked = lockOut()
     if ((missing && missing.otherwise === undefined) || locked) return { ...verdict, close: { status: 'missed', outcome: null, because: locked?.because ?? missing!.because, effects: locked?.effects } }
     if (over !== null) return { ...verdict, close: { status: 'missed', outcome: null, because: over } }
-    if (quest.start && (above === undefined || above === 'active') && evaluate(quest.start, r).met) return { ...verdict, start: { stage: missing?.otherwise ?? quest.stages[0]!.id } }
+    if (quest.start && (above === undefined || above === 'active') && holds(quest.start, r)) return { ...verdict, start: { stage: missing?.otherwise ?? quest.stages[0]!.id } }
     return null
   }
   if (now.status !== 'active') return null
@@ -91,7 +91,7 @@ function course<W>(r: Reader<W>, quest: QuestDef): Verdict | null {
     const done = [...from.keys()].filter((s) => complete(s) && !seen.has(s)).sort((a, b) => quest.stages.indexOf(b) - quest.stages.indexOf(a))[0]
     if (!done) break
     seen.add(done)
-    const branch = done.then ? done.then.find((b) => !b.when || evaluate(b.when, r).met) : null
+    const branch = done.then ? done.then.find((b) => !b.when || holds(b.when, r)) : null
     if (branch === undefined) break // done, but no way on fits yet
     for (let s: StageDef | null | undefined = done; s; s = from.get(s)) for (const o of s.objectives) {
       if (status.get(o.id) !== 'open') continue

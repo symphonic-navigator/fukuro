@@ -1,6 +1,6 @@
 // Conversations. They run on a working copy; only their end, or a boundary, makes anything real.
 import { commit, type Commit } from './commit.ts'
-import { evaluate, ownersOf, refusal, say, type Asker, type Explanation } from './conditions.ts'
+import { evaluate, holds, ownersOf, refusal, say, type Asker, type Explanation } from './conditions.ts'
 import { pick, type NodeHome, type StoryContent } from './content.ts'
 import { Draft, type Engine } from './draft.ts'
 import { applyEffect, doDeed, mindersOf, type EffectContext } from './effects.ts'
@@ -156,7 +156,7 @@ export class Conversations<W> {
     return { thread, start }
   }
   #startOf(draft: Draft<W>, thread: Thread): DialogueDef['start'][number] | undefined {
-    return thread.dialogue.start.find((s) => !s.when || evaluate(s.when, draft.reader(this.#asker(thread))).met)
+    return thread.dialogue.start.find((s) => !s.when || holds(s.when, draft.reader(this.#asker(thread))))
   }
   /** Whether a dialogue could begin right now, without beginning it. */
   mayBegin(game: Game<W>, it: { with: string; by?: string; player?: string }): boolean {
@@ -229,7 +229,7 @@ export class Conversations<W> {
       return this.#enter(new Draft(this.engine, done.game), thread, node.id, home.contribution, true, done.game, done)
     }
     for (const effect of node.effects) applyEffect(draft, effect, this.#context(thread, node.id))
-    for (const use of [...node.hooks, ...this.#touching(thread.dialogue, home).filter((c) => !c.when || evaluate(c.when, draft.reader(this.#asker(thread))).met).flatMap((c) => c.hooks)]) this.#hear(draft, thread, use, 'reached', node.id)
+    for (const use of [...node.hooks, ...this.#touching(thread.dialogue, home).filter((c) => !c.when || holds(c.when, draft.reader(this.#asker(thread)))).flatMap((c) => c.hooks)]) this.#hear(draft, thread, use, 'reached', node.id)
     const { view, trace, extra } = this.#view(draft, thread, home, anew)
     const shown = (state: 'open' | 'locked') => view.options.filter((o) => o.state === state && o.id !== CONTINUE && o.id !== LEAVE).map((o) => o.id)
     draft.log('said', { dialogue: thread.dialogue.id, node: node.id, open: shown('open'), locked: shown('locked'), lines: view.lines.map((l) => l.id) })
@@ -281,7 +281,7 @@ export class Conversations<W> {
     }
     runHooks(node.hooks, home.contribution)
     for (const c of this.#touching(dialogue, home)) {
-      if (c.when && !evaluate(c.when, reader).met) continue
+      if (c.when && !holds(c.when, reader)) continue
       insert(c.add.map((option) => candidate(option, c)))
       for (const id of c.remove) { const it = touch(id, c.id); if (it) { it.removed = true; it.by.push(c.id) } }
       for (const { option, because } of c.lock) { const it = touch(option, c.id); if (it) { it.lock = because; it.by.push(c.id) } }
@@ -329,12 +329,12 @@ export class Conversations<W> {
       const [gestures, moods] = [named(gesture), named(mood)]
       return { id, voice, text: told(text), ...(Object.keys(gestures).length > 0 ? { gestures } : {}), ...(Object.keys(moods).length > 0 ? { moods } : {}) }
     }
-    const said = [...node.lines, ...this.#touching(dialogue, home).filter((c) => c.lines.length > 0 && (!c.when || evaluate(c.when, reader).met)).flatMap((c) => c.lines)]
+    const said = [...node.lines, ...this.#touching(dialogue, home).filter((c) => c.lines.length > 0 && (!c.when || holds(c.when, reader))).flatMap((c) => c.lines)]
     // Where there is something to answer, one comes back to. A node that only leads on is what somebody has asked for.
     const quiet = !anew && list.length > 0 && (node['coming-back'] ?? settings['coming-back']) === 'quiet'
     const since = quiet ? reader.index.ofType('talk').at(-1)?.n ?? 0 : 0
     const fresh = (id: string) => !quiet || !reader.index.with('said', 'lines', id).some((e) => e.n > since)
-    const lines = [...(thread.bridge ? [line(thread.bridge.id, null, thread.bridge.text, {})] : []), ...(node.text === undefined || !fresh(node.id) ? [] : [line(node.id, by(), node.text, node)]), ...said.filter((l) => fresh(l.id) && (!l.when || evaluate(l.when, reader).met)).map((l) => line(l.id, by(l.voice), l.text, l))]
+    const lines = [...(thread.bridge ? [line(thread.bridge.id, null, thread.bridge.text, {})] : []), ...(node.text === undefined || !fresh(node.id) ? [] : [line(node.id, by(), node.text, node)]), ...said.filter((l) => fresh(l.id) && (!l.when || holds(l.when, reader))).map((l) => line(l.id, by(l.voice), l.text, l))]
     return {
       view: { dialogue: dialogue.id, node: node.id, speaker: thread.speaker, voice, lines, options }, trace,
       extra: list.filter((c) => c.generated || c.contribution).map((c) => ({ option: c.option, contribution: c.contribution?.id ?? null })),
@@ -443,7 +443,7 @@ export class Conversations<W> {
     const counter = draft.story.counter
     for (const effect of option.effects) applyEffect(draft, effect, this.#context(thread, option.id))
     for (const deed of option.deeds ?? []) doDeed(draft, deed, this.#context(thread, option.id))
-    const uses = [...option.hooks, ...home.node.hooks, ...this.#touching(thread.dialogue, home).filter((c) => !c.when || evaluate(c.when, new Draft(this.engine, talk.draft).reader(this.#asker(thread))).met).flatMap((c) => c.hooks)]
+    const uses = [...option.hooks, ...home.node.hooks, ...this.#touching(thread.dialogue, home).filter((c) => !c.when || holds(c.when, new Draft(this.engine, talk.draft).reader(this.#asker(thread)))).flatMap((c) => c.hooks)]
     for (const use of uses) this.#hear(draft, thread, use, 'chosen', option.id)
 
     let to = option.to

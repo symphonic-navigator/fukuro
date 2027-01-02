@@ -1,4 +1,4 @@
-import { evaluate, objectiveStatus, type Reader } from './conditions.ts'
+import { holds, objectiveStatus, type Reader } from './conditions.ts'
 import { pick } from './content.ts'
 import { filler } from './fill.ts'
 import { questName } from './quests.ts'
@@ -35,7 +35,7 @@ export function journal<W>(r: Reader<W>): JournalEntry[] {
       objectives: shown.flatMap((s) => s.objectives).map((o) => ({ id: o.id, text: told(o.text), status: objectiveStatus(r, o.id), optional: o.optional, hidden: o.hidden, where: o.where }))
         // Of a quest that is over, only what was done; hidden ones never before.
         .filter((o) => o.status === 'done' || (quest.status === 'active' && !o.hidden)).map(({ hidden: _, where = [], ...o }) => {
-          const now = o.status === 'open' ? where.filter((it) => it.when === undefined || evaluate(it.when, r).met).map((it) => it.at) : []
+          const now = o.status === 'open' ? where.filter((it) => it.when === undefined || holds(it.when, r)).map((it) => it.at) : []
           return now.length > 0 ? { ...o, where: now } : o
         }),
     }]

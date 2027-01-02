@@ -1,5 +1,5 @@
 // Runs hooks and holds them to what they declare.
-import { evaluate, ownersOf, totals, valueOf, type Reader } from './conditions.ts'
+import { holds, ownersOf, totals, valueOf, type Reader } from './conditions.ts'
 import type { StoryContent } from './content.ts'
 import type { Draft } from './draft.ts'
 import type { AnyHook, HookReader } from './hooks.ts'
@@ -27,7 +27,7 @@ function readerFor<W>(hook: AnyHook, params: unknown, r: Reader<W>, asked: (cond
     test(condition) {
       for (const ref of refsOf(condition)) allow(ref.id)
       asked(condition)
-      return evaluate(condition, r).met
+      return holds(condition, r)
     },
     held(id) {
       allow(id)
