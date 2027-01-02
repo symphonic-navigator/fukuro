@@ -241,7 +241,7 @@ export class Actor {
     it.gone += dt
     if (it.rises) it.gone = Math.max(it.gone, to)
     else if (it.gone >= to) it.gone = to > from ? from + ((it.gone - from) % (to - from)) : from
-    it.free = it.rises ? it.gone < to + (seconds - to) * 0.65 : it.free || it.gone >= from * 0.35
+    it.free = it.rises ? it.gone < to + (seconds - to) * 0.65 : it.free || it.gone >= Math.min(0.6, from * 0.35)
     it.gesture.pose(Math.min(1, it.gone / seconds), it.rises ? 'rises' : '', it.free)
     if (it.rises && it.gone >= seconds) this.#stay = null
   }

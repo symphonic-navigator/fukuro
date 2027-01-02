@@ -329,14 +329,14 @@ test('an actor stays in a movement until it is told to get up, and begins in the
 
 test('whoever stays in a movement has empty hands until they are nearly up again', () => {
   const [sword, shield] = [new Group(), new Group()]
-  const figure = modelFigure(source(), { right: sword, left: shield }, 1, { learn: (movement) => (movement === 'nod' || movement === 'on' ? { ...nod, seconds: 10, stays: [4, 6] } : null) })
+  const figure = modelFigure(source(), { right: sword }, 1, { wears: [{ bone: 'Left', thing: shield, held: true }], learn: (movement) => (movement === 'nod' || movement === 'on' ? { ...nod, seconds: 10, stays: [4, 6] } : null) })
   const catalog = new Catalog([{ id: 'figure.test', name: 'Test', group: 'figure', build: () => figure } satisfies FigureAsset])
   const view = { id: 'a', look: { asset: 'figure.test' }, at: { x: 4, y: 5 }, space: 1, color: '#fff', label: 'A', posture: 'standing' as const }
   const actor = new Actor(view, catalog)
   const armed = (seconds: number, of = actor) => { of.update(seconds, 0); expect(shield.visible).toBe(sword.visible); return sword.visible }
   expect(armed(1)).toBe(true)
   actor.apply({ ...view, stays: 'nod' })
-  expect([armed(1), armed(1), armed(3), armed(3)]).toEqual([true, false, false, false])
+  expect([armed(0.5), armed(0.5), armed(4), armed(3)]).toEqual([true, false, false, false])
   // Into another movement: nothing flashes up in between.
   actor.apply({ ...view, stays: 'on' })
   expect([armed(0.1), armed(4)]).toEqual([false, false])
