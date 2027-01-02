@@ -112,7 +112,7 @@ Use this when a game should show a page of the book its own way: the companions 
    `
    ```
 
-   Measure in `var(--u)`: it grows with **Settings, Size**. A line of text is about 1.5 high, and the book is about 100 wide on a large screen. `[data-room~=narrow]`, `slim`, `tight` (one column, a phone held upright) and `low` are for small screens. Colors: `--lamp`, `--glow`, `--text`, `--soft`, `--good`, `--bad`, `--line`.
+   Measure in `var(--u)`: it grows with **Settings, Size**. A line of text is about 1.5 high, and the book is about 100 wide on a large screen. `[data-room~=narrow]`, `brief` (no room for the names of all pages), `slim`, `tight` (one column, a phone held upright) and `low` are for small screens. Colors: `--lamp`, `--glow`, `--text`, `--soft`, `--good`, `--bad`, `--line`.
 
    Lines between things, as in a constellation or a family tree: give each thing a place in percent, and draw behind them in the same measure. Nothing has to be measured then, at any size:
 

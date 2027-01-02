@@ -13,11 +13,19 @@ test('there is room for everything on a large screen', () => {
   expect(at(1600, 900)).toBe('')
 })
 test('large letters take room away, and two columns stay as long as the screen is wide', () => {
-  expect(at(1600, 900, 1.2)).toBe('snug')
-  expect(at(1600, 900, 1.5)).toBe('snug narrow')
-  expect(at(1600, 900, 2)).toBe('snug narrow slim low')
+  expect(at(1600, 900, 1.2)).toBe('snug brief')
+  expect(at(1600, 900, 1.5)).toBe('snug brief narrow')
+  expect(at(1600, 900, 2)).toBe('snug brief narrow slim low')
 })
 test('a phone', () => {
-  expect(at(390, 844)).toBe('snug narrow slim tight')
-  expect(at(844, 390)).toBe('snug narrow low')
+  expect(at(390, 844)).toBe('snug brief narrow slim tight')
+  expect(at(844, 390)).toBe('snug brief narrow low')
+})
+test('the names of six pages never run over the three screens beside them', () => {
+  // Measured: with the hero beside them the names end at 55.8 letters, and the screens begin 19.2 before the right edge.
+  for (let width = 300; width <= 2000; width += 20) for (const height of [300, 360, 412, 760, 900]) {
+    const letters = width / unitFor(width, height)
+    if (letters - 19.2 < 55.8) expect(at(width, height)).toContain('brief')
+  }
+  expect(at(1180, 820)).toBe('snug')
 })
