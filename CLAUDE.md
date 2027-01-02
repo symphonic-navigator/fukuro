@@ -7,7 +7,7 @@ A browser CRPG engine. Design: `docs/specs`. How to write content (weapons, spel
 - Movements of figures: `docs/cookbook/make-a-movement.md`. `pnpm movement <name> look.jpg` shows one. Look at it before you call it good.
 - Controls: after changing a button, a wheel or a page, `pnpm hands` plays the game with two simulated hands. Dark red must not be merged: `docs/cookbook/test-the-controls-with-two-hands.md`.
 - Find story content by meaning, in any language: `shiori search "…"`. Run `shiori sync` before you commit changed stories. How, and how to install it: `docs/cookbook/search-the-story.md`.
-- **For every game, not for one.** Fukuro is an engine for games that feel like Pathfinder. The engine can do it, the rulebook sets the default, the game decides. Before you build, ask in this order; how to go on from each answer is in `docs/cookbook/keep-it-for-every-game.md`:
+- **For every game, not for one.** Fukuro is an engine for games that feel like the old rulebook at a table. The engine can do it, the rulebook sets the default, the game decides. Before you build, ask in this order; how to go on from each answer is in `docs/cookbook/keep-it-for-every-game.md`:
   1. Does it name a person, a place, a thing or a turn of a story? It belongs into the game.
   2. Is it in the rulebook? It is default content that a game can leave out or say anew. Only the mechanism goes into `packages/rules`.
   3. Could another game in this style want it otherwise? It is a switch, and the default is what the rulebook says. Comforts and rules from elsewhere are off unless a game turns them on.
