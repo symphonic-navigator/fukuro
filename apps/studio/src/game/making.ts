@@ -5,7 +5,7 @@ import { BEARDS, CLOTHES, CRACK_KINDS, EAR_KINDS, EYES, GLOW_KINDS, glowOf, hero
 import { FACES, FACIAL, readShape, withFace, withShape, writeShape, type Shape } from '@fukuro/body'
 import { prepare, type Prepared, type Scene, type SceneCreature } from '@fukuro/crpg'
 import type { Likeness } from '@fukuro/portraits'
-import { ABILITIES, addHero, alignmentAt, change, bareId, birthright, heroKinds, lastingPicks, makeHero, pointsFor, SCORE_COST, type Ability, type Ancestry, type Archetype, type Background, type Birthright, type Content, type Favor, type HeroKind, type HeroScores, type HeroSpec, isOpen, leaningShown, outlook, type OutlookStep, type GameState, type Leaning, type LevelUp, type Made, newGame, type OpenPicks, type Picks, raisedAtBirth, sayTrait, splitChoice, toggleTrait, unmadeHero } from '@fukuro/rules'
+import { ABILITIES, addHero, alignmentAt, change, bareId, birthright, heroKinds, lastingPicks, makeHero, pointsFor, SCORE_COST, type Ability, type Ancestry, type Archetype, type Background, type Birthright, type Content, type Favor, type HeroKind, type HeroScores, type HeroSpec, isOpen, leaningShown, outlook, type OutlookStep, type GameState, type Leaning, type LevelUp, type Made, newGame, type OpenPicks, type Picks, raisedAtBirth, sayTrait, splitChoice, suited, toggleTrait, unmadeHero } from '@fukuro/rules'
 import { asPeople, dyesOf, featureLooks, peopleLooks, type PeopleLooks } from './looks.ts'
 import { levelSheet, type LevelSheet } from './level.ts'
 import { anybody, CLOTHS, HAIRS, one, SCALES, SKINS, TRIMS } from './anybody.ts'
@@ -280,7 +280,11 @@ export class Making implements Chooser {
   /** The archetypes of the class. */
   get archetypes(): Archetype[] { return this.content.ofKind('archetype').filter((it) => it.of === this.now.class) }
   /** One of them, or the class as it is written. */
-  archetype(id: string | null): void { this.set({ archetypes: id ? [id] : [], ...this.#and('archetype') }) }
+  archetype(id: string | null): void {
+    const archetypes = id ? [id] : []
+    const { scores, freeScore } = suited(this.content, this.kinds.find((it) => it.id === this.choice.kind)!, archetypes)
+    this.set({ archetypes, ...(this.choice.said.includes('freeScore') ? {} : { freeScore, otherScore: nextBest(scores, freeScore) }), ...this.#and('archetype') })
+  }
   get backgrounds(): Background[] { return this.content.ofKind('background').sort((a, b) => a.order - b.order) }
   background(id: string): void { this.set({ background: id, ...this.#and('background') }) }
   /** What the first level brings for the favored class. */
@@ -350,7 +354,8 @@ export class Making implements Chooser {
     // Two places never hold the same score, not even as long as one of them is open.
     this.set({ [place]: ability, ...(this.choice[other] === ability ? { [other]: this.choice[place] } : {}), ...this.#and(place) })
   }
-  get now(): HeroKind { return this.kinds.find((it) => it.id === this.choice.kind)! }
+  /** What they are, with what suits it. */
+  get now(): HeroKind { return suited(this.content, this.kinds.find((it) => it.id === this.choice.kind)!, this.choice.archetypes) }
   /** What a hero can stand for: the leanings that decide about the alignment, as far as players see them. */
   get stands(): Leaning[] { return this.content.leanings.filter((l) => leaningShown(l) && l.alignment.some((a) => a.at !== undefined)) }
   /** Everything one can stand for: a row for each place of the first leaning, a column for each of the second, the high ends first. */

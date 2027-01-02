@@ -5,6 +5,6 @@ target: { kind: creature, who: allies, range: touch }
 save: { type: will, effect: negates, harmless: true }
 apply:
   - { feature: feature.mage-armor, duration: { hours: caster.level } }
-spell: { lists: { wizard: 1 }, school: conjuration, descriptors: [creation, force] }
+spell: { lists: { witch: 1, wizard: 1 }, school: conjuration, descriptors: [creation, force] }
 glyph: armor
 shelf: [Protection, Lasts long]

@@ -1,0 +1,35 @@
+id: hero.witch
+name: Morwen
+text: Human witch with a raven. She does not hit hard. She makes sure that nobody else does.
+ancestry: ancestry.human
+alignment: N
+class: class.witch
+scores: { str: 8, dex: 14, con: 14, int: 16, wis: 12, cha: 10 }
+freeScore: int
+choices:
+  familiar: { 1: [feature.familiar-raven] }
+  patron: { 1: [feature.patron-vengeance] }
+  hex: { 1: [feature.hex-evil-eye], 2: [feature.hex-cackle], 4: [feature.hex-slumber] }
+  extra-hex: { 3: [feature.hex-misfortune] }
+feats: { 1: [feature.improved-initiative, feature.toughness], 3: [feature.extra-hex], 5: [feature.combat-casting] }
+raised: { 4: [int] }
+skills: [spellcraft, knowledge-arcana, heal, intimidate, knowledge-nature, knowledge-history, perception]
+spells:
+  known:
+    1: [action.sleep, action.mage-armor, action.cure-light-wounds, action.ill-omen, action.ray-of-enfeeblement, action.enlarge-person, action.command]
+    2: [action.cause-fear, action.summon-monster-1]
+    3: [action.glitterdust, action.web]
+    4: [action.blindness, action.hold-person]
+    5: [action.stinking-cloud, action.lightning-bolt]
+  prepared:
+    - []
+    - [action.mage-armor, action.sleep, action.ill-omen, action.cure-light-wounds]
+    - [action.glitterdust, action.web, action.burning-gaze]
+    - [action.stinking-cloud, action.lightning-bolt]
+  # With one more for the ability.
+  slots: { 1: [3, 2], 2: [4, 3], 3: [4, 3, 2], 4: [4, 4, 3], 5: [4, 4, 3, 2] }
+equipment:
+  - { item: item.quarterstaff }
+  - { item: item.light-crossbow }
+looks: { figure: figure.person-woman, skin: "#e6bd9c", hair: "#2a2026", style: half-up, eyes: "#7fae5a", iris: rays, outfit: ragged-shawl, cloth: "#4a2140", trim: "#55632f",
+  shape: "height 170, cheekbones 0.5, eyeTilt 0.4" }

@@ -1,5 +1,5 @@
 // All levels of a class at a glance, for somebody who is about to choose it. Nothing here asks a hero, and nothing changes one.
-import { featLevel, RAISE_EVERY } from './build.ts'
+import { castingOf, featLevel, RAISE_EVERY } from './build.ts'
 import type { Content } from './content.ts'
 import type { Choice } from './schema.ts'
 
@@ -55,7 +55,7 @@ export function outlook(content: Content, id: string, archetypes: readonly strin
   })
 
   // The first spells of each level. An archetype can change how somebody casts, or take it away.
-  const casting = others.reduce<typeof it.casting | null>((now, a) => (a.casting === null ? null : a.casting && now ? { ...now, ...a.casting } as typeof it.casting : now), it.casting)
+  const casting = castingOf(content, id, others.map((a) => a.id))
   const seen = new Set<number>()
   for (const [level, slots] of Object.entries(casting?.slots ?? {}).sort(([a], [b]) => Number(a) - Number(b))) slots.forEach((count, of) => {
     // Extra spells for a high score come with a zero in the table, but small magic does not: a zero there says that there is none.

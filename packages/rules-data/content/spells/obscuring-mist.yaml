@@ -4,7 +4,7 @@ text: "Mist rises within 20 feet of you, for a minute per level. Whoever stands 
 target: { kind: burst, size: 20 }
 pours: { ground: ground.mist, duration: { minutes: caster.level } }
 roll: No roll
-spell: { lists: { cleric: 1, wizard: 1 }, school: conjuration, descriptors: [creation] }
+spell: { lists: { cleric: 1, witch: 1, wizard: 1 }, school: conjuration, descriptors: [creation] }
 worth: 2
 glyph: mist
 shelf: [Ground, Protection, Many at once]

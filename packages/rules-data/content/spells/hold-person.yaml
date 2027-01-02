@@ -5,6 +5,6 @@ tags: [nasty]
 target: { kind: creature, range: "100 + 10 * caster.level", only: [humanoid] }
 save: { type: will, effect: negates }
 apply: [{ feature: feature.held, duration: { rounds: caster.level } }]
-spell: { lists: { bard: 2, cleric: 2, wizard: 3 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
+spell: { lists: { bard: 2, cleric: 2, witch: 2, wizard: 3 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
 glyph: bound-person
 shelf: [Control, Mind]

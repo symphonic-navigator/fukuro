@@ -1,0 +1,6 @@
+id: feature.burning-gaze
+name: "Burning Gaze"
+text: "Can set others on fire with a look."
+kind: spell-effect
+actions: [action.burning-look]
+glyph: fire-eyes

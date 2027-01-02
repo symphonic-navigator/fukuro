@@ -1,6 +1,6 @@
 // What lies in the slots of those who prepare spells, as a page needs it: slots, what can go into them, scrolls to copy, and named lists for the whole party.
 // The rules decide what is possible and when it counts: packages/rules/src/prepare.ts. Recipe: docs/cookbook/let-heroes-prepare-spells.md.
-import { BAG, bookName, cantripsOf, castable, emptySlots, excess, fitOf, highestSlot, isAtHand, isFresh, listOf, look, makeable, makingCost, makingProblem, preparable, spellbooks, spellDc, usefulSlots, withoutCantrips, writtenIn, type Book, type Content, type Fit, type GameState, type ItemState, type SlotPlan, type SpellbookState } from '@fukuro/rules'
+import { BAG, bookName, cantripsOf, castable, emptySlots, excess, fitOf, highestSlot, isAtHand, isFresh, listOf, look, makeable, makingCost, makingProblem, preparable, spellbooks, spellDc, usefulSlots, withoutCantrips, readableIn, type Book, type Content, type Fit, type GameState, type ItemState, type SlotPlan, type SpellbookState } from '@fukuro/rules'
 import { z } from 'zod'
 
 /** `ready`: it can be cast today, or if it is empty, filled today. */
@@ -35,6 +35,8 @@ export interface SpellPage {
   book: string; name: string; level: number
   /** Somebody writes what they know into it. Without that the whole list is there. */
   written: boolean
+  /** What holds them, if they are written: `spellbook`, or whatever the class says, such as a familiar. */
+  holder: string
   /** No spell was cast today: every change counts at once. */
   fresh: boolean
   plan: SlotPlan[]
@@ -81,7 +83,7 @@ export function spellPage(state: GameState, content: Content, who: string, id: s
     const empty = slots.map((_, level) => emptySlots(w, who, book, level))
     const fresh = isFresh(w, who, id)
     const can = preparable(w, who, book)
-    const written = writtenIn(w, who, book)
+    const written = readableIn(w, who, book)
     const top = highestSlot(book)
     const copies = !book.casting.written ? [] : Object.values(state.items).flatMap((item): SpellCopy[] => {
       if (!isAtHand(w, who, item)) return []
@@ -90,7 +92,7 @@ export function spellPage(state: GameState, content: Content, who: string, id: s
       return !spell || spell.level === 0 || spell.level > top || written.includes(spell.spell) ? [] : [{ item: item.id, spell: spell.spell, name: content.action(spell.spell).name, level: spell.level }]
     }).sort((a, b) => b.level - a.level || (`${a.name} ${a.item}` < `${b.name} ${b.item}` ? -1 : 1)).filter((c, i, all) => all[i - 1]?.spell !== c.spell)
     return {
-      book: id, name: bookName(w, id), level: book.level, written: Boolean(book.casting.written), fresh, plan, copies,
+      book: id, name: bookName(w, id), level: book.level, written: Boolean(book.casting.written), holder: book.casting.written?.in ?? 'spellbook', fresh, plan, copies,
       reserved: fit.reserved.map(({ name, slots }) => ({ name, slots: [...slots] })),
       slots: slots.map((n, level) => {
         const mine = own.filter((p) => p.level === level)

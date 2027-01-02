@@ -152,3 +152,19 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Powers of schools from level 6 and 8 on | Later. | |
 | Stinking Cloud | One new save each round for those who are not sick yet. Whoever is stays so while inside, and 1d4+1 rounds after the last one. | `packages/rules-data/test/schools.test.ts` |
 | Fly | 60 feet, above the ground and everything on it. Height does not count. | `packages/rules-data/test/schools.test.ts` |
+| Witch: patrons | Seven of them, with their spells of levels 2 and 4. The familiar knows them for free. A spell on a level that cannot be cast yet waits. | `packages/rules-data/test/witch.test.ts` |
+| Witch: the familiar | The ones wizards have. It knows the spells; if it dies, the witch keeps what she has prepared and it is back after a night. Learning spells from other familiars is not there, scrolls are. | `packages/rules-data/test/witch.test.ts` |
+| Hexes | They provoke no attacks and no armor is in their way. Left out, because nothing in a fight or on the road would come of them yet: Blight, Cauldron, Charm, Child-Scent, Coven, Disguise, Feral Speech, Nails, Poison Steep, Prehensile Hair, Scar, Swamp Hag, Tongues, Unnerve Beasts, Water Lung. | `packages/rules-data/test/witch.test.ts` |
+| Evil Eye | Each of the five counts for itself, and the same one twice only once. | `packages/rules-data/test/witch.test.ts` |
+| Fortune | The reroll is taken by itself, for the first attack, save or check of each round. | `packages/rules-data/test/witch.test.ts` |
+| Healing (hex), Ward | The familiar carries them like a spell of touch. | `packages/rules-data/test/witch.test.ts` |
+| Flight | Swimming from level 1, flying from level 5, a minute at a time. Floating down and levitating are left out. | `packages/rules-data/test/witch.test.ts` |
+| Ill Omen | Every d20 counts, also initiative. A prayer to be rid of it is left out. | `packages/rules-data/test/witch.test.ts` |
+| Unshakable Chill | The cold that goes on is fatigue for as long as the spell lasts. The undead and constructs feel nothing. | `packages/rules-data/test/witch.test.ts` |
+| Burning Gaze | Whoever looked at somebody needs a standard action for the next one. Objects are left out. | `packages/rules-data/test/witch.test.ts` |
+| Shocking Grasp | The bonus of 3 against metal armor is left out. | `packages/rules-data/test/witch.test.ts` |
+| Flaming Sphere | It stands nowhere and blocks nothing. It rolls into one enemy a round, with a move action. | `packages/rules-data/test/witch.test.ts` |
+| Winter Witch | The patron of vengeance is not offered: her spells at these levels are all fire, which she cannot cast. | `packages/rules-data/test/witch.test.ts` |
+| Frostfoot | Never slips on ice, and ice does not slow. Walking up walls of ice is left out. | `packages/rules-data/test/witch.test.ts` |
+| Frozen Caress | Only for spells of touch that hurt, and until the next turn. | `packages/rules-data/test/witch.test.ts` |
+| Defiant Witch | Our own, with our own numbers: slots and known spells like a sorcerer, a brand that gives and takes, a second try for bad Will saves, a grudge against whoever withstands her. | `packages/rules-data/test/witch.test.ts` |

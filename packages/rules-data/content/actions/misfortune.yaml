@@ -1,0 +1,12 @@
+id: action.misfortune
+name: Misfortune
+shelf: [Control]
+text: "For a round they roll every d20 twice and take the worse one. Cackle keeps it going. A Will save stops it, and for a day you cannot try it on the same one again."
+tags: [hex]
+target: { kind: creature, who: enemies, range: 30 }
+save: { type: will, dc: "10 + floor(class.witch / 2) + casting-mod.class.witch", effect: partial }
+apply: [{ feature: feature.misfortune, duration: { rounds: "1 + floor(class.witch / 8)" }, save: failed }]
+handler: once-each
+params: { mark: feature.had-misfortune }
+worth: 6
+glyph: jinx

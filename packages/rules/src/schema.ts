@@ -476,7 +476,7 @@ export const CastingSchema = z.strictObject({
   /** Those who know only some: on which class levels they may give up one known spell for another of the same level. It has to be `below` the highest level they can cast by so many. */
   swaps: z.strictObject({ at: z.array(z.number().int().min(1)).min(1), below: z.number().int().min(0).default(0) }).optional(),
   /** Those who prepare from a book of their own and not from the whole list: how many spells it begins with, besides the bonus of the ability, and how many each further level adds. Scrolls can add more. */
-  written: z.strictObject({ first: z.number().int().min(0), each: z.number().int().min(0) }).optional(),
+  written: z.strictObject({ first: z.number().int().min(0), each: z.number().int().min(0), /** What holds them, as the player reads it: a witch has no book, but a familiar that keeps it all in mind. */ in: z.string().min(1).default('spellbook') }).optional(),
   /** The caster level is so many levels behind the class level, as with those who learn magic late. */
   behind: z.number().int().min(0).default(0),
   /** Arcane casters in armor risk losing the spell. */
@@ -547,8 +547,8 @@ export const ArchetypeSchema = z.strictObject({
   choices: z.record(z.string(), ChoiceSchema).default({}),
   /** Extra picks from an existing choice, for example two bloodlines instead of one. */
   extraPicks: z.record(z.string(), z.number().int()).default({}),
-  /** Replaces parts of the casting; null removes it. */
-  casting: CastingSchema.partial().nullable().optional(),
+  /** Replaces parts of the casting; null removes it. Null for a part, such as `written: null`: there is none. */
+  casting: CastingSchema.partial().extend({ known: CastingSchema.shape.known.nullable(), swaps: CastingSchema.shape.swaps.nullable(), written: CastingSchema.shape.written.nullable() }).nullable().optional(),
   ahead: z.array(AheadSchema).default([]),
 })
 export type Archetype = z.infer<typeof ArchetypeSchema>

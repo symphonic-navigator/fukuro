@@ -1,0 +1,21 @@
+id: hero-kind.witch
+name: Witch
+text: One look, and the enemy has a bad day. Her hexes never run out.
+can: ["Evil Eye, Misfortune, Slumber", "Heals a little, too"]
+order: 8
+class: class.witch
+scores: { str: 8, dex: 14, con: 14, int: 16, wis: 12, cha: 10 }
+freeScore: int
+look: { outfit: ragged-shawl, cloth: "#4a2140" }
+feats: [feature.improved-initiative, feature.toughness, feature.extra-hex, feature.dodge, feature.iron-will]
+choices:
+  familiar: [feature.familiar-raven]
+  patron: [feature.patron-vengeance]
+  hex: [feature.hex-evil-eye, feature.hex-slumber, feature.hex-cackle]
+  extra-hex: [feature.hex-misfortune]
+  brand: [feature.brand-ember]
+skills: [spellcraft, heal, intimidate, knowledge-arcana, knowledge-nature, knowledge-history, knowledge-planes, use-magic-device, fly]
+spells:
+  - []
+  - [action.sleep, action.mage-armor, action.cure-light-wounds, action.ill-omen, action.ray-of-enfeeblement, action.enlarge-person, action.command, action.cause-fear]
+equipment: [{ item: item.quarterstaff }, { item: item.light-crossbow }]

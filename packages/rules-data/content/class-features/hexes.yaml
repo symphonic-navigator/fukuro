@@ -1,0 +1,5 @@
+id: feature.hexes
+name: Hexes
+text: "Hexes are no spells: no resistance stops them, and they can be used again and again. The save against them is 10, half your level and the ability you cast with. Most of them work on the same one only once a day."
+kind: class-feature
+glyph: evil-eye

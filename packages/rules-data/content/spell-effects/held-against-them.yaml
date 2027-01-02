@@ -1,0 +1,6 @@
+id: feature.held-against-them
+name: "Held Against Them"
+text: "A witch has taken that personally. -2 on saves."
+kind: spell-effect
+modifiers: [{ stat: save.all, value: -2 }]
+glyph: grudge

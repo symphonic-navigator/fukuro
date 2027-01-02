@@ -1,0 +1,7 @@
+id: feature.flaming-sphere
+name: "Flaming Sphere"
+text: "A ball of fire rolls wherever it is told to."
+kind: spell-effect
+actions: [action.roll-the-sphere]
+resources: { sphere: { max: 1, per: round } }
+glyph: fire-wheel

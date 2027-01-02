@@ -1,0 +1,8 @@
+id: feature.evil-eye-checks
+name: "Evil Eye: Abilities"
+text: "Nothing holds, nothing gives. -2 on ability checks."
+kind: spell-effect
+tags: [hexed, mind-affecting]
+state: { amount: 2 }
+modifiers: [{ stat: ability-check.str, value: "-state.amount" }, { stat: ability-check.dex, value: "-state.amount" }, { stat: ability-check.con, value: "-state.amount" }, { stat: ability-check.int, value: "-state.amount" }, { stat: ability-check.wis, value: "-state.amount" }, { stat: ability-check.cha, value: "-state.amount" }]
+glyph: evil-eye

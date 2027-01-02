@@ -9,7 +9,7 @@ import { rollDie } from './dice.ts'
 import { facesOf } from './faces.ts'
 import type { EventBody, GameEvent, RollUse } from './events.ts'
 import { evalExpr, parseDice, type Expr } from './expr.ts'
-import { syncFeatures } from './build.ts'
+import { castingOf, syncFeatures } from './build.ts'
 import { alignmentAt, leanOf, movedTo, standingOn } from './leanings.ts'
 import { MOMENTS, type DamagePart, type Moment, type Moments, type Option } from './moments.ts'
 import { lookupName } from './registry.ts'
@@ -359,6 +359,7 @@ export class World {
       if (name === 'speed.base') return baseSpeed(this, this.creature(creature))
       if (family === 'class' || family === 'path') return this.creature(creature).progressions.find((p) => p.id === name)?.level ?? 0
       if (family === 'mod') return this.mod(creature, key as Ability)
+      if (family === 'casting-mod') { const entry = this.creature(creature).progressions.find((p) => p.id === key); const ability = castingOf(this.content, key, entry?.archetypes ?? [])?.ability; return ability ? this.mod(creature, ability) : 0 }
       if (family === 'score') return this.stat(creature, name).total
       if (family === 'stat') return this.stat(creature, key).total
       if (family === 'rule') return Number(this.rule(creature, key))

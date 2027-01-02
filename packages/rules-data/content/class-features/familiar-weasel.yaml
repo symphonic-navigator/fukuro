@@ -2,7 +2,7 @@ id: feature.familiar-weasel
 name: Weasel
 text: "+2 on Reflex saves. Try to hold it. It lends you its eyes: +2 on Perception and Sense Motive. It keeps out of fights until you tell it to come along. If it dies, it is back after the next night."
 kind: choice
-tags: [arcane-bond]
-brings: { as: familiar, creature: creature.familiar-weasel, class: class.familiar, level: class.wizard }
+tags: [arcane-bond, familiar]
+brings: { as: familiar, creature: creature.familiar-weasel, class: class.familiar, level: "class.wizard + class.witch" }
 modifiers: [{ stat: save.ref, value: 2, when: { companion: familiar } }]
 glyph: paw

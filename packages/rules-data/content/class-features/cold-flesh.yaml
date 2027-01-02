@@ -1,0 +1,8 @@
+id: feature.cold-flesh
+name: Cold Flesh
+text: "Winter does not bother you: +4 on checks and saves to hold out against the cold. From level 4 on resistance 5 against cold."
+kind: class-feature
+modifiers:
+  - { stat: save.fort, value: 4, when: { tag: endurance } }
+  - { stat: resist.cold, value: 5, when: { at-least: [class.witch, 4] } }
+glyph: frost

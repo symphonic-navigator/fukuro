@@ -1,0 +1,16 @@
+id: action.evil-eye
+name: Evil Eye
+shelf: [Control, Mind]
+text: "-2 on one thing of your choice: armor class, attacks, saves, skills or ability checks. For 3 rounds and your casting bonus, or for one if they make the save. Each time you can choose another one."
+tags: [hex, mind-affecting]
+target: { kind: creature, who: enemies, range: 30 }
+save: { type: will, dc: "10 + floor(class.witch / 2) + casting-mod.class.witch", effect: partial }
+handler: choose-one
+params:
+  features: [feature.evil-eye-armor, feature.evil-eye-attacks, feature.evil-eye-saves, feature.evil-eye-skills, feature.evil-eye-checks]
+  prompt: "what goes wrong?"
+  duration: { rounds: "3 + casting-mod.class.witch" }
+  saved: { rounds: 1 }
+  state: { amount: "2 + 2 * min(1, floor(class.witch / 8))" }
+worth: 4
+glyph: evil-eye

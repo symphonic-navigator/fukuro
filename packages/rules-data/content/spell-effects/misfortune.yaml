@@ -1,0 +1,8 @@
+id: feature.misfortune
+name: "Misfortune"
+text: "Rolls every d20 twice and takes the worse."
+kind: spell-effect
+tags: [hexed]
+on:
+  roll.before: { handler: roll-twice, params: { keep: low } }
+glyph: jinx

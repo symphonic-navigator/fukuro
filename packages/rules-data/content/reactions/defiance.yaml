@@ -1,0 +1,12 @@
+id: reaction.defiance
+name: Defiance
+text: "You roll the Will save again, and the new roll counts."
+glyph: defy
+cue: Something wants your will
+verb: Say no
+on: roll.after
+as: roller
+cost: free
+uses: defiance
+handler: reroll
+params: { purpose: save.will }

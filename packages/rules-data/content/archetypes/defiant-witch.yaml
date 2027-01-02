@@ -1,0 +1,29 @@
+id: archetype.defiant-witch
+name: Defiant Witch
+text: "She had a patron once. Then she said no. The magic stayed, and so did a mark that reminds her."
+of: class.witch
+without: [familiar, patron]
+adds:
+  1: [feature.defiance]
+  3: [feature.grudge]
+choices:
+  brand: { at: [1], tag: brand, name: Brand, text: "What a power leaves on somebody who walks out on it. It takes a little, and gives a little more." }
+casting:
+  ability: cha
+  kind: spontaneous
+  written: null
+  swaps: { at: [4, 6, 8, 10, 12, 14, 16, 18, 20] }
+  known:
+    1: [4, 2]
+    2: [5, 2]
+    3: [5, 3]
+    4: [6, 3, 1]
+    5: [6, 4, 2]
+  slots:
+    1: [1, 3]
+    2: [1, 4]
+    3: [1, 5]
+    4: [1, 6, 3]
+    5: [1, 6, 4]
+ahead:
+  - { at: [10], name: Brand, text: "The brand gives more than it ever took.", of: brand }

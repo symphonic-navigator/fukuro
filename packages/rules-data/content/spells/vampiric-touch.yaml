@@ -4,7 +4,7 @@ text: "Your touch deals 1d6 damage for every two caster levels, 10d6 at most. Wh
 target: { kind: creature, who: enemies, range: touch }
 attack: melee-touch
 damage: [{ dice: "1d6", times: "min(10, floor(caster.level / 2))", type: negative }]
-spell: { lists: { wizard: 3 }, school: necromancy, resistance: true }
+spell: { lists: { witch: 3, wizard: 3 }, school: necromancy, resistance: true }
 handler: drink-life
 params: { feature: feature.stolen-life, duration: { hours: 1 } }
 glyph: fangs

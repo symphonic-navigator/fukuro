@@ -11,6 +11,9 @@ const besides = (ctx: ActionContext, first: string, beside = space.squaresOf(ctx
 /** What some features give somebody against the target. */
 const given = (ctx: ActionContext<{ of: string[]; stat: string }>, who: string, target: string): number =>
   ctx.modifiers(who, ctx.params.stat, { target }).reduce((sum, { value, source }) => sum + (ctx.params.of.includes(source) ? value : 0), 0)
+/** What the doer has on people near that could last longer. */
+const prolonged = (ctx: ActionContext<{ tag: string; feet: number | string }>) => Object.values(ctx.state.instances).filter((it) => it.source === ctx.self && it.bearer.kind === 'creature' && it.ends.some((e) => e.on === 'rounds')
+  && ctx.content.has(it.feature) && it.feature.startsWith('feature.') && ctx.content.feature(it.feature).tags.includes(ctx.params.tag) && ctx.distance(ctx.self, it.bearer.id) <= ctx.value(ctx.params.feet))
 /** Puts a feature on them, as the building blocks of an action do. */
 function give(ctx: ActionContext, targets: readonly string[], feature: string, duration: z.output<typeof Lasting>, state: Record<string, number> = {}): void {
   const { casterLevel, dc, action } = ctx
@@ -95,20 +98,42 @@ export const ACTIONS: ActionHandler<any>[] = [
     },
   }),
   defineActionHandler({
+    name: 'prolong', certain: true, doc: 'What whoever does it has put on somebody within `feet` lasts longer, `by` so many rounds: every feature with the `tag` that ends after some rounds. Somebody near has to have one.',
+    params: z.strictObject({ tag: z.string(), feet: Amount, by: Amount.default(1) }),
+    refuses: (ctx) => (prolonged(ctx).length > 0 ? null : 'nobody near has anything that could go on'),
+    run(ctx) {
+      for (const it of prolonged(ctx)) for (const ends of it.ends) if (ends.on === 'rounds') ends.left += ctx.value(ctx.params.by)
+      ctx.touch()
+    },
+  }),
+  defineActionHandler({
+    name: 'second-save', doc: 'Whoever has not made the save of the action needs another one against the same DC, or gets `feature`: a flame that hurts, and then the sleeve is on fire. `state` are numbers for it.',
+    params: z.strictObject({ save: z.enum(['fort', 'ref', 'will']), feature: FeatureId, duration: Lasting, state: z.record(z.string(), z.number()).default({}) }),
+    lasts: ({ params }) => params.duration,
+    run(ctx) {
+      const { save, feature, duration, state } = ctx.params
+      const { tags } = ctx.content.feature(feature)
+      for (const id of ctx.action.save ? ctx.failed : ctx.targets) if (ctx.isUp(id) && !ctx.has(id, feature) && !ctx.save(id, save, ctx.dc, { source: ctx.self, against: ctx.content.feature(feature).name, tags })) give(ctx, [id], feature, duration, state)
+    },
+  }),
+  defineActionHandler({
     name: 'for-others', certain: true, doc: 'Not for oneself. The rest stands in the action.',
     refuses: (ctx, target) => (target === ctx.self ? 'not for oneself' : null),
     run() {},
   }),
   defineActionHandler({
-    name: 'choose-one', certain: true, doc: 'Whoever does it chooses one of these features for the targets, by its name, such as the kind of energy a spell protects from. With `instead: true` the one they had of these ends.',
-    params: z.strictObject({ features: z.array(FeatureId).min(2), prompt: z.string().default('Which one?'), duration: Lasting, instead: z.boolean().default(false), /** Values worked out for whoever does it, for the state of the feature. */ state: z.record(z.string(), Amount).default({}) }),
+    name: 'choose-one', certain: true, doc: 'Whoever does it chooses one of these features for the targets, by its name, such as the kind of energy a spell protects from. With `instead: true` the one they had of these ends. If the action has a save, `saved` is how long it lasts for those who make it; without that they get nothing.',
+    params: z.strictObject({ features: z.array(FeatureId).min(2), prompt: z.string().default('Which one?'), duration: Lasting, saved: Lasting.optional(), instead: z.boolean().default(false), /** Values worked out for whoever does it, for the state of the feature. */ state: z.record(z.string(), Amount).default({}) }),
     lasts: ({ params }) => params.duration,
     run(ctx) {
       const state = Object.fromEntries(Object.entries(ctx.params.state).map(([key, value]) => [key, ctx.value(value)]))
       const options = ctx.params.features.map((id) => ({ id, label: ctx.content.feature(id).name }))
       const feature = ctx.ask({ kind: 'choose-one', decider: ctx.self, prompt: `${ctx.action.name}: ${ctx.params.prompt}`, options })
       if (ctx.params.instead) for (const id of ctx.targets) for (const other of ctx.params.features) if (other !== feature) ctx.removeFeature(id, other, 'chosen anew')
-      give(ctx, ctx.targets, feature, ctx.params.duration, state)
+      const { duration, saved } = ctx.params
+      const resisted = ctx.action.save && !ctx.action.save.harmless ? ctx.targets.filter((id) => !ctx.failed.includes(id)) : []
+      give(ctx, ctx.targets.filter((id) => !resisted.includes(id)), feature, duration, state)
+      if (saved) give(ctx, resisted, feature, saved, state)
     },
   }),
   defineActionHandler({

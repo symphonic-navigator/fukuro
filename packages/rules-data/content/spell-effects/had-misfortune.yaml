@@ -1,0 +1,5 @@
+id: feature.had-misfortune
+name: "Had Misfortune"
+text: "This witch cannot give them more bad luck today."
+kind: spell-effect
+glyph: jinx

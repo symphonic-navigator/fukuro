@@ -1,0 +1,10 @@
+id: action.resist-cold
+name: Resist Cold
+text: "Takes 10 points off every blow of cold. 20 from caster level 7 on, 30 from 11. It is Resist Energy, by somebody who knows only one kind."
+target: { kind: creature, who: allies, range: touch }
+save: { type: fort, effect: negates, harmless: true }
+apply: [{ feature: feature.resist-cold, duration: { minutes: "10 * caster.level" } }]
+spell: { lists: {}, school: abjuration, resistance: true }
+worth: 0
+glyph: frost-umbrella
+shelf: [Protection, Lasts long]

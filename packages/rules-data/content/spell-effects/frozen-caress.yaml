@@ -1,0 +1,8 @@
+id: feature.frozen-caress
+name: "Frozen Caress"
+text: "The next touch spell does 1d4 cold damage more."
+kind: spell-effect
+on:
+  damage.building: { handler: extra-damage, params: { dice: 1d4, type: cold }, when: { tag: touch-spell } }
+  spell.cast: { handler: end-feature, params: { reason: spent } }
+glyph: cold-hand

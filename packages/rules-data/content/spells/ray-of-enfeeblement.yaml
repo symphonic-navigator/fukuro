@@ -7,6 +7,6 @@ save: { type: fort, effect: partial }
 handler: apply-rolled
 params: { feature: feature.enfeebled, dice: 1d6, bonus: "min(5, floor(caster.level / 2))", duration: { rounds: caster.level }, ability: str }
 worth: 5
-spell: { lists: { wizard: 1 }, school: necromancy, resistance: true }
+spell: { lists: { witch: 1, wizard: 1 }, school: necromancy, resistance: true }
 glyph: weaken
 shelf: [Control, Ranged]

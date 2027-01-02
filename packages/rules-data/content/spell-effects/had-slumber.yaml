@@ -1,0 +1,5 @@
+id: feature.had-slumber
+name: "Had a Nap"
+text: "This witch cannot put them to sleep again today."
+kind: spell-effect
+glyph: slumber

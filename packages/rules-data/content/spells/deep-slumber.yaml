@@ -7,6 +7,6 @@ target: { kind: burst, range: "25 + 5 * floor(caster.level / 2)", size: 10, exce
 handler: hit-dice-pool
 params: { pool: 10, save: will, feature: feature.asleep, duration: { minutes: caster.level } }
 roll: Will negates
-spell: { lists: { bard: 3, wizard: 3 }, school: enchantment, descriptors: [compulsion, mind-affecting, sleep], resistance: true }
+spell: { lists: { bard: 3, witch: 3, wizard: 3 }, school: enchantment, descriptors: [compulsion, mind-affecting, sleep], resistance: true }
 glyph: sleep
 shelf: [Control, Mind, Many at once]

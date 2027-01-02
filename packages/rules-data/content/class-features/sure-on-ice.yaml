@@ -1,0 +1,5 @@
+id: feature.sure-on-ice
+name: Sure on Ice
+text: Never slips on ice.
+kind: class-feature
+glyph: frost

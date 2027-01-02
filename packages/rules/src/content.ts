@@ -413,7 +413,7 @@ function checkReferences(definition: Definition, exists: (id: string) => boolean
 }
 
 const VALUE_NAMES = ['level', 'bab', 'hp', 'mythic.tier', 'caster.level', 'spell.level', 'speed.base', 'climbed', 'allies-beside', 'ranks', 'base.fort', 'base.ref', 'base.will', 'fighting', 'casting']
-const VALUE_FAMILIES = ['class.', 'path.', 'mod.', 'score.', 'state.', 'stat.', 'rule.', 'uses.', 'param.', 'leaning.', 'worn.']
+const VALUE_FAMILIES = ['class.', 'path.', 'mod.', 'casting-mod.', 'score.', 'state.', 'stat.', 'rule.', 'uses.', 'param.', 'leaning.', 'worn.']
 
 interface Names { resources: Set<string>; tags: Set<string>; states: Map<string, Set<string>>; skills: Set<string>; leanings: Set<string>; touches: Set<string>; companions: Set<string> }
 /** The kinds of land that something in the rules knows: what a feature that asks for `terrain: $choice` can be chosen for, and what others name. A scene can only be one of these. */

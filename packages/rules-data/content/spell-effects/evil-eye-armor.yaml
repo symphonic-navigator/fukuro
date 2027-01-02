@@ -1,0 +1,8 @@
+id: feature.evil-eye-armor
+name: "Evil Eye: Armor"
+text: "Every blow finds the gap. -2 armor class."
+kind: spell-effect
+tags: [hexed, mind-affecting]
+state: { amount: 2 }
+modifiers: [{ stat: ac, value: "-state.amount" }]
+glyph: evil-eye

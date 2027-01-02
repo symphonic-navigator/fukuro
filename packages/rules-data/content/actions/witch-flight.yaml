@@ -1,0 +1,10 @@
+id: action.witch-flight
+name: Flight
+shelf: [Movement]
+text: "You fly for a minute, 60 feet with every move. Each minute counts, and you have one for every level."
+tags: [hex]
+target: { kind: self }
+uses: witch-flight
+apply: [{ feature: feature.fly, duration: { minutes: 1 } }]
+worth: 2
+glyph: broom

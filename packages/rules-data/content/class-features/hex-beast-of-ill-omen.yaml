@@ -1,0 +1,8 @@
+id: feature.hex-beast-of-ill-omen
+name: "Beast of Ill Omen"
+text: "Your familiar looks at somebody the wrong way. Once a day an enemy is under a Bane: -1 on attacks and on saves against fear, for a minute per level."
+kind: choice
+tags: [hex]
+resources: { ill-omen: { max: 1, per: rest } }
+actions: [action.beast-of-ill-omen]
+glyph: bad-raven

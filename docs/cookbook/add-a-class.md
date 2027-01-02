@@ -61,6 +61,18 @@ Read next to it: `sorcerer`, `bard` and `ranger` in `packages/rules-data/content
    ```
 
    Animals that come along with a class: [give-somebody-a-companion.md](give-somebody-a-companion.md). At home in one kind of land: [say-what-land-it-is.md](say-what-land-it-is.md).
+   **Spells that have to be learned first:** `written`. `first` and the bonus of the ability at level 1, `each` with every level after it. `in` is the word players read for where they are kept: a `spellbook` if nothing is said, or a familiar. Spells from `book-spells`, such as those of a patron, are there on top and take no place.
+
+   <!-- from: packages/rules-data/content/classes/witch.yaml -->
+   ```yaml
+   casting:
+     list: witch
+     ability: int
+     kind: prepared
+     arcane: true
+     written: { first: 3, each: 2, in: familiar }
+   ```
+
 4. **A new spell list** is only the name of it under `lists` of the spells. Scrolls and wands keep the level of the classes that cast most: a bard's list changes them only for spells that nobody else has.
 5. **Something to choose.** Give each thing a feature with the tag of the choice. If it is one feature for one of many kinds, such as a favored enemy, write one file with a list: [let-a-feature-be-for-something.md](let-a-feature-be-for-something.md). A bloodline brings something on several levels: each thing is a small feature of its own, and the bloodline says when it comes.
 
@@ -149,15 +161,33 @@ Read next to it: `sorcerer`, `bard` and `ranger` in `packages/rules-data/content
       ```
 
    - The stance has an `aura`, which gives friends a feature as long as they are near. `tags: [performance]` on all of them: only one of these at a time. Where it is heard shows by itself: [say-on-whom-a-skill-works.md](say-on-whom-a-skill-works.md), step 7.
-8. **One skill instead of another.** The rule `skill-by` names a skill that counts if it is better. `untrained` lets somebody use skills they never learned. `class-skill` makes one more class skill.
+8. **Something that is never used up**, such as a hex. A feature with the tag of the choice, and its action. Its difficulty goes by the ability the class casts with: `casting-mod.class.witch` is the right one even if an archetype casts with another.
+
+   <!-- from: packages/rules-data/content/actions/slumber.yaml -->
+   ```yaml
+   tags: [hex, sleep, nasty]
+   target: { kind: creature, who: enemies, range: 30, except: [undead, construct] }
+   save: { type: will, dc: "10 + floor(class.witch / 2) + casting-mod.class.witch", effect: partial }
+   apply: [{ feature: feature.asleep, duration: { rounds: class.witch }, save: failed }]
+   handler: once-each
+   params: { mark: feature.had-slumber }
+   ```
+
+   - **Once a day on the same one:** `once-each` with a mark. `effect: partial` lets the handler run for those who made the save as well, and `save: failed` keeps the effect from them.
+   - **One of several effects:** `choose-one`. `saved` is how long it lasts for those who made the save: `evil-eye`.
+   - **Keep it going:** effects with a tag such as `hexed` last longer with `prolong`: `cackle`.
+   - **Touch through the familiar:** the tag `carried` on the action. Whoever has the rule `carries-touch` then carries it like a spell: `healing-hex`.
+   - **Until a bad save:** `after-save` with `success: false`. With `as: source` and a `feature` it answers those who withstand the bearer: `witchs-ward`, `grudge`.
+   - **The next roll only:** `roll-twice` with `times`: `ill-omen`.
+9. **One skill instead of another.** The rule `skill-by` names a skill that counts if it is better. `untrained` lets somebody use skills they never learned. `class-skill` makes one more class skill.
 
    <!-- from: packages/rules-data/content/class-features/versatile-strings.yaml -->
    ```yaml
    rules: [{ rule: skill-by, set: skill.perform, when: { tag: [skill.bluff, skill.diplomacy] } }]
    ```
 
-9. **What it wears.** `look` with `outfit`, `cloth` and `trim`: [say-what-things-look-like.md](say-what-things-look-like.md). New clothes: [shape-people-from-one-body.md](shape-people-from-one-body.md).
-10. **The way to begin**, `hero-kinds/<name>.yaml`, and **a hero** for scenes. `spells` and `skills` are lists from the most to the least wanted. `makeHero` takes from the front what fits and is allowed.
+10. **What it wears.** `look` with `outfit`, `cloth` and `trim`: [say-what-things-look-like.md](say-what-things-look-like.md). New clothes: [shape-people-from-one-body.md](shape-people-from-one-body.md).
+11. **The way to begin**, `hero-kinds/<name>.yaml`, and **a hero** for scenes. `spells` and `skills` are lists from the most to the least wanted. `makeHero` takes from the front what fits and is allowed.
 
 ## Check
 

@@ -1,0 +1,12 @@
+id: action.beast-of-ill-omen
+name: Beast of Ill Omen
+shelf: [Control]
+text: "-1 on attack rolls and on saves against fear, for a minute per level. It costs you no more than a nod to your familiar."
+tags: [hex, mind-affecting, fear]
+cost: free
+target: { kind: creature, who: enemies, range: 60 }
+save: { type: will, dc: "10 + floor(class.witch / 2) + casting-mod.class.witch", effect: negates }
+uses: ill-omen
+apply: [{ feature: feature.bane-curse, duration: { minutes: class.witch } }]
+worth: 2
+glyph: bad-raven

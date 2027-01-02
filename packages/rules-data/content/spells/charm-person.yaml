@@ -4,6 +4,6 @@ text: "A humanoid takes you for a trusted friend and stands aside. In a fight ag
 target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", only: [humanoid] }
 save: { type: will, effect: negates, wary: 5 }
 apply: [{ feature: feature.charmed, duration: { hours: caster.level } }]
-spell: { lists: { bard: 1, wizard: 1 }, school: enchantment, descriptors: [charm, mind-affecting], resistance: true }
+spell: { lists: { bard: 1, witch: 1, wizard: 1 }, school: enchantment, descriptors: [charm, mind-affecting], resistance: true }
 glyph: heart
 shelf: [Control, Mind, Lasts long]

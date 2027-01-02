@@ -1,0 +1,9 @@
+id: action.flaming-sphere
+name: Flaming Sphere
+text: "A ball of fire rolls wherever you point, for a round per level. Once a round, with a move action, it rolls into somebody: 3d6 fire damage, unless a Reflex save gets them out of the way."
+target: { kind: self }
+apply: [{ feature: feature.flaming-sphere, duration: { rounds: caster.level } }]
+spell: { lists: { druid: 2, wizard: 2 }, school: evocation, descriptors: [fire], components: VSM }
+worth: 7
+glyph: fire-wheel
+shelf: [Damage, Fire]

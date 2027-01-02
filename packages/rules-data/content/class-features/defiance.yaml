@@ -1,0 +1,9 @@
+id: feature.defiance
+name: Defiance
+text: "You have said no to something far bigger. Once a day, twice from level 5 on, you can roll a bad Will save again. You have no patron and no familiar: you know your spells yourself, cast them with Charisma, and prepare nothing."
+kind: class-feature
+resources: { defiance: { max: "1 + floor(class.witch / 5)", per: rest } }
+reactions: [reaction.defiance]
+on:
+  choices.listing: { handler: leave-out, params: { features: [feature.hex-beast-of-ill-omen] } }
+glyph: defy

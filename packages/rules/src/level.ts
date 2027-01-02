@@ -252,7 +252,7 @@ export function levelProblem(w: World, id: string, up: LevelUp): string | null {
     if (!book.casting.written) continue
     // What stood in the book before, and what is written into it now.
     const mine = new Set([...known, ...(w.creature(id).spellbooks[name] ? preparable(w, id, spellbooks(w, id).find((b) => b.id === name) ?? book).map((s) => s.spell) : [])])
-    for (const { spell } of prepared) if (!mine.has(spell) && spellLevelIn(trial, book, spell) !== 0) return `${content.action(spell).name} is not in the spellbook`
+    for (const { spell } of prepared) if (!mine.has(spell) && spellLevelIn(trial, book, spell) !== 0) return `${content.action(spell).name} is not in the ${book.casting.written?.in ?? 'spellbook'}`
   }
   const before = new Map(buildFaults(w, id).map((f) => [f.key, f.by]))
   const fresh = buildFaults(trial, id).find((f) => !f.missing && f.by > (before.get(f.key) ?? 0))

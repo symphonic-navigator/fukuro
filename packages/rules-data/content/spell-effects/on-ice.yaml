@@ -3,5 +3,5 @@ name: On Ice
 text: Slippery. Acrobatics is harder by 5.
 kind: condition
 modifiers:
-  - { stat: skill.acrobatics, value: -5 }
+  - { stat: skill.acrobatics, value: -5, when: { not: { has: feature.sure-on-ice } } }
 glyph: frost

@@ -1,0 +1,7 @@
+id: feature.hex-evil-eye
+name: "Evil Eye"
+text: "You look at somebody within 30 feet, and something goes wrong for them from then on: -2 on armor class, attacks, saves, skills or ability checks, as you choose."
+kind: choice
+tags: [hex]
+actions: [action.evil-eye]
+glyph: evil-eye

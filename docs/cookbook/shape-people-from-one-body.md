@@ -141,7 +141,7 @@ An entry in `BEARDS` or `HAIR` of `assets/heroes/src/hair.ts`. No file is needed
    { "main": [[255, 325, 0.25, 1, 0.16, 1]], "second": [[28, 58, 0.3, 1, 0.25, 1]], "loose": 0.2, "cuff": 0, "collar": 1.40, "neck": 1.36 }
    ```
 
-   Read what it prints. "Bare skin off" has to end below 1 mm. If not, the tool took cloth for skin: make `main` and `second` wider, or raise `neck`. The hairstyles were not made with it: the format is `StudyWorn` in `pack-body.ts`.
+   Read what it prints. "Bare skin off" has to end below 1 mm. If not, the tool took cloth for skin: make `main` and `second` wider, or raise `neck`. Up to 3 mm is fine if `check-clothes` has nothing to say: some models have a second skin below the first, which counts too. Arms and legs in a slightly different pose are bent to those of the body by the tool. The hairstyles were not made with it: the format is `StudyWorn` in `pack-body.ts`.
 3. Give it a name in `NAMES` of `pack-body.ts`, and pack only this one. It takes about 20 seconds:
 
    ```sh

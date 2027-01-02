@@ -1,0 +1,9 @@
+id: feature.hex-frostfoot
+name: "Frostfoot"
+text: "Ice and snow carry you like a floor: you never slip on them, and they never slow you down."
+kind: choice
+tags: [hex]
+prerequisites: [{ feature: feature.ice-magic }]
+features: [feature.sure-on-ice]
+rules: [{ rule: ignores-difficult-terrain, set: true, when: { has: feature.on-ice } }]
+glyph: frost
