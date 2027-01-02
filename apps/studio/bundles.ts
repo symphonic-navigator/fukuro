@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
+import type { Plugin } from 'vite'
 
 const LINE = /^line-.*\.mp3$/
 /** Bytes a bundle has at most, on average. It is fetched as a whole before its first line is heard. Larger ones make fewer files: `FUKURO_BUNDLE_KB`. */
@@ -51,7 +52,7 @@ export function bundles(): { name: string; apply: 'build'; enforce: 'post'; buil
   return {
     name: 'fukuro-bundles', apply: 'build', enforce: 'post', buildStart: forgetBundles,
     transform(code, id) {
-      if (!code.includes('.mp3?inline')) return null
+      if (soundsBeside() || !code.includes('.mp3?inline')) return null
       const own = code.replace(ASKS, (ask, _, path: string) => {
         const file = resolve(dirname(id.replace(/\?.*$/, '')), path)
         const bundle = existsSync(file) && bundleOf(file)
@@ -66,6 +67,29 @@ export function bundles(): { name: string; apply: 'build'; enforce: 'post'; buil
       const [dir, at] = [dirname(path), Number(basename(path).slice('lines-'.length))]
       const files = bundlesIn(dir)[at]!
       return `export default ${JSON.stringify(Object.fromEntries(files.map((file) => [file, `data:audio/mpeg;base64,${readFileSync(join(dir, file)).toString('base64')}`])))}`
+    },
+  }
+}
+/** Whether recordings of a built Studio lie beside the page as they are. As text they are a third larger, and some places that take a page have a limit. Such a page has to be fetched from somewhere: opened as a file it is silent. */
+const soundsBeside = (): boolean => process.env.FUKURO_SOUNDS_BESIDE === '1'
+const RECORDING = /import\((["'])([^"']*\.mp3)\?inline\1\)/g
+/** Lays them there. Whoever asks for one gets its address at once, which `bytesOf` in assets/heroes/src/files.ts reads. Spoken lines stay in their bundles. */
+export function besideThePage(): Plugin {
+  return {
+    name: 'fukuro-sounds-beside', apply: (_, { command }) => command === 'build' && soundsBeside(), enforce: 'post', buildStart: forgetBundles,
+    transform(code, id) {
+      if (!code.includes('.mp3?inline')) return null
+      const own = code.replace(RECORDING, (ask, _, asked: string) => {
+        const path = resolve(dirname(id.replace(/\?.*$/, '')), asked)
+        if (!existsSync(path)) return ask
+        const bundle = bundled(path)
+        const data = bundle?.data ?? readFileSync(path)
+        const name = (bundle?.name ?? basename(path, '.mp3')).replace(/[^\w-]/g, '-')
+        const fileName = `files/${name}-${createHash('sha256').update(data).digest('hex').slice(0, 10)}.mp3`
+        this.emitFile({ type: 'asset', fileName, source: data })
+        return `Promise.resolve({ default: ${JSON.stringify(`file:${fileName}${bundle ? `#${bundle.from}-${bundle.to}` : ''}`)} })`
+      })
+      return own === code ? null : { code: own, map: null }
     },
   }
 }

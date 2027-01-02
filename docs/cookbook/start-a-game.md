@@ -98,6 +98,8 @@ pnpm play    # the finished game, without the Studio
 pnpm build   # the Studio with this game as a static page, in dist
 ```
 
+The recordings of `dist` lie as text inside of scripts, so that the page also opens without a server. Text is a third larger. If a place has a limit for the whole page, build with `FUKURO_SOUNDS_BESIDE=1` in front: then they lie in `dist/files` as they are, and the page has to come from a server.
+
 `pnpm check` says `Scenes: first-scene. All fine.`, and one line for each story that ends with `no errors, 0 warnings.`
 
 ## Pitfalls
